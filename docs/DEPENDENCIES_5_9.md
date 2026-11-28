@@ -31,7 +31,7 @@
 - `python3 tests/test-xray-error-sanitizer.py`：错误脱敏。
 - `python3 tests/test-xray-session-races.py`：真控制器，Android/Binder/config 测试边界为替身。
 
-没有 Android Gradle 根工程或可直接执行的 APK 构建。完整上游源码与必要接线、匹配依赖到位后，才恢复一条普通可复用的 Actions 入口；不带旧诊断、签名或发布工作流。
+没有 Android Gradle 根工程或可直接执行的 APK 构建。沿用原 01 路径，当前只提供手动来源及构建前验收；完整上游源码、必要接线和匹配依赖到位后在同一入口增加产品编译，不带旧诊断、签名或发布工作流。
 
 ## 干净分支导入前验证
 
@@ -50,3 +50,7 @@ JDK 21.0.12.1，Linux 容器；通过 Git blob 重算验证新分支真实 Coord
 ### Xray 换核门
 
 不换现用整套 v26.7.28。新分支 pin store blob fb0eb72e84431e45097b07f0a79190a719020d9b，share security blob 2ee1c193c72c7f6cf7bc39150eb69dea9cd9bf32，与维护基线一致。默认校验不得转 insecure；明确不安全节点才进入证书探测/TOFU，首次 pin 仅在所属操作成功时持久化，已有 pin 必须精确比较，改变拒绝。两固定 Core verifyPeerCert/verifyChain 相同仅为既有静态证据，候选 CA 池路径差异须实际验收。受控真实 TLS/Hysteria2 握手、默认信任 CA/主机名及不受信任拒绝、已有 pin、首次信任成功/失败不写、证书更换拒绝、旧分享链及 API2/3 行为与同次双 ABI bindings/JNI 全部通过才允许替换。不关闭校验、不用 mock 握手作为通过。当前这些新稳定版运行项均 NOT_RUN。
+
+### 正常 Actions 验收入口
+
+唯一入口 `.github/workflows/01-当前源码编译与APK验证.yml`，手动 workflow_dispatch，限定新分支，contents: read；本地 YAML 与四段 bash 语法检查通过。实际 runner 尚未执行。正常 Git 拉取当前分支固定 commit 与官方 TV 固定 commit，同一 object store 生成隔离候选 tree；首次标记 PASS_TV_SOURCE_TREE、NODE_PHYSICAL/NODE_ELF、PASS_TV_IMPORT_CANDIDATE_TREE。独立运行保留四个模块回归及预装 SDK37 package.xml/source.properties/android.jar 验证；不安装 SDK 或接受许可，不写 Git refs、不上传、不执行 Android Gradle 或发布。此入口不是完整产品构建或 Node 分发许可证明。

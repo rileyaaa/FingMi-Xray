@@ -1,0 +1,84 @@
+name: "01 | 5.9.0 source and build preflight"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/dev/fingmi-5.9-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact clean-branch commit with ordinary Git
+        id: checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d "$RUNNER_TEMP/fingmi-clean.XXXXXXXX")
+          printf 'FINGMI_WORK=%s\n' "$work" >> "$GITHUB_ENV"
+          git init -q "$work/fork"
+          GIT_TERMINAL_PROMPT=0 git -C "$work/fork" -c credential.helper= -c http.followRedirects=false fetch --depth=1 --no-tags https://github.com/rileyaaa/FingMi-Xray.git "$GITHUB_SHA"
+          git -C "$work/fork" checkout --detach FETCH_HEAD
+          test "$(git -C "$work/fork" rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'PASS_CLEAN_CHECKOUT %s\n' "$GITHUB_SHA"
+
+      - name: Verify complete TV baseline and construct candidate Git tree
+        if: always() && steps.checkout.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$FINGMI_WORK/fork"
+          tv=d3a0b84b24cf6628d72a4dbc2be453875b005536
+          GIT_TERMINAL_PROMPT=0 git -C "$repo" -c credential.helper= -c http.followRedirects=false fetch --depth=1 --no-tags https://github.com/FongMi/TV.git "$tv"
+          test "$(git -C "$repo" rev-parse FETCH_HEAD)" = "$tv"
+          test "$(git -C "$repo" rev-parse 'FETCH_HEAD^{tree}')" = 82953e314d3009f039bb220db05ca537e0eadc92
+          git -C "$repo" worktree add --detach "$FINGMI_WORK/tv" "$tv"
+          python3 "$repo/tests/verify-tv-import.py" "$repo" "$FINGMI_WORK/tv"
+          printf 'SOURCE_PREFLIGHT_ONLY; PRODUCT_GRADLE_AND_APK_NOT_RUN\n'
+
+      - name: JDK 21 and retained module regressions
+        if: always() && steps.checkout.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "${JAVA_HOME_21_X64:?JDK21 not preinstalled}/bin/javac"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          javac -version
+          javac -version 2>&1 | grep -E '^javac 21([.]|$)'
+          cd "$FINGMI_WORK/fork"
+          python3 tests/test-tv-network-recovery-reentry.py
+          python3 tests/test-xray-normalizer-parity.py
+          python3 tests/test-xray-error-sanitizer.py
+          python3 tests/test-xray-session-races.py
+          printf 'PASS_RETAINED_MODULE_REGRESSIONS\n'
+
+      - name: Verify real SDK 37 preinstalled on the runner
+        if: always() && steps.checkout.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk=${ANDROID_HOME:?SDK not preinstalled}
+          python3 - "$sdk" <<'PY'
+          import hashlib, pathlib, sys, xml.etree.ElementTree as ET
+          sdk = pathlib.Path(sys.argv[1])
+          for rel, pkg, want in [('platforms/android-37.0','platforms;android-37.0',2), ('build-tools/37.0.0','build-tools;37.0.0',37)]:
+              d = sdk / rel
+              props = (d / 'source.properties').read_text()
+              print(rel, props.strip(), sep='\n')
+              root = ET.parse(d / 'package.xml').getroot()
+              local = [x for x in root.iter() if x.tag.rsplit('}',1)[-1] == 'localPackage']
+              assert len(local) == 1 and local[0].get('path') == pkg, pkg
+              rev = [x for x in local[0] if x.tag.rsplit('}',1)[-1] == 'revision']
+              assert len(rev) == 1, pkg
+              parts = {x.tag.rsplit('}',1)[-1]: x.text for x in rev[0]}
+              assert int(parts['major']) == want, (pkg,parts)
+              print('SDK_PACKAGE',pkg,parts)
+          jar = sdk / 'platforms/android-37.0/android.jar'
+          assert jar.is_file() and jar.stat().st_size > 0
+          with jar.open('rb') as f:
+              print('PASS_SDK37_PHYSICAL',jar.stat().st_size,hashlib.file_digest(f,'sha256').hexdigest())
+          PY
