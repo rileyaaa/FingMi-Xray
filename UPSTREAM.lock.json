@@ -153,7 +153,32 @@
     "exclude_root": [
       ".github"
     ],
-    "expected_blob_paths": 1363
+    "expected_blob_paths": 1363,
+    "import_path_map": {
+      "README.md": "docs/UPSTREAM_README.md"
+    },
+    "node": {
+      "producer_candidate": {
+        "repository": "FongMi/nodejs-mobile",
+        "commit": "ac92bb5aa74840aa9ba7f76ca9b812be442b6357",
+        "version": "24.20.0",
+        "flavor": "lite",
+        "license_blob": "9cc3315dd388a004c225620b30c5806bba3151d5",
+        "status": "EXACT_ARTIFACT_MATCH_PENDING"
+      },
+      "originals": [
+        {
+          "abi": "arm64-v8a",
+          "bytes": 48803656,
+          "blob": "7d67394af0372548427e861114347e6823aa1024"
+        },
+        {
+          "abi": "armeabi-v7a",
+          "bytes": 42630016,
+          "blob": "b3ee38e42c29663d4eca7d7fef290a2959603fa2"
+        }
+      ]
+    }
   },
   "retained": [
     {
@@ -262,7 +287,8 @@
     "core_repository": "XTLS/Xray-core",
     "core_tag": "v26.11.9",
     "core_commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
-    "status": "NOT_ADOPTED"
+    "status": "NOT_ADOPTED",
+    "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
   "build_status": "BLOCKED_UPSTREAM_OBJECT_IMPORT_AND_MATCHED_DEPENDENCIES",
   "workflow_status": "NONE_UNTIL_NORMAL_BUILD_ENTRY_IS_COMPATIBLE"

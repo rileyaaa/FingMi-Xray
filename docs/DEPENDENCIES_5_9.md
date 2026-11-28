@@ -32,3 +32,21 @@
 - `python3 tests/test-xray-session-races.py`：真控制器，Android/Binder/config 测试边界为替身。
 
 没有 Android Gradle 根工程或可直接执行的 APK 构建。完整上游源码与必要接线、匹配依赖到位后，才恢复一条普通可复用的 Actions 入口；不带旧诊断、签名或发布工作流。
+
+## 干净分支导入前验证
+
+基准提交 `2b67fefa5d8048e2c63d855932f615b6233f118d`。正常 Git 2.47.3 对官方 TV 固定 commit 的一次浅 fetch 在当前容器止于 DNS（Could not resolve host: github.com），没有取得对象；不使用镜像、文字重建或跨仓库不存在的 tree。新增 `tests/verify-tv-import.py`，只在已正常获取真实 TV 对象的同一 Git object store 中，核对固定根 tree、1363 个 leaf、物理 Node 双 ABI，并在独立临时 index 生成精确候选 tree。上游 README 原 blob 放入 `docs/UPSTREAM_README.md`，保留 fork README；上游 .github 排除，其他源路径不变。无 commit/ref/push、无签名或产品执行。实际合成 Git 演练 4/4（完整 union 与原 index/ref 不变、冲突拒绝、gitlink 拒绝、共用对象库）；真实 TV 导入仍未运行，不能用合成 tree 替代。
+
+### Node.js 双 ABI 来源
+
+TV `970862c65bfe3eda1179759cfa7bc65aa584772a` 引入 modular runtime。固定 TV 的 `nodejs/build.gradle` 与 CMake（blob 838ab4d9b35c65211562262fa8603f825e2ae5af）要求两 ABI 的真实 libnode.so，node_bridge.cpp（0d6c982d5eb216c8c2812f9ab159d694a7f79c24）直接链接 node::Start。固定原件：arm64-v8a 48803656 B / Git 7d67394af0372548427e861114347e6823aa1024；armeabi-v7a 42630016 B / Git b3ee38e42c29663d4eca7d7fef290a2959603fa2。尚无物理 SHA256/ELF 证据。
+
+同作者独立来源候选 [FongMi/nodejs-mobile](https://github.com/FongMi/nodejs-mobile/tree/ac92bb5aa74840aa9ba7f76ca9b812be442b6357)，fongmi 分支固定 ac92bb5aa74840aa9ba7f76ca9b812be442b6357，Node 24.20.0 lite，NDK r27d (27.3.13750724)、target API24、16KiB 链接参数、strip-unneeded。构建配方 blob d5594a485e2ff89799c9349dc12e0cad56cac4b5，android_configure.py blob 8310a9ffe850665f34a4369b27e785aa2e765115。LICENSE blob 9cc3315dd388a004c225620b30c5806bba3151d5（157609 B），根 MIT 条款及第三方通知须随匹配产物保留。lite 去除 ICU、inspector、sqlite、amaro，不默认等价于全功能版本。已查四个作者公开 Release（v24.20.0-android.0/.1/.2、v18.20.4-16kb-fongmi.1），双 ABI 文件大小均与固定 TV SO 不符；fongmi 分支 actions/runs 查询返回 0，无确证 lite 对应工件。独立来源/许可尚未闭合，不把同作者仓库当作字节匹配，不分发未核实 SO。正常 runner 先取真实 TV 物理 hash、ELF/Start/DT_NEEDED、16KiB，再核独立 producer 匹配、对应源码与完整 notices；不省略 Node、不混装 libc++。
+
+### 新分支已实跑的模块证据
+
+JDK 21.0.12.1，Linux 容器；通过 Git blob 重算验证新分支真实 Coordinator 657dd853d5cb93e317b3ab5d81c988c55dfc09b2（SHA256 736f4ce9fd4caacf33c33313dfcf4432badddf61499638d66d931c47bd383469）及 XrayLiveAutoRules 3c8e3896d8d94d394be4ca7cdeae00ce287fbd94（SHA256 7c0e7a64ce4baf3cd48e90e71a210c00e966e3b2da13c974fa2a38fb7d9a562e）。新增独立 `tests/CleanModuleSmoke.java`（SHA256 32ae29ccaaac0aaa21f6af84be34e9481a6fcffd385130e274f4e0da39aac0b8），真实 javac --release 21 与 java -ea：Coordinator 24/24、直播规则 18/18，共 42/42。四个实际负对照分别拒绝隐藏 Home 开始恢复、重复完成缩短 delay、过期 generation 提交、默认土耳其语 locale 替代 Locale.ROOT；均编译成功并在预期断言失败。受控 Hooks，不是 Android/真机。原大型 RecoveryReentryHarness 本地传输副本 blob 不符，未执行原 153/18，不能冒充该结果。完整保留的四个回归待正常 runner 从 Git checkout 执行。
+
+### Xray 换核门
+
+不换现用整套 v26.7.28。新分支 pin store blob fb0eb72e84431e45097b07f0a79190a719020d9b，share security blob 2ee1c193c72c7f6cf7bc39150eb69dea9cd9bf32，与维护基线一致。默认校验不得转 insecure；明确不安全节点才进入证书探测/TOFU，首次 pin 仅在所属操作成功时持久化，已有 pin 必须精确比较，改变拒绝。两固定 Core verifyPeerCert/verifyChain 相同仅为既有静态证据，候选 CA 池路径差异须实际验收。受控真实 TLS/Hysteria2 握手、默认信任 CA/主机名及不受信任拒绝、已有 pin、首次信任成功/失败不写、证书更换拒绝、旧分享链及 API2/3 行为与同次双 ABI bindings/JNI 全部通过才允许替换。不关闭校验、不用 mock 握手作为通过。当前这些新稳定版运行项均 NOT_RUN。
