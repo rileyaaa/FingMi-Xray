@@ -749,7 +749,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     host_contract(src, work, root, aars, expected, env, deadline, media, producer)
     if full:
         script = src / 'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes()) == '4a26bab39452436c7eed6b038445f7eb6936df77',
+        require(producer['blob'](script.read_bytes()) == 'ffa88b00da22db43abf5dc472e9a1227e4995af8',
                 'full candidate script identity drift')
         full_build = runpy.run_path(str(script))
         full_build['continue_full'](src, work, root, aars, seen, expected, env, deadline,

@@ -6,11 +6,13 @@ closure. All candidate AARs are rebuilt from source in the owned project.
 The fixed historical GPL and Media3 Apache license texts remain available.
 """
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import re
 import runpy
+import struct
 import sys
 import traceback
 import urllib.request
@@ -32,7 +34,10 @@ ISO_TEST = 'androidx.media3.exoplayer.source.iso.IsoEditionUriTest'
 VIDEO_TEST = 'fingmi.audit.FixedHostVideoTest'
 VIDEO_TEST_JAR = 'fingmi-host-video-contract.jar'
 ISO_BEFORE = 'e126d2897a460eb5ad92bdd6696430993cddb8f9'
-ISO_AFTER = '9ef80ac7208d610910b4972bca10e191a8b61245'
+ISO_PREVIOUS_AFTER = '9ef80ac7208d610910b4972bca10e191a8b61245'
+ISO_AFTER = '668bcc477ef51a5a5cf746ff277f52b02c7a9446'
+ISO_CLASS = 'androidx/media3/exoplayer/source/iso/IsoMediaSource'
+ISO_NESTED = {ISO_CLASS + '$Factory.class', ISO_CLASS + '$ParseCallback.class'}
 ISO_URI_BLOB = '45c108dcbbe915e60af37d957532c3071216f56d'
 VIDEO = (
     # output name, historical name, old blob, old byte size, fixed port blob
@@ -125,24 +130,185 @@ def exact(s, old, new):
     require(s.count(old) == 1, 'ISO producer patch anchor drift')
     return s.replace(old, new, 1)
 
-def patch_iso(root, src):
+def iso_sources(root):
     old = fixed(root, ISO_SOURCE, ISO_BEFORE).decode('utf-8')
-    new = exact(old, 'import androidx.media3.datasource.DataSource;\n',
-                'import androidx.media3.datasource.DataSource;\nimport androidx.media3.datasource.IsoUri;\n')
-    new = exact(new, '  private static final String EDITION_FRAGMENT_PREFIX = "edition=";\n\n', '')
-    new = exact(new, """    String fragment = uri.getFragment();
+    body = """    String fragment = uri.getFragment();
     if (fragment != null && fragment.startsWith(EDITION_FRAGMENT_PREFIX)) {
       try {
         return Integer.parseInt(fragment.substring(EDITION_FRAGMENT_PREFIX.length()));
       } catch (NumberFormatException ignored) {
       }
     }
-    return C.INDEX_UNSET;""", '    return IsoUri.parseEditionIndex(uri);')
-    require(blob(new.encode()) == ISO_AFTER, 'reviewed ISO result blob drift')
+    return C.INDEX_UNSET;"""
+    previous = exact(old, 'import androidx.media3.datasource.DataSource;\n',
+                     'import androidx.media3.datasource.DataSource;\nimport androidx.media3.datasource.IsoUri;\n')
+    previous = exact(previous, '  private static final String EDITION_FRAGMENT_PREFIX = "edition=";\n\n', '')
+    previous = exact(previous, body, '    return IsoUri.parseEditionIndex(uri);')
+    require(blob(previous.encode()) == ISO_PREVIOUS_AFTER, 'previous ISO result blob drift')
+    stable = exact(old, '  private static final String EDITION_FRAGMENT_PREFIX = "edition=";',
+                   '  // Edition fragment grammar is owned by IsoUri.')
+    stable = exact(stable, body, '\n'.join((
+        '    // Keep subsequent source line positions stable for the unchanged nested classes.',
+        '    // The whole decoded-fragment grammar lives in the datasource producer.',
+        '    return androidx.media3.datasource.IsoUri.parseEditionIndex(uri);',
+        '', '', '', '', '')))
+    require(blob(stable.encode()) == ISO_AFTER, 'line-stable ISO result blob drift')
+    before_lines, old_lines, stable_lines = old.splitlines(), previous.splitlines(), stable.splitlines()
+    require(len(before_lines) == len(stable_lines) and len(before_lines) - len(old_lines) == 8 and
+            {i for i, (a,b) in enumerate(zip(before_lines, stable_lines), 1) if a != b} ==
+            {54, *range(90,98)} and before_lines[98:] == stable_lines[98:],
+            'line-stable ISO source edit boundary')
+    return old, previous, stable
+
+
+def install_iso(root, src, source, expected):
+    require(blob(source.encode()) == expected, 'unexpected ISO producer source')
     with (root / ISO_URI).open('xb') as f:
         f.write(fixed(src, PORT_DIR + 'IsoUri.java', ISO_URI_BLOB))
-    (root / ISO_SOURCE).write_bytes(new.encode())
-    print('ISO_EDITION_URI_SOURCE_REPLAY', ISO_BEFORE, ISO_AFTER, ISO_URI_BLOB, flush=True)
+    (root / ISO_SOURCE).write_bytes(source.encode())
+    print('ISO_EDITION_URI_SOURCE_REPLAY', ISO_BEFORE, expected, ISO_URI_BLOB, flush=True)
+
+
+def class_line_numbers(raw):
+    """Diagnostic only: mask line_number u2 values, preserving every other byte.
+
+    Do not use this normalization to accept the final AAR. The final strict
+    delta remains byte exact for every class other than the outer ISO class.
+    """
+    data = bytearray(raw)
+    pos = 0
+    utf8 = {}
+    lines = []
+
+    def take(size):
+        nonlocal pos
+        require(size >= 0 and pos + size <= len(data), 'truncated class file')
+        start = pos
+        pos += size
+        return start
+
+    def u1():
+        return data[take(1)]
+
+    def u2():
+        return struct.unpack_from('>H', data, take(2))[0]
+
+    def u4():
+        return struct.unpack_from('>I', data, take(4))[0]
+
+    require(u4() == 0xCAFEBABE, 'invalid class magic')
+    take(4)  # minor/major
+    count = u2()
+    index = 1
+    while index < count:
+        tag = u1()
+        if tag == 1:
+            size = u2()
+            start = take(size)
+            utf8[index] = bytes(data[start:start+size])
+        elif tag in (3,4,9,10,11,12,17,18):
+            take(4)
+        elif tag in (5,6):
+            take(8)
+            index += 1
+        elif tag in (7,8,16,19,20):
+            take(2)
+        elif tag == 15:
+            take(3)
+        else:
+            raise RuntimeError('unexpected class constant pool tag '+str(tag))
+        index += 1
+    require(index == count, 'class constant pool length')
+
+    def attributes(n, context):
+        nonlocal pos
+        for _ in range(n):
+            name = utf8.get(u2())
+            size = u4()
+            end = pos + size
+            require(name is not None and end <= len(data), 'invalid class attribute')
+            if context == 'method' and name == b'Code':
+                take(4)
+                take(u4())
+                take(u2()*8)
+                attributes(u2(), 'code')
+            elif context == 'code' and name == b'LineNumberTable':
+                for _ in range(u2()):
+                    pc = u2()
+                    offset = take(2)
+                    line = struct.unpack_from('>H', data, offset)[0]
+                    lines.append((offset, pc, line))
+                    data[offset:offset+2] = b'\0\0'
+            else:
+                take(size)
+            require(pos == end, 'class attribute size drift')
+
+    take(6)
+    take(u2()*2)
+    for kind in ('field','method'):
+        for _ in range(u2()):
+            take(6)
+            attributes(u2(), kind)
+    attributes(u2(), 'class')
+    require(pos == len(data), 'trailing class bytes')
+    return bytes(data), lines
+
+
+def report_class_delta(stage, name, before, after):
+    """Full class inventory hashed; every actual differing entry printed."""
+    old, new = before[1][0], after[1][0]
+    canonical = lambda rows: hashlib.sha256(
+        json.dumps(rows, sort_keys=True, separators=(',',':')).encode()).hexdigest()
+    added = set(new)-set(old)
+    removed = set(old)-set(new)
+    changed = {n for n in set(old)&set(new) if old[n]!=new[n]}
+    print('MEDIA_PORTS_CLASS_INVENTORY',stage,name,len(old),canonical(old),
+          len(new),canonical(new),len(added),len(removed),len(changed),flush=True)
+    for key in sorted(added|removed|changed):
+        print('MEDIA_PORTS_CLASS_DELTA',stage,name,key,old.get(key,'ABSENT'),
+              new.get(key,'ABSENT'),flush=True)
+    return added,removed,changed
+
+
+def diagnose_previous_iso(before, previous, delta):
+    added, removed, changed = report_class_delta('previous-layout','lib-exoplayer',before,previous)
+    require(not added and not removed and ISO_CLASS+'.class' in changed and
+            changed <= {ISO_CLASS+'.class'}|ISO_NESTED,
+            'previous layout changed classes outside the two fixed nested declarations')
+    # This is a rejected, scratch-only historical control. The nested classes
+    # may be diagnosed, never allowed into the final replacement whitelist.
+    with ZipFile(BytesIO(before[0])) as old, ZipFile(BytesIO(previous[0])) as new:
+        for name in sorted(changed-{ISO_CLASS+'.class'}):
+            a, al = class_line_numbers(old.read(name))
+            b, bl = class_line_numbers(new.read(name))
+            require(a==b and al and len(al)==len(bl) and all(
+                x[:2]==y[:2] and x[2]-y[2]==8 for x,y in zip(al,bl)),
+                'previous layout nested class has non-line-number byte changes: '+name)
+            print('PASS_PREVIOUS_ISO_NESTED_LINE_NUMBER_ONLY',name,len(al),
+                  'SHIFT_MINUS_8_OTHER_BYTES_EXACT',flush=True)
+    delta(before[1],previous[1],set(),changed)
+    if changed == {ISO_CLASS+'.class'}:
+        print('PREVIOUS_ISO_NESTED_DELTA_NOT_REPRODUCED_IN_CONTROL',flush=True)
+    else:
+        print('PASS_PREVIOUS_ISO_DELTA_ATTRIBUTED_TO_SOURCE_LINE_SHIFT',len(changed)-1,flush=True)
+
+
+def rebuild_control(root, work, aars, env, deadline, producer, label, modules):
+    # All these dependencies have already built in this same run. Use the
+    # original project, toolchain and cache offline; clean only exoplayer.
+    test_env=dict(env,FINGMI_GRADLE_OFFLINE='1')
+    require('lib-exoplayer' in modules, 'missing exoplayer control target')
+    producer['run_step'](label, command(test_env) + ['--no-build-cache', ':lib-exoplayer:clean',
+        *(':'+name+':assembleRelease' for name in modules)],
+        root,test_env,work/'logs',deadline,300)
+    log=(work/'logs'/(label+'.log')).read_text(encoding='utf-8').splitlines()
+    require(log.count('> Task :lib-exoplayer:compileReleaseJavaWithJavac')==1,
+            'control did not actually compile exoplayer: '+label)
+    for name in modules:
+        files=[p for p in (root/'libraries'/MODULES[name]).rglob(name+'-release.aar') if 'outputs' in p.parts]
+        require(files==[aars[name]], 'rebuilt AAR identity '+name)
+    print('PASS_ISO_REAL_CLEAN_JAVAC_CONTROL',label,flush=True)
+
 
 def historical(src, root, work, media):
     folder = work / 'video-effects-historical'
@@ -354,26 +520,90 @@ def reproduce_full(src, root, work, aars, seen, env, deadline, media, producer):
     archive, delta = archive_ops['archive'], archive_ops['delta']
     before = {name: archive(aars[name]) for name in MODULES}
     others = {name: digest(path) for name, path in aars.items() if name not in MODULES}
-    patch_iso(root, src)
-    history = historical(src, root, work, media)
-    producer['run_step']('media-ports-real-assemble',
-                         command(env) + [':' + name + ':assembleRelease' for name in MODULES],
-                         root, env, work / 'logs', deadline, 600)
-    for name, module in MODULES.items():
-        files = [p for p in (root / 'libraries' / module).rglob(name + '-release.aar') if 'outputs' in p.parts]
-        require(files == [aars[name]], 'rebuilt AAR identity ' + name)
-    after = {name: archive(aars[name]) for name in MODULES}
+    original, previous, stable = iso_sources(root)
+    # A/A': prove a real no-source-change clean rebuild against the same
+    # preceding PCM/full-source inputs, not a Gradle UP-TO-DATE observation.
+    untouched={name:digest(path) for name,path in aars.items() if name!='lib-exoplayer'}
+    rebuild_control(root,work,aars,env,deadline,producer,
+                    'media-ports-iso-unchanged-control',('lib-exoplayer',))
+    unchanged=archive(aars['lib-exoplayer'])
+    report_class_delta('unchanged-source','lib-exoplayer',before['lib-exoplayer'],unchanged)
+    delta(before['lib-exoplayer'][1],unchanged[1],set(),set())
+    require(all(digest(aars[name])==value for name,value in untouched.items()),
+            'unrelated AAR changed in unchanged-source control')
+    require(fixed(root,ISO_SOURCE,ISO_BEFORE)==original.encode(),'unchanged source drift')
+    print('PASS_ISO_UNCHANGED_SOURCE_REBUILD_ALL_CLASS_AND_PAYLOAD_BYTES',flush=True)
+    # B: replay the exact previous source projection with the same IsoUri
+    # and real SDR sources, to establish (or disprove) the historical cause.
+    install_iso(root,src,previous,ISO_PREVIOUS_AFTER)
+    historical(src,root,work,media)
+    rebuild_control(root,work,aars,env,deadline,producer,
+                    'media-ports-iso-previous-layout-control',tuple(MODULES))
+    previous_aar=archive(aars['lib-exoplayer'])
+    independent_failures=[]
+    # The previous-layout attribution is independently mandatory. Even if
+    # the hypothesis is disproven, still try the line-stable strict delta
+    # and other actual tests; do not treat an unexplained historical change
+    # as an accepted exception.
+    try:
+        diagnose_previous_iso(unchanged,previous_aar,delta)
+    except Exception:
+        traceback.print_exc()
+        independent_failures.append('PREVIOUS_LAYOUT_ATTRIBUTION')
+        print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED PREVIOUS_LAYOUT_ATTRIBUTION',flush=True)
+    # The datasource and effect AARs have no dependency on this exoplayer
+    # class delta. Validate them now rather than lose their real independent
+    # evidence if a subsequent exoplayer control fails.
     effect_dir = 'androidx/media3/effect/'
-    added_video = set(after['lib-effect'][1][0]) - set(before['lib-effect'][1][0])
+    added_video = set(archive(aars['lib-effect'])[1][0]) - set(before['lib-effect'][1][0])
     required_video = {effect_dir + n + '.class' for n, *_ in VIDEO} | {
         effect_dir + 'ColorToneAdjustEffect$Parameters.class', effect_dir + 'VideoAdjustment$Builder.class'}
     optional_video = {effect_dir + 'VideoAdjustment$1.class'}
-    require(required_video <= added_video <= required_video | optional_video, 'unexpected video class delta')
     added_iso = {'androidx/media3/datasource/IsoUri.class'}
-    replace_iso = {'androidx/media3/exoplayer/source/iso/IsoMediaSource.class'}
+    require(required_video <= added_video <= required_video | optional_video,
+            'unexpected video class delta')
+    for name, added in (('lib-datasource',added_iso),('lib-effect',added_video)):
+        current=archive(aars[name])
+        report_class_delta('independent-source',name,before[name],current)
+        delta(before[name][1],current[1],added,set())
+    independent_shas={name:digest(aars[name]) for name in ('lib-datasource','lib-effect','lib-common')}
+    for label, action in (
+        ('ACTUAL_ISO_FRAGMENT_JVM',lambda:verify_iso_fragment(src,work,aars,env,deadline,producer)),
+        ('ACTUAL_SDR_GLSL',lambda:producer['run_step']('media-ports-real-sdr-gl',
+            [sys.executable,str(src/PORT_DIR/'verify-video-shaders.py'),aars['lib-effect'],
+             work/'video-effects-historical'],work,env,work/'logs',deadline,120)),
+    ):
+        try:
+            action()
+        except Exception:
+            traceback.print_exc()
+            independent_failures.append(label)
+            print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED',label,flush=True)
+        else:
+            print('MEDIA_PORTS_INDEPENDENT_GATE_PASS',label,flush=True)
+    require(all(digest(aars[name])==value for name,value in independent_shas.items()),
+            'independent AAR changed during verification')
+    # C: only the ISO producer layout changes; datasource/effect inputs stay
+    # byte-identical to B. No normalization/expanded whitelist in final delta.
+    require(fixed(root,ISO_SOURCE,ISO_PREVIOUS_AFTER)==previous.encode(),'previous ISO source drift')
+    stable_inputs={name:digest(path) for name,path in aars.items() if name!='lib-exoplayer'}
+    (root/ISO_SOURCE).write_bytes(stable.encode())
+    require(fixed(root,ISO_SOURCE,ISO_AFTER)==stable.encode(),'stable ISO write drift')
+    rebuild_control(root,work,aars,env,deadline,producer,
+                    'media-ports-iso-line-stable-real-assemble',('lib-exoplayer',))
+    require(all(digest(aars[name])==value for name,value in stable_inputs.items()),
+            'non-exoplayer AAR changed during line-stable control')
+    after = {name: archive(aars[name]) for name in MODULES}
+    for name in MODULES:
+        report_class_delta('final-line-stable',name,before[name],after[name])
+    replace_iso = {ISO_CLASS + '.class'}
     delta(before['lib-effect'][1], after['lib-effect'][1], added_video, set())
     delta(before['lib-datasource'][1], after['lib-datasource'][1], added_iso, set())
     delta(before['lib-exoplayer'][1], after['lib-exoplayer'][1], set(), replace_iso)
+    require(all(after['lib-exoplayer'][1][0].get(name)==before['lib-exoplayer'][1][0].get(name)
+                and name in before['lib-exoplayer'][1][0] for name in ISO_NESTED),
+            'line-stable nested class bytes drift')
+    print('PASS_ISO_LINE_STABLE_NESTED_CLASS_BYTES_EXACT',len(ISO_NESTED),flush=True)
     added = added_video | added_iso
     require(seen.isdisjoint(added) and replace_iso <= seen
             and all(digest(aars[name]) == value for name, value in others.items()),
@@ -395,14 +625,14 @@ def reproduce_full(src, root, work, aars, seen, env, deadline, media, producer):
     seen.update(added)
     print('PASS_FULL_ISO_URI_SDR_AAR_REPRODUCTION_ONLY',len(added),len(replace_iso),
           'STRUCTURE_ONLY_ANDROID_JUNIT_STILL_REQUIRED',flush=True)
-    return {'shas':all_shas,'added':len(added),'replaced':len(replace_iso)}
+    return {'shas':all_shas,'added':len(added),'replaced':len(replace_iso),
+            'independent_failures':independent_failures}
 
 
 def verify_full(src, root, work, aars, env, deadline, producer, state):
     require(state and state['shas']=={name:digest(path) for name,path in aars.items()},
             'ISO/SDR reproduced AARs absent or changed before validation')
-    history=work/'video-effects-historical'
-    failures = []
+    failures = list(state['independent_failures'])
     host_ready = False
     try:
         compile_host_video(src, root, work, aars, env, deadline, producer)
@@ -411,20 +641,6 @@ def verify_full(src, root, work, aars, env, deadline, producer, state):
         traceback.print_exc()
         failures.append('TV_VIDEO_ACTUAL_COMPILE')
         print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED TV_VIDEO_ACTUAL_COMPILE', flush=True)
-    for label, action in (
-        ('ACTUAL_ISO_FRAGMENT_JVM', lambda: verify_iso_fragment(src, work, aars, env, deadline, producer)),
-        ('ACTUAL_SDR_GLSL', lambda: producer['run_step']('media-ports-real-sdr-gl',
-            [sys.executable, str(src / PORT_DIR / 'verify-video-shaders.py'), aars['lib-effect'], history],
-            work, env, work / 'logs', deadline, 120)),
-    ):
-        try:
-            action()
-        except Exception:
-            traceback.print_exc()
-            failures.append(label)
-            print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED', label, flush=True)
-        else:
-            print('MEDIA_PORTS_INDEPENDENT_GATE_PASS', label, flush=True)
     if not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'):
         failures.append('ISO_AND_HOST_VIDEO_JUNIT_NOT_RUN')
         print('MEDIA_PORTS_JUNIT_NOT_RUN_FIXED_ROBOLECTRIC_DEPENDENCIES_UNAVAILABLE',flush=True)

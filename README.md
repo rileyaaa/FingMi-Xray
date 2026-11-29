@@ -40,3 +40,5 @@
 #46251456142 真 full候选红：NanoHTTPD准备/离线/实际Node同摘要与双ABI、精确工具链通过；Robolectric detached runtimeWarm 无法选择Guava 33.4.8-jre 的JRE/Android runtime variant（无429），未跑native/PCM/ISO/SDR/完整宿主。新修复使用固定Media3 302源的实际AGP release单测compile/runtime配置，保持原生产依赖和JUnit/Robolectric版本，记录实际consumer/variant/缓存内容，online/offline与同跑次PCM图比较；不再手工构造Robolectric runtimeWarm。新修复尚未真跑。
 
 #46252255544 真full红：原Guava variant错误未复现，实际AGP前置在固定SDK28 instrumented JAR HTTP429停止，Node准备/离线/双ABI过；无新native/PCM/ISO/SDR/host结果。未找到可复用已核摘要SDK制品，本次full-sdk-cache-only仅核现有正常Gradle缓存及offline元数据，缺失保持必需JUnit门未验/失败，不在线重试大JAR；继续独立真实AAR、ISO fragment纯JVM、视频profile及真实GLSL验证，允许结构已核同跑次AAR实际host javac诊断但全部门未绿禁止host APK。新源码/接线未真跑。
+
+#46253321910 真full-sdk-cache-only红：两固定SDK无缓存、PCM JUnit未跑；真实原生/MPV双ABI验证模块/18 AAR、声道1118、PCM精确复现与固定配置过，显式import实测51→49→47。ISO/SDR真实assemble过、lib-exoplayer严格class delta失败，原log未列差异类。新同源ISO补丁保持原行布局（仅54/90..97），A/A'不变源、B原失败布局、C新布局同跑offline clean javac及差异摘要/行号归因，最终仍只允许外部IsoMediaSource.class替换，所有内类原字节不变；独立ISO fragment/实际GLSL前移，原强制Android测试不降。新修复未跑。
