@@ -1,4 +1,4 @@
-utc=2026-11-29T14:46:13Z
-target=2647116f3ef38208e92a3d2181cb4380392f0705
-purpose=full host compile with real libass playback ownership and generation gated selector controller
-scope=full-sdk-cache-only
+utc=2026-11-29T15:29:38Z
+target=621afc5e34bb9e815ca076a0b66b78769fe3a42d
+purpose=real font and danmaku UI AAR contracts then original pinned SDK dependency recovery
+scope=host-ui
