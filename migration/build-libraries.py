@@ -423,7 +423,7 @@ def validation_scope(src):
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
-                      'java-media-effects'), 'unknown validation scope')
+                      'java-media-effects', 'libass-font'), 'unknown validation scope')
     return scope
 
 
@@ -484,13 +484,28 @@ def main():
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
     scope = validation_scope(src)
     print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
+    if scope == 'libass-font':
+        if mode == 'node':
+            print('SCOPE_LIBASS_FONT_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
+            return
+        helper=src/'migration/adopt-libass-font.py'
+        require(helper.is_file() and not helper.is_symlink() and
+                git_blob(helper.read_bytes())=='41ec4afebc5945af39cfb09825a71ffcfefb0deb',
+                'scoped libass font helper identity drift')
+        result=independent_gate('SCOPED_LIBASS_FONT_CONFIG',lambda:subprocess.run(
+            [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
+        if result:
+            print('BUILD FAILED',flush=True)
+            raise SystemExit(result)
+        print('SCOPE_LIBASS_FONT_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
+        return
     if scope == 'java-media-effects':
         if mode == 'node':
             print('SCOPE_JAVA_MEDIA_EFFECTS_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='4b33fc31cac72b79257a36894b0322f7231e0938',
+                git_blob(helper.read_bytes())=='32de8e4e5db315a6ff107c472d8bdc1954f763e6',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

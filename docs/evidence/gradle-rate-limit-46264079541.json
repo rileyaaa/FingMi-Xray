@@ -1,0 +1,54 @@
+{
+  "run": 46264079541,
+  "candidate_job": 141350003163,
+  "receipt_job": 141351535448,
+  "trigger": "7960f456e4bfba6d5f231730d856099ae26a23de",
+  "receipt": "206a88afd94032a1775042893841dbeaa3ffeddd",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T12:51:07.5142377Z PASS_SCOPED_EXACT_46256540126_ISO_SDR_AAR_REPRODUCTION 10 1 NO_REPEAT_NATIVE_OR_LINE_LAYOUT_CONTROLS",
+    "2026-11-29T12:51:41.1184500Z PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE",
+    "2026-11-29T12:51:41.1216340Z SDR_ACTUAL_LOG_REPLAY PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE",
+    "2026-11-29T12:51:56.3471525Z PASS_EQUALIZER_REAL_AAR_STRICT_DELTA 1796163 8135ebb5ac7172dfd3956af0f597da485eb9720503a0e0fe6c181076ee5b8354 2 9 EXISTING_ISO_CLASSES_AND_PAYLOAD_EXACT",
+    "2026-11-29T12:51:57.1789927Z PASS_ACTUAL_EQUALIZER_BAND_CONTRACT 1023 REAL_AAR_NO_ANDROID_AUDIO_SESSION",
+    "2026-11-29T12:51:57.6802739Z PASS_FIXED_DEPENDENCY_SCOPED_CLOSURE_SELFTEST 16",
+    "2026-11-29T12:52:45.7062175Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T12:52:45.7063151Z Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.18/nativeruntime-dist-compat-1.0.18.jar'. Received status code 429 from server: Too Many Requests",
+    "2026-11-29T12:52:45.7093460Z DEPENDENCY_ATTEMPT_DETAIL          > Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.18/nativeruntime-dist-compat-1.0.18.jar'. Received status code 429 from server: Too Many Requests",
+    "2026-11-29T12:52:45.7099599Z FIXED_DEPENDENCY_RESULT robolectric-runtime-prepare 1 RATE_LIMIT",
+    "2026-11-29T12:52:45.7456762Z SCOPED_MANDATORY_PCM_ISO_VIDEO_ANDROID_JUNIT_NOT_RUN_FIXED_SDK_UNAVAILABLE",
+    "2026-11-29T12:53:01.7311801Z ISO_SUBTITLE_REAL_AAR lib-common 684846 ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953",
+    "2026-11-29T12:53:01.7425451Z ISO_SUBTITLE_REAL_AAR lib-datasource 185662 3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92",
+    "2026-11-29T12:53:02.3342134Z PASS_SUBTITLE_OFFSETS_ACTUAL_AAR_VALUE_CONTRACT 49",
+    "2026-11-29T12:53:02.3373756Z PASS_ISO_SUBTITLE_STRICT_AAR_DELTA_AND_VALUE_JVM 2 2 8 ANDROID_CACHE_AND_HOST_JUNIT_REQUIRED",
+    "2026-11-29T12:53:02.3374867Z SCOPED_MANDATORY_ISO_SUBTITLE_JUNIT_NOT_RUN_MISSING_PREREQUISITES"
+  ],
+  "previous_scoped_closure_selftest": "PASS_16_ACTUAL_PYTHON",
+  "fixed_gradle_closure": "NOT_RUN_AFTER_ONLINE_429",
+  "rate_limit": {
+    "coordinate": "org.robolectric:nativeruntime-dist-compat:1.0.18",
+    "official_url": "https://repo.maven.apache.org/maven2/org/robolectric/nativeruntime-dist-compat/1.0.18/nativeruntime-dist-compat-1.0.18.jar",
+    "independent_expected_sha256": "a6c34d92c990754e5aee076032a36f8e38fcacb5eb878ebe0a324509f3864eef",
+    "result": "HTTP_429_NO_RETRY"
+  },
+  "cache": "Both last runs have zero artifacts; frozen workflow has no persistent Gradle cache; previous runner-local cache not accessible. No seeding, mirror, or retry.",
+  "mandatory_android_junit": "NOT_RUN",
+  "font_port": {
+    "reference": {
+      "repo": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvAndroidFontConfig.java",
+      "blob": "2b2ab5e722bff6ce70915a9b948531538ada1dd8",
+      "bytes": 3087,
+      "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    },
+    "source": "migration/libass-font/LibassFontConfig.java",
+    "source_blob": "a845c8e88f5096360e3a231a79f422e2dadc50b3",
+    "test": "migration/libass-font/LibassFontConfigContract.java",
+    "test_blob": "bc9feabc4171116f185b46ec00bb024a499a3f1b",
+    "helper": "migration/adopt-libass-font.py",
+    "helper_blob": "41ec4afebc5945af39cfb09825a71ffcfefb0deb",
+    "scope": "New independent libass-font source JVM and actual host Fontconfig + real AGP AAR strict delta; no Android renderer, JNI, dual subtitles, or full host closure. Not executed yet."
+  }
+}
