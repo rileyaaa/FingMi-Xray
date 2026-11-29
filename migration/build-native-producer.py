@@ -676,6 +676,29 @@ def build_producer(src, work, plan, deadline):
     seed = work / 'seed'
     for folder in (logs, notices, seed / 'deps', seed / 'recipe', work / 'downloads', work / 'projection'):
         folder.mkdir(parents=True)
+    # Both real native producers passed on the preceding run. Reject an
+    # unqualified shared runtime before spending another full media build.
+    runtime = runpy.run_path(str(src / 'migration/prepare-cxx-runtime.py'))
+    runtime['selftest']()
+    node_sha = runpy.run_path(str(src / 'migration/build-libraries.py'))['NODE_SHA']
+    prepared_runtime = {}
+    early_failures = []
+    producer = globals()
+    for abi, _ in ABIS:
+        try:
+            prepared_runtime[abi] = runtime['prepare_runtime'](
+                ndk, abi, work, notices, env, producer, deadline, src, node_sha[abi])
+        except Exception as exc:
+            traceback.print_exc()
+            reason = ('PUBLIC_DYNAMIC_ABI_MISMATCH' if isinstance(exc, runtime['AbiMismatch'])
+                      else 'REFERENCE_OR_LINK_GATE_REJECTED')
+            early_failures.append((abi, reason))
+    if early_failures:
+        for abi, reason in early_failures:
+            print('CXX_RUNTIME_TERMINAL_DETAIL', abi, 'EARLY_RELINK', reason, flush=True)
+        raise RuntimeError('native C++ runtime early gate rejected; paired AAR prohibited: ' +
+                           ','.join(abi for abi, _ in early_failures))
+    print('PASS_DUAL_ABI_CXX_RUNTIME_EARLY_LINK_NO_MEDIA_NO_APK', flush=True)
     prepare = runpy.run_path(str(src / 'migration/prepare-ffmpeg-source.py'))
     projected = prepare['materialize'](src, work / 'projection')
     projected.rename(seed / 'deps/ffmpeg')
@@ -759,10 +782,7 @@ def build_producer(src, work, plan, deadline):
         raise RuntimeError('MPV dependency preflight rejected: ' + ','.join(failed))
     native_out = work / 'native'
     native_out.mkdir()
-    runtime = runpy.run_path(str(src / 'migration/prepare-cxx-runtime.py'))
-    runtime['selftest']()
     runtime_failures = []
-    producer = globals()
     for abi, (scripts, arch, prefix) in states.items():
         remaining_names = [n for n in plan['mpv_order'] if n not in renderer_names]
         for name in remaining_names:
@@ -804,9 +824,10 @@ def build_producer(src, work, plan, deadline):
         try:
             require(early_jni is not None, 'independent FFmpeg JNI missing for C++ ABI check')
             jni = early_jni / 'libraries/decoder_ffmpeg/src/main/jniLibs' / abi / 'libffmpegJNI.so'
-            chosen = runtime['select_runtime'](ndk, abi, out / abi / 'libc++_shared.so', work,
-                                               notices, [*sorted(dest.glob('*.so')), jni],
-                                               env, producer, deadline)
+            chosen = runtime['bind_runtime'](ndk, abi, out / abi / 'libc++_shared.so',
+                                             prepared_runtime[abi], work,
+                                             [*sorted(dest.glob('*.so')), jni],
+                                             env, producer, deadline)
             shutil.copyfile(chosen, dest / 'libc++_shared.so')
             require(digest(chosen) == digest(dest / 'libc++_shared.so'), 'runtime copy drift')
             verify_elf(dest / 'libc++_shared.so', abi, env, readelf)
@@ -814,7 +835,7 @@ def build_producer(src, work, plan, deadline):
             (dest / 'libc++_shared.so').unlink(missing_ok=True)
             runtime_failures.append(abi)
             traceback.print_exc()
-            print('CXX_RUNTIME_REJECTED', abi, flush=True)
+            print('CXX_RUNTIME_REJECTED', abi, 'ACTUAL_CONSUMER_OR_IDENTITY_GATE', flush=True)
         else:
             print('PASS_MPV_NATIVE_PLAYER_PAIR', abi, flush=True)
     # Use the actual upstream renderer export and its motion provenance checks.
@@ -835,6 +856,9 @@ def build_producer(src, work, plan, deadline):
     require((renderer / 'provenance.properties').is_file() and (renderer / 'files.sha256').is_file(),
             'renderer SDK export absent')
     print('PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER', digest(renderer / 'files.sha256'), flush=True)
+    for abi in runtime_failures:
+        print('CXX_RUNTIME_TERMINAL_DETAIL', abi, 'ACTUAL_CONSUMER_OR_IDENTITY_GATE',
+              'REJECTED', flush=True)
     require(not runtime_failures, 'native C++ runtime gate rejected; paired AAR prohibited: ' + ','.join(runtime_failures))
     require(early_jni is not None, 'independent FFmpeg JNI failed; no paired AAR allowed')
     return states, native_out, renderer, notices, readelf, env, early_jni

@@ -20,3 +20,5 @@
 #46230443551 实际通过25项 native preflight（含固定 libudfread）、两 ABI FFmpeg/JNI、ARM64 MPV/player pair；ARMv7 MPV ELF 过但预编 NDK libc++_shared.so 未过项目16KiB门。已准备固定同NDK archive relink 与原件/ABI/notice/真实 consumer 强校验，未实跑，失败不放行 AAR；无 APK、分发或真机验收。
 
 #46232262744 再次实编双 ABI FFmpeg/JNI 通过，MPV 被 libdvdread 官方分流 HTTP 重定向拒绝阻塞，ARMv7 runtime relink 未执行。已修订两个 VideoLAN 档案为同哈希官方 HTTPS 直连，增加精确大小及脱敏 source transport/终止诊断；本地10项合成自测通过，真实下载及后续 native/AAR 未验。
+
+#46233568703 真实官方25依赖、双 ABI FFmpeg/JNI/MPV/Player/完整 renderer 已过；ARMv7 原 runtime 4KiB、API24 archive relink 16KiB 且2338公开导出精确一致，但11个新增或签名不同的 imports 拒绝；无 paired AAR/APK。已准备同 NDK API21+GC、仅真实 LTO 证据允许的条件第二模式、早期 fail-closed 与实际四 consumer 后置守门；9项本地 ABI 合成测试过，真实新重链未验。Node scope 跳过；详细 receipt 仍受冻结 allowlist 限制。
