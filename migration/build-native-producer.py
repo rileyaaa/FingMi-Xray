@@ -19,7 +19,9 @@ import tempfile
 import time
 import traceback
 
-DEPENDENCIES_BLOB = '8bb0e50260fb2d8d5e39df4445d2c8b7e496d35d'
+DEPENDENCIES_BLOB = '785f1fd46ac29203dba8fea21c98cfa45d2ccc9d'
+SOURCE_TRANSPORT = runpy.run_path(str(Path(__file__).with_name('native-source-transport.py')))
+SourceCommandFailure = SOURCE_TRANSPORT['SourceCommandFailure']
 ABIS = (('arm64-v8a', 'arm64'), ('armeabi-v7a', 'armv7l'))
 SPLIT = {'lib' + x + '.so' for x in
          ('avcodec', 'avdevice', 'avfilter', 'avformat', 'avutil', 'swresample', 'swscale')}
@@ -92,10 +94,20 @@ def safe(path):
 
 
 def git(root, env, *args, timeout=180):
-    return output(['git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false',
-                   '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=never',
-                   '-c', 'core.autocrlf=false', '-c', 'fetch.recurseSubmodules=false',
-                   '-c', 'submodule.recurse=false', '-C', root, *args], root, env, timeout)
+    stage = {'init': 'GIT_INIT', 'remote': 'GIT_REMOTE',
+             'fetch': 'GIT_FETCH', 'rev-parse': 'GIT_IDENTITY',
+             'ls-tree': 'GIT_TREE', 'checkout': 'GIT_CHECKOUT'}[args[0]]
+    try:
+        return output(['git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false',
+                       '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=never',
+                       '-c', 'core.autocrlf=false', '-c', 'fetch.recurseSubmodules=false',
+                       '-c', 'submodule.recurse=false', '-C', root, *args], root, env, timeout)
+    except subprocess.CalledProcessError as exc:
+        raise SourceCommandFailure(stage, 'COMMAND_EXIT', exc.returncode) from None
+    except subprocess.TimeoutExpired:
+        raise SourceCommandFailure(stage, 'TIMEOUT') from None
+    except OSError:
+        raise SourceCommandFailure(stage, 'LAUNCH_FAILED') from None
 
 
 def copy_licenses(root, row, dest, label):
@@ -151,7 +163,12 @@ def clone_fixed(row, root, env, notices, label):
                     'omitted Git submodule unexpectedly populated')
             print('NATIVE_SOURCE_SUBMODULE_OMITTED', label, sub['path'], flush=True)
             continue
-        clone_fixed(sub, root / sub['path'], env, notices, label + '/' + sub['path'])
+        try:
+            clone_fixed(sub, root / sub['path'], env, notices, label + '/' + sub['path'])
+        except SourceCommandFailure as exc:
+            print('NATIVE_NESTED_SOURCE_COMMAND_FAILURE', label + '/' + sub['path'],
+                  exc.detail, flush=True)
+            raise
     print('PASS_NATIVE_GIT_SOURCE', label, row['commit'], row['tree'], flush=True)
 
 
@@ -218,15 +235,21 @@ def preflight_group(names, deps, seed, env, notices, downloads):
     # Collect independent source/notice failures for the entire known graph.
     # Each failed dependency remains rejected; later stages require the exact
     # successful subset and do not substitute source or binaries.
-    failed = []
+    failed = {}
     for name in names:
         try:
             acquire(deps[name], seed / name, env, notices, downloads)
         except Exception as exc:
-            if isinstance(exc, subprocess.CalledProcessError):
+            detail = '-'
+            if isinstance(exc, SourceCommandFailure):
+                reason = 'SOURCE_TIMEOUT' if exc.reason == 'TIMEOUT' else 'SOURCE_COMMAND_FAILED'
+                detail = exc.detail
+            elif isinstance(exc, subprocess.CalledProcessError):
                 reason = 'SOURCE_COMMAND_FAILED'
+                detail = 'stage=SOURCE_OTHER_COMMAND exit=' + str(exc.returncode)
             elif isinstance(exc, subprocess.TimeoutExpired):
                 reason = 'SOURCE_TIMEOUT'
+                detail = 'stage=SOURCE_OTHER_COMMAND reason=TIMEOUT'
             elif isinstance(exc, RuntimeError):
                 message = str(exc)
                 if message.startswith(('source license ', 'duplicate source license')):
@@ -235,20 +258,28 @@ def preflight_group(names, deps, seed, env, notices, downloads):
                     reason = 'NESTED_SOURCE_REJECTED'
                 else:
                     reason = 'SOURCE_IDENTITY_REJECTED'
-                # The producer generates these bounded RuntimeError messages
-                # from fixed manifest labels and paths, never arbitrary raw
-                # child-process output or environment values.
+                # Only the existing bounded, fixed-manifest validation details.
                 if len(message) <= 240 and re.fullmatch(r'[A-Za-z0-9 _./:+-]+', message):
-                    print('NATIVE_PREFLIGHT_DETAIL', name, message, flush=True)
+                    detail = message
             else:
                 reason = 'SOURCE_IO_OR_FORMAT_FAILED'
-            failed.append(name)
+            failed[name] = (reason, detail)
+            print('NATIVE_PREFLIGHT_DETAIL', name, reason, detail, flush=True)
             print('NATIVE_PREFLIGHT_EXIT', name, reason, 1, flush=True)
         else:
             print('NATIVE_PREFLIGHT_EXIT', name, 'PASS', 0, flush=True)
     print('NATIVE_PREFLIGHT_BATCH', len(names), len(failed),
           ','.join(failed) if failed else 'none', flush=True)
     return failed
+
+
+def report_preflight_failures(failed, selected):
+    # Repeat only redacted structured details at the real rejection boundary,
+    # even if the independent FFmpeg lane produced thousands of log lines.
+    for name in selected:
+        if name in failed:
+            reason, detail = failed[name]
+            print('NATIVE_PREFLIGHT_TERMINAL_DETAIL', name, reason, detail, flush=True)
 
 
 def archive_fixed(row, root, env, notices, downloads):
@@ -258,10 +289,8 @@ def archive_fixed(row, root, env, notices, downloads):
     archive = downloads / (row['name'] + '.tar')
     require(not archive.exists() and not root.exists(), 'archive destination already exists')
     limit = row.get('bytes', 128 * 1024 * 1024)
-    subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location',
-                    '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '20',
-                    '--max-time', '240', '--max-filesize', str(limit),
-                    '--output', str(archive), row['url']], env=env, check=True, timeout=250)
+    status, redirects = SOURCE_TRANSPORT['download_archive'](row['url'], archive, limit, env)
+    print('NATIVE_ARCHIVE_HTTP_RESULT', row['name'], status, redirects, flush=True)
     require(archive.stat().st_size <= limit and
             ('bytes' not in row or archive.stat().st_size == row['bytes']) and
             digest(archive, row['hash_algorithm']) == row['hash'],
@@ -686,7 +715,10 @@ def build_producer(src, work, plan, deadline):
     ordered = [*core, *(n for n in plan['mpv_order'] if n != 'shaderc')]
     require(len(ordered) == len(set(ordered)) == 25, 'native preflight scope drift')
     failed = preflight_group(ordered, deps, seed / 'deps', env, notices, work / 'downloads')
-    require(not set(core).intersection(failed), 'FFmpeg source preflight rejected')
+    core_failures = sorted(set(core).intersection(failed))
+    if core_failures:
+        report_preflight_failures(failed, core_failures)
+    require(not core_failures, 'FFmpeg source preflight rejected')
     # Preserve independent dual-ABI full FFmpeg results before the larger MPV graph.
     states = {}
     for abi, arch in ABIS:
@@ -701,6 +733,8 @@ def build_producer(src, work, plan, deadline):
     # Build the actual shared renderer inputs early; never describe this
     # subset as the complete MPV renderer export.
     renderer_names = ('shaderc', 'libplacebo')
+    if 'libplacebo' in failed:
+        report_preflight_failures(failed, ('libplacebo',))
     require('libplacebo' not in failed, 'renderer source preflight rejected')
     (seed / 'deps/shaderc').mkdir()
     renderer_failed = []
@@ -720,6 +754,7 @@ def build_producer(src, work, plan, deadline):
     consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
     early_jni = consumer['build_early_ffmpeg_jni'](src, work, states, notices, readelf, env, deadline)
     if failed:
+        report_preflight_failures(failed, failed)
         print('MPV_SOURCE_PREFLIGHT_REJECTED', ','.join(failed), flush=True)
         raise RuntimeError('MPV dependency preflight rejected: ' + ','.join(failed))
     native_out = work / 'native'
@@ -809,6 +844,7 @@ def main():
     require(len(sys.argv) == 3, 'usage: build-native-producer.py <candidate> <scratch-parent>')
     src, scratch = (Path(p).resolve() for p in sys.argv[1:])
     plan = read_plan(src)
+    SOURCE_TRANSPORT['selftest']()
     deadline = time.monotonic() + 2820
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
         work = Path(tmp)

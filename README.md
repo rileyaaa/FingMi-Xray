@@ -18,3 +18,5 @@
 #46229493538 实际通过固定 NDK shaderc NOTICE 与双 ABI 无 AV3A 统一 FFmpeg native producer（两 ABI 16KiB ELF 真 SO）；整体在 libbluray 内嵌 libudfread 错误许可路径处失败，未产 MPV/JNI/AAR/APK。已按固定 gitlink 与真实 contrib 路径补齐已知嵌套源/许可预检，提前独立真实 FFmpeg JNI lane，待真 runner。
 
 #46230443551 实际通过25项 native preflight（含固定 libudfread）、两 ABI FFmpeg/JNI、ARM64 MPV/player pair；ARMv7 MPV ELF 过但预编 NDK libc++_shared.so 未过项目16KiB门。已准备固定同NDK archive relink 与原件/ABI/notice/真实 consumer 强校验，未实跑，失败不放行 AAR；无 APK、分发或真机验收。
+
+#46232262744 再次实编双 ABI FFmpeg/JNI 通过，MPV 被 libdvdread 官方分流 HTTP 重定向拒绝阻塞，ARMv7 runtime relink 未执行。已修订两个 VideoLAN 档案为同哈希官方 HTTPS 直连，增加精确大小及脱敏 source transport/终止诊断；本地10项合成自测通过，真实下载及后续 native/AAR 未验。

@@ -411,8 +411,20 @@ def validation_scope(src):
 
 
 def native_media(src, dst, env):
-    subprocess.run([sys.executable, str(src / 'migration/build-native-producer.py'),
-                    str(src), str(dst.parent)], env=env, check=True, timeout=3000)
+    try:
+        subprocess.run([sys.executable, str(src / 'migration/build-native-producer.py'),
+                        str(src), str(dst.parent)], env=env, check=True, timeout=3000)
+    except subprocess.CalledProcessError as exc:
+        print('NATIVE_MEDIA_TERMINAL', 'COMMAND_EXIT', exc.returncode, flush=True)
+        # The frozen CI receipt accepts this generic, truthful build-failure
+        # label only. Detailed redacted native diagnostics remain in the job log.
+        print('BUILD FAILED', flush=True)
+        raise
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        print('NATIVE_MEDIA_TERMINAL',
+              'TIMEOUT' if isinstance(exc, subprocess.TimeoutExpired) else 'LAUNCH_FAILED', flush=True)
+        print('BUILD FAILED', flush=True)
+        raise
 
 
 def main():
