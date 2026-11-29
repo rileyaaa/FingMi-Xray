@@ -2,6 +2,11 @@ name: "01 | 5.9.0 candidate module build"
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - dev/fingmi-5.9-clean
+    paths:
+      - .ac-trigger
 
 permissions:
   contents: read
@@ -51,3 +56,133 @@ jobs:
         run: |
           set -euo pipefail
           python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/node-build" node
+
+  receipt:
+    needs: candidate
+    if: always() && github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/dev/fingmi-5.9-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Write verified bounded CI receipt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RESULT: ${{ needs.candidate.result }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime as dt
+          import json
+          import os
+          import re
+          import subprocess
+
+          repo = 'rileyaaa/FingMi-Xray'
+          branch = 'dev/fingmi-5.9-clean'
+          sha = os.environ['GITHUB_SHA']
+          rid = os.environ['GITHUB_RUN_ID']
+          attempt = os.environ['GITHUB_RUN_ATTEMPT']
+          event = os.environ['GITHUB_EVENT_NAME']
+          result = os.environ['CANDIDATE_RESULT']
+          prefix = f'repos/{repo}/'
+
+          def api(path, method='GET', body=None, raw=False):
+              args = ['gh', 'api', '--method', method, prefix + path]
+              if body is not None:
+                  args += ['--input', '-']
+              try:
+                  p = subprocess.run(args, input=None if body is None else
+                                     json.dumps(body).encode(), capture_output=True,
+                                     timeout=45)
+              except subprocess.TimeoutExpired:
+                  raise SystemExit('Receipt API timeout') from None
+              if p.returncode != 0:
+                  raise SystemExit('Receipt API request failed; raw response withheld')
+              return p.stdout if raw else json.loads(p.stdout)
+
+          if not (re.fullmatch(r'[0-9a-f]{40}', sha) and rid.isdecimal()
+                  and attempt.isdecimal() and event in ('push', 'workflow_dispatch')
+                  and result in ('success', 'failure', 'cancelled', 'skipped')):
+              raise SystemExit('Invalid receipt context')
+          run = api(f'actions/runs/{rid}/attempts/{attempt}')
+          if (str(run['id']), str(run['run_attempt']), run['head_branch'],
+              run['head_sha'], run['event']) != (rid, attempt, branch, sha, event):
+              raise SystemExit('Run identity mismatch')
+          jobs = api(f'actions/runs/{rid}/attempts/{attempt}/jobs?per_page=100')
+          candidates = [j for j in jobs['jobs'] if j['name'] == 'candidate']
+          if len(candidates) != 1:
+              raise SystemExit('Candidate job identity mismatch')
+          job = candidates[0]
+          if (job['status'], job['conclusion']) != ('completed', result):
+              raise SystemExit('Candidate conclusion mismatch')
+
+          # Never copy arbitrary job output, error details, commands, or paths.
+          # Match only actual timestamped lines and emit fixed public labels.
+          rules = [
+              (r'PASS_PRIOR_CANDIDATE_IDENTITY [0-9a-f]{40}', 'PASS_PRIOR_CANDIDATE_IDENTITY'),
+              (r'PASS_LOCAL_TV_PORTED_TREE \{.*\}', 'PASS_LOCAL_TV_PORTED_TREE'),
+              (r'LOCAL_PORTED_COMMIT [0-9a-f]{40} [0-9a-f]{40}', 'LOCAL_PORTED_COMMIT'),
+              (r'PASS_ANDROID_LIBRARY_JUNIT tv-recovery [0-9]+', 'PASS_ANDROID_LIBRARY_JUNIT tv-recovery'),
+              (r'PASS_ANDROID_LIBRARY_JUNIT catvod 16', 'PASS_ANDROID_LIBRARY_JUNIT catvod 16'),
+              (r'PASS_NODE_BRIDGE_AAR arm64-v8a [0-9]+ [0-9a-f]{64}', 'PASS_NODE_BRIDGE_AAR arm64-v8a'),
+              (r'PASS_NODE_BRIDGE_AAR armeabi-v7a [0-9]+ [0-9a-f]{64}', 'PASS_NODE_BRIDGE_AAR armeabi-v7a'),
+              (r'NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD', 'NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD'),
+              (r'BUILD SUCCESSFUL(?: in [0-9hms ]+)?', 'BUILD SUCCESSFUL'),
+              (r'BUILD FAILED(?: in [0-9hms ]+)?', 'BUILD FAILED'),
+              (r'RuntimeError: fixed SDK37 jar absent/drift', 'fixed SDK37 jar absent/drift'),
+              (r'RuntimeError: preinstalled AGP default NDK/CMake missing', 'preinstalled AGP default NDK/CMake missing'),
+              (r'##\[error\]Process completed with exit code [0-9]+\.', 'Process completed with nonzero exit code'),
+          ]
+          tail = []
+          try:
+              logs = api(f'actions/jobs/{job["id"]}/logs', raw=True)
+              if len(logs) <= 16 * 1024 * 1024:
+                  for line in logs.decode('utf-8', errors='replace').splitlines()[-250:]:
+                      m = re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z (.*)', line)
+                      if m:
+                          for pattern, label in rules:
+                              if re.fullmatch(pattern, m[1]):
+                                  tail.append(label)
+                                  break
+              else:
+                  tail = ['[log exceeds inspection limit; omitted]']
+          except SystemExit:
+              tail = ['[job log unavailable; omitted]']
+          tail = tail[-12:] or ['[no allowlisted lines in final 250 log lines]']
+          utc = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+          summary = '\n'.join([
+              '# Latest CI receipt', '',
+              f'- Run URL: https://github.com/{repo}/actions/runs/{rid}/attempts/{attempt}',
+              f'- Branch: {branch}',
+              f'- Trigger SHA: {sha}',
+              f'- Event: {event}',
+              f'- Job Status: candidate = {result}',
+              f'- Job ID: {job["id"]}',
+              f'- UTC: {utc}', '',
+              '## Redacted candidate log tail (allowlisted labels only)', '',
+              *['- ' + line for line in tail], '',
+              'Scope: candidate library build only; no APK, signing, release or distribution approval.', '',
+          ])
+
+          # Do not run repository code or checkout any branch with write access.
+          # A moved tip is intentionally not overwritten, including newer receipts.
+          ref = 'heads/' + branch
+          tip = api('git/ref/' + ref)['object']['sha']
+          if tip != sha:
+              raise SystemExit('Branch advanced; receipt not written')
+          parent = api('git/commits/' + tip)
+          tree = api('git/trees', 'POST', {
+              'base_tree': parent['tree']['sha'],
+              'tree': [{'path': 'ci/last-run-summary.md', 'mode': '100644',
+                        'type': 'blob', 'content': summary}],
+          })['sha']
+          commit = api('git/commits', 'POST', {
+              'message': f'ci: receipt for run {rid} attempt {attempt} [skip ci]',
+              'tree': tree, 'parents': [tip],
+          })['sha']
+          api('git/refs/' + ref, 'PATCH', {'sha': commit, 'force': False})
+          print('CI_RECEIPT_WRITTEN', commit)
+          PY
