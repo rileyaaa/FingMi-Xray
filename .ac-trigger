@@ -1,4 +1,4 @@
-utc=2026-11-29T09:42:44Z
-target=e72c8517199aefd36bfcfe03ff206ded8295cc1c
-purpose=full same-run proven PCM AAR adoption plus actual ISO edition URI and SDR source ports, real AAR and JUnit and GLES pixel gates, then complete host compile
+utc=2026-11-29T10:15:27Z
+target=fb09902cf234aaae7fe5d0dfc949697e3f6d1b51
+purpose=validate fixed early Gradle cache preparation and bounded retry, actual offline Node and Robolectric gates, independent ISO and SDR source adoption, full host candidate
 scope=full
