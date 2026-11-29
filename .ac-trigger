@@ -1,4 +1,4 @@
-utc=2026-11-29T14:31:55Z
-target=6765aab77595774934f9b90a54a9099216246ff5
-purpose=verify actual TV secondary text selector and output AAR plus real policy contract
-scope=libass-position
+utc=2026-11-29T14:46:13Z
+target=2647116f3ef38208e92a3d2181cb4380392f0705
+purpose=full host compile with real libass playback ownership and generation gated selector controller
+scope=full-sdk-cache-only
