@@ -1,4 +1,4 @@
-utc=2026-11-29T13:54:35Z
-target=8d7f8043571c5352ad058e992a0d5b9e2197a36b
-purpose=verify exact JNI load and selection evidence plus Matroska ASS producer and real per-media track state
+utc=2026-11-29T14:08:07Z
+target=8ffb10abd158a6fcb3f26ba2f88bfea0e5987158
+purpose=verify exact libass state class inventory independent Javac provenance and callback ownership
 scope=libass-position
