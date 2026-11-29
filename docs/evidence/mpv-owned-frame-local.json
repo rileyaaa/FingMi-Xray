@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "base": "fd26cce9139e2a1f00cfb03f1a49e7ac46173d6a",
+  "scope": "owned frame submission; not geometry delegation, not compositor presentation",
+  "fixed_sources": {
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "mpv_android": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d"
+  },
+  "plans": {
+    "core-port.json": "ee57f00d0d579b0b54942cb0741062fc594202b8",
+    "local-rows.json": "e28ef163f913452ee6b8dfb3b95ae520904628e9",
+    "java-extra-rows.json": "34186f723eea6d3715cd743ec6be158e5d4a7d59"
+  },
+  "local": {
+    "compiler": {
+      "c": "GCC 14.2.0 C11",
+      "cpp": "GCC 14.2.0 C++11 JDK JNI headers",
+      "java": "javac 21.0.12.1 --release 8"
+    },
+    "core": {
+      "checks": 42,
+      "negative_controls": [
+        "wrong-entry",
+        "retained-direct",
+        "stale-draw"
+      ],
+      "core_slice": "79caefc15fba8c80f949c28e908071bc0f3f7631",
+      "vo_slice": "0519d47266f00c7ca8674030484289dc16a5ab43",
+      "boundary": "actual extracted production functions, isolated core/VO configuration, locks and callbacks; whole core not compiled"
+    },
+    "native": {
+      "checks": 28,
+      "negative_controls": [
+        "attachment-id",
+        "same-wid-aba"
+      ],
+      "boundary": "full projected request.cpp/request.h/render.cpp, isolated libmpv/JNI replies"
+    },
+    "java": {
+      "client_checks": 43,
+      "native_surface_checks": 7,
+      "negative_controls": [
+        "optimistic",
+        "no-ack",
+        "no-retire"
+      ],
+      "boundary": "full actual projected MpvClient and MpvNativeSurface plus existing MpvFileEventOwner; Android, MPVLib, Guava and controller host fixtures"
+    },
+    "log": {
+      "path": "migration/mpv-owned-frame/local-contract.txt",
+      "blob": "116bfa6a17d167a0a24a3030bdc0397636bf361b"
+    },
+    "runner_blob": "6ac97312aed410a96b1094949e8eafa974eff62b"
+  },
+  "static_only": [
+    "MpvEventAdapter",
+    "MpvSurfaceController",
+    "MPVLib",
+    "full mpv core and native option/event hook integration"
+  ],
+  "gate": {
+    "helper": "359797ad39f423d6d2cc2869a87aaa9c849c6c4c",
+    "native_producer": "c91253cbed07ea4db821829971a3b29a1c591003",
+    "full_candidate": "b4cdf4e3eb8c510fdd2aa526af480bfbaa65088c",
+    "required": "HOST_MPV_OWNED_FRAME_ADOPTION",
+    "status": "NOT_RUN"
+  },
+  "pending": {
+    "actual_core_and_JNI_arm64": "NOT_RUN",
+    "actual_core_and_JNI_armv7": "NOT_RUN",
+    "android_aar": "NOT_RUN",
+    "host_javac": "NOT_RUN",
+    "device_gpu_direct_submission": "NOT_RUN",
+    "compositor_present": "NOT_RUN",
+    "geometry_osd": "NOT_IMPLEMENTED",
+    "historical_javac_130": "UNCHANGED"
+  },
+  "decisions": [
+    "ordinary android-surface-size remains authoritative; legacy token command retains existing behavior",
+    "same JNI handle for a new attachment is insufficient evidence; owned receipt fail closed",
+    "managed direct receipt requires a new successful codec release, may stay pending when paused",
+    "controller getter does not change existing renderedFirstFrame or enable geometry/OSD delegation"
+  ],
+  "actions": "NOT_TRIGGERED_NO_VERIFIED_DEPENDENCY_RECOVERY"
+}

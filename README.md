@@ -171,3 +171,7 @@
 ### MPV video Surface 原生附着确认（88c063da 后）
 
 固定 JNI 原串行队列为 video attach/replace 增加独立 request ID，匹配的 SET_PROPERTY_REPLY 成功才回传该请求真实 wid；初次 attach 仍非阻塞，replace/detach 保持原同步边界，普通命令和 OSD 不变。MpvClient 拒绝旧/失败回执，MpvNativeSurface 在实际附着失败后的下一次同对象回调可以重试。本地完整 C++ 源7组+2负控、完整 Java 两消费者34项+3负控；MPVLib 仅精确源投影。新增 HOST_MPV_SURFACE_ATTACHMENT_ADOPTION 与两ABI JNI symbol 强制检查，未真跑。确认仅为 core wid 设置成功与 JNI 引用边界，不是 VO/ANativeWindow、媒体帧或屏幕呈现证明；frame token、native geometry 与满视口 OSD 仍未接。两ABI设备矩阵补录 GPU 旧回执丢弃后 redirect/app-owned load 实际输出分岔。详见 [证据](docs/evidence/mpv-surface-attachment-local.json) 与 [验收矩阵](docs/VALIDATION_5_9.md)。无依赖恢复，不发 AC，历史130不减，Motion/Xray不动。
+
+### MPV attached wid 到 owned frame 提交回执（fd26cce9 后）
+
+在既有 Surface attachment 与 file owner 后接真实串行 JNI 请求派发、core 执行点 playlist entry/wid/尺寸核验、实际 VO draw/submit 发布及 Java fresh property read；command ACK 只表示请求装入，不能当成已渲染。新 token 只观察普通 Surface size，不覆盖 resize；取消/seek/切源/重绑/尺寸变更撤销旧 owner，同一 JNI handle 无法证明新附着时拒绝受管回执。原 legacy frame 命令、普通渲染、OSD 和 first-frame 路径保留。完整实际 JNI 源本地 28/2、实际 core/VO 函数 42/3、完整 Java Client/NativeSurface/FileOwner 43+7/3；其余三个 Java 类及完整 core 为固定源精确投影，不是 Android 编译。新强制 HOST_MPV_OWNED_FRAME_ADOPTION 和双 ABI core/JNI 构建门待执行。详见 [证据](docs/evidence/mpv-owned-frame-local.json)。不启用 native geometry/满 viewport OSD；真设备 GPU/直通/生命周期与屏幕呈现仍未验，无新 AC，不扣历史130。

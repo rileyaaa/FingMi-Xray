@@ -1,0 +1,58 @@
+[
+  {
+    "root": "java",
+    "path": "androidx/media3/mpvplayer/nativebridge/MpvEventAdapter.java",
+    "base": "ef1cb28fd4ad9ba9762e8c125fab9fe79cb6d2ae",
+    "result": "c5224f3da08c46fa67a53d7f358f272b9db67d7e",
+    "edits": [
+      [
+        "    return true;\n  }\n\n  @Override\n  public void eventProperty(String propertyName) {",
+        "    // This receipt is optional. The normal renderer and first-frame events\n    // must remain usable with no owned-frame property support.\n    this.client.setVideoFrameTracking(\n        client.observeProperty(MpvClient.VIDEO_FRAME_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_STRING));\n    return true;\n  }\n\n  @Override\n  public void eventProperty(String propertyName) {\n    if (MpvClient.VIDEO_FRAME_PROPERTY.equals(propertyName)) {\n      playerEventHost.runOnPlayerLooper(client::onVideoFramePropertyChanged);\n      return;\n    }"
+      ],
+      [
+        "  public void eventProperty(String propertyName, String value) {}",
+        "  public void eventProperty(String propertyName, String value) {\n    if (MpvClient.VIDEO_FRAME_PROPERTY.equals(propertyName)) {\n      playerEventHost.runOnPlayerLooper(client::onVideoFramePropertyChanged);\n    }\n  }"
+      ]
+    ]
+  },
+  {
+    "root": "java",
+    "path": "androidx/media3/mpvplayer/video/MpvSurfaceController.java",
+    "base": "48e3f19910970601e5eaec9c80205798dee12335",
+    "result": "ab048cc8c0c8752cbd0238336972f63f3865c627",
+    "edits": [
+      [
+        "  public void setVideoOutput(Object videoOutput) {\n    this.videoOutput = videoOutput;",
+        "  /** Player-looper-only, zero until the exact current native submission. */\n  public long getSubmittedVideoFrameToken() {\n    return nativeSurface.getSubmittedFrameToken();\n  }\n\n  public void setVideoOutput(Object videoOutput) {\n    nativeSurface.beginRegistrationChange();\n    this.videoOutput = videoOutput;"
+      ],
+      [
+        "      applyVideoOutput(videoOutput);\n    }\n  }",
+        "      applyVideoOutput(videoOutput);\n    }\n    nativeSurface.endRegistrationChange();\n  }"
+      ],
+      [
+        "    host.setDirectVideoOutputConfigured(false);\n    surfaceTarget.clear();",
+        "    nativeSurface.beginRegistrationChange();\n    host.setDirectVideoOutputConfigured(false);\n    surfaceTarget.clear();"
+      ],
+      [
+        "  public void release() {\n    if (!host.isInitialized()) {",
+        "  public void release() {\n    nativeSurface.beginRegistrationChange();\n    if (!host.isInitialized()) {"
+      ]
+    ]
+  },
+  {
+    "root": "java",
+    "path": "is/xyz/mpv/MPVLib.java",
+    "base": "13eb61d3d3a27fc7807bc019f8c222a7873c8c6c",
+    "result": "99fb660c38b64c1c66407ac5874f99e70a711de8",
+    "edits": [
+      [
+        "  public static native int enqueueVideoSurface(long requestId, Surface surface, boolean waitForCompletion);",
+        "  public static native int enqueueVideoSurface(long requestId, Surface surface, boolean waitForCompletion);\n\n  public static native int enqueueVideoFrame(long requestId, long attachmentId, long wid,\n      long entryId, long token, int width, int height);"
+      ],
+      [
+        "  public static final class MpvFormat {",
+        "  public static final class MpvFormat {\n    public static final int MPV_FORMAT_STRING = 1;"
+      ]
+    ]
+  }
+]

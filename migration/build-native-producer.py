@@ -823,14 +823,36 @@ def build_producer(src, work, plan, deadline):
         require(gpu_log.splitlines().count('PASS_GPU_NATIVE_SOURCE_CONTRACT checks=26') == 1
                 and sum(line.startswith('PASS_GPU_NATIVE_NEGATIVE ') for line in gpu_log.splitlines()) == 2,
                 'MPV GPU output source contract markers')
+        require(blob(gpu_command.read_bytes()) == '7574bb1d3ab846940caee80f768d47027299ca84',
+                'MPV entry-bound GPU command input drift before owned frame adoption')
+        frame_helper = src / 'migration/adopt-mpv-owned-frame.py'
+        require(frame_helper.is_file() and frame_helper.resolve() == frame_helper
+                and blob(frame_helper.read_bytes()) == '359797ad39f423d6d2cc2869a87aaa9c849c6c4c',
+                'fixed MPV owned frame projection helper drift')
+        owned_frame = runpy.run_path(str(frame_helper))
+        frame_core_root = scripts / 'deps/mpv'
+        frame_core_sources = owned_frame['apply'](src, frame_core_root, 'core')
+        if abi == 'arm64-v8a':
+            run_step('mpv-owned-frame-core-contract',
+                     [sys.executable, src / 'migration/mpv-owned-frame/local-contract.py', 'core', frame_core_root],
+                     scripts, env, logs, deadline, 180)
+            owned_frame['verify_markers']((logs / 'mpv-owned-frame-core-contract.log').read_text(encoding='utf-8'), 'core')
         for name in remaining_names:
             run_step(arch + '-' + name, ['bash', scripts / 'buildall.sh', '--arch', arch, '-n', name],
                      scripts, env, logs, deadline, 800)
         library = prefix / 'lib/libmpv.so'
         verify_elf(library, abi, env, readelf, True)
-        require(blob(gpu_command.read_bytes()) == '7574bb1d3ab846940caee80f768d47027299ca84'
-                and b'android-set-gpu-output-for-entry\0' in library.read_bytes(),
+        require(all(p.read_bytes() == data for p, data in frame_core_sources.items()),
+                'MPV owned frame core input drift')
+        core_binary = library.read_bytes()
+        require(b'android-set-gpu-output-for-entry\0' in core_binary,
                 'MPV entry-bound GPU command missing from actual built core')
+        require(all(name + b'\0' in core_binary for name in
+                    (b'android-surface-frame-for-owner', b'android-surface-frame-cancel-owned',
+                     b'android-video-surface-frame-owned')),
+                'MPV owned frame registrations missing from actual built core')
+        print('PASS_MPV_OWNED_FRAME_NATIVE_BUILT_CORE', abi, digest(library),
+              'NOT_DEVICE_SUBMISSION', flush=True)
         print('PASS_MPV_GPU_OUTPUT_NATIVE_BUILT_COMMAND', abi, digest(library),
               'NOT_DEVICE_COMMAND_EXECUTION', flush=True)
         # Actual author JNI sources, no mpv-android Gradle/signing branch.
@@ -851,6 +873,14 @@ def build_producer(src, work, plan, deadline):
                      [sys.executable, src / 'migration/mpv-surface-attachment/local-contract.py', 'native', root],
                      root, clean, logs, deadline, 180)
             attachment['verify_markers']((logs / 'mpv-surface-attachment-native-contract.log').read_text(encoding='utf-8'), 'native')
+        require(all(p.read_bytes() == data for p, data in attachment_sources.items()),
+                'MPV Surface attachment native input drift before owned frame adoption')
+        frame_native_sources = owned_frame['apply'](src, root, 'native')
+        if abi == 'arm64-v8a':
+            run_step('mpv-owned-frame-native-contract',
+                     [sys.executable, src / 'migration/mpv-owned-frame/local-contract.py', 'native', root],
+                     root, clean, logs, deadline, 180)
+            owned_frame['verify_markers']((logs / 'mpv-owned-frame-native-contract.log').read_text(encoding='utf-8'), 'native')
         native_env = dict(env, ANDROID_NDK_ROOT=str(ndk),
                           PREFIX32=str(prefix) if arch == 'armv7l' else '',
                           PREFIX64=str(prefix) if arch == 'arm64' else '', PREFIX_X86='', PREFIX_X64='')
@@ -863,11 +893,15 @@ def build_producer(src, work, plan, deadline):
         require({p.name for p in (out / abi).glob('*.so')} ==
                 {'libffmpeg.so', 'libmpv.so', 'libplayer.so', 'libc++_shared.so'},
                 'author native player package shape drift')
-        require(all(p.read_bytes() == data for p, data in attachment_sources.items()),
-                'MPV Surface attachment native input drift')
+        require(all(p.read_bytes() == data for p, data in frame_native_sources.items()),
+                'MPV owned frame native input drift')
         attachment_symbols = output([readelf, '--dyn-syms', '--wide', out / abi / 'libplayer.so'], root, env)
         require(re.search(r'\bJava_is_xyz_mpv_MPVLib_enqueueVideoSurface\b', attachment_symbols),
                 'actual MPV attachment JNI symbol absent: ' + abi)
+        require(re.search(r'\bJava_is_xyz_mpv_MPVLib_enqueueVideoFrame\b', attachment_symbols),
+                'actual MPV owned frame JNI symbol absent: ' + abi)
+        print('PASS_MPV_OWNED_FRAME_NATIVE_BUILT_SYMBOL', abi,
+              digest(out / abi / 'libplayer.so'), 'NOT_DEVICE_EXECUTION', flush=True)
         print('PASS_MPV_SURFACE_ATTACHMENT_NATIVE_BUILT_SYMBOL', abi,
               digest(out / abi / 'libplayer.so'), 'NOT_DEVICE_EXECUTION', flush=True)
         actual = output([sys.executable, scripts / 'include/ffmpeg-shared.py', 'verify-package',

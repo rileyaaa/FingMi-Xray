@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "repository": "FongMi/mpv",
+  "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+  "rows": [
+    {
+      "path": "player/command.c",
+      "base": "7574bb1d3ab846940caee80f768d47027299ca84",
+      "result": "14d2391efd0036c435d29f66080b40acf0ad2b9b",
+      "edits": [
+        [
+          "    double cached_window_scale;\n};",
+          "    double cached_window_scale;\n#if HAVE_ANDROID\n    int64_t owned_surface_frame_token;\n    int64_t last_owned_surface_frame_token;\n#endif\n};"
+        ],
+        [
+          "    return M_PROPERTY_OK;\n}\n#endif\n\nstatic void get_frame_perf",
+          "    return M_PROPERTY_OK;\n}\n\n// A separate owned view of the SAME renderer publication. The legacy\n// three-argument command/property is not a Java ownership acknowledgement.\nstatic bool android_surface_frame_owner_matches(MPContext *mpctx, int64_t entry)\n{\n    return entry > 0 && mpctx->playing && mpctx->playing->id == entry &&\n        mpctx->playback_initialized && !mpctx->stop_play &&\n        mpctx->restart_complete && mpctx->vo_chain;\n}\n\nstatic bool owns_android_surface_frame(MPContext *mpctx)\n{\n    const struct mpv_node *node = &mpctx->opts->vo->android_surface_frame;\n    if (!mpctx->command_ctx->owned_surface_frame_token ||\n        node->format != MPV_FORMAT_NODE_ARRAY || !node->u.list ||\n        node->u.list->num != 5 || !node->u.list->values)\n        return false;\n    const struct mpv_node *v = node->u.list->values;\n    return v[0].format == MPV_FORMAT_INT64 &&\n        v[0].u.int64 == mpctx->command_ctx->owned_surface_frame_token &&\n        v[4].format == MPV_FORMAT_INT64 &&\n        android_surface_frame_owner_matches(mpctx, v[4].u.int64);\n}\n\nstatic int mp_property_owned_android_surface_frame(void *ctx, struct m_property *prop,\n                                                  int action, void *arg)\n{\n    MPContext *mpctx = ctx;\n    if (action == M_PROPERTY_GET &&\n        (!owns_android_surface_frame(mpctx) || !mpctx->video_out ||\n         !vo_has_rendered_frame(mpctx->video_out))) {\n        *(char **)arg = talloc_asprintf(NULL, \"0:0:0\");\n        return M_PROPERTY_OK;\n    }\n    return mp_property_android_surface_frame(ctx, prop, action, arg);\n}\n\nstatic void invalidate_owned_android_surface_frame(MPContext *mpctx)\n{\n    if (!mpctx->command_ctx || !mpctx->command_ctx->owned_surface_frame_token)\n        return;\n    mpctx->command_ctx->owned_surface_frame_token = 0;\n    // The managed request never owns the ordinary resize. Leave its inert\n    // cache value alone; a canceled token cannot acknowledge a later owner.\n    mp_notify_property(mpctx, \"android-video-surface-frame-owned\");\n}\n#endif\n\nstatic void get_frame_perf"
+        ],
+        [
+          "    {\"android-video-surface-frame\", mp_property_android_surface_frame},",
+          "    {\"android-video-surface-frame\", mp_property_android_surface_frame},\n    {\"android-video-surface-frame-owned\", mp_property_owned_android_surface_frame},"
+        ],
+        [
+          "      \"android-video-surface-transform-active\", \"android-video-surface-frame\",\n      \"motion-interpolation-info\"),",
+          "      \"android-video-surface-transform-active\", \"android-video-surface-frame\",\n      \"android-video-surface-frame-owned\", \"motion-interpolation-info\"),"
+        ],
+        [
+          "      \"android-video-surface-frame\"),",
+          "      \"android-video-surface-frame\", \"android-video-surface-frame-owned\"),"
+        ],
+        [
+          "}\n#endif\n\nstatic void cmd_begin_vo_dragging",
+          "}\n\nstatic void cmd_android_surface_frame_for_owner(void *p)\n{\n    struct mp_cmd_ctx *cmd = p;\n    MPContext *mpctx = cmd->mpctx;\n    int64_t token = cmd->args[0].v.i64;\n    int w = cmd->args[1].v.i;\n    int h = cmd->args[2].v.i;\n    int64_t wid = cmd->args[3].v.i64;\n    int64_t entry = cmd->args[4].v.i64;\n    cmd->success = false;\n    handle_option_callbacks(mpctx);\n    if (!android_surface_frame_owner_matches(mpctx, entry) ||\n        token <= 0 || token <= mpctx->command_ctx->last_owned_surface_frame_token ||\n        wid == 0 || wid == -1 || wid != mpctx->opts->vo->WinID ||\n        w <= 0 || h <= 0 || w != mpctx->opts->vo->android_surface_size.w ||\n        h != mpctx->opts->vo->android_surface_size.h)\n        return;\n\n    // The fifth element marks a receipt-only request for the current entry.\n    // The normal Surface-size option remains the sole size authority.\n    struct mpv_node values[] = {\n        {.format = MPV_FORMAT_INT64, .u.int64 = token},\n        {.format = MPV_FORMAT_INT64, .u.int64 = wid},\n        {.format = MPV_FORMAT_INT64, .u.int64 = w},\n        {.format = MPV_FORMAT_INT64, .u.int64 = h},\n        {.format = MPV_FORMAT_INT64, .u.int64 = entry},\n    };\n    struct mpv_node_list list = {.num = 5, .values = values};\n    struct mpv_node request = {.format = MPV_FORMAT_NODE_ARRAY, .u.list = &list};\n    if (m_config_set_option_node(mpctx->mconfig,\n        bstr0(\"android-surface-frame\"), &request, 0) < 0)\n        return;\n    mpctx->command_ctx->last_owned_surface_frame_token = token;\n    mpctx->command_ctx->owned_surface_frame_token = token;\n    cmd->success = true; // A request was installed, NOT a frame submitted.\n    mp_notify_property(mpctx, \"android-video-surface-frame-owned\");\n}\n\nstatic void cmd_android_surface_frame_cancel_owned(void *p)\n{\n    struct mp_cmd_ctx *cmd = p;\n    MPContext *mpctx = cmd->mpctx;\n    int64_t token = cmd->args[0].v.i64;\n    cmd->success = token > 0;\n    if (token > 0 && token == mpctx->command_ctx->owned_surface_frame_token)\n        invalidate_owned_android_surface_frame(mpctx);\n}\n#endif\n\nstatic void cmd_begin_vo_dragging"
+        ],
+        [
+          "    { \"android-surface-frame\", cmd_android_surface_frame,\n        { {\"token\", OPT_INT64(v.i64)}, {\"width\", OPT_INT(v.i)},\n          {\"height\", OPT_INT(v.i)} } },",
+          "    { \"android-surface-frame\", cmd_android_surface_frame,\n        { {\"token\", OPT_INT64(v.i64)}, {\"width\", OPT_INT(v.i)},\n          {\"height\", OPT_INT(v.i)} } },\n    { \"android-surface-frame-for-owner\", cmd_android_surface_frame_for_owner,\n        { {\"token\", OPT_INT64(v.i64)}, {\"width\", OPT_INT(v.i)},\n          {\"height\", OPT_INT(v.i)}, {\"wid\", OPT_INT64(v.i64)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)} } },\n    { \"android-surface-frame-cancel-owned\", cmd_android_surface_frame_cancel_owned,\n        { {\"token\", OPT_INT64(v.i64)} } },"
+        ],
+        [
+          "    struct command_ctx *ctx = mpctx->command_ctx;\n\n    if (event == MPV_EVENT_START_FILE) {",
+          "    struct command_ctx *ctx = mpctx->command_ctx;\n#if HAVE_ANDROID\n    if (event == MPV_EVENT_START_FILE || event == MPV_EVENT_END_FILE ||\n        event == MPV_EVENT_SEEK)\n        invalidate_owned_android_surface_frame(mpctx);\n#endif\n\n    if (event == MPV_EVENT_START_FILE) {"
+        ],
+        [
+          "    uint64_t flags = callback->flags;\n\n    if (flags & UPDATE_TERM)",
+          "    uint64_t flags = callback->flags;\n#if HAVE_ANDROID\n    if (opt_ptr == &opts->vo->WinID || opt_ptr == &opts->vo->android_surface_size)\n        invalidate_owned_android_surface_frame(mpctx);\n#endif\n\n    if (flags & UPDATE_TERM)"
+        ]
+      ]
+    },
+    {
+      "path": "video/out/android_common.c",
+      "base": "6276cdb2c680aed3f9b20c3949b2bfd6adc51809",
+      "result": "250e95417870ca2bd59087f243be73c506b0fca7",
+      "edits": [
+        [
+          "        node->u.list->num != 4 || !node->u.list->values)",
+          "        (node->u.list->num != 4 && node->u.list->num != 5) || !node->u.list->values)"
+        ],
+        [
+          "    for (int n = 0; n < 4; n++) {",
+          "    for (int n = 0; n < node->u.list->num; n++) {"
+        ],
+        [
+          "        w <= 0 || w > INT_MAX || h <= 0 || h > INT_MAX)\n        return false;\n    *out = (struct vo_android_surface_frame){token, wid, (int)w, (int)h};",
+          "        w <= 0 || w > INT_MAX || h <= 0 || h > INT_MAX)\n        return false;\n    // Managed tokens observe the normal Surface size, never override it.\n    if (node->u.list->num == 5 &&\n        (values[4].u.int64 <= 0 || w != opts->android_surface_size.w ||\n         h != opts->android_surface_size.h))\n        return false;\n    *out = (struct vo_android_surface_frame){token, wid, (int)w, (int)h};"
+        ],
+        [
+          "    if (get_surface_frame_request(vo, &request)) {\n        w = request.width;",
+          "    if (get_surface_frame_request(vo, &request) &&\n        vo->opts->android_surface_frame.u.list->num == 4) {\n        w = request.width;"
+        ],
+        [
+          "        request.token > ctx->presented.token &&\n        request.width == w",
+          "        request.token > ctx->presented.token &&\n        (vo->opts->android_surface_frame.u.list->num == 4 || vo_has_rendered_frame(vo)) &&\n        request.width == w"
+        ],
+        [
+          "        surface_frames_equal(&ctx->drawn, &request) &&\n        request.width == w",
+          "        surface_frames_equal(&ctx->drawn, &request) &&\n        (vo->opts->android_surface_frame.u.list->num == 4 || vo_has_rendered_frame(vo)) &&\n        request.width == w"
+        ]
+      ]
+    },
+    {
+      "path": "video/out/vo_mediacodec_embed.c",
+      "base": "a7d800aac0d7a3765a5d9fa4aac30f9e6bf19478",
+      "result": "cf9f087976bdc4da918b15bfd2979e32824b4120",
+      "edits": [
+        [
+          "    // View size does not change codec buffer geometry. Reuse a successful",
+          "    const struct mpv_node *request = &vo->opts->android_surface_frame;\n    // An owned token needs a real successful codec release, not the prior\n    // binding's reusable buffer. Legacy resize semantics remain unchanged.\n    if (request->format == MPV_FORMAT_NODE_ARRAY && request->u.list && request->u.list->num == 5)\n        return;\n    // View size does not change codec buffer geometry. Reuse a successful"
+        ]
+      ]
+    }
+  ]
+}

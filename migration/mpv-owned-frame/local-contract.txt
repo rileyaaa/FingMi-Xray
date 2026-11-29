@@ -1,0 +1,12 @@
+PASS_OWNED_FRAME_CORE checks=42
+PASS_OWNED_FRAME_CORE_NEGATIVE wrong-entry FAIL line 59: !request(&c,1,640,360,71,20)
+PASS_OWNED_FRAME_CORE_NEGATIVE retained-direct FAIL line 62: receipt(&c,"0:0:0")
+PASS_OWNED_FRAME_CORE_NEGATIVE stale-draw FAIL line 64: a.presented.token==1
+PASS_OWNED_FRAME_QUEUE checks=28
+PASS_OWNED_FRAME_QUEUE_NEGATIVE attachment-id
+PASS_OWNED_FRAME_QUEUE_NEGATIVE same-wid-aba
+PASS_OWNED_FRAME_SURFACE actual_consumer_checks=7
+PASS_OWNED_FRAME_JAVA checks=43
+PASS_OWNED_FRAME_JAVA_NEGATIVE optimistic command success is not rendered
+PASS_OWNED_FRAME_JAVA_NEGATIVE no-ack publication before command reply not accepted
+PASS_OWNED_FRAME_JAVA_NEGATIVE no-retire same object must request new token

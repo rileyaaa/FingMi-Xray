@@ -1,0 +1,150 @@
+[
+  {
+    "root": "native",
+    "path": "app/src/main/jni/request.cpp",
+    "base": "d122d317f7c27a217506746655b4ec1c3c64354e",
+    "result": "8771cbbf9533f815a459b3b6fab02f1e8ac34217",
+    "edits": [
+      [
+        "    std::shared_ptr<SurfaceCompletion> completion;\n\n    MpvRequest(",
+        "    std::shared_ptr<SurfaceCompletion> completion;\n    uint64_t video_attachment_id = 0;\n    int64_t expected_wid = 0;\n\n    MpvRequest("
+      ],
+      [
+        "static jobject video_surface;\n",
+        "static jobject video_surface;\nstatic uint64_t video_surface_request_id;\n"
+      ],
+      [
+        "    int result;\n    if (request->type == RequestType::COMMAND_LONG_RESULT) {",
+        "    int result;\n    // At dispatch (not just enqueue), bind the command to the retained JNI\n    // reference AND the successful attach request. Same jobject/wid ABA is not\n    // sufficient. The FIFO prevents a following mutation overtaking this reply.\n    if (request->video_attachment_id &&\n        (request->video_attachment_id != video_surface_request_id ||\n         request->expected_wid != reinterpret_cast<intptr_t>(video_surface))) {\n        result = MPV_ERROR_COMMAND;\n    } else if (request->type == RequestType::COMMAND_LONG_RESULT) {"
+      ],
+      [
+        "        const char *property = get_surface_property(request->type);",
+        "        if (request->type == RequestType::VIDEO_SURFACE)\n            video_surface_request_id = 0; // Retire eligibility even if this mutation fails.\n        const char *property = get_surface_property(request->type);"
+      ],
+      [
+        "int enqueue_shutdown(JNIEnv *env) {",
+        "int enqueue_video_frame(JNIEnv *env, uint64_t request_id, uint64_t attachment_id,\n                        int64_t wid, int64_t entry, int64_t token, int w, int h) {\n    std::lock_guard<std::mutex> context_lock(g_mpv_mutex);\n    std::unique_ptr<MpvRequest> request(new MpvRequest(request_id,\n        {\"android-surface-frame-for-owner\", std::to_string(token),\n         std::to_string(w), std::to_string(h), std::to_string(wid), std::to_string(entry)}));\n    request->video_attachment_id = attachment_id;\n    request->expected_wid = wid;\n    return enqueue_request(env, std::move(request));\n}\n\nint enqueue_shutdown(JNIEnv *env) {"
+      ],
+      [
+        "            clear_surface(env, applied_surface);\n            *applied_surface = request->surface;\n            request->surface = NULL;",
+        "            // Equal JNI handles do not prove that the core rebound its window.\n            if (request->type == RequestType::VIDEO_SURFACE)\n                video_surface_request_id = request->surface && notify_current &&\n                    request->surface != *applied_surface ? request->request_id : 0;\n            clear_surface(env, applied_surface);\n            *applied_surface = request->surface;\n            request->surface = NULL;"
+      ],
+      [
+        "    clear_surface(env, &video_surface);\n",
+        "    clear_surface(env, &video_surface);\n    video_surface_request_id = 0;\n"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/request.h",
+    "base": "fc796d398d9e2ee766dffce27537a1b0c9011bc1",
+    "result": "5ac5b0711b2f8c3261795bf1812756cf4380cf34",
+    "edits": [
+      [
+        "int enqueue_shutdown(JNIEnv *env);",
+        "// The frame command acquires the context lock internally, like Surface updates.\nint enqueue_video_frame(JNIEnv *env, uint64_t request_id, uint64_t attachment_id,\n                        int64_t wid, int64_t entry, int64_t token, int w, int h);\nint enqueue_shutdown(JNIEnv *env);"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/render.cpp",
+    "base": "407de15d5ba069f31a3a6599415c3bd7b35910a5",
+    "result": "f5f83bc5eddd94bc4e5e4a5e04af51e6b95030cd",
+    "edits": [
+      [
+        "    jni_func(void, replaceSurface, jobject surface);",
+        "    jni_func(jint, enqueueVideoFrame, jlong request_id, jlong attachment_id,\n             jlong wid, jlong entry, jlong token, jint width, jint height);\n    jni_func(void, replaceSurface, jobject surface);"
+      ],
+      [
+        "jni_func(void, attachSurface, jobject surface) {",
+        "jni_func(jint, enqueueVideoFrame, jlong request_id, jlong attachment_id,\n         jlong wid, jlong entry, jlong token, jint width, jint height) {\n    if (request_id <= 0 || attachment_id <= 0 || wid == 0 || wid == -1 ||\n        entry <= 0 || token <= 0 || width <= 0 || height <= 0)\n        return MPV_ERROR_INVALID_PARAMETER;\n    return enqueue_video_frame(env, request_id, attachment_id, wid, entry, token, width, height);\n}\n\njni_func(void, attachSurface, jobject surface) {"
+      ]
+    ]
+  },
+  {
+    "root": "java",
+    "path": "androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+    "base": "dcf62c2e1daa9efe8779f66cbe3069ca67c634c2",
+    "result": "90f6af9a99a6190ec2d2751e1b6b4647b9b8c680",
+    "edits": [
+      [
+        "import java.util.function.Consumer;",
+        "import java.util.function.Consumer;\nimport java.util.concurrent.atomic.AtomicLong;"
+      ],
+      [
+        "  private long confirmedVideoSurfaceWid;",
+        "  private long confirmedVideoSurfaceWid;\n  static final String VIDEO_FRAME_PROPERTY = \"android-video-surface-frame-owned\";\n  private static final AtomicLong NEXT_FRAME_TOKEN = new AtomicLong(1);\n  private boolean videoFrameTracking;\n  @Nullable private Surface frameSurface;\n  private int frameWidth;\n  private int frameHeight;\n  private long frameReadyEntry;\n  @Nullable private VideoFrameRequest videoFrame;"
+      ],
+      [
+        "    boolean active = fileEvents.hasActiveRequest();\n    fileEvents.invalidate();",
+        "    boolean active = fileEvents.hasActiveRequest();\n    frameReadyEntry = 0;\n    retireVideoFrame();\n    fileEvents.invalidate();"
+      ],
+      [
+        "    cancelGpuOutputIfStale();\n    if (requestId != 0 && fileEvents.currentRequest() == 0) {",
+        "    cancelGpuOutputIfStale();\n    if (frameReadyEntry != 0 && !fileEvents.isLoadedEntry(frameReadyEntry)) {\n      frameReadyEntry = 0;\n      retireVideoFrame();\n    }\n    if (requestId != 0 && fileEvents.currentRequest() == 0) {"
+      ],
+      [
+        "      if (!fileEvents.isCurrentRequest(requestId)) return;\n      event.deliver();",
+        "      if (!fileEvents.isCurrentRequest(requestId)) return;\n      if (event.kind == MPVLib.MpvEvent.MPV_EVENT_SEEK) {\n        frameReadyEntry = 0;\n        retireVideoFrame();\n      } else if (event.kind == MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART\n          && fileEvents.isLoadedEntry(event.entryId)) {\n        // Readiness to request a draw, NEVER proof that it was submitted.\n        frameReadyEntry = event.entryId;\n      }\n      event.deliver();"
+      ],
+      [
+        "      loadFailure = null;\n    }\n  }\n\n  public void onCommandReply(long requestId, int error, long result) {",
+        "      loadFailure = null;\n    }\n    maybeRequestVideoFrame();\n  }\n\n  public void onCommandReply(long requestId, int error, long result) {\n    if (onVideoFrameReply(requestId, error)) return;"
+      ],
+      [
+        "  public boolean create(Context context) {\n    clearVideoSurfaceRequest();",
+        "  public boolean create(Context context) {\n    resetVideoFrameSession();\n    clearVideoSurfaceRequest();"
+      ],
+      [
+        "  public boolean destroy() {\n    clearVideoSurfaceRequest();",
+        "  public boolean destroy() {\n    resetVideoFrameSession();\n    clearVideoSurfaceRequest();"
+      ],
+      [
+        "  private void clearVideoSurfaceRequest() {\n    requestedVideoSurface = null;",
+        "  private void clearVideoSurfaceRequest() {\n    retireVideoFrame();\n    requestedVideoSurface = null;"
+      ],
+      [
+        "      confirmedVideoSurfaceWid = wid;\n      lastResult.recordResult(error);",
+        "      confirmedVideoSurfaceWid = wid;\n      lastResult.recordResult(error);\n      maybeRequestVideoFrame();"
+      ],
+      [
+        "  public boolean attachOsdSurface(Surface surface) {",
+        "  /** Optional observer; ordinary playback must not depend on frame tracking. */\n  void setVideoFrameTracking(boolean enabled) {\n    videoFrameTracking = enabled;\n    if (!enabled) retireVideoFrame();\n  }\n\n  public void setVideoFrameTarget(@Nullable Surface surface, int width, int height) {\n    if (surface == null || width <= 0 || height <= 0) {\n      surface = null;\n      width = height = 0;\n    }\n    if (frameSurface == surface && frameWidth == width && frameHeight == height) return;\n    retireVideoFrame();\n    frameSurface = surface;\n    frameWidth = width;\n    frameHeight = height;\n    maybeRequestVideoFrame();\n  }\n\n  /** Native publication must still be current when the real consumer asks. */\n  public long getSubmittedVideoFrameToken(@Nullable Surface surface, int width, int height) {\n    VideoFrameRequest request = videoFrame;\n    if (request == null || frameSurface != surface || frameWidth != width || frameHeight != height) return 0;\n    refreshVideoFrameReceipt();\n    return videoFrame == request && request.submitted ? request.token : 0;\n  }\n\n  void onVideoFramePropertyChanged() {\n    // The event is only a wake-up; its payload can be old when delivered.\n    refreshVideoFrameReceipt();\n  }\n\n  private boolean ownsVideoFrame(VideoFrameRequest request) {\n    return videoFrameTracking && frameSurface != null && frameSurface.isValid()\n        && frameSurface == requestedVideoSurface && request.attachmentId == confirmedVideoSurfaceId\n        && request.wid == confirmedVideoSurfaceWid && request.width == frameWidth\n        && request.height == frameHeight && frameReadyEntry == request.entry\n        && fileEvents.isCurrentRequest(request.loadId) && fileEvents.isLoadedEntry(request.entry);\n  }\n\n  private void maybeRequestVideoFrame() {\n    if (!videoFrameTracking || videoFrame != null || frameSurface == null || !frameSurface.isValid()\n        || frameSurface != requestedVideoSurface || confirmedVideoSurfaceId == 0\n        || frameReadyEntry <= 0 || !fileEvents.isLoadedEntry(frameReadyEntry)) return;\n    long token = NEXT_FRAME_TOKEN.getAndUpdate(n -> n == Long.MAX_VALUE ? n : n + 1);\n    if (token == Long.MAX_VALUE) return; // Never reuse a token, including across native sessions.\n    VideoFrameRequest request = new VideoFrameRequest(allocateRequestId(), token,\n        confirmedVideoSurfaceId, confirmedVideoSurfaceWid, fileEvents.currentRequest(),\n        frameReadyEntry, frameWidth, frameHeight);\n    videoFrame = request;\n    try {\n      if (MPVLib.enqueueVideoFrame(request.commandId, request.attachmentId, request.wid,\n          request.entry, request.token, request.width, request.height) >= MPV_ERROR_SUCCESS) return;\n    } catch (RuntimeException e) {\n      // Frame synchronization is optional; ordinary rendering continues.\n    }\n    videoFrame = null;\n  }\n\n  private boolean onVideoFrameReply(long id, int error) {\n    VideoFrameRequest request = videoFrame;\n    if (request == null || id != request.commandId) return false;\n    if (error < MPV_ERROR_SUCCESS || !ownsVideoFrame(request)) {\n      retireVideoFrame();\n    } else {\n      request.acknowledged = true;\n      refreshVideoFrameReceipt();\n    }\n    return true;\n  }\n\n  private void refreshVideoFrameReceipt() {\n    VideoFrameRequest request = videoFrame;\n    if (request == null) return;\n    request.submitted = false;\n    if (!request.acknowledged || !ownsVideoFrame(request)) return;\n    try {\n      request.submitted = (request.token + \":\" + request.width + \":\" + request.height)\n          .equals(MPVLib.getPropertyString(VIDEO_FRAME_PROPERTY));\n    } catch (RuntimeException e) {\n      // No native property evidence, no acknowledgement of a rendered frame.\n    }\n  }\n\n  private void retireVideoFrame() {\n    VideoFrameRequest request = videoFrame;\n    videoFrame = null; // Revoke locally BEFORE queuing native cancellation.\n    if (request == null) return;\n    try {\n      commandQueue.enqueue(allocateRequestId(), new String[] {\n          \"android-surface-frame-cancel-owned\", Long.toString(request.token)});\n    } catch (RuntimeException e) {\n      // The old token is already unreachable locally. Never restore its receipt.\n    }\n  }\n\n  private void resetVideoFrameSession() {\n    videoFrameTracking = false;\n    frameReadyEntry = 0;\n    frameSurface = null;\n    frameWidth = frameHeight = 0;\n    retireVideoFrame();\n  }\n\n  private static final class VideoFrameRequest {\n    final long commandId, token, attachmentId, wid, loadId, entry;\n    final int width, height;\n    boolean acknowledged, submitted;\n\n    VideoFrameRequest(long commandId, long token, long attachmentId, long wid,\n        long loadId, long entry, int width, int height) {\n      this.commandId = commandId;\n      this.token = token;\n      this.attachmentId = attachmentId;\n      this.wid = wid;\n      this.loadId = loadId;\n      this.entry = entry;\n      this.width = width;\n      this.height = height;\n    }\n  }\n\n  public boolean attachOsdSurface(Surface surface) {"
+      ],
+      [
+        "  public void clearPendingRequests() {\n    clearVideoSurfaceRequest();",
+        "  public void clearPendingRequests() {\n    resetVideoFrameSession();\n    clearVideoSurfaceRequest();"
+      ]
+    ]
+  },
+  {
+    "root": "java",
+    "path": "androidx/media3/mpvplayer/video/MpvNativeSurface.java",
+    "base": "190c5a585390214a8ad6bb4d2f76848ce8856d50",
+    "result": "b948788914a9153a25899a4298929badd3ae0382",
+    "edits": [
+      [
+        "  private Size surfaceSize;",
+        "  private Size surfaceSize;\n  private boolean registrationChanging;"
+      ],
+      [
+        "  void onNativeSessionEnded() {\n    surface = null;\n  }",
+        "  void beginRegistrationChange() {\n    registrationChanging = true;\n    client.setVideoFrameTarget(null, 0, 0);\n  }\n\n  void endRegistrationChange() {\n    registrationChanging = false;\n    updateFrameTarget();\n  }\n\n  long getSubmittedFrameToken() {\n    return registrationChanging ? 0 : client.getSubmittedVideoFrameToken(\n        surface, surfaceSize.getWidth(), surfaceSize.getHeight());\n  }\n\n  void onNativeSessionEnded() {\n    surface = null;\n    registrationChanging = false;\n    client.setVideoFrameTarget(null, 0, 0);\n  }"
+      ],
+      [
+        "    boolean replacingSurface = previousSurface != null && nextSurface != null;",
+        "    client.setVideoFrameTarget(null, 0, 0);\n    boolean replacingSurface = previousSurface != null && nextSurface != null;"
+      ],
+      [
+        "    this.surface = nextSurface;\n    return new SurfaceChange",
+        "    this.surface = nextSurface;\n    updateFrameTarget();\n    return new SurfaceChange"
+      ],
+      [
+        "    applySurfaceSizeToMpv();\n    return true;\n  }\n\n  private boolean detachSurfaceFromMpv() {",
+        "    applySurfaceSizeToMpv();\n    updateFrameTarget();\n    return true;\n  }\n\n  private void updateFrameTarget() {\n    if (registrationChanging) return;\n    if (host.isInitialized() && isSurfaceUsable(surface)) {\n      client.setVideoFrameTarget(surface, surfaceSize.getWidth(), surfaceSize.getHeight());\n    } else {\n      client.setVideoFrameTarget(null, 0, 0);\n    }\n  }\n\n  private boolean detachSurfaceFromMpv() {"
+      ]
+    ]
+  }
+]
