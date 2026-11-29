@@ -284,6 +284,11 @@ def prepare_native(src, root, states, native, renderer, notices, env, work, dead
             blob(helper.read_bytes()) == '6df733f3cbcd0ec372a3763cd8fbb47eb0faf625',
             'MPV lifecycle projection helper identity drift')
     runpy.run_path(str(helper))['apply'](root, 'media')
+    helper = src / 'migration/mpv-load-owner/project.py'
+    require(helper.is_file() and not helper.is_symlink() and
+            blob(helper.read_bytes()) == '0366878233bffea2c3bdc7e2c61d7f07a8d8d481',
+            'MPV owner projection helper identity drift')
+    runpy.run_path(str(helper))['apply'](root, 'bridge')
     ndk = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370'
     cmake = Path(env['ANDROID_HOME']) / 'cmake/3.31.5/bin/cmake'
     require(cmake.is_file() and (ndk / 'build/cmake/android.toolchain.cmake').is_file(),
@@ -396,6 +401,7 @@ def validate_mpv_api(root, jar, native, env, readelf, producer):
     callbacks = {'eventCommandReply': '(JIJ)V', 'openStream': '(Ljava/lang/String;)Lis/xyz/mpv/MPVLib$Stream;',
                  'eventEndFile': '(IILjava/lang/String;)V', 'event': '(I)V',
                  'eventFileLifecycle': '(IJIILjava/lang/String;)V',
+                 'eventFileLifecycleWithRedirect': '(IJIILjava/lang/String;JI)V',
                  'logMessage': '(Ljava/lang/String;ILjava/lang/String;)V'}
     for descriptor in ('(Ljava/lang/String;)V', '(Ljava/lang/String;Z)V',
                        '(Ljava/lang/String;J)V', '(Ljava/lang/String;D)V',
@@ -417,7 +423,7 @@ def validate_mpv_api(root, jar, native, env, readelf, producer):
         for method in methods:
             require(re.search(r'\bJava_is_xyz_mpv_MPVLib_' + method + r'\b', symbols),
                     'missing actual MPV JNI symbol: ' + abi + '/' + method)
-        print('PASS_MPV_JAVA_NATIVE_ABI_CONTRACT', abi, len(methods), 'callbacks=11 stream=5', flush=True)
+        print('PASS_MPV_JAVA_NATIVE_ABI_CONTRACT', abi, len(methods), 'callbacks=12 stream=5', flush=True)
 
 
 
@@ -698,7 +704,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_ass={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='e719703485ba2722ca292ae8d7c506b76b95fce9',
+        require(producer['blob'](script.read_bytes())=='4202f7da1060c48099966b228b3378a481c59516',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](

@@ -1,0 +1,15 @@
+{
+  "path": "is/xyz/mpv/MPVLib.java",
+  "base": "61bb01dcb2930fce560ea56f44fc1ef0f3b06af2",
+  "result": "a560850dbb75aeda03941482d07defc184f91e5e",
+  "edits": [
+    [
+      "  public static void addLogObserver(LogObserver observer) {",
+      "  /** Native END_FILE playlist substitution metadata, not a guessed next entry. */\n  public static void eventFileLifecycleWithRedirect(int eventId, long entryId, int reason,\n      int error, @Nullable String errorString, long insertId, int insertCount) {\n    for (EventObserver observer : OBSERVERS) {\n      observer.eventFileLifecycleWithRedirect(eventId, entryId, reason, error,\n          errorString, insertId, insertCount);\n    }\n  }\n\n  public static void addLogObserver(LogObserver observer) {"
+    ],
+    [
+      "    /** Legacy observers receive exactly the same lifecycle callbacks as before. */",
+      "    default void eventFileLifecycleWithRedirect(int eventId, long entryId, int reason,\n        int error, @Nullable String errorString, long insertId, int insertCount) {\n      eventFileLifecycle(eventId, entryId, reason, error, errorString);\n    }\n\n    /** Legacy observers receive exactly the same lifecycle callbacks as before. */"
+    ]
+  ]
+}

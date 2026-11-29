@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "base": "a0c334864382bdd04ca7f48694b2ca0449942229",
+  "scope": "local complete four consumer classes + Java bridge + actual host JDK synthetic JNI, not actual MPV or Android",
+  "fixed": {
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "producer": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "native_header": "f970b9ab5dc792a20c8a5d4eca5a4526fbadb594",
+    "playlist": "b6faf0298eff03d337bc44b79db1ce5ca01de268",
+    "request": "56d0d1cef76b582f472e21557cfee8a3d600c60b"
+  },
+  "projections": {
+    "consumer_rows": "131d8cdf8e9d996bbffb79a02eab1c99eaf274e5",
+    "bridge_row": "719ca126a3064f99404e287e5061af1eb17f7af3",
+    "lifecycle_rows": "f9ce7e6b52245fbc83ce910160e17a72ab45386d",
+    "owner": "963216cc7a0779d73142738394602a12213f07f5",
+    "header": "221f780ea36db77cd37607b73cbbfb6d0e8f681b",
+    "driver": "c256b81d7b0aa3f87e3420bc54ea9c12a7bdd562",
+    "test": "ca423faa14282ddf49e3a8012e39f0affd1b43c3",
+    "runner": "8344e21457d34e067356776d43c5331fa26af947",
+    "stdout": "ebb1d7c3f1117391df860818af31e788ace60527"
+  },
+  "tested": {
+    "checks": 48,
+    "negative_controls": 5,
+    "javac": "21.0.12.1 --release 8 -Xlint:all,-options -Werror",
+    "cxx": "14.2.0 -std=c++11 -Wall -Wextra -Werror",
+    "jvm": "-Xcheck:jni",
+    "result": "PASS_MPV_OWNER_ACTUAL_CONSUMERS_SYNTHETIC_JNI checks=48",
+    "fixture": "synthetic event and ACK injection; no media read; stubs for Android/Media3 dependency types and host state",
+    "stdout_path": "migration/mpv-load-owner/local-contract.txt"
+  },
+  "static_only": [
+    "MpvPlayerComponents",
+    "MpvPlayer after decoder/offset",
+    "native event.cpp and JNI cache",
+    "full helper and native build wiring"
+  ],
+  "pending": [
+    "fixed real libmpv clear fixture",
+    "Android compile and JNI both ABIs",
+    "actual AAR class family proof",
+    "real stop/release/redirect and native property snapshot provenance",
+    "full multi-entry playlist behavior",
+    "APK/device/install/upgrade",
+    "menu navigation"
+  ],
+  "dependency_recovery": "not established",
+  "historical_javac_130": "unchanged",
+  "ci": "not triggered",
+  "boundaries": "no main, YAML, signing, tag, release, protection bypass or menu capability change"
+}

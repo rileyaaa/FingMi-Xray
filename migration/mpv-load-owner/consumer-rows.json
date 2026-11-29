@@ -1,0 +1,126 @@
+[
+  {
+    "path": "nativebridge/MpvClient.java",
+    "base": "892e3f497adc4169f34ecaa303a7212506df3ac4",
+    "result": "a48e1f626549dff32d7da6185410922ce7c83f02",
+    "edits": [
+      [
+        "import static is.xyz.mpv.MPVLib.MpvError.MPV_ERROR_GENERIC;",
+        "import static is.xyz.mpv.MPVLib.MpvError.MPV_ERROR_GENERIC;\nimport static is.xyz.mpv.MPVLib.MpvError.MPV_ERROR_COMMAND;\nimport static is.xyz.mpv.MPVLib.MpvError.MPV_ERROR_EVENT_QUEUE_FULL;"
+      ],
+      [
+        "import java.util.Map;",
+        "import java.util.Map;\nimport java.util.List;"
+      ],
+      [
+        "  private long nextRequestId = 1;",
+        "  private final NativeLongResultQueue longResultQueue;\n  private final MpvFileEventOwner fileEvents = new MpvFileEventOwner();\n  private long pendingLoadRequestId;\n  @Nullable private Runnable loadFailure;\n  private long nextRequestId = 1;"
+      ],
+      [
+        "  MpvClient(NativeCommandQueue commandQueue) {\n    this.commandQueue = commandQueue;\n  }",
+        "  MpvClient(NativeCommandQueue commandQueue) {\n    this(commandQueue, MPVLib::enqueueCommandLongResult);\n  }\n\n  MpvClient(NativeCommandQueue commandQueue, NativeLongResultQueue longResultQueue) {\n    this.commandQueue = commandQueue;\n    this.longResultQueue = longResultQueue;\n  }\n\n  /** Register the actual request ID before submitting the existing native long-result command. */\n  public boolean loadFile(String[] command, Runnable onFailure) {\n    cancelFileEvents();\n    long requestId = allocateRequestId();\n    fileEvents.begin(requestId);\n    pendingLoadRequestId = requestId;\n    loadFailure = onFailure;\n    try {\n      int result = longResultQueue.enqueue(requestId, \"playlist_entry_id\", command);\n      if (result >= MPV_ERROR_SUCCESS) return true;\n      cancelFileEvents();\n      fail(\"command:loadfile\", result);\n    } catch (RuntimeException e) {\n      cancelFileEvents();\n      fail(\"command:loadfile\", e);\n    }\n    return false;\n  }\n\n  public boolean cancelFileEvents() {\n    boolean active = fileEvents.hasActiveRequest();\n    fileEvents.invalidate();\n    pendingLoadRequestId = 0;\n    loadFailure = null;\n    return active;\n  }\n\n  boolean isLoadedEntry(long entryId) {\n    return fileEvents.isLoadedEntry(entryId);\n  }\n\n  void onFileEvent(MpvFileEventOwner.Event event) {\n    long requestId = fileEvents.currentRequest();\n    List<MpvFileEventOwner.Event> accepted = fileEvents.event(event);\n    if (requestId != 0 && fileEvents.currentRequest() == 0) {\n      onFileEventsLost();\n      return;\n    }\n    deliverFileEvents(requestId, accepted);\n  }\n\n  void onFileEventsLost() {\n    failCurrentLoad(MPV_ERROR_EVENT_QUEUE_FULL);\n  }\n\n  private void failCurrentLoad(int error) {\n    Runnable callback = loadFailure;\n    cancelFileEvents();\n    if (callback != null) {\n      fail(\"command:loadfile\", error);\n      callback.run();\n    }\n  }\n\n  private void deliverFileEvents(long requestId, List<MpvFileEventOwner.Event> events) {\n    for (MpvFileEventOwner.Event event : events) {\n      // Host callbacks can synchronously stop or replace this request.\n      if (!fileEvents.isCurrentRequest(requestId)) return;\n      event.deliver();\n    }\n    if (fileEvents.isCurrentRequest(requestId) && !fileEvents.hasActiveRequest()) {\n      loadFailure = null;\n    }\n  }\n\n  public void onCommandReply(long requestId, int error, long result) {\n    if (requestId != 0 && requestId == pendingLoadRequestId) {\n      pendingLoadRequestId = 0;\n      if (!fileEvents.isAwaiting(requestId)) return;\n      if (error < MPV_ERROR_SUCCESS || result <= 0) {\n        failCurrentLoad(error < MPV_ERROR_SUCCESS ? error : MPV_ERROR_COMMAND);\n        return;\n      }\n      lastResult.recordResult(error);\n      deliverFileEvents(requestId, fileEvents.acknowledge(requestId, error, result));\n      return;\n    }\n    onCommandReply(requestId, error);\n  }"
+      ],
+      [
+        "  public void clearPendingRequests() {\n    pendingRequests.clear();",
+        "  public void clearPendingRequests() {\n    cancelFileEvents();\n    pendingRequests.clear();"
+      ],
+      [
+        "  public interface ResultCallback {",
+        "  interface NativeLongResultQueue {\n\n    int enqueue(long requestId, String resultKey, String[] command);\n  }\n\n  public interface ResultCallback {"
+      ]
+    ]
+  },
+  {
+    "path": "nativebridge/MpvCommandDispatcher.java",
+    "base": "bbf8ce63239fa91a88656e633ba2ada63968953a",
+    "result": "b2db839d185a3a62c2786f28ae8e2dc16a97462f",
+    "edits": [
+      [
+        "  public boolean loadFile(Uri uri, List<String> perFileOptions) {\n    String loadUri = uri.toString();\n    if (!perFileOptions.isEmpty()) {\n      return client.command(\n          new String[] {\n            CMD_LOAD_FILE,\n            loadUri,\n            VALUE_REPLACE,\n            LOAD_FILE_DEFAULT_INDEX,\n            encodePerFileOptions(perFileOptions)\n          });\n    }\n    return client.command(new String[] {CMD_LOAD_FILE, loadUri, VALUE_REPLACE});\n  }",
+        "  public boolean loadFile(Uri uri, List<String> perFileOptions, Runnable onFailure) {\n    String loadUri = uri.toString();\n    if (!perFileOptions.isEmpty()) {\n      return client.loadFile(\n          new String[] {\n            CMD_LOAD_FILE,\n            loadUri,\n            VALUE_REPLACE,\n            LOAD_FILE_DEFAULT_INDEX,\n            encodePerFileOptions(perFileOptions)\n          }, onFailure);\n    }\n    return client.loadFile(new String[] {CMD_LOAD_FILE, loadUri, VALUE_REPLACE}, onFailure);\n  }"
+      ],
+      [
+        "  public boolean stop() {\n    return client.command",
+        "  public boolean stop() {\n    client.cancelFileEvents();\n    return client.command"
+      ]
+    ]
+  },
+  {
+    "path": "media/MpvMediaLoader.java",
+    "base": "12d67d6d3fd3bb12161450dfc176de5465c0a312",
+    "result": "898777b864def102b1b00899211ec87443338a12",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.nativebridge.MpvLoadGeneration;\n",
+        ""
+      ],
+      [
+        "  private final MpvLoadGeneration loadGeneration;\n",
+        ""
+      ],
+      [
+        "      MpvLoadGeneration loadGeneration,\n",
+        ""
+      ],
+      [
+        "    this.loadGeneration = loadGeneration;\n",
+        ""
+      ],
+      [
+        "  public void load(MediaItem item, long startPositionMs) {\n    Uri uri",
+        "  public boolean cancelFileEvents() {\n    return client.cancelFileEvents();\n  }\n\n  public void load(MediaItem item, long startPositionMs) {\n    cancelFileEvents();\n    Uri uri"
+      ],
+      [
+        "    loadGeneration.onLoadRequested();\n",
+        ""
+      ],
+      [
+        "    if (!commandDispatcher.loadFile(uri, loadOptions.perFileOptions())) {",
+        "    if (!commandDispatcher.loadFile(uri, loadOptions.perFileOptions(),\n        () -> host.fail(errorFactory.createLoadFailure(uri)))) {"
+      ]
+    ]
+  },
+  {
+    "path": "nativebridge/MpvEventAdapter.java",
+    "base": "3fc334d033a6b100e18aa7d92d5736a6f89cc8f9",
+    "result": "246cb2eb99f2035b510219a0c3e6330d2242312f",
+    "edits": [
+      [
+        "  private final MpvLoadGeneration loadGeneration;",
+        "  private final MpvClient client;"
+      ],
+      [
+        "  private boolean trackSnapshotsEnabled;",
+        "  private long nativeLoadedEntry;"
+      ],
+      [
+        "      MpvLoadGeneration loadGeneration) {",
+        "      MpvClient client) {"
+      ],
+      [
+        "    this.loadGeneration = loadGeneration;",
+        "    this.client = client;"
+      ],
+      [
+        "          new MpvNativePlayerEvent(\n              MPVLib.MpvEvent.MPV_EVENT_START_FILE, playerEventHost::onStartFile),\n",
+        ""
+      ],
+      [
+        "      if (!trackSnapshotsEnabled) {\n        return;\n      }\n      Tracks tracks = propertyEventHost.readTracks();\n      dispatchSnapshot(() -> propertyEventHost.onTrackPropertyChanged(tracks));",
+        "      long entry = nativeLoadedEntry;\n      if (entry <= 0) return;\n      Tracks tracks = propertyEventHost.readTracks();\n      dispatchSnapshot(() -> client.isLoadedEntry(entry)\n          && propertyEventHost.onTrackPropertyChanged(tracks));"
+      ],
+      [
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_START_FILE) {\n      loadGeneration.onStartFile();\n      trackSnapshotsEnabled = false;\n    }\n    if (eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED) {\n      trackSnapshotsEnabled = true;\n      Tracks tracks = propertyEventHost.readTracks();\n      playerEventHost.runOnPlayerLooper(() -> playerEventHost.onFileLoaded(tracks));\n      return;\n    }\n    if (eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN) {\n      trackSnapshotsEnabled = false;\n      playerEventHost.runOnPlayerLooperAfterRelease(playerEventHost::onShutdown);\n      return;\n    }",
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_START_FILE\n        || eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED\n        || eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE) {\n      return; // Untyped file events must never claim the current request.\n    }\n    if (eventId == MPVLib.MpvEvent.MPV_EVENT_QUEUE_OVERFLOW) {\n      nativeLoadedEntry = 0;\n      playerEventHost.runOnPlayerLooper(client::onFileEventsLost);\n      return;\n    }\n    if (eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN) {\n      nativeLoadedEntry = 0;\n      playerEventHost.runOnPlayerLooperAfterRelease(() -> {\n        client.cancelFileEvents();\n        playerEventHost.onShutdown();\n      });\n      return;\n    }"
+      ],
+      [
+        "  @Override\n  public void eventCommandReply(long requestId, int error) {\n    playerEventHost.runOnPlayerLooper(\n        () -> commandReplyListener.onReply(requestId, error));\n  }\n\n  @Override\n  public void eventEndFile(int reason, int error, @Nullable String errorString) {\n    long generation = loadGeneration.captureActive();\n    playerEventHost.runOnPlayerLooper(\n        () -> {\n          if (loadGeneration.isCurrent(generation)) {\n            playerEventHost.onEndFile(reason, error, errorString);\n          }\n        });\n  }",
+        "  @Override\n  public void eventCommandReply(long requestId, int error) {\n    eventCommandReply(requestId, error, 0);\n  }\n\n  @Override\n  public void eventCommandReply(long requestId, int error, long result) {\n    playerEventHost.runOnPlayerLooper(\n        () -> commandReplyListener.onReply(requestId, error, result));\n  }\n\n  @Override\n  public void eventEndFile(int reason, int error, @Nullable String errorString) {\n    // Identity is absent in the legacy callback. Do not dispatch it.\n  }\n\n  @Override\n  public void eventFileLifecycle(int eventId, long entryId, int reason, int error,\n      @Nullable String errorString) {\n    eventFileLifecycleWithRedirect(eventId, entryId, reason, error, errorString, 0, 0);\n  }\n\n  @Override\n  public void eventFileLifecycleWithRedirect(int eventId, long entryId, int reason, int error,\n      @Nullable String errorString, long insertId, int insertCount) {\n    Runnable delivery;\n    if (eventId == MPVLib.MpvEvent.MPV_EVENT_START_FILE) {\n      nativeLoadedEntry = 0;\n      delivery = playerEventHost::onStartFile;\n    } else if (eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED) {\n      if (entryId <= 0) return;\n      nativeLoadedEntry = entryId;\n      Tracks tracks = propertyEventHost.readTracks();\n      delivery = () -> playerEventHost.onFileLoaded(tracks);\n    } else if (eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE) {\n      nativeLoadedEntry = 0;\n      delivery = () -> playerEventHost.onEndFile(reason, error, errorString);\n    } else {\n      return;\n    }\n    if (entryId <= 0) return;\n    MpvFileEventOwner.Event event = new MpvFileEventOwner.Event(eventId, entryId,\n        reason, error, errorString, insertId, insertCount, delivery);\n    playerEventHost.runOnPlayerLooper(() -> client.onFileEvent(event));\n  }"
+      ],
+      [
+        "    void onReply(long requestId, int error);",
+        "    void onReply(long requestId, int error, long result);"
+      ]
+    ]
+  }
+]

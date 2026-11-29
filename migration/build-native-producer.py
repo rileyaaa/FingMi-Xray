@@ -382,6 +382,11 @@ def recipe_sources(src, plan, prepare, root, work):
             blob(helper.read_bytes()) == '6df733f3cbcd0ec372a3763cd8fbb47eb0faf625',
             'MPV lifecycle projection helper identity drift')
     runpy.run_path(str(helper))['apply'](root, 'producer')
+    helper = src / 'migration/mpv-load-owner/project.py'
+    require(helper.is_file() and not helper.is_symlink() and
+            blob(helper.read_bytes()) == '0366878233bffea2c3bdc7e2c61d7f07a8d8d481',
+            'MPV owner projection helper identity drift')
+    runpy.run_path(str(helper))['apply'](root, 'native')
 
 
 def verify_elf(path, abi, env, readelf, require_unified=False):
@@ -893,7 +898,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'e719703485ba2722ca292ae8d7c506b76b95fce9',
+        require(blob(full_script.read_bytes()) == '4202f7da1060c48099966b228b3378a481c59516',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

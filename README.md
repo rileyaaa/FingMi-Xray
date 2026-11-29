@@ -142,3 +142,7 @@
 
 # MPV 文件事件归属基础（0db70a6e 后）
 固定 MPV loadfile 的真实命令结果为 playlist_entry_id；START/END携原生64位ID，FILE_LOADED无payload，按同一native event thread关联最近有效START，END/queue overflow清除关联，未知为0。新增成对固定源投影及JNI eventFileLifecycle，保留原observer兼容回调（每事件一次）；接入已有native producer/Media3 consumer准备脚本及新增descriptor门。既有long-result命令入口不另造队列。独立 owner 按 requestId + entryId 匹配回执，拒绝旧请求/旧事件、缺失回执、未知ID和越界早到队列。本地实际投影Java bridge + JDK JNI合成合同30/30，7独立负控拒绝；不等于libmpv实际事件、Android/AAR/APK或设备。owner尚未接入MpvClient/MpvMediaLoader/MpvEventAdapter，旧播放路径仍保留，同URI实际快切归属未闭合，禁止据此宣称菜单可用。另修正两处已过期的full helper固定blob pin（实际e7197034），不改变门或该helper内容。见[证据](docs/evidence/mpv-load-identity-local.json)。无依赖恢复证据、不发新AC、不扣历史130。
+
+
+# MPV 文件事件真实消费者接线（a0c33486 后）
+固定 loadfile 请求在 MpvClient 登记实际 request ID，再走已有 long-result 命令取 playlist_entry_id；MpvMediaLoader/MpvCommandDispatcher/MpvEventAdapter 在原应用 looper 交付匹配的 START/LOADED/END。拒收无身份事件、旧 ACK/旧 entry，限制早到队列64项；stop/release/fail 撤销归属，pending load 即使 native idle 也需实际 stop。REDIRECT 使用固定 END payload 的插入 ID/数目限定后继 entry，不按 URI、最新请求或任意下一个 START 猜测；旧普通命令回执与既有 per-file options 保留。完整四个固定消费者候选 Java8 与实际 JDK JNI 合成驱动48项、5独立负控通过；两个宿主类及三个 native 文件固定源重放，尚未 Android 实编。新增 HOST_MPV_OWNER_ADOPTION 在已有 offset gate 后，严格 AAR class family/nonclass/native/其余17 AAR 差异门保留。真实 libmpv/Android JNI/双ABI/AAR/APK/设备未运行；单次合法后继归属不等于完整多项 native playlist 行为，其他无身份属性/seek/restart 仍旧路径，track 读取时的 native 归属仍待实证。无可信依赖恢复，不发 AC，不扣历史130，不开未验菜单。见 [证据](docs/evidence/mpv-load-owner-local.json)。

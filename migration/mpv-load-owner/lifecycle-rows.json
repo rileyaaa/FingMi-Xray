@@ -1,0 +1,87 @@
+[
+  {
+    "root": "consumer",
+    "path": "MpvPlayerComponents.java",
+    "original": "122002f53c5bc23e53757ef7f61345bb9578bc50",
+    "base": "122002f53c5bc23e53757ef7f61345bb9578bc50",
+    "result": "002921ea9929dde0879a464c553a835ffa153e08",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.nativebridge.MpvLoadGeneration;\n",
+        ""
+      ],
+      [
+        "    MpvLoadGeneration loadGeneration = new MpvLoadGeneration();\n",
+        ""
+      ],
+      [
+        "            loadGeneration,\n",
+        ""
+      ],
+      [
+        "            loadGeneration);",
+        "            client);"
+      ]
+    ]
+  },
+  {
+    "root": "consumer",
+    "path": "MpvPlayer.java",
+    "original": "773b1560def27c628974a498dab3de6e8cc1e58f",
+    "base": "3a0b6f22dc18aa6cd811cc40a1ee5c700403ff3f",
+    "result": "e0de19a1470fedf6874cd6a9b5ae5aefa5eebdab",
+    "edits": [
+      [
+        "          audioOutputListener = null;\n          artworkLoader.release();",
+        "          mediaLoader.cancelFileEvents();\n          audioOutputListener = null;\n          artworkLoader.release();"
+      ],
+      [
+        "  boolean stopActiveFile() {\n    if (hasActiveMpvFile()) {",
+        "  boolean stopActiveFile() {\n    boolean hadOwnedFile = mediaLoader.cancelFileEvents();\n    if (hadOwnedFile || hasActiveMpvFile()) {"
+      ],
+      [
+        "  ListenableFuture<?> fail(PlaybackException error) {\n    playerInfo.setPlayerError(error);",
+        "  ListenableFuture<?> fail(PlaybackException error) {\n    mediaLoader.cancelFileEvents();\n    playerInfo.setPlayerError(error);"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/event.cpp",
+    "original": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c",
+    "base": "ca86ccf6e4cbd4b0d6099e752b8be0f0aec7f683",
+    "result": "5c4ae465f0915bf16d8f813d264f843d001305ab",
+    "edits": [
+      [
+        "    dispatch_mpv_file_event(env, mpv_MPVLib, mpv_MPVLib_eventFileLifecycle_iJiiS,\n        (jint) event_id, entry, (jint) reason, (jint) error, jerror);",
+        "    dispatch_mpv_file_event_with_redirect(env, mpv_MPVLib, mpv_MPVLib_eventFileLifecycleWithRedirect_iJiiSJi,\n        (jint) event_id, entry, (jint) reason, (jint) error, jerror,\n        event ? event->playlist_insert_id : 0, event ? event->playlist_insert_num_entries : 0);"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/jni_utils.h",
+    "original": "95f4a00e0ae69c7f187546077d35cf368af599b5",
+    "base": "55f0fe537c6674a0dc1b77a45a935b2e5108ce59",
+    "result": "165070a614a8caa063e638770ec56992716bb12b",
+    "edits": [
+      [
+        "\tmpv_MPVLib_eventFileLifecycle_iJiiS,",
+        "\tmpv_MPVLib_eventFileLifecycle_iJiiS,\n\tmpv_MPVLib_eventFileLifecycleWithRedirect_iJiiSJi,"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/jni_utils.cpp",
+    "original": "51a1ebfbf69ec871300a281a009f805a925d8f47",
+    "base": "e8aea4a8dbefb0f92d500bacb8b987ba297018e6",
+    "result": "a4a882646c9062f0b23bf5a88693c12afec650b4",
+    "edits": [
+      [
+        "        cache_static_method(\n            env, &mpv_MPVLib_logMessage",
+        "        cache_static_method(\n            env, &mpv_MPVLib_eventFileLifecycleWithRedirect_iJiiSJi, mpv_MPVLib,\n            \"eventFileLifecycleWithRedirect\", MPV_FILE_REDIRECT_SIGNATURE) &&\n        cache_static_method(\n            env, &mpv_MPVLib_logMessage"
+      ]
+    ]
+  }
+]
