@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46289265500/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46290554231/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: a0c0fcbc2c65715fd55737bb22301c3aa27a47c7
+- Trigger SHA: 16c4acf70ca02731c91ce6a9386c29dc838629db
 - Event: push
-- Job Status: candidate = failure
-- Job ID: 141428879278
-- UTC: 2026-11-29T17:30:14+00:00
+- Job Status: candidate = success
+- Job ID: 141432952241
+- UTC: 2026-11-29T17:43:35+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -16,7 +16,6 @@
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
 - recovery: BUILD SUCCESSFUL
-- recovery: BUILD FAILED
 - node: [no allowlisted lines in final 250 lines]
 
 Scope: candidate library build only; no APK, signing, release or distribution approval.
