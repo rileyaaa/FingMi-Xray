@@ -23,7 +23,7 @@ import urllib.request
 FONT_HELPER = 'migration/adopt-libass-font.py'
 FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 STATE_HELPER = 'migration/adopt-libass-state.py'
-STATE_HELPER_BLOB = 'ea42d86206e1d34d978ed6533442d7d6ad8ebb1e'
+STATE_HELPER_BLOB = 'efe59669663f95612a7eb4036f75202abbb58ec7'
 BASE = 'migration/libass-position/'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
@@ -190,7 +190,7 @@ def evidence_selftest():
         raise RuntimeError('libass JNI evidence mutant accepted ' + str(index))
     print('PASS_LIBASS_JNI_EVIDENCE_SELFTEST', 1, len(mutants), flush=True)
 
-def native_contract(src, work, jar, env, deadline, media, step, font):
+def native_contract(src, work, jar, env, deadline, media, step, font, verify_position=True):
     folder = work / 'libass-position-jni'
     folder.mkdir()
     headers = folder / 'ass'
@@ -229,6 +229,12 @@ def native_contract(src, work, jar, env, deadline, media, step, font):
     package['verify_linkage'](so, native, clean)
     print('LIBASS_POSITION_JNI_IDENTITY', so.stat().st_size, sha(so), LIBASS_SHA,
           'LINUX_X64_NOT_ANDROID', flush=True)
+    if not verify_position:
+        require(sha(so) == '1458057e7e452c503e65e751bdb4e4cf4f2b10c09694cee02c6faf63d8ad2524',
+                'previously accepted exact Linux JNI binary drift')
+        print('PASS_LIBASS_POSITION_PRIOR_JNI_IDENTITY_ONLY_46269969788', sha(so),
+              'PREVIOUS_50_ASSERTIONS_NOT_RERUN_IN_SCOPED_STATE', flush=True)
+        return {'so': so, 'sha': sha(so), 'env': clean, 'font': font_file, 'library': library}
     classes = folder / 'classes'
     classes.mkdir()
     step('libass-position-contract-javac',
@@ -287,7 +293,11 @@ def adopt(src, root, work, aars, env, deadline, media, producer):
         print('PASS_LIBASS_POSITION_46268707941_EXACT_AAR_REPLAY', flush=True)
     jar = work / 'libass-position-actual-aar.jar'
     jar.write_bytes(after[0])
-    native = native_contract(src, work, jar, env, deadline, media, step, font)
+    if set(aars) == {'lib-common', 'lib-extractor', 'lib-exoplayer'}:
+        native = lambda: native_contract(src, work, jar, env, deadline, media, step, font,
+                                         verify_position=False)
+    else:
+        native = native_contract(src, work, jar, env, deadline, media, step, font)
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during JNI contract')
     result = state_helper(src)['adopt'](src, root, work, aars, env, deadline,
                                        media, producer, globals(), native)

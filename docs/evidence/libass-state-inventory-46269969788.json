@@ -1,0 +1,121 @@
+{
+  "run": 46269969788,
+  "candidate_job": 141368451621,
+  "receipt_job": 141369429528,
+  "trigger": "39cdafa6090b25cec4c334dcabf9b275fc407436",
+  "receipt": "ef83a14fa45faa881e090dbee0b183abb9c4b830",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "artifacts": 0,
+  "raw_log_excerpt": [
+    "2026-11-29T13:55:08.6740244Z PASS_LIBASS_JNI_EVIDENCE_SELFTEST 1 19",
+    "2026-11-29T13:55:08.6857796Z PASS_LIBASS_POSITION_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:57:42.4217553Z PASS_LIBASS_POSITION_PRIOR_FONT_AAR_IDENTITY_ONLY 8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2",
+    "2026-11-29T13:57:42.4218552Z PASS_LIBASS_JNI_EVIDENCE_SELFTEST 1 19",
+    "2026-11-29T13:57:42.4303358Z PASS_LIBASS_POSITION_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:57:59.6342421Z PASS_LIBASS_POSITION_REAL_AAR_STRICT_DELTA 1802378 e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65 6 2 {\"androidx/media3/exoplayer/libass/LibassConfiguration$Builder.class\": \"867c632361153f40be834be73283c0e346db575d9701bff893fc0f5506858f2c\", \"androidx/media3/exoplayer/libass/LibassConfiguration.class\": \"8128f677e5d5a9b7208bce0f3bb3d416a3dc575a3bd3c47086360fe65179c30d\", \"androidx/media3/exoplayer/libass/LibassFrame.class\": \"2641587a2bd4892393523bd0c57a3baa1ad3e89b494477a2d7ee7366ebac81f1\", \"androidx/media3/exoplayer/libass/LibassImage.class\": \"3641d69aa39327555f33881301808ec29541c7eeab3feb5073d8470b8468a883\", \"androidx/media3/exoplayer/libass/LibassNative.class\": \"34f8441302004b5d02b3f18a1c8b7be34adfedeca3c9c30e48ffed1ceac2439e\", \"androidx/media3/exoplayer/libass/LibassTrack.class\": \"e663d987285369a6d39887621ebdb648632a1d63fb08f839e4f3f8c3d8af37f9\"}",
+    "2026-11-29T13:57:59.6345206Z PASS_LIBASS_POSITION_46268707941_EXACT_AAR_REPLAY",
+    "2026-11-29T13:58:00.6134815Z PASS_LIBASS_POSITION_SAME_AUTHOR_SOURCE_AND_LICENSES 9dae39e9689ee305c83f94bd11cf3bcecb9d6171 5",
+    "2026-11-29T13:58:14.9352834Z PASS_LIBASS_HOST_LINKED_PACKAGE_PROVENANCE 6",
+    "2026-11-29T13:58:14.9353973Z LIBASS_POSITION_JNI_IDENTITY 22112 1458057e7e452c503e65e751bdb4e4cf4f2b10c09694cee02c6faf63d8ad2524 64f3d967f24112a29183c5e7727992180262d8f45032d5aeb64288f5521323a0 LINUX_X64_NOT_ANDROID",
+    "2026-11-29T13:58:15.9192417Z Loading font file '/home/runner/work/_temp/fingmi-build.X3jKejKb/fingmi-libass-position-6p9qvwml/libass-position-jni/fixture/fixture fonts & native/DejaVuSans.ttf'",
+    "2026-11-29T13:58:15.9193371Z Using font provider fontconfig",
+    "2026-11-29T13:58:15.9195358Z Loading font file '/home/runner/work/_temp/fingmi-build.X3jKejKb/fingmi-libass-position-6p9qvwml/libass-position-jni/fixture/fixture fonts & native/DejaVuSans.ttf'",
+    "2026-11-29T13:58:15.9196282Z Using font provider fontconfig",
+    "2026-11-29T13:58:15.9196743Z fontselect: (DejaVu Sans, 400, 0) -> DejaVuSans, 0, DejaVuSans",
+    "2026-11-29T13:58:15.9197214Z fontselect: (DejaVu Sans, 400, 0) -> DejaVuSans, 0, DejaVuSans",
+    "2026-11-29T13:58:15.9197724Z LIBASS_TRACK_POSITION_RASTER primary=1750 secondary=2232 scaled=2812",
+    "2026-11-29T13:58:15.9198222Z PASS_LIBASS_JNI_SIGNED_POSITION_CONTRACT 50",
+    "2026-11-29T13:58:15.9199094Z PASS_LIBASS_JNI_FONT_LOAD_AND_POSTSCRIPT_SELECTION 1750 2232 2812 EXACT_50_ASSERTIONS_NO_FINAL_PATH_INFERENCE",
+    "2026-11-29T13:58:15.9205492Z PASS_LIBASS_POSITION_REAL_AAR_JNI_CONSUMPTION_LINUX_NOT_ANDROID",
+    "2026-11-29T13:58:16.4663845Z PASS_LIBASS_MATROSKA_SOURCE_16_INSERTIONS_6_LISTENER_EDITS 9cae8be0110251017bea5cb3c621d9e522f936b4 2bb57d3e99f3cb2e3e82183453fdbbd072511579 9320c06c7683adc4d6485d71f52c13ec2e371242",
+    "2026-11-29T13:58:37.0473734Z BUILD SUCCESSFUL in 20s",
+    "2026-11-29T13:58:37.9895571Z   File \"/home/runner/work/_temp/fingmi-build.X3jKejKb/candidate/migration/adopt-libass-state.py\", line 133, in adopt",
+    "2026-11-29T13:58:37.9896029Z     ops['delta'](old_exo[1], new_exo[1], ADDED_EXO, set())",
+    "2026-11-29T13:58:37.9898223Z RuntimeError: audio adoption: class inventory delta"
+  ],
+  "actual": {
+    "position_aar_bytes": 1802378,
+    "position_aar_sha256": "e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65",
+    "added_position_class_sha256": {
+      "androidx/media3/exoplayer/libass/LibassConfiguration$Builder.class": "867c632361153f40be834be73283c0e346db575d9701bff893fc0f5506858f2c",
+      "androidx/media3/exoplayer/libass/LibassConfiguration.class": "8128f677e5d5a9b7208bce0f3bb3d416a3dc575a3bd3c47086360fe65179c30d",
+      "androidx/media3/exoplayer/libass/LibassFrame.class": "2641587a2bd4892393523bd0c57a3baa1ad3e89b494477a2d7ee7366ebac81f1",
+      "androidx/media3/exoplayer/libass/LibassImage.class": "3641d69aa39327555f33881301808ec29541c7eeab3feb5073d8470b8468a883",
+      "androidx/media3/exoplayer/libass/LibassNative.class": "34f8441302004b5d02b3f18a1c8b7be34adfedeca3c9c30e48ffed1ceac2439e",
+      "androidx/media3/exoplayer/libass/LibassTrack.class": "e663d987285369a6d39887621ebdb648632a1d63fb08f839e4f3f8c3d8af37f9"
+    },
+    "position_jni_binary_sha256": "1458057e7e452c503e65e751bdb4e4cf4f2b10c09694cee02c6faf63d8ad2524",
+    "linux_jni_assertions": 50,
+    "evidence_selftest": {
+      "positive": 1,
+      "negative": 19
+    },
+    "raster": {
+      "primary": 1750,
+      "secondary": 2232,
+      "scaled": 2812
+    },
+    "position_joint_gate": "PASS",
+    "matroska_exact_source_projection": "PASS",
+    "state_gradle_build": "PASS",
+    "first_state_gate": "FAIL at adopt-libass-state.py:133: ops.delta(old_exo[1], new_exo[1], ADDED_EXO, set()); class inventory delta, before old-byte or payload comparisons and before extractor byte gate",
+    "actual_state_class_inventory": "NOT_RETAINED; old log contains no names or hashes for the state AAR delta, zero artifacts; no claim of specific observed synthetic or ABI class differences",
+    "state_jni": "NOT_RUN",
+    "android_jni": "NOT_RUN",
+    "android_extractor": "NOT_RUN",
+    "android_junit": "NOT_RUN",
+    "host_apk": "NOT_RUN"
+  },
+  "next": {
+    "status": "WIRED_NOT_RUN",
+    "position_helper_blob": "1015e6a6152ed482b6693200f834acf5df325806",
+    "state_helper_blob": "efe59669663f95612a7eb4036f75202abbb58ec7",
+    "class_proof_blob": "9904e7ed6337d330feb0fe5703a99153d1d55491",
+    "source_files": [
+      {
+        "path": "migration/adopt-libass-state.py",
+        "blob": "efe59669663f95612a7eb4036f75202abbb58ec7",
+        "bytes": 18535
+      },
+      {
+        "path": "migration/libass-state/LibassExtractorsFactory.java",
+        "blob": "013ee2f5a85a59293524166eb3605d56a54a6cdf",
+        "bytes": 3126
+      },
+      {
+        "path": "migration/libass-state/LibassMediaState.java",
+        "blob": "aa148891434054044df5feb6feb348e8048bdd6c",
+        "bytes": 10188
+      },
+      {
+        "path": "migration/libass-state/LibassMediaStateContract.java",
+        "blob": "373e794d564081a86579d9ec2ee6164df7fa14d8",
+        "bytes": 8890
+      },
+      {
+        "path": "migration/libass-state/matroska-ass-port.json",
+        "blob": "1c6e2e56950f720124effb53edf3f2bc39e8af79",
+        "bytes": 10265
+      },
+      {
+        "path": "migration/libass-state/verify-class-delta.py",
+        "blob": "9904e7ed6337d330feb0fe5703a99153d1d55491",
+        "bytes": 16926
+      }
+    ],
+    "unchanged_product_sources": true,
+    "source_hypothesis": {
+      "configuration_blob": "9b013c79038592c2176ded3eac3d846caab7d718",
+      "configuration_ref": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d/build-logic/src/main/kotlin/androidx/media3/buildlogic/commonConfig.kt",
+      "source_target": "JavaVersion.VERSION_1_8",
+      "candidate_possible_exo_marker": "androidx/media3/exoplayer/libass/LibassMediaState$1.class",
+      "reason": "private Slot implicit constructor used by outer owner; Java8 synthetic private constructor marker may be produced. This is a source-derived hypothesis, not previous observed actual inventory.",
+      "candidate_possible_matroska_marker": "androidx/media3/extractor/mkv/MatroskaExtractor$1.class",
+      "reason_mkv": "existing private InnerEbmlProcessor and CuePointData constructors and new Attachment private implicit constructor; original class list never logged; raw Track.language new access may generate synthetic accessor. Not prior actual evidence."
+    },
+    "proof": "First report both actual AAR hashes and entire exact class/nonclass/payload added/missing/changed names and before/after SHA. Compare AGP actual javac intermediate ownership. Observe actual unchanged configured JavaCompile input paths/flags via offline read-only Gradle task; separately compile exact new exo state sources and old/projected Matroska with same JDK, bootclasspath, dependencies, sibling classes and target8. Fixed source tail proves all pre-existing Matroska nested source bodies unchanged. Require exact byte equality of each independently compiled target family in actual before/after AAR, only fixed class names and at most one exact owner-specific empty ACC_SYNTHETIC Java8 marker with actual constructor descriptor. Explain nested ABI via actual javap, then use original unchanged delta gate on independently proven exact added/replaced sets. Never approve arbitrary prefixes, missing classes, old unrelated class changes or payload drift. 4 positive/17 negative fixture checks wired; not executed.",
+    "host": "Actual AAR compiled Matroska listener invocation, configured extractor binding and all Bridge->state invocation descriptors must be present; new real per-media 40-assertion JNI test remains mandatory. Not actual Android extractor reads or host session integration.",
+    "scope": "Scoped reconstruct already accepted position AAR exact SHA. First state class evidence independent of Linux package acquisition. Only after class and callback ABI proof, reconstruct same accepted Linux JNI SHA/source/font/official input for NEW state test; no previous 50/JVM/font raster fixture rerun. Full build retains all prior tests. No Maven JUnit resolution or rate-limit bypass, no frozen workflow changes."
+  }
+}

@@ -490,7 +490,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='e421edf5581157c88d011f81e88957d702e14a11',
+                git_blob(helper.read_bytes())=='1015e6a6152ed482b6693200f834acf5df325806',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
@@ -520,7 +520,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='68ab85f463b26d6217c7dd0c420460507b3aa5e5',
+                git_blob(helper.read_bytes())=='ba4896a2f92e03286ffafe0a6b8749fe7da9f1bc',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
