@@ -24,7 +24,7 @@ PLAYER_FAMILY = {PLAYER_CLASS} | {PLAYER_OWNER + '$' + name + '.class' for name 
 PLAYER_NESTED_CHANGED = {PLAYER_OWNER + '$' + name + '.class' for name in (
     'ComponentListener', 'Api34', 'SurfaceSyncGroupCompatV34')}
 PLAYER_MARKER = PLAYER_OWNER + '$1.class'
-JACOCO = '99e8178db153e8a8c9925abe6fad0cc244f304b1'
+JACOCO = 'd623c8031ee7cf4a0dac06804089ec60f8a46bec'
 TEST = 'PlayerViewVideoTransformTest.java'
 TEST_BLOB = '0929acf75f2723e33bbd1222b05503e0456bca90'
 TEST_CLASS = 'androidx.media3.ui.danmaku.PlayerViewVideoTransformTest'

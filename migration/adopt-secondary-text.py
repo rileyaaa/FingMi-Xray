@@ -289,7 +289,7 @@ def verify_runtime_log(path, model=None):
                 'prior ISO test model not present during execution')
 
 
-def verify(src, root, work, aars, env, deadline, producer, position, state):
+def verify(src, root, work, aars, env, deadline, producer, position, state, prepared_model=None):
     # Real Android/JUnit is a mandatory independent full-build gate; never
     # download a substitute SDK or re-resolve against a different repository.
     require(state['shas'] == {name: position['sha'](path) for name, path in aars.items()},
@@ -298,9 +298,16 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
         'ac2e62cb789295e5eb36862e701daa1522119b88')))
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
-    model = configure_runtime(root)
+    if prepared_model is None:
+        model = configure_runtime(root)
+    else:
+        model = prepared_model
+        text = (module / 'build.gradle.kts').read_text(encoding='utf-8')
+        require(model == 'REUSE_FIXED_ISO' and text.count(ISO_RUNTIME_BLOCK) == 1
+                and text.count('val fingmiSecondaryTextComponents =') == 1,
+                'prepared actual exoplayer model drift')
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        '99e8178db153e8a8c9925abe6fad0cc244f304b1')))
+        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
     agent['prepare'](src, root, env, deadline, position, 'lib-exoplayer')
     dest = module / 'src/test/java' / (TEST_CLASS.replace('.', '/') + '.java')
     dest.parent.mkdir(parents=True, exist_ok=True)

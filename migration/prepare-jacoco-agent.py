@@ -23,6 +23,7 @@ NAME = 'org.jacoco.agent-0.8.13.jar'
 SHA = '9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d'
 POM_SHA = '6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7'
 DEPS = 'ac2e62cb789295e5eb36862e701daa1522119b88'
+CLOSURE = '3a30e73d4b1582622397c013081b26e00b5f1094'
 MODULES = {'lib-exoplayer': 'exoplayer', 'lib-ui': 'ui'}
 SCRIPT_NAME = 'fingmi-fixed-jacoco-agent.gradle'
 APPLY = 'apply(from = rootProject.file("' + SCRIPT_NAME + '"))'
@@ -99,6 +100,16 @@ def helper(src, position):
     return runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
 
 
+def closure_helper(src, position):
+    return runpy.run_path(str(position['fixed'](src, 'migration/prepare-host-test-closure.py', CLOSURE)))
+
+
+def prepare_host_test_closure(src, root, env, deadline, position, modules):
+    deps = helper(src, position)
+    deps['verify_sdk'](env)
+    closure_helper(src, position)['prepare'](root, env, deadline, deps, modules)
+
+
 def manifest(root, module):
     require(module in MODULES, 'unexpected module')
     return root / ('fingmi-jacoco-' + module + '.json')
@@ -133,6 +144,11 @@ def cache_identity(row, env, deps, module):
 def prepare(src, root, env, deadline, position, module):
     deps = helper(src, position)
     deps['verify_sdk'](env)
+    closure = closure_helper(src, position)
+    if closure['manifest'](root, module).exists():
+        closure['verify'](root, env, deps, module)
+    else:
+        closure['prepare'](root, env, deadline, deps, (module,))
     dest = manifest(root, module)
     require(not dest.exists(), 'duplicate agent preparation')
     gradle = root / 'libraries' / MODULES[module] / 'build.gradle.kts'
@@ -186,6 +202,7 @@ def prepare(src, root, env, deadline, position, module):
 def verify(src, root, env, position, module, log=None):
     deps = helper(src, position)
     deps['verify_sdk'](env)
+    closure_helper(src, position)['verify'](root, env, deps, module, log)
     path = manifest(root, module)
     require(path.is_file() and not path.is_symlink(), 'verified actual agent not prepared: ' + module)
     result = json.loads(path.read_text(encoding='utf-8'))

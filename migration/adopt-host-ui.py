@@ -14,9 +14,9 @@ import xml.etree.ElementTree as ET
 
 BASE = 'migration/host-ui/'
 FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-POSITION = 'bde17e22a43ea112d99f19de86e754cf2abb580e'
-SESSION = '46e36d3deca5cf83284c5cc5622c0512bfba13eb'
-VIDEO = '8ed96e0461049580010ef54bb4eacc93ba055473'
+POSITION = 'c3d59e432a86fe96a67484bb28bab55c65730f78'
+SESSION = '891ac08900b7c2932b29d841f27a59fafe3b6a01'
+VIDEO = '40b5b13a27eb0c8baf1bc3cb3f141521cd4fb15e'
 TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
 MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
 PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
@@ -214,12 +214,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     return {'shas': shas, 'added': COMMON | EXO | UI}
 
 
-def verify(src, root, work, aars, env, deadline, producer, position, state):
-    require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
-            'AAR drift before Android view tests')
-    require(env.get('FINGMI_ROBOLECTRIC_SDK_DIR'), 'fixed SDK absent; mandatory UI JUnit NOT_RUN')
-    deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
-    test_env = deps['offline_test_environment'](env)
+def configure_runtime(root):
     module = root / 'libraries/ui'
     gradle = module / 'build.gradle.kts'
     require('testImplementation(' not in gradle.read_text() and
@@ -271,8 +266,25 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     }
 }
 """)
+
+
+def verify(src, root, work, aars, env, deadline, producer, position, state, prepared_model=False):
+    require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
+            'AAR drift before Android view tests')
+    require(env.get('FINGMI_ROBOLECTRIC_SDK_DIR'), 'fixed SDK absent; mandatory UI JUnit NOT_RUN')
+    deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
+    test_env = deps['offline_test_environment'](env)
+    module = root / 'libraries/ui'
+    if not prepared_model:
+        configure_runtime(root)
+    else:
+        text = (module / 'build.gradle.kts').read_text(encoding='utf-8')
+        require(text.count('val fingmiHostUiComponents =') == 1
+                and text.count('testImplementation(libs.junit)') == 1
+                and text.count('testImplementation(libs.robolectric)') == 1,
+                'prepared actual UI model drift')
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        '99e8178db153e8a8c9925abe6fad0cc244f304b1')))
+        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
     agent['prepare'](src, root, env, deadline, position, 'lib-ui')
     for name, oid, clazz in ((UI_TEST, UI_TEST_BLOB, UI_TEST_CLASS),
                              (FIXTURE_TEST, FIXTURE_TEST_BLOB, FIXTURE_TEST_CLASS)):
@@ -427,21 +439,35 @@ def scoped_android_ownership(src, root, work, modules, env, deadline, media, pos
         try:
             action()
             print('SCOPED_HOST_ANDROID_GATE_PASS', label, flush=True)
+            return True
         except Exception:
             traceback.print_exc()
             failures.append(label)
             print('SCOPED_HOST_ANDROID_GATE_FAILED', label, flush=True)
-    check('SECONDARY_TEXT_ANDROID_JUNIT', lambda: selection['verify'](
-        src, root, work, aars, env, deadline, producer, position, state))
-    # Session tests are independent of selector assertions after the real
-    # shared module model is installed; its own model/XML gates still apply.
-    check('LIBASS_SESSION_ANDROID_JUNIT', lambda: session['verify'](
-        src, root, work, aars, env, deadline, producer, position, state))
-    check('HOST_UI_ANDROID_JUNIT', lambda: verify(
-        src, root, work, aars, env, deadline, producer, position, state))
+            return False
+    # Configure both real test consumers before any offline test. Resolve all
+    # their configurations together, never warm just the next missing JAR.
+    model = selection['configure_runtime'](root)
+    configure_runtime(root)
+    agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
+        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
+    closure_ready = check('HOST_ANDROID_TEST_INPUT_CLOSURE', lambda: agent['prepare_host_test_closure'](
+        src, root, env, deadline, position, ('lib-exoplayer', 'lib-ui')))
+    if closure_ready:
+        check('SECONDARY_TEXT_ANDROID_JUNIT', lambda: selection['verify'](
+            src, root, work, aars, env, deadline, producer, position, state, prepared_model=model))
+        # Independent assertions still run if the preceding JUnit fails.
+        check('LIBASS_SESSION_ANDROID_JUNIT', lambda: session['verify'](
+            src, root, work, aars, env, deadline, producer, position, state))
+        check('HOST_UI_ANDROID_JUNIT', lambda: verify(
+            src, root, work, aars, env, deadline, producer, position, state, prepared_model=True))
+    else:
+        for label in ('SECONDARY_TEXT_ANDROID_JUNIT', 'LIBASS_SESSION_ANDROID_JUNIT', 'HOST_UI_ANDROID_JUNIT'):
+            failures.append(label)
+            print('SCOPED_HOST_ANDROID_GATE_NOT_RUN', label, 'ACTUAL_TEST_CLOSURE_UNCLOSED', flush=True)
     check('HOST_VIDEO_TRANSFORM_ADOPTION', lambda: video_state.update(video['adopt'](
         src, root, work, aars, env, deadline, producer, position, state)))
-    if video_state:
+    if video_state and closure_ready:
         check('HOST_VIDEO_TRANSFORM_ANDROID_JUNIT', lambda: video['verify'](
             src, root, work, aars, env, deadline, producer, position, video_state))
     else:

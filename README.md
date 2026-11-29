@@ -81,3 +81,5 @@
 #46279918340 原始实证：固定SDK与PCM8/ISO3+host video1/cache4+offset1/音轨6过；真实lib-ui task运行，四项同一view.setPlayer NPE。双字幕因已配置ISO测试模型未运行，会话未运行。现复用精确ISO model、保留各自测试/完整栈；UI测试只补stock Robolectric SurfaceHolder Rect契约，并加原stock负对照重放实际栈。独立补真VideoTransform/PlayerView十处精确改动（含缩放裁剪与恢复），新增严AAR与4例真实view测试。本轮定向host-android，不重跑已过的独立原生/PCM/ISO/音轨/字体测试；整包仍需全部原门与新门、130条历史javac未闭合。详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。
 
 #46284274948 实际：固定Robolectric恢复过，三个Android任务因真实jacocoAgent 0.8.13离线CACHE_MISS未跑；视频Common恰+1，UI原PlayerView+3内部类字节变，通用audio delta前缀并非PCM失败。新增实际module agent原版本/发布JAR及POM核验、正常Gradle缓存/离线真实消费；视频使用真实UI JavaCompile输入、原/port独立Javac完整raw bytes和三内部类签名核验，不把观测变化直接白名单化。保留全强制门、原源/测试，不重复无改动的已过测试，继续定向host-android。详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。
+
+#46285687086 实证：两实际module的JaCoCo 0.8.13正常缓存及覆盖开启、视频严格AAR 1/4/14通过；四组真实JUnit均在各module runtimeClasspath离线解析失败，XML为0。新增两实际release test compile/runtime/agent的联合闭包准备、固定缺失四件独立摘要、同runner全部选中外部工件/解析边与实际Test消费严格离线复核。不是四件手工缓存、非换源、不关coverage。host-android先完成四组真实JUnit；全量仍要求完整双ABI及所有旧门，历史130宿主诊断未重测，新核心保留当前组合。详见 [依赖与验收记录](docs/DEPENDENCIES_5_9.md)。

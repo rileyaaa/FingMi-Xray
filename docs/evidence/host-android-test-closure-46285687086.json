@@ -1,0 +1,137 @@
+{
+  "run": 46285687086,
+  "trigger": "23198387db5a1d95f9496ff4cec0907f81ddff6c",
+  "receipt": "9693b87ed67dd80b23d877eb82132dbceca538e8",
+  "jobs": [
+    {
+      "id": 141417673396,
+      "name": "candidate",
+      "conclusion": "failure"
+    },
+    {
+      "id": 141419552294,
+      "name": "receipt",
+      "conclusion": "success"
+    }
+  ],
+  "raw_job": 141417673396,
+  "selected_log_lines": [
+    "2026-11-29T16:48:55.5751754Z PASS_FIXED_JACOCO_AGENT_NORMAL_ONLINE_THEN_OFFLINE lib-exoplayer",
+    "2026-11-29T16:48:55.5753262Z PASS_FIXED_ACTUAL_JACOCO_AGENT lib-exoplayer org.jacoco:org.jacoco.agent:0.8.13 276299 9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d 6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7 coverage_enabled=True",
+    "2026-11-29T16:49:13.8435774Z > Could not resolve all files for configuration ':lib-exoplayer:releaseUnitTestRuntimeClasspath'.",
+    "2026-11-29T16:49:13.8438338Z       > Could not download asn-one-0.6.0.jar (com.hierynomus:asn-one:0.6.0): No cached version available for offline mode",
+    "2026-11-29T16:49:13.8440325Z       > Could not download slf4j-api-2.0.9.jar (org.slf4j:slf4j-api:2.0.9): No cached version available for offline mode",
+    "2026-11-29T16:49:13.8442397Z       > Could not download mbassador-1.3.0.jar (net.engio:mbassador:1.3.0): No cached version available for offline mode",
+    "2026-11-29T16:49:13.8514200Z ACTUAL_SELECTED_JUNIT_XML_COUNT lib-exoplayer androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelectorTest 0",
+    "2026-11-29T16:49:13.8541185Z SCOPED_HOST_ANDROID_GATE_FAILED SECONDARY_TEXT_ANDROID_JUNIT",
+    "2026-11-29T16:49:28.4669377Z > Could not resolve all files for configuration ':lib-exoplayer:releaseUnitTestRuntimeClasspath'.",
+    "2026-11-29T16:49:28.4671748Z       > Could not download asn-one-0.6.0.jar (com.hierynomus:asn-one:0.6.0): No cached version available for offline mode",
+    "2026-11-29T16:49:28.4673934Z       > Could not download slf4j-api-2.0.9.jar (org.slf4j:slf4j-api:2.0.9): No cached version available for offline mode",
+    "2026-11-29T16:49:28.4675867Z       > Could not download mbassador-1.3.0.jar (net.engio:mbassador:1.3.0): No cached version available for offline mode",
+    "2026-11-29T16:49:28.4798328Z ACTUAL_SELECTED_JUNIT_XML_COUNT lib-exoplayer androidx.media3.exoplayer.libass.LibassPlaybackSessionTest 0",
+    "2026-11-29T16:49:28.4813196Z SCOPED_HOST_ANDROID_GATE_FAILED LIBASS_SESSION_ANDROID_JUNIT",
+    "2026-11-29T16:49:45.4237356Z PASS_FIXED_ACTUAL_JACOCO_AGENT lib-ui org.jacoco:org.jacoco.agent:0.8.13 276299 9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d 6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7 coverage_enabled=True",
+    "2026-11-29T16:50:13.0450165Z > Could not resolve all files for configuration ':lib-ui:releaseUnitTestRuntimeClasspath'.",
+    "2026-11-29T16:50:13.0452329Z       > Could not download concurrent-futures-1.0.0.jar (androidx.concurrent:concurrent-futures:1.0.0): No cached version available for offline mode",
+    "2026-11-29T16:50:13.0468945Z       > Could not download asn-one-0.6.0.jar (com.hierynomus:asn-one:0.6.0): No cached version available for offline mode",
+    "2026-11-29T16:50:13.0471055Z       > Could not download slf4j-api-2.0.9.jar (org.slf4j:slf4j-api:2.0.9): No cached version available for offline mode",
+    "2026-11-29T16:50:13.0472984Z       > Could not download mbassador-1.3.0.jar (net.engio:mbassador:1.3.0): No cached version available for offline mode",
+    "2026-11-29T16:50:13.0571865Z ACTUAL_SELECTED_JUNIT_XML_COUNT lib-ui androidx.media3.ui.danmaku.DanmakuPlayerViewControllerTest 0",
+    "2026-11-29T16:50:13.0742808Z ACTUAL_SELECTED_JUNIT_XML_COUNT lib-ui androidx.media3.ui.danmaku.SurfaceFrameFixtureContractTest 0",
+    "2026-11-29T16:50:13.0752857Z SCOPED_HOST_ANDROID_GATE_FAILED HOST_UI_ANDROID_JUNIT",
+    "2026-11-29T16:50:36.4427969Z PASS_HOST_VIDEO_REAL_AAR_STRICT_DELTA 1 4 14 {\"lib-common\": \"51b94f862e3d41057c96daa03549abeaceeeefb6302e3358f0301af703b31331\", \"lib-exoplayer\": \"1c7fa75f0d3af9f2d40216a3b69cd761a60819b0808b52ffe4b56c67883e2e02\", \"lib-extractor\": \"9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651\", \"lib-ui\": \"00ecbd2d0f00e852c876127d8fc82c4a47c7f1396a3121171618628b2d5a86fc\", \"lib-ui-danmaku\": \"4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942\"} NOT_HOST_JAVAC_OR_DECODED_PIXELS_OR_DEVICE",
+    "2026-11-29T16:50:53.5953819Z > Could not resolve all files for configuration ':lib-ui:releaseUnitTestRuntimeClasspath'.",
+    "2026-11-29T16:50:53.5956073Z       > Could not download concurrent-futures-1.0.0.jar (androidx.concurrent:concurrent-futures:1.0.0): No cached version available for offline mode",
+    "2026-11-29T16:50:53.5958744Z       > Could not download asn-one-0.6.0.jar (com.hierynomus:asn-one:0.6.0): No cached version available for offline mode",
+    "2026-11-29T16:50:53.5960663Z       > Could not download slf4j-api-2.0.9.jar (org.slf4j:slf4j-api:2.0.9): No cached version available for offline mode",
+    "2026-11-29T16:50:53.5962581Z       > Could not download mbassador-1.3.0.jar (net.engio:mbassador:1.3.0): No cached version available for offline mode",
+    "2026-11-29T16:50:53.6069041Z ACTUAL_SELECTED_JUNIT_XML_COUNT lib-ui androidx.media3.ui.danmaku.PlayerViewVideoTransformTest 0",
+    "2026-11-29T16:50:53.6081812Z SCOPED_HOST_ANDROID_GATE_FAILED HOST_VIDEO_TRANSFORM_ANDROID_JUNIT"
+  ],
+  "previous_full_diagnostics": {
+    "run": 46279918340,
+    "deduplicated": 130,
+    "evidence": "docs/evidence/host-android-javac-46279918340.json",
+    "not_current_measurement": true
+  },
+  "conclusion": {
+    "candidate": "failure",
+    "agent": "actual fixed agent resolution passed",
+    "video_AAR": "1/4/14 passed; not host javac or device",
+    "android_JUnit": "four groups did not execute assertions; XML count zero",
+    "missing_runtime": [
+      "com.hierynomus:asn-one:0.6.0",
+      "org.slf4j:slf4j-api:2.0.9",
+      "net.engio:mbassador:1.3.0",
+      "androidx.concurrent:concurrent-futures:1.0.0"
+    ]
+  },
+  "new_closure": {
+    "blob": "3a30e73d4b1582622397c013081b26e00b5f1094",
+    "sha256": "f69d6786b0b1f6d9ab03d17f74d89ec1c46db70e0a5f98c0e892832d335242d6",
+    "runner_execution": "NOT_RUN_AT_COMMIT",
+    "pins": [
+      {
+        "coordinate": "com.hierynomus:asn-one:0.6.0",
+        "sha256": "e4f70fd92849b52240048b8ebace0c9a17d3bb7b9c882b3c7778cec3458495f5",
+        "sources": [
+          [
+            "JetBrains/intellij-community",
+            "48ec0f2e3379be5f08ccb6d235b4d0b3845a594f",
+            "libraries/sshj/intellij.libraries.sshj.iml",
+            "a9712c6f61b4127cad40d79eb3517d78e2a07409"
+          ],
+          [
+            "cmu-pasta/fray",
+            "799750b164decd21af697c460b73a620b59edbb5",
+            "gradle.lock",
+            "0fb03abece779c34fe6da195db786a5bb7c5b0a0"
+          ]
+        ]
+      },
+      {
+        "coordinate": "org.slf4j:slf4j-api:2.0.9",
+        "sha256": "0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c",
+        "sources": [
+          [
+            "rcore-os/tgoskits",
+            "b3e0e5736a6cfeacbe9536cd891e2e65b174a2a3",
+            "apps/starry/java-web/programs/SOURCES.md",
+            "f11842260d7b7205a5994e51e09658bb8ca1b94b"
+          ]
+        ]
+      },
+      {
+        "coordinate": "net.engio:mbassador:1.3.0",
+        "sha256": "f065031a490c88c9b20d34f3c9c4eb6e0dffe329c090788c383574e1ac7c6bba",
+        "sha1": "df00b81f8efe0bfd7d0fdd63da988e2223d16a03",
+        "sources": [
+          [
+            "sinegard/AF-File-Manager",
+            "e43da6e2c4fe71a807e180809fa1e2f66a9ce9fc",
+            "gradle/verification-metadata.xml",
+            "15c04dcc4e678fd76df360bb209af7ba6c14f0ee"
+          ],
+          [
+            "diegopacheco/java-pocs",
+            "74442f601f8683aa4fa59006e0698b0e33267b17",
+            "pocs/MBassador-fun/.classpath",
+            "ad0b9ec88a15e17302cf536644748bb86901d3aa"
+          ]
+        ]
+      },
+      {
+        "coordinate": "androidx.concurrent:concurrent-futures:1.0.0",
+        "sha256": "5595a40e278a7b39fa78a09490e3d7f3faa95c7b01447148bd38b5ade0605c35",
+        "sources": [
+          [
+            "Jigsaw-Code/Intra",
+            "7bc64a4867ea7531d5f9b27c8169efedb3baea8d",
+            "Android/gradle/verification-metadata.xml",
+            "a5dcc702c8c954a0dd8983c97fac381995696f41"
+          ]
+        ]
+      }
+    ]
+  }
+}

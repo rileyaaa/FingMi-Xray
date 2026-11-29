@@ -147,7 +147,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py',
         'ac2e62cb789295e5eb36862e701daa1522119b88')))
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        '99e8178db153e8a8c9925abe6fad0cc244f304b1')))
+        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
     agent['verify'](src, root, env, position, 'lib-exoplayer')
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
