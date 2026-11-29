@@ -183,3 +183,8 @@
 ### MPV 远程 ISO 原 DataSource 接线（本地 83 正 / 7 负）
 
 固定 TV 的 `setDiscDataSourceFactory` 不再是缺失的消费入口：HTTP(S) 普通 ISO 使用原 headers/auth factory、已有隔离 ISO cache namespace 和独立 load-owned `media3iso` cursor；保留普通/本地/无 factory/DRM 配置媒体原路径。真实 Java 源与自制文件本地合同 83 正、7 负已执行，含 64 位 seek、EOF/error、旧 owner 与取消。仅新增原消费能力，不宣称完整光盘导航；同跑次 datasource/MPV AAR、R8/JNI、双 ABI 与设备仍 NOT_RUN。固定依赖没有可信恢复，不启动新全量。见 [证据](docs/evidence/mpv-disc-stream-local.json)。
+
+
+### MPV 动态响度正規化（固定 TV 实际消费）
+
+新增固定 Media3 缺失的 addDynamicNormalization，保持既有音效开关、filter graph/commands 路径；实际用已启用的 FFmpeg dynaudnorm，不用旧 loudnorm 替代。完整固定 Java 原码本地 27 项合同、旧版编译负控和唯一 Builder class 差异通过（依赖为测试 stub）；系统 FFmpeg 合成 PCM 对照通过，非固定 Android producer。新增强制 HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION 尚未运行。ISO 跨后端 edition 映射、真实双 ABI AAR/设备、完整 APK 和固定依赖恢复仍未验，不发新 AC。见 [证据](docs/evidence/mpv-dynamic-normalization-local.json)。

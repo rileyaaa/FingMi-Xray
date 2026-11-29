@@ -1,0 +1,75 @@
+{
+  "base": "2fc912bf3bca1416f777dbfd3059b6d70a633b11",
+  "source": {
+    "tv": {
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "consumer": "bdf041d959aaf37b4b7c7eb4b9652ff1075b5445",
+      "effect": "01501ce3797fde9c3a4b68d3b119862f74c65e09"
+    },
+    "media3": {
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "builder": "96c7f38d8dfd9bec27de5fc8c905af08d11dc806",
+      "command": "228fdcb08af60928837f861616bb9aad4b29fe53",
+      "projected": "60f582a16618926b85e50ac2b43180738ca8195f",
+      "projected_sha256": "aa9d65aa2475b5cc9aabf264421a3c62c78a900e08d5334172e93bcae53444f8",
+      "license": "Apache-2.0"
+    },
+    "ffmpeg": {
+      "base": "46d42ccb2c965b1be48f92eba5d24f2de61be52e",
+      "target": "963c8cbbebb0250f747f0019516bda55bc638da9",
+      "projected_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+      "source_blob": "98a3bb91e5b4ddd41e2105fcc6bcb69d48ca99a2",
+      "license": "LGPL-2.1-or-later (source file); existing build license unchanged",
+      "recipe": "17b4c32229095e04c5bb31212b67dee719b08d1b"
+    }
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "release": 8,
+    "method_blob": "6a079619fe69408a55e296aed04e39a83f3d87a1",
+    "contract_blob": "005d0f80d8cf470f94607ef6478a44c3cd702b81",
+    "script_blob": "fc2231a4ed8188d60aa49f5c49b9e0d39f86a5e5",
+    "java_checks": {
+      "total": 27,
+      "positive": 11,
+      "rejected": 16
+    },
+    "baseline_compile_negative": "PASS (missing addDynamicNormalization)",
+    "changed_classes": [
+      "androidx/media3/mpvplayer/audio/MpvAudioFilter$Builder.class"
+    ],
+    "test_dependencies": "local test-only Preconditions/ImmutableList/annotations/Util; no actual Gradle/AAR",
+    "system_ffmpeg": {
+      "version": "7.1.5-0+deb13u1",
+      "positive": 3,
+      "negative": 2,
+      "rms": [
+        0.00707106777499683,
+        0.028283664007116786,
+        0.014141933387089987
+      ],
+      "scope": "synthetic 40s PCM, local system executable, not fixed producer"
+    }
+  },
+  "adoption": {
+    "helper": "1a92f90a84829edff18b1c27c5284ff809355435",
+    "full": "118eebdc491cd4b0467847901b0cba2b85e7c6a5",
+    "mandatory_gate": "HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION",
+    "status": "NOT_RUN"
+  },
+  "unverified": [
+    "actual fixed Android AAR and Javac replay",
+    "fixed dual ABI native graph and filter replacement/toggle",
+    "passthrough, A/V sync and buffering, seek/switch, device audio",
+    "host APK compile, installation, update, signing",
+    "ISO cross-backend edition mapping"
+  ],
+  "last_full": {
+    "run": 46293583044,
+    "trigger": "be640d5f2824ab5e15063a593cf2faa9188d4bd6",
+    "status": "failure/completed",
+    "artifacts": 0,
+    "action": "no rerun; no new approved reproducible dependency recovery"
+  },
+  "historical_130": "unchanged"
+}

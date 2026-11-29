@@ -1,0 +1,13 @@
+    /** Adds FFmpeg's dynamic RMS normalizer, not the LUFS-based loudnorm filter. */
+    @CanIgnoreReturnValue
+    public Builder addDynamicNormalization(String id, double targetRms, double maxGain) {
+      checkState(!buildCalled);
+      checkArgument(Double.isFinite(targetRms) && targetRms >= 0.0 && targetRms <= 1.0);
+      checkArgument(Double.isFinite(maxGain) && maxGain >= 1.0 && maxGain <= 100.0);
+      checkArgument(checkNotNull(id).matches("[A-Za-z0-9_-]+"));
+      String filter =
+          target("dynaudnorm", id) + "=targetrms=" + Double.toString(targetRms == 0.0 ? 0.0 : targetRms)
+              + ":maxgain=" + Double.toString(maxGain);
+      // Parameter changes replace the graph instead of applying two non-atomic commands.
+      return addFilter(filter, filter);
+    }
