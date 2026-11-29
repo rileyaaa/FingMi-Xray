@@ -294,8 +294,8 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUNNER_RECOVERY_LIBRARY_PASSED_CATVOD_JUNIT_DEP_BLOCKED_NODE_DIAGNOSTIC_PASSED",
-  "workflow_status": "MARKER_PUSH_AND_BOUNDED_REDACTED_RECEIPT_VERIFIED",
+  "build_status": "RUNNER_RECOVERY_AND_CATVOD_JUNIT_PASS_ON_14_PORTS_EXACT_CMAKE_EXEC_VERSION_BLOCKED_HOST_51_STAGING_PENDING",
+  "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
     "job": 141212343440,
@@ -315,32 +315,39 @@
   "recovery_port": {
     "file": "migration/recovery-port.json",
     "rows": 14,
-    "status": "RUNNER_PORT_14_AND_RECOVERY_CATVOD_LIBRARY_BUILD_PASS_CATVOD_JUNIT_NOT_RUN"
+    "status": "14_ROW_CANDIDATE_RECOVERY_AND_CATVOD_LIBRARY_JUNIT_2_AND_16_PASS"
   },
   "candidate_build": {
-    "run": 46223481613,
-    "previous_run": 46222989987,
+    "run": 46224324465,
+    "previous_run": 46223481613,
     "attempt": 1,
     "event": "push",
-    "target": "e36067b3bbe59c3ea718f79baf3420aa55e3c330",
-    "trigger": "5427e1c0c6815d8ebc4c76b178733a9f76601128",
-    "candidate_job": 141223184776,
+    "target": "93f760e6c4cb272473e2e532f830c5a79cf9fc52",
+    "trigger": "564e50a1c2388bf35ab5938629999534e7bfdbb7",
+    "candidate_job": 141225842518,
     "candidate_result": "failure",
-    "receipt_job": 141223627857,
+    "receipt_job": 141226213108,
     "receipt_result": "success",
-    "receipt_commit": "24d4cda661bb8406b497e2a300aa6a5f3ae7683e",
-    "receipt_blob": "fccd975396fc58fc16cd9c4d613d53120e177ace",
-    "receipt_log": "9_VERIFIED_ALLOWLIST_LABELS",
-    "raw_tree": "5f937d048bb7f9f909f68aefbe1f4b6a612dcd5a",
+    "receipt_commit": "962158a914bbfd2f49c50fa25e58f0dc87e373cd",
+    "receipt_blob": "a0a2edb9eacd4841ef5c807368b9f66e67a1bdef",
+    "receipt_log": "VERIFIED_SINGLE_AC_RUN_LOG_20315_BYTES_3_PHASES_9_LABELS",
+    "raw_tree": "866adbc1dcf511163db780b5fc95f7a190371f93",
     "raw_files": 1428,
-    "ported_tree": "95d343c685513028efab81744d41030ab6f71f08",
+    "ported_tree": "afa6d6c291eb16aab837d57ff78a28a8dbf17c0b",
     "ported_files": 1432,
-    "local_commit": "b101254660e8c55efc6e624ec1c6d16f819cb26c",
+    "local_commit": "73f6240e0ea5cbdae163a2fb3ea4c7fd460e89b1",
     "ports": 14,
     "recovery_gate": "PASS_ANDROID_LIBRARY_ASSEMBLE_AND_JUNIT_2",
-    "catvod_gate": "PASS_ASSEMBLE_JUNIT_NOT_RUN_MAVEN_CENTRAL_429_ROBOLECTRIC_NATIVE_RUNTIME",
-    "catvod_junit_repair": "ISOLATED_UNUSED_ROBOLECTRIC_REMOVAL_SYNTHETIC_6_OF_6_RUNNER_NOT_RUN",
-    "node_gate": "EXACT_TOOLCHAIN_ABSENT_DIAGNOSTIC_AAR_BOTH_ABIS_PASS",
+    "catvod_gate": "PASS_ANDROID_LIBRARY_ASSEMBLE_AND_JUNIT_16",
+    "node_gate": "EXACT_SDK_PACKAGE_METADATA_AND_NDK_CLANG_PASS_CMAKE_EXEC_VERSION_DRIFT_NO_BUILD",
+    "node_exact_metadata": {
+      "ndk": "28.2.13676358",
+      "ndk_package_xml_sha256": "1d901b6452ef3f759a7d7a09b0c3ea5d745a60a8ae9a5be06db24b893ebf8a9a",
+      "cmake": "3.22.1",
+      "cmake_package_xml_sha256": "b240392c351d915ec94692aeb2076e0b486e935737997954b0454e2214b22aa9",
+      "cmake_exec_version": "NOT_LOGGED_IN_RUN",
+      "cmake_guard_repair": "EXACT_NUMERIC_WITH_OPTIONAL_GOOGLE_GIT_HASH_SUFFIX_AND_FIXED_CMAKE_DIR_SYNTHETIC_8_OF_8_RUNNER_NOT_RUN"
+    },
     "node_diagnostic": {
       "ndk": "29.0.14206865",
       "cmake": "3.31.5",
@@ -380,5 +387,35 @@
         "jni_sha256": "6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e"
       }
     }
+  },
+  "frozen_workflow": {
+    "path": ".github/workflows/01-当前源码编译与APK验证.yml",
+    "blob": "b1d1150202c02063651cc66632a24cb046186082",
+    "commit": "93f760e6c4cb272473e2e532f830c5a79cf9fc52",
+    "verified_run": 46224324465
+  },
+  "host_port": {
+    "reference": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+    "plan_blob": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+    "rows": 51,
+    "combined_rows": 65,
+    "status": "SOURCE_REVIEW_AND_PATH_IDENTITY_PASS_RUNNER_STAGE_ANDROID_HOST_PENDING",
+    "reviewed_pins": {
+      "reviewed_media_host.json": "e49f88b9e61daa6986a27b7bde92f5f8deb709d0",
+      "reviewed_live_host.json": "9fde26c6e9d5073dbe098c3d9f2c8da993558c88",
+      "tests/114-epg/epg-review-edits.json": "6d9036ef7056fb3dc5ecb2f123cadf8a08971f0f",
+      "tests/114-epg/browse-reviewed-source.diff": "0513216ae1c316c32bb6126884f9a4fa7b6ea9d9",
+      "reviewed_recovery_host.json": "3e9122b1a95d3d851ed3694535b7337016952813",
+      "lock.json": "d33ade8301812e7964edf16b07fe9437ff83e791"
+    },
+    "unresolved_paths": [
+      "app/src/main/AndroidManifest.xml",
+      "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+      "app/src/main/java/androidx/media3/exoplayer/libass/LibassFontFile.java",
+      "app/src/main/java/androidx/media3/exoplayer/text/SecondaryTextOutput.java",
+      "app/src/main/java/androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector.java",
+      "app/src/main/java/androidx/media3/ui/danmaku/DanmakuPlayerViewController.java",
+      "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java"
+    ]
   }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the real upstream and reviewed recovery port in the local Git store.
+"""Stage the real upstream and reviewed recovery and Xray host ports in the local Git store.
 
 Requires ordinary fetched Git objects. Does not push, sign, package, or publish.
 The prior preflight tree is a fixed identity, not a source substitute.
@@ -38,15 +38,31 @@ def main():
     require(old_tree == EXPECTED and count == 1423, 'prior preflight identity drift')
     raw, _, raw_count, _ = union(repo, head, upstream)
     print('PASS_PRIOR_CANDIDATE_IDENTITY', old_tree, flush=True)
-    plan = json.loads(git(repo, 'show', head + ':migration/recovery-port.json'))
+    plan_data = git(repo, 'show', head + ':migration/recovery-port.json')
+    require(git(repo, 'hash-object', '--stdin', data=plan_data).decode().strip()
+            == lock['host_port']['plan_blob'], 'combined port plan identity drift')
+    plan = json.loads(plan_data)
     require(plan['schema'] == 1 and plan['upstream'] == TV
             and plan['preflight_base'] == BASE and plan['preflight_tree'] == EXPECTED,
             'port provenance drift')
     before = entries(repo, raw)
     wanted = dict(before)
     changes = {}
-    require(len(plan['rows']) == 14, 'reviewed port count')
-    for row in plan['rows']:
+    host = plan['host_port']
+    require(host['reference'] == lock['read_only_reference']
+            and host['reference'] == '572fb8ecbb8ecd3382c358ebd02691ba633bfadb'
+            and host['reviewed_pins'] == lock['host_port']['reviewed_pins']
+            and len(plan['rows']) == 14 and len(plan['host_rows']) == 51
+            and host['rows'] == 51 and host['shared_okhttp_already_recovery'] is True,
+            'reviewed recovery/host port count or provenance')
+    require(all(row['path'].startswith(('app/', 'catvod/'))
+                for row in plan['host_rows']), 'host path scope drift')
+    require(host['unresolved_paths'] == lock['host_port']['unresolved_paths']
+            and len(host['unresolved_paths']) == 7 and
+            not set(host['unresolved_paths']).intersection(
+                row['path'] for row in plan['rows'] + plan['host_rows']),
+            'unresolved host path cannot be staged')
+    for row in plan['rows'] + plan['host_rows']:
         path = row['path'].encode('utf-8')
         require(path not in changes and all(x not in ('', '.', '..', '.git')
                 for x in row['path'].split('/')) and not path.startswith(b'/')
@@ -79,7 +95,8 @@ def main():
         require(entries(repo, ported) == wanted, 'unscoped port tree change')
     result = dict(base=head, upstream=TV, prior_tree=old_tree, raw_tree=raw,
                   raw_files=raw_count, ported_tree=ported, ported_files=len(wanted),
-                  ports=len(changes))
+                  ports=len(changes), recovery_ports=len(plan['rows']),
+                  host_ports=len(plan['host_rows']))
     output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print('PASS_LOCAL_TV_PORTED_TREE', json.dumps(result, sort_keys=True), flush=True)
 

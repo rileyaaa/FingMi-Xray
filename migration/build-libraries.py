@@ -79,7 +79,12 @@ def select_node_toolchain(sdk, env):
     require(executable.is_file() and os.access(executable, os.X_OK), 'exact Node CMake missing')
     print(subprocess.check_output([str(clang), '--version'], text=True).splitlines()[0], flush=True)
     version = subprocess.check_output([str(executable), '--version'], text=True)
-    require(re.search(r'^cmake version ' + re.escape(CMAKE_VERSION) + r'$', version, re.M),
+    first_line = version.splitlines()[0] if version.splitlines() else ''
+    print('NODE_CMAKE_EXECUTABLE_VERSION', repr(first_line[:160]), flush=True)
+    # SDK CMake can include a Google build git hash. The package revision/path
+    # were already checked exactly; reject preview or different numeric versions.
+    require(re.fullmatch(r'cmake version ' + re.escape(CMAKE_VERSION)
+                         + r'(?:-g[0-9a-f]{7,40})?', first_line),
             'Node CMake version drift')
     print('NODE_TOOLCHAIN_PROFILE exact', NDK_VERSION, CMAKE_VERSION, flush=True)
     return 'exact', NDK_VERSION, CMAKE_VERSION
@@ -254,7 +259,10 @@ def main():
             'unexpected upstream wrapper')
     with wrapper.open('a', encoding='utf-8') as f:
         f.write('\ndistributionSha256Sum=' + GRADLE_SHA + '\n')
-    (dst / 'local.properties').write_text('sdk.dir=' + str(sdk) + '\n', encoding='utf-8')
+    local = 'sdk.dir=' + str(sdk) + '\n'
+    if mode == 'node':
+        local += 'cmake.dir=' + str(sdk / 'cmake' / cmake_version) + '\n'
+    (dst / 'local.properties').write_text(local, encoding='utf-8')
     require(not (dst / 'app').exists(), 'independent project must not configure app signing')
     if mode == 'recovery':
         run(dst, ':catvod:assembleDebug', ':tv-recovery:assembleDebug',
