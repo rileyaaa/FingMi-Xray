@@ -1,0 +1,83 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/video/MpvSurfaceController.java",
+    "base": "ab048cc8c0c8752cbd0238336972f63f3865c627",
+    "result": "83a20d870aa617ae9bcd4bd1d571b8ca252914c9",
+    "edits": [
+      [
+        "import androidx.media3.common.util.Size;",
+        "import androidx.media3.common.VideoGeometry;\nimport androidx.media3.common.util.Size;"
+      ],
+      [
+        "  private final MpvNativeSurface nativeSurface;",
+        "  private final MpvClient client;\n  private final MpvNativeSurface nativeSurface;"
+      ],
+      [
+        "    this.nativeSurface = new MpvNativeSurface(client, host);",
+        "    this.client = client;\n    this.nativeSurface = new MpvNativeSurface(client, host);"
+      ],
+      [
+        "  public void setVideoOutput(Object videoOutput) {\n    nativeSurface.beginRegistrationChange();",
+        "  public void setVideoOutput(Object videoOutput) {\n    nativeSurface.beginRegistrationChange();\n    if (this.videoOutput != videoOutput) client.setVideoGeometry(null, null);"
+      ],
+      [
+        "    nativeSurface.beginRegistrationChange();\n    host.setDirectVideoOutputConfigured(false);",
+        "    nativeSurface.beginRegistrationChange();\n    client.setVideoGeometry(null, null);\n    host.setDirectVideoOutputConfigured(false);"
+      ],
+      [
+        "    this.osdOutput = osdOutput;\n    host.setDirectOsdOutputConfigured(true);",
+        "    if (this.osdOutput != osdOutput) client.setVideoGeometry(null, null);\n    this.osdOutput = osdOutput;\n    host.setDirectOsdOutputConfigured(true);"
+      ],
+      [
+        "    host.setDirectOsdOutputConfigured(false);\n    osdSurfaceTarget.clear();",
+        "    client.setVideoGeometry(null, null);\n    host.setDirectOsdOutputConfigured(false);\n    osdSurfaceTarget.clear();"
+      ],
+      [
+        "  public void release() {\n    nativeSurface.beginRegistrationChange();",
+        "  public void release() {\n    nativeSurface.beginRegistrationChange();\n    client.setVideoGeometry(null, null);"
+      ],
+      [
+        "  public void onInitialized() {",
+        "  /** Only the currently registered video AND OSD owner may publish or clear geometry. */\n  public void setVideoGeometry(Object video, Object osd, @Nullable VideoGeometry geometry,\n      @Nullable Runnable wakeup) {\n    if (video == null || osd == null || video != videoOutput || osd != osdOutput) return;\n    client.setVideoGeometry(geometry, wakeup);\n  }\n\n  public boolean isVideoGeometrySubmitted(Object video, Object osd, VideoGeometry geometry) {\n    return host.isInitialized() && video != null && osd != null\n        && video == videoOutput && osd == osdOutput\n        && client.isVideoGeometrySubmitted(geometry);\n  }\n\n  public void onInitialized() {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvEventAdapter.java",
+    "base": "c5224f3da08c46fa67a53d7f358f272b9db67d7e",
+    "result": "d23f20c7efa123bdbfd76537084eb90e961ac532",
+    "edits": [
+      [
+        "client.observeProperty(MpvClient.VIDEO_FRAME_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_STRING));",
+        "client.observeProperty(MpvClient.VIDEO_FRAME_PROPERTY, MPVLib.MpvFormat.MPV_FORMAT_STRING));\n    client.observeProperty(MpvClient.VIDEO_GEOMETRY_ACTIVE, MPVLib.MpvFormat.MPV_FORMAT_FLAG);"
+      ],
+      [
+        "  public void eventProperty(String propertyName) {\n    if (MpvClient.VIDEO_FRAME_PROPERTY.equals(propertyName)) {",
+        "  public void eventProperty(String propertyName) {\n    if (MpvClient.VIDEO_FRAME_PROPERTY.equals(propertyName)\n        || MpvClient.VIDEO_GEOMETRY_ACTIVE.equals(propertyName)) {"
+      ],
+      [
+        "  public void eventProperty(String propertyName, boolean value) {",
+        "  public void eventProperty(String propertyName, boolean value) {\n    if (MpvClient.VIDEO_GEOMETRY_ACTIVE.equals(propertyName)) {\n      playerEventHost.runOnPlayerLooper(client::onVideoFramePropertyChanged);\n      return;\n    }"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+    "base": "cd4ac0b8f4d5cdc233db517c98a5d89674e08108",
+    "result": "c9167710a275b6447213be5298ecb0860e6f6097",
+    "edits": [
+      [
+        "import androidx.media3.common.TrackSelectionParameters;",
+        "import androidx.media3.common.TrackSelectionParameters;\nimport androidx.media3.common.VideoGeometry;"
+      ],
+      [
+        "public final class MpvPlayer extends SimpleBasePlayer {",
+        "public final class MpvPlayer extends SimpleBasePlayer implements VideoGeometry.Output {"
+      ],
+      [
+        "  public void setOsdSurfaceView(SurfaceView surfaceView) {",
+        "  @Override\n  public void setVideoGeometry(Object video, Object osd, @Nullable VideoGeometry geometry,\n      @Nullable Runnable wakeup) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) surfaceController.setVideoGeometry(video, osd, geometry, wakeup);\n  }\n\n  @Override\n  public boolean isVideoGeometrySubmitted(Object video, Object osd, VideoGeometry geometry) {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && surfaceController.isVideoGeometrySubmitted(video, osd, geometry);\n  }\n\n  public void setOsdSurfaceView(SurfaceView surfaceView) {"
+      ]
+    ]
+  }
+]

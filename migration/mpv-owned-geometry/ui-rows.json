@@ -1,0 +1,88 @@
+[
+  {
+    "path": "libraries/ui/src/main/java/androidx/media3/ui/MpvOsdSurfaceBridge.java",
+    "base": "02b7595514a774c1774979b54a60327bde6d1d09",
+    "result": "18afcbf1b37d7d541a504967a8a4f9310aff492b",
+    "edits": [
+      [
+        "import android.view.SurfaceView;",
+        "import android.view.Gravity;\nimport android.view.View;\nimport android.view.SurfaceView;"
+      ],
+      [
+        "import androidx.media3.common.Player;",
+        "import androidx.media3.common.Player;\nimport androidx.media3.common.VideoGeometry;"
+      ],
+      [
+        "  @Nullable private final FrameLayout contentFrame;",
+        "  private final FrameLayout viewport;\n  @Nullable private final FrameLayout contentFrame;"
+      ],
+      [
+        "  MpvOsdSurfaceBridge(@Nullable FrameLayout contentFrame) {\n    this.contentFrame = contentFrame;\n  }",
+        "  @Nullable private View videoOutput;\n  @Nullable private VideoGeometry geometry;\n  private final Runnable refresh = this::refreshGeometry;\n\n  MpvOsdSurfaceBridge(FrameLayout viewport, @Nullable FrameLayout contentFrame) {\n    this.viewport = viewport;\n    this.contentFrame = contentFrame;\n  }\n\n  private static boolean noPadding(View view) {\n    return view.getPaddingLeft() == 0 && view.getPaddingTop() == 0\n        && view.getPaddingRight() == 0 && view.getPaddingBottom() == 0;\n  }\n\n  private boolean independentLayoutSupported() {\n    return contentFrame != null && contentFrame.getParent() == viewport\n        && noPadding(viewport) && noPadding(contentFrame)\n        && contentFrame.getScaleX() == 1f && contentFrame.getScaleY() == 1f\n        && contentFrame.getTranslationX() == 0f && contentFrame.getTranslationY() == 0f\n        && contentFrame.getRotation() == 0f;\n  }\n\n  boolean canDelegate(View output) {\n    return player instanceof VideoGeometry.Output && surfaceView != null\n        && surfaceView.getParent() == viewport && independentLayoutSupported()\n        && output.getParent() == contentFrame && viewport.isAttachedToWindow();\n  }\n\n  void updateGeometry(@Nullable View output, @Nullable VideoGeometry next) {\n    if (output == null || next == null || !canDelegate(output)) {\n      clearGeometry();\n      return;\n    }\n    if (videoOutput != output) clearGeometry();\n    videoOutput = output;\n    geometry = next;\n    ((VideoGeometry.Output) player).setVideoGeometry(output, surfaceView, next, this::scheduleRefresh);\n    refreshGeometry();\n  }\n\n  private void scheduleRefresh() {\n    // The callback is a wakeup only, not an acknowledgement. Always consult\n    // the currently attached player/output/geometry when it runs.\n    viewport.removeCallbacks(refresh);\n    viewport.post(refresh);\n  }\n\n  void clearGeometry() {\n    viewport.removeCallbacks(refresh);\n    if (player instanceof VideoGeometry.Output && videoOutput != null && surfaceView != null) {\n      ((VideoGeometry.Output) player).setVideoGeometry(videoOutput, surfaceView, null, null);\n    }\n    videoOutput = null;\n    geometry = null;\n    layoutOsd(false);\n  }\n\n  private void refreshGeometry() {\n    boolean submitted = false;\n    if (geometry != null && videoOutput != null && canDelegate(videoOutput)) {\n      submitted = ((VideoGeometry.Output) player).isVideoGeometrySubmitted(\n          videoOutput, surfaceView, geometry);\n    }\n    layoutOsd(submitted);\n  }\n\n  private void layoutOsd(boolean full) {\n    if (surfaceView == null || contentFrame == null || surfaceView.getParent() != viewport) return;\n    int left = full ? 0 : contentFrame.getLeft();\n    int top = full ? 0 : contentFrame.getTop();\n    int width = full ? viewport.getWidth() : contentFrame.getWidth();\n    int height = full ? viewport.getHeight() : contentFrame.getHeight();\n    FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) surfaceView.getLayoutParams();\n    if (params.leftMargin == left && params.topMargin == top\n        && params.width == width && params.height == height) return;\n    // Keep the same SurfaceView (and attachment) across layout changes.\n    // The legacy rectangle is restored until a fresh current receipt exists.\n    FrameLayout.LayoutParams next = new FrameLayout.LayoutParams(width, height, Gravity.LEFT | Gravity.TOP);\n    next.leftMargin = left;\n    next.topMargin = top;\n    surfaceView.setLayoutParams(next);\n  }"
+      ],
+      [
+        "    clearPlayer();\n    if (player == null) {",
+        "    clearPlayer();\n    removeSurfaceView();\n    if (player == null) {"
+      ],
+      [
+        "      @Nullable SurfaceView surfaceView = getOrCreateSurfaceView();",
+        "      @Nullable SurfaceView surfaceView = getOrCreateSurfaceView(player instanceof VideoGeometry.Output);"
+      ],
+      [
+        "  private void clearPlayer() {\n    @Nullable Player player = this.player;",
+        "  private void clearPlayer() {\n    clearGeometry();\n    @Nullable Player player = this.player;"
+      ],
+      [
+        "  private SurfaceView getOrCreateSurfaceView() {",
+        "  private SurfaceView getOrCreateSurfaceView(boolean independent) {"
+      ],
+      [
+        "    // Share the video content frame so direct-rendered OSD coordinates follow the video geometry.\n    contentFrame.addView(\n        surfaceView,\n        new FrameLayout.LayoutParams(\n            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));\n    this.surfaceView = surfaceView;",
+        "    this.surfaceView = surfaceView;\n    if (independent && independentLayoutSupported()) {\n      FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(\n          contentFrame.getWidth(), contentFrame.getHeight(), Gravity.LEFT | Gravity.TOP);\n      params.leftMargin = contentFrame.getLeft();\n      params.topMargin = contentFrame.getTop();\n      viewport.addView(surfaceView, viewport.indexOfChild(contentFrame) + 1, params);\n    } else {\n      // Preserve the original parent for non-capable players/custom layouts.\n      contentFrame.addView(surfaceView, new FrameLayout.LayoutParams(\n          ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));\n    }"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerView.java",
+    "base": "9cac5b55fa4e9576761a5f27274a35c3d3d32cf7",
+    "result": "9a7d5cd11513d48bd04611a7992274bb9c745666",
+    "edits": [
+      [
+        "import androidx.media3.common.VideoTransform;",
+        "import androidx.media3.common.VideoTransform;\nimport androidx.media3.common.VideoGeometry;"
+      ],
+      [
+        "new MpvOsdSurfaceBridge(/* contentFrame= */ null)",
+        "new MpvOsdSurfaceBridge(this, /* contentFrame= */ null)"
+      ],
+      [
+        "new MpvOsdSurfaceBridge(contentFrame)",
+        "new MpvOsdSurfaceBridge(this, contentFrame)"
+      ],
+      [
+        "    } else {\n      hideController();\n    }\n  }\n\n  /**\n   * Selects the actual ExoPlayer image-output",
+        "    } else {\n      hideController();\n    }\n    applyVideoTransform();\n  }\n\n  /**\n   * Selects the actual ExoPlayer image-output"
+      ],
+      [
+        "    super.onAttachedToWindow();\n    danmakuController.setPlayer(player);",
+        "    super.onAttachedToWindow();\n    applyVideoTransform();\n    danmakuController.setPlayer(player);"
+      ],
+      [
+        "    finishVideoTransformAnimation();\n    super.onDetachedFromWindow();",
+        "    finishVideoTransformAnimation();\n    mpvOsdSurfaceBridge.clearGeometry();\n    super.onDetachedFromWindow();"
+      ],
+      [
+        "  private void applyVideoTransform() {\n    if (surfaceView == null) {\n      return;",
+        "  private void applyVideoTransform() {\n    if (surfaceView == null) {\n      mpvOsdSurfaceBridge.clearGeometry();\n      return;"
+      ],
+      [
+        "    surfaceView.setTranslationY(videoTranslation(videoTransform.panY, videoTransform.scaleY, height));\n  }",
+        "    surfaceView.setTranslationY(videoTranslation(videoTransform.panY, videoTransform.scaleY, height));\n    // The host always applies its physical transform exactly once. The\n    // supporting mpv GPU VO stops pre-cropping, rather than applying it again.\n    VideoGeometry geometry = null;\n    if (contentFrame != null && !(surfaceView instanceof GLSurfaceView)\n        && (surfaceView instanceof SurfaceView || surfaceView instanceof TextureView)\n        && mpvOsdSurfaceBridge.canDelegate(surfaceView)) {\n      geometry = VideoGeometry.fromView(getWidth(), getHeight(),\n          contentFrame.getLeft() + surfaceView.getLeft(), contentFrame.getTop() + surfaceView.getTop(),\n          width, height, surfaceView.getScaleX(), surfaceView.getScaleY(),\n          surfaceView.getTranslationX(), surfaceView.getTranslationY());\n    }\n    mpvOsdSurfaceBridge.updateGeometry(surfaceView, geometry);\n  }"
+      ],
+      [
+        "    public void onSurfaceSizeChanged(int width, int height) {",
+        "    public void onSurfaceSizeChanged(int width, int height) {\n      applyVideoTransform();"
+      ]
+    ]
+  }
+]

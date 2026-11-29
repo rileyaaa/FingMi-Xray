@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "repository": "FongMi/mpv",
+  "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+  "rows": [
+    {
+      "path": "player/command.c",
+      "base": "14d2391efd0036c435d29f66080b40acf0ad2b9b",
+      "result": "3f68c2e0d1e8847e3c42ac6e7220724ea3b85ef2",
+      "edits": [
+        [
+          "        node->u.list->num != 5 || !node->u.list->values)",
+          "        (node->u.list->num != 5 && node->u.list->num != 6) || !node->u.list->values)"
+        ],
+        [
+          "         !vo_has_rendered_frame(mpctx->video_out))) {",
+          "         !vo_has_rendered_frame(mpctx->video_out) ||\n         (mpctx->opts->vo->android_surface_frame.u.list->num == 6 &&\n          !vo_get_android_video_surface_transform(mpctx->video_out)))) {"
+        ],
+        [
+          "    // The managed request never owns the ordinary resize. Leave its inert\n    // cache value alone; a canceled token cannot acknowledge a later owner.",
+          "    // A geometry transaction owns delegation as well as its receipt. Clear\n    // its single cache snapshot; ordinary frame-only tokens remain inert.\n    const struct mpv_node *node = &mpctx->opts->vo->android_surface_frame;\n    if (node->format == MPV_FORMAT_NODE_ARRAY && node->u.list &&\n        node->u.list->num == 6) {\n        struct mpv_node empty = {.format = MPV_FORMAT_NONE};\n        m_config_set_option_node(mpctx->mconfig, bstr0(\"android-surface-frame\"), &empty, 0);\n    }"
+        ],
+        [
+          "    // The fifth element marks a receipt-only request for the current entry.\n    // The normal Surface-size option remains the sole size authority.\n    struct mpv_node values[] = {",
+          "    bool geometry = cmd->num_args == 12;\n    struct mpv_node geometry_values[7];\n    struct mpv_node_list geometry_list = {.num = 7, .values = geometry_values};\n    struct mpv_node geometry_node = {.format = MPV_FORMAT_NODE_ARRAY, .u.list = &geometry_list};\n    if (geometry) {\n        struct vo *vo = mpctx->video_out;\n        if (!vo || !vo->config_ok || !vo->context_name ||\n            (strcmp(vo->driver->name, \"gpu\") != 0 && strcmp(vo->driver->name, \"gpu-next\") != 0) ||\n            (strcmp(vo->context_name, \"android\") != 0 && strcmp(vo->context_name, \"androidvk\") != 0))\n            return;\n        for (int n = 0; n < 6; n++) {\n            geometry_values[n] = (struct mpv_node){\n                .format = MPV_FORMAT_INT64, .u.int64 = cmd->args[5+n].v.i};\n        }\n        geometry_values[6] = (struct mpv_node){\n            .format = MPV_FORMAT_DOUBLE, .u.double_ = cmd->args[11].v.d};\n        struct mp_osd_res res;\n        if (!android_osd_geometry_from_node(&geometry_node, &res))\n            return;\n    }\n\n    // A sixth nested element atomically binds the existing complete geometry\n    // snapshot to the same owned frame token. Never enable a global option\n    // before a matching snapshot. Ordinary Surface size remains authoritative.\n    struct mpv_node values[] = {"
+        ],
+        [
+          "        {.format = MPV_FORMAT_INT64, .u.int64 = entry},\n    };\n    struct mpv_node_list list = {.num = 5, .values = values};",
+          "        {.format = MPV_FORMAT_INT64, .u.int64 = entry},\n        geometry_node,\n    };\n    struct mpv_node_list list = {.num = geometry ? 6 : 5, .values = values};"
+        ],
+        [
+          "    { \"android-surface-frame-cancel-owned\", cmd_android_surface_frame_cancel_owned,",
+          "    { \"android-surface-frame-for-geometry\", cmd_android_surface_frame_for_owner,\n        { {\"token\", OPT_INT64(v.i64)}, {\"width\", OPT_INT(v.i)},\n          {\"height\", OPT_INT(v.i)}, {\"wid\", OPT_INT64(v.i64)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)},\n          {\"viewport-width\", OPT_INT(v.i)}, {\"viewport-height\", OPT_INT(v.i)},\n          {\"left\", OPT_INT(v.i)}, {\"top\", OPT_INT(v.i)},\n          {\"right\", OPT_INT(v.i)}, {\"bottom\", OPT_INT(v.i)},\n          {\"subtitle-aspect\", OPT_DOUBLE(v.d)} } },\n    { \"android-surface-frame-cancel-owned\", cmd_android_surface_frame_cancel_owned,"
+        ],
+        [
+          "        if (!vo || !vo->config_ok || !vo->context_name ||",
+          "        if (!android_osd_owned_geometry_compatible(mpctx->opts->vo) ||\n            !vo || !vo->config_ok || !vo->context_name ||"
+        ],
+        [
+          "    if (self_update)\n        return;\n\n    // Run these immediately.",
+          "#if HAVE_ANDROID\n    // Do not consume native script changes as if they were host transforms.\n    // Invalidate at notification time, before any coalescing or a return to\n    // neutral values can make the old geometry token eligible again.\n    const struct mpv_node *frame = &opts->vo->android_surface_frame;\n    if (frame->format == MPV_FORMAT_NODE_ARRAY && frame->u.list &&\n        frame->u.list->num == 6 && !android_osd_owned_geometry_compatible(opts->vo))\n        invalidate_owned_android_surface_frame(mpctx);\n#endif\n    if (self_update)\n        return;\n\n    // Run these immediately."
+        ],
+        [
+          "        (node->u.list->num != 5 && node->u.list->num != 6) || !node->u.list->values)\n        return false;\n    const struct mpv_node *v",
+          "        (node->u.list->num != 5 && node->u.list->num != 6) || !node->u.list->values)\n        return false;\n    if (node->u.list->num == 6 && !android_osd_owned_geometry_compatible(mpctx->opts->vo))\n        return false;\n    const struct mpv_node *v"
+        ],
+        [
+          "    if (event == MPV_EVENT_START_FILE || event == MPV_EVENT_END_FILE ||\n        event == MPV_EVENT_SEEK)\n        invalidate_owned_android_surface_frame(mpctx);",
+          "    const struct mpv_node *frame = &mpctx->opts->vo->android_surface_frame;\n    bool geometry = frame->format == MPV_FORMAT_NODE_ARRAY && frame->u.list &&\n        frame->u.list->num == 6;\n    if (event == MPV_EVENT_START_FILE || event == MPV_EVENT_END_FILE ||\n        event == MPV_EVENT_SEEK || (geometry && event == MPV_EVENT_VIDEO_RECONFIG))\n        invalidate_owned_android_surface_frame(mpctx);"
+        ]
+      ]
+    },
+    {
+      "path": "video/out/android_common.c",
+      "base": "250e95417870ca2bd59087f243be73c506b0fca7",
+      "result": "ac644cce9833d4cac603eba8a95dc0d75bf0c0aa",
+      "edits": [
+        [
+          "        (node->u.list->num != 4 && node->u.list->num != 5) || !node->u.list->values)",
+          "        (node->u.list->num < 4 || node->u.list->num > 6) || !node->u.list->values)"
+        ],
+        [
+          "    for (int n = 0; n < node->u.list->num; n++) {",
+          "    for (int n = 0; n < MPMIN(node->u.list->num, 5); n++) {"
+        ],
+        [
+          "    if (node->u.list->num == 5 &&",
+          "    if (node->u.list->num >= 5 &&"
+        ],
+        [
+          "    *out = (struct vo_android_surface_frame){token, wid, (int)w, (int)h};",
+          "    if (node->u.list->num == 6 && values[5].format != MPV_FORMAT_NODE_ARRAY)\n        return false;\n    *out = (struct vo_android_surface_frame){token, wid, (int)w, (int)h};"
+        ],
+        [
+          "        request.token > ctx->presented.token &&",
+          "        request.token > ctx->presented.token &&\n        (vo->opts->android_surface_frame.u.list->num != 6 || vo_get_android_video_surface_transform(vo)) &&"
+        ],
+        [
+          "        surface_frames_equal(&ctx->drawn, &request) &&",
+          "        surface_frames_equal(&ctx->drawn, &request) &&\n        (vo->opts->android_surface_frame.u.list->num != 6 || vo_get_android_video_surface_transform(vo)) &&"
+        ]
+      ]
+    },
+    {
+      "path": "video/out/android_osd_overlay.c",
+      "base": "b37c49ac513faa9b9ff90ade63074ee906ebea60",
+      "result": "87f1c5a26d4be620f693644f4d1da6ea5086dd3a",
+      "edits": [
+        [
+          "#include \"android_osd_overlay.h\"",
+          "#include \"android_osd_overlay.h\"\n#include \"android_common.h\""
+        ],
+        [
+          "static void update_geometry(struct android_osd_overlay *ctx)\n{",
+          "// Both the GPU's source/destination rectangles and the independent OSD use\n// the same VO-thread cache snapshot. The owned path never changes legacy\n// options and cannot leak a GPU geometry snapshot into direct MediaCodec.\nstatic bool host_geometry(struct android_osd_overlay *ctx, struct mp_osd_res *res)\n{\n    if (!ctx)\n        return false;\n    struct vo *vo = ctx->vo;\n    const struct mpv_node *request = &vo->opts->android_surface_frame;\n    if (request->format == MPV_FORMAT_NODE_ARRAY && request->u.list &&\n        request->u.list->num == 6) {\n        struct vo_android_surface_frame frame;\n        return vo->context_name &&\n            (strcmp(vo->driver->name, \"gpu\") == 0 || strcmp(vo->driver->name, \"gpu-next\") == 0) &&\n            (strcmp(vo->context_name, \"android\") == 0 || strcmp(vo->context_name, \"androidvk\") == 0) &&\n            vo_android_parse_surface_frame_request(vo->opts, &frame) &&\n            android_osd_geometry_from_node(&request->u.list->values[5], res);\n    }\n    return vo->opts->android_video_surface_transform &&\n        android_osd_geometry_from_node(&vo->opts->android_video_geometry, res);\n}\n\nstatic void update_geometry(struct android_osd_overlay *ctx)\n{"
+        ],
+        [
+          "    if (ctx->vo->opts->android_video_surface_transform &&\n        android_osd_geometry_from_node(\n            &ctx->vo->opts->android_video_geometry, &host_res))",
+          "    if (host_geometry(ctx, &host_res))"
+        ],
+        [
+          "    return ctx && ctx->vo->opts->android_video_surface_transform &&\n           android_osd_geometry_from_node(\n               &ctx->vo->opts->android_video_geometry, &res);",
+          "    return host_geometry(ctx, &res);"
+        ],
+        [
+          "// Both the GPU's source/destination rectangles and the independent OSD use",
+          "bool android_osd_owned_geometry_compatible(const struct mp_vo_opts *opts)\n{\n    // Native scripts/configuration retain their original layout semantics.\n    // The host may delegate only when it does not replace an independent\n    // native transform. Non-neutral state falls back to the original VO.\n    return !opts->android_video_surface_transform && opts->keepaspect &&\n        opts->scale_x == 1 && opts->scale_y == 1 && !opts->panscan && !opts->zoom &&\n        !opts->pan_x && !opts->pan_y && !opts->align_x && !opts->align_y &&\n        !opts->margin_x[0] && !opts->margin_x[1] &&\n        !opts->margin_y[0] && !opts->margin_y[1] &&\n        !opts->unscaled && !opts->recenter &&\n        !opts->force_monitor_aspect && opts->monitor_pixel_aspect == 1;\n}\n\n// Both the GPU's source/destination rectangles and the independent OSD use"
+        ],
+        [
+          "        return vo->context_name &&\n            (strcmp(vo->driver->name, \"gpu\")",
+          "        return android_osd_owned_geometry_compatible(vo->opts) && vo->context_name &&\n            (strcmp(vo->driver->name, \"gpu\")"
+        ],
+        [
+          "    if (host_geometry(ctx, &host_res))\n    {",
+          "    const struct mpv_node *frame = &ctx->vo->opts->android_surface_frame;\n    bool owned = frame->format == MPV_FORMAT_NODE_ARRAY && frame->u.list &&\n        frame->u.list->num == 6;\n    // Video delegation is independent of OSD recreation. Until the host has\n    // actually laid out the independent full viewport, keep the original\n    // OSD geometry rather than stretching a logical viewport into a letterbox.\n    if (host_geometry(ctx, &host_res) &&\n        (!owned || (ctx->width == host_res.w && ctx->height == host_res.h)))\n    {"
+        ]
+      ]
+    },
+    {
+      "path": "video/out/vo_mediacodec_embed.c",
+      "base": "cf9f087976bdc4da918b15bfd2979e32824b4120",
+      "result": "ab519b34d498738d9e5d032b1134a10b057f1b84",
+      "edits": [
+        [
+          "request->u.list->num == 5)\n        return;",
+          "request->u.list->num >= 5)\n        return;"
+        ]
+      ]
+    },
+    {
+      "path": "video/out/android_osd_overlay.h",
+      "base": "674d35d38dbb660c43cbc3e59883ffddaa7c8280",
+      "edits": [
+        [
+          "struct mpv_node;\n",
+          "struct mpv_node;\nstruct mp_vo_opts;\n\nbool android_osd_owned_geometry_compatible(const struct mp_vo_opts *opts);\n"
+        ]
+      ],
+      "result": "8f1588a604bfead05e1454791e8f2d6bd61a0da0"
+    }
+  ]
+}

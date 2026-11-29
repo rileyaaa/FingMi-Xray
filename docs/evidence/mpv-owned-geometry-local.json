@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "base": "dac52787d8ffbab7c8eec9d7997f3b5dab6de485",
+  "scope": "Fixed TV View geometry -> same-owner MPV geometry command/active/submission -> independent viewport OSD source candidate; no device presentation claim",
+  "fixed_sources": {
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "mpv_android": "1bf892e3271e73d8649f2d209027f1fb17515d15"
+  },
+  "local": {
+    "core": {
+      "checks": 53,
+      "negative": [
+        "native-options",
+        "active-on-submit",
+        "osd-size",
+        "cancel-snapshot"
+      ],
+      "core_slice": "52e8ac9e9bed3ebd9d1f11f2bafb90a3ec754081",
+      "overlay_slice": "b47622036f8b97df7b1479c8011a205066fc75db",
+      "vo_slice": "0519d47266f00c7ca8674030484289dc16a5ab43",
+      "boundary": "actual extracted functions compiled C11 GCC14.2; config, window, locks, active publication and original aspect helper fixture; actual core callback wiring only source projection"
+    },
+    "native": {
+      "checks": 12,
+      "negative": [
+        "wrong-command"
+      ],
+      "boundary": "complete projected request.cpp/request.h/render.cpp compiled C++11 with real JDK JNI headers and isolated libmpv/reply fixture"
+    },
+    "java": {
+      "checks": 31,
+      "negative": [
+        "no-active",
+        "no-token-match"
+      ],
+      "boundary": "actual full projected MpvClient, prior MpvNativeSurface/MpvFileEventOwner and new VideoGeometry; JDK release8, stub MPVLib/Android/Guava"
+    },
+    "ui": {
+      "checks": 13,
+      "negative": [
+        "premature-osd"
+      ],
+      "boundary": "actual complete projected MpvOsdSurfaceBridge and VideoGeometry; JDK release8, Android layout/handler and typed backend fixture; no actual Android layout, SurfaceFlinger, or GPU pixels"
+    },
+    "output": {
+      "path": "migration/mpv-owned-geometry/local-contract.txt",
+      "blob": "9a3c5d05ac6966043ca7ccfe084d7aa29aa01910"
+    },
+    "runner": {
+      "path": "migration/mpv-owned-geometry/local-contract.py",
+      "blob": "f9813953b028156533e8a0e847e18e512dd7071a",
+      "status": "PACKAGED_NOT_EXECUTED_END_TO_END; individual exact fixture builds and mutations executed"
+    }
+  },
+  "files": {
+    "migration/adopt-mpv-owned-geometry.py": "da8795e518c9c36dbbc9bc7670d67518f984926e",
+    "migration/build-native-producer.py": "d62fdf1d98de305895fa8f54444f338de004e59a",
+    "migration/build-full-candidate.py": "a4b798fc268e6a238085cb4af0483ae4b1d85b7f",
+    "migration/mpv-owned-geometry/core-port.json": "ad65d025a8638d1c569f9414e00bbfd123f10f36",
+    "migration/mpv-owned-geometry/local-rows.json": "3de8e743bd062e93d7f863605ec0a91dc720a3e3",
+    "migration/mpv-owned-geometry/consumer-rows.json": "e89fff17b41b6c56bff7be7a5a95c6736f7c24b0",
+    "migration/mpv-owned-geometry/bridge-rows.json": "d32655b396d809bc687a5c6d437f3ac08e62c8e1",
+    "migration/mpv-owned-geometry/ui-rows.json": "525f6df1e5eaf3238681a48460fe9fb6d9ed079a",
+    "migration/mpv-owned-geometry/VideoGeometry.java": "56db257a2ae4753ffab2676c6729f3a9cf382383",
+    "migration/mpv-owned-geometry/GeometryCoreContract.c": "9380e02eb569c06e9c395ec2bdef219426a642e1",
+    "migration/mpv-owned-geometry/GeometryQueueContract.cpp": "5a947dbbb7ba9b9731dafe61986c71335d60df17",
+    "migration/mpv-owned-geometry/GeometryOwnerContract.java": "7cf25d33f1ca72319e2866a1bf1b58e70e149e1a",
+    "migration/mpv-owned-geometry/GeometryUiContract.java": "573cf643364f26df9648b4a4710ff53e711aaa18",
+    "migration/mpv-owned-geometry/ui_fixture.py": "672513f90f71e2b72288d19ff54bd0559f460586",
+    "migration/mpv-owned-geometry/local-contract.py": "f9813953b028156533e8a0e847e18e512dd7071a",
+    "migration/mpv-owned-geometry/local-contract.txt": "9a3c5d05ac6966043ca7ccfe084d7aa29aa01910"
+  },
+  "gate": {
+    "name": "HOST_MPV_GEOMETRY_ADOPTION",
+    "status": "NOT_RUN",
+    "predecessors": [
+      "HOST_MPV_OWNED_FRAME_ADOPTION",
+      "HOST_BACKEND_IMAGE_ADOPTION",
+      "HOST_EXO_DECODER_ADOPTION"
+    ],
+    "native": "both ABI actual registration and JNI symbol + existing ELF gates, NOT_RUN",
+    "aar": "lib-common/lib-mpvplayer/lib-ui captured actual Javac and exact class-family replays; 15 unrelated AARs unchanged; NOT_RUN"
+  },
+  "decisions": [
+    "native option compatibility guard retains independent native script/config transforms instead of mirroring them to host",
+    "no global legacy transform flag mutation: geometry nested in owner-bound frame node",
+    "same OSD SurfaceView root sibling only for typed capability and standard direct unpadded content layout; fallback content rectangle, non-capable/custom layout original parent",
+    "receipt means video submission, not OSD submission or compositor presentation; full viewport OSD geometry waits for actual effective OSD dimensions",
+    "unknown/paused/missing receipt may remain in fallback; no speculative reenable"
+  ],
+  "not_run": [
+    "complete core C compilation",
+    "two ABI NDK build",
+    "actual common/MPV/UI AAR",
+    "Android JUnit and host javac",
+    "APK",
+    "device actual GPU/Surface/OSD submission, pixel and transition tests"
+  ],
+  "dependency": {
+    "last_full": 46293583044,
+    "status": "NO_VERIFIED_RECOVERY",
+    "new_actions": false
+  },
+  "historical_javac_130": "UNCHANGED"
+}

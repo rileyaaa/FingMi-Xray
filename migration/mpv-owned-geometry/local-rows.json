@@ -1,0 +1,126 @@
+[
+  {
+    "root": "native",
+    "path": "app/src/main/jni/request.cpp",
+    "base": "8771cbbf9533f815a459b3b6fab02f1e8ac34217",
+    "result": "5c5e6ffdbb5523327e4f565a5369271d0d716063",
+    "edits": [
+      [
+        "    std::lock_guard<std::mutex> context_lock(g_mpv_mutex);\n    std::unique_ptr<MpvRequest> request(new MpvRequest(request_id,\n        {\"android-surface-frame-for-owner\", std::to_string(token),\n         std::to_string(w), std::to_string(h), std::to_string(wid), std::to_string(entry)}));",
+        "    return enqueue_video_geometry_frame(env, request_id, attachment_id, wid, entry, token,\n        w, h, {});\n}\n\nint enqueue_video_geometry_frame(JNIEnv *env, uint64_t request_id, uint64_t attachment_id,\n        int64_t wid, int64_t entry, int64_t token, int w, int h,\n        std::vector<std::string> geometry) {\n    std::lock_guard<std::mutex> context_lock(g_mpv_mutex);\n    std::vector<std::string> command = {\n        geometry.empty() ? \"android-surface-frame-for-owner\" : \"android-surface-frame-for-geometry\",\n        std::to_string(token), std::to_string(w), std::to_string(h),\n        std::to_string(wid), std::to_string(entry)};\n    command.insert(command.end(), geometry.begin(), geometry.end());\n    std::unique_ptr<MpvRequest> request(new MpvRequest(request_id, std::move(command)));"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/request.h",
+    "base": "5ac5b0711b2f8c3261795bf1812756cf4380cf34",
+    "result": "36560b6ea58721690f0ed113e6d9d34a3c87d576",
+    "edits": [
+      [
+        "int enqueue_shutdown(JNIEnv *env);",
+        "int enqueue_video_geometry_frame(JNIEnv *env, uint64_t request_id, uint64_t attachment_id,\n        int64_t wid, int64_t entry, int64_t token, int w, int h,\n        std::vector<std::string> geometry);\nint enqueue_shutdown(JNIEnv *env);"
+      ]
+    ]
+  },
+  {
+    "root": "native",
+    "path": "app/src/main/jni/render.cpp",
+    "base": "f5f83bc5eddd94bc4e5e4a5e04af51e6b95030cd",
+    "result": "534dd90232922a1a0948cdf0da3f49106f07da9b",
+    "edits": [
+      [
+        "#include <mpv/client.h>",
+        "#include <mpv/client.h>\n#include <cmath>\n#include <iomanip>\n#include <limits>\n#include <locale>\n#include <sstream>"
+      ],
+      [
+        "    jni_func(void, replaceSurface, jobject surface);",
+        "    jni_func(jint, enqueueVideoGeometryFrame, jlong request_id, jlong attachment_id,\n             jlong wid, jlong entry, jlong token, jint width, jint height,\n             jint vw, jint vh, jint left, jint top, jint right, jint bottom, jdouble aspect);\n    jni_func(void, replaceSurface, jobject surface);"
+      ],
+      [
+        "jni_func(void, attachSurface, jobject surface) {",
+        "jni_func(jint, enqueueVideoGeometryFrame, jlong request_id, jlong attachment_id,\n         jlong wid, jlong entry, jlong token, jint width, jint height,\n         jint vw, jint vh, jint left, jint top, jint right, jint bottom, jdouble aspect) {\n    if (request_id <= 0 || attachment_id <= 0 || wid == 0 || wid == -1 ||\n        entry <= 0 || token <= 0 || width <= 0 || height <= 0 || vw <= 0 || vh <= 0 ||\n        right <= left || bottom <= top || !std::isfinite(aspect) || aspect < 0)\n        return MPV_ERROR_INVALID_PARAMETER;\n    std::ostringstream value;\n    value.imbue(std::locale::classic());\n    value << std::setprecision(std::numeric_limits<double>::max_digits10) << aspect;\n    return enqueue_video_geometry_frame(env, request_id, attachment_id, wid, entry, token,\n        width, height, {std::to_string(vw), std::to_string(vh), std::to_string(left),\n        std::to_string(top), std::to_string(right), std::to_string(bottom), value.str()});\n}\n\njni_func(void, attachSurface, jobject surface) {"
+      ]
+    ]
+  },
+  {
+    "root": "java",
+    "path": "androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+    "base": "90f6af9a99a6190ec2d2751e1b6b4647b9b8c680",
+    "result": "acc49d98ec7e5e143fe2ddd56d746f4955fb3c7b",
+    "edits": [
+      [
+        "import androidx.annotation.Nullable;",
+        "import androidx.annotation.Nullable;\nimport androidx.media3.common.VideoGeometry;"
+      ],
+      [
+        "  private boolean videoFrameTracking;",
+        "  static final String VIDEO_GEOMETRY_ACTIVE = \"android-video-surface-transform-active\";\n  private boolean videoFrameTracking;\n  @Nullable private VideoGeometry videoGeometry;\n  @Nullable private Runnable geometryWakeup;\n  private boolean geometryFailed;"
+      ],
+      [
+        "    frameReadyEntry = 0;\n    retireVideoFrame();\n    fileEvents.invalidate();",
+        "    frameReadyEntry = 0;\n    geometryFailed = false;\n    retireVideoFrame();\n    fileEvents.invalidate();"
+      ],
+      [
+        "      frameReadyEntry = 0;\n      retireVideoFrame();\n    }\n    if (requestId",
+        "      frameReadyEntry = 0;\n      geometryFailed = false;\n      retireVideoFrame();\n    }\n    if (requestId"
+      ],
+      [
+        "        frameReadyEntry = 0;\n        retireVideoFrame();",
+        "        frameReadyEntry = 0;\n        geometryFailed = false;\n        retireVideoFrame();"
+      ],
+      [
+        "    retireVideoFrame();\n    frameSurface = surface;",
+        "    retireVideoFrame();\n    geometryFailed = false;\n    frameSurface = surface;"
+      ],
+      [
+        "  /** Native publication must still be current when the real consumer asks. */",
+        "  public void setVideoGeometry(@Nullable VideoGeometry geometry, @Nullable Runnable wakeup) {\n    geometryWakeup = wakeup;\n    if (java.util.Objects.equals(videoGeometry, geometry)) return;\n    videoGeometry = geometry;\n    geometryFailed = false;\n    retireVideoFrame();\n    maybeRequestVideoFrame();\n  }\n\n  public boolean isVideoGeometrySubmitted(VideoGeometry geometry) {\n    VideoFrameRequest request = videoFrame;\n    if (request == null || !geometry.equals(videoGeometry) || !geometry.equals(request.geometry)) return false;\n    refreshVideoFrameReceipt();\n    return videoFrame == request && request.submitted;\n  }\n\n  private void notifyGeometry() {\n    if (geometryWakeup != null) geometryWakeup.run();\n  }\n\n  /** Native publication must still be current when the real consumer asks. */"
+      ],
+      [
+        "    long token = NEXT_FRAME_TOKEN.getAndUpdate",
+        "    if (videoGeometry != null && geometryFailed) return;\n    long token = NEXT_FRAME_TOKEN.getAndUpdate"
+      ],
+      [
+        "        frameReadyEntry, frameWidth, frameHeight);",
+        "        frameReadyEntry, frameWidth, frameHeight, videoGeometry);"
+      ],
+      [
+        "      if (MPVLib.enqueueVideoFrame(request.commandId, request.attachmentId, request.wid,\n          request.entry, request.token, request.width, request.height) >= MPV_ERROR_SUCCESS) return;",
+        "      VideoGeometry geometry = request.geometry;\n      int result = geometry == null\n          ? MPVLib.enqueueVideoFrame(request.commandId, request.attachmentId, request.wid,\n              request.entry, request.token, request.width, request.height)\n          : MPVLib.enqueueVideoGeometryFrame(request.commandId, request.attachmentId, request.wid,\n              request.entry, request.token, request.width, request.height, geometry.viewportWidth,\n              geometry.viewportHeight, geometry.left, geometry.top, geometry.right, geometry.bottom,\n              geometry.subtitleAspect);\n      if (result >= MPV_ERROR_SUCCESS) return;"
+      ],
+      [
+        "    videoFrame = null;\n  }\n\n  private boolean onVideoFrameReply",
+        "    videoFrame = null;\n    if (request.geometry != null) {\n      geometryFailed = true;\n      notifyGeometry();\n    }\n  }\n\n  private boolean onVideoFrameReply"
+      ],
+      [
+        "    if (error < MPV_ERROR_SUCCESS || !ownsVideoFrame(request)) {\n      retireVideoFrame();",
+        "    if (error < MPV_ERROR_SUCCESS || !ownsVideoFrame(request)) {\n      geometryFailed = request.geometry != null;\n      retireVideoFrame();"
+      ],
+      [
+        "    request.submitted = false;\n    if (!request.acknowledged || !ownsVideoFrame(request)) return;\n    try {\n      request.submitted = (request.token + \":\" + request.width + \":\" + request.height)\n          .equals(MPVLib.getPropertyString(VIDEO_FRAME_PROPERTY));\n    } catch (RuntimeException e) {\n      // No native property evidence, no acknowledgement of a rendered frame.\n    }",
+        "    boolean wasSubmitted = request.submitted;\n    request.submitted = false;\n    if (request.acknowledged && ownsVideoFrame(request)) {\n      try {\n        request.submitted = (request.token + \":\" + request.width + \":\" + request.height)\n            .equals(MPVLib.getPropertyString(VIDEO_FRAME_PROPERTY))\n            && (request.geometry == null || Boolean.TRUE.equals(getPropertyBoolean(VIDEO_GEOMETRY_ACTIVE)));\n      } catch (RuntimeException e) {\n        // No native property evidence, no acknowledgement of a rendered frame.\n      }\n    }\n    if (request.geometry != null && wasSubmitted && !request.submitted) {\n      // An applied geometry lost its current receipt (e.g. native fallback).\n      // Retire the token rather than letting a stale active state resurrect it.\n      geometryFailed = true;\n      retireVideoFrame();\n    } else if (request.geometry != null && wasSubmitted != request.submitted) {\n      notifyGeometry();\n    }"
+      ],
+      [
+        "    if (request == null) return;\n    try {\n      commandQueue.enqueue",
+        "    if (request == null) return;\n    if (request.geometry != null) notifyGeometry();\n    try {\n      commandQueue.enqueue"
+      ],
+      [
+        "    frameWidth = frameHeight = 0;\n    retireVideoFrame();",
+        "    frameWidth = frameHeight = 0;\n    retireVideoFrame();\n    videoGeometry = null;\n    geometryWakeup = null;\n    geometryFailed = false;"
+      ],
+      [
+        "    final int width, height;\n    boolean acknowledged, submitted;",
+        "    final int width, height;\n    @Nullable final VideoGeometry geometry;\n    boolean acknowledged, submitted;"
+      ],
+      [
+        "        long loadId, long entry, int width, int height) {",
+        "        long loadId, long entry, int width, int height, @Nullable VideoGeometry geometry) {"
+      ],
+      [
+        "      this.height = height;\n    }\n  }",
+        "      this.height = height;\n      this.geometry = geometry;\n    }\n  }"
+      ]
+    ]
+  }
+]

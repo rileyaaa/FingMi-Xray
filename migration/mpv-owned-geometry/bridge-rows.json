@@ -1,0 +1,13 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/is/xyz/mpv/MPVLib.java",
+    "base": "99fb660c38b64c1c66407ac5874f99e70a711de8",
+    "result": "ebddacdc2b2c26dd7b5ff49f66b28c87786d4e1f",
+    "edits": [
+      [
+        "  public static native void create(Context appctx);",
+        "  public static native int enqueueVideoGeometryFrame(long requestId, long attachmentId,\n      long wid, long entry, long token, int width, int height, int vw, int vh,\n      int left, int top, int right, int bottom, double aspect);\n\n  public static native void create(Context appctx);"
+      ]
+    ]
+  }
+]

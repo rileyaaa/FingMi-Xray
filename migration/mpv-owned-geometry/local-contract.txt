@@ -1,0 +1,13 @@
+Local individual compiler/fixture executions (not integrated runner or Android):
+PASS_OWNED_GEOMETRY_CORE checks=53
+PASS_OWNED_GEOMETRY_QUEUE checks=12
+PASS_OWNED_GEOMETRY_JAVA checks=31
+PASS_OWNED_GEOMETRY_UI checks=13
+PASS_OWNED_GEOMETRY_CORE_NEGATIVE native-options FAIL line 99: !geometry(&c,1,71,19,0,0,1920,1080,1.8)
+PASS_OWNED_GEOMETRY_CORE_NEGATIVE active-on-submit FAIL line 113: a.presented.token==0
+PASS_OWNED_GEOMETRY_CORE_NEGATIVE osd-size FAIL line 104: overlay.osd_res.w==640&&overlay.osd_res.h==360&&overlay.osd_res.ml==0
+PASS_OWNED_GEOMETRY_CORE_NEGATIVE cancel-snapshot FAIL line 123: !host_geometry(&overlay,&res)&&receipt(&c,"0:0:0")
+PASS_OWNED_GEOMETRY_NEGATIVE wrong-command test: /mnt/data/fingmi-geometry29/GeometryQueueContract.cpp:53: int main(): Assertion `sent_id==11 && sent_command==std::vector<std::string>({"android-surface-frame-for-geometry","1","640","360",std::to_string(awid),"19","1920","1080","-200","100","2000","980","1.5"})' failed.
+PASS_OWNED_GEOMETRY_NEGATIVE no-active Exception in thread "main" java.lang.AssertionError: frame without transform-active
+PASS_OWNED_GEOMETRY_NEGATIVE no-token-match Exception in thread "main" java.lang.AssertionError: ACK active but no frame
+PASS_OWNED_GEOMETRY_NEGATIVE premature-osd Exception in thread "main" java.lang.AssertionError: pending not full

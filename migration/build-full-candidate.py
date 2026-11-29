@@ -42,6 +42,7 @@ MPV_GPU_OUTPUT = 'b2a8fa4389d2fbd7f120084c1b022f1a1edb0056'
 MPV_SURFACE_TARGET = 'eeb84551738b3822d55cc8844b9d339464d3747d'
 MPV_SURFACE_ATTACHMENT = '25d475c92a41e4c71dbc5a3e51a2e990a65363fa'
 MPV_OWNED_FRAME = '359797ad39f423d6d2cc2869a87aaa9c849c6c4c'
+MPV_OWNED_GEOMETRY = 'da8795e518c9c36dbbc9bc7670d67518f984926e'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
@@ -722,6 +723,10 @@ def mpv_owned_frame(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-owned-frame.py', MPV_OWNED_FRAME)))
 
 
+def mpv_owned_geometry(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-owned-geometry.py', MPV_OWNED_GEOMETRY)))
+
+
 def subtitle_content(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-subtitle-content.py', SUBTITLE_CONTENT)))
 
@@ -813,6 +818,7 @@ def preflight(src):
     backend_image(src)['preflight'](src)
     iso_disc_preparation(src)['preflight'](src)
     exo_decoder(src)['preflight'](src)
+    mpv_owned_geometry(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -862,6 +868,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     backend_image_state = {}
     iso_disc_preparation_state = {}
     exo_decoder_state = {}
+    mpv_geometry_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -1637,10 +1644,42 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_EXO_DECODER_IMPORT_DELTA',len(before),len(missing),
               'EXPLICIT_IMPORTS_ONLY_NOT_CODEC_RUNTIME_OR_APP_COMPILE',flush=True)
 
+    def adopt_mpv_geometry():
+        prior = exo_decoder_state
+        require(prior and prior['shas']=={n:digest(p) for n,p in aars.items()},
+                'same-run reviewed AAR bytes changed before MPV geometry adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        names = ('lib-common', 'lib-mpvplayer', 'lib-ui')
+        backups = {n:work / ('mpv-geometry-prior-'+n+'.aar') for n in names}
+        require(all(not p.exists() for p in backups.values()), 'MPV geometry rollback collision')
+        for n,p in backups.items():
+            shutil.copyfile(aars[n],p)
+            require(digest(p)==prior['shas'][n], 'MPV geometry rollback input drift')
+        try:
+            candidate = mpv_owned_geometry(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'MPV geometry class collision')
+            missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+            require(missing==before, 'MPV geometry explicit import inventory drift')
+        except Exception:
+            require(all(digest(p)==prior['shas'][n] for n,p in backups.items()) and
+                    all(digest(p)==prior['shas'][n] for n,p in aars.items() if n not in names),
+                    'cannot recover exact prior MPV geometry AARs')
+            for n,p in backups.items(): shutil.copyfile(p,aars[n])
+            require(prior['shas']=={n:digest(p) for n,p in aars.items()}, 'MPV geometry rollback drift')
+            print('MPV_GEOMETRY_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            for p in backups.values(): p.unlink()
+        mpv_geometry_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_MPV_GEOMETRY_IMPORT_INVENTORY',len(before),len(missing),
+              'EXPLICIT_IMPORTS_ONLY_NOT_DEVICE_GEOMETRY',flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = mpv_geometry_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -1727,6 +1766,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_EXO_DECODER_ADOPTION', adopt_exo_decoder),
         ('HOST_EXO_DECODER_ANDROID_JUNIT', lambda: exo_decoder(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), exo_decoder_state)),
+        ('HOST_MPV_GEOMETRY_ADOPTION', adopt_mpv_geometry),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -1791,6 +1831,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT': ('HOST_ISO_DISC_PREPARATION_ADOPTION',),
             'HOST_EXO_DECODER_ADOPTION': ('HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_MPV_DECODER_ADOPTION'),
             'HOST_EXO_DECODER_ANDROID_JUNIT': ('HOST_EXO_DECODER_ADOPTION',),
+            'HOST_MPV_GEOMETRY_ADOPTION': ('HOST_EXO_DECODER_ADOPTION','HOST_BACKEND_IMAGE_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -1800,7 +1841,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_MPV_GEOMETRY_ADOPTION','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

@@ -175,3 +175,7 @@
 ### MPV attached wid 到 owned frame 提交回执（fd26cce9 后）
 
 在既有 Surface attachment 与 file owner 后接真实串行 JNI 请求派发、core 执行点 playlist entry/wid/尺寸核验、实际 VO draw/submit 发布及 Java fresh property read；command ACK 只表示请求装入，不能当成已渲染。新 token 只观察普通 Surface size，不覆盖 resize；取消/seek/切源/重绑/尺寸变更撤销旧 owner，同一 JNI handle 无法证明新附着时拒绝受管回执。原 legacy frame 命令、普通渲染、OSD 和 first-frame 路径保留。完整实际 JNI 源本地 28/2、实际 core/VO 函数 42/3、完整 Java Client/NativeSurface/FileOwner 43+7/3；其余三个 Java 类及完整 core 为固定源精确投影，不是 Android 编译。新强制 HOST_MPV_OWNED_FRAME_ADOPTION 和双 ABI core/JNI 构建门待执行。详见 [证据](docs/evidence/mpv-owned-frame-local.json)。不启用 native geometry/满 viewport OSD；真设备 GPU/直通/生命周期与屏幕呈现仍未验，无新 AC，不扣历史130。
+
+### MPV 同属主 geometry/transform-active/独立 OSD（dac52787 后）
+
+保留原 PlayerView 的实际 scale/pan/resize/aspect 与 Exo 路径，新增完整未裁切宿主矩形与字幕基准比例的 VideoGeometry；以实际 video/OSD 输出身份走 MpvPlayer/SurfaceController/MpvClient 的既有 attachment/media/token 队列。在固定 mpv 的同一受管 frame 节点原子绑定 geometry，支持的 Android GPU/next 才委托完整视频图像至 Surface，不改旧 geometry flag/普通帧尺寸；非中性 native script 配置、直通、未知/失败、过期 owner 保留/恢复原路径。确认当次 command ACK + exact frame receipt + transform-active 后才请求全 viewport OSD；原 OSD 有效尺寸不符时使用原几何，旧回调只唤醒当前 owner 查询。同一 SurfaceView 切换布局，不宣称 OSD 或 compositor 已呈现。本地实际 C 函数53/4、完整 JNI12/1、实际 Java owner31/2、实际 OSD bridge13/1 正/负通过。PlayerView、Controller、EventAdapter、MpvPlayer、MPVLib 和完整 core 仅精确源码投影；整合 runner、真实 lib-common/lib-mpvplayer/lib-ui AAR、双 ABI 和设备尚未运行。新增强制 HOST_MPV_GEOMETRY_ADOPTION，原门不放宽。详见 [证据](docs/evidence/mpv-owned-geometry-local.json)，无可信依赖恢复，不发 AC、不扣历史130。
