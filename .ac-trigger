@@ -1,4 +1,4 @@
-utc=2026-11-29T08:48:00Z
-target=32989612619234a55c9cf68e9db980e51f55a2da
-purpose=real same-run audio source adoption in common and mpv AARs, exact class and native deltas, complete host javac diagnostics, existing independent full gates
-scope=full
+utc=2026-11-29T09:30:00Z
+target=040e4246848d350d9f977297bc41e4feebe7e3f2
+purpose=build and test the actual same-source software PCM effect port and fixed TV audio settings against real common AAR without redundant native rebuilds
+scope=audio-effects
