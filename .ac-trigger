@@ -1,4 +1,4 @@
-utc=2026-11-29T08:39:58Z
-target=e0424eb138aac0426c6eab26b04851a3475ee5d3
-purpose=verify exact same-source audio channel API candidate and current reviewed Live EPG VOD JVM regressions without redundant native builds
-scope=host-source
+utc=2026-11-29T08:48:00Z
+target=32989612619234a55c9cf68e9db980e51f55a2da
+purpose=real same-run audio source adoption in common and mpv AARs, exact class and native deltas, complete host javac diagnostics, existing independent full gates
+scope=full
