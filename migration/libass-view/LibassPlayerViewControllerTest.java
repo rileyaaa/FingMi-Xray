@@ -233,4 +233,75 @@ public final class LibassPlayerViewControllerTest {
     source.frames = pair(visible(), null); tick();
     assertFalse(normalVisible(layer.primary));
   }
+
+  @Test public void unresolvedFontPreferenceStaysFallbackUntilCleared() {
+    LibassSubtitleLayer layer = layer();
+    source.frames = pair(visible(), visible()); tick();
+    assertNotNull(bitmap(layer, 0)); assertNotNull(bitmap(layer, 1));
+    CaptionStyleCompat ordinary = CaptionStyleCompat.DEFAULT;
+    controller.setAppearance(ordinary, false, true, null, null, 0, null, null);
+    assertNull(bitmap(layer, 0)); assertNull(bitmap(layer, 1));
+    assertTrue(normalVisible(layer.primary)); assertTrue(normalVisible(layer.secondary));
+    SubtitleAppearance<CaptionStyleCompat> missing = ReflectionHelpers.getField(controller, "appearance");
+    assertEquals(SubtitleAppearance.UNRESOLVED_FONT, missing.fontState);
+    int count = source.renders;
+    tick();
+    assertEquals(count, source.renders);
+    // Selected file/index metadata and synthetic Typeface; this is not a font decode test.
+    CaptionStyleCompat chosen = new CaptionStyleCompat(0xffffffff, 0, 0, 0, 0,
+        Typeface.MONOSPACE, 0f, 0f);
+    SubtitleFontFile zero = new SubtitleFontFile(new File("/fixture.ttc"), 0);
+    SubtitleFontFile one = new SubtitleFontFile(new File("/fixture.ttc"), 1);
+    controller.setAppearance(chosen, false, true, "same-family", zero, 5, null, null);
+    SubtitleAppearance<CaptionStyleCompat> first = ReflectionHelpers.getField(controller, "appearance");
+    controller.setAppearance(chosen, false, true, "same-family", one, 5, null, null);
+    SubtitleAppearance<CaptionStyleCompat> second = ReflectionHelpers.getField(controller, "appearance");
+    assertEquals(SubtitleAppearance.RESOLVED_FONT, first.fontState);
+    assertEquals(1, second.face.faceIndex);
+    assertFalse(second.sameFontRequest(first));
+    assertFalse(second.isCurrent(first));
+    tick(); assertEquals(count, source.renders);
+    controller.setAppearance(ordinary, false, true, null, null, 0, null, null);
+    tick(); assertEquals(count, source.renders);
+    controller.setAppearance(ordinary, false, false, null, null, 0, null, null);
+    tick();
+    source.frames = pair(visible(), null); tick();
+    assertNotNull(bitmap(layer, 0));
+    assertFalse(normalVisible(layer.primary));
+  }
+
+  @Test public void oneAppearancePublicationKeepsBothOrdinaryStylesAndResets() {
+    LibassSubtitleLayer layer = layer();
+    CaptionStyleCompat forced = new CaptionStyleCompat(0xff00ff00, 0, 0, 1, 0xff000000,
+        null, 2f, 1f);
+    CaptionStyleCompat ordinary = CaptionStyleCompat.DEFAULT;
+    layer.primary.setCues(cues("ordinary A").cues);
+    output.onCues(cues("ordinary B"));
+    controller.setAppearance(forced, true, false, null, null, 0,
+        slot -> { slot.setTextSizeScale(2f, .046f); slot.setBottomPosition(.1f); },
+        slot -> { slot.setTextSizeScale(2f, .046f); slot.setBottomPosition(.8f); });
+    SubtitleAppearance<CaptionStyleCompat> first = ReflectionHelpers.getField(controller, "appearance");
+    assertSame(forced, ReflectionHelpers.getField(layer.primary, "style"));
+    assertSame(forced, ReflectionHelpers.getField(layer.secondary, "style"));
+    assertFalse((Boolean) ReflectionHelpers.getField(layer.primary, "applyEmbeddedStyles"));
+    assertFalse((Boolean) ReflectionHelpers.getField(layer.secondary, "applyEmbeddedStyles"));
+    assertEquals(.092f, (Float) ReflectionHelpers.getField(layer.primary, "defaultTextSize"), .00001f);
+    assertEquals(.092f, (Float) ReflectionHelpers.getField(layer.secondary, "defaultTextSize"), .00001f);
+    assertEquals(.1f, (Float) ReflectionHelpers.getField(layer.primary, "bottomPosition"), 0f);
+    assertEquals(.8f, (Float) ReflectionHelpers.getField(layer.secondary, "bottomPosition"), 0f);
+    controller.setAppearance(ordinary, false, false, null, null, 0, null, null);
+    SubtitleAppearance<CaptionStyleCompat> reset = ReflectionHelpers.getField(controller, "appearance");
+    assertFalse(reset.isCurrent(first));
+    assertSame(ordinary, ReflectionHelpers.getField(layer.primary, "style"));
+    assertSame(ordinary, ReflectionHelpers.getField(layer.secondary, "style"));
+    assertTrue((Boolean) ReflectionHelpers.getField(layer.primary, "applyEmbeddedStyles"));
+    assertTrue((Boolean) ReflectionHelpers.getField(layer.secondary, "applyEmbeddedStyles"));
+    assertEquals("ordinary A", current(layer.primary).get(0).text.toString());
+    assertEquals("ordinary B", current(layer.secondary).get(0).text.toString());
+    controller.close();
+    SubtitleAppearance<CaptionStyleCompat> closed = ReflectionHelpers.getField(controller, "appearance");
+    controller.setAppearance(forced, true, true, null, null, 0, null, null);
+    assertSame(closed, ReflectionHelpers.getField(controller, "appearance"));
+    assertNull(layer.getParent());
+  }
 }

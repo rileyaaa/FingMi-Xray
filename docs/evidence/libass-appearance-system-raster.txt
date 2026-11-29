@@ -1,0 +1,173 @@
+{
+  "checks": [
+    "standalone0 nonempty",
+    "standalone1 nonempty",
+    "default_ab nonempty",
+    "default_ba nonempty",
+    "attach_ab nonempty",
+    "attach_ba nonempty",
+    "attach0 nonempty",
+    "attach1 nonempty",
+    "distinct glyph raster positive control",
+    "default file selects first face not chosen index1",
+    "reversed collection selects new first face",
+    "attachment name is not a face selector",
+    "reversed attachment order selects different first face",
+    "same family and metadata do not identify face",
+    "plain override disabled restores exact raster",
+    "positioned override disabled restores exact raster",
+    "inline_color override disabled restores exact raster",
+    "full style applied to plain dialogue positive control",
+    "full style skips explicitly positioned dialogue",
+    "inline color can override full style",
+    "time boundaries still empty"
+  ],
+  "fixture_sha256": {
+    "a.ttf": "72baa5e2ab756818574de36d922b60dee6388de11e2051a1e7be9350231b6aee",
+    "ab.ttc": "37c020245b475c4352fa0231922b721070ae0bc551798346ccc11865ab81c074",
+    "b.ttf": "d2e8839bf355e44a7b4355a9abb484e242e97f241ab6483e4a1cf44225ae29f1",
+    "ba.ttc": "ac35edc270029dd7a30bdaa7a56123b4a3c92897c22be1c5a4ab4b981c448612"
+  },
+  "library_sha256": "583776d5983289468cf71d56b192a4f61f98e871322c9d8cbd0c127f96d82a0c",
+  "raster": {
+    "attach0": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "0609c0764655f216c0d56115ab94718cc7b19ab224b5cc002e9afee6b8024ec6"
+    },
+    "attach1": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 1323,
+      "sha256": "a4ee5eafa6e3e4218ce1e046b540fa494661ec9ea65b3b677101fe1c27301b4c"
+    },
+    "attach_ab": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "0609c0764655f216c0d56115ab94718cc7b19ab224b5cc002e9afee6b8024ec6"
+    },
+    "attach_ba": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 1323,
+      "sha256": "a4ee5eafa6e3e4218ce1e046b540fa494661ec9ea65b3b677101fe1c27301b4c"
+    },
+    "default_ab": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "0609c0764655f216c0d56115ab94718cc7b19ab224b5cc002e9afee6b8024ec6"
+    },
+    "default_ba": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 1323,
+      "sha256": "a4ee5eafa6e3e4218ce1e046b540fa494661ec9ea65b3b677101fe1c27301b4c"
+    },
+    "inline_color_full_override": {
+      "colors": [
+        4278190080
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "932947d8d8fba8c3574936f1a36a328e486783460956796aa80f93fdcd28fbb9"
+    },
+    "inline_color_original": {
+      "colors": [
+        4278190080
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "932947d8d8fba8c3574936f1a36a328e486783460956796aa80f93fdcd28fbb9"
+    },
+    "inline_color_restored": {
+      "colors": [
+        4278190080
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "932947d8d8fba8c3574936f1a36a328e486783460956796aa80f93fdcd28fbb9"
+    },
+    "plain_full_override": {
+      "colors": [
+        16711680
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "3a793fa3dba4a96f5bc999765c95f9903a610b20866aa240ab7addd650fd7bc5"
+    },
+    "plain_original": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "0609c0764655f216c0d56115ab94718cc7b19ab224b5cc002e9afee6b8024ec6"
+    },
+    "plain_restored": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "0609c0764655f216c0d56115ab94718cc7b19ab224b5cc002e9afee6b8024ec6"
+    },
+    "positioned_full_override": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "67fb937b86159b9eedb0e686fc2458a786b0f27d13ece7d33636d5da36912fb0"
+    },
+    "positioned_original": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "67fb937b86159b9eedb0e686fc2458a786b0f27d13ece7d33636d5da36912fb0"
+    },
+    "positioned_restored": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "67fb937b86159b9eedb0e686fc2458a786b0f27d13ece7d33636d5da36912fb0"
+    },
+    "standalone0": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 2522,
+      "sha256": "0609c0764655f216c0d56115ab94718cc7b19ab224b5cc002e9afee6b8024ec6"
+    },
+    "standalone1": {
+      "colors": [
+        4294967040
+      ],
+      "count": 1,
+      "pixels": 1323,
+      "sha256": "a4ee5eafa6e3e4218ce1e046b540fa494661ec9ea65b3b677101fe1c27301b4c"
+    }
+  },
+  "scope": "SYSTEM_LIBASS_ONLY_NOT_PRODUCT_JNI",
+  "version": "0x1703000"
+}
+PASS_SYSTEM_LIBASS_FONT_STYLE_COUNTEREXAMPLES 21

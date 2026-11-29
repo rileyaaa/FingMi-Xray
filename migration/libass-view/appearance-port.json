@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+  "prior_view_plan": "bc27c866a1fc647919619d1a216cdfa0bf3bfd77",
+  "host": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+      "base": "f737449d716b5b002104340127d856f03b833c3e",
+      "result": "e17c7f8284d2d64e9293773bc1520e84f269df77",
+      "edits": [
+        [
+          "import androidx.media3.ui.PlayerView;\nimport androidx.media3.ui.SubtitleView;",
+          "import androidx.media3.ui.CaptionStyleCompat;\nimport androidx.media3.ui.PlayerView;"
+        ],
+        [
+          "        libassPlaybackSession.setBottomPositionFraction(SubtitleSetting.getPosition() / 100.0f);\n        libassPlaybackSession.setSecondaryBottomPositionFraction(getSecondaryBottomPositionFraction());\n        libassPlaybackSession.setFontScale(SubtitleSetting.getAppliedScale(), true);\n        ExternalFont.Item font = SubtitleSetting.getFont();\n        playerViewController.setStyleOverride(SubtitleSetting.isStyleForced() ? SubtitleSetting.getStyle(font) : null, font == null ? null : font.familyName(), font == null ? null : font.subtitleFontFile());\n        playerViewController.setPrimarySubtitleViewConfigurator(SubtitleSetting::applyStyle);\n        playerViewController.setSecondarySubtitleViewConfigurator(this::applySecondarySubtitleStyle);",
+          "        float primaryPosition = SubtitleSetting.getPosition() / 100.0f;\n        float secondaryPosition = getSecondaryBottomPositionFraction();\n        float scale = SubtitleSetting.getAppliedScale();\n        float brightness = SubtitleSetting.getBitmapBrightness();\n        libassPlaybackSession.setBottomPositionFraction(primaryPosition);\n        libassPlaybackSession.setSecondaryBottomPositionFraction(secondaryPosition);\n        libassPlaybackSession.setFontScale(scale, true);\n        boolean forced = SubtitleSetting.isStyleForced();\n        boolean fontRequested = SubtitleSetting.hasFontSelection();\n        ExternalFont.Item font = SubtitleSetting.getFont();\n        CaptionStyleCompat style = SubtitleSetting.getStyle(font);\n        playerViewController.setAppearance(style, forced, fontRequested,\n                font == null ? null : font.familyName(), font == null ? null : font.subtitleFontFile(),\n                font == null ? 0L : font.revision(),\n                view -> SubtitleSetting.applyAppearanceLayout(view, scale, brightness, primaryPosition),\n                view -> SubtitleSetting.applyAppearanceLayout(view, scale, brightness, secondaryPosition));"
+        ],
+        [
+          "    private void applySecondarySubtitleStyle(SubtitleView subtitleView) {\n        SubtitleSetting.applyStyle(subtitleView);\n        subtitleView.setBottomPosition(getSecondaryBottomPositionFraction());\n    }\n\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/setting/SubtitleSetting.java",
+      "base": "6cfef21353c64457afe43f328feedecb8dd7276b",
+      "result": "164c06ec05a914c22c0dce1a6ab88a86869e2234",
+      "edits": [
+        [
+          "    public static void resetAdjust() {",
+          "    /** Exo's two slots use one captured appearance and the same scale/position as libass. */\n    public static void applyAppearanceLayout(@Nullable SubtitleView subtitleView, float appliedScale, float bitmapBrightness, float position) {\n        if (subtitleView == null) return;\n        subtitleView.setApplyEmbeddedFontSizes(true);\n        subtitleView.setBitmapSubtitleBrightness(bitmapBrightness);\n        subtitleView.setBottomPaddingFraction(DEFAULT_BOTTOM_PADDING);\n        subtitleView.setTextSizeScale(appliedScale, (float) DEFAULT_TEXT_SIZE_FRACTION);\n        subtitleView.setBottomPosition(position);\n    }\n\n    public static void resetAdjust() {"
+        ]
+      ]
+    }
+  ]
+}

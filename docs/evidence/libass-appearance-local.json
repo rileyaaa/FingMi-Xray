@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "baseline": "65d38f59f0fd07f5eb1b909c1dd1912968ecc1d3",
+  "branch": "dev/fingmi-5.9-clean",
+  "fixed": {
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "libass": "a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448",
+    "libass_header_version": "0x01705000",
+    "native_jni": "9d08969998060394622f785f8dddb9206f2bec87",
+    "native_java": "d9f37369021a56acea9534c72550b005b1d7eab8",
+    "android_producer": "49760b67c24b77229763d84192fb8ed877f79909",
+    "libass_source_blobs": {
+      "libass/ass.h": "851ca7cb9614f8d5d3175bbcc2925dfb6521bc27",
+      "libass/ass_types.h": "4d9e0ec7dcbf8168ff3ea31b24a5eb1ffaea22a0",
+      "libass/ass_fontselect.c": "31ea74adc26f1141234917009f0170f8234effdb",
+      "libass/ass_fontconfig.c": "0e6930bf19cb5054298951762dabe9e5871ff8cf",
+      "libass/ass_render_api.c": "ee1620ad1d1e26d232e96de8182fb84a018e1041",
+      "libass/ass_render.c": "ff51510c95b6807b94541c946580563f1552a9fb",
+      "libass/ass_parse.c": "e85fc5ebffdf4fafbf878ed131d6f514b0717279",
+      "libass/ass_library.c": "a27aadaafd2f19bf1c073a68f7760d3c65840178",
+      "libass/ass.c": "4162dce753c35de2c2a02c0a378fa9f6204f0b99"
+    },
+    "external_font": "6d91178353fbf391290c7820992e401fa03d39e7",
+    "subtitle_font_file": "493dd04ae5d2b51feae60c75489b5173f33213aa",
+    "epoch": "f8a2fee11ffef320bc9cdd48574552ab3452806f"
+  },
+  "native_limits": [
+    "ass_set_fonts exposes fallback path/family, not a selected index; pinned ass_fontselect.c initializes index_default=0",
+    "ass_add_font parses every collection face and matches family/fullname/PostScript/attributes rather than requested index; fontconfig provider has FC_INDEX but public renderer setter does not bind a requested file/index",
+    "handle_selective_style_overrides resets requested bits on explicit-positioned events even when ASS_OVERRIDE_FULL_STYLE is requested",
+    "ass_parse_tags still handles fn/c/1c/alpha and other inline overrides; ass_process_force_style mutates parsed track styles, not event tags",
+    "TV CaptionStyleCompat background/edge/window/dp semantics are not a proven ASS equivalent; do not approximate via bitmap recolor or silently enable a subset"
+  ],
+  "system_probe": {
+    "status": "PASS_21_COUNTEREXAMPLES_AND_POSITIVE_CONTROLS",
+    "scope": "SYSTEM_LIBASS_ONLY_NOT_PRODUCT_JNI",
+    "version": "0x01703000",
+    "package": "libass9 1:0.17.3-1+b1",
+    "fontTools": "4.63.0",
+    "library_sha256": "583776d5983289468cf71d56b192a4f61f98e871322c9d8cbd0c127f96d82a0c",
+    "source": "5b86e28748e89904e95eb0ecb19772698d0a4356",
+    "source_sha256": "c5acb981108ec0d73ae5cd7e50048b085774c8924f4c40fa2adf697415866e92",
+    "stdout": "libass-appearance-system-raster.txt",
+    "stdout_blob": "8ad881837b5a9cdc2419c695c174dd33a6853021",
+    "stdout_sha256": "118987155c6f77a01274af1a3b002953fddc31f2fdfdaf9321ddebec5216b015",
+    "stderr_sha256": "42c0b99536aaf8f4f3fbf8cea2d55f0da30896abe03f4caad190fd5d577de4d2",
+    "header_0_17_3": "efd18c8c530723cdea1377496e94e3b3bc493747",
+    "types_0_17_3": "bf6c1e4436d9282f2136c60c89633b075d5e868a",
+    "scope_detail": "generated fonts only; provider NONE/default file and memory attachment controls; system library not fixed producer, not native product or Android; no fixture binary retained"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "target": 8,
+    "command": "python3 migration/libass-view/verify-appearance.py --local <source-root>",
+    "helper": "42da597a0a9413b21b116c0d21a16fc44aa15e7b",
+    "helper_sha256": "06a71a7ac4122c6fd83885af4bc5e8d5191e275dd8cf68256b61450226a7ea2e",
+    "result": "PASS_LIBASS_APPEARANCE_CONTRACT 43",
+    "negative": [
+      [
+        "drop_unresolved_request",
+        1,
+        5
+      ],
+      [
+        "family_only",
+        1,
+        15
+      ],
+      [
+        "reuse_equal_request",
+        1,
+        19
+      ],
+      [
+        "ignore_forced_style",
+        1,
+        32
+      ]
+    ],
+    "stdout": "libass-appearance-contract.txt",
+    "stdout_blob": "2de7704ad382610e74081eb3888160353a51e9e3",
+    "stdout_sha256": "3f6e2df68e33cc23764e5d38aed7ce32dd33bb1be897e1de6c4974c5c1de3b0b",
+    "appearance": "0345b020970076fc6ed1118387c2ef9b9f35f377",
+    "contract": "d420a9b87f36af09dc5debfe0b401eeec02ca830",
+    "appearance_sha256": "eb2d256e1b9fc8cc2101372adc80000f7ea8a75c5ab5a40082a9f6add833fdee",
+    "contract_sha256": "0851a9c460145d44119856778634b0985eb3b056db9fc317af33168786cfb4f3",
+    "scope": "actual pure Java request identity and publication lifecycle; file/index/revision are selection metadata, not font byte identity or Android Typeface creation"
+  },
+  "host": {
+    "plan": "2c7781222b1499fe2031c098eeb98aa9e1214520",
+    "prior_view_plan": "bc27c866a1fc647919619d1a216cdfa0bf3bfd77",
+    "replay": [
+      [
+        "ExoSubtitleController.java",
+        "f737449d716b5b002104340127d856f03b833c3e",
+        "e17c7f8284d2d64e9293773bc1520e84f269df77"
+      ],
+      [
+        "SubtitleSetting.java",
+        "6cfef21353c64457afe43f328feedecb8dd7276b",
+        "164c06ec05a914c22c0dce1a6ab88a86869e2234"
+      ]
+    ],
+    "scope": "exact Git blob projection through connector, prior applyStyle preserved byte-for-byte; Python host projection and Android compile NOT_RUN"
+  },
+  "candidate": {
+    "controller": "c22283b940b51dd46daffa04f0fcefca1a83cc8d",
+    "view_helper": "73407f22214f7e19267899e3ead348f0f1b3d5e7",
+    "build": "504187a594ed3de6fc8a050ace326b9d3742a0a4",
+    "view_tests": "b11759bc9baea793d5e344ffa472bc4975a4978a",
+    "expected_ui_added_classes": 7,
+    "real_aar": "NOT_RUN",
+    "android_view_tests": "NOT_RUN_6_NEW_AND_EXISTING_VIEW_PLUS_8_PRIOR_UI",
+    "native_override_implementation": "NOT_IMPLEMENTED",
+    "product_jni_new_raster": "NOT_RUN",
+    "device": "NOT_RUN",
+    "font_permission_or_discovery_change": false,
+    "policy": "retain ordinary output for forced or persisted explicit font request (including unresolved); exact original no-font mode alone eligible for native; atomic publication of actual style and captured layouts; invalidate old native tick and restore ordinary caches; do not modify other subtitle paths"
+  },
+  "remaining": [
+    "native provider must expose actual file/index selection with correct glyph fallback and prove selected face rather than family alias; selected byte identity/cache revalidation not yet proved",
+    "forced style semantics for explicitly positioned and inline tags, caption background/edge/window/units, exact reversible updates and two slots",
+    "real pinned producer JNI optical proof, AAR Android tests, real TV device, ordinary late cue provenance and prior host gaps"
+  ],
+  "ci": {
+    "new_trigger": false,
+    "last_full": 46293583044,
+    "result": "failure",
+    "blockers": [
+      "fixed NanoHTTPD 2.3.1 Maven 429",
+      "offline Robolectric SDK 9/16",
+      "commons-compress 1.28.0"
+    ],
+    "historical_javac_reduction_claimed": 0
+  }
+}

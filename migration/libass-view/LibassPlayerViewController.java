@@ -62,9 +62,9 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
   @Nullable private Runnable queued;
   @Nullable private SecondaryTextOutput.Listener secondaryListener;
   @Nullable private CueGroup blockedSecondary;
-  @Nullable private CaptionStyleCompat styleOverride;
+  private SubtitleAppearance<CaptionStyleCompat> appearance = SubtitleAppearance.original();
   @Nullable private Consumer<SubtitleView> primaryConfigurator, secondaryConfigurator;
-  private boolean explicitFont, closed;
+  private boolean closed;
   private int lastWidth, lastHeight, lastStorageWidth, lastStorageHeight;
   private SubtitleSelectionState selection = SubtitleSelectionState.EMPTY;
 
@@ -149,6 +149,8 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     unbind();
     closed = true;
     epoch.close();
+    appearance = SubtitleAppearance.original();
+    primaryConfigurator = secondaryConfigurator = null;
   }
 
   /**
@@ -158,21 +160,45 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
   public void setStyleOverride(@Nullable CaptionStyleCompat style, @Nullable String family,
       @Nullable SubtitleFontFile font) {
     checkThread();
-    styleOverride = style;
-    explicitFont = family != null || font != null;
-    applyStyles();
+    if (closed) return;
+    replaceAppearance(new SubtitleAppearance<>(style, style != null, family != null || font != null,
+        family, font, 0, style != null && style.typeface != null));
+  }
+
+  /**
+   * Fixed TV publishes the actual style, font request and both captured layout configurators together.
+   * Unresolved persisted font selections must not silently re-enable the unmodified native renderer.
+   * The selected file/index and host revision are identity metadata, not a native face selection.
+   */
+  public void setAppearance(CaptionStyleCompat ordinaryStyle, boolean forced, boolean fontRequested,
+      @Nullable String family, @Nullable SubtitleFontFile font, long fontRevision,
+      @Nullable Consumer<SubtitleView> primaryLayout, @Nullable Consumer<SubtitleView> secondaryLayout) {
+    checkThread();
+    if (closed) return;
+    SubtitleAppearance<CaptionStyleCompat> next = new SubtitleAppearance<>(
+        Objects.requireNonNull(ordinaryStyle), forced, fontRequested, family, font, fontRevision,
+        ordinaryStyle.typeface != null);
+    primaryConfigurator = primaryLayout;
+    secondaryConfigurator = secondaryLayout;
+    replaceAppearance(next);
+  }
+
+  private void replaceAppearance(SubtitleAppearance<CaptionStyleCompat> next) {
+    appearance = next;
     if (view != null && layer != null) {
       epoch.reset(view);
       cancelFrame();
       layer.clearNative();
       source.clear();
       forgetGeometry();
-      requestFrame();
     }
+    applyStyles();
+    requestFrame();
   }
 
   public void setPrimarySubtitleViewConfigurator(@Nullable Consumer<SubtitleView> configurator) {
     checkThread();
+    if (closed) return;
     primaryConfigurator = configurator;
     applyStyles();
     requestFrame();
@@ -180,6 +206,7 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
 
   public void setSecondarySubtitleViewConfigurator(@Nullable Consumer<SubtitleView> configurator) {
     checkThread();
+    if (closed) return;
     secondaryConfigurator = configurator;
     applyStyles();
     requestFrame();
@@ -189,11 +216,12 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     if (layer == null) return;
     if (primaryConfigurator != null) primaryConfigurator.accept(layer.primary);
     if (secondaryConfigurator != null) secondaryConfigurator.accept(layer.secondary);
-    if (styleOverride != null) {
-      layer.primary.setStyle(styleOverride);
-      layer.primary.setApplyEmbeddedStyles(false);
-      layer.secondary.setStyle(styleOverride);
-      layer.secondary.setApplyEmbeddedStyles(false);
+    CaptionStyleCompat style = appearance.ordinaryStyle;
+    if (style != null) {
+      layer.primary.setStyle(style);
+      layer.primary.setApplyEmbeddedStyles(!appearance.forcedStyle);
+      layer.secondary.setStyle(style);
+      layer.secondary.setApplyEmbeddedStyles(!appearance.forcedStyle);
     }
   }
 
@@ -285,12 +313,13 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     PlayerView target = view;
     if (target == null || !epoch.active(target) || queued != null) return;
     long ticket = epoch.ticket();
+    SubtitleAppearance<CaptionStyleCompat> submitted = appearance;
     queued = () -> {
-      if (!epoch.accepts(target, ticket)) return;
+      if (!epoch.accepts(target, ticket) || !appearance.isCurrent(submitted)) return;
       queued = null;
       if (target.getPlayer() != player) { unbind(); return; }
       drawFrame();
-      if (view == target && source.available() && styleOverride == null && !explicitFont)
+      if (view == target && appearance.isCurrent(submitted) && appearance.nativeAllowed(source.available(), true))
         schedule(player.isPlaying() ? 33 : 100);
     };
     main.postDelayed(queued, delayMs);
@@ -301,8 +330,8 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     layer.primary.getVideoViewport(viewport);
     if (viewport.isEmpty()) viewport.set(0, 0, layer.primary.getWidth(), layer.primary.getHeight());
     layer.setViewport(viewport);
-    if (!view.isShown() || !SubtitleViewEpoch.nativeAllowed(source.available(),
-        layer.primary.isCanvasSubtitleOutput(), styleOverride != null, explicitFont)
+    if (!view.isShown() || !appearance.nativeAllowed(source.available(),
+        layer.primary.isCanvasSubtitleOutput())
         || viewport.isEmpty() || !player.isCommandAvailable(Player.COMMAND_GET_TEXT)) {
       layer.clearNative();
       source.clear();

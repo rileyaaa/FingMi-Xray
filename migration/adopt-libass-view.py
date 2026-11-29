@@ -20,11 +20,14 @@ SOURCES = {
     'SubtitleViewEpoch.java': 'f8a2fee11ffef320bc9cdd48574552ab3452806f',
     'SubtitleViewEpochContract.java': '518f1bb10b84c7212863a03afacb6615b0363c9c',
     'LibassSubtitleLayer.java': 'a3ddbec7a88bd310fccaa84cef40f0dc5ad7657e',
-    'LibassPlayerViewController.java': 'c4ff1cbeb57e3dfde69c21e37d64a2b0dad733ac',
+    'LibassPlayerViewController.java': 'c22283b940b51dd46daffa04f0fcefca1a83cc8d',
+    'SubtitleAppearance.java': '0345b020970076fc6ed1118387c2ef9b9f35f377',
     'LibassViewFrameFixture.java': 'dc90b66346691567d14357d2845c746c7a280942',
-    'LibassPlayerViewControllerTest.java': '777c1c2faac0a58beb6304eaa9a82ecf1427e106',
+    'LibassPlayerViewControllerTest.java': 'b11759bc9baea793d5e344ffa472bc4975a4978a',
 }
-PRODUCT = ('SubtitleViewEpoch.java', 'LibassSubtitleLayer.java', 'LibassPlayerViewController.java')
+PRODUCT = ('SubtitleViewEpoch.java', 'LibassSubtitleLayer.java', 'LibassPlayerViewController.java',
+           'SubtitleAppearance.java')
+APPEARANCE = '42da597a0a9413b21b116c0d21a16fc44aa15e7b'
 PLAN = 'bc27c866a1fc647919619d1a216cdfa0bf3bfd77'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
@@ -34,14 +37,15 @@ OLD_OWNERS = {UI + n for n in ('PlayerView', 'SubtitleView', 'CanvasSubtitleOutp
                                'SubtitlePainter', 'WebViewSubtitleOutput')}
 NEW_OWNERS = {ASS + n.removesuffix('.java') for n in PRODUCT}
 ADDED = {ASS + n + '.class' for n in (
-    'SubtitleViewEpoch', 'LibassSubtitleLayer', 'LibassSubtitleLayer$NativeSlot',
+    'SubtitleViewEpoch', 'SubtitleAppearance', 'LibassSubtitleLayer', 'LibassSubtitleLayer$NativeSlot',
     'LibassPlayerViewController', 'LibassPlayerViewController$Source',
     'LibassPlayerViewController$SessionSource')}
 REQUIRED = {n + '.class' for n in OLD_OWNERS} | {UI + 'SubtitleView$Output.class'}
 TEST = ASS.replace('/', '.') + 'LibassPlayerViewControllerTest'
 FIXTURE = 'androidx.media3.exoplayer.libass.LibassViewFrameFixture'
 CASES = {'nativeEmptyHoldAndOrdinaryFallback', 'sameUriTransitionAndActualTrackCallbackClearNative',
-         'playerReplacementDetachAndOldCloseCannotAffectNewOwner', 'forcedStyleAndExplicitFaceUseRealOrdinaryOutput'}
+         'playerReplacementDetachAndOldCloseCannotAffectNewOwner', 'forcedStyleAndExplicitFaceUseRealOrdinaryOutput',
+         'unresolvedFontPreferenceStaysFallbackUntilCleared', 'oneAppearancePublicationKeepsBothOrdinaryStylesAndResets'}
 MARKER = 'PASS_LIBASS_VIEW_EPOCH_CONTRACT 40'
 HOST = 'app/src/main/java/com/fongmi/android/tv/'
 UI_DEP = 'dependencies { implementation(project(":lib-exoplayer")) }\n'
@@ -77,12 +81,16 @@ def plan(src):
     return q
 
 
+def appearance_helper(src):
+    return runpy.run_path(str(fixed(src, BASE + 'verify-appearance.py', APPEARANCE)))
+
+
 def preflight(src):
     files(src)
-    q = plan(src)
+    plan(src)
     route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
     fixed(src, 'migration/adopt-subtitle-presentation.py', PRESENTATION)
-    route['project'](src, q['host'])
+    appearance_helper(src)['host_writes'](src, src, route)
     settings = fixed(src, HOST + 'setting/SubtitleSetting.java',
                      '6cfef21353c64457afe43f328feedecb8dd7276b').read_text(encoding='utf-8')
     engine = fixed(src, HOST + 'player/exo/ExoPlayerEngine.java',
@@ -101,7 +109,7 @@ def preflight(src):
 
 def apply_host(src, root):
     route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
-    for p, raw in route['project'](root, plan(src)['host']).items():
+    for p, raw in appearance_helper(src)['host_writes'](src, root, route).items():
         p.write_bytes(raw)
 
 
@@ -217,6 +225,10 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         step(label, cmd, cwd, clean, work / 'logs', deadline, 90)
         return (work / 'logs' / (label + '.log')).read_text(encoding='utf-8')
     run_local(src, scratch, env['JAVA_HOME'], env, local_step, jar=jar)
+    common = scratch / 'appearance-actual-common.jar'
+    common.write_bytes(ops['archive'](aars['lib-common'])[0])
+    appearance_helper(src)['run_local'](src, scratch, env['JAVA_HOME'], env, local_step,
+                                       jars=(jar, common))
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR drift during view contract')
     print('PASS_LIBASS_VIEW_REAL_AAR_STRICT_REPLAY', len(ADDED), len(changed), flush=True)
     return {'added': ADDED, 'shas': shas}

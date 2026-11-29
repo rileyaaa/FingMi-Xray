@@ -118,3 +118,6 @@
 
 # Libass PlayerView 实际绑定候选（冷缓存停跑期间）
 固定 TV ExoSubtitleController → LibassPlayerViewController → 真实 PlayerView/SubtitleView 双槽：同一绑定代际、setPlayer 同步解绑、窗口分离/重新挂载、换源/seek/切轨即时清屏，原生 null/空/unchanged 分别处理；正常 cue 缓存不被 native 画面覆盖。沿用已选 route/实际 period 时钟、上一批帧合成及双 offset，未改 MPV。普通主副 SubtitleSetting 真 configurator、基础字号/bitmap brightness 真输出接线；无 exact JNI forced style/字体 face 时保留普通解析器真实回退，不宣称原生样式等效。JDK21 Java8 绑定代际/样式策略40项与3负控实际通过；固定5个Media3 UI和1个TV源精确投影。真实UI AAR/实际View JUnit、原生帧JNI/真实设备与普通renderer迟到cue完整归属尚未验收，现有 setBackendPlayer/ISO 等宿主缺件不删除。见 [证据](docs/evidence/libass-view-local.json)。无新AC，历史130不扣减。
+
+# Libass 字体/强制样式边界与设置生命周期（65d38f59 后续）
+已按固定 libass a6613d25 源码核实公开接口不能直接绑定用户的 TTC face；FULL_STYLE 仍跳过显式定位并允许行内标签覆盖。系统 libass 0.17.3 用生成的同名双 face TTC 和独立光栅对照实际通过21项，不是产品 JNI。Exo 现一次发布同一 CaptionStyleCompat、已选文件/index/host revision、持久选择存在性和两槽布局；未解析选择不误恢复 native，样式/字体更新取消旧调度，清除选择才恢复原生资格。原 native/JNI 和非 Exo 原设置消费不变，不扩大字体访问。纯 Java 43项及四负控通过，实际 UI AAR/Android/固定产品原生样式与设备仍未验收。见 [本轮证据](docs/evidence/libass-appearance-local.json)，不发 AC，不扣历史130。

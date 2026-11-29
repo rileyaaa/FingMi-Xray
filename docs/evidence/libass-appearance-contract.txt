@@ -1,0 +1,6 @@
+PASS_LIBASS_APPEARANCE_CONTRACT 43
+PASS_APPEARANCE_REJECTED_MUTANT drop_unresolved_request 1 java.lang.AssertionError: appearance check 5
+PASS_APPEARANCE_REJECTED_MUTANT family_only 1 java.lang.AssertionError: appearance check 15
+PASS_APPEARANCE_REJECTED_MUTANT reuse_equal_request 1 java.lang.AssertionError: appearance check 19
+PASS_APPEARANCE_REJECTED_MUTANT ignore_forced_style 1 java.lang.AssertionError: appearance check 32
+PASS_LIBASS_APPEARANCE_NEGATIVE_CONTROLS 4
