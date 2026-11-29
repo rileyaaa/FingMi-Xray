@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "base": "6d6eb12b76eeb2b3db181d462ab59407db3cd89a",
+  "run_unchanged": 46293583044,
+  "scope": "local MPV decoder policy and fixed source projection, no Gradle/native/host build, no new AC",
+  "tv": {
+    "repository": "FongMi/TV",
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "consumers": {
+      "PlayerSetting.java": "d1baff7bba540fd1a2bc24377771f789c0375699",
+      "DecoderSettingPanel.java": "85493815739b5515a722daede18935f1045e1b1b",
+      "MpvUtil.java": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "MpvPlayerEngine.java": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "PlayerManager.java": {
+        "base": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+        "recovery_port_result": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa"
+      },
+      "strings.xml": "e0d18982f2b501ccab0d6c10d005289b18ec066e"
+    }
+  },
+  "media": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "port_blob": "60ef9202b15db5574ce8fecefec00dbe0d9f17b0",
+    "unique_edits": 14,
+    "projected": {
+      "MpvPlayer.java": "b96daa7af9a492798d39b450b243a3d60851c434",
+      "MpvOptions.java": "64ce3001dd1dbd95647c4fb28e8d0e9e9c54f72e",
+      "MpvPlayerHosts.java": "377d06d904cf1f108de1ad4a3107e06be031930c"
+    },
+    "MpvPlayerOptionDefaults.java": "5f1d400661a984918949a69d479cc0d6db3f0696",
+    "MpvPlaybackProperties.java": "37b514b9189cedaf8da59d1d8df6c256d61afcdb",
+    "MpvPerFileOptions.java": "7cdfb5c255177827926a8c864b41fc4f1bce1c54"
+  },
+  "native": {
+    "repository": "FongMi/mpv",
+    "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "files": {
+      "video/decode/vd_lavc.c": "67c3b414f704f81614919bea6408d64646e94610",
+      "DOCS/man/options.rst": "57d4c01d8dd4591721e4eef15e6efec72e51b34d"
+    },
+    "facts": [
+      "fallback no = INT_MAX; default 3; direct MediaCodec output requires hwdec",
+      "fallback-only update can avoid reinit only with a healthy hardware decoder"
+    ]
+  },
+  "local": {
+    "jdk": "OpenJDK 21.0.12.1",
+    "javac": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "marker": "PASS_MPV_DECODER_MODE_JVM 40 POLICY_ONLY_NOT_NATIVE_OR_HOST",
+    "sources": {
+      "DecoderMode.java": {
+        "blob": "3422b3d57144be00e2d592ebbe99d046d861198f",
+        "sha256": "cb39869f4960c80b1ba22429263f717ad59bb4478101b20797674b775e3603e3"
+      },
+      "MpvDecoderMode.java": {
+        "blob": "c976e10d67166747a72d672fa833334fe2208acf",
+        "sha256": "0b24aa6fbf332b0360a683845b4c30630b2fca2e5103a186cf8ac0cf05e284a9"
+      },
+      "MpvDecoderModeTest.java": {
+        "blob": "a6eb1e4ecaf6bb94c4ea4809a9a92d74cb3d3f98",
+        "sha256": "226cade861a246c7ae785d9820c77487b16c32b14742c0584c2877485f984134"
+      }
+    },
+    "helper": {
+      "blob": "756f2030ba0441b80446eaa1e9eb2793d840f50e",
+      "sha256": "6e89cc6fd220474a5fd4b4e5496c02cc58c15708ac3a329504799cfb51eeeba7",
+      "py_compile": "PASS"
+    }
+  },
+  "pending": [
+    "same-run actual Common/MPV AAR and compiler replay",
+    "Android native property acceptance, active decode and direct DV/auto profiles",
+    "Exoplayer DecoderManager and mode API",
+    "full host javac/unsigned APK/ABI/install/update/device"
+  ],
+  "no_dependency_network_probe": true,
+  "no_new_ac": true,
+  "runtime_transition_order": "HARDWARE: hwdec before disabling fallback; AUTO/FFMPEG: enable fallback before hwdec; omit DV property without explicit output policy. Native transition acceptance and race behavior pending."
+}

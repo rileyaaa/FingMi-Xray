@@ -57,3 +57,7 @@ adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
 
 ## 6. 冷缓存停止条件（46293583044）
 实际 NanoHTTPD 2.3.1 POM 429，两个固定SDK无缓存，离线 buildSrc 缺 commons-compress 1.28.0；完整host和Android Libass仍未运行。本轮不再发相同cache-only或探测受限Central。原依赖供应恢复或已明确批准、精确匹配固定坐标/摘要与真实metadata的正式仓库可用证据后，才单次正常full。当前独立新增MPV静态配置检查：无Gradle可本地 `python3 migration/adopt-mpv-config.py --local <candidate-source-root>`，Java8目标19+37项；本地jar fixture不是Android AAR。真实full必须有 HOST_MPV_CONFIG_ADOPTION 的同次实际MPV AAR严格差异、实际jar回归，再按原host/unsigned门执行。需另做固定native MPV与常见静态profile/include、动态profile、字体目录及两种UI实际提示对比；不把静态扫描当作native完整语义。
+
+## 7. 独立 MPV 解码模式（新增必需门，尚未真 runner）
+本地 Java8 目标策略 40 项通过，三个固定消费源精确重放，非实际 Android 编译。full 增加 HOST_MPV_DECODER_ADOPTION：实际 Common/MPV AAR、新 class 1/2、原/新真实 Javac 输入与独立 class family 字节复现、其他 AAR/资源/native严格不变及实际 jar 策略回归；不通过不得产 host APK，可恢复本次已验 AAR 做真实诊断。历史130 javac不预扣。依赖恢复以前不发新 AC。
+真机需对两 ABI 分别检查：TV 设置持久化与冷启动三模式、播放中 AUTO→HARDWARE→FFMPEG→AUTO、换源/seek/失败恢复、原配置 hwdec 返回、每文件 managed options、实际 hwdec-current/decoder 日志（非只读请求值），无硬解能力时 HARDWARE 失败而非静默软解、AUTO 允许正常回退、FFMPEG 实际软件解码；另测 native Dolby Vision 直接输出限制、静态/动态 profile、设备所支持 codec 与新旧播放行为。保留既有 direct DV 输出策略，不能假设直接输出可软件回退。Exo 解码模式独立待闭合。未验证 APK/安装/覆盖/设备。

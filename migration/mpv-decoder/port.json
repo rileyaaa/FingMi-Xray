@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "files": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "base": "773b1560def27c628974a498dab3de6e8cc1e58f",
+      "result": "b96daa7af9a492798d39b450b243a3d60851c434",
+      "edits": [
+        [
+          "  private @C.DecodeMode int decode;\n  @Nullable private AudioOutputListener",
+          "  private @C.DecodeMode int decode;\n  @Nullable private MpvDecoderMode videoDecoderMode;\n  @Nullable private AudioOutputListener"
+        ],
+        [
+          "      Context context, MpvPlayerConfig config, @C.DecodeMode int decode, Looper looper) {",
+          "      Context context, MpvPlayerConfig config, @C.DecodeMode int decode,\n      @Nullable MpvDecoderMode videoDecoderMode, Looper looper) {"
+        ],
+        [
+          "    this.decode = decode;\n  }\n\n  public static boolean isAvailable()",
+          "    this.decode = decode;\n    this.videoDecoderMode = videoDecoderMode;\n  }\n\n  public static boolean isAvailable()"
+        ],
+        [
+          "  public void setDecode(@C.DecodeMode int decode) {\n    runOnPlayerLooper(() -> setDecodeInternal(decode));\n  }",
+          "  public void setDecode(@C.DecodeMode int decode) {\n    runOnPlayerLooper(() -> {\n      if (videoDecoderMode == null) setDecodeInternal(decode);\n      else setVideoDecoderModeInternal(legacyVideoDecoderMode(decode));\n    });\n  }\n\n  public MpvDecoderMode getVideoDecoderMode() {\n    verifyApplicationThread();\n    return videoDecoderMode == null ? legacyVideoDecoderMode(decode) : videoDecoderMode;\n  }\n\n  @Nullable MpvDecoderMode explicitVideoDecoderMode() {\n    return videoDecoderMode;\n  }\n\n  private static MpvDecoderMode legacyVideoDecoderMode(@C.DecodeMode int decode) {\n    return decode == C.DECODE_HARDWARE ? MpvDecoderMode.AUTO : MpvDecoderMode.FFMPEG;\n  }\n\n  public void setVideoDecoderMode(MpvDecoderMode mode) {\n    checkNotNull(mode);\n    runOnPlayerLooper(() -> setVideoDecoderModeInternal(mode));\n  }\n\n  private void setVideoDecoderModeInternal(MpvDecoderMode mode) {\n    if (videoDecoderMode == mode) return;\n    videoDecoderMode = mode;\n    if (nativeLifecycle.isInitialized()) {\n      options.applyVideoDecoderMode(mode, playbackProperties::setStringOptionOrProperty);\n    }\n  }"
+        ],
+        [
+          "    private @C.DecodeMode int decode;\n    private boolean buildCalled;",
+          "    private @C.DecodeMode int decode;\n    @Nullable private MpvDecoderMode videoDecoderMode;\n    private boolean buildCalled;"
+        ],
+        [
+          "    public Builder setDecode(@C.DecodeMode int decode) {\n      checkState(!buildCalled);\n      this.decode = decode;\n      return this;\n    }",
+          "    public Builder setDecode(@C.DecodeMode int decode) {\n      checkState(!buildCalled);\n      this.decode = decode;\n      this.videoDecoderMode = null;\n      return this;\n    }\n\n    @CanIgnoreReturnValue\n    public Builder setVideoDecoderMode(MpvDecoderMode mode) {\n      checkState(!buildCalled);\n      this.videoDecoderMode = checkNotNull(mode);\n      return this;\n    }"
+        ],
+        [
+          "return new MpvPlayer(context, config, decode, looper);",
+          "return new MpvPlayer(context, config, decode, videoDecoderMode, looper);"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvOptions.java",
+      "base": "b112109dbfb8e1b0e7ea2add787890316b9cf49b",
+      "result": "64ce3001dd1dbd95647c4fb28e8d0e9e9c54f72e",
+      "edits": [
+        [
+          "import androidx.media3.mpvplayer.MpvPlayerConfig;",
+          "import androidx.media3.mpvplayer.MpvDecoderMode;\nimport androidx.media3.mpvplayer.MpvPlayerConfig;"
+        ],
+        [
+          "  private String hardwareDecode;\n",
+          "  private String hardwareDecode;\n  @Nullable private MpvDecoderMode videoDecoderMode;\n"
+        ],
+        [
+          "  private @Nullable String getHardwareDecodeValue() {\n    if (!hardwareDecodeEnabled) {",
+          "  private @Nullable String getHardwareDecodeValue() {\n    if (videoDecoderMode != null) return videoDecoderMode.hardwareDecode(hardwareDecode);\n    if (!hardwareDecodeEnabled) {"
+        ],
+        [
+          "  public @Nullable String onInitialized(\n      boolean hardwareDecodeEnabled, @Nullable String hardwareDecode) {",
+          "  public void initializeVideoDecoderMode(MpvDecoderMode mode, @Nullable String configured,\n      StringOptionWriter writer) {\n    // Capture native config once, before any explicit policy overwrites hwdec.\n    if (configured != null && !configured.isEmpty()) hardwareDecode = configured;\n    applyVideoDecoderMode(mode, writer);\n  }\n\n  public void applyVideoDecoderMode(MpvDecoderMode mode, StringOptionWriter writer) {\n    videoDecoderMode = mode;\n    @Nullable String output = getDolbyVisionOutputMode();\n    mode.apply(hardwareDecode, output == null ? \"\" : output, writer::set);\n  }\n\n  public @Nullable String onInitialized(\n      boolean hardwareDecodeEnabled, @Nullable String hardwareDecode) {\n    videoDecoderMode = null;"
+        ],
+        [
+          "    deferredVideoOutput = null;\n    hardwareDecodeEnabled = false;\n  }",
+          "    deferredVideoOutput = null;\n    hardwareDecodeEnabled = false;\n    videoDecoderMode = null;\n  }"
+        ],
+        [
+          "    @Nullable String hardwareDecode = getHardwareDecodeValue();\n    if (hardwareDecode != null) {\n      options.add(PROP_HWDEC, hardwareDecode);\n    }",
+          "    @Nullable String hardwareDecode = getHardwareDecodeValue();\n    if (videoDecoderMode != null) {\n      // UI policy wins over app-owned duplicate keys on each loadfile.\n      options.set(\"hwdec-software-fallback\", videoDecoderMode.softwareFallback());\n      options.set(PROP_HWDEC, videoDecoderMode.hardwareDecode(this.hardwareDecode));\n    } else if (hardwareDecode != null) {\n      options.add(PROP_HWDEC, hardwareDecode);\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerHosts.java",
+      "base": "e7c584bff2e92e62c46801bd67ad21f5dce6609e",
+      "result": "377d06d904cf1f108de1ad4a3107e06be031930c",
+      "edits": [
+        [
+          "        playbackProperties.setHardwareDecode(\n            options.onInitialized(\n                player.isHardwareDecodeEnabled(), playbackProperties.getHardwareDecode()));",
+          "        @Nullable MpvDecoderMode mode = player.explicitVideoDecoderMode();\n        if (mode == null) {\n          playbackProperties.setHardwareDecode(\n              options.onInitialized(\n                  player.isHardwareDecodeEnabled(), playbackProperties.getHardwareDecode()));\n        } else {\n          options.initializeVideoDecoderMode(mode, playbackProperties.getHardwareDecode(),\n              properties::setStringOptionOrProperty);\n        }"
+        ]
+      ]
+    }
+  ]
+}

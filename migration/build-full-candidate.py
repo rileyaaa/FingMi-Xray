@@ -35,6 +35,7 @@ HOST_VIDEO = '3aa65f37ed12e361f2afd3b4109e506f1ab99c62'
 HOST_VOD = '4d47ba8e4080bcaf654521ebbf129c8ea619bc34'
 ANDROID_LIBASS = '49760b67c24b77229763d84192fb8ed877f79909'
 MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
+MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -672,6 +673,10 @@ def mpv_config(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-config.py', MPV_CONFIG)))
 
 
+def mpv_decoder(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-decoder.py', MPV_DECODER)))
+
+
 def prepare_android_libass(src,work,states,native,notices,env,deadline,producer,readelf):
     # Native links are independent of the Android test SDK and are attempted
     # before any Media3 Gradle consumer. A failed native lane cannot supply
@@ -701,6 +706,7 @@ def preflight(src):
     host_vod(src)['preflight'](src, libass_position(src))
     android_libass(src)['preflight'](src)
     mpv_config(src)['preflight'](src)
+    mpv_decoder(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -732,6 +738,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     vod_state = {}
     ass_state = {}
     mpv_config_state = {}
+    mpv_decoder_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -905,10 +912,47 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_MPV_CONFIG_IMPORT_DELTA',len(before),len(missing),
               'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_OR_HOST_COMPILE',flush=True)
 
+    def adopt_mpv_decoder():
+        prior = mpv_config_state
+        require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run MPV config AAR bytes changed before decoder adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        names = ('lib-common', 'lib-mpvplayer')
+        backups = {name: work / ('mpv-decoder-prior-' + name + '.aar') for name in names}
+        require(not any(p.exists() for p in backups.values()), 'MPV decoder rollback collision')
+        for name, backup in backups.items():
+            shutil.copyfile(aars[name], backup)
+            require(digest(backup)==prior['shas'][name], 'MPV decoder rollback input drift')
+        try:
+            candidate = mpv_decoder(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'MPV decoder class collision')
+            missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+            resolved = {'androidx.media3.common.DecoderMode', 'androidx.media3.mpvplayer.MpvDecoderMode'}
+            require(resolved <= set(before) and missing == {k:v for k,v in before.items() if k not in resolved},
+                    'HOST_MPV_DECODER_IMPORT_INVENTORY_DELTA')
+        except Exception:
+            require(all(digest(p)==prior['shas'][name] for name,p in backups.items()) and
+                    all(digest(p)==prior['shas'][name] for name,p in aars.items() if name not in names),
+                    'cannot recover reviewed MPV decoder diagnostic AAR set')
+            for name, backup in backups.items():
+                shutil.copyfile(backup, aars[name])
+            require(prior['shas']=={name:digest(path) for name,path in aars.items()},
+                    'MPV decoder diagnostic rollback bytes drift')
+            print('MPV_DECODER_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            for backup in backups.values():
+                backup.unlink()
+        mpv_decoder_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_MPV_DECODER_IMPORT_DELTA',len(before),len(missing),
+              'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_OR_HOST_COMPILE',flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = mpv_config_state or ass_state or vod_state or video_state
+        reviewed = mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -953,6 +997,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             src, root, work, aars, env, deadline, producer, libass_position(src), vod_state)),
         ('HOST_ANDROID_LIBASS_ADOPTION', adopt_android_libass),
         ('HOST_MPV_CONFIG_ADOPTION', adopt_mpv_config),
+        ('HOST_MPV_DECODER_ADOPTION', adopt_mpv_decoder),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -988,6 +1033,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_VOD_SOURCE_ANDROID_JUNIT': ('HOST_VOD_SOURCE_ADOPTION',),
             'HOST_ANDROID_LIBASS_ADOPTION': ('HOST_VOD_SOURCE_ADOPTION',),
             'HOST_MPV_CONFIG_ADOPTION': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
+            'HOST_MPV_DECODER_ADOPTION': ('HOST_MPV_CONFIG_ADOPTION',),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -997,7 +1043,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

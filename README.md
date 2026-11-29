@@ -94,3 +94,6 @@
 
 
 #46293583044 冷缓存复验真红：NanoHTTPD固定POM 429，两SDK无缓存，离线buildSrc缺commons-compress。不再重复cache-only或探测限流服务；未找到可直接复用的已验证缓存/已批准Maven镜像，连接器不支持cache清单。独立补实际TV的MpvConfigFileInspector：固定源码词法、静态profile/include、额外字体目录与界面选项冲突，JDK21 Java8目标19+37项真实本地回归通过（非native/AAR/宿主）。新增同次真实MPV AAR严格+8 class与实际jar回归门，保留所有旧门；动态/内置profile及native完整语义待验。普通源码提交，不触发新AC，等原依赖恢复证据。
+
+# 独立 MPV 解码模式源适配（冷缓存停跑期间）
+固定 TV 的 Common DecoderMode、MPV 三模式以及真实 MpvPlayer/Builder、MpvOptions 和 MpvPlayerHosts 接线已准备；AUTO 恢复原配置 hwdec/默认3帧回退，HARDWARE 固定 MediaCodec 列表/禁止软件回退，FFMPEG hwdec=no/恢复允许回退。初始化、播放器线程切换、每文件加载与原 Dolby Vision 顺序均有实际源码连接；旧二态调用未选新模式时保持旧路径。JDK21 Java8目标40项策略实测通过，三固定消费源14处精确重放；新 same-run Common/MPV AAR 与实际 Javac 原/新 family 字节证明、其他 AAR/native payload不变及实际 jar 策略回归为 full 必需门，尚未真跑。不是 Android 解码/完整宿主；Exo DecoderManager 仍缺。无新 AC，原429停跑条件不变。见 [证据](docs/evidence/mpv-decoder-policy-local.json) 与依赖/验证文档。
