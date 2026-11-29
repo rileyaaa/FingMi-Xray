@@ -1,4 +1,4 @@
-utc=2026-11-29T12:17:32Z
-target=72cb862fa54b118f51b3505d53d5c606eca075a8
-purpose=verify repaired reviewed host projection pin and actual ISO/subtitle AAR and fixed SDK tests
+utc=2026-11-29T12:32:52Z
+target=068564ea02c4100d75e93d14ef1378490f2ecad9
+purpose=verify canonical Gradle cache identity and independent Robolectric release digests, original pluginapi checksums and mandatory Android JUnit
 scope=java-media-effects
