@@ -1,4 +1,4 @@
-utc=2026-11-29T11:17:29Z
-target=f7da236f5c3e28be0a4478fb4a6a89d2b5bcd80c
-purpose=verify clean same-input ISO class controls and line-stable strict outer-only delta, independent real ISO and SDR validation; preserve mandatory SDK JUnit gates
-scope=full-sdk-cache-only
+utc=2026-11-29T11:56:55Z
+target=fd101835b9aae354773979dd01189dcf2eeaebee
+purpose=verify exact proven Java media AAR reproduction, real trusted Mesa pixel cases and hardware equalizer source adoption without native or Node repeat or SDK download
+scope=java-media-effects
