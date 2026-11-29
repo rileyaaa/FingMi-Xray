@@ -1,2 +1,3 @@
-candidate-module-build
-workflow=2ffba16e4552426edf979571f941aca0bc360230
+utc=2026-11-29T04:08:35.647Z
+target=e36067b3bbe59c3ea718f79baf3420aa55e3c330
+purpose=revalidate isolated JDK21 recovery/catvod/JUnit, exact vs diagnostic Node toolchain, bounded redacted receipt
