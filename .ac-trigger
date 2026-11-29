@@ -1,3 +1,3 @@
-utc=2026-11-29T04:29:05.009Z
-target=9abd9e12b9986d76df2b89f2b858614dcebfa7f6
-purpose=verify 65 reviewed source ports and exact SDK Node CMake executable and dual ABI bridge AAR
+utc=2026-11-29T04:40:54.063Z
+target=e8c0641eafffbf680d4fa573fd9febe5280e128b
+purpose=verify retained API-v2 Xray golden JNI bindings and isolated real Android library build
