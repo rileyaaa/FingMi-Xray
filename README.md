@@ -163,3 +163,7 @@
 ### MPV GPU 输出运行时切换（源码候选）
 
 固定 TV 的 `VideoOutputOption` 已有实际设置/Engine 消费，但旧 Media3 MPV 缺接口。本轮沿原 `android-set-gpu-output` 实现增加 entry-bound 同源命令与 Java 请求回执接线，成功才更新后续 loadfile 的三项配置，拒绝直通/无实际 GPU 输出，换源/redirect/stop/release 取消过期请求。实际 Java 消费者本地36项+3负控、固定 C 命令体26项+2负控通过；真实双 ABI native 编译/AAR/设备仍未跑。新增 `HOST_MPV_GPU_OUTPUT_ADOPTION` 强制门。VideoTransform 已有历史 AAR/几何 JUnit，不重复采用；实际 MPV native 几何委托和像素/Surface 生命周期尚未闭合。Motion 阻断保持原样。详见 [证据](docs/evidence/mpv-gpu-output-local.json)。
+
+### MPV Surface 登记归属修复（3949ce98 后）
+
+固定 Media3 的实际 MpvSurfaceTarget 同时服务视频和 OSD，各实例原本重复使用同一个 callback。以相同 holder/texture 重新登记时，已排队或晚到的旧 callback 可能修改新 Surface 或尺寸。本轮只修实际登记所有权：每次登记独立 callback，进入与 player looper 内均核对身份，撤销先于平台移除。完整原类本地6项正常通过、7个旧回调反例复现；完整投影13项通过。新增强制 HOST_MPV_SURFACE_TARGET_ADOPTION，同次真实 AAR 编译/字节差异尚未运行。未启用 native geometry delegation、未改变 OSD 布局、未接 native frame token；不把登记身份当作 native wid 或 media identity。VideoOutputOption、Motion、Xray、历史130及依赖恢复状态不变，无新 AC。见 [证据](docs/evidence/mpv-surface-target-local.json)。

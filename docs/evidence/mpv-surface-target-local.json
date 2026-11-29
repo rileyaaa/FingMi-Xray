@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "base": "3949ce9860db8747c8b1fc7965f0bfb2bd8a0001",
+  "scope": "Fixed production MpvSurfaceTarget registration identity. Local Java only; no geometry delegation enabled.",
+  "sources": {
+    "tv": {
+      "repository": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "exo_command": "b9f853d449a6a8ae3d3cfb8f67e37d7106757f93",
+      "touch_input": "5b5f5fd40d1d2d49e6d7766580e901d2b13e29bd",
+      "mpv_player_engine": "cdd833c714e878850c2a192d1fe426c3f0b5a532"
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/video/MpvSurfaceTarget.java",
+      "license": "Apache-2.0; original source header retained; project fixture GPL-3.0-only",
+      "original": "fb9ecb0dbdec9c01bb3fd005e486fb2fec6f2578",
+      "projected": "50fcd7ec28cc06f2c6daba0a313e97c32ae67601",
+      "projected_sha256": "a83b07a04bbb989b88267b82b69daaca1f38e65e9f51989ec2f537600ed951b2",
+      "controller": "48e3f19910970601e5eaec9c80205798dee12335",
+      "native_surface": "d472d3dee23e6ecda28e9eeda525ea22127d9585",
+      "native_osd": "f4ca9a5b8dbd85de8deda0add8a1ce275a8702c6",
+      "osd_bridge": "02b7595514a774c1774979b54a60327bde6d1d09",
+      "player_view_original": "d98439852845556acc9efa9a57f8a52f8c1455bc"
+    },
+    "mpv": {
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "command": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+      "input_docs": "617d1dc7bf2019cbce8f8b86830a11b21fc11647",
+      "vo": "93754acae3b1388ddc30205008ad2d313cc49c96"
+    },
+    "jni": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "render": "9ddee412d1860da16902f615eecc31a02672acf9",
+      "request": "56d0d1cef76b582f472e21557cfee8a3d600c60b"
+    }
+  },
+  "local": {
+    "jdk": "21.0.12.1 --release 8",
+    "original_positive": 6,
+    "original_counterexamples": 7,
+    "projected_pass": 13,
+    "scope": "Exact whole production class with isolated Android/looper fixtures; no real framework/JNI/surface/compositor.",
+    "port_blob": "25e84282a7a5ac7a4bd3ebe869d4ca38c3203b57",
+    "port_sha256": "80bf0d6dfbadc73da9aa04b29728ac7ad3ef92eea63f214bbe797a80da9b0751",
+    "fixture_blob": "8d818a41c57b5c26eeca404ab5615464d2345f2f",
+    "runner_blob": "05bb50bdfd6bdb9a06db06f64cb00eb96fb21b69",
+    "log_blob": "6dd87efd2c50e414b7f52b7916aca8090bdba649",
+    "log_sha256": "19bee8ebfa877bb64176f817129bc2e022f22302c7999a8fb0b3f0604732b6d4",
+    "new_class_names": [
+      "MpvSurfaceTarget$HolderCallbacks.class",
+      "MpvSurfaceTarget$TextureCallbacks.class"
+    ]
+  },
+  "gate": {
+    "name": "HOST_MPV_SURFACE_TARGET_ADOPTION",
+    "helper_blob": "eeb84551738b3822d55cc8844b9d339464d3747d",
+    "full_helper_blob": "df11a97e45d8aadfbfc18c4bf2abbaf69216b70d",
+    "status": "NOT_RUN",
+    "prerequisite": "HOST_MPV_GPU_OUTPUT_ADOPTION",
+    "scope": "Real compiler capture and independent original/projected family byte replay; exact AAR delta; other 17 AARs unchanged; import inventory unchanged."
+  },
+  "remaining": [
+    "geometry snapshot must precede enable; observe actual active property and reflect native logical script changes; release ownership clear, not on transient recreation",
+    "OSD remains content-frame sized; full-player independent viewport not adopted",
+    "initial surface attach queues without native success receipt; replace/detach wait; token must bind actual acknowledged wid, dimensions, current session and media; command acceptance is not submitted frame or compositor presentation",
+    "same-registration Surface recreation, actual Android callback timing, GPU switching/cancellation and old native media/frame receipt remain unverified",
+    "AAR, host javac, native ARM64/ARMv7, unsigned APK and device NOT_RUN; Motion unchanged; historical 130 unchanged"
+  ],
+  "actions": "NOT_TRIGGERED",
+  "dependency_recovery": "NOT_ESTABLISHED"
+}

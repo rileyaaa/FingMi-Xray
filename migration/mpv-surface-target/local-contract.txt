@@ -1,0 +1,27 @@
+original PASS_SURFACE_TARGET holder-normal
+original PASS_SURFACE_TARGET texture-normal
+original PASS_SURFACE_TARGET release
+original PASS_SURFACE_TARGET failed-replace
+original PASS_SURFACE_TARGET independent
+original PASS_SURFACE_TARGET foreign-listener
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE holder-queued stale registration mutated output or size
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE holder-late stale registration mutated output or size
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE holder-wait stale synchronous destroy detached new registration
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE holder-remove-reentrant stale registration mutated output or size
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE texture-queued stale registration mutated output or size
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE texture-late stale registration mutated output or size
+PASS_SURFACE_TARGET_ORIGINAL_COUNTEREXAMPLE texture-wait stale texture destroy detached new registration
+projected PASS_SURFACE_TARGET holder-normal
+projected PASS_SURFACE_TARGET texture-normal
+projected PASS_SURFACE_TARGET release
+projected PASS_SURFACE_TARGET failed-replace
+projected PASS_SURFACE_TARGET independent
+projected PASS_SURFACE_TARGET foreign-listener
+projected PASS_SURFACE_TARGET holder-queued
+projected PASS_SURFACE_TARGET holder-late
+projected PASS_SURFACE_TARGET holder-wait
+projected PASS_SURFACE_TARGET holder-remove-reentrant
+projected PASS_SURFACE_TARGET texture-queued
+projected PASS_SURFACE_TARGET texture-late
+projected PASS_SURFACE_TARGET texture-wait
+PASS_MPV_SURFACE_TARGET_LOCAL original_positive=6 original_counterexamples=7 projected=13 NOT_ANDROID_OR_NATIVE
