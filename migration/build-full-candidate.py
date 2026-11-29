@@ -23,7 +23,8 @@ from zipfile import ZipFile
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = 'f9433933a97c07b47b17b2a2dcb81f91d4e2083f'
-MEDIA_PORTS = '94ca30fee23152c6d1a4306f4942116b762ac0c5'
+MEDIA_PORTS = 'ec907eb5292ff90720dc84132da7d3ecdd827768'
+EQUALIZER = 'f8e80bc60293a3cb66c3a33b35753e4ff20b920e'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -603,11 +604,16 @@ def media_ports(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-media-source-ports.py', MEDIA_PORTS)))
 
 
+def equalizer(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-audio-equalizer.py', EQUALIZER)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
     audio_effects(src)['preflight'](src)
     media_ports(src)['preflight'](src)
+    equalizer(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -623,7 +629,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     original_missing = None
     channel_missing = None
     pcm_missing = None
+    iso_missing = None
     ports_state = {}
+    eq_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -632,8 +640,15 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ports_state.update(media_ports(src)['reproduce_full'](
             src, root, work, aars, seen, env, deadline, media, producer))
 
-    def compile_host():
+    def adopt_equalizer():
         require(ports_state and ports_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run ISO AAR bytes changed before equalizer adoption')
+        eq_state.update(equalizer(src)['adopt'](src,root,work,aars,env,deadline,media,producer))
+        require(seen.isdisjoint(eq_state['added']),'equalizer class collision')
+        seen.update(eq_state['added'])
+
+    def compile_host():
+        require(eq_state and eq_state['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
@@ -652,6 +667,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('ISO_URI_SDR_AAR_REPRODUCTION', reproduce_ports),
         ('ISO_URI_SDR_SOURCE_ADOPTION', lambda: media_ports(src)['verify_full'](
             src, root, work, aars, env, deadline, producer, ports_state)),
+        ('AUDIO_EQUALIZER_SOURCE_ADOPTION',adopt_equalizer),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -666,9 +682,11 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'ISO_URI_SDR_SOURCE_ADOPTION': structural,
             # Real host javac is an independent diagnostic on structurally
             # checked same-run AARs, even if Android JUnit/GL gates are red.
-            'HOST_ACTUAL_COMPILE': structural,
+            'AUDIO_EQUALIZER_SOURCE_ADOPTION': structural,
+            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
-                                        'ISO_URI_SDR_SOURCE_ADOPTION', 'HOST_ACTUAL_COMPILE'),
+                                        'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
+                                        'HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
@@ -707,8 +725,17 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                 require(pcm_missing is not None and resolved <= set(pcm_missing) and
                         missing == {k: v for k, v in pcm_missing.items() if k not in resolved},
                         'ISO_URI_SDR_IMPORT_INVENTORY_DELTA')
+                iso_missing=missing
                 print('PASS_FULL_ISO_URI_SDR_IMPORT_DELTA', len(pcm_missing), len(missing),
                       'STRUCTURAL_AAR_ONLY_TESTS_STILL_REQUIRED_NOT_APP_COMPILE', flush=True)
+            if label == 'AUDIO_EQUALIZER_SOURCE_ADOPTION':
+                missing=audit(src,seen,{'androidx.media3.ui.R'})
+                resolved={'androidx.media3.exoplayer.audio.AudioEqualizerController'}
+                require(iso_missing is not None and resolved<=set(iso_missing) and
+                        missing=={k:v for k,v in iso_missing.items() if k not in resolved},
+                        'EQUALIZER_IMPORT_INVENTORY_DELTA')
+                print('PASS_FULL_EQUALIZER_IMPORT_DELTA',len(iso_missing),len(missing),
+                      'REAL_AAR_NO_ANDROID_AUDIO_SESSION_NOT_APP_COMPILE',flush=True)
         except Exception:
             traceback.print_exc()
             print('FULL_CANDIDATE_GATE_FAILED', label, flush=True)

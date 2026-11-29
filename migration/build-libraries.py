@@ -422,7 +422,8 @@ def validation_scope(src):
     parents = re.findall(r'(?m)^parent ([0-9a-f]{40})$', commit.partition('\n\n')[0])
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
-    require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects'), 'unknown validation scope')
+    require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
+                      'java-media-effects'), 'unknown validation scope')
     return scope
 
 
@@ -483,6 +484,21 @@ def main():
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
     scope = validation_scope(src)
     print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
+    if scope == 'java-media-effects':
+        if mode == 'node':
+            print('SCOPE_JAVA_MEDIA_EFFECTS_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
+            return
+        helper=src/'migration/verify-java-media-effects.py'
+        require(helper.is_file() and not helper.is_symlink() and
+                git_blob(helper.read_bytes())=='fe177288c2d5a61c58860a7efa1027e8fc8b807f',
+                'scoped Java media effects helper identity drift')
+        result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
+            [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
+        if result:
+            print('BUILD FAILED',flush=True)
+            raise SystemExit(result)
+        print('SCOPE_JAVA_MEDIA_EFFECTS_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
+        return
     if scope == 'native-media':
         if mode == 'node':
             print('SCOPE_NATIVE_MEDIA_NODE_NOT_RUN; FULL_VALIDATION_REQUIRED', flush=True)

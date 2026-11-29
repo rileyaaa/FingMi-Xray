@@ -62,7 +62,8 @@ TESTS = {
     'IsoEditionFragmentContract.java': '1743a2d52ed22c8b677ac9f52761ae5b4205c30d',
     'IsoEditionUriTest.java': 'f3ad3872507528649bda07ac60d0ede3176b2431',
     'FixedHostVideoTest.java': '8fb592c4dc0811103acc28b7cf2a978f96111343',
-    'verify-video-shaders.py': 'aa567293d3861fcdeb36fed3561bc43700c69ee6',
+    'verify-video-shaders.py': '8dc81282931c4eb37809277c2b88d317f948b3e6',
+    'prepare-runner-egl.py': '96d272319daf7efaedd77e0149ce5d87ef655356',
 }
 FIXED_MEDIA = {
     ISO_SOURCE: ISO_BEFORE,
@@ -510,6 +511,35 @@ def verify_iso_fragment(src, work, aars, env, deadline, producer):
             'actual ISO fragment result drift')
 
 
+def run_sdr(src,work,aar,history,env,deadline,producer):
+    for name in ('prepare-runner-egl.py','verify-video-shaders.py'):
+        fixed(src,PORT_DIR+name,TESTS[name])
+    label='media-ports-real-sdr-gl'
+    log=work/'logs'/(label+'.log')
+    try:
+        producer['run_step'](label,[sys.executable,str(src/PORT_DIR/'prepare-runner-egl.py'),
+            str(src/PORT_DIR/'verify-video-shaders.py'),aar,history],
+            work,env,work/'logs',deadline,600)
+    finally:
+        if log.is_file():
+            require(log.stat().st_size<=4*1024*1024,'Mesa log exceeds provenance budget')
+            lines=log.read_text(encoding='utf-8',errors='replace').splitlines()
+            # run_step only forwards a bounded tail; retain every genuine
+            # package/version/digest and backend label in the job log.
+            records=[line for line in lines if line.startswith((
+                'SDR_EGL_SYSTEM_PACKAGE_FILE ', 'SDR_EGL_PROVISION_OFFICIAL_UBUNTU ',
+                'SDR_EGL_USE_EXISTING_TRUSTED_RUNNER_PACKAGES','PASS_SDR_EGL_',
+                'SDR_GL_ACTUAL_BACKEND ','PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES ',
+                'PASS_VIDEO_EFFECTS_ACTUAL_AAR_GLSL_BYTE_PARITY '))]
+            require(len(records)<=100,'Mesa provenance record budget')
+            for line in records:
+                print('SDR_ACTUAL_LOG_REPLAY',line,flush=True)
+    require(log.is_file() and lines.count(
+        'PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE')==1
+        and sum(line.startswith('PASS_SDR_EGL_ACTUAL_LOADED_PACKAGE_PROVENANCE ') for line in lines)==1,
+        'actual Mesa pixel or loaded-package provenance missing')
+
+
 def reproduce_full(src, root, work, aars, seen, env, deadline, media, producer):
     preflight(src)
     require(len(aars) == 18 and digest(aars['lib-common']) == PROVEN_PCM,
@@ -569,9 +599,8 @@ def reproduce_full(src, root, work, aars, seen, env, deadline, media, producer):
     independent_shas={name:digest(aars[name]) for name in ('lib-datasource','lib-effect','lib-common')}
     for label, action in (
         ('ACTUAL_ISO_FRAGMENT_JVM',lambda:verify_iso_fragment(src,work,aars,env,deadline,producer)),
-        ('ACTUAL_SDR_GLSL',lambda:producer['run_step']('media-ports-real-sdr-gl',
-            [sys.executable,str(src/PORT_DIR/'verify-video-shaders.py'),aars['lib-effect'],
-             work/'video-effects-historical'],work,env,work/'logs',deadline,120)),
+        ('ACTUAL_SDR_GLSL',lambda:run_sdr(src,work,aars['lib-effect'],
+            work/'video-effects-historical',env,deadline,producer)),
     ):
         try:
             action()

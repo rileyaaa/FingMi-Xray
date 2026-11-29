@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46253321910_NATIVE_MEDIA_NODE_PCM_STRUCTURE_47_IMPORTS_PASS_ISO_STRICT_CLASS_DELTA_FAILURE_SDK_CACHE_ABSENT; LINE_STABLE_ISO_PATCH_REAL_CONTROL_AND_INDEPENDENT_VALIDATION_WIRED_NOT_RUN",
+  "build_status": "RUN_46256540126_STRICT_ISO_SDR_AAR_43_IMPORTS_3092_309_JVM_PASS_EGL_LOADER_HOST_200_DIAGNOSTICS_SDK_JUNIT_NOT_RUN; SCOPED_MESA_AND_EQUALIZER_SOURCE_PORT_WIRED_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,16 +823,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "cdebce9caaa305407d9409e18558797f82e56f12",
-      "migration/build-native-consumers.py": "dac1fd280dd34d4c207e7c4429edf45e24dfbfc6",
-      "migration/build-native-producer.py": "20fca0010d8612d1c4778c0a1b417f2635c6b344",
+      "migration/build-libraries.py": "d30960b432d0e8da180aaca32f0d22cef5bee47f",
+      "migration/build-native-consumers.py": "a104f00b19309e9472855678cb1dc7d3d2e903d1",
+      "migration/build-native-producer.py": "b3f37d3fac11fe13bf6592f5d2d26bac88b8ba8e",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "ffa88b00da22db43abf5dc472e9a1227e4995af8",
+      "migration/build-full-candidate.py": "c670d23f4165ab275908ad5470be52e3229c2850",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -860,10 +860,15 @@
       "migration/media-effects/HostVideoContract.java": "991bc515fa586da6ef055c935b5adb547601cb41",
       "migration/media-effects/IsoEditionUriTest.java": "f3ad3872507528649bda07ac60d0ede3176b2431",
       "migration/media-effects/FixedHostVideoTest.java": "8fb592c4dc0811103acc28b7cf2a978f96111343",
-      "migration/media-effects/verify-video-shaders.py": "aa567293d3861fcdeb36fed3561bc43700c69ee6",
-      "migration/adopt-media-source-ports.py": "94ca30fee23152c6d1a4306f4942116b762ac0c5",
+      "migration/media-effects/verify-video-shaders.py": "8dc81282931c4eb37809277c2b88d317f948b3e6",
+      "migration/adopt-media-source-ports.py": "ec907eb5292ff90720dc84132da7d3ecdd827768",
       "migration/prepare-gradle-deps.py": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
-      "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d"
+      "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d",
+      "migration/media-effects/prepare-runner-egl.py": "96d272319daf7efaedd77e0149ce5d87ef655356",
+      "migration/audio-effects/AudioEqualizerController.java": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
+      "migration/audio-effects/EqualizerBandContract.java": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
+      "migration/adopt-audio-equalizer.py": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
+      "migration/verify-java-media-effects.py": "fe177288c2d5a61c58860a7efa1027e8fc8b807f"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1925,12 +1930,12 @@
       "verified_run": 46238001276
     },
     "full_candidate_validation": {
-      "status": "RUN_46253321910_NATIVE_18_AAR_PCM_STRUCTURE_47_IMPORTS_NODE_PASS_FIXED_SDK_ABSENT_ISO_EXOPLAYER_CLASS_DELTA_FAILURE",
+      "status": "RUN_46256540126_STRICT_ISO_SDR_STRUCTURE_AND_JVM_PASS_EGL_LOADER_FAILED_SDK_JUNIT_NOT_RUN_HOST_200_DIAGNOSTICS",
       "scope": "full",
-      "helper_blob": "ffa88b00da22db43abf5dc472e9a1227e4995af8",
-      "producer_blob": "20fca0010d8612d1c4778c0a1b417f2635c6b344",
-      "consumer_blob": "dac1fd280dd34d4c207e7c4429edf45e24dfbfc6",
-      "libraries_blob": "cdebce9caaa305407d9409e18558797f82e56f12",
+      "helper_blob": "c670d23f4165ab275908ad5470be52e3229c2850",
+      "producer_blob": "b3f37d3fac11fe13bf6592f5d2d26bac88b8ba8e",
+      "consumer_blob": "a104f00b19309e9472855678cb1dc7d3d2e903d1",
+      "libraries_blob": "d30960b432d0e8da180aaca32f0d22cef5bee47f",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -1995,28 +2000,22 @@
           "main": "73b2872f0374df7eea48ff6d015577f44a79d34a",
           "release": "2bc207851df311340767e913931ca7b28cab1794"
         },
-        "latest_run": 46244669021,
-        "latest_import_count": 49,
+        "latest_run": 46256540126,
+        "latest_import_count": 43,
         "outer_types": [
           "androidx.media3.common.DecoderMode",
           "androidx.media3.common.DiscMenuController",
           "androidx.media3.common.DiscMenuState",
           "androidx.media3.common.VideoTransform",
-          "androidx.media3.common.audio.AudioEffectParameters",
-          "androidx.media3.common.audio.AudioEffectProcessor",
           "androidx.media3.common.text.SubtitleContent",
           "androidx.media3.common.text.SubtitleFontFile",
           "androidx.media3.common.text.SubtitleOffsets",
           "androidx.media3.common.text.SubtitleSelectionState",
           "androidx.media3.common.util.LocalClearKeyLicense",
           "androidx.media3.common.util.TrackSelectionUtil",
-          "androidx.media3.datasource.IsoUri",
           "androidx.media3.datasource.ProgressiveIsoCache",
           "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
           "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory",
-          "androidx.media3.effect.ColorToneAdjustEffect",
-          "androidx.media3.effect.DetailAdjustEffect",
-          "androidx.media3.effect.VideoAdjustment",
           "androidx.media3.exoplayer.DecoderManager",
           "androidx.media3.exoplayer.DecoderMode",
           "androidx.media3.exoplayer.audio.AudioEqualizerController",
@@ -2046,7 +2045,7 @@
           "androidx.media3.ui.danmaku.DanmakuPlayerViewController",
           "androidx.media3.ui.libass.LibassPlayerViewController"
         ],
-        "actual_diagnostics_limit": "225 unique source-relative records, 928 visible occurrences, both actual flavor tasks and 231/233 reported errors; no bounded/truncated flag, but javac symbol resolution may mask further method/field/constructor/resource errors; explicit imports not full closure",
+        "actual_diagnostics_limit": "200 unique source-relative diagnostics (179 missing-symbol, 21 missing-package); 828 visible, actual leanback/mobile javac, reported 206/208, not bounded/truncated; no complete API closure inferred",
         "additional_source_search": {
           "scope": "exact filename on fixed and checked public FongMi/media trees, historical FongMi/TV source, old project source and selected public fork/code-search hits; no claim exhaustive search of private/unindexed repositories",
           "fixed_public_same_names": [
@@ -2126,20 +2125,73 @@
           ],
           "actual_diagnostics_limit": "Only 39 complete source-relative records from 16000-byte tail, 100 javac errors reported; explicit imports not complete class/method closure."
         },
-        "actual_evidence_blob": "54b169aff50340193d365f772177e9922b413f29",
+        "actual_evidence_blob": "3d0041bd58e22612f41503ebc8870a120d9ef01c",
         "latest_structural_import_inventory": {
-          "run": 46253321910,
+          "run": 46256540126,
           "counts": [
             51,
             49,
-            47
+            47,
+            43
           ],
-          "stage": "same-run PCM exact AAR reproduction, structure only",
-          "after_pcm_outer_types": [
+          "stage": "same-run strict ISO/SDR AAR reproduction and actual host javac attempted",
+          "explicit_missing": {
+            "androidx.media3.common.DecoderMode": 7,
+            "androidx.media3.common.DiscMenuController": 5,
+            "androidx.media3.common.DiscMenuState": 4,
+            "androidx.media3.common.VideoTransform": 2,
+            "androidx.media3.common.text.SubtitleContent": 6,
+            "androidx.media3.common.text.SubtitleFontFile": 1,
+            "androidx.media3.common.text.SubtitleOffsets": 8,
+            "androidx.media3.common.text.SubtitleSelectionState": 8,
+            "androidx.media3.common.util.LocalClearKeyLicense": 2,
+            "androidx.media3.common.util.TrackSelectionUtil": 1,
+            "androidx.media3.datasource.ProgressiveIsoCache": 2,
+            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+            "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+            "androidx.media3.exoplayer.DecoderManager": 2,
+            "androidx.media3.exoplayer.DecoderMode": 1,
+            "androidx.media3.exoplayer.audio.AudioEqualizerController": 1,
+            "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+            "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+            "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+            "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+            "androidx.media3.exoplayer.libass.LibassConfiguration": 1,
+            "androidx.media3.exoplayer.libass.LibassFontConfig": 1,
+            "androidx.media3.exoplayer.libass.LibassFontFile": 1,
+            "androidx.media3.exoplayer.libass.LibassPlaybackSession": 4,
+            "androidx.media3.exoplayer.libass.LibassSubtitleController": 2,
+            "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource": 1,
+            "androidx.media3.exoplayer.source.DefaultPositionMediaSource": 1,
+            "androidx.media3.exoplayer.source.EndTrimMediaSource": 1,
+            "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader": 1,
+            "androidx.media3.exoplayer.text.SecondaryTextOutput": 1,
+            "androidx.media3.exoplayer.text.SubtitleTranscript": 1,
+            "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory": 1,
+            "androidx.media3.exoplayer.text.SubtitleTranscriptSession": 2,
+            "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector": 1,
+            "androidx.media3.mpvplayer.MpvConfigFileInspector": 1,
+            "androidx.media3.mpvplayer.MpvDecoderMode": 2,
+            "androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption": 3,
+            "androidx.media3.mpvplayer.MpvSubtitleContentLoader": 1,
+            "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+            "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
+            "androidx.media3.ui.libass.LibassPlayerViewController": 1
+          },
+          "qualification": "43 is explicit imports, not total missing methods; complete actual javac failure. Equalizer one-import delta to 42 is expected only, not measured."
+        },
+        "previous_complete_host": {
+          "run": 46244669021,
+          "import_count": 49,
+          "outer_types": [
             "androidx.media3.common.DecoderMode",
             "androidx.media3.common.DiscMenuController",
             "androidx.media3.common.DiscMenuState",
             "androidx.media3.common.VideoTransform",
+            "androidx.media3.common.audio.AudioEffectParameters",
+            "androidx.media3.common.audio.AudioEffectProcessor",
             "androidx.media3.common.text.SubtitleContent",
             "androidx.media3.common.text.SubtitleFontFile",
             "androidx.media3.common.text.SubtitleOffsets",
@@ -2182,7 +2234,53 @@
             "androidx.media3.ui.danmaku.DanmakuPlayerViewController",
             "androidx.media3.ui.libass.LibassPlayerViewController"
           ],
-          "qualification": "Not actual host javac; previous complete host diagnostics (49 imports at that older stage) unchanged. ISO/SDR four-import reduction to 43 still not measured."
+          "actual_diagnostics_limit": "225 unique source-relative records, 928 visible occurrences, both actual flavor tasks and 231/233 reported errors; no bounded/truncated flag, but javac symbol resolution may mask further method/field/constructor/resource errors; explicit imports not full closure",
+          "actual_evidence_blob": "54b169aff50340193d365f772177e9922b413f29"
+        },
+        "explicit_imports": {
+          "androidx.media3.common.DecoderMode": 7,
+          "androidx.media3.common.DiscMenuController": 5,
+          "androidx.media3.common.DiscMenuState": 4,
+          "androidx.media3.common.VideoTransform": 2,
+          "androidx.media3.common.text.SubtitleContent": 6,
+          "androidx.media3.common.text.SubtitleFontFile": 1,
+          "androidx.media3.common.text.SubtitleOffsets": 8,
+          "androidx.media3.common.text.SubtitleSelectionState": 8,
+          "androidx.media3.common.util.LocalClearKeyLicense": 2,
+          "androidx.media3.common.util.TrackSelectionUtil": 1,
+          "androidx.media3.datasource.ProgressiveIsoCache": 2,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+          "androidx.media3.exoplayer.DecoderManager": 2,
+          "androidx.media3.exoplayer.DecoderMode": 1,
+          "androidx.media3.exoplayer.audio.AudioEqualizerController": 1,
+          "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+          "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+          "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+          "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+          "androidx.media3.exoplayer.libass.LibassConfiguration": 1,
+          "androidx.media3.exoplayer.libass.LibassFontConfig": 1,
+          "androidx.media3.exoplayer.libass.LibassFontFile": 1,
+          "androidx.media3.exoplayer.libass.LibassPlaybackSession": 4,
+          "androidx.media3.exoplayer.libass.LibassSubtitleController": 2,
+          "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource": 1,
+          "androidx.media3.exoplayer.source.DefaultPositionMediaSource": 1,
+          "androidx.media3.exoplayer.source.EndTrimMediaSource": 1,
+          "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader": 1,
+          "androidx.media3.exoplayer.text.SecondaryTextOutput": 1,
+          "androidx.media3.exoplayer.text.SubtitleTranscript": 1,
+          "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory": 1,
+          "androidx.media3.exoplayer.text.SubtitleTranscriptSession": 2,
+          "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector": 1,
+          "androidx.media3.mpvplayer.MpvConfigFileInspector": 1,
+          "androidx.media3.mpvplayer.MpvDecoderMode": 2,
+          "androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption": 3,
+          "androidx.media3.mpvplayer.MpvSubtitleContentLoader": 1,
+          "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+          "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
+          "androidx.media3.ui.libass.LibassPlayerViewController": 1
         }
       },
       "gates": [
@@ -2197,7 +2295,8 @@
         "full-scope same-run audio source adoption after baseline 18 AAR: exact common two new classes and one actual MPV legacy delegate replacement, unchanged all other classes, native payload and 16 AARs, actual rebuilt AAR JVM oracle and exact two-import delta; host blocked on audio failure",
         "same-run exact PCM AAR reproduction/class+payload delta and import structural check; separate mandatory actual TV config/JUnit adoption gate; both required for complete host. Independent ISO/SDR may be evaluated after structural reproduction even if PCM tests fail; no host or overall success until all mandatory gates pass",
         "same-run ISO/SDR real AAR structural reproduction, unchanged-source and prior-layout and line-stable clean javac controls, raw class SHA inventory and exact line-number attribution for historical nested classes only; final raw-byte strict original outer-class-only delta. After independent datasource/effect delta real ISO fragment and GLSL run even before final exoplayer control; fixed TV JDK21 profile snapshots and original actual Android Uri/factory/REDRAW JUnit remain mandatory. Exact four-import delta; no full adoption if any required gate fails or is NOT_RUN.",
-        "actual host javac both flavors may run compile-only on structurally checked unchanged same-run 18 AARs and retained Xray, with explicit diagnostic-only label if any test gate failed; separately package unsigned split APK only after every mandatory media/JUnit gate, MPV module validation and host compile pass. No APK on deferred SDK."
+        "same-run actual AudioEqualizerController source port after strictly reproduced ISO/SDR AARs, fixed historical GPL and actual host API, exact two new exoplayer classes and unchanged all prior classes/payload/other AARs, real JDK numerical/compiled hardware calls, exact one-import reduction; hardware session/device remains mandatory later",
+        "actual host javac both flavors may run compile-only on structurally checked unchanged same-run 18 AARs including equalizer port and retained Xray, explicit diagnostic-only label if test gate failed; package unsigned host only after every mandatory media/JUnit gate, MPV module validation and host compile pass. No APK on deferred SDK."
       ],
       "unsigned_guard_local": {
         "section_blob": "eb68da8b81caeeeeb9a6d2059a7e02d12e7e0aff",
@@ -2210,25 +2309,25 @@
       "scope_limit": "No upload/install/release. Full host APK not presumed buildable. Runtime APK test version 590/5.9.0 not production runtime release version. Original custom API source closure and remaining runtime modules/rights/signer/catalog/device not established.",
       "receipt": "Frozen allowlist only generic build labels; full job logs needed for exact errors",
       "last_attempt": {
-        "run": 46253321910,
-        "trigger": "19230cac8e43bfe821fe848800e86975cef53e9f",
-        "candidate_job": 141316255777,
+        "run": 46256540126,
+        "trigger": "4385622905feb067f81ae3ddfabed932e663cf09",
+        "candidate_job": 141326324592,
         "candidate_result": "failure",
-        "receipt_job": 141324917630,
+        "receipt_job": 141333300927,
         "receipt_result": "success",
-        "receipt_commit": "0e3dcfdb155d9cc409d115a6c84a7f5b2d6a2bc1",
-        "receipt_blob": "1edfe29c3e97a1c7f6dcfa1a6c58dc674f577da5",
+        "receipt_commit": "b21afb89b16458e2fdd569a919656224273ceb60",
+        "receipt_blob": "35f17c9b6e26c49489061271a4d29888d06acecd",
         "scope": "full-sdk-cache-only",
-        "raw_tree": "9de18203e4c6ece46a2ba9b7b995e5a4c999ee94",
-        "raw_files": 1481,
-        "ported_tree": "f79b1fcff17844ebd95a7190543b59659cb22ac4",
-        "ported_files": 1490,
-        "local_commit": "f31b01de832d10ae16bae6dc048af97a11946ab6",
+        "raw_tree": "72084c44ea8646265745f694ba7d046dc4ccf6da",
+        "raw_files": 1482,
+        "ported_tree": "f2920aef86e41c0a61f366f07657e3f4237f596a",
+        "ported_files": 1491,
+        "local_commit": "1dd62a5861d351ecbb3c2220b7ec775b49a7b746",
         "ports": 65,
         "log_capture": {
-          "bytes": 260588,
+          "bytes": 345297,
           "stage_labels": 3,
-          "recovery_node_labels": 11
+          "recovery_node_labels": 9
         },
         "retained_jvm": 4,
         "recovery_junit": 2,
@@ -2236,7 +2335,7 @@
         "xray_junit": 3,
         "retained_xray": {
           "bytes": 95015581,
-          "sha256": "f1b735858465e99eace38f305526aff67fb0157f45c06002257a2d663aa1e347"
+          "sha256": "7506e4b34f9c5f916ff5a5051e6f95f948eedc925a945246c48f48c268836bb4"
         },
         "dependency_gate": {
           "status": "failure",
@@ -2246,7 +2345,7 @@
             "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
           ],
           "online_sdk_download": "not attempted",
-          "pcm_junit": "not run; fixed runtime unavailable"
+          "pcm_junit": "not run"
         },
         "node_aar": {
           "status": "pass actual offline",
@@ -2259,16 +2358,16 @@
           },
           "aar": {
             "bytes": 31994163,
-            "sha256": "c3afe7fbb29db9771df51c5e897f05f8ee2c61d888861c4717b2b11db088c19e"
+            "sha256": "aca244478abbb59dd7b4fad43c3f3698d02c9cb397b46448fe529e529206bc08"
           },
           "bridge": {
             "arm64-v8a": {
               "bytes": 1050816,
-              "sha256": "f58c3c0d7582e08271c6c80df4df02b3cc0f00ca5fae31362ed9f9c1b6f494c4"
+              "sha256": "4cefce7533a2770cf12612840095862a5653e336e736e3652860efa2468a74c7"
             },
             "armeabi-v7a": {
               "bytes": 664392,
-              "sha256": "1b0594c8de7fd18e8ba54afbfc514d342538c4a8a2fb04c50e04e3851fa69e99"
+              "sha256": "e89904ccf71fecf00891189ff95a5976398757ca8129fe42845e19717e615185"
             }
           },
           "exact_ndk": "28.2.13676358",
@@ -2277,27 +2376,25 @@
         },
         "native_host_contract": "pass both ABIs",
         "public_media_extension": "pass 7/18 AARs",
-        "mpv_gate": "pass unsigned runtime validation only",
         "mpv_unsigned_apks": {
           "arm64-v8a": {
-            "bytes": 23996257,
-            "sha256": "b73c6ce6887925e4e1a8d87923b6c494671d9fd30d5e8a622c17fc3a24826047"
+            "bytes": 23996253,
+            "sha256": "c5f583e24c6ca96349065d95de93f2d5b4174097e49ae68276736a9c6be1f656"
           },
           "armeabi-v7a": {
             "bytes": 21490233,
-            "sha256": "845c24427db2b84ca195d84c999b4d34fc9a5fe52bf9382d3e8dc5182a8e6188"
+            "sha256": "3ddba6cfccfa6c4bb86ef3cf31132dc13be9ab4c559d6263c03c425d627c8953"
           }
         },
         "channel_adoption": {
           "status": "pass",
-          "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
-          "mpv_sha256": "6143dcb36306b4a52f84f306fd579a9f318cea44f85622579da98b3e16721e33",
           "oracle": 1118,
           "imports": [
             51,
             49
           ],
-          "unchanged_other_aars": 16
+          "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+          "mpv_sha256": "819be18708a5317afa2c342e13ebc3f48da483121402182c948588ccbaabe732"
         },
         "pcm_reproduction": {
           "status": "pass structure only",
@@ -2315,24 +2412,82 @@
           "adoption": "failure"
         },
         "iso_sdr_gate": {
-          "status": "failure",
-          "assemble_exit": 0,
-          "assemble_seconds": 25.9,
-          "stage": "lib-exoplayer class byte delta",
-          "source": "adopt-media-source-ports.py:376",
-          "diagnostic": "audio adoption: unexpected class byte delta",
-          "prior_after_source": "9ef80ac7208d610910b4972bca10e191a8b61245",
-          "changed_class_names": "not recorded in prior run",
-          "actual_iso_sdr_validation": "not run"
+          "status": "structure pass; full adoption failure",
+          "controls": {
+            "baseline_classes": 937,
+            "unchanged_source": "exact",
+            "previous_layout_changes": 3,
+            "nested_line_only": {
+              "Factory": 9,
+              "ParseCallback": 33,
+              "shift": -8
+            },
+            "final_layout_changed_existing": 1,
+            "nested_final_exact": 2
+          },
+          "aars": {
+            "lib-datasource": {
+              "bytes": 183455,
+              "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7",
+              "classes": 113,
+              "inventory_sha256": "5aa7f054a87bc1aa1672d8c7e4d8d0969db620158b8888dd9cdf6a6e75ca23bd"
+            },
+            "lib-exoplayer": {
+              "bytes": 1791924,
+              "sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+              "classes": 937,
+              "inventory_sha256": "993440b0f8be26cb5876da749290d6da46eed80f578654576153a6a800912c70"
+            },
+            "lib-effect": {
+              "bytes": 412829,
+              "sha256": "2b0129f01b22fab9e256603652a174906950b3b65ac544b886d37aab11cb65fd",
+              "classes": 247,
+              "inventory_sha256": "963d53c4395978ff008759d11117e33424792053aa61c164f2b8fb8025b37d69"
+            }
+          },
+          "added_classes": 10,
+          "changed_classes": 1,
+          "unchanged_other_aars": 15,
+          "explicit_imports": [
+            47,
+            43
+          ],
+          "iso_fragment_jvm": 3092,
+          "video_profile_jvm": 309,
+          "glsl_byte_parity": 3,
+          "pixels": "not run; OSError libEGL.so.1",
+          "android_junit": "not run"
         },
         "host_gate": {
-          "status": "not run",
-          "reason": "ISO/SDR AAR reproduction failed"
+          "status": "failure actual compile",
+          "summary": {
+            "visible": 828,
+            "unique": 200,
+            "emitted": 200,
+            "javac_reported_counts": [
+              206,
+              208,
+              206,
+              208
+            ],
+            "tasks_seen": [
+              ":app:compileLeanbackReleaseJavaWithJavac",
+              ":app:compileMobileReleaseJavaWithJavac"
+            ],
+            "bounded_or_truncated": false,
+            "complete_api_closure_not_inferred": true
+          },
+          "categories": {
+            "missing-symbol": 179,
+            "missing-package": 21
+          },
+          "explicit_imports": 43,
+          "diagnostic_only": true
         },
         "host_apks": "not built",
-        "evidence_path": "docs/evidence/iso-class-delta-46253321910.json",
-        "evidence_blob": "b5059a62659796eea2ce766c4277d142708f7511",
-        "scope_limit": "47 actual structural explicit imports after PCM, no new actual host javac; 43 expected only; PCM/ISO/SDR complete adoption not accepted"
+        "evidence_path": "docs/evidence/media-ports-host-46256540126.json",
+        "evidence_blob": "3d0041bd58e22612f41503ebc8870a120d9ef01c",
+        "scope_limit": "actual host javac failure; no full host APK; independent AAR/ISO/SDR structural proofs retained"
       },
       "previous_full_attempts": [
         {
@@ -3246,8 +3401,163 @@
           },
           "host_apks": "not built",
           "scope_limit": "Node independent real offline pass; no new full media/host result"
+        },
+        {
+          "run": 46253321910,
+          "trigger": "19230cac8e43bfe821fe848800e86975cef53e9f",
+          "candidate_job": 141316255777,
+          "candidate_result": "failure",
+          "receipt_job": 141324917630,
+          "receipt_result": "success",
+          "receipt_commit": "0e3dcfdb155d9cc409d115a6c84a7f5b2d6a2bc1",
+          "receipt_blob": "1edfe29c3e97a1c7f6dcfa1a6c58dc674f577da5",
+          "scope": "full-sdk-cache-only",
+          "raw_tree": "9de18203e4c6ece46a2ba9b7b995e5a4c999ee94",
+          "raw_files": 1481,
+          "ported_tree": "f79b1fcff17844ebd95a7190543b59659cb22ac4",
+          "ported_files": 1490,
+          "local_commit": "f31b01de832d10ae16bae6dc048af97a11946ab6",
+          "ports": 65,
+          "log_capture": {
+            "bytes": 260588,
+            "stage_labels": 3,
+            "recovery_node_labels": 11
+          },
+          "retained_jvm": 4,
+          "recovery_junit": 2,
+          "catvod_junit": 16,
+          "xray_junit": 3,
+          "retained_xray": {
+            "bytes": 95015581,
+            "sha256": "f1b735858465e99eace38f305526aff67fb0157f45c06002257a2d663aa1e347"
+          },
+          "dependency_gate": {
+            "status": "failure",
+            "scope": "cache-only",
+            "sdk_absent": [
+              "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+              "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
+            ],
+            "online_sdk_download": "not attempted",
+            "pcm_junit": "not run; fixed runtime unavailable"
+          },
+          "node_aar": {
+            "status": "pass actual offline",
+            "nanohttpd": {
+              "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+              "bytes": 51211,
+              "sha256": "de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+              "offline_replay": true,
+              "actual_consumed_same_digest": true
+            },
+            "aar": {
+              "bytes": 31994163,
+              "sha256": "c3afe7fbb29db9771df51c5e897f05f8ee2c61d888861c4717b2b11db088c19e"
+            },
+            "bridge": {
+              "arm64-v8a": {
+                "bytes": 1050816,
+                "sha256": "f58c3c0d7582e08271c6c80df4df02b3cc0f00ca5fae31362ed9f9c1b6f494c4"
+              },
+              "armeabi-v7a": {
+                "bytes": 664392,
+                "sha256": "1b0594c8de7fd18e8ba54afbfc514d342538c4a8a2fb04c50e04e3851fa69e99"
+              }
+            },
+            "exact_ndk": "28.2.13676358",
+            "exact_cmake": "3.22.1",
+            "scope": "actual Node ABI/JNI/16KiB; no device/license/distribution approval"
+          },
+          "native_host_contract": "pass both ABIs",
+          "public_media_extension": "pass 7/18 AARs",
+          "mpv_gate": "pass unsigned runtime validation only",
+          "mpv_unsigned_apks": {
+            "arm64-v8a": {
+              "bytes": 23996257,
+              "sha256": "b73c6ce6887925e4e1a8d87923b6c494671d9fd30d5e8a622c17fc3a24826047"
+            },
+            "armeabi-v7a": {
+              "bytes": 21490233,
+              "sha256": "845c24427db2b84ca195d84c999b4d34fc9a5fe52bf9382d3e8dc5182a8e6188"
+            }
+          },
+          "channel_adoption": {
+            "status": "pass",
+            "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+            "mpv_sha256": "6143dcb36306b4a52f84f306fd579a9f318cea44f85622579da98b3e16721e33",
+            "oracle": 1118,
+            "imports": [
+              51,
+              49
+            ],
+            "unchanged_other_aars": 16
+          },
+          "pcm_reproduction": {
+            "status": "pass structure only",
+            "common_aar": {
+              "bytes": 684198,
+              "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
+              "added_classes": 9
+            },
+            "host_config_jvm": 16,
+            "structural_imports": [
+              49,
+              47
+            ],
+            "pcm_junit": "not run",
+            "adoption": "failure"
+          },
+          "iso_sdr_gate": {
+            "status": "failure",
+            "assemble_exit": 0,
+            "assemble_seconds": 25.9,
+            "stage": "lib-exoplayer class byte delta",
+            "source": "adopt-media-source-ports.py:376",
+            "diagnostic": "audio adoption: unexpected class byte delta",
+            "prior_after_source": "9ef80ac7208d610910b4972bca10e191a8b61245",
+            "changed_class_names": "not recorded in prior run",
+            "actual_iso_sdr_validation": "not run"
+          },
+          "host_gate": {
+            "status": "not run",
+            "reason": "ISO/SDR AAR reproduction failed"
+          },
+          "host_apks": "not built",
+          "evidence_path": "docs/evidence/iso-class-delta-46253321910.json",
+          "evidence_blob": "b5059a62659796eea2ce766c4277d142708f7511",
+          "scope_limit": "47 actual structural explicit imports after PCM, no new actual host javac; 43 expected only; PCM/ISO/SDR complete adoption not accepted"
         }
-      ]
+      ],
+      "scoped_java_media_effects": {
+        "status": "wired_not_run",
+        "scope": "java-media-effects",
+        "helper": "fe177288c2d5a61c58860a7efa1027e8fc8b807f",
+        "base_run": 46256540126,
+        "source_count": 1293,
+        "source_bytes": 12615953,
+        "modules": 10,
+        "policy": "existing ordinary scope marker protocol, new exact narrow value because old native-media/host-source/audio-effects scopes do not cover both targets without unrelated work or unavailable SDK. Frozen YAML unchanged; no native producer invocation, prior layout controls, Node rerun, SDK download or host compile/APK. Pinned manifests, exact previously verified channel/PCM baseline and three ISO/SDR AAR SHA256s, strict original class/payload delta, then independent actual Mesa pixels and real equalizer AAR/typed numerical test. Scope success only, full gates unchanged.",
+        "proven_aars": {
+          "lib-datasource": {
+            "bytes": 183455,
+            "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7",
+            "classes": 113,
+            "inventory_sha256": "5aa7f054a87bc1aa1672d8c7e4d8d0969db620158b8888dd9cdf6a6e75ca23bd"
+          },
+          "lib-exoplayer": {
+            "bytes": 1791924,
+            "sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+            "classes": 937,
+            "inventory_sha256": "993440b0f8be26cb5876da749290d6da46eed80f578654576153a6a800912c70"
+          },
+          "lib-effect": {
+            "bytes": 412829,
+            "sha256": "2b0129f01b22fab9e256603652a174906950b3b65ac544b886d37aab11cb65fd",
+            "classes": 247,
+            "inventory_sha256": "963d53c4395978ff008759d11117e33424792053aa61c164f2b8fb8025b37d69"
+          }
+        }
+      }
     },
     "host_source_candidate": {
       "status": "RUN_46243715957_HOST_SOURCE_ONLY_PASS_NOT_ADOPTED_IN_THAT_RUN",
@@ -3401,7 +3711,7 @@
       }
     },
     "audio_effects_candidate": {
-      "status": "RUN_46253321910_SAME_RUN_EXACT_PCM_AAR_AND_16_HOST_CONFIG_47_IMPORTS_PASS_JUNIT_NOT_RUN_ADOPTION_FAILURE",
+      "status": "RUN_46256540126_SAME_RUN_EXACT_PCM_AAR_AND_16_HOST_CONFIG_PASS_JUNIT_NOT_RUN_ADOPTION_FAILURE",
       "scope": "audio-effects",
       "helper_blob": "f9433933a97c07b47b17b2a2dcb81f91d4e2083f",
       "historical_commit": "c616c0aa3613e87529791587a9f71b78c278c991",
@@ -3526,9 +3836,9 @@
       }
     },
     "media_source_ports_candidate": {
-      "status": "RUN_46253321910_REAL_ASSEMBLE_PASS_EXOPLAYER_CLASS_DELTA_FAILED_LINE_STABLE_REPAIR_AND_REAL_CONTROLS_WIRED_NOT_RUN",
+      "status": "RUN_46256540126_REAL_ISO_SDR_AAR_STRUCTURE_AND_PLAIN_JVM_PASS_EGL_LOADER_FAILED_ANDROID_JUNIT_NOT_RUN",
       "scope": "full only; do not import historical AARs, no new workflow or scope",
-      "helper_blob": "94ca30fee23152c6d1a4306f4942116b762ac0c5",
+      "helper_blob": "ec907eb5292ff90720dc84132da7d3ecdd827768",
       "prerequisite_pcm": {
         "run": 46247719803,
         "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
@@ -3577,7 +3887,41 @@
           "hypothesis": "Old import/constant/body edits shift later source locations by -8; line-number tables likely change. Actual failed run did not print names/hashes; not verified root cause.",
           "repair": "No import insertion or line deletion; same fully qualified delegate and remove unused constant in place, fixed exact original line positions. No product API/behavior change. Keep strict final replaced set only IsoMediaSource.class.",
           "controls": "same runner/project/toolchain/cache offline and actual clean javac (no build cache): A unchanged original source vs preceding baseline full class/nonclass/native identity, B exact previous source patch plus same fixed IsoUri/SDR, C final line-stable patch with other AARs identical. Report complete sorted class inventory SHA256 and every changed/added/removed entry's before/after SHA256. For B only, mask exact LineNumberTable line_number u2 values and compare all remaining raw bytes and bytecode offsets; only named actual nested classes, expected -8. No normalization in final delta; both nested classes must be raw-byte identical to A. If previous layout attribution fails, preserve failure and still try C and independent gates; if previous-layout extra delta not reproduced, explicitly report not reproduced, never claim historical proof.",
-          "new_results": "not run"
+          "new_results": {
+            "run": 46256540126,
+            "status": "real A/A' B C strict pass",
+            "previous_layout_nested_line_number_only": {
+              "Factory": 9,
+              "ParseCallback": 33,
+              "shift": -8
+            },
+            "final_nested_raw_sha256": {
+              "Factory": "a6adcbca3920082b45f5e53226fe71663aed61fb5e17801a47af9f847b788b16",
+              "ParseCallback": "9b4c963002418c9d6d107f1e24c485e8d88943db0af8e08a156d1c34d4a62835"
+            },
+            "final_outer_sha256": "90b6b2b23c60c1320b920dc50a14758bf0066d7485800039ceb3991102fbb7f4",
+            "aars": {
+              "lib-datasource": {
+                "bytes": 183455,
+                "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7",
+                "classes": 113,
+                "inventory_sha256": "5aa7f054a87bc1aa1672d8c7e4d8d0969db620158b8888dd9cdf6a6e75ca23bd"
+              },
+              "lib-exoplayer": {
+                "bytes": 1791924,
+                "sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+                "classes": 937,
+                "inventory_sha256": "993440b0f8be26cb5876da749290d6da46eed80f578654576153a6a800912c70"
+              },
+              "lib-effect": {
+                "bytes": 412829,
+                "sha256": "2b0129f01b22fab9e256603652a174906950b3b65ac544b886d37aab11cb65fd",
+                "classes": 247,
+                "inventory_sha256": "963d53c4395978ff008759d11117e33424792053aa61c164f2b8fb8025b37d69"
+              }
+            },
+            "evidence": "3d0041bd58e22612f41503ebc8870a120d9ef01c"
+          }
         }
       },
       "video": {
@@ -3643,8 +3987,9 @@
         "migration/media-effects/HostVideoContract.java": "991bc515fa586da6ef055c935b5adb547601cb41",
         "migration/media-effects/IsoEditionUriTest.java": "f3ad3872507528649bda07ac60d0ede3176b2431",
         "migration/media-effects/FixedHostVideoTest.java": "8fb592c4dc0811103acc28b7cf2a978f96111343",
-        "migration/media-effects/verify-video-shaders.py": "aa567293d3861fcdeb36fed3561bc43700c69ee6",
-        "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d"
+        "migration/media-effects/verify-video-shaders.py": "8dc81282931c4eb37809277c2b88d317f948b3e6",
+        "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d",
+        "migration/media-effects/prepare-runner-egl.py": "96d272319daf7efaedd77e0149ce5d87ef655356"
       },
       "gates": [
         "pin exact source/host/license, verify projected source ownership and original/port identities",
@@ -3656,13 +4001,78 @@
         "actual rebuilt datasource/common AAR plain JDK21 ISO fragment parser 3092 checks; actual fixed TV profile + rebuilt effect AAR 300+ numerical snapshot checks without Android runtime method invocation; independent of mandatory Android Uri/Factory and live REDRAW Robolectric test",
         "AAR structural gate and exact four-import inventory separate from mandatory ISO/SDR validation. Only same-run exact AAR bytes permit independent real host javac; failed or deferred JUnit/GL keeps full adoption and packaging blocked. No host APK unless every mandatory gate and host compile passes.",
         "same-input A/A' unchanged clean exoplayer rebuild, B exact prior source layout real compile and changed-class hashes, C line-stable real compile; prove B nested changes only line-number fields when present; strict final original class/payload inventory unchanged except exact outer ISO class, no nested-class whitelist or byte normalization acceptance",
-        "after strict independent datasource/effect payload delta on B, run actual ISO fragment 3092 and actual compiled-class GLSL/Mesa pixels before final exoplayer control; record true independent failures, all mandatory for adoption; recheck exact AAR SHA on C; original Android JUnit gates remain required and may be NOT_RUN with unavailable SDK"
+        "after strict independent datasource/effect payload delta on B, run actual ISO fragment 3092 and actual compiled-class GLSL/Mesa pixels before final exoplayer control; record true independent failures, all mandatory for adoption; recheck exact AAR SHA on C; original Android JUnit gates remain required and may be NOT_RUN with unavailable SDK",
+        "runner-only trusted Noble packages with package manifest identity and actual loaded software EGL/GLES/driver provenance; original real AAR GLSL constants and all 12 real pixel readbacks required; no simulation/no host library in APK"
       ],
       "scope_limit": "Not run yet. Real full host last measured 49 explicit imports. ISO menus/BD-J/cache, libass secondary/subtitle transcript and renderer delivery, decoder manager/motion/runtime modes, hardware audio EQ/MPV dynamics and all actual devices remain unclosed. No signing, APK distribution, installation or release approval.",
-      "previous_helper_blob": "c9a46ffd0ba54aca49d159a7ad444892a89271c0"
+      "previous_helper_blob": "94ca30fee23152c6d1a4306f4942116b762ac0c5",
+      "last_attempt": {
+        "status": "structure pass; full adoption failure",
+        "controls": {
+          "baseline_classes": 937,
+          "unchanged_source": "exact",
+          "previous_layout_changes": 3,
+          "nested_line_only": {
+            "Factory": 9,
+            "ParseCallback": 33,
+            "shift": -8
+          },
+          "final_layout_changed_existing": 1,
+          "nested_final_exact": 2
+        },
+        "aars": {
+          "lib-datasource": {
+            "bytes": 183455,
+            "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7",
+            "classes": 113,
+            "inventory_sha256": "5aa7f054a87bc1aa1672d8c7e4d8d0969db620158b8888dd9cdf6a6e75ca23bd"
+          },
+          "lib-exoplayer": {
+            "bytes": 1791924,
+            "sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+            "classes": 937,
+            "inventory_sha256": "993440b0f8be26cb5876da749290d6da46eed80f578654576153a6a800912c70"
+          },
+          "lib-effect": {
+            "bytes": 412829,
+            "sha256": "2b0129f01b22fab9e256603652a174906950b3b65ac544b886d37aab11cb65fd",
+            "classes": 247,
+            "inventory_sha256": "963d53c4395978ff008759d11117e33424792053aa61c164f2b8fb8025b37d69"
+          }
+        },
+        "added_classes": 10,
+        "changed_classes": 1,
+        "unchanged_other_aars": 15,
+        "explicit_imports": [
+          47,
+          43
+        ],
+        "iso_fragment_jvm": 3092,
+        "video_profile_jvm": 309,
+        "glsl_byte_parity": 3,
+        "pixels": "not run; OSError libEGL.so.1",
+        "android_junit": "not run"
+      },
+      "egl_runner": {
+        "status": "real previous loader failure; provision wired not run",
+        "runner_image": "ubuntu-24.04 20261122.23.1; Ubuntu 24.04.5",
+        "runner_manifest": "https://github.com/actions/runner-images/blob/ubuntu24/20261122.23/images/ubuntu/Ubuntu2404-Readme.md",
+        "runner_manifest_blob": "695c232c4d7884d69b6d0c48fc56fffbba7d499a",
+        "failure": "OSError: libEGL.so.1: cannot open shared object file: No such file or directory",
+        "helper": "96d272319daf7efaedd77e0149ce5d87ef655356",
+        "shader": "8dc81282931c4eb37809277c2b88d317f948b3e6",
+        "packages": [
+          "libegl1",
+          "libgles2",
+          "libegl-mesa0",
+          "libgl1-mesa-dri"
+        ],
+        "origin": "Existing installed hosted Noble package files first; if packages absent only actual disposable branch runner may sudo install exact requested packages and required dependencies via Ubuntu official archive.ubuntu.com/security.ubuntu.com noble main/universe signed index with installed ubuntu-keyring. APT signed Release and package checksum, no alternate Maven/source or unsigned repository; no-remove, no broad upgrade, no artifact upload.",
+        "proof": "package owner and version via dpkg-query; actual real file against installed package manifest, record SHA256/size; sanitized dynamic-loader/driver env and exact EGL/GLES paths, explicit Mesa vendor JSON/driver dir; actual /proc/self/maps after eglMakeCurrent and real software renderer verifies loaded libs. Original shader constant parity and all 12 pixel checks unchanged. Actual package version/bytes/renderer/pixels not yet obtained."
+      }
     },
     "gradle_dependency_preparation": {
-      "status": "RUN_46253321910_CACHE_ONLY_CONFIRMED_BOTH_FIXED_SDK_ABSENT_NO_ONLINE_SDK_DOWNLOAD_NODE_PASS",
+      "status": "RUN_46256540126_CACHE_ONLY_BOTH_SDK_ABSENT_PCM_AND_ISO_VIDEO_ANDROID_JUNIT_NOT_RUN_NODE_PASS",
       "helper_blob": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
       "previous_run": 46248778783,
       "previous_candidate_job": 141301937279,
@@ -3716,12 +4126,12 @@
       },
       "policy": "Proven Node cache-first path unchanged. Actual Media3 preflight may have cold fixed AGP/plugin metadata, so one bounded ordinary online resolution of the real project when no limit, then mandatory offline replay of same consumer configurations and external artifact/variant identities; if limited, offline only. No mirrors, source substitution, cache fabrication, dependency-version change or metadata suppression. Keep original single 30s retry only for Central 502/504 under 300s Node / 420s Robolectric resolution deadlines; variant mismatch, 429, 503, timeout, checksum, compile and test errors non-retryable. Preserve Central rate label independently. Actual PCM graph offline comparison plus original JUnit/AAR gates, SDK28/36 fixed local resolver; no new standalone SDK/version changes.",
       "diagnostics": "13-case classifier (including actual Guava variant mismatch, ambiguity, mixed cache/network+variant and rate) wired not run; distinguish VARIANT_MISMATCH, CACHE_MISS, TRANSIENT_CENTRAL, RATE_LIMIT, TIMEOUT and OTHER_FAILURE, print real redacted variant line outside bounded tail, actual consumer/Guava selected attrs and graph drift. Frozen YAML receipt stays generic.",
-      "scope_limit": "No trusted fixed SDK cache in actual runner; original mandatory PCM/ISO/video Android tests remain unclosed; prior source 429 still not retried. Retain cache-only scope for next necessary media validation.",
+      "scope_limit": "Both fixed SDKs absent in actual runner; no online SDK retry. Next scoped Java effects validation does not execute or waive mandatory Android tests; later full still requires verified fixed dependencies and all test gates.",
       "previous_helper_blob": "d03051e6d870a25fed9620758dde6d77ce40c2b7",
       "last_attempt": {
-        "run": 46253321910,
-        "candidate_job": 141316255777,
-        "receipt": "0e3dcfdb155d9cc409d115a6c84a7f5b2d6a2bc1",
+        "run": 46256540126,
+        "candidate_job": 141326324592,
+        "receipt": "b21afb89b16458e2fdd569a919656224273ceb60",
         "node": {
           "status": "pass actual offline",
           "nanohttpd": {
@@ -3733,16 +4143,16 @@
           },
           "aar": {
             "bytes": 31994163,
-            "sha256": "c3afe7fbb29db9771df51c5e897f05f8ee2c61d888861c4717b2b11db088c19e"
+            "sha256": "aca244478abbb59dd7b4fad43c3f3698d02c9cb397b46448fe529e529206bc08"
           },
           "bridge": {
             "arm64-v8a": {
               "bytes": 1050816,
-              "sha256": "f58c3c0d7582e08271c6c80df4df02b3cc0f00ca5fae31362ed9f9c1b6f494c4"
+              "sha256": "4cefce7533a2770cf12612840095862a5653e336e736e3652860efa2468a74c7"
             },
             "armeabi-v7a": {
               "bytes": 664392,
-              "sha256": "1b0594c8de7fd18e8ba54afbfc514d342538c4a8a2fb04c50e04e3851fa69e99"
+              "sha256": "e89904ccf71fecf00891189ff95a5976398757ca8129fe42845e19717e615185"
             }
           },
           "exact_ndk": "28.2.13676358",
@@ -3757,7 +4167,7 @@
             "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
           ],
           "online_sdk_download": "not attempted",
-          "pcm_junit": "not run; fixed runtime unavailable"
+          "pcm_junit": "not run"
         }
       },
       "sdk_cache_only_scope": {
@@ -3787,6 +4197,34 @@
         "independent_work": "Even when SDK preparation fails, full native and existing structural/source gates proceed without setting a fake rate-lock or resetting a real one. Preserve actual PCM/ISO/video JUnit as mandatory and NOT_RUN when no verified SDK. Run independent AAR/ISO parser/video profile/GLSL/host javac; no host packaging on any mandatory gate failure.",
         "status": "RUN_46253321910_BOTH_COORDINATES_ABSENT_NO_ONLINE_SDK_DOWNLOAD_INDEPENDENT_NATIVE_GRAPH_RAN"
       }
+    },
+    "audio_equalizer_candidate": {
+      "status": "ACTUAL_HOST_MISSING_SYMBOL_RUN_46256540126_SOURCE_PORT_WIRED_NOT_RUN",
+      "missing_type": "androidx.media3.exoplayer.audio.AudioEqualizerController",
+      "source": {
+        "repo": "FongMi/TV",
+        "commit": "c616c0aa3613e87529791587a9f71b78c278c991",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEqualizerController.java",
+        "blob": "59a07daaaf060f09269b001c5d8c4ed74c289270",
+        "bytes": 7464,
+        "license": "GPL-3.0",
+        "license_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+      },
+      "host": {
+        "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+        "blob": "dcd2f62126a9c9a22a5c8e4766edc42154735e77",
+        "contract": "Context constructor, apply(ExoPlayer,AudioEffectParameters) boolean, release; fixed host API<28 software PCM path unchanged, API>=28 hardware EQ; keep actual session/limiter behavior"
+      },
+      "port": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
+      "test": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
+      "helper": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
+      "behavior": "Actual old DynamicsProcessing post-EQ and limiter configuration, Hz/millibel conversion to geometric midpoint/20k cutoff and dB, session/channel/band changes recreate real effect, no-band release, failed/partial updates release rather than false success; current immutable config getters, no fake hardware or replacement App. Source/license rechecked. Real exoplayer AAR only two new classes (outer + DynamicsController), all original ISO/other classes and payload/other AARs exact, actual JDK21 test 1023 numeric/API checks and javap compiled Android backend calls. Real hardware Android session/playback remains unproven.",
+      "expected_full_import_delta": [
+        43,
+        42
+      ],
+      "scope_limit": "new source and tests not run; no hardware, full host, APK, signer, device or license/distribution approval"
     }
   }
 }

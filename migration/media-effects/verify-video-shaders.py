@@ -3,14 +3,17 @@
 
 This is real GLES pixel evidence for the fixed SDR shader algorithms, not
 Android GlProgram/lifecycle, MediaCodec or physical GPU/device evidence.
-No packages are installed and no fallback to simulated GL is allowed.
+The runner-only provisioner supplies verified Ubuntu Mesa libraries; no
+fallback to simulated GL is allowed.
 """
 import ctypes as C
 from io import BytesIO
+import hashlib
 import math
 import os
 from pathlib import Path
 import re
+import runpy
 import struct
 import sys
 import textwrap
@@ -74,10 +77,17 @@ I, U, F, P = C.c_int, C.c_uint, C.c_float, C.c_void_p
 S = C.c_char_p
 class Gles:
     def __init__(self):
-        os.environ['EGL_PLATFORM'] = 'surfaceless'
-        os.environ['LIBGL_ALWAYS_SOFTWARE'] = '1'
-        self.egl = C.CDLL('libEGL.so.1')
-        self.gl = C.CDLL('libGLESv2.so.2')
+        helper = Path(__file__).resolve().with_name('prepare-runner-egl.py')
+        data = helper.read_bytes()
+        need(hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+             == '96d272319daf7efaedd77e0149ce5d87ef655356', 'runner Mesa provisioner identity')
+        self.provenance = runpy.run_path(str(helper))
+        need(os.environ.get('EGL_PLATFORM')=='surfaceless'
+             and os.environ.get('LIBGL_ALWAYS_SOFTWARE')=='1'
+             and not any(os.environ.get(k) for k in ('LD_LIBRARY_PATH','LD_PRELOAD','LD_AUDIT')),
+             'use the verified runner Mesa provisioner')
+        self.egl = C.CDLL(os.environ['FINGMI_EGL_LIB'])
+        self.gl = C.CDLL(os.environ['FINGMI_GLES_LIB'])
         self.display = self.surface = self.context = None
         self.programs = []
         self.shaders = []
@@ -144,6 +154,7 @@ class Gles:
         renderer=(g.glGetString(0x1F01) or b'').decode('ascii','replace')
         need(any(s in renderer.lower() for s in ('llvmpipe','softpipe','swrast')), 'not Mesa software renderer')
         print('SDR_GL_ACTUAL_BACKEND', re.sub(r'[^A-Za-z0-9 ().,_+-]','?',renderer)[:160], flush=True)
+        self.provenance['record_loaded']()
         g.glDisable(0x0BD0)  # DITHER
         g.glViewport(0,0,3,3)
         g.glGenTextures(1,C.byref(self.texture))

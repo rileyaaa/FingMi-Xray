@@ -42,3 +42,5 @@
 #46252255544 真full红：原Guava variant错误未复现，实际AGP前置在固定SDK28 instrumented JAR HTTP429停止，Node准备/离线/双ABI过；无新native/PCM/ISO/SDR/host结果。未找到可复用已核摘要SDK制品，本次full-sdk-cache-only仅核现有正常Gradle缓存及offline元数据，缺失保持必需JUnit门未验/失败，不在线重试大JAR；继续独立真实AAR、ISO fragment纯JVM、视频profile及真实GLSL验证，允许结构已核同跑次AAR实际host javac诊断但全部门未绿禁止host APK。新源码/接线未真跑。
 
 #46253321910 真full-sdk-cache-only红：两固定SDK无缓存、PCM JUnit未跑；真实原生/MPV双ABI验证模块/18 AAR、声道1118、PCM精确复现与固定配置过，显式import实测51→49→47。ISO/SDR真实assemble过、lib-exoplayer严格class delta失败，原log未列差异类。新同源ISO补丁保持原行布局（仅54/90..97），A/A'不变源、B原失败布局、C新布局同跑offline clean javac及差异摘要/行号归因，最终仍只允许外部IsoMediaSource.class替换，所有内类原字节不变；独立ISO fragment/实际GLSL前移，原强制Android测试不降。新修复未跑。
+
+#46256540126 真full红：ISO行号归因实证及严格10新1改、43显式import、ISO3092/SDR profile309及3 GLSL常量过；libEGL.so.1缺失未进OpenGL，SDK28/36缺失原JUnit未跑，真实host双flavor javac200诊断（179 symbol/21 package），无host APK。新增普通scope java-media-effects，仅固定10 Java模块重现原3 AAR SHA/严格delta，供可信Noble Mesa软件EGL/GLES并验证实际加载库/原12像素，同时同源真实DynamicsProcessing均衡器移植与AAR/1023 JVM/bytecode门。无native/Node/SDK下载重复；全部full门保留。新代码未真跑。
