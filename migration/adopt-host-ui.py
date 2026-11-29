@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Real font catalog and PlayerView danmaku ownership; scoped build and full adoption."""
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+
+BASE = 'migration/host-ui/'
+FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
+POSITION = '28202eb81bac156253a130b0e27278ead162b0dc'
+PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
+EXTRA = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
+HOST_PLAN = '86beb3d76cc264295c9eb6ed050e57ad3eea781f'
+DEPS = 'ac2e62cb789295e5eb36862e701daa1522119b88'
+SOURCES = {
+    'SubtitleFontFile.java': ('common', 'androidx/media3/common/text/', '493dd04ae5d2b51feae60c75489b5173f33213aa'),
+    'LibassFontFile.java': ('exoplayer', 'androidx/media3/exoplayer/libass/', 'da8c1f22b93c15a54cc7bc420dcddcf8ba927030'),
+    'DanmakuPlayerViewController.java': ('ui', 'androidx/media3/ui/danmaku/', 'c01c0d9ec505ae28cf138dd3a51064ae25ff995c'),
+}
+COMMON = {'androidx/media3/common/text/SubtitleFontFile.class'}
+EXO = {'androidx/media3/exoplayer/libass/LibassFontFile' + name + '.class'
+       for name in ('', '$NameValue', '$Face')}
+UI_DIR = 'androidx/media3/ui/danmaku/'
+UI = {UI_DIR + 'DanmakuPlayerViewController.class'}
+EXPECTED = {'lib-common': COMMON, 'lib-exoplayer': EXO, 'lib-ui': UI}
+FONT_TEST = 'FontFileContract.java'
+FONT_TEST_BLOB = '6059d899690c5ad85b061b866fc100246604bb86'
+UI_TEST = 'DanmakuPlayerViewControllerTest.java'
+UI_TEST_BLOB = '0571154188feca5fedafb31925e4977aede113f3'
+UI_TEST_CLASS = 'androidx.media3.ui.danmaku.DanmakuPlayerViewControllerTest'
+UI_CASES = {'actualOwnerSnapshotAndDetach', 'sameUriNewGenerationClearsOldTimeline',
+            'liveDispatchAndQueuedOldGeneration', 'disabledAndClosedDoNotDispatch'}
+HOST_ROWS = {
+    'app/src/main/java/com/fongmi/android/tv/player/LiveDanmaku.java':
+        ('71aa83bc6a5db5da6cbc2ca12dc4175f69d838cd', '29e59bb10399b995cd92914643b08848e4f20cf2', 7),
+    'app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java':
+        ('c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850', 'd6dad3fed2b3e5623e0d4aab3051a4a45ff399da', 2),
+}
+
+
+def require(ok, why):
+    if not ok:
+        raise RuntimeError('host UI: ' + why)
+
+
+def position_helper(src):
+    import hashlib
+    path = src / 'migration/adopt-libass-position.py'
+    raw = path.read_bytes()
+    require(path.resolve() == path and hashlib.sha1(
+        b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest() == POSITION, 'position helper drift')
+    return runpy.run_path(str(path))
+
+
+def host_rows(src, position):
+    plan = json.loads(position['fixed'](src, BASE + 'host-port.json', HOST_PLAN).read_bytes())
+    require(plan['schema'] == 1 and plan['upstream'] == 'd3a0b84b24cf6628d72a4dbc2be453875b005536'
+            and plan['prior_plan'] == '84313f28efc294ef2661c9d1bd0f146e10babc33'
+            and len(plan['rows']) == 2 and
+            {r['path']: (r['base'], r['result'], len(r['edits'])) for r in plan['rows']} == HOST_ROWS,
+            'fixed host overlay manifest drift')
+    result = {}
+    for row in plan['rows']:
+        old = position['fixed'](src, row['path'], row['base']).read_bytes()
+        new = old
+        for before, after in row['edits']:
+            a, b = before.encode(), after.encode()
+            require(a and new.count(a) == 1, 'host exact anchor drift: ' + row['path'])
+            new = new.replace(a, b, 1)
+        require(position['blob'](new) == row['result'], 'host exact result drift: ' + row['path'])
+        result[row['path']] = (row['base'], row['result'], new)
+    return result
+
+
+def preflight(src, position):
+    for name, (_, _, oid) in SOURCES.items():
+        position['fixed'](src, BASE + name, oid)
+    position['fixed'](src, BASE + FONT_TEST, FONT_TEST_BLOB)
+    position['fixed'](src, BASE + UI_TEST, UI_TEST_BLOB)
+    external = position['fixed'](src, 'app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java',
+                                 '6d91178353fbf391290c7820992e401fa03d39e7').read_text()
+    require(all(s in external for s in ('LibassFontFile.getFamilyName(file)', 'LibassFontFile.listFaces(file)',
+                'face.index', 'face.inCollection', 'face.styleName', 'face.familyName',
+                'new SubtitleFontFile(file(), faceIndex)')), 'fixed TV font consumer drift')
+    rows = host_rows(src, position)
+    activity = rows[next(p for p in rows if p.endswith('/PlaybackActivity.java'))][2].decode()
+    live = rows[next(p for p in rows if p.endswith('/LiveDanmaku.java'))][2].decode()
+    require(all(s in activity for s in ('danmakuController::post', 'danmakuController.getItems()',
+                'danmakuController.bind(playerView)', 'danmakuController.bind(null)',
+                'liveDanmaku.setDataSource(live && bound != null ? uri : null, bound)'))
+            and all(s in live for s in ('mainHandler.post(() -> deliver(token, parsed))',
+                'if (!isCurrent(token) || source == null) return;',
+                'sameMedia(sourceItem, sourcePlayer.getCurrentMediaItem())')),
+            'fixed TV live delivery source contract drift')
+    print('PASS_HOST_UI_FIXED_TV_SOURCE_CONTRACT', len(rows), 'NOT_HOST_JAVAC', flush=True)
+
+
+def apply_host(src, host, position):
+    # Only on the already-owned disposable actual app copy; staged upstream
+    # identity and all prior 65 recovery/Xray ports remain unchanged.
+    for path, (base, result, data) in host_rows(src, position).items():
+        target = position['fixed'](host, path, base)
+        target.write_bytes(data)
+        position['fixed'](host, path, result)
+        print('HOST_UI_EXACT_ACTUAL_HOST_OVERLAY', path, base, result, flush=True)
+
+
+def adopt(src, root, work, aars, env, deadline, producer, position, prior):
+    preflight(src, position)
+    sha = position['sha']
+    require(prior['shas'] == {n: sha(p) for n, p in aars.items()}, 'same-run previous AAR identity drift')
+    font = position['font_helper'](src)
+    ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
+    zip_evidence = font['helper'](src, font['CONSUMPTION'], font['CONSUMPTION_BLOB'])
+    before = {n: ops['archive'](aars[n]) for n in EXPECTED}
+    others = {n: sha(p) for n, p in aars.items() if n not in EXPECTED}
+    require(all(classes.isdisjoint(before[n][1][0]) for n, classes in EXPECTED.items()),
+            'font/UI class baseline collision')
+    for name, (module, package, oid) in SOURCES.items():
+        target = root / 'libraries' / module / 'src/main/java' / package / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as out:
+            out.write(position['fixed'](src, BASE + name, oid).read_bytes())
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    step = producer['run_step']
+    step('host-ui-real-three-aar-assemble', command + [':' + n + ':assembleRelease' for n in EXPECTED],
+         root, env, work / 'logs', deadline, 600)
+    after = {n: ops['archive'](aars[n]) for n in EXPECTED}
+    for name, added in EXPECTED.items():
+        old = before[name][1]
+        new = after[name][1]
+        print('HOST_UI_ACTUAL_AAR_DELTA', name, json.dumps({
+            'added': sorted(set(new[0]) - set(old[0])),
+            'removed': sorted(set(old[0]) - set(new[0])),
+            'changed': sorted(k for k in old[0].keys() & new[0].keys() if old[0][k] != new[0][k]),
+            'added_nonclass': sorted(set(new[1]) - set(old[1])),
+            'removed_nonclass': sorted(set(old[1]) - set(new[1])),
+        }, sort_keys=True), flush=True)
+        if name == 'lib-ui' and UI_DIR not in old[1]:
+            # A single newly occupied package is the only permitted new
+            # non-class member. Check the actual metadata against the exact
+            # previously observed AGP/Javac directory form; no ZIP rewriting.
+            entries_before = zip_evidence['archive_members'](before[name][0])
+            entries_after = zip_evidence['archive_members'](after[name][0])
+            print('HOST_UI_ACTUAL_PACKAGE_DIRECTORY', json.dumps(entries_after.get(UI_DIR), sort_keys=True),
+                  flush=True)
+            require(not any(p.startswith(UI_DIR) for p in entries_before)
+                    and {p for p in entries_after if p.startswith(UI_DIR)} == {UI_DIR} | UI
+                    and entries_after[UI_DIR] == zip_evidence['PACKAGE_ENTRY']
+                    and new[1].get(UI_DIR) == zip_evidence['EMPTY_SHA'],
+                    'exact occupied UI package directory identity drift')
+            metadata = dict(new[1])
+            del metadata[UI_DIR]
+            ops['delta'](old, (new[0], metadata, new[2]), added, set())
+        else:
+            ops['delta'](old, new, added, set())
+    require(others == {n: sha(p) for n, p in aars.items() if n not in EXPECTED},
+            'unrelated AAR drift')
+    shas = {n: sha(p) for n, p in aars.items()}
+    folder = work / 'host-ui-contract'
+    folder.mkdir()
+    jars = {}
+    for name, value in after.items():
+        jar = folder / (name + '.jar')
+        jar.write_bytes(value[0])
+        jars[name] = jar
+    java = Path(env['JAVA_HOME']) / 'bin'
+    classes = folder / 'classes'
+    classes.mkdir()
+    fixture = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
+    require(fixture.is_file() and fixture.resolve() == fixture
+            and sha(fixture) == 'ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280',
+            'previously verified real fixture font identity drift')
+    cp = os.pathsep.join(str(jars[n]) for n in ('lib-common', 'lib-exoplayer'))
+    step('host-ui-font-contract-javac', [java / 'javac', '--release', '21', '-encoding', 'UTF-8',
+         '-cp', cp, '-d', classes, position['fixed'](src, BASE + FONT_TEST, FONT_TEST_BLOB)],
+         folder, env, work / 'logs', deadline, 60)
+    step('host-ui-font-contract-real-aar', [java / 'java', '-cp', str(classes) + os.pathsep + cp,
+         'androidx.media3.exoplayer.libass.FontFileContract', jars['lib-common'], jars['lib-exoplayer'], fixture],
+         folder, env, work / 'logs', deadline, 90)
+    raw = (work / 'logs/host-ui-font-contract-real-aar.log').read_text(errors='strict')
+    require(raw.splitlines().count('PASS_FONT_FILE_ACTUAL_AAR_CONTRACT 36') == 1,
+            'actual font AAR assertion count')
+    step('host-ui-danmaku-abi', [java / 'javap', '-classpath', jars['lib-ui'], '-c', '-p',
+         'androidx.media3.ui.danmaku.DanmakuPlayerViewController'],
+         folder, env, work / 'logs', deadline, 60)
+    raw = (work / 'logs/host-ui-danmaku-abi.log').read_text(errors='strict')
+    edges = ('PlayerView.getDanmakuController', 'DanmakuController.getItems', 'DanmakuController.sendNow',
+             'PlayerView.setDanmakuSource', 'Handler.post', 'Player.addListener', 'Player.removeListener',
+             'DanmakuController.clearItems', 'View', 'Player.getCurrentMediaItem')
+    require(all(s in raw for s in edges), 'actual AAR call edge drift')
+    require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during contract')
+    print('PASS_HOST_UI_REAL_AAR_STRICT_DELTA', 1, 3, 1, json.dumps(shas, sort_keys=True),
+          'NOT_ACTUAL_HOST_JAVAC_OR_DEVICE', flush=True)
+    print('PASS_HOST_UI_DANMAKU_ACTUAL_AAR_CALL_EDGES', len(edges), flush=True)
+    return {'shas': shas, 'added': COMMON | EXO | UI}
+
+
+def verify(src, root, work, aars, env, deadline, producer, position, state, configured=False):
+    require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
+            'AAR drift before Android view tests')
+    require(env.get('FINGMI_ROBOLECTRIC_SDK_DIR'), 'fixed SDK absent; mandatory UI JUnit NOT_RUN')
+    deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
+    test_env = deps['offline_test_environment'](env)
+    module = root / 'libraries/ui'
+    gradle = module / 'build.gradle.kts'
+    require('testImplementation(' not in gradle.read_text(), 'unexpected existing UI test deps')
+    with gradle.open('a', encoding='utf-8') as out:
+        out.write("""
+dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(project(":lib-exoplayer"))
+}
+android.testOptions.unitTests.isIncludeAndroidResources = true
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
+}
+""")
+        if not configured:
+            out.write("""
+val fingmiHostUiComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
+fingmiHostUiComponents.beforeVariants(fingmiHostUiComponents.selector().withBuildType("release")) { builder ->
+    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
+    unit.enable = true
+}
+fingmiHostUiComponents.onVariants(fingmiHostUiComponents.selector().withBuildType("release")) { variant ->
+    check((variant as? com.android.build.api.variant.HasHostTests)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
+}
+""")
+    target = module / 'src/test/java' / (UI_TEST_CLASS.replace('.', '/') + '.java')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open('xb') as out:
+        out.write(position['fixed'](src, BASE + UI_TEST, UI_TEST_BLOB).read_bytes())
+    producer['run_step']('host-ui-real-view-junit',
+        position['font_helper'](src)['command'](test_env) + [':lib-ui:testReleaseUnitTest', '--tests', UI_TEST_CLASS],
+        root, test_env, work / 'logs', deadline, 600)
+    deps['verify_sdk'](env)
+    reports = list(module.rglob('TEST-' + UI_TEST_CLASS + '.xml'))
+    require(len(reports) == 1, 'actual UI JUnit report missing or ambiguous')
+    report = ET.parse(reports[0]).getroot()
+    rows = report.findall('testcase')
+    require(len(rows) == len(UI_CASES) == int(report.get('tests', '0'))
+            and {row.get('name') for row in rows} == UI_CASES
+            and all(int(report.get(k, '0')) == 0 for k in ('errors', 'failures', 'skipped'))
+            and all(row.get('classname') == UI_TEST_CLASS
+                    and all(row.find(k) is None for k in ('error', 'failure', 'skipped')) for row in rows),
+            'actual UI JUnit result drift')
+    require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
+            'AAR drift during Android view tests')
+    print('PASS_HOST_UI_ACTUAL_ANDROID_VIEW_JUNIT', len(rows), 'NOT_DEVICE', flush=True)
+
+
+def main(src, scratch, env):
+    position = position_helper(src)
+    preflight(src, position)
+    font = position['font_helper'](src)
+    media = font['helper'](src, font['MEDIA'], font['MEDIA_BLOB'])
+    plan = json.loads(position['fixed'](src, 'migration/native-media-source.json', PLAN).read_bytes())
+    extra = json.loads(position['fixed'](src, 'migration/full-media-source.json', EXTRA).read_bytes())
+    excluded = ('decoder_ffmpeg', 'mpvplayer')
+    base_rows = [r for r in plan['files'] if not r['path'].startswith(
+        tuple('libraries/' + n + '/' for n in excluded))]
+    extra_rows = [r for r in extra['files'] if r['path'].startswith('libraries/ui/')]
+    rows = base_rows + extra_rows
+    modules = [m for m in plan['modules'] if m['dir'] not in excluded] + [
+        m for m in extra['modules'] if m['dir'] == 'ui']
+    require(plan['repository'] == extra['repository'] == 'FongMi/media'
+            and plan['commit'] == extra['commit'] == media['REF']
+            and plan['tree'] == extra['tree'] == 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
+            and plan['license_blob'] == extra['license_blob'] == font['LICENSE']
+            and extra['base_manifest_blob'] == PLAN
+            and len(base_rows) == 1159 and sum(r['bytes'] for r in base_rows) == 11719892
+            and len(extra_rows) == 174 and sum(r['bytes'] for r in extra_rows) == 1043790
+            and len(rows) == len({r['path'] for r in rows}) == 1333 and len(modules) == 10
+            and all('/jni/' not in r['path'] and '/jniLibs/' not in r['path']
+                    and not r['path'].endswith(('.so', '.a', '.aar', '.apk', '.dll')) for r in rows),
+            'exact source-only closure drift')
+    with tempfile.TemporaryDirectory(prefix='fingmi-host-ui-', dir=scratch) as tmp:
+        work = Path(tmp)
+        root = work / 'media'
+        root.mkdir()
+        (work / 'logs').mkdir()
+        deadline = time.monotonic() + 2100
+        acquisition = min(deadline, time.monotonic() + 420)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            for i in range(0, len(rows), 8):
+                require(time.monotonic() < acquisition, 'fixed acquisition deadline')
+                list(pool.map(lambda row: media['retrieve'](root, row), rows[i:i+8]))
+        require({p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
+                == {r['path'] for r in rows}, 'actual materialized source closure')
+        position['fixed'](root, 'LICENSE', font['LICENSE'])
+        media['configure'](root, dict(plan, files=rows, modules=modules),
+                           src / 'migration/DanmakuTimelineSnapshotTest.java')
+        target = root / font['TARGET']
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as out:
+            out.write(position['fixed'](src, font['PORT'], font['PORT_BLOB']).read_bytes())
+        # A baseline build is needed for strict same-run AAR comparison. No
+        # previous font/JNI, selector, pixel, PCM, or native tests are replayed.
+        step = font['run_step']
+        names = ('lib-common', 'lib-exoplayer', 'lib-ui', 'lib-ui-danmaku')
+        step('host-ui-real-baseline-aar', font['command'](env) +
+            [':' + n + ':assembleRelease' for n in names], root, env, work / 'logs', deadline, 600)
+        aars = {}
+        for name in names:
+            dirs = [m['dir'] for m in modules if m['name'] == name]
+            require(len(dirs) == 1, 'fixed module identity')
+            outputs = [p for p in (root / 'libraries' / dirs[0]).rglob(name + '-release.aar')
+                       if 'outputs' in p.parts]
+            require(len(outputs) == 1, 'actual baseline AAR absent ' + name)
+            aars[name] = outputs[0]
+        hashes = {n: position['sha'](p) for n, p in aars.items()}
+        print('HOST_UI_ACTUAL_BASELINE_AAR', json.dumps(hashes, sort_keys=True), flush=True)
+        state = adopt(src, root, work, aars, env, deadline, {'run_step': step}, position, {'shas': hashes})
+        # Only after new structural and real JVM evidence, try the original
+        # fixed dependency preparation once via its normal Maven path.
+        # Its own rate-limit and identity gates remain unchanged.
+        deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
+        deps['selftest']()
+        owned = work / 'fixed-gradle-deps'
+        owned.mkdir()
+        deps['prepare_robolectric'](src, env, owned)
+        verify(src, root, work, aars, env, deadline, {'run_step': step}, position, state, configured=True)
+    print('PASS_SCOPED_HOST_UI_ONLY_FULL_VALIDATION_REQUIRED_NO_APK', flush=True)
+
+
+if __name__ == '__main__':
+    require(len(sys.argv) == 3, 'usage: adopt-host-ui.py <candidate> <scratch-parent>')
+    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), dict(os.environ))

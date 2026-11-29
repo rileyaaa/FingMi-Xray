@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "upstream": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+  "prior_plan": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+  "rows": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/LiveDanmaku.java",
+      "base": "71aa83bc6a5db5da6cbc2ca12dc4175f69d838cd",
+      "result": "29e59bb10399b995cd92914643b08848e4f20cf2",
+      "edits": [
+        [
+          "import android.net.Uri;\n",
+          "import android.net.Uri;\nimport android.os.Handler;\nimport android.os.Looper;\n"
+        ],
+        [
+          "import androidx.annotation.Nullable;\n",
+          "import androidx.annotation.Nullable;\nimport androidx.media3.common.MediaItem;\nimport androidx.media3.common.Player;\n"
+        ],
+        [
+          "    private final BiConsumer<String, String> status;\n",
+          "    private final BiConsumer<String, String> status;\n    private final Handler mainHandler = new Handler(Looper.getMainLooper());\n"
+        ],
+        [
+          "    private Uri source;\n",
+          "    private Uri source;\n    private Player sourcePlayer;\n    private MediaItem sourceItem;\n"
+        ],
+        [
+          "    @MainThread\n    public void setDataSource(@Nullable Uri uri) {\n        if (closed || Objects.equals(source, uri)) return;\n        source = uri;\n        restart();\n    }\n",
+          "    @MainThread\n    public void setDataSource(@Nullable Uri uri) {\n        setDataSource(uri, null);\n    }\n\n    @MainThread\n    public void setDataSource(@Nullable Uri uri, @Nullable Player player) {\n        if (closed) return;\n        Player nextPlayer = uri == null ? null : player;\n        MediaItem nextItem = nextPlayer == null ? null : nextPlayer.getCurrentMediaItem();\n        if (Objects.equals(source, uri) && sourcePlayer == nextPlayer && sameMedia(sourceItem, nextItem)) return;\n        source = uri;\n        sourcePlayer = nextPlayer;\n        sourceItem = nextItem;\n        restart();\n    }\n\n    private static boolean sameMedia(@Nullable MediaItem first, @Nullable MediaItem second) {\n        return first == second || (first != null && second != null &&\n                first.requestMetadata == second.requestMetadata && first.equals(second));\n    }\n"
+        ],
+        [
+          "            emit.accept(parseItem(item));\n        }\n    }\n\n    private synchronized void fail",
+          "            Danmaku parsed = parseItem(item);\n            mainHandler.post(() -> deliver(token, parsed));\n        }\n    }\n\n    private synchronized void deliver(long token, Danmaku item) {\n        if (!isCurrent(token) || source == null) return;\n        if (sourcePlayer != null && !sameMedia(sourceItem, sourcePlayer.getCurrentMediaItem())) return;\n        emit.accept(item);\n    }\n\n    private synchronized void fail"
+        ],
+        [
+          "        if (executor == null) return;\n        executor.execute(this::closeSubscription);",
+          "        mainHandler.removeCallbacksAndMessages(null);\n        sourcePlayer = null;\n        sourceItem = null;\n        if (executor == null) return;\n        executor.execute(this::closeSubscription);"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+      "base": "c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850",
+      "result": "d6dad3fed2b3e5623e0d4aab3051a4a45ff399da",
+      "edits": [
+        [
+          "        liveDanmaku.setDataSource(null);\n        getPlayerView().setPlayer(null);\n",
+          "        liveDanmaku.setDataSource(null);\n        danmakuController.bind(null);\n        getPlayerView().setPlayer(null);\n"
+        ],
+        [
+          "        boolean live = LiveDanmaku.isLive(uri);\n        liveDanmaku.setDataSource(live && getPlayerView().getPlayer() != null ? uri : null);\n        danmakuController.setDataSource(live ? null : uri);\n",
+          "        boolean live = LiveDanmaku.isLive(uri);\n        Player bound = getPlayerView().getPlayer();\n        danmakuController.setDataSource(live ? null : uri);\n        liveDanmaku.setDataSource(live && bound != null ? uri : null, bound);\n"
+        ]
+      ]
+    }
+  ]
+}

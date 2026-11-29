@@ -1,0 +1,1424 @@
+{
+  "run": 46274712559,
+  "job": 141383247130,
+  "receipt_job": 141392894626,
+  "trigger": "c5cb8038cb67b609d74d3329789888d8c45e24eb",
+  "receipt": "c2584e2e24ee6f923ce4aa36cd347f74e83a1dc8",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "actual_gates": [
+    "FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK",
+    "FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION",
+    "FULL_CANDIDATE_GATE_PASS AUDIO_SOURCE_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_AAR_REPRODUCTION",
+    "FULL_CANDIDATE_GATE_FAILED AUDIO_EFFECTS_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_AAR_REPRODUCTION",
+    "FULL_CANDIDATE_GATE_FAILED ISO_URI_SDR_SOURCE_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS AUDIO_EQUALIZER_SOURCE_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_AAR_REPRODUCTION",
+    "FULL_CANDIDATE_GATE_FAILED ISO_SUBTITLE_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS LIBASS_FONT_CONFIG_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS LIBASS_POSITION_ADOPTION",
+    "FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ADOPTION",
+    "FULL_CANDIDATE_GATE_FAILED SECONDARY_TEXT_ANDROID_JUNIT",
+    "FULL_CANDIDATE_GATE_NOT_RUN LIBASS_SESSION_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+    "FULL_CANDIDATE_GATE_FAILED HOST_ACTUAL_COMPILE",
+    "FULL_CANDIDATE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE"
+  ],
+  "session": {
+    "strict_added": 10,
+    "strict_changed": 1,
+    "actual_call_edges": 13,
+    "aar_sha256": {
+      "lib-common": "fe8f536894b1abf9cadd23e90c3eea482d3969a943308b21d2bf8f7a643cc80c",
+      "lib-container": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+      "lib-database": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+      "lib-datasource": "3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92",
+      "lib-datasource-okhttp": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+      "lib-decoder": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+      "lib-decoder-ffmpeg": "ffe5ef10bd95b3981b7fd1806410be1443a1f378479191e46e95ea7ac03d2e45",
+      "lib-effect": "2b0129f01b22fab9e256603652a174906950b3b65ac544b886d37aab11cb65fd",
+      "lib-exoplayer": "26fa22dde19597c314c4a3119fc9980cee8a746affb6f23cd9170b350260a01c",
+      "lib-exoplayer-dash": "107a799baf20951ae85144b3857d03cfd2cea47477df7e759b7289ba797f5464",
+      "lib-exoplayer-hls": "b15159474508fff57d26426e0c86bf33f0ddafe42a32b2706d9154884956996e",
+      "lib-exoplayer-rtsp": "4d9c19231d4a629c01ac601da1fbc452fea86fab87d0c709008cd307076d1952",
+      "lib-exoplayer-smoothstreaming": "c3f9d0375a08bfe0ba6491d958f96a572cb6a4a10bb8113449cd8ee78ff75883",
+      "lib-extractor": "9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651",
+      "lib-mpvplayer": "c9904317a24dc187ea169a68b857cf54c1da6aad0162221594f65577124c5bcd",
+      "lib-session": "5cc3711f21bfd98ebb9bc498d20e221bbb15edeaa9ac0b161334f0a337d17536",
+      "lib-ui": "da5b513a10aa6400703cb2d692ddb8b1c5a970aa31a47278fe8a38b6497dfae9",
+      "lib-ui-danmaku": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+    }
+  },
+  "fixed_sdk_missing": [
+    "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
+  ],
+  "failures": {
+    "AUDIO_EFFECTS_ADOPTION": "PCM JUnit not run: verified SDK/runtime unavailable",
+    "ISO_URI_SDR_SOURCE_ADOPTION": "ISO and host video JUnit not run; actual Mesa GLES 12 cases passed",
+    "ISO_SUBTITLE_ADOPTION": "fixed SDK absent; cache/offset tests not run",
+    "SECONDARY_TEXT_ANDROID_JUNIT": "KeyError FINGMI_ROBOLECTRIC_SDK_DIR before test",
+    "LIBASS_SESSION_ANDROID_JUNIT": "not run: required selector JUnit not passed",
+    "HOST_ACTUAL_COMPILE": "actual javac failed",
+    "HOST_UNSIGNED_CANDIDATE": "not run: mandatory gates not closed"
+  },
+  "host": {
+    "summary": {
+      "visible": 552,
+      "unique": 137,
+      "emitted": 137,
+      "javac_reported_counts": [
+        137,
+        139,
+        137,
+        139
+      ],
+      "tasks_seen": [
+        ":app:compileLeanbackReleaseJavaWithJavac",
+        ":app:compileMobileReleaseJavaWithJavac"
+      ],
+      "bounded_or_truncated": false,
+      "complete_api_closure_not_inferred": true
+    },
+    "diagnostics": [
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 23,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1521,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+        "line": 20,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlaybackLog.java",
+        "line": 11,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 10,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 13,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 25,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 28,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 29,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 30,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayer",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 150,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 190,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 379,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 383,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 387,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 449,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 455,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 580,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 5,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 27,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 55,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 60,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 64,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 128,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.hls",
+          "symbol: class CmgConfiguration"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer.media",
+          "symbol: class MpvDrmSupport"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoCommand.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class VideoTransform"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoCommand.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class TrackSelectionUtil"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class LocalClearKeyLicense"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 24,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.source",
+          "symbol: class ContentTypeResolvingMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 28,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.text",
+          "symbol: class SubtitleTranscript"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 29,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.text",
+          "symbol: class SubtitleTranscriptParserFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 30,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.text",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 63,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoMediaSourceFactory",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 66,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoMediaSourceFactory",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 73,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoMediaSourceFactory",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 77,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoMediaSourceFactory",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 9,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 10,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 18,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 21,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 25,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 26,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 27,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.source",
+          "symbol: class DefaultPositionMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 28,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.source",
+          "symbol: class EndTrimMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 54,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class IsoNavigationPlayerController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 64,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class EndTrimMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 65,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class EndTrimMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 179,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 189,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 224,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 230,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 236,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 370,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 16,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 26,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.text",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 61,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 64,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 73,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 111,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 119,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class SubtitleTranscriptSession"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 171,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 179,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 11,
+        "category": "missing-package",
+        "package": "androidx.media3.ui.libass",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 20,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoSubtitleController",
+          "symbol: class LibassPlayerViewController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionRenderersFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 88,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoUtil",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 98,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoUtil",
+          "symbol: class FfmpegMotionRenderersFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 104,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoRenderersFactory",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 118,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoRenderersFactory",
+          "symbol: class ExtensionRendererMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+        "line": 11,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class LocalClearKeyLicense"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvConfigFile.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer",
+          "symbol: class MpvConfigFileInspector"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 18,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer",
+          "symbol: class MpvDecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 20,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayer",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 119,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 123,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 130,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 147,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 209,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 274,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 280,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 286,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer",
+          "symbol: class MpvDecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+        "line": 10,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleFontFile"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+        "line": 11,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.libass",
+          "symbol: class LibassFontFile"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+        "line": 299,
+        "category": "missing-package",
+        "package": "LibassFontFile",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+        "line": 459,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class Item",
+          "symbol: class SubtitleFontFile"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 11,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.text",
+          "symbol: class DefaultSubtitleContentLoader"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer",
+          "symbol: class MpvSubtitleContentLoader"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 25,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "symbol: class MpvSubtitleContentLoader"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 36,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class SubtitleFileContent",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 9,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 48,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerSetting",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 56,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerSetting",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 72,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerSetting",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 31,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 32,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 44,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.ui.danmaku",
+          "symbol: class DanmakuPlayerViewController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 81,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DanmakuPlayerViewController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 126,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 131,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 206,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "category": "missing-package",
+        "package": "DiscMenuController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 442,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+        "line": 73,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class DecoderSettingPanel",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+        "line": 80,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class DecoderSettingPanel",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 9,
+        "category": "missing-package",
+        "package": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 10,
+        "category": "missing-package",
+        "package": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 34,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 39,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 162,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FormatSupport"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 20,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.text",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 63,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackContentPanel",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 64,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackContentPanel",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 340,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackContentPanel",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 351,
+        "category": "missing-package",
+        "package": "SubtitleContent",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 361,
+        "category": "missing-package",
+        "package": "SubtitleContent",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 391,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackContentPanel",
+          "symbol: class SubtitleContent"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayer",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java",
+        "line": 236,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoSettingPanel",
+          "symbol: class VideoOutputOption"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 34,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1531,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/custom/TouchInput.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class VideoTransform"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/custom/TouchInput.java",
+        "line": 297,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class TouchInput",
+          "symbol: class VideoTransform"
+        ]
+      }
+    ]
+  },
+  "scope": "Real full compile diagnostic; no host APK, signing, install or device."
+}

@@ -29,6 +29,7 @@ ISO_SUBTITLE = '7a46d0c9056a7c0dcc22e9239bbb744d64a186bd'
 LIBASS_FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 LIBASS_POSITION = '28202eb81bac156253a130b0e27278ead162b0dc'
 LIBASS_SESSION = '7555b54b69a465c511b2972319490baeb65aeccc'
+HOST_UI = '21d4ad51fb0f104c1a5f4006259ded56c6aa75db'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -509,6 +510,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
         shutil.copytree(src / path, root / path)
     for path in ('app/src', 'app/schemas', 'app/libs'):
         shutil.copytree(src / path, root / path)
+    host_ui(src)['apply_host'](src, root, libass_position(src))
     shutil.copyfile(src / 'app/proguard-rules.pro', root / 'app/proguard-rules.pro')
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
@@ -641,6 +643,10 @@ def libass_session(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-libass-session.py', LIBASS_SESSION)))
 
 
+def host_ui(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', HOST_UI)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -651,6 +657,7 @@ def preflight(src):
     libass_font(src)['preflight'](src)
     libass_position(src)['preflight'](src)
     libass_session(src)['preflight'](src, libass_position(src))
+    host_ui(src)['preflight'](src, libass_position(src))
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -676,6 +683,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     font_missing = None
     position_state = {}
     session_state = {}
+    ui_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -720,11 +728,18 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         require(seen.isdisjoint(session_state['added']), 'libass session class collision')
         seen.update(session_state['added'])
 
+    def adopt_host_ui():
+        require(session_state and session_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run libass session AAR bytes changed before host UI adoption')
+        ui_state.update(host_ui(src)['adopt'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), session_state))
+        require(seen.isdisjoint(ui_state['added']), 'host UI class collision')
+        seen.update(ui_state['added'])
+
     def compile_host():
-        # An adoption failure is never approval: diagnostic compilation may
-        # only consume the last still byte-identical structurally proven set.
-        structural_state = session_state or position_state
-        require(structural_state and structural_state['shas']=={name:digest(path) for name,path in aars.items()},
+        # The copied app also consumes the exact live-danmaku overlay; do
+        # not compile against an unreviewed or partially adopted AAR set.
+        require(ui_state and ui_state['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
@@ -754,6 +769,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             src, root, work, aars, env, deadline, producer, libass_position(src), session_state)),
         ('LIBASS_SESSION_ANDROID_JUNIT', lambda: libass_session(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), session_state)),
+        ('HOST_UI_ADOPTION', adopt_host_ui),
+        ('HOST_UI_ANDROID_JUNIT', lambda: host_ui(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), ui_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -776,12 +794,15 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'LIBASS_SESSION_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
             'SECONDARY_TEXT_ANDROID_JUNIT': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION'),
             'LIBASS_SESSION_ANDROID_JUNIT': ('LIBASS_SESSION_ADOPTION','SECONDARY_TEXT_ANDROID_JUNIT'),
-            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
+            'HOST_UI_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION'),
+            'HOST_UI_ANDROID_JUNIT': ('HOST_UI_ADOPTION',),
+            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
                                         'ISO_SUBTITLE_AAR_REPRODUCTION','ISO_SUBTITLE_ADOPTION',
                                         'LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION',
-                                        'SECONDARY_TEXT_ANDROID_JUNIT','LIBASS_SESSION_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'SECONDARY_TEXT_ANDROID_JUNIT','LIBASS_SESSION_ANDROID_JUNIT',
+                                        'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

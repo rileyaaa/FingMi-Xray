@@ -423,7 +423,7 @@ def validation_scope(src):
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
-                      'java-media-effects', 'libass-font', 'libass-position'), 'unknown validation scope')
+                      'java-media-effects', 'libass-font', 'libass-position', 'host-ui'), 'unknown validation scope')
     return scope
 
 
@@ -484,6 +484,22 @@ def main():
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
     scope = validation_scope(src)
     print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
+    if scope == 'host-ui':
+        if mode == 'node':
+            print('SCOPE_HOST_UI_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
+            return
+        helper=src/'migration/adopt-host-ui.py'
+        require(helper.is_file() and not helper.is_symlink() and
+                git_blob(helper.read_bytes())=='21d4ad51fb0f104c1a5f4006259ded56c6aa75db',
+                'scoped host UI helper identity drift')
+        throttle_maven(env)
+        result=independent_gate('SCOPED_HOST_UI',lambda:subprocess.run(
+            [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=2200))
+        if result:
+            print('BUILD FAILED',flush=True)
+            raise SystemExit(result)
+        print('SCOPE_HOST_UI_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
+        return
     if scope == 'libass-position':
         if mode == 'node':
             print('SCOPE_LIBASS_POSITION_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
