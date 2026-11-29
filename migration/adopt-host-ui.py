@@ -204,7 +204,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     return {'shas': shas, 'added': COMMON | EXO | UI}
 
 
-def verify(src, root, work, aars, env, deadline, producer, position, state, configured=False):
+def verify(src, root, work, aars, env, deadline, producer, position, state):
     require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
             'AAR drift before Android view tests')
     require(env.get('FINGMI_ROBOLECTRIC_SDK_DIR'), 'fixed SDK absent; mandatory UI JUnit NOT_RUN')
@@ -212,7 +212,8 @@ def verify(src, root, work, aars, env, deadline, producer, position, state, conf
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/ui'
     gradle = module / 'build.gradle.kts'
-    require('testImplementation(' not in gradle.read_text(), 'unexpected existing UI test deps')
+    require('testImplementation(' not in gradle.read_text() and
+            'fingmiHostUiComponents' not in gradle.read_text(), 'unexpected existing UI test model')
     with gradle.open('a', encoding='utf-8') as out:
         out.write("""
 dependencies {
@@ -225,27 +226,59 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
 }
-""")
-        if not configured:
-            out.write("""
+check(project.path == ":lib-ui" && projectDir.canonicalFile == rootProject.file("libraries/ui").canonicalFile)
 val fingmiHostUiComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
 fingmiHostUiComponents.beforeVariants(fingmiHostUiComponents.selector().withBuildType("release")) { builder ->
+    check(builder.name == "release")
     val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
-        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE)) {
+        "Actual :lib-ui release unit test builder absent"
+    }
     unit.enable = true
+    println("HOST_UI_RELEASE_UNIT_TEST_BUILDER_ENABLED :lib-ui release")
 }
 fingmiHostUiComponents.onVariants(fingmiHostUiComponents.selector().withBuildType("release")) { variant ->
+    check(variant.name == "release")
     check((variant as? com.android.build.api.variant.HasHostTests)
-        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null) {
+        "Actual :lib-ui release unit test model absent"
+    }
+    println("HOST_UI_RELEASE_UNIT_TEST_MODEL_PRESENT :lib-ui release")
+}
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    if (name == "testReleaseUnitTest") {
+        check(path == ":lib-ui:testReleaseUnitTest")
+        doFirst {
+            println("HOST_UI_RELEASE_UNIT_TEST_EXECUTION :lib-ui:testReleaseUnitTest")
+        }
+    }
 }
 """)
     target = module / 'src/test/java' / (UI_TEST_CLASS.replace('.', '/') + '.java')
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open('xb') as out:
         out.write(position['fixed'](src, BASE + UI_TEST, UI_TEST_BLOB).read_bytes())
+    command = position['font_helper'](src)['command'](test_env)
+    # Task discovery must precede execution and be bound to the exact module.
+    # A successful :lib-ui-danmaku variant or test task is not evidence here.
+    model = ('HOST_UI_RELEASE_UNIT_TEST_BUILDER_ENABLED :lib-ui release',
+             'HOST_UI_RELEASE_UNIT_TEST_MODEL_PRESENT :lib-ui release')
+    producer['run_step']('host-ui-real-release-task-model',
+        command + [':lib-ui:testReleaseUnitTest', '--dry-run'],
+        root, test_env, work / 'logs', deadline, 180)
+    discovery = (work / 'logs/host-ui-real-release-task-model.log').read_text(encoding='utf-8').splitlines()
+    require(all(discovery.count(label) == 1 for label in model)
+            and discovery.count(':lib-ui:testReleaseUnitTest SKIPPED') == 1,
+            'actual :lib-ui release unit test task graph absent')
+    print('PASS_HOST_UI_REAL_RELEASE_TASK_MODEL :lib-ui:testReleaseUnitTest', flush=True)
     producer['run_step']('host-ui-real-view-junit',
-        position['font_helper'](src)['command'](test_env) + [':lib-ui:testReleaseUnitTest', '--tests', UI_TEST_CLASS],
+        command + [':lib-ui:testReleaseUnitTest', '--tests', UI_TEST_CLASS],
         root, test_env, work / 'logs', deadline, 600)
+    lines = (work / 'logs/host-ui-real-view-junit.log').read_text(encoding='utf-8').splitlines()
+    require(all(lines.count(label) == 1 for label in model)
+            and lines.count('HOST_UI_RELEASE_UNIT_TEST_EXECUTION :lib-ui:testReleaseUnitTest') == 1
+            and lines.count('> Task :lib-ui:testReleaseUnitTest') == 1,
+            'actual :lib-ui release unit test did not execute')
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + UI_TEST_CLASS + '.xml'))
     require(len(reports) == 1, 'actual UI JUnit report missing or ambiguous')
@@ -332,7 +365,7 @@ def main(src, scratch, env):
         owned = work / 'fixed-gradle-deps'
         owned.mkdir()
         deps['prepare_robolectric'](src, env, owned)
-        verify(src, root, work, aars, env, deadline, {'run_step': step}, position, state, configured=True)
+        verify(src, root, work, aars, env, deadline, {'run_step': step}, position, state)
     print('PASS_SCOPED_HOST_UI_ONLY_FULL_VALIDATION_REQUIRED_NO_APK', flush=True)
 
 

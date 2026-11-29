@@ -490,7 +490,7 @@ def main():
             return
         helper=src/'migration/adopt-host-ui.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='21d4ad51fb0f104c1a5f4006259ded56c6aa75db',
+                git_blob(helper.read_bytes())=='d9abbc62538614e4db05225f417eda394bbbe8f5',
                 'scoped host UI helper identity drift')
         throttle_maven(env)
         result=independent_gate('SCOPED_HOST_UI',lambda:subprocess.run(

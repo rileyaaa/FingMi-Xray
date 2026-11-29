@@ -75,3 +75,5 @@
 #46273504537 真双文字选择 AAR 绿（TV 7源契约、common+1/exo+7、10调用边、19745策略断言），非Android。新批次接真实libass Session/Clock/Parser/Controller：同作者固定库加载、实际source所有权与代际选择、预载保留/取消、真实外部ASS与普通parser输出；全量新增严格AAR delta/调用边和5项Android所有权门，仍保原6项与全部门。用原 full-sdk-cache-only 取得实际双flavor宿主javac诊断，固定SDK缓存不足仍红，不绕429。Transcript/PlayerView/实际Android JNI与提取/双ABI APK/安装更新仍未闭合；历史.2两公开APK文件SHA不等于证书指纹。见 [依赖与验收记录](docs/DEPENDENCIES_5_9.md)。
 
 #46274712559 实际全量：Session exo+10改1/13实际调用边真绿；固定SDK9/16空缓存致五组Android JUnit未运行（GLES12像素已过），真双flavor host javac 137/139 errors，137报告去重，未产host APK。新批次字体实际SFNT/TTC face与PlayerView唯一弹幕owner、LiveDanmaku主线程及代际/解绑，真实AAR+1/+3/+1与36字体JVM、4 Android view JUnit门；局部先验新改动再按原Maven来源正常恢复固定SDK一次，429停；全量门不减，冻结YAML不动。详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。
+
+#46278753253 实证：字体/弹幕 AAR +1/+3/+1、36 JVM、10字节码边已过，固定Robolectric SDK9/16及原依赖正常取得离线核验过（同runner），真 lib-ui release task未注册而非测试逻辑失败。现修正目标 :lib-ui 的专属 release builder/model/task/execution 与原4例XML，不用ui-danmaku替代；新增真实音轨ID命令 common选择/禁用/auto/逆序与6项测试，保持所有强校验。下一轮正常 full，不动冻结YAML，详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。

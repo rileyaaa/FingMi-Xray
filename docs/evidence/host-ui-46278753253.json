@@ -1,0 +1,135 @@
+{
+  "run": 46278753253,
+  "job": 141395915224,
+  "receipt_job": 141397326083,
+  "trigger": "a823292ebda8f6b1be204a2951aef54fd2cce23c",
+  "receipt": "a35a36ca8c2705567be1e98b665b5f245b0385f8",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "structural": {
+    "baseline_aar_sha256": {
+      "lib-common": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+      "lib-exoplayer": "8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2",
+      "lib-ui": "da5b513a10aa6400703cb2d692ddb8b1c5a970aa31a47278fe8a38b6497dfae9",
+      "lib-ui-danmaku": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+    },
+    "candidate_aar_sha256": {
+      "lib-common": "334e094637bcf45b02a6d8465e03ec7642d671fb247d3508d61428d7118027fb",
+      "lib-exoplayer": "dd8b23712547f22849416fec585cf117859f100454bf9a67af23eefecd9610c3",
+      "lib-ui": "7b48e9c8432d9e15dd72afa39b162879fe00a38e4c01768e34e6039a6a77181d",
+      "lib-ui-danmaku": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+    },
+    "deltas": [
+      {
+        "module": "lib-common",
+        "added": [
+          "androidx/media3/common/text/SubtitleFontFile.class"
+        ],
+        "added_nonclass": [],
+        "changed": [],
+        "removed": [],
+        "removed_nonclass": []
+      },
+      {
+        "module": "lib-exoplayer",
+        "added": [
+          "androidx/media3/exoplayer/libass/LibassFontFile$Face.class",
+          "androidx/media3/exoplayer/libass/LibassFontFile$NameValue.class",
+          "androidx/media3/exoplayer/libass/LibassFontFile.class"
+        ],
+        "added_nonclass": [],
+        "changed": [],
+        "removed": [],
+        "removed_nonclass": []
+      },
+      {
+        "module": "lib-ui",
+        "added": [
+          "androidx/media3/ui/danmaku/DanmakuPlayerViewController.class"
+        ],
+        "added_nonclass": [
+          "androidx/media3/ui/danmaku/"
+        ],
+        "changed": [],
+        "removed": [],
+        "removed_nonclass": []
+      }
+    ],
+    "ui_package_directory": {
+      "bytes": 0,
+      "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compressed_bytes": 0,
+      "compression": 0,
+      "crc32": "00000000",
+      "create_system": 3,
+      "date_time": [
+        1981,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "directory": true,
+      "external_attr": "41ed0000",
+      "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "flags": 0,
+      "internal_attr": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "font_file_real_jvm_assertions": 36,
+    "actual_danmaku_call_edges": 10
+  },
+  "dependency_preparation": {
+    "result": "passed on this runner only",
+    "artifacts": [
+      {
+        "coordinate": "org.robolectric:robolectric:4.16",
+        "bytes": 165309,
+        "sha256": "d5b073aa051c88995a621e13c9c0d2afd1be835800d59c80d58c1dbfd8eca19b"
+      },
+      {
+        "coordinate": "org.robolectric:nativeruntime-dist-compat:1.0.18",
+        "bytes": 159128857,
+        "sha256": "a6c34d92c990754e5aee076032a36f8e38fcacb5eb878ebe0a324509f3864eef"
+      },
+      {
+        "coordinate": "junit:junit:4.13.2",
+        "bytes": 384581,
+        "sha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"
+      },
+      {
+        "coordinate": "org.robolectric:pluginapi:4.16",
+        "bytes": 10167,
+        "sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "bytes": 106130412,
+        "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "bytes": 213431622,
+        "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+      }
+    ],
+    "actual_test_configuration_artifacts": 80,
+    "verified_offline_resolution_artifacts": 47,
+    "closures": [
+      "actual-test-compile-and-runtime 45 4",
+      "releaseUnitTestRuntimeClasspath 41 4",
+      "fingmiSdk28Warm 1 1",
+      "fingmiSdk36Warm 1 1"
+    ],
+    "finished_utc": "2026-11-29T15:34:34.8137962Z"
+  },
+  "ui_junit": {
+    "result": "NOT_RUN",
+    "first_failure_utc": "2026-11-29T15:34:48.5870999Z",
+    "message": "Cannot locate tasks that match ':lib-ui:testReleaseUnitTest' as task 'testReleaseUnitTest' not found in project ':lib-ui'.",
+    "misleading_marker_project": ":lib-ui-danmaku",
+    "cause": "scoped helper passes configured=True although configure() only enables ui_danmaku release unit tests; verify() skips :lib-ui-specific enable/model registration"
+  },
+  "scope": "Four library AARs and font JVM passed; Android view JUnit, full host and APK not run. SDK resolved via unchanged pinned normal dependency path, not persisted to later runners."
+}
