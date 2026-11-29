@@ -377,6 +377,11 @@ def recipe_sources(src, plan, prepare, root, work):
             'native FFmpeg recipe base drift')
     target.write_bytes(overlay)
     print('PASS_NATIVE_PRODUCER_RECIPE_SOURCE', p['recipe_count'], p['commit'], flush=True)
+    helper = src / 'migration/mpv-load-identity/project.py'
+    require(helper.is_file() and not helper.is_symlink() and
+            blob(helper.read_bytes()) == '6df733f3cbcd0ec372a3763cd8fbb47eb0faf625',
+            'MPV lifecycle projection helper identity drift')
+    runpy.run_path(str(helper))['apply'](root, 'producer')
 
 
 def verify_elf(path, abi, env, readelf, require_unified=False):
@@ -717,6 +722,8 @@ def build_producer(src, work, plan, deadline):
     recipe_sources(src, plan, prepare, seed / 'recipe', work / 'downloads')
     copy_licenses(seed / 'recipe', {'licenses': [{'path': 'LICENSE',
                   'blob': '81d2ff31ab3e434d6f67fa5ac1e15e345f175db6'}]}, notices, 'mpv-android')
+    copy_licenses(src, {'licenses': [{'path': 'LICENSE.md',
+                  'blob': 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7'}]}, notices, 'fingmi-mpv-lifecycle')
     meson = work / 'meson'
     acquire(plan['toolchain']['meson'], meson, env, notices, work / 'downloads')
     bin_dir = work / 'bin'
@@ -886,7 +893,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'f4bc878ea04f75df274c7898e355aca1eed19ba8',
+        require(blob(full_script.read_bytes()) == 'e719703485ba2722ca292ae8d7c506b76b95fce9',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

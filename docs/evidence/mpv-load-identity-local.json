@@ -1,0 +1,84 @@
+{
+  "base": "0db70a6e51132e57197f6b40db155db55cda168d",
+  "scope": "fixed native source contract + paired source transport candidate + local JDK JNI synthetic checks",
+  "sources": {
+    "mpv": {
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "files": {
+        "include/mpv/client.h": "f970b9ab5dc792a20c8a5d4eca5a4526fbadb594",
+        "player/command.c": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+        "player/loadfile.c": "79f6c166f4ef7693af11ebd715d5bb8ea49bde4a",
+        "common/playlist.c": "b6faf0298eff03d337bc44b79db1ce5ca01de268",
+        "player/client.c": "06323330b1962d0f68d26bb9a856dde80b0e18b5"
+      },
+      "contract": "loadfile result map playlist_entry_id; START and END payload int64; FILE_LOADED NULL; same handle event ordering, queue overflow=24"
+    },
+    "producer": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "request_cpp": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+      "contract": "existing mpv_command_node_async long-result map parsing and (JIJ)V reply"
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "MpvLoadGeneration": "cbd828aca1af0459d9c94e8d7484445ad220ab16",
+      "MpvEventAdapter": "3fc334d033a6b100e18aa7d92d5736a6f89cc8f9",
+      "MpvClient": "892e3f497adc4169f34ecaa303a7212506df3ac4",
+      "MpvMediaLoader": "12d67d6d3fd3bb12161450dfc176de5465c0a312",
+      "MpvCommandDispatcher": "bbf8ce63239fa91a88656e633ba2ada63968953a",
+      "MPVLib_original": "36da8033843061ffbcbf560ed77566ffdca4dd98",
+      "MPVLib_prior": "56c62dffb0a3c0e5c7ecd0d0a138df14f87e7693",
+      "MPVLib_candidate": "61bb01dcb2930fce560ea56f44fc1ef0f3b06af2"
+    }
+  },
+  "projection": {
+    "manifest": "migration/mpv-load-identity/port.json",
+    "manifest_blob": "84d86aa1049a7a87f983d39c7fb1bf798b02c29c",
+    "helper_blob": "6df733f3cbcd0ec372a3763cd8fbb47eb0faf625",
+    "header_blob": "cb5977c53ec52442505e819ca8d7e9db4472edc4",
+    "owner_blob": "88499abe091a17b3717baa78d2f82ac50ac6a2ea",
+    "producer_script": "4d678e8c283538ecc2829892ed60d644521112e2",
+    "consumer_script": "1f03cd6ac5f6dda71bd864414b75606bcb0f1119",
+    "callback": "(IJIILjava/lang/String;)V",
+    "native_source_anchor_replay": "PASS exact fixed blob and projected hash checks; no native event.cpp compilation",
+    "build_wiring": "STATIC_NOT_RUN",
+    "owner_wiring": "NOT_WIRED"
+  },
+  "local": {
+    "command": "python3 migration/mpv-load-identity/local-contract.py <prior-projected-MPVLib.java>",
+    "jdk": "21.0.12.1",
+    "cxx": "14.2.0",
+    "checks": 30,
+    "negative_controls": [
+      "id32",
+      "loaded_no_identity",
+      "end_from_active",
+      "lost_queue_not_cleared",
+      "ignore_entry",
+      "ignore_request",
+      "duplicate_legacy"
+    ],
+    "negative_expected": "all compile successfully, assertion exit 1",
+    "stdout_path": "migration/mpv-load-identity/local-contract.txt",
+    "stdout_blob": "be02681df7738188ea29ad81d0f2645d86261011",
+    "limits": "JVM real JNI shared library driver, exact Java bridge, minimal Android/annotation stubs, synthetic events/acks, no media/actual libmpv/Android"
+  },
+  "full_pin": {
+    "old": "f4bc878ea04f75df274c7898e355aca1eed19ba8",
+    "actual_unchanged": "e719703485ba2722ca292ae8d7c506b76b95fce9",
+    "status": "two exact pin replacements, no real full preflight run"
+  },
+  "remaining": {
+    "same_uri_real_playback": "NOT_RUN",
+    "native_libmpv": "NOT_RUN",
+    "android": "NOT_RUN",
+    "aar": "NOT_RUN",
+    "dual_abi_apk": "NOT_RUN",
+    "device": "NOT_RUN",
+    "menu": "NOT_IMPLEMENTED",
+    "dependency_recovery": "NO_NEW_EVIDENCE",
+    "historical_javac_130": "UNCHANGED"
+  }
+}

@@ -1,0 +1,11 @@
+MPV_FILE_LIFECYCLE_SOURCE_PROJECTED media 1 61bb01dcb2930fce560ea56f44fc1ef0f3b06af2
+javac 21.0.12.1
+c++ (Debian 14.2.0-19) 14.2.0
+PASS_MPV_FILE_IDENTITY_SYNTHETIC_JNI checks=30
+PASS_NEGATIVE_CONTROL id32 Exception in thread "main" java.lang.AssertionError: only B early lifecycle
+PASS_NEGATIVE_CONTROL loaded_no_identity Exception in thread "main" java.lang.AssertionError: only B early lifecycle
+PASS_NEGATIVE_CONTROL end_from_active Exception in thread "main" java.lang.AssertionError: END uses payload not active B
+PASS_NEGATIVE_CONTROL lost_queue_not_cleared Exception in thread "main" java.lang.AssertionError: no active entry
+PASS_NEGATIVE_CONTROL ignore_entry Exception in thread "main" java.lang.AssertionError: only B early lifecycle
+PASS_NEGATIVE_CONTROL ignore_request Exception in thread "main" java.lang.AssertionError: old ACK/old events not accepted
+PASS_NEGATIVE_CONTROL duplicate_legacy Exception in thread "main" java.lang.AssertionError: legacy exactly once in original order

@@ -138,3 +138,7 @@
 # ISO 宿主路由与导航边界（8f22868a 后）
 固定 TV 的 ISO 预载排除、片尾裁切绕开、edition 快照依赖 IsoDiscPreparation.isIso；补真实公共判定并让现有 DefaultMediaSourceFactory 同用（固定 FileTypes.ISO 或精确 VIDEO_ISO，先排除 SSAI/externally-loaded image）。不探测盘内容、不把 .iso 当菜单可用、不改变现有 IsoMediaSource 或普通播放。固定 FileTypes 原函数与真实候选 Java8 本地50/50、6独立负控，Android Uri/MediaItem/factory JUnit 与真实 AAR仍待。
 固定 MPV 原生实际是 discnav 命令及 disc-navigation-active / disc-menu-supported / disc-menu-active 三独立属性。Java 固定 START_FILE 仅有 event ID；实际 MpvLoadGeneration 源码合成反例 A/B请求后迟到A START_FILE均归2，不能作为完整菜单事件归属。三项 DiscMenuController/DiscMenuState/IsoNavigationPlayerController、BD-J运行时、真实双ABI导航均保持未闭合，未放空壳。见 [ISO证据](docs/evidence/iso-disc-preparation-local.json)。原依赖恢复边界不变，无新AC，不扣历史130。
+
+
+# MPV 文件事件归属基础（0db70a6e 后）
+固定 MPV loadfile 的真实命令结果为 playlist_entry_id；START/END携原生64位ID，FILE_LOADED无payload，按同一native event thread关联最近有效START，END/queue overflow清除关联，未知为0。新增成对固定源投影及JNI eventFileLifecycle，保留原observer兼容回调（每事件一次）；接入已有native producer/Media3 consumer准备脚本及新增descriptor门。既有long-result命令入口不另造队列。独立 owner 按 requestId + entryId 匹配回执，拒绝旧请求/旧事件、缺失回执、未知ID和越界早到队列。本地实际投影Java bridge + JDK JNI合成合同30/30，7独立负控拒绝；不等于libmpv实际事件、Android/AAR/APK或设备。owner尚未接入MpvClient/MpvMediaLoader/MpvEventAdapter，旧播放路径仍保留，同URI实际快切归属未闭合，禁止据此宣称菜单可用。另修正两处已过期的full helper固定blob pin（实际e7197034），不改变门或该helper内容。见[证据](docs/evidence/mpv-load-identity-local.json)。无依赖恢复证据、不发新AC、不扣历史130。

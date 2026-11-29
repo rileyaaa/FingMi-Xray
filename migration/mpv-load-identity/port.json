@@ -1,0 +1,87 @@
+{
+    "schema": 1,
+    "producer": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "rows": [
+        {
+            "root": "producer",
+            "path": "app/src/main/jni/event.cpp",
+            "original": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c",
+            "base": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c",
+            "result": "ca86ccf6e4cbd4b0d6099e752b8be0f0aec7f683",
+            "edits": [
+                [
+                    "#include \"request.h\"",
+                    "#include \"request.h\"\n#include \"mpv_file_event.h\""
+                ],
+                [
+                    "static void sendEndFileEventToJava(JNIEnv *env, mpv_event_end_file *event)",
+                    "static void sendFileEventToJava(JNIEnv *env, int event_id, int64_t entry,\n                                mpv_event_end_file *event = nullptr)"
+                ],
+                [
+                    "    env->CallStaticVoidMethod(mpv_MPVLib, mpv_MPVLib_eventEndFile_iiS,\n        (jint) reason, (jint) error, jerror);",
+                    "    dispatch_mpv_file_event(env, mpv_MPVLib, mpv_MPVLib_eventFileLifecycle_iJiiS,\n        (jint) event_id, entry, (jint) reason, (jint) error, jerror);"
+                ],
+                [
+                    "    while (1) {\n        mpv_event *mp_event;",
+                    "    MpvFileEntryIdentity file_entry;\n    while (1) {\n        mpv_event *mp_event;"
+                ],
+                [
+                    "        case MPV_EVENT_END_FILE:\n            ALOGV(\"event: %s\\n\", mpv_event_name(mp_event->event_id));\n            sendEndFileEventToJava(env, (mpv_event_end_file*)mp_event->data);\n            break;",
+                    "        case MPV_EVENT_START_FILE: {\n            const auto *start = static_cast<mpv_event_start_file *>(mp_event->data);\n            ALOGV(\"event: %s\\n\", mpv_event_name(mp_event->event_id));\n            sendFileEventToJava(env, mp_event->event_id,\n                file_entry.start(start ? start->playlist_entry_id : 0));\n            break;\n        }\n        case MPV_EVENT_FILE_LOADED:\n            ALOGV(\"event: %s\\n\", mpv_event_name(mp_event->event_id));\n            sendFileEventToJava(env, mp_event->event_id, file_entry.loaded());\n            break;\n        case MPV_EVENT_END_FILE: {\n            auto *end = static_cast<mpv_event_end_file *>(mp_event->data);\n            ALOGV(\"event: %s\\n\", mpv_event_name(mp_event->event_id));\n            sendFileEventToJava(env, mp_event->event_id,\n                file_entry.end(end ? end->playlist_entry_id : 0), end);\n            break;\n        }\n        case MPV_EVENT_QUEUE_OVERFLOW:\n            file_entry.clear();\n            ALOGV(\"event: %s\\n\", mpv_event_name(mp_event->event_id));\n            sendEventToJava(env, mp_event->event_id);\n            break;"
+                ]
+            ]
+        },
+        {
+            "root": "producer",
+            "path": "app/src/main/jni/jni_utils.h",
+            "original": "95f4a00e0ae69c7f187546077d35cf368af599b5",
+            "base": "95f4a00e0ae69c7f187546077d35cf368af599b5",
+            "result": "55f0fe537c6674a0dc1b77a45a935b2e5108ce59",
+            "edits": [
+                [
+                    "\tmpv_MPVLib_eventEndFile_iiS,",
+                    "\tmpv_MPVLib_eventEndFile_iiS,\n\tmpv_MPVLib_eventFileLifecycle_iJiiS,"
+                ]
+            ]
+        },
+        {
+            "root": "producer",
+            "path": "app/src/main/jni/jni_utils.cpp",
+            "original": "51a1ebfbf69ec871300a281a009f805a925d8f47",
+            "base": "51a1ebfbf69ec871300a281a009f805a925d8f47",
+            "result": "e8aea4a8dbefb0f92d500bacb8b987ba297018e6",
+            "edits": [
+                [
+                    "#include \"jni_utils.h\"",
+                    "#include \"jni_utils.h\"\n#include \"mpv_file_event.h\""
+                ],
+                [
+                    "        cache_static_method(\n            env, &mpv_MPVLib_logMessage_SiS, mpv_MPVLib,",
+                    "        cache_static_method(\n            env, &mpv_MPVLib_eventFileLifecycle_iJiiS, mpv_MPVLib,\n            \"eventFileLifecycle\", MPV_FILE_EVENT_SIGNATURE) &&\n        cache_static_method(\n            env, &mpv_MPVLib_logMessage_SiS, mpv_MPVLib,"
+                ]
+            ]
+        },
+        {
+            "root": "media",
+            "path": "libraries/mpvplayer/src/main/java/is/xyz/mpv/MPVLib.java",
+            "original": "36da8033843061ffbcbf560ed77566ffdca4dd98",
+            "base": "56c62dffb0a3c0e5c7ecd0d0a138df14f87e7693",
+            "result": "61bb01dcb2930fce560ea56f44fc1ef0f3b06af2",
+            "edits": [
+                [
+                    "  public static void addLogObserver(LogObserver observer) {",
+                    "  /** Native lifecycle identity; zero means unavailable, never a current-media guess. */\n  public static void eventFileLifecycle(\n      int eventId, long entryId, int reason, int error, @Nullable String errorString) {\n    for (EventObserver observer : OBSERVERS) {\n      observer.eventFileLifecycle(eventId, entryId, reason, error, errorString);\n    }\n  }\n\n  public static void addLogObserver(LogObserver observer) {"
+                ],
+                [
+                    "    void eventEndFile(int reason, int error, @Nullable String errorString);",
+                    "    void eventEndFile(int reason, int error, @Nullable String errorString);\n\n    /** Legacy observers receive exactly the same lifecycle callbacks as before. */\n    default void eventFileLifecycle(\n        int eventId, long entryId, int reason, int error, @Nullable String errorString) {\n      if (eventId == MpvEvent.MPV_EVENT_END_FILE) {\n        eventEndFile(reason, error, errorString);\n      } else if (eventId == MpvEvent.MPV_EVENT_START_FILE\n          || eventId == MpvEvent.MPV_EVENT_FILE_LOADED) {\n        event(eventId);\n      }\n    }"
+                ],
+                [
+                    "    public static final int MPV_EVENT_PLAYBACK_RESTART = 21;",
+                    "    public static final int MPV_EVENT_PLAYBACK_RESTART = 21;\n    public static final int MPV_EVENT_QUEUE_OVERFLOW = 24;"
+                ]
+            ]
+        }
+    ]
+}
