@@ -465,10 +465,91 @@
         {
           "path": "LICENSE",
           "blob": "776ac77eaf5a0da545f95ad7386b9954378fa8ae"
+        },
+        {
+          "path": "3rdparty/everest/README.md",
+          "blob": "bcf12c0c057263579de05465a996a569c85ca5b2"
+        },
+        {
+          "path": "3rdparty/p256-m/README.md",
+          "blob": "ec90f344620ff30eac213bda3959955e3de2c427"
         }
       ],
       "proof": "Mbed-TLS/mbedtls release asset 464469768; tag commit 068ff080b369adfac81509f9b57b2afabaf82dc5; framework gitlink dde0c4a0e448a0552f18817dcea633bb851fd288",
-      "bytes": 5473689
+      "bytes": 5473689,
+      "source": {
+        "repository": "Mbed-TLS/mbedtls",
+        "commit": "068ff080b369adfac81509f9b57b2afabaf82dc5",
+        "tree": "3a13c7bc778b6cb79a839bab2dfe5b01883f32ca"
+      },
+      "anchors": [
+        {
+          "path": "3rdparty/everest/library/Hacl_Curve25519.c",
+          "blob": "450b9f8ddf06011fdfd5b5c9f30015490fb978a0",
+          "bytes": 22405
+        },
+        {
+          "path": "3rdparty/p256-m/p256-m/p256-m.c",
+          "blob": "42c35b5bf57840e06b160dd8564966bd48a90aa5",
+          "bytes": 42936
+        }
+      ],
+      "embedded": [
+        {
+          "name": "mbedtls-framework",
+          "path": "framework",
+          "repository": "Mbed-TLS/mbedtls-framework",
+          "commit": "dde0c4a0e448a0552f18817dcea633bb851fd288",
+          "tree": "50e13842aeec74b4164df86fdfcfe4827aff6b13",
+          "crosscheck": "parent gitlink + official recursive release archive SHA256; release script 229413e8724ef9a77f424e9815d2d62543d5ef62 changes .gitignore/generated-file configuration, so verify fixed build anchors, not pretend archive is original Git tree",
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "blob": "953f245ac6cce8e400e3cadb80afa9eed15ac9f9",
+              "bytes": 59,
+              "mode": "100644"
+            },
+            {
+              "path": "LICENSE",
+              "blob": "75e3d54f39922255ebc6199aea111be094d28b5a",
+              "bytes": 29861,
+              "mode": "100644"
+            },
+            {
+              "path": "README.md",
+              "blob": "fda3ffc6d36ff6a5131a0b4e3de484362ac216ee",
+              "bytes": 1385,
+              "mode": "100644"
+            },
+            {
+              "path": "exported.make",
+              "blob": "953f245ac6cce8e400e3cadb80afa9eed15ac9f9",
+              "bytes": 59,
+              "mode": "100644"
+            },
+            {
+              "path": "scripts/mbedtls_framework/__init__.py",
+              "blob": "50147ce6299f88a8d7753a7d2c79f0e9d93156bf",
+              "bytes": 152,
+              "mode": "100644"
+            },
+            {
+              "path": "scripts/mbedtls_framework/build_tree.py",
+              "blob": "04dbf54fc568e3011dbea366ed7339da4f648d83",
+              "bytes": 5285,
+              "mode": "100644"
+            }
+          ],
+          "optional": [],
+          "licenses": [
+            {
+              "path": "LICENSE",
+              "blob": "75e3d54f39922255ebc6199aea111be094d28b5a"
+            }
+          ],
+          "exact_inventory": false
+        }
+      ]
     },
     {
       "name": "dav1d",
@@ -570,7 +651,7 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "f6683e74e0f0130f246dbf7054f4cacc88ca84b0"
         }
       ],
       "proof": "fribidi/fribidi release v1.0.17 asset metadata",
@@ -585,11 +666,18 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "1dd917e9f2e72167de69e3b5dadbc4e7db417da1"
+        },
+        {
+          "path": "src/ms-use/COPYING",
+          "blob": "9e841e7a26e4eb057b24511e7b92d42b257a80e5"
         }
       ],
       "proof": "harfbuzz/harfbuzz release 15.0.0 asset metadata",
-      "bytes": 20396372
+      "bytes": 20396372,
+      "allowed_subproject_dirs": [
+        "packagefiles"
+      ]
     },
     {
       "name": "unibreak",
@@ -600,7 +688,7 @@
       "licenses": [
         {
           "path": "LICENCE",
-          "blob": null
+          "blob": "6b4137ca2158ffb57a112d54726dd11b6a2a06db"
         }
       ],
       "proof": "adah1972/libunibreak release libunibreak_8_0 asset metadata",
@@ -615,10 +703,20 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "cd5fca1a03b03a815bfb8c4e8ea40a022b38507d"
         }
       ],
-      "proof": "msys2/MINGW-packages@ba8b44a275d6d4a4f5d9790cc6ae6edeabce4aeb mingw-w64-fontconfig/PKGBUILD blob 6d7cf1c893cca28fa8af4d267c95f3080f1d30f8"
+      "proof": "msys2/MINGW-packages@ba8b44a275d6d4a4f5d9790cc6ae6edeabce4aeb mingw-w64-fontconfig/PKGBUILD blob 6d7cf1c893cca28fa8af4d267c95f3080f1d30f8",
+      "anchors": [
+        {
+          "path": "subprojects/libintl/meson.build",
+          "blob": "3d92589f9685849167710280b9739474bcfeb1b5",
+          "bytes": 505
+        }
+      ],
+      "allowed_subproject_dirs": [
+        "libintl"
+      ]
     },
     {
       "name": "libass",
@@ -657,7 +755,7 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "2f71d999a9c8816b9ed595fbae9c9a7b6b7ad039"
         }
       ],
       "proof": "curl/curl release curl-8_23_0 asset metadata",
@@ -672,14 +770,217 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "20fb9c7da21cb5a29e10f614a03661a935181652"
         },
         {
-          "path": "subprojects/libudfread/COPYING",
-          "blob": null
+          "path": "contrib/asm/LICENSE.txt",
+          "blob": "4d191851af43ec3857c72aeadb09ae15fabe3cad"
+        },
+        {
+          "path": "contrib/asm/SOURCE",
+          "blob": "804aedee9297da542732a1d6ff5f1d6f244e79d1"
         }
       ],
-      "proof": "NixOS/nixpkgs libbluray package blob f32dc6936dea748f799daaab585acb6b778586ec; producer job confirms libudfread 1.2.0"
+      "proof": "NixOS/nixpkgs libbluray package blob f32dc6936dea748f799daaab585acb6b778586ec; producer job confirms libudfread 1.2.0",
+      "source": {
+        "repository": "NoMercy-CI-Mirrors/libbluray",
+        "commit": "7d94f2660af5bfc16015291a03539329135c18f1",
+        "tree": "f2d7b81331aa58a21bb62aa015c9d5358151351e"
+      },
+      "anchors": [
+        {
+          "path": "meson.build",
+          "blob": "4d660e3daf1ed985e2b953ec4fc815c33fa6046d",
+          "bytes": 7421
+        },
+        {
+          "path": "meson_options.txt",
+          "blob": "84aa5fa4b197dff31da5b84cbbf463f682722f83",
+          "bytes": 1717
+        }
+      ],
+      "embedded": [
+        {
+          "name": "libudfread",
+          "path": "contrib/libudfread",
+          "version": "1.2.0",
+          "upstream": "https://code.videolan.org/videolan/libudfread.git",
+          "repository": "NoMercy-CI-Mirrors/libudfread",
+          "commit": "139a2194525f2745b98a98e4d8fa627d07440176",
+          "tree": "47d7ca1a3caad7129b3cca5519d79e106dc0bdd0",
+          "crosscheck": "takahiro-itou/libudfread and zhongflyTeam/libudfread same commit/tree; libbluray .gitmodules blob 829601f628a714f51621b3dc3771649ae9100af2, exact gitlink 139a2194; actual upstream job 136790596601 both ABIs contrib/libudfread version 1.2.0; independent 1.2.0 tag c3cd5cbb NOT adopted",
+          "files": [
+            {
+              "path": ".gitignore",
+              "blob": "bf7dc56b356f8d84f3dcb26ebaf01dc708866c64",
+              "bytes": 361,
+              "mode": "100644"
+            },
+            {
+              "path": ".gitlab-ci.yml",
+              "blob": "3fff9b7a4935652bdfb8e82c5a985ebbda039e70",
+              "bytes": 1550,
+              "mode": "100644"
+            },
+            {
+              "path": ".mailmap",
+              "blob": "9a6574f95419c57b53af1765354dd98b28aed2f2",
+              "bytes": 36,
+              "mode": "100644"
+            },
+            {
+              "path": "COPYING",
+              "blob": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e",
+              "bytes": 26530,
+              "mode": "100644"
+            },
+            {
+              "path": "ChangeLog",
+              "blob": "ba58f60e4c167f81dd095581f89804ab1dd3de78",
+              "bytes": 569,
+              "mode": "100644"
+            },
+            {
+              "path": "examples/meson.build",
+              "blob": "25954b7d6f5bc86369c6c5db7cc4e4d65d41156b",
+              "bytes": 250,
+              "mode": "100644"
+            },
+            {
+              "path": "examples/udfcat.c",
+              "blob": "e5dd715e3983486403c6da14938f3d285501d56a",
+              "bytes": 2243,
+              "mode": "100644"
+            },
+            {
+              "path": "examples/udfls.c",
+              "blob": "2d7974c3b80f037e3a5d53ce88734332d9d2b617",
+              "bytes": 3211,
+              "mode": "100644"
+            },
+            {
+              "path": "meson.build",
+              "blob": "73a717fe84c45d4ebff1a038943b731ee12d1aa6",
+              "bytes": 2928,
+              "mode": "100644"
+            },
+            {
+              "path": "meson_options.txt",
+              "blob": "6c8991f7f61ad50e19dfff5158662e2edbe32094",
+              "bytes": 325,
+              "mode": "100644"
+            },
+            {
+              "path": "package/crossfiles/aarch64-w64-mingw32.meson",
+              "blob": "6e1b0fccd6604e7f424569bdae65e30faaee8e55",
+              "bytes": 355,
+              "mode": "100644"
+            },
+            {
+              "path": "package/crossfiles/armv7-w64-mingw32.meson",
+              "blob": "d63b80a66813230f60114d69193d1ce2bc6b1f5e",
+              "bytes": 339,
+              "mode": "100644"
+            },
+            {
+              "path": "package/crossfiles/i686-w64-mingw32.meson",
+              "blob": "aadffb67f123389bc3c7d862406dd3703a984cd1",
+              "bytes": 365,
+              "mode": "100644"
+            },
+            {
+              "path": "package/crossfiles/x86_64-w64-mingw32.meson",
+              "blob": "41fb210499c6c53634887f50fb8e0ac53f5e57c6",
+              "bytes": 382,
+              "mode": "100644"
+            },
+            {
+              "path": "src/attributes.h",
+              "blob": "cdf764e049140b4143068d8665ca0f1d23e9774e",
+              "bytes": 1067,
+              "mode": "100644"
+            },
+            {
+              "path": "src/blockinput.h",
+              "blob": "af8c41b6daf9eb4fe8be699a9c65737599bd94ef",
+              "bytes": 1570,
+              "mode": "100644"
+            },
+            {
+              "path": "src/default_blockinput.c",
+              "blob": "c75ada8a992477ff7d6997859665558afab32a80",
+              "bytes": 4802,
+              "mode": "100644"
+            },
+            {
+              "path": "src/default_blockinput.h",
+              "blob": "2280a51770303f962c6de7b7e751fc37a80e8c41",
+              "bytes": 1033,
+              "mode": "100644"
+            },
+            {
+              "path": "src/ecma167.c",
+              "blob": "c32b32419e2ff4a0a877090928f2f3b19cb95f5f",
+              "bytes": 11369,
+              "mode": "100644"
+            },
+            {
+              "path": "src/ecma167.h",
+              "blob": "a4b6a1a7e593299d6f9acd58c4e51dd0cae62ee3",
+              "bytes": 7201,
+              "mode": "100644"
+            },
+            {
+              "path": "src/meson.build",
+              "blob": "3d1acf75e7443d826e6f46cc643d42576f18f2cb",
+              "bytes": 1476,
+              "mode": "100644"
+            },
+            {
+              "path": "src/udfread-version.c",
+              "blob": "cb65e09354c5ee3b36c4a7ff0c1a803c039fe0f5",
+              "bytes": 1106,
+              "mode": "100644"
+            },
+            {
+              "path": "src/udfread-version.h.in",
+              "blob": "2e97607a034b0a538f3e54d289d0df64d9b20aa0",
+              "bytes": 1699,
+              "mode": "100644"
+            },
+            {
+              "path": "src/udfread.c",
+              "blob": "5bfbc1ca5cd438ff0465c2cb6dfb3c690b036e0c",
+              "bytes": 47282,
+              "mode": "100644"
+            },
+            {
+              "path": "src/udfread.h",
+              "blob": "a1246752b44c6209e4cbee754390a4d88bc1153c",
+              "bytes": 7748,
+              "mode": "100644"
+            },
+            {
+              "path": "src/udfread/meson.build",
+              "blob": "f143d30a4d134567c2a9a48cae8096103dcb80c9",
+              "bytes": 956,
+              "mode": "100644"
+            }
+          ],
+          "optional": [
+            ".gitignore",
+            ".gitlab-ci.yml",
+            ".mailmap"
+          ],
+          "licenses": [
+            {
+              "path": "COPYING",
+              "blob": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e"
+            }
+          ],
+          "exact_inventory": true
+        }
+      ]
     },
     {
       "name": "libiconv",
@@ -736,7 +1037,23 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "ef3371389d7d45db6593a146fd9e027347f3122c"
+        },
+        {
+          "path": "COPYING.0BSD",
+          "blob": "4322122aecf1aecff317bd50334ba206dcb9ac41"
+        },
+        {
+          "path": "COPYING.GPLv2",
+          "blob": "d159169d1050894d3ea3b98e1c965c4058208fe1"
+        },
+        {
+          "path": "COPYING.GPLv3",
+          "blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+        },
+        {
+          "path": "COPYING.LGPLv2.1",
+          "blob": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e"
         }
       ],
       "proof": "msys2/MINGW-packages@a0d2e2e23792ff3f9d6849d43cc29ecff81a181a mingw-w64-xz/PKGBUILD blob 24c978e788c2e0f1da3073c2fcb7e6b9ab28977f",
@@ -769,7 +1086,7 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "9d0bcf81ff613bf5f36d71983b75e20cd0f69213"
         }
       ],
       "proof": "libarchive/libarchive release v3.8.7 asset metadata",
@@ -784,7 +1101,7 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "a3e977479693b9733e870e5806b04366bc95bc3f"
         }
       ],
       "proof": "NixOS/nixpkgs libdvdread package blob 0dd1fc1f66d6afe740152b4d5a093b1f1df8e86d"
@@ -798,7 +1115,7 @@
       "licenses": [
         {
           "path": "COPYING",
-          "blob": null
+          "blob": "d60c31a97a544b53039088d14fe9114583c0efc3"
         }
       ],
       "proof": "msys2/MINGW-packages mingw-w64-libdvdnav/PKGBUILD blob c0c7eea9a54275d3fa10cc37ae124a7fe7bc561c; same official tag archive, not the release tar.xz; require exact upstream patch replay"
@@ -813,6 +1130,14 @@
         {
           "path": "COPYING",
           "blob": "9b4cfd7f63bfd118e0da1832d9279a9c6cf3e2c9"
+        },
+        {
+          "path": "src/ext/kissfft/COPYING",
+          "blob": "6b4b622e7bd7053be8531deaf4242603bca4c85b"
+        },
+        {
+          "path": "src/ext/speex/COPYING",
+          "blob": "9bda595bb7a8811b9ce396de07e1ed44838069bf"
         }
       ],
       "submodules": []
@@ -839,6 +1164,14 @@
             {
               "path": "LICENSE.md",
               "blob": "d6a0648b652ade1defb1eb481643d2f8d14828b5"
+            },
+            {
+              "path": "LICENSES/Apache-2.0.txt",
+              "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+            },
+            {
+              "path": "LICENSES/MIT.txt",
+              "blob": "8495fe9e901b430947d54980af7c77c0bb8a6221"
             }
           ]
         },
@@ -959,5 +1292,24 @@
     "libplacebo",
     "mpv"
   ],
-  "source_policy": "Pinned release archive digests or fixed commit+tree, exact recipe blobs; no binary cache, no official APK input, no target AV3A-bearing FFmpeg archive. All archive licenses are checked/hashed on runner before execution; final distribution notices/corresponding source and runtime acceptance remain separate."
+  "source_policy": "Pinned release archive digests or fixed commit+tree, exact recipe blobs; no binary cache, no official APK input, no target AV3A-bearing FFmpeg archive. All archive licenses are checked/hashed on runner before execution; final distribution notices/corresponding source and runtime acceptance remain separate.",
+  "recursive_preflight": {
+    "scope": "known nested sources, not an exhaustive file-level distribution audit",
+    "libbluray": {
+      "path": "contrib/libudfread",
+      "identity": "embedded archive member exact gitlink source, no download fallback",
+      "asm": "vendored ASM 5.0.4 SOURCE/LICENSE retained; bdj_jar disabled by unchanged author native recipe; separate BD-J runtime remains unverified"
+    },
+    "mbedtls": {
+      "framework": "fixed build anchors + dual LICENSE; official archive digest retained",
+      "vendored": "Everest and p256-m upstream attribution + exact source anchors; parent license retained"
+    },
+    "freetype2": "dlg gitlink exact tree and license already passed",
+    "libplacebo": "five fixed recursive Git inputs, Vulkan full Apache/MIT texts; nuklear excluded by original demos=false",
+    "harfbuzz": "src/ms-use notice; optional Meson wraps not fetched; actual dependency resolution must use fixed prefix or NDK",
+    "fontconfig": "fixed tag has six wrap declarations, no gitlinks; actual fixed libxml2/freetype and runner gperf, no wrap downloads; embedded libintl Meson discovery stub fixed 3d92589f, not a separate compiled library; nls disabled.",
+    "rubberband": "builtin FFT/resampler kissfft/speex COPYING",
+    "shaderc": "retain exact r30 source anchor/package notice gate",
+    "remaining": "all top-level source archives and recursive gitlinks acquired and checked in batch before dependent MPV steps; errors collected independently, no unauthorized fallback"
+  }
 }

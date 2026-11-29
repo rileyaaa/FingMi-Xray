@@ -14,3 +14,5 @@
 #46227688946 已实证五个 Media3 Release AAR/5项 timeline JUnit、MPV 只读审计及 FFmpeg 无 AV3A 精确源投影/两 ABI cross-configure-only；不采用官方 runtime。新 native producer/consumer 候选固定25依赖、71作者构建/JNI/patch、1278 Media3 source，接原真实 TV AAR 输入契约；新构建未验证，非 APK。允许白名单 native-media scoped 验证，正式验收必须全量。
 
 #46229135710 在实际 native producer 开始依赖编译前被 NDK shaderc 许可布局门拒绝；已按固定 r30 封装源码修订为精确安装源锚点 + NOTICE.toolchain 全文 + 固定上游许可原件守门。修订未实跑，未产出新 native 二进制/AAR/APK，分发仍未批准。
+
+#46229493538 实际通过固定 NDK shaderc NOTICE 与双 ABI 无 AV3A 统一 FFmpeg native producer（两 ABI 16KiB ELF 真 SO）；整体在 libbluray 内嵌 libudfread 错误许可路径处失败，未产 MPV/JNI/AAR/APK。已按固定 gitlink 与真实 contrib 路径补齐已知嵌套源/许可预检，提前独立真实 FFmpeg JNI lane，待真 runner。

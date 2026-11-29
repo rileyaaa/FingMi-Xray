@@ -144,12 +144,8 @@ def port_mpv_java(root, media):
           flush=True)
 
 
-def prepare_native(src, root, states, native, renderer, notices, env, work, deadline, media, producer):
-    require, blob = media['require'], media['git_blob']
-    digest, step, verify = producer['digest'], producer['run_step'], producer['verify_elf']
-    readelf = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf'
-    ff = root / 'libraries/decoder_ffmpeg'
-    mpv = root / 'libraries/mpvplayer'
+def port_ffmpeg_cmake(src, root, media):
+    blob, require = media['git_blob'], media['require']
     plan_path = src / 'migration/ffmpeg-consumer-port.json'
     require(blob(plan_path.read_bytes()) == 'f49f6e2a091ff571380ef09ff2e21212a82b7e4b',
             'unified consumer port plan drift')
@@ -179,6 +175,109 @@ find_library(android_log_lib log)'''.lstrip())
         '                    PRIVATE "-Wl,--no-undefined"\n')
     path.write_text(text)
     print('FFMPEG_RENDERER_CONSUMER_PORT', port['result'], blob(path.read_bytes()), flush=True)
+
+
+
+def tree_digests(root, digest):
+    if not root.is_dir():
+        raise RuntimeError('same-run header/source tree missing')
+    return {p.relative_to(root).as_posix(): digest(p) for p in root.rglob('*') if p.is_file()}
+
+
+def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline):
+    """True JNI build from the 13 reviewed native source files, before MPV.
+    No substitute motion SDK or AAR. Outputs live only in this runner scratch.
+    """
+    media = runpy.run_path(str(src / 'migration/build-media-java.py'))
+    producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
+    require, blob, digest = producer['require'], producer['blob'], producer['digest']
+    manifest = (src / 'migration/native-media-source.json').read_bytes()
+    require(blob(manifest) == SOURCE_BLOB, 'FFmpeg JNI source manifest drift')
+    plan = json.loads(manifest)
+    require(plan['repository'] == 'FongMi/media' and plan['commit'] == media['REF'],
+            'FFmpeg JNI source provenance drift')
+    root = work / 'early-ffmpeg-jni'
+    root.mkdir()
+    main = 'libraries/decoder_ffmpeg/src/main/'
+    rows = [r for r in plan['files'] if r['path'].startswith(main + 'jni/')]
+    require(len(rows) == 13 and len({r['path'] for r in rows}) == 13 and
+            all(re.fullmatch(r'libraries/decoder_ffmpeg/src/main/jni/[A-Za-z0-9_.-]+', r['path'])
+                and r['mode'] == '100644' and 0 < r['bytes'] < 2 * 1024 * 1024 for r in rows),
+            'FFmpeg JNI exact source scope drift')
+    license_row = next(r for r in plan['files'] if r['path'] == 'LICENSE')
+    require(license_row['blob'] == plan['license_blob'], 'FFmpeg JNI license source drift')
+    try:
+        for row in [license_row, *rows]:
+            require(time.monotonic() < deadline, 'FFmpeg JNI source acquisition deadline')
+            media['retrieve'](root, row)
+        producer['copy_licenses'](root, {'licenses': [{'path': 'LICENSE', 'blob': plan['license_blob']}]},
+                                  notices, 'media3-native-jni')
+        port_ffmpeg_cmake(src, root, media)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        print('FFMPEG_JNI_SOURCE_EXIT', 1, flush=True)
+        return None
+    print('FFMPEG_JNI_SOURCE_EXIT', 0, flush=True)
+    ff = root / main
+    ndk = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370'
+    cmake = Path(env['ANDROID_HOME']) / 'cmake/3.31.5/bin/cmake'
+    require(cmake.is_file() and (ndk / 'build/cmake/android.toolchain.cmake').is_file(),
+            'fixed consumer toolchain absent')
+    step, verify = producer['run_step'], producer['verify_elf']
+    failures = []
+    for abi in ABIS:
+        try:
+            _, _, prefix = states[abi]
+            includes = ff / 'ffmpeg' / abi / 'include'
+            includes.mkdir(parents=True)
+            for name in ('libavcodec', 'libavdevice', 'libavfilter', 'libavformat',
+                         'libavutil', 'libswresample', 'libswscale'):
+                shutil.copytree(prefix / 'include' / name, includes / name)
+            sdk = ff / 'renderer-sdk' / abi
+            (sdk / 'lib').mkdir(parents=True)
+            (sdk / 'include').mkdir()
+            shutil.copytree(prefix / 'include/libplacebo', sdk / 'include/libplacebo')
+            for name in ('libplacebo.a', 'libshaderc.a'):
+                shutil.copyfile(prefix / 'lib' / name, sdk / 'lib' / name)
+            directory = ff / 'jniLibs' / abi
+            directory.mkdir(parents=True)
+            shutil.copyfile(prefix / 'lib/libffmpeg.so', directory / 'libffmpeg.so')
+            build = work / ('ffmpeg-jni-' + abi)
+            step(abi + '-ffmpeg-jni-configure',
+                 [cmake, '-S', ff / 'jni', '-B', build, '-G', 'Ninja',
+                  '-DCMAKE_TOOLCHAIN_FILE=' + str(ndk / 'build/cmake/android.toolchain.cmake'),
+                  '-DANDROID_ABI=' + abi, '-DANDROID_PLATFORM=android-24',
+                  '-DANDROID_STL=c++_shared', '-DCMAKE_BUILD_TYPE=Release'],
+                 root, env, work / 'logs', deadline, 180)
+            step(abi + '-ffmpeg-jni-build', [cmake, '--build', build, '--parallel', env['cores']],
+                 root, env, work / 'logs', deadline, 420)
+            built = list(build.rglob('libffmpegJNI.so'))
+            require(len(built) == 1, 'missing/ambiguous actual CMake JNI output')
+            verify(built[0], abi, env, readelf, True)
+            shutil.copyfile(built[0], directory / 'libffmpegJNI.so')
+            print('PASS_FFMPEG_NATIVE_JNI', abi, built[0].stat().st_size, digest(built[0]), flush=True)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            failures.append(abi)
+            print('FFMPEG_NATIVE_JNI_EXIT', abi, 1, flush=True)
+        else:
+            print('FFMPEG_NATIVE_JNI_EXIT', abi, 0, flush=True)
+    if failures:
+        print('FFMPEG_NATIVE_JNI_INCOMPLETE', ','.join(failures), flush=True)
+        return None
+    print('PASS_DUAL_ABI_FFMPEG_JNI_NO_MPV_AAR_NO_APK', flush=True)
+    return root
+
+
+def prepare_native(src, root, states, native, renderer, notices, env, work, deadline, media, producer, early_jni):
+    require, blob = media['require'], media['git_blob']
+    digest, verify = producer['digest'], producer['verify_elf']
+    readelf = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf'
+    ff = root / 'libraries/decoder_ffmpeg'
+    mpv = root / 'libraries/mpvplayer'
+    port_ffmpeg_cmake(src, root, media)
     port_mpv_java(root, media)
     ndk = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370'
     cmake = Path(env['ANDROID_HOME']) / 'cmake/3.31.5/bin/cmake'
@@ -191,48 +290,48 @@ find_library(android_log_lib log)'''.lstrip())
             'media.commit': media['REF'], 'renderer-sdk.manifest.sha256': digest(renderer / 'files.sha256'),
             'native.producer.manifest.blob': producer['DEPENDENCIES_BLOB']}
     expected = {}
+    early = early_jni / 'libraries/decoder_ffmpeg/src/main'
+    require(tree_digests(early / 'jni', digest) == tree_digests(ff / 'src/main/jni', digest),
+            'same-run JNI source identity drift before AAR')
     for abi in ABIS:
         _, _, prefix = states[abi]
-        # The producer prefix uses usr/local aliases. Copy only its actual headers.
+        # Use precisely the earlier compiled sources/headers and native bytes.
+        # The complete author motion/renderer export must match the two
+        # libraries and all libplacebo headers used by the early JNI build.
         includes = ff / 'src/main/ffmpeg' / abi / 'include'
         includes.parent.mkdir(parents=True)
-        shutil.copytree(prefix / 'include', includes)
-        require((includes / 'libavcodec/avcodec.h').is_file(), 'missing same-run FFmpeg headers')
+        early_includes = early / 'ffmpeg' / abi / 'include'
+        for path in early_includes.iterdir():
+            require(tree_digests(path, digest) == tree_digests(prefix / 'include' / path.name, digest),
+                    'FFmpeg header drift between JNI and complete producer')
+        shutil.copytree(early_includes, includes)
         sdk = ff / 'src/main/renderer-sdk' / abi
         sdk.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(renderer / abi, sdk)
-        require((sdk / 'lib/libplacebo.a').is_file() and (sdk / 'lib/libshaderc.a').is_file(),
-                'missing same-run renderer SDK')
+        early_sdk = early / 'renderer-sdk' / abi
+        require(tree_digests(early_sdk / 'include/libplacebo', digest) ==
+                tree_digests(sdk / 'include/libplacebo', digest) and
+                all(digest(early_sdk / 'lib' / name) == digest(sdk / 'lib' / name)
+                    for name in ('libplacebo.a', 'libshaderc.a')),
+                'complete renderer differs from earlier JNI inputs')
+        early_native = early / 'jniLibs' / abi
+        require(digest(early_native / 'libffmpeg.so') == digest(native / abi / 'libffmpeg.so'),
+                'unified FFmpeg core identity drift')
         for module, libs in NATIVE.items():
             directory = (ff if module == 'decoder_ffmpeg' else mpv) / 'src/main/jniLibs' / abi
             directory.mkdir(parents=True, exist_ok=False)
             for name in libs:
-                if name != 'libffmpegJNI.so':
-                    shutil.copyfile(native / abi / name, directory / name)
-        build = work / ('ffmpeg-jni-' + abi)
-        step(abi + '-ffmpeg-jni-configure',
-             [cmake, '-S', ff / 'src/main/jni', '-B', build, '-G', 'Ninja',
-              '-DCMAKE_TOOLCHAIN_FILE=' + str(ndk / 'build/cmake/android.toolchain.cmake'),
-              '-DANDROID_ABI=' + abi, '-DANDROID_PLATFORM=android-24',
-              '-DANDROID_STL=c++_shared', '-DCMAKE_BUILD_TYPE=Release'],
-             root, env, work / 'logs', deadline, 180)
-        step(abi + '-ffmpeg-jni-build', [cmake, '--build', build, '--parallel', env['cores']],
-             root, env, work / 'logs', deadline, 420)
-        built = list(build.rglob('libffmpegJNI.so'))
-        require(len(built) == 1, 'missing/ambiguous actual CMake JNI output')
-        verify(built[0], abi, env, readelf, True)
-        shutil.copyfile(built[0], ff / 'src/main/jniLibs' / abi / 'libffmpegJNI.so')
-        for module, libs in NATIVE.items():
-            directory = (ff if module == 'decoder_ffmpeg' else mpv) / 'src/main/jniLibs' / abi
-            for name in libs:
-                file = directory / name
-                sha = digest(file)
+                source = early_native / name if module == 'decoder_ffmpeg' else native / abi / name
+                shutil.copyfile(source, directory / name)
+                sha = digest(directory / name)
+                require(sha == digest(source), 'same-run native packaging identity drift')
                 expected[(module, abi, name)] = sha
                 prop[abi + '.' + name + '.sha256'] = sha
+        verify(ff / 'src/main/jniLibs' / abi / 'libffmpegJNI.so', abi, env, readelf, True)
         prop[abi + '.renderer.libplacebo.sha256'] = digest(sdk / 'lib/libplacebo.a')
         prop[abi + '.renderer.shaderc.sha256'] = digest(sdk / 'lib/libshaderc.a')
         prop[abi + '.ffmpeg.headers.sha256'] = digest(includes / 'libavcodec/avcodec.h')
-        print('PASS_FFMPEG_NATIVE_JNI', abi, built[0].stat().st_size, digest(built[0]), flush=True)
+        print('PASS_FFMPEG_JNI_SAME_RUN_AAR_INPUT', abi, expected[('decoder_ffmpeg', abi, 'libffmpegJNI.so')], flush=True)
     properties = ff / 'src/main/resources/META-INF/androidx.media3.decoder.ffmpeg/native-dependencies.properties'
     require(blob(properties.read_bytes()) == 'ec9f8c76c66cdf5b50bdf4bf031cfab51f336551',
             'old consumer provenance drift')
@@ -448,14 +547,14 @@ tasks.register('verifyHostMedia', JavaExec) {
     print('PASS_NATIVE_MEDIA_HOST_INPUT_LAYOUT_NO_APP_APK', len(aars), flush=True)
 
 
-def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline):
+def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline, early_jni):
     media = runpy.run_path(str(src / 'migration/build-media-java.py'))
     producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
     require, digest = producer['require'], producer['digest']
     root = work / 'media'
     plan, old = selected_source(src, root, media, min(deadline, time.monotonic() + 480))
     expected = prepare_native(src, root, states, native, renderer, notices, env,
-                              work, deadline, media, producer)
+                              work, deadline, media, producer, early_jni)
     command = ['bash', 'gradlew', '--no-daemon', '--no-configuration-cache',
                '--console=plain', '--max-workers=2',
                '-Dorg.gradle.java.home=' + env['JAVA_HOME'],

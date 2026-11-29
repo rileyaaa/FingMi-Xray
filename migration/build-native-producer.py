@@ -17,8 +17,9 @@ import sys
 import tarfile
 import tempfile
 import time
+import traceback
 
-DEPENDENCIES_BLOB = '055faca35e755982341b3752045eb0b787b38f9a'
+DEPENDENCIES_BLOB = '8bb0e50260fb2d8d5e39df4445d2c8b7e496d35d'
 ABIS = (('arm64-v8a', 'arm64'), ('armeabi-v7a', 'armv7l'))
 SPLIT = {'lib' + x + '.so' for x in
          ('avcodec', 'avdevice', 'avfilter', 'avformat', 'avutil', 'swresample', 'swscale')}
@@ -103,8 +104,8 @@ def copy_licenses(root, row, dest, label):
         path = item['path']
         require(safe(path), 'unsafe license path')
         source = root / path
-        require(source.is_file() and not source.is_symlink() and
-                0 < source.stat().st_size <= 2 * 1024 * 1024,
+        require(source.is_file() and not source.is_symlink() and source.resolve() == source
+                and 0 < source.stat().st_size <= 2 * 1024 * 1024,
                 'source license absent: ' + label + '/' + path)
         if item.get('blob'):
             require(blob(source.read_bytes()) == item['blob'], 'source license blob drift: ' + label)
@@ -154,6 +155,102 @@ def clone_fixed(row, root, env, notices, label):
     print('PASS_NATIVE_GIT_SOURCE', label, row['commit'], row['tree'], flush=True)
 
 
+
+def fixed_archive_file(root, row):
+    path = row['path']
+    require(safe(path) and re.fullmatch(r'[0-9a-f]{40}', row['blob']) and
+            0 <= row['bytes'] <= 8 * 1024 * 1024, 'invalid embedded source manifest')
+    file = root / path
+    require(file.is_file() and not file.is_symlink() and file.resolve() == file and
+            file.stat().st_size == row['bytes'], 'embedded source missing/size drift: ' + path)
+    require(blob(file.read_bytes()) == row['blob'], 'embedded source blob drift: ' + path)
+
+
+def verify_embedded(root, row, notices):
+    for anchor in row.get('anchors', []):
+        fixed_archive_file(root, anchor)
+    if 'allowed_subproject_dirs' in row:
+        subprojects = root / 'subprojects'
+        if subprojects.exists():
+            require(subprojects.is_dir() and subprojects.resolve() == subprojects,
+                    'unexpected Meson subproject root')
+            actual = {p.name for p in subprojects.iterdir() if p.is_dir()}
+            require(actual <= set(row['allowed_subproject_dirs']),
+                    'unexpected materialized Meson subproject: ' + row['name'])
+    for sub in row.get('embedded', []):
+        path = sub['path']
+        require(safe(path) and re.fullmatch(r'[0-9a-f]{40}', sub['commit']) and
+                re.fullmatch(r'[0-9a-f]{40}', sub['tree']), 'embedded source identity invalid')
+        child = root / path
+        require(child.is_dir() and child.resolve() == child, 'embedded source missing: ' + path)
+        by_path = {f['path']: f for f in sub['files']}
+        require(len(by_path) == len(sub['files']) and set(sub['optional']) <= set(by_path),
+                'embedded source manifest duplicates/optional drift')
+        if sub['exact_inventory']:
+            # The libbluray release already carries its recursive gitlink source.
+            # Only three VCS metadata files may be absent from the tarball.
+            # No alternate same-version tag, network fallback, or path guessing.
+            actual = set()
+            for file in child.rglob('*'):
+                require(not file.is_symlink(), 'embedded source symlink')
+                if file.is_file():
+                    actual.add(file.relative_to(child).as_posix())
+                else:
+                    require(file.is_dir(), 'unexpected embedded source entry')
+            require(set(by_path) - set(sub['optional']) <= actual <= set(by_path),
+                    'embedded source inventory drift: ' + sub['name'])
+        else:
+            actual = set(by_path)
+        for name in sorted(actual):
+            fixed_archive_file(child, by_path[name])
+        if sub['name'] == 'libudfread':
+            meson = (child / 'meson.build').read_text(encoding='utf-8')
+            require("project('libudfread', 'c'," in meson and "version: '1.2.0'" in meson and
+                    "subproject_dir: 'contrib'" in (root / 'meson.build').read_text(encoding='utf-8'),
+                    'libbluray/libudfread fixed Meson project contract drift')
+        copy_licenses(child, sub, notices, row['name'] + '/' + sub['name'])
+        print('PASS_NATIVE_EMBEDDED_SOURCE', row['name'], sub['name'], path, sub['commit'],
+              sub['tree'], 'checked=' + str(len(actual)),
+              'exact_inventory=' + str(sub['exact_inventory']), flush=True)
+
+
+def preflight_group(names, deps, seed, env, notices, downloads):
+    # Collect independent source/notice failures for the entire known graph.
+    # Each failed dependency remains rejected; later stages require the exact
+    # successful subset and do not substitute source or binaries.
+    failed = []
+    for name in names:
+        try:
+            acquire(deps[name], seed / name, env, notices, downloads)
+        except Exception as exc:
+            if isinstance(exc, subprocess.CalledProcessError):
+                reason = 'SOURCE_COMMAND_FAILED'
+            elif isinstance(exc, subprocess.TimeoutExpired):
+                reason = 'SOURCE_TIMEOUT'
+            elif isinstance(exc, RuntimeError):
+                message = str(exc)
+                if message.startswith(('source license ', 'duplicate source license')):
+                    reason = 'LICENSE_EVIDENCE_REJECTED'
+                elif message.startswith(('embedded source ', 'libbluray/libudfread', 'unexpected materialized')):
+                    reason = 'NESTED_SOURCE_REJECTED'
+                else:
+                    reason = 'SOURCE_IDENTITY_REJECTED'
+                # The producer generates these bounded RuntimeError messages
+                # from fixed manifest labels and paths, never arbitrary raw
+                # child-process output or environment values.
+                if len(message) <= 240 and re.fullmatch(r'[A-Za-z0-9 _./:+-]+', message):
+                    print('NATIVE_PREFLIGHT_DETAIL', name, message, flush=True)
+            else:
+                reason = 'SOURCE_IO_OR_FORMAT_FAILED'
+            failed.append(name)
+            print('NATIVE_PREFLIGHT_EXIT', name, reason, 1, flush=True)
+        else:
+            print('NATIVE_PREFLIGHT_EXIT', name, 'PASS', 0, flush=True)
+    print('NATIVE_PREFLIGHT_BATCH', len(names), len(failed),
+          ','.join(failed) if failed else 'none', flush=True)
+    return failed
+
+
 def archive_fixed(row, root, env, notices, downloads):
     require(row['url'].startswith('https://') and row['hash_algorithm'] in ('sha256', 'sha512')
             and re.fullmatch(r'[0-9a-f]{64}' if row['hash_algorithm'] == 'sha256' else r'[0-9a-f]{128}',
@@ -187,6 +284,7 @@ def archive_fixed(row, root, env, notices, downloads):
     top.rename(root)
     temp.rmdir()
     copy_licenses(root, row, notices, row['name'])
+    verify_embedded(root, row, notices)
     print('PASS_NATIVE_ARCHIVE_SOURCE', row['name'], archive.stat().st_size,
           row['hash_algorithm'], row['hash'], flush=True)
     archive.unlink()
@@ -322,16 +420,31 @@ def patches(scripts, env, logs, deadline, arch):
     sequence = [
         ('libdvdread', 'libdvdread-7.0.1-iso9660.patch'),
         *[('libdvdnav', 'libdvdnav-7.0.0-' + x + '.patch') for x in
-          ('go-up-hop', 'pgc-cell-duration', 'menu-availability', 'menu-audio-count',
-           'title-chapter-duration', 'vm-copy-failure', 'time-search-floor',
-           'active-logical-stream', 'title-scope', 'stream-attributes', 'preserve-stream-callbacks', 'block-replay')],
+          ('go-up-hop', 'pgc-cell-duration', 'menu-availability', 'vm-copy-failure',
+           'time-search-floor', 'menu-audio-count', 'title-chapter-duration',
+           'preserve-stream-callbacks', 'active-logical-stream', 'title-scope',
+           'stream-attributes', 'block-replay')],
         ('libass', 'libass-font-size-em.patch')]
     for i, (name, filename) in enumerate(sequence):
         patch = scripts / 'patches' / filename
-        cmd = ['patch', '--batch', '--forward', '--fuzz=0', '-d', deps / name, '-p1', '-i', patch]
-        run_step(arch + '-patch-' + str(i) + '-check', cmd + ['--dry-run'],
-                 scripts, env, logs, deadline, 60)
-        run_step(arch + '-patch-' + str(i), cmd, scripts, env, logs, deadline, 60)
+        # The fixed author's download-deps.sh accepts the exact patch already
+        # present only if its reverse dry-run succeeds. Preserve that rule,
+        # and the author's precise ordering, without fuzzy patch application.
+        cmd = ['patch', '--batch', '--fuzz=0', '-d', deps / name, '-p1', '-i', patch]
+        def matches(direction):
+            result = subprocess.run([str(x) for x in cmd + [direction, '--dry-run']],
+                                    cwd=scripts, env=env, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, timeout=60)
+            return result.returncode == 0
+        if matches('--forward'):
+            run_step(arch + '-patch-' + str(i), cmd + ['--forward'],
+                     scripts, env, logs, deadline, 60)
+            require(matches('--reverse'), 'native patch postcondition failed: ' + filename)
+            print('NATIVE_PATCH_APPLIED', arch, filename, flush=True)
+        elif matches('--reverse'):
+            print('NATIVE_PATCH_ALREADY_APPLIED', arch, filename, flush=True)
+        else:
+            raise RuntimeError('native exact patch rejected: ' + filename)
 
 
 
@@ -568,8 +681,12 @@ def build_producer(src, work, plan, deadline):
     verify_shaderc_licenses(ndk, notices, prepare, work / 'downloads', deadline)
     deps = {d['name']: d for d in plan['dependencies']}
     core = plan['ffmpeg_order'][:-1]
-    for name in core:
-        acquire(deps[name], seed / 'deps' / name, env, notices, work / 'downloads')
+    # Inspect all known independent sources before spending time on builds.
+    # Keep the already-proven FFmpeg lane independent of a rejected MPV source.
+    ordered = [*core, *(n for n in plan['mpv_order'] if n != 'shaderc')]
+    require(len(ordered) == len(set(ordered)) == 25, 'native preflight scope drift')
+    failed = preflight_group(ordered, deps, seed / 'deps', env, notices, work / 'downloads')
+    require(not set(core).intersection(failed), 'FFmpeg source preflight rejected')
     # Preserve independent dual-ABI full FFmpeg results before the larger MPV graph.
     states = {}
     for abi, arch in ABIS:
@@ -579,18 +696,40 @@ def build_producer(src, work, plan, deadline):
         prefix = verify_core(scripts, abi, arch, env, readelf)
         states[abi] = (scripts, arch, prefix)
     print('PASS_DUAL_ABI_UNIFIED_FFMPEG_PRODUCER', flush=True)
-    for name in plan['mpv_order']:
-        if name == 'shaderc':
-            (seed / 'deps/shaderc').mkdir()
+    # The old Media3 FFmpeg JNI requires only the unified core and real
+    # libplacebo/shaderc, not the disc/player graph or the motion archive.
+    # Build the actual shared renderer inputs early; never describe this
+    # subset as the complete MPV renderer export.
+    renderer_names = ('shaderc', 'libplacebo')
+    require('libplacebo' not in failed, 'renderer source preflight rejected')
+    (seed / 'deps/shaderc').mkdir()
+    renderer_failed = []
+    for abi, (scripts, arch, prefix) in states.items():
+        try:
+            for name in renderer_names:
+                copy_dep(seed / 'deps', name, scripts / 'deps' / name)
+                run_step(arch + '-' + name, ['bash', scripts / 'buildall.sh', '--arch', arch, '-n', name],
+                         scripts, env, logs, deadline, 800)
+        except Exception:
+            renderer_failed.append(abi)
+            traceback.print_exc()
+            print('NATIVE_RENDERER_INPUT_EXIT', abi, 1, flush=True)
         else:
-            acquire(deps[name], seed / 'deps' / name, env, notices, work / 'downloads')
+            print('NATIVE_RENDERER_INPUT_EXIT', abi, 0, flush=True)
+    require(not renderer_failed, 'renderer input compilation failed: ' + ','.join(renderer_failed))
+    consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
+    early_jni = consumer['build_early_ffmpeg_jni'](src, work, states, notices, readelf, env, deadline)
+    if failed:
+        print('MPV_SOURCE_PREFLIGHT_REJECTED', ','.join(failed), flush=True)
+        raise RuntimeError('MPV dependency preflight rejected: ' + ','.join(failed))
     native_out = work / 'native'
     native_out.mkdir()
     for abi, (scripts, arch, prefix) in states.items():
-        for name in plan['mpv_order']:
+        remaining_names = [n for n in plan['mpv_order'] if n not in renderer_names]
+        for name in remaining_names:
             copy_dep(seed / 'deps', name, scripts / 'deps' / name)
         patches(scripts, env, logs, deadline, arch)
-        for name in plan['mpv_order']:
+        for name in remaining_names:
             run_step(arch + '-' + name, ['bash', scripts / 'buildall.sh', '--arch', arch, '-n', name],
                      scripts, env, logs, deadline, 800)
         library = prefix / 'lib/libmpv.so'
@@ -642,7 +781,8 @@ def build_producer(src, work, plan, deadline):
     require((renderer / 'provenance.properties').is_file() and (renderer / 'files.sha256').is_file(),
             'renderer SDK export absent')
     print('PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER', digest(renderer / 'files.sha256'), flush=True)
-    return states, native_out, renderer, notices, readelf, env
+    require(early_jni is not None, 'independent FFmpeg JNI failed; no paired AAR allowed')
+    return states, native_out, renderer, notices, readelf, env, early_jni
 
 
 def main():
@@ -652,11 +792,11 @@ def main():
     deadline = time.monotonic() + 2820
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
         work = Path(tmp)
-        states, native, renderer, notices, readelf, env = build_producer(src, work, plan, deadline)
+        states, native, renderer, notices, readelf, env, early_jni = build_producer(src, work, plan, deadline)
         # Same scratch lifetime and exact producer outputs: no artifact transport,
         # pre-existing AAR or unrelated old renderer binaries.
         consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
-        consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env, deadline)
+        consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env, deadline, early_jni)
     print('PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)
 
 
