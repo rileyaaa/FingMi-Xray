@@ -1,0 +1,45 @@
+{
+  "status": "EXACT_SOURCE_OVERLAY_REPLAY_ONLY_NOT_BUILT_NOT_DISTRIBUTED",
+  "source": "FongMi/mpv-android@1bf892e3271e73d8649f2d209027f1fb17515d15",
+  "source_path": "buildscripts/scripts/ffmpeg.sh",
+  "base_blob": "90e6de21643a374285a90fdde3a1369b32311451",
+  "result_path": "migration/ffmpeg-no-av3a.sh",
+  "result_blob": "365b6c4c4575df51f5e84aa33dfb0495cbeb7f91",
+  "ffmpeg_commit": "963c8cbbebb0250f747f0019516bda55bc638da9",
+  "configure_blob": "ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc",
+  "edits": [
+    {
+      "old": "\ttrue\nelif",
+      "replacement": "\t# Only a clean, fixed FFmpeg source build may use this overlay.\n\ttest \"$(git rev-parse HEAD)\" = 963c8cbbebb0250f747f0019516bda55bc638da9\n\ttest \"$(git hash-object configure)\" = ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc\n\tgit diff --quiet HEAD -- .\n\ttest ! -e \"_build$ndk_suffix\"\n\ttest ! -e \"_build_arcdav3a$ndk_suffix\"\n\tunexpected=$(find -P \"$prefix_dir\" \\( -iname '*arcdav3a*' -o -iname '*avs3a*' \\) -print -quit)\n\ttest -z \"$unexpected\"\n\techo 'FFMPEG_NO_AV3A_SOURCE_GUARD'\nelif"
+    },
+    {
+      "old": "\trm -rf _build$ndk_suffix _build_arcdav3a$ndk_suffix",
+      "replacement": "\trm -rf _build$ndk_suffix"
+    },
+    {
+      "old": "\techo \"FFmpeg source does not contain libarcdav3a support. Update the pinned FFmpeg branch.\" >&2",
+      "replacement": "\techo \"Pinned FFmpeg AV3A disable-option identity missing.\" >&2"
+    },
+    {
+      "old": "av3a_source=\"../dependency/avs3a\"\nav3a_build=\"../_build_arcdav3a$ndk_suffix\"\nif [ ! -f \"$av3a_source/CMakeLists.txt\" ]; then\n\techo \"FFmpeg source does not contain dependency/avs3a. Update the pinned FFmpeg branch.\" >&2\n\texit 1\nfi\nandroid_cmake_setup \"$av3a_source\" \"$av3a_build\" -DBUILD_SHARED_LIBS=OFF\nandroid_cmake_build \"$av3a_build\"\nandroid_cmake_install \"$av3a_build\"\n\n",
+      "replacement": "# AV3A is not authorized for this distribution. Do not build or install it.\n\n"
+    },
+    {
+      "old": "libaribcaption,libarcdav3a,libuavs3d} --disable-vulkan",
+      "replacement": "libaribcaption,libuavs3d} --disable-libarcdav3a --disable-decoder=libarcdav3a --disable-vulkan"
+    },
+    {
+      "old": "../configure \"${args[@]}\"\n",
+      "replacement": "../configure \"${args[@]}\"\n# Refuse any enabled AV3A library/decoder before compilation.\ngrep -Fx '#define CONFIG_LIBARCDAV3A 0' config.h\ngrep -Fx '#define CONFIG_LIBARCDAV3A_DECODER 0' config_components.h\n"
+    },
+    {
+      "old": "\tlibswresample libswscale libavutil > ffmpeg-shared.libs\n",
+      "replacement": "\tlibswresample libswscale libavutil > ffmpeg-shared.libs\nif grep -Eqi 'arcdav3a|avs3a' ffmpeg-shared.libs; then\n\techo 'Unauthorized AV3A static link input detected.' >&2\n\texit 1\nfi\n"
+    }
+  ],
+  "replay": {
+    "positive": 1,
+    "negative": 3
+  },
+  "limits": "Only recipe overlay; no producer checkout, configure, compile, link, consumer AAR, runtime, license or distribution acceptance. Never reuse producer prefix or original AV3A-bearing artifacts."
+}

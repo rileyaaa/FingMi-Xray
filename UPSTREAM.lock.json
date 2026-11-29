@@ -489,7 +489,7 @@
     ],
     "av3a": "UNAUTHORIZED_DO_NOT_PACKAGE",
     "mpv_audit": {
-      "status": "PINNED_OFFICIAL_ASSET_METADATA_AUDIT_ENTRY_PREPARED_NOT_RUN_NOT_ADOPTED",
+      "status": "SECOND_RUN_NOT_REACHED; INDEPENDENT_ENTRY_REPAIR_NOT_RUN; NOT_ADOPTED",
       "script_blob": "4423487b7a2102c51a5dd87790fd3d78d41000db",
       "catalog_asset": {
         "id": 790146949,
@@ -512,11 +512,47 @@
       "producer_current_branch": "e3aa7197299d81282e44a01c279df056d0acc026",
       "producer_branch_compare": "diverged_19_ahead_16_behind_not_adopted",
       "host_contract_blob": "726d9dd79b9daee0b968c8a83eea510383f040f1",
-      "runtime_prepare_blob": "29dee59ab4b2054e72a6cc48b975a33404bfd684"
+      "runtime_prepare_blob": "29dee59ab4b2054e72a6cc48b975a33404bfd684",
+      "producer_evidence": {
+        "run": 44885769496,
+        "job": 136790596601,
+        "status": "UPSTREAM_BUILD_SUCCESS_NOT_CANDIDATE_VERIFICATION",
+        "producer": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+        "ffmpeg": "963c8cbbebb0250f747f0019516bda55bc638da9",
+        "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+        "libplacebo": "dc98e2fceb82233b3bb75e9c6249e581c57f3f2d",
+        "libass": "a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448",
+        "dav1d": "2a0775ca5ea055450bdfbfe81758a3c9e001f58a",
+        "uavs3d": "e72f7c34be2f4de725c1ae498e8c4f3559e99b5b",
+        "ndk": "30.0.16248370",
+        "libxml2": "2.15.4",
+        "shared_exports": 1151,
+        "artifact_metadata_only": [
+          {
+            "id": 14700635872,
+            "name": "renderer-sdk",
+            "sha256": "d05798ac705e10172fd517b0d0ee718c9bb3e2a0073cd5f0d1baf807dbf8e010"
+          },
+          {
+            "id": 14699869160,
+            "name": "libbluray-bdj",
+            "sha256": "3730c648dcf2e6bfa69e59dda68e33414b9201d1485337f685f8571d713888cd"
+          },
+          {
+            "id": 14699804350,
+            "name": "mpv-android-fongmi",
+            "sha256": "f07422157e0f18409084e1bf50352f142d56fca2a7cf71802b6e95621cb9d4f4"
+          }
+        ],
+        "av3a": "BOTH_ABIS_STATIC_LINK_BUILD_OBSERVED; DO_NOT_ADOPT_BINARY",
+        "overlay_blob": "365b6c4c4575df51f5e84aa33dfb0495cbeb7f91",
+        "overlay_plan": "migration/ffmpeg-producer-port.json",
+        "overlay_status": "EXACT_SOURCE_OVERLAY_REPLAY_ONLY_NOT_BUILT_NOT_DISTRIBUTED"
+      }
     }
   },
   "media_java_source": {
-    "status": "SELECTED_REAL_SOURCE_PLAN_AND_EXACT_SNAPSHOT_PATCH_REPLAYED_RUNNER_BUILD_PENDING",
+    "status": "SECOND_RUN_BLOCKED_BEFORE_ENTRY_BY_UNUSED_AGP_APPLICATION_PLUGIN; INDEPENDENT_ENTRY_REPAIR_NOT_RUN",
     "manifest_blob": "60ab9031f281f04d805323e8f396603d3b02e3bb",
     "source_count": 302,
     "source_bytes": 3135559,
@@ -574,5 +610,39 @@
     "test_blob": "0185f724586c2beba649d737046cf4e6c84feb2c",
     "script_blob": "e1c55726e61758d95387993ff8214a443cb6f474",
     "scope": "5 Java AARs only; no AV3A/native artifact/old AAR, no host APK"
+  },
+  "latest_media_attempt": {
+    "run": 46226339061,
+    "target": "1f1154eae269732a0d63ecf5ce60b92cc38e1ab2",
+    "trigger": "8ad77b488d5ca4d978b81ef19e5aee1dd6860bca",
+    "candidate_job": 141232146046,
+    "candidate_result": "failure",
+    "receipt_job": 141232331118,
+    "receipt_result": "success",
+    "receipt_commit": "25d2362373392f3fe833a451b8b6f3050d263d16",
+    "receipt_blob": "0fc9727fa586353c77f0beabdc92f61711fc29e5",
+    "receipt_log": {
+      "bytes": 68238,
+      "phases": 3,
+      "labels": 10,
+      "terminal_cause_in_tail": false
+    },
+    "raw_tree": "74f6ef7ad2a6861d1a80d5af8080657c88f08816",
+    "raw_files": 1433,
+    "ported_tree": "adb590a4e6615c0e849ab27a28bd8415408b67fa",
+    "ported_files": 1442,
+    "local_commit": "d0d3415e85dfed695b23b03b32beb2866dd3893c",
+    "ports": 65,
+    "recovery": "PLUGIN_RESOLUTION_FAILED_BEFORE_ASSEMBLE",
+    "node": "EXACT_NDK_CMAKE_PRESENT_PLUGIN_RESOLUTION_FAILED_BEFORE_AAR",
+    "actual_error": "Plugin [id: 'com.android.application', version: '9.5.1', apply: false] was not found",
+    "network_cause": "NOT_PROVEN",
+    "xray": "NOT_RUN",
+    "media_java": "NOT_RUN",
+    "mpv_audit": "NOT_RUN",
+    "artifacts": 0,
+    "repair_commit": "5b244aeacb60f22c72a4e98752f2103829a08321",
+    "repair_blob": "eeaefcefa64ca8f9b01d320bde2e9abf367925a5",
+    "repair": "temporary library-only root removes unused application alias after exact Git blob guard; AGP 9.5.1 library alias and repositories unchanged; independent golden/MPV and Media3 gates; not rerun"
   }
 }
