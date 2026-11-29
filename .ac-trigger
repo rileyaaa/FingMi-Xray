@@ -1,4 +1,4 @@
-utc=2026-11-29T07:26:02Z
-target=4dc281102188086d95d51aa2bed171356ba2916e
-purpose=verify exact reviewed TV host input replay and buildSrc then same-run dual ABI AAR and real MPV runtime payload contract
-scope=native-media
+utc=2026-11-29T07:54:25Z
+target=6b3a8cdab94ca11b64a73466bd821caa01473260
+purpose=full candidate retained regressions public media closure and actual isolated unsigned dual ABI MPV APK and TV host compilation
+scope=full
