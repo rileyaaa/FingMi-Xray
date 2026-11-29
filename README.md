@@ -128,3 +128,8 @@
 
 # MPV 主副字幕独立偏移（冷缓存停跑期间）
 固定 TV 的双偏移面板、MpvPlayerEngine、PlaybackSnapshot 原消费不改；MPV 同源六处生产源码补独立 player-owned 请求值，原生 sub-delay / secondary-sub-delay 分别对应 sub_delay[0]/[1]，ms 转 signed seconds，沿原 JNI command queue 而非新增 JNI。每次 loadfile 明确携带两槽（含0），FILE_LOADED 重新应用本实例最新值；同实例切轨/切源/重开保持逻辑槽偏移，新实例默认0、由原宿主快照显式恢复。旧 MPV scalar 仅主槽，Exo/普通 cue 不变。本地实际 Java 合同25/25、固定 MPV 三个时钟/选轨函数最小 C fixture 26/26、8负控拒绝，完整 --local 入口实际通过。新 HOST_MPV_OFFSET_ADOPTION 为必需同次严格 AAR 门，真实 AAR/Android/原生受理回执读回及双轨出画仍 NOT_RUN；getter 是请求值、两次 native 写不是原子事务。见 [证据](docs/evidence/mpv-offset-local.json)。无新AC、不扣历史130。
+
+
+# 全量依赖恢复判定与 Exo 原始 image output 绑定（07fa76be 后）
+重新读取 46293583044 原始 job：18:10:07 AGP 9.5.1 library plugin 首先解析失败（无确证 HTTP 原因）；18:10:37 NanoHTTPD POM 429 后全局离线；SDK28/36 缓存缺席；commons-compress 1.28.0 的真实 buildSrc compileClasspath 离线缺版本。四历史跑次无保留 artifact，冻结 YAML 无跨跑次 cache transport；未取得 runner 恢复证据，不发 AC。固定坐标、官方来源、独立预期摘要与恢复条件见 [依赖证据](docs/evidence/dependency-recovery-46293583044.json)。
+独立兼容候选：固定 TV 的逻辑 navigation Player → PlayerView.setPlayer，再传 raw ExoPlayer 给 setBackendPlayer；补真实单一 ImageOutput 绑定，主线程检查输出 ticket，旧 View 不得清除新的同一 raw 输出。普通命令/Surface/字幕/MPV/弹幕仍走原逻辑 player，不冒充 ISO 导航或完整 wrapper。JDK21 Java8 合同25/25、四负控拒绝，九锚点固定投影；实际 UI AAR/Android image output/设备待验。见 [绑定证据](docs/evidence/backend-image-local.json)。不扣历史130，不改冻结 YAML、main、签名或发布。

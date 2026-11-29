@@ -1,0 +1,5 @@
+PASS_BACKEND_IMAGE_BINDING 25
+PASS_REJECTED value-equality Exception in thread "main" java.lang.AssertionError: equal but distinct raw changes
+PASS_REJECTED ignore-owner Exception in thread "main" java.lang.AssertionError: handoff invalidates old view
+PASS_REJECTED old-detach Exception in thread "main" java.lang.AssertionError: old detach cannot clear new view
+PASS_REJECTED failed-handoff Exception in thread "main" java.lang.AssertionError: failed handoff fail closed

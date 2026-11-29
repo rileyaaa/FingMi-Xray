@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "prior": [
+    "6586ddcbc91b9cf04b116bacae1f3ba4382fd002",
+    "bc27c866a1fc647919619d1a216cdfa0bf3bfd77"
+  ],
+  "files": [
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerView.java",
+      "base": "512f8fc21efb05f41efa9c549167626c1efe59ee",
+      "edits": [
+        [
+          "  @Nullable private final Object imageOutput;",
+          "  @Nullable private final Class<?> imageOutputClazz;\n  private final BackendImageBinding<Player> imageBinding = new BackendImageBinding<>();"
+        ],
+        [
+          "      imageOutput = null;\n      ImageView logo",
+          "      imageOutputClazz = null;\n      ImageView logo"
+        ],
+        [
+          "    Object imageOutput;\n    try {\n      exoPlayerClazz = Class.forName(\"androidx.media3.exoplayer.ExoPlayer\");\n      Class<?> imageOutputClazz = Class.forName(\"androidx.media3.exoplayer.image.ImageOutput\");\n      setImageOutputMethod = exoPlayerClazz.getMethod(\"setImageOutput\", imageOutputClazz);\n      imageOutput =\n          Proxy.newProxyInstance(\n              imageOutputClazz.getClassLoader(),\n              new Class<?>[] {imageOutputClazz},\n              (proxy, method, args) -> {\n                if (method.getName().equals(\"onImageAvailable\")) {\n                  onImageAvailable((Bitmap) args[1]);\n                }\n                return null;\n              });",
+          "    Class<?> imageOutputClazz;\n    try {\n      exoPlayerClazz = Class.forName(\"androidx.media3.exoplayer.ExoPlayer\");\n      imageOutputClazz = Class.forName(\"androidx.media3.exoplayer.image.ImageOutput\");\n      setImageOutputMethod = exoPlayerClazz.getMethod(\"setImageOutput\", imageOutputClazz);"
+        ],
+        [
+          "      imageOutput = null;\n    }\n    this.exoPlayerClazz = exoPlayerClazz;\n    this.setImageOutputMethod = setImageOutputMethod;\n    this.imageOutput = imageOutput;",
+          "      imageOutputClazz = null;\n    }\n    this.exoPlayerClazz = exoPlayerClazz;\n    this.setImageOutputMethod = setImageOutputMethod;\n    this.imageOutputClazz = imageOutputClazz;"
+        ],
+        [
+          "      clearImageOutput(oldPlayer);",
+          "      updateImageOutput(null);"
+        ],
+        [
+          "      setImageOutput(player);\n      maybeShowController(false);",
+          "      updateImageOutput(player);\n      maybeShowController(false);"
+        ],
+        [
+          "  private void setImageOutput(Player player) {\n    if (exoPlayerClazz != null && exoPlayerClazz.isAssignableFrom(player.getClass())) {\n      try {\n        checkNotNull(setImageOutputMethod).invoke(player, checkNotNull(imageOutput));\n      } catch (IllegalAccessException | InvocationTargetException e) {\n        throw new RuntimeException(e);\n      }\n    }\n  }\n\n  @SuppressWarnings(\"argument.type.incompatible\") // null allowed as method parameter in invoke\n  private void clearImageOutput(Player player) {\n    if (exoPlayerClazz != null && exoPlayerClazz.isAssignableFrom(player.getClass())) {\n      try {\n        checkNotNull(setImageOutputMethod).invoke(player, new Object[] {null});\n      } catch (IllegalAccessException | InvocationTargetException e) {\n        throw new RuntimeException(e);\n      }\n    }\n  }",
+          "  /**\n   * Selects the actual ExoPlayer image-output target for the currently bound logical player.\n   * The logical player remains the owner of controls, surfaces, tracks and ordinary subtitles.\n   * A null backend restores the direct-player image route, if present.\n   */\n  @UnstableApi\n  public void setBackendPlayer(@Nullable Player backend) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    checkArgument(backend == null || player != null);\n    checkArgument(backend == null || backend.getApplicationLooper() == Looper.getMainLooper());\n    checkArgument(backend == null || supportsImageOutput(backend));\n    if (updateImageOutput(backend == null ? player : backend)) {\n      updateForCurrentTrackSelections(/* isNewPlayer= */ true);\n    }\n  }\n\n  private boolean supportsImageOutput(@Nullable Player target) {\n    return target != null && exoPlayerClazz != null && exoPlayerClazz.isInstance(target);\n  }\n\n  private boolean updateImageOutput(@Nullable Player target) {\n    return imageBinding.replace(supportsImageOutput(target) ? target : null, this::writeImageOutput);\n  }\n\n  @SuppressWarnings(\"argument.type.incompatible\") // null allowed as method parameter in invoke\n  private void writeImageOutput(Player target, @Nullable Object ticket) {\n    try {\n      if (ticket == null) {\n        checkNotNull(setImageOutputMethod).invoke(target, new Object[] {null});\n      } else {\n        Class<?> type = checkNotNull(imageOutputClazz);\n        Object output = Proxy.newProxyInstance(\n            type.getClassLoader(),\n            new Class<?>[] {type},\n            (proxy, method, args) -> {\n              if (method.getName().equals(\"onImageAvailable\")) {\n                onImageAvailable((Bitmap) args[1], ticket);\n              }\n              return null;\n            });\n        checkNotNull(setImageOutputMethod).invoke(target, output);\n      }\n    } catch (IllegalAccessException | InvocationTargetException e) {\n      throw new RuntimeException(e);\n    }\n  }"
+        ],
+        [
+          "        && imageOutput != null",
+          "        && imageOutputClazz != null"
+        ],
+        [
+          "  private void onImageAvailable(Bitmap bitmap) {\n    mainLooperHandler.post(\n        () -> {\n          setImage(new BitmapDrawable(getResources(), bitmap));",
+          "  private void onImageAvailable(Bitmap bitmap, Object ticket) {\n    mainLooperHandler.post(\n        () -> {\n          if (!imageBinding.accepts(ticket)) return;\n          setImage(new BitmapDrawable(getResources(), bitmap));"
+        ]
+      ],
+      "result": "9cac5b55fa4e9576761a5f27274a35c3d3d32cf7"
+    }
+  ]
+}

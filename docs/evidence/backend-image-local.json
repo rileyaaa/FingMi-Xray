@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "base": "07fa76be896e35f97f5cb006870d0e408cd07303",
+  "scope": "fixed TV raw ExoPlayer image-output binding only",
+  "tv": {
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "ExoPlayerEngine": "0cc4391d238316a77b6a1d655e5f7574dfd2f398",
+    "recovery_result": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+    "PlaybackActivity": "3ed88dcf1bb9e06b86b09e07bff1065768ba996b",
+    "recovery_activity": "c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850",
+    "call": "logical setPlayer followed by engine setBackendPlayer(raw ExoPlayer); actual getPlayer returns navigation.getPlayer()"
+  },
+  "media": {
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "PlayerView": "d98439852845556acc9efa9a57f8a52f8c1455bc",
+    "previous_projected": "512f8fc21efb05f41efa9c549167626c1efe59ee",
+    "projected": "9cac5b55fa4e9576761a5f27274a35c3d3d32cf7",
+    "ImageOutput": "98355fccf94b9def4d97c0a0448817106d4d6364",
+    "ExoPlayer": "94488a5915a7df1d06a46e18028e1448f038d6d0",
+    "ExoPlayerImpl": "8c7d8524224d4b29a3ea3fb590f058be7073bd6e",
+    "plan": "fef446cbd31590862248f3371b13a914bc50a9e0",
+    "anchors": 9,
+    "replay": "original hash verified then two prior source ports and new exact projected result rehashed"
+  },
+  "design": "keep logical Player for commands, surfaces, tracks, subtitles, MPV OSD and danmaku. Reuse existing optional Exo image-output reflection only, per-registration proxy, main delivery checks actual target ticket. Weak registry tracks single output ownership by identity so old view detach does not clear a newer owner. Explicit backend attach only after logical bind and main looper; no wrapper introspection. Null falls back to direct raw logical Player or none. Does not implement other backend methods or ISO navigation; does not fix same-player image cue/media identity inside one registration. No new reflection target or dependency.",
+  "local": {
+    "jdk": "21.0.12.1",
+    "flags": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "passed": 25,
+    "total": 25,
+    "negative_controls": [
+      "value-equality",
+      "ignore-owner",
+      "old-detach",
+      "failed-handoff"
+    ],
+    "negative_count": 4,
+    "source_blob": "5b4dd88014e4a65d408b77dd806a4f53da9d04e7",
+    "source_sha256": "856f4c45f1e3588405a9b54a5b26fc1acda68cabe47398083f612744c1c4e3c5",
+    "contract_blob": "f6b6f2166ee859933fb1495da1f1b270b865c74c",
+    "contract_sha256": "9840a065385ffd278049a668bfea03c0dcde10356796558e0e1ddeab6f296ca8",
+    "log": "docs/evidence/backend-image-contract.txt",
+    "log_blob": "f5059897b5a4ea38e5d0f102c3f6487a4d4e7626",
+    "log_sha256": "35809482cf2e7665967a7232bd93f10069979b58d8e8ec93317952dedc560a51",
+    "limits": "actual Java helper with recording writer, synthetic raw identities, independent compiled mutants. First proposed failed-handoff mutant was nondiscriminating; strengthened fixture captures failed ticket and final mutant removes both cleanup operations. No Android type compile, actual image decoder, raw-player setter, View or full helper execution."
+  },
+  "adoption": {
+    "name": "HOST_BACKEND_IMAGE_ADOPTION",
+    "helper": "731ba492d7143723840e868a8258c4de28aa6671",
+    "full": "b4f013d33552da04fcf536ae04ed1439e93d5c14",
+    "new_classes": 3,
+    "prior": "HOST_LIBASS_VIEW_ADOPTION",
+    "same_run_other_aars": 17,
+    "actual_aar": "NOT_RUN",
+    "actual_android_view": "NOT_RUN",
+    "product_apk": "NOT_RUN",
+    "import_inventory": "unchanged required; method gap not historical missing class count",
+    "full_helper": "NOT_RUN"
+  },
+  "ci": {
+    "new_actions": false,
+    "dependency_recovery_verified": false,
+    "historical_javac_deductions": 0
+  }
+}

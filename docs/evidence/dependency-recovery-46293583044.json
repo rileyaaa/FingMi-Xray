@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "base": "07fa76be896e35f97f5cb006870d0e408cd07303",
+  "run": {
+    "id": 46293583044,
+    "job": 141442434246,
+    "receipt_job": 141442939589,
+    "candidate": "failure",
+    "receipt": "success",
+    "trigger": "be640d5f2824ab5e15063a593cf2faa9188d4bd6",
+    "receipt_commit": "80890ea89342b89e1ff22c01607d112c42bc8c61",
+    "receipt_parent_verified": true,
+    "scope": "full-sdk-cache-only",
+    "runner": "ubuntu-24.04",
+    "raw_log_lines": 1167,
+    "raw_selected": [
+      "2026-11-29T18:10:07.1416840Z Plugin [id: 'com.android.library', version: '9.5.1', apply: false] was not found in any of the following sources:",
+      "2026-11-29T18:10:07.1419409Z - Plugin Repositories (could not resolve plugin artifact 'com.android.library:com.android.library.gradle.plugin:9.5.1')",
+      "2026-11-29T18:10:07.2660096Z RECOVERY_CATVOD_EXIT 1",
+      "2026-11-29T18:10:30.5744611Z FIXED_DEPENDENCY_RESULT node-nanohttpd-cache 1 CACHE_MISS",
+      "2026-11-29T18:10:37.4657510Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+      "2026-11-29T18:10:37.4658225Z Could not GET 'https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom'. Received status code 429 from server: Too Many Requests",
+      "2026-11-29T18:10:43.0585136Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-29T18:10:43.0586397Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "2026-11-29T18:10:48.2281135Z > Task :buildSrc:compileGroovy FAILED",
+      "2026-11-29T18:10:48.2282817Z > Could not resolve all files for configuration ':buildSrc:compileClasspath'.",
+      "2026-11-29T18:10:48.2283238Z    > Could not resolve org.apache.commons:commons-compress:1.28.0.",
+      "2026-11-29T18:10:48.2284188Z       > No cached version of org.apache.commons:commons-compress:1.28.0 available for offline mode."
+    ],
+    "classification": {
+      "earliest": "AGP 9.5.1 library plugin resolution, prior to NanoHTTPD 429; no HTTP code in this plugin failure, cause not established",
+      "nanohttpd": "actual offline cache miss then original POM GET 429",
+      "sdk": "actual missing jars in cache-only lane, prior 46292012191 SDK9 JAR GET 429; SDK16 online failure not observed",
+      "commons": "actual offline buildSrc compileClasspath missing version/metadata; no claim of Maven 429 or damaged artifact for commons",
+      "apk": "NOT_RUN"
+    }
+  },
+  "fixed": {
+    "catalog": "ffe897ef8fb96cc9e722893100d404fa66b186ce",
+    "buildSrc": "0d5de26e1f9be6036f1d170ba31b17ea93bd89fc",
+    "settings": "2676642e1bf14dda12ecf06aca1321b0a05a6fa3",
+    "preparation": "651d634ac0565d781fa525f06d802d52b453c6c1",
+    "producer_consumer": "6609fe1a81503046729e9317305c678507e163b6",
+    "workflow": "b1d1150202c02063651cc66632a24cb046186082",
+    "wrapper": "Gradle 9.7.1; distribution SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+    "official_repositories": [
+      "https://repo.maven.apache.org/maven2/",
+      "https://dl.google.com/dl/android/maven2/",
+      "https://plugins.gradle.org/m2/"
+    ],
+    "scope": "original configuration only; references below are expected hashes, not alternate artifact sources"
+  },
+  "artifacts": [
+    {
+      "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+      "origin": "https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/",
+      "jar": {
+        "name": "nanohttpd-2.3.1.jar",
+        "bytes": 51211,
+        "sha256": "de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58"
+      },
+      "pom": {
+        "name": "nanohttpd-2.3.1.pom",
+        "sha256": "567769c8e846fa98d24e656ac54f2a992226fa21086979f29b6ea44cdb8d91e3"
+      },
+      "historical": "46279918340 real jar, independent POM/JAR references agree",
+      "references": [
+        {
+          "repo": "guardianproject/torservices",
+          "commit": "e04534f68999d9287a8fb46050488a113b80b12d",
+          "path": "gradle/verification-metadata.xml",
+          "blob": "7320e70c540da6984e2f7a9cf29170148e71349b"
+        },
+        {
+          "repo": "permissionlesstech/bitchat-android",
+          "commit": "cd9828afd6676a5e4f64e5d178f8624d7aac8eb9",
+          "path": "gradle/verification-metadata.xml",
+          "blob": "5c36ce874eba1cec1ad70ccd80dcdeb0295d0e5e"
+        }
+      ]
+    },
+    {
+      "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "origin": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/",
+      "jar": {
+        "name": "android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+        "bytes": 106130412,
+        "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+      },
+      "sdk": 28,
+      "historical": "46279918340 actual jar matches existing independent pin",
+      "references": [
+        {
+          "repo": "robolectric/robolectric-bazel",
+          "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+          "path": "bazel/robolectric.bzl",
+          "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f"
+        }
+      ],
+      "metadata": "actual nontransitive Gradle config and original repository metadata/offline joint graph required; no new POM pin asserted"
+    },
+    {
+      "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "origin": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/",
+      "jar": {
+        "name": "android-all-instrumented-16-robolectric-13921718-i7.jar",
+        "bytes": 213431622,
+        "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+      },
+      "sdk": 36,
+      "historical": "46279918340 actual jar matches existing independent pin",
+      "references": [
+        {
+          "repo": "robolectric/robolectric-bazel",
+          "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+          "path": "bazel/robolectric.bzl",
+          "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f"
+        }
+      ],
+      "metadata": "actual nontransitive Gradle config and original repository metadata/offline joint graph required; no new POM pin asserted"
+    },
+    {
+      "coordinate": "org.apache.commons:commons-compress:1.28.0",
+      "origin": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.28.0/",
+      "jar": {
+        "name": "commons-compress-1.28.0.jar",
+        "sha256": "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca",
+        "sha512": "f1f140f4f40ab3cf3265919db9dbb95a631a29aa784e305f291de4e68876bb711d9217d62d7937cddddd393982decdf71a608b4b3ab7f4e6375cf28af2893d7f"
+      },
+      "pom": {
+        "name": "commons-compress-1.28.0.pom",
+        "sha512": "8e146052d06e3018b7336a52fbbe979b73e2cd1d318fe9fdb37e22f5ee39e65992351ce5278dc4da34a59256f797882d16b6dee34684742a8a5bfb4f0998d82f"
+      },
+      "references": [
+        {
+          "repo": "apache/spark-kubernetes-operator",
+          "commit": "5caf11bbb174800e10c0bf3f19abede5a305c371",
+          "blob": "5692689bf69543416c78916709949ade562bb32e",
+          "path": "gradle/verification-metadata.xml"
+        },
+        {
+          "repo": "sparrowwallet/sparrow",
+          "commit": "114389b28131563919e9aa67d4d9f1a8d7602acf",
+          "blob": "cf23e66ac648c7a851f647bb60583ca25f3d1c36",
+          "path": "gradle/verification-metadata.xml"
+        },
+        {
+          "repo": "SonarSource/sonar-kotlin",
+          "commit": "4ea931b3268a3be3d264303a976960bc514e0894",
+          "blob": "59b22cf41301effc690d5ac0fc9ca54465c7fac4",
+          "path": "gradle/verification-metadata.xml"
+        }
+      ],
+      "status": "independent reference digests only, no current product jar/POM or actual size observed"
+    }
+  ],
+  "cache": {
+    "prior_actual_run": 46279918340,
+    "prior_evidence": "9ed003d4f07bd48a6181a81582d9a8be9f7e61bb",
+    "artifact_counts": {
+      "46279918340": 0,
+      "46290554231": 0,
+      "46292012191": 0,
+      "46293583044": 0
+    },
+    "workflow_restore_save": "none; only runner-local temporary project and normal Gradle cache; frozen YAML no cross-run cache transport",
+    "cache_api": "previous connector rejection recorded in 005dedf5, not re-probed; cannot infer cache inventory empty",
+    "local": "normal Gradle files-2.1 and .m2 absent, Gradle executable absent, JDK 21.0.12.1 present",
+    "active_runs": {
+      "queued": 0,
+      "in_progress": 0,
+      "waiting": 0,
+      "requested": 0,
+      "pending": 0
+    },
+    "approved_mirror": "none in reviewed scope; no alternate origins used"
+  },
+  "recovery": {
+    "verified": false,
+    "markers": [
+      "RECOVERY_CATVOD successful actual tasks with AGP9.5.1",
+      "PASS_NODE_NANOHTTPD_PREPARED_FOR_FROZEN_OFFLINE_LANE and actual node offline artifact 51211/hash",
+      "PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE",
+      "PASS_ROBOLECTRIC_FIXED_RUNTIME_AND_LOCAL_SDK_PREPARED",
+      "PASS_REAL_TV_BUILDSRC_PREFLIGHT_NO_MEDIA_NO_APK"
+    ],
+    "requirements": "same authorized actual runner/normal Gradle cache, compare original bytes and expected digests, canonical SHA1 layout plus genuine offline metadata/actual compile and runtime dependency graph; no self-consistent fabricated cache; all transitive deps and original repositories remain required. Commons reference pins and Nano POM pin are additional recovery evidence, not newly wired production Gradle verification. AGP marker and complete fixed plugin graph must resolve; independent AGP hash not available here. Official provider status alone or a local successful download does not prove runner usable.",
+    "manual": "no manual download or rerun requested. If an authorized actual runner/cache owner has verifiable existing input, supply actual original normal Gradle offline closure/selected byte evidence; otherwise no usable cross-run restoration route under frozen workflow, wait for credible normal provider recovery, not speculative probes. Cache UI inspection alone not a restore path.",
+    "next_full": "only with credible recovery, same current source tip readback and no in-flight jobs, original .ac-trigger scope=full (not repeated cache-only), original atomic receipt lock. No marker now.",
+    "network_probes": 0,
+    "new_actions": false,
+    "historical_javac_deduction": 0
+  }
+}
