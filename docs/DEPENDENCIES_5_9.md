@@ -241,3 +241,34 @@ JDK 21.0.12.1，Linux 容器；通过 Git blob 重算验证新分支真实 Coord
 - 同跑次11 AAR+原 host/payload通过后优先使用独立 AGP9.5.1 unsigned MPV validation application：固定真实 runtime manifest c997a617、icon 0699566c、proguard 2ae9f711、catalog、双 ABI flavors 和 exact payload；不执行原 runtime/build.gradle 签名段、不输入任何 signer、禁 debug variant；验证真 APK 数量/包名/测试版本590与5.9.0/ABI/unsigned、两个实际 MPV SO、metadata、无额外 C++/DEX、ELF16KiB、Build Tools37 zipalign -c -P16。测试版本不代表正式 runtime release version，unsigned APK 不能安装、不可作为 signer兼容/正式产物。
 - 之后在同一个已构建的 Media3 project 增加7模块，保留原配置、精确材料和已构建11 AAR bytes，新增7 AAR 真 class/重复/resource/AIDL 核验；更新596源 import inventory（真实UI R.txt/resources作为 generated R 另标）。18个 AAR 与 retained Xray 成功才将完整真实 app 主/TV/手机源与原 hook/tvbus/catvod/Xray/Recovery依赖置独立 unsigned validation project。实际 ported app/build.gradle/settings 原件不编辑：新验证模型只选取已锁定非签名 Android/依赖配置，不运行签名段，不提供临时凭据；独立 runtime engine builds 不强行配置进 host。真正 compileLeanbackReleaseJavaWithJavac 和 compileMobileReleaseJavaWithJavac --continue；只有实际 compile 成功才尝试两个 device flavor 各两ABI unsigned APK、包身份/无签名/ELF与ZIP16KiB/唯一 host C++、同次媒体和黄金 Xray native byte identity（如 strip，必须原精确 NDK28.2 --strip-unneeded 可重放），runtime mpv/player/node 原排除边界保持。已知定制 API 仍可能使宿主编译真实失败，不以 unsigned harness 当正式产品成功。
 - 明确权限/环境：原 product signing settings、凭据、main、发布、tag、frozen YAML blob b1d1150202c02063651cc66632a24cb046186082 不动；无签名/临时签名/上传/安装/发布。ARM真实设备和现行正式 signer、匹配 catalog/各 runtime（Python、Node、QuickJS、Thunder、BD-J）完整产物及合法来源义务未闭合，完整 host custom API/source、7未解路径、原功能实际播放/EPG/弹幕/恢复/TLS/HY2/TOFU和覆盖安装仍待实证。此批新 gate 是 full unsigned build validation，不是分发批准；冻结回执仍只给通用标签，具体失败从真 job 读取，详细错误尾部验收仍未闭合。
+
+## 2026-11-29 full candidate #46240139664：真宿主编译缺件与下一步
+
+- candidate job [141274852084](https://github.com/rileyaaa/FingMi-Xray/actions/runs/46240139664/job/141274852084) failure，receipt success；回执 e7f72d2505d92997cb759a94f345f0dde948f971 的唯一父为 3364a95392c7e2ce578cd3c05c3da48fe34682de。0 artifacts。65移植路径仍通过；4既有JVM、Recovery 2/Catvod 16/Xray 3 JUnit、18 Media3 AAR、PUBLIC_MEDIA_EXTENSION、双ABI Node AAR 真通过。产物精确 size/hash、实际39条 javac 尾部完整诊断与51条 import inventory 见 UPSTREAM.lock.json 的 native_media_candidate.full_candidate_validation.last_attempt。
+- MPV unsigned 验证 APK：arm64-v8a 23996257 B SHA256 08f63729e998f769ab303a7913522694888b6e3c421359585d0b482d87009589；armeabi-v7a 21490233 B SHA256 043c6df8cf130b7d5ee043d9107fde79bdd4d4fa614aa9162923645bc7f91754。同次 payload/native bytes、ELF/ZIP16KiB门通过。无 signer、安装、升级、分发；未留存可下载 artifact。
+- 唯一 full gate 失败 HOST_UNSIGNED_CANDIDATE，08:24:22.6510708Z full-host-actual-compile exit 1/53.1s。javac 报100 errors，但 run_step 仅保留16000-byte失败尾部，第一行残缺，能确认39条完整诊断，不能推定所有错误或失败 flavor。实际596源 import inventory 从76降为51，涉及49外层类型；未覆盖非 import 的方法/字段/隐式引用。下列是最小可交接清单，不是完整 API ABI：
+
+- `androidx.media3.common`: `DecoderMode`, `DiscMenuController`, `DiscMenuState`, `VideoTransform`.
+- `androidx.media3.common.audio`: `AudioChannelMix`, `AudioChannelMode`, `AudioEffectParameters`, `AudioEffectProcessor`.
+- `androidx.media3.common.text`: `SubtitleContent`, `SubtitleFontFile`, `SubtitleOffsets`, `SubtitleSelectionState`.
+- `androidx.media3.common.util`: `LocalClearKeyLicense`, `TrackSelectionUtil`.
+- `androidx.media3.datasource`: `IsoUri`, `ProgressiveIsoCache`.
+- `androidx.media3.decoder.ffmpeg`: `FfmpegMotionInterpolationController`, `FfmpegMotionRenderersFactory`.
+- `androidx.media3.effect`: `ColorToneAdjustEffect`, `DetailAdjustEffect`, `VideoAdjustment`.
+- `androidx.media3.exoplayer`: `DecoderManager`, `DecoderMode`.
+- `androidx.media3.exoplayer.audio`: `AudioEqualizerController`.
+- `androidx.media3.exoplayer.hls`: `CmgConfiguration`.
+- `androidx.media3.exoplayer.iso`: `BdjRuntime`, `IsoDiscPreparation`, `IsoNavigationPlayerController`.
+- `androidx.media3.exoplayer.libass`: `LibassConfiguration`, `LibassFontConfig`, `LibassFontFile`, `LibassPlaybackSession`, `LibassSubtitleController`.
+- `androidx.media3.exoplayer.source`: `ContentTypeResolvingMediaSource`, `DefaultPositionMediaSource`, `EndTrimMediaSource`.
+- `androidx.media3.exoplayer.text`: `DefaultSubtitleContentLoader`, `SecondaryTextOutput`, `SubtitleTranscript`, `SubtitleTranscriptParserFactory`, `SubtitleTranscriptSession`.
+- `androidx.media3.exoplayer.trackselection`: `SecondaryTextTrackSelector`.
+- `androidx.media3.mpvplayer`: `MpvConfigFileInspector`, `MpvDecoderMode`, `MpvPlayer`, `MpvSubtitleContentLoader`.
+- `androidx.media3.mpvplayer.media`: `MpvDrmSupport`.
+- `androidx.media3.ui.danmaku`: `DanmakuPlayerViewController`.
+- `androidx.media3.ui.libass`: `LibassPlayerViewController`.
+- 另缺 FfmpegMotionInterpolationController.FormatSupport/OutputState 与 MpvPlayer.VideoOutputOption（外层已存在亦不代表闭合）。固定 FongMi/media 3c2cbe8a tree b7a4d78a...，公开 main 73b2872f... 与 release 2bc20785... 检索不具备整套对应定制实现。TrackSelectionUtil 的同名旧位置没有所需 cycleTrack；固定 MpvAudioFilter 缺 addDynamicNormalization。已查 NewTV2 26115a2c、webtv 7ee59979、easytv 5fd275f7、huoyi-tv-source 8e4f0364 及旧项目源码：只见部分同名/旧app实现、消费者或预编件，不证明同源5.9闭合。不采用不明 AAR、旧 libass 壳、旧音视频处理器降级；不声称私有/未索引源码一定不存在。
+- 实际可独立验证的两项：固定 media mpvplayer.audio.AudioChannelMix (a2525e10bcabc8fd103d5d14ecf9eebb5ccd6518, Apache-2.0) 原算法迁移 common.audio，result 27eb731935fb290b92c93242d00c7579cb38c4f1；旧命名空间由唯一实现委托，delegate 05530134aa45fa6312b2ef1770429275c2ecc46b。官方 TV c616c0aa3613e87529791587a9f71b78c278c991 (GPL-3.0) AudioChannelMode 60a7825ff4e2e57883deb250e276dd2295e8a731，和维护历史相同；仅包名、Java8等价表达式及来源许可声明，result 554a9ae222182a4d3c9fe0b98820610f802757ce，保留完整原GPL许可。此为实作候选非声称原5.9作者未公开源。verify-audio-source-port.py 先重建固定common原AAR并核对历史SHA，再真AGP构建两新增类；原所有class与其它AAR payload相等；实际Guava，JVM比较原源、迁移源和旧namespace delegate的声道矩阵/边界/异常。不分发、不混装、不把测试AAR交完整宿主。尚未跑新runner。
+- verify-ported-host.py 引入旧审定2dfca1ee的三个固定测试blob（仅脚本、不合并旧树）；先校验当前65路径移植结果中实际输入身份，执行Live controller、EPG陈旧worker/元数据与VOD Danmaku的实际方法JVM回归及负例。测试替身限于边界，绝非产品stub或Android设备证据。未来full也纳入该回归。新 scoped host-source 仅两独立门，失败保留红状态，Node lane明确跳过，不重跑已验证native与MPV APK；后续必须full。
+- 未来 full host scratch Gradle 只增 -Xmaxerrs 1000，失败读取有界真实日志8MiB/1000个相对路径符号记录；不改 product Gradle、签名/凭据，冻结YAML及通用回执保持原样。新代码/诊断未真实运行，不更新已测51项数量。
+- 最小外部输入：若能取得，请提供与 FongMi/TV d3a0b84b24cf6628d72a4dbc2be453875b005536 (5.9.0) 对应的**同次定制 Media3 producer 源码 commit 或有合法访问/使用权的完整源码归档**，覆盖上述49类型及相应 common/datasource/decoder-ffmpeg/effect/exoplayer/exoplayer-hls/mpvplayer/ui/ui-danmaku、libass/ISO/BD-J/插帧源码、Gradle/资源/JNI构建和许可/NOTICE。单一完整树优于逐个Java文件或未知AAR；不索取签名密钥，不接受仅APK或不明反编译。此输入及后续完整编译、各runtime、正式签名身份/覆盖安装、双ABI真实设备播放与恢复/Xray回归、许可分发仍为交付门槛。

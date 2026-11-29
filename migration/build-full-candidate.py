@@ -445,6 +445,49 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType('deb
     return result
 
 
+def report_host_javac(log):
+    # Bound output to source-relative coordinates and compiler symbol names.
+    limit = 8 * 1024 * 1024
+    require(log.is_file() and not log.is_symlink(), 'host javac log absent')
+    with log.open('rb') as stream:
+        data = stream.read(limit + 1)
+    records = {}
+    current = None
+    count = 0
+    totals = []
+    tasks = []
+    for line in data[:limit].decode('utf-8', errors='replace').splitlines():
+        match = re.search(r'(?:^|/)(app/src/[A-Za-z0-9_./$-]+\.java):([0-9]+): error: (.*)$', line)
+        if match:
+            count += 1
+            path, number, message = match.groups()
+            package = re.fullmatch(r'package ([A-Za-z0-9_.$]+) does not exist', message)
+            category = 'missing-package' if package else (
+                'missing-symbol' if message == 'cannot find symbol' else 'other-javac-error')
+            current = (path, int(number), category, package.group(1) if package else '')
+            records.setdefault(current, set())
+        elif current:
+            detail = re.fullmatch(r'\s*(symbol|location):\s+([A-Za-z0-9_.$(),<>\[\] ?&-]{1,240})\s*', line)
+            if detail:
+                records[current].add(detail.group(1) + ': ' + detail.group(2).strip())
+        total = re.fullmatch(r'\s*([0-9]+) errors?\s*', line)
+        if total:
+            totals.append(int(total.group(1)))
+        task = re.fullmatch(r'> Task (:app:compile(?:Leanback|Mobile)ReleaseJavaWithJavac)(?: FAILED)?', line)
+        if task:
+            tasks.append(task.group(1))
+            current = None
+    for (path, number, category, package), details in sorted(records.items())[:1000]:
+        print('HOST_JAVAC_DIAGNOSTIC', json.dumps({
+            'path': path, 'line': number, 'category': category,
+            'package': package, 'details': sorted(details)}, ensure_ascii=True), flush=True)
+    print('HOST_JAVAC_SUMMARY', json.dumps({
+        'visible': count, 'unique': len(records), 'emitted': min(len(records), 1000),
+        'javac_reported_counts': totals[:16], 'tasks_seen': sorted(set(tasks)),
+        'bounded_or_truncated': len(data) > limit or len(records) > 1000,
+        'complete_api_closure_not_inferred': True}), flush=True)
+
+
 def build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
@@ -477,14 +520,22 @@ def build_host_candidate(src, work, host, aars, retained, expected, env, deadlin
         settings = settings.replace(anchor, '', 1)
     (root / 'settings.gradle').write_text(settings, encoding='utf-8')
     shutil.copyfile(fixed(src, 'build.gradle', 'e75bf126cf8e166daf53b2e7605b812cb5987275'), root / 'build.gradle')
-    (root / 'app/build.gradle').write_text(host_projection(src), encoding='utf-8')
+    (root / 'app/build.gradle').write_text(host_projection(src) + """
+tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+    options.compilerArgs.addAll(['-Xmaxerrs', '1000'])
+}
+""", encoding='utf-8')
     print('FULL_HOST_UNSIGNED_INPUTS', len(aars), digest(xray_aar),
           'COMPLETE_SOURCE_NO_PRODUCT_SIGNING', flush=True)
     cmd = gradle_command(root, env)
-    producer['run_step']('full-host-actual-compile',
-        cmd + ['--continue', ':app:compileLeanbackReleaseJavaWithJavac',
-               ':app:compileMobileReleaseJavaWithJavac'],
-        root, env, work / 'logs', deadline, 600)
+    try:
+        producer['run_step']('full-host-actual-compile',
+            cmd + ['--continue', ':app:compileLeanbackReleaseJavaWithJavac',
+                   ':app:compileMobileReleaseJavaWithJavac'],
+            root, env, work / 'logs', deadline, 600)
+    except Exception:
+        report_host_javac(work / 'logs/full-host-actual-compile.log')
+        raise
     print('PASS_FULL_HOST_ACTUAL_COMPILE_BOTH_DEVICE_FLAVORS_NO_SIGNING', flush=True)
     # Only after genuine source/resource compilation, attempt the complete
     # unsigned split APK build. Release signing and installation remain out of scope.

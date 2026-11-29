@@ -414,7 +414,7 @@ def validation_scope(src):
     parents = re.findall(r'(?m)^parent ([0-9a-f]{40})$', commit.partition('\n\n')[0])
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
-    require(scope in ('full', 'native-media'), 'unknown validation scope')
+    require(scope in ('full', 'native-media', 'host-source'), 'unknown validation scope')
     return scope
 
 
@@ -482,6 +482,23 @@ def main():
         native_media(src, dst, env)
         print('SCOPE_NATIVE_MEDIA_ONLY; FULL_VALIDATION_REQUIRED; NO_APK_NO_UPLOAD', flush=True)
         return
+    if scope == 'host-source':
+        if mode == 'node':
+            print('SCOPE_HOST_SOURCE_NODE_NOT_RUN_PRIOR_VERIFIED_FULL_RUN_REQUIRED', flush=True)
+            return
+        failures = [
+            independent_gate('CURRENT_PORT_HOST_JVM', lambda: subprocess.run(
+                [sys.executable, str(src / 'migration/verify-ported-host.py'),
+                 str(src), str(dst.parent)], env=env, check=True, timeout=360)),
+            independent_gate('AUDIO_SAME_SOURCE_PORT', lambda: subprocess.run(
+                [sys.executable, str(src / 'migration/verify-audio-source-port.py'),
+                 str(src), str(dst.parent)], env=env, check=True, timeout=1500)),
+        ]
+        if any(failures):
+            print('HOST_SOURCE_INDEPENDENT_GATES_FAILED', failures, flush=True)
+            raise SystemExit(next(rc for rc in failures if rc))
+        print('SCOPE_HOST_SOURCE_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+        return
     modules = ('catvod', 'tv-recovery') if mode == 'recovery' else ('catvod', 'nodejs')
     if mode == 'node':
         throttle_maven(env)
@@ -537,6 +554,9 @@ def main():
     if mode == 'recovery':
         failures = [independent_gate('RETAINED_JVM_REGRESSIONS',
                                      lambda: retained_jvm_regressions(src, env))]
+        failures.append(independent_gate('CURRENT_PORT_HOST_JVM', lambda: subprocess.run(
+            [sys.executable, str(src / 'migration/verify-ported-host.py'), str(src), str(dst.parent)],
+            env=env, check=True, timeout=360)))
         recovery_rc = independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))
         failures.append(recovery_rc)
         # Install the already approved exact Node/AGP SDK packages once if

@@ -26,3 +26,5 @@
 #46235913641 真 API21+GC ARMv7 runtime 16KiB、2338 exports/166 imports 完全匹配、两 ABI 实际4 media consumers、完整 renderer、11 AAR（两配对 AAR 真双 ABI 同次字节）均通过；host_contract 错将合法审定移植 app Gradle 当 drift 拒绝。已实现固定上游/计划/重放/候选对象逐层核验，提前真 buildSrc preflight、同次真实 VerifyMpvNativeTask/PrepareRuntimeTask 双 ABI payload，14项真源 replay 与10项合成 payload 本地检查过；新实际 host/payload、全 app/runtime APK 和设备未验，Node scope 跳过。
 
 #46238001276 真 native-media candidate/receipt 成功：16项宿主身份、11 AAR 同次双ABI配对、真 TV native contract/MPV runtime payload 全过；NO_APK/NO_UPLOAD。实际596 Java源仍有76项 explicit imports 缺口。新 full scope 候选已准备同固定版本7公共模块（701源码）、4 JVM/Recovery/Catvod/现用Xray/Node完整库回归、同次 unsigned MPV双ABI APK、完整TV/手机源真实编译和条件unsigned split APK验证；不执行产品签名配置或读取凭据、不装/不发布，完整定制API与真机/覆盖/许可仍未闭合。新真实构建尚未跑。
+
+#46240139664 真 full candidate failure / receipt success：18 AAR、PUBLIC_MEDIA_EXTENSION、双ABI无签名 MPV runtime APK 与 Node AAR、既有回归均过；唯一红门 HOST_UNSIGNED_CANDIDATE/full-host-actual-compile，596源仍51个 explicit imports（49外层类型），39条完整尾部javac诊断，非全部缺件。新增同源 AudioChannelMix/AudioChannelMode 独立实作候选与当前移植 Live/EPG/VOD JVM回归、未来 full 有界诊断；scope=host-source 尚待实跑，不采用局部AAR，不重跑已过native链。完整定制源码及来源许可、整包/各runtime/签名/安装覆盖/双ABI真机仍未闭合。精确最小来源交接清单见依赖文档。
