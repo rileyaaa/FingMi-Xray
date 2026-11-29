@@ -1,4 +1,4 @@
-utc=2026-11-29T10:15:27Z
-target=fb09902cf234aaae7fe5d0dfc949697e3f6d1b51
-purpose=validate fixed early Gradle cache preparation and bounded retry, actual offline Node and Robolectric gates, independent ISO and SDR source adoption, full host candidate
+utc=2026-11-29T10:25:06Z
+target=ced47636c121967deca101a50d3e3e94e64566a2
+purpose=validate actual Media3 AGP release unit-test consumer variants and offline graph replay before same-run media candidate; retain proven offline Node path
 scope=full
