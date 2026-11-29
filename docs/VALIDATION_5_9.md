@@ -1,0 +1,53 @@
+# 5.9.0 实测顺序与证据边界
+
+本页为实际验证手册，不是已完成清单。当前基线：定向 #46290554231 真绿；完整宿主 APK、Android 原生 Libass、整包安装覆盖和设备功能未完成。仅 dev/fingmi-5.9-clean；不触碰 main、旧分支、冻结 workflow、签名、发布或凭据。
+
+## 1. 现有 full 候选入口（唯一一次 .ac-trigger）
+
+固定源码/许可与 retained Xray 身份、恢复及 Node、原生依赖和同次 AAR 复现必须保持。普通提交读回后才单独触发 scope=full；自 Trigger 到直接子回执锁定分支。候选 failure 时检查原 job，不以 receipt success 替代。先确认两真实任务 :app:compileLeanbackReleaseJavaWithJavac、:app:compileMobileReleaseJavaWithJavac；失败以 HOST_JAVAC_DIAGNOSTIC/SUMMARY 的实际路径、行号、符号及任务对比旧 130 条，不能预先扣减。新 VOD 接入失败只允许原 AAR 摘要精确恢复做诊断，不准 APK。
+
+所有原必须门及 VOD 新门通过后，现有脚本才会执行 :app:assembleLeanbackRelease、:app:assembleMobileRelease。四个 host split 的真实目标为 leanback-arm64_v8a.apk、leanback-armeabi_v7a.apk、mobile-arm64_v8a.apk、mobile-armeabi_v7a.apk；检查 package com.fongmi.android.tv / versionCode 590 / versionName 5.9.0，按每个 ABI 单独证明所有实际 ELF 及 APK ZIP 16 KiB 对齐、动态依赖、同次 AAR/固定 strip 重放、MPV/Node 运行时模块边界。独立 MPV unsigned runtime validation APK 与 Node AAR 不是 host APK。原签名区不求值；全量候选脚本只在 runner-owned 临时目录验证，不上传、安装或发布。
+
+必须特别记录 HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED：当前 Linux JNI 合成双轨通过不代表 Android JNI；现有 full 包装明确要求同次 ARM64/ARMv7 libmedia3ass.so 生产/摘要和 Exoplayer AAR 实际成员匹配。未建立前，即使 javac 通过也不产 host APK。
+
+## 2. 取得合格的本地无签名候选后（只读）
+
+以下命令在拥有同一 SHA256 候选的隔离环境执行；本轮不导出文件，不签名。使用 full 同一固定 Android build-tools/NDK 的绝对路径，APK 指向其中一个实际文件：
+
+~~~sh
+sha256sum "$APK"
+"$AAPT" dump badging "$APK"
+"$ZIPALIGN" -c -P 16 4 "$APK"
+"$APKSIGNER" verify "$APK"
+unzip -l "$APK"
+~~~
+
+apksigner verify 必须为未签名验证失败；同时要求 ZIP 无签名块/META-INF 签名文件且 native 条目未压缩。不能把任意签名错误当作合法 unsigned。对每个实际 ABI 的每个 so，独立解包到 owned 目录，再用固定 llvm-readelf -hW / -lW / -dW 检查 ELF Class、Machine、DYN、LOAD align 和 congruence、DT_NEEDED/SONAME；分别记录 APK SHA、SO SHA、工具版本、完整结果。严禁以 ARM64 结果代替 ARMv7 或以 ZIP 对齐代替 ELF 对齐。
+
+## 3. 真机前置与安装覆盖（目前 NOT_RUN）
+
+仅在另行批准、具备已签名且可合法安装的候选之后进行。unsigned 不可安装。记录测试机 Android 版本、ABI、实际 page size、现装版 package/version 和基准 APK 的证书指纹；签名比较用同一 apksigner verify --print-certs 对基准与待测 APK 的结果。签名/签名轮换授权、版本码和 ABI 不满足时停止；不读取 keystore/密码，不卸载，不用强制降级绕过，不替换生产用户数据。
+
+~~~sh
+adb -s "$SERIAL" shell getprop ro.build.version.release
+adb -s "$SERIAL" shell getprop ro.product.cpu.abilist
+adb -s "$SERIAL" shell getconf PAGE_SIZE
+adb -s "$SERIAL" shell pm path com.fongmi.android.tv
+adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
+~~~
+
+分别选 ARM64、确实支持 32 位的 ARMv7 设备及适用 16KiB 真机/模拟器；不能拿 ARM 库冒充 x86。只有同 signer/有效授权和版本条件确认后，测试机才执行 adb -s "$SERIAL" install -r "$APPROVED_SIGNED_APK"，不采用 -d；前后用 package 状态、实际进程、应用界面及保留的合成设置/历史/订阅验证升级。TV 启动命令：adb -s "$SERIAL" shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p com.fongmi.android.tv；mobile 用 android.intent.category.LAUNCHER。仅使用测试配置和合成媒体；不用真实订阅/凭据记录。相同方法单列 runtime 模块签名身份、安装/加载，不以 host 安装替代模块加载。
+
+## 4. 功能矩阵（均须实际记录设备、ABI、输入与可复现判定）
+
+| 组 | 执行与合格判定 |
+|---|---|
+| 启动/旧数据 | 冷启动、后台回前台、进程重建、原版覆盖更新；合成历史/设置/旧链接保留，无崩溃、无异常权限要求。 |
+| Xray 保持当前组合 | 原链接、导入、分享、单一播放和侧请求；合成可控服务验证正常可信 TLS、TOFU 首次 pin、相同证书通过、证书变化拒绝、Hysteria2 实握手；旧链接转换与失败场景分开。新 core 不自动切换，不关闭证书检查。 |
+| 恢复/网络 | 播放中待机、唤醒、切 Wi-Fi/断网恢复、切源与并发关闭，确认单恢复、旧会话失效、无重复连接/播放。 |
+| Media3/MPV | 分别加载可控本地/HTTP VOD、直播、DASH/HLS、ISO 与支持的导航样本；实际播放、seek、EOS、切解码器与音视频同步。MPV runtime 独立装载及硬件能力，不以 Java 类存在证明。 |
+| VOD 预载/片尾 | 起点 0/正值/超过时长，切集/自动续播；播放中增减/清零 ending、原始时长不变，含 offset；网络慢、未知时长、直播、拼接多 period 走已有手动 fallback，比较无缝切换和真实 EOS/seek 行为。新源采用有限单 period clip，未证明拼接无缝裁剪等价。 |
+| 字幕/画面/弹幕 | 内嵌与外置 ASS、双字幕手动/自动、预载和旧回调，真实 Android JNI 字形/字体与偏移；视频变换、SDR、音效、弹幕快照、播放器重建/关闭；原 SurfaceFrame fixture 负对照仅 Robolectric。 |
+| ABI 与异常清理 | TV/mobile × 两 ABI 逐个运行；记录 page size、native 加载错误、ANR/崩溃、后台切换/释放后状态；仅留脱敏日志与测试摘要。 |
+
+每项只能标 PASS / FAIL / NOT_RUN / BLOCKED（附输入、实际结果和原因）；不得把 Linux JNI、Robolectric 或库构建称为设备/正式 APK。完整成功后仍需自审产品原范围、许可、签名、覆盖升级及实际设备矩阵，再另行决定发布。

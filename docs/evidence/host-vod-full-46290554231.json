@@ -1,0 +1,118 @@
+{
+  "run": 46290554231,
+  "candidate_job": 141432952241,
+  "receipt_job": 141434954231,
+  "candidate": {
+    "sources": {
+      "migration/host-vod-source/DefaultPositionMediaSource.java": "4d02949882c176eb6f11f9fd1959942b6c051870",
+      "migration/host-vod-source/EndTrimMediaSource.java": "b585ea74b2a31026f450e3db507cdb570f885894",
+      "migration/host-vod-source/HostVodSourceTest.java": "b523611f84a0a190d5b7fe1fc7b207f38f399f6e",
+      "migration/adopt-host-vod-source.py": "5d0868930be56e9c292977eba4dad823ae0a63b4",
+      "migration/build-full-candidate.py": "440e4fbea3393d686461663eb18affdb419604c7"
+    },
+    "boundary": "new implementation, not original inaccessible proprietary code; actual Android compile/JUnit not executed yet. Default-position finite seekable VOD; tail trimming uses real clipping period for finite seekable non-live non-dynamic single period without ads, fallback to existing TV manual ending on unsupported timeline; no claim seamless multi-period tail skip equivalence, real decoder EOS/seek/release behavior still device test. New six JUnit use real source and timeline classes and a bounded synthetic child recording period calls. Mandatory exact AAR delta, fixed dependency/coverage/XML, rollback to exact prior AAR for diagnostic javac only if new adoption fails. No packaging bypass."
+  },
+  "receipt": "success",
+  "trigger": "16c4acf70ca02731c91ce6a9386c29dc838629db",
+  "receipt_commit": "d997966367f30b61e5331d6885053a0cc1eec6b2",
+  "scope": "host-android",
+  "selected_original_log": [
+    "2026-11-29T17:41:22.8122359Z PASS_FIXED_HOST_TEST_CLOSURE_OFFLINE lib-exoplayer 89 221",
+    "2026-11-29T17:41:22.8148718Z PASS_FIXED_HOST_TEST_CLOSURE_OFFLINE lib-ui 116 319",
+    "2026-11-29T17:41:22.8155426Z SCOPED_HOST_ANDROID_GATE_PASS HOST_ANDROID_TEST_INPUT_CLOSURE",
+    "2026-11-29T17:41:56.4101692Z PASS_SECONDARY_TEXT_ACTUAL_ANDROID_SELECTOR_JUNIT 6 ROBOLECTRIC_NOT_DEVICE_OR_REAL_MEDIA_DECODE",
+    "2026-11-29T17:41:56.4102332Z SCOPED_HOST_ANDROID_GATE_PASS SECONDARY_TEXT_ANDROID_JUNIT",
+    "2026-11-29T17:42:10.4688041Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest disabledUsesOriginalParserAndExtractor pass",
+    "2026-11-29T17:42:10.4688524Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest preloadPromotionAndCancellation pass",
+    "2026-11-29T17:42:10.4689015Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest activatedSelectionBelongsToExactGeneration pass",
+    "2026-11-29T17:42:10.4689484Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest actualTrackIdentity pass",
+    "2026-11-29T17:42:10.4689919Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest generationReplacementAndClose pass",
+    "2026-11-29T17:42:11.5398737Z PASS_LIBASS_SESSION_ACTUAL_ANDROID_OWNERSHIP_JUNIT 5 NO_ANDROID_NATIVE_DECODE_OR_PLAYER_VIEW",
+    "2026-11-29T17:42:11.5399203Z SCOPED_HOST_ANDROID_GATE_PASS LIBASS_SESSION_ANDROID_JUNIT",
+    "2026-11-29T17:42:50.9057550Z PASS_HOST_UI_STOCK_SURFACE_FRAME_CAUSE_REPRODUCED_NOT_PRODUCT",
+    "2026-11-29T17:42:50.9057906Z PASS_HOST_UI_ACTUAL_ANDROID_VIEW_JUNIT 4 NOT_DEVICE",
+    "2026-11-29T17:42:50.9058204Z SCOPED_HOST_ANDROID_GATE_PASS HOST_UI_ANDROID_JUNIT",
+    "2026-11-29T17:43:07.9962006Z PASS_HOST_VIDEO_REAL_AAR_STRICT_DELTA 1 4 14 {\"lib-common\": \"51b94f862e3d41057c96daa03549abeaceeeefb6302e3358f0301af703b31331\", \"lib-exoplayer\": \"1c7fa75f0d3af9f2d40216a3b69cd761a60819b0808b52ffe4b56c67883e2e02\", \"lib-extractor\": \"9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651\", \"lib-ui\": \"00ecbd2d0f00e852c876127d8fc82c4a47c7f1396a3121171618628b2d5a86fc\", \"lib-ui-danmaku\": \"4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942\"} NOT_HOST_JAVAC_OR_DECODED_PIXELS_OR_DEVICE",
+    "2026-11-29T17:43:07.9963704Z SCOPED_HOST_ANDROID_GATE_PASS HOST_VIDEO_TRANSFORM_ADOPTION",
+    "2026-11-29T17:43:26.9120672Z PASS_HOST_VIDEO_ACTUAL_VIEW_GEOMETRY_JUNIT 4 REAL_VIEW_LAYOUT_AND_RENDER_REPLACEMENT_NOT_DECODED_PIXELS_OR_DEVICE",
+    "2026-11-29T17:43:26.9121154Z SCOPED_HOST_ANDROID_GATE_PASS HOST_VIDEO_TRANSFORM_ANDROID_JUNIT",
+    "2026-11-29T17:43:27.8740657Z SCOPED_HOST_ANDROID_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD"
+  ],
+  "previous_full_diagnostics": {
+    "run": 46279918340,
+    "blob": "9ed003d4f07bd48a6181a81582d9a8be9f7e61bb",
+    "unique": 130,
+    "selected_vod_source_rows": [
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 27,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.source",
+          "symbol: class DefaultPositionMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 28,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.source",
+          "symbol: class EndTrimMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 64,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class EndTrimMediaSource"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 65,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class EndTrimMediaSource"
+        ]
+      }
+    ],
+    "status": "historical only; no numerical subtraction or claim new full javac pass"
+  },
+  "source_contract": {
+    "tv": {
+      "repository": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "engine_original": "0cc4391d238316a77b6a1d655e5f7574dfd2f398",
+      "engine_reviewed_port": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+      "vod_controller_original": "f5243a28fbe116f4c3391f5dd53d648a9c1e0537",
+      "vod_controller_reviewed_port": "28fb39ff54d2d1679a504a640b4b35df4b6a1c74",
+      "fact": "TV uses default-position wrapper when queued preload attaches and tail source for non-ISO, updates both retained sources. Original controller manually skips ending when isPlaybackEndingManaged is false. Exact port edits replayed against fixed originals; caller anchors retained."
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "blobs": {
+        "WrappingMediaSource": "9fc3f37093a9401912273a0485dca5a73a976a71",
+        "ForwardingTimeline": "becf42395e9a2297782ced303aca0de81c435a3b",
+        "ClippingMediaPeriod": "4b7f554fa7d0c8ed956b89aec8b0af1f96054761",
+        "ClippingMediaSource": "db329473cd13658f5f094fe024e31be256a4f5d7",
+        "BaseMediaSource": "8d2536198c29f24c58ef833efad3ba51b96b6bf4",
+        "ConcatenatingMediaSource2": "1ac41c174651b61dec2c3cd68ecec5a4cce510b8",
+        "MediaSource": "5fbecfb74f0ccf041216927c305b195257b56f6e",
+        "SinglePeriodTimeline": "18ef814fbb75608797f0854d864e691dc5e152b9",
+        "Timeline": "ddc1080ffda65aefa60c1ada149008785e11f325",
+        "MaskingMediaSource": "cf3fc6719c68c27442b9ebe2a4bf61edb443c814"
+      },
+      "fact": "actual WrappingMediaSource/ForwardingTimeline lifecycle and immutable identity forwarding; ClippingMediaPeriod dynamic end API; stock ClippingMediaSource rejects periodCount!=1; MaskingMediaSource real default position handoff."
+    }
+  },
+  "remaining": "historical decoder modes, transcript/MPV, ISO navigation and other source gaps; actual Android libmedia3ass dual ABI expected identity not yet produced by current native scripts (Linux JNI is not Android). Full scope may remain red; do not use existing runtime APK as host APK."
+}

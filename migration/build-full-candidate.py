@@ -32,6 +32,7 @@ LIBASS_SESSION = '428ef12c3f271f59009f7d1db8dded7eb537e8c7'
 HOST_UI = '4ef3560ad52a0940227bb9d6b1aa322ef312fb71'
 HOST_TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
 HOST_VIDEO = 'b944b6726ae17153168e9735c38d99860bdfb705'
+HOST_VOD = '5d0868930be56e9c292977eba4dad823ae0a63b4'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -657,6 +658,10 @@ def host_video(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-host-video-transform.py', HOST_VIDEO)))
 
 
+def host_vod(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-host-vod-source.py', HOST_VOD)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -670,6 +675,7 @@ def preflight(src):
     host_ui(src)['preflight'](src, libass_position(src))
     host_track(src)['preflight'](src, libass_position(src))
     host_video(src)['preflight'](src, libass_position(src))
+    host_vod(src)['preflight'](src, libass_position(src))
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -698,6 +704,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     ui_state = {}
     track_state = {}
     video_state = {}
+    vod_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -766,10 +773,51 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         require(seen.isdisjoint(video_state['added']), 'host video value class collision')
         seen.update(video_state['added'])
 
+    def adopt_host_vod():
+        require(video_state and video_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run video AAR bytes changed before VOD source adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        exo = aars['lib-exoplayer']
+        backup = work / 'host-vod-prior-exoplayer.aar'
+        require(not backup.exists(), 'VOD rollback file collision')
+        shutil.copyfile(exo, backup)
+        require(digest(backup) == video_state['shas']['lib-exoplayer'],
+                'VOD rollback input identity')
+        try:
+            candidate = host_vod(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), video_state)
+            require(seen.isdisjoint(candidate['added']), 'host VOD source class collision')
+            missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+            resolved = {'androidx.media3.exoplayer.source.DefaultPositionMediaSource',
+                        'androidx.media3.exoplayer.source.EndTrimMediaSource'}
+            require(resolved <= set(before) and missing == {k:v for k,v in before.items() if k not in resolved},
+                    'HOST_VOD_SOURCE_IMPORT_INVENTORY_DELTA')
+        except Exception:
+            # An unadopted new source must not conceal independent real host
+            # javac diagnostics. Restore only the exact same-run prior AAR;
+            # if anything else drifted, fail closed at compile_host. The
+            # adoption/JUnit/package gates remain red regardless of rollback.
+            require(digest(backup) == video_state['shas']['lib-exoplayer'] and
+                    all(digest(path) == video_state['shas'][name]
+                        for name, path in aars.items() if name != 'lib-exoplayer'),
+                    'cannot recover reviewed host diagnostic AAR set')
+            shutil.copyfile(backup, exo)
+            require(video_state['shas'] == {name:digest(path) for name,path in aars.items()},
+                    'VOD diagnostic rollback bytes drift')
+            print('HOST_VOD_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK', flush=True)
+            raise
+        finally:
+            backup.unlink()
+        vod_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_VOD_SOURCE_IMPORT_DELTA', len(before), len(missing),
+              'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE_OR_DEVICE', flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        require(video_state and video_state['shas']=={name:digest(path) for name,path in aars.items()},
+        reviewed = vod_state if vod_state else video_state
+        require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
@@ -808,6 +856,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_VIDEO_TRANSFORM_ADOPTION', adopt_host_video),
         ('HOST_VIDEO_TRANSFORM_ANDROID_JUNIT', lambda: host_video(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), video_state)),
+        ('HOST_VOD_SOURCE_ADOPTION', adopt_host_vod),
+        ('HOST_VOD_SOURCE_ANDROID_JUNIT', lambda: host_vod(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), vod_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -839,6 +890,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_TRACK_SELECTION_ANDROID_JUNIT': ('HOST_TRACK_SELECTION_ADOPTION',),
             'HOST_VIDEO_TRANSFORM_ADOPTION': ('HOST_TRACK_SELECTION_ADOPTION',),
             'HOST_VIDEO_TRANSFORM_ANDROID_JUNIT': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
+            'HOST_VOD_SOURCE_ADOPTION': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
+            'HOST_VOD_SOURCE_ANDROID_JUNIT': ('HOST_VOD_SOURCE_ADOPTION',),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -847,7 +900,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'SECONDARY_TEXT_ANDROID_JUNIT','LIBASS_SESSION_ANDROID_JUNIT',
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
-                                        'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
