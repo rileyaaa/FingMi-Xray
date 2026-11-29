@@ -1,4 +1,4 @@
-utc=2026-11-29T13:03:50Z
-target=0f72f1fca66d6636926158c02341a17bfea21fb6
-purpose=verify real subtitle font configuration source, native Fontconfig discovery and strict exoplayer AAR delta
+utc=2026-11-29T13:16:31Z
+target=9dc72401534d7db3fe0f8d6537c78918014ce4ea
+purpose=compare exact same-input libass AAR member evidence and exercise real native font consumption without delta exemptions
 scope=libass-font
