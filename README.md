@@ -16,3 +16,5 @@
 #46229135710 在实际 native producer 开始依赖编译前被 NDK shaderc 许可布局门拒绝；已按固定 r30 封装源码修订为精确安装源锚点 + NOTICE.toolchain 全文 + 固定上游许可原件守门。修订未实跑，未产出新 native 二进制/AAR/APK，分发仍未批准。
 
 #46229493538 实际通过固定 NDK shaderc NOTICE 与双 ABI 无 AV3A 统一 FFmpeg native producer（两 ABI 16KiB ELF 真 SO）；整体在 libbluray 内嵌 libudfread 错误许可路径处失败，未产 MPV/JNI/AAR/APK。已按固定 gitlink 与真实 contrib 路径补齐已知嵌套源/许可预检，提前独立真实 FFmpeg JNI lane，待真 runner。
+
+#46230443551 实际通过25项 native preflight（含固定 libudfread）、两 ABI FFmpeg/JNI、ARM64 MPV/player pair；ARMv7 MPV ELF 过但预编 NDK libc++_shared.so 未过项目16KiB门。已准备固定同NDK archive relink 与原件/ABI/notice/真实 consumer 强校验，未实跑，失败不放行 AAR；无 APK、分发或真机验收。

@@ -724,6 +724,10 @@ def build_producer(src, work, plan, deadline):
         raise RuntimeError('MPV dependency preflight rejected: ' + ','.join(failed))
     native_out = work / 'native'
     native_out.mkdir()
+    runtime = runpy.run_path(str(src / 'migration/prepare-cxx-runtime.py'))
+    runtime['selftest']()
+    runtime_failures = []
+    producer = globals()
     for abi, (scripts, arch, prefix) in states.items():
         remaining_names = [n for n in plan['mpv_order'] if n not in renderer_names]
         for name in remaining_names:
@@ -756,13 +760,28 @@ def build_producer(src, work, plan, deadline):
         # Keep the one unified FFmpeg core and MPV bytes from this prefix.
         for name in ('libffmpeg.so', 'libmpv.so'):
             shutil.copyfile(prefix / 'lib' / name, dest / name)
-        for name in ('libplayer.so', 'libc++_shared.so'):
-            shutil.copyfile(out / abi / name, dest / name)
+        shutil.copyfile(out / abi / 'libplayer.so', dest / 'libplayer.so')
         for path in sorted(dest.glob('*.so')):
             needed = verify_elf(path, abi, env, readelf, path.name in ('libmpv.so', 'libplayer.so'))
             if path.name == 'libplayer.so':
                 require('libmpv.so' in needed, 'libplayer does not depend on actual libmpv')
-        print('PASS_MPV_NATIVE_PLAYER_PAIR', abi, flush=True)
+        print('PASS_MPV_NATIVE_PLAYER_WITHOUT_RUNTIME', abi, flush=True)
+        try:
+            require(early_jni is not None, 'independent FFmpeg JNI missing for C++ ABI check')
+            jni = early_jni / 'libraries/decoder_ffmpeg/src/main/jniLibs' / abi / 'libffmpegJNI.so'
+            chosen = runtime['select_runtime'](ndk, abi, out / abi / 'libc++_shared.so', work,
+                                               notices, [*sorted(dest.glob('*.so')), jni],
+                                               env, producer, deadline)
+            shutil.copyfile(chosen, dest / 'libc++_shared.so')
+            require(digest(chosen) == digest(dest / 'libc++_shared.so'), 'runtime copy drift')
+            verify_elf(dest / 'libc++_shared.so', abi, env, readelf)
+        except Exception:
+            (dest / 'libc++_shared.so').unlink(missing_ok=True)
+            runtime_failures.append(abi)
+            traceback.print_exc()
+            print('CXX_RUNTIME_REJECTED', abi, flush=True)
+        else:
+            print('PASS_MPV_NATIVE_PLAYER_PAIR', abi, flush=True)
     # Use the actual upstream renderer export and its motion provenance checks.
     export_root = work / 'export'
     shutil.copytree(seed / 'recipe', export_root, symlinks=True)
@@ -781,6 +800,7 @@ def build_producer(src, work, plan, deadline):
     require((renderer / 'provenance.properties').is_file() and (renderer / 'files.sha256').is_file(),
             'renderer SDK export absent')
     print('PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER', digest(renderer / 'files.sha256'), flush=True)
+    require(not runtime_failures, 'native C++ runtime gate rejected; paired AAR prohibited: ' + ','.join(runtime_failures))
     require(early_jni is not None, 'independent FFmpeg JNI failed; no paired AAR allowed')
     return states, native_out, renderer, notices, readelf, env, early_jni
 
