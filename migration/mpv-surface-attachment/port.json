@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "native": {
+    "repository": "FongMi/mpv-android",
+    "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "license": "81d2ff31ab3e434d6f67fa5ac1e15e345f175db6"
+  },
+  "media": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d"
+  },
+  "rows": [
+    {
+      "root": "native",
+      "path": "app/src/main/jni/request.cpp",
+      "base": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+      "result": "d122d317f7c27a217506746655b4ec1c3c64354e",
+      "edits": [
+        [
+          "    MpvRequest(RequestType type_, jobject surface_)\n        : type(type_), request_id(INTERNAL_REQUEST_ID), surface(surface_) {}",
+          "    MpvRequest(RequestType type_, jobject surface_, uint64_t request_id_ = INTERNAL_REQUEST_ID)\n        : type(type_), request_id(request_id_), surface(surface_) {}"
+        ],
+        [
+          "int enqueue_surface(JNIEnv *env, SurfaceTarget target, jobject surface,\n                    bool wait_for_completion) {",
+          "int enqueue_surface(JNIEnv *env, SurfaceTarget target, jobject surface,\n                    bool wait_for_completion, uint64_t request_id) {"
+        ],
+        [
+          "        std::unique_ptr<MpvRequest> request(new MpvRequest(type, surface_ref));",
+          "        std::unique_ptr<MpvRequest> request(new MpvRequest(type, surface_ref,\n            request_id ? request_id : INTERNAL_REQUEST_ID));"
+        ],
+        [
+          "        } else if (applied_surface) {\n            clear_surface(env, applied_surface);",
+          "        } else if (applied_surface) {\n            // Report the exact wid submitted by this request, only after the\n            // matching SET_PROPERTY_REPLY succeeds. This is not a drawn frame.\n            if (notify_current)\n                reply_result = reinterpret_cast<intptr_t>(request->surface);\n            clear_surface(env, applied_surface);"
+        ]
+      ]
+    },
+    {
+      "root": "native",
+      "path": "app/src/main/jni/request.h",
+      "base": "066273c02a44b71a18215b7cd47e00c120d60196",
+      "result": "fc796d398d9e2ee766dffce27537a1b0c9011bc1",
+      "edits": [
+        [
+          "                    bool wait_for_completion);",
+          "                    bool wait_for_completion, uint64_t request_id = 0);"
+        ]
+      ]
+    },
+    {
+      "root": "native",
+      "path": "app/src/main/jni/render.cpp",
+      "base": "9ddee412d1860da16902f615eecc31a02672acf9",
+      "result": "407de15d5ba069f31a3a6599415c3bd7b35910a5",
+      "edits": [
+        [
+          "    jni_func(void, attachSurface, jobject surface);",
+          "    jni_func(void, attachSurface, jobject surface);\n    jni_func(jint, enqueueVideoSurface, jlong request_id, jobject surface,\n             jboolean wait_for_completion);"
+        ],
+        [
+          "jni_func(void, attachSurface, jobject surface) {",
+          "// Keep ordinary attach asynchronous, and replacement's existing wait for\n// safe reference release. Both identified operations report the real property reply.\njni_func(jint, enqueueVideoSurface, jlong request_id, jobject surface,\n         jboolean wait_for_completion) {\n    if (request_id <= 0 || !surface)\n        return MPV_ERROR_INVALID_PARAMETER;\n    return enqueue_surface(env, SurfaceTarget::VIDEO, surface,\n        wait_for_completion == JNI_TRUE, static_cast<uint64_t>(request_id));\n}\n\njni_func(void, attachSurface, jobject surface) {"
+        ]
+      ]
+    },
+    {
+      "root": "consumer",
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+      "base": "683cdfd8c82802d477053b6c699eb25947b4be41",
+      "result": "dcf62c2e1daa9efe8779f66cbe3069ca67c634c2",
+      "edits": [
+        [
+          "  private long pendingLoadRequestId;",
+          "  private long pendingLoadRequestId;\n  @Nullable private Surface requestedVideoSurface;\n  private long pendingVideoSurfaceId;\n  private long confirmedVideoSurfaceId;\n  private long confirmedVideoSurfaceWid;"
+        ],
+        [
+          "  public boolean create(Context context) {\n    return run(\"create\",",
+          "  public boolean create(Context context) {\n    clearVideoSurfaceRequest();\n    return run(\"create\","
+        ],
+        [
+          "  public boolean destroy() {\n    return runResult(\"destroy\",",
+          "  public boolean destroy() {\n    clearVideoSurfaceRequest();\n    return runResult(\"destroy\","
+        ],
+        [
+          "  public boolean attachSurface(Surface surface) {\n    return run(\"attachSurface\", () -> MPVLib.attachSurface(surface));\n  }\n\n  public boolean replaceSurface(Surface surface) {\n    return run(\"replaceSurface\", () -> MPVLib.replaceSurface(surface));\n  }\n\n  public boolean detachSurface() {\n    return run(\"detachSurface\", MPVLib::detachSurface);\n  }\n\n",
+          "  public boolean attachSurface(Surface surface) {\n    return submitVideoSurface(surface, false);\n  }\n\n  public boolean replaceSurface(Surface surface) {\n    return submitVideoSurface(surface, true);\n  }\n\n  public boolean detachSurface() {\n    clearVideoSurfaceRequest();\n    return run(\"detachSurface\", MPVLib::detachSurface);\n  }\n\n  /** True for an accepted in-flight or actually confirmed binding of this Surface. */\n  public boolean hasVideoSurfaceRequest(Surface surface) {\n    return requestedVideoSurface == surface && (pendingVideoSurfaceId != 0\n        || confirmedVideoSurfaceId != 0);\n  }\n\n  /** Core wid confirmation only, never a VO/frame acknowledgement. */\n  public long getConfirmedVideoSurfaceId(Surface surface) {\n    return requestedVideoSurface == surface ? confirmedVideoSurfaceId : 0;\n  }\n\n  public long getConfirmedVideoSurfaceWid(Surface surface) {\n    return getConfirmedVideoSurfaceId(surface) != 0 ? confirmedVideoSurfaceWid : 0;\n  }\n\n  private boolean submitVideoSurface(Surface surface, boolean wait) {\n    clearVideoSurfaceRequest();\n    long id = allocateRequestId();\n    requestedVideoSurface = surface;\n    pendingVideoSurfaceId = id;\n    if (runResult(\"enqueueVideoSurface\", () -> MPVLib.enqueueVideoSurface(id, surface, wait))) {\n      return true;\n    }\n    clearVideoSurfaceRequest();\n    return false;\n  }\n\n  private void clearVideoSurfaceRequest() {\n    requestedVideoSurface = null;\n    pendingVideoSurfaceId = 0;\n    confirmedVideoSurfaceId = 0;\n    confirmedVideoSurfaceWid = 0;\n  }\n\n  private boolean onVideoSurfaceReply(long id, int error, long wid) {\n    if (id == 0 || pendingVideoSurfaceId != id) return false;\n    if (error < MPV_ERROR_SUCCESS || wid == 0 || wid == -1) {\n      clearVideoSurfaceRequest();\n      fail(\"enqueueVideoSurface\", error < MPV_ERROR_SUCCESS ? error : MPV_ERROR_COMMAND);\n    } else {\n      pendingVideoSurfaceId = 0;\n      confirmedVideoSurfaceId = id;\n      confirmedVideoSurfaceWid = wid;\n      lastResult.recordResult(error);\n    }\n    return true;\n  }\n\n"
+        ],
+        [
+          "  public void onCommandReply(long requestId, int error, long result) {\n    if (requestId != 0",
+          "  public void onCommandReply(long requestId, int error, long result) {\n    if (onVideoSurfaceReply(requestId, error, result)) return;\n    if (requestId != 0"
+        ],
+        [
+          "  public void clearPendingRequests() {\n    cancelFileEvents();",
+          "  public void clearPendingRequests() {\n    clearVideoSurfaceRequest();\n    cancelFileEvents();"
+        ]
+      ]
+    },
+    {
+      "root": "consumer",
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/video/MpvNativeSurface.java",
+      "base": "d472d3dee23e6ecda28e9eeda525ea22127d9585",
+      "result": "190c5a585390214a8ad6bb4d2f76848ce8856d50",
+      "edits": [
+        [
+          "    if (previousSurface == nextSurface) {\n      return UNCHANGED;\n    }\n    boolean replacingSurface = previousSurface != null && nextSurface != null;",
+          "    if (previousSurface == nextSurface && (nextSurface == null || !host.isInitialized()\n        || client.hasVideoSurfaceRequest(nextSurface))) {\n      return UNCHANGED;\n    }\n    // An asynchronous attach may have failed after admission. Rebind on the\n    // next real Surface callback, even if Android reuses the same Java object.\n    boolean replacingSurface = previousSurface != null && nextSurface != null;"
+        ]
+      ]
+    },
+    {
+      "root": "consumer",
+      "path": "libraries/mpvplayer/src/main/java/is/xyz/mpv/MPVLib.java",
+      "base": "a560850dbb75aeda03941482d07defc184f91e5e",
+      "result": "13eb61d3d3a27fc7807bc019f8c222a7873c8c6c",
+      "edits": [
+        [
+          "  public static native void attachSurface(Surface surface);",
+          "  public static native void attachSurface(Surface surface);\n\n  public static native int enqueueVideoSurface(long requestId, Surface surface, boolean waitForCompletion);"
+        ]
+      ]
+    }
+  ]
+}

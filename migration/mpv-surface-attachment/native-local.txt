@@ -1,0 +1,10 @@
+PASS_NATIVE invalid request rejected
+PASS_NATIVE admitted not confirmed; exact reply type/id and wid
+PASS_NATIVE same object old reply and failed replacement
+PASS_NATIVE immediate and queued submission failures
+PASS_NATIVE blocking replacement preserves ref lifetime
+PASS_NATIVE ordinary OSD remains independent
+PASS_NATIVE shutdown abandons pending reference without success
+PASS_MPV_VIDEO_ATTACHMENT_NATIVE_FIXTURE cases=7
+PASS_NATIVE_ATTACHMENT_NEGATIVE missing-wid wrong confirmed wid
+PASS_NATIVE_ATTACHMENT_NEGATIVE internal-id request identity lost

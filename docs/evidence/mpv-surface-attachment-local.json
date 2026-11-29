@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "base_commit": "88c063da7cebd1f4b7e3573c688d21d0c648a34c",
+  "scope": "MPV native video Surface core wid acknowledgement; geometry/frame/OSD delegation NOT_RUN and not enabled",
+  "source": {
+    "native": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "license": "81d2ff31ab3e434d6f67fa5ac1e15e345f175db6"
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d"
+    },
+    "projection_plan_blob": "574b7deed8d3d0cbd3fd9e69c3d83487514ca4ef",
+    "rows": [
+      {
+        "root": "native",
+        "path": "app/src/main/jni/request.cpp",
+        "base": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+        "result": "d122d317f7c27a217506746655b4ec1c3c64354e"
+      },
+      {
+        "root": "native",
+        "path": "app/src/main/jni/request.h",
+        "base": "066273c02a44b71a18215b7cd47e00c120d60196",
+        "result": "fc796d398d9e2ee766dffce27537a1b0c9011bc1"
+      },
+      {
+        "root": "native",
+        "path": "app/src/main/jni/render.cpp",
+        "base": "9ddee412d1860da16902f615eecc31a02672acf9",
+        "result": "407de15d5ba069f31a3a6599415c3bd7b35910a5"
+      },
+      {
+        "root": "consumer",
+        "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+        "base": "683cdfd8c82802d477053b6c699eb25947b4be41",
+        "result": "dcf62c2e1daa9efe8779f66cbe3069ca67c634c2"
+      },
+      {
+        "root": "consumer",
+        "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/video/MpvNativeSurface.java",
+        "base": "d472d3dee23e6ecda28e9eeda525ea22127d9585",
+        "result": "190c5a585390214a8ad6bb4d2f76848ce8856d50"
+      },
+      {
+        "root": "consumer",
+        "path": "libraries/mpvplayer/src/main/java/is/xyz/mpv/MPVLib.java",
+        "base": "a560850dbb75aeda03941482d07defc184f91e5e",
+        "result": "13eb61d3d3a27fc7807bc019f8c222a7873c8c6c"
+      }
+    ]
+  },
+  "local": {
+    "native": {
+      "compiler": "g++ 14.2.0 C++11",
+      "actual_sources": [
+        "request.cpp",
+        "request.h",
+        "render.cpp"
+      ],
+      "boundary": "host JDK JNI headers, controlled libmpv/JNI glue and replies; not Android or actual libmpv",
+      "positive_cases": 7,
+      "negative_controls": 2,
+      "log": "migration/mpv-surface-attachment/native-local.txt",
+      "log_sha256": "df8e6a1f68081c8792e64f8fb2e487ace9d4339a1407c57230a6338d6261431a"
+    },
+    "java": {
+      "compiler": "javac 21.0.12.1 --release 8",
+      "actual_sources": [
+        "MpvClient.java",
+        "MpvNativeSurface.java"
+      ],
+      "boundary": "MPVLib, Android, Guava, file owner and other dependency fixtures; actual MPVLib source separately hash-projected",
+      "checks": 34,
+      "negative_controls": 3,
+      "log": "migration/mpv-surface-attachment/java-local.txt",
+      "log_sha256": "59d572f670d25e59018411c74f0f2c9562b4e2664f0606b3c2fb4ec93093d242"
+    },
+    "runner_sha256": "48537dfc4ef330a9b34b31351f466752836f94eae86c5402952d3aa1703a8251",
+    "native_fixture_sha256": "e0558aadc7b8eba4607167b5ffb2194878a09302b56275e2b4e797913e186f32",
+    "java_fixture_sha256": "88912cee46ef4497c18bb43987857d0b5660b2cbd4653bd91b8682ca2527fcca"
+  },
+  "gate": {
+    "name": "HOST_MPV_SURFACE_ATTACHMENT_ADOPTION",
+    "helper_blob": "25d475c92a41e4c71dbc5a3e51a2e990a65363fa",
+    "native_producer_blob": "23c2dbb62d22afbd03764cab6da27f3394f484f0",
+    "full_candidate_blob": "b4cb048eec3103f08a0228b6126d5cac4319730e",
+    "status": "NOT_RUN",
+    "requirements": [
+      "both ABI libplayer JNI symbol + existing ELF/provenance gates",
+      "actual Javac class family replay and byte delta; other 17 AARs unchanged",
+      "no import inventory delta; unsigned candidate requires gate"
+    ]
+  },
+  "ownership": {
+    "confirmed": "matching native SET_PROPERTY_REPLY success and exact submitted wid; JNI reference retention, not VO/ANativeWindow acquisition or rendered frame",
+    "not_confirmed": [
+      "combined media/session/registration/attach identity and frame token",
+      "guarded native frame submission and matching android-video-surface-frame property",
+      "geometry delegation and full viewport OSD",
+      "real Android JNI/AAR/TV mobile and leanback javac/device"
+    ]
+  },
+  "gpu_redirect_matrix": "docs/VALIDATION_5_9.md section 4: distinguish native entry change before guarded switch, Java cancellation before native entry change, native success before discarded reply; observe actual driver/context and video on redirect child and subsequent app-owned load on both ABIs",
+  "no_dependency_recovery": true,
+  "history_javac_130": "unchanged",
+  "actions": "NOT_RUN"
+}

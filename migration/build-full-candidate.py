@@ -40,6 +40,7 @@ MPV_OFFSET = '5ff6db85504b4ee33d63e6d014c31a59f670f37f'
 MPV_OWNER = 'c8a036ff5337d9e781cca3dff8327e52b7ed276d'
 MPV_GPU_OUTPUT = 'b2a8fa4389d2fbd7f120084c1b022f1a1edb0056'
 MPV_SURFACE_TARGET = 'eeb84551738b3822d55cc8844b9d339464d3747d'
+MPV_SURFACE_ATTACHMENT = '25d475c92a41e4c71dbc5a3e51a2e990a65363fa'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
@@ -712,6 +713,10 @@ def mpv_surface_target(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-surface-target.py', MPV_SURFACE_TARGET)))
 
 
+def mpv_surface_attachment(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-surface-attachment.py', MPV_SURFACE_ATTACHMENT)))
+
+
 def subtitle_content(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-subtitle-content.py', SUBTITLE_CONTENT)))
 
@@ -790,6 +795,7 @@ def preflight(src):
     mpv_owner(src)['preflight'](src)
     mpv_gpu_output(src)['preflight'](src)
     mpv_surface_target(src)['preflight'](src)
+    mpv_surface_attachment(src)['preflight'](src)
     subtitle_content(src)['preflight'](src)
     subtitle_transcript(src)['preflight'](src)
     content_type(src)['preflight'](src)
@@ -837,6 +843,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     mpv_owner_state = {}
     mpv_gpu_output_state = {}
     mpv_surface_target_state = {}
+    mpv_surface_attachment_state = {}
     subtitle_content_state = {}
     subtitle_transcript_state = {}
     content_type_state = {}
@@ -1188,10 +1195,42 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_MPV_SURFACE_TARGET_IMPORT_DELTA',len(before),len(missing),
               'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_RUNTIME_OR_HOST_COMPILE',flush=True)
 
-    def adopt_subtitle_content():
+    def adopt_mpv_surface_attachment():
         prior = mpv_surface_target_state
         require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
-                'same-run MPV surface target AAR bytes changed before subtitle content adoption')
+                'same-run MPV surface target AAR bytes changed before surface attachment adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        name = 'lib-mpvplayer'
+        backup = work / 'mpv-surface-attachment-prior.aar'
+        require(not backup.exists(), 'MPV surface attachment rollback collision')
+        shutil.copyfile(aars[name], backup)
+        require(digest(backup)==prior['shas'][name], 'MPV surface attachment rollback input drift')
+        try:
+            candidate = mpv_surface_attachment(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'MPV surface attachment class collision')
+            missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+            require(missing == before, 'HOST_MPV_SURFACE_ATTACHMENT_IMPORT_INVENTORY_UNCHANGED')
+        except Exception:
+            require(digest(backup)==prior['shas'][name] and
+                    all(digest(p)==prior['shas'][n] for n,p in aars.items() if n != name),
+                    'cannot recover reviewed MPV surface target diagnostic AAR set')
+            shutil.copyfile(backup, aars[name])
+            require(prior['shas']=={n:digest(p) for n,p in aars.items()},
+                    'MPV surface attachment diagnostic rollback bytes drift')
+            print('MPV_SURFACE_ATTACHMENT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            backup.unlink()
+        mpv_surface_attachment_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_MPV_SURFACE_ATTACHMENT_IMPORT_DELTA',len(before),len(missing),
+              'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_RUNTIME_OR_HOST_COMPILE',flush=True)
+
+    def adopt_subtitle_content():
+        prior = mpv_surface_attachment_state
+        require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run MPV surface attachment AAR bytes changed before subtitle content adoption')
         before = audit(src, seen, {'androidx.media3.ui.R'})
         names = ('lib-common', 'lib-exoplayer', 'lib-mpvplayer')
         backups = {name: work / ('subtitle-content-prior-' + name + '.aar') for name in names}
@@ -1562,7 +1601,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -1614,6 +1653,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_MPV_OWNER_ADOPTION', adopt_mpv_owner),
         ('HOST_MPV_GPU_OUTPUT_ADOPTION', adopt_mpv_gpu_output),
         ('HOST_MPV_SURFACE_TARGET_ADOPTION', adopt_mpv_surface_target),
+        ('HOST_MPV_SURFACE_ATTACHMENT_ADOPTION', adopt_mpv_surface_attachment),
         ('HOST_SUBTITLE_CONTENT_ADOPTION', adopt_subtitle_content),
         ('HOST_SUBTITLE_CONTENT_ANDROID_JUNIT', lambda: subtitle_content(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), subtitle_content_state)),
@@ -1687,7 +1727,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_MPV_OWNER_ADOPTION': ('HOST_MPV_OFFSET_ADOPTION',),
             'HOST_MPV_GPU_OUTPUT_ADOPTION': ('HOST_MPV_OWNER_ADOPTION',),
             'HOST_MPV_SURFACE_TARGET_ADOPTION': ('HOST_MPV_GPU_OUTPUT_ADOPTION',),
-            'HOST_SUBTITLE_CONTENT_ADOPTION': ('HOST_MPV_SURFACE_TARGET_ADOPTION',),
+            'HOST_MPV_SURFACE_ATTACHMENT_ADOPTION': ('HOST_MPV_SURFACE_TARGET_ADOPTION',),
+            'HOST_SUBTITLE_CONTENT_ADOPTION': ('HOST_MPV_SURFACE_ATTACHMENT_ADOPTION',),
             'HOST_SUBTITLE_CONTENT_ANDROID_JUNIT': ('HOST_SUBTITLE_CONTENT_ADOPTION',),
             'HOST_SUBTITLE_TRANSCRIPT_ADOPTION': ('HOST_SUBTITLE_CONTENT_ADOPTION',),
             'HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT': ('HOST_SUBTITLE_TRANSCRIPT_ADOPTION',),
@@ -1718,7 +1759,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

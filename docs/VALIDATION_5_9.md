@@ -48,6 +48,7 @@ adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
 | Media3/MPV | 分别加载可控本地/HTTP VOD、直播、DASH/HLS、ISO 与支持的导航样本；实际播放、seek、EOS、切解码器与音视频同步。MPV runtime 独立装载及硬件能力，不以 Java 类存在证明。 |
 | VOD 预载/片尾 | 起点 0/正值/超过时长，切集/自动续播；播放中增减/清零 ending、原始时长不变，含 offset；网络慢、未知时长、直播、拼接多 period 走已有手动 fallback，比较无缝切换和真实 EOS/seek 行为。新源采用有限单 period clip，未证明拼接无缝裁剪等价。 |
 | 字幕/画面/弹幕 | 内嵌与外置 ASS、双字幕手动/自动、预载和旧回调，真实 Android JNI 字形/字体与偏移；视频变换、SDR、音效、弹幕快照、播放器重建/关闭；原 SurfaceFrame fixture 负对照仅 Robolectric。 |
+| MPV GPU 输出旧回执 / redirect 分岔（两 ABI 均 NOT_RUN） | ARM64 与实际 ARMv7 分别用合成媒体和可控自动 redirect 测试。先切源且 native 已换 entry 再执行旧命令：旧 entry guard 拒绝，记录实际 driver/context/画面；Java 先取消但 native 尚在旧 entry：独立记录可能成功的竞争；native 先成功而 Java 随后换源/redirect 丢弃旧回执：不提交旧配置，分别在自动 redirect 子项和下一次 app-owned load 稳定后读取实际 current-vo/current-gpu-context、检查真实画面/OSD、播放位置及错误。按实际执行/回执/换源时间、request/load ID、entry/redirect 范围、旧值与目标值记录；自动子项可能仍使用已切换的 native 输出，不能认定恢复，下一 app-owned load 应重放最后确认配置，必须以实际属性和画面证明，错配单列 FAIL/BLOCKED。UI/Future 取消或成功均不能替代实际恢复证据。 |
 | ABI 与异常清理 | TV/mobile × 两 ABI 逐个运行；记录 page size、native 加载错误、ANR/崩溃、后台切换/释放后状态；仅留脱敏日志与测试摘要。 |
 
 每项只能标 PASS / FAIL / NOT_RUN / BLOCKED（附输入、实际结果和原因）；不得把 Linux JNI、Robolectric 或库构建称为设备/正式 APK。完整成功后仍需自审产品原范围、许可、签名、覆盖升级及实际设备矩阵，再另行决定发布。
@@ -169,3 +170,9 @@ JDK Java8目标实际43项与source-only jar连续10次通过、三个负控、h
 原始完整 MpvSurfaceTarget 与精确投影类实际 javac21.0.12.1 --release 8；Android 类型及 looper/host 为隔离 fixture。原6个正例（正常 holder/texture、release、失败替换、视频/OSD 独立、外部 listener 保留）通过；原7个反例（holder ABA 排队/晚到/同步销毁竞争/移除重入，texture 排队/晚到/同步销毁竞争）准确命中断言。完整投影13/13通过，JDK 编译得到原 class/Host 及两内部 callbacks。原始日志 migration/mpv-surface-target/local-contract.txt。非 Android 真实 callback/JNI/设备回归，也未证明同一登记内所有 Surface 重建时序。
 
 新增 HOST_MPV_SURFACE_TARGET_ADOPTION 强制 gate：固定投影与 fixture blob、同跑 GPU output AAR、重新执行正反合同、真实 Javac capture、原/投影 class family 独立字节重编、严格 AAR delta 及其它17 AAR、import inventory 不变；失败恢复确切前一 AAR 仅作诊断，unsigned candidate 前置不放宽。新 gate 尚未运行。详见 [证据](evidence/mpv-surface-target-local.json)。实际 native 几何委托、满 viewport OSD、实际附着成功及 wid/media/session/frame token 归属、旧回执与取消、两 ABI AAR/TV javac/设备保持未闭合。依赖恢复没有新证据，不重跑全量、不改 frozen YAML、main、签名或发布；历史130、Motion 和 VideoOutputOption 旧验证范围不变。
+
+### MPV Surface 原生附着确认（88c063da 后）
+
+- 本地 C++11（GCC14.2）完整 projected request.cpp/request.h/render.cpp 使用 JDK JNI 头与隔离 libmpv/JNI glue 受控回执，7组通过：非法 ID、入队未确认、匹配 reply type/ID/wid、同对象旧回执/失败保留、即时及排队提交失败、阻塞替换引用生命周期、独立 OSD、shutdown 放弃未完成引用（合并7组）。2独立重编负控（丢真实 wid、内部 ID 代替请求 ID）在对应断言失败。原始输出 migration/mpv-surface-attachment/native-local.txt。
+- 本地 javac21.0.12.1 --release 8 完整 projected MpvClient/MpvNativeSurface，MPVLib/Android/Guava/file owner 等隔离夹具，34项通过；提前确认、错 ID、禁止失败后同对象重试三个独立重编变体被拒绝。MPVLib 真实源精确投影，JNI descriptor 待实际 AAR。原始输出 migration/mpv-surface-attachment/java-local.txt。以上不是实际 core、Android JNI、AAR 或设备运行。
+- 新 HOST_MPV_SURFACE_ATTACHMENT_ADOPTION 强制 gate 位于 target 后、subtitle content 前，要求同次实际 Javac/AAR 三 family 精确差异/其余17 AAR不变/descriptor 与原 import inventory。native producer 两ABI真实 libplayer JNI symbol 验证及既有门不放宽；均 NOT_RUN。合成 fixture 不算真实 frame；后续必须证明 session/registration/attach/wid/media-entry/frame-token 尺寸完整归属，真正 VO/ANativeWindow acquisition 及提交属性、失败/取消/旧回执、同一对象重绑、Surface 重建及全视口 OSD。不开启未验几何委托。第4节 GPU 旧回执分岔为新增设备验收项，两ABI均未执行。历史130不扣减、依赖仍阻塞、不发 AC。详见 [证据](evidence/mpv-surface-attachment-local.json)。

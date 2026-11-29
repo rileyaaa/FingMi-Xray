@@ -167,3 +167,7 @@
 ### MPV Surface 登记归属修复（3949ce98 后）
 
 固定 Media3 的实际 MpvSurfaceTarget 同时服务视频和 OSD，各实例原本重复使用同一个 callback。以相同 holder/texture 重新登记时，已排队或晚到的旧 callback 可能修改新 Surface 或尺寸。本轮只修实际登记所有权：每次登记独立 callback，进入与 player looper 内均核对身份，撤销先于平台移除。完整原类本地6项正常通过、7个旧回调反例复现；完整投影13项通过。新增强制 HOST_MPV_SURFACE_TARGET_ADOPTION，同次真实 AAR 编译/字节差异尚未运行。未启用 native geometry delegation、未改变 OSD 布局、未接 native frame token；不把登记身份当作 native wid 或 media identity。VideoOutputOption、Motion、Xray、历史130及依赖恢复状态不变，无新 AC。见 [证据](docs/evidence/mpv-surface-target-local.json)。
+
+### MPV video Surface 原生附着确认（88c063da 后）
+
+固定 JNI 原串行队列为 video attach/replace 增加独立 request ID，匹配的 SET_PROPERTY_REPLY 成功才回传该请求真实 wid；初次 attach 仍非阻塞，replace/detach 保持原同步边界，普通命令和 OSD 不变。MpvClient 拒绝旧/失败回执，MpvNativeSurface 在实际附着失败后的下一次同对象回调可以重试。本地完整 C++ 源7组+2负控、完整 Java 两消费者34项+3负控；MPVLib 仅精确源投影。新增 HOST_MPV_SURFACE_ATTACHMENT_ADOPTION 与两ABI JNI symbol 强制检查，未真跑。确认仅为 core wid 设置成功与 JNI 引用边界，不是 VO/ANativeWindow、媒体帧或屏幕呈现证明；frame token、native geometry 与满视口 OSD 仍未接。两ABI设备矩阵补录 GPU 旧回执丢弃后 redirect/app-owned load 实际输出分岔。详见 [证据](docs/evidence/mpv-surface-attachment-local.json) 与 [验收矩阵](docs/VALIDATION_5_9.md)。无依赖恢复，不发 AC，历史130不减，Motion/Xray不动。

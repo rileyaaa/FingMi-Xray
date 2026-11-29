@@ -835,6 +835,22 @@ def build_producer(src, work, plan, deadline):
               'NOT_DEVICE_COMMAND_EXECUTION', flush=True)
         # Actual author JNI sources, no mpv-android Gradle/signing branch.
         root = scripts.parent
+        attachment_helper = src / 'migration/adopt-mpv-surface-attachment.py'
+        require(attachment_helper.is_file() and attachment_helper.resolve() == attachment_helper
+                and blob(attachment_helper.read_bytes()) == '25d475c92a41e4c71dbc5a3e51a2e990a65363fa',
+                'fixed MPV Surface attachment projection helper drift')
+        attachment = runpy.run_path(str(attachment_helper))
+        attachment_sources = attachment['apply_native'](src, root)
+        # The local C++ fixture is host-only and identical for both ABIs.
+        if abi == 'arm64-v8a':
+            clean = dict(env, LC_ALL='C.UTF-8')
+            for key in ('JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS', 'CLASSPATH'):
+                clean.pop(key, None)
+            clean['PATH'] = str(Path(env['JAVA_HOME']) / 'bin') + os.pathsep + clean['PATH']
+            run_step('mpv-surface-attachment-native-contract',
+                     [sys.executable, src / 'migration/mpv-surface-attachment/local-contract.py', 'native', root],
+                     root, clean, logs, deadline, 180)
+            attachment['verify_markers']((logs / 'mpv-surface-attachment-native-contract.log').read_text(encoding='utf-8'), 'native')
         native_env = dict(env, ANDROID_NDK_ROOT=str(ndk),
                           PREFIX32=str(prefix) if arch == 'armv7l' else '',
                           PREFIX64=str(prefix) if arch == 'arm64' else '', PREFIX_X86='', PREFIX_X64='')
@@ -847,6 +863,13 @@ def build_producer(src, work, plan, deadline):
         require({p.name for p in (out / abi).glob('*.so')} ==
                 {'libffmpeg.so', 'libmpv.so', 'libplayer.so', 'libc++_shared.so'},
                 'author native player package shape drift')
+        require(all(p.read_bytes() == data for p, data in attachment_sources.items()),
+                'MPV Surface attachment native input drift')
+        attachment_symbols = output([readelf, '--dyn-syms', '--wide', out / abi / 'libplayer.so'], root, env)
+        require(re.search(r'\bJava_is_xyz_mpv_MPVLib_enqueueVideoSurface\b', attachment_symbols),
+                'actual MPV attachment JNI symbol absent: ' + abi)
+        print('PASS_MPV_SURFACE_ATTACHMENT_NATIVE_BUILT_SYMBOL', abi,
+              digest(out / abi / 'libplayer.so'), 'NOT_DEVICE_EXECUTION', flush=True)
         actual = output([sys.executable, scripts / 'include/ffmpeg-shared.py', 'verify-package',
                          out / abi, '--readelf', readelf], root, env)
         print(actual, flush=True)

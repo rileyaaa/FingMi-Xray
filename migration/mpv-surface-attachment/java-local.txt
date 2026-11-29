@@ -1,0 +1,4 @@
+PASS_MPV_VIDEO_ATTACHMENT_JAVA_FIXTURE checks=34
+PASS_JAVA_ATTACHMENT_NEGATIVE optimistic admission is not confirmation
+PASS_JAVA_ATTACHMENT_NEGATIVE old-id wrong receipt accepted
+PASS_JAVA_ATTACHMENT_NEGATIVE no-retry same surface must retry after actual failure
