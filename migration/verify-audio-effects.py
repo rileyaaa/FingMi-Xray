@@ -229,6 +229,10 @@ def build_effects(src, root, work, common, env, deadline, media, producer):
     require(required <= added <= required | optional, 'unexpected PCM AAR class set')
     adopt['delta'](before, after, added, set())
     built_sha = sha(common)
+    require(common.stat().st_size == 684198 and len(added) == 9 and
+            built_sha == '2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292',
+            'run 46247719803 exact proven PCM AAR drift')
+    print('PASS_PROVEN_PCM_AAR_REPRODUCED_46247719803', built_sha, flush=True)
     print('PASS_AUDIO_EFFECTS_CLASS_PAYLOAD_DELTA', common.stat().st_size, built_sha,
           len(added), 'only PCM classes added', flush=True)
     jarpath = work / 'verified-pcm-common.jar'

@@ -488,7 +488,7 @@ def main():
             return
         helper = src / 'migration/verify-audio-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes()) == '4475c121db2a9df704b819fae85cb6fb399d5623',
+                git_blob(helper.read_bytes()) == '4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f',
                 'audio effects helper identity drift')
         result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)],

@@ -22,7 +22,8 @@ from zipfile import ZipFile
 
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
-AUDIO_EFFECTS = '4475c121db2a9df704b819fae85cb6fb399d5623'
+AUDIO_EFFECTS = '4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f'
+MEDIA_PORTS = 'ae3dfd7521b0ae0ebad5bae83a6e6dc117158ecf'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -591,10 +592,15 @@ def audio_effects(src):
     return runpy.run_path(str(fixed(src, 'migration/verify-audio-effects.py', AUDIO_EFFECTS)))
 
 
+def media_ports(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-media-source-ports.py', MEDIA_PORTS)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
     audio_effects(src)['preflight'](src)
+    media_ports(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -609,6 +615,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     failures = []
     original_missing = None
     channel_missing = None
+    pcm_missing = None
     for label, action in (
         ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),
         ('PUBLIC_MEDIA_EXTENSION', lambda: extend_media(src, root, work, aars, seen, env, deadline, media, producer)),
@@ -616,12 +623,16 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             src, root, work, aars, seen, env, deadline, media, producer)),
         ('AUDIO_EFFECTS_ADOPTION', lambda: audio_effects(src)['adopt_full'](
             src, root, work, aars, seen, env, deadline, media, producer)),
+        ('ISO_URI_SDR_SOURCE_ADOPTION', lambda: media_ports(src)['adopt_full'](
+            src, root, work, aars, seen, env, deadline, media, producer)),
         ('HOST_UNSIGNED_CANDIDATE', lambda: build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf)),
     ):
-        if label in ('AUDIO_SOURCE_ADOPTION', 'AUDIO_EFFECTS_ADOPTION', 'HOST_UNSIGNED_CANDIDATE') and (
+        if label in ('AUDIO_SOURCE_ADOPTION', 'AUDIO_EFFECTS_ADOPTION', 'ISO_URI_SDR_SOURCE_ADOPTION',
+                     'HOST_UNSIGNED_CANDIDATE') and (
                 len(aars) != 18 or 'PUBLIC_MEDIA_EXTENSION' in failures or
-                'AUDIO_SOURCE_ADOPTION' in failures or 'AUDIO_EFFECTS_ADOPTION' in failures):
-            print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_OR_AUDIO_INCOMPLETE', flush=True)
+                'AUDIO_SOURCE_ADOPTION' in failures or 'AUDIO_EFFECTS_ADOPTION' in failures or
+                'ISO_URI_SDR_SOURCE_ADOPTION' in failures):
+            print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
             failures.append(label)
             continue
         try:
@@ -645,7 +656,17 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                 require(channel_missing is not None and resolved <= set(channel_missing) and
                         missing == {k: v for k, v in channel_missing.items() if k not in resolved},
                         'AUDIO_EFFECTS_IMPORT_INVENTORY_DELTA')
+                pcm_missing = missing
                 print('PASS_FULL_AUDIO_EFFECTS_IMPORT_DELTA', len(channel_missing), len(missing),
+                      'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE', flush=True)
+            if label == 'ISO_URI_SDR_SOURCE_ADOPTION':
+                missing = audit(src, seen, {'androidx.media3.ui.R'})
+                resolved = {'androidx.media3.datasource.IsoUri', 'androidx.media3.effect.VideoAdjustment',
+                            'androidx.media3.effect.ColorToneAdjustEffect', 'androidx.media3.effect.DetailAdjustEffect'}
+                require(pcm_missing is not None and resolved <= set(pcm_missing) and
+                        missing == {k: v for k, v in pcm_missing.items() if k not in resolved},
+                        'ISO_URI_SDR_IMPORT_INVENTORY_DELTA')
+                print('PASS_FULL_ISO_URI_SDR_IMPORT_DELTA', len(pcm_missing), len(missing),
                       'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE', flush=True)
         except Exception:
             traceback.print_exc()
