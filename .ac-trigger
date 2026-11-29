@@ -1,3 +1,3 @@
-utc=2026-11-29T04:40:54.063Z
-target=e8c0641eafffbf680d4fa573fd9febe5280e128b
-purpose=verify retained API-v2 Xray golden JNI bindings and isolated real Android library build
+utc=2026-11-29T04:47:35.543Z
+target=1f1154eae269732a0d63ecf5ce60b92cc38e1ab2
+purpose=verify selected fixed Media3 five source AARs and actual timeline snapshot JUnit plus read-only official MPV runtime audit
