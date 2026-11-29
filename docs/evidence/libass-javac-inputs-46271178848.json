@@ -1,0 +1,369 @@
+{
+  "run": 46271178848,
+  "candidate_job": 141372212694,
+  "receipt_job": 141373222605,
+  "trigger": "389be6df3c7b680b27a695d5ef45c342b81e8104",
+  "receipt": "38f9dc8183ba2b16cd2276ee5a0d9bc4c5d1b36c",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T14:11:12.7669505Z > Task :lib-exoplayer:compileReleaseKotlin NO-SOURCE",
+    "2026-11-29T14:11:29.4191901Z > Task :lib-extractor:compileReleaseKotlin NO-SOURCE",
+    "2026-11-29T14:11:29.4194025Z > Task :lib-exoplayer:compileReleaseKotlin NO-SOURCE",
+    "2026-11-29T14:11:29.5035583Z PASS_LIBASS_POSITION_46268707941_EXACT_AAR_REPLAY",
+    "2026-11-29T14:11:29.5196279Z PASS_LIBASS_STATE_CLASS_PROOF_SELFTEST 4 17",
+    "2026-11-29T14:11:29.6449356Z LIBASS_STATE_AGP_JAVAC_OWNERSHIP {\"classes\": {}, \"directory\": \"libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes\", \"label\": \"exo-before\"}",
+    "2026-11-29T14:11:29.6466516Z LIBASS_STATE_AGP_JAVAC_OWNERSHIP {\"classes\": {\"androidx/media3/extractor/mkv/MatroskaExtractor$1.class\": \"3ccb0a3cb305d02792c0701608951ac5bae5ec386e5e008fd0412115cb7511ac\", \"androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class\": \"f2e081b5e96e169530f9ed30ee0ad78925959b48b4113ba4a7a32c4c0bfef598\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Flags.class\": \"ef18d5a83a0a7b2dd65915ba14c8303ee18ff5ce8a0826243a7f9ad8758a47ee\", \"androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class\": \"f8bbd38cb86c1870c0e461bd032de2dd17f6136fd6e4fb061f11b7834406c147\", \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class\": \"9c98204811b441f4572da81ba9b9e907025a583a64fced7b5f72d5c0f38e6cf3\", \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class\": \"095934fc676e6dd54e1c3cd3e4174ddc3ce4c83b7c5591fd7fe1f7caa973c2fb\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Track.class\": \"07de79f7f4f4b3122e0d277a077e511a475e57021beb650aa7747edf12a365d3\", \"androidx/media3/extractor/mkv/MatroskaExtractor.class\": \"75bec84bccd3ef442c9d74295a8f7454e9a2455c7ead1837e5dc1a4086f1372b\"}, \"directory\": \"libraries/extractor/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes\", \"label\": \"extractor-before\"}",
+    "2026-11-29T14:11:29.9652262Z PASS_LIBASS_MATROSKA_SOURCE_16_INSERTIONS_6_LISTENER_EDITS 9cae8be0110251017bea5cb3c621d9e522f936b4 2bb57d3e99f3cb2e3e82183453fdbbd072511579 9320c06c7683adc4d6485d71f52c13ec2e371242",
+    "2026-11-29T14:11:49.0940408Z > Task :lib-exoplayer:compileReleaseKotlin NO-SOURCE",
+    "2026-11-29T14:11:49.2224720Z LIBASS_STATE_ACTUAL_AAR_PAIR_HASHES {\"after\": {\"lib-common\": \"f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186\", \"lib-exoplayer\": \"796308065167042b7c3680e93c54ddc8cba30660b8c57e225f7a4dcf869fcb3c\", \"lib-extractor\": \"9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651\"}, \"before\": {\"lib-common\": \"f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186\", \"lib-exoplayer\": \"e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65\", \"lib-extractor\": \"9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9\"}}",
+    "2026-11-29T14:11:49.2252806Z LIBASS_STATE_CLASS_INVENTORY {\"added\": [\"androidx/media3/exoplayer/libass/LibassExtractorsFactory$Bridge.class\", \"androidx/media3/exoplayer/libass/LibassExtractorsFactory.class\", \"androidx/media3/exoplayer/libass/LibassMediaState$1.class\", \"androidx/media3/exoplayer/libass/LibassMediaState$Entry.class\", \"androidx/media3/exoplayer/libass/LibassMediaState$FontAttachment.class\", \"androidx/media3/exoplayer/libass/LibassMediaState$Slot.class\", \"androidx/media3/exoplayer/libass/LibassMediaState.class\"], \"changed\": [], \"expected_additions_absent\": [], \"missing\": [], \"module\": \"lib-exoplayer\", \"new_count\": 951, \"new_jar_sha256\": \"f9d2632a3091342e4ede55aa8267cdbf1c358ba6674f5d1f2d250bdfee24eb1b\", \"old_classes_colliding_with_expected_new\": [], \"old_count\": 944, \"old_jar_sha256\": \"790e875cbc5fb314715a8f57b50e5711f4de48f14e9a9417c3ea30667e97e179\", \"unexpected_added\": [\"androidx/media3/exoplayer/libass/LibassMediaState$1.class\"], \"unexpected_changed_against_initial_contract\": []}",
+    "2026-11-29T14:11:49.2255988Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"97ce14d2c8c3bd8939b06f5e957ecf6507060b233402eac13f98f37bea2b534c\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassExtractorsFactory$Bridge.class\"}",
+    "2026-11-29T14:11:49.2257583Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"c0c39c2e566942022a76c07f619e41bb9d27fab594c58fccf1c3a6a7b3d21da6\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassExtractorsFactory.class\"}",
+    "2026-11-29T14:11:49.2258785Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"82e8fbc564be84ae28d10255582c8aec354bf98e5c52442318203a16053d1459\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassMediaState$1.class\"}",
+    "2026-11-29T14:11:49.2260009Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"e26fc379b6f3bae00f2bcfc9eefc94d434aabdcff1a8c436ec906fc02a0e8b80\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassMediaState$Entry.class\"}",
+    "2026-11-29T14:11:49.2261244Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"5626d24cbef4e6d5db8e019a37e637562ef0b5090f76d5311b3557bda954da2f\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassMediaState$FontAttachment.class\"}",
+    "2026-11-29T14:11:49.2262532Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"f5e0b0c452a1d9e71803698a82d61499405870307d6bfd6cd94b5f97307f0601\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassMediaState$Slot.class\"}",
+    "2026-11-29T14:11:49.2263729Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"062d9d8f675f96f07dc2bf0aa758baf315a8b1b68932c72904cf731176e81349\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-exoplayer\", \"name\": \"androidx/media3/exoplayer/libass/LibassMediaState.class\"}",
+    "2026-11-29T14:11:49.2275438Z LIBASS_STATE_CLASS_INVENTORY {\"added\": [\"androidx/media3/extractor/mkv/MatroskaExtractor$AssListener.class\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Attachment.class\"], \"changed\": [\"androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class\", \"androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class\", \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class\", \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Track.class\", \"androidx/media3/extractor/mkv/MatroskaExtractor.class\"], \"expected_additions_absent\": [], \"missing\": [], \"module\": \"lib-extractor\", \"new_count\": 571, \"new_jar_sha256\": \"e4fc0bedb3e345f832ee207bda8c34b87c0ed34c554a7b84aa198cb838aaa9f1\", \"old_classes_colliding_with_expected_new\": [], \"old_count\": 569, \"old_jar_sha256\": \"b71494eaf3298ce987d8304cdde1b2c6043ec691ce8d6cf0d4a17683f72ef8ba\", \"unexpected_added\": [], \"unexpected_changed_against_initial_contract\": []}",
+    "2026-11-29T14:11:49.2278878Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"6b9086185736ef49d0b5ec518943e8505b6988f241230ef7c5f1ad9c261d4fd0\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$AssListener.class\"}",
+    "2026-11-29T14:11:49.2280152Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"15e00c976ace2e9f4cb498e0325fde44825cbb78b10ed50ef08349692d431c8a\", \"before_sha256\": null, \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$Attachment.class\"}",
+    "2026-11-29T14:11:49.2281574Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"955fbd6c279b30ef6085a5304ace5b24714eda4cb4dda544ffea37f08cb52ef1\", \"before_sha256\": \"f2e081b5e96e169530f9ed30ee0ad78925959b48b4113ba4a7a32c4c0bfef598\", \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class\"}",
+    "2026-11-29T14:11:49.2283223Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"c15e9e4f4070ceb0b8f059d109627778de4a398f0a2217acae3d2dc6297889f7\", \"before_sha256\": \"f8bbd38cb86c1870c0e461bd032de2dd17f6136fd6e4fb061f11b7834406c147\", \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class\"}",
+    "2026-11-29T14:11:49.2284864Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"db0367df93dfc6ce11612694871c32f6ca7a65561add08dc383049882becf512\", \"before_sha256\": \"9c98204811b441f4572da81ba9b9e907025a583a64fced7b5f72d5c0f38e6cf3\", \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class\"}",
+    "2026-11-29T14:11:49.2286626Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"3054646abd9795fdbe85b7aacc7fbd5f935b824adfe7dcc794061c87e5cc5ab2\", \"before_sha256\": \"095934fc676e6dd54e1c3cd3e4174ddc3ce4c83b7c5591fd7fe1f7caa973c2fb\", \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class\"}",
+    "2026-11-29T14:11:49.2288146Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"f156452fac36539c044e96984fcd222f02ff7fadf34330b5797d9bf6f8a3da8b\", \"before_sha256\": \"07de79f7f4f4b3122e0d277a077e511a475e57021beb650aa7747edf12a365d3\", \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor$Track.class\"}",
+    "2026-11-29T14:11:49.2289648Z LIBASS_STATE_MEMBER_DELTA {\"after_sha256\": \"c7ccc6258402884e44063648ad401f1ddee444b52574d93c740387e43d8cc824\", \"before_sha256\": \"75bec84bccd3ef442c9d74295a8f7454e9a2455c7ead1837e5dc1a4086f1372b\", \"layer\": \"class\", \"module\": \"lib-extractor\", \"name\": \"androidx/media3/extractor/mkv/MatroskaExtractor.class\"}",
+    "2026-11-29T14:11:49.2323760Z LIBASS_STATE_AGP_JAVAC_OWNERSHIP {\"classes\": {\"androidx/media3/exoplayer/libass/LibassExtractorsFactory$Bridge.class\": \"97ce14d2c8c3bd8939b06f5e957ecf6507060b233402eac13f98f37bea2b534c\", \"androidx/media3/exoplayer/libass/LibassExtractorsFactory.class\": \"c0c39c2e566942022a76c07f619e41bb9d27fab594c58fccf1c3a6a7b3d21da6\", \"androidx/media3/exoplayer/libass/LibassMediaState$1.class\": \"82e8fbc564be84ae28d10255582c8aec354bf98e5c52442318203a16053d1459\", \"androidx/media3/exoplayer/libass/LibassMediaState$Entry.class\": \"e26fc379b6f3bae00f2bcfc9eefc94d434aabdcff1a8c436ec906fc02a0e8b80\", \"androidx/media3/exoplayer/libass/LibassMediaState$FontAttachment.class\": \"5626d24cbef4e6d5db8e019a37e637562ef0b5090f76d5311b3557bda954da2f\", \"androidx/media3/exoplayer/libass/LibassMediaState$Slot.class\": \"f5e0b0c452a1d9e71803698a82d61499405870307d6bfd6cd94b5f97307f0601\", \"androidx/media3/exoplayer/libass/LibassMediaState.class\": \"062d9d8f675f96f07dc2bf0aa758baf315a8b1b68932c72904cf731176e81349\"}, \"directory\": \"libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes\", \"label\": \"exo-after\"}",
+    "2026-11-29T14:11:49.2335614Z LIBASS_STATE_AGP_JAVAC_OWNERSHIP {\"classes\": {\"androidx/media3/extractor/mkv/MatroskaExtractor$1.class\": \"3ccb0a3cb305d02792c0701608951ac5bae5ec386e5e008fd0412115cb7511ac\", \"androidx/media3/extractor/mkv/MatroskaExtractor$AssListener.class\": \"6b9086185736ef49d0b5ec518943e8505b6988f241230ef7c5f1ad9c261d4fd0\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Attachment.class\": \"15e00c976ace2e9f4cb498e0325fde44825cbb78b10ed50ef08349692d431c8a\", \"androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class\": \"955fbd6c279b30ef6085a5304ace5b24714eda4cb4dda544ffea37f08cb52ef1\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Flags.class\": \"ef18d5a83a0a7b2dd65915ba14c8303ee18ff5ce8a0826243a7f9ad8758a47ee\", \"androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class\": \"c15e9e4f4070ceb0b8f059d109627778de4a398f0a2217acae3d2dc6297889f7\", \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class\": \"db0367df93dfc6ce11612694871c32f6ca7a65561add08dc383049882becf512\", \"androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class\": \"3054646abd9795fdbe85b7aacc7fbd5f935b824adfe7dcc794061c87e5cc5ab2\", \"androidx/media3/extractor/mkv/MatroskaExtractor$Track.class\": \"f156452fac36539c044e96984fcd222f02ff7fadf34330b5797d9bf6f8a3da8b\", \"androidx/media3/extractor/mkv/MatroskaExtractor.class\": \"c7ccc6258402884e44063648ad401f1ddee444b52574d93c740387e43d8cc824\"}, \"directory\": \"libraries/extractor/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes\", \"label\": \"extractor-after\"}",
+    "2026-11-29T14:12:01.6617637Z LIBASS_STATE_ACTUAL_JAVA_COMPILE_CONFIGURATION {\"args\": [\"-Xlint:-options\"], \"bootstrap\": [\"/usr/local/lib/android/sdk/platforms/android-36/android.jar\", \"/usr/local/lib/android/sdk/build-tools/36.0.0/core-lambda-stubs.jar\"], \"classpath\": [\"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/exoplayer/buildout/intermediates/compile_r_class_jar/release/generateReleaseRFile/R.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/extractor/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/container/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/datasource/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/decoder/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/database/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/common/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2/25ea2e8b0c338a877313bd4672d3fe056ea78f0d/jsr305-3.0.2.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.15.0/38c8485a652f808c8c149150da4e5c2b0bd17f9a/error_prone_annotations-2.15.0.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/org.checkerframework/checker-qual/3.13.0/e29afc6adb63a39286d38dc0e00d164117c02f0d/checker-qual-3.13.0.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-annotations-jvm/1.9.0/720f92d981dfc9d9dc392727989e93b8609af070/kotlin-annotations-jvm-1.9.0.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.google.j2objc/j2objc-annotations/2.8/c85270e307e7b822f1086b93689124b89768e273/j2objc-annotations-2.8.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/org.codehaus.mojo/animal-sniffer-annotations/1.21/419a9acd297cb6fe6f91b982d909f2c20e9fa5c0/animal-sniffer-annotations-1.21.jar\", \"/home/runner/.gradle/caches/9.1.0/transforms/b7173feced545949a28e576286993da3/transformed/exifinterface-1.3.6-api.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.googlecode.juniversalchardet/juniversalchardet/1.0.3/cd49678784c46aa8789c060538e0154013bb421b/juniversalchardet-1.0.3.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/33.3.1-android/36162b3b4e9df67dae90db62a2c54616ca42c1bd/guava-33.3.1-android.jar\", \"/home/runner/.gradle/caches/9.1.0/transforms/669a8c3c268816549073f38aedeffef0/transformed/annotation-experimental-1.3.1-api.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/androidx.annotation/annotation-jvm/1.6.0/a7257339a052df0f91433cf9651231bbb802b502/annotation-jvm-1.6.0.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.2/c4a06a64e650562f30b7bf9aaec1bfed43aca12b/failureaccess-1.0.2.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/b421526c5f297295adef1c886e5246c39d4ac629/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.8.0/1796921c7a3e2e2665a83e6c8d33399336cd39bc/kotlin-stdlib-1.8.0.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-common/1.8.0/f7197e7cc76453ac59f8b0f8d5137cc600becd36/kotlin-stdlib-common-1.8.0.jar\", \"/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar\", \"/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/exoplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes\"], \"compiler\": \"/usr/lib/jvm/temurin-21-jdk-amd64\", \"debug\": true, \"debugLevel\": null, \"encoding\": \"UTF-8\", \"label\": \"libass-state-replay-exo\", \"processors\": [], \"release\": null, \"source\": \"1.8\", \"target\": \"1.8\"}",
+    "2026-11-29T14:12:02.0222069Z RuntimeError: libass class evidence: libass-state-replay-exo actual dependency/boot paths absent"
+  ],
+  "actual": {
+    "class_proof_fixture": [
+      4,
+      17
+    ],
+    "position_aar_replay": "PASS",
+    "matroska_source_projection": "PASS",
+    "aar_pair": {
+      "after": {
+        "lib-common": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "lib-exoplayer": "796308065167042b7c3680e93c54ddc8cba30660b8c57e225f7a4dcf869fcb3c",
+        "lib-extractor": "9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651"
+      },
+      "before": {
+        "lib-common": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "lib-exoplayer": "e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65",
+        "lib-extractor": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9"
+      }
+    },
+    "inventories": [
+      {
+        "added": [
+          "androidx/media3/exoplayer/libass/LibassExtractorsFactory$Bridge.class",
+          "androidx/media3/exoplayer/libass/LibassExtractorsFactory.class",
+          "androidx/media3/exoplayer/libass/LibassMediaState$1.class",
+          "androidx/media3/exoplayer/libass/LibassMediaState$Entry.class",
+          "androidx/media3/exoplayer/libass/LibassMediaState$FontAttachment.class",
+          "androidx/media3/exoplayer/libass/LibassMediaState$Slot.class",
+          "androidx/media3/exoplayer/libass/LibassMediaState.class"
+        ],
+        "changed": [],
+        "expected_additions_absent": [],
+        "missing": [],
+        "module": "lib-exoplayer",
+        "new_count": 951,
+        "new_jar_sha256": "f9d2632a3091342e4ede55aa8267cdbf1c358ba6674f5d1f2d250bdfee24eb1b",
+        "old_classes_colliding_with_expected_new": [],
+        "old_count": 944,
+        "old_jar_sha256": "790e875cbc5fb314715a8f57b50e5711f4de48f14e9a9417c3ea30667e97e179",
+        "unexpected_added": [
+          "androidx/media3/exoplayer/libass/LibassMediaState$1.class"
+        ],
+        "unexpected_changed_against_initial_contract": []
+      },
+      {
+        "added": [
+          "androidx/media3/extractor/mkv/MatroskaExtractor$AssListener.class",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Attachment.class"
+        ],
+        "changed": [
+          "androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Track.class",
+          "androidx/media3/extractor/mkv/MatroskaExtractor.class"
+        ],
+        "expected_additions_absent": [],
+        "missing": [],
+        "module": "lib-extractor",
+        "new_count": 571,
+        "new_jar_sha256": "e4fc0bedb3e345f832ee207bda8c34b87c0ed34c554a7b84aa198cb838aaa9f1",
+        "old_classes_colliding_with_expected_new": [],
+        "old_count": 569,
+        "old_jar_sha256": "b71494eaf3298ce987d8304cdde1b2c6043ec691ce8d6cf0d4a17683f72ef8ba",
+        "unexpected_added": [],
+        "unexpected_changed_against_initial_contract": []
+      }
+    ],
+    "member_deltas": [
+      {
+        "after_sha256": "97ce14d2c8c3bd8939b06f5e957ecf6507060b233402eac13f98f37bea2b534c",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassExtractorsFactory$Bridge.class"
+      },
+      {
+        "after_sha256": "c0c39c2e566942022a76c07f619e41bb9d27fab594c58fccf1c3a6a7b3d21da6",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassExtractorsFactory.class"
+      },
+      {
+        "after_sha256": "82e8fbc564be84ae28d10255582c8aec354bf98e5c52442318203a16053d1459",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassMediaState$1.class"
+      },
+      {
+        "after_sha256": "e26fc379b6f3bae00f2bcfc9eefc94d434aabdcff1a8c436ec906fc02a0e8b80",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassMediaState$Entry.class"
+      },
+      {
+        "after_sha256": "5626d24cbef4e6d5db8e019a37e637562ef0b5090f76d5311b3557bda954da2f",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassMediaState$FontAttachment.class"
+      },
+      {
+        "after_sha256": "f5e0b0c452a1d9e71803698a82d61499405870307d6bfd6cd94b5f97307f0601",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassMediaState$Slot.class"
+      },
+      {
+        "after_sha256": "062d9d8f675f96f07dc2bf0aa758baf315a8b1b68932c72904cf731176e81349",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-exoplayer",
+        "name": "androidx/media3/exoplayer/libass/LibassMediaState.class"
+      },
+      {
+        "after_sha256": "6b9086185736ef49d0b5ec518943e8505b6988f241230ef7c5f1ad9c261d4fd0",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$AssListener.class"
+      },
+      {
+        "after_sha256": "15e00c976ace2e9f4cb498e0325fde44825cbb78b10ed50ef08349692d431c8a",
+        "before_sha256": null,
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$Attachment.class"
+      },
+      {
+        "after_sha256": "955fbd6c279b30ef6085a5304ace5b24714eda4cb4dda544ffea37f08cb52ef1",
+        "before_sha256": "f2e081b5e96e169530f9ed30ee0ad78925959b48b4113ba4a7a32c4c0bfef598",
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class"
+      },
+      {
+        "after_sha256": "c15e9e4f4070ceb0b8f059d109627778de4a398f0a2217acae3d2dc6297889f7",
+        "before_sha256": "f8bbd38cb86c1870c0e461bd032de2dd17f6136fd6e4fb061f11b7834406c147",
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class"
+      },
+      {
+        "after_sha256": "db0367df93dfc6ce11612694871c32f6ca7a65561add08dc383049882becf512",
+        "before_sha256": "9c98204811b441f4572da81ba9b9e907025a583a64fced7b5f72d5c0f38e6cf3",
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class"
+      },
+      {
+        "after_sha256": "3054646abd9795fdbe85b7aacc7fbd5f935b824adfe7dcc794061c87e5cc5ab2",
+        "before_sha256": "095934fc676e6dd54e1c3cd3e4174ddc3ce4c83b7c5591fd7fe1f7caa973c2fb",
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class"
+      },
+      {
+        "after_sha256": "f156452fac36539c044e96984fcd222f02ff7fadf34330b5797d9bf6f8a3da8b",
+        "before_sha256": "07de79f7f4f4b3122e0d277a077e511a475e57021beb650aa7747edf12a365d3",
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor$Track.class"
+      },
+      {
+        "after_sha256": "c7ccc6258402884e44063648ad401f1ddee444b52574d93c740387e43d8cc824",
+        "before_sha256": "75bec84bccd3ef442c9d74295a8f7454e9a2455c7ead1837e5dc1a4086f1372b",
+        "layer": "class",
+        "module": "lib-extractor",
+        "name": "androidx/media3/extractor/mkv/MatroskaExtractor.class"
+      }
+    ],
+    "javac_intermediate_ownership": [
+      {
+        "classes": {},
+        "directory": "libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes",
+        "label": "exo-before"
+      },
+      {
+        "classes": {
+          "androidx/media3/extractor/mkv/MatroskaExtractor$1.class": "3ccb0a3cb305d02792c0701608951ac5bae5ec386e5e008fd0412115cb7511ac",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class": "f2e081b5e96e169530f9ed30ee0ad78925959b48b4113ba4a7a32c4c0bfef598",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Flags.class": "ef18d5a83a0a7b2dd65915ba14c8303ee18ff5ce8a0826243a7f9ad8758a47ee",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class": "f8bbd38cb86c1870c0e461bd032de2dd17f6136fd6e4fb061f11b7834406c147",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class": "9c98204811b441f4572da81ba9b9e907025a583a64fced7b5f72d5c0f38e6cf3",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class": "095934fc676e6dd54e1c3cd3e4174ddc3ce4c83b7c5591fd7fe1f7caa973c2fb",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Track.class": "07de79f7f4f4b3122e0d277a077e511a475e57021beb650aa7747edf12a365d3",
+          "androidx/media3/extractor/mkv/MatroskaExtractor.class": "75bec84bccd3ef442c9d74295a8f7454e9a2455c7ead1837e5dc1a4086f1372b"
+        },
+        "directory": "libraries/extractor/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes",
+        "label": "extractor-before"
+      },
+      {
+        "classes": {
+          "androidx/media3/exoplayer/libass/LibassExtractorsFactory$Bridge.class": "97ce14d2c8c3bd8939b06f5e957ecf6507060b233402eac13f98f37bea2b534c",
+          "androidx/media3/exoplayer/libass/LibassExtractorsFactory.class": "c0c39c2e566942022a76c07f619e41bb9d27fab594c58fccf1c3a6a7b3d21da6",
+          "androidx/media3/exoplayer/libass/LibassMediaState$1.class": "82e8fbc564be84ae28d10255582c8aec354bf98e5c52442318203a16053d1459",
+          "androidx/media3/exoplayer/libass/LibassMediaState$Entry.class": "e26fc379b6f3bae00f2bcfc9eefc94d434aabdcff1a8c436ec906fc02a0e8b80",
+          "androidx/media3/exoplayer/libass/LibassMediaState$FontAttachment.class": "5626d24cbef4e6d5db8e019a37e637562ef0b5090f76d5311b3557bda954da2f",
+          "androidx/media3/exoplayer/libass/LibassMediaState$Slot.class": "f5e0b0c452a1d9e71803698a82d61499405870307d6bfd6cd94b5f97307f0601",
+          "androidx/media3/exoplayer/libass/LibassMediaState.class": "062d9d8f675f96f07dc2bf0aa758baf315a8b1b68932c72904cf731176e81349"
+        },
+        "directory": "libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes",
+        "label": "exo-after"
+      },
+      {
+        "classes": {
+          "androidx/media3/extractor/mkv/MatroskaExtractor$1.class": "3ccb0a3cb305d02792c0701608951ac5bae5ec386e5e008fd0412115cb7511ac",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$AssListener.class": "6b9086185736ef49d0b5ec518943e8505b6988f241230ef7c5f1ad9c261d4fd0",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Attachment.class": "15e00c976ace2e9f4cb498e0325fde44825cbb78b10ed50ef08349692d431c8a",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$ChapterEntry.class": "955fbd6c279b30ef6085a5304ace5b24714eda4cb4dda544ffea37f08cb52ef1",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Flags.class": "ef18d5a83a0a7b2dd65915ba14c8303ee18ff5ce8a0826243a7f9ad8758a47ee",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$InnerEbmlProcessor.class": "c15e9e4f4070ceb0b8f059d109627778de4a398f0a2217acae3d2dc6297889f7",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap$CuePointData.class": "db0367df93dfc6ce11612694871c32f6ca7a65561add08dc383049882becf512",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$MatroskaSeekMap.class": "3054646abd9795fdbe85b7aacc7fbd5f935b824adfe7dcc794061c87e5cc5ab2",
+          "androidx/media3/extractor/mkv/MatroskaExtractor$Track.class": "f156452fac36539c044e96984fcd222f02ff7fadf34330b5797d9bf6f8a3da8b",
+          "androidx/media3/extractor/mkv/MatroskaExtractor.class": "c7ccc6258402884e44063648ad401f1ddee444b52574d93c740387e43d8cc824"
+        },
+        "directory": "libraries/extractor/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes",
+        "label": "extractor-after"
+      }
+    ],
+    "configured_exo": {
+      "args": [
+        "-Xlint:-options"
+      ],
+      "bootstrap": [
+        "/usr/local/lib/android/sdk/platforms/android-36/android.jar",
+        "/usr/local/lib/android/sdk/build-tools/36.0.0/core-lambda-stubs.jar"
+      ],
+      "classpath": [
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/exoplayer/buildout/intermediates/compile_r_class_jar/release/generateReleaseRFile/R.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/extractor/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/container/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/datasource/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/decoder/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/database/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/common/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2/25ea2e8b0c338a877313bd4672d3fe056ea78f0d/jsr305-3.0.2.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.15.0/38c8485a652f808c8c149150da4e5c2b0bd17f9a/error_prone_annotations-2.15.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.checkerframework/checker-qual/3.13.0/e29afc6adb63a39286d38dc0e00d164117c02f0d/checker-qual-3.13.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-annotations-jvm/1.9.0/720f92d981dfc9d9dc392727989e93b8609af070/kotlin-annotations-jvm-1.9.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.j2objc/j2objc-annotations/2.8/c85270e307e7b822f1086b93689124b89768e273/j2objc-annotations-2.8.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.codehaus.mojo/animal-sniffer-annotations/1.21/419a9acd297cb6fe6f91b982d909f2c20e9fa5c0/animal-sniffer-annotations-1.21.jar",
+        "/home/runner/.gradle/caches/9.1.0/transforms/b7173feced545949a28e576286993da3/transformed/exifinterface-1.3.6-api.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.googlecode.juniversalchardet/juniversalchardet/1.0.3/cd49678784c46aa8789c060538e0154013bb421b/juniversalchardet-1.0.3.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/33.3.1-android/36162b3b4e9df67dae90db62a2c54616ca42c1bd/guava-33.3.1-android.jar",
+        "/home/runner/.gradle/caches/9.1.0/transforms/669a8c3c268816549073f38aedeffef0/transformed/annotation-experimental-1.3.1-api.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/androidx.annotation/annotation-jvm/1.6.0/a7257339a052df0f91433cf9651231bbb802b502/annotation-jvm-1.6.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.2/c4a06a64e650562f30b7bf9aaec1bfed43aca12b/failureaccess-1.0.2.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/b421526c5f297295adef1c886e5246c39d4ac629/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.8.0/1796921c7a3e2e2665a83e6c8d33399336cd39bc/kotlin-stdlib-1.8.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-common/1.8.0/f7197e7cc76453ac59f8b0f8d5137cc600becd36/kotlin-stdlib-common-1.8.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar",
+        "/home/runner/work/_temp/fingmi-build.vN47wVRN/fingmi-libass-position-zu6jix5i/media/libraries/exoplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+      ],
+      "compiler": "/usr/lib/jvm/temurin-21-jdk-amd64",
+      "debug": true,
+      "debugLevel": null,
+      "encoding": "UTF-8",
+      "label": "libass-state-replay-exo",
+      "processors": [],
+      "release": null,
+      "source": "1.8",
+      "target": "1.8"
+    },
+    "first_failure": "14:12:02.0222069Z actual dependency/boot paths absent before independent Javac",
+    "path_presence": "NOT_LOGGED; list nonempty, all absolute; NO-SOURCE Kotlin output last entry is strongest hypothesis, not proven actual absent or unique",
+    "independent_class_replay": "NOT_RUN",
+    "state_jni": "NOT_RUN",
+    "android_jni": "NOT_RUN",
+    "android_extractor": "NOT_RUN",
+    "android_junit": "NOT_RUN",
+    "host_apk": "NOT_RUN"
+  },
+  "repair": {
+    "status": "WIRED_NOT_RUN",
+    "helper_blob": "a173bdb90f89f809904946dfa7feba4e90e0f64f",
+    "state_helper_blob": "6fd77b9ae118e4d4ac4212aecc1968e9793a02d0",
+    "class_proof_blob": "cbb2d48eea66977ef783636c86c20408c6a0bd0c",
+    "gradle_source_refs": {
+      "ref": "gradle/gradle@v9.1.0",
+      "TaskState": "f807cd96d4f38097dbe41427f755972ab0eae7b2",
+      "TaskInputs": "d4ef4c1f847cf5b031a540f2f824384a888b53cc",
+      "TaskStateInternal": "fc8aeb194ee8e4e37ffc1f012483265cdcee9ab4",
+      "TaskExecutionOutcome": "bada3b3a43db10b49ed59eab35ffd7330e02c496"
+    },
+    "same_task": "Observe actual JavaCompile doFirst/doLast inside existing state assemble, offline/no-build-cache, no later standalone configuration task. Ordered classpath and boot paths, canonical/symlink/type/existence/SHA or directory member SHA, actual producer Kotlin TaskState, declared outputs and Kotlin sources. Require before/after equality and recheck every input before/after independent javac. Exact actual SDK36 boot paths remain mandatory. Only sole absent same-module exact Kotlin classpath output may be preserved unmodified with real NO-SOURCE state, declared output and no Kotlin source proof; no placeholder, no filtering, no SDK substitution. All other absent/drifted files rejected. New path guard 2 positive/15 negative planned.",
+    "independent": "If class source proof fails after exact scoped observed AAR pair identity and narrow inventory/AGP ownership proof, still attempt actual compiled callback ABI and new real Linux state JNI separately; mandatory failures still fail candidate, no state adoption or host compile promotion. Full mode fail-closed; old 50 position assertions not rerun in scoped state. No product Java/C or dependency pins changed.",
+    "source_files": [
+      {
+        "path": "migration/adopt-libass-state.py",
+        "blob": "6fd77b9ae118e4d4ac4212aecc1968e9793a02d0",
+        "bytes": 20382
+      },
+      {
+        "path": "migration/libass-state/LibassExtractorsFactory.java",
+        "blob": "013ee2f5a85a59293524166eb3605d56a54a6cdf",
+        "bytes": 3126
+      },
+      {
+        "path": "migration/libass-state/LibassMediaState.java",
+        "blob": "aa148891434054044df5feb6feb348e8048bdd6c",
+        "bytes": 10188
+      },
+      {
+        "path": "migration/libass-state/LibassMediaStateContract.java",
+        "blob": "373e794d564081a86579d9ec2ee6164df7fa14d8",
+        "bytes": 8890
+      },
+      {
+        "path": "migration/libass-state/matroska-ass-port.json",
+        "blob": "1c6e2e56950f720124effb53edf3f2bc39e8af79",
+        "bytes": 10265
+      },
+      {
+        "path": "migration/libass-state/verify-class-delta.py",
+        "blob": "cbb2d48eea66977ef783636c86c20408c6a0bd0c",
+        "bytes": 30011
+      }
+    ],
+    "remaining": "Complete host session/transcript/selector/PlayerView and Android extraction/JNI/JUnit, dual ABI APK, installation/update/device remain open."
+  }
+}

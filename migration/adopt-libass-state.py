@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import traceback
 from zipfile import ZipFile
 from io import BytesIO
 
@@ -24,7 +25,7 @@ TEST_BLOB = '373e794d564081a86579d9ec2ee6164df7fa14d8'
 PLAN = 'matroska-ass-port.json'
 PLAN_BLOB = '1c6e2e56950f720124effb53edf3f2bc39e8af79'
 PROOF = 'verify-class-delta.py'
-PROOF_BLOB = '9904e7ed6337d330feb0fe5703a99153d1d55491'
+PROOF_BLOB = 'cbb2d48eea66977ef783636c86c20408c6a0bd0c'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 EXTRACTOR = 'androidx/media3/extractor/mkv/MatroskaExtractor'
 ADDED_EXO = {PACKAGE + name + '.class' for name in (
@@ -147,6 +148,7 @@ def adopt(src, root, work, aars, env, deadline, media, producer, position, nativ
     step = producer['run_step']
     proof = class_proof(src, position)
     proof['selftest'](ops['delta'])
+    proof['input_path_selftest']()
     exo, extractor = aars['lib-exoplayer'], aars['lib-extractor']
     old_exo, old_extractor = ops['archive'](exo), ops['archive'](extractor)
     others = {n: position['sha'](p) for n, p in aars.items()
@@ -158,8 +160,15 @@ def adopt(src, root, work, aars, env, deadline, media, producer, position, nativ
     proof['intermediate_family'](root, extractor, old_extractor[1][0], mkv_owners, 'extractor-before')
     before_hashes = {n: position['sha'](p) for n, p in aars.items()}
     old_source, target = port(src, root, media, position)
+    script, captures = proof['capture_script'](root, work)
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    # Both JavaCompile tasks have real changed source inputs. Observe the
+    # compiler action in that assemble, not a later UP-TO-DATE configuration.
     step('libass-state-real-extractor-and-exoplayer',
-         font['command'](env) + [':lib-extractor:assembleRelease', ':lib-exoplayer:assembleRelease'],
+         command + ['--no-build-cache', '--init-script', script,
+                    ':lib-extractor:assembleRelease', ':lib-exoplayer:assembleRelease'],
          root, env, work / 'logs', deadline, 600)
     new_exo, new_extractor = ops['archive'](exo), ops['archive'](extractor)
     # Log the complete actual changes of BOTH AARs before any strict delta,
@@ -184,93 +193,110 @@ def adopt(src, root, work, aars, env, deadline, media, producer, position, nativ
     proof['intermediate_family'](root, extractor, new_extractor[1][0], mkv_owners, 'extractor-after')
     scratch = work / 'libass-state-class-evidence'
     scratch.mkdir()
-    # Query configured JavaCompile inputs only after preserving real member
-    # evidence. This additional task does not mutate JavaCompile options.
-    script, config_file = proof['capture_script'](root, work)
-    capture_command = font['command'](env)
-    if '--offline' not in capture_command:
-        capture_command.append('--offline')
-    step('libass-state-actual-compiler-inputs',
-         capture_command + ['--init-script', script, ':fingmiLibassCompilerInputs'],
-         root, env, work / 'logs', deadline, 180)
-    require(hashes == {n: position['sha'](p) for n, p in aars.items()},
-            'compiler input observation changed actual AAR bytes')
-    configs = json.loads(config_file.read_bytes())
-    require(set(configs) == {'lib-exoplayer', 'lib-extractor'}, 'actual compiler module closure')
-    old_dir = scratch / 'original'
-    old_dir.mkdir()
-    old_file = old_dir / target.name
-    old_file.write_bytes(old_source)
-    state_sources = [root / position['TARGET'] / name for name in sorted(SOURCES)]
-    require(set(map(str, state_sources)) <= set(configs['lib-exoplayer']['sources'])
-            and str(target) in configs['lib-extractor']['sources'],
-            'actual JavaCompile did not consume fixed state/extractor sources')
-    for path in state_sources:
-        require(position['blob'](path.read_bytes()) == SOURCES[path.name],
-                'actual JavaCompile state source drift')
-    plan = preflight(src, position)
-    require(position['blob'](old_file.read_bytes()) == plan['base']['blob']
-            and position['blob'](target.read_bytes()) == plan['result']['blob'],
-            'independent Matroska source input drift')
-    # Replay exact source families separately against the actual configured
-    # compiler/classpath/boot path. Full raw byte identity, not just names,
-    # independently explains compiler-generated private-access ABI changes.
-    replay_exo = proof['source_replay']('libass-state-replay-exo', configs['lib-exoplayer'],
-        state_sources, old_exo[0], exo_owners, scratch, env, step, work / 'logs', deadline)
-    replay_old = proof['source_replay']('libass-state-replay-mkv-old', configs['lib-extractor'],
-        [old_file], old_extractor[0], mkv_owners, scratch, env, step, work / 'logs', deadline)
-    replay_new = proof['source_replay']('libass-state-replay-mkv-new', configs['lib-extractor'],
-        [target], old_extractor[0], mkv_owners, scratch, env, step, work / 'logs', deadline)
-    def family_bytes(raw, owners):
-        classes = proof['class_bytes'](raw)
-        return {n: classes[n] for n in proof['family'](classes, owners)}
-    actual_exo = family_bytes(new_exo[0], exo_owners)
-    actual_old = family_bytes(old_extractor[0], mkv_owners)
-    actual_new = family_bytes(new_extractor[0], mkv_owners)
-    proof['require_witness'](actual_exo, replay_exo, ADDED_EXO, proof['EXO_MARKER'], 'exo')
-    proof['require_witness'](actual_old, replay_old, {main} | NESTED, proof['MKV_MARKER'], 'mkv-old')
-    proof['require_witness'](actual_new, replay_new, {main} | NESTED | ADDED_EXTRACTOR,
-                             proof['MKV_MARKER'], 'mkv-new')
-    if proof['EXO_MARKER'] in replay_exo:
-        proof['marker_identity'](replay_exo[proof['EXO_MARKER']], proof['EXO_MARKER'])
-        ctor = ('(L' + proof['EXO_MARKER'].removesuffix('.class') + ';)V').encode('ascii')
-        require(ctor in replay_exo[PACKAGE + 'LibassMediaState$Slot.class']
-                and ctor in replay_exo[PACKAGE + 'LibassMediaState.class'],
-                'actual Java 8 Slot synthetic constructor reference absent')
-    for replay in (replay_old, replay_new):
-        if proof['MKV_MARKER'] in replay:
-            proof['marker_identity'](replay[proof['MKV_MARKER']], proof['MKV_MARKER'])
-            ctor = ('L' + proof['MKV_MARKER'].removesuffix('.class') + ';)V').encode('ascii')
-            require(any(ctor in data for name, data in replay.items()
-                        if name != proof['MKV_MARKER']),
-                    'actual Matroska Java 8 synthetic constructor reference absent')
-    # Fixed source replay determines these exact sets independently of the
-    # observed AAR changes. No dynamic "allow whatever changed" fallback.
-    added_exo = set(replay_exo)
-    added_extractor = set(replay_new) - set(replay_old)
-    replaced = {n for n in set(replay_old) & set(replay_new)
-                if replay_old[n] != replay_new[n]}
-    require(set(replay_old) <= set(replay_new) and main in replaced
-            and added_extractor >= ADDED_EXTRACTOR
-            and replaced <= {main} | NESTED | {proof['MKV_MARKER']},
-            'fixed independent Matroska source class closure drift')
-    for name in sorted(replaced - {main}):
-        proof['abi_report']('libass-mkv-abi', name, actual_old[name], actual_new[name],
-                            scratch, env, step, work / 'logs', deadline)
-    ops['delta'](old_exo[1], new_exo[1], added_exo, set())
-    ops['delta'](old_extractor[1], new_extractor[1], added_extractor, replaced)
-    require(hashes == {n: position['sha'](p) for n, p in aars.items()},
-            'actual AAR changed during source replay')
-    print('PASS_LIBASS_MEDIA_STATE_ACTUAL_AAR_DELTA', json.dumps({
-        'exo_sha256': hashes['lib-exoplayer'], 'extractor_sha256': hashes['lib-extractor'],
-        'added_exo': {n: new_exo[1][0][n] for n in sorted(added_exo)},
-        'added_extractor': {n: new_extractor[1][0][n] for n in sorted(added_extractor)},
-        'changed_extractor': {n: [old_extractor[1][0][n], new_extractor[1][0][n]]
-                              for n in sorted(replaced)},
-        'unchanged_aars': len(others),
-        'proof': 'FIXED_SOURCE_INDEPENDENT_JAVAC_RAW_CLASS_BYTES'}, sort_keys=True), flush=True)
-    verify_compiled_callbacks(proof, new_exo[0], new_extractor[0], scratch,
-                              env, step, work / 'logs', deadline)
+    scoped = set(aars) == {'lib-common', 'lib-extractor', 'lib-exoplayer'}
+    if scoped:
+        require(before_hashes == {
+                    'lib-common': 'f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186',
+                    'lib-exoplayer': 'e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65',
+                    'lib-extractor': '9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9'}
+                and hashes == {
+                    'lib-common': 'f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186',
+                    'lib-exoplayer': '796308065167042b7c3680e93c54ddc8cba30660b8c57e225f7a4dcf869fcb3c',
+                    'lib-extractor': '9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651'},
+                '46271178848 actual state AAR pair exact replay drift')
+        print('PASS_LIBASS_STATE_46271178848_EXACT_OBSERVED_AAR_PAIR_NOT_YET_ACCEPTED', flush=True)
+    class_error = None
+    try:
+        configs = {module: proof['load_capture'](captures, module, root, Path(env['ANDROID_HOME']))
+                   for module in ('lib-exoplayer', 'lib-extractor')}
+        old_dir = scratch / 'original'
+        old_dir.mkdir()
+        old_file = old_dir / target.name
+        old_file.write_bytes(old_source)
+        state_sources = [root / position['TARGET'] / name for name in sorted(SOURCES)]
+        require(set(map(str, state_sources)) <= set(configs['lib-exoplayer']['sources'])
+                and str(target) in configs['lib-extractor']['sources'],
+                'actual JavaCompile did not consume fixed state/extractor sources')
+        for path in state_sources:
+            require(position['blob'](path.read_bytes()) == SOURCES[path.name],
+                    'actual JavaCompile state source drift')
+        plan = preflight(src, position)
+        require(position['blob'](old_file.read_bytes()) == plan['base']['blob']
+                and position['blob'](target.read_bytes()) == plan['result']['blob'],
+                'independent Matroska source input drift')
+        # Replay exact source families separately against the actual configured
+        # compiler/classpath/boot path. Full raw byte identity, not just names,
+        # independently explains compiler-generated private-access ABI changes.
+        replay_exo = proof['source_replay']('libass-state-replay-exo', configs['lib-exoplayer'],
+            state_sources, old_exo[0], exo_owners, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
+        replay_old = proof['source_replay']('libass-state-replay-mkv-old', configs['lib-extractor'],
+            [old_file], old_extractor[0], mkv_owners, scratch, env, step, work / 'logs', deadline, root, 'lib-extractor')
+        replay_new = proof['source_replay']('libass-state-replay-mkv-new', configs['lib-extractor'],
+            [target], old_extractor[0], mkv_owners, scratch, env, step, work / 'logs', deadline, root, 'lib-extractor')
+        def family_bytes(raw, owners):
+            classes = proof['class_bytes'](raw)
+            return {n: classes[n] for n in proof['family'](classes, owners)}
+        actual_exo = family_bytes(new_exo[0], exo_owners)
+        actual_old = family_bytes(old_extractor[0], mkv_owners)
+        actual_new = family_bytes(new_extractor[0], mkv_owners)
+        proof['require_witness'](actual_exo, replay_exo, ADDED_EXO, proof['EXO_MARKER'], 'exo')
+        proof['require_witness'](actual_old, replay_old, {main} | NESTED, proof['MKV_MARKER'], 'mkv-old')
+        proof['require_witness'](actual_new, replay_new, {main} | NESTED | ADDED_EXTRACTOR,
+                                 proof['MKV_MARKER'], 'mkv-new')
+        if proof['EXO_MARKER'] in replay_exo:
+            proof['marker_identity'](replay_exo[proof['EXO_MARKER']], proof['EXO_MARKER'])
+            ctor = ('(L' + proof['EXO_MARKER'].removesuffix('.class') + ';)V').encode('ascii')
+            require(ctor in replay_exo[PACKAGE + 'LibassMediaState$Slot.class']
+                    and ctor in replay_exo[PACKAGE + 'LibassMediaState.class'],
+                    'actual Java 8 Slot synthetic constructor reference absent')
+        for replay in (replay_old, replay_new):
+            if proof['MKV_MARKER'] in replay:
+                proof['marker_identity'](replay[proof['MKV_MARKER']], proof['MKV_MARKER'])
+                ctor = ('L' + proof['MKV_MARKER'].removesuffix('.class') + ';)V').encode('ascii')
+                require(any(ctor in data for name, data in replay.items()
+                            if name != proof['MKV_MARKER']),
+                        'actual Matroska Java 8 synthetic constructor reference absent')
+        # Fixed source replay determines these exact sets independently of the
+        # observed AAR changes. No dynamic "allow whatever changed" fallback.
+        added_exo = set(replay_exo)
+        added_extractor = set(replay_new) - set(replay_old)
+        replaced = {n for n in set(replay_old) & set(replay_new)
+                    if replay_old[n] != replay_new[n]}
+        require(set(replay_old) <= set(replay_new) and main in replaced
+                and added_extractor >= ADDED_EXTRACTOR
+                and replaced <= {main} | NESTED | {proof['MKV_MARKER']},
+                'fixed independent Matroska source class closure drift')
+        for name in sorted(replaced - {main}):
+            proof['abi_report']('libass-mkv-abi', name, actual_old[name], actual_new[name],
+                                scratch, env, step, work / 'logs', deadline)
+        ops['delta'](old_exo[1], new_exo[1], added_exo, set())
+        ops['delta'](old_extractor[1], new_extractor[1], added_extractor, replaced)
+        require(hashes == {n: position['sha'](p) for n, p in aars.items()},
+                'actual AAR changed during source replay')
+        print('PASS_LIBASS_MEDIA_STATE_ACTUAL_AAR_DELTA', json.dumps({
+            'exo_sha256': hashes['lib-exoplayer'], 'extractor_sha256': hashes['lib-extractor'],
+            'added_exo': {n: new_exo[1][0][n] for n in sorted(added_exo)},
+            'added_extractor': {n: new_extractor[1][0][n] for n in sorted(added_extractor)},
+            'changed_extractor': {n: [old_extractor[1][0][n], new_extractor[1][0][n]]
+                                  for n in sorted(replaced)},
+            'unchanged_aars': len(others),
+            'proof': 'FIXED_SOURCE_INDEPENDENT_JAVAC_RAW_CLASS_BYTES'}, sort_keys=True), flush=True)
+    except Exception as exc:
+        if not scoped:
+            raise
+        class_error = exc
+        traceback.print_exc()
+        print('LIBASS_STATE_CLASS_PROOF_FAILED_EXACT_OBSERVED_AAR_ONLY_CONTINUE_INDEPENDENT_CONTRACT', flush=True)
+    callback_error = None
+    try:
+        verify_compiled_callbacks(proof, new_exo[0], new_extractor[0], scratch,
+                                  env, step, work / 'logs', deadline)
+    except Exception as exc:
+        if not scoped:
+            raise
+        callback_error = exc
+        traceback.print_exc()
+        print('LIBASS_STATE_CALLBACK_ABI_FAILED_CONTINUE_INDEPENDENT_NATIVE_CONTRACT', flush=True)
     # Scoped class evidence is independent of availability of the Linux DEB
     # inputs. Prepare the exact prior JNI only after structural/ABI proof.
     native = native() if callable(native) else native
@@ -301,4 +327,6 @@ def adopt(src, root, work, aars, env, deadline, media, producer, position, nativ
     require(hashes == {n: position['sha'](p) for n, p in aars.items()}, 'AAR changed during state contract')
     print('PASS_LIBASS_MEDIA_STATE_REAL_AAR_JNI_LINUX', markers[0], *match[0],
           'MATROSKA_SOURCE_COMPILED_NOT_ANDROID_EXTRACTION_OR_PLAYER_VIEW', flush=True)
+    if class_error is not None or callback_error is not None:
+        raise RuntimeError('libass state independent contract completed but mandatory class/callback proof failed') from (class_error or callback_error)
     return {'shas': hashes, 'added': added_exo | added_extractor}

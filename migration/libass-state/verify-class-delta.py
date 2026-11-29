@@ -6,6 +6,7 @@ identity under consideration is the Java 8 compiler's per-owner $1 marker.
 All changed existing Matroska classes require an independent byte-for-byte
 javac replay of the original and exact projected source. No prefix exemption.
 """
+import copy
 import difflib
 import hashlib
 from io import BytesIO
@@ -14,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import struct
+import tempfile
 from zipfile import ZipFile, ZIP_STORED
 
 PACKAGE = 'androidx/media3/exoplayer/libass/'
@@ -153,45 +155,292 @@ def intermediate_family(root, aar, inventory, owners, label):
         'label': label, 'directory': str(directory.relative_to(root)), 'classes': observed})
 
 def capture_script(root, work):
-    # Read actual JavaCompile configuration *after* the existing assemble
-    # tasks. No task compiler options or production Gradle files are modified.
-    out = work / 'libass-state-compiler-inputs.json'
+    # Observe real JavaCompile inputs in that same task, immediately before
+    # and after its compiler action. No compiler flags, dependencies, SDK or
+    # production output are edited; no second Gradle configuration invocation.
+    out = work / 'libass-state-compiler-inputs'
+    out.mkdir()
     script = work / 'libass-state-compiler-inputs.gradle'
     script.write_text("""
 import groovy.json.JsonOutput
+import java.nio.file.Files
+import java.security.MessageDigest
 import org.gradle.api.tasks.compile.JavaCompile
+
+def hashFile = { File f ->
+    def digest = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { stream ->
+        byte[] buffer = new byte[65536]
+        int n
+        while ((n = stream.read(buffer)) != -1) digest.update(buffer, 0, n)
+    }
+    digest.digest().encodeHex().toString()
+}
+def observe = { File f ->
+    def row = [path: f.absolutePath, canonical: f.canonicalPath,
+               symlink: Files.isSymbolicLink(f.toPath())]
+    if (f.isFile()) {
+        row.kind = 'file'
+        row.bytes = f.length()
+        row.sha256 = hashFile(f)
+    } else if (f.isDirectory()) {
+        row.kind = 'directory'
+        def members = []
+        def walk = Files.walk(f.toPath())
+        try {
+            walk.forEach { p ->
+                if (p != f.toPath()) {
+                    if (Files.isSymbolicLink(p)) throw new GradleException('classpath directory member symlink: ' + p)
+                    if (Files.isRegularFile(p)) {
+                        if (members.size() >= 10000) throw new GradleException('classpath member bound')
+                        members.add([name: f.toPath().relativize(p).toString(),
+                                     bytes: Files.size(p), sha256: hashFile(p.toFile())])
+                    } else if (!Files.isDirectory(p)) {
+                        throw new GradleException('classpath directory member type: ' + p)
+                    }
+                }
+            }
+        } finally {
+            walk.close()
+        }
+        row.members = members.sort { it.name }
+    } else {
+        row.kind = row.symlink || f.exists() ? 'other' : 'absent'
+    }
+    row
+}
 gradle.projectsEvaluated {
     def root = gradle.rootProject
     if (root.projectDir.canonicalPath != %s) return
-    root.tasks.register('fingmiLibassCompilerInputs') {
-        dependsOn(':lib-extractor:assembleRelease', ':lib-exoplayer:assembleRelease')
-        doLast {
-            def result = [:]
-            ['lib-extractor', 'lib-exoplayer'].each { name ->
-                def t = root.project(':' + name).tasks.named('compileReleaseJavaWithJavac', JavaCompile).get()
-                def o = t.options
-                result[name] = [
-                    compiler: t.javaCompiler.get().metadata.installationPath.asFile.canonicalPath,
-                    source: t.sourceCompatibility, target: t.targetCompatibility,
-                    release: o.release.orNull, encoding: o.encoding,
-                    debug: o.debug, debugLevel: o.debugOptions.debugLevel,
-                    classpath: t.classpath.files.collect { it.absolutePath },
-                    bootstrap: o.bootstrapClasspath == null ? [] : o.bootstrapClasspath.files.collect { it.absolutePath },
-                    processors: o.annotationProcessorPath == null ? [] : o.annotationProcessorPath.files.collect { it.absolutePath },
-                    args: o.allCompilerArgs,
-                    sources: t.source.files.collect { it.absolutePath }.sort()
+    ['lib-extractor', 'lib-exoplayer'].each { name ->
+        def project = root.project(':' + name)
+        def t = project.tasks.named('compileReleaseJavaWithJavac', JavaCompile).get()
+        def k = project.tasks.named('compileReleaseKotlin').get()
+        def snapshot = {
+            def o = t.options
+            def cp = t.classpath.files.toList()
+            def boot = o.bootstrapClasspath == null ? [] : o.bootstrapClasspath.files.toList()
+            def kt = k.state
+            [
+                task: t.path,
+                compiler: t.javaCompiler.get().metadata.installationPath.asFile.canonicalPath,
+                source: t.sourceCompatibility, target: t.targetCompatibility,
+                release: o.release.orNull, encoding: o.encoding,
+                debug: o.debug, debugLevel: o.debugOptions.debugLevel,
+                classpath: cp.collect { it.absolutePath },
+                bootstrap: boot.collect { it.absolutePath },
+                classpathEvidence: cp.collect { observe(it) },
+                bootstrapEvidence: boot.collect { observe(it) },
+                processors: o.annotationProcessorPath == null ? [] : o.annotationProcessorPath.files.collect { it.absolutePath },
+                args: o.allCompilerArgs,
+                sources: t.source.files.collect { it.absolutePath }.sort(),
+                kotlin: [
+                    task: k.path, executed: kt.executed, skipped: kt.skipped,
+                    noSource: kt.noSource, skipMessage: kt.skipMessage,
+                    failure: kt.failure == null ? null : kt.failure.class.name,
+                    outputs: k.outputs.files.files.collect { it.absolutePath }.sort(),
+                    kotlinSources: k.inputs.sourceFiles.files.findAll {
+                        it.isFile() && (it.name.endsWith('.kt') || it.name.endsWith('.kts'))
+                    }.collect { it.absolutePath }.sort()
                 ]
+            ]
+        }
+        def before = null
+        def error = null
+        t.doFirst {
+            try {
+                before = snapshot()
+                println('LIBASS_STATE_JAVAC_TASK_BEFORE ' + JsonOutput.toJson(before.findAll { key, value -> key != 'sources' }))
+            } catch (Exception e) {
+                error = e.class.name + ': ' + e.message
+                println('LIBASS_STATE_JAVAC_CAPTURE_FAILED ' + name + ' ' + error)
             }
-            def output = new File(%s)
-            if (output.exists()) throw new GradleException('compiler evidence already exists')
-            output.setText(JsonOutput.toJson(result), 'UTF-8')
+        }
+        t.doLast {
+            def after = null
+            try {
+                after = snapshot()
+                println('LIBASS_STATE_JAVAC_TASK_AFTER ' + JsonOutput.toJson(after.findAll { key, value -> key != 'sources' }))
+            } catch (Exception e) {
+                error = (error == null ? '' : error + '; ') + e.class.name + ': ' + e.message
+                println('LIBASS_STATE_JAVAC_CAPTURE_FAILED ' + name + ' ' + error)
+            }
+            def output = new File(%s, name + '.json')
+            if (output.exists()) throw new GradleException('compiler task evidence already exists')
+            output.setText(JsonOutput.toJson([before: before, after: after, error: error]), 'UTF-8')
         }
     }
 }
 """ % (json.dumps(str(root)), json.dumps(str(out))), encoding='utf-8')
     return script, out
 
-def source_replay(label, config, sources, jar, owners, folder, env, step, logs, deadline):
+def observe_path(path):
+    p = Path(path)
+    row = {'path': path, 'canonical': str(p.resolve()), 'symlink': p.is_symlink()}
+    if p.is_file():
+        row.update(kind='file', bytes=p.stat().st_size, sha256=hash_file(p))
+    elif p.is_dir():
+        members = []
+        for child in sorted(p.rglob('*')):
+            require(not child.is_symlink(), 'classpath directory member symlink ' + str(child))
+            if child.is_file():
+                require(len(members) < 10000, 'classpath member bound')
+                members.append({'name': child.relative_to(p).as_posix(),
+                                'bytes': child.stat().st_size, 'sha256': hash_file(child)})
+            else:
+                require(child.is_dir(), 'classpath directory member type ' + str(child))
+        row.update(kind='directory', members=sorted(members, key=lambda x: x['name']))
+    else:
+        row['kind'] = 'other' if p.is_symlink() or p.exists() else 'absent'
+    return row
+
+def hash_file(p):
+    with p.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+def verified_paths(config, root, module, sdk, label):
+    # Keep the exact captured path order, including a proved nonexistent
+    # NO-SOURCE output. Do not create a placeholder, skip a dependency,
+    # substitute a jar, or filter the actual classpath.
+    require(module in ('lib-exoplayer', 'lib-extractor'), 'unexpected JavaCompile module')
+    require(config['task'] == ':' + module + ':compileReleaseJavaWithJavac',
+            label + ' JavaCompile task identity')
+    cp, boot = config['classpath'], config['bootstrap']
+    require(cp and boot == [str(sdk / 'platforms/android-36/android.jar'),
+                            str(sdk / 'build-tools/36.0.0/core-lambda-stubs.jar')],
+            label + ' actual fixed SDK bootclasspath identity')
+    missing = []
+    problems = []
+    for role, paths, rows in (('classpath', cp, config['classpathEvidence']),
+                              ('bootstrap', boot, config['bootstrapEvidence'])):
+        require(len(paths) == len(rows) and len(set(paths)) == len(paths)
+                and [row['path'] for row in rows] == paths,
+                label + ' ordered input evidence closure ' + role)
+        for index, row in enumerate(rows):
+            p = Path(row['path'])
+            if not p.is_absolute():
+                problems.append((role, index, row['path'], 'nonabsolute'))
+                continue
+            actual = observe_path(row['path'])
+            if row != actual:
+                emit('LIBASS_STATE_JAVAC_INPUT_DRIFT',
+                     {'label': label, 'role': role, 'index': index, 'captured': row, 'actual': actual})
+                problems.append((role, index, row['path'], 'changed since actual compiler'))
+            if row['kind'] == 'absent':
+                missing.append((role, index, row['path']))
+            elif row['kind'] not in ('file', 'directory') or row['symlink'] or (
+                    role == 'bootstrap' and row['kind'] != 'file'):
+                problems.append((role, index, row['path'], 'invalid input type'))
+    emit('LIBASS_STATE_JAVAC_MISSING_INPUTS', {
+        'label': label, 'missing': [{'role': role, 'index': index, 'path': path}
+                                    for role, index, path in missing],
+        'problems': problems, 'kotlin': config['kotlin']})
+    require(not problems, label + ' actual compiler input identity drift')
+    if missing:
+        expected = str(root / 'libraries' / module.removeprefix('lib-') /
+            'buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes')
+        k = config['kotlin']
+        require(len(missing) == 1 and missing[0][0] == 'classpath'
+                and missing[0][2] == expected
+                and k['task'] == ':' + module + ':compileReleaseKotlin'
+                and k['executed'] is True and k['skipped'] is True
+                and k['noSource'] is True and k['skipMessage'] == 'NO-SOURCE'
+                and k['failure'] is None and not k['kotlinSources']
+                and expected in k['outputs'] and not Path(expected).exists()
+                and not Path(expected).is_symlink(),
+                label + ' missing input not proved same-task NO-SOURCE Kotlin output')
+        emit('PASS_LIBASS_STATE_EXACT_NO_SOURCE_OUTPUT_PATH', {
+            'label': label, 'task': k['task'], 'path': expected,
+            'classpath_index': missing[0][1], 'preserved': True})
+    return [Path(p) for p in cp], [Path(p) for p in boot]
+
+def load_capture(out, module, root, sdk):
+    path = out / (module + '.json')
+    require(path.is_file() and not path.is_symlink(), 'actual JavaCompile task capture missing ' + module)
+    document = json.loads(path.read_bytes())
+    require(set(document) == {'before', 'after', 'error'} and document['error'] is None
+            and isinstance(document['before'], dict) and isinstance(document['after'], dict),
+            'actual JavaCompile task capture failed ' + module + ': ' + str(document.get('error')))
+    if document['before'] != document['after']:
+        changed = [key for key in sorted(set(document['before']) | set(document['after']))
+                   if document['before'].get(key) != document['after'].get(key)]
+        emit('LIBASS_STATE_JAVAC_BEFORE_AFTER_DRIFT', {'module': module, 'fields': changed})
+        require(False, 'actual JavaCompile input changed within task ' + module)
+    config = document['before']
+    verified_paths(config, root, module, sdk, module + '-same-task')
+    print('PASS_LIBASS_STATE_SAME_TASK_JAVAC_INPUTS', module, len(config['classpath']),
+          len(config['bootstrap']), 'BEFORE_AFTER_BYTES_EQUAL', flush=True)
+    return config
+
+def input_path_selftest():
+    # Synthetic local files exercise the guard only; none is a production SDK
+    # or dependency and none is passed to Javac.
+    with tempfile.TemporaryDirectory(prefix='libass-input-guard-') as tmp:
+        root = Path(tmp).resolve()
+        sdk = root / 'sdk'
+        boot = [sdk / 'platforms/android-36/android.jar', sdk / 'build-tools/36.0.0/core-lambda-stubs.jar']
+        dep = root / 'real-input.jar'
+        for p in [dep, *boot]:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b'synthetic guard fixture')
+        absent = root / 'libraries/exoplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes'
+        config = {'task': ':lib-exoplayer:compileReleaseJavaWithJavac',
+                  'classpath': [str(dep), str(absent)], 'bootstrap': list(map(str, boot)),
+                  'classpathEvidence': [observe_path(str(dep)), observe_path(str(absent))],
+                  'bootstrapEvidence': [observe_path(str(p)) for p in boot],
+                  'kotlin': {'task': ':lib-exoplayer:compileReleaseKotlin', 'executed': True,
+                             'skipped': True, 'noSource': True, 'skipMessage': 'NO-SOURCE',
+                             'failure': None, 'outputs': [str(absent)], 'kotlinSources': []}}
+        cp, bp = verified_paths(config, root, 'lib-exoplayer', sdk, 'fixture-exact-absent')
+        require(cp == [dep, absent] and bp == boot and not absent.exists(), 'fixture path preservation')
+        present = copy.deepcopy(config)
+        present['classpath'] = [str(dep)]
+        present['classpathEvidence'] = [observe_path(str(dep))]
+        verified_paths(present, root, 'lib-exoplayer', sdk, 'fixture-all-present')
+        mutants = []
+        def changed(fn):
+            mutant = copy.deepcopy(config)
+            fn(mutant)
+            mutants.append(mutant)
+        for key, value in (('noSource', False), ('executed', False), ('skipped', False),
+                           ('skipMessage', 'UP-TO-DATE'), ('outputs', []),
+                           ('kotlinSources', ['/fixture/source.kt']),
+                           ('failure', 'fixture'), ('task', ':lib-extractor:compileReleaseKotlin')):
+            changed(lambda c, key=key, value=value: c['kotlin'].__setitem__(key, value))
+        changed(lambda c: c['classpathEvidence'].pop())
+        changed(lambda c: c['bootstrapEvidence'][0].__setitem__('sha256', '0' * 64))
+        changed(lambda c: c['classpathEvidence'][0].__setitem__('sha256', '0' * 64))
+        def wrong_absent(c):
+            p = root / 'missing-real.jar'
+            c['classpath'][1] = str(p)
+            c['classpathEvidence'][1] = observe_path(str(p))
+            c['kotlin']['outputs'] = [str(p)]
+        changed(wrong_absent)
+        changed(lambda c: c['bootstrap'].__setitem__(0, str(root / 'other-sdk.jar')))
+        for i, mutant in enumerate(mutants):
+            try:
+                verified_paths(mutant, root, 'lib-exoplayer', sdk, 'fixture-mutant-' + str(i))
+            except RuntimeError:
+                continue
+            raise RuntimeError('libass input path mutant accepted ' + str(i))
+        # Actual disappearance of an ordinary jar and a boot jar is not
+        # treated as a NO-SOURCE output, even with a matching absence record.
+        for p, key, index in ((dep, 'classpathEvidence', 0), (boot[0], 'bootstrapEvidence', 0)):
+            saved = p.read_bytes()
+            p.unlink()
+            mutant = copy.deepcopy(config)
+            mutant[key][index] = observe_path(str(p))
+            try:
+                verified_paths(mutant, root, 'lib-exoplayer', sdk, 'fixture-actual-missing-' + p.name)
+            except RuntimeError:
+                pass
+            else:
+                raise RuntimeError('libass missing real input accepted ' + str(p))
+            finally:
+                p.write_bytes(saved)
+        print('PASS_LIBASS_STATE_JAVAC_PATH_SELFTEST', 2, len(mutants) + 2, flush=True)
+
+def source_replay(label, config, sources, jar, owners, folder, env, step, logs, deadline, root, module):
     # Use the actual configured JDK, Android boot path, dependency classpath
     # and debug/compiler flags; sibling classes come from the exact old
     # classes.jar with only the target family omitted. No dependency download
@@ -217,10 +466,8 @@ def source_replay(label, config, sources, jar, owners, folder, env, step, logs, 
             and config['debugLevel'] in (None, 'source,lines,vars', 'lines,vars,source',
                                          'lines,source', 'source,lines', 'lines', 'vars', 'source', 'none'),
             label + ' debug/encoding configuration drift')
-    cp = [Path(p) for p in config['classpath']]
-    boot = [Path(p) for p in config['bootstrap']]
-    require(cp and boot and all(p.is_absolute() and p.exists() for p in cp + boot),
-            label + ' actual dependency/boot paths absent')
+    sdk = Path(env['ANDROID_HOME'])
+    cp, boot = verified_paths(config, root, module, sdk, label)
     directory = folder / label
     directory.mkdir()
     sibling = directory / 'siblings.jar'
@@ -242,6 +489,7 @@ def source_replay(label, config, sources, jar, owners, folder, env, step, logs, 
          'debug': debug, 'args': extra, 'classpath_entries': len(cp), 'boot_entries': len(boot),
          'sources': {p.name: digest(p.read_bytes()) for p in sources}})
     step(label, cmd, directory, env, logs, deadline, 120)
+    verified_paths(config, root, module, sdk, label + '-after-replay')
     result = {p.relative_to(target).as_posix(): p.read_bytes()
               for p in target.rglob('*.class')}
     require(result and set(result) == family(result, owners), label + ' extra witness output')

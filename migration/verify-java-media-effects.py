@@ -28,7 +28,7 @@ PINS={
  'migration/adopt-audio-source-port.py':'c822938157278258e33a7e84fde16676d9083d5b',
  'migration/adopt-media-source-ports.py':'216c09cf0439a72b0a5c8799b2b689002d40d948',
  'migration/adopt-audio-equalizer.py':'f8e80bc60293a3cb66c3a33b35753e4ff20b920e',
- 'migration/build-native-producer.py':'4dde667ac36fe30e8d9d0521a762133b7313dd03',
+ 'migration/build-native-producer.py':'65cc240d4baf55abd3af457f7cdff33aa3f77dfc',
  'migration/adopt-iso-subtitle.py':'7a46d0c9056a7c0dcc22e9239bbb744d64a186bd',
  'migration/prepare-gradle-deps.py':'ac2e62cb789295e5eb36862e701daa1522119b88',
 }

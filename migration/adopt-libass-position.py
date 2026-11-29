@@ -23,7 +23,7 @@ import urllib.request
 FONT_HELPER = 'migration/adopt-libass-font.py'
 FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 STATE_HELPER = 'migration/adopt-libass-state.py'
-STATE_HELPER_BLOB = 'efe59669663f95612a7eb4036f75202abbb58ec7'
+STATE_HELPER_BLOB = '6fd77b9ae118e4d4ac4212aecc1968e9793a02d0'
 BASE = 'migration/libass-position/'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
