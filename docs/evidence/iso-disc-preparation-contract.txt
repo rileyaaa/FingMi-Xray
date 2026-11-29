@@ -1,0 +1,8 @@
+PASS_ISO_DISC_PREPARATION_ROUTE 50
+PASS_REJECTED extension-only Exception in thread "main" java.lang.AssertionError: route https://host/resource video/x-iso
+PASS_REJECTED mime-only Exception in thread "main" java.lang.AssertionError: route file:///disc.iso null
+PASS_REJECTED ignore-image-precedence Exception in thread "main" java.lang.AssertionError: route https://host/disc.iso application/x-image-uri
+PASS_REJECTED ignore-ssai-precedence Exception in thread "main" java.lang.AssertionError: route ssai://host/disc.iso video/x-iso
+PASS_REJECTED normalize-explicit-mime Exception in thread "main" java.lang.AssertionError: route https://host/stream VIDEO/X-ISO
+PASS_REJECTED missing-local-config Exception in thread "main" java.lang.AssertionError: missing local configuration
+PASS_ISO_DISC_PREPARATION_NEGATIVE_CONTROLS 6 NOT_ANDROID_OR_DISC_NAVIGATION

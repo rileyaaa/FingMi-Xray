@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "base": "8f22868adf7410a7827c0b5e6c3a6835c7e144ea",
+  "scope": "actual fixed ISO source-route predicate only; do not claim interactive navigation",
+  "tv": {
+    "repository": "FongMi/TV",
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "blobs": {
+      "player/exo/ExoPlayerEngine.java": "0cc4391d238316a77b6a1d655e5f7574dfd2f398",
+      "recovery_ExoPlayerEngine": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+      "player/PlayerManager.java": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+      "recovery_PlayerManager": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+      "player/engine/PlayerEngine.java": "4d0581da14726594f1687ddb089068d48b4901ad",
+      "player/mpv/MpvPlayerEngine.java": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "ui/activity/PlaybackActivity.java": "3ed88dcf1bb9e06b86b09e07bff1065768ba996b",
+      "player/media/MediaItemFactory.java": "c62d527ae4c8e22f228055981957991ae1be3f40",
+      "model/ModuleViewModel.java": "551c2aaf56af718ec99f4bc8e064d79a3ff52100"
+    },
+    "consumers": {
+      "preparation": "four actual uses: Exo end trim bypass, Exo preload refusal, PlayerManager preload eligibility, selected edition snapshot",
+      "controller": "getPlayer/navigation.getPlayer, prepareMediaSource(context, source, dataSourceFactory), isStarted/close; MPV engine returns its player; UI open(action,callback), sendAction, isActive, isNavigationPlayback, supportsPointer, View controller/touch entry",
+      "state": "availability AVAILABLE; phase ACTIVE and OPENING; navigationPlaybackOngoing prevents false ENDED and next preload; Player.getDiscMenuState, Listener callback, EVENT_DISC_MENU_STATE_CHANGED; EMPTY only nonowner/no controller",
+      "results": "RUNTIME_MISSING, UNAVAILABLE, TIMED_OUT have distinct actual UI notifications",
+      "bdj": "ModuleViewModel calls BdjRuntime.prepare(context, cancellationSignal), getStatus(context).restartRequired"
+    }
+  },
+  "media": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "blobs": {
+      "DefaultMediaSourceFactory.java": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+      "FileTypes.java": "f32a90de4d042624c14dcc6d3b4bcb6f4da7b4eb",
+      "MimeTypes.java": "af883407b0cf80224bad58d831ec89cfc88b3275",
+      "C.java": "4750bd5c042b0093155ae1793f703ac7401f0e52",
+      "MediaItem.java": "8404c1cc968d432bb070c4a95e5f7cd570dcbdb7",
+      "IsoMediaSource.java": "e126d2897a460eb5ad92bdd6696430993cddb8f9",
+      "IsoParseLoadable.java": "12c3a1c2a79aab85b04988108c17cedf2a46bfc8",
+      "MpvLoadGeneration.java": "cbd828aca1af0459d9c94e8d7484445ad220ab16",
+      "MpvEventAdapter.java": "3fc334d033a6b100e18aa7d92d5736a6f89cc8f9",
+      "MpvMediaLoader.java": "12d67d6d3fd3bb12161450dfc176de5465c0a312"
+    },
+    "fact": "IsoMediaSource is CompositeMediaSource implementing chapter/edition selection, not interactive navigation. Fixed source tree lacks three requested menu/navigation classes. Current host expects wrapper, menu events and native command path; do not return raw player and fake isStarted or EMPTY. MediaItem builder preserves MIME exactly; original factory higher priority ssai and externally loaded image; then FileTypes.ISO or exact VIDEO_ISO. No suffix guessing or I/O added.",
+    "source_replay": {
+      "prior_plan": "f0339119edd7b8343c939e97aeff459de99ffea6",
+      "prior_factory": "ae361cb342674a1d0baf7ee54384829dadb435a1",
+      "new_factory": "cf5d21b7a6f946b02066b5012a354434085c438f",
+      "plan": "02043cf10c09f7dd2fca4e3caef02ff23f300a9c",
+      "anchors": 3,
+      "verified": "actual original/prior/new git blob replay by connector",
+      "staged_host_preflight": "NOT_RUN"
+    }
+  },
+  "native": {
+    "mpv": {
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "blobs": {
+        "player/discnav.c": "3c8c37ca61e27e2d8af671bf1c073db844ff21ec",
+        "player/command.c": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+        "stream/stream.h": "e65964730a8a089ffecde6b0e3dd22f3fc3e16cc",
+        "stream/stream_bluray.c": "7656f9fd733cc40bcfd92abff6c508f4a7052ad0",
+        "stream/stream_dvdnav.c": "d147944f50a8d310ec3b11a69d0b0f868780bcb9"
+      },
+      "properties": {
+        "disc-navigation-active": "nav_active",
+        "disc-menu-supported": "menu_supported",
+        "disc-menu-active": "menu_active"
+      },
+      "contract": "all three read actual STREAM_CTRL_GET_NAV_STATE, unavailable if no stream or failed read; not equivalent to URI, not interchangeable. discnav action [x y] actual registered command, returns failed if no stream or NAV_CMD rejected; pointer explicit normalized decoded-frame coordinates, range checked; no claim that Java touch mapping is complete.",
+      "actions": [
+        "up",
+        "down",
+        "left",
+        "right",
+        "select",
+        "menu",
+        "title-menu",
+        "popup",
+        "audio-menu",
+        "sub-menu",
+        "angle-menu",
+        "up-menu",
+        "prev",
+        "red",
+        "green",
+        "yellow",
+        "blue",
+        "mouse-move",
+        "mouse-click"
+      ],
+      "dvd": "menu_supported actual dvdnav root/title availability; menu_active VM domain; not extension.",
+      "bluray": "menu_supported requires menu support and first/top play plus interactive graphics or BD-J detected and handled; nav_active/menu_active reflect actual VM/IG. Fixed source handles overlays, stills, transitions, tracks; not replaceable by static flags."
+    },
+    "producer": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "blobs": {
+        "app/src/main/jni/event.cpp": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c",
+        "app/src/main/java/is/xyz/mpv/MPVLib.kt": "58656ed251ddec0d07ac416149428cbb22524fc8",
+        "app/src/main/jni/stream.cpp": "a4ebe55984fa12de9b0a354da4a98cfcfa634d5d",
+        "buildscripts/scripts/libbluray.sh": "b9e01a5ddc0595b402c1d9151ced6f996ba54f56"
+      },
+      "fact": "media3iso registered read-only stream callback, not complete Java bridge/overlay/navigation owner. event.cpp default sends only event id for START_FILE/FILE_LOADED; property callbacks name/value, END_FILE reason/error/string; does not convey playlist entry id. libbluray recipe disables bdj_jar; separate BD-J runtime not verified. No unauthorized binary, no access-control changes."
+    },
+    "inputs": "existing pinned producer and libbluray 1.4.1/libdvdnav 7.0.0/libdvdread 7.0.1 source lock unchanged; source interface review only. Local system libdvdnav/libbluray not used as fixed producer; no local libmpv executable/entity. Both product ABIs, Android navigation, unprotected media rendering and BD-J NOT_RUN."
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "entry": "python3 migration/iso-disc-preparation/local-contract.py migration/iso-disc-preparation",
+    "entry_executed": "PASS",
+    "python_compile": "PASS",
+    "positive": 50,
+    "negative": 6,
+    "negative_names": [
+      "extension-only",
+      "mime-only",
+      "ignore-image-precedence",
+      "ignore-ssai-precedence",
+      "normalize-explicit-mime",
+      "missing-local-config"
+    ],
+    "fixture": "real candidate IsoDiscPreparation and original FileTypes URI inference method plus 86 exact integer/extension declarations independently re-generated from upstream and Git blob matched; test-only java.net.URI/MediaItem/annotations and verified MIME constants. No Android URI/factory type or I/O execution.",
+    "first_attempt": "negative image fixture expected wrong string prefix video/x-image-uri; corrected expected to actual application/x-image-uri and reran all six, no product change",
+    "files": {
+      "IsoDiscPreparation.java": "f9c2c17535941c3399c9c5dcd225036b9e5a5327",
+      "IsoDiscPreparationContract.java": "7c41048cce5313cfb77cda3f6421ed14bbedecd0",
+      "IsoDiscPreparationTest.java": "967565f5a9f67fefbd67c4825e8a43937e6bb815",
+      "FixedFileTypes.java": "559978ad7b533c2a1ecdddd935daa9006f89e38d",
+      "local-contract.py": "42e1b2e30402e23f90913f3fa7ba4018e60b611e",
+      "docs/evidence/iso-disc-preparation-contract.txt": "9211d165f38733e293dcc74e13ca4c510ae17427"
+    },
+    "stdout_sha256": "579600d732ca1acd3a5e58941be583c4b8ecde8f2396d29ccd35081b932a95d0",
+    "generation_counterexample": {
+      "actual_source_blob": "cbd828aca1af0459d9c94e8d7484445ad220ab16",
+      "probe_blob": "10fbb63dee7d018dc6d5561928109aa84515a9c9",
+      "stdout_blob": "e0bcd72ec590a6fc03bf3f1699580fad9534c569",
+      "stdout_sha256": "9e79ba45da816c0640452a9303db32a283a3158a2311ddd2e587210f87ac01d1",
+      "sequential": "old captured generation rejected; next current",
+      "overlap": "request A, request B, deliver START_FILE A, deliver START_FILE B => both active=2; first accepted as current. Synthetic possible method-call schedule, not observed actual Android/native callback order; does not prove all command queues can realize it. Existing bridge cannot distinguish on this input."
+    }
+  },
+  "adoption": {
+    "name": "HOST_ISO_DISC_PREPARATION_ADOPTION",
+    "junit": "HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT",
+    "helper": "37d4ad32db6fd4f4f6099b896cf011895c5c6880",
+    "full": "e719703485ba2722ca292ae8d7c506b76b95fce9",
+    "prior": "HOST_ORDINARY_CUE_ADOPTION, latest exact reviewed AAR set including UI if available",
+    "added_classes": 1,
+    "changed_family": "DefaultMediaSourceFactory exact independent Javac replay, non-target and other17 AAR unchanged",
+    "actual_aar": "NOT_RUN",
+    "actual_junit_cases": 2,
+    "actual_junit": "NOT_RUN",
+    "full_helper": "NOT_RUN",
+    "apk": "NOT_RUN"
+  },
+  "remaining": {
+    "DiscMenuController": "no source candidate; command acceptance/async open result lifecycle + pointer mapping with actual navigation owner",
+    "DiscMenuState": "no source candidate; authoritative native availability/phase/ongoing state, event identity and listener aggregation required",
+    "IsoNavigationPlayerController": "no source candidate; actual Media3 data source stream bridge, native ownership, playback surface/clock/commands/timeline and wrapper transitions/release",
+    "BdjRuntime": "separate approved runtime provenance and actual prepare/status required",
+    "native_recovery": "use self-authored unprotected DVD/HDMV sample, actual fixed producer both ABI, distinguish ordinary ISO title from menu, command success/rejection, actual overlays and event ownership, START_FILE/END_FILE/command reply association and teardown, real Android then device. No protected-media bypass."
+  },
+  "ci": {
+    "new_actions": false,
+    "dependency_recovery_verified": false,
+    "historical_javac_deduction": 0
+  }
+}

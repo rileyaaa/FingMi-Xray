@@ -133,3 +133,8 @@
 # 全量依赖恢复判定与 Exo 原始 image output 绑定（07fa76be 后）
 重新读取 46293583044 原始 job：18:10:07 AGP 9.5.1 library plugin 首先解析失败（无确证 HTTP 原因）；18:10:37 NanoHTTPD POM 429 后全局离线；SDK28/36 缓存缺席；commons-compress 1.28.0 的真实 buildSrc compileClasspath 离线缺版本。四历史跑次无保留 artifact，冻结 YAML 无跨跑次 cache transport；未取得 runner 恢复证据，不发 AC。固定坐标、官方来源、独立预期摘要与恢复条件见 [依赖证据](docs/evidence/dependency-recovery-46293583044.json)。
 独立兼容候选：固定 TV 的逻辑 navigation Player → PlayerView.setPlayer，再传 raw ExoPlayer 给 setBackendPlayer；补真实单一 ImageOutput 绑定，主线程检查输出 ticket，旧 View 不得清除新的同一 raw 输出。普通命令/Surface/字幕/MPV/弹幕仍走原逻辑 player，不冒充 ISO 导航或完整 wrapper。JDK21 Java8 合同25/25、四负控拒绝，九锚点固定投影；实际 UI AAR/Android image output/设备待验。见 [绑定证据](docs/evidence/backend-image-local.json)。不扣历史130，不改冻结 YAML、main、签名或发布。
+
+
+# ISO 宿主路由与导航边界（8f22868a 后）
+固定 TV 的 ISO 预载排除、片尾裁切绕开、edition 快照依赖 IsoDiscPreparation.isIso；补真实公共判定并让现有 DefaultMediaSourceFactory 同用（固定 FileTypes.ISO 或精确 VIDEO_ISO，先排除 SSAI/externally-loaded image）。不探测盘内容、不把 .iso 当菜单可用、不改变现有 IsoMediaSource 或普通播放。固定 FileTypes 原函数与真实候选 Java8 本地50/50、6独立负控，Android Uri/MediaItem/factory JUnit 与真实 AAR仍待。
+固定 MPV 原生实际是 discnav 命令及 disc-navigation-active / disc-menu-supported / disc-menu-active 三独立属性。Java 固定 START_FILE 仅有 event ID；实际 MpvLoadGeneration 源码合成反例 A/B请求后迟到A START_FILE均归2，不能作为完整菜单事件归属。三项 DiscMenuController/DiscMenuState/IsoNavigationPlayerController、BD-J运行时、真实双ABI导航均保持未闭合，未放空壳。见 [ISO证据](docs/evidence/iso-disc-preparation-local.json)。原依赖恢复边界不变，无新AC，不扣历史130。

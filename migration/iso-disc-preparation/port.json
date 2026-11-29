@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "prior": "f0339119edd7b8343c939e97aeff459de99ffea6",
+  "files": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/DefaultMediaSourceFactory.java",
+      "base": "ae361cb342674a1d0baf7ee54384829dadb435a1",
+      "result": "cf5d21b7a6f946b02066b5012a354434085c438f",
+      "edits": [
+        [
+          "import androidx.media3.common.FileTypes;\n",
+          ""
+        ],
+        [
+          "import androidx.media3.exoplayer.source.iso.IsoMediaSource;",
+          "import androidx.media3.exoplayer.iso.IsoDiscPreparation;\nimport androidx.media3.exoplayer.source.iso.IsoMediaSource;"
+        ],
+        [
+          "    int fileType = FileTypes.inferFileTypeFromUri(mediaItem.localConfiguration.uri);\n    if (fileType == FileTypes.ISO\n        || MimeTypes.VIDEO_ISO.equals(mediaItem.localConfiguration.mimeType)) {",
+          "    if (IsoDiscPreparation.isIso(mediaItem)) {"
+        ]
+      ]
+    }
+  ]
+}
