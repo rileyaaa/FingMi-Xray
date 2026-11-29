@@ -1,4 +1,4 @@
-utc=2026-11-29T17:36:18Z
-target=b36a2e07bcc57cf85d4c4d434f11c6d810900a11
-purpose=actual Libass parameter activation and exact generation ownership regression
-scope=host-android
+utc=2026-11-29T17:52:07Z
+target=76e442349093465acd5fa026291ed250ecabc76f
+purpose=full TV and mobile host compile, VOD source contracts, dual ABI unsigned gates
+scope=full
