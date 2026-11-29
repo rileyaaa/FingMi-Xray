@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "base": "29ebdc43bd6fdba305127e14028fae0ba565d128",
+  "scope": "MPV independent logical subtitle offset source adoption, not native playback acceptance",
+  "fixed_inputs": {
+    "tv": {
+      "repository": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "blobs": {
+        "player/mpv/MpvPlayerEngine.java": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+        "player/PlayerManager.java": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+        "PlayerManager_after_existing_recovery_port": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+        "ui/dialog/SubtitleOffsetPanel.java": "6133125e4e4f991c7beedae40f06d296b8589088",
+        "utils/SubtitleOffsetUtil.java": "f13f39d021cfdd56f9c576b65c5b032316858c6d"
+      }
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "previous_decoder_plan": "60ef9202b15db5574ce8fecefec00dbe0d9f17b0",
+      "shared_SubtitleOffsets": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
+      "port": "d74489b9e1a28710e79cce688870c8895d359019",
+      "projected_files": 6,
+      "exact_anchors": 13,
+      "source_projection": "PASS_FIXED_BLOB_REPLAY_VIA_CONNECTOR",
+      "host_preflight_in_staged_tree": "NOT_RUN"
+    },
+    "mpv": {
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "blobs": {
+        "options/options.c": "5d2c3bfc821ecb9776858e0ea0b358774c95e88a",
+        "options/options.h": "76607ec2960246525bc1b2caad069f6232641b9e",
+        "player/command.c": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+        "sub/dec_sub.c": "33b3878660ddd1de93a1b3581c4bbaec36b6f4b0",
+        "player/sub.c": "294922a4a54e18f4ce53f809fa31dbd0444740de",
+        "player/loadfile.c": "79f6c166f4ef7693af11ebd715d5bb8ea49bde4a",
+        "common/common.h": "5f7ec5c08c218631a22a37f00cfabc1799c2f98f",
+        "DOCS/man/options.rst": "57d4c01d8dd4591721e4eef15e6efec72e51b34d",
+        "LICENSE.LGPL": "d35234e4098a1401c1b730aeede8d091d458815e"
+      },
+      "property_slots": {
+        "sub-delay": 0,
+        "secondary-sub-delay": 1
+      },
+      "units": "signed seconds; positive delays subtitle",
+      "native_property_dispatch": "source audit, not linked execution",
+      "clock_functions": "get_order, pts_to_subtitle, pts_from_subtitle exact function text from fixed source, minimal fixture structs"
+    },
+    "mpv_android": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "blobs": {
+        "app/src/main/jni/request.cpp": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+        "app/src/main/jni/main.cpp": "0abeaf6b3146f41b7fbd9f961aa78f134f7179ce",
+        "app/src/main/jni/property.cpp": "f39455b1152d0854a0d72c9aa95c8d4d7d36e0d6"
+      },
+      "observed_source_contract": "existing enqueue/command reply serialization, existing MPV_FORMAT_DOUBLE getter, shutdown rejection and queue cleanup; no new JNI"
+    }
+  },
+  "design": {
+    "ownership": "one immutable requested pair per MpvPlayerInfo, application looper; new instance zero; explicit TV PlaybackSnapshot restoration; no URI/track-ID keyed values",
+    "runtime": "existing asynchronous double property commands, not atomic; getter is requested pair, not native readback",
+    "load": "final per-file option map sets both keys including zero; FILE_LOADED re-applies current instance's latest requested pair; avoids replaying event-captured old offsets; existing event provenance unchanged",
+    "legacy": "MPV scalar updates primary only; secondary preserved; Exo scalar behavior and ordinary cue paths unchanged",
+    "config_precedence": "player-owned pair wins for these two per-file keys; previous primary option already player-owned, secondary now explicit; no other options changed"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "gcc": "14.2.0",
+    "cc": "-std=c11 -O2 -Wall -Wextra -Werror -lm",
+    "entry": "python3 migration/adopt-mpv-offset.py --local <candidate-source-root>",
+    "entry_executed": "PASS",
+    "helper_python_compile": "PASS",
+    "java_assertions": {
+      "passed": 25,
+      "total": 25,
+      "boundary": "actual product helper and fixed shared SubtitleOffsets, recording writer and simulated lifecycle, not Android player"
+    },
+    "c_assertions": {
+      "passed": 26,
+      "total": 26,
+      "boundary": "actual fixed native function excerpts compiled against minimal structs, not libmpv or rendered subtitles"
+    },
+    "negative_controls": {
+      "java_compiled_and_expected_assertion_exit_1": [
+        "swap_secondary",
+        "wrong_property",
+        "wrong_units",
+        "reset_secondary",
+        "shared_state"
+      ],
+      "c_compiled_and_expected_SIGABRT": [
+        "clock_same_slot",
+        "clock_sign",
+        "track_id_guess"
+      ],
+      "passed": 8,
+      "total": 8
+    },
+    "libmpv_available_locally": false,
+    "files": {
+      "migration/mpv-offset/MpvSubtitleDelay.java": {
+        "blob": "8b0411d8250e9d827a5254727af928af2ddab87e",
+        "sha256": "8e804aa885ab77be51d3ef6b2dc5a3494f1a45899d25e8f72b80a474a119bbd3"
+      },
+      "migration/mpv-offset/MpvSubtitleDelayContract.java": {
+        "blob": "fab9beb06c682e240044bfbfc9a6492e17d2aaaa",
+        "sha256": "0b7fc7c3ed0ec9b5b8d57cfa1e2b80188ba6ee3f6993312ce0f7e04f7ae5f27b"
+      },
+      "migration/mpv-offset/native-clock-contract.c": {
+        "blob": "5b0d8a2dc1d8fcc8dd22649b9826d3d66f6816e9",
+        "sha256": "248132cfb1550cd3473336da815f00315669643fd6cb68f3d65f320b0a535d68"
+      },
+      "migration/mpv-offset/port.json": {
+        "blob": "d74489b9e1a28710e79cce688870c8895d359019",
+        "sha256": "98bf1f060c6bf95debffe627a03bd0642c3682f81c1e7ddaf6216aaa932b3fa9"
+      },
+      "docs/evidence/mpv-offset-contract.txt": {
+        "blob": "aa8cf462ac3261046273d2ffa98e68c4fd7436ff",
+        "sha256": "38372583d75d6bb18a3c1a28397daf8b1046c91a91a730fb8831140cb88300cb"
+      }
+    }
+  },
+  "candidate_gate": {
+    "name": "HOST_MPV_OFFSET_ADOPTION",
+    "helper_blob": "5ff6db85504b4ee33d63e6d014c31a59f670f37f",
+    "orchestration_blob": "647bc19cd3283ee4ae938627fc678dbc17377f61",
+    "requires": "HOST_MPV_DECODER_ADOPTION",
+    "before": "HOST_SUBTITLE_CONTENT_ADOPTION",
+    "actual_aar": "NOT_RUN",
+    "expected_added_classes": 2,
+    "target_class_families": 6,
+    "other_aars_unchanged": 17,
+    "nonclass_native_unchanged": "required, NOT_RUN",
+    "independent_javac_byte_replay": "required, NOT_RUN",
+    "actual_jar_contract": "required, NOT_RUN",
+    "import_inventory": "unchanged required, NOT_RUN",
+    "failure": "restore exact previous AAR for diagnostics only; no APK"
+  },
+  "remaining": {
+    "native_property_replies_and_readback": "NOT_RUN",
+    "android_compile": "NOT_RUN",
+    "actual_dual_track_selection_playback_timing": "NOT_RUN",
+    "rapid_same_uri_load_reopen_and_release_integration": "NOT_RUN",
+    "apk_device_install_update": "NOT_RUN",
+    "existing_mpv_selection_apis_and_event_provenance": "not in this change",
+    "dependency_recovery": "no new trustworthy evidence",
+    "last_full_run": 46293583044,
+    "new_actions_triggered": false,
+    "historical_javac_deductions": 0
+  }
+}

@@ -1,0 +1,11 @@
+PASS_MPV_SUBTITLE_DELAY_CONTRACT 25
+PASS_FIXED_MPV_CLOCK_EXCERPTS 26 NOT_LIBMPV
+PASS_REJECTED_JAVA_MUTANT swap_secondary Exception in thread "main" java.lang.AssertionError: independent runtime property mapping
+PASS_REJECTED_JAVA_MUTANT wrong_property Exception in thread "main" java.lang.AssertionError: both zeros explicitly written
+PASS_REJECTED_JAVA_MUTANT wrong_units Exception in thread "main" java.lang.AssertionError: independent runtime property mapping
+PASS_REJECTED_JAVA_MUTANT reset_secondary Exception in thread "main" java.lang.AssertionError: legacy primary must retain secondary
+PASS_REJECTED_JAVA_MUTANT shared_state Exception in thread "main" java.lang.AssertionError: separate player has no inherited values
+PASS_REJECTED_C_MUTANT clock_same_slot SIGABRT fabs(got - expected)
+PASS_REJECTED_C_MUTANT clock_sign SIGABRT fabs(got - expected)
+PASS_REJECTED_C_MUTANT track_id_guess SIGABRT got == expected
+PASS_MPV_OFFSET_NEGATIVE_CONTROLS 8

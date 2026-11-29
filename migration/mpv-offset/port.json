@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "files": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlayerInfo.java",
+      "base": "a039990f68e7c53a644add57656a7061bd149f50",
+      "result": "dd00d682b8a41e1f182c2a3cc1bac9ec622984b1",
+      "edits": [
+        [
+          "import androidx.media3.common.TrackSelectionParameters;",
+          "import androidx.media3.common.TrackSelectionParameters;\nimport androidx.media3.common.text.SubtitleOffsets;"
+        ],
+        [
+          "  private long textOffsetMs;",
+          "  private final MpvSubtitleDelay subtitleDelay = new MpvSubtitleDelay();"
+        ],
+        [
+          "        textOffsetMs);",
+          "        getTextOffsetMs());"
+        ],
+        [
+          "  public long getTextOffsetMs() {\n    return textOffsetMs;\n  }\n\n  public void setTextOffsetMs(long textOffsetMs) {\n    this.textOffsetMs = textOffsetMs;\n  }",
+          "  public long getTextOffsetMs() {\n    return subtitleDelay.get().primaryMs;\n  }\n\n  public void setTextOffsetMs(long textOffsetMs) {\n    subtitleDelay.setPrimary(textOffsetMs);\n  }\n\n  public SubtitleOffsets getSubtitleOffsets() {\n    return subtitleDelay.get();\n  }\n\n  public void setSubtitleOffsets(SubtitleOffsets offsets) {\n    subtitleDelay.set(offsets);\n  }"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "base": "b96daa7af9a492798d39b450b243a3d60851c434",
+      "result": "3a0b6f22dc18aa6cd811cc40a1ee5c700403ff3f",
+      "edits": [
+        [
+          "import androidx.media3.mpvplayer.media.MpvSubtitleController;",
+          "import androidx.media3.mpvplayer.media.MpvSubtitleController;\nimport androidx.media3.common.text.SubtitleOffsets;"
+        ],
+        [
+          "  @Override\n  protected ListenableFuture<?> handleSetTextOffsetMs(long textOffsetMs) {",
+          "  /** Returns the two requested offsets in milliseconds, on the application looper. */\n  public SubtitleOffsets getSubtitleOffsets() {\n    verifyApplicationThread();\n    return playerInfo.getSubtitleOffsets();\n  }\n\n  /** Independent logical subtitle offsets. The native command path remains asynchronous. */\n  public void setSubtitleOffsets(SubtitleOffsets offsets) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased()) return;\n    playerInfo.setSubtitleOffsets(offsets);\n    applySubtitleOffsetsToNative();\n    invalidatePlayerState();\n  }\n\n  // Reapply the latest player-owned pair after loadfile has installed its captured options.\n  // No queued FILE_LOADED event carries an old pair or restores values from an old URI.\n  void applySubtitleOffsetsToNative() {\n    if (!playerInfo.isReleased() && nativeLifecycle.isInitialized()) {\n      playbackProperties.setSubtitleDelays(playerInfo.getSubtitleOffsets());\n    }\n  }\n\n  @Override\n  protected ListenableFuture<?> handleSetTextOffsetMs(long textOffsetMs) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvPlaybackProperties.java",
+      "base": "37b514b9189cedaf8da59d1d8df6c256d61afcdb",
+      "result": "69439948bdc17b26be78fb9ac1a2d146f1044d20",
+      "edits": [
+        [
+          "import static androidx.media3.mpvplayer.nativebridge.MpvConstants.VALUE_YES;",
+          "import static androidx.media3.mpvplayer.nativebridge.MpvConstants.VALUE_YES;\nimport static androidx.media3.mpvplayer.util.MpvUtil.formatDouble;"
+        ],
+        [
+          "import androidx.media3.common.PlaybackParameters;",
+          "import androidx.media3.common.PlaybackParameters;\nimport androidx.media3.common.text.SubtitleOffsets;\nimport androidx.media3.mpvplayer.core.MpvSubtitleDelay;"
+        ],
+        [
+          "  public void setTextDelayMs(long textOffsetMs) {\n    properties.setDoubleProperty(PROP_SUB_DELAY, textOffsetMs / 1000.0);\n  }",
+          "  public void setTextDelayMs(long textOffsetMs) {\n    properties.setDoubleProperty(PROP_SUB_DELAY, textOffsetMs / 1000.0);\n  }\n\n  public void setSubtitleDelays(SubtitleOffsets offsets) {\n    MpvSubtitleDelay.write(offsets, properties::setDoubleProperty);\n  }\n\n  /** Final per-file keys, including zero. Override only these two owned options. */\n  public void setPerFileSubtitleDelays(MpvPerFileOptions options, SubtitleOffsets offsets) {\n    MpvSubtitleDelay.write(offsets, (name, seconds) -> options.set(name, formatDouble(seconds)));\n  }"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPerFileOptionsComposer.java",
+      "base": "2dd0a8b92cee9676a89a63be5ee48620880a0d29",
+      "result": "8bd60d545cae3c010a924e917b98791ad9997ed6",
+      "edits": [
+        [
+          "    surfaceController.addPerFileOptions(perFileOptions);",
+          "    surfaceController.addPerFileOptions(perFileOptions);\n    playbackProperties.setPerFileSubtitleDelays(perFileOptions, playerInfo.getSubtitleOffsets());"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackEventHandler.java",
+      "base": "a8d60cd8e59b24d761b172a301c5d155ae6d2eb3",
+      "result": "f98ccc7a76d85575d06c4484d26fbeeddfe9d00e",
+      "edits": [
+        [
+          "    host.setPauseProperty();\n    host.invalidatePlayerState();\n  }\n\n  @Override\n  public void onEndFile",
+          "    host.applySubtitleOffsets();\n    host.setPauseProperty();\n    host.invalidatePlayerState();\n  }\n\n  @Override\n  public void onEndFile"
+        ],
+        [
+          "    void setPauseProperty();\n\n    void setVolumeProperty();",
+          "    void setPauseProperty();\n\n    void applySubtitleOffsets();\n\n    void setVolumeProperty();"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerHosts.java",
+      "base": "377d06d904cf1f108de1ad4a3107e06be031930c",
+      "result": "3e4a01dd838af9c96647e695d4f852b4419e15f8",
+      "edits": [
+        [
+          "      @Override\n      public void setVolumeProperty() {\n        player.setVolumeProperty();\n      }",
+          "      @Override\n      public void applySubtitleOffsets() {\n        player.applySubtitleOffsetsToNative();\n      }\n\n      @Override\n      public void setVolumeProperty() {\n        player.setVolumeProperty();\n      }"
+        ]
+      ]
+    }
+  ]
+}

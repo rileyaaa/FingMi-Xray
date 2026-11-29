@@ -124,3 +124,7 @@
 
 
 普通字幕 renderer 归属候选（79f2f133 后）：固定 TV 双逻辑 TextRenderer 以生产时 period、真实 SampleStream 与 reset generation 标记 ordinary cue/clear，由实际 playing holder 选择并随 PlaybackInfoUpdate 进入原应用线程确认序列。未确认的旧批次不重放；最终确认仅恢复实际所选槽快照，已确认批次保留生产顺序。主副输出区分主动边界清屏与普通解码 clear，普通字幕及显式字体/样式回退保留。JDK 21 Java 8 合同 39/39，六负控均拒绝；真实 AAR、两项实际 TextRenderer 样本 fixture、完整播放器异步链路/设备仍未验收。见 [证据](docs/evidence/ordinary-cue-local.json)；不发新 AC，不扣历史 130。
+
+
+# MPV 主副字幕独立偏移（冷缓存停跑期间）
+固定 TV 的双偏移面板、MpvPlayerEngine、PlaybackSnapshot 原消费不改；MPV 同源六处生产源码补独立 player-owned 请求值，原生 sub-delay / secondary-sub-delay 分别对应 sub_delay[0]/[1]，ms 转 signed seconds，沿原 JNI command queue 而非新增 JNI。每次 loadfile 明确携带两槽（含0），FILE_LOADED 重新应用本实例最新值；同实例切轨/切源/重开保持逻辑槽偏移，新实例默认0、由原宿主快照显式恢复。旧 MPV scalar 仅主槽，Exo/普通 cue 不变。本地实际 Java 合同25/25、固定 MPV 三个时钟/选轨函数最小 C fixture 26/26、8负控拒绝，完整 --local 入口实际通过。新 HOST_MPV_OFFSET_ADOPTION 为必需同次严格 AAR 门，真实 AAR/Android/原生受理回执读回及双轨出画仍 NOT_RUN；getter 是请求值、两次 native 写不是原子事务。见 [证据](docs/evidence/mpv-offset-local.json)。无新AC、不扣历史130。
