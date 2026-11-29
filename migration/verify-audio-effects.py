@@ -82,8 +82,14 @@ def fixed(src, path, oid):
     require(blob(raw) == oid, 'fixed blob drift ' + path)
     return raw
 
+def dependency_helper(src):
+    fixed(src, 'migration/prepare-gradle-deps.py', 'e1e92472a3f35dec658874c444012c59db29d45c')
+    return runpy.run_path(str(src / 'migration/prepare-gradle-deps.py'))
+
+
 def preflight(src):
     fixed(src, 'LICENSE.md', TV_LICENSE)
+    dependency_helper(src)
     fixed(src, 'migration/build-media-java.py', MEDIA_HELPER)
     fixed(src, 'migration/verify-audio-source-port.py', CHANNEL_HELPER)
     fixed(src, 'migration/adopt-audio-source-port.py', ADOPT_HELPER)
@@ -158,6 +164,10 @@ fingmiPcmComponents.onVariants(fingmiPcmComponents.selector().withBuildType("rel
         ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
     println("AUDIO_PCM_RELEASE_UNIT_TEST_MODEL_PRESENT")
 }
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
+}
 """)
     test = root / 'libraries/common/src/test/java/androidx/media3/common/audio/AudioEffectsPcmTest.java'
     require(not test.exists(), 'test source collision')
@@ -202,7 +212,7 @@ def host_contract(src, work, jar, env, deadline, producer):
     require((work / 'logs/audio-effects-actual-tv-config-java.log').read_text(encoding='utf-8').splitlines()
             == ['PASS_FIXED_TV_AUDIO_CONFIG_BOUNDARY_PREFERS_ONLY 16'], 'host audio contract result')
 
-def build_effects(src, root, work, common, env, deadline, media, producer):
+def reproduce_effects(src, root, work, common, env, deadline, media, producer):
     preflight(src)
     adopt = runpy.run_path(str(src / 'migration/adopt-audio-source-port.py'))
     require(sha(common) == BEFORE, 'verified channel-port baseline drift')
@@ -237,6 +247,15 @@ def build_effects(src, root, work, common, env, deadline, media, producer):
           len(added), 'only PCM classes added', flush=True)
     jarpath = work / 'verified-pcm-common.jar'
     jarpath.write_bytes(jar)
+    return added
+
+
+def validate_effects(src, root, work, common, env, deadline, producer):
+    built_sha = sha(common)
+    require(built_sha == '2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292',
+            'PCM test input AAR drift')
+    jarpath = work / 'verified-pcm-common.jar'
+    step = producer['run_step']
     failures = []
     try:
         host_contract(src, work, jarpath, env, deadline, producer)
@@ -244,9 +263,12 @@ def build_effects(src, root, work, common, env, deadline, media, producer):
         traceback.print_exc()
         failures.append('ACTUAL_TV_CONFIG')
     try:
+        deps = dependency_helper(src)
+        test_env = deps['offline_test_environment'](env)
         configure_pcm_tests(src, root)
-        step('audio-effects-pcm-tests', command(env) + [':lib-common:testReleaseUnitTest', '--tests', TEST_CLASS],
-             root, env, work / 'logs', deadline, 900)
+        step('audio-effects-pcm-tests', command(test_env) + [':lib-common:testReleaseUnitTest', '--tests', TEST_CLASS],
+             root, test_env, work / 'logs', deadline, 900)
+        deps['verify_sdk'](env)
         log = (work / 'logs/audio-effects-pcm-tests.log').read_text(encoding='utf-8')
         require('AUDIO_PCM_RELEASE_UNIT_TEST_BUILDER_ENABLED' in log.splitlines()
                 and 'AUDIO_PCM_RELEASE_UNIT_TEST_MODEL_PRESENT' in log.splitlines(), 'actual release test model absent')
@@ -257,16 +279,28 @@ def build_effects(src, root, work, common, env, deadline, media, producer):
         failures.append('PCM_TESTS')
     require(not failures, 'independent gates failed: ' + ','.join(failures))
     print('PASS_AUDIO_EFFECTS_SOURCE_AAR', common.stat().st_size, built_sha,
-          len(added), 'real source and host config; no APK/device/distribution', flush=True)
+          9, 'real source and host config; no APK/device/distribution', flush=True)
+
+
+def build_effects(src, root, work, common, env, deadline, media, producer):
+    added = reproduce_effects(src, root, work, common, env, deadline, media, producer)
+    validate_effects(src, root, work, common, env, deadline, producer)
     return added
 
 def adopt_full(src, root, work, aars, seen, env, deadline, media, producer):
     require(len(aars) == 18, 'full AAR closure required')
     others = {k: sha(v) for k, v in aars.items() if k != 'lib-common'}
-    added = build_effects(src, root, work, aars['lib-common'], env, deadline, media, producer)
+    added = reproduce_effects(src, root, work, aars['lib-common'], env, deadline, media, producer)
     require(seen.isdisjoint(added) and all(sha(aars[k]) == v for k, v in others.items()),
             'unrelated class or AAR changed')
     seen.update(added)
+    print('PASS_FULL_AUDIO_EFFECTS_AAR_REPRODUCTION_ONLY', '17 other AARs identical; tests still required', flush=True)
+
+
+def verify_full(src, root, work, aars, env, deadline, producer):
+    others = {k: sha(v) for k, v in aars.items() if k != 'lib-common'}
+    validate_effects(src, root, work, aars['lib-common'], env, deadline, producer)
+    require(all(sha(aars[k]) == v for k, v in others.items()), 'unrelated AAR changed during PCM tests')
     print('PASS_FULL_AUDIO_EFFECTS_ADOPTION', '17 other AARs identical', flush=True)
 
 def scoped(src, scratch, env):

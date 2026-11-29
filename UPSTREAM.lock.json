@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46247719803_PCM_SCOPE_PASS; FULL_HOST_LAST_MEASURED_49_IMPORTS; EXACT_PCM_REPRODUCTION_ISO_URI_SDR_SAME_RUN_ADOPTION_WIRED_NOT_RUN",
+  "build_status": "RUN_46248778783_FULL_FAILURE_TWO_DEPENDENCY_BLOCKS_EXACT_PCM_REPRODUCTION_PASS; FIXED_EARLY_CACHE_AND_OFFLINE_GATES_WIRED_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,16 +823,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "912085b77645dc09fffc24639254a6d549dc8792",
-      "migration/build-native-consumers.py": "9dda83dd7e2b270af2e611423e3350e1a6b6b63c",
-      "migration/build-native-producer.py": "340e0c5177793cd2112d5f7b34bec4b2d1c180a3",
+      "migration/build-libraries.py": "7fa135bc4f977c4cb2f24c967e23754c50201137",
+      "migration/build-native-consumers.py": "3a2c0b254342768339d3b92a2ecec81fff46a5bd",
+      "migration/build-native-producer.py": "bd5311fc97af4424fb62ba90ab93fd9e63f98d52",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "223c580c3a89f71f098bed477bf539de0bbe307c",
+      "migration/build-full-candidate.py": "30a919bb232bf876cf98f6ded3c26860458b404f",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -849,7 +849,7 @@
       "migration/audio-effects/AudioEffectsPcmTest.java": "cff73fb651e2dcb14910b424cbf3065c4f49e53e",
       "migration/audio-effects/HostAudioContract.java": "cfb75b0e7fc395eab78f678e80155f075f54d186",
       "migration/audio-effects/Prefers.java": "06242aac784d54d7f13de7de425161c8918b3ea2",
-      "migration/verify-audio-effects.py": "4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f",
+      "migration/verify-audio-effects.py": "1394b856d4d09fab9de1a7c0b802b62b5877d367",
       "migration/media-effects/ColorToneAdjustEffect.java": "bd3c39820fa7b542be25324e2827f443cba4491e",
       "migration/media-effects/ColorToneAdjustShaderProgram.java": "c4597c8330c6d6727ccf43114e10a90ea852ac8e",
       "migration/media-effects/DetailAdjustEffect.java": "c257e438afe6b8557a3948d2f6702482311f07c0",
@@ -861,7 +861,8 @@
       "migration/media-effects/IsoEditionUriTest.java": "f3ad3872507528649bda07ac60d0ede3176b2431",
       "migration/media-effects/FixedHostVideoTest.java": "8fb592c4dc0811103acc28b7cf2a978f96111343",
       "migration/media-effects/verify-video-shaders.py": "aa567293d3861fcdeb36fed3561bc43700c69ee6",
-      "migration/adopt-media-source-ports.py": "ae3dfd7521b0ae0ebad5bae83a6e6dc117158ecf"
+      "migration/adopt-media-source-ports.py": "092f9a6ca7573bd5e677761cd8d3b65c55807252",
+      "migration/prepare-gradle-deps.py": "e1e92472a3f35dec658874c444012c59db29d45c"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1923,12 +1924,12 @@
       "verified_run": 46238001276
     },
     "full_candidate_validation": {
-      "status": "RUN_46244669021_FULL_CANDIDATE_FAILURE_HOST_CUSTOM_API_JAVAC_AFTER_CHANNEL_ADOPTION_PASS",
+      "status": "RUN_46248778783_FULL_FAILURE_DEPENDENCY_PREPARATION_PCM_EXACT_AAR_REPRODUCED_NODE_OFFLINE_CACHE_MISS",
       "scope": "full",
-      "helper_blob": "223c580c3a89f71f098bed477bf539de0bbe307c",
-      "producer_blob": "340e0c5177793cd2112d5f7b34bec4b2d1c180a3",
-      "consumer_blob": "9dda83dd7e2b270af2e611423e3350e1a6b6b63c",
-      "libraries_blob": "912085b77645dc09fffc24639254a6d549dc8792",
+      "helper_blob": "30a919bb232bf876cf98f6ded3c26860458b404f",
+      "producer_blob": "bd5311fc97af4424fb62ba90ab93fd9e63f98d52",
+      "consumer_blob": "3a2c0b254342768339d3b92a2ecec81fff46a5bd",
+      "libraries_blob": "7fa135bc4f977c4cb2f24c967e23754c50201137",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -2129,13 +2130,14 @@
       "gates": [
         "four retained real JVM scripts",
         "recovery/catvod AGP/JUnit",
+        "before costly native graph: fixed wrapper/cache preparation for actual Node NanoHTTPD and Robolectric 4.16/JUnit/native runtime and local instrumented SDKs; no new repositories; offline replay; bounded 502/504 retry only, zero online retry on 429; actual Node and PCM/ISO/video JVM use offline, local SDK resolver",
         "fixed SDK NDK/CMake and frozen Node lane",
         "retained Xray exact golden JNI/bindings and library/JUnit same-run AAR",
         "same-run native 11 AAR and true host/payload gate",
         "independent unsigned MPV runtime dual ABI APK",
         "7 public Media3 AAR extension and updated import inventory",
         "full-scope same-run audio source adoption after baseline 18 AAR: exact common two new classes and one actual MPV legacy delegate replacement, unchanged all other classes, native payload and 16 AARs, actual rebuilt AAR JVM oracle and exact two-import delta; host blocked on audio failure",
-        "same-run software PCM audio effect source adoption after verified channel AAR; real common assemble, exact new class delta and no other AAR drift, actual fixed TV audio settings JVM contract, Robolectric real Media3 PCM lifecycle tests; exact two-import delta, block on any failure",
+        "same-run exact PCM AAR reproduction/class+payload delta and import structural check; separate mandatory actual TV config/JUnit adoption gate; both required for complete host. Independent ISO/SDR may be evaluated after structural reproduction even if PCM tests fail; no host or overall success until all mandatory gates pass",
         "same-run ISO URI and SDR source ports after exact proven PCM SHA: real datasource/exoplayer/effect AARs, only allowed new classes and one existing ISO reader replacement, all other payload/15 AARs equal; actual fixed TV sources compile against actual AARs and run Robolectric boundary test, ISO actual factory JUnit, actual class-file GLSL matches historical source and executes 12 Mesa GLES pixel cases; exact four-import delta; block host adoption on failure",
         "complete actual TV host compile both flavors only when same-run 18 AARs, channel/PCM/ISO URI/SDR source adoption and retained Xray pass; unsigned split APK only after actual compile"
       ],
@@ -2150,153 +2152,94 @@
       "scope_limit": "No upload/install/release. Full host APK not presumed buildable. Runtime APK test version 590/5.9.0 not production runtime release version. Original custom API source closure and remaining runtime modules/rights/signer/catalog/device not established.",
       "receipt": "Frozen allowlist only generic build labels; full job logs needed for exact errors",
       "last_attempt": {
-        "run": 46244669021,
-        "trigger": "d5d08b31943e06124130dc4c28380455ddfeb216",
-        "candidate_job": 141288983685,
+        "run": 46248778783,
+        "trigger": "a267ddc34f454d7c96abfc54de3a36da54287d33",
+        "candidate_job": 141301937279,
         "candidate_result": "failure",
-        "receipt_job": 141296333741,
+        "receipt_job": 141308138672,
         "receipt_result": "success",
-        "receipt_commit": "faf6bffd6e1504fdb95457988faa3c9d0e831704",
-        "receipt_blob": "18f5441416de249e617a9d1b8d7fd5e691a62881",
+        "receipt_commit": "c7318b883394bbdb16f454ee175cc12a0f359f75",
+        "receipt_blob": "d7670b94688ebbb84d46c07677ecdd4688351656",
         "scope": "full",
-        "raw_tree": "f0984deeff5e1e9667d84be457ff72b47a04fdf1",
-        "raw_files": 1453,
-        "ported_tree": "4acad883a4ea21724bbc071ca69c90e97be82502",
-        "ported_files": 1462,
-        "local_commit": "9a4f775e3c777ab389a4ceb14223c4d4e3ad78fc",
+        "raw_tree": "4e21f9d85b0067c5fd94f9c698f586235c4054b8",
+        "raw_files": 1476,
+        "ported_tree": "512b7305f70663d24297820419698e381bfb01ef",
+        "ported_files": 1485,
+        "local_commit": "49e5cfa0c3d564c5d5b6a35f68fd0e7f629522dd",
         "ports": 65,
         "log_capture": {
-          "bytes": 315644,
+          "bytes": 263931,
           "stage_labels": 3,
-          "recovery_node_labels": 8
+          "recovery_node_labels": 11
         },
-        "channel_adoption": {
-          "run": 46244669021,
-          "job": 141288983685,
-          "oracle": 1118,
-          "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
-          "mpv_sha256": "d57ce86938c94799d1d95c029a9f0347b1681704cd1c4f2c30271e5189ded9e5",
-          "exact_added_common": 2,
-          "exact_replaced_mpv": 1,
-          "unchanged_other_aars": 16,
-          "unchanged_native_and_payload": true,
-          "import_before": 51,
-          "import_after": 49,
-          "host_gate": "failure; no host APK/device/distribution"
+        "retained_jvm": 4,
+        "recovery_junit": 2,
+        "catvod_junit": 16,
+        "xray_junit": 3,
+        "retained_xray": {
+          "bytes": 95015581,
+          "sha256": "b535bc9b2df15bacfb2bc8da02cf6f3761b2143f2e5f68f36f051dc1aad24dda"
         },
+        "native_host_contract": "pass both ABIs",
         "public_media_extension": "pass; 18 AARs",
-        "mpv_gate": "pass; unsigned validation only",
+        "mpv_gate": "pass; unsigned runtime validation only",
         "mpv_unsigned_apks": {
           "arm64-v8a": {
             "bytes": 23996257,
-            "sha256": "f8d37f5d85953fe9884e11c85d2c70caa0608106db21f90b6c3ec6cc1ff11322"
+            "sha256": "a41ec5753f018f3bc9cc55827aa1fdcb400fed46a91b8898d86dedc568262567"
           },
           "armeabi-v7a": {
             "bytes": 21490233,
-            "sha256": "2122af07122e1b61a6afdff28addadc150d8873eab20f91d780a7432c5f1a3ee"
+            "sha256": "24ec7505cbcbdd7746a5d661cef7e0174f92d9b9853308f79e6d158616e1d4f5"
           }
         },
-        "node_aar": {
-          "arm64-v8a": {
-            "bytes": 1050816,
-            "sha256": "1d9c19aff6f6bebbce6d396b2ee7d33a2493b0b5b30b4574fe3800841bd701fc"
+        "channel_adoption": {
+          "status": "pass",
+          "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+          "mpv_sha256": "e2a4e96493962a5492f6d60fd799be21c0ffea70827414fd4b5457c543a29016",
+          "oracle": 1118,
+          "unchanged_other_aars": 16,
+          "imports": [
+            51,
+            49
+          ]
+        },
+        "pcm_reproduction": {
+          "status": "pass",
+          "common_aar": {
+            "bytes": 684198,
+            "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
+            "added_classes": 9
           },
-          "armeabi-v7a": {
-            "bytes": 664392,
-            "sha256": "36d43275756654751c2c5e07d21538a3eb6c2985da9bf652c583c1a138c945d5"
-          }
+          "host_config_jvm": 16,
+          "pcm_junit": "blocked before execution by Maven Central HTTP 429 for nativeruntime-dist-compat:1.0.18",
+          "adoption": "failure"
+        },
+        "iso_sdr_gate": "not run; prerequisite failure",
+        "node_aar": {
+          "status": "failure",
+          "task": ":nodejs:checkDebugAarMetadata",
+          "reason": "org.nanohttpd:nanohttpd:2.3.1 not cached in offline mode",
+          "toolchain": "exact NDK28.2.13676358 / CMake3.22.1"
         },
         "host_gate": {
-          "status": "failure",
-          "label": "HOST_UNSIGNED_CANDIDATE",
-          "task": "full-host-actual-compile",
-          "exit": 1,
-          "seconds": 54,
-          "diagnostic_summary": {
-            "visible": 928,
-            "unique": 225,
-            "emitted": 225,
-            "javac_reported_counts": [
-              231,
-              233,
-              231,
-              233
-            ],
-            "tasks_seen": [
-              ":app:compileLeanbackReleaseJavaWithJavac",
-              ":app:compileMobileReleaseJavaWithJavac"
-            ],
-            "bounded_or_truncated": false,
-            "complete_api_closure_not_inferred": true
-          },
-          "category_counts": {
-            "missing-symbol": 204,
-            "missing-package": 21
-          },
-          "evidence_path": "docs/evidence/host-javac-46244669021.json",
-          "evidence_blob": "54b169aff50340193d365f772177e9922b413f29"
+          "status": "not run",
+          "reason": "same-run PCM test dependency failure; no new javac result"
         },
         "explicit_import_inventory": {
-          "before": 51,
-          "after": 49,
-          "remaining": {
-            "androidx.media3.common.DecoderMode": 7,
-            "androidx.media3.common.DiscMenuController": 5,
-            "androidx.media3.common.DiscMenuState": 4,
-            "androidx.media3.common.VideoTransform": 2,
-            "androidx.media3.common.audio.AudioEffectParameters": 5,
-            "androidx.media3.common.audio.AudioEffectProcessor": 1,
-            "androidx.media3.common.text.SubtitleContent": 6,
-            "androidx.media3.common.text.SubtitleFontFile": 1,
-            "androidx.media3.common.text.SubtitleOffsets": 8,
-            "androidx.media3.common.text.SubtitleSelectionState": 8,
-            "androidx.media3.common.util.LocalClearKeyLicense": 2,
-            "androidx.media3.common.util.TrackSelectionUtil": 1,
-            "androidx.media3.datasource.IsoUri": 1,
-            "androidx.media3.datasource.ProgressiveIsoCache": 2,
-            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
-            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
-            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
-            "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
-            "androidx.media3.effect.ColorToneAdjustEffect": 1,
-            "androidx.media3.effect.DetailAdjustEffect": 1,
-            "androidx.media3.effect.VideoAdjustment": 2,
-            "androidx.media3.exoplayer.DecoderManager": 2,
-            "androidx.media3.exoplayer.DecoderMode": 1,
-            "androidx.media3.exoplayer.audio.AudioEqualizerController": 1,
-            "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
-            "androidx.media3.exoplayer.iso.BdjRuntime": 1,
-            "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
-            "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
-            "androidx.media3.exoplayer.libass.LibassConfiguration": 1,
-            "androidx.media3.exoplayer.libass.LibassFontConfig": 1,
-            "androidx.media3.exoplayer.libass.LibassFontFile": 1,
-            "androidx.media3.exoplayer.libass.LibassPlaybackSession": 4,
-            "androidx.media3.exoplayer.libass.LibassSubtitleController": 2,
-            "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource": 1,
-            "androidx.media3.exoplayer.source.DefaultPositionMediaSource": 1,
-            "androidx.media3.exoplayer.source.EndTrimMediaSource": 1,
-            "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader": 1,
-            "androidx.media3.exoplayer.text.SecondaryTextOutput": 1,
-            "androidx.media3.exoplayer.text.SubtitleTranscript": 1,
-            "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory": 1,
-            "androidx.media3.exoplayer.text.SubtitleTranscriptSession": 2,
-            "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector": 1,
-            "androidx.media3.mpvplayer.MpvConfigFileInspector": 1,
-            "androidx.media3.mpvplayer.MpvDecoderMode": 2,
-            "androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption": 3,
-            "androidx.media3.mpvplayer.MpvSubtitleContentLoader": 1,
-            "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
-            "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
-            "androidx.media3.ui.libass.LibassPlayerViewController": 1
-          },
-          "removed": [
-            "androidx.media3.common.audio.AudioChannelMix",
-            "androidx.media3.common.audio.AudioChannelMode"
+          "last_real": [
+            51,
+            49
+          ],
+          "pcm_and_iso_sdr_expected_not_measured": [
+            47,
+            43
           ]
         },
         "host_apks": "not built",
-        "scope_limit": "no signer, install, device or distribution; receipt is generic BUILD FAILED, actual diagnostics from candidate logs"
+        "evidence_path": "docs/evidence/dependency-failure-46248778783.json",
+        "evidence_blob": "42e4ab3ed92e2c2befacbb3048e31cbd3188fcee",
+        "scope_limit": "actual candidate log, generic receipt omits the specific offline cache miss; no new host javac/APK/sign/device/distribution"
       },
       "previous_full_attempts": [
         {
@@ -2802,6 +2745,155 @@
           },
           "host_apks": "NOT_RUN",
           "artifacts": 0
+        },
+        {
+          "run": 46244669021,
+          "trigger": "d5d08b31943e06124130dc4c28380455ddfeb216",
+          "candidate_job": 141288983685,
+          "candidate_result": "failure",
+          "receipt_job": 141296333741,
+          "receipt_result": "success",
+          "receipt_commit": "faf6bffd6e1504fdb95457988faa3c9d0e831704",
+          "receipt_blob": "18f5441416de249e617a9d1b8d7fd5e691a62881",
+          "scope": "full",
+          "raw_tree": "f0984deeff5e1e9667d84be457ff72b47a04fdf1",
+          "raw_files": 1453,
+          "ported_tree": "4acad883a4ea21724bbc071ca69c90e97be82502",
+          "ported_files": 1462,
+          "local_commit": "9a4f775e3c777ab389a4ceb14223c4d4e3ad78fc",
+          "ports": 65,
+          "log_capture": {
+            "bytes": 315644,
+            "stage_labels": 3,
+            "recovery_node_labels": 8
+          },
+          "channel_adoption": {
+            "run": 46244669021,
+            "job": 141288983685,
+            "oracle": 1118,
+            "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+            "mpv_sha256": "d57ce86938c94799d1d95c029a9f0347b1681704cd1c4f2c30271e5189ded9e5",
+            "exact_added_common": 2,
+            "exact_replaced_mpv": 1,
+            "unchanged_other_aars": 16,
+            "unchanged_native_and_payload": true,
+            "import_before": 51,
+            "import_after": 49,
+            "host_gate": "failure; no host APK/device/distribution"
+          },
+          "public_media_extension": "pass; 18 AARs",
+          "mpv_gate": "pass; unsigned validation only",
+          "mpv_unsigned_apks": {
+            "arm64-v8a": {
+              "bytes": 23996257,
+              "sha256": "f8d37f5d85953fe9884e11c85d2c70caa0608106db21f90b6c3ec6cc1ff11322"
+            },
+            "armeabi-v7a": {
+              "bytes": 21490233,
+              "sha256": "2122af07122e1b61a6afdff28addadc150d8873eab20f91d780a7432c5f1a3ee"
+            }
+          },
+          "node_aar": {
+            "arm64-v8a": {
+              "bytes": 1050816,
+              "sha256": "1d9c19aff6f6bebbce6d396b2ee7d33a2493b0b5b30b4574fe3800841bd701fc"
+            },
+            "armeabi-v7a": {
+              "bytes": 664392,
+              "sha256": "36d43275756654751c2c5e07d21538a3eb6c2985da9bf652c583c1a138c945d5"
+            }
+          },
+          "host_gate": {
+            "status": "failure",
+            "label": "HOST_UNSIGNED_CANDIDATE",
+            "task": "full-host-actual-compile",
+            "exit": 1,
+            "seconds": 54,
+            "diagnostic_summary": {
+              "visible": 928,
+              "unique": 225,
+              "emitted": 225,
+              "javac_reported_counts": [
+                231,
+                233,
+                231,
+                233
+              ],
+              "tasks_seen": [
+                ":app:compileLeanbackReleaseJavaWithJavac",
+                ":app:compileMobileReleaseJavaWithJavac"
+              ],
+              "bounded_or_truncated": false,
+              "complete_api_closure_not_inferred": true
+            },
+            "category_counts": {
+              "missing-symbol": 204,
+              "missing-package": 21
+            },
+            "evidence_path": "docs/evidence/host-javac-46244669021.json",
+            "evidence_blob": "54b169aff50340193d365f772177e9922b413f29"
+          },
+          "explicit_import_inventory": {
+            "before": 51,
+            "after": 49,
+            "remaining": {
+              "androidx.media3.common.DecoderMode": 7,
+              "androidx.media3.common.DiscMenuController": 5,
+              "androidx.media3.common.DiscMenuState": 4,
+              "androidx.media3.common.VideoTransform": 2,
+              "androidx.media3.common.audio.AudioEffectParameters": 5,
+              "androidx.media3.common.audio.AudioEffectProcessor": 1,
+              "androidx.media3.common.text.SubtitleContent": 6,
+              "androidx.media3.common.text.SubtitleFontFile": 1,
+              "androidx.media3.common.text.SubtitleOffsets": 8,
+              "androidx.media3.common.text.SubtitleSelectionState": 8,
+              "androidx.media3.common.util.LocalClearKeyLicense": 2,
+              "androidx.media3.common.util.TrackSelectionUtil": 1,
+              "androidx.media3.datasource.IsoUri": 1,
+              "androidx.media3.datasource.ProgressiveIsoCache": 2,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+              "androidx.media3.effect.ColorToneAdjustEffect": 1,
+              "androidx.media3.effect.DetailAdjustEffect": 1,
+              "androidx.media3.effect.VideoAdjustment": 2,
+              "androidx.media3.exoplayer.DecoderManager": 2,
+              "androidx.media3.exoplayer.DecoderMode": 1,
+              "androidx.media3.exoplayer.audio.AudioEqualizerController": 1,
+              "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+              "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+              "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+              "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+              "androidx.media3.exoplayer.libass.LibassConfiguration": 1,
+              "androidx.media3.exoplayer.libass.LibassFontConfig": 1,
+              "androidx.media3.exoplayer.libass.LibassFontFile": 1,
+              "androidx.media3.exoplayer.libass.LibassPlaybackSession": 4,
+              "androidx.media3.exoplayer.libass.LibassSubtitleController": 2,
+              "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource": 1,
+              "androidx.media3.exoplayer.source.DefaultPositionMediaSource": 1,
+              "androidx.media3.exoplayer.source.EndTrimMediaSource": 1,
+              "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader": 1,
+              "androidx.media3.exoplayer.text.SecondaryTextOutput": 1,
+              "androidx.media3.exoplayer.text.SubtitleTranscript": 1,
+              "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory": 1,
+              "androidx.media3.exoplayer.text.SubtitleTranscriptSession": 2,
+              "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector": 1,
+              "androidx.media3.mpvplayer.MpvConfigFileInspector": 1,
+              "androidx.media3.mpvplayer.MpvDecoderMode": 2,
+              "androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption": 3,
+              "androidx.media3.mpvplayer.MpvSubtitleContentLoader": 1,
+              "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+              "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
+              "androidx.media3.ui.libass.LibassPlayerViewController": 1
+            },
+            "removed": [
+              "androidx.media3.common.audio.AudioChannelMix",
+              "androidx.media3.common.audio.AudioChannelMode"
+            ]
+          },
+          "host_apks": "not built",
+          "scope_limit": "no signer, install, device or distribution; receipt is generic BUILD FAILED, actual diagnostics from candidate logs"
         }
       ]
     },
@@ -2957,9 +3049,9 @@
       }
     },
     "audio_effects_candidate": {
-      "status": "RUN_46247719803_ACTUAL_SCOPED_PCM_AAR_AND_TESTS_PASS_NOT_FULL_ADOPTED",
+      "status": "RUN_46247719803_SCOPED_PCM_PASS_RUN_46248778783_EXACT_FULL_AAR_REPRODUCED_TEST_DEPENDENCY_BLOCKED",
       "scope": "audio-effects",
-      "helper_blob": "4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f",
+      "helper_blob": "1394b856d4d09fab9de1a7c0b802b62b5877d367",
       "historical_commit": "c616c0aa3613e87529791587a9f71b78c278c991",
       "historical_tree": "8aa6eebcf6bdf320841ef1158f0434faabc7a61f",
       "historical_license": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
@@ -3026,7 +3118,7 @@
         "license_blob": "40924c2a6da76a2b0c639f6fe7ef0b2d095a6adb",
         "options": "targetrms [0,1], maxgain [1,100], peak, frame length, Gaussian window; default 500 ms / 31 frames may add latency. Fixed source projection has no dynaudnorm delta; actual target filter availability/graph/latency/PTS/runtime command semantics not yet tested. Do not map old loudnorm or claim equivalence."
       },
-      "previous_helper_blob": "4475c121db2a9df704b819fae85cb6fb399d5623",
+      "previous_helper_blob": "4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f",
       "last_attempt": {
         "run": 46247719803,
         "trigger": "744da006b5a295a6e17ca99ecc0da067b20c74ea",
@@ -3064,12 +3156,23 @@
           "stage_labels": 3,
           "recovery_node_labels": 7
         }
+      },
+      "full_reproduction_attempt": {
+        "status": "pass",
+        "common_aar": {
+          "bytes": 684198,
+          "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
+          "added_classes": 9
+        },
+        "host_config_jvm": 16,
+        "pcm_junit": "blocked before execution by Maven Central HTTP 429 for nativeruntime-dist-compat:1.0.18",
+        "adoption": "failure"
       }
     },
     "media_source_ports_candidate": {
-      "status": "ISO_EDITION_URI_AND_SDR_REAL_SOURCE_PORTS_WIRED_NOT_RUN",
+      "status": "RUN_46248778783_ISO_SDR_NOT_RUN_PREREQUISITE_DEPENDENCY_FAILURE",
       "scope": "full only; do not import historical AARs, no new workflow or scope",
-      "helper_blob": "ae3dfd7521b0ae0ebad5bae83a6e6dc117158ecf",
+      "helper_blob": "092f9a6ca7573bd5e677761cd8d3b65c55807252",
       "prerequisite_pcm": {
         "run": 46247719803,
         "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
@@ -3164,7 +3267,41 @@
         "extract 3 GLSL strings from actual AAR class constant pools; byte equality to pinned historical text blocks; actual headless Mesa GLES compile/link and 12 pixel readback cases on two reused programs (fail if no backend; no package installation)",
         "exact four explicit imports removed after PCM, expected prior 49 -> PCM 47 -> ISO/SDR 43; actual only when full run passes; no additional APK until all original and new gates pass"
       ],
-      "scope_limit": "Not run yet. Real full host last measured 49 explicit imports. ISO menus/BD-J/cache, libass secondary/subtitle transcript and renderer delivery, decoder manager/motion/runtime modes, hardware audio EQ/MPV dynamics and all actual devices remain unclosed. No signing, APK distribution, installation or release approval."
+      "scope_limit": "Not run yet. Real full host last measured 49 explicit imports. ISO menus/BD-J/cache, libass secondary/subtitle transcript and renderer delivery, decoder manager/motion/runtime modes, hardware audio EQ/MPV dynamics and all actual devices remain unclosed. No signing, APK distribution, installation or release approval.",
+      "previous_helper_blob": "ae3dfd7521b0ae0ebad5bae83a6e6dc117158ecf"
+    },
+    "gradle_dependency_preparation": {
+      "status": "FIXED_CACHE_PREPARATION_AND_OFFLINE_REPLAY_WIRED_NOT_RUN",
+      "helper_blob": "e1e92472a3f35dec658874c444012c59db29d45c",
+      "previous_run": 46248778783,
+      "previous_candidate_job": 141301937279,
+      "actual_failure_evidence": "42e4ab3ed92e2c2befacbb3048e31cbd3188fcee",
+      "node": {
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "catalog": "ffe897ef8fb96cc9e722893100d404fa66b186ce",
+        "gradle": "9.7.1",
+        "gradle_distribution_sha256": "acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+        "actual_module_offline": true
+      },
+      "robolectric": {
+        "version": "4.16",
+        "runtime_native": "org.robolectric:nativeruntime-dist-compat:1.0.18",
+        "junit": "4.13.2",
+        "catalog": "7d0a7a49d49bce8f46c5a3007b24251c288b232b",
+        "gradle": "9.1.0",
+        "gradle_distribution_sha256": "b84e04fa845fecba48551f425957641074fcc00a88a84d2aae5808743b35fc85",
+        "sdk_provider_source": "https://github.com/robolectric/robolectric/blob/robolectric-4.16/robolectric/src/main/java/org/robolectric/plugins/DefaultSdkProvider.java",
+        "sdk_provider_blob": "469ef9eaa683f5e251e221324d6633ccebd16b51",
+        "resolver_blob": "fee451e8ffac90d10677bb13b74e75eafe304ce2",
+        "sdk_jars": [
+          "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
+        ],
+        "sdk_scope": "SDK28 runtime, SDK36 potential lazy compile-time system resources per fixed upstream AndroidTestEnvironment/SandboxManager; local resolver only for scratch PCM and ISO/video Robolectric tests"
+      },
+      "policy": "Offline cache probe first; if exact cold-cache error and no observed limit, normal original repository Gradle resolution. One retry only for official Central 502/504 after 30s within shared 300s Node / 420s Robolectric resolution deadlines; never retry 429, 503, identity, license, compile or test errors. No mirrors, manual cache fabrication or artifact substitution. MavenCentral and Google only as in fixed source. Existing Gradle cache file SHA1 identity, record actual SHA256/size and compare offline replay; actual Node runtime artifact verifies prepared digest and actual PCM/ISO/video SDK/runtime bytes checked before/after. No independent prereleased Maven SHA256 asserted; official checksum endpoints not accessible from review tool. Fixed wrappers and source hashes unchanged.",
+      "diagnostics": "actual terminal attempt rc/reason, bounded redacted tails and true Central rate label; expected cache-miss probe detail prefixed so frozen generic failure receipt not misled; if fixed media dependencies remain absent, fail before repeating expensive native graph; Node frozen independent lane still attempts offline; if PCM AAR exact but tests fail later, try ISO/SDR independently, block complete host",
+      "scope_limit": "new Python/Gradle dependency tasks not executed yet; no new actual host import count, ABI APK, signing or device claim"
     }
   }
 }

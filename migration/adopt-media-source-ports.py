@@ -88,8 +88,14 @@ def fixed(root, path, oid):
     require(blob(data) == oid, 'blob drift ' + path)
     return data
 
+def dependency_helper(src):
+    fixed(src, 'migration/prepare-gradle-deps.py', 'e1e92472a3f35dec658874c444012c59db29d45c')
+    return runpy.run_path(str(src / 'migration/prepare-gradle-deps.py'))
+
+
 def preflight(src):
     fixed(src, 'LICENSE.md', TV_LICENSE)
+    dependency_helper(src)
     fixed(src, 'migration/adopt-audio-source-port.py', AUDIO_ARCHIVE)
     for path, oid in (HOST_VIDEO | HOST_OTHER).items():
         fixed(src, path, oid)
@@ -189,6 +195,10 @@ fingmiIsoEditionComponents.onVariants(fingmiIsoEditionComponents.selector().with
         ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
     println("ISO_EDITION_RELEASE_UNIT_TEST_MODEL_PRESENT")
 }
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
+}
 """)
     test = root / 'libraries/exoplayer/src/test/java/androidx/media3/exoplayer/source/iso/IsoEditionUriTest.java'
     require(not test.exists(), 'test source collision')
@@ -209,12 +219,15 @@ dependencies {
         test.write_bytes(fixed(src, PORT_DIR + test.name, TESTS[test.name]))
 
 def test_iso_and_video(src, root, work, env, deadline, producer, host_ready):
+    deps = dependency_helper(src)
+    test_env = deps['offline_test_environment'](env)
     configure_iso_test(src, root, host_ready)
     tasks = [':lib-exoplayer:testReleaseUnitTest', '--tests', ISO_TEST]
     if host_ready:
         tasks += ['--tests', VIDEO_TEST]
-    producer['run_step']('media-ports-iso-video-actual-tests', command(env) + tasks,
-                         root, env, work / 'logs', deadline, 600)
+    producer['run_step']('media-ports-iso-video-actual-tests', command(test_env) + tasks,
+                         root, test_env, work / 'logs', deadline, 600)
+    deps['verify_sdk'](env)
     lines = (work / 'logs/media-ports-iso-video-actual-tests.log').read_text(encoding='utf-8').splitlines()
     require('ISO_EDITION_RELEASE_UNIT_TEST_BUILDER_ENABLED' in lines
             and 'ISO_EDITION_RELEASE_UNIT_TEST_MODEL_PRESENT' in lines, 'ISO actual test model absent')

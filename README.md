@@ -34,3 +34,5 @@
 #46244669021 真 full candidate failure / receipt success：同跑次两个声道 API 接入及真实 MPV delegate、1118 项、其余 classes/native/payload 和16 AAR 不变通过，explicit imports 51→49；双 ABI 无签名 MPV runtime APK、Node AAR通过，完整两 flavor javac 仍红（231/233 errors，225去重脱敏诊断）。新软件 PCM source port 固定原作者6类实现、真实 common AAR 与实际5.9 AudioConfig JVM/8项 Robolectric PCM 验收、后续 full 同跑次接线已准备；scope=audio-effects 待真跑，不重跑 native/Node。硬件EQ、MPV loudness、其他定制源码、完整APK/签名/设备/覆盖/许可仍未闭合。
 
 #46247719803 真 audio-effects scope candidate/receipt 成功：684198 B / 2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292 common AAR 恰9个新PCM class，固定宿主16项 JVM 和8项真实 Robolectric/JUnit通过；非完整宿主、Node未跑、无APK。新 full 候选锁定这一实证AAR，接入固定ISO edition URI/真实producer和六个同源SDR视频效果类、实际AAR delta、真实ISO工厂/固定宿主REDRAW JVM与Mesa GLES像素门，尚未执行。完整ISO缓存/导航/BD-J、libass副轨、解码器/其它效果、完整APK/签名/设备/覆盖/许可仍未闭合。
+
+#46248778783 真 full 红：同跑原生宿主、18 AAR、MPV 双 ABI unsigned、声道1118与PCM精确 AAR复现及固定宿主配置通过；PCM JUnit 的固定 nativeruntime-dist-compat 1.0.18 Maven Central 429，Node offline 缺 nanohttpd 2.3.1；ISO/SDR与完整宿主未跑。新普通脚本在native前用原固定Gradle/可信源准备依赖并offline回读，429不重试不换源，Node实依赖离线核验，Robolectric使用本轮校验本地SDK；PCM复现与测试门拆分，独立ISO/SDR仍可验，全部门未绿禁止完整宿主。新修复未实跑。

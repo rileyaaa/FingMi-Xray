@@ -22,8 +22,8 @@ from zipfile import ZipFile
 
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
-AUDIO_EFFECTS = '4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f'
-MEDIA_PORTS = 'ae3dfd7521b0ae0ebad5bae83a6e6dc117158ecf'
+AUDIO_EFFECTS = '1394b856d4d09fab9de1a7c0b802b62b5877d367'
+MEDIA_PORTS = '092f9a6ca7573bd5e677761cd8d3b65c55807252'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -621,17 +621,26 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('PUBLIC_MEDIA_EXTENSION', lambda: extend_media(src, root, work, aars, seen, env, deadline, media, producer)),
         ('AUDIO_SOURCE_ADOPTION', lambda: audio_adoption(src)['adopt'](
             src, root, work, aars, seen, env, deadline, media, producer)),
-        ('AUDIO_EFFECTS_ADOPTION', lambda: audio_effects(src)['adopt_full'](
+        ('AUDIO_EFFECTS_AAR_REPRODUCTION', lambda: audio_effects(src)['adopt_full'](
             src, root, work, aars, seen, env, deadline, media, producer)),
+        ('AUDIO_EFFECTS_ADOPTION', lambda: audio_effects(src)['verify_full'](
+            src, root, work, aars, env, deadline, producer)),
         ('ISO_URI_SDR_SOURCE_ADOPTION', lambda: media_ports(src)['adopt_full'](
             src, root, work, aars, seen, env, deadline, media, producer)),
         ('HOST_UNSIGNED_CANDIDATE', lambda: build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf)),
     ):
-        if label in ('AUDIO_SOURCE_ADOPTION', 'AUDIO_EFFECTS_ADOPTION', 'ISO_URI_SDR_SOURCE_ADOPTION',
-                     'HOST_UNSIGNED_CANDIDATE') and (
-                len(aars) != 18 or 'PUBLIC_MEDIA_EXTENSION' in failures or
-                'AUDIO_SOURCE_ADOPTION' in failures or 'AUDIO_EFFECTS_ADOPTION' in failures or
-                'ISO_URI_SDR_SOURCE_ADOPTION' in failures):
+        prerequisites = {
+            'AUDIO_SOURCE_ADOPTION': ('PUBLIC_MEDIA_EXTENSION',),
+            'AUDIO_EFFECTS_AAR_REPRODUCTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION'),
+            'AUDIO_EFFECTS_ADOPTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
+                                       'AUDIO_EFFECTS_AAR_REPRODUCTION'),
+            'ISO_URI_SDR_SOURCE_ADOPTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
+                                           'AUDIO_EFFECTS_AAR_REPRODUCTION'),
+            'HOST_UNSIGNED_CANDIDATE': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
+                                        'AUDIO_EFFECTS_AAR_REPRODUCTION', 'AUDIO_EFFECTS_ADOPTION',
+                                        'ISO_URI_SDR_SOURCE_ADOPTION'),
+        }
+        if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
             failures.append(label)
             continue
@@ -649,7 +658,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                 channel_missing = missing
                 print('PASS_FULL_AUDIO_IMPORT_DELTA', len(original_missing), len(missing),
                       'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE', flush=True)
-            if label == 'AUDIO_EFFECTS_ADOPTION':
+            if label == 'AUDIO_EFFECTS_AAR_REPRODUCTION':
                 missing = audit(src, seen, {'androidx.media3.ui.R'})
                 resolved = {'androidx.media3.common.audio.AudioEffectParameters',
                             'androidx.media3.common.audio.AudioEffectProcessor'}
@@ -658,7 +667,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                         'AUDIO_EFFECTS_IMPORT_INVENTORY_DELTA')
                 pcm_missing = missing
                 print('PASS_FULL_AUDIO_EFFECTS_IMPORT_DELTA', len(channel_missing), len(missing),
-                      'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE', flush=True)
+                      'STRUCTURAL_AAR_ONLY_TESTS_STILL_REQUIRED_NOT_APP_COMPILE', flush=True)
             if label == 'ISO_URI_SDR_SOURCE_ADOPTION':
                 missing = audit(src, seen, {'androidx.media3.ui.R'})
                 resolved = {'androidx.media3.datasource.IsoUri', 'androidx.media3.effect.VideoAdjustment',

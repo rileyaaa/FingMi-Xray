@@ -82,6 +82,15 @@ def run_step(label, command, cwd, env, logs, deadline, timeout=900):
         tail = stream.read().decode('utf-8', errors='replace')
     if tail:
         print(tail, flush=True)
+    # Keep the same-run Gradle offline guard after a genuine Central rate
+    # limit; inspect the actual failing log, not unrelated native stdout.
+    if rc and log.stat().st_size < 8 * 1024 * 1024 and command[:2] == ['bash', 'gradlew']:
+        raw = log.read_text(encoding='utf-8', errors='replace')
+        rate = re.search(r"Could not (?:GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. Received status code 429(?: from server: Too Many Requests)?", raw)
+        if rate:
+            env['FINGMI_GRADLE_OFFLINE'] = '1'
+            print(rate.group(), flush=True)
+            print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
     print('NATIVE_STEP_EXIT', label, rc, round(time.monotonic() - started, 1), flush=True)
     require(rc == 0, 'native step failed: ' + label)
 
@@ -877,7 +886,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '223c580c3a89f71f098bed477bf539de0bbe307c',
+        require(blob(full_script.read_bytes()) == '30a919bb232bf876cf98f6ded3c26860458b404f',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

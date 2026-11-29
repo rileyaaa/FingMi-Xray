@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -93,6 +94,13 @@ def select_node_toolchain(sdk, env):
     return 'exact', NDK_VERSION, CMAKE_VERSION
 
 
+def dependency_helper(src):
+    path = src / 'migration/prepare-gradle-deps.py'
+    require(path.is_file() and path.resolve() == path and
+            git_blob(path.read_bytes()) == 'e1e92472a3f35dec658874c444012c59db29d45c', 'fixed dependency helper drift')
+    return runpy.run_path(str(path))
+
+
 def throttle_maven(env):
     logdir = env.get('FINGMI_CI_LOG_DIR')
     if not logdir:
@@ -101,7 +109,7 @@ def throttle_maven(env):
     if not path.is_file() or path.is_symlink() or path.stat().st_size >= 16 * 1024 * 1024:
         env['FINGMI_GRADLE_OFFLINE'] = '1'
         print('GRADLE_OFFLINE_AFTER_LOG_LIMIT', flush=True)
-    elif re.search(rb"Could not GET 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. Received status code 429",
+    elif re.search(rb"Could not (?:GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. Received status code 429|(?m:^GRADLE_OFFLINE_AFTER_RATE_LIMIT$)",
                    path.read_bytes()):
         env['FINGMI_GRADLE_OFFLINE'] = '1'
         print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
@@ -486,9 +494,18 @@ def main():
         if mode == 'node':
             print('SCOPE_AUDIO_EFFECTS_NODE_NOT_RUN_PRIOR_VERIFIED_FULL_RUN_REQUIRED', flush=True)
             return
+        deps = dependency_helper(src)
+        deps['selftest']()
+        owned = dst.parent / 'fixed-gradle-deps'
+        owned.mkdir()
+        prep_rc = independent_gate('ROBOLECTRIC_DEPENDENCY_PREPARATION', lambda:
+            deps['prepare_robolectric'](src, env, owned))
+        if prep_rc:
+            print('BUILD FAILED', flush=True)
+            raise SystemExit(prep_rc)
         helper = src / 'migration/verify-audio-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes()) == '4bbd82110b2ac71fc5a8012e95d2dbd37f3eaa0f',
+                git_blob(helper.read_bytes()) == '1394b856d4d09fab9de1a7c0b802b62b5877d367',
                 'audio effects helper identity drift')
         result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)],
@@ -581,6 +598,15 @@ def main():
         failures.append(independent_gate('FULL_EXACT_SDK_TOOLCHAIN', lambda:
             select_node_toolchain(sdk, env)))
         throttle_maven(env)
+        # Prepare both known cold Maven dependency lanes before the expensive
+        # native graph. Use the exact wrappers and normal shared Gradle cache.
+        deps = dependency_helper(src)
+        deps['selftest']()
+        owned = dst.parent / 'fixed-gradle-deps'
+        owned.mkdir()
+        failures.append(independent_gate('NODE_DEPENDENCY_PREPARATION', lambda:
+            deps['prepare_node'](src, dst, env, owned)))
+        throttle_maven(env)
         retained = dst / 'full-inputs/libXray.aar'
         retained_ready = False
         with tempfile.TemporaryDirectory(prefix='fingmi-golden-', dir=dst.parent) as tmp:
@@ -603,11 +629,19 @@ def main():
             else:
                 print('XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
         throttle_maven(env)
-        # The real 5-module/timeline JUnit gate is already included in the
-        # same-run native producer/consumer; no separate redundant build.
+        media_prep = independent_gate('ROBOLECTRIC_DEPENDENCY_PREPARATION', lambda:
+            deps['prepare_robolectric'](src, env, owned))
+        failures.append(media_prep)
+        throttle_maven(env)
+        # Do not spend another native build merely to rediscover a known cold
+        # test dependency. The independent Node lane still runs offline.
         try:
-            failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
-                native_media(src, dst, env, full=True, retained=retained if retained_ready else None)))
+            if media_prep:
+                print('FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE', flush=True)
+                print('BUILD FAILED', flush=True)
+            else:
+                failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
+                    native_media(src, dst, env, full=True, retained=retained if retained_ready else None)))
         finally:
             if retained.is_file() and not retained.is_symlink():
                 retained.unlink()
@@ -617,7 +651,14 @@ def main():
             print('INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED', failures, flush=True)
             raise SystemExit(next(rc for rc in failures if rc))
     else:
-        run(dst, ':nodejs:assembleDebug', env=env)
+        deps = dependency_helper(src)
+        # A full candidate prepares NanoHTTPD in the earlier recovery lane.
+        # Always resolve the actual Node project offline, even without a
+        # rate-limit event, and verify the exact consumed artifact.
+        deps['configure_node_verification'](dst, dst.parent / 'fixed-gradle-deps', env)
+        env['FINGMI_GRADLE_OFFLINE'] = '1'
+        print('NODE_ACTUAL_GRADLE_OFFLINE_REQUIRED', flush=True)
+        run(dst, ':nodejs:fingmiVerifyPreparedNanohttpd', ':nodejs:assembleDebug', env=env)
         check_node(dst)
         if node_profile != 'exact':
             raise RuntimeError('exact Node toolchain not verified; alternate diagnostic only')
