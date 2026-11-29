@@ -1,4 +1,4 @@
-utc=2026-11-29T13:26:22Z
-target=f9f40a5356e0f1e66e4c57376066e3127ab2c34e
-purpose=verify exact occupied libass package directory with strict remaining payload and official runner libass consumption
-scope=libass-font
+utc=2026-11-29T13:40:09Z
+target=4ad4d6ef1c1fc7cdeeaaef04c39645e25182709a
+purpose=verify actual libass position AAR strict delta and same-author source-built Linux JNI track contract
+scope=libass-position
