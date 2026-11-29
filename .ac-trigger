@@ -1,4 +1,4 @@
-utc=2026-11-29T17:52:07Z
-target=76e442349093465acd5fa026291ed250ecabc76f
-purpose=full TV and mobile host compile, VOD source contracts, dual ABI unsigned gates
-scope=full
+utc=2026-11-29T18:08:56Z
+target=dbe96dbc777441809c0d0b9c6d2fcc99cff33f07
+purpose=sdk cache only, same-run dual ABI Android libass and full host diagnostics
+scope=full-sdk-cache-only
