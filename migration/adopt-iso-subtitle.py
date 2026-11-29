@@ -5,6 +5,7 @@ Only actual pinned Media3 source is modified; the upstream TV caller is not
 replaced. Native, menu, BD-J, subtitle rendering and device gates stay open.
 """
 import hashlib
+import json
 from pathlib import Path
 import runpy
 import xml.etree.ElementTree as ET
@@ -20,7 +21,7 @@ FILES = {
 }
 HOST = {
     'app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java':
-        'd2fdb8706c3261feb5687d676278c676e12289c1',
+        '591bac5944a2e1b95b3ac73a25dfa1eb678b4830',
     'app/src/main/java/com/fongmi/android/tv/utils/SubtitleOffsetUtil.java':
         'f13f39d021cfdd56f9c576b65c5b032316858c6d',
 }
@@ -89,9 +90,18 @@ def preflight(src):
         fixed(src,path,oid)
     for name,oid in FILES.items():
         fixed(src,DIR+name,oid)
-    text=fixed(src,next(iter(HOST)),HOST[next(iter(HOST))]).decode()
+    path=next(iter(HOST))
+    manifest=json.loads(fixed(src,'migration/recovery-port.json',
+        '84313f28efc294ef2661c9d1bd0f146e10babc33'))
+    rows=[r for r in manifest['host_rows'] if r['path']==path]
+    require(len(rows)==1 and rows[0]['base']=='d2fdb8706c3261feb5687d676278c676e12289c1'
+            and rows[0]['result']==HOST[path],'reviewed host projection identity drift')
+    text=fixed(src,path,HOST[path]).decode()
     require('ProgressiveIsoCache.withDiskCache(factory, sharedCache)' in text
-            and '.setCacheWriteDataSinkFactory(null)' in text,'host cache call drift')
+            and '.setCacheWriteDataSinkFactory(null)' in text
+            and 'if (proxy == null) return createDataSourceFactory(headers, auth);' in text
+            and 'return () -> new GuardedPlaybackDataSource(upstream.createDataSource());' in text,
+            'direct host cache call or existing proxy bypass drift')
     print('PASS_ISO_SUBTITLE_FIXED_HOST_SOURCE_PREFLIGHT',flush=True)
 
 def install(root,src):

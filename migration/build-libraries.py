@@ -490,7 +490,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='b9faf4f5775ca2f5496516e2bbc7659c5f6ddc5c',
+                git_blob(helper.read_bytes())=='615e403b9b5d58a9e1e5986e4235445a5da61b5d',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

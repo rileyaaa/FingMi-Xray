@@ -47,3 +47,6 @@
 
 
 #46259770662 真局部绿：固定原 ISO/SDR AAR，真实 Mesa GLSL 3、像素 12、加载包来源 7；均衡器真实 AAR 两新 class/1023 JVM/宿主 API 与真实硬件调用 bytecode 过。故意像素失败负控、Android session/JUnit、完整 host/APK/安装/设备未验。下一批接入真实 ISO bounded sector cache 及 SubtitleOffsets 值契约，严格 2 新 2 改 class、49 JVM＋5 JUnit，固定 SDK 缓存优先/官方一次准备，429 不重试。新代码未实编；不改冻结 YAML，原 full 门仍强制。详见依赖文档及 `docs/evidence/java-media-effects-46259770662.json`。
+
+
+#46261326999 实际局部红：candidate 141341461704、receipt 141341520077 success，trigger 9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8、receipt ef67baea03525b250663297485a3c20fa52eac8b，原始证据 `docs/evidence/iso-subtitle-preflight-46261326999.json`。物化时真实 PORT_SOURCE ExoMediaSourceFactory base d2fdb8706c3261feb5687d676278c676e12289c1 → result 591bac5944a2e1b95b3ac73a25dfa1eb678b4830；新预检误 pin 未移植原件，尚未进入重建/SDK/JVM/JUnit。已回读固定 recovery-port manifest blob 84313f28efc294ef2661c9d1bd0f146e10babc33 的实际 row 及真实 result blob，直连 cache 调用不变，proxy 不共享直连 cache（原 GuardedPlaybackDataSource）。修复只 pin 实际 result 并核原/result manifest 及两个调用路径，不改 recovery port 或 TLS、Xray、缓存功能实现；新 helper 88ddb1cef6400e0e37fc3372153c628bf9338316，上层 pin 同步，未复跑。原 SubtitleOffsetUtil 不在 port rows，固定原 blob 不变。匹配回执后解锁，仅单次修复验证。

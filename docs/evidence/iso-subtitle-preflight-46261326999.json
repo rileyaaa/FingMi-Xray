@@ -1,0 +1,21 @@
+{
+  "run_id": 46261326999,
+  "candidate_job": 141341461704,
+  "receipt_job": 141341520077,
+  "trigger": "9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8",
+  "receipt": "ef67baea03525b250663297485a3c20fa52eac8b",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T12:15:44.9246167Z PORT_SOURCE app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java d2fdb8706c3261feb5687d676278c676e12289c1 591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
+    "2026-11-29T12:15:49.2481384Z RuntimeError: ISO/subtitle port: blob drift app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+    "2026-11-29T12:15:49.3662184Z SCOPED_JAVA_MEDIA_EFFECTS_EXIT 1",
+    "2026-11-29T12:15:49.7982539Z CI_AC_RUN_LOG_CAPTURED 13268 3 5"
+  ],
+  "expected_unported_blob": "d2fdb8706c3261feb5687d676278c676e12289c1",
+  "actual_reviewed_projected_blob": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
+  "reviewed_manifest": "migration/recovery-port.json",
+  "manifest_blob": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+  "repair": "Pin actual projected host file and original/result manifest row, assert direct cache call and existing Xray proxy bypass; no functional source change. New repair not yet executed.",
+  "scope": "Preflight failure before source reconstruction, no new AAR, SDK, JVM, JUnit, host, APK or device result."
+}

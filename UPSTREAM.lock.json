@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46259770662_SCOPE_MESA_12_PIXELS_EQUALIZER_1023_REAL_AAR_PASS_NO_ANDROID_JUNIT_FULL_HOST; ISO_SUBTITLE_SOURCE_AND_FIXED_SDK_GATES_WIRED_NOT_RUN",
+  "build_status": "RUN_46261326999_PREFLIGHT_FAILED_PROJECTED_HOST_PIN_REPAIRED_NOT_RUN; PRIOR_46259770662_SCOPE_MESA_EQUALIZER_PASS; NO_NEW_AAR_OR_ANDROID_JUNIT",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,16 +823,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "eab1a7e84dcf03c066e9052dd835530fd155cac1",
-      "migration/build-native-consumers.py": "2a24c80f5968e488b32e851957746e5f3108f684",
-      "migration/build-native-producer.py": "44deb9d9af97010ca0471d15a6f28f284ae4f83d",
+      "migration/build-libraries.py": "e1946fac37510584b61ba80a8007510f8f9cd718",
+      "migration/build-native-consumers.py": "17656aefb878b4d10635cdf7b8e17a961f14fd43",
+      "migration/build-native-producer.py": "1cd6ff11699a8c4bd28446a4511c7e9e487c840c",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "858cdc2f46de0d770f550a3f49fdfc5582ce2759",
+      "migration/build-full-candidate.py": "ae7b9a618bdaa5d037e7037424346f1655426c26",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -868,13 +868,13 @@
       "migration/audio-effects/AudioEqualizerController.java": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
       "migration/audio-effects/EqualizerBandContract.java": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
       "migration/adopt-audio-equalizer.py": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
-      "migration/verify-java-media-effects.py": "b9faf4f5775ca2f5496516e2bbc7659c5f6ddc5c",
+      "migration/verify-java-media-effects.py": "615e403b9b5d58a9e1e5986e4235445a5da61b5d",
       "migration/iso-subtitle/ProgressiveIsoCache.java": "c07d779db76914c5ec65cdeb4d6bcb9d71fcf986",
       "migration/iso-subtitle/SubtitleOffsets.java": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
       "migration/iso-subtitle/SubtitleOffsetsContract.java": "8f4d039a773e80953f48fbb38ecc8a45e8560cf4",
       "migration/iso-subtitle/ProgressiveIsoCacheTest.java": "26203ab4cc5955c9ab9465aa277634fbd2159f07",
       "migration/iso-subtitle/SubtitleOffsetHostTest.java": "f4a54d5630f35ed3dbbf46707d9f468ed62de54f",
-      "migration/adopt-iso-subtitle.py": "dbacfec21a8d33056b97c7bf02cd9b0fe6037340"
+      "migration/adopt-iso-subtitle.py": "88ddb1cef6400e0e37fc3372153c628bf9338316"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1938,10 +1938,10 @@
     "full_candidate_validation": {
       "status": "RUN_46256540126_STRICT_ISO_SDR_STRUCTURE_AND_JVM_PASS_EGL_LOADER_FAILED_SDK_JUNIT_NOT_RUN_HOST_200_DIAGNOSTICS",
       "scope": "full",
-      "helper_blob": "858cdc2f46de0d770f550a3f49fdfc5582ce2759",
-      "producer_blob": "44deb9d9af97010ca0471d15a6f28f284ae4f83d",
-      "consumer_blob": "2a24c80f5968e488b32e851957746e5f3108f684",
-      "libraries_blob": "eab1a7e84dcf03c066e9052dd835530fd155cac1",
+      "helper_blob": "ae7b9a618bdaa5d037e7037424346f1655426c26",
+      "producer_blob": "1cd6ff11699a8c4bd28446a4511c7e9e487c840c",
+      "consumer_blob": "17656aefb878b4d10635cdf7b8e17a961f14fd43",
+      "libraries_blob": "e1946fac37510584b61ba80a8007510f8f9cd718",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -3535,9 +3535,9 @@
         }
       ],
       "scoped_java_media_effects": {
-        "status": "NEW_ISO_SUBTITLE_AND_FIXED_SDK_GATES_WIRED_NOT_RUN",
+        "status": "RUN_46261326999_PROJECTED_HOST_PREFLIGHT_FAILED_PIN_REPAIRED_NOT_RUN",
         "scope": "java-media-effects",
-        "helper": "b9faf4f5775ca2f5496516e2bbc7659c5f6ddc5c",
+        "helper": "615e403b9b5d58a9e1e5986e4235445a5da61b5d",
         "base_run": 46256540126,
         "source_count": 1293,
         "source_bytes": 12615953,
@@ -3579,6 +3579,18 @@
           "equalizer_jvm": 1023,
           "android_junit": "NOT_RUN",
           "negative_shader_control": "NOT_RUN"
+        },
+        "last_attempt": {
+          "run_id": 46261326999,
+          "trigger": "9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8",
+          "receipt": "ef67baea03525b250663297485a3c20fa52eac8b",
+          "candidate_job": 141341461704,
+          "receipt_job": 141341520077,
+          "candidate_result": "failure",
+          "receipt_result": "success",
+          "evidence_path": "docs/evidence/iso-subtitle-preflight-46261326999.json",
+          "evidence_blob": "29d5b3a2e23b042c8b2c9b26f09d36bd345be214",
+          "scope": "preflight only"
         }
       }
     },
@@ -4259,7 +4271,7 @@
       }
     },
     "iso_subtitle_candidate": {
-      "status": "SOURCE_PORT_AND_GATES_WIRED_NOT_RUN",
+      "status": "PROJECTED_HOST_PREFLIGHT_PIN_REPAIRED_NOT_RUN",
       "source": {
         "repo": "FongMi/media",
         "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
@@ -4278,9 +4290,11 @@
             "30610d18f023bd991390088c4b3df3a71a4be18f",
             "83d93243fad229852bf7208a487cc75f91a39c30"
           ]
-        }
+        },
+        "host_cache_projected_blob": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
+        "host_projection_manifest_blob": "84313f28efc294ef2661c9d1bd0f146e10babc33"
       },
-      "helper": "dbacfec21a8d33056b97c7bf02cd9b0fe6037340",
+      "helper": "88ddb1cef6400e0e37fc3372153c628bf9338316",
       "expected_class_delta": {
         "added": [
           "SubtitleOffsets.class",
@@ -4298,7 +4312,19 @@
       "historical_actual_missing": 43,
       "historical_actual_unique_host_diagnostics": 200,
       "tests": "49 real common AAR JVM value assertions; 4 real SimpleCache/IsoDataReader JUnit and 1 exact TV SubtitleOffsetUtil JUnit; actual results pending",
-      "scope_limit": "Factory-local bounded HTTP(S) ISO sector metadata only; no cross-auth/factory reuse, no ordinary write policy change, no full ISO navigation, dual subtitle renderer, host compile, APK or device proof."
+      "scope_limit": "Factory-local bounded HTTP(S) ISO sector metadata only; no cross-auth/factory reuse, no ordinary write policy change, no full ISO navigation, dual subtitle renderer, host compile, APK or device proof.",
+      "last_attempt": {
+        "run_id": 46261326999,
+        "trigger": "9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8",
+        "receipt": "ef67baea03525b250663297485a3c20fa52eac8b",
+        "candidate_job": 141341461704,
+        "receipt_job": 141341520077,
+        "candidate_result": "failure",
+        "receipt_result": "success",
+        "evidence_path": "docs/evidence/iso-subtitle-preflight-46261326999.json",
+        "evidence_blob": "29d5b3a2e23b042c8b2c9b26f09d36bd345be214",
+        "scope": "preflight only"
+      }
     }
   }
 }

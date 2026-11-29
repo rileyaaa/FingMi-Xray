@@ -28,8 +28,8 @@ PINS={
  'migration/adopt-audio-source-port.py':'c822938157278258e33a7e84fde16676d9083d5b',
  'migration/adopt-media-source-ports.py':'ec907eb5292ff90720dc84132da7d3ecdd827768',
  'migration/adopt-audio-equalizer.py':'f8e80bc60293a3cb66c3a33b35753e4ff20b920e',
- 'migration/build-native-producer.py':'44deb9d9af97010ca0471d15a6f28f284ae4f83d',
- 'migration/adopt-iso-subtitle.py':'dbacfec21a8d33056b97c7bf02cd9b0fe6037340',
+ 'migration/build-native-producer.py':'1cd6ff11699a8c4bd28446a4511c7e9e487c840c',
+ 'migration/adopt-iso-subtitle.py':'88ddb1cef6400e0e37fc3372153c628bf9338316',
  'migration/prepare-gradle-deps.py':'de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123',
 }
 BASE={
