@@ -97,3 +97,6 @@
 
 # 独立 MPV 解码模式源适配（冷缓存停跑期间）
 固定 TV 的 Common DecoderMode、MPV 三模式以及真实 MpvPlayer/Builder、MpvOptions 和 MpvPlayerHosts 接线已准备；AUTO 恢复原配置 hwdec/默认3帧回退，HARDWARE 固定 MediaCodec 列表/禁止软件回退，FFMPEG hwdec=no/恢复允许回退。初始化、播放器线程切换、每文件加载与原 Dolby Vision 顺序均有实际源码连接；旧二态调用未选新模式时保持旧路径。JDK21 Java8目标40项策略实测通过，三固定消费源14处精确重放；新 same-run Common/MPV AAR 与实际 Javac 原/新 family 字节证明、其他 AAR/native payload不变及实际 jar 策略回归为 full 必需门，尚未真跑。不是 Android 解码/完整宿主；Exo DecoderManager 仍缺。无新 AC，原429停跑条件不变。见 [证据](docs/evidence/mpv-decoder-policy-local.json) 与依赖/验证文档。
+
+# 独立字幕内容读取（冷缓存停跑期间）
+固定 TV 5.9.0 的 PlaybackContentPanel/SubtitleFileContent 真消费契约补入 SubtitleContent、DefaultSubtitleContentLoader 与 MpvSubtitleContentLoader 接口；真实外置文件读取使用原注入 DataSource、固定 Media3 SubtitleExtractor 的字符集处理与 DefaultSubtitleParserFactory，捕获原 Cue 起止时间/文本/图像标记，不另造字幕解码器。4MiB 输入、20000条、100万字符上限，明确 PARTIAL/TRUNCATED/UNSUPPORTED，保留异常/中断/资源关闭，不改原Xray直连/代理工厂。JDK21 Java8目标值模型/有界读取20项与本地jar复验真实通过；Android loader/真实解析未编译运行。新增 full 严格Common/Exo/MPV AAR与5项真实解析JUnit必需门；仍缺内嵌Transcript/会话代际/预载/偏移/重试及MPV实际setter消费。历史130 javac不扣减，无新AC。见 [证据](docs/evidence/subtitle-content-local.json)。

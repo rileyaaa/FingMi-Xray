@@ -61,3 +61,7 @@ adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
 ## 7. 独立 MPV 解码模式（新增必需门，尚未真 runner）
 本地 Java8 目标策略 40 项通过，三个固定消费源精确重放，非实际 Android 编译。full 增加 HOST_MPV_DECODER_ADOPTION：实际 Common/MPV AAR、新 class 1/2、原/新真实 Javac 输入与独立 class family 字节复现、其他 AAR/资源/native严格不变及实际 jar 策略回归；不通过不得产 host APK，可恢复本次已验 AAR 做真实诊断。历史130 javac不预扣。依赖恢复以前不发新 AC。
 真机需对两 ABI 分别检查：TV 设置持久化与冷启动三模式、播放中 AUTO→HARDWARE→FFMPEG→AUTO、换源/seek/失败恢复、原配置 hwdec 返回、每文件 managed options、实际 hwdec-current/decoder 日志（非只读请求值），无硬解能力时 HARDWARE 失败而非静默软解、AUTO 允许正常回退、FFMPEG 实际软件解码；另测 native Dolby Vision 直接输出限制、静态/动态 profile、设备所支持 codec 与新旧播放行为。保留既有 direct DV 输出策略，不能假设直接输出可软件回退。Exo 解码模式独立待闭合。未验证 APK/安装/覆盖/设备。
+
+## 8. 独立字幕内容读取（新增必需门，尚未真 runner）
+本地 JDK 值模型与有界读取20项以及local fixture jar复验通过；可执行 python3 migration/adopt-subtitle-content.py --local <candidate-source-root>，不是 Android 解析器。真实 full 必须 HOST_SUBTITLE_CONTENT_ADOPTION 同次 Common/Exo/MPV AAR严格5/4/1新增、旧class/非class/native及其它15 AAR不变、实际jar合同，然后 HOST_SUBTITLE_CONTENT_ANDROID_JUNIT 5个真实固定 release JUnit全部通过；仍按原SDK/JaCoCo/离线图检查。失败禁止host APK；结构未过可恢复精确同次旧AAR供host javac诊断，历史130不预扣。
+之后需分别闭合 Exo Transcript Parser/Session 的真实采样时间/媒体period与代际/预载提升及取消、异步加载和重试、主/副轨offset、MPV实际loader消费与轨道URI映射；源时间和播放器偏移不得双算。另测真实设备外置/内嵌、非UTF8/TTML、字幕格式/图像包边界、Xray现有认证/直连/代理、切集/关闭后的迟到结果。当前仅外置整文件读取源码，不是字幕面板或设备验收。不新发 AC，保持原依赖恢复条件。

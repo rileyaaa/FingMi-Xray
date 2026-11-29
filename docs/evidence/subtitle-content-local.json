@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "base": "bcc7a33de343a3bc3923706e202b4cb802bdc446",
+  "unchanged_run": 46293583044,
+  "prior_subtitle_missing_confirmed": true,
+  "historical_host_diagnostics": {
+    "file": "docs/evidence/host-android-javac-46279918340.json",
+    "blob": "9ed003d4f07bd48a6181a81582d9a8be9f7e61bb",
+    "no_new_host_javac": true
+  },
+  "tv": {
+    "repo": "FongMi/TV",
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "file_consumer_base": "17e3f025e4bf1304bc61b9b3ddf69f99a8ef2cf9",
+    "actual_recovery_port": "6c1f7cc8de7fae9f5e7156ae8a55905573b8a6ad",
+    "panel": "eecf356bc57ddc7fe6d5193f23c33220011fcee7",
+    "session": "dfde10b51a6605c6656126847b9c582a032e8c82",
+    "media_factory": "d2fdb8706c3261feb5687d676278c676e12289c1",
+    "exo_engine": "0cc4391d238316a77b6a1d655e5f7574dfd2f398",
+    "mpv_engine": "cdd833c714e878850c2a192d1fe426c3f0b5a532"
+  },
+  "media": {
+    "repo": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "source_manifest_fixed_api_rows_verified": 13,
+    "extractor": "41ff0d71c8cfffb0f19075e6b4f556e54d71d052",
+    "parser": "d040408e2e9e572b242c10a4a42a8b0d9cc6cf94",
+    "factory": "c28351a6ea144540ba992ae9dd09add90a95dc43",
+    "cues": "cb8a6ea8f00fdf2a7516b597658686f6e9c35e5f",
+    "data_source_stream": "61cfca5d7b3d40b4c4d2417b51c9fa605a158235",
+    "format": "741805e55f7c317431cb13d2b7f2ae425fe95e08",
+    "media_item": "8404c1cc968d432bb070c4a95e5f7cd570dcbdb7"
+  },
+  "implementation": {
+    "raw_byte_cap": 4194304,
+    "entry_cap": 20000,
+    "text_char_cap": 1000000,
+    "whole_file_mimes": [
+      "SRT",
+      "ASS/SSA",
+      "WebVTT",
+      "TTML"
+    ],
+    "input": "same host-supplied DataSource.Factory; no new network client; scheme checked before createDataSource",
+    "time": "raw parser microseconds; no player offset applied yet",
+    "capture": "SubtitleExtractor charset conversion, actual delegate SubtitleParser; capture-only sink, not playback TrackOutput; no secondary encoded stream",
+    "unsupported": "container samples, external bitmap packages, missing/ambiguous MIME; no full session claims"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "marker": "PASS_SUBTITLE_CONTENT_LOCAL 20 VALUE_AND_BOUNDED_IO_NOT_ANDROID_PARSER",
+    "source_run": "PASS",
+    "local_source_jar_consumer": "PASS",
+    "helper_local_entry": "PASS",
+    "py_compile": "PASS",
+    "sources": {
+      "SubtitleContent.java": {
+        "blob": "648ab3bb7393156f1a0f4cd5604d9a40dad2c166",
+        "sha256": "660439056c24a5c7858f3f414c6984bfd1e6cd03dde9bf93ce74335fd2f1c12b"
+      },
+      "SubtitleFileBytes.java": {
+        "blob": "f2f303446a097dc289eb7a34eeb964d41231aabb",
+        "sha256": "db04d57ab18b6108a0056f9dff35215c741eef2799889f2ab637cb7de79a05b9"
+      },
+      "SubtitleContentContract.java": {
+        "blob": "ca7e96b57e6f613d6e5110514f86a57a25f10ae5",
+        "sha256": "51852e13a6252b9bb847ac02ec0b3069600baa6c8c192bb638b8b528a3ceb3b0"
+      },
+      "DefaultSubtitleContentLoader.java": {
+        "blob": "67f42e615fe30a758c52690d49a663701bf46504",
+        "sha256": "3b7062d0b39111595d7f9e209fc3b2b8ad3cac87dd28c11f634986cccad56537"
+      },
+      "DefaultSubtitleContentLoaderTest.java": {
+        "blob": "71dec36ee750422896115afab73ea1d7ffcc0d29",
+        "sha256": "a559e45085011e25d010c4464552992004b0e2354c9db6afb303330af3ee2eff"
+      },
+      "MpvSubtitleContentLoader.java": {
+        "blob": "2835634b62a09a2e93fe32ea55241464ac3bc14c",
+        "sha256": "beaf6b289df91d1cf42ab4d3b8dd0d3d10b0961724750f94eb363b6e32721510"
+      }
+    },
+    "helper": {
+      "blob": "137d26ccb57564829103334d30dc2a779b581a82",
+      "sha256": "a83f45dff76a14c44cb91931f0afd6f3c9250f01630facb866b432023fd00aa0"
+    },
+    "scope": "Only actual JDK value model and InputStream byte limit; Android-dependent loader/interface/JUnit source bytes hashed but not compiled or executed"
+  },
+  "pending": [
+    "actual same-run common/exoplayer/mpv AAR delta 5/4/1",
+    "five real Robolectric parser/IO cases, no new dependency",
+    "embedded transcript parser timestamp/period identity, session generation/preload/retry and offsets",
+    "MPV player actual setter, track URI selection, session/selection and dual subtitle",
+    "TTML/charset cross-check beyond proposed fixtures",
+    "full host javac, APK, Android native, device, update, distribution"
+  ],
+  "no_new_ac": true,
+  "no_dependency_probe": true
+}

@@ -36,6 +36,7 @@ HOST_VOD = '4d47ba8e4080bcaf654521ebbf129c8ea619bc34'
 ANDROID_LIBASS = '49760b67c24b77229763d84192fb8ed877f79909'
 MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
 MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
+SUBTITLE_CONTENT = '137d26ccb57564829103334d30dc2a779b581a82'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -677,6 +678,10 @@ def mpv_decoder(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-decoder.py', MPV_DECODER)))
 
 
+def subtitle_content(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-subtitle-content.py', SUBTITLE_CONTENT)))
+
+
 def prepare_android_libass(src,work,states,native,notices,env,deadline,producer,readelf):
     # Native links are independent of the Android test SDK and are attempted
     # before any Media3 Gradle consumer. A failed native lane cannot supply
@@ -707,6 +712,7 @@ def preflight(src):
     android_libass(src)['preflight'](src)
     mpv_config(src)['preflight'](src)
     mpv_decoder(src)['preflight'](src)
+    subtitle_content(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -739,6 +745,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     ass_state = {}
     mpv_config_state = {}
     mpv_decoder_state = {}
+    subtitle_content_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -949,10 +956,49 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_MPV_DECODER_IMPORT_DELTA',len(before),len(missing),
               'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_OR_HOST_COMPILE',flush=True)
 
+    def adopt_subtitle_content():
+        prior = mpv_decoder_state
+        require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run decoder AAR bytes changed before subtitle content adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        names = ('lib-common', 'lib-exoplayer', 'lib-mpvplayer')
+        backups = {name: work / ('subtitle-content-prior-' + name + '.aar') for name in names}
+        require(not any(p.exists() for p in backups.values()), 'subtitle content rollback collision')
+        for name, backup in backups.items():
+            shutil.copyfile(aars[name], backup)
+            require(digest(backup)==prior['shas'][name], 'subtitle content rollback input drift')
+        try:
+            candidate = subtitle_content(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'subtitle content class collision')
+            missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+            resolved = {'androidx.media3.common.text.SubtitleContent',
+                        'androidx.media3.exoplayer.text.DefaultSubtitleContentLoader',
+                        'androidx.media3.mpvplayer.MpvSubtitleContentLoader'}
+            require(resolved <= set(before) and missing == {k:v for k,v in before.items() if k not in resolved},
+                    'HOST_SUBTITLE_CONTENT_IMPORT_INVENTORY_DELTA')
+        except Exception:
+            require(all(digest(p)==prior['shas'][name] for name,p in backups.items()) and
+                    all(digest(p)==prior['shas'][name] for name,p in aars.items() if name not in names),
+                    'cannot recover reviewed subtitle content diagnostic AAR set')
+            for name, backup in backups.items():
+                shutil.copyfile(backup, aars[name])
+            require(prior['shas']=={name:digest(path) for name,path in aars.items()},
+                    'subtitle content diagnostic rollback bytes drift')
+            print('SUBTITLE_CONTENT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            for backup in backups.values():
+                backup.unlink()
+        subtitle_content_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_SUBTITLE_CONTENT_IMPORT_DELTA',len(before),len(missing),
+              'EXPLICIT_IMPORTS_ONLY_NOT_TRANSCRIPT_SESSION_OR_HOST_COMPILE',flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = subtitle_content_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -998,6 +1044,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_ANDROID_LIBASS_ADOPTION', adopt_android_libass),
         ('HOST_MPV_CONFIG_ADOPTION', adopt_mpv_config),
         ('HOST_MPV_DECODER_ADOPTION', adopt_mpv_decoder),
+        ('HOST_SUBTITLE_CONTENT_ADOPTION', adopt_subtitle_content),
+        ('HOST_SUBTITLE_CONTENT_ANDROID_JUNIT', lambda: subtitle_content(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), subtitle_content_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -1034,6 +1083,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_ANDROID_LIBASS_ADOPTION': ('HOST_VOD_SOURCE_ADOPTION',),
             'HOST_MPV_CONFIG_ADOPTION': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
             'HOST_MPV_DECODER_ADOPTION': ('HOST_MPV_CONFIG_ADOPTION',),
+            'HOST_SUBTITLE_CONTENT_ADOPTION': ('HOST_MPV_DECODER_ADOPTION',),
+            'HOST_SUBTITLE_CONTENT_ANDROID_JUNIT': ('HOST_SUBTITLE_CONTENT_ADOPTION',),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -1043,7 +1094,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
