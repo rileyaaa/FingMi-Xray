@@ -1,4 +1,4 @@
-utc=2026-11-29T12:32:52Z
-target=068564ea02c4100d75e93d14ef1378490f2ecad9
-purpose=verify canonical Gradle cache identity and independent Robolectric release digests, original pluginapi checksums and mandatory Android JUnit
+utc=2026-11-29T12:43:00Z
+target=22174d53ab5a3259d5263fddc7b3d2a318c4032a
+purpose=verify configuration-scoped fixed SDK closure, independent release digests and mandatory Android JUnit after real closure repair
 scope=java-media-effects
