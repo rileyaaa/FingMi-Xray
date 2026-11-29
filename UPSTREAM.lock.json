@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46251456142_NODE_OFFLINE_AND_DUAL_ABI_PASS_ROBOLECTRIC_VARIANT_MISMATCH_FULL_MEDIA_NOT_RUN; ACTUAL_AGP_TEST_CONFIGURATION_PREPARATION_WIRED_NOT_RUN",
+  "build_status": "RUN_46252255544_NODE_OFFLINE_PASS_FIXED_SDK28_429_FULL_MEDIA_NOT_RUN; FULL_SDK_CACHE_ONLY_INDEPENDENT_MEDIA_AND_HOST_COMPILE_WIRED_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,16 +823,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "897e5dd817a314c06581168bf6abbbb5318eafe5",
-      "migration/build-native-consumers.py": "f2a0289c05e105799989f4b69b1ce83e8ad7e082",
-      "migration/build-native-producer.py": "8e42022d5205813c4fd2c61e03662bf1b03d7402",
+      "migration/build-libraries.py": "cdebce9caaa305407d9409e18558797f82e56f12",
+      "migration/build-native-consumers.py": "89906d14af056c6b24f70962daf05e1650bb96ff",
+      "migration/build-native-producer.py": "4a06a71ffd1939ae7eb72f276361b92c716eb157",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "e8d92b05080ddb2d9767b892b45b2998418ef9cf",
+      "migration/build-full-candidate.py": "4a26bab39452436c7eed6b038445f7eb6936df77",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -849,20 +849,21 @@
       "migration/audio-effects/AudioEffectsPcmTest.java": "cff73fb651e2dcb14910b424cbf3065c4f49e53e",
       "migration/audio-effects/HostAudioContract.java": "cfb75b0e7fc395eab78f678e80155f075f54d186",
       "migration/audio-effects/Prefers.java": "06242aac784d54d7f13de7de425161c8918b3ea2",
-      "migration/verify-audio-effects.py": "cfd3b557ba4b4841314336f18087bdcb25390c3b",
+      "migration/verify-audio-effects.py": "f9433933a97c07b47b17b2a2dcb81f91d4e2083f",
       "migration/media-effects/ColorToneAdjustEffect.java": "bd3c39820fa7b542be25324e2827f443cba4491e",
       "migration/media-effects/ColorToneAdjustShaderProgram.java": "c4597c8330c6d6727ccf43114e10a90ea852ac8e",
       "migration/media-effects/DetailAdjustEffect.java": "c257e438afe6b8557a3948d2f6702482311f07c0",
       "migration/media-effects/DetailAdjustShaderProgram.java": "ef1e74b89c43cece04f802b7b0e785501c77f4e3",
       "migration/media-effects/VideoAdjustShaderProgram.java": "95863b3f9e6fc1e88eec88899a7fb5471412e1d1",
       "migration/media-effects/VideoAdjustment.java": "558cff067bb508a34f641d53c17e9769c0edc146",
-      "migration/media-effects/IsoUri.java": "9ffc5f169790a6536ba84fe184d89f0f00d39afb",
-      "migration/media-effects/HostVideoContract.java": "c4bafd0da21af4c5fb44f82cfdc06b08764a8d3b",
+      "migration/media-effects/IsoUri.java": "45c108dcbbe915e60af37d957532c3071216f56d",
+      "migration/media-effects/HostVideoContract.java": "991bc515fa586da6ef055c935b5adb547601cb41",
       "migration/media-effects/IsoEditionUriTest.java": "f3ad3872507528649bda07ac60d0ede3176b2431",
       "migration/media-effects/FixedHostVideoTest.java": "8fb592c4dc0811103acc28b7cf2a978f96111343",
       "migration/media-effects/verify-video-shaders.py": "aa567293d3861fcdeb36fed3561bc43700c69ee6",
-      "migration/adopt-media-source-ports.py": "06a9a61b73e18c1f8cba0b2a356e9ca7199e1e4a",
-      "migration/prepare-gradle-deps.py": "d03051e6d870a25fed9620758dde6d77ce40c2b7"
+      "migration/adopt-media-source-ports.py": "c9a46ffd0ba54aca49d159a7ad444892a89271c0",
+      "migration/prepare-gradle-deps.py": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
+      "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1924,12 +1925,12 @@
       "verified_run": 46238001276
     },
     "full_candidate_validation": {
-      "status": "RUN_46251456142_NODE_OFFLINE_PASS_ROBOLECTRIC_DETACHED_VARIANT_MISMATCH_FULL_MEDIA_NOT_RUN",
+      "status": "RUN_46252255544_NODE_OFFLINE_PASS_REAL_AGP_PREP_REACHED_FIXED_SDK28_CENTRAL_429_FULL_MEDIA_NOT_RUN",
       "scope": "full",
-      "helper_blob": "e8d92b05080ddb2d9767b892b45b2998418ef9cf",
-      "producer_blob": "8e42022d5205813c4fd2c61e03662bf1b03d7402",
-      "consumer_blob": "f2a0289c05e105799989f4b69b1ce83e8ad7e082",
-      "libraries_blob": "897e5dd817a314c06581168bf6abbbb5318eafe5",
+      "helper_blob": "4a26bab39452436c7eed6b038445f7eb6936df77",
+      "producer_blob": "4a06a71ffd1939ae7eb72f276361b92c716eb157",
+      "consumer_blob": "89906d14af056c6b24f70962daf05e1650bb96ff",
+      "libraries_blob": "cdebce9caaa305407d9409e18558797f82e56f12",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -2130,7 +2131,7 @@
       "gates": [
         "four retained real JVM scripts",
         "recovery/catvod AGP/JUnit",
-        "before costly native graph: preserve proven Node fixed cache/offline preparation; reproduce the fixed real Media3 common AGP release unit-test compile/runtime configurations, select actual external variants with normal Gradle metadata, record attrs/artifacts and compare online/offline; standalone fixed instrumented SDK jars only; bounded no-rate-bypass policy; compare actual same-run PCM graph offline before JUnit; retain all previous full gates",
+        "before costly native graph: proven Node cache/offline path; actual AGP test config dependencies and local fixed SDK verification mandatory. Explicit full-sdk-cache-only scope checks existing verified Gradle entries/offline metadata only; absence stays failed and permits independent media progress without online SDK retry. Normal full retains original preparation policy.",
         "fixed SDK NDK/CMake and frozen Node lane",
         "retained Xray exact golden JNI/bindings and library/JUnit same-run AAR",
         "same-run native 11 AAR and true host/payload gate",
@@ -2138,8 +2139,8 @@
         "7 public Media3 AAR extension and updated import inventory",
         "full-scope same-run audio source adoption after baseline 18 AAR: exact common two new classes and one actual MPV legacy delegate replacement, unchanged all other classes, native payload and 16 AARs, actual rebuilt AAR JVM oracle and exact two-import delta; host blocked on audio failure",
         "same-run exact PCM AAR reproduction/class+payload delta and import structural check; separate mandatory actual TV config/JUnit adoption gate; both required for complete host. Independent ISO/SDR may be evaluated after structural reproduction even if PCM tests fail; no host or overall success until all mandatory gates pass",
-        "same-run ISO URI and SDR source ports after exact proven PCM SHA: real datasource/exoplayer/effect AARs, only allowed new classes and one existing ISO reader replacement, all other payload/15 AARs equal; actual fixed TV sources compile against actual AARs and run Robolectric boundary test, ISO actual factory JUnit, actual class-file GLSL matches historical source and executes 12 Mesa GLES pixel cases; exact four-import delta; block host adoption on failure",
-        "complete actual TV host compile both flavors only when same-run 18 AARs, channel/PCM/ISO URI/SDR source adoption and retained Xray pass; unsigned split APK only after actual compile"
+        "same-run ISO/SDR real AAR structural reproduction and exact four-import delta; separately actual fixed TV JDK21 compilation/profile snapshots, actual ISO fragment grammar 3092 checks, actual class-file GLSL byte parity/12 Mesa GLES pixel readbacks, original actual Android Uri/factory and host REDRAW Robolectric JUnit still mandatory. No full adoption if any failure or NOT_RUN.",
+        "actual host javac both flavors may run compile-only on structurally checked unchanged same-run 18 AARs and retained Xray, with explicit diagnostic-only label if any test gate failed; separately package unsigned split APK only after every mandatory media/JUnit gate, MPV module validation and host compile pass. No APK on deferred SDK."
       ],
       "unsigned_guard_local": {
         "section_blob": "eb68da8b81caeeeeb9a6d2059a7e02d12e7e0aff",
@@ -2152,25 +2153,25 @@
       "scope_limit": "No upload/install/release. Full host APK not presumed buildable. Runtime APK test version 590/5.9.0 not production runtime release version. Original custom API source closure and remaining runtime modules/rights/signer/catalog/device not established.",
       "receipt": "Frozen allowlist only generic build labels; full job logs needed for exact errors",
       "last_attempt": {
-        "run": 46251456142,
-        "trigger": "f34f3475080925d24b019748144f614a0c68142f",
-        "candidate_job": 141310383198,
+        "run": 46252255544,
+        "trigger": "64fadcd82ff8b23f3ea3d99c2e20592573316923",
+        "candidate_job": 141312907518,
         "candidate_result": "failure",
-        "receipt_job": 141311325262,
+        "receipt_job": 141314302492,
         "receipt_result": "success",
-        "receipt_commit": "b1b6b8087a618b7d8cbc4fa430e672f9855464ef",
-        "receipt_blob": "ca1b0f0dd8c18b2e4ad18ecf0ba1fcb077cc90e0",
+        "receipt_commit": "269cbc4651bb5e818275666d54514fc2d188dfce",
+        "receipt_blob": "e6fcaf3bc1588a69c3006e070519d929cf18138a",
         "scope": "full",
-        "raw_tree": "b9895649d25af3374003a567ea2dd8e05d6ec6b8",
-        "raw_files": 1478,
-        "ported_tree": "bfd4654ddf1ba7e2a5c3ecc355f2d58d3d026be6",
-        "ported_files": 1487,
-        "local_commit": "d852fe9f0354979bfb37493338ecd82b07527d92",
+        "raw_tree": "58387a57bf2c9a2fb35dbd6b3176839c7f488ab2",
+        "raw_files": 1479,
+        "ported_tree": "915731dc28c00eb3e4f2ed49b702adf4ed1288c9",
+        "ported_files": 1488,
+        "local_commit": "5776f138f714f26baf053f4a7acaeef6f07f9f16",
         "ports": 65,
         "log_capture": {
-          "bytes": 52153,
+          "bytes": 48289,
           "stage_labels": 3,
-          "recovery_node_labels": 9
+          "recovery_node_labels": 11
         },
         "retained_jvm": 4,
         "recovery_junit": 2,
@@ -2178,7 +2179,7 @@
         "xray_junit": 3,
         "retained_xray": {
           "bytes": 95015581,
-          "sha256": "b2f8cc2127146e2a46bb9c7851efd8de51a753c9fb8de71288e9ebb0dcdb104c"
+          "sha256": "43a27c5c4ef03b99bc54cb9b816af8b83fd47e74815019cb7844b5c36a4ec992"
         },
         "node_aar": {
           "status": "pass actual offline",
@@ -2191,40 +2192,35 @@
             "actual_consumed_same_digest": true
           },
           "aar": {
-            "bytes": 31994163,
-            "sha256": "87216e0ada226198d8b5089f14a1d99ebb1e5723f9bd9535edd63d61cee7dd48"
+            "bytes": 31994164,
+            "sha256": "e29660138d0f0e61fc425b55aa2756ff33ba4fd8ed6ea32d5b7a43468b1cefa0"
           },
           "bridge": {
             "arm64-v8a": {
               "bytes": 1050816,
-              "sha256": "ef5afe7ae3a024b459b1fae8c650a59450684297d7f1aa277cb4eada6c32bb3d"
+              "sha256": "ceb7af5d663805686206e12976ba0fa44e5883feccde9d18f326dd09d3876ee7"
             },
             "armeabi-v7a": {
               "bytes": 664392,
-              "sha256": "e918313326082f849df653e95dd7c7d7359db5e1f3d2cd8f7f8286012aa7e1eb"
+              "sha256": "468539ae5cb20c86f53affd2dc32e6d2517dc8c836cf1517676b0a5a1c7ffeed"
             }
           },
           "exact_ndk": "28.2.13676358",
           "exact_cmake": "3.22.1",
-          "scope": "fixed libnode identity, bridge JNI/ABI/16KiB; no device or license/distribution inference"
+          "scope": "fixed libnode identity and bridge ABI/JNI/16KiB; no full APK/device/distribution inference"
         },
         "dependency_gate": {
           "status": "failure",
-          "task": ":prepareFixedDependencies",
-          "configuration": ":runtimeWarm",
-          "coordinate": "com.google.guava:guava:33.4.8-jre",
-          "other_request": "33.4.0-jre",
-          "actual_consumer": {
-            "org.gradle.category": "library",
-            "org.gradle.usage": "java-runtime"
-          },
-          "actual_variants": [
-            "androidRuntimeElements",
-            "jreRuntimeElements"
-          ],
-          "reason": "No matching variant; no observed Maven Central 429; earlier cold cache probe expected",
-          "evidence_path": "docs/evidence/dependency-variant-46251456142.json",
-          "evidence_blob": "d33cc384bcf78caa0a1387f87480dc91c0103e15"
+          "task": ":lib-common:prepareFixedDependencies",
+          "configuration": ":lib-common:fingmiSdk28Warm",
+          "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+          "http_status": 429,
+          "actual_AGP_model_present": true,
+          "prior_guava_error_not_reproduced": true,
+          "complete_graph_inventory": "not emitted; task stopped at SDK28 download",
+          "evidence_path": "docs/evidence/sdk-rate-limit-46252255544.json",
+          "evidence_blob": "55faef57cd7f4955e1a42b22892b0d2b63d635d4"
         },
         "native_host_contract": "not run; dependency preparation failed",
         "public_media_extension": "not run",
@@ -2236,7 +2232,7 @@
           "reason": "dependency preparation failed before native graph"
         },
         "host_apks": "not built",
-        "scope_limit": "actual Node offline pass is independent; no new full media or host result"
+        "scope_limit": "Node independent real offline pass; no new full media/host result"
       },
       "previous_full_attempts": [
         {
@@ -2981,6 +2977,93 @@
           "evidence_path": "docs/evidence/dependency-failure-46248778783.json",
           "evidence_blob": "42e4ab3ed92e2c2befacbb3048e31cbd3188fcee",
           "scope_limit": "actual candidate log, generic receipt omits the specific offline cache miss; no new host javac/APK/sign/device/distribution"
+        },
+        {
+          "run": 46251456142,
+          "trigger": "f34f3475080925d24b019748144f614a0c68142f",
+          "candidate_job": 141310383198,
+          "candidate_result": "failure",
+          "receipt_job": 141311325262,
+          "receipt_result": "success",
+          "receipt_commit": "b1b6b8087a618b7d8cbc4fa430e672f9855464ef",
+          "receipt_blob": "ca1b0f0dd8c18b2e4ad18ecf0ba1fcb077cc90e0",
+          "scope": "full",
+          "raw_tree": "b9895649d25af3374003a567ea2dd8e05d6ec6b8",
+          "raw_files": 1478,
+          "ported_tree": "bfd4654ddf1ba7e2a5c3ecc355f2d58d3d026be6",
+          "ported_files": 1487,
+          "local_commit": "d852fe9f0354979bfb37493338ecd82b07527d92",
+          "ports": 65,
+          "log_capture": {
+            "bytes": 52153,
+            "stage_labels": 3,
+            "recovery_node_labels": 9
+          },
+          "retained_jvm": 4,
+          "recovery_junit": 2,
+          "catvod_junit": 16,
+          "xray_junit": 3,
+          "retained_xray": {
+            "bytes": 95015581,
+            "sha256": "b2f8cc2127146e2a46bb9c7851efd8de51a753c9fb8de71288e9ebb0dcdb104c"
+          },
+          "node_aar": {
+            "status": "pass actual offline",
+            "nanohttpd": {
+              "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+              "bytes": 51211,
+              "sha256": "de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+              "prepared_online": true,
+              "offline_replay": true,
+              "actual_consumed_same_digest": true
+            },
+            "aar": {
+              "bytes": 31994163,
+              "sha256": "87216e0ada226198d8b5089f14a1d99ebb1e5723f9bd9535edd63d61cee7dd48"
+            },
+            "bridge": {
+              "arm64-v8a": {
+                "bytes": 1050816,
+                "sha256": "ef5afe7ae3a024b459b1fae8c650a59450684297d7f1aa277cb4eada6c32bb3d"
+              },
+              "armeabi-v7a": {
+                "bytes": 664392,
+                "sha256": "e918313326082f849df653e95dd7c7d7359db5e1f3d2cd8f7f8286012aa7e1eb"
+              }
+            },
+            "exact_ndk": "28.2.13676358",
+            "exact_cmake": "3.22.1",
+            "scope": "fixed libnode identity, bridge JNI/ABI/16KiB; no device or license/distribution inference"
+          },
+          "dependency_gate": {
+            "status": "failure",
+            "task": ":prepareFixedDependencies",
+            "configuration": ":runtimeWarm",
+            "coordinate": "com.google.guava:guava:33.4.8-jre",
+            "other_request": "33.4.0-jre",
+            "actual_consumer": {
+              "org.gradle.category": "library",
+              "org.gradle.usage": "java-runtime"
+            },
+            "actual_variants": [
+              "androidRuntimeElements",
+              "jreRuntimeElements"
+            ],
+            "reason": "No matching variant; no observed Maven Central 429; earlier cold cache probe expected",
+            "evidence_path": "docs/evidence/dependency-variant-46251456142.json",
+            "evidence_blob": "d33cc384bcf78caa0a1387f87480dc91c0103e15"
+          },
+          "native_host_contract": "not run; dependency preparation failed",
+          "public_media_extension": "not run",
+          "channel_adoption": "not run",
+          "pcm_reproduction": "not run",
+          "iso_sdr_gate": "not run",
+          "host_gate": {
+            "status": "not run",
+            "reason": "dependency preparation failed before native graph"
+          },
+          "host_apks": "not built",
+          "scope_limit": "actual Node offline pass is independent; no new full media or host result"
         }
       ]
     },
@@ -3136,9 +3219,9 @@
       }
     },
     "audio_effects_candidate": {
-      "status": "RUN_46247719803_SCOPED_PCM_PASS_RUN_46248778783_EXACT_FULL_AAR_REPRODUCED_RUN_46251456142_MEDIA_NOT_RUN",
+      "status": "RUN_46247719803_SCOPED_PCM_PASS_RUN_46248778783_EXACT_FULL_AAR_REPRODUCED_RUN_46252255544_MEDIA_NOT_RUN",
       "scope": "audio-effects",
-      "helper_blob": "cfd3b557ba4b4841314336f18087bdcb25390c3b",
+      "helper_blob": "f9433933a97c07b47b17b2a2dcb81f91d4e2083f",
       "historical_commit": "c616c0aa3613e87529791587a9f71b78c278c991",
       "historical_tree": "8aa6eebcf6bdf320841ef1158f0434faabc7a61f",
       "historical_license": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
@@ -3205,7 +3288,7 @@
         "license_blob": "40924c2a6da76a2b0c639f6fe7ef0b2d095a6adb",
         "options": "targetrms [0,1], maxgain [1,100], peak, frame length, Gaussian window; default 500 ms / 31 frames may add latency. Fixed source projection has no dynaudnorm delta; actual target filter availability/graph/latency/PTS/runtime command semantics not yet tested. Do not map old loudnorm or claim equivalence."
       },
-      "previous_helper_blob": "1394b856d4d09fab9de1a7c0b802b62b5877d367",
+      "previous_helper_blob": "cfd3b557ba4b4841314336f18087bdcb25390c3b",
       "last_attempt": {
         "run": 46247719803,
         "trigger": "744da006b5a295a6e17ca99ecc0da067b20c74ea",
@@ -3257,9 +3340,9 @@
       }
     },
     "media_source_ports_candidate": {
-      "status": "RUN_46251456142_ISO_SDR_NOT_RUN_DEPENDENCY_PREPARATION_FAILED",
+      "status": "RUN_46252255544_ISO_SDR_NOT_RUN_SDK28_RATE_LIMIT_INDEPENDENT_VALIDATION_WIRED",
       "scope": "full only; do not import historical AARs, no new workflow or scope",
-      "helper_blob": "06a9a61b73e18c1f8cba0b2a356e9ca7199e1e4a",
+      "helper_blob": "c9a46ffd0ba54aca49d159a7ad444892a89271c0",
       "prerequisite_pcm": {
         "run": 46247719803,
         "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
@@ -3274,12 +3357,15 @@
         "producer": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/iso/IsoMediaSource.java",
         "before": "e126d2897a460eb5ad92bdd6696430993cddb8f9",
         "after": "9ef80ac7208d610910b4972bca10e191a8b61245",
-        "new_uri_blob": "9ffc5f169790a6536ba84fe184d89f0f00d39afb",
+        "new_uri_blob": "45c108dcbbe915e60af37d957532c3071216f56d",
         "host_consumer": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
         "host_blob": "c62d527ae4c8e22f228055981957991ae1be3f40",
         "parse_loadable_blob": "12c3a1c2a79aab85b04988108c17cedf2a46bfc8",
         "parsed_media_blob": "abde0776b7627f8faca09adc569a40e567909234",
-        "contract": "Writer sets whole edition=N fragment; unset returns same URI, other negative and opaque rejected. Preserve encoded path/query/authority. Existing public parser delegates to identical moved grammar, including original parse negative/encoded compatibility. Actual IsoMediaSource.Factory consumes index; this does not implement ProgressiveIsoCache, disc loading/navigation/menu/BD-J or MPV parity."
+        "contract": "Writer sets whole edition=N fragment; unset returns same URI, other negative and opaque rejected. Preserve encoded path/query/authority. Existing public parser delegates to identical moved grammar, including original parse negative/encoded compatibility. Actual IsoMediaSource.Factory consumes index; this does not implement ProgressiveIsoCache, disc loading/navigation/menu/BD-J or MPV parity. Pure existing decoded-fragment parser factored into package-private method; real AAR plain JDK21 grammar test, no Android Uri invocation or disc factory claim. Original full URI/factory JUnit still mandatory.",
+        "previous_uri_blob": "9ffc5f169790a6536ba84fe184d89f0f00d39afb",
+        "fragment_test_blob": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d",
+        "fragment_test_expected_count": 3092
       },
       "video": {
         "source_repo": "FongMi/TV",
@@ -3341,10 +3427,11 @@
         "contract": "Fixed renderer rejects DRM, Dolby Vision and HDR video effects already. Preserve old SDR GLSL verbatim via Java8 string literals. Immutable VideoAdjustment builder matches actual TV fields; volatile color/detail snapshots; always retain mutable sub-effect graph (isNoOp hint must not elide future updates); unchanged actual fixed host REDRAW marker and renderer capability guards."
       },
       "tests": {
-        "migration/media-effects/HostVideoContract.java": "c4bafd0da21af4c5fb44f82cfdc06b08764a8d3b",
+        "migration/media-effects/HostVideoContract.java": "991bc515fa586da6ef055c935b5adb547601cb41",
         "migration/media-effects/IsoEditionUriTest.java": "f3ad3872507528649bda07ac60d0ede3176b2431",
         "migration/media-effects/FixedHostVideoTest.java": "8fb592c4dc0811103acc28b7cf2a978f96111343",
-        "migration/media-effects/verify-video-shaders.py": "aa567293d3861fcdeb36fed3561bc43700c69ee6"
+        "migration/media-effects/verify-video-shaders.py": "aa567293d3861fcdeb36fed3561bc43700c69ee6",
+        "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d"
       },
       "gates": [
         "pin exact source/host/license, verify projected source ownership and original/port identities",
@@ -3352,14 +3439,16 @@
         "fixed TV VideoEffectProfile/Preset/ExoVideoEffectController compiled via JDK21 against real same-run AAR jars, SDK37 and pinned Guava; test-only jar consumed by Robolectric SDK28, >300 numerical/snapshot/controller checks including actual pause REDRAW marker; message sink boundary double, no renderer device claim",
         "three actual ISO JUnit cases using real Android Uri and actual IsoMediaSource.Factory",
         "extract 3 GLSL strings from actual AAR class constant pools; byte equality to pinned historical text blocks; actual headless Mesa GLES compile/link and 12 pixel readback cases on two reused programs (fail if no backend; no package installation)",
-        "exact four explicit imports removed after PCM, expected prior 49 -> PCM 47 -> ISO/SDR 43; actual only when full run passes; no additional APK until all original and new gates pass"
+        "exact four explicit imports removed after PCM, expected prior 49 -> PCM 47 -> ISO/SDR 43; actual only when full run passes; no additional APK until all original and new gates pass",
+        "actual rebuilt datasource/common AAR plain JDK21 ISO fragment parser 3092 checks; actual fixed TV profile + rebuilt effect AAR 300+ numerical snapshot checks without Android runtime method invocation; independent of mandatory Android Uri/Factory and live REDRAW Robolectric test",
+        "AAR structural gate and exact four-import inventory separate from mandatory ISO/SDR validation. Only same-run exact AAR bytes permit independent real host javac; failed or deferred JUnit/GL keeps full adoption and packaging blocked. No host APK unless every mandatory gate and host compile passes."
       ],
       "scope_limit": "Not run yet. Real full host last measured 49 explicit imports. ISO menus/BD-J/cache, libass secondary/subtitle transcript and renderer delivery, decoder manager/motion/runtime modes, hardware audio EQ/MPV dynamics and all actual devices remain unclosed. No signing, APK distribution, installation or release approval.",
-      "previous_helper_blob": "092f9a6ca7573bd5e677761cd8d3b65c55807252"
+      "previous_helper_blob": "06a9a61b73e18c1f8cba0b2a356e9ca7199e1e4a"
     },
     "gradle_dependency_preparation": {
-      "status": "RUN_46251456142_NODE_OFFLINE_PASS_REAL_MEDIA3_TEST_CONFIGURATION_REPAIR_WIRED_NOT_RUN",
-      "helper_blob": "d03051e6d870a25fed9620758dde6d77ce40c2b7",
+      "status": "RUN_46252255544_FIXED_SDK28_RATE_LIMIT_CACHE_ONLY_FULL_INDEPENDENT_MEDIA_WIRED_NOT_RUN",
+      "helper_blob": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
       "previous_run": 46248778783,
       "previous_candidate_job": 141301937279,
       "actual_failure_evidence": "42e4ab3ed92e2c2befacbb3048e31cbd3188fcee",
@@ -3406,17 +3495,18 @@
             "source": "guava/module.json",
             "evidence": "Both jre/android api/runtime variants declare org.gradle.jvm.environment, java usage, jar and external bundling; opposite flavor uses ../otherVariant.version/otherVariant.jar. Validate actual selected environment, exact same-base filename and cache identity (allow genuine metadata counterpart version only). No forced Guava version, no ignored .module or dependency substitution."
           },
-          "not_run": true
+          "not_run": false,
+          "last_result": "Real AGP host test model present and SDK28 configuration reached without prior Guava variant error; combined task failed on SDK28 HTTP 429 before complete inventory/offline replay; full graph equality not proven."
         }
       },
       "policy": "Proven Node cache-first path unchanged. Actual Media3 preflight may have cold fixed AGP/plugin metadata, so one bounded ordinary online resolution of the real project when no limit, then mandatory offline replay of same consumer configurations and external artifact/variant identities; if limited, offline only. No mirrors, source substitution, cache fabrication, dependency-version change or metadata suppression. Keep original single 30s retry only for Central 502/504 under 300s Node / 420s Robolectric resolution deadlines; variant mismatch, 429, 503, timeout, checksum, compile and test errors non-retryable. Preserve Central rate label independently. Actual PCM graph offline comparison plus original JUnit/AAR gates, SDK28/36 fixed local resolver; no new standalone SDK/version changes.",
       "diagnostics": "13-case classifier (including actual Guava variant mismatch, ambiguity, mixed cache/network+variant and rate) wired not run; distinguish VARIANT_MISMATCH, CACHE_MISS, TRANSIENT_CENTRAL, RATE_LIMIT, TIMEOUT and OTHER_FAILURE, print real redacted variant line outside bounded tail, actual consumer/Guava selected attrs and graph drift. Frozen YAML receipt stays generic.",
-      "scope_limit": "Node actual prior run success retained; new actual AGP preparation/probe/graph comparison not executed. No new host import count, full ABI APK, signing or device evidence.",
-      "previous_helper_blob": "e1e92472a3f35dec658874c444012c59db29d45c",
+      "scope_limit": "Prior Node offline pass retained; actual Guava error not reproduced before fixed SDK28 429, no complete graph replay; cache-only independent flow and new tests not executed. No new full host import count, APK, signing or device evidence.",
+      "previous_helper_blob": "d03051e6d870a25fed9620758dde6d77ce40c2b7",
       "last_attempt": {
-        "run": 46251456142,
-        "candidate_job": 141310383198,
-        "receipt": "b1b6b8087a618b7d8cbc4fa430e672f9855464ef",
+        "run": 46252255544,
+        "candidate_job": 141312907518,
+        "receipt": "269cbc4651bb5e818275666d54514fc2d188dfce",
         "node": {
           "status": "pass actual offline",
           "nanohttpd": {
@@ -3428,41 +3518,63 @@
             "actual_consumed_same_digest": true
           },
           "aar": {
-            "bytes": 31994163,
-            "sha256": "87216e0ada226198d8b5089f14a1d99ebb1e5723f9bd9535edd63d61cee7dd48"
+            "bytes": 31994164,
+            "sha256": "e29660138d0f0e61fc425b55aa2756ff33ba4fd8ed6ea32d5b7a43468b1cefa0"
           },
           "bridge": {
             "arm64-v8a": {
               "bytes": 1050816,
-              "sha256": "ef5afe7ae3a024b459b1fae8c650a59450684297d7f1aa277cb4eada6c32bb3d"
+              "sha256": "ceb7af5d663805686206e12976ba0fa44e5883feccde9d18f326dd09d3876ee7"
             },
             "armeabi-v7a": {
               "bytes": 664392,
-              "sha256": "e918313326082f849df653e95dd7c7d7359db5e1f3d2cd8f7f8286012aa7e1eb"
+              "sha256": "468539ae5cb20c86f53affd2dc32e6d2517dc8c836cf1517676b0a5a1c7ffeed"
             }
           },
           "exact_ndk": "28.2.13676358",
           "exact_cmake": "3.22.1",
-          "scope": "fixed libnode identity, bridge JNI/ABI/16KiB; no device or license/distribution inference"
+          "scope": "fixed libnode identity and bridge ABI/JNI/16KiB; no full APK/device/distribution inference"
         },
         "robolectric": {
           "status": "failure",
-          "task": ":prepareFixedDependencies",
-          "configuration": ":runtimeWarm",
-          "coordinate": "com.google.guava:guava:33.4.8-jre",
-          "other_request": "33.4.0-jre",
-          "actual_consumer": {
-            "org.gradle.category": "library",
-            "org.gradle.usage": "java-runtime"
-          },
-          "actual_variants": [
-            "androidRuntimeElements",
-            "jreRuntimeElements"
-          ],
-          "reason": "No matching variant; no observed Maven Central 429; earlier cold cache probe expected",
-          "evidence_path": "docs/evidence/dependency-variant-46251456142.json",
-          "evidence_blob": "d33cc384bcf78caa0a1387f87480dc91c0103e15"
+          "task": ":lib-common:prepareFixedDependencies",
+          "configuration": ":lib-common:fingmiSdk28Warm",
+          "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+          "http_status": 429,
+          "actual_AGP_model_present": true,
+          "prior_guava_error_not_reproduced": true,
+          "complete_graph_inventory": "not emitted; task stopped at SDK28 download",
+          "evidence_path": "docs/evidence/sdk-rate-limit-46252255544.json",
+          "evidence_blob": "55faef57cd7f4955e1a42b22892b0d2b63d635d4"
         }
+      },
+      "sdk_cache_only_scope": {
+        "marker_scope": "full-sdk-cache-only",
+        "authorization": "2026-11-29 defer fixed large SDK downloads until original source available; no alternate origin",
+        "required_inputs": [
+          "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
+        ],
+        "first_missing_material": {
+          "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "official_url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+          "published_sha256": "not independently obtained; no verified reusable artifact"
+        },
+        "reviewed_artifact_runs": [
+          46247719803,
+          46248778783,
+          46251456142,
+          46252255544,
+          46244669021,
+          46240139664
+        ],
+        "artifact_count": 0,
+        "tracked_sdk_jar": "absent in reviewed dev tree",
+        "workflow_persistent_cache": "none in frozen YAML; historical ephemeral runner cache not accessible",
+        "normal_cache_policy": "Check both exact coordinates in existing normal Gradle cache, regular file no symlink, unique path and actual content SHA1 directory match, measure SHA256/size. Require actual official repository Gradle metadata offline resolution and same resolved bytes before use; no cache seeding or importing arbitrary JAR. No known prior independent SDK SHA256 asserted. If absent/incomplete, no SDK online attempt or mirror; mandatory test gate remains unclosed/nonzero. Normal full scope retains original online preparation when authorized later; current one-time cache-only marker is not an acceptance exception.",
+        "independent_work": "Even when SDK preparation fails, full native and existing structural/source gates proceed without setting a fake rate-lock or resetting a real one. Preserve actual PCM/ISO/video JUnit as mandatory and NOT_RUN when no verified SDK. Run independent AAR/ISO parser/video profile/GLSL/host javac; no host packaging on any mandatory gate failure.",
+        "status": "not run"
       }
     }
   }

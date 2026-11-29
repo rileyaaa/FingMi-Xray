@@ -97,7 +97,7 @@ def select_node_toolchain(sdk, env):
 def dependency_helper(src):
     path = src / 'migration/prepare-gradle-deps.py'
     require(path.is_file() and path.resolve() == path and
-            git_blob(path.read_bytes()) == 'd03051e6d870a25fed9620758dde6d77ce40c2b7', 'fixed dependency helper drift')
+            git_blob(path.read_bytes()) == 'de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123', 'fixed dependency helper drift')
     return runpy.run_path(str(path))
 
 
@@ -422,7 +422,7 @@ def validation_scope(src):
     parents = re.findall(r'(?m)^parent ([0-9a-f]{40})$', commit.partition('\n\n')[0])
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
-    require(scope in ('full', 'native-media', 'host-source', 'audio-effects'), 'unknown validation scope')
+    require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects'), 'unknown validation scope')
     return scope
 
 
@@ -505,7 +505,7 @@ def main():
             raise SystemExit(prep_rc)
         helper = src / 'migration/verify-audio-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes()) == 'cfd3b557ba4b4841314336f18087bdcb25390c3b',
+                git_blob(helper.read_bytes()) == 'f9433933a97c07b47b17b2a2dcb81f91d4e2083f',
                 'audio effects helper identity drift')
         result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)],
@@ -629,17 +629,24 @@ def main():
             else:
                 print('XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
         throttle_maven(env)
+        env.pop('FINGMI_ROBOLECTRIC_SDK_DIR',None)
+        cache_only = scope == 'full-sdk-cache-only'
+        if cache_only:
+            print('FULL_FIXED_ROBOLECTRIC_SDK_CACHE_ONLY_NO_ONLINE_DOWNLOAD',flush=True)
         media_prep = independent_gate('ROBOLECTRIC_DEPENDENCY_PREPARATION', lambda:
-            deps['prepare_robolectric'](src, env, owned))
+            deps['prepare_robolectric'](src, env, owned, cache_only=cache_only))
         failures.append(media_prep)
+        if media_prep:
+            env.pop('FINGMI_ROBOLECTRIC_SDK_DIR',None)
+            print('MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',flush=True)
         throttle_maven(env)
-        # Do not spend another native build merely to rediscover a known cold
-        # test dependency. The independent Node lane still runs offline.
         try:
-            if media_prep:
+            if media_prep and not cache_only:
                 print('FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE', flush=True)
                 print('BUILD FAILED', flush=True)
             else:
+                if media_prep:
+                    print('FULL_INDEPENDENT_MEDIA_BUILD_CONTINUES_MANDATORY_JUNIT_UNCLOSED_NO_HOST_APK',flush=True)
                 failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
                     native_media(src, dst, env, full=True, retained=retained if retained_ready else None)))
         finally:

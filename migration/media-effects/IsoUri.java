@@ -46,7 +46,13 @@ public final class IsoUri {
     }
 
     public static int parseEditionIndex(Uri uri) {
-        String fragment = uri.getFragment();
+        return parseEditionFragment(uri.getFragment());
+    }
+
+    // The same producer grammar, separated from Android Uri access so the
+    // real parser can also be checked on a plain JVM. Uri/Factory integration
+    // still requires the original Android/Robolectric test.
+    static int parseEditionFragment(String fragment) {
         if (fragment != null && fragment.startsWith(EDITION_FRAGMENT_PREFIX)) {
             try {
                 return Integer.parseInt(fragment.substring(EDITION_FRAGMENT_PREFIX.length()));

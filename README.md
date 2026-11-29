@@ -38,3 +38,5 @@
 #46248778783 真 full 红：同跑原生宿主、18 AAR、MPV 双 ABI unsigned、声道1118与PCM精确 AAR复现及固定宿主配置通过；PCM JUnit 的固定 nativeruntime-dist-compat 1.0.18 Maven Central 429，Node offline 缺 nanohttpd 2.3.1；ISO/SDR与完整宿主未跑。新普通脚本在native前用原固定Gradle/可信源准备依赖并offline回读，429不重试不换源，Node实依赖离线核验，Robolectric使用本轮校验本地SDK；PCM复现与测试门拆分，独立ISO/SDR仍可验，全部门未绿禁止完整宿主。新修复未实跑。
 
 #46251456142 真 full候选红：NanoHTTPD准备/离线/实际Node同摘要与双ABI、精确工具链通过；Robolectric detached runtimeWarm 无法选择Guava 33.4.8-jre 的JRE/Android runtime variant（无429），未跑native/PCM/ISO/SDR/完整宿主。新修复使用固定Media3 302源的实际AGP release单测compile/runtime配置，保持原生产依赖和JUnit/Robolectric版本，记录实际consumer/variant/缓存内容，online/offline与同跑次PCM图比较；不再手工构造Robolectric runtimeWarm。新修复尚未真跑。
+
+#46252255544 真full红：原Guava variant错误未复现，实际AGP前置在固定SDK28 instrumented JAR HTTP429停止，Node准备/离线/双ABI过；无新native/PCM/ISO/SDR/host结果。未找到可复用已核摘要SDK制品，本次full-sdk-cache-only仅核现有正常Gradle缓存及offline元数据，缺失保持必需JUnit门未验/失败，不在线重试大JAR；继续独立真实AAR、ISO fragment纯JVM、视频profile及真实GLSL验证，允许结构已核同跑次AAR实际host javac诊断但全部门未绿禁止host APK。新源码/接线未真跑。

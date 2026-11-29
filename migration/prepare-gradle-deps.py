@@ -238,7 +238,7 @@ def actual_inventory(root,env,expected,include_sdks=True):
     return rows,graph
 
 
-def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False):
+def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False,offline_only=False):
     deadline=time.monotonic()+(300 if label=='node-nanohttpd' else 420)
     read=(lambda: actual_inventory(root,env,expected)) if actual else (lambda: inventory(root,env,expected))
     # The actual Android project may have cold AGP/build-logic plugin metadata
@@ -246,13 +246,13 @@ def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False
     # online (normal Gradle cache) when permitted, then prove offline replay.
     # If already limited, only attempt offline. The proven Node path keeps
     # its original cache-first behavior.
-    if not actual or limited(env):
+    if offline_only or not actual or limited(env):
         rc,reason=attempt(root,env,label+'-cache',True,deadline,task)
         if rc==0:
             result=read()
             print('PASS_FIXED_DEPENDENCIES_OFFLINE',label,len(result[0] if actual else result),flush=True)
             return result
-        require(reason=='CACHE_MISS' and not limited(env),
+        require(not offline_only and reason=='CACHE_MISS' and not limited(env),
                 label+' cannot prepare online: '+reason)
     require(not limited(env),'rate limit before fixed preparation')
     rc,reason=attempt(root,env,label+'-prepare',False,deadline,task)
@@ -427,7 +427,37 @@ tasks.register('prepareFixedDependencies') {
         out.write('\napply(from = rootProject.file("fingmi-actual-test-runtime.gradle"))\n')
 
 
-def prepare_robolectric(src,env,owned):
+def cached_sdk_inputs(env):
+    # Only the existing normal Gradle cache can be considered. No cache
+    # seeding, artifact import, alternate Maven endpoint or online probe.
+    cache=Path(env.get('GRADLE_USER_HOME',str(Path.home()/'.gradle'))).resolve()/'caches/modules-2/files-2.1'
+    result={}
+    absent=[]
+    for coord in SDKS:
+        group,artifact,version=coord.split(':')
+        name=artifact+'-'+version+'.jar'
+        paths=list((cache/group/artifact/version).glob('*/'+name))
+        if not paths:
+            absent.append(coord)
+            print('FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT',coord,flush=True)
+            continue
+        require(len(paths)==1,'ambiguous existing SDK cache entry '+coord)
+        path=paths[0]
+        require(path.is_file() and path.resolve()==path and path.stat().st_size>0 and
+                re.fullmatch(r'[0-9a-f]{40}',path.parent.name) and digest(path,'sha1')==path.parent.name,
+                'existing SDK cache identity invalid '+coord)
+        result[coord]=(path.stat().st_size,digest(path),path)
+        print('FIXED_ROBOLECTRIC_SDK_CACHE_CANDIDATE',coord,result[coord][0],result[coord][1],
+              'OFFLINE_METADATA_RESOLUTION_REQUIRED',flush=True)
+    require(not absent,'fixed instrumented SDK cache unavailable; online download deferred: '+','.join(absent))
+    return result
+
+
+def prepare_robolectric(src,env,owned,cache_only=False):
+    # An explicitly selected cache-only full run may not request either big
+    # instrumented SDK JAR from the network. If missing, the mandatory test
+    # gate remains red, but independent media work can proceed.
+    cached=cached_sdk_inputs(env) if cache_only else None
     media=runpy.run_path(str(fixed(src,'migration/build-media-java.py',MEDIA_HELPER)))
     plan=json.loads(fixed(src,'migration/media-java-source.json',MEDIA_PLAN).read_bytes())
     selected=plan['files']
@@ -453,7 +483,12 @@ def prepare_robolectric(src,env,owned):
         configure_pcm_runtime(root)
         install_actual_probe(root,True)
         rows,graph=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,*SDKS),
-                           task=ACTUAL_TASK,actual=True)
+                           task=ACTUAL_TASK,actual=True,offline_only=cache_only)
+        if cached is not None:
+            require(all(rows.get((coord,path.name))==(size,sha,path)
+                        for coord,(size,sha,path) in cached.items()),
+                    'offline resolved SDK differs from existing verified cache entry')
+            print('PASS_EXISTING_FIXED_SDK_CACHE_OFFLINE_REPLAY',len(cached),flush=True)
         with (owned/'actual-common-test-graph.json').open('x',encoding='utf-8') as out:
             json.dump(graph,out,sort_keys=True)
         print('PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE',len(graph['artifacts']),flush=True)

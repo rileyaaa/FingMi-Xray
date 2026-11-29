@@ -124,6 +124,11 @@ public final class HostVideoContract {
         rejected(()->new VideoAdjustment.Builder().setShadowLift(1.01f));
         rejected(()->new VideoAdjustment.Builder().setRedGain(Float.POSITIVE_INFINITY));
         rejected(()->new VideoAdjustment.Builder().setThreshold(-.01f));
+        if (args.length == 1 && args[0].equals("--profiles-only")) {
+            System.out.println("PASS_FIXED_TV_VIDEO_PROFILE_SNAPSHOTS "+checks+" ACTUAL_AAR_PLAIN_JVM_NO_ANDROID_RUNTIME");
+            return;
+        }
+        if (args.length != 0) throw new IllegalArgumentException("unexpected test arguments");
         liveController();
         System.out.println("PASS_FIXED_TV_VIDEO_PROFILE_AND_LIVE_CONTROLLER "+checks+" PLAYER_MESSAGE_BOUNDARY_DOUBLE_NO_DEVICE");
     }

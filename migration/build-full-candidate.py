@@ -22,8 +22,8 @@ from zipfile import ZipFile
 
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
-AUDIO_EFFECTS = 'cfd3b557ba4b4841314336f18087bdcb25390c3b'
-MEDIA_PORTS = '06a9a61b73e18c1f8cba0b2a356e9ca7199e1e4a'
+AUDIO_EFFECTS = 'f9433933a97c07b47b17b2a2dcb81f91d4e2083f'
+MEDIA_PORTS = 'c9a46ffd0ba54aca49d159a7ad444892a89271c0'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -491,7 +491,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -540,8 +540,15 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
         report_host_javac(work / 'logs/full-host-actual-compile.log')
         raise
     print('PASS_FULL_HOST_ACTUAL_COMPILE_BOTH_DEVICE_FLAVORS_NO_SIGNING', flush=True)
-    # Only after genuine source/resource compilation, attempt the complete
-    # unsigned split APK build. Release signing and installation remain out of scope.
+    return root
+
+
+def package_host_candidate(root, work, aars, retained, expected, env, deadline, producer, readelf):
+    # This separate gate is unreachable if mandatory media tests were not
+    # executed or failed. A genuine javac diagnostic is not APK approval.
+    require(root.is_dir() and env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
+            'HOST_UNSIGNED_APK_PREREQUISITES_UNCLOSED')
+    cmd=gradle_command(root,env)
     producer['run_step']('full-host-unsigned-apks',
         cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
         root, env, work / 'logs', deadline, 600)
@@ -616,6 +623,23 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     original_missing = None
     channel_missing = None
     pcm_missing = None
+    ports_state = {}
+    host_state = {}
+    structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
+                  'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
+
+    def reproduce_ports():
+        ports_state.update(media_ports(src)['reproduce_full'](
+            src, root, work, aars, seen, env, deadline, media, producer))
+
+    def compile_host():
+        require(ports_state and ports_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run structurally reviewed AAR bytes changed before host compile')
+        if failures:
+            print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
+                  ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
+        host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, deadline, producer)
+
     for label, action in (
         ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),
         ('PUBLIC_MEDIA_EXTENSION', lambda: extend_media(src, root, work, aars, seen, env, deadline, media, producer)),
@@ -625,23 +649,31 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             src, root, work, aars, seen, env, deadline, media, producer)),
         ('AUDIO_EFFECTS_ADOPTION', lambda: audio_effects(src)['verify_full'](
             src, root, work, aars, env, deadline, producer)),
-        ('ISO_URI_SDR_SOURCE_ADOPTION', lambda: media_ports(src)['adopt_full'](
-            src, root, work, aars, seen, env, deadline, media, producer)),
-        ('HOST_UNSIGNED_CANDIDATE', lambda: build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf)),
+        ('ISO_URI_SDR_AAR_REPRODUCTION', reproduce_ports),
+        ('ISO_URI_SDR_SOURCE_ADOPTION', lambda: media_ports(src)['verify_full'](
+            src, root, work, aars, env, deadline, producer, ports_state)),
+        ('HOST_ACTUAL_COMPILE', compile_host),
+        ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
+            retained, expected, env, deadline, producer, readelf)),
     ):
         prerequisites = {
             'AUDIO_SOURCE_ADOPTION': ('PUBLIC_MEDIA_EXTENSION',),
             'AUDIO_EFFECTS_AAR_REPRODUCTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION'),
             'AUDIO_EFFECTS_ADOPTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                                        'AUDIO_EFFECTS_AAR_REPRODUCTION'),
-            'ISO_URI_SDR_SOURCE_ADOPTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
-                                           'AUDIO_EFFECTS_AAR_REPRODUCTION'),
-            'HOST_UNSIGNED_CANDIDATE': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
-                                        'AUDIO_EFFECTS_AAR_REPRODUCTION', 'AUDIO_EFFECTS_ADOPTION',
-                                        'ISO_URI_SDR_SOURCE_ADOPTION'),
+            'ISO_URI_SDR_AAR_REPRODUCTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
+                                            'AUDIO_EFFECTS_AAR_REPRODUCTION'),
+            'ISO_URI_SDR_SOURCE_ADOPTION': structural,
+            # Real host javac is an independent diagnostic on structurally
+            # checked same-run AARs, even if Android JUnit/GL gates are red.
+            'HOST_ACTUAL_COMPILE': structural,
+            'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
+                                        'ISO_URI_SDR_SOURCE_ADOPTION', 'HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
+            if label == 'HOST_UNSIGNED_CANDIDATE':
+                print('HOST_UNSIGNED_APK_NOT_RUN_MANDATORY_GATES_UNCLOSED',flush=True)
             failures.append(label)
             continue
         try:
@@ -668,7 +700,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                 pcm_missing = missing
                 print('PASS_FULL_AUDIO_EFFECTS_IMPORT_DELTA', len(channel_missing), len(missing),
                       'STRUCTURAL_AAR_ONLY_TESTS_STILL_REQUIRED_NOT_APP_COMPILE', flush=True)
-            if label == 'ISO_URI_SDR_SOURCE_ADOPTION':
+            if label == 'ISO_URI_SDR_AAR_REPRODUCTION':
                 missing = audit(src, seen, {'androidx.media3.ui.R'})
                 resolved = {'androidx.media3.datasource.IsoUri', 'androidx.media3.effect.VideoAdjustment',
                             'androidx.media3.effect.ColorToneAdjustEffect', 'androidx.media3.effect.DetailAdjustEffect'}
@@ -676,7 +708,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                         missing == {k: v for k, v in pcm_missing.items() if k not in resolved},
                         'ISO_URI_SDR_IMPORT_INVENTORY_DELTA')
                 print('PASS_FULL_ISO_URI_SDR_IMPORT_DELTA', len(pcm_missing), len(missing),
-                      'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE', flush=True)
+                      'STRUCTURAL_AAR_ONLY_TESTS_STILL_REQUIRED_NOT_APP_COMPILE', flush=True)
         except Exception:
             traceback.print_exc()
             print('FULL_CANDIDATE_GATE_FAILED', label, flush=True)

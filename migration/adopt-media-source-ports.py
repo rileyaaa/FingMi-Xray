@@ -33,7 +33,7 @@ VIDEO_TEST = 'fingmi.audit.FixedHostVideoTest'
 VIDEO_TEST_JAR = 'fingmi-host-video-contract.jar'
 ISO_BEFORE = 'e126d2897a460eb5ad92bdd6696430993cddb8f9'
 ISO_AFTER = '9ef80ac7208d610910b4972bca10e191a8b61245'
-ISO_URI_BLOB = '9ffc5f169790a6536ba84fe184d89f0f00d39afb'
+ISO_URI_BLOB = '45c108dcbbe915e60af37d957532c3071216f56d'
 VIDEO = (
     # output name, historical name, old blob, old byte size, fixed port blob
     ('ColorToneAdjustEffect', 'ColorToneAdjustEffect', '59144016814d854280a44f1c22c2dce7dc1d5c19', 2657, 'bd3c39820fa7b542be25324e2827f443cba4491e'),
@@ -53,7 +53,8 @@ HOST_OTHER = {
     'app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java': 'c62d527ae4c8e22f228055981957991ae1be3f40',
 }
 TESTS = {
-    'HostVideoContract.java': 'c4bafd0da21af4c5fb44f82cfdc06b08764a8d3b',
+    'HostVideoContract.java': '991bc515fa586da6ef055c935b5adb547601cb41',
+    'IsoEditionFragmentContract.java': '1743a2d52ed22c8b677ac9f52761ae5b4205c30d',
     'IsoEditionUriTest.java': 'f3ad3872507528649bda07ac60d0ede3176b2431',
     'FixedHostVideoTest.java': '8fb592c4dc0811103acc28b7cf2a978f96111343',
     'verify-video-shaders.py': 'aa567293d3861fcdeb36fed3561bc43700c69ee6',
@@ -89,7 +90,7 @@ def fixed(root, path, oid):
     return data
 
 def dependency_helper(src):
-    fixed(src, 'migration/prepare-gradle-deps.py', 'd03051e6d870a25fed9620758dde6d77ce40c2b7')
+    fixed(src, 'migration/prepare-gradle-deps.py', 'de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123')
     return runpy.run_path(str(src / 'migration/prepare-gradle-deps.py'))
 
 
@@ -302,8 +303,48 @@ def compile_host_video(src, root, work, aars, env, deadline, producer):
         for path in members:
             z.write(path, path.relative_to(classes).as_posix())
     print('PASS_FIXED_TV_VIDEO_ACTUAL_JAVAC_TEST_RUNTIME_ONLY', len(members), flush=True)
+    # Numerical snapshots use the actual host and AAR implementation, with
+    # no Android method invocation and no replacement framework classes.
+    step('media-ports-actual-tv-video-profiles-jvm',
+         ['java', '-cp', str(classes) + os.pathsep + cp,
+          'com.fongmi.android.tv.player.effect.video.HostVideoContract', '--profiles-only'],
+         folder, env, work / 'logs', deadline, 60)
+    lines=(work/'logs/media-ports-actual-tv-video-profiles-jvm.log').read_text(encoding='utf-8').splitlines()
+    labels=[line for line in lines if re.fullmatch(
+        r'PASS_FIXED_TV_VIDEO_PROFILE_SNAPSHOTS [1-9][0-9]* ACTUAL_AAR_PLAIN_JVM_NO_ANDROID_RUNTIME',line)]
+    require(len(labels)==1 and int(labels[0].split()[1])>=300,'actual video numerical snapshot gate')
 
-def adopt_full(src, root, work, aars, seen, env, deadline, media, producer):
+
+def verify_iso_fragment(src, work, aars, env, deadline, producer):
+    folder=work/'actual-iso-fragment-contract'
+    folder.mkdir()
+    jars=[]
+    for name in ('lib-datasource','lib-common'):
+        jar=folder/(name+'.jar')
+        with ZipFile(aars[name]) as z:
+            require(z.namelist().count('classes.jar')==1,'ISO actual AAR class jar identity')
+            jar.write_bytes(z.read('classes.jar'))
+        jars.append(jar)
+    sdk=Path(env['ANDROID_HOME'])/'platforms/android-37.0/android.jar'
+    require(sdk.is_file() and digest(sdk)==SDK,'fixed SDK37 jar drift')
+    test=folder/'IsoEditionFragmentContract.java'
+    test.write_bytes(fixed(src,PORT_DIR+test.name,TESTS[test.name]))
+    classes=folder/'classes'
+    classes.mkdir()
+    cp=os.pathsep.join(map(str,[*jars,sdk]))
+    step=producer['run_step']
+    step('media-ports-actual-iso-fragment-javac',
+         ['javac','--release','21','-cp',cp,'-d',classes,test],
+         folder,env,work/'logs',deadline,60)
+    step('media-ports-actual-iso-fragment-jvm',
+         ['java','-cp',str(classes)+os.pathsep+cp,'androidx.media3.datasource.IsoEditionFragmentContract'],
+         folder,env,work/'logs',deadline,60)
+    lines=(work/'logs/media-ports-actual-iso-fragment-jvm.log').read_text(encoding='utf-8').splitlines()
+    require(lines.count('PASS_ACTUAL_ISO_FRAGMENT_GRAMMAR 3092 NO_ANDROID_URI_OR_DISC_FACTORY')==1,
+            'actual ISO fragment result drift')
+
+
+def reproduce_full(src, root, work, aars, seen, env, deadline, media, producer):
     preflight(src)
     require(len(aars) == 18 and digest(aars['lib-common']) == PROVEN_PCM,
             'same-run proven PCM AAR prerequisite')
@@ -351,6 +392,16 @@ def adopt_full(src, root, work, aars, seen, env, deadline, media, producer):
         return producer['output'](['javap', '-classpath', work / ('iso-' + label + '.jar'),
                                    '-public', '-s', classname], work, env)
     require(api('old') == api('new'), 'existing ISO public API drift')
+    seen.update(added)
+    print('PASS_FULL_ISO_URI_SDR_AAR_REPRODUCTION_ONLY',len(added),len(replace_iso),
+          'STRUCTURE_ONLY_ANDROID_JUNIT_STILL_REQUIRED',flush=True)
+    return {'shas':all_shas,'added':len(added),'replaced':len(replace_iso)}
+
+
+def verify_full(src, root, work, aars, env, deadline, producer, state):
+    require(state and state['shas']=={name:digest(path) for name,path in aars.items()},
+            'ISO/SDR reproduced AARs absent or changed before validation')
+    history=work/'video-effects-historical'
     failures = []
     host_ready = False
     try:
@@ -361,7 +412,7 @@ def adopt_full(src, root, work, aars, seen, env, deadline, media, producer):
         failures.append('TV_VIDEO_ACTUAL_COMPILE')
         print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED TV_VIDEO_ACTUAL_COMPILE', flush=True)
     for label, action in (
-        ('ISO_AND_HOST_VIDEO_JUNIT', lambda: test_iso_and_video(src, root, work, env, deadline, producer, host_ready)),
+        ('ACTUAL_ISO_FRAGMENT_JVM', lambda: verify_iso_fragment(src, work, aars, env, deadline, producer)),
         ('ACTUAL_SDR_GLSL', lambda: producer['run_step']('media-ports-real-sdr-gl',
             [sys.executable, str(src / PORT_DIR / 'verify-video-shaders.py'), aars['lib-effect'], history],
             work, env, work / 'logs', deadline, 120)),
@@ -374,9 +425,20 @@ def adopt_full(src, root, work, aars, seen, env, deadline, media, producer):
             print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED', label, flush=True)
         else:
             print('MEDIA_PORTS_INDEPENDENT_GATE_PASS', label, flush=True)
-    require(not failures, 'source port gates failed ' + ','.join(failures))
-    require(all(digest(aars[name]) == value for name, value in all_shas.items()),
+    if not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'):
+        failures.append('ISO_AND_HOST_VIDEO_JUNIT_NOT_RUN')
+        print('MEDIA_PORTS_JUNIT_NOT_RUN_FIXED_ROBOLECTRIC_DEPENDENCIES_UNAVAILABLE',flush=True)
+    else:
+        try:
+            test_iso_and_video(src, root, work, env, deadline, producer, host_ready)
+        except Exception:
+            traceback.print_exc()
+            failures.append('ISO_AND_HOST_VIDEO_JUNIT')
+            print('MEDIA_PORTS_INDEPENDENT_GATE_FAILED ISO_AND_HOST_VIDEO_JUNIT',flush=True)
+        else:
+            print('MEDIA_PORTS_INDEPENDENT_GATE_PASS ISO_AND_HOST_VIDEO_JUNIT',flush=True)
+    require(state['shas']=={name:digest(path) for name,path in aars.items()},
             'verified AAR changed during tests')
-    seen.update(added)
-    print('PASS_FULL_ISO_URI_AND_SDR_SOURCE_ADOPTION', len(added), len(replace_iso),
+    require(not failures, 'source port gates failed ' + ','.join(failures))
+    print('PASS_FULL_ISO_URI_AND_SDR_SOURCE_ADOPTION', state['added'], state['replaced'],
           'NO_DISC_MENU_BDJ_HDR_LIBASS_OR_DEVICE_CLOSURE', flush=True)

@@ -83,7 +83,7 @@ def fixed(src, path, oid):
     return raw
 
 def dependency_helper(src):
-    fixed(src, 'migration/prepare-gradle-deps.py', 'd03051e6d870a25fed9620758dde6d77ce40c2b7')
+    fixed(src, 'migration/prepare-gradle-deps.py', 'de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123')
     return runpy.run_path(str(src / 'migration/prepare-gradle-deps.py'))
 
 
@@ -243,6 +243,9 @@ def validate_effects(src, root, work, common, env, deadline, producer):
         traceback.print_exc()
         failures.append('ACTUAL_TV_CONFIG')
     try:
+        if not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'):
+            print('PCM_TESTS_NOT_RUN_FIXED_ROBOLECTRIC_DEPENDENCIES_UNAVAILABLE', flush=True)
+            raise RuntimeError('mandatory PCM JUnit gate not run; verified SDK/runtime unavailable')
         deps = dependency_helper(src)
         test_env = deps['offline_test_environment'](env)
         configure_pcm_tests(src, root)
