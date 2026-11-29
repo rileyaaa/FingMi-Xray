@@ -100,3 +100,6 @@
 
 # 独立字幕内容读取（冷缓存停跑期间）
 固定 TV 5.9.0 的 PlaybackContentPanel/SubtitleFileContent 真消费契约补入 SubtitleContent、DefaultSubtitleContentLoader 与 MpvSubtitleContentLoader 接口；真实外置文件读取使用原注入 DataSource、固定 Media3 SubtitleExtractor 的字符集处理与 DefaultSubtitleParserFactory，捕获原 Cue 起止时间/文本/图像标记，不另造字幕解码器。4MiB 输入、20000条、100万字符上限，明确 PARTIAL/TRUNCATED/UNSUPPORTED，保留异常/中断/资源关闭，不改原Xray直连/代理工厂。JDK21 Java8目标值模型/有界读取20项与本地jar复验真实通过；Android loader/真实解析未编译运行。新增 full 严格Common/Exo/MPV AAR与5项真实解析JUnit必需门；仍缺内嵌Transcript/会话代际/预载/偏移/重试及MPV实际setter消费。历史130 javac不扣减，无新AC。见 [证据](docs/evidence/subtitle-content-local.json)。
+
+# 外置字幕 Transcript Session（冷缓存停跑期间）
+固定 TV 的 SubtitleTranscriptSession 已接共享 Common loader、实际 SubtitleFileContent(proxy)、源代际/预载提升与取消、已选轨过滤、异步重试、主副偏移和稳定不可变快照。真实 Media3 MergingMediaPeriod 把外置 track Format.id 变为 configIndex+1:external:…，严核子源身份/MIME，拒绝重复/错误ID。只对原点0、单period、非动态/直播/placeholder的外置文件时间基准交付；内嵌采样绝对时间仍缺真实 producer，parser factory 保留原渲染解析器而非伪造 transcript。JDK21 Java8目标旧20、新59实测、十次连续、local jar与三负对照；真实Android未编译执行。原内容门 Common/Exo/MPV 严格6/4/1，新Session Exo+10与5项实际Android JUnit必需门待验，历史130不扣减。详见 [证据](docs/evidence/subtitle-transcript-local.json)。无新 AC，不碰原429暂停条件。

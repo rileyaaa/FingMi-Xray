@@ -16,14 +16,15 @@ COMMON = 'androidx/media3/common/text/'
 EXO = 'androidx/media3/exoplayer/text/'
 MPV = 'androidx/media3/mpvplayer/'
 SOURCES = {
-    'lib-common': (COMMON, {'SubtitleContent.java': '648ab3bb7393156f1a0f4cd5604d9a40dad2c166'}),
+    'lib-common': (COMMON, {'SubtitleContent.java': '0d7257858d99c519bda112aa7e3d33f34ee02064',
+                            'SubtitleContentLoader.java': '6505967032b898ca5c1975215444ac0923604bb9'}),
     'lib-exoplayer': (EXO, {'SubtitleFileBytes.java': 'f2f303446a097dc289eb7a34eeb964d41231aabb',
-                            'DefaultSubtitleContentLoader.java': '67f42e615fe30a758c52690d49a663701bf46504'}),
-    'lib-mpvplayer': (MPV, {'MpvSubtitleContentLoader.java': '2835634b62a09a2e93fe32ea55241464ac3bc14c'}),
+                            'DefaultSubtitleContentLoader.java': '05c6d0f6708d697d29c2ef2de5a7a903af8a0de8'}),
+    'lib-mpvplayer': (MPV, {'MpvSubtitleContentLoader.java': '19c71a25becda4f3915aafa0e64fb0f99bd72a59'}),
 }
 ADDED = {
     'lib-common': {COMMON + n + '.class' for n in ('SubtitleContent', 'SubtitleContent$State',
-                   'SubtitleContent$Entry', 'SubtitleContent$Builder', 'SubtitleContent$1')},
+                   'SubtitleContent$Entry', 'SubtitleContent$Builder', 'SubtitleContent$1', 'SubtitleContentLoader')},
     'lib-exoplayer': {EXO + n + '.class' for n in ('SubtitleFileBytes', 'DefaultSubtitleContentLoader',
                       'DefaultSubtitleContentLoader$1', 'DefaultSubtitleContentLoader$CaptureParser')},
     'lib-mpvplayer': {MPV + 'MpvSubtitleContentLoader.class'},
@@ -113,7 +114,7 @@ def run_contract(src, scratch, java_home, env, step, jars=()):
         cmd += ['-classpath', os.pathsep.join(map(str, jars)), files[CONTRACT]]
     else:
         cmd += [files['SubtitleContent.java'], files['SubtitleFileBytes.java'], files[CONTRACT]]
-        expected |= ADDED['lib-common'] | {EXO + 'SubtitleFileBytes.class'}
+        expected |= (ADDED['lib-common'] - {COMMON + 'SubtitleContentLoader.class'}) | {EXO + 'SubtitleFileBytes.class'}
     step('subtitle-content-contract-javac', cmd, scratch, clean)
     require({p.relative_to(classes).as_posix() for p in classes.rglob('*.class')} == expected,
             'pure contract class inventory drift')
@@ -176,7 +177,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     shas = {n: sha(p) for n, p in aars.items()}
     run_contract(src, scratch, env['JAVA_HOME'], env, step, jars=tuple(jars))
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR drift during JVM tests')
-    print('PASS_SUBTITLE_CONTENT_REAL_AAR_STRICT_DELTA', 5, 4, 1, 20,
+    print('PASS_SUBTITLE_CONTENT_REAL_AAR_STRICT_DELTA', 6, 4, 1, 20,
           'NOT_ANDROID_PARSER_OR_HOST_JAVAC', flush=True)
     return {'shas': shas, 'added': set().union(*ADDED.values())}
 

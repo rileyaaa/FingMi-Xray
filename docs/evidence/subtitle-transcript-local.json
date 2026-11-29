@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "base": "69071fab676be6b0dab3dd6696dab925c080fdc9",
+  "prior_subtitle_content_evidence": "e2e148e65eaa191573f5cec512276a7bfeed3e7f",
+  "prior_paused_run": 46293583044,
+  "tv": {
+    "repo": "FongMi/TV",
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "session_base": "dfde10b51a6605c6656126847b9c582a032e8c82",
+    "session_actual_projection": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+    "factory_base": "d2fdb8706c3261feb5687d676278c676e12289c1",
+    "factory_actual_projection": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
+    "engine_actual_projection": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+    "media_item_factory": "c62d527ae4c8e22f228055981957991ae1be3f40",
+    "panel": "eecf356bc57ddc7fe6d5193f23c33220011fcee7",
+    "loader_actual_projection": "6c1f7cc8de7fae9f5e7156ae8a55905573b8a6ad"
+  },
+  "media": {
+    "repo": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "fixed_manifest_rows": 11,
+    "default_media_source_factory": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+    "merging_media_period": "26e729bdb92a5591e253f732bd7067ed9e159376",
+    "progressive_media_period": "6c73c4a3544c068e41cb2c484fa2e4b315778dc6",
+    "subtitle_transcoding_track_output": "a54ce0cb06786c3920b48c0f2670185243453a06",
+    "text_renderer": "148a71982cb641a64cd3da4d6371326668b0f0a7",
+    "player": "68cef5bf4661a43a1b3a710294d674c56c98b61a",
+    "simple_base_player": "7c71099cd39895584bf30a6dbc83d614a621b4c0",
+    "media_item": "8404c1cc968d432bb070c4a95e5f7cd570dcbdb7",
+    "timeline": "ddc1080ffda65aefa60c1ada149008785e11f325",
+    "tracks": "d605bbd575915348cafba013ed9118d4c38f65e7",
+    "parser_factory": "c28351a6ea144540ba992ae9dd09add90a95dc43"
+  },
+  "findings": [
+    "TV MediaItemFactory creates a new RequestMetadata per play generation; buildUpon retains it; same URI/value alone is insufficient",
+    "DefaultMediaSourceFactory adds external source at config index + 1; MergingMediaPeriod prepends child index to Format.id; raw external: ID is not the actual selected format",
+    "SubtitleTranscodingTrackOutput.sampleMetadata combines sample-relative time with sampleMetadata time/subsampleOffset; parser callback alone cannot prove embedded window timestamps",
+    "TextRenderer positive text offset delays subtitle; immutable projection must shift source times once",
+    "TV panel uses snapshot reference identity; host loader implements MpvSubtitleContentLoader while lib-mpvplayer depends on lib-exoplayer, so shared contract belongs in common"
+  ],
+  "implementation": {
+    "scope": "external file transcript, actual host loader and source/session contracts; ordinary parser factory delegates genuine fixed extraction parser and does not capture embedded cues",
+    "time_base": "non-placeholder, non-live/non-dynamic single period window at zero origin; other timelines unsupported rather than wrong timestamps",
+    "identity": "requestMetadata reference plus MediaItem equality; exact merged child index and configured ID/MIME, selected text track only; duplicate IDs fail closed",
+    "publication": "active source and per-slot ticket under same synchronized lock; cancellation removes slot and FutureTask; ignore late result even if Callable ignores interrupts",
+    "preload": "retain source ownership only, no panel IO for inactive preload; sync actual player before clearing retained item",
+    "limits": {
+      "worker_threads": 2,
+      "queued_tasks": 4,
+      "cached_track_slots": 8
+    },
+    "offset": "signed ms added once; raw times preserved, unknown end preserved, exact arithmetic, last projected snapshot per track reused",
+    "retry": "only current error slot, retry invalidates slot and next poll loads",
+    "network": "original TV SubtitleFileContent(proxy) and existing DataSource factory unchanged"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "old_content_marker": "PASS_SUBTITLE_CONTENT_LOCAL 20 VALUE_AND_BOUNDED_IO_NOT_ANDROID_PARSER",
+    "new_marker": "PASS_SUBTITLE_TRANSCRIPT_LOCAL 59 REAL_EXECUTOR_OWNERSHIP_NOT_ANDROID_PLAYER",
+    "consecutive_source_runs": 10,
+    "jar_consumer": "PASS",
+    "local_helpers": "both PASS",
+    "python_compile": "both helpers PASS",
+    "mutants": [
+      {
+        "name": "late-write-current-slot",
+        "rejected": "AssertionError: check 43"
+      },
+      {
+        "name": "retain-stale-slots",
+        "rejected": "AssertionError: load timed out"
+      },
+      {
+        "name": "accept-unmerged-id",
+        "rejected": "AssertionError: check 14"
+      }
+    ],
+    "mutant_scope": "temporary local copies; first combined runner stopped on stale-slot expected timeout not matching generic assertion pattern; rerun with precise expected failure passed all three",
+    "sources": {
+      "migration/subtitle-content/SubtitleContent.java": {
+        "blob": "0d7257858d99c519bda112aa7e3d33f34ee02064",
+        "sha256": "f21165a69ec19dd26b2673aa956b740514646cbadd0c67622424e754bc4fe94c"
+      },
+      "migration/subtitle-content/SubtitleContentLoader.java": {
+        "blob": "6505967032b898ca5c1975215444ac0923604bb9",
+        "sha256": "8def86455f54a0920129324c93b502a4cdfe232b488ea94d6f4b626c3642fd7f"
+      },
+      "migration/subtitle-content/DefaultSubtitleContentLoader.java": {
+        "blob": "05c6d0f6708d697d29c2ef2de5a7a903af8a0de8",
+        "sha256": "ba4734e976c99c3d50bdb5fe640e7b394c66d586f9bc952e50052aca5e5c6812"
+      },
+      "migration/subtitle-content/MpvSubtitleContentLoader.java": {
+        "blob": "19c71a25becda4f3915aafa0e64fb0f99bd72a59",
+        "sha256": "c764f0f4385a5e7da0d5f055de0df5706d25b363eba0ae8bc8bf5cb4ac6f5536"
+      },
+      "migration/subtitle-transcript/ExternalSubtitleId.java": {
+        "blob": "613cecc94ea96e79c46afbda48d78f6b19d152fe",
+        "sha256": "04f2b97d96dda30e3d54006156010b2de34c9c6d779881895bce314ae2d248fd"
+      },
+      "migration/subtitle-transcript/TranscriptOwners.java": {
+        "blob": "90cb9fbbd0a5b541c710d0b4826dc2dda5d0f468",
+        "sha256": "880a751ebaabec37ffdbc72b3b13785315fb69ea5515a87efcf42b092e5293b7"
+      },
+      "migration/subtitle-transcript/TranscriptLoads.java": {
+        "blob": "54b1c52bbac29a2da01144051d5dc6177b017da9",
+        "sha256": "f84f6c01bbb76b91ba510d3849ddefb2686591d7a51176d936692831a178fff1"
+      },
+      "migration/subtitle-transcript/SubtitleTranscript.java": {
+        "blob": "59a8b83a415edf8d9d4ef4a9c768cd8b675b46be",
+        "sha256": "a1ae6019d8c7412193388646ceb616d40956fa1698cd041d5dae18077d834eac"
+      },
+      "migration/subtitle-transcript/SubtitleTranscriptParserFactory.java": {
+        "blob": "b7fadb469f2c56633800245ad20c718e964c0cdf",
+        "sha256": "87b88275dc43389cc3e66dc17e9ae06e68b208231c2a1be19d6d49d6455e7e54"
+      },
+      "migration/subtitle-transcript/SubtitleTranscriptSession.java": {
+        "blob": "a1a5da4e45d418f0fa47644b1bb87ff2a175b8ea",
+        "sha256": "b8180b191af7c0414966ea9dcf59cd5ea25571656fbc87916d4c84636ea1f316"
+      },
+      "migration/subtitle-transcript/TranscriptLifecycleContract.java": {
+        "blob": "0d6b31d299f37bbcc7367bd4ae7dc8c1a70eda08",
+        "sha256": "0b41fed229847dcd7a6ae05acc120f9617e2361340701fb64c58e87b8c2a0f1d"
+      },
+      "migration/subtitle-transcript/SubtitleTranscriptSessionTest.java": {
+        "blob": "58f5cb21a397eac427b4dfd25a74faf4b23eee4e",
+        "sha256": "fdd5eb89bad3d778a1ca528918d0bcfac089d873b6208c7123e2f936e343e834"
+      },
+      "migration/adopt-subtitle-content.py": {
+        "blob": "7dbaa859223165a0be72d3928b22a6557a035a3e",
+        "sha256": "921a5c538149311e175fdc6811b243514579a7d3b7f575069f2ce09631e70481"
+      },
+      "migration/adopt-subtitle-transcript.py": {
+        "blob": "f655f8d15f2f270c463e0b3fc14506a9b9f09a76",
+        "sha256": "d07a491da0e7fbf29cf17e66089104f4922753b9a4cd407196a871ea67d0fccc"
+      }
+    },
+    "android_dependent_classes_compiled": false
+  },
+  "planned_gates": {
+    "content_aars": "6/4/1 exact common/exoplayer/mpv new classes; original tests retained",
+    "transcript_aars": "exoplayer +10 only; unchanged old class and nonclass/native and other 17 AAR; actual JAR 59 assertions",
+    "android_junit": [
+      "actualFileLoaderAndIndependentOffsets",
+      "exactGenerationAndPreloadPromotion",
+      "wrongTrackAndUnprovenTimeBaseNeverLoad",
+      "retryPanelDisableAndLoaderReplacement",
+      "ordinaryRenderingParserRemainsGenuine"
+    ],
+    "status": "NOT_RUN",
+    "integration_scripts": {
+      "migration/build-full-candidate.py": "0a6b8da92250982212eab0774156eb62e53e3f33",
+      "migration/build-native-consumers.py": "66482633f3b812599bfe826995870e1494304d04",
+      "migration/build-native-producer.py": "d79ddff5fe87972ade363b30bd69f7399dbe1c9f"
+    }
+  },
+  "remaining": [
+    "actual Android/AGP AAR and five original + five new JUnit, actual selected Format from real merging source and real playback lifecycle",
+    "embedded absolute sample/period ownership including ASS native producer, seek/reset, multi-period/live/clip mapping and source completion semantics",
+    "LibassPlaybackSession.trackKey existing raw-id check vs actual merged Format.id is a separately unclosed native selection issue; do not infer overlay correctness from this external session",
+    "MPV real loader setter and selected external URI/session",
+    "host javac, full Android native, APK, 16KiB, device/upgrade and distribution; historical 130 diagnostics not reduced"
+  ],
+  "no_new_ac": true,
+  "no_dependency_probe": true,
+  "no_frozen_change": true
+}

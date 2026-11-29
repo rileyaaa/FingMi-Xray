@@ -28,6 +28,23 @@ public final class SubtitleContent {
     return new SubtitleContent(state, Collections.emptyList());
   }
 
+  /** Shift display time without changing source entries or the completeness state. */
+  public SubtitleContent offsetByMs(long offsetMs) {
+    if (offsetMs == 0 || entries.isEmpty()) return this;
+    long offsetUs = Math.multiplyExact(offsetMs, 1000L);
+    List<Entry> shifted = new ArrayList<>(entries.size());
+    for (Entry entry : entries) {
+      long start = Math.addExact(entry.startTimeUs, offsetUs);
+      long end = entry.endTimeUs == TIME_UNSET ? TIME_UNSET
+          : Math.addExact(entry.endTimeUs, offsetUs);
+      if (start == TIME_UNSET || (entry.endTimeUs != TIME_UNSET && end == TIME_UNSET)) {
+        throw new ArithmeticException("Subtitle offset collides with unknown time");
+      }
+      shifted.add(new Entry(start, end, entry.text, entry.image));
+    }
+    return new SubtitleContent(state, shifted);
+  }
+
   @Override public boolean equals(Object other) {
     if (!(other instanceof SubtitleContent)) return false;
     SubtitleContent value = (SubtitleContent) other;

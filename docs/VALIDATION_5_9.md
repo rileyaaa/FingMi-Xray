@@ -65,3 +65,7 @@ adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
 ## 8. 独立字幕内容读取（新增必需门，尚未真 runner）
 本地 JDK 值模型与有界读取20项以及local fixture jar复验通过；可执行 python3 migration/adopt-subtitle-content.py --local <candidate-source-root>，不是 Android 解析器。真实 full 必须 HOST_SUBTITLE_CONTENT_ADOPTION 同次 Common/Exo/MPV AAR严格5/4/1新增、旧class/非class/native及其它15 AAR不变、实际jar合同，然后 HOST_SUBTITLE_CONTENT_ANDROID_JUNIT 5个真实固定 release JUnit全部通过；仍按原SDK/JaCoCo/离线图检查。失败禁止host APK；结构未过可恢复精确同次旧AAR供host javac诊断，历史130不预扣。
 之后需分别闭合 Exo Transcript Parser/Session 的真实采样时间/媒体period与代际/预载提升及取消、异步加载和重试、主/副轨offset、MPV实际loader消费与轨道URI映射；源时间和播放器偏移不得双算。另测真实设备外置/内嵌、非UTF8/TTML、字幕格式/图像包边界、Xray现有认证/直连/代理、切集/关闭后的迟到结果。当前仅外置整文件读取源码，不是字幕面板或设备验收。不新发 AC，保持原依赖恢复条件。
+
+## 9. 外置 Transcript Session（新必需门，尚未真实 Android）
+本地实际 JDK Java8 目标旧20/新59，10次新合同通过、local jar复验、三个负对照拒绝。`python3 migration/adopt-subtitle-transcript.py --local <candidate-source-root>` 只运行实际纯Java所有权、线程池、偏移和ID逻辑，不编译Android adapter。前置 HOST_SUBTITLE_CONTENT_ADOPTION 的真实 Common/Exo/MPV严格类数更新为6/4/1（共享loader合同），原5个解析JUnit/全部门保留。新增 HOST_SUBTITLE_TRANSCRIPT_ADOPTION 同次实际Exoplayer +10、旧class/nonclass/native/其他17 AAR不变、真实jar59；HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT 五项固定release test XML完整通过。实际同跑尚未执行；真实结构失败仅恢复精确前置AAR供host诊断，完整包仍红。
+设备及实际播放器验证：原代理/鉴权/DataSource、主副字幕两独立读取/offset、merged child track id、同URI不同媒体代际、预载提升/取消、面板关闭重开、停播、切轨、IO重试、迟到结果/线程关闭。当前只交付原点0单period非live/dynamic外置文件时间轴；内嵌采样timestamp和period/source所有权、seek/结束/重放、复杂window映射及原生libass实际选轨/显示仍必须闭合，不能凭普通parser factory委托或合成测试宣布完成。MPV setter、完整双ABI APK/真机/覆盖更新继续NOT_RUN。依赖恢复前不发新AC。

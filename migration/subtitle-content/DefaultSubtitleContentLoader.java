@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.SubtitleContent;
+import androidx.media3.common.text.SubtitleContentLoader;
 import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
@@ -32,7 +33,7 @@ import java.util.concurrent.CancellationException;
 
 /** Whole-file subtitle transcript reader, using the same charset/parser path as playback. */
 @UnstableApi
-public final class DefaultSubtitleContentLoader {
+public final class DefaultSubtitleContentLoader implements SubtitleContentLoader {
   private static final int MAX_BYTES = 4 * 1024 * 1024;
   private static final int MAX_ENTRIES = 20000;
   private static final int MAX_CHARS = 1000000;
@@ -42,7 +43,7 @@ public final class DefaultSubtitleContentLoader {
     this.factory = Objects.requireNonNull(factory);
   }
 
-  public SubtitleContent load(MediaItem item, Uri uri, Format format) throws IOException {
+  @Override public SubtitleContent load(MediaItem item, Uri uri, Format format) throws IOException {
     SubtitleFileBytes.checkInterrupted();
     Objects.requireNonNull(item);
     Objects.requireNonNull(uri);
