@@ -414,7 +414,7 @@ def validation_scope(src):
     parents = re.findall(r'(?m)^parent ([0-9a-f]{40})$', commit.partition('\n\n')[0])
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
-    require(scope in ('full', 'native-media', 'host-source'), 'unknown validation scope')
+    require(scope in ('full', 'native-media', 'host-source', 'audio-effects'), 'unknown validation scope')
     return scope
 
 
@@ -481,6 +481,22 @@ def main():
             return
         native_media(src, dst, env)
         print('SCOPE_NATIVE_MEDIA_ONLY; FULL_VALIDATION_REQUIRED; NO_APK_NO_UPLOAD', flush=True)
+        return
+    if scope == 'audio-effects':
+        if mode == 'node':
+            print('SCOPE_AUDIO_EFFECTS_NODE_NOT_RUN_PRIOR_VERIFIED_FULL_RUN_REQUIRED', flush=True)
+            return
+        helper = src / 'migration/verify-audio-effects.py'
+        require(helper.is_file() and not helper.is_symlink() and
+                git_blob(helper.read_bytes()) == '4475c121db2a9df704b819fae85cb6fb399d5623',
+                'audio effects helper identity drift')
+        result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
+            [sys.executable, str(helper), str(src), str(dst.parent)],
+            env=env, check=True, timeout=1500))
+        if result:
+            print('BUILD FAILED', flush=True)
+            raise SystemExit(result)
+        print('SCOPE_AUDIO_EFFECTS_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
         return
     if scope == 'host-source':
         if mode == 'node':

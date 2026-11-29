@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46243715957_HOST_SOURCE_ONLY_PASS; PRIOR_FULL_HOST_CUSTOM_MEDIA3_JAVAC_FAILURE; SAME_RUN_AUDIO_ADOPTION_WIRED_NOT_VALIDATED",
+  "build_status": "RUN_46244669021_FULL_AUDIO_CHANNEL_ADOPTION_PASS_HOST_JAVAC_FAILURE_49_IMPORTS; SOFTWARE_PCM_PORT_SCOPED_GATE_WIRED_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,23 +823,33 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "ae925449ab45493a11a6d3aefc22fa329542375f",
-      "migration/build-native-consumers.py": "98d00c7e75349e96051bd56952cf553af713bc71",
-      "migration/build-native-producer.py": "ac7e3388417746d7b74c40b9ea5ded8fd9d169c3",
+      "migration/build-libraries.py": "65e899ec76f6c09ad22a3f3277aa5d721350138d",
+      "migration/build-native-consumers.py": "64a8f842541ca5fd44ccbe50105fcfea914c9bea",
+      "migration/build-native-producer.py": "b83a47f2cb08bf16cf1080aaffd87a5a5e4e1b89",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "63b3e5a6dc151868d5ec62bda8b3f8eea5e944ee",
+      "migration/build-full-candidate.py": "a0c6df711b8e87d5392b363c2c1fb6f2c68fc14e",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
       "migration/host-regression/test-upstream-live-host.py": "bb5803aea6e5e45efeb32baca4046fcc7a89f16e",
       "migration/host-regression/metadata_114_jvm.py": "6b68b17760a2111c49ece9e8b77507aa86aa1dc9",
       "migration/host-regression/patched-test.py": "509c248336fa6ebc498d0fed10752751d85f53b9",
-      "migration/adopt-audio-source-port.py": "c822938157278258e33a7e84fde16676d9083d5b"
+      "migration/adopt-audio-source-port.py": "c822938157278258e33a7e84fde16676d9083d5b",
+      "migration/audio-effects/AudioEffectParameters.java": "0df7b9fd6ce5709400aa4942ea1d069bbd3f145c",
+      "migration/audio-effects/AudioEffectProcessor.java": "56fa2b60f35f1482a9f12f7b38e9c230d80d18b5",
+      "migration/audio-effects/AudioLimiter.java": "5948891f0892f107f4f913a2c317109996b7c8e1",
+      "migration/audio-effects/AudioLoudnessNormalizer.java": "860e4d6ca26ae018c9a0ce42c9b500e9dacdad9f",
+      "migration/audio-effects/AudioSoftwareEqualizer.java": "f8d23029bdb765fa2e2aa71a745a5dbffb3f7ec9",
+      "migration/audio-effects/AudioStabilizer.java": "39e985a3c4c14eef4b4ad7ce3c50922d5be0e1a9",
+      "migration/audio-effects/AudioEffectsPcmTest.java": "cff73fb651e2dcb14910b424cbf3065c4f49e53e",
+      "migration/audio-effects/HostAudioContract.java": "cfb75b0e7fc395eab78f678e80155f075f54d186",
+      "migration/audio-effects/Prefers.java": "06242aac784d54d7f13de7de425161c8918b3ea2",
+      "migration/verify-audio-effects.py": "4475c121db2a9df704b819fae85cb6fb399d5623"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1901,12 +1911,12 @@
       "verified_run": 46238001276
     },
     "full_candidate_validation": {
-      "status": "RUN_46240139664_FULL_CANDIDATE_FAILURE_ONLY_HOST_ACTUAL_JAVAC_CUSTOM_API_GAP",
+      "status": "RUN_46244669021_FULL_CANDIDATE_FAILURE_HOST_CUSTOM_API_JAVAC_AFTER_CHANNEL_ADOPTION_PASS",
       "scope": "full",
-      "helper_blob": "63b3e5a6dc151868d5ec62bda8b3f8eea5e944ee",
-      "producer_blob": "ac7e3388417746d7b74c40b9ea5ded8fd9d169c3",
-      "consumer_blob": "98d00c7e75349e96051bd56952cf553af713bc71",
-      "libraries_blob": "ae925449ab45493a11a6d3aefc22fa329542375f",
+      "helper_blob": "a0c6df711b8e87d5392b363c2c1fb6f2c68fc14e",
+      "producer_blob": "b83a47f2cb08bf16cf1080aaffd87a5a5e4e1b89",
+      "consumer_blob": "64a8f842541ca5fd44ccbe50105fcfea914c9bea",
+      "libraries_blob": "65e899ec76f6c09ad22a3f3277aa5d721350138d",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -1971,15 +1981,13 @@
           "main": "73b2872f0374df7eea48ff6d015577f44a79d34a",
           "release": "2bc207851df311340767e913931ca7b28cab1794"
         },
-        "latest_run": 46240139664,
-        "latest_import_count": 51,
+        "latest_run": 46244669021,
+        "latest_import_count": 49,
         "outer_types": [
           "androidx.media3.common.DecoderMode",
           "androidx.media3.common.DiscMenuController",
           "androidx.media3.common.DiscMenuState",
           "androidx.media3.common.VideoTransform",
-          "androidx.media3.common.audio.AudioChannelMix",
-          "androidx.media3.common.audio.AudioChannelMode",
           "androidx.media3.common.audio.AudioEffectParameters",
           "androidx.media3.common.audio.AudioEffectProcessor",
           "androidx.media3.common.text.SubtitleContent",
@@ -2024,7 +2032,7 @@
           "androidx.media3.ui.danmaku.DanmakuPlayerViewController",
           "androidx.media3.ui.libass.LibassPlayerViewController"
         ],
-        "actual_diagnostics_limit": "Only 39 complete source-relative records from 16000-byte tail, 100 javac errors reported; explicit imports not complete class/method closure.",
+        "actual_diagnostics_limit": "225 unique source-relative records, 928 visible occurrences, both actual flavor tasks and 231/233 reported errors; no bounded/truncated flag, but javac symbol resolution may mask further method/field/constructor/resource errors; explicit imports not full closure",
         "additional_source_search": {
           "scope": "exact filename on fixed and checked public FongMi/media trees, historical FongMi/TV source, old project source and selected public fork/code-search hits; no claim exhaustive search of private/unindexed repositories",
           "fixed_public_same_names": [
@@ -2047,7 +2055,64 @@
           },
           "adopted_forks": [],
           "more_method_gap": "MpvAudioFilter has addLoudnessNormalization but not required addDynamicNormalization; old audio/video sources have distinct API, do not adopt as 5.9 equivalents"
-        }
+        },
+        "previous_measured": {
+          "run": 46240139664,
+          "import_count": 51,
+          "outer_types": [
+            "androidx.media3.common.DecoderMode",
+            "androidx.media3.common.DiscMenuController",
+            "androidx.media3.common.DiscMenuState",
+            "androidx.media3.common.VideoTransform",
+            "androidx.media3.common.audio.AudioChannelMix",
+            "androidx.media3.common.audio.AudioChannelMode",
+            "androidx.media3.common.audio.AudioEffectParameters",
+            "androidx.media3.common.audio.AudioEffectProcessor",
+            "androidx.media3.common.text.SubtitleContent",
+            "androidx.media3.common.text.SubtitleFontFile",
+            "androidx.media3.common.text.SubtitleOffsets",
+            "androidx.media3.common.text.SubtitleSelectionState",
+            "androidx.media3.common.util.LocalClearKeyLicense",
+            "androidx.media3.common.util.TrackSelectionUtil",
+            "androidx.media3.datasource.IsoUri",
+            "androidx.media3.datasource.ProgressiveIsoCache",
+            "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+            "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory",
+            "androidx.media3.effect.ColorToneAdjustEffect",
+            "androidx.media3.effect.DetailAdjustEffect",
+            "androidx.media3.effect.VideoAdjustment",
+            "androidx.media3.exoplayer.DecoderManager",
+            "androidx.media3.exoplayer.DecoderMode",
+            "androidx.media3.exoplayer.audio.AudioEqualizerController",
+            "androidx.media3.exoplayer.hls.CmgConfiguration",
+            "androidx.media3.exoplayer.iso.BdjRuntime",
+            "androidx.media3.exoplayer.iso.IsoDiscPreparation",
+            "androidx.media3.exoplayer.iso.IsoNavigationPlayerController",
+            "androidx.media3.exoplayer.libass.LibassConfiguration",
+            "androidx.media3.exoplayer.libass.LibassFontConfig",
+            "androidx.media3.exoplayer.libass.LibassFontFile",
+            "androidx.media3.exoplayer.libass.LibassPlaybackSession",
+            "androidx.media3.exoplayer.libass.LibassSubtitleController",
+            "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource",
+            "androidx.media3.exoplayer.source.DefaultPositionMediaSource",
+            "androidx.media3.exoplayer.source.EndTrimMediaSource",
+            "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader",
+            "androidx.media3.exoplayer.text.SecondaryTextOutput",
+            "androidx.media3.exoplayer.text.SubtitleTranscript",
+            "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory",
+            "androidx.media3.exoplayer.text.SubtitleTranscriptSession",
+            "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector",
+            "androidx.media3.mpvplayer.MpvConfigFileInspector",
+            "androidx.media3.mpvplayer.MpvDecoderMode",
+            "androidx.media3.mpvplayer.MpvPlayer",
+            "androidx.media3.mpvplayer.MpvSubtitleContentLoader",
+            "androidx.media3.mpvplayer.media.MpvDrmSupport",
+            "androidx.media3.ui.danmaku.DanmakuPlayerViewController",
+            "androidx.media3.ui.libass.LibassPlayerViewController"
+          ],
+          "actual_diagnostics_limit": "Only 39 complete source-relative records from 16000-byte tail, 100 javac errors reported; explicit imports not complete class/method closure."
+        },
+        "actual_evidence_blob": "54b169aff50340193d365f772177e9922b413f29"
       },
       "gates": [
         "four retained real JVM scripts",
@@ -2058,7 +2123,8 @@
         "independent unsigned MPV runtime dual ABI APK",
         "7 public Media3 AAR extension and updated import inventory",
         "full-scope same-run audio source adoption after baseline 18 AAR: exact common two new classes and one actual MPV legacy delegate replacement, unchanged all other classes, native payload and 16 AARs, actual rebuilt AAR JVM oracle and exact two-import delta; host blocked on audio failure",
-        "complete actual TV source host compile both flavors in separate unsigned validation project, only if same-run 18 AAR, successful audio adoption and retained Xray present; unsigned APK split attempt only after actual compile pass"
+        "same-run software PCM audio effect source adoption after verified channel AAR; real common assemble, exact new class delta and no other AAR drift, actual fixed TV audio settings JVM contract, Robolectric real Media3 PCM lifecycle tests; exact two-import delta, block on any failure",
+        "complete actual TV host compile both flavors only when same-run 18 AARs, channel adoption, PCM effects adoption and retained Xray all pass; unsigned split APK only after actual compile"
       ],
       "unsigned_guard_local": {
         "section_blob": "eb68da8b81caeeeeb9a6d2059a7e02d12e7e0aff",
@@ -2071,458 +2137,100 @@
       "scope_limit": "No upload/install/release. Full host APK not presumed buildable. Runtime APK test version 590/5.9.0 not production runtime release version. Original custom API source closure and remaining runtime modules/rights/signer/catalog/device not established.",
       "receipt": "Frozen allowlist only generic build labels; full job logs needed for exact errors",
       "last_attempt": {
-        "run": 46240139664,
-        "trigger": "3364a95392c7e2ce578cd3c05c3da48fe34682de",
-        "candidate_job": 141274852084,
+        "run": 46244669021,
+        "trigger": "d5d08b31943e06124130dc4c28380455ddfeb216",
+        "candidate_job": 141288983685,
         "candidate_result": "failure",
-        "receipt_job": 141282269725,
+        "receipt_job": 141296333741,
         "receipt_result": "success",
-        "receipt_commit": "e7f72d2505d92997cb759a94f345f0dde948f971",
-        "receipt_blob": "6a150845a14cd54cf01ac83a8dda5ff067e58060",
+        "receipt_commit": "faf6bffd6e1504fdb95457988faa3c9d0e831704",
+        "receipt_blob": "18f5441416de249e617a9d1b8d7fd5e691a62881",
         "scope": "full",
-        "raw_tree": "a8558d6a838ed16b3d5cbd838dca3d6b8c5c3cd5",
-        "raw_files": 1447,
-        "ported_tree": "3b2ddfa0e1ca88e3f5233ef5c90bf4dc6aaa62ba",
-        "ported_files": 1456,
-        "local_commit": "f9920ba97ebc06ab26e8b8f898b9889fefe7f5bd",
+        "raw_tree": "f0984deeff5e1e9667d84be457ff72b47a04fdf1",
+        "raw_files": 1453,
+        "ported_tree": "4acad883a4ea21724bbc071ca69c90e97be82502",
+        "ported_files": 1462,
+        "local_commit": "9a4f775e3c777ab389a4ceb14223c4d4e3ad78fc",
         "ports": 65,
         "log_capture": {
-          "bytes": 251895,
-          "phases": 3,
-          "labels": 9
+          "bytes": 315644,
+          "stage_labels": 3,
+          "recovery_node_labels": 8
         },
-        "retained_jvm": 4,
-        "recovery_junit": 2,
-        "catvod_junit": 16,
-        "xray_junit": 3,
-        "retained_xray_aar": {
-          "bytes": 95015581,
-          "sha256": "f279686a965c7a66943390e362b86149d23df564c37ed6e457e5587543bb14d4"
+        "channel_adoption": {
+          "run": 46244669021,
+          "job": 141288983685,
+          "oracle": 1118,
+          "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+          "mpv_sha256": "d57ce86938c94799d1d95c029a9f0347b1681704cd1c4f2c30271e5189ded9e5",
+          "exact_added_common": 2,
+          "exact_replaced_mpv": 1,
+          "unchanged_other_aars": 16,
+          "unchanged_native_and_payload": true,
+          "import_before": 51,
+          "import_after": 49,
+          "host_gate": "failure; no host APK/device/distribution"
         },
-        "aars": {
-          "lib-common": {
-            "bytes": 665440,
-            "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
-          },
-          "lib-database": {
-            "bytes": 7197,
-            "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
-          },
-          "lib-datasource": {
-            "bytes": 182361,
-            "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
-          },
-          "lib-datasource-okhttp": {
-            "bytes": 9879,
-            "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
-          },
-          "lib-ui-danmaku": {
-            "bytes": 117003,
-            "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
-          },
-          "lib-container": {
-            "bytes": 67910,
-            "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23"
-          },
-          "lib-decoder": {
-            "bytes": 19842,
-            "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c"
-          },
-          "lib-extractor": {
-            "bytes": 1099488,
-            "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9"
-          },
-          "lib-exoplayer": {
-            "bytes": 1792164,
-            "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
-          },
-          "lib-decoder-ffmpeg": {
-            "bytes": 73785523,
-            "sha256": "6a01ae47a0691546209b0b2a1a5d98886d9be578dfc0bcf504e5b61a3faeb803"
-          },
-          "lib-mpvplayer": {
-            "bytes": 22383685,
-            "sha256": "802641bf7d8d997897855b0a16e144fcaeef15505d86ac1ded79901b04825797"
-          },
-          "lib-session": {
-            "bytes": 956900,
-            "sha256": "5cc3711f21bfd98ebb9bc498d20e221bbb15edeaa9ac0b161334f0a337d17536"
-          },
-          "lib-ui": {
-            "bytes": 369310,
-            "sha256": "da5b513a10aa6400703cb2d692ddb8b1c5a970aa31a47278fe8a38b6497dfae9"
-          },
-          "lib-exoplayer-rtsp": {
-            "bytes": 165543,
-            "sha256": "4d9c19231d4a629c01ac601da1fbc452fea86fab87d0c709008cd307076d1952"
-          },
-          "lib-effect": {
-            "bytes": 403456,
-            "sha256": "3e61c4875b593a04712fdffe599d6b88d78be89d6d7b45850731fa679568b1c0"
-          },
-          "lib-exoplayer-hls": {
-            "bytes": 272832,
-            "sha256": "b15159474508fff57d26426e0c86bf33f0ddafe42a32b2706d9154884956996e"
-          },
-          "lib-exoplayer-dash": {
-            "bytes": 150318,
-            "sha256": "107a799baf20951ae85144b3857d03cfd2cea47477df7e759b7289ba797f5464"
-          },
-          "lib-exoplayer-smoothstreaming": {
-            "bytes": 53726,
-            "sha256": "c3f9d0375a08bfe0ba6491d958f96a572cb6a4a10bb8113449cd8ee78ff75883"
-          }
-        },
-        "mpv_payload": {
-          "arm64-v8a": {
-            "runtime_json_sha256": "00d370f91c3f3daf9b41f93e109bf6cc5b93d3dd5668bb7a8f15847026b73693",
-            "native": [
-              {
-                "path": "lib/arm64-v8a/libmpv.so",
-                "sha256": "4959b161024adbe080489895290d058ed14f20accae4b8de3ebb680f803b7b56",
-                "size": 23920512
-              },
-              {
-                "path": "lib/arm64-v8a/libplayer.so",
-                "sha256": "758339d1873756dbb7765ba23e7cc755b3afff683ddd2e42b4ebe3f5567fad59",
-                "size": 56648
-              }
-            ]
-          },
-          "armeabi-v7a": {
-            "runtime_json_sha256": "3e0f873aa2f268fdd438aee2d61ef839ccb1004b124f688cc73d7d9751d4b65a",
-            "native": [
-              {
-                "path": "lib/armeabi-v7a/libmpv.so",
-                "sha256": "ba526084b46aadda89458b40d813fd567b3f2f03f9b27c94e7249f6bf7450321",
-                "size": 21419832
-              },
-              {
-                "path": "lib/armeabi-v7a/libplayer.so",
-                "sha256": "6d3b4f282a2d51a6a8c797e7b9c7720b61e85e7a1ea7ccc479dd2a34d577ddd7",
-                "size": 40988
-              }
-            ]
-          }
-        },
+        "public_media_extension": "pass; 18 AARs",
+        "mpv_gate": "pass; unsigned validation only",
         "mpv_unsigned_apks": {
           "arm64-v8a": {
             "bytes": 23996257,
-            "sha256": "08f63729e998f769ab303a7913522694888b6e3c421359585d0b482d87009589"
+            "sha256": "f8d37f5d85953fe9884e11c85d2c70caa0608106db21f90b6c3ec6cc1ff11322"
           },
           "armeabi-v7a": {
             "bytes": 21490233,
-            "sha256": "043c6df8cf130b7d5ee043d9107fde79bdd4d4fa614aa9162923645bc7f91754"
+            "sha256": "2122af07122e1b61a6afdff28addadc150d8873eab20f91d780a7432c5f1a3ee"
           }
         },
-        "mpv_gate": "PASS_UNSIGNED_NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION",
-        "public_media_extension": "PASS",
         "node_aar": {
-          "bytes": 31994165,
-          "sha256": "76af6ed3fb11191e924fc9cb12cd8d34591455a4e0f053db8bec14002e22d440",
-          "bridges": {
-            "arm64-v8a": {
-              "bytes": 1050816,
-              "sha256": "b0d690df748b3ccfbd9569074f75c00788a4c68600ed0e1518c62deed1fc6706"
-            },
-            "armeabi-v7a": {
-              "bytes": 664392,
-              "sha256": "fef1ac89f7f705cf89435815d7e48daf69517cb248dac96db9b6c131bcfdf438"
-            }
+          "arm64-v8a": {
+            "bytes": 1050816,
+            "sha256": "1d9c19aff6f6bebbce6d396b2ee7d33a2493b0b5b30b4574fe3800841bd701fc"
+          },
+          "armeabi-v7a": {
+            "bytes": 664392,
+            "sha256": "36d43275756654751c2c5e07d21538a3eb6c2985da9bf652c583c1a138c945d5"
           }
         },
         "host_gate": {
-          "status": "FAILED",
-          "stage": "full-host-actual-compile",
-          "utc": "2026-11-29T08:24:22.6510708Z",
+          "status": "failure",
+          "label": "HOST_UNSIGNED_CANDIDATE",
+          "task": "full-host-actual-compile",
           "exit": 1,
-          "seconds": 53.1,
-          "reported_errors": 100,
-          "diagnostic_tail_limit_bytes": 16000,
-          "complete_visible_diagnostics": 39,
-          "diagnostics": [
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
-              "line": 286,
-              "error": "cannot find symbol",
-              "symbol": "class DecoderMode",
-              "location": "class MpvPlayerEngine"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/VideoEffectProfile.java",
-              "line": 3,
-              "error": "cannot find symbol",
-              "symbol": "class VideoAdjustment",
-              "location": "package androidx.media3.effect"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEffect.java",
-              "line": 106,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class MpvPlayerEffect"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/VideoEffectProfile.java",
-              "line": 107,
-              "error": "cannot find symbol",
-              "symbol": "class VideoAdjustment",
-              "location": "class VideoEffectProfile"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
-              "line": 9,
-              "error": "cannot find symbol",
-              "symbol": "class ProgressiveIsoCache",
-              "location": "package androidx.media3.datasource"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
-              "line": 14,
-              "error": "cannot find symbol",
-              "symbol": "class MpvDecoderMode",
-              "location": "package androidx.media3.mpvplayer"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
-              "line": 10,
-              "error": "cannot find symbol",
-              "symbol": "class SubtitleFontFile",
-              "location": "package androidx.media3.common.text"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
-              "line": 459,
-              "error": "cannot find symbol",
-              "symbol": "class SubtitleFontFile",
-              "location": "class Item"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 5,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 6,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectProcessor",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 8,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEqualizerController",
-              "location": "package androidx.media3.exoplayer.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 14,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEqualizerController",
-              "location": "class ExoAudioEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 15,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectProcessor",
-              "location": "class ExoAudioEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 22,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectProcessor",
-              "location": "class ExoAudioEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 26,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class ExoAudioEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 32,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class ExoAudioEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
-              "line": 40,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class ExoAudioEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java",
-              "line": 3,
-              "error": "cannot find symbol",
-              "symbol": "class AudioChannelMode",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java",
-              "line": 4,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java",
-              "line": 12,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class AudioEffectConfig"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
-              "line": 4,
-              "error": "cannot find symbol",
-              "symbol": "class AudioChannelMix",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
-              "line": 5,
-              "error": "cannot find symbol",
-              "symbol": "class AudioChannelMode",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
-              "line": 6,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "package androidx.media3.common.audio"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
-              "line": 11,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class MpvAudioEffectFilter"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
-              "line": 29,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class MpvAudioEffectFilter"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
-              "line": 51,
-              "error": "cannot find symbol",
-              "symbol": "class AudioEffectParameters",
-              "location": "class MpvAudioEffectFilter"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
-              "line": 5,
-              "error": "cannot find symbol",
-              "symbol": "class ColorToneAdjustEffect",
-              "location": "package androidx.media3.effect"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
-              "line": 6,
-              "error": "cannot find symbol",
-              "symbol": "class DetailAdjustEffect",
-              "location": "package androidx.media3.effect"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
-              "line": 7,
-              "error": "cannot find symbol",
-              "symbol": "class VideoAdjustment",
-              "location": "package androidx.media3.effect"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
-              "line": 14,
-              "error": "cannot find symbol",
-              "symbol": "class ColorToneAdjustEffect",
-              "location": "class ExoVideoEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
-              "line": 15,
-              "error": "cannot find symbol",
-              "symbol": "class DetailAdjustEffect",
-              "location": "class ExoVideoEffectController"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
-              "line": 11,
-              "error": "cannot find symbol",
-              "symbol": "class LocalClearKeyLicense",
-              "location": "package androidx.media3.common.util"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
-              "line": 13,
-              "error": "cannot find symbol",
-              "symbol": "class IsoUri",
-              "location": "package androidx.media3.datasource"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
-              "line": 9,
-              "error": "cannot find symbol",
-              "symbol": "class DecoderMode",
-              "location": "package androidx.media3.common"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
-              "line": 10,
-              "error": "cannot find symbol",
-              "symbol": "class DiscMenuController",
-              "location": "package androidx.media3.common"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
-              "line": 29,
-              "error": "package androidx.media3.exoplayer.iso does not exist"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
-              "line": 20,
-              "error": "package androidx.media3.exoplayer.iso does not exist"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
-              "line": 11,
-              "error": "package androidx.media3.exoplayer.libass does not exist"
-            },
-            {
-              "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
-              "line": 299,
-              "error": "package LibassFontFile does not exist"
-            }
-          ],
-          "flavor_not_established_from_tail": true
+          "seconds": 54,
+          "diagnostic_summary": {
+            "visible": 928,
+            "unique": 225,
+            "emitted": 225,
+            "javac_reported_counts": [
+              231,
+              233,
+              231,
+              233
+            ],
+            "tasks_seen": [
+              ":app:compileLeanbackReleaseJavaWithJavac",
+              ":app:compileMobileReleaseJavaWithJavac"
+            ],
+            "bounded_or_truncated": false,
+            "complete_api_closure_not_inferred": true
+          },
+          "category_counts": {
+            "missing-symbol": 204,
+            "missing-package": 21
+          },
+          "evidence_path": "docs/evidence/host-javac-46244669021.json",
+          "evidence_blob": "54b169aff50340193d365f772177e9922b413f29"
         },
         "explicit_import_inventory": {
-          "java_sources": 596,
-          "count": 51,
-          "outer_type_count": 49,
-          "generated_resources": [
-            "androidx.media3.ui.R"
-          ],
-          "missing": {
+          "before": 51,
+          "after": 49,
+          "remaining": {
             "androidx.media3.common.DecoderMode": 7,
             "androidx.media3.common.DiscMenuController": 5,
             "androidx.media3.common.DiscMenuState": 4,
             "androidx.media3.common.VideoTransform": 2,
-            "androidx.media3.common.audio.AudioChannelMix": 1,
-            "androidx.media3.common.audio.AudioChannelMode": 4,
             "androidx.media3.common.audio.AudioEffectParameters": 5,
             "androidx.media3.common.audio.AudioEffectProcessor": 1,
             "androidx.media3.common.text.SubtitleContent": 6,
@@ -2569,11 +2277,520 @@
             "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
             "androidx.media3.ui.libass.LibassPlayerViewController": 1
           },
-          "wildcard_imports": []
+          "removed": [
+            "androidx.media3.common.audio.AudioChannelMix",
+            "androidx.media3.common.audio.AudioChannelMode"
+          ]
         },
-        "host_apks": "NOT_RUN",
-        "artifacts": 0
-      }
+        "host_apks": "not built",
+        "scope_limit": "no signer, install, device or distribution; receipt is generic BUILD FAILED, actual diagnostics from candidate logs"
+      },
+      "previous_full_attempts": [
+        {
+          "run": 46240139664,
+          "trigger": "3364a95392c7e2ce578cd3c05c3da48fe34682de",
+          "candidate_job": 141274852084,
+          "candidate_result": "failure",
+          "receipt_job": 141282269725,
+          "receipt_result": "success",
+          "receipt_commit": "e7f72d2505d92997cb759a94f345f0dde948f971",
+          "receipt_blob": "6a150845a14cd54cf01ac83a8dda5ff067e58060",
+          "scope": "full",
+          "raw_tree": "a8558d6a838ed16b3d5cbd838dca3d6b8c5c3cd5",
+          "raw_files": 1447,
+          "ported_tree": "3b2ddfa0e1ca88e3f5233ef5c90bf4dc6aaa62ba",
+          "ported_files": 1456,
+          "local_commit": "f9920ba97ebc06ab26e8b8f898b9889fefe7f5bd",
+          "ports": 65,
+          "log_capture": {
+            "bytes": 251895,
+            "phases": 3,
+            "labels": 9
+          },
+          "retained_jvm": 4,
+          "recovery_junit": 2,
+          "catvod_junit": 16,
+          "xray_junit": 3,
+          "retained_xray_aar": {
+            "bytes": 95015581,
+            "sha256": "f279686a965c7a66943390e362b86149d23df564c37ed6e457e5587543bb14d4"
+          },
+          "aars": {
+            "lib-common": {
+              "bytes": 665440,
+              "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+            },
+            "lib-database": {
+              "bytes": 7197,
+              "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+            },
+            "lib-datasource": {
+              "bytes": 182361,
+              "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+            },
+            "lib-datasource-okhttp": {
+              "bytes": 9879,
+              "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
+            },
+            "lib-ui-danmaku": {
+              "bytes": 117003,
+              "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+            },
+            "lib-container": {
+              "bytes": 67910,
+              "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23"
+            },
+            "lib-decoder": {
+              "bytes": 19842,
+              "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c"
+            },
+            "lib-extractor": {
+              "bytes": 1099488,
+              "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9"
+            },
+            "lib-exoplayer": {
+              "bytes": 1792164,
+              "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+            },
+            "lib-decoder-ffmpeg": {
+              "bytes": 73785523,
+              "sha256": "6a01ae47a0691546209b0b2a1a5d98886d9be578dfc0bcf504e5b61a3faeb803"
+            },
+            "lib-mpvplayer": {
+              "bytes": 22383685,
+              "sha256": "802641bf7d8d997897855b0a16e144fcaeef15505d86ac1ded79901b04825797"
+            },
+            "lib-session": {
+              "bytes": 956900,
+              "sha256": "5cc3711f21bfd98ebb9bc498d20e221bbb15edeaa9ac0b161334f0a337d17536"
+            },
+            "lib-ui": {
+              "bytes": 369310,
+              "sha256": "da5b513a10aa6400703cb2d692ddb8b1c5a970aa31a47278fe8a38b6497dfae9"
+            },
+            "lib-exoplayer-rtsp": {
+              "bytes": 165543,
+              "sha256": "4d9c19231d4a629c01ac601da1fbc452fea86fab87d0c709008cd307076d1952"
+            },
+            "lib-effect": {
+              "bytes": 403456,
+              "sha256": "3e61c4875b593a04712fdffe599d6b88d78be89d6d7b45850731fa679568b1c0"
+            },
+            "lib-exoplayer-hls": {
+              "bytes": 272832,
+              "sha256": "b15159474508fff57d26426e0c86bf33f0ddafe42a32b2706d9154884956996e"
+            },
+            "lib-exoplayer-dash": {
+              "bytes": 150318,
+              "sha256": "107a799baf20951ae85144b3857d03cfd2cea47477df7e759b7289ba797f5464"
+            },
+            "lib-exoplayer-smoothstreaming": {
+              "bytes": 53726,
+              "sha256": "c3f9d0375a08bfe0ba6491d958f96a572cb6a4a10bb8113449cd8ee78ff75883"
+            }
+          },
+          "mpv_payload": {
+            "arm64-v8a": {
+              "runtime_json_sha256": "00d370f91c3f3daf9b41f93e109bf6cc5b93d3dd5668bb7a8f15847026b73693",
+              "native": [
+                {
+                  "path": "lib/arm64-v8a/libmpv.so",
+                  "sha256": "4959b161024adbe080489895290d058ed14f20accae4b8de3ebb680f803b7b56",
+                  "size": 23920512
+                },
+                {
+                  "path": "lib/arm64-v8a/libplayer.so",
+                  "sha256": "758339d1873756dbb7765ba23e7cc755b3afff683ddd2e42b4ebe3f5567fad59",
+                  "size": 56648
+                }
+              ]
+            },
+            "armeabi-v7a": {
+              "runtime_json_sha256": "3e0f873aa2f268fdd438aee2d61ef839ccb1004b124f688cc73d7d9751d4b65a",
+              "native": [
+                {
+                  "path": "lib/armeabi-v7a/libmpv.so",
+                  "sha256": "ba526084b46aadda89458b40d813fd567b3f2f03f9b27c94e7249f6bf7450321",
+                  "size": 21419832
+                },
+                {
+                  "path": "lib/armeabi-v7a/libplayer.so",
+                  "sha256": "6d3b4f282a2d51a6a8c797e7b9c7720b61e85e7a1ea7ccc479dd2a34d577ddd7",
+                  "size": 40988
+                }
+              ]
+            }
+          },
+          "mpv_unsigned_apks": {
+            "arm64-v8a": {
+              "bytes": 23996257,
+              "sha256": "08f63729e998f769ab303a7913522694888b6e3c421359585d0b482d87009589"
+            },
+            "armeabi-v7a": {
+              "bytes": 21490233,
+              "sha256": "043c6df8cf130b7d5ee043d9107fde79bdd4d4fa614aa9162923645bc7f91754"
+            }
+          },
+          "mpv_gate": "PASS_UNSIGNED_NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION",
+          "public_media_extension": "PASS",
+          "node_aar": {
+            "bytes": 31994165,
+            "sha256": "76af6ed3fb11191e924fc9cb12cd8d34591455a4e0f053db8bec14002e22d440",
+            "bridges": {
+              "arm64-v8a": {
+                "bytes": 1050816,
+                "sha256": "b0d690df748b3ccfbd9569074f75c00788a4c68600ed0e1518c62deed1fc6706"
+              },
+              "armeabi-v7a": {
+                "bytes": 664392,
+                "sha256": "fef1ac89f7f705cf89435815d7e48daf69517cb248dac96db9b6c131bcfdf438"
+              }
+            }
+          },
+          "host_gate": {
+            "status": "FAILED",
+            "stage": "full-host-actual-compile",
+            "utc": "2026-11-29T08:24:22.6510708Z",
+            "exit": 1,
+            "seconds": 53.1,
+            "reported_errors": 100,
+            "diagnostic_tail_limit_bytes": 16000,
+            "complete_visible_diagnostics": 39,
+            "diagnostics": [
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+                "line": 286,
+                "error": "cannot find symbol",
+                "symbol": "class DecoderMode",
+                "location": "class MpvPlayerEngine"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/VideoEffectProfile.java",
+                "line": 3,
+                "error": "cannot find symbol",
+                "symbol": "class VideoAdjustment",
+                "location": "package androidx.media3.effect"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEffect.java",
+                "line": 106,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class MpvPlayerEffect"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/VideoEffectProfile.java",
+                "line": 107,
+                "error": "cannot find symbol",
+                "symbol": "class VideoAdjustment",
+                "location": "class VideoEffectProfile"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
+                "line": 9,
+                "error": "cannot find symbol",
+                "symbol": "class ProgressiveIsoCache",
+                "location": "package androidx.media3.datasource"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
+                "line": 14,
+                "error": "cannot find symbol",
+                "symbol": "class MpvDecoderMode",
+                "location": "package androidx.media3.mpvplayer"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+                "line": 10,
+                "error": "cannot find symbol",
+                "symbol": "class SubtitleFontFile",
+                "location": "package androidx.media3.common.text"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+                "line": 459,
+                "error": "cannot find symbol",
+                "symbol": "class SubtitleFontFile",
+                "location": "class Item"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 5,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 6,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectProcessor",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 8,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEqualizerController",
+                "location": "package androidx.media3.exoplayer.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 14,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEqualizerController",
+                "location": "class ExoAudioEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 15,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectProcessor",
+                "location": "class ExoAudioEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 22,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectProcessor",
+                "location": "class ExoAudioEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 26,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class ExoAudioEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 32,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class ExoAudioEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/ExoAudioEffectController.java",
+                "line": 40,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class ExoAudioEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java",
+                "line": 3,
+                "error": "cannot find symbol",
+                "symbol": "class AudioChannelMode",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java",
+                "line": 4,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java",
+                "line": 12,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class AudioEffectConfig"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
+                "line": 4,
+                "error": "cannot find symbol",
+                "symbol": "class AudioChannelMix",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
+                "line": 5,
+                "error": "cannot find symbol",
+                "symbol": "class AudioChannelMode",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
+                "line": 6,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "package androidx.media3.common.audio"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
+                "line": 11,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class MpvAudioEffectFilter"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
+                "line": 29,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class MpvAudioEffectFilter"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java",
+                "line": 51,
+                "error": "cannot find symbol",
+                "symbol": "class AudioEffectParameters",
+                "location": "class MpvAudioEffectFilter"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
+                "line": 5,
+                "error": "cannot find symbol",
+                "symbol": "class ColorToneAdjustEffect",
+                "location": "package androidx.media3.effect"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
+                "line": 6,
+                "error": "cannot find symbol",
+                "symbol": "class DetailAdjustEffect",
+                "location": "package androidx.media3.effect"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
+                "line": 7,
+                "error": "cannot find symbol",
+                "symbol": "class VideoAdjustment",
+                "location": "package androidx.media3.effect"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
+                "line": 14,
+                "error": "cannot find symbol",
+                "symbol": "class ColorToneAdjustEffect",
+                "location": "class ExoVideoEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/effect/video/ExoVideoEffectController.java",
+                "line": 15,
+                "error": "cannot find symbol",
+                "symbol": "class DetailAdjustEffect",
+                "location": "class ExoVideoEffectController"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+                "line": 11,
+                "error": "cannot find symbol",
+                "symbol": "class LocalClearKeyLicense",
+                "location": "package androidx.media3.common.util"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+                "line": 13,
+                "error": "cannot find symbol",
+                "symbol": "class IsoUri",
+                "location": "package androidx.media3.datasource"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+                "line": 9,
+                "error": "cannot find symbol",
+                "symbol": "class DecoderMode",
+                "location": "package androidx.media3.common"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+                "line": 10,
+                "error": "cannot find symbol",
+                "symbol": "class DiscMenuController",
+                "location": "package androidx.media3.common"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+                "line": 29,
+                "error": "package androidx.media3.exoplayer.iso does not exist"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+                "line": 20,
+                "error": "package androidx.media3.exoplayer.iso does not exist"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+                "line": 11,
+                "error": "package androidx.media3.exoplayer.libass does not exist"
+              },
+              {
+                "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java",
+                "line": 299,
+                "error": "package LibassFontFile does not exist"
+              }
+            ],
+            "flavor_not_established_from_tail": true
+          },
+          "explicit_import_inventory": {
+            "java_sources": 596,
+            "count": 51,
+            "outer_type_count": 49,
+            "generated_resources": [
+              "androidx.media3.ui.R"
+            ],
+            "missing": {
+              "androidx.media3.common.DecoderMode": 7,
+              "androidx.media3.common.DiscMenuController": 5,
+              "androidx.media3.common.DiscMenuState": 4,
+              "androidx.media3.common.VideoTransform": 2,
+              "androidx.media3.common.audio.AudioChannelMix": 1,
+              "androidx.media3.common.audio.AudioChannelMode": 4,
+              "androidx.media3.common.audio.AudioEffectParameters": 5,
+              "androidx.media3.common.audio.AudioEffectProcessor": 1,
+              "androidx.media3.common.text.SubtitleContent": 6,
+              "androidx.media3.common.text.SubtitleFontFile": 1,
+              "androidx.media3.common.text.SubtitleOffsets": 8,
+              "androidx.media3.common.text.SubtitleSelectionState": 8,
+              "androidx.media3.common.util.LocalClearKeyLicense": 2,
+              "androidx.media3.common.util.TrackSelectionUtil": 1,
+              "androidx.media3.datasource.IsoUri": 1,
+              "androidx.media3.datasource.ProgressiveIsoCache": 2,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+              "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+              "androidx.media3.effect.ColorToneAdjustEffect": 1,
+              "androidx.media3.effect.DetailAdjustEffect": 1,
+              "androidx.media3.effect.VideoAdjustment": 2,
+              "androidx.media3.exoplayer.DecoderManager": 2,
+              "androidx.media3.exoplayer.DecoderMode": 1,
+              "androidx.media3.exoplayer.audio.AudioEqualizerController": 1,
+              "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+              "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+              "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+              "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+              "androidx.media3.exoplayer.libass.LibassConfiguration": 1,
+              "androidx.media3.exoplayer.libass.LibassFontConfig": 1,
+              "androidx.media3.exoplayer.libass.LibassFontFile": 1,
+              "androidx.media3.exoplayer.libass.LibassPlaybackSession": 4,
+              "androidx.media3.exoplayer.libass.LibassSubtitleController": 2,
+              "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource": 1,
+              "androidx.media3.exoplayer.source.DefaultPositionMediaSource": 1,
+              "androidx.media3.exoplayer.source.EndTrimMediaSource": 1,
+              "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader": 1,
+              "androidx.media3.exoplayer.text.SecondaryTextOutput": 1,
+              "androidx.media3.exoplayer.text.SubtitleTranscript": 1,
+              "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory": 1,
+              "androidx.media3.exoplayer.text.SubtitleTranscriptSession": 2,
+              "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector": 1,
+              "androidx.media3.mpvplayer.MpvConfigFileInspector": 1,
+              "androidx.media3.mpvplayer.MpvDecoderMode": 2,
+              "androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption": 3,
+              "androidx.media3.mpvplayer.MpvSubtitleContentLoader": 1,
+              "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+              "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
+              "androidx.media3.ui.libass.LibassPlayerViewController": 1
+            },
+            "wildcard_imports": []
+          },
+          "host_apks": "NOT_RUN",
+          "artifacts": 0
+        }
+      ]
     },
     "host_source_candidate": {
       "status": "RUN_46243715957_HOST_SOURCE_ONLY_PASS_NOT_ADOPTED_IN_THAT_RUN",
@@ -2634,7 +2851,7 @@
       }
     },
     "audio_adoption_candidate": {
-      "status": "SOURCE_WIRED_FOR_FULL_SCOPE_NOT_RUN",
+      "status": "RUN_46244669021_REAL_FULL_SCOPE_AUDIO_SOURCE_ADOPTION_PASS",
       "helper_blob": "c822938157278258e33a7e84fde16676d9083d5b",
       "verifier_blob": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "previous_run": 46243715957,
@@ -2664,7 +2881,7 @@
         "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java": "fe304d22b3b1a4c22b80c8d846259603d030af5d",
         "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java": "bdf041d959aaf37b4b7c7eb4b9652ff1075b5445"
       },
-      "gate": "baseline full scope unchanged; new 1 positive and 7 synthetic delta mutants at preflight (not yet run); rebuild common and mpv from actual same-run source, two new common classes and one exact delegate replacement only, all unrelated class/non-class/native/16 other AAR bytes unchanged; legacy javap descriptors match; actual jars and pinned Guava run same 1118 source oracle comparisons; exactly two explicit missing imports removed in same-run inventory; actual both flavor host javac next, fail closed",
+      "gate": "Run 46244669021 actual 8 fixed-input/delta checks, real same-run common and MPV AAR builds, exact class/native/payload delta, actual jars/Guava 1118 comparisons, actual import delta pass; full host javac remains failure",
       "license": "Apache-2.0 and original TV GPL-3.0 retained separately in scratch; no distribution permission inferred",
       "remaining_source_review": {
         "TV_history": {
@@ -2710,7 +2927,91 @@
           "gap": "fixed extractor/read support is not 5.9 menu/navigation/BD-J, progressive disk cache or edition URI contract. Need matching source and actual read/seek/cache cancellation, navigation and device validation."
         }
       },
-      "scope_limit": "no test/AC of integration yet; previous measured 51 explicit imports / 49 outer types / 39 complete javac diagnostics unchanged as historical; full expected delta not measured; signing/install/update/device/distribution remain blocked"
+      "scope_limit": "Only two channel APIs adopted in unsigned full candidate; no full host APK, signing, installation, update, distribution or device pass",
+      "last_attempt": {
+        "run": 46244669021,
+        "job": 141288983685,
+        "oracle": 1118,
+        "common_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+        "mpv_sha256": "d57ce86938c94799d1d95c029a9f0347b1681704cd1c4f2c30271e5189ded9e5",
+        "exact_added_common": 2,
+        "exact_replaced_mpv": 1,
+        "unchanged_other_aars": 16,
+        "unchanged_native_and_payload": true,
+        "import_before": 51,
+        "import_after": 49,
+        "host_gate": "failure; no host APK/device/distribution"
+      }
+    },
+    "audio_effects_candidate": {
+      "status": "SAME_SOURCE_SOFTWARE_PCM_PORT_AND_SCOPED_GATE_WIRED_NOT_RUN",
+      "scope": "audio-effects",
+      "helper_blob": "4475c121db2a9df704b819fae85cb6fb399d5623",
+      "historical_commit": "c616c0aa3613e87529791587a9f71b78c278c991",
+      "historical_tree": "8aa6eebcf6bdf320841ef1158f0434faabc7a61f",
+      "historical_license": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "ports": [
+        {
+          "name": "AudioEffectParameters",
+          "original": "AudioEffectConfig",
+          "base": "3df57178de690a71d2967ee854b3a883871f5c25",
+          "result": "0df7b9fd6ce5709400aa4942ea1d069bbd3f145c"
+        },
+        {
+          "name": "AudioEffectProcessor",
+          "original": "AudioEffectProcessor",
+          "base": "daf5d21646531cad476325dec0185691ed1df1ab",
+          "result": "56fa2b60f35f1482a9f12f7b38e9c230d80d18b5"
+        },
+        {
+          "name": "AudioLimiter",
+          "original": "AudioLimiter",
+          "base": "86dd59f193f86b32a2e4a56e367489c2e648ef65",
+          "result": "5948891f0892f107f4f913a2c317109996b7c8e1"
+        },
+        {
+          "name": "AudioLoudnessNormalizer",
+          "original": "AudioLoudnessNormalizer",
+          "base": "67f3332873896ce78a77fbf6d4926d64d32358f6",
+          "result": "860e4d6ca26ae018c9a0ce42c9b500e9dacdad9f"
+        },
+        {
+          "name": "AudioSoftwareEqualizer",
+          "original": "AudioSoftwareEqualizer",
+          "base": "ae747a1cb5887790f0805b87eb663385657f8486",
+          "result": "f8d23029bdb765fa2e2aa71a745a5dbffb3f7ec9"
+        },
+        {
+          "name": "AudioStabilizer",
+          "original": "AudioStabilizer",
+          "base": "4a446cdd010341bcc7b729cc07ae65fd59ae0aab",
+          "result": "39e985a3c4c14eef4b4ad7ce3c50922d5be0e1a9"
+        }
+      ],
+      "test_blobs": {
+        "migration/audio-effects/AudioEffectsPcmTest.java": "cff73fb651e2dcb14910b424cbf3065c4f49e53e",
+        "migration/audio-effects/HostAudioContract.java": "cfb75b0e7fc395eab78f678e80155f075f54d186",
+        "migration/audio-effects/Prefers.java": "06242aac784d54d7f13de7de425161c8918b3ea2"
+      },
+      "gates": [
+        "fixed actual historical source blobs and original GPL text",
+        "reproduce actual two-channel common AAR SHA before new port",
+        "real AGP lib-common assembly and exact six top-level plus two required nested class delta (only known synthetic access classes optional), prior classes/nonclass/native payload equal",
+        "actual fixed TV AudioSetting/AudioEffectConfig/Bands/Preset/PresetLevels javac and 16 JVM checks, only in-memory Prefers boundary double",
+        "eight actual PCM tests on real Media3 BaseAudioProcessor with original pinned Robolectric 4.16/JUnit catalog; real PCM16/float, bits bypass, preamp, matrices/balance, explicit EQ Hz, limiter, invalid frame, chunk/reset/pending format; Android JVM simulation not device",
+        "future full gate exactly two missing explicit imports removed and 17 other AARs byte-identical"
+      ],
+      "design": "Use old real PCM algorithms, move to common.audio; immutable builder explicit bands and already compensated -2400..0 mB preamp, no double subtraction; Java8-compatible syntax and normalized stability/balance; explicit frequency topology and per-channel filter state, apply sample-rate smoothing only at flush (pending old format preserved). Inputs fixed to TV ranges. Candidate is a reconstructed source port, not author 5.9 bit-exact equivalence.",
+      "remaining": "Hardware AudioEqualizerController and MPV dynamic normalization, real hardware/passthrough/audio-session behavior, all other custom ISO/libass/decoder/video APIs remain unclosed. No APK, source distribution permission for mixed binary, signing, device or update claim.",
+      "mpv_filter_source_review": {
+        "repository": "FongMi/FFmpeg",
+        "commit": "46d42ccb2c965b1be48f92eba5d24f2de61be52e",
+        "source": "libavfilter/af_dynaudnorm.c",
+        "blob": "98a3bb91e5b4ddd41e2105fcc6bcb69d48ca99a2",
+        "license": "LGPL-2.1-or-later",
+        "license_blob": "40924c2a6da76a2b0c639f6fe7ef0b2d095a6adb",
+        "options": "targetrms [0,1], maxgain [1,100], peak, frame length, Gaussian window; default 500 ms / 31 frames may add latency. Fixed source projection has no dynaudnorm delta; actual target filter availability/graph/latency/PTS/runtime command semantics not yet tested. Do not map old loudnorm or claim equivalence."
+      }
     }
   }
 }
