@@ -1,4 +1,4 @@
-utc=2026-11-29T09:30:00Z
-target=040e4246848d350d9f977297bc41e4feebe7e3f2
-purpose=build and test the actual same-source software PCM effect port and fixed TV audio settings against real common AAR without redundant native rebuilds
-scope=audio-effects
+utc=2026-11-29T09:42:44Z
+target=e72c8517199aefd36bfcfe03ff206ded8295cc1c
+purpose=full same-run proven PCM AAR adoption plus actual ISO edition URI and SDR source ports, real AAR and JUnit and GLES pixel gates, then complete host compile
+scope=full
