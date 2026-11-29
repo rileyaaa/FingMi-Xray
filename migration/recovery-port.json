@@ -297,5 +297,1286 @@
         "source": "2676642e1bf14dda12ecf06aca1321b0a05a6fa3"
       }
     }
+  ],
+  "host_port": {
+    "reference": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+    "status": "PENDING_FINAL_SCOPE_NOT_STAGED",
+    "rows": 44,
+    "reviewed_pins": {
+      "reviewed_media_host.json": "e49f88b9e61daa6986a27b7bde92f5f8deb709d0",
+      "reviewed_live_host.json": "9fde26c6e9d5073dbe098c3d9f2c8da993558c88",
+      "tests/114-epg/epg-review-edits.json": "6d9036ef7056fb3dc5ecb2f123cadf8a08971f0f",
+      "tests/114-epg/browse-reviewed-source.diff": "0513216ae1c316c32bb6126884f9a4fa7b6ea9d9"
+    },
+    "shared_okhttp_already_recovery": true
+  },
+  "host_rows": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+      "base": "d2fdb8706c3261feb5687d676278c676e12289c1",
+      "result": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
+      "edits": [
+        [
+          "import androidx.media3.common.util.LocalClearKeyLicense;\nimport androidx.media3.database.StandaloneDatabaseProvider;\nimport androidx.media3.datasource.DataSource;\nimport androidx.media3.datasource.DefaultDataSource;\nimport androidx.media3.datasource.HttpDataSource;\nimport androidx.media3.datasource.ProgressiveIsoCache;\n",
+          "import androidx.media3.common.util.LocalClearKeyLicense;\nimport androidx.media3.database.StandaloneDatabaseProvider;\nimport androidx.media3.datasource.DataSource;\nimport androidx.media3.datasource.DataSpec;\nimport androidx.media3.datasource.TransferListener;\nimport androidx.media3.datasource.DefaultDataSource;\nimport androidx.media3.datasource.HttpDataSource;\nimport androidx.media3.datasource.ProgressiveIsoCache;\n"
+        ],
+        [
+          "import androidx.media3.datasource.cache.SimpleCache;\nimport androidx.media3.datasource.okhttp.OkHttpDataSource;\nimport androidx.media3.exoplayer.drm.DrmSessionManagerProvider;\nimport androidx.media3.exoplayer.libass.LibassPlaybackSession;\nimport androidx.media3.exoplayer.source.ConcatenatingMediaSource2;\nimport androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource;\n",
+          "import androidx.media3.datasource.cache.SimpleCache;\nimport androidx.media3.datasource.okhttp.OkHttpDataSource;\nimport androidx.media3.exoplayer.drm.DrmSessionManagerProvider;\nimport androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider;\nimport androidx.media3.exoplayer.rtsp.RtspMediaSource;\nimport androidx.media3.exoplayer.libass.LibassPlaybackSession;\nimport androidx.media3.exoplayer.source.ConcatenatingMediaSource2;\nimport androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource;\n"
+        ],
+        [
+          "import androidx.media3.extractor.text.SubtitleParser;\nimport androidx.media3.extractor.ts.TsExtractor;\n\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.media.ConcatenatingUrl;\nimport com.fongmi.android.tv.setting.PreloadSetting;\n",
+          "import androidx.media3.extractor.text.SubtitleParser;\nimport androidx.media3.extractor.ts.TsExtractor;\n\nimport android.net.Uri;\n\nimport com.fingmi.xray.network.XrayHttpClient;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.media.ConcatenatingUrl;\nimport com.fongmi.android.tv.setting.PreloadSetting;\n"
+        ],
+        [
+          "import com.github.catvod.utils.UriUtil;\n\nimport java.io.File;\nimport java.util.List;\nimport java.util.Map;\n\n",
+          "import com.github.catvod.utils.UriUtil;\n\nimport java.io.File;\nimport java.io.IOException;\nimport java.util.List;\nimport java.util.Map;\n\n"
+        ],
+        [
+          "    private final DefaultMediaSourceFactory defaultMediaSourceFactory;\n    private final LibassPlaybackSession libassPlaybackSession;\n    private final SubtitleTranscriptSession subtitleTranscriptSession;\n\n    private ExoMediaSourceFactory(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession) {\n        this.libassPlaybackSession = libassPlaybackSession;\n        this.subtitleTranscriptSession = subtitleTranscriptSession;\n        this.defaultMediaSourceFactory = new DefaultMediaSourceFactory(App.get(), createDefaultExtractorsFactory());\n    }\n\n    static MediaSourceFactorySupplier supplier(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession) {\n        return new MediaSourceFactorySupplier() {\n            @NonNull\n            @Override\n",
+          "    private final DefaultMediaSourceFactory defaultMediaSourceFactory;\n    private final LibassPlaybackSession libassPlaybackSession;\n    private final SubtitleTranscriptSession subtitleTranscriptSession;\n    private final XrayHttpClient proxy;\n\n    private ExoMediaSourceFactory(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, XrayHttpClient proxy) {\n        this.proxy = proxy;\n        this.libassPlaybackSession = libassPlaybackSession;\n        this.subtitleTranscriptSession = subtitleTranscriptSession;\n        this.defaultMediaSourceFactory = new DefaultMediaSourceFactory(App.get(), createDefaultExtractorsFactory());\n    }\n\n    static MediaSourceFactorySupplier supplier(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession) {\n        return supplier(libassPlaybackSession, subtitleTranscriptSession, null);\n    }\n\n    static MediaSourceFactorySupplier supplier(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, XrayHttpClient proxy) {\n        return new MediaSourceFactorySupplier() {\n            @NonNull\n            @Override\n"
+        ],
+        [
+          "\n            @Override\n            public MediaSource.Factory get() {\n                return new ExoMediaSourceFactory(libassPlaybackSession, subtitleTranscriptSession);\n            }\n        };\n    }\n",
+          "\n            @Override\n            public MediaSource.Factory get() {\n                return new ExoMediaSourceFactory(libassPlaybackSession, subtitleTranscriptSession, proxy);\n            }\n        };\n    }\n"
+        ],
+        [
+          "        return ProgressiveIsoCache.withDiskCache(factory, sharedCache);\n    }\n\n    public static synchronized Cache getCache() {\n        if (cache != null) return cache;\n        File dir = Path.exoCache();\n",
+          "        return ProgressiveIsoCache.withDiskCache(factory, sharedCache);\n    }\n\n    /** A proxy media source must not read/write the shared direct cache. */\n    public static DataSource.Factory createDataSourceFactory(Map<String, String> headers, Auth.Context auth, XrayHttpClient proxy) {\n        if (proxy == null) return createDataSourceFactory(headers, auth);\n        HttpDataSource.Factory http = new OkHttpDataSource.Factory(OkHttp.player(proxy.client(), auth));\n        http.setDefaultRequestProperties(headers == null ? Map.of() : headers);\n        DataSource.Factory upstream = new DefaultDataSource.Factory(App.get(), http);\n        return () -> new GuardedPlaybackDataSource(upstream.createDataSource());\n    }\n\n    public static synchronized Cache getCache() {\n        if (cache != null) return cache;\n        File dir = Path.exoCache();\n"
+        ],
+        [
+          "    @NonNull\n    @Override\n    public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {\n        List<ConcatenatingUrl.Segment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString());\n        MediaSource.Factory factory = createMediaSourceFactory(mediaItem);\n        if (segments.isEmpty()) return factory.createMediaSource(mediaItem);\n",
+          "    @NonNull\n    @Override\n    public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {\n        if (proxy != null && mediaItem.localConfiguration != null) {\n            String scheme = mediaItem.localConfiguration.uri.getScheme();\n            if (\"rtsp\".equalsIgnoreCase(scheme) || \"rtspt\".equalsIgnoreCase(scheme)) {\n                RtspMediaSource.Factory factory = new RtspMediaSource.Factory()\n                        .setForceUseRtpTcp(true).setSocketFactory(proxy.rtspSocketFactory());\n                String userAgent = ExoUtil.extractHeaders(mediaItem).get(\"User-Agent\");\n                if (userAgent != null && userAgent.codePoints().anyMatch(codePoint -> !Character.isWhitespace(codePoint))) {\n                    factory.setUserAgent(userAgent);\n                }\n                return factory.createMediaSource(mediaItem);\n            }\n        }\n        List<ConcatenatingUrl.Segment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString());\n        MediaSource.Factory factory = createMediaSourceFactory(mediaItem);\n        if (segments.isEmpty()) return factory.createMediaSource(mediaItem);\n"
+        ],
+        [
+          "            extractorsFactory = components.extractorsFactory;\n            subtitleParserFactory = components.subtitleParserFactory;\n        } else subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);\n        DataSource.Factory dataSourceFactory = createDataSourceFactory(ExoUtil.extractHeaders(mediaItem), ExoUtil.extractAuth(mediaItem));\n        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory);\n        return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);\n    }\n\n    static DefaultExtractorsFactory createDefaultExtractorsFactory() {\n        return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES);\n    }\n",
+          "            extractorsFactory = components.extractorsFactory;\n            subtitleParserFactory = components.subtitleParserFactory;\n        } else subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);\n        DataSource.Factory dataSourceFactory = createDataSourceFactory(ExoUtil.extractHeaders(mediaItem), ExoUtil.extractAuth(mediaItem), proxy);\n        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory);\n        if (proxy != null) {\n            DefaultDrmSessionManagerProvider drm = new DefaultDrmSessionManagerProvider();\n            drm.setDrmHttpDataSourceFactory(dataSourceFactory);\n            factory.setDrmSessionManagerProvider(drm);\n        }\n        return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);\n    }\n\n    /**\n     * HTTP(S) uses the session proxy; Android/local resource schemes stay\n     * local. Other generic schemes are rejected. RTSP/RTSPT are handled by\n     * the dedicated Xray RTSP factory above.\n     */\n    private static final class GuardedPlaybackDataSource implements DataSource {\n        private final DataSource delegate;\n        private boolean opened;\n\n        GuardedPlaybackDataSource(DataSource delegate) {\n            this.delegate = delegate;\n        }\n\n        @Override\n        public void addTransferListener(TransferListener listener) {\n            delegate.addTransferListener(listener);\n        }\n\n        @Override\n        public long open(DataSpec dataSpec) throws IOException {\n            String scheme = dataSpec.uri.getScheme();\n            if (!isAllowed(scheme)) {\n                throw new IOException(\"Unsupported data source scheme while Xray is enabled\");\n            }\n            opened = true;\n            return delegate.open(dataSpec);\n        }\n\n        @Override\n        public int read(byte[] buffer, int offset, int length) throws IOException {\n            return delegate.read(buffer, offset, length);\n        }\n\n        @Override\n        public Uri getUri() {\n            return delegate.getUri();\n        }\n\n        @Override\n        public Map<String, List<String>> getResponseHeaders() {\n            return delegate.getResponseHeaders();\n        }\n\n        @Override\n        public void close() throws IOException {\n            if (!opened) return;\n            opened = false;\n            delegate.close();\n        }\n\n        private static boolean isAllowed(String scheme) {\n            if (isBlank(scheme)) return true;\n            return \"http\".equalsIgnoreCase(scheme)\n                    || \"https\".equalsIgnoreCase(scheme)\n                    || \"file\".equalsIgnoreCase(scheme)\n                    || \"asset\".equalsIgnoreCase(scheme)\n                    || \"content\".equalsIgnoreCase(scheme)\n                    || \"data\".equalsIgnoreCase(scheme)\n                    || \"rawresource\".equalsIgnoreCase(scheme)\n                    || \"android.resource\".equalsIgnoreCase(scheme);\n        }\n\n        private static boolean isBlank(String value) {\n            if (value == null) return true;\n            for (int offset = 0; offset < value.length();) {\n                int codePoint = value.codePointAt(offset);\n                if (!Character.isWhitespace(codePoint)) return false;\n                offset += Character.charCount(codePoint);\n            }\n            return true;\n        }\n    }\n\n    static DefaultExtractorsFactory createDefaultExtractorsFactory() {\n        return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES);\n    }\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+      "base": "dfde10b51a6605c6656126847b9c582a032e8c82",
+      "result": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.trackselection.TrackSelectionUtil;\nimport androidx.media3.exoplayer.trackselection.TrackSelector;\n\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.bean.Track;\nimport com.fongmi.android.tv.player.subtitle.AndroidFontConfig;\n",
+          "import androidx.media3.exoplayer.trackselection.TrackSelectionUtil;\nimport androidx.media3.exoplayer.trackselection.TrackSelector;\n\nimport com.fingmi.xray.network.XrayHttpClient;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.bean.Track;\nimport com.fongmi.android.tv.player.subtitle.AndroidFontConfig;\n"
+        ],
+        [
+          "    private static final int LIBASS_MAX_GLYPH_COUNT = 4096;\n    private static final long PRELOAD_DURATION_MS = 10_000;\n\n    private final DecoderManager decoderManager;\n    private final LibassSubtitleController libassSubtitleController;\n    private final LibassPlaybackSession libassPlaybackSession;\n",
+          "    private static final int LIBASS_MAX_GLYPH_COUNT = 4096;\n    private static final long PRELOAD_DURATION_MS = 10_000;\n\n    private final XrayHttpClient proxy;\n    private final DecoderManager decoderManager;\n    private final LibassSubtitleController libassSubtitleController;\n    private final LibassPlaybackSession libassPlaybackSession;\n"
+        ],
+        [
+          "    private PreloadRequest preloadRequest;\n\n    ExoPlayerSession(AudioProcessor audioProcessor) {\n        this.audioPassThrough = OutputSetting.isAudioPassThrough();\n        this.dolbyVisionOutputPolicy = OutputSetting.getDolbyVisionOutputPolicy();\n        this.initialMotionFps = OutputSetting.getMotionFps();\n",
+          "    private PreloadRequest preloadRequest;\n\n    ExoPlayerSession(AudioProcessor audioProcessor) {\n        this(audioProcessor, null);\n    }\n\n    ExoPlayerSession(AudioProcessor audioProcessor, XrayHttpClient proxy) {\n        this.proxy = proxy;\n        this.audioPassThrough = OutputSetting.isAudioPassThrough();\n        this.dolbyVisionOutputPolicy = OutputSetting.getDolbyVisionOutputPolicy();\n        this.initialMotionFps = OutputSetting.getMotionFps();\n"
+        ],
+        [
+          "        SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();\n        this.libassPlaybackSession = createLibassPlaybackSession();\n        this.subtitleTranscriptSession = new SubtitleTranscriptSession();\n        this.subtitleTranscriptSession.setLoader(new SubtitleFileContent());\n        DefaultPreloadManager.Builder builder = createPreloadManagerBuilder(audioProcessor, secondaryTextTrackSelectorFactory, secondaryTextOutput);\n        this.preloadManager = builder.build();\n        this.preloadManager.addListener(new PreloadListener());\n",
+          "        SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();\n        this.libassPlaybackSession = createLibassPlaybackSession();\n        this.subtitleTranscriptSession = new SubtitleTranscriptSession();\n        this.subtitleTranscriptSession.setLoader(new SubtitleFileContent(proxy));\n        DefaultPreloadManager.Builder builder = createPreloadManagerBuilder(audioProcessor, secondaryTextTrackSelectorFactory, secondaryTextOutput);\n        this.preloadManager = builder.build();\n        this.preloadManager.addListener(new PreloadListener());\n"
+        ],
+        [
+          "    MediaSource createMediaSource(MediaItem mediaItem) {\n        MediaSource preloaded = usePreloadedMediaSource(mediaItem);\n        return preloaded != null ? preloaded\n                : ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)\n                .get().createMediaSource(mediaItem);\n    }\n\n",
+          "    MediaSource createMediaSource(MediaItem mediaItem) {\n        MediaSource preloaded = usePreloadedMediaSource(mediaItem);\n        return preloaded != null ? preloaded\n                : ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession, proxy)\n                .get().createMediaSource(mediaItem);\n    }\n\n"
+        ],
+        [
+          "    }\n\n    private DefaultPreloadManager.Builder createPreloadManagerBuilder(AudioProcessor audioProcessor, SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory, SecondaryTextOutput secondaryTextOutput) {\n        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(getPreloadStartPositionMs(), PRELOAD_DURATION_MS)).setMediaSourceFactorySupplier(ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)).setRenderersFactory(ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, initialMotionFps, decoderPrewarmingEnabled)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES));\n    }\n\n    private static LibassPlaybackSession createLibassPlaybackSession() {\n",
+          "    }\n\n    private DefaultPreloadManager.Builder createPreloadManagerBuilder(AudioProcessor audioProcessor, SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory, SecondaryTextOutput secondaryTextOutput) {\n        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(getPreloadStartPositionMs(), PRELOAD_DURATION_MS)).setMediaSourceFactorySupplier(ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession, proxy)).setRenderersFactory(ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, initialMotionFps, decoderPrewarmingEnabled)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES));\n    }\n\n    private static LibassPlaybackSession createLibassPlaybackSession() {\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+      "base": "0cc4391d238316a77b6a1d655e5f7574dfd2f398",
+      "result": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.util.EventLogger;\nimport androidx.media3.ui.PlayerView;\n\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.effect.PlayerEffect;\nimport com.fongmi.android.tv.player.engine.PlayerEngine;\n",
+          "import androidx.media3.exoplayer.util.EventLogger;\nimport androidx.media3.ui.PlayerView;\n\nimport com.fingmi.xray.network.XrayHttpClient;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.effect.PlayerEffect;\nimport com.fongmi.android.tv.player.engine.PlayerEngine;\n"
+        ],
+        [
+          "\npublic class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {\n\n    private final ExoErrorMessageProvider provider;\n    private final ExoSubtitleController subtitles;\n    private final ExoPlayerSession session;\n",
+          "\npublic class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {\n\n    private final XrayHttpClient proxy;\n    private final ExoErrorMessageProvider provider;\n    private final ExoSubtitleController subtitles;\n    private final ExoPlayerSession session;\n"
+        ],
+        [
+          "    private EndTrimMediaSource preloadEndingSource;\n\n    public ExoPlayerEngine(Player.Listener listener) {\n        this.effect = new ExoPlayerEffect();\n        this.preload = new ExoDiskPreload();\n        this.provider = new ExoErrorMessageProvider();\n        this.session = new ExoPlayerSession(effect.getAudioProcessor());\n        this.player = session.player();\n        this.navigation = new IsoNavigationPlayerController(player);\n        this.subtitles = new ExoSubtitleController(session, navigation.getPlayer());\n",
+          "    private EndTrimMediaSource preloadEndingSource;\n\n    public ExoPlayerEngine(Player.Listener listener) {\n        this(listener, null);\n    }\n\n    public ExoPlayerEngine(Player.Listener listener, XrayHttpClient proxy) {\n        this.proxy = proxy;\n        this.effect = new ExoPlayerEffect();\n        this.preload = new ExoDiskPreload();\n        this.provider = new ExoErrorMessageProvider();\n        this.session = new ExoPlayerSession(effect.getAudioProcessor(), proxy);\n        this.player = session.player();\n        this.navigation = new IsoNavigationPlayerController(player);\n        this.subtitles = new ExoSubtitleController(session, navigation.getPlayer());\n"
+        ],
+        [
+          "        updateEventLogger();\n    }\n\n    private void updateEventLogger() {\n        boolean enabled = LogSession.get().isRunning();\n        if (enabled && eventLogger == null) {\n",
+          "        updateEventLogger();\n    }\n\n    public XrayHttpClient proxy() { return proxy; }\n\n    private void updateEventLogger() {\n        boolean enabled = LogSession.get().isRunning();\n        if (enabled && eventLogger == null) {\n"
+        ],
+        [
+          "\n    @Override\n    public boolean canReuseForPreload() {\n        return !session.hasPlaybackSettingsChanged();\n    }\n\n    public void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {\n",
+          "\n    @Override\n    public boolean canReuseForPreload() {\n        return proxy == null && !session.hasPlaybackSettingsChanged();\n    }\n\n    public void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {\n"
+        ],
+        [
+          "        clearPreloadQueue();\n        MediaItem item = MediaItemFactory.from(this.spec);\n        MediaSource source = navigation.prepareMediaSource(App.get(),\n                session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(this.spec.getHeaders(), this.spec.getAuth()));\n        if (source == null) return false;\n        endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, this.spec.getEnding());\n        if (endingSource != null) source = endingSource;\n        effect.clearAudioEffect();\n        player.setMediaSource(source, startPositionMs);\n        preload.start(player, item);\n        return true;\n    }\n\n",
+          "        clearPreloadQueue();\n        MediaItem item = MediaItemFactory.from(this.spec);\n        MediaSource source = navigation.prepareMediaSource(App.get(),\n                session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(this.spec.getHeaders(), this.spec.getAuth(), proxy));\n        if (source == null) return false;\n        endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, this.spec.getEnding());\n        if (endingSource != null) source = endingSource;\n        effect.clearAudioEffect();\n        player.setMediaSource(source, startPositionMs);\n        if (proxy == null) preload.start(player, item);\n        return true;\n    }\n\n"
+        ],
+        [
+          "\n    @Override\n    public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {\n        if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.getPlaybackState() == Player.STATE_IDLE || player.isCurrentMediaItemLive()) return false;\n        MediaItem item = MediaItemFactory.from(spec);\n        if (IsoDiscPreparation.isIso(item)) return false;\n        clearPreload();\n",
+          "\n    @Override\n    public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {\n        if (proxy != null || navigation.isStarted() || player.getMediaItemCount() == 0 || player.getPlaybackState() == Player.STATE_IDLE || player.isCurrentMediaItemLive()) return false;\n        MediaItem item = MediaItemFactory.from(spec);\n        if (IsoDiscPreparation.isIso(item)) return false;\n        clearPreload();\n"
+        ],
+        [
+          "        session.clearPreload();\n        prepareForNewMedia();\n        effect.applyAudioEffect();\n        preload.start(player, item);\n        int index = player.getCurrentMediaItemIndex();\n        if (index > 0) player.removeMediaItems(0, index);\n        return spec;\n",
+          "        session.clearPreload();\n        prepareForNewMedia();\n        effect.applyAudioEffect();\n        if (proxy == null) preload.start(player, item);\n        int index = player.getCurrentMediaItemIndex();\n        if (index > 0) player.removeMediaItems(0, index);\n        return spec;\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+      "base": "64637ef91407ed6fe095959c33cfcef2b41258cf",
+      "result": "d01769375e7da9c488d23278fb59979e43f53424",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.hls.CmgConfiguration;\nimport androidx.media3.mpvplayer.media.MpvDrmSupport;\n\nimport com.fongmi.android.tv.player.exo.ExoPlayerEngine;\nimport com.fongmi.android.tv.player.media.MediaItemFactory;\nimport com.fongmi.android.tv.player.media.PlaySpec;\n",
+          "import androidx.media3.exoplayer.hls.CmgConfiguration;\nimport androidx.media3.mpvplayer.media.MpvDrmSupport;\n\nimport com.fingmi.xray.network.XrayHttpClient;\nimport com.fongmi.android.tv.player.exo.ExoPlayerEngine;\nimport com.fongmi.android.tv.player.media.MediaItemFactory;\nimport com.fongmi.android.tv.player.media.PlaySpec;\n"
+        ],
+        [
+          "        };\n    }\n\n    public static boolean matches(PlayerEngine engine, PlaySpec spec) {\n        return engine != null && engine.getType() == resolve(spec) && !engine.needsRebuild();\n    }\n\n    public static boolean canPreload(PlayerEngine engine, PlaySpec spec) {\n        return !isCmg(spec) && engine.getType() == resolve(spec) && engine.canReuseForPreload();\n    }\n\n    private static PlayerEngine.Type resolve(PlaySpec spec) {\n",
+          "        };\n    }\n\n    public static PlayerEngine create(PlaySpec spec, XrayHttpClient proxy, Player.Listener listener) {\n        return proxy == null ? create(spec, listener) : new ExoPlayerEngine(listener, proxy);\n    }\n\n    public static boolean matches(PlayerEngine engine, PlaySpec spec, XrayHttpClient proxy) {\n        if (proxy != null) return engine instanceof ExoPlayerEngine exo && exo.proxy() == proxy && !engine.needsRebuild();\n        if (engine instanceof ExoPlayerEngine exo && exo.proxy() != null) return false;\n        return matches(engine, spec);\n    }\n\n    public static boolean matches(PlayerEngine engine, PlaySpec spec) {\n        return engine != null && engine.getType() == resolve(spec) && !engine.needsRebuild();\n    }\n\n    public static boolean canPreload(PlayerEngine engine, PlaySpec spec) {\n        return !(engine instanceof ExoPlayerEngine exo && exo.proxy() != null) && !isCmg(spec) && engine.getType() == resolve(spec) && engine.canReuseForPreload();\n    }\n\n    private static PlayerEngine.Type resolve(PlaySpec spec) {\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+      "base": "17e3f025e4bf1304bc61b9b3ddf69f99a8ef2cf9",
+      "result": "6c1f7cc8de7fae9f5e7156ae8a55905573b8a6ad",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.text.DefaultSubtitleContentLoader;\nimport androidx.media3.mpvplayer.MpvSubtitleContentLoader;\n\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.exo.ExoUtil;\nimport com.github.catvod.net.OkHttp;\nimport com.github.catvod.utils.UriUtil;\n",
+          "import androidx.media3.exoplayer.text.DefaultSubtitleContentLoader;\nimport androidx.media3.mpvplayer.MpvSubtitleContentLoader;\n\nimport com.fingmi.xray.network.XrayHttpClient;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;\nimport com.fongmi.android.tv.player.exo.ExoUtil;\nimport com.github.catvod.net.OkHttp;\nimport com.github.catvod.utils.UriUtil;\n"
+        ],
+        [
+          "\n    private static final Set<String> SUPPORTED_SCHEMES = Set.of(\"file\", \"content\", \"http\", \"https\");\n\n    @Override\n    public SubtitleContent load(MediaItem item, Uri uri, Format format) throws IOException {\n        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();\n        if (!SUPPORTED_SCHEMES.contains(UriUtil.scheme(uri))) return SubtitleContent.UNSUPPORTED;\n        DataSource.Factory factory = new DefaultDataSource.Factory(App.get(), new OkHttpDataSource.Factory(OkHttp.player()).setDefaultRequestProperties(ExoUtil.extractHeaders(item)));\n        return new DefaultSubtitleContentLoader(factory).load(item, uri, format);\n    }\n}\n",
+          "\n    private static final Set<String> SUPPORTED_SCHEMES = Set.of(\"file\", \"content\", \"http\", \"https\");\n\n    private final XrayHttpClient proxy;\n\n    public SubtitleFileContent() { this(null); }\n\n    public SubtitleFileContent(XrayHttpClient proxy) { this.proxy = proxy; }\n\n    @Override\n    public SubtitleContent load(MediaItem item, Uri uri, Format format) throws IOException {\n        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();\n        if (!SUPPORTED_SCHEMES.contains(UriUtil.scheme(uri))) return SubtitleContent.UNSUPPORTED;\n        DataSource.Factory factory = proxy == null\n                ? new DefaultDataSource.Factory(App.get(), new OkHttpDataSource.Factory(OkHttp.player()).setDefaultRequestProperties(ExoUtil.extractHeaders(item)))\n                : ExoMediaSourceFactory.createDataSourceFactory(ExoUtil.extractHeaders(item), ExoUtil.extractAuth(item), proxy);\n        return new DefaultSubtitleContentLoader(factory).load(item, uri, format);\n    }\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/Download.java",
+      "base": "c01a7f3aa9df9d6f1063454c96ed901a910caba1",
+      "result": "0ef776e8eda553b40fbc6eccff9df84dd99620aa",
+      "edits": [
+        [
+          "import java.util.Map;",
+          "import java.util.Map;\nimport java.util.Objects;"
+        ],
+        [
+          "    private Call.Factory factory;",
+          "    private Call.Factory factory;\n    private Call.Factory requestedClient;"
+        ],
+        [
+          "    public Download directory(File directory) {",
+          "    /** A playback-owned download retains its selected factory across all parts. */\n    public Download client(Call.Factory client) {\n        this.requestedClient = Objects.requireNonNull(client);\n        return this;\n    }\n\n    public Download directory(File directory) {"
+        ],
+        [
+          "            Call.Factory client = OkHttp.client();",
+          "            Call.Factory client = requestedClient == null ? OkHttp.client() : requestedClient;"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/SubtitleApi.java",
+      "base": "d16c1d820ac804be1efb0946887a5834bbdfdbdc",
+      "result": "290690f333f45ea8e5985059e6fe5d947093dddd",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.R;",
+          "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.R;"
+        ],
+        [
+          "import okhttp3.Call;\nimport okhttp3.HttpUrl;",
+          "import okhttp3.Call;\nimport okhttp3.Callback;\nimport okhttp3.HttpUrl;\nimport okhttp3.OkHttpClient;"
+        ],
+        [
+          "    private static Download download;",
+          "    private static volatile Call currentCall;\n    private static volatile Download currentDownload;\n    private static volatile int currentRequestId = -1;\n    private static volatile Runnable xrayCancelCompletion;"
+        ],
+        [
+          "    public static void cancel() {\n        REQUEST_ID.incrementAndGet();\n        OkHttp.cancel(TAG);\n        cancelDownload();\n    }\n\n    public static void search(String keyword, int pos, Consumer<SubtitleSearchPage> success, Consumer<Exception> error) {\n        int requestId = begin();\n        newSearchCall(keyword, pos).enqueue(new ApiCallback<>(requestId, REQUEST_ID, response -> parseSearch(read(response)), success, error));\n    }\n\n    public static void detail(int id, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {\n        int requestId = begin();\n        newDetailCall(id).enqueue(new ApiCallback<>(requestId, REQUEST_ID, response -> parseDetail(read(response)), success, error));\n    }\n\n    public static void loadSubtitle(SubtitleSearchItem item, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {\n        int requestId = begin();\n        Download task = SubtitleArchive.createDownload(item.getName(), item.getUrl()).tag(TAG);\n        download = task;\n        task.start(new SubtitleDownloadCallback(task, requestId, item, success, error));\n    }\n\n    private static void cancelDownload() {\n        Download task = download;\n        download = null;\n        if (task != null) task.cancel();\n    }\n\n    private static int begin() {\n        cancel();\n        return REQUEST_ID.get();\n    }\n\n    private static Call newSearchCall(String keyword, int pos) {\n        HttpUrl.Builder builder = urlBuilder(SEARCH_URL);\n        builder.addQueryParameter(\"q\", Trans.t2s(keyword));\n        builder.addQueryParameter(\"cnt\", String.valueOf(SEARCH_COUNT));\n        builder.addQueryParameter(\"pos\", String.valueOf(pos));\n        builder.addQueryParameter(\"filelist\", \"1\");\n        return OkHttp.newCall(builder.build().toString(), TAG);\n    }\n\n    private static Call newDetailCall(int id) {\n        HttpUrl.Builder builder = urlBuilder(DETAIL_URL);\n        builder.addQueryParameter(\"id\", String.valueOf(id));\n        return OkHttp.newCall(builder.build().toString(), TAG);\n    }\n\n",
+          "    public static void cancel() {\n        cancel(currentRequestId);\n    }\n\n    public static void cancel(int requestId) {\n        if (requestId < 0) return;\n\n        Call call = null;\n        Download download = null;\n        synchronized (SubtitleApi.class) {\n            if (REQUEST_ID.get() != requestId) return;\n            REQUEST_ID.incrementAndGet();\n            if (currentRequestId == requestId) {\n                call = currentCall;\n                download = currentDownload;\n                currentCall = null;\n                currentDownload = null;\n                currentRequestId = -1;\n                xrayCancelCompletion = null;\n            }\n        }\n\n        if (call != null) call.cancel();\n        if (download != null) download.cancel();\n    }\n\n    public static void cancelForXrayTransition() {\n        Call call;\n        Download download;\n        Runnable completion;\n        synchronized (SubtitleApi.class) {\n            if (currentRequestId < 0) return;\n            REQUEST_ID.incrementAndGet();\n            call = currentCall;\n            download = currentDownload;\n            completion = xrayCancelCompletion;\n            currentCall = null;\n            currentDownload = null;\n            currentRequestId = -1;\n            xrayCancelCompletion = null;\n        }\n        if (call != null) call.cancel();\n        if (download != null) download.cancel();\n        if (completion != null) App.post(completion);\n    }\n\n    public static void search(\n            String keyword,\n            int pos,\n            Consumer<SubtitleSearchPage> success,\n            Consumer<Exception> error) {\n        search(OkHttp.client(), keyword, pos, success, error, null);\n    }\n\n    public static int search(\n            OkHttpClient client,\n            String keyword,\n            int pos,\n            Consumer<SubtitleSearchPage> success,\n            Consumer<Exception> error,\n            Runnable onXrayCancel) {\n        Call call = newSearchCall(client, keyword, pos);\n        int requestId = begin(call, null, onXrayCancel);\n        enqueue(call, requestId, response -> parseSearch(read(response)), success, error);\n        return requestId;\n    }\n\n    public static void detail(\n            int id,\n            Consumer<List<SubtitleSearchItem>> success,\n            Consumer<Exception> error) {\n        detail(OkHttp.client(), id, success, error, null);\n    }\n\n    public static int detail(\n            OkHttpClient client,\n            int id,\n            Consumer<List<SubtitleSearchItem>> success,\n            Consumer<Exception> error,\n            Runnable onXrayCancel) {\n        Call call = newDetailCall(client, id);\n        int requestId = begin(call, null, onXrayCancel);\n        enqueue(call, requestId, response -> parseDetail(read(response)), success, error);\n        return requestId;\n    }\n\n    public static void loadSubtitle(\n            SubtitleSearchItem item,\n            Consumer<List<SubtitleSearchItem>> success,\n            Consumer<Exception> error) {\n        loadSubtitle(OkHttp.client(), item, success, error, null);\n    }\n\n    public static int loadSubtitle(\n            OkHttpClient client,\n            SubtitleSearchItem item,\n            Consumer<List<SubtitleSearchItem>> success,\n            Consumer<Exception> error,\n            Runnable onXrayCancel) {\n        Download task = SubtitleArchive.createDownload(item.getName(), item.getUrl())\n                .client(client)\n                .tag(TAG);\n        int requestId = begin(null, task, onXrayCancel);\n        task.start(new SubtitleDownloadCallback(task, requestId, item, success, error));\n        return requestId;\n    }\n\n    private static synchronized int begin(Call call, Download download, Runnable onXrayCancel) {\n        int requestId = REQUEST_ID.incrementAndGet();\n        Call oldCall = currentCall;\n        Download oldDownload = currentDownload;\n\n        currentCall = call;\n        currentDownload = download;\n        currentRequestId = requestId;\n        xrayCancelCompletion = onXrayCancel;\n\n        if (oldCall != null) oldCall.cancel();\n        if (oldDownload != null) oldDownload.cancel();\n        return requestId;\n    }\n\n    private static <T> void enqueue(\n            Call call,\n            int requestId,\n            Parser<T> parser,\n            Consumer<T> success,\n            Consumer<Exception> error) {\n        call.enqueue(new Callback() {\n            @Override\n            public void onFailure(Call call, IOException exception) {\n                try {\n                    postResult(requestId, () -> error.accept(exception));\n                } finally {\n                    finishCall(call);\n                }\n            }\n\n            @Override\n            public void onResponse(Call call, Response response) {\n                try (response) {\n                    T value = parser.parse(response);\n                    postResult(requestId, () -> success.accept(value));\n                } catch (Exception exception) {\n                    postResult(requestId, () -> error.accept(exception));\n                } finally {\n                    finishCall(call);\n                }\n            }\n        });\n    }\n\n    private static synchronized void finishCall(Call call) {\n        if (currentCall != call) return;\n        currentCall = null;\n    }\n\n    private static synchronized boolean finishDownload(Download download) {\n        if (currentDownload != download) return false;\n        currentDownload = null;\n        return true;\n    }\n\n    private static void postResult(int requestId, Runnable action) {\n        ApiCallback.post(requestId, REQUEST_ID, () -> {\n            try {\n                action.run();\n            } finally {\n                finishResult(requestId);\n            }\n        });\n    }\n\n    private static synchronized void finishResult(int requestId) {\n        // Also retain ownership during ZIP extraction and queued UI delivery.\n        // A reentrant callback may already own a newer request.\n        if (currentRequestId != requestId) return;\n        currentRequestId = -1;\n        xrayCancelCompletion = null;\n    }\n\n    private static Call newSearchCall(OkHttpClient client, String keyword, int pos) {\n        HttpUrl.Builder builder = urlBuilder(SEARCH_URL);\n        builder.addQueryParameter(\"q\", Trans.t2s(keyword));\n        builder.addQueryParameter(\"cnt\", String.valueOf(SEARCH_COUNT));\n        builder.addQueryParameter(\"pos\", String.valueOf(pos));\n        builder.addQueryParameter(\"filelist\", \"1\");\n        return OkHttp.newCall(client, builder.build().toString(), TAG);\n    }\n\n    private static Call newDetailCall(OkHttpClient client, int id) {\n        HttpUrl.Builder builder = urlBuilder(DETAIL_URL);\n        builder.addQueryParameter(\"id\", String.valueOf(id));\n        return OkHttp.newCall(client, builder.build().toString(), TAG);\n    }\n\n"
+        ],
+        [
+          "        ApiCallback.post(requestId, REQUEST_ID, () -> success.accept(items));",
+          "        postResult(requestId, () -> success.accept(items));"
+        ],
+        [
+          "        ApiCallback.post(requestId, REQUEST_ID, () -> success.accept(List.of(local)));",
+          "        postResult(requestId, () -> success.accept(List.of(local)));"
+        ],
+        [
+          "    private record SubtitleDownloadCallback(Download task, int requestId, SubtitleSearchItem item, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) implements Download.Callback {\n\n        @Override\n        public void error(String msg) {\n            if (download != task) return;\n            download = null;\n            ApiCallback.post(requestId, REQUEST_ID, () -> error.accept(new IOException(msg)));\n        }\n\n        @Override\n        public void success(File file) {\n            if (download != task) return;\n            download = null;\n            if (item.isZip()) Task.execute(() -> unzip(requestId, item, file, success));\n            else completeDownload(requestId, item, file, success);\n        }\n    }\n",
+          "    private record SubtitleDownloadCallback(\n            Download task,\n            int requestId,\n            SubtitleSearchItem item,\n            Consumer<List<SubtitleSearchItem>> success,\n            Consumer<Exception> error) implements Download.Callback {\n\n        @Override\n        public void error(String msg) {\n            if (!finishDownload(task)) return;\n            postResult(\n                    requestId,\n                    () -> error.accept(new IOException(msg)));\n        }\n\n        @Override\n        public void success(File file) {\n            if (!finishDownload(task)) return;\n            if (item.isZip()) Task.execute(() -> unzip(requestId, item, file, success));\n            else completeDownload(requestId, item, file, success);\n        }\n    }\n\n    @FunctionalInterface\n    private interface Parser<T> {\n        T parse(Response response) throws Exception;\n    }\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+      "base": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+      "result": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.App;",
+          "import com.fingmi.xray.network.XrayHttpClient;\nimport com.fongmi.android.tv.App;"
+        ],
+        [
+          "import java.util.UUID;",
+          "import java.util.UUID;\n\nimport okhttp3.OkHttpClient;"
+        ],
+        [
+          "    private PlaySpec spec;",
+          "    private PlaySpec spec;\n    private XrayHttpClient playbackProxy;\n    private XrayRestore xrayRestore;\n    private long xrayTransition;"
+        ],
+        [
+          "    public void release() {\n        timeshift.clear();",
+          "    public synchronized void release() {\n        ++xrayTransition;\n        if (hasXraySession()) callback.onXrayTransitionStarted();\n        playbackProxy = null;\n        xrayRestore = null;\n        timeshift.clear();"
+        ],
+        [
+          "return PreloadSetting.shouldPreloadNextEpisode() && engine != null",
+          "return !hasXraySession() && !isXrayPlaybackSuspended() && PreloadSetting.shouldPreloadNextEpisode() && engine != null"
+        ],
+        [
+          "if (isEmpty() || PlayerEngineFactory.matches(engine, spec)) return;",
+          "if (isEmpty() || isXrayPlaybackSuspended() || PlayerEngineFactory.matches(engine, spec, playbackProxy)) return;"
+        ],
+        [
+          "    private void changeDecoder(Runnable change) {\n        boolean recover = player.getPlayerError() != null;",
+          "    private void changeDecoder(Runnable change) {\n        boolean recover = !isXrayPlaybackSuspended() && player.getPlayerError() != null;"
+        ],
+        [
+          "    public void clear() {\n        spec = null;",
+          "    public void clear() {\n        ++xrayTransition;\n        xrayRestore = null;\n        spec = null;"
+        ],
+        [
+          "    private void ensureEngine(PlaySpec spec) {\n        if (mpvDrmExoFallback) {",
+          "    private void ensureEngine(PlaySpec spec) {\n        if (playbackProxy != null) {\n            if (!PlayerEngineFactory.matches(engine, spec, playbackProxy))\n                replaceEngine(PlayerEngineFactory.create(spec, playbackProxy, listener));\n            return;\n        }\n        if (mpvDrmExoFallback) {"
+        ],
+        [
+          "if (engine.getType() != PlayerEngine.Type.EXO || engine.needsRebuild()) replaceEngine(PlayerEngineFactory.create(PlayerEngine.Type.EXO, listener));",
+          "if (engine.getType() != PlayerEngine.Type.EXO || engine.needsRebuild() || engineHasProxy()) replaceEngine(PlayerEngineFactory.create(PlayerEngine.Type.EXO, listener));"
+        ],
+        [
+          "        if (PlayerEngineFactory.matches(engine, spec)) return;\n        replaceEngine(PlayerEngineFactory.create(spec, listener));",
+          "        if (PlayerEngineFactory.matches(engine, spec, null)) return;\n        replaceEngine(PlayerEngineFactory.create(spec, listener));"
+        ],
+        [
+          "        setPlayer(engine.getPlayer());\n        old.release();",
+          "        try {\n            setPlayer(engine.getPlayer());\n        } finally {\n            old.release();\n        }"
+        ],
+        [
+          "    public boolean browse(Result result, String key, MediaMetadata metadata, long startPositionMs) {",
+          "    private boolean engineHasProxy() {\n        return engine instanceof ExoPlayerEngine exo && exo.proxy() != null;\n    }\n\n    private void reconcileProxyEngine() {\n        if (!isEmpty()) ensureEngine(spec.checkUa());\n        else if (engineHasProxy() && ((ExoPlayerEngine) engine).proxy() != playbackProxy)\n            replaceEngine(PlayerEngineFactory.create(listener));\n    }\n\n    private XrayRestore captureXrayRestore() {\n        if (spec == null || player == null) return null;\n        if (isEmpty()) return new XrayRestore(spec, null, pendingStartPositionMs, C.TIME_UNSET, false, engine.getType());\n        boolean replaying = timeshift.isReplaying();\n        boolean live = player.isCurrentMediaItemLive() && player.isCurrentMediaItemDynamic() && !replaying;\n        return new XrayRestore(spec, PlaybackSnapshot.capture(this), C.TIME_UNSET,\n                replaying ? player.getCurrentPosition() : C.TIME_UNSET, live, engine.getType());\n    }\n\n    private boolean ownsXrayTransition(long transition, PlaySpec expected) {\n        return !isReleased() && xrayTransition == transition && spec == expected;\n    }\n\n    /** Install a session transport; only an explicit preserve request can restart its media. */\n    public synchronized void setPlaybackProxy(XrayHttpClient next, boolean preservePlayback) {\n        if (isReleased() || playbackProxy == next && (next != null || !hasXraySession())) return;\n        PlaySpec expected = spec;\n        XrayRestore saved = xrayRestore;\n        XrayRestore resume = preservePlayback\n                ? next != null && saved != null && saved.spec() == spec ? saved : captureXrayRestore()\n                : null;\n        long transition = ++xrayTransition;\n        if (next != null || hasXraySession()) callback.onXrayTransitionStarted();\n        if (!ownsXrayTransition(transition, expected)) return;\n        timeshift.cancelForPlaybackTransition();\n        App.removeCallbacks(runnable);\n        xrayRestore = null;\n        playbackProxy = next;\n        clearPreload();\n        if (!ownsXrayTransition(transition, expected)) return;\n        if (resume != null && resume.snapshot() != null) spec.setIsoEditionIndex(resume.snapshot().selectedIsoEditionIndex());\n        reconcileProxyEngine();\n        if (!ownsXrayTransition(transition, expected) || resume == null || isEmpty()) return;\n        PlaybackSnapshot snapshot = resume.snapshot();\n        if (snapshot == null) {\n            setMediaItem(Constant.TIMEOUT_PLAY, resume.pendingPositionMs(), true);\n        } else {\n            boolean typeChanged = resume.engineType() != engine.getType();\n            long position = resume.dynamicLive() && typeChanged ? C.TIME_UNSET : snapshot.positionMs();\n            restartMedia(typeChanged, position, resume.timeshiftMediaPositionMs());\n            if (ownsXrayTransition(transition, expected)) snapshot.restorePlayerState(this);\n        }\n    }\n\n    /** ERROR retires the old engine but never starts the saved media directly. */\n    public synchronized void clearPlaybackProxyPreservingState() {\n        if (isReleased() || !hasXraySession()) return;\n        PlaySpec expected = spec;\n        XrayRestore saved = captureXrayRestore();\n        long transition = ++xrayTransition;\n        callback.onXrayTransitionStarted();\n        if (!ownsXrayTransition(transition, expected)) return;\n        timeshift.cancelForPlaybackTransition();\n        App.removeCallbacks(runnable);\n        xrayRestore = saved;\n        playbackProxy = null;\n        clearPreload();\n        if (ownsXrayTransition(transition, expected)) reconcileProxyEngine();\n    }\n\n    public synchronized boolean hasXraySession() {\n        return playbackProxy != null || engineHasProxy();\n    }\n\n    public synchronized boolean isXrayPlaybackSuspended() {\n        return xrayRestore != null;\n    }\n\n    public synchronized OkHttpClient getPlaybackHttpClient(OkHttpClient fallback) {\n        if (engine instanceof ExoPlayerEngine exo && exo.proxy() != null) return exo.proxy().client();\n        return playbackProxy == null ? fallback : playbackProxy.client();\n    }\n\n    public boolean browse(Result result, String key, MediaMetadata metadata, long startPositionMs) {"
+        ],
+        [
+          "        spec = PlaySpec.from(result, key, metadata);\n        boolean needsParse",
+          "        spec = PlaySpec.from(result, key, metadata);\n        browseItemReady = false;\n        boolean needsParse"
+        ],
+        [
+          "    public void prepareBrowse() {\n        Result result",
+          "    public void prepareBrowse() {\n        if (isXrayPlaybackSuspended()) return;\n        Result result"
+        ],
+        [
+          "    public void start(PlaySpec spec, long timeout, long startPositionMs) {\n        stopParse();",
+          "    public void start(PlaySpec spec, long timeout, long startPositionMs) {\n        ++xrayTransition;\n        xrayRestore = null;\n        stopParse();"
+        ],
+        [
+          "    public void parse(PlaySpec spec, Result result, boolean useParse, long startPositionMs) {\n        stopParse();",
+          "    public void parse(PlaySpec spec, Result result, boolean useParse, long startPositionMs) {\n        ++xrayTransition;\n        xrayRestore = null;\n        stopParse();"
+        ],
+        [
+          "    private void setMediaItem(long timeout, long startPositionMs, boolean newMedia) {\n        if (spec == null || spec.getUrl() == null) return;",
+          "    private void setMediaItem(long timeout, long startPositionMs, boolean newMedia) {\n        if (isXrayPlaybackSuspended() || spec == null || spec.getUrl() == null) return;"
+        ],
+        [
+          "    private void startMediaItem(long timeout, long startPositionMs, boolean newMedia, boolean prepare) {\n        endSpeedPress();",
+          "    private void startMediaItem(long timeout, long startPositionMs, boolean newMedia, boolean prepare) {\n        if (isXrayPlaybackSuspended() || isReleased()) return;\n        PlaySpec expected = spec;\n        long transition = xrayTransition;\n        callback.onPlaybackUrlChanged(spec.getUrl());\n        if (!ownsXrayTransition(transition, expected) || isXrayPlaybackSuspended()) return;\n        endSpeedPress();"
+        ],
+        [
+          "        ensureEngine(spec.checkUa());\n        if (newMedia) timeshift.start(spec);",
+          "        ensureEngine(spec.checkUa());\n        if (!ownsXrayTransition(transition, expected)) return;\n        if (newMedia) timeshift.start(spec);"
+        ],
+        [
+          "    private record PendingPreload(PlaySpec spec, long startPositionMs, Object tag) {",
+          "    private record XrayRestore(PlaySpec spec, PlaybackSnapshot snapshot, long pendingPositionMs,\n                               long timeshiftMediaPositionMs, boolean dynamicLive, PlayerEngine.Type engineType) { }\n\n    private record PendingPreload(PlaySpec spec, long startPositionMs, Object tag) {"
+        ],
+        [
+          "        void onPlayerRebuild(Player newPlayer);\n",
+          "        void onPlayerRebuild(Player newPlayer);\n\n        default void onPlaybackUrlChanged(String url) { }\n\n        default void onXrayTransitionStarted() { }\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/TimeshiftPlayback.java",
+      "base": "23d6cd38b096b7682cff22921e1f7d7985e9fa7d",
+      "result": "d027dbda1472058c732753cfeb6c5e3c6f53b0a8",
+      "edits": [
+        [
+          "        this(owner, OkHttp.client(), Clock.DEFAULT);",
+          "        this(owner, request -> owner.getPlaybackHttpClient(OkHttp.client()).newCall(request), Clock.DEFAULT);"
+        ],
+        [
+          "    private void cancel() {",
+          "    void cancelForPlaybackTransition() { cancel(); }\n\n    private void cancel() {"
+        ],
+        [
+          "    public ListenableFuture<?> seekTo(long position) {\n        cancel();",
+          "    public ListenableFuture<?> seekTo(long position) {\n        if (owner.isXrayPlaybackSuspended()) return com.google.common.util.concurrent.Futures.immediateFailedFuture(new IOException(\"Playback transport unavailable\"));\n        cancel();"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java",
+      "base": "3a8504dabe6f2906f431a43ca7c19bfa22387723",
+      "result": "f996af637298e95ef4dc19b36a392b1e0aa71a61",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.player.media.ArtworkBitmapLoader;",
+          "import com.fingmi.integration.xray.XrayArtworkBitmapLoader;\nimport com.fongmi.android.tv.api.DanmakuApi;\nimport com.fongmi.android.tv.api.SubtitleApi;\nimport com.fongmi.android.tv.player.media.ArtworkBitmapLoader;"
+        ],
+        [
+          "    private PlayerManager player;",
+          "    private PlayerManager player;\n    private XrayArtworkBitmapLoader xrayBitmapLoader;"
+        ],
+        [
+          "        session = new MediaLibrarySession.Builder(this, sessionPlayer, this).setBitmapLoader(new ArtworkBitmapLoader(this)).build();",
+          "        xrayBitmapLoader = new XrayArtworkBitmapLoader(player, new ArtworkBitmapLoader(this));\n        session = new MediaLibrarySession.Builder(this, sessionPlayer, this).setBitmapLoader(xrayBitmapLoader).build();"
+        ],
+        [
+          "        running = false;\n        liveMetadata.cancel();\n        cancelNavigation();\n        library.release();",
+          "        running = false;\n        onXrayTransitionStarted();\n        if (xrayBitmapLoader != null) xrayBitmapLoader.close();\n        liveMetadata.cancel();\n        cancelNavigation();\n        library.release();"
+        ],
+        [
+          "            if (!player.browse(result, item.mediaId, item.mediaMetadata, startPositionMs)) return false;\n            if (binding != null) binding.onReplaced().run();",
+          "            // The old Xray owner must retire before the new browse media is prepared.\n            boolean retireProxy = player.hasXraySession() || player.isXrayPlaybackSuspended();\n            if (retireProxy) {\n                ActivityBinding previous = binding;\n                if (previous != null) previous.onReplaced().run();\n                if (binding != previous) return false;\n                player.setPlaybackProxy(null, false);\n            }\n            if (!player.browse(result, item.mediaId, item.mediaMetadata, startPositionMs)) return false;\n            if (!retireProxy && binding != null) binding.onReplaced().run();"
+        ],
+        [
+          "    @Override\n    public void onPlayerRebuild(Player newPlayer) {",
+          "    @Override\n    public void onXrayTransitionStarted() {\n        DanmakuApi.cancelForXrayTransition();\n        SubtitleApi.cancelForXrayTransition();\n        if (xrayBitmapLoader != null) xrayBitmapLoader.cancelRemoteLoads();\n    }\n\n    @Override\n    public void onPlaybackUrlChanged(String url) {\n        playerCallbacks.forEach(callback -> callback.onPlaybackUrlChanged(url));\n    }\n\n    @Override\n    public void onPlayerRebuild(Player newPlayer) {"
+        ],
+        [
+          "        default void onPlayerRebuild(Player player) {\n        }",
+          "        default void onPlaybackUrlChanged(String url) { }\n\n        default void onPlayerRebuild(Player player) {\n        }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/SubtitleSearchDialog.java",
+      "base": "f8904eeddd45dbab2d2a198485a93e3421b33367",
+      "result": "cabad2244dc3c08adb676d773a6ad169c93c20f1",
+      "edits": [
+        [
+          "import java.util.List;\n",
+          "import java.util.List;\nimport java.util.function.BiFunction;\n\nimport com.github.catvod.net.OkHttp;\nimport okhttp3.OkHttpClient;\n"
+        ],
+        [
+          "    private PlayerManager player;",
+          "    private PlayerManager player;\n    private int requestId = -1;\n    private long requestGeneration;"
+        ],
+        [
+          "        if (this.player != null && player == null) {\n            SubtitleApi.cancel();\n            showResults(adapter.getItemCount() == 0);\n        }",
+          "        if (this.player != null && this.player != player) {\n            cancelRequest();\n            if (binding != null) showResults(adapter.getItemCount() == 0);\n        }"
+        ],
+        [
+          "    private void search() {",
+          "    private void cancelRequest() {\n        requestGeneration++;\n        SubtitleApi.cancel(requestId);\n        requestId = -1;\n    }\n\n    private void onXrayTransitionCancelled(long generation) {\n        if (generation != requestGeneration || binding == null) return;\n        cancelRequest();\n        scroller.endLoading(false);\n        showResults(adapter.getItemCount() == 0);\n    }\n\n    private void requestWithPlaybackClient(BiFunction<OkHttpClient, Runnable, Integer> request) {\n        PlayerManager owner = player;\n        if (owner == null) {\n            onXrayTransitionCancelled(requestGeneration);\n            return;\n        }\n        synchronized (owner) {\n            if (binding == null || !PlaybackDialog.isCurrentPlayer(this, owner)\n                    || owner.isXrayPlaybackSuspended()) {\n                onXrayTransitionCancelled(requestGeneration);\n                return;\n            }\n            long generation = ++requestGeneration;\n            requestId = request.apply(owner.getPlaybackHttpClient(OkHttp.client()),\n                    () -> onXrayTransitionCancelled(generation));\n        }\n    }\n\n    private void search() {"
+        ],
+        [
+          "        SubtitleApi.detail(item.getId(), this::showItems, this::onError);",
+          "        requestWithPlaybackClient((client, cancelled) -> SubtitleApi.detail(client, item.getId(), this::showItems, this::onError, cancelled));"
+        ],
+        [
+          "        SubtitleApi.loadSubtitle(item, this::showDownloaded, this::onError);",
+          "        requestWithPlaybackClient((client, cancelled) -> SubtitleApi.loadSubtitle(client, item, this::showDownloaded, this::onError, cancelled));"
+        ],
+        [
+          "        SubtitleApi.search(keyword, nextPos, this::onSearch, this::onSearchError);",
+          "        requestWithPlaybackClient((client, cancelled) -> SubtitleApi.search(client, keyword, nextPos, this::onSearch, this::onSearchError, cancelled));"
+        ],
+        [
+          "            SubtitleApi.cancel();\n            showResults(false);",
+          "            cancelRequest();\n            showResults(false);"
+        ],
+        [
+          "        scroller.reset();\n        SubtitleApi.cancel();",
+          "        scroller.reset();\n        cancelRequest();"
+        ],
+        [
+          "        states.clear();\n        binding = null;\n        player = null;\n        SubtitleApi.cancel();",
+          "        cancelRequest();\n        states.clear();\n        binding = null;\n        player = null;"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DanmakuSearchDialog.java",
+      "base": "f49c91dd4ddd1512bde85600e6fa5a1cb1ac380c",
+      "result": "4dc22a27840324fa6dff2ce464871315dd56fbe5",
+      "edits": [
+        [
+          "import java.util.List;\n",
+          "import java.util.List;\nimport java.util.function.BiFunction;\n\nimport com.github.catvod.net.OkHttp;\nimport okhttp3.OkHttpClient;\n"
+        ],
+        [
+          "    private PlayerManager player;",
+          "    private PlayerManager player;\n    private int requestId = -1;\n    private long requestGeneration;"
+        ],
+        [
+          "        if (this.player != null && player == null) {\n            DanmakuApi.cancel();\n            showResults(adapter.getItemCount() == 0);\n        }",
+          "        if (this.player != null && this.player != player) {\n            cancelRequest();\n            if (binding != null) showResults(adapter.getItemCount() == 0);\n        }"
+        ],
+        [
+          "    private void search() {",
+          "    private void cancelRequest() {\n        requestGeneration++;\n        DanmakuApi.cancel(requestId);\n        requestId = -1;\n    }\n\n    private void onXrayTransitionCancelled(long generation) {\n        if (generation != requestGeneration || binding == null) return;\n        cancelRequest();\n        showResults(adapter.getItemCount() == 0);\n    }\n\n    private void requestWithPlaybackClient(BiFunction<OkHttpClient, Runnable, Integer> request) {\n        PlayerManager owner = player;\n        if (owner == null) {\n            onXrayTransitionCancelled(requestGeneration);\n            return;\n        }\n        synchronized (owner) {\n            if (binding == null || !PlaybackDialog.isCurrentPlayer(this, owner)\n                    || owner.isXrayPlaybackSuspended()) {\n                onXrayTransitionCancelled(requestGeneration);\n                return;\n            }\n            long generation = ++requestGeneration;\n            requestId = request.apply(owner.getPlaybackHttpClient(OkHttp.player()),\n                    () -> onXrayTransitionCancelled(generation));\n        }\n    }\n\n    private void search() {"
+        ],
+        [
+          "        DanmakuApi.search(getKeyword(), getEpisode(), this::onSuccess, this::onError);",
+          "        requestWithPlaybackClient((client, cancelled) -> DanmakuApi.search(client, getKeyword(), getEpisode(), this::onSuccess, this::onError, cancelled));"
+        ],
+        [
+          "        binding = null;\n        player = null;\n        DanmakuApi.cancel();",
+          "        cancelRequest();\n        binding = null;\n        player = null;"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/LiveApi.java",
+      "base": "2e167a5ef71ab74cd531f3abdae16d27643e38c2",
+      "result": "b22eb5e770fc36107d94c7b18400deea757c8792",
+      "edits": [
+        [
+          "import com.github.catvod.net.OkHttp;",
+          "import com.github.catvod.net.OkHttp;\n\nimport okhttp3.OkHttpClient;\nimport okhttp3.Response;"
+        ],
+        [
+          "public class LiveApi {",
+          "public class LiveApi {\n\n    public static final String METADATA_TAG = LiveApi.class.getName().concat(\".metadata\");"
+        ],
+        [
+          "        boolean parsed = false;\n        for (String url : item.getEpgXml()) parsed |= startXml(item, url);",
+          "        return parseXml(item, null);\n    }\n\n    public static boolean parseXml(@NonNull Live item, OkHttpClient client) {\n        boolean parsed = false;\n        for (String url : item.getEpgXml()) {\n            if (client != null && Thread.currentThread().isInterrupted()) break;\n            parsed |= startXml(item, url, client);\n        }"
+        ],
+        [
+          "        for (int offset = -1; offset <= 1; offset++) fetchEpgDay(item, zoneId, offset);",
+          "        return getEpg(item, zoneId, null);\n    }\n\n    @NonNull\n    public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId, OkHttpClient client) {\n        for (int offset = -1; offset <= 1; offset++) {\n            if (client != null && Thread.currentThread().isInterrupted()) break;\n            fetchEpgDay(item, zoneId, offset, client);\n        }"
+        ],
+        [
+          "private static boolean startXml(Live item, String url) {",
+          "private static boolean startXml(Live item, String url, OkHttpClient client) {"
+        ],
+        [
+          "            EpgParser.start(item, url);",
+          "            if (client == null) EpgParser.start(item, url);\n            else EpgParser.start(item, url, client, METADATA_TAG);"
+        ],
+        [
+          "private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset) {",
+          "private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset, OkHttpClient client) {"
+        ],
+        [
+          "        if (need) item.setData(Epg.objectFrom(OkHttp.string(url), item.getTvgId(), date, zoneId));",
+          "        if (!need) return;\n        if (client == null) {\n            item.setData(Epg.objectFrom(OkHttp.string(url), item.getTvgId(), date, zoneId));\n            return;\n        }\n        if (Thread.currentThread().isInterrupted()) return;\n        try (Response response = OkHttp.newCall(client, url, METADATA_TAG).execute()) {\n            if (response.body() == null || Thread.currentThread().isInterrupted()) return;\n            String body = response.body().string();\n            if (!Thread.currentThread().isInterrupted()) item.setData(Epg.objectFrom(body, item.getTvgId(), date, zoneId));\n        } catch (Exception e) {\n            e.printStackTrace();\n        }"
+        ],
+        [
+          "import java.time.ZoneId;",
+          "import java.time.ZoneId;\nimport java.util.ArrayList;\nimport java.util.HashSet;\nimport java.util.List;\nimport java.util.Set;\nimport java.util.concurrent.Callable;\nimport java.util.function.BooleanSupplier;\nimport java.util.function.Supplier;"
+        ],
+        [
+          "    @NonNull\n    public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId) {\n",
+          "    /** Snapshot on main; workers return updates without mutating shared channels. */\n    public static Callable<BooleanSupplier> prepareXml(@NonNull Live item, OkHttpClient client) {\n        List<String> urls = List.copyOf(item.getEpgXml());\n        EpgParser.XmlTarget target = EpgParser.snapshot(item);\n        return () -> {\n            List<Runnable> updates = new ArrayList<>();\n            for (String url : urls) {\n                if (Thread.currentThread().isInterrupted()) break;\n                try {\n                    updates.add(EpgParser.prepare(target, url, client, client == null ? url : METADATA_TAG));\n                } catch (Exception e) {\n                    e.printStackTrace();\n                }\n            }\n            return () -> {\n                boolean parsed = false;\n                for (Runnable update : updates) {\n                    try {\n                        update.run();\n                        parsed = true;\n                    } catch (Exception e) {\n                        e.printStackTrace();\n                    }\n                }\n                return parsed;\n            };\n        };\n    }\n\n    @NonNull\n    public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId) {\n"
+        ],
+        [
+          "    @NonNull\n    public static Result getUrl(@NonNull Channel item) throws Exception {\n",
+          "    /** Snapshot cache keys, not shared EpgData objects; select only on delivery. */\n    public static Callable<Supplier<Epg>> prepareEpg(@NonNull Channel item, @NonNull ZoneId zoneId, OkHttpClient client) {\n        String template = item.getEpg();\n        String key = item.getTvgId();\n        LocalDate today = LocalDate.now(zoneId);\n        Set<String> cached = new HashSet<>();\n        item.getDataList().forEach(epg -> cached.add(epg.getDate()));\n        return () -> {\n            List<Epg> updates = new ArrayList<>();\n            for (int offset = -1; offset <= 1; offset++) {\n                if (Thread.currentThread().isInterrupted()) break;\n                String date = today.plusDays(offset).format(Formatters.DATE);\n                String url = template.replace(\"{date}\", date);\n                if (!url.startsWith(\"http\") || cached.contains(date)) continue;\n                Epg day = readEpgDay(url, key, date, zoneId, client);\n                if (day == null) continue;\n                updates.add(day);\n                cached.add(day.getDate());\n            }\n            return () -> {\n                // An authorized XML refresh may have filled this day meanwhile.\n                for (Epg day : updates) {\n                    if (item.getDataList().stream().noneMatch(epg -> epg.equal(day.getDate()))) item.setData(day);\n                }\n                return item.getData(zoneId).selected();\n            };\n        };\n    }\n\n    @NonNull\n    public static Result getUrl(@NonNull Channel item) throws Exception {\n"
+        ],
+        [
+          "        if (!need) return;\n        if (client == null) {\n            item.setData(Epg.objectFrom(OkHttp.string(url), item.getTvgId(), date, zoneId));\n            return;\n        }\n        if (Thread.currentThread().isInterrupted()) return;\n        try (Response response = OkHttp.newCall(client, url, METADATA_TAG).execute()) {\n            if (response.body() == null || Thread.currentThread().isInterrupted()) return;\n            String body = response.body().string();\n            if (!Thread.currentThread().isInterrupted()) item.setData(Epg.objectFrom(body, item.getTvgId(), date, zoneId));\n        } catch (Exception e) {\n            e.printStackTrace();\n        }",
+          "        if (!need) return;\n        Epg data = readEpgDay(url, item.getTvgId(), date, zoneId, client);\n        if (data != null) item.setData(data);\n    }\n\n    private static Epg readEpgDay(String url, String key, String date, ZoneId zoneId, OkHttpClient client) {\n        if (client == null) return Epg.objectFrom(OkHttp.string(url), key, date, zoneId);\n        if (Thread.currentThread().isInterrupted()) return null;\n        try (Response response = OkHttp.newCall(client, url, METADATA_TAG).execute()) {\n            if (response.body() == null || Thread.currentThread().isInterrupted()) return null;\n            String body = response.body().string();\n            if (!Thread.currentThread().isInterrupted()) return Epg.objectFrom(body, key, date, zoneId);\n        } catch (Exception e) {\n            e.printStackTrace();\n        }\n        return null;"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/parser/EpgParser.java",
+      "base": "51f8a35d1cb26cafd3488f3f74de8c2dc1ba6313",
+      "result": "10da8a80d0baaa57cdaae3da70d8a32cf8f49726",
+      "edits": [
+        [
+          "import com.github.catvod.utils.Path;",
+          "import com.github.catvod.utils.Path;\n\nimport okhttp3.OkHttpClient;"
+        ],
+        [
+          "    public static synchronized void start(Live live, String url) throws Exception {\n        checkInterrupted();",
+          "    public static synchronized void start(Live live, String url) throws Exception {\n        start(live, url, null, url);\n    }\n\n    public static synchronized void start(Live live, String url, OkHttpClient client, String tag) throws Exception {\n        checkInterrupted();"
+        ],
+        [
+          "XmlData data = loadXml(url, Path.epg(Crypto.md5(url) + \".xml\"));",
+          "XmlData data = loadXml(url, Path.epg(Crypto.md5(url) + \".xml\"), client, tag);"
+        ],
+        [
+          "private static XmlData loadXml(String url, File file) throws Exception {",
+          "private static XmlData loadXml(String url, File file, OkHttpClient client, String tag) throws Exception {"
+        ],
+        [
+          "            Download.create(url, download).get();",
+          "            Download request = Download.create(url, download);\n            if (client != null) request.client(client).tag(tag == null ? url : tag);\n            request.get();"
+        ],
+        [
+          "        Map<String, Set<String>> map = new HashMap<>();\n        List<Channel> channels = live.getGroups().stream().flatMap(group -> group.getChannel().stream()).toList();\n        for (Channel channel : channels)",
+          "        return prepareLiveChannels(live.getGroups().stream().flatMap(group -> group.getChannel().stream()).toList());\n    }\n\n    private static Map<String, Set<String>> prepareLiveChannels(List<Channel> channels) {\n        Map<String, Set<String>> map = new HashMap<>();\n        for (Channel channel : channels)"
+        ],
+        [
+          "    public static Epg getEpg(String xml, String key, ZoneId zoneId) {\n",
+          "    /** Capture the playlist targets before handing XML work to a worker. */\n    public static final class XmlTarget {\n        private final List<Channel> channels;\n        private final Map<String, Set<String>> aliases;\n        private final ZoneId zoneId;\n\n        private XmlTarget(Live live) {\n            channels = live.getGroups().stream().flatMap(group -> group.getChannel().stream()).toList();\n            aliases = prepareLiveChannels(channels);\n            zoneId = live.getZoneId();\n        }\n    }\n\n    public static XmlTarget snapshot(Live live) {\n        return new XmlTarget(live);\n    }\n\n    /** Parse/cache on the worker; apply only after the caller admits this request. */\n    public static synchronized Runnable prepare(XmlTarget target, String url, OkHttpClient client, String tag) throws Exception {\n        checkInterrupted();\n        XmlData data = loadXml(url, Path.epg(Crypto.md5(url) + \".xml\"), client, tag);\n        ProgrammeResult result = processProgramme(data, target.aliases, target.zoneId);\n        checkInterrupted();\n        return () -> bindResultsToChannels(target.channels, result);\n    }\n\n    public static Epg getEpg(String xml, String key, ZoneId zoneId) {\n"
+        ],
+        [
+          "    private static void bindResultsToLive(Live live, ProgrammeResult result) {\n        int withEpg = 0;\n        int withoutEpg = 0;\n        for (Group group : live.getGroups()) {\n            for (Channel channel : group.getChannel()) {\n                if (bindChannel(channel, result)) withEpg++;\n                else withoutEpg++;\n            }\n        }",
+          "    private static void bindResultsToLive(Live live, ProgrammeResult result) {\n        bindResultsToChannels(live.getGroups().stream().flatMap(group -> group.getChannel().stream()).toList(), result);\n    }\n\n    private static void bindResultsToChannels(List<Channel> channels, ProgrammeResult result) {\n        int withEpg = 0;\n        int withoutEpg = 0;\n        for (Channel channel : channels) {\n            if (bindChannel(channel, result)) withEpg++;\n            else withoutEpg++;\n        }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/LiveViewModel.java",
+      "base": "ec0c09db0e0ab89eb0ac7e46c9c317f98d58f532",
+      "result": "6fc6cc0cc614165de8f8eeda2fce10b07bbd1c67",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.Constant;",
+          "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.Constant;"
+        ],
+        [
+          "import java.time.ZoneId;",
+          "import okhttp3.OkHttpClient;\n\nimport java.time.ZoneId;"
+        ],
+        [
+          "    private volatile ZoneId zoneId;",
+          "    private volatile ZoneId zoneId;\n    private volatile boolean xrayLiveDeliveryGuard;\n    private LivePlayRequest latestUrlRequest;\n    private long epgGeneration;\n    private long xmlGeneration;"
+        ],
+        [
+          "        return new LivePlaybackController(host, this, playbackState);",
+          "        xrayLiveDeliveryGuard = host.usesXrayLiveDeliveryGuard();\n        return new LivePlaybackController(host, this, playbackState);"
+        ],
+        [
+          "    public void parseXml(Live item) {\n        execute(TaskType.XML, () -> LiveApi.parseXml(item), xml::postValue, error -> xml.postValue(false));\n    }\n\n    public void getEpg(Channel item) {\n        execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId), epg::postValue, error -> epg.postValue(new Epg()));\n    }",
+          "    public void parseXml(Live item) { parseXml(item, null); }\n\n    public void parseXml(Live item, OkHttpClient client) {\n        if (!xrayLiveDeliveryGuard) {\n            execute(TaskType.XML, () -> LiveApi.parseXml(item, client), xml::postValue, error -> xml.postValue(false));\n            return;\n        }\n        long generation = ++xmlGeneration;\n        execute(TaskType.XML, () -> LiveApi.parseXml(item, client), result -> postXml(generation, result), error -> postXml(generation, false));\n    }\n\n    private void postXml(long generation, boolean result) {\n        App.post(() -> {\n            if (xmlGeneration == generation) xml.setValue(result);\n        });\n    }\n\n    public void getEpg(Channel item) { getEpg(item, null); }\n\n    public void getEpg(Channel item, OkHttpClient client) {\n        if (!xrayLiveDeliveryGuard) {\n            execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId, client), epg::postValue, error -> epg.postValue(new Epg()));\n            return;\n        }\n        long generation = ++epgGeneration;\n        execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId, client), result -> postEpg(generation, result), error -> postEpg(generation, new Epg()));\n    }\n\n    private void postEpg(long generation, Epg result) {\n        App.post(() -> {\n            if (epgGeneration == generation) epg.setValue(result);\n        });\n    }\n\n    public void cancelPlaybackMetadata() {\n        epgGeneration++;\n        xmlGeneration++;\n        tasks.cancel(TaskType.EPG);\n        tasks.cancel(TaskType.XML);\n    }\n\n    public void cancelPlaybackUrl() { cancelUrl(); }"
+        ],
+        [
+          "    public void getUrl(LivePlayRequest request) {\n        execute(",
+          "    public void getUrl(LivePlayRequest request) {\n        if (xrayLiveDeliveryGuard) latestUrlRequest = request;\n        execute("
+        ],
+        [
+          "    public void cancelUrl() {\n        tasks.cancel(TaskType.URL);",
+          "    public void cancelUrl() {\n        latestUrlRequest = null;\n        tasks.cancel(TaskType.URL);"
+        ],
+        [
+          "        if (request.getPosition() != C.TIME_UNSET) result.setPosition(request.getPosition());\n        playback.postValue(new PlaybackResult<>(request, result));",
+          "        if (!xrayLiveDeliveryGuard) {\n            if (request.getPosition() != C.TIME_UNSET) result.setPosition(request.getPosition());\n            playback.postValue(new PlaybackResult<>(request, result));\n            return;\n        }\n        App.post(() -> {\n            if (latestUrlRequest != request) return;\n            if (request.getPosition() != C.TIME_UNSET) result.setPosition(request.getPosition());\n            playback.setValue(new PlaybackResult<>(request, result));\n        });"
+        ],
+        [
+          "    protected void onCleared() {\n        tasks.cancelAll();",
+          "    protected void onCleared() {\n        if (xrayLiveDeliveryGuard) {\n            latestUrlRequest = null;\n            cancelPlaybackMetadata();\n        }\n        tasks.cancelAll();"
+        ],
+        [
+          "import java.util.function.Consumer;",
+          "import java.util.function.BooleanSupplier;\nimport java.util.function.Consumer;\nimport java.util.function.Supplier;"
+        ],
+        [
+          "    public void parse(Live item) {\n        error.setValue(null);",
+          "    public void parse(Live item) {\n        if (xrayLiveDeliveryGuard) cancelPlaybackMetadata();\n        error.setValue(null);"
+        ],
+        [
+          "        execute(TaskType.XML, () -> LiveApi.parseXml(item, client), result -> postXml(generation, result), error -> postXml(generation, false));\n    }\n\n    private void postXml(long generation, boolean result) {\n        App.post(() -> {\n            if (xmlGeneration == generation) xml.setValue(result);\n        });\n    }",
+          "        execute(TaskType.XML, LiveApi.prepareXml(item, client), result -> postXml(generation, result), error -> postXml(generation, () -> false));\n    }\n\n    private void postXml(long generation, BooleanSupplier result) {\n        App.post(() -> {\n            if (xmlGeneration == generation) xml.setValue(result.getAsBoolean());\n        });\n    }"
+        ],
+        [
+          "        execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId, client), result -> postEpg(generation, result), error -> postEpg(generation, new Epg()));\n    }\n\n    private void postEpg(long generation, Epg result) {\n        App.post(() -> {\n            if (epgGeneration == generation) epg.setValue(result);\n        });\n    }",
+          "        execute(TaskType.EPG, LiveApi.prepareEpg(item, zoneId, client), result -> postEpg(generation, result), error -> postEpg(generation, Epg::new));\n    }\n\n    private void postEpg(long generation, Supplier<Epg> result) {\n        App.post(() -> {\n            if (epgGeneration != generation) return;\n            Epg value;\n            try {\n                value = result.get();\n            } catch (RuntimeException e) {\n                value = new Epg();\n            }\n            epg.setValue(value);\n        });\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackHost.java",
+      "base": "e638bff279b94ff89bce4f4c860731f538b2cbb2",
+      "result": "f38a1296bd9d8da196d5c27fce737385a7f7fae3",
+      "edits": [
+        [
+          "    void stopPlaybackForRefresh();",
+          "    void stopPlaybackForRefresh();\n\n    default void resetXrayForPlaybackChange() { }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackController.java",
+      "base": "f5243a28fbe116f4c3391f5dd53d648a9c1e0537",
+      "result": "28fb39ff54d2d1679a504a640b4b35df4b6a1c74",
+      "edits": [
+        [
+          "        String target = url.substring(PUSH_PREFIX.length());\n        dataSource.cancelContent();",
+          "        String target = url.substring(PUSH_PREFIX.length());\n        host.resetXrayForPlaybackChange();\n        dataSource.cancelContent();"
+        ],
+        [
+          "        if (!force && selected.isSelected()) return;\n        preloader.clear();",
+          "        if (!force && selected.isSelected()) return;\n        host.resetXrayForPlaybackChange();\n        preloader.clear();"
+        ],
+        [
+          "        if (explicit) host.clearVodPlayId();\n        if (preloader.seek(item)) return;",
+          "        if (explicit) host.clearVodPlayId();\n        host.resetXrayForPlaybackChange();\n        if (preloader.seek(item)) return;"
+        ],
+        [
+          "        state.setQualityPosition(result.getUrl().getPosition());\n        preloader.clear();",
+          "        host.resetXrayForPlaybackChange();\n        state.setQualityPosition(result.getUrl().getPosition());\n        preloader.clear();"
+        ],
+        [
+          "        state.setAutoFallback(autoFallback);\n        saveCurrentHistory();",
+          "        state.setAutoFallback(autoFallback);\n        host.resetXrayForPlaybackChange();\n        saveCurrentHistory();"
+        ],
+        [
+          "    private void reloadPlayback() {\n        preloader.clear();",
+          "    private void reloadPlayback() {\n        host.resetXrayForPlaybackChange();\n        preloader.clear();"
+        ],
+        [
+          "    public void onPreloadResult(PlaybackResult<VodPlayRequest> preload) {",
+          "    public void clearPreloadForXray() {\n        preloader.clear();\n    }\n\n    public void onPreloadResult(PlaybackResult<VodPlayRequest> preload) {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/vod/VodPlaybackMedia.java",
+      "base": "4f14e475047cb7761722905507f81489731fe5d4",
+      "result": "833f774470b9ffc41991303abeca4ba7db659f51",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.setting.DanmakuSetting;",
+          "import com.fongmi.android.tv.setting.DanmakuSetting;\n\nimport okhttp3.OkHttpClient;"
+        ],
+        [
+          "    public static void searchDanmaku(Result result, History history, Episode episode, BooleanSupplier isCurrent, Consumer<Danmaku> set, Consumer<Danmaku> add) {",
+          "    public static int searchDanmaku(OkHttpClient client, Result result, History history, Episode episode, BooleanSupplier isCurrent, Consumer<Danmaku> set, Consumer<Danmaku> add) {\n        if (!isCurrent.getAsBoolean()) return -1;\n        DanmakuApi.cancel();\n        if (!DanmakuApi.canSearch()) return -1;\n        if (VodConfig.get().getSite(result.getKey()).getDanmaku() == 0) return -1;\n        return DanmakuApi.search(client, history.getVodName(), episode.getName(), items -> {\n            if (!isCurrent.getAsBoolean()) return;\n            items.stream().findFirst().ifPresent(danmaku -> {\n                if (DanmakuSetting.isSpiderFirst() && !result.getDanmaku().isEmpty()) add.accept(danmaku);\n                else set.accept(danmaku);\n            });\n        }, error -> { }, null);\n    }\n\n    public static void searchDanmaku(Result result, History history, Episode episode, BooleanSupplier isCurrent, Consumer<Danmaku> set, Consumer<Danmaku> add) {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+      "base": "3ed88dcf1bb9e06b86b09e07bff1065768ba996b",
+      "result": "c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850",
+      "edits": [
+        [
+          "    protected void onTracksChanged() {",
+          "    protected void onPlaybackUrlChanged(String url) { }\n\n    /** Retire the previous TV owner's Xray session before the next binding is installed. */\n    protected void onXrayBindingReplaced() { }\n\n    protected void onTracksChanged() {"
+        ],
+        [
+          "    private void onPlaybackReplaced() {\n        playbackReplaced = true;",
+          "    private void onPlaybackReplaced() {\n        playbackReplaced = true;\n        onXrayBindingReplaced();"
+        ],
+        [
+          "        playerView.setDiscMenuController(discMenu());\n        syncDanmakuSource();",
+          "        playerView.setDiscMenuController(discMenu());\n        updatePlaybackDanmakuClient();\n        syncDanmakuSource();"
+        ],
+        [
+          "        danmakuController.setOkHttpClient(OkHttp.player());",
+          "        updatePlaybackDanmakuClient();"
+        ],
+        [
+          "    private void syncDanmakuSource() {",
+          "    /** Clear both static and live sources on an explicit playback-owner transition. */\n    protected final void clearPlaybackDanmakuSource() {\n        setDanmakuSource(null);\n    }\n\n    protected final void updatePlaybackDanmakuClient() {\n        if (mService != null && player().isXrayPlaybackSuspended()) clearPlaybackDanmakuSource();\n        danmakuController.setOkHttpClient(mService == null\n                ? OkHttp.player() : player().getPlaybackHttpClient(OkHttp.player()));\n    }\n\n    private void syncDanmakuSource() {"
+        ],
+        [
+          "    private void setDanmakuSource(@Nullable Uri uri) {\n        boolean live",
+          "    private void setDanmakuSource(@Nullable Uri uri) {\n        if (mService != null && player().isXrayPlaybackSuspended()) uri = null;\n        boolean live"
+        ],
+        [
+          "        @Override\n        public void onPlayerRebuild(Player player) {",
+          "        @Override\n        public void onPlaybackUrlChanged(String url) {\n            if (isNativePlaybackOwner()) PlaybackActivity.this.onPlaybackUrlChanged(url);\n        }\n\n        @Override\n        public void onPlayerRebuild(Player player) {"
+        ],
+        [
+          "    protected void onXrayBindingReplaced() { }",
+          "    protected void onXrayBindingReplaced() { }\n\n    /** TV hosts may retire their Xray identity before a user changes engine. */\n    public void onPlaybackEngineChanging() { }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/VideoViewModel.java",
+      "base": "8018783f5ee396567e87f47edeeb03c7c17f5a0a",
+      "result": "f2ecdb06cfd29ac90ca03a36532e3207ca4dd25a",
+      "edits": [
+        [
+          "    @Override\n    public void cancelContent() {",
+          "    /** Cancel only VOD transition work; do not stop the ordinary search lane. */\n    public void cancelXrayTransitionRequests() {\n        requestTasks.cancel(TaskType.DETAIL);\n        requestTasks.cancel(TaskType.PLAYBACK);\n        requestTasks.cancel(TaskType.PRELOAD);\n    }\n\n    @Override\n    public void cancelContent() {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/server/process/Action.java",
+      "base": "6572ca9dfa32a087b85b03aa5049f97120f8b36b",
+      "result": "60ec85c8db6b19a8a19154dec792139dbfa8a163",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.event.CastEvent;",
+          "import com.fingmi.xray.config.XrayLiveAutoRules;\nimport com.fongmi.android.tv.event.CastEvent;\nimport com.fongmi.android.tv.event.XrayImportEvent;\nimport com.fongmi.android.tv.event.XrayLiveRulesEvent;"
+        ],
+        [
+          "        if (\"refresh\".equals(param)) return onRefresh(params);",
+          "        if (\"refresh\".equals(param)) return onRefresh(params);\n        if (\"xrayLiveRules\".equals(param)) return onXrayLiveRules(params);"
+        ],
+        [
+          "            case \"danmaku\" -> onDanmaku(params);",
+          "            case \"danmaku\" -> onDanmaku(params);\n            case \"xray\" -> onXray(params);"
+        ],
+        [
+          "    private void onSetting(Map<String, String> params) {",
+          "    private void onXray(Map<String, String> params) {\n        String link = params.get(\"link\");\n        if (TextUtils.isEmpty(link)) return;\n        XrayImportEvent.post(link.trim());\n    }\n\n    private Response onXrayLiveRules(Map<String, String> params) {\n        // The same LAN input channel as node import: only fill the open TV settings,\n        // never save or reveal existing rules/node credentials to the browser.\n        String groups = params.get(\"groups\");\n        String channels = params.get(\"channels\");\n        if (groups == null || channels == null\n                || groups.length() > XrayLiveAutoRules.MAX_LENGTH\n                || channels.length() > XrayLiveAutoRules.MAX_LENGTH) {\n            return Nano.error(Response.Status.BAD_REQUEST, \"Invalid live rule lists\");\n        }\n        if (!XrayLiveRulesEvent.post(groups, channels)) {\n            return Nano.error(Response.Status.BAD_REQUEST, \"TV settings did not confirm rule input\");\n        }\n        return Nano.ok();\n    }\n\n    private void onSetting(Map<String, String> params) {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/res/values/strings.xml",
+      "base": "f9c57fe1470cfa2dc11dda961d200961e4f16158",
+      "result": "69d28394bc53f11475f1527e7adf63381b307932",
+      "edits": [
+        [
+          "<resources xmlns:xliff=\"http://schemas.android.com/apk/res-auto\">\n\n",
+          "<resources xmlns:xliff=\"http://schemas.android.com/apk/res-auto\">\n\n    <string name=\"app_name\">FongMi-Xray</string>\n\n"
+        ],
+        [
+          "</resources>",
+          "    <!-- Xray -->\n    <string name=\"xray_changed_retry\">Xray settings changed while the connection test was running. Test again.</string>\n    <string name=\"xray_delete\">Delete</string>\n    <string name=\"xray_deleted\">Xray configuration deleted</string>\n    <string name=\"xray_error\">Xray ERROR</string>\n    <string name=\"xray_link\">Share link</string>\n    <string name=\"xray_link_hint\">VLESS, VMess, Trojan, Shadowsocks or Hysteria 2 link</string>\n    <string name=\"xray_live_required\">Select a live channel before enabling Xray</string>\n    <string name=\"xray_not_configured\">Not configured</string>\n    <string name=\"xray_off\">Xray OFF</string>\n    <string name=\"xray_on\">Xray ON</string>\n    <string name=\"xray_phone_import\">Phone input</string>\n    <string name=\"xray_phone_received\">Xray link received. Review it and save on TV.</string>\n    <string name=\"xray_phone_scan_info\">Scan with your phone, enter a share link or live rules, and send them to TV\\n%s</string>\n    <string name=\"xray_public_http_required\">This live protocol cannot be fully proxied by Xray</string>\n    <string name=\"xray_save\">Save</string>\n    <string name=\"xray_saved\">Xray configuration saved</string>\n    <string name=\"xray_setting\">Xray setting</string>\n    <string name=\"xray_starting\">Xray starting</string>\n    <string name=\"xray_test\">Test connection</string>\n    <string name=\"xray_test_success\">Connected, %1$d ms</string>\n    <string name=\"xray_udp\">UDP</string>\n    <string name=\"xray_tls_fragment\">TLS fragmentation</string>\n    <string name=\"xray_tls_fragment_hint\">Try for slow connections or TLS handshake failures; applies to TLS over TCP.</string>\n    <string name=\"xray_live_auto_groups\">Auto-enable Xray for live groups</string>\n    <string name=\"xray_live_auto_groups_hint\">e.g. Overseas,Hong Kong</string>\n    <string name=\"xray_live_auto_channels\">Auto-enable Xray for live channels</string>\n    <string name=\"xray_live_auto_channels_hint\">e.g. Jade,ETTV Kids,ETTV*</string>\n    <string name=\"xray_live_auto_hint\">Either list can match. Separate names with commas; * matches any characters. Empty lists disable automatic Xray.</string>\n    <string name=\"xray_live_rules_received\">Live rules received. Review and save on TV.</string>\n    <string name=\"xray_vod_public_http_required\">This video protocol cannot be fully proxied by Xray</string>\n    <string name=\"xray_vod_required\">Start video playback before enabling Xray</string>\n\n</resources>"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rCN/strings.xml",
+      "base": "6592d9578fba98b7add3bba10e17c845b64d707c",
+      "result": "260bae38ee0b89ece70072c2f9cabd2f67bec89f",
+      "edits": [
+        [
+          "<resources xmlns:xliff=\"http://schemas.android.com/apk/res-auto\">\n\n",
+          "<resources xmlns:xliff=\"http://schemas.android.com/apk/res-auto\">\n\n    <string name=\"app_name\">FongMi-Xray</string>\n\n"
+        ],
+        [
+          "</resources>",
+          "    <!-- Xray -->\n    <string name=\"xray_changed_retry\">连接测试期间 Xray 设置已修改，请重新测试。</string>\n    <string name=\"xray_delete\">删除</string>\n    <string name=\"xray_deleted\">Xray 配置已删除</string>\n    <string name=\"xray_error\">Xray 错误</string>\n    <string name=\"xray_link\">分享链接</string>\n    <string name=\"xray_link_hint\">VLESS、VMess、Trojan、Shadowsocks 或 Hysteria 2 链接</string>\n    <string name=\"xray_live_required\">请先选择直播频道再开启 Xray</string>\n    <string name=\"xray_not_configured\">未配置</string>\n    <string name=\"xray_off\">Xray 关</string>\n    <string name=\"xray_on\">Xray 开</string>\n    <string name=\"xray_phone_import\">手机导入</string>\n    <string name=\"xray_phone_received\">已收到 Xray 链接，请确认后保存</string>\n    <string name=\"xray_phone_scan_info\">手机扫码后在浏览器填写 Xray 分享链接或直播规则并发送到电视\\n%s</string>\n    <string name=\"xray_public_http_required\">当前直播协议无法保证完整通过 Xray</string>\n    <string name=\"xray_save\">保存</string>\n    <string name=\"xray_saved\">Xray 配置已保存</string>\n    <string name=\"xray_setting\">Xray 设置</string>\n    <string name=\"xray_starting\">Xray 启动中</string>\n    <string name=\"xray_test\">测试连接</string>\n    <string name=\"xray_test_success\">连接成功，%1$d 毫秒</string>\n    <string name=\"xray_udp\">UDP</string>\n    <string name=\"xray_tls_fragment\">TLS 分片</string>\n    <string name=\"xray_tls_fragment_hint\">连接慢或 TLS 握手失败时可尝试；仅适用于 TCP 上的 TLS 连接。</string>\n    <string name=\"xray_live_auto_groups\">自动开启 Xray 的直播分组</string>\n    <string name=\"xray_live_auto_groups_hint\">例如：港澳台,海外</string>\n    <string name=\"xray_live_auto_channels\">自动开启 Xray 的直播频道</string>\n    <string name=\"xray_live_auto_channels_hint\">例如：翡翠台,东森幼幼台,东森*</string>\n    <string name=\"xray_live_auto_hint\">分组或频道任一命中即自动开启；逗号分隔，* 匹配任意字符。留空不自动开启。</string>\n    <string name=\"xray_live_rules_received\">已收到直播规则，请确认后保存</string>\n    <string name=\"xray_vod_public_http_required\">当前点播协议无法保证完整通过 Xray</string>\n    <string name=\"xray_vod_required\">请先开始点播播放再开启 Xray</string>\n\n</resources>"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/res/values-zh-rTW/strings.xml",
+      "base": "05680325dc4fd4edecde06948d3434873169b543",
+      "result": "59a116d004ec4141c5b721f9c83e0a90e8f40139",
+      "edits": [
+        [
+          "<resources xmlns:xliff=\"http://schemas.android.com/apk/res-auto\">\n\n",
+          "<resources xmlns:xliff=\"http://schemas.android.com/apk/res-auto\">\n\n    <string name=\"app_name\">FongMi-Xray</string>\n\n"
+        ],
+        [
+          "</resources>",
+          "    <!-- Xray -->\n    <string name=\"xray_changed_retry\">連線測試期間 Xray 設定已修改，請重新測試。</string>\n    <string name=\"xray_delete\">刪除</string>\n    <string name=\"xray_deleted\">Xray 設定已刪除</string>\n    <string name=\"xray_error\">Xray 錯誤</string>\n    <string name=\"xray_link\">分享連結</string>\n    <string name=\"xray_link_hint\">VLESS、VMess、Trojan、Shadowsocks 或 Hysteria 2 連結</string>\n    <string name=\"xray_live_required\">請先選擇直播頻道再開啟 Xray</string>\n    <string name=\"xray_not_configured\">未設定</string>\n    <string name=\"xray_off\">Xray 關</string>\n    <string name=\"xray_on\">Xray 開</string>\n    <string name=\"xray_phone_import\">手機匯入</string>\n    <string name=\"xray_phone_received\">已收到 Xray 連結，請確認後儲存</string>\n    <string name=\"xray_phone_scan_info\">手機掃碼後在瀏覽器填寫 Xray 分享連結或直播規則並傳送到電視\\n%s</string>\n    <string name=\"xray_public_http_required\">目前直播協議無法保證完整通過 Xray</string>\n    <string name=\"xray_save\">儲存</string>\n    <string name=\"xray_saved\">Xray 設定已儲存</string>\n    <string name=\"xray_setting\">Xray 設定</string>\n    <string name=\"xray_starting\">Xray 啟動中</string>\n    <string name=\"xray_test\">測試連線</string>\n    <string name=\"xray_test_success\">連線成功，%1$d 毫秒</string>\n    <string name=\"xray_udp\">UDP</string>\n    <string name=\"xray_tls_fragment\">TLS 分片</string>\n    <string name=\"xray_tls_fragment_hint\">連線緩慢或 TLS 交握失敗時可嘗試；僅適用於 TCP 上的 TLS 連線。</string>\n    <string name=\"xray_live_auto_groups\">自動開啟 Xray 的直播分組</string>\n    <string name=\"xray_live_auto_groups_hint\">例如：港澳台,海外</string>\n    <string name=\"xray_live_auto_channels\">自動開啟 Xray 的直播頻道</string>\n    <string name=\"xray_live_auto_channels_hint\">例如：翡翠台,東森幼幼台,東森*</string>\n    <string name=\"xray_live_auto_hint\">分組或頻道任一符合即自動開啟；逗號分隔，* 符合任意字元。留空不自動開啟。</string>\n    <string name=\"xray_live_rules_received\">已收到直播規則，請確認後儲存</string>\n    <string name=\"xray_vod_public_http_required\">目前點播協議無法保證完整通過 Xray</string>\n    <string name=\"xray_vod_required\">請先開始點播播放再開啟 Xray</string>\n\n</resources>"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_live_action.xml",
+      "base": "b4b526246d4c62f5bac5058a491f2c74fc2ca6fc",
+      "result": "c95d58e72a0b58e388ce54309d7070fe56bc091c",
+      "edits": [
+        [
+          "        <com.google.android.material.textview.MaterialTextView\n            android:id=\"@+id/decoder\"",
+          "        <com.google.android.material.textview.MaterialTextView\n            android:id=\"@+id/xray\"\n            style=\"@style/Control\"\n            android:layout_marginEnd=\"8dp\"\n            android:text=\"@string/xray_off\" />\n\n        <com.google.android.material.textview.MaterialTextView\n            android:id=\"@+id/decoder\""
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/AndroidManifest.xml",
+      "base": "53cdc92809208e084147872f845bf7f902371398",
+      "result": "22bb69957139ce433f7f83c73ba232ee1cbf72f3",
+      "edits": [
+        [
+          "    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\" />\n",
+          ""
+        ],
+        [
+          "        <service\n            android:name=\".service.DLNARendererService\"",
+          "        <activity\n            android:name=\".ui.activity.SettingXrayActivity\"\n            android:configChanges=\"screenSize|smallestScreenSize|screenLayout|orientation\"\n            android:screenOrientation=\"sensorLandscape\" />\n\n        <service\n            android:name=\".service.DLNARendererService\""
+        ],
+        [
+          "        <receiver\n            android:name=\".receiver.BootReceiver\"\n            android:exported=\"true\"\n            android:priority=\"999\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.BOOT_COMPLETED\" />\n                <action android:name=\"android.intent.action.QUICKBOOT_POWERON\" />\n            </intent-filter>\n        </receiver>\n\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/adapter/ChannelAdapter.java",
+      "base": "fde190c9a134b88a366e7137e826e2374a28108e",
+      "result": "201bef21fb0acff89d1431f0f43ba3730cfe8a8d",
+      "edits": [
+        [
+          "    private final List<Channel> mItems;",
+          "    private final List<Channel> mItems;\n    private RecyclerView mRecyclerView;\n    private boolean xrayLogoSuppressed;"
+        ],
+        [
+          "    public void addAll(List<Channel> items) {",
+          "    public void setXrayLogoSuppressed(boolean suppressed) {\n        if (xrayLogoSuppressed == suppressed) return;\n        xrayLogoSuppressed = suppressed;\n\n        if (suppressed && mRecyclerView != null) {\n            for (int index = 0; index < mRecyclerView.getChildCount(); index++) {\n                RecyclerView.ViewHolder holder =\n                        mRecyclerView.getChildViewHolder(mRecyclerView.getChildAt(index));\n                if (holder instanceof ViewHolder channelHolder) {\n                    Glide.with(channelHolder.binding.logo).clear(channelHolder.binding.logo);\n                    channelHolder.binding.logo.setImageDrawable(null);\n                }\n            }\n        }\n        notifyDataSetChanged();\n    }\n\n    public void addAll(List<Channel> items) {"
+        ],
+        [
+          "        item.loadLogo(holder.binding.logo);",
+          "        if (xrayLogoSuppressed) {\n            Glide.with(holder.binding.logo).clear(holder.binding.logo);\n            holder.binding.logo.setImageDrawable(null);\n        } else {\n            item.loadLogo(holder.binding.logo);\n        }"
+        ],
+        [
+          "    @Override\n    public void onViewRecycled(@NonNull ViewHolder holder) {",
+          "    @Override\n    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {\n        super.onAttachedToRecyclerView(recyclerView);\n        mRecyclerView = recyclerView;\n    }\n\n    @Override\n    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {\n        if (mRecyclerView == recyclerView) mRecyclerView = null;\n        super.onDetachedFromRecyclerView(recyclerView);\n    }\n\n    @Override\n    public void onViewRecycled(@NonNull ViewHolder holder) {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java",
+      "base": "c6da5dea8e601b2eef30d59799f02ec54810fde8",
+      "result": "01f2712fdb3e3467d4473f3b30670b903c21ff3d",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.Updater;",
+          "import com.fingmi.xray.config.XrayDisplay;\nimport com.fingmi.xray.config.XrayPreferences;"
+        ],
+        [
+          "        setCacheText();\n        setOtherText();\n    }",
+          "        setCacheText();\n        setOtherText();\n        setXrayText();\n    }"
+        ],
+        [
+          "        mBinding.danmaku.setOnClickListener(this::onDanmaku);",
+          "        mBinding.danmaku.setOnClickListener(this::onDanmaku);\n        mBinding.xray.setOnClickListener(this::onXray);"
+        ],
+        [
+          "        mBinding.version.setOnClickListener(this::onVersion);\n",
+          ""
+        ],
+        [
+          "private void onVersion(View view) {\n        Updater.get().start(this, true);\n    }",
+          "private void onXray(View view) {\n        SettingXrayActivity.start(this);\n    }\n\n    private void setXrayText() {\n        try {\n            XrayPreferences preferences = new XrayPreferences(this);\n            if (!preferences.isConfigured()) {\n                mBinding.xrayText.setText(R.string.xray_not_configured);\n                return;\n            }\n            mBinding.xrayText.setText(XrayDisplay.describe(preferences.getShareLink()));\n        } catch (Exception | LinkageError ignored) {\n            mBinding.xrayText.setText(R.string.xray_not_configured);\n        }\n    }\n\n    @Override\n    protected void onResume() {\n        super.onResume();\n        if (mBinding != null) setXrayText();\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/res/layout/activity_setting.xml",
+      "base": "4c5932dec9cad11bd7907553da946e576e47de7b",
+      "result": "10e5b30343d5eb4a63e173ec8e7112c56b50cdb5",
+      "edits": [
+        [
+          "        <androidx.appcompat.widget.LinearLayoutCompat\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"16dp\"\n            android:orientation=\"horizontal\">\n\n            <androidx.appcompat.widget.LinearLayoutCompat\n                android:id=\"@+id/module\"",
+          "        <androidx.appcompat.widget.LinearLayoutCompat\n            android:id=\"@+id/xray\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"16dp\"\n            android:background=\"@drawable/selector_item\"\n            android:focusable=\"true\"\n            android:focusableInTouchMode=\"true\"\n            android:orientation=\"horizontal\">\n\n            <com.google.android.material.textview.MaterialTextView\n                android:layout_width=\"wrap_content\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginEnd=\"16dp\"\n                android:text=\"@string/xray_setting\"\n                android:textColor=\"@color/white\"\n                android:textSize=\"18sp\" />\n\n            <com.google.android.material.textview.MaterialTextView\n                android:id=\"@+id/xrayText\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:ellipsize=\"end\"\n                android:gravity=\"end\"\n                android:singleLine=\"true\"\n                android:textColor=\"@color/white\"\n                android:textSize=\"18sp\"\n                tools:text=\"VLESS  e***.com:443\" />\n\n        </androidx.appcompat.widget.LinearLayoutCompat>\n\n        <androidx.appcompat.widget.LinearLayoutCompat\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"16dp\"\n            android:orientation=\"horizontal\">\n\n            <androidx.appcompat.widget.LinearLayoutCompat\n                android:id=\"@+id/module\""
+        ],
+        [
+          "        <androidx.appcompat.widget.LinearLayoutCompat\n            android:id=\"@+id/version\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"16dp\"\n            android:background=\"@drawable/selector_item\"\n            android:focusable=\"true\"\n            android:focusableInTouchMode=\"true\"\n            android:orientation=\"horizontal\">",
+          "        <androidx.appcompat.widget.LinearLayoutCompat\n            android:id=\"@+id/version\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"16dp\"\n            android:background=\"@drawable/selector_item\"\n            android:focusable=\"false\"\n            android:focusableInTouchMode=\"false\"\n            android:orientation=\"horizontal\">"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java",
+      "base": null,
+      "result": "6afc494245c1650df121637cdaac1340c7c6abd3",
+      "add": "package com.fongmi.android.tv.ui.activity;\n\nimport android.app.Activity;\nimport android.content.Intent;\nimport android.os.Bundle;\nimport android.view.View;\n\nimport androidx.viewbinding.ViewBinding;\n\nimport com.fingmi.xray.config.XrayShareLinkNormalizer;\nimport com.fingmi.xray.service.XrayOperation;\nimport com.fingmi.xray.session.XraySettingsController;\nimport com.fingmi.xray.util.XrayErrorSanitizer;\nimport com.fongmi.android.tv.R;\nimport com.fongmi.android.tv.databinding.ActivitySettingXrayBinding;\nimport com.fongmi.android.tv.event.XrayImportEvent;\nimport com.fongmi.android.tv.event.XrayLiveRulesEvent;\nimport com.fongmi.android.tv.ui.base.BaseActivity;\nimport com.fongmi.android.tv.ui.dialog.LocalConnectDialog;\nimport com.fongmi.android.tv.utils.Notify;\n\nimport org.greenrobot.eventbus.Subscribe;\nimport org.greenrobot.eventbus.ThreadMode;\n\npublic final class SettingXrayActivity extends BaseActivity\n        implements XraySettingsController.Listener {\n\n    private ActivitySettingXrayBinding mBinding;\n    private XraySettingsController mXray;\n    private long mOperationId = Long.MIN_VALUE;\n    private int mOperation = -1;\n    private String mTestLink = \"\";\n    private boolean mTestUdp;\n    private boolean mTestTlsFragment;\n\n    public static void start(Activity activity) {\n        activity.startActivity(new Intent(activity, SettingXrayActivity.class));\n    }\n\n    @Override\n    protected ViewBinding getBinding() {\n        return mBinding = ActivitySettingXrayBinding.inflate(getLayoutInflater());\n    }\n\n    @Override\n    protected void initView(Bundle savedInstanceState) {\n        mXray = new XraySettingsController(this, this);\n        mBinding.udpSwitch.setChecked(mXray.isUdpEnabled());\n        mBinding.tlsFragmentSwitch.setChecked(mXray.isTlsFragmentEnabled());\n        mBinding.liveAutoGroups.setText(mXray.getLiveAutoGroups());\n        mBinding.liveAutoChannels.setText(mXray.getLiveAutoChannels());\n        try {\n            mBinding.link.setText(mXray.getShareLink());\n            mBinding.link.setSelection(mBinding.link.length());\n        } catch (Exception | LinkageError error) {\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }\n        mBinding.link.requestFocus();\n    }\n\n    @Override\n    protected void initEvent() {\n        mBinding.udp.setOnClickListener(this::onUdp);\n        mBinding.tlsFragment.setOnClickListener(view -> mBinding.tlsFragmentSwitch.setChecked(\n                !mBinding.tlsFragmentSwitch.isChecked()));\n        mBinding.save.setOnClickListener(this::onSave);\n        mBinding.test.setOnClickListener(this::onTest);\n        mBinding.phone.setOnClickListener(this::onPhone);\n        mBinding.delete.setOnClickListener(this::onDelete);\n    }\n\n    private void onUdp(View view) {\n        mBinding.udpSwitch.setChecked(!mBinding.udpSwitch.isChecked());\n    }\n\n    private void onSave(View view) {\n        if (mOperation == XrayOperation.RESET_SECURITY) return;\n        try {\n            mXray.save(readLink(), mBinding.udpSwitch.isChecked(),\n                    mBinding.tlsFragmentSwitch.isChecked(),\n                    mBinding.liveAutoGroups.getText().toString(),\n                    mBinding.liveAutoChannels.getText().toString());\n            Notify.show(R.string.xray_saved);\n        } catch (Exception | LinkageError error) {\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }\n    }\n\n    private void onTest(View view) {\n        if (mOperationId != Long.MIN_VALUE) return;\n        try {\n            mTestLink = XrayShareLinkNormalizer.normalize(readLink());\n            mTestUdp = mBinding.udpSwitch.isChecked();\n            mTestTlsFragment = mBinding.tlsFragmentSwitch.isChecked();\n            Notify.progress(getActivity());\n            mOperation = XrayOperation.TEST;\n            mOperationId = mXray.test(mTestLink, mTestUdp, mTestTlsFragment);\n        } catch (Exception | LinkageError error) {\n            clearOperation();\n            Notify.dismiss();\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }\n    }\n\n    private void onPhone(View view) {\n        LocalConnectDialog.show(this, \"xray\");\n    }\n\n    private void onDelete(View view) {\n        if (mOperationId != Long.MIN_VALUE) return;\n        try {\n            Notify.progress(getActivity());\n            mOperation = XrayOperation.RESET_SECURITY;\n            mOperationId = mXray.delete(() -> {\n                mBinding.link.setText(\"\");\n                mBinding.udpSwitch.setChecked(false);\n                mBinding.tlsFragmentSwitch.setChecked(false);\n                mBinding.liveAutoGroups.setText(\"\");\n                mBinding.liveAutoChannels.setText(\"\");\n            });\n        } catch (Exception | LinkageError error) {\n            clearOperation();\n            Notify.dismiss();\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }\n    }\n\n    @Override\n    public void onXraySettingsResult(\n            long operationId,\n            int operation,\n            boolean success,\n            long latencyMs,\n            String message) {\n        if (operationId != mOperationId) return;\n\n        int finishedOperation = mOperation;\n        clearOperation();\n        Notify.dismiss();\n\n        if (finishedOperation == XrayOperation.TEST && !testInputUnchanged()) {\n            Notify.show(R.string.xray_changed_retry);\n            return;\n        }\n\n        if (!success) {\n            Notify.show(message);\n            return;\n        }\n\n        if (finishedOperation == XrayOperation.RESET_SECURITY) {\n            Notify.show(R.string.xray_deleted);\n        } else if (finishedOperation == XrayOperation.TEST) {\n            Notify.show(getString(R.string.xray_test_success, latencyMs));\n        }\n    }\n\n    private boolean testInputUnchanged() {\n        try {\n            return XrayShareLinkNormalizer.normalize(readLink()).equals(mTestLink)\n                    && mBinding.udpSwitch.isChecked() == mTestUdp\n                    && mBinding.tlsFragmentSwitch.isChecked() == mTestTlsFragment;\n        } catch (Exception | LinkageError ignored) {\n            return false;\n        }\n    }\n\n    @Subscribe(threadMode = ThreadMode.MAIN)\n    public void onXrayImportEvent(XrayImportEvent event) {\n        if (event == null || isBlank(event.link())) return;\n\n        if (mOperationId != Long.MIN_VALUE && mOperation != XrayOperation.RESET_SECURITY) {\n            mXray.abandon();\n            clearOperation();\n            Notify.dismiss();\n        }\n\n        String link = event.link().trim();\n        mBinding.link.setText(link);\n        mBinding.link.setSelection(mBinding.link.length());\n        Notify.show(R.string.xray_phone_received);\n    }\n\n    @Subscribe(threadMode = ThreadMode.MAIN)\n    public void onXrayLiveRulesEvent(XrayLiveRulesEvent event) {\n        if (event == null || isFinishing() || isDestroyed() || mXray == null\n                || mOperation == XrayOperation.RESET_SECURITY) return;\n        mBinding.liveAutoGroups.setText(event.groups());\n        mBinding.liveAutoChannels.setText(event.channels());\n        event.markApplied();\n        Notify.show(R.string.xray_live_rules_received);\n    }\n\n    private static boolean isBlank(String value) {\n        if (value == null) return true;\n        for (int offset = 0; offset < value.length();) {\n            int codePoint = value.codePointAt(offset);\n            if (!Character.isWhitespace(codePoint)) return false;\n            offset += Character.charCount(codePoint);\n        }\n        return true;\n    }\n\n    private String readLink() {\n        return mBinding.link.getText() == null ? \"\" : mBinding.link.getText().toString();\n    }\n\n    private void clearOperation() {\n        mOperationId = Long.MIN_VALUE;\n        mOperation = -1;\n    }\n\n    @Override\n    protected void onDestroy() {\n        clearOperation();\n        Notify.dismiss();\n        if (mXray != null) mXray.close();\n        super.onDestroy();\n    }\n}\n",
+      "source": {
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "blob": "f1e95119e9d8010b9ba2c410fb76dfc3e68b1d8e"
+      }
+    },
+    {
+      "path": "app/src/main/assets/index.html",
+      "base": "1dae9aed44d348eb836f5fe4595c418dad57d16d",
+      "result": "fe828b2a5c505185ce999114cc1fdb046331d350",
+      "edits": [
+        [
+          "            <div id=\"panel5\" class=\"tab-panel\">",
+          "            <!-- Xray -->\n            <div id=\"panel6\" class=\"tab-panel\">\n                <div class=\"md-card panel-content\">\n                    <div class=\"md-field\">\n                        <textarea id=\"xray_link\" class=\"md-input md-textarea\" rows=\"7\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\"粘贴 VLESS / VMess / Trojan / Shadowsocks / Hysteria2 分享链接\"></textarea>\n                    </div>\n                    <button id=\"action_xray\" type=\"button\" class=\"md-btn md-btn-filled md-btn-full\" onclick=\"sendXray()\">发送到电视</button>\n                    <div class=\"panel-note\">仅发送到当前电视输入框，不会自动保存；回到电视后请按“保存”。需要时可另点“测试连接”。</div>\n                    <div class=\"md-field\">\n                        <label for=\"xray_live_groups\">直播自动开启 Xray 的分组</label>\n                        <textarea id=\"xray_live_groups\" class=\"md-input md-textarea\" rows=\"2\" maxlength=\"4096\" placeholder=\"港澳台,海外\"></textarea>\n                    </div>\n                    <div class=\"md-field\">\n                        <label for=\"xray_live_channels\">直播自动开启 Xray 的频道</label>\n                        <textarea id=\"xray_live_channels\" class=\"md-input md-textarea\" rows=\"2\" maxlength=\"4096\" placeholder=\"翡翠台,东森幼幼台,东森*\"></textarea>\n                    </div>\n                    <button id=\"action_xrayLiveRules\" type=\"button\" class=\"md-btn md-btn-filled md-btn-full\" onclick=\"sendXrayLiveRules()\">发送直播规则</button>\n                    <div class=\"panel-note\">分组或频道任一命中即自动开启。逗号分隔，* 匹配任意字符。发送会覆盖电视上的两项输入框，留空可清除；不会修改节点，也不会自动保存。</div>\n                </div>\n            </div>\n            <div id=\"panel5\" class=\"tab-panel\">"
+        ],
+        [
+          "<nav class=\"md-nav-bar\">",
+          "<nav class=\"md-nav-bar xray-nav\">"
+        ],
+        [
+          "        </nav>",
+          "            <button id=\"tab6\" class=\"md-nav-item\" type=\"button\" aria-pressed=\"false\" aria-controls=\"panel6\" onclick=\"showPanel(6)\">\n                <div class=\"md-nav-indicator\">\n                    <svg aria-hidden=\"true\" class=\"md-nav-icon\" viewBox=\"0 0 24 24\"><path d=\"M0 0h24v24H0V0z\" fill=\"none\"/><path d=\"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 15-4-4 1.4-1.4 2.6 2.6 4.6-4.6L17 11l-6 6z\"/></svg>\n                </div>\n                <span class=\"md-nav-label\" data-i18n=\"xray\">Xray</span>\n            </button>\n        </nav>"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/assets/js/script.js",
+      "base": "22e87e9a3a7a1b2a125edf77c3c263a69a7a2506",
+      "result": "f2658d0456cf9e235b4926fa8f22849aa6ac7f99",
+      "edits": [
+        [
+          "function sendDanmaku() {",
+          "function sendXray() {\n    const link = $('#xray_link').val().trim();\n    if (!link) return;\n    doAction('xray', { link }, () => {\n        if ($('#xray_link').val().trim() === link) $('#xray_link').val('');\n    });\n}\n\nfunction sendXrayLiveRules() {\n    const groups = $('#xray_live_groups').val().trim();\n    const channels = $('#xray_live_channels').val().trim();\n    if (!confirm('将覆盖电视上的两项直播规则输入框，继续？')) return;\n    doAction('xrayLiveRules', { groups, channels }, () => warnToast('电视已接收规则，请在电视设置页确认并保存'));\n}\n\nfunction sendDanmaku() {"
+        ],
+        [
+          "for (let i = 1; i <= 5; i++) {",
+          "for (let i = 1; i <= 6; i++) {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/assets/js/navigation.js",
+      "base": "b0a3082c9e96ccd58f41d61b3c60bafdaf5b62bb",
+      "result": "2fac869f24ddd9d45d0eda42d2e12b81cb293f3a",
+      "edits": [
+        [
+          "    settings: {panel: 4, title: 'settings'}, files: {panel: 5, title: 'local'}",
+          "    settings: {panel: 4, title: 'settings'}, files: {panel: 5, title: 'local'},\n    xray: {panel: 6, title: 'xray'}"
+        ],
+        [
+          "    const name = Object.hasOwn(WEB_TABS, tab) ? tab : 'search';",
+          "    const name = tab === '6' ? 'xray' : Object.hasOwn(WEB_TABS, tab) ? tab : 'search';"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/assets/js/i18n.js",
+      "base": "a5e178a63078adcf781c7e4178a2a8d784d52ea5",
+      "result": "7b832cb91f206b37293191a342e3cabfb254e959",
+      "edits": [
+        [
+          "        settings: 'Settings',",
+          "        settings: 'Settings',\n        xray: 'Xray',"
+        ],
+        [
+          "        settings: '设置',",
+          "        settings: '设置',\n        xray: 'Xray',"
+        ],
+        [
+          "        settings: '設定',",
+          "        settings: '設定',\n        xray: 'Xray',"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/assets/css/ui.css",
+      "base": "10d9734de07294d6a172a4d54be8c201e453db4c",
+      "result": "825ec23dbe86677430eed51fabbaac3d6adb3988",
+      "edits": [
+        [
+          ".md-nav-item.active .md-nav-indicator {",
+          ".md-nav-bar.xray-nav .md-nav-indicator { max-width: 100%; }\n\n.md-nav-item.active .md-nav-indicator {"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+      "base": "b4f84d51ef41c0e630795f8f25858fa2c067cab0",
+      "result": "66b48af56219dbf8d1ace9eed7e765afe29f15ba",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.App;",
+          "import com.fingmi.xray.network.XrayHttpClient;\nimport com.fingmi.xray.session.XrayPlaybackSession;\nimport com.fingmi.xray.session.XraySessionListener;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.player.extractor.Source;\nimport com.github.catvod.net.OkHttp;\n\nimport okhttp3.OkHttpClient;\nimport java.util.function.BooleanSupplier;"
+        ],
+        [
+          "    private boolean useParse;",
+          "    private boolean useParse;\n    private XrayPlaybackSession mXray;\n    private long mPlaybackEpoch;\n    private int mDanmakuRequestId = -1;\n    private boolean xrayPlaybackReady;\n    private boolean mXrayProxyFailed;"
+        ],
+        [
+          "        super.initView(savedInstanceState);\n",
+          "        super.initView(savedInstanceState);\n        mXray = new XrayPlaybackSession(this, OkHttp.player(), new XrayPlaybackSession.Listener() {\n            @Override public void onProxyChanged(XrayHttpClient resources, boolean preserve) {\n                if (resources != null && !isNativePlaybackCurrent()) {\n                    mXray.stop(false);\n                    return;\n                }\n                if (!isBindingOwner()) return;\n                if (resources != null) {\n                    if (mViewModel != null) mViewModel.cancelXrayTransitionRequests();\n                    Source.get().stop();\n                    OkHttp.cancelAll();\n                    if (mVod != null) mVod.clearPreloadForXray();\n                    clearArtworkTarget();\n                }\n                if (isBindingOwner()) {\n                    clearPlaybackDanmakuSource();\n                    player().setPlaybackProxy(resources, preserve);\n                    updatePlaybackDanmakuClient();\n                }\n            }\n\n            @Override public void onProxyError() {\n                if (!isBindingOwner()) return;\n                mXrayProxyFailed = player().hasXraySession();\n                if (!mXrayProxyFailed) return;\n                clearPlaybackDanmakuSource();\n                player().clearPlaybackProxyPreservingState();\n                updatePlaybackDanmakuClient();\n            }\n\n            @Override public void onStateChanged(int state, String message) {\n                if (isFinishing() || isDestroyed()) return;\n                mBinding.control.action.xray.setSelected(state == XraySessionListener.RUNNING);\n                mBinding.control.action.xray.setText(state == XraySessionListener.RUNNING\n                        ? R.string.xray_on : state == XraySessionListener.STARTING\n                        ? R.string.xray_starting : state == XraySessionListener.ERROR\n                        ? R.string.xray_error : R.string.xray_off);\n                if (state == XraySessionListener.ERROR) {\n                    if (mXrayProxyFailed) showError(message);\n                    mXrayProxyFailed = false;\n                    if (!message.isEmpty()) Notify.show(message);\n                } else if (state == XraySessionListener.IDLE && !message.isEmpty()) {\n                    Notify.show(message);\n                }\n            }\n        });\n        mXray.begin(\"vod:\" + ++mPlaybackEpoch);\n"
+        ],
+        [
+          "        saveHistory(true);\n        mVod.reset();",
+          "        saveHistory(true);\n        resetXrayForPlaybackChange();\n        mVod.reset();"
+        ],
+        [
+          "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());",
+          "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n        mBinding.control.action.xray.setOnClickListener(view -> onXray());"
+        ],
+        [
+          "public boolean canPreloadNext() {\n        return isPlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();\n    }",
+          "public boolean canPreloadNext() {\n        return !isXrayStarting() && isPlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();\n    }"
+        ],
+        [
+          "public void resetPlaybackForError(String msg) {\n        PlaybackReset.afterError(player(), () -> mClock.setCallback(null));\n        showError(msg);\n    }",
+          "public void resetPlaybackForError(String msg) {\n        xrayPlaybackReady = false;\n        if (mXray != null) mXray.stop(false);\n        PlaybackReset.afterError(player(), () -> mClock.setCallback(null));\n        showError(msg);\n    }"
+        ],
+        [
+          "public void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata) {\n        mInput.cancelSeek();\n        ExternalPlayback.apply(result, getIntent());\n        startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);\n        if (startWebPlayback(mBinding.video, result)) return;\n        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, metadata);\n    }",
+          "public void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata) {\n        mInput.cancelSeek();\n        ExternalPlayback.apply(result, getIntent());\n        startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);\n        if (isWebPlayback(result) && !result.hasMsg()) resetXrayForPlaybackChange();\n        if (startWebPlayback(mBinding.video, result)) return;\n        if (mXray != null) mXray.mediaUrlChanged(result.getRealUrl());\n        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, metadata);\n    }"
+        ],
+        [
+          "public boolean preloadPlayback(Result result, long startPositionMs, MediaMetadata metadata, VodPlayRequest request) {\n        return !isWebPlayback(result) && player().preload(PlaySpec.from(result, getHistoryKey(), metadata).setEnding(endingDurationMs()), startPositionMs, request);\n    }",
+          "public boolean preloadPlayback(Result result, long startPositionMs, MediaMetadata metadata, VodPlayRequest request) {\n        return !isXrayStarting() && !isWebPlayback(result) && player().preload(PlaySpec.from(result, getHistoryKey(), metadata).setEnding(endingDurationMs()), startPositionMs, request);\n    }"
+        ],
+        [
+          "public boolean seekToPreloaded(VodPlayRequest request) {\n        return isBindingOwner() && player().seekToPreloaded(request);\n    }",
+          "public boolean seekToPreloaded(VodPlayRequest request) {\n        return !isXrayStarting() && isBindingOwner() && player().seekToPreloaded(request);\n    }"
+        ],
+        [
+          "public void loadDanmaku(Result result, History history, Episode episode) {\n        VodPlaybackMedia.searchDanmaku(result, history, episode, () -> isNativePlaybackCurrent() && mVod.isCurrentResult(result), player()::setDanmaku, player()::addDanmaku);\n    }",
+          "public void loadDanmaku(Result result, History history, Episode episode) {\n        BooleanSupplier current = () -> isNativePlaybackCurrent() && mVod.isCurrentResult(result);\n        if (!isBindingOwner() || isXrayStarting() || player().isXrayPlaybackSuspended()) return;\n        if (player().hasXraySession() && !current.getAsBoolean()) return;\n        DanmakuApi.cancel(mDanmakuRequestId);\n        mDanmakuRequestId = -1;\n        if (player().hasXraySession()) {\n            OkHttpClient fallback = OkHttp.player();\n            OkHttpClient client = player().getPlaybackHttpClient(fallback);\n            if (client == fallback) return;\n            mDanmakuRequestId = VodPlaybackMedia.searchDanmaku(client, result, history, episode, current, player()::setDanmaku, player()::addDanmaku);\n        } else {\n            VodPlaybackMedia.searchDanmaku(result, history, episode, current, player()::setDanmaku, player()::addDanmaku);\n        }\n    }"
+        ],
+        [
+          "public void renderArtwork(String url) {\n        ImgUtil.load(this, url, mArtworkTarget);\n    }",
+          "public void renderArtwork(String url) {\n        if (isFinishing() || isDestroyed()) return;\n        if (isXrayStarting() || (isBindingOwner() && player().hasXraySession())) {\n            clearArtworkTarget();\n            return;\n        }\n        ImgUtil.load(this, url, mArtworkTarget);\n    }"
+        ],
+        [
+          "    private void onPlayer() {",
+          "    @Override\n    protected void onPlaybackUrlChanged(String url) {\n        if (mXray != null) mXray.mediaUrlChanged(url);\n    }\n\n    @Override\n    protected void onXrayBindingReplaced() {\n        resetXrayForPlaybackChange();\n    }\n\n    @Override\n    public void onPlaybackEngineChanging() {\n        resetXrayForPlaybackChange();\n    }\n\n    @Override\n    public void resetXrayForPlaybackChange() {\n        xrayPlaybackReady = false;\n        DanmakuApi.cancel(mDanmakuRequestId);\n        mDanmakuRequestId = -1;\n        if (mXray != null) mXray.begin(\"vod:\" + ++mPlaybackEpoch);\n    }\n\n    private boolean isXrayStarting() {\n        return mXray != null && mXray.state() == XraySessionListener.STARTING;\n    }\n\n    private void onXray() {\n        if (!isNativePlaybackCurrent()) return;\n        if (mXray.state() == XraySessionListener.RUNNING || mXray.state() == XraySessionListener.STARTING) {\n            mXray.stop(true);\n            return;\n        }\n        if (!xrayPlaybackReady || !hasPlaybackSession() || !player().hasPlaySpec()) {\n            Notify.show(R.string.xray_vod_required);\n            return;\n        }\n        mXray.mediaUrlChanged(player().getUrl());\n        if (!mXray.enable()) { Notify.show(R.string.xray_vod_public_http_required); return; }\n        if (mVod != null) mVod.clearPreloadForXray();\n        player().clearPreload();\n    }\n\n    private void clearArtworkTarget() {\n        com.bumptech.glide.Glide.with(App.get()).clear(mArtworkTarget);\n    }\n\n    private void onPlayer() {"
+        ],
+        [
+          "protected void onStateChanged(int state) {\n        switch (state) {\n            case Player.STATE_BUFFERING:\n                if (isDiscMenuTransition()) hideProgress();\n                else showProgress();\n                mClock.setCallback(null);\n                break;\n            case Player.STATE_READY:\n                hideProgress();\n                player().reset();\n                mClock.setCallback(this);\n                break;\n            case Player.STATE_ENDED:\n                hideProgress();\n                if (isDiscMenuActive()) hideInfo();\n                mClock.setCallback(null);\n                if (isWebPlaybackActive()) onPlaybackEnded();\n                break;\n        }\n    }",
+          "protected void onStateChanged(int state) {\n        switch (state) {\n            case Player.STATE_BUFFERING:\n                if (isDiscMenuTransition()) hideProgress();\n                else showProgress();\n                mClock.setCallback(null);\n                break;\n            case Player.STATE_READY:\n                xrayPlaybackReady = isNativePlaybackCurrent();\n                hideProgress();\n                player().reset();\n                mClock.setCallback(this);\n                break;\n            case Player.STATE_ENDED:\n                xrayPlaybackReady = false;\n                hideProgress();\n                if (isDiscMenuActive()) hideInfo();\n                mClock.setCallback(null);\n                if (isWebPlaybackActive()) onPlaybackEnded();\n                break;\n        }\n    }"
+        ],
+        [
+          "protected void onPlaybackEnded() {\n        if (ExternalPlayback.returnsResult(getIntent())) {\n            externalPlaybackCompleted = true;\n            finish();\n            return;\n        }\n        mVod.playbackEnded();\n    }",
+          "protected void onPlaybackEnded() {\n        xrayPlaybackReady = false;\n        if (mXray != null) mXray.stop(false);\n        if (ExternalPlayback.returnsResult(getIntent())) {\n            externalPlaybackCompleted = true;\n            finish();\n            return;\n        }\n        mVod.playbackEnded();\n    }"
+        ],
+        [
+          "    protected void onWebPlaybackChanged(boolean active) {",
+          "    protected void onWebPlaybackChanged(boolean active) {\n        mBinding.control.action.xray.setVisibility(active ? View.GONE : View.VISIBLE);"
+        ],
+        [
+          "protected void onStop() {\n        mInput.cancelSeek();\n        super.onStop();\n        saveHistory(false);\n        if (PlayerSetting.isBackgroundOff()) mClock.stop();\n    }",
+          "protected void onStop() {\n        mInput.cancelSeek();\n        boolean preservePlayback = !isFinishing()\n                && !PlayerSetting.isBackgroundOff()\n                && isNativePlaybackCurrent()\n                && player().hasPlaySpec();\n        if (mXray != null) mXray.stop(preservePlayback);\n        super.onStop();\n        saveHistory(false);\n        if (PlayerSetting.isBackgroundOff()) mClock.stop();\n    }"
+        ],
+        [
+          "protected void onDestroy() {\n        mInput.cancelSeek();\n        mClock.release();\n        saveHistory(true);\n        if (isBindingOwner()) DanmakuApi.cancel();\n        RefreshEvent.keep();\n        App.removeCallbacks(mR1, mR2, mR3, mR4);\n        super.onDestroy();\n    }",
+          "protected void onDestroy() {\n        mInput.cancelSeek();\n        clearArtworkTarget();\n        if (mXray != null) mXray.close();\n        mClock.release();\n        saveHistory(true);\n        DanmakuApi.cancel(mDanmakuRequestId);\n        mDanmakuRequestId = -1;\n        if (isBindingOwner()) DanmakuApi.cancel();\n        RefreshEvent.keep();\n        App.removeCallbacks(mR1, mR2, mR3, mR4);\n        super.onDestroy();\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlayerEngineDialog.java",
+      "base": "569517ee6871f3b7e431701f4b8a602bd9e36845",
+      "result": "259eb43feb868e30a6d264962d72a040ada62576",
+      "edits": [
+        [
+          "private void selectEngine(int engine) {\n        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;\n        player.setEngine(engine);\n        dismiss();\n    }",
+          "private void selectEngine(int engine) {\n        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;\n        PlaybackActivity activity = getPlaybackActivity();\n        if (activity != null && engine != PlaybackAction.getEngine(player)\n                && (engine != PlayerSetting.ENGINE_MPV || RuntimeModule.MPV.isInstalled())) {\n            activity.onPlaybackEngineChanging();\n        }\n        player.setEngine(engine);\n        dismiss();\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/res/layout/view_control_vod_action.xml",
+      "base": "dd3a5b4c9a15be5427d1844f3beb6edfe4cfcfc6",
+      "result": "a2c3aca12d10c85c2902566e12ee30f968c0dbfd",
+      "edits": [
+        [
+          "        <com.google.android.material.textview.MaterialTextView\n            android:id=\"@+id/prev\"",
+          "        <com.google.android.material.textview.MaterialTextView\n            android:id=\"@+id/xray\"\n            style=\"@style/Control\"\n            android:layout_marginEnd=\"8dp\"\n            android:text=\"@string/xray_off\" />\n\n        <com.google.android.material.textview.MaterialTextView\n            android:id=\"@+id/prev\""
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackController.java",
+      "base": "f2c114f8dd8caf17d8d9d8943508e4a367ca54c7",
+      "result": "c7f79c6e44f664b138ff19d20133d884e116cad0",
+      "edits": [
+        [
+          "    public void selectGroup(Group group) {",
+          "    // Retire a held automatic START when the TV playback owner is replaced.\n    public void retirePendingPlayback() {\n        state.clearPlayback();\n        dataSource.cancelUrl();\n    }\n\n    public void selectGroup(Group group) {"
+        ],
+        [
+          "    public void selectChannel(Channel channel) {\n        if (channel == null) return;",
+          "    public void selectChannel(Channel channel) {\n        selectChannel(channel, true);\n    }\n\n    public void selectChannel(Channel channel, boolean resetXray) {\n        if (channel == null) return;"
+        ],
+        [
+          "        host.renderChannelSelection(channel);\n        if (restore) restorePlaybackIfNeeded();\n        else requestLive();",
+          "        host.renderChannelSelection(channel, !restore && resetXray);\n        if (restore) restorePlaybackIfNeeded();\n        else {\n            if (host.usesXrayLiveDeliveryGuard()) state.clearPlayback();\n            requestLive(resetXray);\n        }"
+        ],
+        [
+          "    public boolean selectEpg(EpgData data) {",
+          "    // A manual START re-resolves with a fresh request without resetting its Core.\n    public void resumeChannelAfterXrayStart() {\n        Channel channel = state.getChannel();\n        if (channel == null) return;\n        LivePlayRequest request = state.getActiveRequest();\n        if (request == null || !request.matches(channel)) request = LivePlayRequest.live(channel, C.TIME_UNSET);\n        else request = request.isCatchup()\n                ? LivePlayRequest.catchup(channel, request.getCatchupData(), request.getPosition())\n                : LivePlayRequest.live(channel, request.getPosition());\n        requestPlayback(request, true, false);\n    }\n\n    public boolean selectEpg(EpgData data) {"
+        ],
+        [
+          "        state.clearPlayback();\n        host.stopPlaybackForRefresh();\n        if (target.isEmpty())",
+          "        state.clearPlayback();\n        host.resetXrayForPlaybackChange();\n        host.stopPlaybackForRefresh();\n        if (target.isEmpty())"
+        ],
+        [
+          "        refresh();\n        return true;\n    }\n\n    public void prevChannel()",
+          "        // A resolved TV request can still be waiting for its own automatic Core.\n        if (!host.isPlaybackStartPending()) refresh();\n        return true;\n    }\n\n    public void prevChannel()"
+        ],
+        [
+          "    private void requestLive() {\n        Channel channel",
+          "    private void requestLive() {\n        requestLive(true);\n    }\n\n    private void requestLive(boolean resetXray) {\n        Channel channel"
+        ],
+        [
+          "        requestPlayback(LivePlayRequest.live(channel, C.TIME_UNSET), true);",
+          "        requestPlayback(LivePlayRequest.live(channel, C.TIME_UNSET), true, resetXray);"
+        ],
+        [
+          "    private void requestPlayback(LivePlayRequest request, boolean showProgress) {\n        if (!host.isPlaybackServiceReady()) return;\n        state.setPendingRequest(request);\n        host.preparePlaybackForRefresh();",
+          "    private void requestPlayback(LivePlayRequest request, boolean showProgress) {\n        requestPlayback(request, showProgress, true);\n    }\n\n    private void requestPlayback(LivePlayRequest request, boolean showProgress, boolean resetXray) {\n        if (!host.isPlaybackServiceReady()) return;\n        // A TV proxy generation must not restore the previous station's key.\n        // Ordinary upstream hosts retain the playing request during replacement.\n        if (host.usesXrayLiveDeliveryGuard()) state.clearPlayback();\n        state.setPendingRequest(request);\n        if (resetXray) host.prepareXrayForPlaybackChange(request);\n        // A synchronous owner/proxy callback may have retired this request.\n        if (state.getPendingRequest() != request) return;\n        host.preparePlaybackForRefresh();\n        if (state.getPendingRequest() != request) return;"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/playback/live/LivePlaybackHost.java",
+      "base": "27324f628850fbd43403955ca4a7879ae9dc7942",
+      "result": "b8774f566e9ad4f430ccac68e3b7e48feadab6ad",
+      "edits": [
+        [
+          "    boolean hasPlaybackSession();",
+          "    boolean hasPlaybackSession();\n\n    // Only an integrated TV Xray owner retires the previous playback identity.\n    default boolean usesXrayLiveDeliveryGuard() { return false; }\n\n    default boolean isPlaybackStartPending() { return false; }"
+        ],
+        [
+          "    void preparePlaybackForRefresh();",
+          "    void preparePlaybackForRefresh();\n\n    default void resetXrayForPlaybackChange() { }\n\n    default void prepareXrayForPlaybackChange(LivePlayRequest request) {\n        resetXrayForPlaybackChange();\n    }"
+        ],
+        [
+          "    void renderChannelSelection(Channel channel);",
+          "    void renderChannelSelection(Channel channel);\n\n    default void renderChannelSelection(Channel channel, boolean newPlayback) {\n        renderChannelSelection(channel);\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java",
+      "base": "23900c3a0398d1a6aaafefa7a3f54e38b8d6066c",
+      "result": "6ac3d00e5e5bc34a5304757e19dc6b75baec6d5c",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.App;",
+          "import com.fingmi.xray.config.XrayLiveAutoRules;\nimport com.fingmi.xray.config.XrayPreferences;\nimport com.fingmi.xray.network.XrayHttpClient;\nimport com.fingmi.xray.session.XrayLiveAutoPlayback;\nimport com.fingmi.xray.session.XrayPlaybackSession;\nimport com.fingmi.xray.session.XraySessionListener;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.LiveApi;\nimport com.github.catvod.net.OkHttp;\n\nimport okhttp3.OkHttpClient;"
+        ],
+        [
+          "    private LivePlaybackController mLive;",
+          "    private LivePlaybackController mLive;\n    private XrayPlaybackSession mXray;\n    private final XrayLiveAutoPlayback mLiveAuto = new XrayLiveAutoPlayback();\n    private CustomTarget<Drawable> mArtworkTarget;\n    private boolean mXrayPendingChannelResume;\n    private boolean mXrayStartedFromExistingPlayback;\n    private boolean mXrayRefreshMetadataOnDetach;\n    private boolean mXrayAutoReclaimPending;\n    private long mPlaybackEpoch;"
+        ],
+        [
+          "        super.initView(savedInstanceState);\n",
+          "        super.initView(savedInstanceState);\n        mXray = new XrayPlaybackSession(this, OkHttp.player(), new XrayPlaybackSession.Listener() {\n            @Override public void onProxyChanged(XrayHttpClient resources, boolean preserve) {\n                if (!isBindingOwner()) {\n                    if (resources != null) mXray.stop(false);\n                    return;\n                }\n                boolean refreshMetadata = resources != null || mXrayRefreshMetadataOnDetach;\n                mXrayRefreshMetadataOnDetach = false;\n                cancelXrayMetadataRequests();\n                // Pending channel resolution clears the old playback key.\n                // The actual binding owner still owns the pending proxy.\n                if (service() != null && isBindingOwner()) {\n                    clearPlaybackDanmakuSource();\n                    player().setPlaybackProxy(resources, preserve);\n                    updatePlaybackDanmakuClient();\n                }\n                if (isFinishing() || isDestroyed()) return;\n                if (mChannelAdapter != null) mChannelAdapter.setXrayLogoSuppressed(resources != null || isAutoXrayWaiting());\n                setWidgetLogoSuppressed(resources != null || isAutoXrayWaiting());\n                if (mChannel != null) {\n                    setArtwork();\n                    if (refreshMetadata) refreshXrayAwareMetadata();\n                }\n            }\n\n            @Override public void onProxyError() {\n                if (!isBindingOwner()) return;\n                mXrayRefreshMetadataOnDetach = false;\n                cancelXrayMetadataRequests();\n                if (service() != null && isBindingOwner()) {\n                    clearPlaybackDanmakuSource();\n                    player().clearPlaybackProxyPreservingState();\n                    updatePlaybackDanmakuClient();\n                }\n                if (isFinishing() || isDestroyed()) return;\n                if (mChannelAdapter != null) mChannelAdapter.setXrayLogoSuppressed(isAutoXrayWaiting());\n                setWidgetLogoSuppressed(isAutoXrayWaiting());\n                if (mChannel != null) {\n                    setArtwork();\n                    refreshXrayAwareMetadata();\n                }\n            }\n\n            @Override public void onStateChanged(int state, String message) {\n                if (isFinishing() || isDestroyed()) return;\n                mBinding.control.action.xray.setSelected(state == XraySessionListener.RUNNING);\n                mBinding.control.action.xray.setText(state == XraySessionListener.RUNNING\n                        ? R.string.xray_on : state == XraySessionListener.STARTING\n                        ? R.string.xray_starting : state == XraySessionListener.ERROR\n                        ? R.string.xray_error : R.string.xray_off);\n                if (!isBindingOwner()) return;\n                if (state == XraySessionListener.RUNNING) {\n                    mXrayStartedFromExistingPlayback = false;\n                    if (mXrayPendingChannelResume) {\n                        mXrayPendingChannelResume = false;\n                        mLive.resumeChannelAfterXrayStart();\n                    }\n                    mLiveAuto.proxyReady();\n                } else if (state == XraySessionListener.ERROR) {\n                    mLiveAuto.proxyFailed();\n                    boolean startedFromExisting = mXrayStartedFromExistingPlayback;\n                    mXrayPendingChannelResume = false;\n                    mXrayStartedFromExistingPlayback = false;\n                    if (!startedFromExisting && !message.isEmpty()) showError(message);\n                    if (!message.isEmpty()) Notify.show(message);\n                } else if (state == XraySessionListener.IDLE) {\n                    mXrayPendingChannelResume = false;\n                    mXrayStartedFromExistingPlayback = false;\n                    if (!message.isEmpty()) Notify.show(message);\n                }\n            }\n        });\n        mXray.begin(\"live:\" + ++mPlaybackEpoch);\n"
+        ],
+        [
+          "protected void onServiceConnected() {\n        mLive.onPlaybackServiceReady();\n    }",
+          "protected void onServiceConnected() {\n        mLive.onPlaybackServiceReady();\n        if (isBindingOwner()) mLiveAuto.resume(mXray);\n    }"
+        ],
+        [
+          "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());",
+          "        mBinding.control.action.player.setOnClickListener(view -> onPlayer());\n        mBinding.control.action.xray.setOnClickListener(view -> onXray());"
+        ],
+        [
+          "private void onLiveParsed(Live live) {\n        mViewModel.parseXml(live);\n        setGroup(live);\n        setWidth(live);\n    }",
+          "private void onLiveParsed(Live live) {\n        mViewModel.parseXml(live, xrayMetadataClient());\n        setGroup(live);\n        setWidth(live);\n    }"
+        ],
+        [
+          "    private void onPlayer() {",
+          "    @Override\n    protected void onPlaybackUrlChanged(String url) {\n        if (mXray != null) mXray.mediaUrlChanged(url);\n    }\n\n    private void onXray() {\n        if (!isBindingOwner() || isWebPlaybackActive()) return;\n        if (mXray.state() == XraySessionListener.RUNNING || mXray.state() == XraySessionListener.STARTING) {\n            boolean waiting = isAutoXrayWaiting();\n            Runnable pending = mLiveAuto.disableManually(\n                    mChannel == null ? \"\" : liveGroupName(mChannel),\n                    mChannel == null ? \"\" : mChannel.getName());\n            mXrayPendingChannelResume = false;\n            mXrayStartedFromExistingPlayback = false;\n            mXrayRefreshMetadataOnDetach = mXray.state() == XraySessionListener.RUNNING;\n            mXray.stop(true);\n            if (waiting) restoreAutoXrayMetadata();\n            if (pending != null) pending.run();\n            return;\n        }\n        if (mLiveAuto.retry(mXray)) return;\n        // An automatic request is already waiting for URL validation. Do not\n        // demote it to the manual pending path, which can resolve before START.\n        if (mLiveAuto.isAutomatic() && !mLiveAuto.hasResolvedRoute()) return;\n        if (mChannel == null) { Notify.show(R.string.xray_live_required); return; }\n        boolean existing = hasNativePlaybackSession();\n        boolean supported = existing\n                ? XrayPlaybackSession.supports(player().getUrl())\n                : XrayPlaybackSession.supportsDirectLiveSource(mChannel.getCurrent());\n        if (!supported) { Notify.show(R.string.xray_public_http_required); return; }\n        mLiveAuto.enableManually();\n        player().clearPreload();\n        mXrayPendingChannelResume = !existing;\n        mXrayStartedFromExistingPlayback = existing;\n\n        boolean enabled;\n        if (existing) {\n            mXray.mediaUrlChanged(player().getUrl());\n            enabled = mXray.enable();\n        } else {\n            enabled = mXray.enableForPending(mChannel.getCurrent());\n        }\n        if (!enabled) {\n            mXrayPendingChannelResume = false;\n            mXrayStartedFromExistingPlayback = false;\n            Notify.show(R.string.xray_public_http_required);\n        }\n    }\n\n    @Override\n    public void onPlaybackEngineChanging() {\n        resetXrayForEngineChange();\n    }\n\n    private void resetXrayForEngineChange() {\n        boolean awaiting = mLiveAuto.isAwaitingPlayback();\n        boolean resolved = mLiveAuto.hasResolvedRoute();\n        resetXrayForPlaybackChange();\n        if (!awaiting) return;\n        restoreAutoXrayMetadata();\n        // An unresolved URL can still complete normally. A resolved result\n        // held for START was just retired, so submit a fresh resolver request\n        // without auto-enabling Xray. Delivery is posted to main, after the\n        // dialog has applied the newly selected ordinary engine.\n        if (resolved) mLive.resumeChannelAfterXrayStart();\n    }\n\n    @Override\n    protected void onXrayBindingReplaced() {\n        if (mLiveAuto.isAwaitingPlayback()) {\n            // A queued resolver result must not start directly after the next\n            // owner claim has reset this automatic policy. Re-evaluate it on\n            // return instead, using the currently saved rules.\n            mXrayAutoReclaimPending = true;\n            mLive.retirePendingPlayback();\n            mViewModel.cancelPlaybackUrl();\n        }\n        resetXrayForPlaybackChange();\n    }\n\n    private void resumeRetiredAutoRequest() {\n        if (!mXrayAutoReclaimPending || !isBindingOwner()) return;\n        // Keep the retired-auto marker visible to prepare until it decides\n        // whether to restore direct metadata or suppress it for a new match.\n        mLive.refresh();\n        mXrayAutoReclaimPending = false;\n    }\n\n    @Override\n    public void resetXrayForPlaybackChange() {\n        mLiveAuto.reset();\n        mXrayPendingChannelResume = false;\n        mXrayStartedFromExistingPlayback = false;\n        mXrayRefreshMetadataOnDetach = false;\n        if (mXray != null) mXray.begin(\"live:\" + ++mPlaybackEpoch);\n    }\n\n    private String liveGroupName(Channel channel) {\n        return channel.getGroup() == null ? \"\" : channel.getGroup().getName();\n    }\n\n    private boolean matchesAutoXray(Channel channel) {\n        if (channel == null) return false;\n        XrayPreferences preferences = new XrayPreferences(this);\n        if (!preferences.isConfigured()) return false;\n        XrayLiveAutoRules rules = new XrayLiveAutoRules(\n                preferences.getLiveAutoGroups(), preferences.getLiveAutoChannels());\n        return rules.matches(liveGroupName(channel), channel.getName(), channel.getShow());\n    }\n\n    private boolean isAutoXrayWaiting() {\n        return mLiveAuto.isAutomatic()\n                && (!mLiveAuto.hasResolvedRoute() || mXray == null || mXray.resources() == null);\n    }\n\n    private boolean shouldDeferNewLiveMetadata(Channel channel) {\n        return mLiveAuto.isAutomatic() || mLiveAuto.wants(\n                liveGroupName(channel), channel.getName(), matchesAutoXray(channel));\n    }\n\n    @Override\n    public void prepareXrayForPlaybackChange(LivePlayRequest request) {\n        if (!isBindingOwner()) return;\n        boolean previousAuto = mLiveAuto.isAutomatic() || mXrayAutoReclaimPending;\n        mXrayAutoReclaimPending = false;\n        Channel channel = request.getChannel();\n        boolean retain = mLiveAuto.prepare(liveGroupName(channel), channel.getName(),\n                !request.isCatchup() && matchesAutoXray(channel));\n        mXrayPendingChannelResume = false;\n        mXrayStartedFromExistingPlayback = false;\n        mXrayRefreshMetadataOnDetach = false;\n        // Retiring a playback identity is not the same as retiring its transport.\n        // Do this before the new request resolves, even when the same Core is kept.\n        if (previousAuto || mLiveAuto.isAutomatic()) {\n            // The retired player's timeout must not fail the new station while\n            // it is resolving or waiting for Core START.\n            player().reset();\n            cancelXrayMetadataRequests();\n            clearPlaybackDanmakuSource();\n            if (retain && mXray.resources() != null && isBindingOwner()) {\n                service().onXrayTransitionStarted();\n            }\n        }\n        mXray.beginLiveAuto(\"live:\" + ++mPlaybackEpoch, retain);\n        if (mLiveAuto.isAutomatic()) {\n            suppressAutoXrayArtwork();\n        } else if (previousAuto) {\n            restoreAutoXrayMetadata();\n        }\n    }\n\n    private void suppressAutoXrayArtwork() {\n        clearArtworkTarget();\n        mBinding.player.setDefaultArtwork(null);\n        if (mChannelAdapter != null) mChannelAdapter.setXrayLogoSuppressed(true);\n        setWidgetLogoSuppressed(true);\n    }\n\n    private void restoreAutoXrayMetadata() {\n        if (isFinishing() || isDestroyed() || !isBindingOwner() || mChannel == null) return;\n        if (mChannelAdapter != null) mChannelAdapter.setXrayLogoSuppressed(false);\n        setWidgetLogoSuppressed(false);\n        setArtwork();\n        refreshXrayAwareMetadata();\n    }\n\n    private OkHttpClient xrayMetadataClient() {\n        if (service() == null || !isBindingOwner() || mXray == null) return OkHttp.client();\n        return mXray.client(OkHttp.client());\n    }\n\n    private void refreshXrayAwareMetadata() {\n        if (mChannel == null || mViewModel == null || service() == null || !isBindingOwner()\n                || isAutoXrayWaiting()) return;\n\n        OkHttpClient client = xrayMetadataClient();\n        if (!getHome().getEpgXml().isEmpty() && mChannel.getDataList().isEmpty()) {\n            mViewModel.parseXml(getHome(), client);\n        }\n        mViewModel.getEpg(mChannel, client);\n    }\n\n    private void cancelXrayMetadataRequests() {\n        if (mViewModel != null) mViewModel.cancelPlaybackMetadata();\n\n        if (!isBindingOwner()) return;\n        OkHttpClient normal = OkHttp.client();\n        OkHttp.cancel(normal, LiveApi.METADATA_TAG);\n\n        if (service() == null || !isBindingOwner()) return;\n        OkHttpClient current = player().getPlaybackHttpClient(normal);\n        if (current != null && current != normal) {\n            OkHttp.cancel(current, LiveApi.METADATA_TAG);\n        }\n    }\n\n    private void setWidgetLogoSuppressed(boolean suppressed) {\n        com.bumptech.glide.Glide.with(mBinding.widget.logo).clear(mBinding.widget.logo);\n        if (suppressed || mChannel == null) {\n            mBinding.widget.logo.setImageDrawable(null);\n            return;\n        }\n        mChannel.loadLogo(mBinding.widget.logo);\n    }\n\n    private void onPlayer() {"
+        ],
+        [
+          "private void showInfo() {\n        mBinding.widget.bottom.setVisibility(View.VISIBLE);\n        setR3Callback();\n        setInfo();\n    }",
+          "private void showInfo() {\n        showInfo(isAutoXrayWaiting());\n    }\n\n    private void showInfo(boolean deferMetadata) {\n        mBinding.widget.bottom.setVisibility(View.VISIBLE);\n        setR3Callback();\n        setInfo(deferMetadata);\n    }"
+        ],
+        [
+          "private void setArtwork() {\n        ImgUtil.load(this, mChannel.getLogo(), new CustomTarget<>() {\n            @Override\n            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {\n                mBinding.player.setDefaultArtwork(resource);\n            }\n\n            @Override\n            public void onLoadFailed(@Nullable Drawable errorDrawable) {\n                mBinding.player.setDefaultArtwork(errorDrawable);\n            }\n        });\n    }",
+          "private void setArtwork() {\n        clearArtworkTarget();\n        if (isFinishing() || isDestroyed()) return;\n        if (mXray != null && (mXray.isActive() || isAutoXrayWaiting())) {\n            mBinding.player.setDefaultArtwork(null);\n            return;\n        }\n        mArtworkTarget = new CustomTarget<>() {\n            @Override\n            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {\n                mBinding.player.setDefaultArtwork(resource);\n            }\n\n            @Override\n            public void onLoadFailed(@Nullable Drawable errorDrawable) {\n                mBinding.player.setDefaultArtwork(errorDrawable);\n            }\n        };\n        ImgUtil.load(this, mChannel.getLogo(), mArtworkTarget);\n    }\n\n    private void clearArtworkTarget() {\n        if (mArtworkTarget == null) return;\n        // Clearing through the application manager delegates to the target owner without\n        // asking Glide to obtain a manager for an already-destroyed Activity.\n        com.bumptech.glide.Glide.with(App.get()).clear(mArtworkTarget);\n        mArtworkTarget = null;\n    }"
+        ],
+        [
+          "private void setInfo() {\n        mViewModel.getEpg(mChannel);\n        mBinding.widget.play.setText(\"\");\n        mBinding.widget.name.setMaxEms(48);\n        mChannel.loadLogo(mBinding.widget.logo);\n        mBinding.widget.line.setText(mChannel.getLine());\n        mBinding.widget.name.setText(mChannel.getShow());\n        mBinding.widget.number.setText(mChannel.getNumber());\n        mBinding.control.action.line.setText(mChannel.getLine());\n        mBinding.widget.line.setVisibility(mChannel.getLineVisible());\n        mBinding.control.action.line.setVisibility(mChannel.getLineVisible());\n    }",
+          "private void setInfo() {\n        setInfo(isAutoXrayWaiting());\n    }\n\n    private void setInfo(boolean deferMetadata) {\n        if (!deferMetadata) mViewModel.getEpg(mChannel, xrayMetadataClient());\n        mBinding.widget.play.setText(\"\");\n        mBinding.widget.name.setMaxEms(48);\n        setWidgetLogoSuppressed(deferMetadata || (mXray != null && mXray.isActive()));\n        mBinding.widget.line.setText(mChannel.getLine());\n        mBinding.widget.name.setText(mChannel.getShow());\n        mBinding.widget.number.setText(mChannel.getNumber());\n        mBinding.control.action.line.setText(mChannel.getLine());\n        mBinding.widget.line.setVisibility(mChannel.getLineVisible());\n        mBinding.control.action.line.setVisibility(mChannel.getLineVisible());\n    }"
+        ],
+        [
+          "private void onXmlParsed(boolean success) {\n        if (mChannel != null && success) mViewModel.getEpg(mChannel);\n    }",
+          "private void onXmlParsed(boolean success) {\n        if (mChannel != null && success && !isAutoXrayWaiting()) mViewModel.getEpg(mChannel, xrayMetadataClient());\n    }"
+        ],
+        [
+          "public boolean hasPlaybackSession() {\n        return mPlaybackKey != null && hasActivePlaybackSession();\n    }",
+          "public boolean hasPlaybackSession() {\n        return mPlaybackKey != null && hasActivePlaybackSession();\n    }\n\n    private boolean hasNativePlaybackSession() {\n        return mPlaybackKey != null && isNativePlaybackCurrent() && player().hasPlaySpec();\n    }\n\n    @Override\n    public boolean usesXrayLiveDeliveryGuard() { return true; }\n\n    @Override\n    public boolean isPlaybackStartPending() {\n        return isBindingOwner() && mLiveAuto.isAwaitingPlayback();\n    }"
+        ],
+        [
+          "public boolean isPlaybackServiceReady() {\n        return service() != null;\n    }",
+          "public boolean isPlaybackServiceReady() {\n        return isBindingOwner();\n    }"
+        ],
+        [
+          "public void startPlayback(Result result, long position, MediaMetadata metadata) {\n        mInput.cancelSeek();\n        mPlaybackKey = result.getRealUrl();\n        if (startWebPlayback(result)) return;\n        startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);\n    }",
+          "public void startPlayback(Result result, long position, MediaMetadata metadata) {\n        if (isFinishing() || isDestroyed() || !isBindingOwner()) return;\n        mInput.cancelSeek();\n        String url = result.getRealUrl();\n        if (isWebPlayback(result)) {\n            boolean automatic = mLiveAuto.isAutomatic();\n            resetXrayForPlaybackChange();\n            startResolvedLive(result, position, metadata);\n            if (automatic) restoreAutoXrayMetadata();\n            return;\n        }\n        mXray.mediaUrlChanged(url);\n        boolean automatic = mLiveAuto.isAutomatic();\n        if (mLiveAuto.deferResolved(mXray, url, () -> startResolvedLive(result, position, metadata))) return;\n        // A retained Core must validate each station's own resolved URL first.\n        if (mLiveAuto.isAutomatic()) refreshXrayAwareMetadata();\n        startResolvedLive(result, position, metadata);\n        if (automatic && !mLiveAuto.isAutomatic()) restoreAutoXrayMetadata();\n    }\n\n    private void startResolvedLive(Result result, long position, MediaMetadata metadata) {\n        if (isFinishing() || isDestroyed() || !isBindingOwner()) return;\n        mPlaybackKey = result.getRealUrl();\n        if (startWebPlayback(result)) return;\n        startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);\n    }"
+        ],
+        [
+          "public void resetPlaybackForError(String msg) {\n        PlaybackReset.afterError(player());\n        showError(msg);\n    }",
+          "public void resetPlaybackForError(String msg) {\n        boolean waiting = isAutoXrayWaiting();\n        mLiveAuto.cancelRequest();\n        mXrayPendingChannelResume = false;\n        mXrayStartedFromExistingPlayback = false;\n        mXrayRefreshMetadataOnDetach = false;\n        if (mXray != null) mXray.stop(false);\n        PlaybackReset.afterError(player());\n        if (waiting) restoreAutoXrayMetadata();\n        showError(msg);\n    }"
+        ],
+        [
+          "public void renderChannelSelection(Channel channel) {\n        App.post(mR0, 100);\n        mChannel = channel;\n        setArtwork();\n        showInfo();\n    }",
+          "public void renderChannelSelection(Channel channel) {\n        renderChannelSelection(channel, false);\n    }\n\n    @Override\n    public void renderChannelSelection(Channel channel, boolean newPlayback) {\n        App.post(mR0, 100);\n        mChannel = channel;\n        // Selection precedes the request hook. Neither a new automatic\n        // candidate nor a station leaving automatic routing may use the old route.\n        if (newPlayback && shouldDeferNewLiveMetadata(channel)) {\n            suppressAutoXrayArtwork();\n            showInfo(true);\n        } else {\n            setArtwork();\n            showInfo();\n        }\n    }"
+        ],
+        [
+          "public void renderLineSelection(Channel channel, boolean show) {\n        if (show) showInfo();\n        else setInfo();\n    }",
+          "public void renderLineSelection(Channel channel, boolean show) {\n        if (shouldDeferNewLiveMetadata(channel)) {\n            suppressAutoXrayArtwork();\n            if (show) showInfo(true);\n            else setInfo(true);\n        } else if (show) showInfo();\n        else setInfo();\n    }"
+        ],
+        [
+          "private void resetAdapter() {\n        mBinding.control.action.line.setVisibility(View.GONE);\n        mBinding.widget.title.setText(\"\");\n        mBinding.widget.subtitle.setText(\"\");\n        mBinding.widget.subtitle.setVisibility(View.GONE);\n        mEpgDataAdapter.clear();\n        mChannelAdapter.clear();\n        mGroupAdapter.clear();\n        mHides.clear();\n        mChannel = null;\n        mGroup = null;\n    }",
+          "private void resetAdapter() {\n        mBinding.control.action.line.setVisibility(View.GONE);\n        mBinding.widget.title.setText(\"\");\n        mBinding.widget.subtitle.setText(\"\");\n        mBinding.widget.subtitle.setVisibility(View.GONE);\n        mEpgDataAdapter.clear();\n        mChannelAdapter.clear();\n        // No detach callback is guaranteed while automatic START is pending.\n        mChannelAdapter.setXrayLogoSuppressed(false);\n        mGroupAdapter.clear();\n        mHides.clear();\n        mChannel = null;\n        mGroup = null;\n    }"
+        ],
+        [
+          "public void setLive(Live item) {\n        if (item.isSelected()) item.getGroups().clear();\n        LiveConfig.get().setHome(item);\n        player().reset();\n        player().clear();\n        player().stop();\n        resetAdapter();\n        hideControl();\n        mLive.reset();\n        getLive();\n    }",
+          "public void setLive(Live item) {\n        boolean retiringAuto = mLiveAuto.isAutomatic() || mXrayAutoReclaimPending;\n        mXrayAutoReclaimPending = false;\n        if (retiringAuto) {\n            mViewModel.cancelPlaybackUrl();\n            cancelXrayMetadataRequests();\n            clearArtworkTarget();\n            mBinding.player.setDefaultArtwork(null);\n            // Do not let a detach callback reload the retiring source's logo.\n            mChannel = null;\n            setWidgetLogoSuppressed(false);\n        }\n        resetXrayForPlaybackChange();\n        if (item.isSelected()) item.getGroups().clear();\n        LiveConfig.get().setHome(item);\n        player().reset();\n        player().clear();\n        player().stop();\n        resetAdapter();\n        hideControl();\n        mLive.reset();\n        getLive();\n    }"
+        ],
+        [
+          "protected void onReclaim() {\n        mLive.refresh();\n    }",
+          "protected void onReclaim() {\n        // The old playback key is intentionally stale while auto resolution or\n        // Core START is pending. Foreground return must not replace that request.\n        // A real binding handoff resets the policy, so it still reclaims normally.\n        if (isBindingOwner() && mLiveAuto.isAwaitingPlayback()) return;\n        mLive.refresh();\n    }"
+        ],
+        [
+          "    protected void onWebPlaybackChanged(boolean active) {",
+          "    protected void onWebPlaybackChanged(boolean active) {\n        mBinding.control.action.xray.setVisibility(active ? View.GONE : View.VISIBLE);"
+        ],
+        [
+          "protected void onStart() {\n        super.onStart();\n        mClock.stop().start();\n    }",
+          "protected void onStart() {\n        super.onStart();\n        if (isBindingOwner()) mLiveAuto.resume(mXray);\n        mClock.stop().start();\n    }\n\n    @Override\n    protected void onResume() {\n        super.onResume();\n        // If the old playback key was null, upstream may not invoke onReclaim.\n        // A normal reclaim/selection already consumes the flag in prepare.\n        resumeRetiredAutoRequest();\n        // onStart may run before the binding is reclaimed. Un-suspend only\n        // after super.onResume() has had a chance to claim the player.\n        if (isBindingOwner()) mLiveAuto.resume(mXray);\n    }"
+        ],
+        [
+          "protected void onStop() {\n        mInput.cancelSeek();\n        super.onStop();\n        if (PlayerSetting.isBackgroundOff()) mClock.stop();\n    }",
+          "protected void onStop() {\n        mInput.cancelSeek();\n        boolean preservePlayback = !isFinishing()\n                && !PlayerSetting.isBackgroundOff()\n                && hasNativePlaybackSession();\n        mLiveAuto.suspend(!isFinishing() && isBindingOwner() && !hasNativePlaybackSession());\n        mXrayPendingChannelResume = false;\n        mXrayStartedFromExistingPlayback = false;\n        mXrayRefreshMetadataOnDetach = false;\n        if (mXray != null) mXray.stop(preservePlayback);\n        super.onStop();\n        if (PlayerSetting.isBackgroundOff()) mClock.stop();\n    }"
+        ],
+        [
+          "protected void onDestroy() {\n        mInput.cancelSeek();\n        mClock.release();\n        if (isBindingOwner() && isOwner()) Source.get().exit();\n        App.removeCallbacks(mR0, mR1, mR2, mR3, mR4);\n        super.onDestroy();\n    }",
+          "protected void onDestroy() {\n        mInput.cancelSeek();\n        clearArtworkTarget();\n        mLiveAuto.reset();\n        if (mXray != null) mXray.close();\n        mClock.release();\n        if (isBindingOwner() && isOwner()) Source.get().exit();\n        App.removeCallbacks(mR0, mR1, mR2, mR3, mR4);\n        super.onDestroy();\n    }"
+        ],
+        [
+          "    protected void onXrayBindingReplaced() {\n        if (mLiveAuto.isAwaitingPlayback()) {",
+          "    protected void onXrayBindingReplaced() {\n        mViewModel.cancelPlaybackMetadata();\n        if (mLiveAuto.isAwaitingPlayback()) {"
+        ],
+        [
+          "    public void setLive(Live item) {\n        boolean retiringAuto",
+          "    public void setLive(Live item) {\n        mViewModel.cancelPlaybackMetadata();\n        boolean retiringAuto"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/BrowseTree.java",
+      "base": "b907ff3702d0afe6854e8ad040769d84aa0654c8",
+      "result": "634d79b333f288334bebbe2f712bdce7ebaec58a",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.utils.ResUtil;\nimport com.google.common.collect.ImmutableList;\n\npublic class BrowseTree {\n\n    private static final String CONTENT_STYLE_BROWSABLE_HINT = \"android.media.browse.CONTENT_STYLE_BROWSABLE_HINT\";\n",
+          "import com.fongmi.android.tv.utils.ResUtil;\nimport com.google.common.collect.ImmutableList;\n\nimport java.util.concurrent.Callable;\nimport java.util.function.BooleanSupplier;\nimport java.util.function.Supplier;\n\npublic class BrowseTree {\n\n    private static final String CONTENT_STYLE_BROWSABLE_HINT = \"android.media.browse.CONTENT_STYLE_BROWSABLE_HINT\";\n"
+        ],
+        [
+          "        return LiveBrowse.navigate(mediaId, delta);\n    }\n\n    @Nullable\n    public static MediaMetadata loadLiveMetadata(String mediaId) {\n        return LiveBrowse.loadMetadata(mediaId);\n    }\n\n    @Nullable\n",
+          "        return LiveBrowse.navigate(mediaId, delta);\n    }\n\n    // Snapshot and apply on the service main thread; only the Callables run on workers.\n    public interface LiveMetadataRequest {\n        boolean isCurrent();\n        @Nullable Callable<BooleanSupplier> prepareXml();\n        Callable<Supplier<MediaMetadata>> prepareEpg();\n    }\n\n    @Nullable\n    public static LiveMetadataRequest prepareLiveMetadata(String mediaId) {\n        return LiveBrowse.prepareMetadata(mediaId);\n    }\n\n    @Nullable\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/browse/LiveBrowse.java",
+      "base": "3d6c8646c2565f1e5f6deef7f269750c8498cdff",
+      "result": "82a6ad25e4ef3e33c04ad31e225fb94fa7407992",
+      "edits": [
+        [
+          "import java.util.HashSet;\nimport java.util.List;\nimport java.util.Set;\nimport java.util.stream.IntStream;\n\nclass LiveBrowse {\n",
+          "import java.util.HashSet;\nimport java.util.List;\nimport java.util.Set;\nimport java.util.concurrent.Callable;\nimport java.util.function.BooleanSupplier;\nimport java.util.function.Supplier;\nimport java.util.stream.IntStream;\n\nclass LiveBrowse {\n"
+        ],
+        [
+          "    }\n\n    @Nullable\n    static MediaMetadata loadMetadata(String mediaId) {\n        LiveEntry entry = findEntry(mediaId);\n        if (entry == null) return null;\n        Live live = entry.live;\n        Channel channel = entry.channel;\n        if (channel.getData(live.getZoneId()).getList().isEmpty() && !live.getEpgXml().isEmpty()) LiveApi.parseXml(live);\n        LiveApi.getEpg(channel, live.getZoneId());\n        return metadata(entry.live, channel);\n    }\n\n    private static MediaMetadata metadata(Live live, Channel channel) {\n",
+          "    }\n\n    @Nullable\n    static BrowseTree.LiveMetadataRequest prepareMetadata(String mediaId) {\n        // An LC refresh must not load/parse a retiring playlist as a side effect.\n        // Browse resolution has already loaded the source before playback.\n        LiveEntry entry = findEntry(mediaId, false);\n        if (entry == null) return null;\n        return new BrowseTree.LiveMetadataRequest() {\n            @Override public boolean isCurrent() {\n                LiveEntry current = findEntry(mediaId, false);\n                return current != null && current.live == entry.live\n                        && current.group == entry.group && current.channel == entry.channel;\n            }\n\n            @Override public Callable<BooleanSupplier> prepareXml() {\n                Live live = entry.live;\n                Channel channel = entry.channel;\n                if (!channel.getData(live.getZoneId()).getList().isEmpty() || live.getEpgXml().isEmpty()) return null;\n                return LiveApi.prepareXml(live, null);\n            }\n\n            @Override public Callable<Supplier<MediaMetadata>> prepareEpg() {\n                // Called after the admitted XML update so cached days are not fetched again.\n                Callable<Supplier<Epg>> pending = LiveApi.prepareEpg(entry.channel, entry.live.getZoneId(), null);\n                return () -> {\n                    Supplier<Epg> update = pending.call();\n                    return () -> {\n                        update.get();\n                        return metadata(entry.live, entry.channel);\n                    };\n                };\n            }\n        };\n    }\n\n    private static MediaMetadata metadata(Live live, Channel channel) {\n"
+        ],
+        [
+          "\n    @Nullable\n    private static LiveEntry findEntry(@NonNull String mediaId) {\n        if (!mediaId.startsWith(LIVE_CH)) return null;\n        int separator = mediaId.lastIndexOf('|');\n        if (separator < LIVE_CH.length()) return null;\n        Live live = liveHome();\n        Group group = findGroup(live, mediaId.substring(LIVE_CH.length(), separator));\n        if (group == null) return null;\n        int index;\n",
+          "\n    @Nullable\n    private static LiveEntry findEntry(@NonNull String mediaId) {\n        return findEntry(mediaId, true);\n    }\n\n    @Nullable\n    private static LiveEntry findEntry(@NonNull String mediaId, boolean load) {\n        if (!mediaId.startsWith(LIVE_CH)) return null;\n        int separator = mediaId.lastIndexOf('|');\n        if (separator < LIVE_CH.length()) return null;\n        Live live = load ? liveHome() : LiveConfig.get().getHome();\n        Group group = findGroup(live, mediaId.substring(LIVE_CH.length(), separator));\n        if (group == null) return null;\n        int index;\n"
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/service/LiveMetadata.java",
+      "base": "43b908e5ca364d132dc10e87aa6f7064be54fe7d",
+      "result": "f106d211ef63070db9b1eb39fd7272d162e6268f",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.player.PlayerManager;\nimport com.github.catvod.utils.Task;\n\nimport java.util.concurrent.Future;\n\nfinal class LiveMetadata {\n\n",
+          "import com.fongmi.android.tv.player.PlayerManager;\nimport com.github.catvod.utils.Task;\n\nimport java.util.concurrent.Callable;\nimport java.util.concurrent.Future;\nimport java.util.function.BooleanSupplier;\nimport java.util.function.Consumer;\nimport java.util.function.Supplier;\n\nfinal class LiveMetadata {\n\n"
+        ],
+        [
+          "        MediaItem item = player.getCurrentMediaItem();\n        if (item == null || !item.mediaId.startsWith(\"LC:\")) return;\n        long currentGeneration = generation;\n        request = Task.submit(() -> {\n            MediaMetadata metadata = loadMetadata(item.mediaId);\n            App.post(() -> onLoaded(item, currentGeneration, metadata));\n        });\n    }\n\n    private MediaMetadata loadMetadata(String mediaId) {\n        try {\n            return BrowseTree.loadLiveMetadata(mediaId);\n        } catch (Exception error) {\n            Log.w(\"LiveMetadata\", \"Unable to load live programme information\", error);\n            return null;\n        }\n    }\n\n    private void onLoaded(MediaItem item, long currentGeneration, MediaMetadata metadata) {\n        if (currentGeneration != generation) return;\n        MediaItem current = player.getCurrentMediaItem();\n        if (current == null || !item.mediaId.equals(current.mediaId)) return;\n        if (metadata != null) player.setMetadata(metadata);\n        String parent = BrowseTree.getLiveGroupId(item.mediaId);\n        if (parent != null) library.notifyChildrenChanged(parent);\n        library.notifyChildrenChanged(BrowseTree.LIVE_KEEP);\n        App.post(refreshTask, 30_000);\n    }\n\n    void cancel() {\n",
+          "        MediaItem item = player.getCurrentMediaItem();\n        if (item == null || !item.mediaId.startsWith(\"LC:\")) return;\n        long currentGeneration = generation;\n        BrowseTree.LiveMetadataRequest target = attempt(() -> BrowseTree.prepareLiveMetadata(item.mediaId));\n        if (target == null) {\n            App.post(() -> onLoaded(item, currentGeneration, null, null));\n            return;\n        }\n        Callable<BooleanSupplier> xml = attempt(target::prepareXml);\n        if (xml == null) loadEpg(item, currentGeneration, target);\n        else load(xml, update -> {\n            if (!isCurrent(item, currentGeneration, target)) return;\n            if (update != null) attempt(update::getAsBoolean);\n            loadEpg(item, currentGeneration, target);\n        });\n    }\n\n    private void loadEpg(MediaItem item, long currentGeneration, BrowseTree.LiveMetadataRequest target) {\n        if (!isCurrent(item, currentGeneration, target)) return;\n        Callable<Supplier<MediaMetadata>> epg = attempt(target::prepareEpg);\n        if (epg == null) onLoaded(item, currentGeneration, target, null);\n        else load(epg, update -> onLoaded(item, currentGeneration, target, update));\n    }\n\n    private <T> void load(Callable<T> task, Consumer<T> delivery) {\n        request = Task.submit(() -> {\n            T result = attempt(task);\n            App.post(() -> delivery.accept(result));\n        });\n    }\n\n    private static <T> T attempt(Callable<T> task) {\n        try {\n            return task.call();\n        } catch (Exception error) {\n            Log.w(\"LiveMetadata\", \"Unable to load live programme information\", error);\n            return null;\n        }\n    }\n\n    private boolean isCurrent(MediaItem item, long currentGeneration, BrowseTree.LiveMetadataRequest target) {\n        if (currentGeneration != generation) return false;\n        MediaItem current = player.getCurrentMediaItem();\n        return current != null && item.mediaId.equals(current.mediaId)\n                && (target == null || Boolean.TRUE.equals(attempt(target::isCurrent)));\n    }\n\n    private void onLoaded(MediaItem item, long currentGeneration, BrowseTree.LiveMetadataRequest target, Supplier<MediaMetadata> update) {\n        if (!isCurrent(item, currentGeneration, target)) return;\n        MediaMetadata metadata = update == null ? null : attempt(update::get);\n        if (metadata != null) player.setMetadata(metadata);\n        if (!isCurrent(item, currentGeneration, target)) return;\n        String parent = BrowseTree.getLiveGroupId(item.mediaId);\n        if (parent != null) library.notifyChildrenChanged(parent);\n        if (!isCurrent(item, currentGeneration, target)) return;\n        library.notifyChildrenChanged(BrowseTree.LIVE_KEEP);\n        if (isCurrent(item, currentGeneration, target)) App.post(refreshTask, 30_000);\n    }\n\n    void cancel() {\n"
+        ]
+      ]
+    }
   ]
 }
