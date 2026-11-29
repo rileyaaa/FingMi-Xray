@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "base": "cea0d59eb307473854c146a9e6514a99fab24d3d",
+  "prior_paused_run": 46293583044,
+  "previous_session_evidence": "a08ccf6436c7d6e63d81f0cf59ce7793b8dea2d0",
+  "historic_javac": {
+    "run": 46279918340,
+    "unique": 130,
+    "missing": "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource",
+    "new_host_javac": "NOT_RUN",
+    "not_pre_deducted": true
+  },
+  "selection": {
+    "chosen": "real content type routing after fixed TV media-source factory",
+    "disc_navigation": "not chosen: native ISO/navigation contracts remain unclosed",
+    "embedded_transcript": "not chosen: actual sample and period ownership producer still required",
+    "new_implementation_not_author_original": true
+  },
+  "tv": {
+    "repo": "FongMi/TV",
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "factory_base": "d2fdb8706c3261feb5687d676278c676e12289c1",
+    "factory_recorded_projection": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
+    "factory_exact_anchor_replay": 9,
+    "session_base": "dfde10b51a6605c6656126847b9c582a032e8c82",
+    "session_recorded_projection": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+    "session_exact_anchor_replay": 6,
+    "consumer_anchors": 7,
+    "projected_source_contract_checked": true
+  },
+  "media": {
+    "repo": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "fixed_source_manifest_rows": 17,
+    "FileTypes": "f32a90de4d042624c14dcc6d3b4bcb6f4da7b4eb",
+    "Util": "9b1b7fdf44415afe6651f511344ecd41f1d516f3",
+    "DefaultMediaSourceFactory": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+    "MediaItem": "8404c1cc968d432bb070c4a95e5f7cd570dcbdb7",
+    "Timeline": "ddc1080ffda65aefa60c1ada149008785e11f325",
+    "CompositeMediaSource": "2640a7fce0e4fc4883b81ed476938a1851c6500d",
+    "BaseMediaSource": "8d2536198c29f24c58ef833efad3ba51b96b6bf4",
+    "ForwardingTimeline": "becf42395e9a2297782ced303aca0de81c435a3b",
+    "MediaSource": "5fbecfb74f0ccf041216927c305b195257b56f6e",
+    "MaskingMediaSource": "cf3fc6719c68c27442b9ebe2a4bf61edb443c814",
+    "SinglePeriodTimeline": "18ef814fbb75608797f0854d864e691dc5e152b9",
+    "ConcatenatingMediaSource2": "1ac41c174651b61dec2c3cd68ecec5a4cce510b8",
+    "PreloadMediaSource": "20cedc7349d7709692bb1e6ff52d99357dfc4ff9",
+    "Loader": "8e51b0d1a817587248814b98f4170d9660e8f56e",
+    "DataSource": "fc93269055c2a260549ed348b50c18cdb0879c4d",
+    "DataSourceInputStream": "61cfca5d7b3d40b4c4d2417b51c9fa605a158235",
+    "DataSpec": "5d0e52cee49672ab418d4c14bacda64ec39b34aa"
+  },
+  "implementation": {
+    "scope": "known explicit MIME/URI/file type direct delegate; canonicalize manifest MIME aliases without probe; only ambiguous HTTP(S) MIME and unknown extension bounded optional probe",
+    "max_probe_bytes": 4096,
+    "classification": "case-insensitive unambiguous manifest response MIME, or HLS header plus known tag, first MPD/SmoothStreamingMedia XML root; no external XML resolution; ordinary M3U, conflicting header without body evidence, unknown roots stay original",
+    "transport": "exact host-injected DataSource.Factory, original Uri, original DRM/auth/request metadata and subtitle config; no new transport, no probe retry, no alternate URI",
+    "ownership": "real Loader on playback looper and CompositeMediaSource; pending ticket cleared before release; delegate receives resolved MIME only; ForwardingTimeline restores original public MediaItem for its window without changing UIDs; periods/events delegated",
+    "probe_io_failure": "close then ordinary source using same factory, with its own real error policy; unexpected Loader failures fatal",
+    "limits": "byte cap not total wall-clock bound; existing source timeout applies. One extra initial request for ambiguous HTTP may affect one-use URLs; mismatched headers and rare formats may remain unknown; no claims of manifest validation or real streaming/SS module availability"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "source_run": "PASS_CONTENT_TYPE_PROBE_LOCAL 43 BOUNDED_IO_NOT_ANDROID_SOURCE",
+    "source_jar_consumer_runs": 10,
+    "all_jar_runs_pass": true,
+    "helper_local": "PASS",
+    "python_compile": "PASS",
+    "android_source_syntax": "PASS_JAVA_SYNTAX_ONLY 2 NO_ANDROID_API_RESOLUTION",
+    "android_compilation": "NOT_RUN",
+    "mutants": [
+      {
+        "name": "ordinary-m3u-as-hls",
+        "rejected": "AssertionError: check 16"
+      },
+      {
+        "name": "unbounded-prefix",
+        "rejected": "AssertionError: check 39"
+      },
+      {
+        "name": "ignore-post-read-cancel",
+        "rejected": "AssertionError: check 42"
+      }
+    ],
+    "sources": {
+      "migration/content-type/ContentTypeProbe.java": {
+        "blob": "2092fb1bb6f3ae96cc9daf05db22e97230f49c37",
+        "sha256": "e5980f640c8f509f642ca36a391a36297db5f59256bcf2bd323ea18f7faa087f"
+      },
+      "migration/content-type/ContentTypeProbeContract.java": {
+        "blob": "18f181ec9b65f6476a97a8d9ffbf29b63e4361d4",
+        "sha256": "a9f016c5120c0eeb5fca9d64a5400f6707e0e011eec0c76c412181dee6fe404d"
+      },
+      "migration/content-type/ContentTypeResolvingMediaSource.java": {
+        "blob": "2fd573211fe35305af322be97c40f62ce6d3c1f2",
+        "sha256": "9e4445dcd33202328676d92b6489e9946709e74122814cafb4797ed949197472"
+      },
+      "migration/content-type/ContentTypeResolvingMediaSourceTest.java": {
+        "blob": "7f8f8c5fd4488b6cbe57217f5e778b6fd2a0ddaf",
+        "sha256": "8946c15ae241ea4b0108a8e40f8c9ff62af2dd0a3dce272516388570bf457748"
+      },
+      "migration/adopt-content-type.py": {
+        "blob": "911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca",
+        "sha256": "eb9e65b8819dddbd44f61bf8112454b2690ef1515cc919706aa55ed0fe1eedb5"
+      }
+    },
+    "scope": "actual JVM classification, bounded InputStream and cancellation; source-only jar, not Android AAR. Adapter and test syntax parsed, no Android API resolution. Test fixture changed before final blob to avoid missing test-utils dependency."
+  },
+  "planned_gates": {
+    "aar": "lib-exoplayer expected exactly 5 new classes; old classes/nonclass/native and other 17 AAR unchanged; actual AAR classifier 43 assertions",
+    "android_junit": [
+      "knownFormatsAndLocalSourcesDoNotProbe",
+      "ambiguousSourceRoutesRealManifestAndPreservesIdentityAndPeriod",
+      "explicitAliasAndHeaderOnlyRouting",
+      "unknownOrFailedProbeKeepsOriginalSourceAndCloses",
+      "canceledProbeCannotAttachChildAfterReprepare"
+    ],
+    "test_fixture": "real Loader, CompositeMediaSource and BaseMediaSource, synthetic child period/byte-array DataSource, not actual HLS/DASH playback",
+    "status": "NOT_RUN",
+    "integration_scripts": {
+      "migration/build-full-candidate.py": "3cc4e7a644929031692e92c47ee6ca9e2a7b9c54",
+      "migration/build-native-consumers.py": "9dd882464d650535bccaf0149ebcf5754d845170",
+      "migration/build-native-producer.py": "5c1c66409f3511329a30a13e67da61e17a1b7cf6"
+    }
+  },
+  "remaining": [
+    "actual AGP AAR, Android JUnit, full host javac and host media source integration",
+    "actual HTTP(S) redirect/auth/TLS/Xray, servers ignoring Range, one-use URLs, long prefixes and mislabeled responses, actual HLS/DASH/SS available module, normal progressive fallback, preload promotion/concat/VOD trim/stream source interactions",
+    "embedded transcript sample/period and native Libass merged selection; disc navigation; other prior host gaps; all previous gates and APK/ABI/device/upgrade"
+  ],
+  "no_new_ac": true,
+  "no_dependency_probe": true,
+  "no_frozen_change": true
+}

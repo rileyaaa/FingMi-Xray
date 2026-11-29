@@ -103,3 +103,6 @@
 
 # 外置字幕 Transcript Session（冷缓存停跑期间）
 固定 TV 的 SubtitleTranscriptSession 已接共享 Common loader、实际 SubtitleFileContent(proxy)、源代际/预载提升与取消、已选轨过滤、异步重试、主副偏移和稳定不可变快照。真实 Media3 MergingMediaPeriod 把外置 track Format.id 变为 configIndex+1:external:…，严核子源身份/MIME，拒绝重复/错误ID。只对原点0、单period、非动态/直播/placeholder的外置文件时间基准交付；内嵌采样绝对时间仍缺真实 producer，parser factory 保留原渲染解析器而非伪造 transcript。JDK21 Java8目标旧20、新59实测、十次连续、local jar与三负对照；真实Android未编译执行。原内容门 Common/Exo/MPV 严格6/4/1，新Session Exo+10与5项实际Android JUnit必需门待验，历史130不扣减。详见 [证据](docs/evidence/subtitle-transcript-local.json)。无新 AC，不碰原429暂停条件。
+
+# 独立媒体源格式解析（冷缓存停跑期间）
+固定 TV 的 ContentTypeResolvingMediaSource 真消费接线：原 MediaSource.Factory/DataSource.Factory，不另造播放器或网络客户端。已知格式/本地/RTSP 不探测；仅未知 HTTP(S) MIME/后缀一次4KiB有界识别，标准 manifest MIME 或 HLS特征/MPD/SS根，原普通M3U/未知内容保留原source。真实 Loader/CompositeMediaSource 负责生命周期和迟到拒绝；仅内部子source MIME变化，原公开 MediaItem/requestMetadata/period UIDs 保留。JDK21 Java8目标43项、local jar连续10次、3负控、helper本地执行与两Android源语法解析通过；真实Android未编译运行。新增 Exo+5严格AAR和5项真实Android JUnit必需门待验。历史130不预扣，原429停跑条件不变，无新 AC。见 [证据](docs/evidence/content-type-local.json)。
