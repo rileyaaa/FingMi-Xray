@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46233568703_DUAL_ABI_NATIVE_MPV_RENDERER_PASS_ARMV7_RELINK_16K_EXPORTS_EXACT_BUT_11_NEW_OR_CHANGED_IMPORTS_REJECTED; API21_GC_FAT_LTO_EARLY_GATE_CANDIDATE_NOT_RUN",
+  "build_status": "RUN_46235913641_DUAL_ABI_RUNTIME_EXACT_IMPORT_EXPORTS_AND_11_AARS_PAIR_PASS_HOST_CONTRACT_REJECTED_LEGITIMATE_REVIEWED_APP_PORT; HOST_IDENTITY_AND_REAL_RUNTIME_TASK_CANDIDATE_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -808,7 +808,7 @@
     "scope": "No AV3A vendor/decoder bodies fetched; archive of clean ancestor only plus selected fixed raw blobs, no target archive/clone/cache; exact projected tree + NDK30 dependency-free configure only, no complete producer binary, renderer SDK or AAR"
   },
   "native_media_candidate": {
-    "status": "RUN_46233568703_DUAL_ABI_NATIVE_MPV_RENDERER_PASS_ARMV7_RELINK_16K_EXPORTS_EXACT_BUT_11_NEW_OR_CHANGED_IMPORTS_REJECTED; API21_GC_FAT_LTO_EARLY_GATE_CANDIDATE_NOT_RUN",
+    "status": "RUN_46235913641_DUAL_ABI_RUNTIME_EXACT_IMPORT_EXPORTS_AND_11_AARS_PAIR_PASS_HOST_CONTRACT_REJECTED_LEGITIMATE_REVIEWED_APP_PORT; HOST_IDENTITY_AND_REAL_RUNTIME_TASK_CANDIDATE_NOT_RUN",
     "scope": "native-media",
     "full_before_release": true,
     "workflow_unchanged": true,
@@ -824,166 +824,192 @@
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
       "migration/build-libraries.py": "46a172f556c062bee84a842051065079db80e82d",
-      "migration/build-native-consumers.py": "14361f8966684160226ed7429402e8ced0843bdf",
-      "migration/build-native-producer.py": "72723aa6b1c4a352839eb03e478b478b87b4a486",
+      "migration/build-native-consumers.py": "306ba9939950c32b05fa1a6aac7eb599bde016cd",
+      "migration/build-native-producer.py": "31e64f06647126d461843e4bc3dcea04d5fad073",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
-      "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad"
+      "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
+      "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe"
     },
     "unverified": [
-      "API21 GC/conditional fat-LTO relink exact dynamic imports and actual runtime semantics",
-      "same-run paired AAR and real TV host input contract with selected runtime",
-      "app and runtime APK builds; final unique runtime and ELF/ZIP alignment",
-      "actual device load/playback/ISO/EPG/danmaku/recovery",
+      "real fixed host input gate and actual VerifyMpvNativeTask / PrepareRuntimeTask both ABI payload metadata",
+      "full TV app source/remaining Media3 module closure and seven separately unresolved host paths",
+      "app and runtime APK builds, ELF and ZIP alignment, signer identity and upgrade",
+      "actual device load/playback/ISO/EPG/danmaku/recovery and C++ exception/thread behavior",
       "Xray TLS/HY2/TOFU and upgrade",
-      "Node bridge/other runtime actual compatibility, Node producer, complete corresponding/relink source and distribution notices"
+      "Node bridge/other runtime actual compatibility, Node producer and corresponding source/distribution notices"
     ],
     "last_attempt": {
-      "run": 46233568703,
-      "trigger": "42de4590ef56575e635d5cf0333e2f955d590a74",
-      "candidate_job": 141254530943,
+      "run": 46235913641,
+      "trigger": "21a5772ac52bf4cbf57b90fe23d5b50aace926a2",
+      "candidate_job": 141261801206,
       "candidate_result": "failure",
-      "receipt_job": 141260095475,
+      "receipt_job": 141266406076,
       "receipt_result": "success",
-      "receipt_commit": "54982359e70402d9345ac4048ab81ba9cad4247a",
-      "receipt_blob": "ba25c3d87abb4a283535b59b14506c9fef39b265",
+      "receipt_commit": "dcc6917af6e82ed6109ac1d8ea7fe7c1b416eef7",
+      "receipt_blob": "f3c890c54b90915edfde73564c6c9ab11459e939",
       "log_capture": {
-        "bytes": 175295,
+        "bytes": 188810,
         "phases": 3,
-        "labels": 5,
-        "receipt_label": "BUILD FAILED",
+        "labels": 6,
         "concrete_reason_in_receipt": false
       },
-      "raw_tree": "fa9e89b8c150142c1dc6896c7bde32f9d7ee649f",
-      "ported_tree": "83ae7bdeb4db0a7704cefafbd2e7d9430b4f725b",
-      "local_commit": "516c03085bb4026e318650e0bac80120f059db4e",
+      "raw_tree": "59516a9990b937ce144f9822d331edb4dd639e86",
+      "raw_files": 1444,
+      "ported_tree": "c1143b7db2613a54e7085c657b7521119b877e04",
+      "ported_files": 1453,
+      "local_commit": "c969cdf24fb7a1601663780e812891f329203b15",
+      "ports": 65,
       "native_preflight": {
         "count": 25,
-        "failed": 0,
-        "libdvdread_http": 200,
-        "libdvdread_redirects": 0,
-        "libbluray_http": 200,
-        "libbluray_redirects": 0,
-        "source_transport_selftest": 10
+        "failed": 0
       },
       "ffmpeg": {
         "status": "PASS_DUAL_ABI_UNIFIED_FFMPEG_PRODUCER",
         "arm64": {
           "bytes": 105926064,
-          "sha256": "f9a2820b5d8e155d0f85f6fb4faf3955c13db99664c996ba66ca41de1c2b0a01"
+          "sha256": "edb4089a6b84ecdcb83baeb14e087d586cab65d58450b2e257a34ca4526b4d68"
         },
         "armv7": {
           "bytes": 89221780,
-          "sha256": "82c2c98f86a10657024b01fa6fc1d375eb6167ba3a57a00ceca482aafe769455"
+          "sha256": "f7019a983599dd3c61773471005815c8ce3cbb67425dd0bb2c39099d2ab30fa4"
         }
       },
       "ffmpeg_jni": {
         "status": "PASS_DUAL_ABI_FFMPEG_JNI_NO_MPV_AAR_NO_APK",
         "arm64": {
           "bytes": 8590320,
-          "sha256": "16039ef8bd9b67e968ab04ef6ef231f876a7bbd36a42c02d303b644b93d95e97"
+          "sha256": "571b8760c0aa46a5e0bca2663e052d2ee3ee3bfd8b07deecdc0f70402b192785"
         },
         "armv7": {
           "bytes": 7426324,
-          "sha256": "d83cc4df399846d1ebbe6ec8a9ffac8b58bceb48d983a5ecbc7053d1dd228f7e"
+          "sha256": "944f961bfc91a2883776ddc541787369f8a30386697a6ce60f79ce90f8451c38"
         }
       },
       "mpv": {
         "arm64": {
           "bytes": 23920512,
-          "sha256": "33246e323b7ea7c0b555176f127b277d9a30c7b1109b850c6551383d70ca96ea",
+          "sha256": "7a3db218fe1c20d4ead9c8e128092ac95c2d8f8a61c14b0023a850953f3b2893",
           "player": {
             "bytes": 56648,
-            "sha256": "70e754b40153b409f960a98c35695cf66b0d21622602cce06c60ea800eb7c3ad",
-            "elf16k": true
+            "sha256": "fd3de3fd760178da8e0c55a80d39c221d20c1823239bdcb30233b003a85678d9"
           },
           "runtime": {
             "bytes": 9485032,
             "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
-            "pt_load_align": [
-              16384,
-              16384,
-              16384
-            ],
+            "mode": "original-NDK-shared",
             "exports": 2337,
             "imports": 164,
-            "origin": "byte-identical",
-            "consumer_matches": {
-              "ffmpeg": 45,
-              "mpv": 134,
-              "player": 16,
-              "ffmpeg_jni": 113
-            }
+            "elf16k": true,
+            "consumer_matches": [
+              45,
+              134,
+              16,
+              113
+            ]
           }
         },
         "armv7": {
           "bytes": 21419832,
-          "sha256": "3e3765a6eab03be64f88109deef6742e0f8023f021b96f9befee51973217eb44",
+          "sha256": "445687f613ecd61341018c7080b214da09bb7816c82ef593d99f23cd1b939b5a",
           "player": {
             "bytes": 40988,
-            "sha256": "177b75883abdf5201478e5447415594c70ed17a38e3f1e166cdcc38e5926db9e",
-            "elf16k": true
+            "sha256": "8e48c3caeb3527c5a35a5a89001eac0598732dcdaec43509b437316d0852f4b1"
           },
           "runtime": {
-            "bytes": 7567040,
-            "sha256": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4",
-            "pt_load_align": [
-              4096,
-              4096,
-              4096
-            ],
+            "bytes": 7348844,
+            "sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+            "original_sha256": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4",
+            "mode": "same-NDK-api21-gc-archive-relink-candidate",
             "exports": 2338,
             "imports": 166,
-            "origin": "byte-identical"
-          },
-          "relink": {
-            "status": "REJECTED_PUBLIC_DYNAMIC_ABI_MISMATCH",
-            "api": 24,
-            "bytes": 7334568,
-            "sha256": "2f00a80555c2e5f2af5621eeb9eebf2a818ffbc7d644ff19c09a9dcad40a5d3e",
-            "pt_load_align": [
-              16384,
-              16384,
-              16384
-            ],
-            "exports": 2338,
-            "imports": 168,
             "missing_exports": 0,
             "extra_exports": 0,
             "changed_exports": 0,
-            "new_or_changed_imports": [
-              "__aeabi_memclr4@LIBC_N",
-              "__aeabi_memclr8@LIBC_N",
-              "__aeabi_memclr@LIBC_N",
-              "__aeabi_memcpy4@LIBC_N",
-              "__aeabi_memcpy@LIBC_N",
-              "__aeabi_memmove4@LIBC_N",
-              "__aeabi_memmove@LIBC_N",
-              "__aeabi_memset@LIBC_N",
-              "__cxa_thread_atexit_impl@LIBC",
-              "__register_atfork@LIBC",
-              "calloc@LIBC"
-            ],
-            "needed": [
-              "libc.so",
-              "libdl.so",
-              "libm.so"
-            ],
-            "not_packaged": true
+            "new_or_changed_imports": 0,
+            "removed_or_changed_imports": 0,
+            "elf16k": true,
+            "consumer_matches": [
+              46,
+              146,
+              20,
+              123
+            ]
           }
         }
       },
       "renderer_export": {
         "status": "PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER",
-        "files_manifest_sha256": "0534336b622ef26d4e37031e6b1866713565cae88128d4819001ac28ac8244ba"
+        "files_manifest_sha256": "b5df27d427a0256256ef7c1de251bfda0b7b42fa3389ffc0f75e61563a66c999"
       },
-      "first_error": "C++ runtime: public dynamic ABI mismatch",
-      "first_error_utc": "2026-11-29T06:51:18.4701188Z",
-      "terminal_error": "native C++ runtime gate rejected; paired AAR prohibited: armeabi-v7a",
-      "terminal_error_utc": "2026-11-29T06:51:30.7207119Z",
-      "aar": "NOT_RUN",
+      "aars": {
+        "lib-common": {
+          "bytes": 665440,
+          "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+        },
+        "lib-database": {
+          "bytes": 7197,
+          "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+        },
+        "lib-datasource": {
+          "bytes": 182361,
+          "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+        },
+        "lib-datasource-okhttp": {
+          "bytes": 9879,
+          "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
+        },
+        "lib-ui-danmaku": {
+          "bytes": 117003,
+          "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+        },
+        "lib-container": {
+          "bytes": 67910,
+          "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23"
+        },
+        "lib-decoder": {
+          "bytes": 19842,
+          "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c"
+        },
+        "lib-extractor": {
+          "bytes": 1099488,
+          "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9"
+        },
+        "lib-exoplayer": {
+          "bytes": 1792164,
+          "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+        },
+        "lib-decoder-ffmpeg": {
+          "bytes": 73780303,
+          "sha256": "65a9bb8fbfc2019bf355ea6e7eb2718031119d7ad3ea7beb5e8f7c0fbd1bd395"
+        },
+        "lib-mpvplayer": {
+          "bytes": 22384312,
+          "sha256": "dc113b3bbbe9afbaaae8073b2a622362de783ce8f68ef28d9ed0cbffe3203217"
+        }
+      },
+      "paired_aar_status": "PASS_NATIVE_MEDIA_AAR_PAIR_BOTH_ABIS_EXACT_SAME_RUN_BYTES",
+      "mpv_java_native_abi": {
+        "both_abis": true,
+        "jni_exports": 18,
+        "callbacks": 10,
+        "stream": 5,
+        "jvm_registry": true
+      },
+      "node_original_elf_audit": {
+        "arm64_import_matches": 174,
+        "armv7_import_matches": 175,
+        "shared_runtime_needed": true,
+        "overlap": 0,
+        "unmatched_ndk1_imports": 0,
+        "bridge_built": false
+      },
+      "first_error": "RuntimeError: fixed host library input drift",
+      "first_error_utc": "2026-11-29T07:18:46.1461549Z",
+      "first_error_location": "build-native-consumers.py:503 host_contract after 11 AARs",
+      "host_contract": "NOT_RUN_REVIEWED_APP_BLOB_REJECTED_BY_PREPORT_ASSERTION",
       "apk": "NOT_RUN",
       "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
       "artifacts": 0
@@ -1286,10 +1312,158 @@
         "apk": "NOT_RUN",
         "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
         "artifacts": 0
+      },
+      {
+        "run": 46233568703,
+        "trigger": "42de4590ef56575e635d5cf0333e2f955d590a74",
+        "candidate_job": 141254530943,
+        "candidate_result": "failure",
+        "receipt_job": 141260095475,
+        "receipt_result": "success",
+        "receipt_commit": "54982359e70402d9345ac4048ab81ba9cad4247a",
+        "receipt_blob": "ba25c3d87abb4a283535b59b14506c9fef39b265",
+        "log_capture": {
+          "bytes": 175295,
+          "phases": 3,
+          "labels": 5,
+          "receipt_label": "BUILD FAILED",
+          "concrete_reason_in_receipt": false
+        },
+        "raw_tree": "fa9e89b8c150142c1dc6896c7bde32f9d7ee649f",
+        "ported_tree": "83ae7bdeb4db0a7704cefafbd2e7d9430b4f725b",
+        "local_commit": "516c03085bb4026e318650e0bac80120f059db4e",
+        "native_preflight": {
+          "count": 25,
+          "failed": 0,
+          "libdvdread_http": 200,
+          "libdvdread_redirects": 0,
+          "libbluray_http": 200,
+          "libbluray_redirects": 0,
+          "source_transport_selftest": 10
+        },
+        "ffmpeg": {
+          "status": "PASS_DUAL_ABI_UNIFIED_FFMPEG_PRODUCER",
+          "arm64": {
+            "bytes": 105926064,
+            "sha256": "f9a2820b5d8e155d0f85f6fb4faf3955c13db99664c996ba66ca41de1c2b0a01"
+          },
+          "armv7": {
+            "bytes": 89221780,
+            "sha256": "82c2c98f86a10657024b01fa6fc1d375eb6167ba3a57a00ceca482aafe769455"
+          }
+        },
+        "ffmpeg_jni": {
+          "status": "PASS_DUAL_ABI_FFMPEG_JNI_NO_MPV_AAR_NO_APK",
+          "arm64": {
+            "bytes": 8590320,
+            "sha256": "16039ef8bd9b67e968ab04ef6ef231f876a7bbd36a42c02d303b644b93d95e97"
+          },
+          "armv7": {
+            "bytes": 7426324,
+            "sha256": "d83cc4df399846d1ebbe6ec8a9ffac8b58bceb48d983a5ecbc7053d1dd228f7e"
+          }
+        },
+        "mpv": {
+          "arm64": {
+            "bytes": 23920512,
+            "sha256": "33246e323b7ea7c0b555176f127b277d9a30c7b1109b850c6551383d70ca96ea",
+            "player": {
+              "bytes": 56648,
+              "sha256": "70e754b40153b409f960a98c35695cf66b0d21622602cce06c60ea800eb7c3ad",
+              "elf16k": true
+            },
+            "runtime": {
+              "bytes": 9485032,
+              "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+              "pt_load_align": [
+                16384,
+                16384,
+                16384
+              ],
+              "exports": 2337,
+              "imports": 164,
+              "origin": "byte-identical",
+              "consumer_matches": {
+                "ffmpeg": 45,
+                "mpv": 134,
+                "player": 16,
+                "ffmpeg_jni": 113
+              }
+            }
+          },
+          "armv7": {
+            "bytes": 21419832,
+            "sha256": "3e3765a6eab03be64f88109deef6742e0f8023f021b96f9befee51973217eb44",
+            "player": {
+              "bytes": 40988,
+              "sha256": "177b75883abdf5201478e5447415594c70ed17a38e3f1e166cdcc38e5926db9e",
+              "elf16k": true
+            },
+            "runtime": {
+              "bytes": 7567040,
+              "sha256": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4",
+              "pt_load_align": [
+                4096,
+                4096,
+                4096
+              ],
+              "exports": 2338,
+              "imports": 166,
+              "origin": "byte-identical"
+            },
+            "relink": {
+              "status": "REJECTED_PUBLIC_DYNAMIC_ABI_MISMATCH",
+              "api": 24,
+              "bytes": 7334568,
+              "sha256": "2f00a80555c2e5f2af5621eeb9eebf2a818ffbc7d644ff19c09a9dcad40a5d3e",
+              "pt_load_align": [
+                16384,
+                16384,
+                16384
+              ],
+              "exports": 2338,
+              "imports": 168,
+              "missing_exports": 0,
+              "extra_exports": 0,
+              "changed_exports": 0,
+              "new_or_changed_imports": [
+                "__aeabi_memclr4@LIBC_N",
+                "__aeabi_memclr8@LIBC_N",
+                "__aeabi_memclr@LIBC_N",
+                "__aeabi_memcpy4@LIBC_N",
+                "__aeabi_memcpy@LIBC_N",
+                "__aeabi_memmove4@LIBC_N",
+                "__aeabi_memmove@LIBC_N",
+                "__aeabi_memset@LIBC_N",
+                "__cxa_thread_atexit_impl@LIBC",
+                "__register_atfork@LIBC",
+                "calloc@LIBC"
+              ],
+              "needed": [
+                "libc.so",
+                "libdl.so",
+                "libm.so"
+              ],
+              "not_packaged": true
+            }
+          }
+        },
+        "renderer_export": {
+          "status": "PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER",
+          "files_manifest_sha256": "0534336b622ef26d4e37031e6b1866713565cae88128d4819001ac28ac8244ba"
+        },
+        "first_error": "C++ runtime: public dynamic ABI mismatch",
+        "first_error_utc": "2026-11-29T06:51:18.4701188Z",
+        "terminal_error": "native C++ runtime gate rejected; paired AAR prohibited: armeabi-v7a",
+        "terminal_error_utc": "2026-11-29T06:51:30.7207119Z",
+        "aar": "NOT_RUN",
+        "apk": "NOT_RUN",
+        "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
+        "artifacts": 0
       }
     ],
     "cxx_runtime_candidate": {
-      "status": "RUN_46233568703_SAME_NDK_API24_RELINK_REJECTED_11_NEW_OR_CHANGED_IMPORTS; API21_GC_AND_CONDITIONAL_FAT_LTO_EXPERIMENT_NOT_RUN",
+      "status": "RUN_46235913641_REAL_API21_GC_ARMV7_16K_EXACT_EXPORTS_AND_IMPORTS_4_REAL_CONSUMERS_AND_PAIRED_AAR_PASS_NO_DEVICE_NO_DISTRIBUTION",
       "ndk": "30.0.16248370",
       "clang": "r574158c",
       "packager_commit": "c0a0a3e6712eeb645090766058cda091da0fdf70",
@@ -1315,7 +1489,7 @@
         }
       },
       "relink_repair": {
-        "status": "NOT_RUN_NATIVE_LINK",
+        "status": "RUN_46235913641_FIRST_MODE_API21_GC_PASS_CONDITIONAL_THINLTO_NOT_RUN",
         "producer_blob": "72723aa6b1c4a352839eb03e478b478b87b4a486",
         "toolchain_min_api": {
           "repository": "aosp-mirror-neo/platform_ndk",
@@ -1380,6 +1554,21 @@
         "runtime_owner": "MPV AAR only; FFmpeg AAR uses same exact shared runtime from MPV; no parallel shared copies",
         "device_verified": false,
         "distribution_approved": false
+      },
+      "verified_run": 46235913641,
+      "verified_runtime": {
+        "arm64": {
+          "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+          "bytes": 9485032
+        },
+        "armv7": {
+          "sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+          "bytes": 7348844,
+          "original_sha256": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4"
+        },
+        "source_rebuild": false,
+        "device_verified": false,
+        "distribution_approved": false
       }
     },
     "source_transport_repair": {
@@ -1407,6 +1596,51 @@
       "https_only": true,
       "no_retry_or_fallback": true,
       "verified_run": 46233568703
+    },
+    "host_input_repair": {
+      "status": "LOCAL_EXACT_REPLAY_14_AND_SYNTHETIC_PAYLOAD_CHECK_10_PASS_REAL_GIT_WORKTREE_AND_TASKS_NOT_RUN",
+      "helper_blob": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
+      "helper_sha256": "3cf2773be1e30fe2e8f86e633e1307b45092e921d3c9df9a909f4554c6bfeba0",
+      "producer_blob": "31e64f06647126d461843e4bc3dcea04d5fad073",
+      "consumer_blob": "306ba9939950c32b05fa1a6aac7eb599bde016cd",
+      "upstream_commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "upstream_tree": "82953e314d3009f039bb220db05ca537e0eadc92",
+      "plan_blob": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+      "ports": {
+        "app/build.gradle": {
+          "base": "4db9cae3dcf725ee039bcfe8307dd320039d2f83",
+          "result": "2b23d58023175cddb475758fa75d2f3adaaa0a8c",
+          "scope": "add :xray and :tv-recovery adjacent to :catvod"
+        },
+        "settings.gradle": {
+          "base": "2676642e1bf14dda12ecf06aca1321b0a05a6fa3",
+          "result": "5b2c701a7d96c4651ea6d5b6f755d71af291e555",
+          "scope": "include :libxray, :xray and :tv-recovery"
+        }
+      },
+      "fixed_nonported_inputs": 13,
+      "local_tests": {
+        "source_replay": {
+          "positive": 2,
+          "negative": 12,
+          "scope": "actual original bytes Git blob and reviewed rows independently checked; no full runner object store"
+        },
+        "payload_checker": {
+          "positive": 2,
+          "negative": 8,
+          "section_blob": "71b28f5abbacab1bb221c4bf745f7194c362dc73",
+          "section_sha256": "e0b6cba703bcd9af33486cbcb931be953eaa0cdbb9daacdde393dca23c2245f6",
+          "scope": "synthetic ZIP/payload metadata only, not real ELF or Gradle"
+        }
+      },
+      "runner_tests_expected": 16,
+      "early": "verify upstream tree/plan/rows/candidate HEAD and worktree, compile exact buildSrc with fixed Gradle wrapper, no app configuration",
+      "post": "verify same-run 11 AAR copies; real VerifyMpvNativeTask and PrepareRuntimeTask both ABIs; metadata and exact files/sha; hostLibraries single shared runtime",
+      "app_import_inventory": "explicit Java Media3/MPV imports against 11 real AAR class sets and local top-level declarations; diagnostic only",
+      "no_signing": true,
+      "no_apk": true,
+      "receipt_scope": "generic BUILD FAILED/SUCCESSFUL only; no concrete native reason label in frozen YAML",
+      "distribution_approved": false
     }
   }
 }

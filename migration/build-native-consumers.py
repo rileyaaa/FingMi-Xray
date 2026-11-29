@@ -493,58 +493,191 @@ public class MpvBridgeCheck {
          root, env, work / 'logs', deadline, 60)
 
 
-def host_contract(src, work, root, aars, expected, env, deadline, media, producer):
-    require, blob = media['require'], media['git_blob']
+HOST_VERIFY_BLOB = '7d41381a3787586f0fa3f9238ea478f570ca06fe'
+HOST_WRAPPER_SHA256 = 'acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a'
+
+
+def verified_host_sources(src, env, producer, test=False):
+    helper = src / 'migration/verify-host-inputs.py'
+    producer['require'](helper.is_file() and not helper.is_symlink() and
+                        producer['blob'](helper.read_bytes()) == HOST_VERIFY_BLOB,
+                        'host input verifier identity drift')
+    return runpy.run_path(str(helper))['verify'](src, env, test=test)
+
+
+def host_gradle_command(env):
+    cmd = ['bash', 'gradlew', '--no-daemon', '--no-configuration-cache',
+           '--console=plain', '--max-workers=2',
+           '-Dorg.gradle.java.home=' + env['JAVA_HOME'],
+           '-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m']
+    if env.get('FINGMI_GRADLE_OFFLINE') == '1':
+        cmd.append('--offline')
+    return cmd
+
+
+def host_source_target(host, path):
+    # The audited ported settings are evidence only. The isolated harness
+    # never configures the real app project or its signing block.
+    return host / ('verified-source/settings.gradle' if path == 'settings.gradle' else path)
+
+
+def prepare_host_contract(src, work, env, deadline, producer):
+    require, blob = producer['require'], producer['blob']
+    sources = verified_host_sources(src, env, producer, test=True)
     host = work / 'host-media-input'
     host.mkdir()
-    libs = host / 'app/libs'
-    libs.mkdir(parents=True)
-    app = src / 'app/build.gradle'
-    require(blob(app.read_bytes()) == '4db9cae3dcf725ee039bcfe8307dd320039d2f83' and
-            'fileTree' in app.read_text() and 'libs' in app.read_text(),
-            'fixed host library input drift')
-    shutil.copyfile(app, host / 'app/build.gradle')
-    for name, aar in aars.items():
-        shutil.copyfile(aar, libs / (name + '-release.aar'))
-    groovy = host / 'src/main/groovy/com/fongmi/gradle'
-    groovy.mkdir(parents=True)
-    for name, sha in [('AbiApkPackaging', '3bc5f446c770d26de0091010aa201338692feb57'),
-                      ('MpvNativeLibraries', '726d9dd79b9daee0b968c8a83eea510383f040f1'),
-                      ('VerifyMpvNativeTask', '2c7f1d37590c0430320f1dc77b0f9062fcbef13d')]:
-        path = src / ('buildSrc/src/main/groovy/com/fongmi/gradle/' + name + '.groovy')
-        require(blob(path.read_bytes()) == sha, 'fixed host contract source drift: ' + name)
-        shutil.copyfile(path, groovy / path.name)
-    (host / 'src/main/groovy/HostMediaCheck.groovy').write_text('''
-import com.fongmi.gradle.MpvNativeLibraries
-class HostMediaCheck {
-    static void main(String[] args) {
-        def dir = new File(args[0])
-        ['arm64-v8a', 'armeabi-v7a'].eachWithIndex { abi, i ->
-            def actual = MpvNativeLibraries.hostLibraries(
-                new File(dir, 'lib-mpvplayer-release.aar'),
-                new File(dir, 'lib-decoder-ffmpeg-release.aar'), abi)
-            if (actual != ['libc++_shared.so': args[i + 1]]) throw new IllegalStateException("Host C++ identity mismatch " + abi)
-            println("PASS_REAL_TV_HOST_NATIVE_CONTRACT " + abi + " " + actual)
-        }
+    (host / 'app/libs').mkdir(parents=True)
+    for path, data in sources.items():
+        target = host_source_target(host, path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    wrappers = {
+        'gradlew': '4f906e0c811fc9e230eb44819f509cd0627f2600',
+        'gradle/wrapper/gradle-wrapper.jar': 'e708b1c023ec8b20f512888fe07c5bd3ff77bb8f',
+        'gradle/wrapper/gradle-wrapper.properties': 'b5720b64300eaa3fe50d7f0548e9da82ce067a24',
+    }
+    for path, sha in wrappers.items():
+        source = src / path
+        require(source.is_file() and source.resolve() == source and
+                blob(source.read_bytes()) == sha, 'host Gradle wrapper input drift: ' + path)
+        target = host / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+    props = host / 'gradle/wrapper/gradle-wrapper.properties'
+    require('gradle-9.7.1-bin.zip' in props.read_text() and
+            'distributionSha256Sum=' not in props.read_text(), 'host wrapper distribution drift')
+    with props.open('a', encoding='utf-8') as stream:
+        stream.write('\ndistributionSha256Sum=' + HOST_WRAPPER_SHA256 + '\n')
+    (host / 'gradle.properties').write_text(
+        'org.gradle.java.installations.auto-download=false\n'
+        'org.gradle.java.installations.auto-detect=false\n'
+        'org.gradle.java.installations.paths=' + env['JAVA_HOME'] + '\n', encoding='utf-8')
+    (host / 'settings.gradle').write_text("rootProject.name = 'fingmi-host-media-contract'\n")
+    # Compile the unmodified actual TV buildSrc (including PrepareRuntimeTask
+    # and its fixed commons-compress dependency), not a stub Gradle API.
+    # The task registration mirrors the fixed app/runtime build scripts, but
+    # no Android application plugin or signing configuration is evaluated.
+    (host / 'build.gradle').write_text("""
+import com.fongmi.gradle.AbiApkPackaging
+import com.fongmi.gradle.VerifyMpvNativeTask
+import com.fongmi.gradle.PrepareRuntimeTask
+
+def mpv = layout.projectDirectory.file('app/libs/lib-mpvplayer-release.aar')
+def ffmpeg = layout.projectDirectory.file('app/libs/lib-decoder-ffmpeg-release.aar')
+def verify = tasks.register('verifyPairedHostNative', VerifyMpvNativeTask) {
+    mpvArchive.set(mpv)
+    ffmpegArchive.set(ffmpeg)
+    abis.set(AbiApkPackaging.ABI_FLAVORS.values().toList())
+}
+AbiApkPackaging.ABI_FLAVORS.each { flavor, abi ->
+    tasks.register("prepare${flavor.capitalize()}MpvRuntime", PrepareRuntimeTask) { task ->
+        task.dependsOn(verify)
+        task.module.set('mpv')
+        task.abi.set(abi)
+        task.versionCode.set(590)
+        task.versionName.set('5.9.0')
+        task.inputArchive.set(mpv)
+        task.ffmpegAar.set(ffmpeg)
+        task.outputDirectory.set(layout.buildDirectory.dir("payload/${abi}"))
     }
 }
-''')
-    shutil.copytree(root / 'gradle/wrapper', host / 'gradle/wrapper')
-    shutil.copyfile(root / 'gradlew', host / 'gradlew')
-    (host / 'settings.gradle').write_text("rootProject.name = 'fingmi-host-media-contract'\n")
-    (host / 'build.gradle').write_text("""
-plugins { id 'groovy' }
-dependencies { implementation gradleApi(); implementation localGroovy() }
-tasks.register('verifyHostMedia', JavaExec) {
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'HostMediaCheck'
-    args file('app/libs').absolutePath, '%s', '%s'
-}
-""" % tuple(expected[('mpvplayer', abi, 'libc++_shared.so')] for abi in ABIS))
+""", encoding='utf-8')
+    logs = work / 'host-logs'
+    logs.mkdir()
+    producer['run_step']('tv-host-buildsrc-preflight',
+        host_gradle_command(env) + ['help'], host, env, logs, deadline, 240)
+    print('PASS_REAL_TV_BUILDSRC_PREFLIGHT_NO_MEDIA_NO_APK', flush=True)
+
+
+def verify_runtime_payload(host, abi, expected, producer):
+    require, digest = producer['require'], producer['digest']
+    payload = host / 'build/payload' / abi
+    manifest = payload / 'assets/runtime.json'
+    require(manifest.is_file() and not manifest.is_symlink() and
+            0 < manifest.stat().st_size <= 64 * 1024, 'runtime metadata absent: ' + abi)
+    with ZipFile(host / 'app/libs/lib-mpvplayer-release.aar') as archive:
+        files = []
+        for name in ('libmpv.so', 'libplayer.so'):
+            rel = 'lib/' + abi + '/' + name
+            path = payload / rel
+            sha = expected[('mpvplayer', abi, name)]
+            size = archive.getinfo('jni/' + abi + '/' + name).file_size
+            require(path.is_file() and path.resolve() == path and path.stat().st_size == size
+                    and digest(path) == sha, 'runtime payload differs from paired AAR: ' + rel)
+            files.append(dict(path=rel, size=size, sha256=sha))
+    require({p.relative_to(payload).as_posix() for p in payload.rglob('*')
+             if p.is_file() or p.is_symlink()} ==
+            {'assets/runtime.json', *(row['path'] for row in files)},
+            'runtime payload inventory drift: ' + abi)
+    player = files[1]
+    wanted = dict(module='mpv', packageName='com.fongmi.runtime.mpv',
+                  versionCode=590, versionName='5.9.0',
+                  compatibilityId='mpv-jni-ffmpeg-shared-v1', abi=abi,
+                  sha256=player['sha256'], size=player['size'], library=player['path'],
+                  hostLibraries={'libc++_shared.so': expected[('mpvplayer', abi, 'libc++_shared.so')]},
+                  files=sorted(files, key=lambda row: row['path']))
+    require(json.loads(manifest.read_bytes()) == wanted, 'runtime metadata contract drift: ' + abi)
+    print('PASS_REAL_TV_HOST_NATIVE_CONTRACT', abi,
+          json.dumps(wanted['hostLibraries'], sort_keys=True), flush=True)
+    print('PASS_REAL_TV_MPV_RUNTIME_PAYLOAD_NO_APK', abi, digest(manifest),
+          json.dumps(files, sort_keys=True), flush=True)
+
+
+def audit_host_media_imports(src, classes):
+    # Explicit imports only: a bounded inventory to plan the next app build,
+    # not a claim of complete classpath, resources, reflective or native ABI.
+    available = {name[:-6].replace('/', '.').replace('$', '.') for name in classes}
+    sources = []
+    for root in (src / 'app/src', src / 'catvod/src'):
+        for folder in sorted(root.iterdir()):
+            if folder.name in ('main', 'leanback', 'mobile'):
+                sources.extend(sorted((folder / 'java').rglob('*.java')))
+    texts = [p.read_text(encoding='utf-8') for p in sources]
+    for path, text in zip(sources, texts):
+        package = re.search(r'(?m)^package\s+([\w.]+)\s*;', text)
+        if package:
+            available.add(package[1] + '.' + path.stem)
+    missing, wildcards = {}, set()
+    for text in texts:
+        for match in re.finditer(r'(?m)^import\s+(static\s+)?((?:androidx\.media3|is\.xyz\.mpv)\.[\w.*]+)\s*;', text):
+            is_static, name = match.groups()
+            if is_static:
+                name = name.rsplit('.', 1)[0]
+            elif name.endswith('.*'):
+                wildcards.add(name)
+                continue
+            # Locally declared outer classes may contain nested classes; do
+            # not infer nested type availability from mere outer class names.
+            if name not in available:
+                missing[name] = missing.get(name, 0) + 1
+    print('HOST_MEDIA_EXPLICIT_IMPORT_INVENTORY_NO_APP_COMPILE', len(sources), len(missing),
+          json.dumps(dict(missing=missing, wildcard_imports=sorted(wildcards)), sort_keys=True), flush=True)
+
+
+def host_contract(src, work, root, aars, expected, env, deadline, media, producer):
+    require, digest = producer['require'], producer['digest']
+    host = work / 'host-media-input'
+    sources = verified_host_sources(src, env, producer)
+    for path, data in sources.items():
+        target = host_source_target(host, path)
+        require(target.is_file() and target.resolve() == target and target.read_bytes() == data,
+                'isolated host input changed after preflight: ' + path)
+    libs = host / 'app/libs'
+    require(libs.is_dir() and not any(libs.iterdir()) and
+            set(aars) == {'lib-' + name.replace('_', '-') for name in MODULES},
+            'host same-run AAR input inventory drift')
+    for name, aar in aars.items():
+        target = libs / (name + '-release.aar')
+        shutil.copyfile(aar, target)
+        require(digest(target) == digest(aar), 'host AAR copy identity drift: ' + name)
     producer['run_step']('tv-real-native-contract',
-        ['bash', 'gradlew', '--no-daemon', '--console=plain', '--max-workers=2', 'verifyHostMedia'],
-        host, env, work / 'logs', deadline, 300)
+        host_gradle_command(env) + ['verifyPairedHostNative',
+                                    'prepareArm64MpvRuntime', 'prepareArm32MpvRuntime'],
+        host, env, work / 'host-logs', deadline, 360)
+    for abi in ABIS:
+        verify_runtime_payload(host, abi, expected, producer)
     print('PASS_NATIVE_MEDIA_HOST_INPUT_LAYOUT_NO_APP_APK', len(aars), flush=True)
+    print('PASS_DUAL_ABI_TV_MPV_RUNTIME_PAYLOAD_NO_APK_NO_SIGNING', flush=True)
 
 
 def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline, early_jni):
@@ -608,4 +741,5 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
         print('NATIVE_MEDIA_AAR', name, aar.stat().st_size, digest(aar), flush=True)
         if module in NATIVE:
             print('PASS_NATIVE_MEDIA_AAR_PAIR', name, 'both ABIs exact same-run bytes', flush=True)
+    audit_host_media_imports(src, seen)
     host_contract(src, work, root, aars, expected, env, deadline, media, producer)

@@ -872,10 +872,14 @@ def main():
     deadline = time.monotonic() + 2820
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
         work = Path(tmp)
+        consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
+        # Check real staged host identity and compile fixed build logic before
+        # repeating the costly media graph. Actual pair/payload checks later
+        # still consume only this scratch lifetime's newly built AARs.
+        consumer['prepare_host_contract'](src, work, clean_env(), deadline, globals())
         states, native, renderer, notices, readelf, env, early_jni = build_producer(src, work, plan, deadline)
         # Same scratch lifetime and exact producer outputs: no artifact transport,
         # pre-existing AAR or unrelated old renderer binaries.
-        consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
         consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env, deadline, early_jni)
     print('PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)
 
