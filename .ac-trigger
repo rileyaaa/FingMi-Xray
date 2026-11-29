@@ -1,4 +1,4 @@
-utc=2026-11-29T05:25:54Z
-target=ee0666fbd220462999f70acd5163dc8e7fa52e87
-purpose=real dual ABI AV3A-free FFmpeg producer MPV and Media3 JNI AAR host input validation
+utc=2026-11-29T05:30:56Z
+target=83e28a2e76281fadfd36ae8fda4114e4b6e2b62f
+purpose=verify fixed NDK r30 shaderc package notice gate then real native-media build
 scope=native-media
