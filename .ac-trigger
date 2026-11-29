@@ -1,4 +1,4 @@
-utc=2026-11-29T06:59:03Z
-target=d3ec6caab9795161e895a65240b8b9ec3fbcb24e
-purpose=verify same NDK API21 GC and conditional fat LTO runtime ABI before native rebuild and paired host AAR contract
+utc=2026-11-29T07:26:02Z
+target=4dc281102188086d95d51aa2bed171356ba2916e
+purpose=verify exact reviewed TV host input replay and buildSrc then same-run dual ABI AAR and real MPV runtime payload contract
 scope=native-media
