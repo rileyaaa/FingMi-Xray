@@ -154,7 +154,8 @@ def intermediate_family(root, aar, inventory, owners, label):
     emit('LIBASS_STATE_AGP_JAVAC_OWNERSHIP', {
         'label': label, 'directory': str(directory.relative_to(root)), 'classes': observed})
 
-def capture_script(root, work):
+def capture_script(root, work, modules=('lib-extractor', 'lib-exoplayer')):
+    require(modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',)), 'unexpected capture module closure')
     # Observe real JavaCompile inputs in that same task, immediately before
     # and after its compiler action. No compiler flags, dependencies, SDK or
     # production output are edited; no second Gradle configuration invocation.
@@ -212,7 +213,7 @@ def observe = { File f ->
 gradle.projectsEvaluated {
     def root = gradle.rootProject
     if (root.projectDir.canonicalPath != %s) return
-    ['lib-extractor', 'lib-exoplayer'].each { name ->
+    %s.each { name ->
         def project = root.project(':' + name)
         def t = project.tasks.named('compileReleaseJavaWithJavac', JavaCompile).get()
         def k = project.tasks.named('compileReleaseKotlin').get()
@@ -271,7 +272,7 @@ gradle.projectsEvaluated {
         }
     }
 }
-""" % (json.dumps(str(root)), json.dumps(str(out))), encoding='utf-8')
+""" % (json.dumps(str(root)), repr(list(modules)), json.dumps(str(out))), encoding='utf-8')
     return script, out
 
 def observe_path(path):
@@ -302,7 +303,7 @@ def verified_paths(config, root, module, sdk, label):
     # Keep the exact captured path order, including a proved nonexistent
     # NO-SOURCE output. Do not create a placeholder, skip a dependency,
     # substitute a jar, or filter the actual classpath.
-    require(module in ('lib-exoplayer', 'lib-extractor'), 'unexpected JavaCompile module')
+    require(module in ('lib-exoplayer', 'lib-extractor', 'lib-ui'), 'unexpected JavaCompile module')
     require(config['task'] == ':' + module + ':compileReleaseJavaWithJavac',
             label + ' JavaCompile task identity')
     cp, boot = config['classpath'], config['bootstrap']

@@ -16,7 +16,15 @@ PLAYER_BASE = 'd98439852845556acc9efa9a57f8a52f8c1455bc'
 PLAYER_PORT = 'c1f543c4979abc1d39a14a7b0df461b6345161ea'
 VALUE_PATH = 'libraries/common/src/main/java/androidx/media3/common/' + VALUE
 VALUE_CLASS = 'androidx/media3/common/VideoTransform.class'
-PLAYER_CLASS = 'androidx/media3/ui/PlayerView.class'
+PLAYER_OWNER = 'androidx/media3/ui/PlayerView'
+PLAYER_CLASS = PLAYER_OWNER + '.class'
+PLAYER_FAMILY = {PLAYER_CLASS} | {PLAYER_OWNER + '$' + name + '.class' for name in (
+    'ControllerVisibilityListener', 'FullscreenButtonClickListener', 'ArtworkDisplayMode',
+    'ImageDisplayMode', 'ShowBuffering', 'ComponentListener', 'Api34', 'SurfaceSyncGroupCompatV34')}
+PLAYER_NESTED_CHANGED = {PLAYER_OWNER + '$' + name + '.class' for name in (
+    'ComponentListener', 'Api34', 'SurfaceSyncGroupCompatV34')}
+PLAYER_MARKER = PLAYER_OWNER + '$1.class'
+JACOCO = '99e8178db153e8a8c9925abe6fad0cc244f304b1'
 TEST = 'PlayerViewVideoTransformTest.java'
 TEST_BLOB = '0929acf75f2723e33bbd1222b05503e0456bca90'
 TEST_CLASS = 'androidx.media3.ui.danmaku.PlayerViewVideoTransformTest'
@@ -60,6 +68,71 @@ def preflight(src, position):
     return plan
 
 
+def prove_player_family(root, work, aars, before, after, old_source, player,
+                        proof, captures, scratch, env, deadline, producer, position):
+    # Independently compile the exact old and projected PlayerView sources
+    # against the actual same-task JavaCompile inputs. The common AAR has
+    # already passed an exact +1-only delta, so both replays use the same
+    # extended classpath without any altered existing Common class.
+    config = proof['load_capture'](captures, 'lib-ui', root, Path(env['ANDROID_HOME']))
+    require(str(player) in config['sources'], 'actual UI Javac did not consume fixed PlayerView')
+    old_dir = scratch / 'original'
+    old_dir.mkdir()
+    original = old_dir / player.name
+    original.write_bytes(old_source)
+    require(position['blob'](original.read_bytes()) == PLAYER_BASE
+            and position['blob'](player.read_bytes()) == PLAYER_PORT, 'exact replay source drift')
+    anchor = b'  private final class ComponentListener'
+    projected = player.read_bytes()
+    require(old_source.count(anchor) == projected.count(anchor) == 1
+            and old_source.split(anchor)[1] == projected.split(anchor)[1],
+            'fixed ComponentListener/Api34/SurfaceSyncGroup source bodies changed')
+    print('PASS_HOST_VIDEO_FIXED_NESTED_SOURCE_TAIL_UNCHANGED', 3, flush=True)
+    owners = {PLAYER_OWNER}
+    step = producer['run_step']
+    def family_bytes(jar):
+        classes = proof['class_bytes'](jar)
+        return {n: classes[n] for n in proof['family'](classes, owners)}
+    actual_old = family_bytes(before[0])
+    actual_new = family_bytes(after[0])
+    replay_old = proof['source_replay']('host-video-replay-player-old', config, [original],
+        before[0], owners, scratch, env, step, work / 'logs', deadline, root, 'lib-ui')
+    replay_new = proof['source_replay']('host-video-replay-player-new', config, [player],
+        before[0], owners, scratch, env, step, work / 'logs', deadline, root, 'lib-ui')
+    proof['require_witness'](actual_old, replay_old, PLAYER_FAMILY, PLAYER_MARKER, 'PlayerView-old')
+    proof['require_witness'](actual_new, replay_new, PLAYER_FAMILY, PLAYER_MARKER, 'PlayerView-new')
+    require(set(replay_old) == set(replay_new), 'unexpected PlayerView class inventory delta')
+    for replay in (replay_old, replay_new):
+        if PLAYER_MARKER in replay:
+            proof['marker_identity'](replay[PLAYER_MARKER], PLAYER_MARKER)
+    changed = {n for n in replay_old if replay_old[n] != replay_new[n]}
+    require(changed == {PLAYER_CLASS} | PLAYER_NESTED_CHANGED,
+            'fixed independently replayed PlayerView delta differs from reviewed four-class closure')
+    # Report exact signatures from both real AARs. Internal classes have
+    # unchanged source bodies and must retain their full javap descriptors.
+    signatures = scratch / 'signatures'
+    signatures.mkdir()
+    for name in sorted(changed):
+        reports = []
+        for side, classes in (('old', actual_old), ('new', actual_new)):
+            path = signatures / (side + '-' + name.rsplit('/', 1)[-1])
+            path.write_bytes(classes[name])
+            tag = 'host-video-abi-' + side + '-' + name.rsplit('/', 1)[-1]
+            step(tag, [Path(env['JAVA_HOME']) / 'bin/javap', '-p', '-s', path],
+                 signatures, env, work / 'logs', deadline, 30)
+            reports.append((work / 'logs' / (tag + '.log')).read_text(encoding='utf-8').splitlines())
+        import difflib
+        delta = list(difflib.unified_diff(reports[0], reports[1], fromfile='old', tofile='new', lineterm=''))
+        require(len(delta) <= 256, 'bounded actual PlayerView signature report')
+        print('HOST_VIDEO_ACTUAL_ABI_DELTA', name, json.dumps(delta, ensure_ascii=True), flush=True)
+        if name in PLAYER_NESTED_CHANGED:
+            require(not delta, 'unexpected unchanged nested source signature drift ' + name)
+    print('PASS_HOST_VIDEO_INDEPENDENT_JAVAC_RAW_BYTES_AND_ABI',
+          json.dumps({n: [proof['digest'](actual_old[n]), proof['digest'](actual_new[n])]
+                      for n in sorted(changed)}, sort_keys=True), flush=True)
+    return changed
+
+
 def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     plan = preflight(src, position)
     sha = position['sha']
@@ -70,8 +143,14 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     require(VALUE_CLASS not in before['lib-common'][1][0]
             and PLAYER_CLASS in before['lib-ui'][1][0], 'wrong transform baseline')
     others = {n: sha(p) for n, p in aars.items() if n not in before}
+    proof = position['state_helper'](src)['class_proof'](src, position)
+    scratch = work / 'host-video-class-evidence'
+    scratch.mkdir()
+    proof['intermediate_family'](root, aars['lib-ui'], before['lib-ui'][1][0],
+                                 {PLAYER_OWNER}, 'host-video-before')
     player = position['fixed'](root, PLAYER_PATH, PLAYER_BASE)
-    data = player.read_bytes()
+    old_source = player.read_bytes()
+    data = old_source
     for old, new in plan['edits']:
         old, new = old.encode('utf-8'), new.encode('utf-8')
         require(old and data.count(old) == 1, 'actual PlayerView exact source anchor drift')
@@ -84,8 +163,10 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     command = font['command'](env)
     if '--offline' not in command:
         command.append('--offline')
+    script, captures = proof['capture_script'](root, scratch, modules=('lib-ui',))
     producer['run_step']('host-video-real-common-ui-assemble',
-        command + [':lib-common:assembleRelease', ':lib-ui:assembleRelease'],
+        command + ['--no-build-cache', '--init-script', script,
+                   ':lib-common:assembleRelease', ':lib-ui:assembleRelease'],
         root, env, work / 'logs', deadline, 600)
     after = {n: ops['archive'](aars[n]) for n in before}
     for n in before:
@@ -95,7 +176,13 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             'changed': sorted(k for k in old.keys() & new.keys() if old[k] != new[k]),
         }, sort_keys=True), flush=True)
     ops['delta'](before['lib-common'][1], after['lib-common'][1], {VALUE_CLASS}, set())
-    ops['delta'](before['lib-ui'][1], after['lib-ui'][1], set(), {PLAYER_CLASS})
+    proof['intermediate_family'](root, aars['lib-ui'], after['lib-ui'][1][0],
+                                 {PLAYER_OWNER}, 'host-video-after')
+    current_hashes = {n: sha(p) for n, p in aars.items()}
+    changed = prove_player_family(root, work, aars, before['lib-ui'], after['lib-ui'],
+        old_source, player, proof, captures, scratch, env, deadline, producer, position)
+    ops['delta'](before['lib-ui'][1], after['lib-ui'][1], set(), changed)
+    require(current_hashes == {n: sha(p) for n, p in aars.items()}, 'AAR changed during exact replay')
     require(others == {n: sha(p) for n, p in aars.items() if n not in before},
             'unrelated AAR drift')
     shas = {n: sha(p) for n, p in aars.items()}
@@ -111,7 +198,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
              'updateAspectRatio:', 'onContentAspectRatioChanged:', 'setClipChildren:', 'Canvas.clipRect:')
     require(all(edge in raw for edge in edges), 'actual video view call edges drift')
     require(shas == {n: sha(p) for n, p in aars.items()}, 'transform AAR drift')
-    print('PASS_HOST_VIDEO_REAL_AAR_STRICT_DELTA', 1, 1, len(edges), json.dumps(shas, sort_keys=True),
+    print('PASS_HOST_VIDEO_REAL_AAR_STRICT_DELTA', 1, len(changed), len(edges), json.dumps(shas, sort_keys=True),
           'NOT_HOST_JAVAC_OR_DECODED_PIXELS_OR_DEVICE', flush=True)
     return {'shas': shas, 'added': {VALUE_CLASS}}
 
@@ -120,6 +207,8 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
             'video AAR drift before real UI JUnit')
     deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
+    agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py', JACOCO)))
+    agent['verify'](src, root, env, position, 'lib-ui')
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/ui'
     model = (module / 'build.gradle.kts').read_text(encoding='utf-8')
@@ -132,16 +221,17 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
             'exact laid-out SurfaceView fixture absent')
     with target.open('xb') as out:
         out.write(position['fixed'](src, BASE + TEST, TEST_BLOB).read_bytes())
-    producer['run_step']('host-video-real-view-junit',
+    agent['run_test_step'](producer, 'host-video-real-view-junit',
         position['font_helper'](src)['command'](test_env) +
         [':lib-ui:testReleaseUnitTest', '--tests', TEST_CLASS],
-        root, test_env, work / 'logs', deadline, 600)
+        root, test_env, work / 'logs', deadline, 600, 'lib-ui', (TEST_CLASS,))
     lines = (work / 'logs/host-video-real-view-junit.log').read_text(encoding='utf-8').splitlines()
     require(all(lines.count(label) == 1 for label in (
         'HOST_UI_RELEASE_UNIT_TEST_BUILDER_ENABLED :lib-ui release',
         'HOST_UI_RELEASE_UNIT_TEST_MODEL_PRESENT :lib-ui release',
         'HOST_UI_RELEASE_UNIT_TEST_EXECUTION :lib-ui:testReleaseUnitTest',
         '> Task :lib-ui:testReleaseUnitTest')), 'real video UI task/model did not execute')
+    agent['verify'](src, root, env, position, 'lib-ui', work / 'logs/host-video-real-view-junit.log')
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + TEST_CLASS + '.xml'))
     require(len(reports) == 1, 'actual video JUnit report absent/ambiguous')

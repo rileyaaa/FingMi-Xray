@@ -1,0 +1,146 @@
+{
+  "run": 46284274948,
+  "candidate_job": 141413231901,
+  "receipt_job": 141414710399,
+  "trigger": "52ebb3901752a5834a17b72909c214bc21797c55",
+  "receipt": "692852c34074ae8e9884ed7f428342ed40f7dc76",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "scope": "host-android",
+  "baseline_aar_sha256": {
+    "lib-common": "23e00a536f978960e89c8ae156b0b54e07c0ff6187968da890bb26abd158cd61",
+    "lib-exoplayer": "1c7fa75f0d3af9f2d40216a3b69cd761a60819b0808b52ffe4b56c67883e2e02",
+    "lib-extractor": "9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651",
+    "lib-ui": "7b48e9c8432d9e15dd72afa39b162879fe00a38e4c01768e34e6039a6a77181d",
+    "lib-ui-danmaku": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+  },
+  "fixed_robolectric": {
+    "result": "PASS",
+    "line": "2026-11-29T16:33:06.2874792Z PASS_ROBOLECTRIC_FIXED_RUNTIME_AND_LOCAL_SDK_PREPARED",
+    "artifacts": [
+      {
+        "coordinate": "org.robolectric:robolectric:4.16",
+        "bytes": 165309,
+        "sha256": "d5b073aa051c88995a621e13c9c0d2afd1be835800d59c80d58c1dbfd8eca19b"
+      },
+      {
+        "coordinate": "org.robolectric:nativeruntime-dist-compat:1.0.18",
+        "bytes": 159128857,
+        "sha256": "a6c34d92c990754e5aee076032a36f8e38fcacb5eb878ebe0a324509f3864eef"
+      },
+      {
+        "coordinate": "junit:junit:4.13.2",
+        "bytes": 384581,
+        "sha256": "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"
+      },
+      {
+        "coordinate": "org.robolectric:pluginapi:4.16",
+        "bytes": 10167,
+        "sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "bytes": 106130412,
+        "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "bytes": 213431622,
+        "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+      }
+    ]
+  },
+  "jacoco": {
+    "result": "CACHE_MISS_OFFLINE_NOT_NETWORK_ERROR",
+    "lines": [
+      "2026-11-29T16:33:22.1705842Z > Could not resolve all dependencies for configuration ':lib-exoplayer:jacocoAgent'.",
+      "2026-11-29T16:33:22.1706415Z    > Could not resolve org.jacoco:org.jacoco.agent:0.8.13.",
+      "2026-11-29T16:33:22.1707475Z       > No cached version of org.jacoco:org.jacoco.agent:0.8.13 available for offline mode.",
+      "2026-11-29T16:33:22.1708102Z       > No cached version of org.jacoco:org.jacoco.agent:0.8.13 available for offline mode.",
+      "2026-11-29T16:33:33.6344376Z > Could not resolve all dependencies for configuration ':lib-exoplayer:jacocoAgent'.",
+      "2026-11-29T16:33:33.6344966Z    > Could not resolve org.jacoco:org.jacoco.agent:0.8.13.",
+      "2026-11-29T16:33:33.6346265Z       > No cached version of org.jacoco:org.jacoco.agent:0.8.13 available for offline mode.",
+      "2026-11-29T16:33:33.6346954Z       > No cached version of org.jacoco:org.jacoco.agent:0.8.13 available for offline mode.",
+      "2026-11-29T16:33:49.8776321Z > Could not resolve all dependencies for configuration ':lib-ui:jacocoAgent'.",
+      "2026-11-29T16:33:49.8776667Z    > Could not resolve org.jacoco:org.jacoco.agent:0.8.13.",
+      "2026-11-29T16:33:49.8777373Z       > No cached version of org.jacoco:org.jacoco.agent:0.8.13 available for offline mode.",
+      "2026-11-29T16:33:49.8777800Z       > No cached version of org.jacoco:org.jacoco.agent:0.8.13 available for offline mode."
+    ],
+    "actual_configuration": "Gradle 9.1.0 JaCoCo default agent configuration, not the common compile/runtime graph",
+    "full_warmup": "prior full candidate native-media-gradle included actual lib-ui-danmaku release unit test before offline gates; success observed; exact old JaCoCo download not logged",
+    "test_execution": "secondary 6, session 5, UI 4+stock control: NOT_RUN",
+    "fixed_release": {
+      "coordinate": "org.jacoco:org.jacoco.agent:0.8.13",
+      "jar_sha256": "9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d",
+      "pom_sha256": "6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7",
+      "gradle_source": "gradle/gradle@v9.1.0 JacocoPlugin.java a1b48f489e43ef65bbdcde82a77a6394697f638c, JacocoAgentJar.java 79154ae8cdbf541a1622675a8715ebdd453b542d",
+      "independent_metadata": [
+        [
+          "WorksApplications/Sudachi",
+          "434f31d8af6ef99eee97c57317e5f097dfdfe561",
+          "5cfb301fb8148e09f4138b62c9f68e30d3ede4d1"
+        ],
+        [
+          "eclipse-hara/hara-ddiclient",
+          "c52a490a0d1cd465d0835ad808130e983839d679",
+          "14b1d716c743bfc648bd70bdc2eba64ea2aaa68d"
+        ],
+        [
+          "checkout/checkout-sdk-java",
+          "1565cd4676c829def75935b05b2aa80d8aa41bb3",
+          "4cff12461aa17f543526cb037777e891d0e684dd"
+        ]
+      ],
+      "source_status": "independent matching published hashes; this runner's actual jar/pom still to be resolved and checked"
+    }
+  },
+  "video_delta": {
+    "actual": [
+      {
+        "module": "lib-common",
+        "added": [
+          "androidx/media3/common/VideoTransform.class"
+        ],
+        "changed": [],
+        "removed": []
+      },
+      {
+        "module": "lib-ui",
+        "added": [],
+        "changed": [
+          "androidx/media3/ui/PlayerView$Api34.class",
+          "androidx/media3/ui/PlayerView$ComponentListener.class",
+          "androidx/media3/ui/PlayerView$SurfaceSyncGroupCompatV34.class",
+          "androidx/media3/ui/PlayerView.class"
+        ],
+        "removed": []
+      }
+    ],
+    "error": "2026-11-29T16:34:06.7274521Z RuntimeError: audio adoption: unexpected class byte delta",
+    "module": "lib-ui",
+    "common_delta": "+1 only; no old class bytes changed",
+    "pcm": "NOT_RUN in scoped candidate, prior full PCM8 remains valid evidence",
+    "source": {
+      "old": "d98439852845556acc9efa9a57f8a52f8c1455bc",
+      "new": "c1f543c4979abc1d39a14a7b0df461b6345161ea",
+      "nested_tail_identical": true,
+      "source_line_offset": 145,
+      "nested_names": [
+        "Api34",
+        "ComponentListener",
+        "SurfaceSyncGroupCompatV34"
+      ]
+    },
+    "compile_status": "prior console did not emit class hashes/signatures/compiler snapshots; new exact same-task capture + independent raw byte replay mandatory, not yet passed",
+    "geometry_junit": "NOT_RUN"
+  },
+  "gates": [
+    "2026-11-29T16:33:22.1725876Z SCOPED_HOST_ANDROID_GATE_FAILED SECONDARY_TEXT_ANDROID_JUNIT",
+    "2026-11-29T16:33:33.6359477Z SCOPED_HOST_ANDROID_GATE_FAILED LIBASS_SESSION_ANDROID_JUNIT",
+    "2026-11-29T16:33:49.8785271Z SCOPED_HOST_ANDROID_GATE_FAILED HOST_UI_ANDROID_JUNIT",
+    "2026-11-29T16:34:06.7274842Z SCOPED_HOST_ANDROID_GATE_FAILED HOST_VIDEO_TRANSFORM_ADOPTION",
+    "2026-11-29T16:34:06.7275375Z SCOPED_HOST_ANDROID_GATE_NOT_RUN HOST_VIDEO_TRANSFORM_ANDROID_JUNIT"
+  ],
+  "host_javac": "NOT_RUN",
+  "host_apk": "NOT_RUN"
+}

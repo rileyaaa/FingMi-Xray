@@ -299,14 +299,19 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
     model = configure_runtime(root)
+    agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
+        '99e8178db153e8a8c9925abe6fad0cc244f304b1')))
+    agent['prepare'](src, root, env, deadline, position, 'lib-exoplayer')
     dest = module / 'src/test/java' / (TEST_CLASS.replace('.', '/') + '.java')
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open('xb') as out:
         out.write(position['fixed'](src, BASE + ANDROID_TEST, ANDROID_TEST_BLOB).read_bytes())
     font = position['font_helper'](src)
-    producer['run_step']('secondary-text-real-android-selector-junit',
+    agent['run_test_step'](producer, 'secondary-text-real-android-selector-junit',
         font['command'](test_env) + [':lib-exoplayer:testReleaseUnitTest', '--tests', TEST_CLASS],
-        root, test_env, work / 'logs', deadline, 600)
+        root, test_env, work / 'logs', deadline, 600, 'lib-exoplayer', (TEST_CLASS,))
+    agent['verify'](src, root, env, position, 'lib-exoplayer',
+                    work / 'logs/secondary-text-real-android-selector-junit.log')
     verify_runtime_log(work / 'logs/secondary-text-real-android-selector-junit.log', model)
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + TEST_CLASS + '.xml'))

@@ -146,6 +146,9 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
             'session AAR drift before Android ownership tests')
     deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py',
         'ac2e62cb789295e5eb36862e701daa1522119b88')))
+    agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
+        '99e8178db153e8a8c9925abe6fad0cc244f304b1')))
+    agent['verify'](src, root, env, position, 'lib-exoplayer')
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
     require('SECONDARY_TEXT_RELEASE_UNIT_TEST_MODEL_PRESENT' in
@@ -156,9 +159,11 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     with dest.open('xb') as out:
         out.write(position['fixed'](src, BASE + TEST, TEST_BLOB).read_bytes())
     font = position['font_helper'](src)
-    producer['run_step']('libass-session-real-android-junit',
+    agent['run_test_step'](producer, 'libass-session-real-android-junit',
         font['command'](test_env) + [':lib-exoplayer:testReleaseUnitTest', '--tests', TEST_CLASS],
-        root, test_env, work / 'logs', deadline, 600)
+        root, test_env, work / 'logs', deadline, 600, 'lib-exoplayer', (TEST_CLASS,))
+    agent['verify'](src, root, env, position, 'lib-exoplayer',
+                    work / 'logs/libass-session-real-android-junit.log')
     position['selection_helper'](src)['verify_runtime_log'](work / 'logs/libass-session-real-android-junit.log')
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + TEST_CLASS + '.xml'))

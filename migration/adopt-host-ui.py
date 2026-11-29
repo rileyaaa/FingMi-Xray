@@ -14,9 +14,9 @@ import xml.etree.ElementTree as ET
 
 BASE = 'migration/host-ui/'
 FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-POSITION = 'a75e0c5a8530d5c495a11332f79ad03fff24bc5a'
-SESSION = '20f4a1d304f7b0c2b0b00720bd85360f69b72c9d'
-VIDEO = '51484ac2a25131823d8d38dcf8a28a89dc6f4ad5'
+POSITION = 'bde17e22a43ea112d99f19de86e754cf2abb580e'
+SESSION = '46e36d3deca5cf83284c5cc5622c0512bfba13eb'
+VIDEO = '8ed96e0461049580010ef54bb4eacc93ba055473'
 TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
 MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
 PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
@@ -271,6 +271,9 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     }
 }
 """)
+    agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
+        '99e8178db153e8a8c9925abe6fad0cc244f304b1')))
+    agent['prepare'](src, root, env, deadline, position, 'lib-ui')
     for name, oid, clazz in ((UI_TEST, UI_TEST_BLOB, UI_TEST_CLASS),
                              (FIXTURE_TEST, FIXTURE_TEST_BLOB, FIXTURE_TEST_CLASS)):
         target = module / 'src/test/java' / (clazz.replace('.', '/') + '.java')
@@ -290,14 +293,15 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
             and discovery.count(':lib-ui:testReleaseUnitTest SKIPPED') == 1,
             'actual :lib-ui release unit test task graph absent')
     print('PASS_HOST_UI_REAL_RELEASE_TASK_MODEL :lib-ui:testReleaseUnitTest', flush=True)
-    producer['run_step']('host-ui-real-view-junit',
+    agent['run_test_step'](producer, 'host-ui-real-view-junit',
         command + [':lib-ui:testReleaseUnitTest', '--tests', UI_TEST_CLASS, '--tests', FIXTURE_TEST_CLASS],
-        root, test_env, work / 'logs', deadline, 600)
+        root, test_env, work / 'logs', deadline, 600, 'lib-ui', (UI_TEST_CLASS, FIXTURE_TEST_CLASS))
     lines = (work / 'logs/host-ui-real-view-junit.log').read_text(encoding='utf-8').splitlines()
     require(all(lines.count(label) == 1 for label in model)
             and lines.count('HOST_UI_RELEASE_UNIT_TEST_EXECUTION :lib-ui:testReleaseUnitTest') == 1
             and lines.count('> Task :lib-ui:testReleaseUnitTest') == 1,
             'actual :lib-ui release unit test did not execute')
+    agent['verify'](src, root, env, position, 'lib-ui', work / 'logs/host-ui-real-view-junit.log')
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + UI_TEST_CLASS + '.xml'))
     require(len(reports) == 1, 'actual UI JUnit report missing or ambiguous')

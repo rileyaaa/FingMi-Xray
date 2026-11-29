@@ -23,9 +23,9 @@ import urllib.request
 FONT_HELPER = 'migration/adopt-libass-font.py'
 FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 STATE_HELPER = 'migration/adopt-libass-state.py'
-STATE_HELPER_BLOB = '6fd77b9ae118e4d4ac4212aecc1968e9793a02d0'
+STATE_HELPER_BLOB = '3c326d4e039d35c928d6ac141657584dc92b10a1'
 SELECTION_HELPER = 'migration/adopt-secondary-text.py'
-SELECTION_HELPER_BLOB = 'cadcad580e9d495b4a0533e07aa453830d60a425'
+SELECTION_HELPER_BLOB = 'd18a3a4e71f9ff6dfe504a617875594e115eadc4'
 BASE = 'migration/libass-position/'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
