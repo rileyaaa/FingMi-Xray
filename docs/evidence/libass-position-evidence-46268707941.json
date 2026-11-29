@@ -1,0 +1,106 @@
+{
+  "run": 46268707941,
+  "candidate_job": 141364478393,
+  "receipt_job": 141365455264,
+  "trigger": "09056b00b1b93e69004f630bd5f35d652b3547ba",
+  "receipt": "87fe35eb45b8e1272a1b3aeaba5cd8e3203a325e",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T13:40:42.1613989Z PASS_LIBASS_POSITION_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:43:30.5591367Z PASS_LIBASS_POSITION_PRIOR_FONT_AAR_IDENTITY_ONLY 8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2",
+    "2026-11-29T13:43:30.5651190Z PASS_LIBASS_POSITION_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:43:47.7233337Z PASS_LIBASS_POSITION_REAL_AAR_STRICT_DELTA 1802378 e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65 6 1 {\"androidx/media3/exoplayer/libass/LibassConfiguration$Builder.class\": \"867c632361153f40be834be73283c0e346db575d9701bff893fc0f5506858f2c\", \"androidx/media3/exoplayer/libass/LibassConfiguration.class\": \"8128f677e5d5a9b7208bce0f3bb3d416a3dc575a3bd3c47086360fe65179c30d\", \"androidx/media3/exoplayer/libass/LibassFrame.class\": \"2641587a2bd4892393523bd0c57a3baa1ad3e89b494477a2d7ee7366ebac81f1\", \"androidx/media3/exoplayer/libass/LibassImage.class\": \"3641d69aa39327555f33881301808ec29541c7eeab3feb5073d8470b8468a883\", \"androidx/media3/exoplayer/libass/LibassNative.class\": \"34f8441302004b5d02b3f18a1c8b7be34adfedeca3c9c30e48ffed1ceac2439e\", \"androidx/media3/exoplayer/libass/LibassTrack.class\": \"e663d987285369a6d39887621ebdb648632a1d63fb08f839e4f3f8c3d8af37f9\"}",
+    "2026-11-29T13:43:49.4955688Z PASS_LIBASS_POSITION_SAME_AUTHOR_SOURCE_AND_LICENSES 9dae39e9689ee305c83f94bd11cf3bcecb9d6171 5",
+    "2026-11-29T13:44:02.3045727Z PASS_LIBASS_HOST_LINKED_PACKAGE_PROVENANCE 6",
+    "2026-11-29T13:44:02.3046535Z LIBASS_POSITION_JNI_IDENTITY 22112 1458057e7e452c503e65e751bdb4e4cf4f2b10c09694cee02c6faf63d8ad2524 64f3d967f24112a29183c5e7727992180262d8f45032d5aeb64288f5521323a0 LINUX_X64_NOT_ANDROID",
+    "2026-11-29T13:44:03.1860922Z Loading font file '/home/runner/work/_temp/fingmi-build.E4yLKncC/fingmi-libass-position-5sr01_85/libass-position-jni/fixture/fixture fonts & native/DejaVuSans.ttf'",
+    "2026-11-29T13:44:03.1861776Z Using font provider fontconfig",
+    "2026-11-29T13:44:03.1863615Z Loading font file '/home/runner/work/_temp/fingmi-build.E4yLKncC/fingmi-libass-position-5sr01_85/libass-position-jni/fixture/fixture fonts & native/DejaVuSans.ttf'",
+    "2026-11-29T13:44:03.1864463Z Using font provider fontconfig",
+    "2026-11-29T13:44:03.1864895Z fontselect: (DejaVu Sans, 400, 0) -> DejaVuSans, 0, DejaVuSans",
+    "2026-11-29T13:44:03.1865362Z fontselect: (DejaVu Sans, 400, 0) -> DejaVuSans, 0, DejaVuSans",
+    "2026-11-29T13:44:03.1865865Z LIBASS_TRACK_POSITION_RASTER primary=1750 secondary=2232 scaled=2812",
+    "2026-11-29T13:44:03.1866538Z PASS_LIBASS_JNI_SIGNED_POSITION_CONTRACT 50",
+    "2026-11-29T13:44:03.9543089Z RuntimeError: libass position: actual JNI contract/font selection evidence absent"
+  ],
+  "actual": {
+    "position_aar_bytes": 1802378,
+    "position_aar_sha256": "e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65",
+    "added_class_sha256": {
+      "androidx/media3/exoplayer/libass/LibassConfiguration$Builder.class": "867c632361153f40be834be73283c0e346db575d9701bff893fc0f5506858f2c",
+      "androidx/media3/exoplayer/libass/LibassConfiguration.class": "8128f677e5d5a9b7208bce0f3bb3d416a3dc575a3bd3c47086360fe65179c30d",
+      "androidx/media3/exoplayer/libass/LibassFrame.class": "2641587a2bd4892393523bd0c57a3baa1ad3e89b494477a2d7ee7366ebac81f1",
+      "androidx/media3/exoplayer/libass/LibassImage.class": "3641d69aa39327555f33881301808ec29541c7eeab3feb5073d8470b8468a883",
+      "androidx/media3/exoplayer/libass/LibassNative.class": "34f8441302004b5d02b3f18a1c8b7be34adfedeca3c9c30e48ffed1ceac2439e",
+      "androidx/media3/exoplayer/libass/LibassTrack.class": "e663d987285369a6d39887621ebdb648632a1d63fb08f839e4f3f8c3d8af37f9"
+    },
+    "actual_shared_delta": "PASS",
+    "linux_jni_assertions": 50,
+    "raster": {
+      "primary": 1750,
+      "secondary": 2232,
+      "scaled": 2812
+    },
+    "loaded_fixture_font": 2,
+    "fontconfig_provider": 2,
+    "expected_fontselect_family_weight_slant_postscript": 2,
+    "old_joint_gate": "FAIL: required fixture path on fontselect line, but actual libass 0.17.1 reports path on distinct Loading font file line",
+    "stdout_stderr": "Merged by run_step; exit zero required before evidence check. Not a lost channel.",
+    "android_jni": "NOT_RUN",
+    "android_extractor": "NOT_RUN",
+    "android_junit": "NOT_RUN",
+    "host_apk": "NOT_RUN"
+  },
+  "repair": {
+    "status": "WIRED_NOT_RUN",
+    "helper_blob": "e421edf5581157c88d011f81e88957d702e14a11",
+    "parser": "Exact ordered two fixture load paths, two fontconfig providers, two observed full family/weight/slant/index/PostScript records, one exact 50 marker, one positive three-field raster with scale change, no JNI diagnostic, post-consumption fixture SHA. Does not infer selected physical path from PostScript name.",
+    "selftest": {
+      "positive": 1,
+      "negative": 19
+    },
+    "same_input_position_aar_sha256": "e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65"
+  },
+  "state": {
+    "status": "WIRED_NOT_RUN",
+    "helper_blob": "ea42d86206e1d34d978ed6533442d7d6ad8ebb1e",
+    "source_files": [
+      {
+        "path": "migration/adopt-libass-state.py",
+        "blob": "ea42d86206e1d34d978ed6533442d7d6ad8ebb1e",
+        "bytes": 10489
+      },
+      {
+        "path": "migration/libass-state/LibassExtractorsFactory.java",
+        "blob": "013ee2f5a85a59293524166eb3605d56a54a6cdf",
+        "bytes": 3126
+      },
+      {
+        "path": "migration/libass-state/LibassMediaState.java",
+        "blob": "aa148891434054044df5feb6feb348e8048bdd6c",
+        "bytes": 10188
+      },
+      {
+        "path": "migration/libass-state/LibassMediaStateContract.java",
+        "blob": "373e794d564081a86579d9ec2ee6164df7fa14d8",
+        "bytes": 8890
+      },
+      {
+        "path": "migration/libass-state/matroska-ass-port.json",
+        "blob": "1c6e2e56950f720124effb53edf3f2bc39e8af79",
+        "bytes": 10265
+      }
+    ],
+    "author": "FongMi/media@9dae39e9689ee305c83f94bd11cf3bcecb9d6171 Apache-2.0",
+    "matroska": {
+      "base_blob": "9cae8be0110251017bea5cb3c621d9e522f936b4",
+      "author_blob": "2bb57d3e99f3cb2e3e82183453fdbbd072511579",
+      "exact_inserts": 16,
+      "added_lines": 126,
+      "local_listener_edits": 6,
+      "result_blob": "9320c06c7683adc4d6485d71f52c13ec2e371242"
+    },
+    "contract": "Preserve existing configured Matroska extractor instance/flags, true attachment/ASS packet/seek callbacks into per-media real track owner; two independent selected slots and signed positions/offsets, switches/clears, embedded-only flush, replacement, stale closed callbacks. Real AGP AAR strict class/payload delta; only approved main extractor changed plus exact nested line debug deltas, new named classes. Forty assertions planned through actual JNI using same verified Linux library; not actual Android extraction. Complete session/transcript/controller/PlayerView and real Android native/mandatory JUnit still missing."
+  }
+}

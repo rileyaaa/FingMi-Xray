@@ -3,7 +3,8 @@
 
 The focused lane builds a real AGP exoplayer AAR over the exact prior font AAR,
 then executes its actual classes through JNI linked to verified Linux libass.
-No Android JNI, subtitle selector, PlayerView/session, APK, or device claim.
+Also port the exact same-author Matroska ASS producer and dual slot state.
+No Android JNI/extraction, subtitle selector, PlayerView/session, APK, or device claim.
 """
 import concurrent.futures
 import hashlib
@@ -21,6 +22,8 @@ import urllib.request
 
 FONT_HELPER = 'migration/adopt-libass-font.py'
 FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
+STATE_HELPER = 'migration/adopt-libass-state.py'
+STATE_HELPER_BLOB = 'ea42d86206e1d34d978ed6533442d7d6ad8ebb1e'
 BASE = 'migration/libass-position/'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
@@ -72,7 +75,12 @@ def fixed(src, path, oid):
 def font_helper(src):
     return runpy.run_path(str(fixed(src, FONT_HELPER, FONT_HELPER_BLOB)))
 
+def state_helper(src):
+    return runpy.run_path(str(fixed(src, STATE_HELPER, STATE_HELPER_BLOB)))
+
 def preflight(src):
+    evidence_selftest()
+    state_helper(src)['preflight'](src, globals())
     font = font_helper(src)
     for name, oid in {**SOURCES, TEST: TEST_BLOB, JNI: JNI_BLOB}.items():
         fixed(src, BASE + name, oid)
@@ -110,6 +118,77 @@ def retrieve(media, repository, ref, path, oid, length):
         data = response.read(length + 1)
     require(len(data) == length and blob(data) == oid, 'fixed original source drift ' + path)
     return data
+
+def verify_jni_evidence(raw, fixture_font):
+    # run_step captures stdout and stderr in the same raw file, and separately
+    # requires exit zero. The two native messages have distinct semantics:
+    # Loading font file reports a pathname; fontselect reports family/weight/
+    # slant and PostScript name, not necessarily a pathname (actual 0.17.1).
+    lines = raw.splitlines()
+    load = "Loading font file '" + str(fixture_font) + "'"
+    selection = "fontselect: (DejaVu Sans, 400, 0) -> DejaVuSans, 0, DejaVuSans"
+    loads = [i for i, line in enumerate(lines) if line.startswith("Loading font file ")]
+    providers = [i for i, line in enumerate(lines) if line.startswith("Using font provider ")]
+    selects = [i for i, line in enumerate(lines) if line.startswith("fontselect:")]
+    require(len(loads) == len(providers) == len(selects) == 2
+            and all(lines[i] == load for i in loads)
+            and all(lines[i] == "Using font provider fontconfig" for i in providers)
+            and all(lines[i] == selection for i in selects)
+            and loads[0] < providers[0] < loads[1] < providers[1] < selects[0] < selects[1],
+            'actual JNI font load/provider/selection evidence absent or drift')
+    markers = [line for line in lines if line.startswith('PASS_LIBASS_JNI_SIGNED_POSITION_CONTRACT')]
+    raster = [line for line in lines if line.startswith('LIBASS_TRACK_POSITION_RASTER')]
+    require(markers == ['PASS_LIBASS_JNI_SIGNED_POSITION_CONTRACT 50']
+            and len(raster) == 1 and selects[1] < lines.index(raster[0]) < lines.index(markers[0]),
+            'actual JNI assertion/raster report count or order drift')
+    match = re.fullmatch(r'LIBASS_TRACK_POSITION_RASTER primary=([1-9][0-9]*) secondary=([1-9][0-9]*) scaled=([1-9][0-9]*)', raster[0])
+    require(match is not None and 'WARNING in native method' not in raw
+            and 'FATAL ERROR in native method' not in raw, 'actual JNI positive raster or JNI diagnostic evidence absent')
+    counts = tuple(int(v) for v in match.groups())
+    require(counts[0] != counts[2] and all(v <= 64 * 1024 * 1024 for v in counts),
+            'actual JNI raster/scale evidence invalid')
+    return counts
+
+def evidence_selftest():
+    # Exact observed report shape, with an owned synthetic pathname. Do not
+    # turn a path-only load, a family-only select, or a generic PASS into proof.
+    font = Path('/owned/fixture fonts & native/DejaVuSans.ttf')
+    load = "Loading font file '" + str(font) + "'"
+    provider = 'Using font provider fontconfig'
+    selection = 'fontselect: (DejaVu Sans, 400, 0) -> DejaVuSans, 0, DejaVuSans'
+    raster = 'LIBASS_TRACK_POSITION_RASTER primary=1750 secondary=2232 scaled=2812'
+    passed = 'PASS_LIBASS_JNI_SIGNED_POSITION_CONTRACT 50'
+    rows = [load, provider, load, provider, selection, selection, raster, passed]
+    raw = '\n'.join(rows) + '\n'
+    require(verify_jni_evidence(raw, font) == (1750, 2232, 2812), 'observed evidence fixture')
+    mutants = [
+        raw.replace(load + '\n', '', 1),
+        raw.replace(str(font), '/unowned/DejaVuSans.ttf', 1),
+        raw.replace(provider, 'Using font provider none', 1),
+        raw.replace(selection + '\n', '', 1),
+        raw.replace('DejaVu Sans, 400, 0', 'DejaVu Sans, 0', 1),
+        raw.replace('DejaVu Sans, 400, 0', 'DejaVu Sans, 700, 0', 1),
+        raw.replace('DejaVu Sans, 400, 0', 'DejaVu Sans, 400, 1', 1),
+        raw.replace('DejaVu Sans, 400, 0', 'Other Sans, 400, 0', 1),
+        raw.replace('-> DejaVuSans, 0, DejaVuSans', '-> OtherSans, 0, OtherSans', 1),
+        raw.replace('-> DejaVuSans, 0, DejaVuSans', '-> DejaVuSans, 1, DejaVuSans', 1),
+        raw.replace(' secondary=2232', ''),
+        raw.replace('scaled=2812', 'scaled=0'),
+        raw.replace('scaled=2812', 'scaled=1750'),
+        raw.replace(passed, passed.replace('50', '49')),
+        raw + passed + '\n',
+        raw + raster + '\n',
+        raw + 'WARNING in native method: fixture\n',
+        raw + 'FATAL ERROR in native method: fixture\n',
+        '\n'.join([selection, selection, load, provider, load, provider, raster, passed]),
+    ]
+    for index, mutant in enumerate(mutants):
+        try:
+            verify_jni_evidence(mutant, font)
+        except RuntimeError:
+            continue
+        raise RuntimeError('libass JNI evidence mutant accepted ' + str(index))
+    print('PASS_LIBASS_JNI_EVIDENCE_SELFTEST', 1, len(mutants), flush=True)
 
 def native_contract(src, work, jar, env, deadline, media, step, font):
     folder = work / 'libass-position-jni'
@@ -163,14 +242,16 @@ def native_contract(src, work, jar, env, deadline, media, step, font):
           'androidx.media3.exoplayer.libass.LibassPositionContract', jar, so, fixture, font_file],
          folder, clean, work / 'logs', deadline, 90)
     raw = (work / 'logs/libass-position-real-jni.log').read_text(errors='strict')
-    require(re.search(r'(?m)^PASS_LIBASS_JNI_SIGNED_POSITION_CONTRACT [1-9][0-9]+$', raw)
-            and 'LIBASS_TRACK_POSITION_RASTER ' in raw and 'WARNING in native method' not in raw
-            and any('fontselect:' in line and str(fixture / 'fixture fonts & native') in line
-                    for line in raw.splitlines()),
-            'actual JNI contract/font selection evidence absent')
+    fixture_font = fixture / 'fixture fonts & native' / font_file.name
+    counts = verify_jni_evidence(raw, fixture_font)
+    require(fixture_font.is_file() and fixture_font.resolve() == fixture_font
+            and sha(fixture_font) == FONT_SHA, 'actual loaded fixture font bytes drift')
+    print('PASS_LIBASS_JNI_FONT_LOAD_AND_POSTSCRIPT_SELECTION', *counts,
+          'EXACT_50_ASSERTIONS_NO_FINAL_PATH_INFERENCE', flush=True)
     require(sha(library) == LIBASS_SHA and sha(font_file) == FONT_SHA,
             'native input changed during test')
     print('PASS_LIBASS_POSITION_REAL_AAR_JNI_CONSUMPTION_LINUX_NOT_ANDROID', flush=True)
+    return {'so': so, 'sha': sha(so), 'env': clean, 'font': font_file, 'library': library}
 
 def adopt(src, root, work, aars, env, deadline, media, producer):
     font = preflight(src)
@@ -199,11 +280,19 @@ def adopt(src, root, work, aars, env, deadline, media, producer):
     print('PASS_LIBASS_POSITION_REAL_AAR_STRICT_DELTA', exo.stat().st_size,
           shas['lib-exoplayer'], len(ADDED), len(others),
           json.dumps({n: after[1][0][n] for n in sorted(ADDED)}, sort_keys=True), flush=True)
+    if set(aars) == {'lib-common', 'lib-extractor', 'lib-exoplayer'}:
+        require(shas['lib-exoplayer'] ==
+                'e0779ebb78821631514b9685d3f0fb28017723e95a92145d7e95f5f29ef2ca65',
+                '46268707941 position AAR exact replay drift')
+        print('PASS_LIBASS_POSITION_46268707941_EXACT_AAR_REPLAY', flush=True)
     jar = work / 'libass-position-actual-aar.jar'
     jar.write_bytes(after[0])
-    native_contract(src, work, jar, env, deadline, media, step, font)
+    native = native_contract(src, work, jar, env, deadline, media, step, font)
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during JNI contract')
-    return {'shas': shas, 'added': ADDED}
+    result = state_helper(src)['adopt'](src, root, work, aars, env, deadline,
+                                       media, producer, globals(), native)
+    require(ADDED.isdisjoint(result['added']), 'state class collision')
+    return {'shas': result['shas'], 'added': ADDED | result['added']}
 
 def main(src, scratch, env):
     font = preflight(src)
@@ -245,10 +334,10 @@ def main(src, scratch, env):
         # no prior font/JVM/raster tests are rerun in this focused scope.
         step = font['run_step']
         step('libass-position-prior-font-aar-input', font['command'](env) +
-             [':lib-common:assembleRelease', ':lib-exoplayer:assembleRelease'],
+             [':lib-common:assembleRelease', ':lib-extractor:assembleRelease', ':lib-exoplayer:assembleRelease'],
              root, env, work / 'logs', deadline, 600)
         aars = {}
-        for name in ('lib-common', 'lib-exoplayer'):
+        for name in ('lib-common', 'lib-extractor', 'lib-exoplayer'):
             files = [p for p in (root / 'libraries' / name.removeprefix('lib-')).rglob(name + '-release.aar')
                      if 'outputs' in p.parts]
             require(len(files) == 1, 'actual baseline AAR ' + name)
@@ -263,7 +352,7 @@ def main(src, scratch, env):
                 'prior accepted real font AAR input drift')
         print('PASS_LIBASS_POSITION_PRIOR_FONT_AAR_IDENTITY_ONLY', FONT_AAR_SHA, flush=True)
         adopt(src, root, work, aars, env, deadline, media, {'run_step': step})
-    print('PASS_SCOPED_LIBASS_POSITION_ONLY_NO_ANDROID_NATIVE_HOST_APK_OR_DEVICE', flush=True)
+    print('PASS_SCOPED_LIBASS_POSITION_AND_STATE_NO_ANDROID_EXTRACTION_NATIVE_HOST_APK_OR_DEVICE', flush=True)
 
 if __name__ == '__main__':
     require(len(sys.argv) == 3, 'usage: adopt-libass-position.py <candidate> <scratch-parent>')

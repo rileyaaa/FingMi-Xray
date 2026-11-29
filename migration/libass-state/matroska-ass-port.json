@@ -1,0 +1,252 @@
+{
+  "repository": "FongMi/media",
+  "path": "libraries/extractor/src/main/java/androidx/media3/extractor/mkv/MatroskaExtractor.java",
+  "base": {
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "blob": "9cae8be0110251017bea5cb3c621d9e522f936b4",
+    "bytes": 138578
+  },
+  "author": {
+    "commit": "9dae39e9689ee305c83f94bd11cf3bcecb9d6171",
+    "blob": "2bb57d3e99f3cb2e3e82183453fdbbd072511579",
+    "bytes": 143147
+  },
+  "inserts": [
+    {
+      "before_line": 199,
+      "lines": [
+        "  private static final int ID_ATTACHMENTS = 0x1941A469;",
+        "  private static final int ID_ATTACHED_FILE = 0x61A7;",
+        "  private static final int ID_FILE_DESCRIPTION = 0x467E;",
+        "  private static final int ID_FILE_NAME = 0x466E;",
+        "  private static final int ID_FILE_MIME_TYPE = 0x4660;",
+        "  private static final int ID_FILE_DATA = 0x465C;",
+        "  private static final int ID_FILE_UID = 0x46AE;"
+      ]
+    },
+    {
+      "before_line": 550,
+      "lines": [
+        "  @Nullable private Attachment currentAttachment;"
+      ]
+    },
+    {
+      "before_line": 643,
+      "lines": [
+        "    currentAttachment = null;"
+      ]
+    },
+    {
+      "before_line": 697,
+      "lines": [
+        "      case ID_ATTACHMENTS:",
+        "      case ID_ATTACHED_FILE:"
+      ]
+    },
+    {
+      "before_line": 740,
+      "lines": [
+        "      case ID_FILE_UID:"
+      ]
+    },
+    {
+      "before_line": 776,
+      "lines": [
+        "      case ID_FILE_DESCRIPTION:",
+        "      case ID_FILE_NAME:",
+        "      case ID_FILE_MIME_TYPE:"
+      ]
+    },
+    {
+      "before_line": 786,
+      "lines": [
+        "      case ID_FILE_DATA:"
+      ]
+    },
+    {
+      "before_line": 817,
+      "lines": [
+        "        || id == ID_ATTACHMENTS"
+      ]
+    },
+    {
+      "before_line": 900,
+      "lines": [
+        "      case ID_ATTACHED_FILE:",
+        "        currentAttachment = new Attachment();",
+        "        break;"
+      ]
+    },
+    {
+      "before_line": 1011,
+      "lines": [
+        "      case ID_ATTACHED_FILE:",
+        "        Attachment attachment = checkNotNull(currentAttachment);",
+        "        if (attachment.data != null) {",
+        "          onAttachment(attachment.fileName, attachment.mimeType, attachment.data);",
+        "        }",
+        "        currentAttachment = null;",
+        "        break;"
+      ]
+    },
+    {
+      "before_line": 1081,
+      "lines": [
+        "            if (CODEC_ID_ASS.equals(currentTrack.codecId)",
+        "                || CODEC_ID_SSA.equals(currentTrack.codecId)) {",
+        "              onAssTrackInitialized(",
+        "                  currentTrack.number,",
+        "                  currentTrack.name,",
+        "                  currentTrack.language,",
+        "                  checkNotNull(currentTrack.codecPrivate));",
+        "            }"
+      ]
+    },
+    {
+      "before_line": 1514,
+      "lines": [
+        "      case ID_FILE_NAME:",
+        "        getCurrentAttachment(id).fileName = value;",
+        "        break;",
+        "      case ID_FILE_MIME_TYPE:",
+        "        getCurrentAttachment(id).mimeType = value;",
+        "        break;",
+        "      case ID_FILE_DESCRIPTION:",
+        "        // The description is not required to identify or render attachment fonts.",
+        "        break;"
+      ]
+    },
+    {
+      "before_line": 1559,
+      "lines": [
+        "      case ID_FILE_DATA:",
+        "        Attachment attachment = getCurrentAttachment(id);",
+        "        if (shouldReadAttachment(attachment.fileName, attachment.mimeType, contentSize)) {",
+        "          attachment.data = new byte[contentSize];",
+        "          input.readFully(attachment.data, 0, contentSize);",
+        "        } else {",
+        "          input.skipFully(contentSize);",
+        "        }",
+        "        break;"
+      ]
+    },
+    {
+      "before_line": 1785,
+      "lines": [
+        "  private Attachment getCurrentAttachment(int currentElementId) throws ParserException {",
+        "    if (currentAttachment == null) {",
+        "      throw ParserException.createForMalformedContainer(",
+        "          \"Element \" + currentElementId + \" must be in an AttachedFile\", /* cause= */ null);",
+        "    }",
+        "    return currentAttachment;",
+        "  }",
+        "",
+        "  /**",
+        "   * Returns whether an attachment payload should be read for a later {@link #onAttachment} call.",
+        "   *",
+        "   * <p>The default returns {@code false}, so ordinary extractor instances do not allocate or retain",
+        "   * attachment data. The file name or MIME type may be {@code null} if it appears after FileData in",
+        "   * the Matroska element.",
+        "   */",
+        "  protected boolean shouldReadAttachment(",
+        "      @Nullable String fileName, @Nullable String mimeType, int contentSize) {",
+        "    return false;",
+        "  }",
+        "",
+        "  /** Called synchronously with an attachment selected by {@link #shouldReadAttachment}. */",
+        "  protected void onAttachment(",
+        "      @Nullable String fileName, @Nullable String mimeType, byte[] attachmentData) {",
+        "    // Do nothing.",
+        "  }",
+        "",
+        "  /** Called after an ASS/SSA track and its Matroska CodecPrivate data have been initialized. */",
+        "  protected void onAssTrackInitialized(",
+        "      int trackNumber,",
+        "      @Nullable String name,",
+        "      @Nullable String language,",
+        "      byte[] codecPrivate) {",
+        "    // Do nothing.",
+        "  }",
+        "",
+        "  /**",
+        "   * Called synchronously with one original Matroska ASS/SSA sample.",
+        "   *",
+        "   * <p>The provided array is reused by the extractor and must not be retained or modified.",
+        "   */",
+        "  protected void onAssSubtitleSample(",
+        "      int trackNumber,",
+        "      long timeUs,",
+        "      long durationUs,",
+        "      byte[] sampleData,",
+        "      int sampleOffset,",
+        "      int sampleLength) {",
+        "    // Do nothing.",
+        "  }",
+        ""
+      ]
+    },
+    {
+      "before_line": 1801,
+      "lines": [
+        "          if (CODEC_ID_ASS.equals(track.codecId) || CODEC_ID_SSA.equals(track.codecId)) {",
+        "            int sampleOffset = SSA_PREFIX.length;",
+        "            int sampleLimit = subtitleSample.limit();",
+        "            for (int i = sampleOffset; i < sampleLimit; i++) {",
+        "              if (subtitleSample.getData()[i] == 0) {",
+        "                sampleLimit = i;",
+        "                break;",
+        "              }",
+        "            }",
+        "            onAssSubtitleSample(",
+        "                track.number,",
+        "                timeUs,",
+        "                blockDurationUs,",
+        "                subtitleSample.getData(),",
+        "                sampleOffset,",
+        "                sampleLimit - sampleOffset);",
+        "          }"
+      ]
+    },
+    {
+      "before_line": 2417,
+      "lines": [
+        "  private static final class Attachment {",
+        "    @Nullable public String fileName;",
+        "    @Nullable public String mimeType;",
+        "    @Nullable public byte[] data;",
+        "  }",
+        ""
+      ]
+    }
+  ],
+  "listener_edits": [
+    {
+      "old": "  @Nullable private Attachment currentAttachment;",
+      "new": "  @Nullable private Attachment currentAttachment;\n  @Nullable private AssListener assListener;\n\n  /** Receives original ASS/SSA data without replacing the configured extractor. */\n  public interface AssListener {\n    boolean shouldReadAttachment(@Nullable String fileName, @Nullable String mimeType, int size);\n    void onAttachment(@Nullable String fileName, @Nullable String mimeType, byte[] data);\n    void onAssTrackInitialized(int trackNumber, @Nullable String name,\n        @Nullable String language, byte[] codecPrivate);\n    void onAssSubtitleSample(int trackNumber, long timeUs, long durationUs,\n        byte[] data, int offset, int length);\n    void onSeek();\n  }\n\n  /** Binds the optional consumer once, before init; normal extraction is unchanged. */\n  public final void setAssListener(AssListener listener) {\n    if (extractorOutput != null || assListener != null) {\n      throw new IllegalStateException(\"ASS listener must be bound once before init\");\n    }\n    assListener = checkNotNull(listener);\n  }"
+    },
+    {
+      "old": "    for (int i = 0; i < tracks.size(); i++) {\n      tracks.valueAt(i).reset();\n    }\n  }",
+      "new": "    for (int i = 0; i < tracks.size(); i++) {\n      tracks.valueAt(i).reset();\n    }\n    if (assListener != null) assListener.onSeek();\n  }"
+    },
+    {
+      "old": "      @Nullable String fileName, @Nullable String mimeType, int contentSize) {\n    return false;\n  }",
+      "new": "      @Nullable String fileName, @Nullable String mimeType, int contentSize) {\n    return assListener != null && assListener.shouldReadAttachment(fileName, mimeType, contentSize);\n  }"
+    },
+    {
+      "old": "      @Nullable String fileName, @Nullable String mimeType, byte[] attachmentData) {\n    // Do nothing.\n  }",
+      "new": "      @Nullable String fileName, @Nullable String mimeType, byte[] attachmentData) {\n    if (assListener != null) assListener.onAttachment(fileName, mimeType, attachmentData);\n  }"
+    },
+    {
+      "old": "      @Nullable String language,\n      byte[] codecPrivate) {\n    // Do nothing.\n  }",
+      "new": "      @Nullable String language,\n      byte[] codecPrivate) {\n    if (assListener != null) assListener.onAssTrackInitialized(trackNumber, name, language, codecPrivate);\n  }"
+    },
+    {
+      "old": "      int sampleOffset,\n      int sampleLength) {\n    // Do nothing.\n  }",
+      "new": "      int sampleOffset,\n      int sampleLength) {\n    if (assListener != null) assListener.onAssSubtitleSample(trackNumber, timeUs, durationUs,\n        sampleData, sampleOffset, sampleLength);\n  }"
+    }
+  ],
+  "result": {
+    "blob": "9320c06c7683adc4d6485d71f52c13ec2e371242",
+    "bytes": 144533
+  }
+}
