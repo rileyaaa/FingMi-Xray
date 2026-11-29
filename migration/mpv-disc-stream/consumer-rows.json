@@ -1,0 +1,63 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/media/MpvMediaLoader.java",
+    "base": "898777b864def102b1b00899211ec87443338a12",
+    "result": "067fb324cd8812a9b53b50152a6461950576d8bf",
+    "edits": [
+      [
+        "import androidx.media3.common.PlaybackException;",
+        "import androidx.media3.common.PlaybackException;\nimport androidx.media3.datasource.DataSource;"
+      ],
+      [
+        "  private final Host host;",
+        "  private final Host host;\n  @Nullable private DataSource.Factory discDataSourceFactory;"
+      ],
+      [
+        "  public boolean cancelFileEvents() {",
+        "  public void setDiscDataSourceFactory(@Nullable DataSource.Factory factory) {\n    // This setting applies only to subsequent loads. Active cursors retain\n    // their exact original URI and factory, even when the same URL is reused.\n    discDataSourceFactory = factory;\n  }\n\n  public boolean cancelFileEvents() {"
+      ],
+      [
+        "    if (!commandDispatcher.loadFile(uri, loadOptions.perFileOptions(),\n        () -> host.fail(errorFactory.createLoadFailure(uri)))) {",
+        "    MpvDiscStream discStream = null;\n    DataSource.Factory factory = discDataSourceFactory;\n    // This is a read-only transport for normal ISO input. Do not opt protected\n    // media into a new transport or change ordinary local/native playback.\n    if (factory != null && item.localConfiguration != null\n        && item.localConfiguration.drmConfiguration == null\n        && MpvDiscStream.matches(uri, MpvMediaItems.isIsoMimeType(item))) {\n      discStream = MpvDiscStream.register(factory, uri);\n    }\n    Uri loadUri = discStream == null ? uri : discStream.uri();\n    boolean submitted = false;\n    try {\n      submitted = commandDispatcher.loadFile(loadUri, loadOptions.perFileOptions(),\n          () -> host.fail(errorFactory.createLoadFailure(uri)), discStream);\n    } finally {\n      // Includes exceptions during per-file option encoding, before client\n      // ownership is established. close() is safe after client-side failure.\n      if (!submitted && discStream != null) discStream.close();\n    }\n    if (!submitted) {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+    "base": "b2db839d185a3a62c2786f28ae8e2dc16a97462f",
+    "result": "f54d51d8a7091ec1014ee08ca3b1add2d86dbb30",
+    "edits": [
+      [
+        "import android.text.TextUtils;",
+        "import android.text.TextUtils;\nimport androidx.annotation.Nullable;"
+      ],
+      [
+        "import androidx.media3.mpvplayer.audio.MpvAudioFilterCommand;",
+        "import androidx.media3.mpvplayer.audio.MpvAudioFilterCommand;\nimport androidx.media3.mpvplayer.media.MpvDiscStream;"
+      ],
+      [
+        "  public boolean loadFile(Uri uri, List<String> perFileOptions, Runnable onFailure) {\n    String loadUri",
+        "  public boolean loadFile(Uri uri, List<String> perFileOptions, Runnable onFailure) {\n    return loadFile(uri, perFileOptions, onFailure, null);\n  }\n\n  public boolean loadFile(Uri uri, List<String> perFileOptions, Runnable onFailure,\n      @Nullable MpvDiscStream discStream) {\n    String loadUri"
+      ],
+      [
+        "          }, onFailure);\n    }\n    return client.loadFile(new String[] {CMD_LOAD_FILE, loadUri, VALUE_REPLACE}, onFailure);",
+        "          }, onFailure, discStream);\n    }\n    return client.loadFile(new String[] {CMD_LOAD_FILE, loadUri, VALUE_REPLACE}, onFailure, discStream);"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+    "base": "c9167710a275b6447213be5298ecb0860e6f6097",
+    "result": "be9500c2c9e50805f994fa9c78bb3abb34a2f59b",
+    "edits": [
+      [
+        "import androidx.media3.common.util.Util;",
+        "import androidx.media3.common.util.Util;\nimport androidx.media3.datasource.DataSource;"
+      ],
+      [
+        "  public void setOsdSurfaceView(SurfaceView surfaceView) {",
+        "  /** Supplies the original host DataSource factory for subsequent remote ISO loads. */\n  public void setDiscDataSourceFactory(@Nullable DataSource.Factory factory) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) mediaLoader.setDiscDataSourceFactory(factory);\n  }\n\n  public void setOsdSurfaceView(SurfaceView surfaceView) {"
+      ]
+    ]
+  }
+]

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "baseline": "be3cf83e070d864c2144ff4684a98572cc356b40",
+  "scope": "固定 TV MPV 普通远程 ISO DataSource 消费；非导航、非保护机制改动",
+  "fixed_sources": {
+    "tv": {
+      "repo": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "license": "GPL-3.0",
+      "engine": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "factory_base": "d2fdb8706c3261feb5687d676278c676e12289c1",
+      "factory_recovery": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830"
+    },
+    "media": {
+      "repo": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "license": "Apache-2.0",
+      "loader": "12d67d6d3fd3bb12161450dfc176de5465c0a312",
+      "dispatcher": "bbf8ce63239fa91a88656e633ba2ada63968953a",
+      "player": "773b1560def27c628974a498dab3de6e8cc1e58f",
+      "media_items": "a459d580e24478106d94cf3cb68d206c6bd469c0",
+      "load_options": "512689122a995f5f2c9478560778ba0c1985d7aa",
+      "data_source": "fc93269055c2a260549ed348b50c18cdb0879c4d",
+      "data_spec": "5d0e52cee49672ab418d4c14bacda64ec39b34aa",
+      "iso_data_reader": "29a818b46eaf080fbd0a9d6b95694cbf5518ea4f",
+      "proguard": "83f6ce7911064ec4699478cae8e39622060f4220",
+      "consumer_rules_model": "2e4759eb6a109e676a9a0cc65113b2e56038d359"
+    },
+    "mpv": {
+      "repo": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "license": "existing LGPL/GPL lock; stream_cb.h ISC",
+      "stream_iso": "30af0ee51082f0fe6f144a6c787cf36beae8bfae",
+      "stream_bluray": "7656f9fd733cc40bcfd92abff6c508f4a7052ad0",
+      "stream_dvdnav": "d147944f50a8d310ec3b11a69d0b0f868780bcb9",
+      "stream_cb": "27e04a90b75a3b21ef5d705310fa4eeda1a25da5",
+      "stream_cb_header": "9ae6f31a16847d9a695886a78bc1b7a2c9942a27"
+    },
+    "mpv_android": {
+      "repo": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "license": "MIT",
+      "license_blob": "81d2ff31ab3e434d6f67fa5ac1e15e345f175db6",
+      "stream_cpp": "a4ebe55984fa12de9b0a354da4a98cfcfa634d5d",
+      "main_cpp": "0abeaf6b3146f41b7fbd9f961aa78f134f7179ce",
+      "MPVLib_kt": "58656ed251ddec0d07ac416149428cbb22524fc8",
+      "java_bridge_prior": "ebddacdc2b2c26dd7b5ff49f66b28c87786d4e1f"
+    }
+  },
+  "dependency_recovery": {
+    "prior_evidence": "3544a0ce5cd987b16751e8e289d5e76d909023b0",
+    "latest_run": 46293583044,
+    "latest_artifacts": 0,
+    "run_conclusion": "failure",
+    "unresolved": [
+      "AGP 9.5.1 plugin resolution (no HTTP proof)",
+      "NanoHTTPD 2.3.1 POM GET 429",
+      "Robolectric instrumented SDK9/16 i7 cache missing",
+      "commons-compress 1.28.0 offline cache missing"
+    ],
+    "local_gradle_maven_cache": "absent in current local environment",
+    "new_verified_bytes": 0,
+    "approved_new_origin": false,
+    "cross_run_cache_transport": "not established",
+    "new_actions": false
+  },
+  "projection": {
+    "consumer_rows": "6232c02dfd1e10a0225228c2b928ae3ccab21390",
+    "local_rows": "8021990aa63a6bedba05ae15725fa3e76b7a9bb3",
+    "rules": "ff6728f697502c0c2fd1bf0ed261e1d47e291d3d",
+    "rules_result": "d258ae50997f19852bcbd84fe11eda217af6c24c",
+    "new_source": "f4a681bf2a2e02ea74cd5a1af52305b8bab4640b",
+    "new_source_license": "GPL-3.0-only",
+    "projected_java": {
+      "MpvPlayer": "be9500c2c9e50805f994fa9c78bb3abb34a2f59b",
+      "MpvMediaLoader": "067fb324cd8812a9b53b50152a6461950576d8bf",
+      "MpvClient": "300fd2868a5741adacc51b67054e64cc8a2f9ccc",
+      "MpvCommandDispatcher": "f54d51d8a7091ec1014ee08ca3b1add2d86dbb30",
+      "ProgressiveIsoCache": "41db45a9b1b0a675d227d42f1f6c52a54f02e01f"
+    },
+    "native_source_changed": false,
+    "host_source_changed": false
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "flags": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "runner": "e05d2cb2aed3aac8ae7ab49f83a3000a4e9da2d2",
+    "fixture": "3fe6b1cf1c5b750039f5e94ab11ab85e694a1528",
+    "contract": "02886afddf13293e2ed0d7514269154bde0e8996",
+    "log": "0ca740684fc3a4ae0101f4c8bb3cedfb1414ff52",
+    "positive": 83,
+    "negative": 7,
+    "negative_cases": [
+      "namespace",
+      "unregister",
+      "retire-cursors",
+      "false-eof",
+      "terminal",
+      "late-open",
+      "reentrant"
+    ],
+    "end_to_end_local_runner": "PASS",
+    "actual_compiled": [
+      "MpvDiscStream",
+      "MpvMediaLoader",
+      "MpvCommandDispatcher",
+      "MpvClient",
+      "MpvFileEventOwner",
+      "ProgressiveIsoCache",
+      "VideoGeometry (compile dependency only)"
+    ],
+    "fixture_only": [
+      "Android API",
+      "MPVLib registry/callbacks",
+      "DataSource/CacheDataSource/host APIs",
+      "synthetic files including sparse 8GiB+19"
+    ],
+    "no_android_or_native_execution": true
+  },
+  "gates": {
+    "adoption": "HOST_MPV_DISC_STREAM_ADOPTION",
+    "prerequisites": [
+      "HOST_MPV_GEOMETRY_ADOPTION",
+      "ISO_SUBTITLE_ADOPTION"
+    ],
+    "actual_AAR": "NOT_RUN",
+    "actual_host_javac": "NOT_RUN",
+    "actual_R8": "NOT_RUN",
+    "dual_abi": "NOT_RUN",
+    "device": "NOT_RUN",
+    "unsigned_APK": "NOT_RUN",
+    "historic_javac_130": "unchanged",
+    "full_candidate": "0425f3694b07e2411c2678e8b1bc283b4304df92",
+    "helper": "bbb8b9c133be33ce5f810d2251cfc7ab870b4183"
+  },
+  "limits": [
+    "HTTP(S) .iso path or explicit video/x-iso with provided factory and no DRM configuration only; original local/native and ordinary routes unchanged",
+    "generic DataSource cancellation is nonblocking invalidation; in-flight IO remains governed by existing upstream timeout",
+    "native BD/DVD format detection and callback integration not executed",
+    "no claim of ISO edition mapping, interactive menu, BD-J or protected media support",
+    "actual helper Gradle/AAR and R8 gates not executed"
+  ]
+}

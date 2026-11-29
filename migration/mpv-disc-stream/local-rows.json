@@ -1,0 +1,52 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+    "base": "acc49d98ec7e5e143fe2ddd56d746f4955fb3c7b",
+    "result": "300fd2868a5741adacc51b67054e64cc8a2f9ccc",
+    "edits": [
+      [
+        "import androidx.annotation.Nullable;",
+        "import androidx.annotation.Nullable;\nimport androidx.media3.mpvplayer.media.MpvDiscStream;"
+      ],
+      [
+        "  /** Register the actual request ID before submitting the existing native long-result command. */",
+        "  @Nullable private MpvDiscStream discStream;\n\n  /** Register the actual request ID before submitting the existing native long-result command. */"
+      ],
+      [
+        "  public boolean loadFile(String[] command, Runnable onFailure) {\n    cancelFileEvents();\n    long requestId = allocateRequestId();\n    fileEvents.begin(requestId);\n    pendingLoadRequestId = requestId;\n    loadFailure = onFailure;\n    try {",
+        "  public boolean loadFile(String[] command, Runnable onFailure) {\n    return loadFile(command, onFailure, null);\n  }\n\n  public boolean loadFile(String[] command, Runnable onFailure, @Nullable MpvDiscStream stream) {\n    cancelFileEvents();\n    discStream = stream;\n    try {\n      long requestId = allocateRequestId();\n      fileEvents.begin(requestId);\n      pendingLoadRequestId = requestId;\n      loadFailure = onFailure;"
+      ],
+      [
+        "  public boolean cancelFileEvents() {\n    boolean active = fileEvents.hasActiveRequest();",
+        "  private void retireDiscStream() {\n    MpvDiscStream old = discStream;\n    discStream = null;\n    if (old != null) old.close();\n  }\n\n  public boolean cancelFileEvents() {\n    boolean active = fileEvents.hasActiveRequest();\n    retireDiscStream();"
+      ],
+      [
+        "    if (fileEvents.isCurrentRequest(requestId) && !fileEvents.hasActiveRequest()) {\n      loadFailure = null;",
+        "    if (fileEvents.isCurrentRequest(requestId) && !fileEvents.hasActiveRequest()) {\n      retireDiscStream();\n      loadFailure = null;"
+      ],
+      [
+        "  public boolean create(Context context) {",
+        "  public boolean create(Context context) {\n    retireDiscStream();"
+      ],
+      [
+        "  public boolean destroy() {",
+        "  public boolean destroy() {\n    retireDiscStream();"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/datasource/src/main/java/androidx/media3/datasource/ProgressiveIsoCache.java",
+    "base": "c07d779db76914c5ec65cdeb4d6bcb9d71fcf986",
+    "result": "41db45a9b1b0a675d227d42f1f6c52a54f02e01f",
+    "edits": [
+      [
+        " * Ordinary playback and length probes retain the original read-only factory.",
+        " * Ordinary playback and the existing IsoDataReader length probe retain the read-only factory."
+      ],
+      [
+        "    static DataSource createSectorDataSource(DataSource.Factory factory, Uri uri) {",
+        "    /** The same isolated raw ISO namespace for Java/native cursor reads and their length probe. */\n    public static DataSource createSectorDataSource(DataSource.Factory factory, Uri uri) {"
+      ]
+    ]
+  }
+]

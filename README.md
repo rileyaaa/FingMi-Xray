@@ -179,3 +179,7 @@
 ### MPV 同属主 geometry/transform-active/独立 OSD（dac52787 后）
 
 保留原 PlayerView 的实际 scale/pan/resize/aspect 与 Exo 路径，新增完整未裁切宿主矩形与字幕基准比例的 VideoGeometry；以实际 video/OSD 输出身份走 MpvPlayer/SurfaceController/MpvClient 的既有 attachment/media/token 队列。在固定 mpv 的同一受管 frame 节点原子绑定 geometry，支持的 Android GPU/next 才委托完整视频图像至 Surface，不改旧 geometry flag/普通帧尺寸；非中性 native script 配置、直通、未知/失败、过期 owner 保留/恢复原路径。确认当次 command ACK + exact frame receipt + transform-active 后才请求全 viewport OSD；原 OSD 有效尺寸不符时使用原几何，旧回调只唤醒当前 owner 查询。同一 SurfaceView 切换布局，不宣称 OSD 或 compositor 已呈现。本地实际 C 函数53/4、完整 JNI12/1、实际 Java owner31/2、实际 OSD bridge13/1 正/负通过。PlayerView、Controller、EventAdapter、MpvPlayer、MPVLib 和完整 core 仅精确源码投影；整合 runner、真实 lib-common/lib-mpvplayer/lib-ui AAR、双 ABI 和设备尚未运行。新增强制 HOST_MPV_GEOMETRY_ADOPTION，原门不放宽。详见 [证据](docs/evidence/mpv-owned-geometry-local.json)，无可信依赖恢复，不发 AC、不扣历史130。
+
+### MPV 远程 ISO 原 DataSource 接线（本地 83 正 / 7 负）
+
+固定 TV 的 `setDiscDataSourceFactory` 不再是缺失的消费入口：HTTP(S) 普通 ISO 使用原 headers/auth factory、已有隔离 ISO cache namespace 和独立 load-owned `media3iso` cursor；保留普通/本地/无 factory/DRM 配置媒体原路径。真实 Java 源与自制文件本地合同 83 正、7 负已执行，含 64 位 seek、EOF/error、旧 owner 与取消。仅新增原消费能力，不宣称完整光盘导航；同跑次 datasource/MPV AAR、R8/JNI、双 ABI 与设备仍 NOT_RUN。固定依赖没有可信恢复，不启动新全量。见 [证据](docs/evidence/mpv-disc-stream-local.json)。

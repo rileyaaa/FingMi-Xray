@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/proguard-rules.txt",
+  "base": "83f6ce7911064ec4699478cae8e39622060f4220",
+  "result": "d258ae50997f19852bcbd84fe11eda217af6c24c",
+  "edits": [
+    [
+      "# Proguard rules specific to the mpv player module.\n\n# This prevents the names of native methods from being obfuscated.\n-keepclasseswithmembernames class * {\n    native <methods>;\n}\n\n# libplayer resolves this bridge class and its Java callbacks by name.\n-keep class is.xyz.mpv.MPVLib {\n  *;\n}\n",
+      "# Proguard rules specific to the mpv player module.\n\n# This prevents the names of native methods from being obfuscated.\n-keepclasseswithmembernames class * {\n    native <methods>;\n}\n\n# libplayer resolves this bridge class and its Java callbacks by name.\n-keep class is.xyz.mpv.MPVLib {\n  *;\n}\n\n# Native ISO callbacks resolve the nested interface and method descriptors by name.\n-keep interface is.xyz.mpv.MPVLib$Stream {\n  *;\n}\n\n-keepclassmembers class * implements is.xyz.mpv.MPVLib$Stream {\n  public int read(java.nio.ByteBuffer);\n  public long seek(long);\n  public long size();\n  public void cancel();\n  public void close();\n}\n"
+    ]
+  ]
+}

@@ -1,0 +1,9 @@
+PASS_MPV_DISC_STREAM checks=83
+PASS_MPV_DISC_NEGATIVE namespace : length probe uses isolated ISO namespace
+PASS_MPV_DISC_NEGATIVE unregister : old registration removed on same URL replacement
+PASS_MPV_DISC_NEGATIVE retire-cursors : retired live cursors unusable
+PASS_MPV_DISC_NEGATIVE false-eof : premature EOF is error
+PASS_MPV_DISC_NEGATIVE terminal : terminal current END retires lease
+PASS_MPV_DISC_NEGATIVE late-open : late open revoked and closed
+PASS_MPV_DISC_NEGATIVE reentrant : reentrant terminal callback cannot revoke successor
+PASS_MPV_DISC_CONTRACT_END_TO_END 83 7
