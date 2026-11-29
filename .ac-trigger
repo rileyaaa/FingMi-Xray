@@ -1,4 +1,4 @@
-utc=2026-11-29T05:44:22Z
-target=5f7ff45f1497cdcff1c51f4defc6ecf9f36055b4
-purpose=verify pinned embedded native source and independent real FFmpeg JNI then MPV AAR host contract
+utc=2026-11-29T06:09:36Z
+target=25953ecbf56cc221b418921111147e57e4fa9194
+purpose=verify fixed NDK r30 C++ runtime origin and guarded ARMv7 relink, then real player renderer and paired AAR host contract
 scope=native-media
