@@ -50,3 +50,6 @@
 
 
 #46261326999 实际局部红：candidate 141341461704、receipt 141341520077 success，trigger 9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8、receipt ef67baea03525b250663297485a3c20fa52eac8b，原始证据 `docs/evidence/iso-subtitle-preflight-46261326999.json`。物化时真实 PORT_SOURCE ExoMediaSourceFactory base d2fdb8706c3261feb5687d676278c676e12289c1 → result 591bac5944a2e1b95b3ac73a25dfa1eb678b4830；新预检误 pin 未移植原件，尚未进入重建/SDK/JVM/JUnit。已回读固定 recovery-port manifest blob 84313f28efc294ef2661c9d1bd0f146e10babc33 的实际 row 及真实 result blob，直连 cache 调用不变，proxy 不共享直连 cache（原 GuardedPlaybackDataSource）。修复只 pin 实际 result 并核原/result manifest 及两个调用路径，不改 recovery port 或 TLS、Xray、缓存功能实现；新 helper 88ddb1cef6400e0e37fc3372153c628bf9338316，上层 pin 同步，未复跑。原 SubtitleOffsetUtil 不在 port rows，固定原 blob 不变。匹配回执后解锁，仅单次修复验证。
+
+
+#46261510555 真局部红：ISO/SDR 精确复现、Mesa 12、均衡器和新 ISO/subtitle AAR 严格 2 新 2 改/8 其余 AAR 不变、49 JVM 过；实际 Gradle 在线解析 exit 0，但 pluginapi 4.16 cache 身份校验失败，Android JUnit NOT_RUN。官方 Gradle9.1/9.7 cache 目录 stripLeadingZeros 与旧 40 位假设冲突；旧日志无真实路径/摘要，未认定具体前导零。独立 Robolectric 官方 Bazel + JetBrains 固定可信清单取得 16 个预期 SHA256，新普通脚本 canonical SHA1 + 独立 SHA256 + 原 Central pluginapi 双摘要验证、9 正负例，保留实际离线图及强制 JUnit。新修复尚未跑；详见 `docs/evidence/gradle-cache-identity-46261510555.json` 及依赖文档。

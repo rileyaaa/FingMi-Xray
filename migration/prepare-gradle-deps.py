@@ -17,11 +17,14 @@ import signal
 import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.request
 
 NODE = 'org.nanohttpd:nanohttpd:2.3.1'
 ROBO = 'org.robolectric:robolectric:4.16'
 NATIVE = 'org.robolectric:nativeruntime-dist-compat:1.0.18'
 JUNIT = 'junit:junit:4.13.2'
+PLUGINAPI = 'org.robolectric:pluginapi:4.16'
 ACTUAL_RUNTIME = 'releaseUnitTestRuntimeClasspath'
 ACTUAL_COMPILE = 'releaseUnitTestCompileClasspath'
 SDK_CONFIGS = ('fingmiSdk28Warm', 'fingmiSdk36Warm')
@@ -31,6 +34,30 @@ GUAVA_MODULE = 'com.google.guava:guava'
 # SDK28; the same version may lazily load its latest compile-time SDK36.
 SDKS = ('org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7',
         'org.robolectric:android-all-instrumented:16-robolectric-13921718-i7')
+# Independent expected release digests, never derived from this runner's cache.
+# SDK28/36: robolectric/robolectric-bazel 4930278330bf0595fdb5a2094fa6f1ab6866e241
+# bazel/robolectric.bzl blob ab568a1fcb7b0d4ae9698197bd43a07261eafd7f.
+# Robolectric 4.16/JUnit/native runtime: JetBrains/kotlin
+# b38aa842d54804e9a1c608ccf826f4b3f91a34e4 gradle/verification-metadata.xml
+# blob 8599fabafa924c3f3e534f122fdb28325c89e991 (SDK36 agrees).
+PUBLISHED_SHA256 = {
+    SDKS[0]: 'dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7',
+    SDKS[1]: '16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec',
+    JUNIT: '8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3',
+    NATIVE: 'a6c34d92c990754e5aee076032a36f8e38fcacb5eb878ebe0a324509f3864eef',
+    ROBO: 'd5b073aa051c88995a621e13c9c0d2afd1be835800d59c80d58c1dbfd8eca19b',
+    PLUGINAPI: 'ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428',
+    'org.robolectric:annotations:4.16': '409f50354fc08b382a8fa8c42416438d3664d2cb4e63bf252022c875288fbf7a',
+    'org.robolectric:junit:4.16': '2c9aca263f0c41b1f0452c88d28ad618e553325f0213ce75de42fb02dd5c0479',
+    'org.robolectric:nativeruntime:4.16': '85c9c9763de195a166a2cfc88e8623b572bef92cb96f60342fcca3cbbd69ed25',
+    'org.robolectric:plugins-maven-dependency-resolver:4.16': '60858ba0f8c21b2ca38aca7bf18b0fb39ebd10ddf80ef74777fac9ba8909880a',
+    'org.robolectric:resources:4.16': '0d6abfd274d3c853a564ea23ce1c52d31d075281ae0e7d64bbbc1477b2ed7679',
+    'org.robolectric:sandbox:4.16': '78462f9987db60b24283eebdf31a7f4d11487197f8508a2ea262aa5ca4bb0b18',
+    'org.robolectric:shadowapi:4.16': '8502d044ab781668fc52eb8784dcacd50c54eaa819cf5cc5fbb1b8457c9931a6',
+    'org.robolectric:shadows-framework:4.16': 'f3ddb731c95cb4663634355bed62932ec8f2c7a3daab876885a16b48e1530eda',
+    'org.robolectric:utils:4.16': '51940c4668ed065101c8a932c6b8a7efa7b546fd5a8e98180f40ac3840b27428',
+    'org.robolectric:utils-reflector:4.16': 'efa21dcd2d68b8f3e202580a141b5f338a33e194a46bcd33b70ddb9e6d5ad63d',
+}
 MEDIA_HELPER = 'acd1a17a7bf85c05d530950366e7ba16ffef3e54'
 MEDIA_PLAN = '60ab9031f281f04d805323e8f396603d3b02e3bb'
 TV_CATALOG = 'ffe897ef8fb96cc9e722893100d404fa66b186ce'
@@ -56,6 +83,153 @@ def fixed(src, name, oid):
 def digest(path, algorithm='sha256'):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, algorithm).hexdigest()
+
+def gradle_sha1_directory(sha1):
+    # Exact Gradle 9.1.0 AND 9.7.1 source:
+    # GroupedAndNamedUniqueFileStore.java fd932ad496092067fbf0b5d0ec52bb107aa4d979
+    # toPath() calls stripLeadingZeros(checksumService.sha1(file).toString()).
+    require(re.fullmatch(r'[0-9a-f]{40}', sha1) and sha1 != '0'*40,
+            'invalid full SHA-1')
+    return sha1.lstrip('0')
+
+
+def published_digest(coord):
+    pin=PUBLISHED_SHA256.get(coord)
+    require(not coord.startswith('org.robolectric:') or pin is not None,
+            'unreviewed Robolectric release coordinate '+coord)
+    return pin
+
+
+def verify_cache_file(path,cache,coordinate,versions,pin,context=None,report=True):
+    group,artifact,version=coordinate.split(':')
+    require(path.is_file() and path.resolve()==path and path.is_relative_to(cache),
+            'resolved artifact is not in normal Gradle cache '+coordinate)
+    parts=path.relative_to(cache).parts
+    size=path.stat().st_size
+    sha1=digest(path,'sha1')
+    sha256=digest(path)
+    canonical=gradle_sha1_directory(sha1)
+    layout=(len(parts)==5 and parts[:2]==(group,artifact)
+            and parts[2] in versions and parts[3]==canonical)
+    pinned=(pin is None or
+            (path.name==artifact+'-'+version+'.jar' and sha256==pin))
+    # Bounded cache-relative paths, never the runner home or request headers.
+    if report and (coordinate==PLUGINAPI or len(canonical)!=40 or not layout or not pinned):
+        print('FIXED_DEPENDENCY_CACHE_IDENTITY',json.dumps({
+            'coordinate':coordinate,'configuration':(context or {}).get('configuration'),
+            'variant':(context or {}).get('variant'),'relative_parts':list(parts),
+            'bytes':size,'sha1':sha1,'expected_directory':canonical,
+            'sha256':sha256,'expected_sha256':pin,
+            'layout_match':layout,'published_pin_match':pinned},sort_keys=True),flush=True)
+    require(layout,'Gradle cache content identity mismatch '+coordinate)
+    require(size>0 and pinned,'independent published artifact identity mismatch '+coordinate)
+    return size,sha256,path
+
+
+def cache_identity_selftest():
+    # Real content with a two-nibble zero prefix, not a mocked digest. The
+    # canonical location must match Gradle exactly, not any short hex name.
+    data=next(b for i in range(10000)
+              if hashlib.sha1(b:=('fingmi-cache-fixture-'+str(i)).encode()).hexdigest().startswith('00'))
+    sha1=hashlib.sha1(data).hexdigest()
+    sha256=hashlib.sha256(data).hexdigest()
+    coord='fixture:artifact:1'
+    with tempfile.TemporaryDirectory(prefix='fingmi-cache-identity-') as tmp:
+        cache=Path(tmp).resolve()
+        def make(directory,content=data,name='artifact-1.jar',version='1'):
+            p=cache/'fixture'/'artifact'/version/directory/name
+            p.parent.mkdir(parents=True,exist_ok=True)
+            p.write_bytes(content)
+            return p
+        good=make(sha1.lstrip('0'))
+        require(len(good.parent.name)<40 and verify_cache_file(
+            good,cache,coord,{'1'},sha256,report=False)==(len(data),sha256,good),
+            'canonical leading-zero positive selftest')
+        cases=((make(sha1),sha256,'Gradle cache content identity mismatch'),
+               (make('f'+sha1.lstrip('0')),sha256,'Gradle cache content identity mismatch'),
+               (make(sha1.lstrip('0'),name='other.jar'),sha256,'independent published artifact identity mismatch'),
+               (make(sha1.lstrip('0'),version='2'),sha256,'Gradle cache content identity mismatch'),
+               (good,'f'*64,'independent published artifact identity mismatch'))
+        for path,pin,reason in cases:
+            try:
+                verify_cache_file(path,cache,coord,{'1'},pin,report=False)
+            except RuntimeError as exc:
+                require(reason in str(exc),'cache identity negative reason drift')
+            else:
+                raise RuntimeError('cache identity accepted invalid fixture')
+        good.write_bytes(data+b'corrupt')
+        try:
+            verify_cache_file(good,cache,coord,{'1'},sha256,report=False)
+        except RuntimeError as exc:
+            require('Gradle cache content identity mismatch' in str(exc),'tamper reason drift')
+        else:
+            raise RuntimeError('cache identity accepted changed content')
+        # A self-consistent cache path with different bytes is NOT a trusted
+        # artifact: the independent SHA-256 must still reject it.
+        changed=data+b'corrupt'
+        forged=make(gradle_sha1_directory(hashlib.sha1(changed).hexdigest()),changed)
+        try:
+            verify_cache_file(forged,cache,coord,{'1'},sha256,report=False)
+        except RuntimeError as exc:
+            require('independent published artifact identity mismatch' in str(exc),'relock reason drift')
+        else:
+            raise RuntimeError('cache identity accepted self-consistent replacement')
+        try:
+            published_digest('org.robolectric:unreviewed:4.16')
+        except RuntimeError as exc:
+            require('unreviewed Robolectric release coordinate' in str(exc),'unknown release reason drift')
+        else:
+            raise RuntimeError('cache identity accepted unknown Robolectric release')
+    print('PASS_GRADLE_CANONICAL_CACHE_AND_INDEPENDENT_PIN_SELFTEST',9,flush=True)
+
+
+def verify_central_pluginapi(rows,env):
+    # Only in the permitted online preparation lane; independent source pin
+    # is required even offline. Do not download another jar, trust a local
+    # checksum sidecar, accept redirects, or switch repositories.
+    require(not limited(env),'rate limit before original pluginapi checksum read')
+    name='pluginapi-4.16.jar'
+    key=(PLUGINAPI,name)
+    require(key in rows,'pluginapi original artifact missing')
+    size,sha256,path=rows[key]
+    base='https://repo.maven.apache.org/maven2/org/robolectric/pluginapi/4.16/'+name
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs):
+            raise RuntimeError('pluginapi checksum redirect rejected')
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    published={}
+    for algorithm,length in (('sha1',40),('sha256',64)):
+        require(not limited(env),'rate limit before original pluginapi checksum read')
+        url=base+'.'+algorithm
+        try:
+            with opener.open(urllib.request.Request(url,headers={
+                    'User-Agent':'FingMi-fixed-release-identity'}),timeout=15) as response:
+                require(response.geturl()==url and response.status==200,'published checksum endpoint drift')
+                raw=response.read(257)
+        except urllib.error.HTTPError as exc:
+            print('FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP',PLUGINAPI,algorithm,exc.code,flush=True)
+            if exc.code==429:
+                env['FINGMI_GRADLE_OFFLINE']='1'
+                print('GRADLE_OFFLINE_AFTER_RATE_LIMIT',flush=True)
+            raise
+        require(0<len(raw)<=256,'published checksum response size')
+        value=raw.decode('ascii').strip()
+        match=re.fullmatch(r'([0-9a-fA-F]{'+str(length)+r'})(?:[ \t]+\*?'+re.escape(name)+r')?',value)
+        require(match is not None,'published checksum response shape '+algorithm)
+        published[algorithm]=match.group(1).lower()
+    actual_sha1=digest(path,'sha1')
+    print('FIXED_PLUGINAPI_ORIGINAL_RELEASE_COMPARISON',json.dumps({
+        'coordinate':PLUGINAPI,'filename':name,'bytes':size,
+        'official_sha1':published['sha1'],'official_sha256':published['sha256'],
+        'independent_sha256':PUBLISHED_SHA256[PLUGINAPI],
+        'actual_sha1':actual_sha1,'actual_sha256':sha256,
+        'actual_cache_directory':path.parent.name},sort_keys=True),flush=True)
+    require(published['sha1']==actual_sha1 and
+            published['sha256']==sha256==PUBLISHED_SHA256[PLUGINAPI] and
+            path.parent.name==gradle_sha1_directory(actual_sha1),
+            'pluginapi original release/checksum/cache comparison failed')
+    print('PASS_PLUGINAPI_ORIGINAL_RELEASE_AND_INDEPENDENT_PIN',flush=True)
+
 
 def limited(env):
     if env.get('FINGMI_GRADLE_OFFLINE') == '1':
@@ -179,11 +353,9 @@ def inventory(root,env,expected):
                 require(flavor is not None and path.name=='guava-'+match[1]+'-'+flavor+'.jar',
                         'selected Guava variant/artifact disagreement')
                 versions.add(match[1]+'-'+flavor)
-        require(len(parts)==5 and parts[:2]==(group,artifact) and parts[2] in versions and
-                re.fullmatch(r'[0-9a-f]{40}',parts[3]) and digest(path,'sha1')==parts[3],
-                'Gradle cache content identity mismatch '+row['coordinate'])
         key=(row['coordinate'],path.name)
-        value=(path.stat().st_size,digest(path),path)
+        value=verify_cache_file(path,cache,row['coordinate'],versions,
+                                published_digest(row['coordinate']),row)
         require(key not in result or result[key]==value,'ambiguous resolved artifact')
         result[key]=value
     require(result and all(sum(k[0]==coord for k in result)==1 and
@@ -225,8 +397,8 @@ def actual_inventory(root,env,expected,include_sdks=True):
                 'filename':key[1],'variant':row['variant'],'attributes':row['attributes'],
                 'bytes':size,'sha256':sha})
     runtime=[row for row in graph['artifacts'] if row['configuration']==ACTUAL_RUNTIME]
-    require(all(sum(row['coordinate']==coord for row in runtime)==1 for coord in (ROBO,NATIVE,JUNIT)),
-            'actual runtime does not contain fixed Robolectric/JUnit/native dependency')
+    require(all(sum(row['coordinate']==coord for row in runtime)==1 for coord in (ROBO,NATIVE,JUNIT,PLUGINAPI)),
+            'actual runtime does not contain fixed Robolectric/JUnit/native/plugin API dependency')
     guava=[row for row in runtime if row['coordinate'].startswith(GUAVA_MODULE+':')]
     require(len(guava)==1 and guava[0]['attributes'].get('org.gradle.jvm.environment') in
             ('standard-jvm','android'),'actual runtime Guava selection absent or ambiguous')
@@ -266,6 +438,8 @@ def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False
         rc,reason=attempt(root,env,label+'-retry',False,deadline,task)
     require(rc==0,label+' preparation failed: '+reason)
     online=read()
+    if actual:
+        verify_central_pluginapi(online[0],env)
     rc,reason=attempt(root,env,label+'-offline-verify',True,deadline,task)
     require(rc==0,label+' offline replay failed: '+reason)
     offline=read()
@@ -443,10 +617,7 @@ def cached_sdk_inputs(env):
             continue
         require(len(paths)==1,'ambiguous existing SDK cache entry '+coord)
         path=paths[0]
-        require(path.is_file() and path.resolve()==path and path.stat().st_size>0 and
-                re.fullmatch(r'[0-9a-f]{40}',path.parent.name) and digest(path,'sha1')==path.parent.name,
-                'existing SDK cache identity invalid '+coord)
-        result[coord]=(path.stat().st_size,digest(path),path)
+        result[coord]=verify_cache_file(path,cache,coord,{version},published_digest(coord))
         print('FIXED_ROBOLECTRIC_SDK_CACHE_CANDIDATE',coord,result[coord][0],result[coord][1],
               'OFFLINE_METADATA_RESOLUTION_REQUIRED',flush=True)
     require(not absent,'fixed instrumented SDK cache unavailable; online download deferred: '+','.join(absent))
@@ -457,6 +628,7 @@ def prepare_robolectric(src,env,owned,cache_only=False):
     # An explicitly selected cache-only full run may not request either big
     # instrumented SDK JAR from the network. If missing, the mandatory test
     # gate remains red, but independent media work can proceed.
+    cache_identity_selftest()
     cached=cached_sdk_inputs(env) if cache_only else None
     media=runpy.run_path(str(fixed(src,'migration/build-media-java.py',MEDIA_HELPER)))
     plan=json.loads(fixed(src,'migration/media-java-source.json',MEDIA_PLAN).read_bytes())
@@ -482,7 +654,7 @@ def prepare_robolectric(src,env,owned,cache_only=False):
         media['configure'](root,plan,src/'migration/DanmakuTimelineSnapshotTest.java')
         configure_pcm_runtime(root)
         install_actual_probe(root,True)
-        rows,graph=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,*SDKS),
+        rows,graph=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,PLUGINAPI,*SDKS),
                            task=ACTUAL_TASK,actual=True,offline_only=cache_only)
         if cached is not None:
             require(all(rows.get((coord,path.name))==(size,sha,path)
@@ -504,10 +676,11 @@ def prepare_robolectric(src,env,owned,cache_only=False):
             manifest[key[1]]={'coordinate':coord,'bytes':size,'sha256':sha}
         (sdk/'manifest.json').write_text(json.dumps(manifest,sort_keys=True),encoding='utf-8')
         runtime={}
-        for coord in (ROBO,NATIVE,JUNIT):
+        for coord in (ROBO,NATIVE,JUNIT,PLUGINAPI):
             key=next(k for k in rows if k[0]==coord)
             size,sha,path=rows[key]
-            runtime[coord]={'name':key[1],'bytes':size,'sha256':sha,'cache_sha1':path.parent.name}
+            runtime[coord]={'name':key[1],'bytes':size,'sha256':sha,
+                            'cache_sha1':digest(path,'sha1'),'cache_directory':path.parent.name}
         (owned/'robolectric-runtime.json').write_text(json.dumps(runtime,sort_keys=True),encoding='utf-8')
         env['FINGMI_ROBOLECTRIC_SDK_DIR']=str(sdk)
         verify_sdk(env)
@@ -524,17 +697,18 @@ def verify_sdk(env):
         require(name==coord.split(':')[1]+'-'+coord.split(':')[2]+'.jar','SDK name drift')
         p=sdk/name
         require(p.is_file() and p.resolve()==p and p.stat().st_size==row['bytes'] and
-                digest(p)==row['sha256'],'local SDK identity drift')
+                digest(p)==row['sha256']==published_digest(coord),'local SDK identity drift')
     runtime=json.loads((sdk.parent/'robolectric-runtime.json').read_text(encoding='utf-8'))
-    require(set(runtime)=={ROBO,NATIVE,JUNIT},'fixed runtime manifest closure')
+    require(set(runtime)=={ROBO,NATIVE,JUNIT,PLUGINAPI},'fixed runtime manifest closure')
     cache=Path(env.get('GRADLE_USER_HOME',str(Path.home()/'.gradle'))).resolve()/'caches/modules-2/files-2.1'
     for coord,row in runtime.items():
         group,artifact,version=coord.split(':')
-        require(row['name']==artifact+'-'+version+'.jar' and re.fullmatch(r'[0-9a-f]{40}',row['cache_sha1']),
-                'runtime artifact metadata drift')
-        path=cache/group/artifact/version/row['cache_sha1']/row['name']
-        require(path.is_file() and path.resolve()==path and path.stat().st_size==row['bytes']
-                and digest(path,'sha1')==row['cache_sha1'] and digest(path)==row['sha256'],
+        require(row['name']==artifact+'-'+version+'.jar' and
+                row['cache_directory']==gradle_sha1_directory(row['cache_sha1']) and
+                row['sha256']==published_digest(coord),'runtime artifact metadata drift')
+        path=cache/group/artifact/version/row['cache_directory']/row['name']
+        require(verify_cache_file(path,cache,coord,{version},published_digest(coord))==
+                (row['bytes'],row['sha256'],path) and digest(path,'sha1')==row['cache_sha1'],
                 'prepared runtime bytes drift '+coord)
     return sdk
 
@@ -546,7 +720,7 @@ def verify_actual_pcm_graph(root,env,deadline):
     install_actual_probe(root,False)
     rc,reason=attempt(root,test_env,'actual-common-graph-offline',True,deadline,ACTUAL_TASK)
     require(rc==0,'actual PCM runtime configuration offline failed: '+reason)
-    _,actual=actual_inventory(root,test_env,(ROBO,NATIVE,JUNIT),include_sdks=False)
+    _,actual=actual_inventory(root,test_env,(ROBO,NATIVE,JUNIT,PLUGINAPI),include_sdks=False)
     if actual!=expected:
         for name in (ACTUAL_COMPILE,ACTUAL_RUNTIME):
             if actual['consumers'][name]!=expected['consumers'][name]:
@@ -594,7 +768,7 @@ tasks.register('fingmiVerifyPreparedNanohttpd') {
         def bytes = artifact.file.bytes
         def sha1 = java.security.MessageDigest.getInstance('SHA-1').digest(bytes).encodeHex().toString()
         def sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
-        if (artifact.file.canonicalFile.parentFile.name != sha1)
+        if (artifact.file.canonicalFile.parentFile.name != sha1.replaceFirst('^0+', ''))
             throw new GradleException('Actual Node Gradle cache SHA-1 drift')
         def prepared = System.getenv('FINGMI_PREPARED_NANOHTTPD_SHA256')
         if (prepared != null && prepared != sha256)

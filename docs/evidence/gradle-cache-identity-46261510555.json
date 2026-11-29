@@ -1,0 +1,99 @@
+{
+  "run_id": 46261510555,
+  "candidate_job": 141342037819,
+  "receipt_job": 141343681117,
+  "trigger": "0cadeab933284c0e6bae14aa5a2fe271ec912b4e",
+  "receipt": "a8c174545d997abffb20433b2257565172a8f678",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T12:17:52.9293132Z PASS_ISO_SUBTITLE_FIXED_HOST_SOURCE_PREFLIGHT",
+    "2026-11-29T12:21:50.8263203Z PASS_SCOPED_EXACT_46256540126_ISO_SDR_AAR_REPRODUCTION 10 1 NO_REPEAT_NATIVE_OR_LINE_LAYOUT_CONTROLS",
+    "2026-11-29T12:22:09.0208520Z PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE",
+    "2026-11-29T12:22:25.2377111Z PASS_EQUALIZER_REAL_AAR_STRICT_DELTA 1796163 8135ebb5ac7172dfd3956af0f597da485eb9720503a0e0fe6c181076ee5b8354 2 9 EXISTING_ISO_CLASSES_AND_PAYLOAD_EXACT",
+    "2026-11-29T12:22:26.0228570Z PASS_ACTUAL_EQUALIZER_BAND_CONTRACT 1023 REAL_AAR_NO_ANDROID_AUDIO_SESSION",
+    "2026-11-29T12:22:26.7386258Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    "2026-11-29T12:22:26.7387344Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+    "2026-11-29T12:23:27.2924886Z FIXED_DEPENDENCY_RESULT robolectric-runtime-prepare 0 PASS",
+    "2026-11-29T12:23:27.3849237Z RuntimeError: fixed Gradle dependencies: Gradle cache content identity mismatch org.robolectric:pluginapi:4.16",
+    "2026-11-29T12:23:27.3851480Z SCOPED_MANDATORY_PCM_ISO_VIDEO_ANDROID_JUNIT_NOT_RUN_FIXED_SDK_UNAVAILABLE",
+    "2026-11-29T12:23:27.3864690Z PASS_ISO_SUBTITLE_FIXED_HOST_SOURCE_PREFLIGHT",
+    "2026-11-29T12:23:43.1112922Z ISO_SUBTITLE_REAL_AAR lib-common 684846 ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953",
+    "2026-11-29T12:23:43.1236089Z ISO_SUBTITLE_REAL_AAR lib-datasource 185662 3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92",
+    "2026-11-29T12:23:43.7647501Z PASS_SUBTITLE_OFFSETS_ACTUAL_AAR_VALUE_CONTRACT 49",
+    "2026-11-29T12:23:43.7681097Z PASS_ISO_SUBTITLE_STRICT_AAR_DELTA_AND_VALUE_JVM 2 2 8 ANDROID_CACHE_AND_HOST_JUNIT_REQUIRED",
+    "2026-11-29T12:23:43.7682272Z SCOPED_MANDATORY_ISO_SUBTITLE_JUNIT_NOT_RUN_MISSING_PREREQUISITES"
+  ],
+  "iso_subtitle": {
+    "aars": {
+      "lib-common": {
+        "bytes": 684846,
+        "sha256": "ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953"
+      },
+      "lib-datasource": {
+        "bytes": 185662,
+        "sha256": "3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92"
+      }
+    },
+    "added_classes": 2,
+    "replaced_classes": 2,
+    "unchanged_aars": 8,
+    "actual_jvm_assertions": 49,
+    "android_junit": "NOT_RUN"
+  },
+  "dependency": {
+    "coordinate": "org.robolectric:pluginapi:4.16",
+    "online_gradle_exit": 0,
+    "inventory_failed": true,
+    "actual_previous_cache_path": "not emitted",
+    "actual_previous_sha1": "not emitted",
+    "actual_previous_sha256": "not emitted",
+    "official_cache_layout_bug_proven": "Original verifier required exactly 40 lowercase hex digits; upstream removes leading zero digits. Strong candidate for the observed failure, not yet same-run established.",
+    "new_independent_sources": {
+      "gradle_cache_writer": {
+        "repo": "gradle/gradle",
+        "commits": [
+          "e45a8dbf2470c2e2474ccc25be9f49331406a07e",
+          "92f0512e7f06d84621afba191f75e265363890cf"
+        ],
+        "tags": [
+          "v9.1.0",
+          "v9.7.1"
+        ],
+        "path": "subprojects/core/src/main/java/org/gradle/internal/resource/local/GroupedAndNamedUniqueFileStore.java",
+        "blob": "fd932ad496092067fbf0b5d0ec52bb107aa4d979",
+        "contract": "toPath uses stripLeadingZeros(checksumPart); getChecksum is checksumService.sha1(contentFile).toString(); full computed SHA1 remains 40 hex, canonical directory strips all initial zero digits."
+      },
+      "robolectric_sdk_pins": {
+        "repo": "robolectric/robolectric-bazel",
+        "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+        "path": "bazel/robolectric.bzl",
+        "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f",
+        "sdk28": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+        "sdk36": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+      },
+      "independent_release_pins": {
+        "repo": "JetBrains/kotlin",
+        "commit": "b38aa842d54804e9a1c608ccf826f4b3f91a34e4",
+        "path": "gradle/verification-metadata.xml",
+        "blob": "8599fabafa924c3f3e534f122fdb28325c89e991",
+        "pluginapi_sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428",
+        "scope": "15 exact matching published coordinates including SDK36; 16 total distinct fixed digests with SDK28 from Robolectric official integration. Independent consumer verification metadata, not a publisher assertion or cache-derived lock."
+      },
+      "pluginapi_source": {
+        "repo": "robolectric/robolectric",
+        "ref": "robolectric-4.16",
+        "path": "pluginapi/build.gradle.kts",
+        "blob": "060426c8642e08a1d4c38f147d132edd9931d83d",
+        "deployment": "buildSrc/src/main/java/org/robolectric/gradle/DeployedRoboJavaModulePlugin.kt",
+        "deployment_blob": "adb583ac6513cf50b3c34417d59a8adea0b4cd94",
+        "official_jar": "https://repo.maven.apache.org/maven2/org/robolectric/pluginapi/4.16/pluginapi-4.16.jar",
+        "official_sidecars": "Direct external reads unavailable to this session; same official SHA1/SHA256 sidecars will be compared to actual runner jar and independent expected SHA256. Neither prior raw cache directory nor actual prior file hash was preserved."
+      }
+    },
+    "new_helper": "a579e1d742487f94c0a7ddd0548d543e25007e06",
+    "new_gate": "Exact computed canonical SHA1 cache path plus independent SHA256 for all reviewed Robolectric/JUnit/SDK artifacts; fixed official pluginapi sidecars when permitted online; offline replay unchanged. No cache relock.",
+    "new_execution": "NOT_RUN"
+  },
+  "scope_limit": "Previous actual AAR/JVM results only; no verified SDK manifest, PCM/ISO/video/cache/offset JUnit, full host javac, APK, install/update or device result."
+}

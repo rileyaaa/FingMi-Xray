@@ -97,7 +97,7 @@ def select_node_toolchain(sdk, env):
 def dependency_helper(src):
     path = src / 'migration/prepare-gradle-deps.py'
     require(path.is_file() and path.resolve() == path and
-            git_blob(path.read_bytes()) == 'de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123', 'fixed dependency helper drift')
+            git_blob(path.read_bytes()) == 'a579e1d742487f94c0a7ddd0548d543e25007e06', 'fixed dependency helper drift')
     return runpy.run_path(str(path))
 
 
@@ -490,7 +490,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='615e403b9b5d58a9e1e5986e4235445a5da61b5d',
+                git_blob(helper.read_bytes())=='58ac314dd383932f31eb5041592a52e15a60e7c9',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
@@ -521,7 +521,7 @@ def main():
             raise SystemExit(prep_rc)
         helper = src / 'migration/verify-audio-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes()) == 'f9433933a97c07b47b17b2a2dcb81f91d4e2083f',
+                git_blob(helper.read_bytes()) == 'da40247d2d0bbe6aea5b5af03773b560f0437363',
                 'audio effects helper identity drift')
         result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)],

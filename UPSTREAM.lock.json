@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46261326999_PREFLIGHT_FAILED_PROJECTED_HOST_PIN_REPAIRED_NOT_RUN; PRIOR_46259770662_SCOPE_MESA_EQUALIZER_PASS; NO_NEW_AAR_OR_ANDROID_JUNIT",
+  "build_status": "RUN_46261510555_REAL_ISO_SUBTITLE_AAR_2_ADD_2_REPLACE_49_JVM_PASS_ANDROID_JUNIT_NOT_RUN_PLUGINAPI_CACHE_IDENTITY_FAILED; CANONICAL_CACHE_AND_INDEPENDENT_PINS_WIRED_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,16 +823,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "e1946fac37510584b61ba80a8007510f8f9cd718",
-      "migration/build-native-consumers.py": "17656aefb878b4d10635cdf7b8e17a961f14fd43",
-      "migration/build-native-producer.py": "1cd6ff11699a8c4bd28446a4511c7e9e487c840c",
+      "migration/build-libraries.py": "ac7d6035652df17a320799dcb0f2cc582658571a",
+      "migration/build-native-consumers.py": "8453974418228405e74ba90ab44984239b7251bf",
+      "migration/build-native-producer.py": "efe85072d166f4891c3449266d7ad019a6f14a6e",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "ae7b9a618bdaa5d037e7037424346f1655426c26",
+      "migration/build-full-candidate.py": "2843cd97249ace5fca40962347e87ef7f66fe48c",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -849,7 +849,7 @@
       "migration/audio-effects/AudioEffectsPcmTest.java": "cff73fb651e2dcb14910b424cbf3065c4f49e53e",
       "migration/audio-effects/HostAudioContract.java": "cfb75b0e7fc395eab78f678e80155f075f54d186",
       "migration/audio-effects/Prefers.java": "06242aac784d54d7f13de7de425161c8918b3ea2",
-      "migration/verify-audio-effects.py": "f9433933a97c07b47b17b2a2dcb81f91d4e2083f",
+      "migration/verify-audio-effects.py": "da40247d2d0bbe6aea5b5af03773b560f0437363",
       "migration/media-effects/ColorToneAdjustEffect.java": "bd3c39820fa7b542be25324e2827f443cba4491e",
       "migration/media-effects/ColorToneAdjustShaderProgram.java": "c4597c8330c6d6727ccf43114e10a90ea852ac8e",
       "migration/media-effects/DetailAdjustEffect.java": "c257e438afe6b8557a3948d2f6702482311f07c0",
@@ -861,20 +861,20 @@
       "migration/media-effects/IsoEditionUriTest.java": "f3ad3872507528649bda07ac60d0ede3176b2431",
       "migration/media-effects/FixedHostVideoTest.java": "8fb592c4dc0811103acc28b7cf2a978f96111343",
       "migration/media-effects/verify-video-shaders.py": "8dc81282931c4eb37809277c2b88d317f948b3e6",
-      "migration/adopt-media-source-ports.py": "ec907eb5292ff90720dc84132da7d3ecdd827768",
-      "migration/prepare-gradle-deps.py": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
+      "migration/adopt-media-source-ports.py": "4d1d9d72a43edbe2e9d16a80b65a44bbedb333b4",
+      "migration/prepare-gradle-deps.py": "a579e1d742487f94c0a7ddd0548d543e25007e06",
       "migration/media-effects/IsoEditionFragmentContract.java": "1743a2d52ed22c8b677ac9f52761ae5b4205c30d",
       "migration/media-effects/prepare-runner-egl.py": "96d272319daf7efaedd77e0149ce5d87ef655356",
       "migration/audio-effects/AudioEqualizerController.java": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
       "migration/audio-effects/EqualizerBandContract.java": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
       "migration/adopt-audio-equalizer.py": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
-      "migration/verify-java-media-effects.py": "615e403b9b5d58a9e1e5986e4235445a5da61b5d",
+      "migration/verify-java-media-effects.py": "58ac314dd383932f31eb5041592a52e15a60e7c9",
       "migration/iso-subtitle/ProgressiveIsoCache.java": "c07d779db76914c5ec65cdeb4d6bcb9d71fcf986",
       "migration/iso-subtitle/SubtitleOffsets.java": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
       "migration/iso-subtitle/SubtitleOffsetsContract.java": "8f4d039a773e80953f48fbb38ecc8a45e8560cf4",
       "migration/iso-subtitle/ProgressiveIsoCacheTest.java": "26203ab4cc5955c9ab9465aa277634fbd2159f07",
       "migration/iso-subtitle/SubtitleOffsetHostTest.java": "f4a54d5630f35ed3dbbf46707d9f468ed62de54f",
-      "migration/adopt-iso-subtitle.py": "88ddb1cef6400e0e37fc3372153c628bf9338316"
+      "migration/adopt-iso-subtitle.py": "fed506f81de6c43a872f2e8946acd1a88abdd7a5"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1938,10 +1938,10 @@
     "full_candidate_validation": {
       "status": "RUN_46256540126_STRICT_ISO_SDR_STRUCTURE_AND_JVM_PASS_EGL_LOADER_FAILED_SDK_JUNIT_NOT_RUN_HOST_200_DIAGNOSTICS",
       "scope": "full",
-      "helper_blob": "ae7b9a618bdaa5d037e7037424346f1655426c26",
-      "producer_blob": "1cd6ff11699a8c4bd28446a4511c7e9e487c840c",
-      "consumer_blob": "17656aefb878b4d10635cdf7b8e17a961f14fd43",
-      "libraries_blob": "e1946fac37510584b61ba80a8007510f8f9cd718",
+      "helper_blob": "2843cd97249ace5fca40962347e87ef7f66fe48c",
+      "producer_blob": "efe85072d166f4891c3449266d7ad019a6f14a6e",
+      "consumer_blob": "8453974418228405e74ba90ab44984239b7251bf",
+      "libraries_blob": "ac7d6035652df17a320799dcb0f2cc582658571a",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -3535,9 +3535,9 @@
         }
       ],
       "scoped_java_media_effects": {
-        "status": "RUN_46261326999_PROJECTED_HOST_PREFLIGHT_FAILED_PIN_REPAIRED_NOT_RUN",
+        "status": "RUN_46261510555_ISO_SUBTITLE_AAR_VALUE_PASS_GRADLE_CACHE_IDENTITY_FAILED_REPAIR_WIRED_NOT_RUN",
         "scope": "java-media-effects",
-        "helper": "615e403b9b5d58a9e1e5986e4235445a5da61b5d",
+        "helper": "58ac314dd383932f31eb5041592a52e15a60e7c9",
         "base_run": 46256540126,
         "source_count": 1293,
         "source_bytes": 12615953,
@@ -3581,6 +3581,39 @@
           "negative_shader_control": "NOT_RUN"
         },
         "last_attempt": {
+          "run_id": 46261510555,
+          "candidate_job": 141342037819,
+          "receipt_job": 141343681117,
+          "trigger": "0cadeab933284c0e6bae14aa5a2fe271ec912b4e",
+          "receipt": "a8c174545d997abffb20433b2257565172a8f678",
+          "candidate_result": "failure",
+          "receipt_result": "success",
+          "evidence_path": "docs/evidence/gradle-cache-identity-46261510555.json",
+          "evidence_blob": "a188ce646123d6a2403c2d27b9a5bf1c306c3430",
+          "iso_sdr_reproduction": "pass",
+          "mesa_pixel_cases": 12,
+          "equalizer_jvm": 1023,
+          "iso_subtitle": {
+            "aars": {
+              "lib-common": {
+                "bytes": 684846,
+                "sha256": "ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953"
+              },
+              "lib-datasource": {
+                "bytes": 185662,
+                "sha256": "3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92"
+              }
+            },
+            "added": 2,
+            "replaced": 2,
+            "unchanged_aars": 8,
+            "value_checks": 49,
+            "android_junit": "NOT_RUN"
+          },
+          "failure": "fixed Gradle dependencies: Gradle cache content identity mismatch org.robolectric:pluginapi:4.16",
+          "gradle_online_exit": 0
+        },
+        "previous_attempt": {
           "run_id": 46261326999,
           "trigger": "9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8",
           "receipt": "ef67baea03525b250663297485a3c20fa52eac8b",
@@ -3748,7 +3781,7 @@
     "audio_effects_candidate": {
       "status": "RUN_46256540126_SAME_RUN_EXACT_PCM_AAR_AND_16_HOST_CONFIG_PASS_JUNIT_NOT_RUN_ADOPTION_FAILURE",
       "scope": "audio-effects",
-      "helper_blob": "f9433933a97c07b47b17b2a2dcb81f91d4e2083f",
+      "helper_blob": "da40247d2d0bbe6aea5b5af03773b560f0437363",
       "historical_commit": "c616c0aa3613e87529791587a9f71b78c278c991",
       "historical_tree": "8aa6eebcf6bdf320841ef1158f0434faabc7a61f",
       "historical_license": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
@@ -3873,7 +3906,7 @@
     "media_source_ports_candidate": {
       "status": "RUN_46256540126_REAL_ISO_SDR_AAR_STRUCTURE_AND_PLAIN_JVM_PASS_EGL_LOADER_FAILED_ANDROID_JUNIT_NOT_RUN",
       "scope": "full only; do not import historical AARs, no new workflow or scope",
-      "helper_blob": "ec907eb5292ff90720dc84132da7d3ecdd827768",
+      "helper_blob": "4d1d9d72a43edbe2e9d16a80b65a44bbedb333b4",
       "prerequisite_pcm": {
         "run": 46247719803,
         "sha256": "2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292",
@@ -4107,8 +4140,8 @@
       }
     },
     "gradle_dependency_preparation": {
-      "status": "RUN_46256540126_CACHE_ONLY_BOTH_SDK_ABSENT_PCM_AND_ISO_VIDEO_ANDROID_JUNIT_NOT_RUN_NODE_PASS",
-      "helper_blob": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
+      "status": "RUN_46261510555_ACTUAL_ONLINE_RESOLUTION_PASS_PLUGINAPI_CACHE_IDENTITY_FAILED_REPAIR_WIRED_NOT_RUN",
+      "helper_blob": "a579e1d742487f94c0a7ddd0548d543e25007e06",
       "previous_run": 46248778783,
       "previous_candidate_job": 141301937279,
       "actual_failure_evidence": "42e4ab3ed92e2c2befacbb3048e31cbd3188fcee",
@@ -4157,13 +4190,75 @@
           },
           "not_run": false,
           "last_result": "Real AGP host test model present and SDK28 configuration reached without prior Guava variant error; combined task failed on SDK28 HTTP 429 before complete inventory/offline replay; full graph equality not proven."
-        }
+        },
+        "not_run": true,
+        "last_result": "46261510555 online actual Gradle preparation exit 0, inventory rejected pluginapi before publishing SDK/runtime manifest or offline replay; exact previous path/hash absent."
       },
       "policy": "Proven Node cache-first path unchanged. Actual Media3 preflight may have cold fixed AGP/plugin metadata, so one bounded ordinary online resolution of the real project when no limit, then mandatory offline replay of same consumer configurations and external artifact/variant identities; if limited, offline only. No mirrors, source substitution, cache fabrication, dependency-version change or metadata suppression. Keep original single 30s retry only for Central 502/504 under 300s Node / 420s Robolectric resolution deadlines; variant mismatch, 429, 503, timeout, checksum, compile and test errors non-retryable. Preserve Central rate label independently. Actual PCM graph offline comparison plus original JUnit/AAR gates, SDK28/36 fixed local resolver; no new standalone SDK/version changes.",
       "diagnostics": "13-case classifier (including actual Guava variant mismatch, ambiguity, mixed cache/network+variant and rate) wired not run; distinguish VARIANT_MISMATCH, CACHE_MISS, TRANSIENT_CENTRAL, RATE_LIMIT, TIMEOUT and OTHER_FAILURE, print real redacted variant line outside bounded tail, actual consumer/Guava selected attrs and graph drift. Frozen YAML receipt stays generic.",
-      "scope_limit": "Both fixed SDKs absent in actual runner; no online SDK retry. Next scoped Java effects validation does not execute or waive mandatory Android tests; later full still requires verified fixed dependencies and all test gates.",
-      "previous_helper_blob": "d03051e6d870a25fed9620758dde6d77ce40c2b7",
+      "scope_limit": "Prior cache identity failure; no actual JUnit. New canonical layout and 16 independent expected digests are fixed from upstream/consumer source; actual original artifact comparison, runtime graph, and JUnit pending. No new SDK version/source.",
+      "previous_helper_blob": "de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123",
       "last_attempt": {
+        "run_id": 46261510555,
+        "candidate_job": 141342037819,
+        "receipt_job": 141343681117,
+        "trigger": "0cadeab933284c0e6bae14aa5a2fe271ec912b4e",
+        "receipt": "a8c174545d997abffb20433b2257565172a8f678",
+        "candidate_result": "failure",
+        "receipt_result": "success",
+        "evidence_path": "docs/evidence/gradle-cache-identity-46261510555.json",
+        "evidence_blob": "a188ce646123d6a2403c2d27b9a5bf1c306c3430",
+        "iso_sdr_reproduction": "pass",
+        "mesa_pixel_cases": 12,
+        "equalizer_jvm": 1023,
+        "iso_subtitle": {
+          "aars": {
+            "lib-common": {
+              "bytes": 684846,
+              "sha256": "ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953"
+            },
+            "lib-datasource": {
+              "bytes": 185662,
+              "sha256": "3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92"
+            }
+          },
+          "added": 2,
+          "replaced": 2,
+          "unchanged_aars": 8,
+          "value_checks": 49,
+          "android_junit": "NOT_RUN"
+        },
+        "failure": "fixed Gradle dependencies: Gradle cache content identity mismatch org.robolectric:pluginapi:4.16",
+        "gradle_online_exit": 0
+      },
+      "sdk_cache_only_scope": {
+        "marker_scope": "full-sdk-cache-only",
+        "authorization": "2026-11-29 defer fixed large SDK downloads until original source available; no alternate origin",
+        "required_inputs": [
+          "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
+        ],
+        "first_missing_material": {
+          "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "official_url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+          "published_sha256": "not independently obtained; no verified reusable artifact"
+        },
+        "reviewed_artifact_runs": [
+          46247719803,
+          46248778783,
+          46251456142,
+          46252255544,
+          46244669021,
+          46240139664
+        ],
+        "artifact_count": 0,
+        "tracked_sdk_jar": "absent in reviewed dev tree",
+        "workflow_persistent_cache": "none in frozen YAML; historical ephemeral runner cache not accessible",
+        "normal_cache_policy": "Check both exact coordinates in existing normal Gradle cache, regular file no symlink, unique path and actual content SHA1 directory match, measure SHA256/size. Require actual official repository Gradle metadata offline resolution and same resolved bytes before use; no cache seeding or importing arbitrary JAR. No known prior independent SDK SHA256 asserted. If absent/incomplete, no SDK online attempt or mirror; mandatory test gate remains unclosed/nonzero. Normal full scope retains original online preparation when authorized later; current one-time cache-only marker is not an acceptance exception.",
+        "independent_work": "Even when SDK preparation fails, full native and existing structural/source gates proceed without setting a fake rate-lock or resetting a real one. Preserve actual PCM/ISO/video JUnit as mandatory and NOT_RUN when no verified SDK. Run independent AAR/ISO parser/video profile/GLSL/host javac; no host packaging on any mandatory gate failure.",
+        "status": "RUN_46253321910_BOTH_COORDINATES_ABSENT_NO_ONLINE_SDK_DOWNLOAD_INDEPENDENT_NATIVE_GRAPH_RAN"
+      },
+      "previous_attempt": {
         "run": 46256540126,
         "candidate_job": 141326324592,
         "receipt": "b21afb89b16458e2fdd569a919656224273ceb60",
@@ -4205,32 +4300,52 @@
           "pcm_junit": "not run"
         }
       },
-      "sdk_cache_only_scope": {
-        "marker_scope": "full-sdk-cache-only",
-        "authorization": "2026-11-29 defer fixed large SDK downloads until original source available; no alternate origin",
-        "required_inputs": [
-          "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
-          "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
-        ],
-        "first_missing_material": {
-          "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
-          "official_url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar",
-          "published_sha256": "not independently obtained; no verified reusable artifact"
+      "cache_identity_repair": {
+        "status": "SOURCE_WIRED_NOT_RUN",
+        "sources": {
+          "gradle_cache_writer": {
+            "repo": "gradle/gradle",
+            "commits": [
+              "e45a8dbf2470c2e2474ccc25be9f49331406a07e",
+              "92f0512e7f06d84621afba191f75e265363890cf"
+            ],
+            "tags": [
+              "v9.1.0",
+              "v9.7.1"
+            ],
+            "path": "subprojects/core/src/main/java/org/gradle/internal/resource/local/GroupedAndNamedUniqueFileStore.java",
+            "blob": "fd932ad496092067fbf0b5d0ec52bb107aa4d979",
+            "contract": "toPath uses stripLeadingZeros(checksumPart); getChecksum is checksumService.sha1(contentFile).toString(); full computed SHA1 remains 40 hex, canonical directory strips all initial zero digits."
+          },
+          "robolectric_sdk_pins": {
+            "repo": "robolectric/robolectric-bazel",
+            "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+            "path": "bazel/robolectric.bzl",
+            "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f",
+            "sdk28": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+            "sdk36": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+          },
+          "independent_release_pins": {
+            "repo": "JetBrains/kotlin",
+            "commit": "b38aa842d54804e9a1c608ccf826f4b3f91a34e4",
+            "path": "gradle/verification-metadata.xml",
+            "blob": "8599fabafa924c3f3e534f122fdb28325c89e991",
+            "pluginapi_sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428",
+            "scope": "15 exact matching published coordinates including SDK36; 16 total distinct fixed digests with SDK28 from Robolectric official integration. Independent consumer verification metadata, not a publisher assertion or cache-derived lock."
+          },
+          "pluginapi_source": {
+            "repo": "robolectric/robolectric",
+            "ref": "robolectric-4.16",
+            "path": "pluginapi/build.gradle.kts",
+            "blob": "060426c8642e08a1d4c38f147d132edd9931d83d",
+            "deployment": "buildSrc/src/main/java/org/robolectric/gradle/DeployedRoboJavaModulePlugin.kt",
+            "deployment_blob": "adb583ac6513cf50b3c34417d59a8adea0b4cd94",
+            "official_jar": "https://repo.maven.apache.org/maven2/org/robolectric/pluginapi/4.16/pluginapi-4.16.jar",
+            "official_sidecars": "Direct external reads unavailable to this session; same official SHA1/SHA256 sidecars will be compared to actual runner jar and independent expected SHA256. Neither prior raw cache directory nor actual prior file hash was preserved."
+          }
         },
-        "reviewed_artifact_runs": [
-          46247719803,
-          46248778783,
-          46251456142,
-          46252255544,
-          46244669021,
-          46240139664
-        ],
-        "artifact_count": 0,
-        "tracked_sdk_jar": "absent in reviewed dev tree",
-        "workflow_persistent_cache": "none in frozen YAML; historical ephemeral runner cache not accessible",
-        "normal_cache_policy": "Check both exact coordinates in existing normal Gradle cache, regular file no symlink, unique path and actual content SHA1 directory match, measure SHA256/size. Require actual official repository Gradle metadata offline resolution and same resolved bytes before use; no cache seeding or importing arbitrary JAR. No known prior independent SDK SHA256 asserted. If absent/incomplete, no SDK online attempt or mirror; mandatory test gate remains unclosed/nonzero. Normal full scope retains original online preparation when authorized later; current one-time cache-only marker is not an acceptance exception.",
-        "independent_work": "Even when SDK preparation fails, full native and existing structural/source gates proceed without setting a fake rate-lock or resetting a real one. Preserve actual PCM/ISO/video JUnit as mandatory and NOT_RUN when no verified SDK. Run independent AAR/ISO parser/video profile/GLSL/host javac; no host packaging on any mandatory gate failure.",
-        "status": "RUN_46253321910_BOTH_COORDINATES_ABSENT_NO_ONLINE_SDK_DOWNLOAD_INDEPENDENT_NATIVE_GRAPH_RAN"
+        "expected_digest_count": 16,
+        "policy": "No acceptance from the cache alone: exact canonical full SHA1 stripped only as upstream, fixed independent SHA256 and expected jar names for all reviewed Robolectric/JUnit/SDK coords, unknown Robolectric coords fail closed. Original official pluginapi .sha1/.sha256 compared on permitted online path without re-downloading JAR; no redirect/mirror, 429 no retry. Existing offline cache-only policy retained, verify pinned digests on normal cache and copied SDK/runtime, exact online/offline actual external graph unchanged. 9 actual-byte synthetic positive/negative identity tests run in runner, plus real bounded relative path/hash log."
       }
     },
     "audio_equalizer_candidate": {
@@ -4271,7 +4386,7 @@
       }
     },
     "iso_subtitle_candidate": {
-      "status": "PROJECTED_HOST_PREFLIGHT_PIN_REPAIRED_NOT_RUN",
+      "status": "RUN_46261510555_ACTUAL_AAR_STRICT_DELTA_AND_49_VALUE_JVM_PASS_MANDATORY_JUNIT_NOT_RUN",
       "source": {
         "repo": "FongMi/media",
         "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
@@ -4294,7 +4409,7 @@
         "host_cache_projected_blob": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830",
         "host_projection_manifest_blob": "84313f28efc294ef2661c9d1bd0f146e10babc33"
       },
-      "helper": "88ddb1cef6400e0e37fc3372153c628bf9338316",
+      "helper": "fed506f81de6c43a872f2e8946acd1a88abdd7a5",
       "expected_class_delta": {
         "added": [
           "SubtitleOffsets.class",
@@ -4314,16 +4429,55 @@
       "tests": "49 real common AAR JVM value assertions; 4 real SimpleCache/IsoDataReader JUnit and 1 exact TV SubtitleOffsetUtil JUnit; actual results pending",
       "scope_limit": "Factory-local bounded HTTP(S) ISO sector metadata only; no cross-auth/factory reuse, no ordinary write policy change, no full ISO navigation, dual subtitle renderer, host compile, APK or device proof.",
       "last_attempt": {
-        "run_id": 46261326999,
-        "trigger": "9e22bf6b0ccb977115b96bdaebe1081c5d2ad2e8",
-        "receipt": "ef67baea03525b250663297485a3c20fa52eac8b",
-        "candidate_job": 141341461704,
-        "receipt_job": 141341520077,
+        "run_id": 46261510555,
+        "candidate_job": 141342037819,
+        "receipt_job": 141343681117,
+        "trigger": "0cadeab933284c0e6bae14aa5a2fe271ec912b4e",
+        "receipt": "a8c174545d997abffb20433b2257565172a8f678",
         "candidate_result": "failure",
         "receipt_result": "success",
-        "evidence_path": "docs/evidence/iso-subtitle-preflight-46261326999.json",
-        "evidence_blob": "29d5b3a2e23b042c8b2c9b26f09d36bd345be214",
-        "scope": "preflight only"
+        "evidence_path": "docs/evidence/gradle-cache-identity-46261510555.json",
+        "evidence_blob": "a188ce646123d6a2403c2d27b9a5bf1c306c3430",
+        "iso_sdr_reproduction": "pass",
+        "mesa_pixel_cases": 12,
+        "equalizer_jvm": 1023,
+        "iso_subtitle": {
+          "aars": {
+            "lib-common": {
+              "bytes": 684846,
+              "sha256": "ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953"
+            },
+            "lib-datasource": {
+              "bytes": 185662,
+              "sha256": "3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92"
+            }
+          },
+          "added": 2,
+          "replaced": 2,
+          "unchanged_aars": 8,
+          "value_checks": 49,
+          "android_junit": "NOT_RUN"
+        },
+        "failure": "fixed Gradle dependencies: Gradle cache content identity mismatch org.robolectric:pluginapi:4.16",
+        "gradle_online_exit": 0
+      },
+      "actual": {
+        "run_id": 46261510555,
+        "aars": {
+          "lib-common": {
+            "bytes": 684846,
+            "sha256": "ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953"
+          },
+          "lib-datasource": {
+            "bytes": 185662,
+            "sha256": "3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92"
+          }
+        },
+        "added_classes": 2,
+        "replaced_classes": 2,
+        "unchanged_aars": 8,
+        "value_assertions": 49,
+        "mandatory_android_junit": "NOT_RUN"
       }
     }
   }
