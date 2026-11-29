@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46224324465/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46224990312/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 564e50a1c2388bf35ab5938629999534e7bfdbb7
+- Trigger SHA: 7d1559ff1fb7e9e338de58114a2a0c48a9d50abd
 - Event: push
-- Job Status: candidate = failure
-- Job ID: 141225842518
-- UTC: 2026-11-29T04:21:34+00:00
+- Job Status: candidate = success
+- Job ID: 141227922005
+- UTC: 2026-11-29T04:30:57+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -19,7 +19,9 @@
 - recovery: CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC
 - recovery: BUILD SUCCESSFUL
 - recovery: PASS_ANDROID_LIBRARY_JUNIT catvod 16
-- node: NODE_EXACT_TOOLCHAIN_MISSING
-- node: NODE_EXACT_SDK_INSTALL_ONCE
+- node: PASS_NODE_BRIDGE_AAR arm64-v8a
+- node: PASS_NODE_BRIDGE_AAR armeabi-v7a
+- node: NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD
+- node: NODE_EXACT_TOOLCHAIN_VERIFIED
 
 Scope: candidate library build only; no APK, signing, release or distribution approval.
