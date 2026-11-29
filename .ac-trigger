@@ -1,4 +1,4 @@
-utc=2026-11-29T05:30:56Z
-target=83e28a2e76281fadfd36ae8fda4114e4b6e2b62f
-purpose=verify fixed NDK r30 shaderc package notice gate then real native-media build
+utc=2026-11-29T05:44:22Z
+target=5f7ff45f1497cdcff1c51f4defc6ecf9f36055b4
+purpose=verify pinned embedded native source and independent real FFmpeg JNI then MPV AAR host contract
 scope=native-media
