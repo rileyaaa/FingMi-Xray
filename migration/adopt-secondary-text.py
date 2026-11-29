@@ -179,7 +179,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position):
     return {'shas': hashes, 'added': ADDED_COMMON | ADDED_EXO}
 
 # Exact release runtime block already registered by configure_iso_test in
-# the pinned adopt-media-source-ports.py (216c09cf0439a72b0a5c8799b2b689002d40d948).
+# the pinned adopt-media-source-ports.py (dedbaaf88aafc2cbcc871a47b5c7bedd1c4d8561).
 # Reuse that real model instead of rejecting it or appending duplicate dependencies.
 ISO_RUNTIME_BLOCK = """
 dependencies {
@@ -295,7 +295,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state, prep
     require(state['shas'] == {name: position['sha'](path) for name, path in aars.items()},
             'same-run adopted AAR bytes changed before Android selector test')
     deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py',
-        'ac2e62cb789295e5eb36862e701daa1522119b88')))
+        '651d634ac0565d781fa525f06d802d52b453c6c1')))
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
     if prepared_model is None:
@@ -307,7 +307,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state, prep
                 and text.count('val fingmiSecondaryTextComponents =') == 1,
                 'prepared actual exoplayer model drift')
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        'a4cf2753046c06e9251867506170e8f0ca1e5883')))
+        'b9ef646f38ceaccd61a1345c1aae0388c6ebb436')))
     agent['prepare'](src, root, env, deadline, position, 'lib-exoplayer')
     dest = module / 'src/test/java' / (TEST_CLASS.replace('.', '/') + '.java')
     dest.parent.mkdir(parents=True, exist_ok=True)

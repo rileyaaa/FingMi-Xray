@@ -51,3 +51,6 @@ adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
 | ABI 与异常清理 | TV/mobile × 两 ABI 逐个运行；记录 page size、native 加载错误、ANR/崩溃、后台切换/释放后状态；仅留脱敏日志与测试摘要。 |
 
 每项只能标 PASS / FAIL / NOT_RUN / BLOCKED（附输入、实际结果和原因）；不得把 Linux JNI、Robolectric 或库构建称为设备/正式 APK。完整成功后仍需自审产品原范围、许可、签名、覆盖升级及实际设备矩阵，再另行决定发布。
+
+## 5. 固定 SDK 限流处理（46292012191）
+固定 SDK28 JAR 17:57:24Z HTTP429，未取得 Retry-After header 或当前服务恢复证据。禁止立即同 URL 重跑、换镜像、导入未验证缓存。现有 full-sdk-cache-only 只使用本 runner 已存在且精确校验的两个 SDK，缺件时仍为失败，不能产 host APK；独立 Android Libass 原生和完整宿主诊断可继续。正常冷却后，新的 full 将用同一实际Gradle项目按SDK独立串行准备、运行时闭包独立解析、最后原 joint offline严格复核；缓存完整则直接 joint offline。每缺件SDK最多一次正常在线解析，429后同次全部在线停止。新 Android libass 必须两ABI真实producer、精确AAR成员、JNI/R8、ABI/ELF/16KiB通过，不能把Linux JNI算Android运行；当前尚待真跑。

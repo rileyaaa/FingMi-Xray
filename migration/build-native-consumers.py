@@ -688,6 +688,15 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     media = runpy.run_path(str(src / 'migration/build-media-java.py'))
     producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
     require, digest = producer['require'], producer['digest']
+    full_build=None
+    native_ass={}
+    if full:
+        script=src/'migration/build-full-candidate.py'
+        require(producer['blob'](script.read_bytes())=='98e07979c3a8a3484d3c636a3517bd2fce1e98f3',
+                'full candidate script identity drift')
+        full_build=runpy.run_path(str(script))
+        native_ass=full_build['prepare_android_libass'](
+            src,work,states,native,notices,env,deadline,producer,readelf)
     root = work / 'media'
     plan, old = selected_source(src, root, media, min(deadline, time.monotonic() + 480))
     expected = prepare_native(src, root, states, native, renderer, notices, env,
@@ -748,9 +757,6 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     audit_host_media_imports(src, seen)
     host_contract(src, work, root, aars, expected, env, deadline, media, producer)
     if full:
-        script = src / 'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes()) == '440e4fbea3393d686461663eb18affdb419604c7',
-                'full candidate script identity drift')
-        full_build = runpy.run_path(str(script))
+        require(full_build is not None, 'full helper not prepared')
         full_build['continue_full'](src, work, root, aars, seen, expected, env, deadline,
-                                   media, producer, readelf, retained, audit_host_media_imports)
+                                   media, producer, readelf, retained, audit_host_media_imports,native_ass)

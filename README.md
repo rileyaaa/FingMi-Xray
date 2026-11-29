@@ -89,3 +89,6 @@
 #46289265500 实际依赖闭包、双字幕6、弹幕4与stock SurfaceFrame负对照、几何4均过；仅Libass Session 4/5，旧fixture在init后setParameters却忽略真实参数失效通知，未激活playerParameters。固定源证实应按实际回调payload先onParametersActivated再selectTracks/onSelectionActivated。修正测试生命周期并增加旧参数、待激活、同URI不同代际、迟到旧激活及null清空断言；原产品源与五项XML门不变，真实重验待跑。UI实际core:1.7.0双ID别名同AAR/SHA，116逻辑/114物理，闭包已真过。详见[依赖记录](docs/DEPENDENCIES_5_9.md)。
 
 #46290554231 定向真绿，固定闭包89/221、116/319，双字幕6、Libass所有权5、弹幕4及SurfaceFrame负例、几何4均过。下一轮转原full，不再单独重复定向。集中补固定宿主DefaultPositionMediaSource/EndTrimMediaSource两个真实接口：有限可seek VOD起点及单period动态真实ClippingMediaPeriod裁剪，原媒体/period身份、原始时长及释放代际不丢；直播/未知/多period/ads等保留TV原手动ending回退（未证明多period无缝裁剪等价）。真实AAR严格delta及六项实际Android JUnit待full验证；历史130诊断不预扣。Android libmedia3ass双ABI生产仍未闭合。完整候选、四APK、签名/覆盖与设备实测顺序见[5.9实测手册](docs/VALIDATION_5_9.md)。
+
+#46292012191 唯一独立红门为固定 Robolectric SDK28 Maven Central HTTP429；Node 双ABI真实通过，VOD/宿主未运行。新同一实际Gradle工程分离SDK28/36、运行时及最终完整联合离线回放；每SDK缺件最多一次在线，不重试429；缓存完整优先offline。新增同次原生Android libmedia3ass双ABI构建/实际Exoplayer AAR及JNI/R8守门，固定libass/字体整形源与许可，不用Linux SO。当前选择既有full-sdk-cache-only，不再次下载SDK，缺SDK则真实测试门保持红，独立媒体/宿主诊断可继续。实测待跑，见依赖证据与验证手册。
+

@@ -512,15 +512,17 @@ def actual_inventory(root,env,expected,include_sdks=True):
     return rows,graph
 
 
-def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False,offline_only=False):
-    deadline=time.monotonic()+(300 if label=='node-nanohttpd' else 420)
-    read=(lambda: actual_inventory(root,env,expected)) if actual else (lambda: inventory(root,env,expected))
+def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False,offline_only=False,
+            prefer_offline=False,deadline=None):
+    if deadline is None:
+        deadline=time.monotonic()+(300 if label=='node-nanohttpd' else 420)
+    read=(lambda: actual_inventory(root,env,expected,include_sdks=set(SDKS).issubset(expected))) if actual else (lambda: inventory(root,env,expected))
     # The actual Android project may have cold AGP/build-logic plugin metadata
     # before a configuration can exist. Prepare that exact fixed graph once
     # online (normal Gradle cache) when permitted, then prove offline replay.
     # If already limited, only attempt offline. The proven Node path keeps
     # its original cache-first behavior.
-    if offline_only or not actual or limited(env):
+    if offline_only or prefer_offline or not actual or limited(env):
         rc,reason=attempt(root,env,label+'-cache',True,deadline,task)
         if rc==0:
             result=read()
@@ -674,11 +676,10 @@ def attributesOf = { container ->
         [(attr.name): String.valueOf(container.getAttribute(attr))]
     }
 }
-tasks.register('prepareFixedDependencies') {
-    doLast {
+def writeFixedManifest = { scopes ->
         def rows = []
         def consumers = [:]
-        names.each { name ->
+        scopes.each { name ->
             def conf = configurations.getByName(name)
             if (!conf.canBeResolved) throw new GradleException('Actual test configuration cannot resolve: ' + name)
             consumers[name] = attributesOf(conf.attributes)
@@ -695,7 +696,24 @@ tasks.register('prepareFixedDependencies') {
             }
         }
         rootProject.file('resolved.json').text = JsonOutput.toJson([consumers: consumers, rows: rows])
-    }
+}
+tasks.register('prepareFixedDependencies') {
+    doLast { writeFixedManifest(names) }
+}
+"""
+    if include_sdks:
+        # Resolve each large standalone SDK independently in the exact same
+        # actual project, attributes and normal Gradle cache. The final joint
+        # task below still has to prove both SDKs and the entire real graph.
+        text+="""
+tasks.register('prepareFixedSdk28') {
+    doLast { writeFixedManifest(['fingmiSdk28Warm']) }
+}
+tasks.register('prepareFixedSdk36') {
+    doLast { writeFixedManifest(['fingmiSdk36Warm']) }
+}
+tasks.register('prepareFixedRuntimeOnly') {
+    doLast { writeFixedManifest(['releaseUnitTestCompileClasspath', 'releaseUnitTestRuntimeClasspath']) }
 }
 """
     script.write_text(text,encoding='utf-8')
@@ -703,7 +721,7 @@ tasks.register('prepareFixedDependencies') {
         out.write('\napply(from = rootProject.file("fingmi-actual-test-runtime.gradle"))\n')
 
 
-def cached_sdk_inputs(env):
+def cached_sdk_inputs(env,allow_missing=False):
     # Only the existing normal Gradle cache can be considered. No cache
     # seeding, artifact import, alternate Maven endpoint or online probe.
     cache=Path(env.get('GRADLE_USER_HOME',str(Path.home()/'.gradle'))).resolve()/'caches/modules-2/files-2.1'
@@ -722,8 +740,136 @@ def cached_sdk_inputs(env):
         result[coord]=verify_cache_file(path,cache,coord,{version},published_digest(coord))
         print('FIXED_ROBOLECTRIC_SDK_CACHE_CANDIDATE',coord,result[coord][0],result[coord][1],
               'OFFLINE_METADATA_RESOLUTION_REQUIRED',flush=True)
-    require(not absent,'fixed instrumented SDK cache unavailable; online download deferred: '+','.join(absent))
+    require(allow_missing or not absent,'fixed instrumented SDK cache unavailable; online download deferred: '+','.join(absent))
     return result
+
+
+def sdk_inventory(root,env,scope,coord):
+    data=json.loads((root/'resolved.json').read_text(encoding='utf-8'))
+    require(isinstance(data,dict) and set(data)=={'consumers','rows'} and
+            set(data['consumers'])=={scope} and len(data['rows'])==1,
+            'standalone fixed SDK scope closure '+scope)
+    row=data['rows'][0]
+    require(row['configuration']==scope and row['coordinate']==coord and
+            isinstance(row['variant'],str) and isinstance(row['attributes'],dict),
+            'standalone fixed SDK artifact identity '+scope)
+    rows=inventory(root,env,(coord,))
+    fixed_dependency_closure(rows,(coord,),scope,exact=True)
+    size,sha,path=next(iter(rows.values()))
+    # Actual artifact sizes observed in the independently pinned successful
+    # runs. SHA-256 and canonical cache SHA-1 remain the authoritative pins.
+    sizes=dict(zip(SDKS,(106130412,213431622)))
+    require(size==sizes[coord] and sha==published_digest(coord),
+            'standalone fixed SDK size/digest drift '+scope)
+    return rows,data
+
+
+def sdk_lane(has_cache,attempt_fn,read_fn,limited_fn,scope):
+    # No speculative GET or HEAD, no alternate repository and no retry on
+    # HTTP 429 (or any other failed online request). A known absent artifact
+    # needs one normal online resolution; a present one starts offline.
+    if has_cache or limited_fn():
+        rc,reason=attempt_fn('cache',True)
+        if rc==0:
+            return read_fn()
+        require(reason=='CACHE_MISS' and not limited_fn(),
+                'fixed SDK '+scope+' offline resolution failed: '+reason)
+    require(not limited_fn(),'rate limit before fixed SDK '+scope)
+    rc,reason=attempt_fn('prepare',False)
+    require(rc==0,'fixed SDK '+scope+' preparation failed: '+reason)
+    online=read_fn()
+    rc,reason=attempt_fn('offline-verify',True)
+    require(rc==0,'fixed SDK '+scope+' offline replay failed: '+reason)
+    offline=read_fn()
+    require(online==offline,'fixed SDK '+scope+' online/offline identity drift')
+    return offline
+
+
+def sdk_lane_selftest():
+    def run(has_cache,results,initial_limited=False,reads=None):
+        calls=[]
+        limited_state=[initial_limited]
+        supplied=iter(results)
+        values=iter(reads or ['fixed']*4)
+        def invoke(label,offline):
+            calls.append((label,offline))
+            rc,reason=next(supplied)
+            if reason=='RATE_LIMIT':
+                limited_state[0]=True
+            return rc,reason
+        try:
+            sdk_lane(has_cache,invoke,lambda:next(values),lambda:limited_state[0],'fixture')
+            return calls,True
+        except RuntimeError:
+            return calls,False
+    cache=[('cache',True)]
+    online=[('prepare',False)]
+    replay=[('offline-verify',True)]
+    cases=(
+        (True,[(0,'PASS')],False,None,cache,True),
+        (False,[(0,'PASS'),(0,'PASS')],False,None,online+replay,True),
+        (True,[(1,'CACHE_MISS'),(0,'PASS'),(0,'PASS')],False,None,cache+online+replay,True),
+        (False,[(1,'RATE_LIMIT')],False,None,online,False),
+        (True,[(1,'CACHE_MISS')],True,None,cache,False),
+        (True,[(1,'VARIANT_MISMATCH')],False,None,cache,False),
+        (False,[(1,'TRANSIENT_CENTRAL')],False,None,online,False),
+        (False,[(0,'PASS'),(0,'PASS')],False,['one','other'],online+replay,False),
+        (False,[(0,'PASS'),(1,'CACHE_MISS')],False,None,online+replay,False),
+    )
+    for present,results,limited_state,reads,calls,passed in cases:
+        require(run(present,results,limited_state,reads)==(calls,passed),
+                'fixed SDK lane schedule selftest')
+    print('PASS_FIXED_SDK_LANE_SCHEDULE_SELFTEST',len(cases),flush=True)
+
+
+def prepare_split_robolectric(root,env,cached):
+    deadline=time.monotonic()+420
+    expected=(ROBO,NATIVE,JUNIT,PLUGINAPI,*SDKS)
+    # Warm real cache: one joint offline check suffices. Cold cache: do not
+    # request both SDK jars in an all-or-nothing multi-configuration task.
+    if len(cached)==len(SDKS):
+        rc,reason=attempt(root,env,'robolectric-runtime-joint-cache',True,deadline,ACTUAL_TASK)
+        if rc==0:
+            result=actual_inventory(root,env,expected)
+            require(all(result[0].get((coord,path.name))==(size,sha,path)
+                        for coord,(size,sha,path) in cached.items()),
+                    'joint cached SDK identity drift')
+            print('PASS_FIXED_DEPENDENCIES_OFFLINE','robolectric-runtime',len(result[0]),flush=True)
+            return result
+        require(reason=='CACHE_MISS' and not limited(env),
+                'joint cached SDK/runtime resolution failed: '+reason)
+    sdk_rows={}
+    sdk_manifests={}
+    for scope,coord,task in zip(SDK_CONFIGS,SDKS,
+            (':lib-common:prepareFixedSdk28',':lib-common:prepareFixedSdk36')):
+        rows,manifest=sdk_lane(coord in cached,
+            lambda label,offline:attempt(root,env,scope+'-'+label,offline,deadline,task),
+            lambda:sdk_inventory(root,env,scope,coord),lambda:limited(env),scope)
+        require(not (set(sdk_rows)&set(rows)),'duplicate standalone SDK identity')
+        if coord in cached:
+            require(next(iter(rows.values()))==cached[coord],
+                    'previous verified SDK bytes/path changed '+scope)
+        sdk_rows.update(rows)
+        sdk_manifests[scope]=manifest
+        print('PASS_FIXED_SDK_STANDALONE_OFFLINE',scope,coord,flush=True)
+    runtime=resolve(root,env,'robolectric-runtime-only',(ROBO,NATIVE,JUNIT,PLUGINAPI),
+                    task=':lib-common:prepareFixedRuntimeOnly',actual=True,
+                    prefer_offline=True,deadline=deadline)
+    rc,reason=attempt(root,env,'robolectric-runtime-joint-offline',True,deadline,ACTUAL_TASK)
+    require(rc==0,'joint fixed Robolectric offline replay failed: '+reason)
+    joint=actual_inventory(root,env,expected)
+    data=json.loads((root/'resolved.json').read_text(encoding='utf-8'))
+    require(not (set(runtime[0])&set(sdk_rows)) and
+            joint[0]=={**runtime[0],**sdk_rows} and joint[1]==runtime[1],
+            'joint actual graph or SDK bytes differ from isolated offline lanes')
+    for scope,manifest in sdk_manifests.items():
+        require(data['consumers'][scope]==manifest['consumers'][scope] and
+                [row for row in data['rows'] if row['configuration']==scope]==manifest['rows'],
+                'joint actual SDK selected variant differs from standalone '+scope)
+    print('PASS_FIXED_DEPENDENCIES_OFFLINE','robolectric-runtime',len(joint[0]),flush=True)
+    print('PASS_FIXED_ROBOLECTRIC_SPLIT_SDK_RUNTIME_JOINT_OFFLINE',len(sdk_rows),
+          len(runtime[0]),flush=True)
+    return joint
 
 
 def prepare_robolectric(src,env,owned,cache_only=False):
@@ -732,7 +878,8 @@ def prepare_robolectric(src,env,owned,cache_only=False):
     # gate remains red, but independent media work can proceed.
     cache_identity_selftest()
     scoped_closure_selftest()
-    cached=cached_sdk_inputs(env) if cache_only else None
+    sdk_lane_selftest()
+    cached=cached_sdk_inputs(env,allow_missing=not cache_only)
     media=runpy.run_path(str(fixed(src,'migration/build-media-java.py',MEDIA_HELPER)))
     plan=json.loads(fixed(src,'migration/media-java-source.json',MEDIA_PLAN).read_bytes())
     selected=plan['files']
@@ -757,9 +904,12 @@ def prepare_robolectric(src,env,owned,cache_only=False):
         media['configure'](root,plan,src/'migration/DanmakuTimelineSnapshotTest.java')
         configure_pcm_runtime(root)
         install_actual_probe(root,True)
-        rows,graph=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,PLUGINAPI,*SDKS),
-                           task=ACTUAL_TASK,actual=True,offline_only=cache_only)
-        if cached is not None:
+        if cache_only:
+            rows,graph=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,PLUGINAPI,*SDKS),
+                               task=ACTUAL_TASK,actual=True,offline_only=True)
+        else:
+            rows,graph=prepare_split_robolectric(root,env,cached)
+        if cache_only:
             require(all(rows.get((coord,path.name))==(size,sha,path)
                         for coord,(size,sha,path) in cached.items()),
                     'offline resolved SDK differs from existing verified cache entry')

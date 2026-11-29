@@ -22,17 +22,18 @@ from zipfile import ZipFile
 
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
-AUDIO_EFFECTS = '3832b7c22daff3174d07776610e83f9197deea4c'
-MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
+AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
+MEDIA_PORTS = 'dedbaaf88aafc2cbcc871a47b5c7bedd1c4d8561'
 EQUALIZER = 'f8e80bc60293a3cb66c3a33b35753e4ff20b920e'
-ISO_SUBTITLE = '7a46d0c9056a7c0dcc22e9239bbb744d64a186bd'
+ISO_SUBTITLE = 'ba02ce7d6b6f8eae779a60d2438ef6d7f8890efd'
 LIBASS_FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-LIBASS_POSITION = 'f1b598ff24688f1632b63bb3b3474fd4aad4dae7'
-LIBASS_SESSION = '428ef12c3f271f59009f7d1db8dded7eb537e8c7'
-HOST_UI = '4ef3560ad52a0940227bb9d6b1aa322ef312fb71'
-HOST_TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
-HOST_VIDEO = 'b944b6726ae17153168e9735c38d99860bdfb705'
-HOST_VOD = '5d0868930be56e9c292977eba4dad823ae0a63b4'
+LIBASS_POSITION = '70bdcc9d4fa53ad26a61c2e47cb9fe2142a168ed'
+LIBASS_SESSION = 'a75c3d2513bfc77c718e5e76eb7df860588d83b3'
+HOST_UI = '8119746863711b5dbe36447be79a0866d81a1712'
+HOST_TRACK = '0186e99b12aeb2fdb40c42acd1c7e09e8ae793e9'
+HOST_VIDEO = '3aa65f37ed12e361f2afd3b4109e506f1ab99c62'
+HOST_VOD = '4d47ba8e4080bcaf654521ebbf129c8ea619bc34'
+ANDROID_LIBASS = '49760b67c24b77229763d84192fb8ed877f79909'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -662,6 +663,23 @@ def host_vod(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-host-vod-source.py', HOST_VOD)))
 
 
+def android_libass(src):
+    return runpy.run_path(str(fixed(src, 'migration/build-android-libass.py', ANDROID_LIBASS)))
+
+
+def prepare_android_libass(src,work,states,native,notices,env,deadline,producer,readelf):
+    # Native links are independent of the Android test SDK and are attempted
+    # before any Media3 Gradle consumer. A failed native lane cannot supply
+    # bytes to packaging, but must not conceal unrelated host diagnostics.
+    try:
+        return android_libass(src)['build'](
+            src,work,states,native,notices,env,deadline,producer,readelf)
+    except Exception:
+        traceback.print_exc()
+        print('ANDROID_LIBASS_PRODUCER_UNCLOSED_NO_HOST_APK',flush=True)
+        return {}
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -676,6 +694,7 @@ def preflight(src):
     host_track(src)['preflight'](src, libass_position(src))
     host_video(src)['preflight'](src, libass_position(src))
     host_vod(src)['preflight'](src, libass_position(src))
+    android_libass(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -683,7 +702,7 @@ def preflight(src):
     print('PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK', flush=True)
 
 
-def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit):
+def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit, native_ass):
     # Run each independent real target even if another one is blocked. No
     # artifact survives the enclosing runner-local temporary directory.
     host = work / 'host-media-input'
@@ -705,6 +724,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     track_state = {}
     video_state = {}
     vod_state = {}
+    ass_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -813,10 +833,38 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_VOD_SOURCE_IMPORT_DELTA', len(before), len(missing),
               'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE_OR_DEVICE', flush=True)
 
+    def adopt_android_libass():
+        require(vod_state and vod_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run VOD AAR bytes changed before Android libass')
+        require(set(native_ass)==set(ABIS), 'Android libass dual ABI producer not established')
+        exo=aars['lib-exoplayer']
+        backup=work/'android-libass-prior-exoplayer.aar'
+        require(not backup.exists(), 'Android libass rollback file collision')
+        shutil.copyfile(exo,backup)
+        require(digest(backup)==vod_state['shas']['lib-exoplayer'],'Android libass rollback input drift')
+        try:
+            candidate=android_libass(src)['adopt'](
+                src,root,work,aars,env,deadline,producer,libass_position(src),vod_state,native_ass)
+            require(not set(expected)&set(candidate['expected']), 'Android libass native identity collision')
+        except Exception:
+            require(digest(backup)==vod_state['shas']['lib-exoplayer'] and
+                    all(digest(path)==vod_state['shas'][name]
+                        for name,path in aars.items() if name!='lib-exoplayer'),
+                    'cannot recover reviewed VOD diagnostic AAR set')
+            shutil.copyfile(backup,exo)
+            require(vod_state['shas']=={name:digest(path) for name,path in aars.items()},
+                    'Android libass diagnostic rollback bytes drift')
+            print('ANDROID_LIBASS_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            backup.unlink()
+        expected.update(candidate['expected'])
+        ass_state.update(candidate)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = vod_state if vod_state else video_state
+        reviewed = ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -859,6 +907,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_VOD_SOURCE_ADOPTION', adopt_host_vod),
         ('HOST_VOD_SOURCE_ANDROID_JUNIT', lambda: host_vod(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), vod_state)),
+        ('HOST_ANDROID_LIBASS_ADOPTION', adopt_android_libass),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -892,6 +941,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_VIDEO_TRANSFORM_ANDROID_JUNIT': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
             'HOST_VOD_SOURCE_ADOPTION': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
             'HOST_VOD_SOURCE_ANDROID_JUNIT': ('HOST_VOD_SOURCE_ADOPTION',),
+            'HOST_ANDROID_LIBASS_ADOPTION': ('HOST_VOD_SOURCE_ADOPTION',),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -901,7 +951,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

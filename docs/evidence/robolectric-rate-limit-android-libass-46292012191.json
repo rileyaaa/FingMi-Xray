@@ -1,0 +1,87 @@
+{
+  "run": 46292012191,
+  "candidate_job": 141437495224,
+  "receipt_job": 141439006205,
+  "candidate": "failure",
+  "receipt_result": "success",
+  "trigger": "8c7aa32dbfc4085f1bf1b357bf995c92d33f880a",
+  "receipt_commit": "3f750dc94e209b610f001f9868a2085c3a8f58b2",
+  "scope": "full",
+  "raw_selected": [
+    "2026-11-29T17:54:19.8133006Z PASS_FIXED_DEPENDENCY_RETRY_CLASSIFIER 13",
+    "2026-11-29T17:54:31.2668514Z PASS_NODE_NANOHTTPD_PREPARED_FOR_FROZEN_OFFLINE_LANE",
+    "2026-11-29T17:55:36.4681449Z FIXED_DEPENDENCY_ATTEMPT robolectric-runtime-prepare online",
+    "2026-11-29T17:57:24.0207355Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T17:57:24.0208660Z Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar'. Received status code 429 from server: Too Many Requests",
+    "2026-11-29T17:57:24.0232914Z DEPENDENCY_ATTEMPT_DETAIL          > Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar'. Received status code 429 from server: Too Many Requests",
+    "2026-11-29T17:57:24.0237158Z FIXED_DEPENDENCY_RESULT robolectric-runtime-prepare 1 RATE_LIMIT",
+    "2026-11-29T17:57:24.0533030Z ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT 1",
+    "2026-11-29T17:57:24.0533835Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T17:57:24.0534320Z FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE",
+    "2026-11-29T17:57:24.0572876Z INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED [0, 0, 0, 0, 0, 0, 0, 1]",
+    "2026-11-29T17:57:24.2807272Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T17:57:42.1490276Z PASS_NODE_BRIDGE_AAR arm64-v8a 1050816 8c70929dc92d195c5729ec270d03545f9f94e2403ed336139b16353ff301cd09",
+    "2026-11-29T17:57:42.3805040Z PASS_NODE_BRIDGE_AAR armeabi-v7a 664392 bc1442abdf8427792b952a72140eee2b31d9d321f232e0ce9013d2f400794fb1",
+    "2026-11-29T17:57:42.3824169Z NODE_EXACT_TOOLCHAIN_VERIFIED"
+  ],
+  "status": {
+    "sdk": "429 at 17:57:24Z, not a digest mismatch or successful artifact receipt; no Retry-After header in available log",
+    "independent_failures": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "native_full": "NOT_RUN",
+    "vod": "NOT_RUN",
+    "host_javac": "NOT_RUN",
+    "apk": "NOT_RUN",
+    "node": "actual dual ABI AAR pass"
+  },
+  "dependency_policy": {
+    "old": "ac2e62cb789295e5eb36862e701daa1522119b88",
+    "new": "651d634ac0565d781fa525f06d802d52b453c6c1",
+    "sdk28": {
+      "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "bytes": 106130412,
+      "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+    },
+    "sdk36": {
+      "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "bytes": 213431622,
+      "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+    },
+    "provenance": "previous independent Bazel/JetBrains pins and actual passing runs, not verified in this failed run",
+    "design": "same fixed actual AGP project; existing cache presence and canonical content identity; joint offline warm path, per-SDK nontransitive exact task and one online attempt on absent/known miss, offline selected manifest replay; no retry 429/other online SDK failure. Actual runtime-only resolution prefer offline, existing bounded 502/504 retry and checksum checks retained. Final joint offline graph, consumers, SDK variants, paths and hashes exact. No mirror, bypass, alternate origin, fabricated metadata, cache upload or new workflow. Normal full lane not executed yet.",
+    "scope_next": "full-sdk-cache-only: no online SDK28/36, existing cache only, mandatory SDK and JUnit remain red when absent. Other permitted original dependency requests remain governed by existing same-run rate-limit latch. No claim of recovery; wait normal provider cooldown/Retry-After when actually available before next authorized online attempt."
+  },
+  "android_libass": {
+    "helper": "49760b67c24b77229763d84192fb8ed877f79909",
+    "source": "9d08969998060394622f785f8dddb9206f2bec87",
+    "producer_plan": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
+    "producer": "FongMi/mpv-android@1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "libass": "libass/libass@a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448",
+    "pc_template": "b135e148c589e5a08fff354fb3c7b16042f93e6b",
+    "configure": "27676b3e953c8ba5d18622b99df27b496ff9c66c",
+    "patch": "274dd89668537313da66d2fba8ef9449f5a37456",
+    "recipe": "56be0700dc3ef1bf0b61c9c23ee600fff7ca8bd0",
+    "buildall": "d86e302235e1f1ad8e8e965905bc93b2776d78a1",
+    "consumer_proguard_base": "857367ffa9e37ac2df6684e7ea40867618eaacc3",
+    "actual_consumer_proguard_wiring": "2e4759eb6a109e676a9a0cc65113b2e56038d359",
+    "design": "Same-run pinned producer static PIC libass/font and shaping dependency graph, constrained pkg-config inputs, absolute archives and copied verified source licenses, NDK30 API24 C compile/link both ABIs, no undefined link, JNI exports only, ELF ABI/16KiB/DT_NEEDED, selected shared C++ imports. Native link before Media3 Gradle consumers; later actual Exoplayer assemble exact two JNI members and only scoped consumer keep-rule delta, unchanged class/non-target payload. Bind 12 actual javap JNI descriptors and two constructors, then expected same-run host APK identities. On native failure no host APK, on AAR adoption failure rollback exact prior AAR only for host javac diagnostic. Neither actual Android link nor AAR nor device tested yet."
+  },
+  "local": {
+    "focused_exact_extracted_blob": "03ac20c87786554ce2ee7dfae577edd39f204182",
+    "sha256": "100061a9432c90c48a25709d182eac6efc4b03faf1928e08f3a763a16177cde7",
+    "results": [
+      "PASS_FIXED_SDK_LANE_SCHEDULE_SELFTEST 9",
+      "PASS_ANDROID_LIBASS_LINK_INPUT_SELFTEST 1 6"
+    ],
+    "limits": "pure Python focused schedule and synthetic path/flag tests; not a real Gradle/Groovy, NDK or device result"
+  },
+  "historical_host_javac": "46279918340 130 unique diagnostics retained; no new reduction claimed"
+}
