@@ -3,6 +3,8 @@
 
 No libass JNI/dual-track/renderer claim. This focused lane never resolves
 Robolectric, installs packages, builds FFmpeg/MPV, or creates an APK.
+Actual Linux libass consumer is tested separately; archive diagnostics do not
+relax the existing byte gate or approve an unreviewed member.
 """
 import concurrent.futures
 import hashlib
@@ -17,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 MEDIA = 'migration/build-media-java.py'
 MEDIA_BLOB = 'acd1a17a7bf85c05d530950366e7ba16ffef3e54'
@@ -28,6 +31,10 @@ PORT = 'migration/libass-font/LibassFontConfig.java'
 PORT_BLOB = 'a845c8e88f5096360e3a231a79f422e2dadc50b3'
 TEST = 'migration/libass-font/LibassFontConfigContract.java'
 TEST_BLOB = 'bc9feabc4171116f185b46ec00bb024a499a3f1b'
+CONSUMPTION = 'migration/libass-font/verify-consumption.py'
+CONSUMPTION_BLOB = 'a3e53a174c23cf8d7aa56679b9776fef4232a7b6'
+HARNESS = 'migration/libass-font/LibassNativeFontContract.c'
+HARNESS_BLOB = '67b0b94f6a898e85ad96980bf5c26c00757b7b89'
 LICENSE = 'd645695673349e3947e8e5ae42332d0ac3164cd7'
 REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 OLD = 'libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvAndroidFontConfig.java'
@@ -77,6 +84,8 @@ def helper(src, name, oid):
 def preflight(src):
     fixed(src, PORT, PORT_BLOB)
     fixed(src, TEST, TEST_BLOB)
+    fixed(src, CONSUMPTION, CONSUMPTION_BLOB)
+    fixed(src, HARNESS, HARNESS_BLOB)
     fixed(src, MEDIA, MEDIA_BLOB)
     fixed(src, MANIFEST, MANIFEST_BLOB)
     fixed(src, OPS, OPS_BLOB)
@@ -219,13 +228,16 @@ def verify_config(src, work, jar, env, deadline, step, label):
             'actual Fontconfig custom directory discovery/negative control')
     print('PASS_LIBASS_FONT_ACTUAL_CONFIG_CONSUMPTION', label, 24, 2,
           'NATIVE_HOST_FONTCONFIG_NOT_ANDROID_LIBASS_RENDERING', flush=True)
+    return folder, font, fixtures[0], fixtures[1]
 
-def adopt(src, root, work, aars, env, deadline, media, producer):
+def adopt(src, root, work, aars, env, deadline, media, producer, native_state=None):
     preflight(src)
     provenance(root, work, media)
     ops = helper(src, OPS, OPS_BLOB)
     exo = aars['lib-exoplayer']
     before = ops['archive'](exo)
+    consumption = helper(src, CONSUMPTION, CONSUMPTION_BLOB)
+    baseline_snapshot = consumption['snapshot'](root, exo)
     require(CLASS not in before[1][0], 'font class already supplied by another producer')
     others = {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}
     target = root / TARGET
@@ -239,13 +251,19 @@ def adopt(src, root, work, aars, env, deadline, media, producer):
                if 'outputs' in p.parts]
     require(outputs == [exo], 'actual exoplayer AAR path drift')
     after = ops['archive'](exo)
+    candidate_snapshot = consumption['snapshot'](root, exo)
+    consumption['report'](baseline_snapshot, candidate_snapshot)
+    # Preserve the original class/non-class/native byte gate verbatim.
     ops['delta'](before[1], after[1], {CLASS}, set())
     require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'},
             'unrelated AAR drift')
     shas = {n: sha(p) for n, p in aars.items()}
     jar = work / 'libass-font-actual-aar.jar'
     jar.write_bytes(after[0])
-    verify_config(src, work, jar, env, deadline, step, 'aar')
+    fixture = verify_config(src, work, jar, env, deadline, step, 'aar')
+    if native_state is None:
+        native_state = consumption['prepare'](src, work, env, deadline, step, media, installed_owner)
+    consumption['verify'](native_state, work, fixture, deadline, step, 'aar')
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during contract')
     print('PASS_LIBASS_FONT_REAL_AAR_STRICT_DELTA', exo.stat().st_size, shas['lib-exoplayer'],
           1, len(others), after[1][0][CLASS], 'NO_ANDROID_RENDERER_OR_DEVICE', flush=True)
@@ -286,8 +304,20 @@ def main(src, scratch, env):
         source_jar = standalone / 'font.jar'
         run_step('libass-font-source-jar', ['jar', '--create', '--file', source_jar, '-C', compiled, '.'],
                  standalone, env, work / 'logs', deadline, 60)
-        verify_config(src, work, source_jar, env, deadline, run_step, 'source')
+        fixture = verify_config(src, work, source_jar, env, deadline, run_step, 'source')
         print('PASS_LIBASS_FONT_SOURCE_CONTRACT_ONLY_REAL_AAR_STILL_REQUIRED', flush=True)
+        consumption = helper(src, CONSUMPTION, CONSUMPTION_BLOB)
+        native_state = {}
+        native_failed = False
+        try:
+            native_state = consumption['prepare'](src, work, env, deadline, run_step,
+                                                  media, installed_owner)
+            consumption['verify'](native_state, work, fixture, deadline, run_step, 'source')
+        except Exception:
+            traceback.print_exc()
+            native_failed = True
+            native_state = {}
+            print('LIBASS_NATIVE_CONSUMER_FAILED_CONTINUE_INDEPENDENT_AAR_EVIDENCE', flush=True)
 
         acquisition = min(deadline, time.monotonic() + 360)
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
@@ -309,7 +339,15 @@ def main(src, scratch, env):
             require(len(files) == 1, 'actual baseline AAR ' + name)
             aars[name] = files[0]
             print('LIBASS_FONT_BASELINE_AAR', name, files[0].stat().st_size, sha(files[0]), flush=True)
-        adopt(src, root, work, aars, env, deadline, media, {'run_step': run_step})
+        expected = {
+            'lib-common': 'f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186',
+            'lib-exoplayer': '6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388',
+        }
+        require(all(sha(aars[n]) == v for n, v in expected.items()),
+                '46265563136 baseline bytes not reproduced; no same-input claim')
+        print('PASS_LIBASS_FONT_46265563136_EXACT_BASELINE_REPLAY', flush=True)
+        adopt(src, root, work, aars, env, deadline, media, {'run_step': run_step}, native_state)
+        require(not native_failed, 'independent native consumer gate failed')
     print('PASS_SCOPED_LIBASS_FONT_ONLY_NO_ROBOLECTRIC_NATIVE_REBUILD_HOST_APK_OR_DEVICE', flush=True)
 
 if __name__ == '__main__':

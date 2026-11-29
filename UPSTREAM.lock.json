@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46264079541_REAL_CLOSURE_SELFTEST_16_PASS_ACTUAL_GRADLE_RATE_LIMIT_429_JUNIT_NOT_RUN; LIBASS_FONT_CONFIG_SOURCE_AND_FULL_ADOPTION_WIRED_NOT_RUN",
+  "build_status": "RUN_46265563136_LIBASS_FONT_SOURCE_24_AND_HOST_FONTCONFIG_PASS_REAL_AAR_BUILD_PASS_NONCLASS_DELTA_FAILED; SAME_INPUT_MEMBER_EVIDENCE_AND_REAL_NATIVE_CONSUMER_WIRED_NOT_RUN; ANDROID_JUNIT_NOT_RUN",
   "latest_gradle_scoped_closure": {
     "run_id": 46262880607,
     "candidate_job": 141346275661,
@@ -312,22 +312,24 @@
     "mandatory_android_junit": "NOT_RUN"
   },
   "latest_libass_font_batch": {
-    "run": 46264079541,
-    "candidate_job": 141350003163,
-    "receipt_job": 141351535448,
-    "trigger": "7960f456e4bfba6d5f231730d856099ae26a23de",
-    "receipt": "206a88afd94032a1775042893841dbeaa3ffeddd",
+    "run": 46265563136,
+    "candidate_job": 141354636537,
+    "receipt_job": 141355449485,
+    "trigger": "05c324b729d1670ec198b750a56b4cdefa9e773f",
+    "receipt": "acd9f683cf5423c690dcbcd456e2ca2c35dc0c1e",
     "candidate": "failure",
     "receipt_result": "success",
-    "evidence_path": "docs/evidence/gradle-rate-limit-46264079541.json",
-    "evidence_blob": "d94980ce735ba8cf7ea93754b0d8dba726b6104d",
-    "actual_closure": "NOT_RUN_RATE_LIMIT",
+    "evidence_path": "docs/evidence/libass-font-aar-delta-46265563136.json",
+    "evidence_blob": "ee0ec158b8f51b997fcea27b22d035b4f78184ee",
+    "previous_evidence_path": "docs/evidence/gradle-rate-limit-46264079541.json",
+    "previous_evidence_blob": "d94980ce735ba8cf7ea93754b0d8dba726b6104d",
+    "actual_closure": "NOT_RUN_RATE_LIMIT_PREVIOUS_SCOPED_JAVA_RUN",
     "mandatory_android_junit": "NOT_RUN",
     "libass_font_config": {
-      "status": "SOURCE_AND_FULL_ADOPTION_WIRED_NOT_RUN",
+      "status": "SOURCE_24_NATIVE_FONTCONFIG_PASS_AAR_BUILD_PASS_NONCLASS_DELTA_FAILED",
       "source_blob": "a845c8e88f5096360e3a231a79f422e2dadc50b3",
       "test_blob": "bc9feabc4171116f185b46ec00bb024a499a3f1b",
-      "helper_blob": "41ec4afebc5945af39cfb09825a71ffcfefb0deb",
+      "helper_blob": "bc2883a0991b506f791745f6bdd1984795c05a2e",
       "reference": {
         "repo": "FongMi/media",
         "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
@@ -341,7 +343,13 @@
         40,
         39
       ],
-      "remaining": "No complete libass dual-track renderer or actual host APK"
+      "remaining": "No complete libass dual-track renderer or actual host APK",
+      "member_evidence_helper_blob": "a3e53a174c23cf8d7aa56679b9776fef4232a7b6",
+      "native_consumer_harness_blob": "67b0b94f6a898e85ad96980bf5c26c00757b7b89",
+      "baseline_common_sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+      "baseline_exoplayer_sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+      "exact_nonclass_delta": "NOT_OBSERVED_NO_ARTIFACTS; ZERO_EXEMPTIONS",
+      "native_consumer": "WIRED_NOT_RUN_LINUX_ONLY"
     }
   },
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
@@ -872,16 +880,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "58ce8adcf8660ba9d7ba07d225fdb89171582e92",
-      "migration/build-native-consumers.py": "923597793e7aa35b99d417f08f9cebc8750512c1",
-      "migration/build-native-producer.py": "423fb3f22f52fbb42d79f965f94004eaea07e269",
+      "migration/build-libraries.py": "541194504439eb3f85bd51f5adf7fc589c314079",
+      "migration/build-native-consumers.py": "b75fd92d756508c19454dc53de336755c4ef7107",
+      "migration/build-native-producer.py": "84343d28054301905e2d6de0c4be3c2c67e34161",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "4e2b352f3af5dc89547fedbfa837d9fc5fe9f867",
+      "migration/build-full-candidate.py": "2800a5a7ccb1f6e5d0015a2b1a73e7b551a150c0",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -917,7 +925,7 @@
       "migration/audio-effects/AudioEqualizerController.java": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
       "migration/audio-effects/EqualizerBandContract.java": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
       "migration/adopt-audio-equalizer.py": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
-      "migration/verify-java-media-effects.py": "32de8e4e5db315a6ff107c472d8bdc1954f763e6",
+      "migration/verify-java-media-effects.py": "5e8bff196797f6a9dfa74abe3da22475aafc8ee0",
       "migration/iso-subtitle/ProgressiveIsoCache.java": "c07d779db76914c5ec65cdeb4d6bcb9d71fcf986",
       "migration/iso-subtitle/SubtitleOffsets.java": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
       "migration/iso-subtitle/SubtitleOffsetsContract.java": "8f4d039a773e80953f48fbb38ecc8a45e8560cf4",
@@ -926,7 +934,9 @@
       "migration/adopt-iso-subtitle.py": "7a46d0c9056a7c0dcc22e9239bbb744d64a186bd",
       "migration/libass-font/LibassFontConfig.java": "a845c8e88f5096360e3a231a79f422e2dadc50b3",
       "migration/libass-font/LibassFontConfigContract.java": "bc9feabc4171116f185b46ec00bb024a499a3f1b",
-      "migration/adopt-libass-font.py": "41ec4afebc5945af39cfb09825a71ffcfefb0deb"
+      "migration/adopt-libass-font.py": "bc2883a0991b506f791745f6bdd1984795c05a2e",
+      "migration/libass-font/verify-consumption.py": "a3e53a174c23cf8d7aa56679b9776fef4232a7b6",
+      "migration/libass-font/LibassNativeFontContract.c": "67b0b94f6a898e85ad96980bf5c26c00757b7b89"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1990,10 +2000,10 @@
     "full_candidate_validation": {
       "status": "RUN_46256540126_STRICT_ISO_SDR_STRUCTURE_AND_JVM_PASS_EGL_LOADER_FAILED_SDK_JUNIT_NOT_RUN_HOST_200_DIAGNOSTICS",
       "scope": "full",
-      "helper_blob": "4e2b352f3af5dc89547fedbfa837d9fc5fe9f867",
-      "producer_blob": "423fb3f22f52fbb42d79f965f94004eaea07e269",
-      "consumer_blob": "923597793e7aa35b99d417f08f9cebc8750512c1",
-      "libraries_blob": "58ce8adcf8660ba9d7ba07d225fdb89171582e92",
+      "helper_blob": "2800a5a7ccb1f6e5d0015a2b1a73e7b551a150c0",
+      "producer_blob": "84343d28054301905e2d6de0c4be3c2c67e34161",
+      "consumer_blob": "b75fd92d756508c19454dc53de336755c4ef7107",
+      "libraries_blob": "541194504439eb3f85bd51f5adf7fc589c314079",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -3589,7 +3599,7 @@
       "scoped_java_media_effects": {
         "status": "RUN_46262880607_ISO_SUBTITLE_AAR_VALUE_PASS_GRADLE_CACHE_IDENTITY_PASS_SCOPED_CLOSURE_REPAIR_WIRED_NOT_RUN",
         "scope": "java-media-effects",
-        "helper": "32de8e4e5db315a6ff107c472d8bdc1954f763e6",
+        "helper": "5e8bff196797f6a9dfa74abe3da22475aafc8ee0",
         "base_run": 46256540126,
         "source_count": 1293,
         "source_bytes": 12615953,

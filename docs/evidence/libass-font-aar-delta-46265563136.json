@@ -1,0 +1,76 @@
+{
+  "run": 46265563136,
+  "candidate_job": 141354636537,
+  "receipt_job": 141355449485,
+  "trigger": "05c324b729d1670ec198b750a56b4cdefa9e773f",
+  "receipt": "acd9f683cf5423c690dcbcd456e2ca2c35dc0c1e",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T13:05:07.0915287Z PASS_LIBASS_FONT_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:05:14.4899395Z LIBASS_FONT_RUNNER_INPUT DejaVuSans.ttf fonts-dejavu-core 2.37-8 759720 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+    "2026-11-29T13:05:14.5665859Z LIBASS_FONT_RUNNER_INPUT fc-list fontconfig 2.15.0-1.1ubuntu2 14720 6ba4c9975e6c4a933627e223b15eb99a6f88b958ea38b33427b0ace1f8ac06a7",
+    "2026-11-29T13:05:15.5021161Z PASS_LIBASS_FONT_CONFIG_JVM 24",
+    "2026-11-29T13:05:15.7919589Z PASS_LIBASS_FONT_ACTUAL_CONFIG_CONSUMPTION source 24 2 NATIVE_HOST_FONTCONFIG_NOT_ANDROID_LIBASS_RENDERING",
+    "2026-11-29T13:05:15.7920188Z PASS_LIBASS_FONT_SOURCE_CONTRACT_ONLY_REAL_AAR_STILL_REQUIRED",
+    "2026-11-29T13:07:38.6169610Z > Task :lib-exoplayer:extractReleaseAnnotations",
+    "2026-11-29T13:07:38.6170339Z > Task :lib-exoplayer:compileReleaseJavaWithJavac",
+    "2026-11-29T13:07:38.6175619Z > Task :lib-exoplayer:syncReleaseLibJars",
+    "2026-11-29T13:07:38.6176186Z > Task :lib-exoplayer:bundleReleaseAar",
+    "2026-11-29T13:07:38.6182630Z > Task :lib-exoplayer:assembleRelease",
+    "2026-11-29T13:07:38.6184919Z BUILD SUCCESSFUL in 1m 51s",
+    "2026-11-29T13:07:38.6200925Z LIBASS_FONT_BASELINE_AAR lib-common 665440 f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+    "2026-11-29T13:07:38.6314480Z LIBASS_FONT_BASELINE_AAR lib-exoplayer 1792164 6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+    "2026-11-29T13:07:38.6337040Z PASS_LIBASS_FONT_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:07:38.7242231Z PASS_LIBASS_FONT_SAME_AUTHOR_APACHE_SOURCE 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 2b2ab5e722bff6ce70915a9b948531538ada1dd8 d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "2026-11-29T13:07:53.5953208Z > Task :lib-exoplayer:compileReleaseJavaWithJavac",
+    "2026-11-29T13:07:53.5963594Z > Task :lib-exoplayer:extractReleaseAnnotations",
+    "2026-11-29T13:07:53.5964029Z > Task :lib-exoplayer:syncReleaseLibJars",
+    "2026-11-29T13:07:53.5964432Z > Task :lib-exoplayer:bundleReleaseAar",
+    "2026-11-29T13:07:53.5964830Z > Task :lib-exoplayer:assembleRelease",
+    "2026-11-29T13:07:53.5965277Z BUILD SUCCESSFUL in 14s",
+    "2026-11-29T13:07:53.8366484Z     ops['delta'](before[1], after[1], {CLASS}, set())",
+    "2026-11-29T13:07:53.8369538Z RuntimeError: audio adoption: non-class or native payload delta",
+    "2026-11-29T13:07:53.9680349Z SCOPED_LIBASS_FONT_CONFIG_EXIT 1"
+  ],
+  "artifacts": 0,
+  "source_jvm_assertions": 24,
+  "source_native_fontconfig_discovery": "PASS; native fontconfig discovery is not libass rasterization",
+  "aar_baseline": {
+    "common": {
+      "bytes": 665440,
+      "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+    },
+    "exoplayer": {
+      "bytes": 1792164,
+      "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+    }
+  },
+  "actual_candidate": "AGP_BUILD_SUCCESS; class inventory and existing class byte equality passed in original delta; non-class or native payload byte equality failed",
+  "unavailable": "Original before/after AAR bytes and post-adoption SHA/member inventory not retained. Exact member names and provenance remain unobserved. No member exemption or root-cause claim.",
+  "same_input_replay": {
+    "helper_blob": "bc2883a0991b506f791745f6bdd1984795c05a2e",
+    "evidence_helper_blob": "a3e53a174c23cf8d7aa56679b9776fef4232a7b6",
+    "strict_delta_helper_unchanged": "c822938157278258e33a7e84fde16676d9083d5b",
+    "policy": "Require both prior baseline AAR SHA256, capture before and after outer/inner member names and digests, exact intermediate matching, changed nested ZIP details, no pre-approved differences. Keep original delta rejection."
+  },
+  "native_consumer": {
+    "status": "WIRED_NOT_RUN",
+    "harness_blob": "67b0b94f6a898e85ad96980bf5c26c00757b7b89",
+    "reference": {
+      "repository": "FongMi/media",
+      "commit": "9dae39e9689ee305c83f94bd11cf3bcecb9d6171",
+      "path": "libraries/exoplayer_libass/src/main/jni/media3ass.c",
+      "blob": "949c5b0db7ca8a5867e52e895920518d82651376",
+      "bytes": 16350
+    },
+    "libass": {
+      "repository": "libass/libass",
+      "commit": "a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448",
+      "header_blob": "851ca7cb9614f8d5d3175bbcc2925dfb6521bc27",
+      "types_blob": "4d9e0ec7dcbf8168ff3ea31b24a5eb1ffaea22a0",
+      "license_blob": "3ff0e11457a6edccfab065cae0f905a6e1ed80ee"
+    },
+    "scope": "Runner preinstalled dpkg-owned libass9 and C compiler only; actual ass_set_fonts, two independent raster contexts at distinct positions, exact selected custom fixture path via fontselect callback, zero visible pixels after event expiry and with empty config. Source Java fixture tested independently, actual AAR only after unchanged strict gate. No Android/JNI/PlayerView/host dual-track/ABI/APK success claim."
+  }
+}
