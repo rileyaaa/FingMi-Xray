@@ -1,4 +1,4 @@
-utc=2026-11-29T10:38:05Z
-target=94cd07b36c6e5fac6d18baf00de4d92e5ec1004e
-purpose=validate independent native media ISO fragment and SDR without online fixed Robolectric SDK download; mandatory JUnit remains red if unavailable; actual host compile only until all gates pass
+utc=2026-11-29T11:17:29Z
+target=f7da236f5c3e28be0a4478fb4a6a89d2b5bcd80c
+purpose=verify clean same-input ISO class controls and line-stable strict outer-only delta, independent real ISO and SDR validation; preserve mandatory SDK JUnit gates
 scope=full-sdk-cache-only
