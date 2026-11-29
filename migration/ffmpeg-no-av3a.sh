@@ -6,7 +6,8 @@
 
 if [ "$1" == "build" ]; then
 	# Only a clean, fixed FFmpeg source build may use this overlay.
-	test "$(git rev-parse HEAD)" = 963c8cbbebb0250f747f0019516bda55bc638da9
+	test "$(git rev-parse HEAD^{tree})" = 7ea728c5d575ad2aad9524cb67a5fa025233c5ff
+	test -z "$(git status --porcelain --untracked-files=all)"
 	test "$(git hash-object configure)" = ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc
 	git diff --quiet HEAD -- .
 	test ! -e "_build$ndk_suffix"

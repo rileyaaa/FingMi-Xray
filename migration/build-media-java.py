@@ -104,6 +104,29 @@ def configure(root, plan, test):
                     lines.append(line)
             else:
                 lines.append(line)
+        if row['dir'] == 'ui_danmaku':
+            require(git_blob(text.encode()) == 'c5f06b78b92d8b44b0467a3cd022b1f386ed53a1'
+                    and sum(line.strip() == 'testImplementation(libs.junit)' for line in lines) == 1,
+                    'fixed Danmaku module/JUnit dependency drift')
+            # AGP 9.0 host test variant API, only for this disposable module.
+            lines.append("""
+val fingmiComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
+fingmiComponents.beforeVariants(fingmiComponents.selector().withBuildType("release")) { builder ->
+    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE)) {
+        "Media3 release unit test builder absent"
+    }
+    unit.enable = true
+    println("MEDIA_RELEASE_UNIT_TEST_BUILDER_ENABLED")
+}
+fingmiComponents.onVariants(fingmiComponents.selector().withBuildType("release")) { variant ->
+    check((variant as? com.android.build.api.variant.HasHostTests)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null) {
+        "Media3 release unit test model absent"
+    }
+    println("MEDIA_RELEASE_UNIT_TEST_MODEL_PRESENT")
+}
+""")
         path.write_text(''.join(lines), encoding='utf-8')
     wrapper = root / 'gradle/wrapper/gradle-wrapper.properties'
     data = wrapper.read_text(encoding='utf-8')
@@ -157,8 +180,16 @@ def verify_outputs(root, plan):
     reports = list((root / 'libraries/ui_danmaku').rglob('TEST-androidx.media3.ui.danmaku.DanmakuTimelineSnapshotTest.xml'))
     require(len(reports) == 1, 'no unique real timeline JUnit report')
     report = ET.parse(reports[0]).getroot()
+    expected = {'emptyAndWindowOperationsKeepIdentity', 'sortedChunksAndEqualTimesUseActualTimelineOrder',
+                'immutableSnapshotSurvivesClear', 'emptyMergeAndUnchangedReplacementKeepIdentity',
+                'actualPayloadFieldsAndGradientArePreserved'}
+    cases = report.findall('testcase')
     require(int(report.get('tests', '0')) == 5 and all(int(report.get(k, '0')) == 0
-            for k in ('failures', 'errors', 'skipped')), 'timeline JUnit failure')
+            for k in ('failures', 'errors', 'skipped')) and len(cases) == 5
+            and {c.get('name') for c in cases} == expected
+            and all(c.get('classname') == 'androidx.media3.ui.danmaku.DanmakuTimelineSnapshotTest'
+                    and not any(c.find(k) is not None for k in ('failure', 'error', 'skipped')) for c in cases),
+            'timeline JUnit failure or testcase identity drift')
     print('PASS_MEDIA_TIMELINE_JUNIT', 5, flush=True)
     require(not drifts, 'historical same-source AAR byte drift (not promoted): ' + ','.join(drifts))
     print('PASS_MEDIA_JAVA_SOURCE_CLOSURE_5_NO_APK_NO_UPLOAD', flush=True)
@@ -204,12 +235,27 @@ def main():
         require(not (root / 'app').exists(), 'isolated media build configured app')
         env = dict(os.environ)
         offline = ['--offline'] if env.get('FINGMI_GRADLE_OFFLINE') == '1' else []
-        subprocess.run(['bash', 'gradlew', '--no-daemon', '--no-configuration-cache',
-                        '--console=plain', '--max-workers=2', *offline,
-                        '-Dorg.gradle.java.home=' + env['JAVA_HOME'],
-                        '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m',
-                        *(':' + row['name'] + ':assembleRelease' for row in plan['modules']),
-                        ':lib-ui-danmaku:testReleaseUnitTest'], cwd=root, env=env, check=True, timeout=1200)
+        command = ['bash', 'gradlew', '--no-daemon', '--no-configuration-cache',
+                   '--console=plain', '--max-workers=2', *offline,
+                   '-Dorg.gradle.java.home=' + env['JAVA_HOME'],
+                   '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m']
+        model = subprocess.run(command + [':lib-ui-danmaku:tasks', '--all'], cwd=root, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, timeout=300)
+        # Retain actual configuration failure in the read-only candidate job log.
+        if model.returncode:
+            print(model.stdout[-12000:], flush=True)
+            raise RuntimeError('Media3 Gradle model query failed')
+        actual = {m.group(1) for line in model.stdout.splitlines()
+                  if (m := re.fullmatch(r'(test(?:Debug|Release)UnitTest)(?:\s+-\s+.*)?', line.strip()))}
+        print('MEDIA_UNIT_TEST_TASK_MODEL', ' '.join(sorted(actual)) or 'NONE', flush=True)
+        require('MEDIA_RELEASE_UNIT_TEST_BUILDER_ENABLED' in model.stdout.splitlines()
+                and 'MEDIA_RELEASE_UNIT_TEST_MODEL_PRESENT' in model.stdout.splitlines()
+                and 'testReleaseUnitTest' in actual, 'Media3 release unit test task/model absent')
+        subprocess.run(command + [*(':' + row['name'] + ':assembleRelease' for row in plan['modules']),
+                       ':lib-ui-danmaku:testReleaseUnitTest', '--tests',
+                       'androidx.media3.ui.danmaku.DanmakuTimelineSnapshotTest'],
+                       cwd=root, env=env, check=True, timeout=1200)
         verify_outputs(root, plan)
 
 

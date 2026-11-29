@@ -1,16 +1,16 @@
 {
-  "status": "EXACT_SOURCE_OVERLAY_REPLAY_ONLY_NOT_BUILT_NOT_DISTRIBUTED",
+  "status": "PROJECTED_SOURCE_OVERLAY_NOT_BUILT_NOT_DISTRIBUTED",
   "source": "FongMi/mpv-android@1bf892e3271e73d8649f2d209027f1fb17515d15",
   "source_path": "buildscripts/scripts/ffmpeg.sh",
   "base_blob": "90e6de21643a374285a90fdde3a1369b32311451",
   "result_path": "migration/ffmpeg-no-av3a.sh",
-  "result_blob": "365b6c4c4575df51f5e84aa33dfb0495cbeb7f91",
+  "result_blob": "17b4c32229095e04c5bb31212b67dee719b08d1b",
   "ffmpeg_commit": "963c8cbbebb0250f747f0019516bda55bc638da9",
   "configure_blob": "ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc",
   "edits": [
     {
       "old": "\ttrue\nelif",
-      "replacement": "\t# Only a clean, fixed FFmpeg source build may use this overlay.\n\ttest \"$(git rev-parse HEAD)\" = 963c8cbbebb0250f747f0019516bda55bc638da9\n\ttest \"$(git hash-object configure)\" = ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc\n\tgit diff --quiet HEAD -- .\n\ttest ! -e \"_build$ndk_suffix\"\n\ttest ! -e \"_build_arcdav3a$ndk_suffix\"\n\tunexpected=$(find -P \"$prefix_dir\" \\( -iname '*arcdav3a*' -o -iname '*avs3a*' \\) -print -quit)\n\ttest -z \"$unexpected\"\n\techo 'FFMPEG_NO_AV3A_SOURCE_GUARD'\nelif"
+      "replacement": "\t# Only a clean, fixed FFmpeg source build may use this overlay.\n\ttest \"$(git rev-parse HEAD^{tree})\" = 7ea728c5d575ad2aad9524cb67a5fa025233c5ff\n\ttest -z \"$(git status --porcelain --untracked-files=all)\"\n\ttest \"$(git hash-object configure)\" = ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc\n\tgit diff --quiet HEAD -- .\n\ttest ! -e \"_build$ndk_suffix\"\n\ttest ! -e \"_build_arcdav3a$ndk_suffix\"\n\tunexpected=$(find -P \"$prefix_dir\" \\( -iname '*arcdav3a*' -o -iname '*avs3a*' \\) -print -quit)\n\ttest -z \"$unexpected\"\n\techo 'FFMPEG_NO_AV3A_SOURCE_GUARD'\nelif"
     },
     {
       "old": "\trm -rf _build$ndk_suffix _build_arcdav3a$ndk_suffix",
@@ -41,5 +41,7 @@
     "positive": 1,
     "negative": 3
   },
-  "limits": "Only recipe overlay; no producer checkout, configure, compile, link, consumer AAR, runtime, license or distribution acceptance. Never reuse producer prefix or original AV3A-bearing artifacts."
+  "limits": "Only recipe overlay; no producer checkout, configure, compile, link, consumer AAR, runtime, license or distribution acceptance. Never reuse producer prefix or original AV3A-bearing artifacts.",
+  "projected_source_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+  "previous_overlay_blob": "365b6c4c4575df51f5e84aa33dfb0495cbeb7f91"
 }

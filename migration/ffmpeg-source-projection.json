@@ -1,0 +1,536 @@
+{
+  "schema": 1,
+  "repository": "FongMi/FFmpeg",
+  "base_commit": "46d42ccb2c965b1be48f92eba5d24f2de61be52e",
+  "base_tree": "7de91cb85c35c78b40c9b5a4bcc7f21591844072",
+  "base_count": 10953,
+  "base_bytes": 93361335,
+  "target_commit": "963c8cbbebb0250f747f0019516bda55bc638da9",
+  "target_tree": "42fda061a52b982df563d00ce72e1489597f4adf",
+  "projected_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+  "projected_count": 10987,
+  "projected_bytes": 93869809,
+  "excluded_count": 63,
+  "excluded_bytes": 1416193,
+  "delta_count": 86,
+  "delta_bytes": 4491029,
+  "delta": [
+    {
+      "path": "Changelog",
+      "blob": "806ae9a06517ab27deb382d8fcb93bf8584652b2",
+      "bytes": 78238,
+      "mode": "100644"
+    },
+    {
+      "path": "configure",
+      "blob": "ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc",
+      "bytes": 308078,
+      "mode": "100755"
+    },
+    {
+      "path": "doc/APIchanges",
+      "blob": "5f82286b04c1e7bf4b9ce38ff24e6b10b9e9c9d2",
+      "bytes": 186262,
+      "mode": "100644"
+    },
+    {
+      "path": "doc/bitstream_filters.texi",
+      "blob": "d98a02921e02a4003656ed7e64bf554fd65c3872",
+      "bytes": 42090,
+      "mode": "100644"
+    },
+    {
+      "path": "doc/decoders.texi",
+      "blob": "d318f3d68abcb936744740807aa5c1604a0072f4",
+      "bytes": 23880,
+      "mode": "100644"
+    },
+    {
+      "path": "doc/demuxers.texi",
+      "blob": "71b484ba782987665b05e249867fdd06b553261e",
+      "bytes": 46907,
+      "mode": "100644"
+    },
+    {
+      "path": "doc/filters.texi",
+      "blob": "93da5989e981ad957493015c8f30593460279361",
+      "bytes": 976005,
+      "mode": "100644"
+    },
+    {
+      "path": "doc/general_contents.texi",
+      "blob": "82e8d3d5b671e8e549b692bd1ee65948bd33cef2",
+      "bytes": 72067,
+      "mode": "100644"
+    },
+    {
+      "path": "fftools/ffmpeg_enc.c",
+      "blob": "af1dee67ee58a858e4c1e6eb94a3733b490dc5e4",
+      "bytes": 35969,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/Makefile",
+      "blob": "0084f040dd825448cd308d20551cda47f8247040",
+      "bytes": 87235,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/allcodecs.c",
+      "blob": "b2fa1b8c4a9f6f2e5a84abbacaa170ab5652afc3",
+      "bytes": 40071,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/ass.c",
+      "blob": "0738042bb11d2557b68d74219823e914ed2733b0",
+      "bytes": 9668,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/ass.h",
+      "blob": "b16f0006f4dd4a586d7707c728c2d98983e05216",
+      "bytes": 5824,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/bsf/dovi_rpu.c",
+      "blob": "a0be17409894e68bde7cc1134eb7b393924ad9a4",
+      "bytes": 17221,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/codec_desc.c",
+      "blob": "c6d943c1af7ca7e593ca3a33b8db31e5b2bafafd",
+      "bytes": 146212,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/codec_id.h",
+      "blob": "3859b79d2a39f9b137989bdabd2bda48ca7b424a",
+      "bytes": 18778,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/dovi_rpu_parser.c",
+      "blob": "f48a41d5c003c351a1087a096e3c77621de3fe5e",
+      "bytes": 4188,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/dovi_rpu_parser.h",
+      "blob": "b1726fec40e9b20b7a122100c5f61bac8f2d4dbb",
+      "bytes": 2681,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/h2645_parse.c",
+      "blob": "b30392b61089e67d2b561a584268fb23408b7c79",
+      "bytes": 23723,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/h2645_parse.h",
+      "blob": "73575d97345b953555d150cbd0eef15ba25653e1",
+      "bytes": 4606,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/h2645_sei.c",
+      "blob": "9cc1e22ebf7fa2bd547cdac350cee2e30baf08f8",
+      "bytes": 28686,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/h2645_sei.h",
+      "blob": "e11cafa6ad3f39efd8a08032c5b14c413d89a96b",
+      "bytes": 5726,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/hevc/parse.c",
+      "blob": "81334d46b09b52e9940d1cebbc34262f48870e15",
+      "bytes": 5367,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/hevc/parse.h",
+      "blob": "af512e6c557fe7ae4175e48666f0c46df96444a1",
+      "bytes": 1274,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/libaribcaption.c",
+      "blob": "c531199d73030e9d084afe75637d36af00d63a3b",
+      "bytes": 44608,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/libdav1d.c",
+      "blob": "9c8f0f4b08d1e7c8397fd5a7b6d9986ea733ca14",
+      "bytes": 26289,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodec.c",
+      "blob": "b4c67efd25714b043a735f4a2f29668312c8c22c",
+      "bytes": 5166,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodec.h",
+      "blob": "5454ca5c8c16cbc30701bf3855e6c7379141b871",
+      "bytes": 4788,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodec_wrapper.c",
+      "blob": "583c1dc70ed3448b6d9aea66f5775f8b192781c9",
+      "bytes": 97328,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodec_wrapper.h",
+      "blob": "10e167d6089d35644b0627fedc075f221578efbb",
+      "bytes": 15937,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodecdec.c",
+      "blob": "aad2e2fbe2138d96b7a672c68838be552fc113d8",
+      "bytes": 37753,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodecdec_common.c",
+      "blob": "6e28e023cc3afa077cfe49caf5436267746bac32",
+      "bytes": 67565,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/mediacodecdec_common.h",
+      "blob": "a08bf36ea2cb5c4b68af0d3e34e427d1a9756193",
+      "bytes": 3715,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/packet.h",
+      "blob": "2d05b093dcdbd4ed1eb7a147412ff5b4d036d443",
+      "bytes": 33086,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/tests/dovi_rpu.c",
+      "blob": "ea06e639b0fa33adcd66a7df446240725b3402d2",
+      "bytes": 7401,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/tests/h2645_parse.c",
+      "blob": "244fc29fd21a7f0a145e131564537f761a7b7286",
+      "bytes": 3527,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/tests/ttml.c",
+      "blob": "d9121fe4e5f4d3dedbc8c1c2e48b17c3fe1dee2e",
+      "bytes": 13783,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/ttml_timing.c",
+      "blob": "1d35537d7be69e1bea8307c54f6a672a4256b57a",
+      "bytes": 13604,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/ttml_timing.h",
+      "blob": "6134024fec20a2197e2592aa3bec75e59eed7de3",
+      "bytes": 2063,
+      "mode": "100644"
+    },
+    {
+      "path": "libavcodec/ttmldec.c",
+      "blob": "ce970c36fdc4c227d928aaff3add76dd5255d968",
+      "bytes": 45963,
+      "mode": "100644"
+    },
+    {
+      "path": "libavfilter/af_pan.c",
+      "blob": "776eee9ba18a8875c5a58dc445688a00aa58c5dd",
+      "bytes": 16108,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/Makefile",
+      "blob": "a556c88d5ba3ac3455825ef18b9e46f21f3123d8",
+      "bytes": 46744,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/allformats.c",
+      "blob": "d7190ceea566cfda0ccc1b495484c981a0e3a56a",
+      "bytes": 28393,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/avformat.h",
+      "blob": "94a6e844e1835a997e3e465bac8e65207d02138a",
+      "bytes": 128021,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/dashdec.c",
+      "blob": "c4e9cb9692576cfa73abdfd03e49234c3a4683a1",
+      "bytes": 92721,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls.c",
+      "blob": "21f0c9a547f1be3f25aa8f1907db816002a3e7f7",
+      "bytes": 154257,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls_ad_detect.c",
+      "blob": "759f30cea278b9e610fa5541f3482558c8a621f2",
+      "bytes": 21423,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls_ad_detect.h",
+      "blob": "47ab0f9f046264faeb4941b83deb5b7e97fc3d41",
+      "bytes": 3770,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls_ad_probe.c",
+      "blob": "c32a6caaab838c7b9a1d7d13459e422e9afd66c8",
+      "bytes": 11304,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls_ad_probe.h",
+      "blob": "e00367f59d5ccdd8f2fda768aa688a145a25972e",
+      "bytes": 1189,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls_timestamp.c",
+      "blob": "dcc568c10267f95e42535276168d825f4a3959cb",
+      "bytes": 3242,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/hls_timestamp.h",
+      "blob": "8f7d5ad6467e5bede2318a9c799121d174c38e19",
+      "bytes": 1587,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/isom_tags.c",
+      "blob": "76c08b271c43734e7aaa5e06342d21456bd9f74c",
+      "bytes": 23807,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/matroskadec.c",
+      "blob": "d9e8d0d1692cbe0e465181283b7e2e7edc5f0815",
+      "bytes": 191481,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/mmtp.c",
+      "blob": "9485d9bfb0510434256b284b7e9da6ea74b259f3",
+      "bytes": 96061,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/mmtp.h",
+      "blob": "8cabe5076102c6f68805b3d781d5c5fc98230d3a",
+      "bytes": 2869,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/mmttlv.c",
+      "blob": "89e18136a7eb0526e6afb522fef493e12e13de0f",
+      "bytes": 25759,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/mov.c",
+      "blob": "070c9f88fc6b66ec71b5ddf9a35c0ae7f278066f",
+      "bytes": 453403,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/mpegts.c",
+      "blob": "da548c9a0b27d7aa6a292840104321c3b0574f52",
+      "bytes": 140610,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/mpegts.h",
+      "blob": "85d5a3399866b69b4635a6073148d075724847ac",
+      "bytes": 13123,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/rtsp.c",
+      "blob": "558880024f70769457854a1cbcba421c668468ad",
+      "bytes": 112056,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/rtspdec.c",
+      "blob": "b5eabf451e126945bd6a5a0848602677198c424d",
+      "bytes": 39447,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/dash.c",
+      "blob": "8700c1853043330c9dfc33d9ca3b28dc5047d8a8",
+      "bytes": 9134,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/hls_ad_detect.c",
+      "blob": "179097505dac498f0f69152a04fd3d1c71fbe829",
+      "bytes": 25242,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/hls_ad_probe.c",
+      "blob": "9ea7d996b10e8e1c6cdddc3f0e4bbb812d9ace63",
+      "bytes": 4880,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/hls_playlist.c",
+      "blob": "5b7a25c134eb4a403b1afcff05cfcfe53652d8ce",
+      "bytes": 11458,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/hls_timestamp.c",
+      "blob": "d0e16cf386d21b44ac302cff2af49f750ca508c3",
+      "bytes": 10548,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/mmtp.c",
+      "blob": "f4bd50777f8faed62f9e5ead7e93996e4af2b8b3",
+      "bytes": 48619,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/tests/mpegts.c",
+      "blob": "8b9560d9b1697d2e7b29e1b03ea2f1786096af24",
+      "bytes": 3308,
+      "mode": "100644"
+    },
+    {
+      "path": "libavformat/ttmldec.c",
+      "blob": "77b83724c723d4e53f81652ae860fb1af17c1bbd",
+      "bytes": 9574,
+      "mode": "100644"
+    },
+    {
+      "path": "libswresample/Makefile",
+      "blob": "d7c38812f07f226daedd6e369bf80538a4c71c0a",
+      "bytes": 1032,
+      "mode": "100644"
+    },
+    {
+      "path": "libswresample/rematrix.c",
+      "blob": "75a2b4c4a1c8e7e9dde00b843325e199521252f4",
+      "bytes": 40135,
+      "mode": "100644"
+    },
+    {
+      "path": "libswresample/tests/rematrix_height.c",
+      "blob": "6ff059939c2761390f40762d404d7d422cd20156",
+      "bytes": 4602,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/fate/filter-audio.mak",
+      "blob": "1208d8ea9f9b0180e9cfe1a6589f8bb0f09115bf",
+      "bytes": 33000,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/fate/libavcodec.mak",
+      "blob": "74e0ef9e456ba2d358f4eec1d10dcd0942667273",
+      "bytes": 6491,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/fate/libavformat.mak",
+      "blob": "f955f993a6dbb0210738cd798c113fa63ceda771",
+      "bytes": 7637,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/fate/libswresample.mak",
+      "blob": "01669762e3d2fc5701fb6a27ef3539071c04adfe",
+      "bytes": 59593,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/fate/subtitles.mak",
+      "blob": "ba5c6f4feb04457d473cc50f62d05f7ef0e1b3e9",
+      "bytes": 11960,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/filtergraphs/pan-command",
+      "blob": "2d793c7f22e038ccf3b56df32dcde6537493f6c1",
+      "bytes": 228,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/filtergraphs/pan-command-invalid-layout",
+      "blob": "61916f7041eed7e327fd8aed0567451dd93f34c7",
+      "bytes": 193,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ref/fate/filter-pan-command",
+      "blob": "e3f9b5a252216537536ae761c1240bd7fad29869",
+      "bytes": 405,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ref/fate/filter-pan-command-invalid-layout",
+      "blob": "487ba335490dad6068f41b1fac0bfb5d315ef2a6",
+      "bytes": 405,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ref/fate/sub-ttml-seek",
+      "blob": "11648b64864331c8028a24ec1fa63a590e354307",
+      "bytes": 59,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ref/fate/sub-ttml-standalone",
+      "blob": "8bbccf879b6593ab13f31d86318dab4329980f3b",
+      "bytes": 991,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ref/fate/swr-rematrix-height",
+      "blob": "4f8aeadd5ac59ce4e8271ace187cc1da62c2ccdd",
+      "bytes": 27,
+      "mode": "100644"
+    },
+    {
+      "path": "tests/sub-standalone.ttml",
+      "blob": "30a12c4264cda2e66cf2a4e08aed38b33a9ae111",
+      "bytes": 801,
+      "mode": "100644"
+    }
+  ],
+  "scope": "pre-AV3A ancestor archive plus exact retained target delta; no target archive, excluded bodies, upstream commit impersonation or binaries"
+}

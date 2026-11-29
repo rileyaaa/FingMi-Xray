@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUNNER_65_PORTS_RECOVERY_CATVOD_RETAINED_XRAY_AND_EXACT_NODE_PASS_MEDIA_JAVA_SOURCE_CLOSURE_PENDING",
+  "build_status": "RUN_46226851260_65_PORTS_RECOVERY_CATVOD_XRAY_AND_EXACT_NODE_PASS_MEDIA_TEST_MODEL_AND_SIGNER_PROOF_FAILED; SOURCE_PROJECTION_AND_REPAIRS_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -489,8 +489,8 @@
     ],
     "av3a": "UNAUTHORIZED_DO_NOT_PACKAGE",
     "mpv_audit": {
-      "status": "SECOND_RUN_NOT_REACHED; INDEPENDENT_ENTRY_REPAIR_NOT_RUN; NOT_ADOPTED",
-      "script_blob": "4423487b7a2102c51a5dd87790fd3d78d41000db",
+      "status": "OLD_CLI_DIGEST_REGEX_FAILED_AFTER_VERIFY; VERIFIED_CERT_API_REPAIR_NOT_RUN; NO_ADOPTION",
+      "script_blob": "46dcfd683c668d525145b5b6c8cb83736f379aee",
       "catalog_asset": {
         "id": 790146949,
         "bytes": 5844,
@@ -545,14 +545,21 @@
           }
         ],
         "av3a": "BOTH_ABIS_STATIC_LINK_BUILD_OBSERVED; DO_NOT_ADOPT_BINARY",
-        "overlay_blob": "365b6c4c4575df51f5e84aa33dfb0495cbeb7f91",
+        "overlay_blob": "17b4c32229095e04c5bb31212b67dee719b08d1b",
         "overlay_plan": "migration/ffmpeg-producer-port.json",
-        "overlay_status": "EXACT_SOURCE_OVERLAY_REPLAY_ONLY_NOT_BUILT_NOT_DISTRIBUTED"
+        "overlay_status": "PROJECTED_SOURCE_REPLAY_NOT_BUILT_NOT_DISTRIBUTED"
+      },
+      "signer_api_reference": {
+        "repo": "LineageOS/android_tools_apksig",
+        "commit": "6447768c0e8ab4385a47e7bb85e6bdba0085dced",
+        "verifier_blob": "0b04ef97928bec4092560b62e0e2c05d86c0e409",
+        "cli_blob": "742a96642a8522c4f77d88814c5468e0a340d835",
+        "scope": "API source evidence only; runtime uses fixed runner Build Tools 37.0.0 apksigner.jar; actual jar compatibility pending"
       }
     }
   },
   "media_java_source": {
-    "status": "SECOND_RUN_BLOCKED_BEFORE_ENTRY_BY_UNUSED_AGP_APPLICATION_PLUGIN; INDEPENDENT_ENTRY_REPAIR_NOT_RUN",
+    "status": "SOURCE_ACQUISITION_AND_PATCH_REPLAY_PASS_RELEASE_UNIT_TEST_TASK_MISSING; AGP9_HOST_TEST_ENABLE_AND_MODEL_GATE_NOT_RUN",
     "manifest_blob": "60ab9031f281f04d805323e8f396603d3b02e3bb",
     "source_count": 302,
     "source_bytes": 3135559,
@@ -608,10 +615,76 @@
       }
     ],
     "test_blob": "0185f724586c2beba649d737046cf4e6c84feb2c",
-    "script_blob": "e1c55726e61758d95387993ff8214a443cb6f474",
-    "scope": "5 Java AARs only; no AV3A/native artifact/old AAR, no host APK"
+    "script_blob": "acd1a17a7bf85c05d530950366e7ba16ffef3e54",
+    "scope": "5 Java AARs only; no AV3A/native artifact/old AAR, no host APK",
+    "test_model_reference": {
+      "repo": "android/gradle-recipes",
+      "commit": "449b73601ba59ae751ff76f9869f2b8461e2b9c0",
+      "path": "disableTests/build-logic/plugins/src/main/kotlin/CustomPlugin.kt",
+      "blob": "46739c30c22eea079d8bdd1a3e25a66e27558965",
+      "agp": "9.0.1",
+      "danmaku_gradle_blob": "c5f06b78b92d8b44b0467a3cd022b1f386ed53a1"
+    }
   },
   "latest_media_attempt": {
+    "run": 46226851260,
+    "target": "927902fa91631403c886b29d838b25bd22fc68bf",
+    "trigger": "373097f4f74b44c4dc3f25e7375c9955793e5c69",
+    "candidate_job": 141233741570,
+    "candidate_result": "failure",
+    "receipt_job": 141234650965,
+    "receipt_result": "success",
+    "receipt_commit": "5da873e2cacbd6711b1c7d60d777b11006b3b137",
+    "receipt_blob": "ad8d4b49607276ff2ce0e54d01c10cd8f0b593e4",
+    "receipt_log": {
+      "bytes": 42444,
+      "phases": 3,
+      "labels": 11,
+      "terminal_causes_in_tail": false
+    },
+    "raw_tree": "6897f1d83a3c63db2b64adf1cd8e936d4ed25cd0",
+    "raw_files": 1435,
+    "ported_tree": "c47ee10113700584b2a5f94875035327aa8ffa88",
+    "ported_files": 1444,
+    "local_commit": "d671367a5a71c0833eff1b2f081830932bad41c9",
+    "ports": 65,
+    "recovery_junit": 2,
+    "catvod_junit": 16,
+    "retained_xray_junit": 3,
+    "xray_aar": {
+      "bytes": 95015581,
+      "sha256": "09fb7ccc4f38ea7f34698b6c9a7247104ef09cbd0ec6890a7481f8f1a0fa53d2",
+      "native_abi_hashes_unchanged": true
+    },
+    "node": {
+      "aar_bytes": 31994163,
+      "aar_sha256": "aa3d91d2fd76db6bf923786a2a02428ddd54d405e36e413b03ff1f8291220c6f",
+      "arm64_bridge_sha256": "8301660a568048f2c9611ea7573534e699c465a35042dfd257e5c2f8525b222d",
+      "armv7_bridge_sha256": "7465bd0b54dfe09a510686420b56679e20a9653ff516d26d0319234fe6a89c90",
+      "exact_toolchain": true
+    },
+    "media": {
+      "selected_sources": 302,
+      "source_bytes": 3135559,
+      "sdk36_jar_sha256": "d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a",
+      "error": "Cannot locate tasks that match ':lib-ui-danmaku:testReleaseUnitTest' as task 'testReleaseUnitTest' not found in project ':lib-ui-danmaku'.",
+      "aar_and_test": "NOT_RUN_TO_COMPLETION"
+    },
+    "mpv": {
+      "error": "APK signer proof absent or ambiguous",
+      "cli_verification_exit": "SUCCESS_BEFORE_REGEX_ERROR",
+      "raw_cli_output": "NOT_RECORDED",
+      "signer_match": "NOT_PROVEN"
+    },
+    "apk": "NOT_RUN",
+    "repairs_pending": {
+      "media_script_blob": "acd1a17a7bf85c05d530950366e7ba16ffef3e54",
+      "audit_script_blob": "46dcfd683c668d525145b5b6c8cb83736f379aee",
+      "library_entry_blob": "a6ffe6041f13486273d91fb3c1134014e5fc9db8",
+      "status": "NOT_RUN"
+    }
+  },
+  "previous_media_attempt": {
     "run": 46226339061,
     "target": "1f1154eae269732a0d63ecf5ce60b92cc38e1ab2",
     "trigger": "8ad77b488d5ca4d978b81ef19e5aee1dd6860bca",
@@ -644,5 +717,35 @@
     "repair_commit": "5b244aeacb60f22c72a4e98752f2103829a08321",
     "repair_blob": "eeaefcefa64ca8f9b01d320bde2e9abf367925a5",
     "repair": "temporary library-only root removes unused application alias after exact Git blob guard; AGP 9.5.1 library alias and repositories unchanged; independent golden/MPV and Media3 gates; not rerun"
+  },
+  "ffmpeg_source_projection": {
+    "status": "TREE_METADATA_RECONSTRUCTED_EXACT_DELTA_AND_CONSUMER_REPLAY_VERIFIED; PHYSICAL_SOURCE_AND_CROSS_CONFIGURE_NOT_RUN",
+    "base": "46d42ccb2c965b1be48f92eba5d24f2de61be52e",
+    "base_tree": "7de91cb85c35c78b40c9b5a4bcc7f21591844072",
+    "base_count": 10953,
+    "target": "963c8cbbebb0250f747f0019516bda55bc638da9",
+    "target_tree": "42fda061a52b982df563d00ce72e1489597f4adf",
+    "av3a_intro": "8ae2c7175562a060dddc89e01b228622fa94f5dc",
+    "projected_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+    "projected_count": 10987,
+    "excluded_count": 63,
+    "excluded_bytes": 1416193,
+    "delta_count": 86,
+    "delta_bytes": 4491029,
+    "manifest_blob": "eae5db4cde416a6ce64abf9151cb7ec69ec608ca",
+    "producer_plan_blob": "0e213a0752d417accc8ba8b5fa4feaf4243ef72e",
+    "consumer_plan_blob": "f49f6e2a091ff571380ef09ff2e21212a82b7e4b",
+    "consumer_base_blob": "086fe3a78b1c6f7dcb70faf133e8fa22e4b83479",
+    "consumer_result_blob": "83d27ab5c2906edccdd65bbf8c617008ecf5f3e7",
+    "consumer_negative": 3,
+    "script_blob": "12886b4ee6a7204e0853a46a3928e90973f70487",
+    "license_evidence": {
+      "ffmpeg": "0e75dd3030844784ae339fb51300bd1a3b1e6207",
+      "dav1d": "8d4d6418c1ab4adf0a05bddfc11182216d5238a1",
+      "uavs3d": "ce30f0fa3022f854345fb04021b1c1fc9882db9c",
+      "libaribcaption": "2b7474a54cf77cd09338a68e7a96e3e862db76f7",
+      "libplacebo": "20fb9c7da21cb5a29e10f614a03661a935181652"
+    },
+    "scope": "No AV3A vendor/decoder bodies fetched; archive of clean ancestor only plus selected fixed raw blobs, no target archive/clone/cache; exact projected tree + NDK30 dependency-free configure only, no complete producer binary, renderer SDK or AAR"
   }
 }

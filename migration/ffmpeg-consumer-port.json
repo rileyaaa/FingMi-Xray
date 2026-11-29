@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "path": "libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt",
+  "base": "086fe3a78b1c6f7dcb70faf133e8fa22e4b83479",
+  "base_bytes": 4281,
+  "result": "83d27ab5c2906edccdd65bbf8c617008ecf5f3e7",
+  "result_bytes": 4183,
+  "edits": [
+    [
+      "foreach(ffmpeg_lib avutil swresample avcodec avformat)\n    set(ffmpeg_lib_filename lib${ffmpeg_lib}.so)\n    set(ffmpeg_lib_file_path ${ffmpeg_binaries}/${ffmpeg_lib_filename})\n    if(NOT EXISTS \"${ffmpeg_lib_file_path}\")\n        message(FATAL_ERROR\n                \"Missing FFmpeg library for ${ANDROID_ABI}: ${ffmpeg_lib_file_path}\")\n    endif()\n    add_library(\n            ${ffmpeg_lib}\n            SHARED\n            IMPORTED)\n    set_target_properties(\n            ${ffmpeg_lib} PROPERTIES\n            IMPORTED_LOCATION\n            ${ffmpeg_lib_file_path})\nendforeach()",
+      "foreach(ffmpeg_lib avcodec avdevice avfilter avformat avutil swresample swscale)\n    if(EXISTS \"${ffmpeg_binaries}/lib${ffmpeg_lib}.so\")\n        message(FATAL_ERROR \"Split FFmpeg library is not allowed: ${ffmpeg_lib} for ${ANDROID_ABI}\")\n    endif()\nendforeach()\nset(ffmpeg_lib_file_path \"${ffmpeg_binaries}/libffmpeg.so\")\nif(NOT EXISTS \"${ffmpeg_lib_file_path}\")\n    message(FATAL_ERROR \"Missing unified FFmpeg library for ${ANDROID_ABI}: ${ffmpeg_lib_file_path}\")\nendif()\nadd_library(ffmpeg SHARED IMPORTED)\nset_target_properties(ffmpeg PROPERTIES IMPORTED_LOCATION \"${ffmpeg_lib_file_path}\")"
+    ],
+    [
+      "                      PRIVATE swresample\n                      PRIVATE avcodec\n                      PRIVATE avformat\n                      PRIVATE avutil",
+      "                      PRIVATE ffmpeg"
+    ]
+  ],
+  "producer_projected_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+  "old_native_dependencies_blob": "ec9f8c76c66cdf5b50bdf4bf031cfab51f336551",
+  "scope": "exact unified FFmpeg CMake port only; renderer SDK and actual JNI/AAR build still required"
+}

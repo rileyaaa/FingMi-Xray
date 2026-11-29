@@ -466,6 +466,9 @@ def main():
         failures.append(independent_gate('MEDIA_JAVA_SOURCE_BUILD', lambda:
             subprocess.run([sys.executable, str(src / 'migration/build-media-java.py'),
                             str(src), str(dst.parent)], env=env, check=True)))
+        failures.append(independent_gate('FFMPEG_NO_AV3A_SOURCE_CONFIGURE', lambda:
+            subprocess.run([sys.executable, str(src / 'migration/prepare-ffmpeg-source.py'),
+                            str(src), str(dst.parent)], env=env, check=True, timeout=1000)))
         if any(failures):
             print('INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED', failures, flush=True)
             raise SystemExit(next(rc for rc in failures if rc))
