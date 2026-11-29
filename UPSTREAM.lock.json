@@ -487,11 +487,37 @@
       "mpv",
       "bdj"
     ],
-    "av3a": "UNAUTHORIZED_DO_NOT_PACKAGE"
+    "av3a": "UNAUTHORIZED_DO_NOT_PACKAGE",
+    "mpv_audit": {
+      "status": "PINNED_OFFICIAL_ASSET_METADATA_AUDIT_ENTRY_PREPARED_NOT_RUN_NOT_ADOPTED",
+      "script_blob": "4423487b7a2102c51a5dd87790fd3d78d41000db",
+      "catalog_asset": {
+        "id": 790146949,
+        "bytes": 5844,
+        "sha256": "69b57265bb814bdabb2c03ae6ec63e9cbd0e845d1e9f9cdc00a793af34b4f86b"
+      },
+      "assets": {
+        "arm64-v8a": {
+          "id": 778607408,
+          "bytes": 18284822,
+          "sha256": "a99e5e300473894451eb4891abbe017e44c2042b0e499279927c72f6e7a67040"
+        },
+        "armeabi-v7a": {
+          "id": 778607409,
+          "bytes": 15041504,
+          "sha256": "d26766d1fe0057c4bcc11c6e3eed4f742d16cb9e9115ddfc322c67858c7d9146"
+        }
+      },
+      "producer_reference": "FongMi/mpv-android@1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "producer_current_branch": "e3aa7197299d81282e44a01c279df056d0acc026",
+      "producer_branch_compare": "diverged_19_ahead_16_behind_not_adopted",
+      "host_contract_blob": "726d9dd79b9daee0b968c8a83eea510383f040f1",
+      "runtime_prepare_blob": "29dee59ab4b2054e72a6cc48b975a33404bfd684"
+    }
   },
   "media_java_source": {
     "status": "SELECTED_REAL_SOURCE_PLAN_AND_EXACT_SNAPSHOT_PATCH_REPLAYED_RUNNER_BUILD_PENDING",
-    "manifest_blob": "8abff1b1abea46e56113e2939fd3027966ef2052",
+    "manifest_blob": "60ab9031f281f04d805323e8f396603d3b02e3bb",
     "source_count": 302,
     "source_bytes": 3135559,
     "source": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
@@ -545,8 +571,8 @@
         "result": "721d0e2433d24bdbeb8451e43638ee8f9a0aa06a"
       }
     ],
-    "test_blob": "243aff31419b50e68afa29d675cf41e55c0cfc39",
-    "script_blob": "28f8c1096fe798425bdd287fa23ff3c187b8a87d",
+    "test_blob": "0185f724586c2beba649d737046cf4e6c84feb2c",
+    "script_blob": "e1c55726e61758d95387993ff8214a443cb6f474",
     "scope": "5 Java AARs only; no AV3A/native artifact/old AAR, no host APK"
   }
 }

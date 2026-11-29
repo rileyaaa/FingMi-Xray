@@ -328,6 +328,8 @@ def validate_retained_xray(src, recovery, env, jar):
         run(project, ':xray:assembleDebug', ':xray:testDebugUnitTest', env=env)
         tests(project, 'xray', 3)
         print('RETAINED_XRAY_LIBRARY_ONLY_NO_NATIVE_EXECUTION_NO_APK_NO_UPLOAD', flush=True)
+        subprocess.run([sys.executable, str(src / 'migration/audit-mpv-runtime.py'),
+                        str(work)], env=env, check=True)
 
 
 def main():

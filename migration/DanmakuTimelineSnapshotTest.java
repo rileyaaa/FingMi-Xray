@@ -35,7 +35,7 @@ public class DanmakuTimelineSnapshotTest {
     assertNotSame(before, after);
     assertEquals(Arrays.asList(first, late), before);
     assertSame(after, timeline.snapshot());
-    assertEquals(after, timeline.remap(20, 0));
+    assertEquals(after, timeline.remap(10, 0));
   }
 
   @Test public void immutableSnapshotSurvivesClear() {

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -188,8 +189,10 @@ def main():
     print('MEDIA_SDK36_JAR', sha256(android / 'android.jar'), flush=True)
     with tempfile.TemporaryDirectory(prefix='fingmi-media-java-', dir=scratch) as tmp:
         root = Path(tmp)
+        deadline = time.monotonic() + 300
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             for i in range(0, len(rows), 4):
+                require(time.monotonic() < deadline, 'media source acquisition deadline')
                 # Do not queue all requests: a rate-limit/error stops later batches.
                 for _ in pool.map(lambda row: retrieve(root, row), rows[i:i+4]):
                     pass
