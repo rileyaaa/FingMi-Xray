@@ -5,8 +5,10 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -198,6 +200,136 @@ def isolate_proxy_junit(project):
     print('CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC', flush=True)
 
 
+XRAY_ASSETS = {
+    'official.zip': ('https://github.com/XTLS/libXray/releases/download/v26.7.28/libxray-android.zip', 95743748, '28b7dc9d6cc8455fcca5cbd56e387003a7bfb558128651a64899dc3a8ccff666'),
+    'v7.apk': ('https://github.com/rileyaaa/FingMi-Xray/releases/download/v5.6.0-xray.5/FongMi-Xray-TV-v5.6.0-xray.5-armeabi-v7a.apk', 129871795, 'cacc7a90ce082adf955fc80a444b54f8cc86d5b5c3ac7acb13d1392b59928bda'),
+    'v8.apk': ('https://github.com/rileyaaa/FingMi-Xray/releases/download/v5.6.0-xray.5/FongMi-Xray-TV-v5.6.0-xray.5-arm64-v8a.apk', 145354377, 'b5ac05193c1e19809fc7ffb3048f7d75aaa2124eace9953d669f4a81a477c21d'),
+    'jadx.zip': ('https://github.com/skylot/jadx/releases/download/v1.5.6/jadx-1.5.6.zip', 72646741, '545ea2be9c242511bc145755cf4bda2485ade42966e096f8b4d3da2a230e8974'),
+}
+XRAY_AAR_SHA = '4708a361a74f7e955635dbe3661cefb459bdc867423c3b1826a2c5a6ea4ac77d'
+XRAY_CORE = 'v1.260327.1-0.20260728075948-5ca6f4b7d4dc'
+XRAY_JNI_SHA = {
+    'armeabi-v7a': '6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e',
+    'arm64-v8a': '40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece',
+}
+
+
+def validate_asset(path, size, sha):
+    require(path.is_file() and not path.is_symlink() and path.stat().st_size == size
+            and digest(path) == sha, 'retained Xray asset size/hash drift: ' + path.name)
+
+
+def fetch_xray_asset(path, url, size, sha, env):
+    require(not path.exists(), 'retained Xray asset destination already exists')
+    subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location',
+                    '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '15',
+                    '--max-time', '240', '--max-filesize', str(size), '--output', str(path), url],
+                   env=env, check=True)
+    validate_asset(path, size, sha)
+    print('XRAY_FIXED_RELEASE_ASSET', path.name, size, sha, flush=True)
+
+
+def extract_jadx(archive, dst):
+    with zipfile.ZipFile(archive) as z:
+        members = z.infolist()
+        require(len(members) <= 4096 and len({i.filename for i in members}) == len(members)
+                and sum(i.file_size for i in members) <= 256 * 1024 * 1024,
+                'JADX ZIP expansion or entry count')
+        for item in members:
+            name = item.filename.rstrip('/')
+            require(name and not name.startswith('/') and '\\' not in name
+                    and all(p not in ('', '.', '..') for p in name.split('/'))
+                    and not stat.S_ISLNK(item.external_attr >> 16), 'unsafe JADX ZIP entry')
+        require(not dst.exists(), 'JADX destination exists')
+        dst.mkdir()
+        z.extractall(dst)
+    executable = dst / 'bin/jadx'
+    require(executable.is_file() and not executable.is_symlink(), 'JADX entry absent')
+    executable.chmod(0o700)
+    return executable
+
+
+def extract_official_xray(archive, dst):
+    with zipfile.ZipFile(archive) as z:
+        names = z.namelist()
+        found = [i for i in z.infolist() if i.filename.rsplit('/', 1)[-1] == 'libXray.aar']
+        require(len(names) == len(set(names)) and len(found) == 1
+                and 0 < found[0].file_size <= 256 * 1024 * 1024, 'official libXray ZIP contract')
+        with z.open(found[0]) as source, dst.open('xb') as out:
+            shutil.copyfileobj(source, out)
+    require(digest(dst) == XRAY_AAR_SHA, 'official libXray AAR hash drift')
+
+
+def check_retained_xray_aar(archive, work, env):
+    with zipfile.ZipFile(archive) as z:
+        names = z.namelist()
+        require(len(names) == len(set(names)) and z.testzip() is None, 'invalid restored Xray AAR')
+        native = {name for name in names if name.endswith('.so')}
+        allowed = {f'jni/{abi}/libgojni.so' for abi in ('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64')}
+        require(native <= allowed and {f'jni/{abi}/libgojni.so' for abi in XRAY_JNI_SHA} <= native,
+                'unexpected native payload in restored Xray AAR')
+        classes = work / 'inspect-xray-classes.jar'
+        classes.write_bytes(z.read('classes.jar'))
+        api = subprocess.check_output(['javap', '-classpath', str(classes), '-s', 'libXray.LibXray'], env=env, text=True)
+        require(re.search(r'public static native java\.lang\.String invoke\(java\.lang\.String\);\s*descriptor: \(Ljava/lang/String;\)Ljava/lang/String;', api),
+                'restored API v2 invoke descriptor missing')
+        for abi, sha in XRAY_JNI_SHA.items():
+            native_file = work / ('inspect-' + abi + '-libgojni.so')
+            native_file.write_bytes(z.read(f'jni/{abi}/libgojni.so'))
+            require(digest(native_file) == sha, 'restored Xray JNI hash drift: ' + abi)
+            header = subprocess.check_output(['readelf', '-hW', str(native_file)], text=True)
+            cls, machine = ('ELF64', 'AArch64') if abi == 'arm64-v8a' else ('ELF32', 'ARM')
+            require(re.search(r'^\s*Class:\s+' + cls + r'\s*$', header, re.M)
+                    and re.search(r'^\s*Machine:\s+' + machine + r'\s*$', header, re.M)
+                    and re.search(r'^\s*Type:\s+DYN\b', header, re.M), 'Xray ELF ABI: ' + abi)
+            loads = [line.split() for line in subprocess.check_output(
+                     ['readelf', '-lW', str(native_file)], text=True).splitlines()
+                     if line.lstrip().startswith('LOAD ')]
+            require(loads and all(int(c[-1], 16) >= 16384 and
+                    int(c[1], 16) % 16384 == int(c[2], 16) % 16384 for c in loads),
+                    'Xray project 16KiB gate: ' + abi)
+            go = subprocess.check_output(['go', 'version', '-m', str(native_file)], env=env, text=True)
+            require(f'dep\tgithub.com/xtls/xray-core\t{XRAY_CORE}' in go
+                    and 'libXray-final' in go, 'retained custom Xray core identity: ' + abi)
+            print('PASS_RETAINED_XRAY_JNI', abi, native_file.stat().st_size, sha, flush=True)
+    print('PASS_RETAINED_XRAY_AAR', archive.stat().st_size, digest(archive), flush=True)
+
+
+def validate_retained_xray(src, recovery, env, jar):
+    builder = src / 'migration/build-published-libxray-aar.py'
+    require(builder.is_file() and git_blob(builder.read_bytes()) == '53be6168ee484548549ef99ff558b6dc2cd3dfb2',
+            'retained published libXray builder drift')
+    with tempfile.TemporaryDirectory(prefix='fingmi-xray-', dir=recovery.parent) as tmp:
+        work = Path(tmp)
+        for name, (url, size, sha) in XRAY_ASSETS.items():
+            fetch_xray_asset(work / name, url, size, sha, env)
+        official = work / 'official.aar'
+        extract_official_xray(work / 'official.zip', official)
+        jadx = extract_jadx(work / 'jadx.zip', work / 'jadx-tool')
+        project = work / 'project'
+        project.mkdir()
+        for name in ('xray', 'libxray'):
+            shutil.copytree(src / name, project / name)
+        shutil.copytree(recovery / 'gradle', project / 'gradle')
+        for name in ('gradlew', 'gradle.properties', 'build.gradle', 'local.properties'):
+            shutil.copyfile(recovery / name, project / name)
+        settings = (recovery / 'settings.gradle').read_text(encoding='utf-8')
+        settings, count = re.subn(r"(?m)^include ':(?:catvod|tv-recovery)'\n", '', settings)
+        require(count == 2 and not re.search(r'(?m)^include ', settings), 'retained Xray settings drift')
+        (project / 'settings.gradle').write_text(settings + "\ninclude ':libxray'\ninclude ':xray'\n", encoding='utf-8')
+        aar = project / 'libxray/libs/libXray.aar'
+        require(not aar.exists() and not (project / 'app').exists(), 'retained Xray build scope drift')
+        aar.parent.mkdir(exist_ok=True)
+        subprocess.run([sys.executable, str(builder), '--official-aar', str(official),
+                        '--v7-apk', str(work / 'v7.apk'), '--v8-apk', str(work / 'v8.apk'),
+                        '--jadx', str(jadx), '--android-jar', str(jar), '--work-dir', str(work / 'bindings'),
+                        '--to', str(aar)], env=env, check=True, timeout=360)
+        check_retained_xray_aar(aar, work, env)
+        run(project, ':xray:assembleDebug', ':xray:testDebugUnitTest', env=env)
+        tests(project, 'xray', 3)
+        print('RETAINED_XRAY_LIBRARY_ONLY_NO_NATIVE_EXECUTION_NO_APK_NO_UPLOAD', flush=True)
+
+
 def main():
     require(len(sys.argv) == 4, 'usage: build-libraries.py <candidate> <new-project> recovery|node')
     src, dst = [Path(p).resolve() for p in sys.argv[1:3]]
@@ -272,6 +404,8 @@ def main():
         run(dst, ':catvod:testDebugUnitTest', '--tests',
             'com.github.catvod.net.OkProxySelectorTest', env=env)
         tests(dst, 'catvod', 16)
+        print('RETAINED_XRAY_LIBRARY_BEGIN', flush=True)
+        validate_retained_xray(src, dst, env, jar)
     else:
         run(dst, ':nodejs:assembleDebug', env=env)
         check_node(dst)
