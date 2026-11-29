@@ -2,7 +2,8 @@
 """Focused real Java media AAR validation: Mesa SDR pixels and hardware EQ port.
 
 Reproduce the exact AARs proven by 46256540126 from pinned source, not
-artifact download, repeated FFmpeg/MPV native producer or Android SDK tests.
+artifact download or repeated FFmpeg/MPV native producer. Prepare the fixed
+Android test runtime once, then exercise actual ISO cache and subtitle host API.
 No full-host, native, Node, signing, device or distribution success claim.
 """
 import concurrent.futures
@@ -27,7 +28,9 @@ PINS={
  'migration/adopt-audio-source-port.py':'c822938157278258e33a7e84fde16676d9083d5b',
  'migration/adopt-media-source-ports.py':'ec907eb5292ff90720dc84132da7d3ecdd827768',
  'migration/adopt-audio-equalizer.py':'f8e80bc60293a3cb66c3a33b35753e4ff20b920e',
- 'migration/build-native-producer.py':'b3f37d3fac11fe13bf6592f5d2d26bac88b8ba8e',
+ 'migration/build-native-producer.py':'44deb9d9af97010ca0471d15a6f28f284ae4f83d',
+ 'migration/adopt-iso-subtitle.py':'dbacfec21a8d33056b97c7bf02cd9b0fe6037340',
+ 'migration/prepare-gradle-deps.py':'de982aaaf9c4e8f94313fbaea8c3b5ea66a8c123',
 }
 BASE={
  'lib-datasource':'01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b',
@@ -123,6 +126,9 @@ def main(src,scratch,env):
     equalizer=helper(src,'adopt-audio-equalizer')
     ports['preflight'](src)
     equalizer['preflight'](src)
+    iso_subtitle=helper(src,'adopt-iso-subtitle')
+    iso_subtitle['preflight'](src)
+    deps=helper(src,'prepare-gradle-deps')
     plan=get_plan(src)
     with tempfile.TemporaryDirectory(prefix='fingmi-java-media-effects-',dir=scratch) as tmp:
         work=Path(tmp)
@@ -197,7 +203,56 @@ def main(src,scratch,env):
                 print('SCOPED_JAVA_MEDIA_GATE_FAILED',label,flush=True)
             else:
                 print('SCOPED_JAVA_MEDIA_GATE_PASS',label,flush=True)
-        print('SCOPED_MANDATORY_ANDROID_JUNIT_NOT_RUN_FULL_VALIDATION_REQUIRED',flush=True)
+        def gate(label,action):
+            try:
+                result=action()
+            except Exception:
+                traceback.print_exc()
+                failures.append(label)
+                print('SCOPED_JAVA_MEDIA_GATE_FAILED',label,flush=True)
+                return None
+            print('SCOPED_JAVA_MEDIA_GATE_PASS',label,flush=True)
+            return result
+
+        # Unlike the previous cache-only full run, this focused entry may
+        # prepare the exact official SDK coordinates once after real AARs exist.
+        # Do not retry a 429, use a mirror, or accept a partial SDK manifest.
+        def prepare_sdk():
+            owned=work/'fixed-test-deps'
+            owned.mkdir()
+            try:
+                deps['cached_sdk_inputs'](env)
+                cache_only=True
+            except RuntimeError as exc:
+                require('fixed instrumented SDK cache unavailable' in str(exc),
+                        'existing SDK cache failed identity validation')
+                cache_only=False
+            deps['prepare_robolectric'](src,env,owned,cache_only=cache_only)
+            deps['verify_sdk'](env)
+            return True
+
+        sdk_ready=gate('FIXED_ROBOLECTRIC_ANDROID_RUNTIME',prepare_sdk)
+        if sdk_ready:
+            gate('ACTUAL_PCM_JUNIT',lambda:audio['validate_effects'](
+                src,root,work,common,env,deadline,producer))
+            before_tests={name:sha(path) for name,path in built.items()}
+            def old_media_tests():
+                ports['compile_host_video'](src,root,work,built,env,deadline,producer)
+                ports['test_iso_and_video'](src,root,work,env,deadline,producer,True)
+                require(before_tests=={name:sha(path) for name,path in built.items()},
+                        'same-run baseline AAR changed during prior tests')
+            gate('ACTUAL_ISO_URI_AND_TV_VIDEO_JUNIT',old_media_tests)
+        else:
+            print('SCOPED_MANDATORY_PCM_ISO_VIDEO_ANDROID_JUNIT_NOT_RUN_FIXED_SDK_UNAVAILABLE',flush=True)
+
+        state=gate('ACTUAL_ISO_SUBTITLE_AAR',lambda:iso_subtitle['adopt'](
+            src,root,work,built,env,deadline,producer))
+        if state and sdk_ready:
+            gate('ACTUAL_ISO_CACHE_AND_SUBTITLE_HOST_JUNIT',lambda:iso_subtitle['verify'](
+                src,root,work,built,env,deadline,producer,state))
+        else:
+            print('SCOPED_MANDATORY_ISO_SUBTITLE_JUNIT_NOT_RUN_MISSING_PREREQUISITES',flush=True)
+            failures.append('ACTUAL_ISO_CACHE_AND_SUBTITLE_HOST_JUNIT_NOT_RUN')
         require(not failures,'independent scope failures '+','.join(failures))
     print('PASS_SCOPED_JAVA_MEDIA_EFFECTS_ONLY_NO_NATIVE_NODE_HOST_APK_OR_DEVICE_CLOSURE',flush=True)
 

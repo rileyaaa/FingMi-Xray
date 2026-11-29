@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46256540126_STRICT_ISO_SDR_AAR_43_IMPORTS_3092_309_JVM_PASS_EGL_LOADER_HOST_200_DIAGNOSTICS_SDK_JUNIT_NOT_RUN; SCOPED_MESA_AND_EQUALIZER_SOURCE_PORT_WIRED_NOT_RUN",
+  "build_status": "RUN_46259770662_SCOPE_MESA_12_PIXELS_EQUALIZER_1023_REAL_AAR_PASS_NO_ANDROID_JUNIT_FULL_HOST; ISO_SUBTITLE_SOURCE_AND_FIXED_SDK_GATES_WIRED_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -823,16 +823,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "d30960b432d0e8da180aaca32f0d22cef5bee47f",
-      "migration/build-native-consumers.py": "a104f00b19309e9472855678cb1dc7d3d2e903d1",
-      "migration/build-native-producer.py": "b3f37d3fac11fe13bf6592f5d2d26bac88b8ba8e",
+      "migration/build-libraries.py": "eab1a7e84dcf03c066e9052dd835530fd155cac1",
+      "migration/build-native-consumers.py": "2a24c80f5968e488b32e851957746e5f3108f684",
+      "migration/build-native-producer.py": "44deb9d9af97010ca0471d15a6f28f284ae4f83d",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "c670d23f4165ab275908ad5470be52e3229c2850",
+      "migration/build-full-candidate.py": "858cdc2f46de0d770f550a3f49fdfc5582ce2759",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -868,7 +868,13 @@
       "migration/audio-effects/AudioEqualizerController.java": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
       "migration/audio-effects/EqualizerBandContract.java": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
       "migration/adopt-audio-equalizer.py": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
-      "migration/verify-java-media-effects.py": "fe177288c2d5a61c58860a7efa1027e8fc8b807f"
+      "migration/verify-java-media-effects.py": "b9faf4f5775ca2f5496516e2bbc7659c5f6ddc5c",
+      "migration/iso-subtitle/ProgressiveIsoCache.java": "c07d779db76914c5ec65cdeb4d6bcb9d71fcf986",
+      "migration/iso-subtitle/SubtitleOffsets.java": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
+      "migration/iso-subtitle/SubtitleOffsetsContract.java": "8f4d039a773e80953f48fbb38ecc8a45e8560cf4",
+      "migration/iso-subtitle/ProgressiveIsoCacheTest.java": "26203ab4cc5955c9ab9465aa277634fbd2159f07",
+      "migration/iso-subtitle/SubtitleOffsetHostTest.java": "f4a54d5630f35ed3dbbf46707d9f468ed62de54f",
+      "migration/adopt-iso-subtitle.py": "dbacfec21a8d33056b97c7bf02cd9b0fe6037340"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1932,10 +1938,10 @@
     "full_candidate_validation": {
       "status": "RUN_46256540126_STRICT_ISO_SDR_STRUCTURE_AND_JVM_PASS_EGL_LOADER_FAILED_SDK_JUNIT_NOT_RUN_HOST_200_DIAGNOSTICS",
       "scope": "full",
-      "helper_blob": "c670d23f4165ab275908ad5470be52e3229c2850",
-      "producer_blob": "b3f37d3fac11fe13bf6592f5d2d26bac88b8ba8e",
-      "consumer_blob": "a104f00b19309e9472855678cb1dc7d3d2e903d1",
-      "libraries_blob": "d30960b432d0e8da180aaca32f0d22cef5bee47f",
+      "helper_blob": "858cdc2f46de0d770f550a3f49fdfc5582ce2759",
+      "producer_blob": "44deb9d9af97010ca0471d15a6f28f284ae4f83d",
+      "consumer_blob": "2a24c80f5968e488b32e851957746e5f3108f684",
+      "libraries_blob": "eab1a7e84dcf03c066e9052dd835530fd155cac1",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -3529,14 +3535,14 @@
         }
       ],
       "scoped_java_media_effects": {
-        "status": "wired_not_run",
+        "status": "NEW_ISO_SUBTITLE_AND_FIXED_SDK_GATES_WIRED_NOT_RUN",
         "scope": "java-media-effects",
-        "helper": "fe177288c2d5a61c58860a7efa1027e8fc8b807f",
+        "helper": "b9faf4f5775ca2f5496516e2bbc7659c5f6ddc5c",
         "base_run": 46256540126,
         "source_count": 1293,
         "source_bytes": 12615953,
         "modules": 10,
-        "policy": "existing ordinary scope marker protocol, new exact narrow value because old native-media/host-source/audio-effects scopes do not cover both targets without unrelated work or unavailable SDK. Frozen YAML unchanged; no native producer invocation, prior layout controls, Node rerun, SDK download or host compile/APK. Pinned manifests, exact previously verified channel/PCM baseline and three ISO/SDR AAR SHA256s, strict original class/payload delta, then independent actual Mesa pixels and real equalizer AAR/typed numerical test. Scope success only, full gates unchanged.",
+        "policy": "Reuse ordinary java-media-effects scope without native/Node/host APK repeat. First reproduce exact previously verified baselines, then fixed SDK cache identity or one ordinary official preparation with existing rate-limit guard, prior mandatory PCM/ISO/TV-video Android JUnit when available, actual ISO/subtitle source AAR strict delta, value JVM and actual cache/host JUnit. Missing SDK remains red; no alternate artifact source or relaxation.",
         "proven_aars": {
           "lib-datasource": {
             "bytes": 183455,
@@ -3556,6 +3562,23 @@
             "classes": 247,
             "inventory_sha256": "963d53c4395978ff008759d11117e33424792053aa61c164f2b8fb8025b37d69"
           }
+        },
+        "last_verified": {
+          "status": "PASS_SCOPE_ONLY",
+          "run_id": 46259770662,
+          "candidate_job": 141336544771,
+          "receipt_job": 141337832428,
+          "trigger": "4b312301dfe0e9f73eb9cb01f61dc6992ef2bd7f",
+          "receipt": "7f145cdd5731f1abdf089e8eeea017a5f1b3fbf9",
+          "helper": "fe177288c2d5a61c58860a7efa1027e8fc8b807f",
+          "evidence_blob": "f06f0ef1ddc29295656d594bb496323f997a3015",
+          "evidence_path": "docs/evidence/java-media-effects-46259770662.json",
+          "pixel_cases": 12,
+          "actual_loaded_package_provenance": 7,
+          "shader_byte_parity": 3,
+          "equalizer_jvm": 1023,
+          "android_junit": "NOT_RUN",
+          "negative_shader_control": "NOT_RUN"
         }
       }
     },
@@ -4199,7 +4222,7 @@
       }
     },
     "audio_equalizer_candidate": {
-      "status": "ACTUAL_HOST_MISSING_SYMBOL_RUN_46256540126_SOURCE_PORT_WIRED_NOT_RUN",
+      "status": "RUN_46259770662_ACTUAL_SOURCE_AAR_JVM_BYTECODE_PASS_NO_ANDROID_SESSION",
       "missing_type": "androidx.media3.exoplayer.audio.AudioEqualizerController",
       "source": {
         "repo": "FongMi/TV",
@@ -4224,7 +4247,58 @@
         43,
         42
       ],
-      "scope_limit": "new source and tests not run; no hardware, full host, APK, signer, device or license/distribution approval"
+      "scope_limit": "Local Java AAR and actual JVM/API bytecode proved in scope; no Android session, full host, APK, signer, device or distribution approval.",
+      "actual": {
+        "run_id": 46259770662,
+        "bytes": 1796163,
+        "sha256": "8135ebb5ac7172dfd3956af0f597da485eb9720503a0e0fe6c181076ee5b8354",
+        "classes_added": 2,
+        "other_aars_unchanged": 9,
+        "checks": 1023,
+        "evidence_path": "docs/evidence/java-media-effects-46259770662.json"
+      }
+    },
+    "iso_subtitle_candidate": {
+      "status": "SOURCE_PORT_AND_GATES_WIRED_NOT_RUN",
+      "source": {
+        "repo": "FongMi/media",
+        "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+        "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+        "base_license": "Apache-2.0",
+        "local_code_license": "GPL-3.0-only",
+        "host_commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "host_cache_blob": "d2fdb8706c3261feb5687d676278c676e12289c1",
+        "host_offset_blob": "f13f39d021cfdd56f9c576b65c5b032316858c6d",
+        "patches": {
+          "IsoDataReader.java": [
+            "29a818b46eaf080fbd0a9d6b95694cbf5518ea4f",
+            "74d0bb49750b00b984e92d4bad1b6434723c43f0"
+          ],
+          "CacheDataSource.java": [
+            "30610d18f023bd991390088c4b3df3a71a4be18f",
+            "83d93243fad229852bf7208a487cc75f91a39c30"
+          ]
+        }
+      },
+      "helper": "dbacfec21a8d33056b97c7bf02cd9b0fe6037340",
+      "expected_class_delta": {
+        "added": [
+          "SubtitleOffsets.class",
+          "ProgressiveIsoCache.class"
+        ],
+        "replaced": [
+          "IsoDataReader.class",
+          "CacheDataSource$Factory.class"
+        ]
+      },
+      "expected_import_delta": [
+        42,
+        40
+      ],
+      "historical_actual_missing": 43,
+      "historical_actual_unique_host_diagnostics": 200,
+      "tests": "49 real common AAR JVM value assertions; 4 real SimpleCache/IsoDataReader JUnit and 1 exact TV SubtitleOffsetUtil JUnit; actual results pending",
+      "scope_limit": "Factory-local bounded HTTP(S) ISO sector metadata only; no cross-auth/factory reuse, no ordinary write policy change, no full ISO navigation, dual subtitle renderer, host compile, APK or device proof."
     }
   }
 }

@@ -1,0 +1,28 @@
+{
+  "run_id": 46259770662,
+  "candidate_job": 141336544771,
+  "receipt_job": 141337832428,
+  "trigger": "4b312301dfe0e9f73eb9cb01f61dc6992ef2bd7f",
+  "receipt": "7f145cdd5731f1abdf089e8eeea017a5f1b3fbf9",
+  "substantive": "fd101835b9aae354773979dd01189dcf2eeaebee",
+  "raw_log_excerpt": [
+    "2026-11-29T12:01:23.2821434Z PASS_SCOPED_EXACT_46256540126_ISO_SDR_AAR_REPRODUCTION 10 1 NO_REPEAT_NATIVE_OR_LINE_LAYOUT_CONTROLS",
+    "2026-11-29T12:02:01.3923070Z PASS_VIDEO_EFFECTS_ACTUAL_AAR_GLSL_BYTE_PARITY 3",
+    "2026-11-29T12:02:01.3923704Z SDR_GL_ACTUAL_BACKEND llvmpipe (LLVM 20.1.2, 256 bits)",
+    "2026-11-29T12:02:01.3938852Z PASS_SDR_EGL_ACTUAL_LOADED_PACKAGE_PROVENANCE 7",
+    "2026-11-29T12:02:01.3939539Z PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE",
+    "2026-11-29T12:02:16.6584887Z PASS_EQUALIZER_REAL_AAR_STRICT_DELTA 1796163 8135ebb5ac7172dfd3956af0f597da485eb9720503a0e0fe6c181076ee5b8354 2 9 EXISTING_ISO_CLASSES_AND_PAYLOAD_EXACT",
+    "2026-11-29T12:02:17.5904130Z PASS_ACTUAL_EQUALIZER_BAND_CONTRACT 1023 REAL_AAR_NO_ANDROID_AUDIO_SESSION",
+    "2026-11-29T12:02:18.1043552Z PASS_EQUALIZER_ACTUAL_HOST_API_AND_HARDWARE_BACKEND_BYTECODE_NO_DEVICE",
+    "2026-11-29T12:02:18.1074495Z SCOPED_MANDATORY_ANDROID_JUNIT_NOT_RUN_FULL_VALIDATION_REQUIRED",
+    "2026-11-29T12:02:18.1945090Z PASS_SCOPED_JAVA_MEDIA_EFFECTS_ONLY_NO_NATIVE_NODE_HOST_APK_OR_DEVICE_CLOSURE"
+  ],
+  "shader_source_blob": "8dc81282931c4eb37809277c2b88d317f948b3e6",
+  "pixel_assertion_review": {
+    "gpu": "actual Mesa GLES glReadPixels RGBA, 3x3, reused two programs",
+    "oracle": "independent CPU comparison; RGB tolerance 2, alpha exact",
+    "cases": 12,
+    "negative_control": "No deliberately corrupted shader or expected-pixel rejection was executed or reported. Previous loader failure 46256540126 occurred before GL and is not a pixel mismatch negative control."
+  },
+  "limits": "No Android audio session, mandatory Android JUnit, full host javac, full APK, install/update, device or distribution approval; 43 explicit missing imports and 200 unique host diagnostics remain historical actual data."
+}
