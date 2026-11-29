@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import traceback
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -295,14 +296,15 @@ def check_retained_xray_aar(archive, work, env):
     print('PASS_RETAINED_XRAY_AAR', archive.stat().st_size, digest(archive), flush=True)
 
 
-def validate_retained_xray(src, recovery, env, jar):
+def validate_retained_xray(src, recovery, env, jar, golden):
     builder = src / 'migration/build-published-libxray-aar.py'
     require(builder.is_file() and git_blob(builder.read_bytes()) == '53be6168ee484548549ef99ff558b6dc2cd3dfb2',
             'retained published libXray builder drift')
     with tempfile.TemporaryDirectory(prefix='fingmi-xray-', dir=recovery.parent) as tmp:
         work = Path(tmp)
         for name, (url, size, sha) in XRAY_ASSETS.items():
-            fetch_xray_asset(work / name, url, size, sha, env)
+            if name not in ('v7.apk', 'v8.apk'):
+                fetch_xray_asset(work / name, url, size, sha, env)
         official = work / 'official.aar'
         extract_official_xray(work / 'official.zip', official)
         jadx = extract_jadx(work / 'jadx.zip', work / 'jadx-tool')
@@ -321,17 +323,57 @@ def validate_retained_xray(src, recovery, env, jar):
         require(not aar.exists() and not (project / 'app').exists(), 'retained Xray build scope drift')
         aar.parent.mkdir(exist_ok=True)
         subprocess.run([sys.executable, str(builder), '--official-aar', str(official),
-                        '--v7-apk', str(work / 'v7.apk'), '--v8-apk', str(work / 'v8.apk'),
+                        '--v7-apk', str(golden / 'v7.apk'), '--v8-apk', str(golden / 'v8.apk'),
                         '--jadx', str(jadx), '--android-jar', str(jar), '--work-dir', str(work / 'bindings'),
                         '--to', str(aar)], env=env, check=True, timeout=360)
         check_retained_xray_aar(aar, work, env)
         run(project, ':xray:assembleDebug', ':xray:testDebugUnitTest', env=env)
         tests(project, 'xray', 3)
         print('RETAINED_XRAY_LIBRARY_ONLY_NO_NATIVE_EXECUTION_NO_APK_NO_UPLOAD', flush=True)
-        audit = subprocess.run([sys.executable, str(src / 'migration/audit-mpv-runtime.py'),
-                                str(work)], env=env, check=False)
-        print('MPV_OFFICIAL_RUNTIME_AUDIT_EXIT', audit.returncode, flush=True)
-        return audit.returncode
+
+
+def independent_gate(label, action):
+    # Preserve a real failing exit status. Other isolated gates still run.
+    try:
+        action()
+    except Exception as exc:
+        traceback.print_exc()
+        rc = exc.returncode if isinstance(exc, subprocess.CalledProcessError) else 1
+        rc = rc if rc > 0 else 128 - rc
+        print(label + '_EXIT', rc, flush=True)
+        return rc
+    print(label + '_EXIT', 0, flush=True)
+    return 0
+
+
+def validate_recovery(dst, env):
+    run(dst, ':catvod:assembleDebug', ':tv-recovery:assembleDebug',
+        ':tv-recovery:testDebugUnitTest', env=env)
+    tests(dst, 'tv-recovery')
+    isolate_proxy_junit(dst)
+    run(dst, ':catvod:testDebugUnitTest', '--tests',
+        'com.github.catvod.net.OkProxySelectorTest', env=env)
+    tests(dst, 'catvod', 16)
+
+
+def fetch_golden(work, env):
+    for name in ('v7.apk', 'v8.apk'):
+        url, size, sha = XRAY_ASSETS[name]
+        fetch_xray_asset(work / name, url, size, sha, env)
+
+
+def isolate_library_root(dst):
+    # This root is a temporary copy only. Do not resolve an unused app plugin.
+    root = dst / 'build.gradle'
+    data = root.read_bytes()
+    require(git_blob(data) == 'e75bf126cf8e166daf53b2e7605b812cb5987275',
+            'fixed upstream root Gradle drift')
+    anchor = b'    alias libs.plugins.android.application apply false\n'
+    require(data.count(anchor) == 1 and
+            data.count(b'    alias libs.plugins.android.library apply false\n') == 1,
+            'fixed root plugin declaration drift')
+    root.write_bytes(data.replace(anchor, b'', 1))
+    print('ISOLATED_LIBRARY_ONLY_ROOT_AGP_9_5_1', flush=True)
 
 
 def main():
@@ -358,6 +400,7 @@ def main():
         shutil.copytree(src / path, dst / path)
     for path in ('gradlew', 'gradle.properties', 'build.gradle'):
         shutil.copyfile(src / path, dst / path)
+    isolate_library_root(dst)
     # Only this disposable library project uses the already verified runner JDK21.
     # Keep the fixed upstream JetBrains daemon criteria intact in the source tree.
     daemon = dst / 'gradle/gradle-daemon-jvm.properties'
@@ -401,22 +444,31 @@ def main():
     (dst / 'local.properties').write_text(local, encoding='utf-8')
     require(not (dst / 'app').exists(), 'independent project must not configure app signing')
     if mode == 'recovery':
-        run(dst, ':catvod:assembleDebug', ':tv-recovery:assembleDebug',
-            ':tv-recovery:testDebugUnitTest', env=env)
-        tests(dst, 'tv-recovery')
-        isolate_proxy_junit(dst)
-        run(dst, ':catvod:testDebugUnitTest', '--tests',
-            'com.github.catvod.net.OkProxySelectorTest', env=env)
-        tests(dst, 'catvod', 16)
-        print('RETAINED_XRAY_LIBRARY_BEGIN', flush=True)
-        audit_rc = validate_retained_xray(src, dst, env, jar)
+        failures = [independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))]
         throttle_maven(env)
-        media = subprocess.run([sys.executable, str(src / 'migration/build-media-java.py'),
-                                str(src), str(dst.parent)], env=env, check=False)
-        print('MEDIA_JAVA_SOURCE_BUILD_EXIT', media.returncode, flush=True)
-        if audit_rc or media.returncode:
-            print('INDEPENDENT_MEDIA_GATES_FAILED', audit_rc, media.returncode, flush=True)
-            raise SystemExit(audit_rc or media.returncode)
+        with tempfile.TemporaryDirectory(prefix='fingmi-golden-', dir=dst.parent) as tmp:
+            golden = Path(tmp)
+            golden_rc = independent_gate('GOLDEN_ASSETS', lambda: fetch_golden(golden, env))
+            failures.append(golden_rc)
+            if golden_rc == 0:
+                failures.append(independent_gate('MPV_OFFICIAL_RUNTIME_AUDIT', lambda:
+                    subprocess.run([sys.executable, str(src / 'migration/audit-mpv-runtime.py'),
+                                    str(golden)], env=env, check=True)))
+                if failures[0] == 0:
+                    print('RETAINED_XRAY_LIBRARY_BEGIN', flush=True)
+                    failures.append(independent_gate('RETAINED_XRAY_LIBRARY', lambda:
+                        validate_retained_xray(src, dst, env, jar, golden)))
+                else:
+                    print('RETAINED_XRAY_LIBRARY_NOT_RUN_RECOVERY_AGP_GATE_FAILED', flush=True)
+            else:
+                print('MPV_AND_XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
+        throttle_maven(env)
+        failures.append(independent_gate('MEDIA_JAVA_SOURCE_BUILD', lambda:
+            subprocess.run([sys.executable, str(src / 'migration/build-media-java.py'),
+                            str(src), str(dst.parent)], env=env, check=True)))
+        if any(failures):
+            print('INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED', failures, flush=True)
+            raise SystemExit(next(rc for rc in failures if rc))
     else:
         run(dst, ':nodejs:assembleDebug', env=env)
         check_node(dst)
