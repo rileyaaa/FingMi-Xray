@@ -85,3 +85,5 @@
 #46285687086 实证：两实际module的JaCoCo 0.8.13正常缓存及覆盖开启、视频严格AAR 1/4/14通过；四组真实JUnit均在各module runtimeClasspath离线解析失败，XML为0。新增两实际release test compile/runtime/agent的联合闭包准备、固定缺失四件独立摘要、同runner全部选中外部工件/解析边与实际Test消费严格离线复核。不是四件手工缓存、非换源、不关coverage。host-android先完成四组真实JUnit；全量仍要求完整双ABI及所有旧门，历史130宿主诊断未重测，新核心保留当前组合。详见 [依赖与验收记录](docs/DEPENDENCIES_5_9.md)。
 
 #46287620886 真红：联合在线解析 exit0，Exoplayer实际固定51/47工件检查过，UI compileClasspath旧(coord,filename)身份键冲突，未进入离线回放或四组JUnit；视频实际1/4/14仍绿。固定Gradle9.1源码证明完整artifact ID与物理文件名不等价；新检查保持真实逻辑ID/variant/边与内容，只有同一已验证正常缓存文件的不同合法ID才允许物理投影，真实重复ID/同名异内容/转换与项目产物混入拒绝。2正15反及1正11反本地实际过，真实Gradle未验；原冻结YAML不改。独立MpvConfigFileInspector缺口完成源契约核对及Java8语法阶段19断言，未接产品，未减少130历史宿主诊断。详见[依赖记录](docs/DEPENDENCIES_5_9.md)。
+
+#46289265500 实际依赖闭包、双字幕6、弹幕4与stock SurfaceFrame负对照、几何4均过；仅Libass Session 4/5，旧fixture在init后setParameters却忽略真实参数失效通知，未激活playerParameters。固定源证实应按实际回调payload先onParametersActivated再selectTracks/onSelectionActivated。修正测试生命周期并增加旧参数、待激活、同URI不同代际、迟到旧激活及null清空断言；原产品源与五项XML门不变，真实重验待跑。UI实际core:1.7.0双ID别名同AAR/SHA，116逻辑/114物理，闭包已真过。详见[依赖记录](docs/DEPENDENCIES_5_9.md)。

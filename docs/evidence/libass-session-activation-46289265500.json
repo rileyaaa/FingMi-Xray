@@ -1,0 +1,136 @@
+{
+  "run": 46289265500,
+  "candidate_job": 141428879278,
+  "receipt_job": 141431023450,
+  "candidate": "failure",
+  "receipt": "success",
+  "trigger": "a0c0fcbc2c65715fd55737bb22301c3aa27a47c7",
+  "receipt_commit": "e268934eea233eb6a827a0d50fe086dac33425e1",
+  "selected_original_log": [
+    "2026-11-29T17:27:09.1164739Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-exoplayer 89 89",
+    "2026-11-29T17:27:09.3182482Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestCompileClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:27:09.3188497Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestRuntimeClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:27:09.3191808Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-ui 116 114",
+    "2026-11-29T17:27:09.6541375Z HOST_TEST_PARTIAL_TO_COMPLETE lib-exoplayer shared 85 partial_only 0 complete_only 4",
+    "2026-11-29T17:27:09.6552918Z HOST_TEST_PARTIAL_TO_COMPLETE lib-ui shared 111 partial_only 0 complete_only 5",
+    "2026-11-29T17:27:21.1848450Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-exoplayer 89 89",
+    "2026-11-29T17:27:21.3879521Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestCompileClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:27:21.3885959Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestRuntimeClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:27:21.3889216Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-ui 116 114",
+    "2026-11-29T17:27:21.7263847Z PASS_FIXED_HOST_TEST_CLOSURE_OFFLINE lib-exoplayer 89 221",
+    "2026-11-29T17:27:21.7300281Z PASS_FIXED_HOST_TEST_CLOSURE_OFFLINE lib-ui 116 319",
+    "2026-11-29T17:27:21.7308921Z SCOPED_HOST_ANDROID_GATE_PASS HOST_ANDROID_TEST_INPUT_CLOSURE",
+    "2026-11-29T17:27:22.7537779Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-exoplayer 89 89",
+    "2026-11-29T17:28:05.7398877Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-exoplayer 89 89",
+    "2026-11-29T17:28:06.5889309Z PASS_SECONDARY_TEXT_ACTUAL_ANDROID_SELECTOR_JUNIT 6 ROBOLECTRIC_NOT_DEVICE_OR_REAL_MEDIA_DECODE",
+    "2026-11-29T17:28:06.5889924Z SCOPED_HOST_ANDROID_GATE_PASS SECONDARY_TEXT_ANDROID_JUNIT",
+    "2026-11-29T17:28:07.1181592Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-exoplayer 89 89",
+    "2026-11-29T17:28:25.9194050Z LibassPlaybackSessionTest > activatedSelectionBelongsToExactGeneration FAILED",
+    "2026-11-29T17:28:25.9194571Z     java.lang.AssertionError: expected:<androidx.media3.common.TrackSelectionOverride@e6eba977> but was:<null>",
+    "2026-11-29T17:28:25.9196431Z         at androidx.media3.exoplayer.libass.LibassPlaybackSessionTest.activatedSelectionBelongsToExactGeneration(LibassPlaybackSessionTest.java:146)",
+    "2026-11-29T17:28:25.9340618Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest disabledUsesOriginalParserAndExtractor pass",
+    "2026-11-29T17:28:25.9341798Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest preloadPromotionAndCancellation pass",
+    "2026-11-29T17:28:25.9343177Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest activatedSelectionBelongsToExactGeneration failure",
+    "2026-11-29T17:28:25.9361682Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest actualTrackIdentity pass",
+    "2026-11-29T17:28:25.9362671Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.libass.LibassPlaybackSessionTest generationReplacementAndClose pass",
+    "2026-11-29T17:28:25.9369673Z SCOPED_HOST_ANDROID_GATE_FAILED LIBASS_SESSION_ANDROID_JUNIT",
+    "2026-11-29T17:28:26.9631755Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestCompileClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:28:26.9635872Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestRuntimeClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:28:26.9637835Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-ui 116 114",
+    "2026-11-29T17:29:18.0570242Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestCompileClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:29:18.0574219Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestRuntimeClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:29:18.0576267Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-ui 116 114",
+    "2026-11-29T17:29:18.9218173Z PASS_HOST_UI_STOCK_SURFACE_FRAME_CAUSE_REPRODUCED_NOT_PRODUCT",
+    "2026-11-29T17:29:18.9218690Z PASS_HOST_UI_ACTUAL_ANDROID_VIEW_JUNIT 4 NOT_DEVICE",
+    "2026-11-29T17:29:18.9219002Z SCOPED_HOST_ANDROID_GATE_PASS HOST_UI_ANDROID_JUNIT",
+    "2026-11-29T17:29:41.9834708Z PASS_HOST_VIDEO_REAL_AAR_STRICT_DELTA 1 4 14 {\"lib-common\": \"51b94f862e3d41057c96daa03549abeaceeeefb6302e3358f0301af703b31331\", \"lib-exoplayer\": \"1c7fa75f0d3af9f2d40216a3b69cd761a60819b0808b52ffe4b56c67883e2e02\", \"lib-extractor\": \"9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651\", \"lib-ui\": \"00ecbd2d0f00e852c876127d8fc82c4a47c7f1396a3121171618628b2d5a86fc\", \"lib-ui-danmaku\": \"4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942\"} NOT_HOST_JAVAC_OR_DECODED_PIXELS_OR_DEVICE",
+    "2026-11-29T17:29:41.9837029Z SCOPED_HOST_ANDROID_GATE_PASS HOST_VIDEO_TRANSFORM_ADOPTION",
+    "2026-11-29T17:29:42.5175953Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestCompileClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:29:42.5179427Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestRuntimeClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:29:42.5181249Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-ui 116 114",
+    "2026-11-29T17:30:06.5146289Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestCompileClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:30:06.5149788Z HOST_TEST_ARTIFACT_ID_ALIAS lib-ui {\"configuration\":\"releaseUnitTestRuntimeClasspath\",\"coordinate\":\"androidx.core:core:1.7.0\",\"filename\":\"core-1.7.0.aar\",\"identities\":[{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":{\"classifier\":null,\"extension\":\"aar\",\"name\":\"core\",\"type\":\"aar\"},\"kind\":\"org.gradle.internal.component.external.model.DefaultModuleComponentArtifactIdentifier\"},{\"display\":\"core-1.7.0.aar (androidx.core:core:1.7.0)\",\"filename\":\"core-1.7.0.aar\",\"ivy\":null,\"kind\":\"org.gradle.internal.component.external.model.ModuleComponentFileArtifactIdentifier\"}],\"sha256\":\"aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b\"}",
+    "2026-11-29T17:30:06.5151756Z PASS_HOST_TEST_LOGICAL_PHYSICAL_IDENTITY lib-ui 116 114",
+    "2026-11-29T17:30:07.3799279Z PASS_HOST_VIDEO_ACTUAL_VIEW_GEOMETRY_JUNIT 4 REAL_VIEW_LAYOUT_AND_RENDER_REPLACEMENT_NOT_DECODED_PIXELS_OR_DEVICE",
+    "2026-11-29T17:30:07.3800060Z SCOPED_HOST_ANDROID_GATE_PASS HOST_VIDEO_TRANSFORM_ANDROID_JUNIT"
+  ],
+  "scope": "host-android",
+  "conclusion": {
+    "dependency_closure": "actual online/offline replay passed; exoplayer 89 logical and physical, 221 edges; UI 116 logical, 114 physical, 319 edges",
+    "alias": "UI androidx.core:core:1.7.0 compile/runtime each two distinct fixed Gradle ID implementations for same AAR; SHA256 aaf6734226fff923784f92f65d78a2984dbf17534138855c5ce2038f18656e0b; proven on this run, not claiming recovered previous manifest",
+    "secondary_text": "6 pass",
+    "libass_session": "4 pass, one failure expected TrackSelectionOverride got null at line 146; no device or native Android decode",
+    "host_ui": "4 pass plus stock SurfaceFrame NPE negative",
+    "video": "AAR 1/4/14 and 4 actual geometry JUnit pass",
+    "full_host": "NOT_RUN; last full 130 distinct diagnostics historical",
+    "dual_abi_apk": "NOT_RUN"
+  },
+  "fixed_source": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "files": [
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/trackselection/DefaultTrackSelector.java",
+        "blob": "0807e203dce4f8f44add1a79eb8c45715c9d73d4",
+        "lines": "2547-2563, 2590-2645, 2685-2711, 3286-3321",
+        "fact": "init copies application parameters; setParametersInternal changes applicationParameters and invalidates; selectTracks uses playerParameters; onParametersActivated consumes actual parameters"
+      },
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/trackselection/TrackSelector.java",
+        "blob": "db42a091c61ceda53e9d9d1a82c2f80a08e5e6ff",
+        "lines": "126-139, 275-277",
+        "fact": "listener must call onParametersActivated when nonnull; invalidate delivers payload"
+      },
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImplInternal.java",
+        "blob": "b0413c4b2ff1b161826838172ed50c2c18a98cc5",
+        "lines": "821-825",
+        "fact": "MSG_TRACK_SELECTION_INVALIDATED activates parameters before reselecting; listener posts message"
+      },
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/trackselection/DecodeTrackSelector.java",
+        "blob": "181c7b300aa8c02969ae880ab8bcec4e95c97a91",
+        "fact": "extends DefaultTrackSelector, only custom audio/video renderer preference; text allowed"
+      },
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TextRenderer.java",
+        "blob": "148a71982cb641a64cd3da4d6371326668b0f0a7",
+        "lines": "197-209,765-767",
+        "fact": "APPLICATION_MEDIA3_CUES supported with no DRM; cue replacement mode does not gate supportsFormat"
+      },
+      {
+        "path": "libraries/common/src/main/java/androidx/media3/common/Format.java",
+        "blob": "741805e55f7c317431cb13d2b7f2ae425fe95e08",
+        "lines": "235-255",
+        "fact": "default MERGE and CRYPTO_TYPE_NONE"
+      },
+      {
+        "path": "libraries/common/src/main/java/androidx/media3/common/TrackSelectionParameters.java",
+        "blob": "0e08358f4d6a2967b4f3c3561963aaac75dc899d",
+        "lines": "142,148",
+        "fact": "selectTextByDefault and selectUndeterminedTextLanguage default false"
+      },
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/SinglePeriodTimeline.java",
+        "blob": "18ef814fbb75608797f0854d864e691dc5e152b9",
+        "lines": "302,313-344",
+        "fact": "stores supplied mediaItem and returns it in the window"
+      },
+      {
+        "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/trackselection/MappingTrackSelector.java",
+        "blob": "f7249e476d108374d9c0c242e4e1f91b9fd2f123",
+        "fact": "onSelectionActivated accepts nullable mapped info"
+      }
+    ]
+  },
+  "fixture": {
+    "old": "fe51aa4013ab75da586a45b977dbf8042ae8a365",
+    "new": "115472991cb1e09c1496bf093faa5dca49d95bc1",
+    "selector_product_unchanged": "25d5574d833f6a94deb5cf4a1dad9ab819d520e9",
+    "selector_port_unchanged": "45cca2a1a5de50a7e32709bf5f6d718d4aae15e0",
+    "session_product_unchanged": "863b027895d7d791d4f3cd39c8404ade9b055658",
+    "reason": "old test initialized no-op invalidation listener then set override after init; never dispatched actual parameters. Fixed source distinguishes application vs player parameters, old result alone cannot prove generation bug. Passing selector tests set override before init or explicitly activate later parameters.",
+    "repair": "capture real invalidation payload, assert notification and renderer support, retain missing activation as negative (actual selection null), dispatch same payload through actual wrapper, assert real selection group/index before activation, retain all original generation assertions and add same-value/different-metadata, computed future not published, switch, stale old info rejected for current query, restore, null activation. No mocks, no product change, same five named JUnit XML gates.",
+    "validation": "fixed source and exact test diff verified; real new Robolectric run pending; no local Android compile claimed"
+  }
+}

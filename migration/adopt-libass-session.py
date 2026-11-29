@@ -39,7 +39,7 @@ ADDED = {PACKAGE + name.removesuffix('.java') + '.class' for name in SOURCES} | 
     PACKAGE + 'LibassSessionParserFactory$ExternalAssParser.class',
 }
 TEST = 'LibassPlaybackSessionTest.java'
-TEST_BLOB = 'fe51aa4013ab75da586a45b977dbf8042ae8a365'
+TEST_BLOB = '115472991cb1e09c1496bf093faa5dca49d95bc1'
 TEST_CLASS = 'androidx.media3.exoplayer.libass.LibassPlaybackSessionTest'
 TEST_CASES = {'generationReplacementAndClose', 'preloadPromotionAndCancellation',
               'disabledUsesOriginalParserAndExtractor', 'actualTrackIdentity',
