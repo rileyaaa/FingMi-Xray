@@ -1,4 +1,4 @@
-utc=2026-11-29T15:41:58Z
-target=de6ec871af8fba8254c4c625be4c4704248061ec
-purpose=full normal fixed SDK recovery actual lib-ui release unit tests and track selection host compile
-scope=full
+utc=2026-11-29T16:28:44Z
+target=abd68e0a64a42057aad54dd697d0c87a137d72d1
+purpose=actual secondary text and libass ownership JUnit; stock SurfaceView stack and repaired danmaku fixture; strict video transform
+scope=host-android
