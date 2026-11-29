@@ -490,7 +490,7 @@ def main():
             return
         helper=src/'migration/adopt-host-ui.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='f9070bc112f3e4e380ae886e78c25fcb8c42ae8a',
+                git_blob(helper.read_bytes())=='f7a1746640cfec1f9d19fece85f75ffd91ea84be',
                 'scoped host UI helper identity drift')
         throttle_maven(env)
         command = [sys.executable, str(helper), str(src), str(dst.parent)]
@@ -510,7 +510,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='c3d59e432a86fe96a67484bb28bab55c65730f78',
+                git_blob(helper.read_bytes())=='f1b598ff24688f1632b63bb3b3474fd4aad4dae7',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))

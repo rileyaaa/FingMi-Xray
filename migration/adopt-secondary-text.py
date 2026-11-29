@@ -307,7 +307,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state, prep
                 and text.count('val fingmiSecondaryTextComponents =') == 1,
                 'prepared actual exoplayer model drift')
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
+        'a4cf2753046c06e9251867506170e8f0ca1e5883')))
     agent['prepare'](src, root, env, deadline, position, 'lib-exoplayer')
     dest = module / 'src/test/java' / (TEST_CLASS.replace('.', '/') + '.java')
     dest.parent.mkdir(parents=True, exist_ok=True)

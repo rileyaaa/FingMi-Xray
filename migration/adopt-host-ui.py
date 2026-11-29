@@ -14,9 +14,9 @@ import xml.etree.ElementTree as ET
 
 BASE = 'migration/host-ui/'
 FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-POSITION = 'c3d59e432a86fe96a67484bb28bab55c65730f78'
-SESSION = '891ac08900b7c2932b29d841f27a59fafe3b6a01'
-VIDEO = '40b5b13a27eb0c8baf1bc3cb3f141521cd4fb15e'
+POSITION = 'f1b598ff24688f1632b63bb3b3474fd4aad4dae7'
+SESSION = '41920d116cc7119b7e7ab5d7478cb631d0396eff'
+VIDEO = 'b944b6726ae17153168e9735c38d99860bdfb705'
 TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
 MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
 PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
@@ -284,7 +284,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state, prep
                 and text.count('testImplementation(libs.robolectric)') == 1,
                 'prepared actual UI model drift')
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
+        'a4cf2753046c06e9251867506170e8f0ca1e5883')))
     agent['prepare'](src, root, env, deadline, position, 'lib-ui')
     for name, oid, clazz in ((UI_TEST, UI_TEST_BLOB, UI_TEST_CLASS),
                              (FIXTURE_TEST, FIXTURE_TEST_BLOB, FIXTURE_TEST_CLASS)):
@@ -450,7 +450,7 @@ def scoped_android_ownership(src, root, work, modules, env, deadline, media, pos
     model = selection['configure_runtime'](root)
     configure_runtime(root)
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        'd623c8031ee7cf4a0dac06804089ec60f8a46bec')))
+        'a4cf2753046c06e9251867506170e8f0ca1e5883')))
     closure_ready = check('HOST_ANDROID_TEST_INPUT_CLOSURE', lambda: agent['prepare_host_test_closure'](
         src, root, env, deadline, position, ('lib-exoplayer', 'lib-ui')))
     if closure_ready:

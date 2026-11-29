@@ -1,0 +1,254 @@
+{
+  "run": 46287620886,
+  "candidate_job": 141423748039,
+  "receipt_job": 141425406643,
+  "candidate": "failure",
+  "receipt": "success",
+  "trigger": "aaba1561558918353dc5edeaf2d01e4dc5aa6f6c",
+  "receipt_commit": "c8b9a202c3207363d1cfecd6b24e62470d4ca1ed",
+  "artifacts": 0,
+  "selected_actual_log": [
+    "2026-11-29T17:09:59.7921848Z PASS_HOST_TEST_CLOSURE_SHAPE_SELFTEST 1 10",
+    "2026-11-29T17:09:59.7924603Z FIXED_DEPENDENCY_ATTEMPT actual-host-test-closure-both-cache offline",
+    "2026-11-29T17:10:17.2356466Z DEPENDENCY_ATTEMPT_DETAIL    > Could not download asn-one-0.6.0.jar (com.hierynomus:asn-one:0.6.0): No cached version available for offline mode",
+    "2026-11-29T17:10:17.2357580Z DEPENDENCY_ATTEMPT_DETAIL    > Could not download slf4j-api-2.0.9.jar (org.slf4j:slf4j-api:2.0.9): No cached version available for offline mode",
+    "2026-11-29T17:10:17.2358850Z DEPENDENCY_ATTEMPT_DETAIL    > Could not download mbassador-1.3.0.jar (net.engio:mbassador:1.3.0): No cached version available for offline mode",
+    "2026-11-29T17:10:17.2363312Z FIXED_DEPENDENCY_RESULT actual-host-test-closure-both-cache 1 CACHE_MISS",
+    "2026-11-29T17:10:17.2363770Z FIXED_DEPENDENCY_ATTEMPT actual-host-test-closure-both-prepare online",
+    "2026-11-29T17:10:30.3216507Z FIXED_DEPENDENCY_RESULT actual-host-test-closure-both-prepare 0 PASS",
+    "2026-11-29T17:10:30.6518792Z PASS_FIXED_DEPENDENCY_CLOSURE_SCOPE actual-test-compile-and-runtime 51 4",
+    "2026-11-29T17:10:30.6519664Z PASS_FIXED_DEPENDENCY_CLOSURE_SCOPE releaseUnitTestRuntimeClasspath 47 4",
+    "2026-11-29T17:10:30.6592919Z RuntimeError: fixed host-test closure: missing or ambiguous artifacts releaseUnitTestCompileClasspath",
+    "2026-11-29T17:10:30.6593467Z SCOPED_HOST_ANDROID_GATE_FAILED HOST_ANDROID_TEST_INPUT_CLOSURE",
+    "2026-11-29T17:10:30.6593982Z SCOPED_HOST_ANDROID_GATE_NOT_RUN SECONDARY_TEXT_ANDROID_JUNIT ACTUAL_TEST_CLOSURE_UNCLOSED",
+    "2026-11-29T17:10:30.6594604Z SCOPED_HOST_ANDROID_GATE_NOT_RUN LIBASS_SESSION_ANDROID_JUNIT ACTUAL_TEST_CLOSURE_UNCLOSED",
+    "2026-11-29T17:10:30.6595143Z SCOPED_HOST_ANDROID_GATE_NOT_RUN HOST_UI_ANDROID_JUNIT ACTUAL_TEST_CLOSURE_UNCLOSED",
+    "2026-11-29T17:10:53.5462878Z PASS_HOST_VIDEO_REAL_AAR_STRICT_DELTA 1 4 14 {\"lib-common\": \"51b94f862e3d41057c96daa03549abeaceeeefb6302e3358f0301af703b31331\", \"lib-exoplayer\": \"1c7fa75f0d3af9f2d40216a3b69cd761a60819b0808b52ffe4b56c67883e2e02\", \"lib-extractor\": \"9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651\", \"lib-ui\": \"00ecbd2d0f00e852c876127d8fc82c4a47c7f1396a3121171618628b2d5a86fc\", \"lib-ui-danmaku\": \"4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942\"} NOT_HOST_JAVAC_OR_DECODED_PIXELS_OR_DEVICE",
+    "2026-11-29T17:10:53.5465736Z SCOPED_HOST_ANDROID_GATE_NOT_RUN HOST_VIDEO_TRANSFORM_ANDROID_JUNIT"
+  ],
+  "conclusion": {
+    "offline": "CACHE_MISS, actual 3 shared missing JARs",
+    "online": "exit 0, first module (lib-exoplayer) passes 51 combined/47 runtime fixed graph check; next lib-ui compile identity key rejects",
+    "offline_replay": "NOT_RUN, exception at online = read()",
+    "old_manifest": "runner-local only, deleted with temporary project; exact repeated artifact not recoverable from log",
+    "junit": "four mandatory groups NOT_RUN",
+    "video": "strict AAR 1/4/14 passed",
+    "host_javac": "last full 130 historical, no new count"
+  },
+  "fixed_gradle_source": {
+    "repository": "gradle/gradle",
+    "ref": "v9.1.0",
+    "files": [
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/ivyservice/ResolvedArtifactCollectingVisitor.java",
+        "a544e16e0c9c538c32fde025f5dd90924395fbba"
+      ],
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/internal/component/external/model/DefaultModuleComponentArtifactIdentifier.java",
+        "886f2a1bffbba9716ae3d4441e76084dc32b05a1"
+      ],
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/internal/component/external/model/ModuleComponentFileArtifactIdentifier.java",
+        "6bd08e45c14879003126cd7493954c4e61b0f240"
+      ],
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/internal/component/local/model/ComponentFileArtifactIdentifier.java",
+        "cd77ffa340d2bd260c32093723a0119139251a93"
+      ],
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/internal/component/model/DefaultIvyArtifactName.java",
+        "731365a1ad65d64c13ce3206af86fc5652bfd604"
+      ],
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/result/DefaultResolvedArtifactResult.java",
+        "27dde9a30cad48def42b7ad0f2ddf9c707fc172f"
+      ],
+      [
+        "subprojects/core-api/src/main/java/org/gradle/api/artifacts/ArtifactView.java",
+        "033a51dd85ca65aa3c711861553ec9e917ad7280"
+      ],
+      [
+        "platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/configurations/DefaultArtifactCollection.java",
+        "c1fb93b37bdf9f0291662947da79c8177a2844ed"
+      ]
+    ],
+    "proof": "collector deduplicates by full opaque artifact identifier; two implementation classes have distinct equals, Ivy type also in equals but not filename; collision of old projection proven by local source-shaped fixture, historical collision identity unknown"
+  },
+  "actual_production_javac_projection": {
+    "scope": ":lib-ui:compileReleaseJavaWithJavac, not releaseUnitTestCompileClasspath or runtime artifact view",
+    "entries": [
+      {
+        "kind": "project",
+        "path": "libraries/ui/buildout/intermediates/compile_r_class_jar/release/generateReleaseRFile/R.jar"
+      },
+      {
+        "kind": "project",
+        "path": "libraries/ui_danmaku/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar"
+      },
+      {
+        "kind": "project",
+        "path": "libraries/datasource/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar"
+      },
+      {
+        "kind": "project",
+        "path": "libraries/database/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar"
+      },
+      {
+        "kind": "project",
+        "path": "libraries/common/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar"
+      },
+      {
+        "kind": "transform",
+        "path": "9.1.0/transforms/bd62729317a61b08df8c3065f0228d89/transformed/recyclerview-1.3.0-api.jar"
+      },
+      {
+        "kind": "transform",
+        "path": "9.1.0/transforms/e9a7a813ac2746c33db486cea4ef6431/transformed/customview-1.0.0-api.jar"
+      },
+      {
+        "kind": "transform",
+        "path": "9.1.0/transforms/48f3618c8424e7ec2165457c91c123c4/transformed/core-1.7.0-api.jar"
+      },
+      {
+        "kind": "transform",
+        "path": "9.1.0/transforms/669a8c3c268816549073f38aedeffef0/transformed/annotation-experimental-1.3.1-api.jar"
+      },
+      {
+        "kind": "transform",
+        "path": "9.1.0/transforms/1ae3b7e8b804760ce1997a2b7b64f400/transformed/lifecycle-runtime-2.3.1-api.jar"
+      },
+      {
+        "kind": "transform",
+        "path": "9.1.0/transforms/b667526d985138eb3301e8c181e735c1/transformed/versionedparcelable-1.1.1-api.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/androidx.lifecycle/lifecycle-common/2.3.1/fc466261d52f4433863642fb40d12441ae274a98/lifecycle-common-2.3.1.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/androidx.arch.core/core-common/2.1.0/b3152fc64428c9354344bd89848ecddc09b6f07e/core-common-2.1.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/androidx.collection/collection/1.0.0/42858b26cafdaa69b6149f45dfc2894007bc2c7a/collection-1.0.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/androidx.annotation/annotation-jvm/1.6.0/a7257339a052df0f91433cf9651231bbb802b502/annotation-jvm-1.6.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.squareup.okhttp3/okhttp/4.12.0/2f4525d4a200e97e1b87449c2cd9bd2e25b7e8cd/okhttp-4.12.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.squareup.okio/okio-jvm/3.6.0/5600569133b7bdefe1daf9ec7f4abeb6d13e1786/okio-jvm-3.6.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-jdk8/1.9.10/c7510d64a83411a649c76f2778304ddf71d7437b/kotlin-stdlib-jdk8-1.9.10.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-jdk7/1.9.10/bc5bfc2690338defd5195b05c57562f2194eeb10/kotlin-stdlib-jdk7-1.9.10.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.2.10/30de6faa127a4a012db8e71bf1b9c0a99b1402b2/kotlin-stdlib-2.2.10.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2/25ea2e8b0c338a877313bd4672d3fe056ea78f0d/jsr305-3.0.2.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.15.0/38c8485a652f808c8c149150da4e5c2b0bd17f9a/error_prone_annotations-2.15.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.checkerframework/checker-qual/3.13.0/e29afc6adb63a39286d38dc0e00d164117c02f0d/checker-qual-3.13.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.jetbrains.kotlin/kotlin-annotations-jvm/1.9.0/720f92d981dfc9d9dc392727989e93b8609af070/kotlin-annotations-jvm-1.9.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.google.j2objc/j2objc-annotations/2.8/c85270e307e7b822f1086b93689124b89768e273/j2objc-annotations-2.8.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.codehaus.mojo/animal-sniffer-annotations/1.21/419a9acd297cb6fe6f91b982d909f2c20e9fa5c0/animal-sniffer-annotations-1.21.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.google.guava/guava/33.3.1-android/36162b3b4e9df67dae90db62a2c54616ca42c1bd/guava-33.3.1-android.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.google.guava/failureaccess/1.0.2/c4a06a64e650562f30b7bf9aaec1bfed43aca12b/failureaccess-1.0.2.jar"
+      },
+      {
+        "kind": "published",
+        "path": "modules-2/files-2.1/com.google.guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/b421526c5f297295adef1c886e5246c39d4ac629/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar"
+      },
+      {
+        "kind": "project",
+        "path": "libraries/ui/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+      }
+    ],
+    "counts": {
+      "published": 19,
+      "transform": 6,
+      "project": 6,
+      "other": 0
+    }
+  },
+  "new_code": {
+    "identity_blob": "279941cd33e10630814f7b3d8b15eb161c52ad15",
+    "identity_sha256": "a91bbaf06a12b56a0428db5f229067f385ae6874485dadaac6399784d797b03d",
+    "closure_blob": "98212fc17f8eed08779a88886bc06f2dc51906b6",
+    "closure_sha256": "37de8c2eec99d8154db66eac2e270e3231739462b6d951f34199798e85926d02",
+    "local_tests": {
+      "python": "3.13.5",
+      "py_compile": "passed both modules",
+      "identity": "2 positive 15 negative; source-shaped synthetic cache, observed Guava variant pair",
+      "closure_shape": "1 positive 11 negative; original fixed_dependency_closure copied exactly into local harness",
+      "gradle": "NOT_RUN_LOCALLY",
+      "groovy": "NOT_COMPILED_LOCALLY"
+    },
+    "runner": "not run at commit"
+  },
+  "independent_host_gap": {
+    "name": "MpvConfigFileInspector",
+    "tv_ref": "FongMi/TV@d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "tv_callers": {
+      "MpvConfigFile": "ac1bb5cfed03ecfadab22671562413997ad5639a",
+      "MpvUtil": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "DanmakuSetting": "86386dbd665b8eb92467c6302cfc96f1a52ca111",
+      "ExternalFontSelector": "01ca11409d65039e046179762253c605b80cc9b1",
+      "MpvConfDialog": "277401a769bcb87204d774792614049947775ccf"
+    },
+    "native_ref": "FongMi/mpv@f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "native_files": {
+      "options/parse_configfile.c": "fef03c96b02efb6986575a769c58d84f767dc0ab",
+      "options/m_config_frontend.c": "53d51f904779e731f09984052b53720c17bb57f3",
+      "options/path.c": "8be6303b3b74e4cba01637136c46419f35fa0e95",
+      "DOCS/man/mpv.rst": "b55de35df304b93f7d697ae0b8d276feac8b28b3",
+      "DOCS/man/options.rst": "57d4c01d8dd4591721e4eef15e6efec72e51b34d"
+    },
+    "lexical_candidate": {
+      "source_blob": "f514867e349b99883374c9e546ff162ec57df308",
+      "test_blob": "065a15c9ea0535b7299acfecd23c8ddb63d2e35b",
+      "javac_release_8": "PASS",
+      "actual_java_assertions": 19,
+      "status": "source-only lexical stage, not adopted into product"
+    },
+    "remaining": "native option validation, config-ignore-options, applied default and explicitly selected profiles, include evaluation/order/recursion/path origin and subtitle directory native path semantics; dynamic conditional profile/runtime, real consumer and native comparisons not yet tested; no claimed host javac reduction"
+  }
+}
