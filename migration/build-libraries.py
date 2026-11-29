@@ -27,31 +27,76 @@ def git_blob(data):
     return hashlib.sha1(b'blob ' + str(len(data)).encode('ascii') + b'\0' + data).hexdigest()
 
 
-def select_node_toolchain(sdk):
-    def paths(ndk_version, cmake_version):
-        return (sdk / 'ndk' / ndk_version / 'source.properties',
-                sdk / 'cmake' / cmake_version / 'bin/cmake')
+NDK_VERSION = '28.2.13676358'
+CMAKE_VERSION = '3.22.1'
 
-    profile = 'exact'
-    ndk_version, cmake_version = '28.2.13676358', '3.22.1'
-    ndk, cmake = paths(ndk_version, cmake_version)
-    if not (ndk.is_file() and cmake.is_file()):
-        print('NODE_EXACT_TOOLCHAIN_MISSING', flush=True)
-        profile = 'diagnostic'
-        ndk_version, cmake_version = '29.0.14206865', '3.31.5'
-        ndk, cmake = paths(ndk_version, cmake_version)
-        require(ndk.is_file() and cmake.is_file(),
-                'preinstalled pinned Node diagnostic NDK/CMake missing')
+
+def sdk_license_snapshot(sdk):
+    root = sdk / 'licenses'
+    require(root.is_dir() and not root.is_symlink(), 'preaccepted SDK licenses absent')
+    entries = sorted(root.iterdir())
+    require(entries and all(p.is_file() and not p.is_symlink() for p in entries),
+            'unexpected SDK license directory')
+    return {p.name: digest(p) for p in entries}
+
+
+def verify_sdk_package(directory, package, version):
+    props = directory / 'source.properties'
+    metadata = directory / 'package.xml'
+    require(props.is_file() and metadata.is_file(), 'exact SDK package metadata missing: ' + package)
     revision = re.search(r'(?m)^Pkg\.Revision[ \t]*=[ \t]*([^\r\n]+)$',
-                         ndk.read_text(encoding='utf-8'))
-    require(revision and revision.group(1).strip() == ndk_version, 'Node NDK revision drift')
-    require((ndk.parent / 'toolchains/llvm/prebuilt/linux-x86_64/bin/clang++').is_file(),
-            'Node NDK clang++ missing')
-    version = subprocess.check_output([str(cmake), '--version'], text=True)
-    require(re.search(r'^cmake version ' + re.escape(cmake_version) + r'$', version, re.M),
+                         props.read_text(encoding='utf-8'))
+    require(revision and revision.group(1).strip() == version, 'exact SDK package revision drift: ' + package)
+    packages = [e for e in ET.parse(metadata).getroot().iter()
+                if e.tag.rsplit('}', 1)[-1] == 'localPackage']
+    require(len(packages) == 1 and packages[0].get('path') == package,
+            'exact SDK package path drift: ' + package)
+    print('NODE_EXACT_SDK_PACKAGE', package, digest(metadata), flush=True)
+
+
+def select_node_toolchain(sdk, env):
+    ndk = sdk / 'ndk' / NDK_VERSION
+    cmake = sdk / 'cmake' / CMAKE_VERSION
+    packages = ((ndk, 'ndk;' + NDK_VERSION), (cmake, 'cmake;' + CMAKE_VERSION))
+    missing = [package for path, package in packages if not path.exists()]
+    if missing:
+        print('NODE_EXACT_TOOLCHAIN_MISSING', flush=True)
+        manager = sdk / 'cmdline-tools/latest/bin/sdkmanager'
+        require(manager.is_file() and os.access(manager, os.X_OK), 'official SDK manager unavailable')
+        licenses = sdk_license_snapshot(sdk)
+        print('NODE_EXACT_SDK_INSTALL_ONCE', flush=True)
+        try:
+            subprocess.run([str(manager), '--sdk_root=' + str(sdk), '--channel=0',
+                            '--install', *missing], env=env, stdin=subprocess.DEVNULL,
+                           check=True, timeout=900)
+        finally:
+            require(sdk_license_snapshot(sdk) == licenses, 'SDK license state changed')
+    verify_sdk_package(ndk, packages[0][1], NDK_VERSION)
+    verify_sdk_package(cmake, packages[1][1], CMAKE_VERSION)
+    clang = ndk / 'toolchains/llvm/prebuilt/linux-x86_64/bin/clang++'
+    executable = cmake / 'bin/cmake'
+    require(clang.is_file() and os.access(clang, os.X_OK), 'exact Node NDK clang++ missing')
+    require(executable.is_file() and os.access(executable, os.X_OK), 'exact Node CMake missing')
+    print(subprocess.check_output([str(clang), '--version'], text=True).splitlines()[0], flush=True)
+    version = subprocess.check_output([str(executable), '--version'], text=True)
+    require(re.search(r'^cmake version ' + re.escape(CMAKE_VERSION) + r'$', version, re.M),
             'Node CMake version drift')
-    print('NODE_TOOLCHAIN_PROFILE', profile, ndk_version, cmake_version, flush=True)
-    return profile, ndk_version, cmake_version
+    print('NODE_TOOLCHAIN_PROFILE exact', NDK_VERSION, CMAKE_VERSION, flush=True)
+    return 'exact', NDK_VERSION, CMAKE_VERSION
+
+
+def throttle_maven(env):
+    logdir = env.get('FINGMI_CI_LOG_DIR')
+    if not logdir:
+        return
+    path = Path(logdir) / 'ac-run.log'
+    if not path.is_file() or path.is_symlink() or path.stat().st_size >= 16 * 1024 * 1024:
+        env['FINGMI_GRADLE_OFFLINE'] = '1'
+        print('GRADLE_OFFLINE_AFTER_LOG_LIMIT', flush=True)
+    elif re.search(rb"Could not GET 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. Received status code 429",
+                   path.read_bytes()):
+        env['FINGMI_GRADLE_OFFLINE'] = '1'
+        print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
 
 
 def digest(path):
@@ -60,7 +105,8 @@ def digest(path):
 
 
 def run(project, *tasks, env):
-    subprocess.run(['bash', 'gradlew', '--no-daemon', '--no-configuration-cache',
+    offline = ['--offline'] if env.get('FINGMI_GRADLE_OFFLINE') == '1' else []
+    subprocess.run(['bash', 'gradlew', '--no-daemon', '--no-configuration-cache', *offline,
                     '--console=plain', '--stacktrace',
                     '-Dorg.gradle.java.home=' + env['JAVA_HOME'], *tasks],
                    cwd=project, env=env, check=True)
@@ -164,7 +210,8 @@ def main():
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
     modules = ('catvod', 'tv-recovery') if mode == 'recovery' else ('catvod', 'nodejs')
     if mode == 'node':
-        node_profile, ndk_version, cmake_version = select_node_toolchain(sdk)
+        throttle_maven(env)
+        node_profile, ndk_version, cmake_version = select_node_toolchain(sdk, env)
     dst.mkdir()
     for path in ('gradle', *modules):
         shutil.copytree(src / path, dst / path)
@@ -222,6 +269,7 @@ def main():
         check_node(dst)
         if node_profile != 'exact':
             raise RuntimeError('exact Node toolchain not verified; alternate diagnostic only')
+        print('NODE_EXACT_TOOLCHAIN_VERIFIED', flush=True)
 
 
 if __name__ == '__main__':

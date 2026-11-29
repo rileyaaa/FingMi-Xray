@@ -26,8 +26,45 @@ jobs:
           set -euo pipefail
           umask 077
           logdir=$(mktemp -d "$RUNNER_TEMP/fingmi-ci-log.XXXXXXXX")
+          export FINGMI_CI_LOG_DIR="$logdir"
           printf 'FINGMI_CI_LOG_DIR=%s\n' "$logdir" >> "$GITHUB_ENV"
-          bash -euo pipefail <<'BUILD_STAGE' 2>&1 | tee "$logdir/stage.log"
+          : > "$logdir/ac-run.log"
+          cat > "$logdir/append-log.py" <<'LOG_SINK'
+          import sys
+          from pathlib import Path
+
+          limit = 16 * 1024 * 1024
+          path = Path(sys.argv[1])
+          with path.open('ab') as out:
+              remaining = max(0, limit - out.tell())
+              while chunk := sys.stdin.buffer.read1(65536):
+                  if remaining:
+                      data = chunk[:remaining]
+                      out.write(data)
+                      remaining -= len(data)
+                  sys.stdout.buffer.write(chunk)
+                  sys.stdout.buffer.flush()
+          LOG_SINK
+          cat > "$logdir/log-phase.sh" <<'LOG_PHASE'
+          run_logged_phase() {
+            local phase=$1
+            shift
+            local -a status
+            set +e
+            (
+              set -euo pipefail
+              if [[ "$phase" != stage ]]; then printf '\n'; fi
+              printf 'FINGMI_CI_PHASE %s\n' "$phase"
+              "$@"
+            ) 2>&1 | python3 "$FINGMI_CI_LOG_DIR/append-log.py" "$FINGMI_CI_LOG_DIR/ac-run.log"
+            status=("${PIPESTATUS[@]}")
+            set -e
+            if (( status[0] != 0 )); then return "${status[0]}"; fi
+            return "${status[1]}"
+          }
+          LOG_PHASE
+          source "$logdir/log-phase.sh"
+          run_logged_phase stage bash -euo pipefail <<'BUILD_STAGE'
           work=$(mktemp -d "$RUNNER_TEMP/fingmi-build.XXXXXXXX")
           printf 'FINGMI_WORK=%s\n' "$work" >> "$GITHUB_ENV"
           repo="$work/fork"
@@ -55,14 +92,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/recovery-build" recovery 2>&1 | tee "$FINGMI_CI_LOG_DIR/recovery.log"
+          source "$FINGMI_CI_LOG_DIR/log-phase.sh"
+          run_logged_phase recovery python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/recovery-build" recovery
 
       - name: Build actual dual ABI Node bridge AAR
         if: always() && steps.stage.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/node-build" node 2>&1 | tee "$FINGMI_CI_LOG_DIR/node.log"
+          source "$FINGMI_CI_LOG_DIR/log-phase.sh"
+          run_logged_phase node python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/node-build" node
 
       - name: Capture only allowlisted build log labels
         id: capture
@@ -97,39 +136,70 @@ jobs:
               (r'RuntimeError: preinstalled AGP default NDK/CMake missing', 'preinstalled AGP default NDK/CMake missing'),
               (r'RuntimeError: preinstalled pinned Node diagnostic NDK/CMake missing', 'preinstalled pinned Node diagnostic NDK/CMake missing'),
               (r'RuntimeError: exact Node toolchain not verified; alternate diagnostic only', 'exact Node toolchain not verified; alternate diagnostic only'),
+              (r"CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC", 'CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC'),
+              (r".*Could not GET 'https://repo\.maven\.apache\.org/maven2/[^']+'\. Received status code 429 from server: Too Many Requests", 'MAVEN_CENTRAL_429'),
+              (r"NODE_EXACT_SDK_INSTALL_ONCE", 'NODE_EXACT_SDK_INSTALL_ONCE'),
+              (r"NODE_EXACT_TOOLCHAIN_VERIFIED", 'NODE_EXACT_TOOLCHAIN_VERIFIED'),
+              (r"GRADLE_OFFLINE_AFTER_RATE_LIMIT", 'GRADLE_OFFLINE_AFTER_RATE_LIMIT'),
+              (r"GRADLE_OFFLINE_AFTER_LOG_LIMIT", 'GRADLE_OFFLINE_AFTER_LOG_LIMIT'),
           ]
           phases = ('stage', 'recovery', 'node')
           root = Path(os.environ['RUNNER_TEMP']).resolve()
           rawdir = os.environ.get('FINGMI_CI_LOG_DIR', '')
           logdir = Path(rawdir) if rawdir else None
-          tail = []
+          tail = ['[candidate logs unavailable; omitted]']
           if (logdir is not None and logdir.parent == root and
                   logdir.name.startswith('fingmi-ci-log.') and logdir.is_dir() and
                   not logdir.is_symlink()):
-              for phase in phases:
-                  path = logdir / (phase + '.log')
-                  labels = []
-                  if path.is_file() and not path.is_symlink():
-                      if path.stat().st_size <= 16 * 1024 * 1024:
-                          for line in path.read_text(encoding='utf-8', errors='replace').splitlines()[-250:]:
-                              for pattern, label in rules:
-                                  if re.fullmatch(pattern, line):
-                                      labels.append(label)
-                                      break
-                          if not labels:
-                              labels = ['[no allowlisted lines in final 250 lines]']
-                      else:
-                          labels = ['[log exceeds inspection limit; omitted]']
-                      path.unlink()
+              path = logdir / 'ac-run.log'
+              if path.is_file() and not path.is_symlink():
+                  size = path.stat().st_size
+                  if size >= 16 * 1024 * 1024:
+                      tail = ['[log exceeds inspection limit; omitted]']
                   else:
-                      labels = ['[phase log unavailable; omitted]']
-                  tail.extend(phase + ': ' + label for label in labels[-4:])
+                      from collections import deque
+                      sections = {phase: deque(maxlen=250) for phase in phases}
+                      phase = None
+                      seen = []
+                      valid_order = True
+                      for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+                          if line.startswith('FINGMI_CI_PHASE '):
+                              next_phase = line.removeprefix('FINGMI_CI_PHASE ')
+                              if (next_phase not in phases or next_phase in seen or
+                                      (not seen and next_phase != 'stage') or
+                                      (seen and phases.index(next_phase) <= phases.index(seen[-1]))):
+                                  valid_order = False
+                                  break
+                              phase = next_phase
+                              seen.append(phase)
+                          elif phase is None:
+                              valid_order = False
+                              break
+                          else:
+                              sections[phase].append(line)
+                      if valid_order and seen:
+                          tail = []
+                          for phase in phases:
+                              labels = []
+                              for line in sections[phase]:
+                                  for pattern, label in rules:
+                                      if re.fullmatch(pattern, line):
+                                          labels.append(label)
+                                          break
+                              if not labels:
+                                  labels = ['[no allowlisted lines in final 250 lines]' if phase in seen
+                                            else '[phase log unavailable; omitted]']
+                              tail.extend(phase + ': ' + label for label in labels[-4:])
+                          print('CI_AC_RUN_LOG_CAPTURED', size, len(seen), len(tail), flush=True)
+                  path.unlink()
+              for name in ('append-log.py', 'log-phase.sh'):
+                  helper = logdir / name
+                  if helper.is_file() and not helper.is_symlink():
+                      helper.unlink()
               try:
                   logdir.rmdir()
               except OSError:
                   pass
-          else:
-              tail = ['[candidate logs unavailable; omitted]']
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write('tail=' + json.dumps(tail, separators=(',', ':')) + '\n')
           PY
@@ -222,10 +292,17 @@ jobs:
               "exact Node toolchain not verified; alternate diagnostic only",
               "[no allowlisted lines in final 250 lines]",
               "[log exceeds inspection limit; omitted]",
+              "CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC",
+              "MAVEN_CENTRAL_429",
+              "NODE_EXACT_SDK_INSTALL_ONCE",
+              "NODE_EXACT_TOOLCHAIN_VERIFIED",
+              "GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+              "GRADLE_OFFLINE_AFTER_LOG_LIMIT",
               "[phase log unavailable; omitted]",
           }
           valid = {phase + ': ' + label for phase in ('stage', 'recovery', 'node')
-                   for label in labels} | {'[candidate logs unavailable; omitted]'}
+                   for label in labels} | {'[candidate logs unavailable; omitted]',
+                                         '[log exceeds inspection limit; omitted]'}
           try:
               tail = json.loads(os.environ.get('CANDIDATE_TAIL', ''))
           except (ValueError, TypeError):
@@ -243,6 +320,7 @@ jobs:
               f'- Job Status: candidate = {result}',
               f'- Job ID: {job["id"]}',
               f'- UTC: {utc}', '',
+              '- Log source: runner-local ac-run.log (16 MiB cap; no raw upload)', '',
               '## Redacted candidate log tail (allowlisted labels only)', '',
               *['- ' + line for line in tail], '',
               'Scope: candidate library build only; no APK, signing, release or distribution approval.', '',
