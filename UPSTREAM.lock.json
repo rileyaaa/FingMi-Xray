@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46227688946_65_PORTS_RECOVERY_CATVOD_XRAY_NODE_MEDIA_5_AARS_5_JUNIT_MPV_AUDIT_AND_FFMPEG_CROSS_CONFIGURE_ONLY_PASS; NATIVE_MEDIA_CANDIDATE_PENDING_REAL_BUILD",
+  "build_status": "RUN_46227688946_LIBRARY_AND_CROSS_CONFIGURE_EVIDENCE_RETAINED; RUN_46229135710_NATIVE_STOPPED_BEFORE_DEPENDENCY_BUILD_AT_SHADERC_LICENSE_LAYOUT; FIXED_R30_NOTICE_REPAIR_PENDING",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -808,7 +808,7 @@
     "scope": "No AV3A vendor/decoder bodies fetched; archive of clean ancestor only plus selected fixed raw blobs, no target archive/clone/cache; exact projected tree + NDK30 dependency-free configure only, no complete producer binary, renderer SDK or AAR"
   },
   "native_media_candidate": {
-    "status": "SCRIPT_AND_FIXED_SOURCE_PLAN_NOT_YET_RUN",
+    "status": "RUN_46229135710_STOPPED_AT_NDK_SHADERC_LICENSE_LAYOUT; EXACT_RELEASE_NOTICE_GUARD_REPAIR_NOT_RUN",
     "scope": "native-media",
     "full_before_release": true,
     "workflow_unchanged": true,
@@ -825,7 +825,7 @@
     "blobs": {
       "migration/build-libraries.py": "2c29a11941db73d9fac1317fb00730354c19772a",
       "migration/build-native-consumers.py": "fd1fd02c284911edbab82f75c2e2f35021134dcc",
-      "migration/build-native-producer.py": "6c76639b6f2a5152eda07f7d436fce96995f3cd8",
+      "migration/build-native-producer.py": "aa94de01e0c86324410b6981a79d7fdbc35c6de2",
       "migration/native-media-dependencies.json": "055faca35e755982341b3752045eb0b787b38f9a",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c"
@@ -839,6 +839,60 @@
       "actual device load/playback/ISO/EPG/danmaku/recovery",
       "Xray TLS/HY2/TOFU and upgrade",
       "distribution notices and complete corresponding/relink source"
-    ]
+    ],
+    "last_attempt": {
+      "run": 46229135710,
+      "trigger": "115f14d754f1c815ca0e12ce4261b80fbf8fb684",
+      "candidate_job": 141240775609,
+      "candidate_result": "failure",
+      "receipt_job": 141240944741,
+      "receipt_result": "success",
+      "receipt_commit": "2c89392f46aa8eab7a37ccd098c24ac053c022c3",
+      "receipt_blob": "394a05a568a562b14646f7f512371a73c6bfe9ab",
+      "log_capture": {
+        "bytes": 18009,
+        "phases": 3,
+        "labels": 5
+      },
+      "raw_tree": "804cd89d24bf46d3b4b6ff49a85d913de8bfbf22",
+      "ported_tree": "f89ec87792ec7a513a51c6521a8872a4bf67815b",
+      "source_projection": true,
+      "producer_recipe_files": 71,
+      "meson": "1.12.1",
+      "runner_tools_install_exit": 0,
+      "first_error": "RuntimeError: NDK shaderc source license evidence missing",
+      "native_compile": "NOT_RUN",
+      "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
+      "apk": "NOT_RUN"
+    },
+    "shaderc_license_repair": {
+      "status": "UPSTREAM_PACKAGING_AND_LICENSE_PINS_REVIEWED; ACTUAL_INSTALLED_NOTICE_AND_SOURCE_ANCHORS_NOT_RUN",
+      "release": "ndk-r30",
+      "ndk": "30.0.16248370",
+      "manifest": {
+        "repository": "aosp-mirror-neo/platform_manifest",
+        "commit": "7ffdb791d72810a49e610459736c68a09fc94789",
+        "blob": "4ebd61baab1e3352cd3bbb924ab24357f6d13407"
+      },
+      "packager": {
+        "repository": "aosp-mirror-neo/platform_ndk",
+        "commit": "c0a0a3e6712eeb645090766058cda091da0fdf70",
+        "path": "ndk/checkbuild.py",
+        "blob": "2b5a9f34fac002991fdad374372af3227f4fba3f"
+      },
+      "projects": {
+        "shaderc": "8045a61b8c6b79c9fdaa86f36653a824880bab4d",
+        "glslang": "2222fa5818324771ceb99fd8802e54a50a2fb1a4",
+        "spirv-tools": "12f5c853ee9e06ba6565006d8d36ee261a140d91",
+        "spirv-headers": "907059dfed550925a45217e1ed9a7bc42ff8d770"
+      },
+      "wrapper_sha256": "f6478d8d386226589f7bfb68f624681835dd4c1ce33fbce2654bb5c3a2bde5e2",
+      "anchor_count": 10,
+      "license_count": 5,
+      "declared_notice_count": 4,
+      "installed_notice": "NOTICE.toolchain",
+      "script_blob": "aa94de01e0c86324410b6981a79d7fdbc35c6de2",
+      "distribution_approved": false
+    }
   }
 }

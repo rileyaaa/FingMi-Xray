@@ -334,6 +334,189 @@ def patches(scripts, env, logs, deadline, arch):
         run_step(arch + '-patch-' + str(i), cmd, scripts, env, logs, deadline, 60)
 
 
+
+# AOSP ndk-r30 release manifest 7ffdb791... (default.xml 4ebd61ba...)
+# pins these projects via the ndk-r30 tag. NDK checkbuild.py at c0a0a3e6...
+# (blob 2b5a9f34...) installs selected shaderc sources, not their LICENSE
+# files, and merges the declared TOOLCHAIN notices into NOTICE.toolchain.
+SHADERC_RELEASE = {
+    'manifest_repository': 'aosp-mirror-neo/platform_manifest',
+    'manifest_commit': '7ffdb791d72810a49e610459736c68a09fc94789',
+    'manifest_blob': '4ebd61baab1e3352cd3bbb924ab24357f6d13407',
+    'packaging_repository': 'aosp-mirror-neo/platform_ndk',
+    'packaging_commit': 'c0a0a3e6712eeb645090766058cda091da0fdf70',
+    'packaging_blob': '2b5a9f34fac002991fdad374372af3227f4fba3f',
+    'ndk': '30.0.16248370',
+    'source_root': 'sources/third_party/shaderc',
+    'notice': 'NOTICE.toolchain',
+}
+# AOSP mirrors are read at exact commits, never at a moving branch/tag.
+SHADERC_PROJECTS = {
+    'shaderc': '8045a61b8c6b79c9fdaa86f36653a824880bab4d',
+    'glslang': '2222fa5818324771ceb99fd8802e54a50a2fb1a4',
+    'spirv-tools': '12f5c853ee9e06ba6565006d8d36ee261a140d91',
+    'spirv-headers': '907059dfed550925a45217e1ed9a7bc42ff8d770',
+}
+# Actual installed source locations from LibShaderc.install. Anchor each
+# component, including the exact wrapper already pinned by the producer patch.
+SHADERC_ANCHORS = (
+    ('shaderc', 'Android.mk', '147d95934979125fd53329c6d2a44fdccbfa5152', 2601),
+    ('shaderc', 'CHANGES', '0af12576533d0d6b69067e4bbfc998a7a6bde604', 12851),
+    ('shaderc', 'libshaderc_util/src/spirv_tools_wrapper.cc', '63bff6ac76e9c4d686016949ed56afc4a46cf1ca', 5779),
+    ('glslang', 'Android.mk', '40cddb75848221294d2d7f80d68d80549dc2a390', 6637),
+    ('glslang', 'CHANGES.md', '292147c3c9a911d6e937e198cfce7cd407ea8a0a', 3614),
+    ('glslang', 'glslang/Public/ShaderLang.h', '78dd323a2e4a79247460ab2ee15875daaa580264', 43649),
+    ('spirv-tools', 'Android.mk', '80c61b08010c0c9012429a49a976635d001d5748', 15030),
+    ('spirv-tools', 'CHANGES', '56a2d52f880f280ad10343a58a42ea8253c838c8', 73206),
+    ('spirv-tools', 'include/spirv-tools/libspirv.h', 'b549efbadad42535c103df2ff1cc0851affecf1a', 41781),
+    ('spirv-headers', 'include/spirv/unified1/spirv.h', 'af4f06b7748dd937e079ac849f275db174acfb8f', 132740),
+)
+# These four full texts are exactly the notices declared by LibShaderc and
+# ShaderTools. The SPIRV-Tools repository's own LICENSE is also retained and
+# must be wholly contained in the declared shaderc third_party notice.
+SHADERC_LICENSES = (
+    ('shaderc', 'LICENSE', '261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64', 11357),
+    ('shaderc', 'third_party/LICENSE.spirv-tools', '12204d241476e9482e4d22619d277b543980e948', 11650),
+    ('glslang', 'LICENSE.txt', '054e68a4614e3ee255f13730319b8c7a1fe10182', 54705),
+    ('spirv-tools', 'LICENSE', 'd645695673349e3947e8e5ae42332d0ac3164cd7', 11358),
+    ('spirv-headers', 'LICENSE', '47974f8ce39c18b2809be2131cdd6f8a699c5a5a', 1309),
+)
+SHADERC_PREFIX = {
+    'shaderc': '',
+    'glslang': 'third_party/glslang',
+    'spirv-tools': 'third_party/spirv-tools',
+    'spirv-headers': 'third_party/spirv-tools/external/spirv-headers',
+}
+
+
+def ndk_evidence_bytes(root, relative, maximum):
+    require(safe(relative), 'unsafe NDK evidence path')
+    path = root / relative
+    require(path.is_file() and not path.is_symlink() and path.resolve() == path
+            and 0 < path.stat().st_size <= maximum,
+            'NDK shaderc evidence missing/invalid: ' + relative)
+    with path.open('rb') as stream:
+        data = stream.read(maximum + 1)
+    require(0 < len(data) <= maximum, 'NDK shaderc evidence size invalid: ' + relative)
+    return data
+
+
+def ndk_notice_text(data):
+    # The fixed AOSP packager uses text-mode UTF-8 input/output. Only
+    # universal newline normalization is allowed; no token/keyword matching.
+    return data.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+
+
+def verify_ndk_notice(notice, licenses):
+    text = ndk_notice_text(notice)
+    for key, data in licenses.items():
+        body = ndk_notice_text(data)
+        require(bool(body) and body in text,
+                'NDK shaderc exact license absent from NOTICE.toolchain: ' + key)
+
+
+def verify_shaderc_licenses(ndk, notices, prepare, downloads, deadline):
+    # Exact NDK version is checked by build_producer before this function.
+    # Check the actual installed component anchors before using upstream
+    # notices. This is a release-source identity cross-check, not a full
+    # corresponding-source audit or redistribution authorization.
+    shaderc = ndk / SHADERC_RELEASE['source_root']
+    require(shaderc.is_dir() and shaderc.resolve() == shaderc,
+            'fixed NDK shaderc sources missing')
+    notice = ndk_evidence_bytes(ndk, SHADERC_RELEASE['notice'], 16 * 1024 * 1024)
+    anchor_rows = []
+    for component, path, wanted, size in SHADERC_ANCHORS:
+        local = (Path(SHADERC_PREFIX[component]) / path).as_posix()
+        data = ndk_evidence_bytes(shaderc, local, size)
+        require(len(data) == size and blob(data) == wanted,
+                'NDK shaderc release source anchor drift: ' + local)
+        sha = hashlib.sha256(data).hexdigest()
+        if path == 'libshaderc_util/src/spirv_tools_wrapper.cc':
+            require(sha == 'f6478d8d386226589f7bfb68f624681835dd4c1ce33fbce2654bb5c3a2bde5e2',
+                    'NDK shaderc producer patch source SHA drift')
+        anchor_rows.append({'component': component, 'path': local,
+                            'blob': wanted, 'bytes': size, 'sha256': sha})
+        print('NDK_SHADERC_SOURCE_ANCHOR', component, local, wanted, sha, flush=True)
+    licenses = {}
+    license_rows = []
+    for component, path, wanted, size in SHADERC_LICENSES:
+        repository = 'aosp-mirror-neo/platform_external_shaderc_' + component
+        commit = SHADERC_PROJECTS[component]
+        key = component + '/' + path
+        require(key not in licenses, 'duplicate fixed shaderc license')
+        data = prepare['fixed_raw'](downloads, repository, commit, path, size, wanted,
+                                    min(deadline, time.monotonic() + 90))
+        require(len(data) == size and blob(data) == wanted,
+                'NDK shaderc upstream license identity drift: ' + key)
+        licenses[key] = data
+        license_rows.append({'repository': repository, 'commit': commit, 'path': path,
+                             'component': component, 'blob': wanted, 'bytes': size,
+                             'sha256': hashlib.sha256(data).hexdigest()})
+    require(ndk_notice_text(licenses['spirv-tools/LICENSE']) in
+            ndk_notice_text(licenses['shaderc/third_party/LICENSE.spirv-tools']),
+            'NDK shaderc SPIRV-Tools license attribution drift')
+    declared = {k: v for k, v in licenses.items() if k != 'spirv-tools/LICENSE'}
+    # Exercise the same full-text verifier with the upstream packager's
+    # sorted, deduplicated notice model and independent omission controls.
+    sample = '\n'.join(sorted({ndk_notice_text(v) for v in declared.values()})).encode('utf-8')
+    verify_ndk_notice(sample, licenses)
+    rejected = 0
+    for omitted in ('glslang/LICENSE.txt', 'spirv-headers/LICENSE',
+                    'shaderc/third_party/LICENSE.spirv-tools'):
+        incomplete = '\n'.join(sorted({ndk_notice_text(v) for k, v in declared.items()
+                                        if k != omitted})).encode('utf-8')
+        try:
+            verify_ndk_notice(incomplete, licenses)
+        except RuntimeError:
+            rejected += 1
+    require(rejected == 3, 'NDK shaderc notice negative control failure')
+    print('PASS_NDK_SHADERC_NOTICE_SELFTEST', 4, flush=True)
+    # No fallback to a generic Apache string, unrelated component or current
+    # upstream license. The actual installed package must contain all texts.
+    verify_ndk_notice(notice, licenses)
+    dest = notices / 'ndk-shaderc'
+    dest.mkdir()
+    for row in license_rows:
+        key = row['component'] + '/' + row['path']
+        data = licenses[key]
+        target = dest / key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as stream:
+            stream.write(data)
+        print('NATIVE_SOURCE_LICENSE', 'ndk-shaderc', key, row['sha256'], flush=True)
+    # Retain any additional local notices if present, without allowing them
+    # to substitute for the pinned upstream or package notice evidence.
+    local_notices = sorted(p for p in shaderc.rglob('*') if p.is_file() and
+                           re.match(r'(?i)^(LICENSE|COPYING|NOTICE)(?:[._-].*)?$', p.name))
+    require(len(local_notices) <= 128, 'NDK shaderc local notice count limit')
+    for path in local_notices:
+        rel = path.relative_to(shaderc).as_posix()
+        data = ndk_evidence_bytes(shaderc, rel, 2 * 1024 * 1024)
+        target = dest / 'installed-local' / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as stream:
+            stream.write(data)
+        print('NATIVE_SOURCE_LICENSE', 'ndk-shaderc', 'installed-local/' + rel,
+              hashlib.sha256(data).hexdigest(), flush=True)
+    # Preserve the complete component license texts plus identity of the
+    # package notice (not the entire unrelated compiler/toolchain notice).
+    receipt = {'release': SHADERC_RELEASE, 'projects': SHADERC_PROJECTS,
+               'source_anchors': anchor_rows, 'licenses': license_rows,
+               'package_notice': {'path': SHADERC_RELEASE['notice'], 'bytes': len(notice),
+                                  'sha256': hashlib.sha256(notice).hexdigest(),
+                                  'declared_full_texts_matched': len(declared),
+                                  'canonical_spirv_tools_text_matched': True},
+               'local_notice_count': len(local_notices),
+               'distribution_approved': False,
+               'scope': 'fixed release anchors and exact package license texts; not full source audit'}
+    (dest / 'source-license-evidence.json').write_text(
+        json.dumps(receipt, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+    print('PASS_NDK_SHADERC_PACKAGE_NOTICE', SHADERC_RELEASE['ndk'], len(notice),
+          hashlib.sha256(notice).hexdigest(), 'anchors=' + str(len(anchor_rows)),
+          'declared=' + str(len(declared)), 'licenses=' + str(len(licenses)),
+          'local=' + str(len(local_notices)), flush=True)
+
+
 def build_producer(src, work, plan, deadline):
     env = clean_env()
     sdk = Path(os.environ['ANDROID_HOME']).resolve()
@@ -382,17 +565,7 @@ def build_producer(src, work, plan, deadline):
         require(shutil.which(tool, path=env['PATH']), 'required native build tool missing: ' + tool)
     for tool in ('meson', 'cmake', 'ninja', 'make', 'pkg-config'):
         print('NATIVE_BUILD_TOOL', tool, output([tool, '--version'], work, env).splitlines()[0], flush=True)
-    shaderc = ndk / 'sources/third_party/shaderc'
-    require(shaderc.is_dir(), 'fixed NDK shaderc sources missing')
-    shader_notices = [p for p in shaderc.rglob('*') if p.is_file() and
-                      re.match(r'(?i)^(LICENSE|COPYING|NOTICE)(?:[._-].*)?$', p.name)]
-    require(shader_notices, 'NDK shaderc source license evidence missing')
-    for path in shader_notices:
-        rel = path.relative_to(shaderc)
-        dest = notices / 'ndk-shaderc' / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, dest)
-        print('NATIVE_SOURCE_LICENSE', 'ndk-shaderc', rel.as_posix(), digest(path), flush=True)
+    verify_shaderc_licenses(ndk, notices, prepare, work / 'downloads', deadline)
     deps = {d['name']: d for d in plan['dependencies']}
     core = plan['ffmpeg_order'][:-1]
     for name in core:
