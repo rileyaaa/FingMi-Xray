@@ -288,46 +288,51 @@ def configure_probe(root, work):
         print('PASS_FFMPEG_NO_AV3A_CROSS_CONFIGURE_ONLY', abi, NDK, flush=True)
 
 
-def main():
-    require(len(sys.argv) == 3, 'usage: prepare-ffmpeg-source.py <candidate> <scratch-parent>')
-    src, scratch = (Path(p).resolve() for p in sys.argv[1:])
+def materialize(src, work):
     plan = fixed_json(src / 'migration/ffmpeg-source-projection.json', PROJECTION_BLOB)
     validate_plan(plan)
     self_test()
+    deadline = time.monotonic() + 360
+    ports(src, work, deadline)
+    archive = work / 'pre-av3a.tar.gz'
+    # This is a deliberate fixed CLEAN ancestor input, not a fallback or an
+    # archive of the AV3A-bearing target. The ancestor's full tree was
+    # independently reconstructed from its metadata before choosing this URL.
+    fetch('https://codeload.github.com/FongMi/FFmpeg/tar.gz/' + BASE,
+          archive, 120 * 1024 * 1024, deadline)
+    root = work / 'ffmpeg'
+    extract_base(archive, root, plan)
+    archive.unlink()
+    git(root, 'init', '-q', '--template=')
+    tree_identity(root, BASE_TREE, plan['base_count'])
+    print('PASS_FFMPEG_PRE_AV3A_ANCESTOR_TREE', BASE_TREE, plan['base_count'], flush=True)
+    for row in plan['delta']:
+        path = root / row['path']
+        data = fixed_raw(work, 'FongMi/FFmpeg', TARGET, row['path'], row['bytes'], row['blob'], deadline)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(0o755 if row['mode'] == '100755' else 0o644)
+    tree_identity(root, PROJECTED, plan['projected_count'])
+    require(blob((root / 'configure').read_bytes()) == 'ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc',
+            'FFmpeg projected configure drift')
+    # A local derived commit is not the upstream target commit. Its exact
+    # tree is the source contract for the producer overlay.
+    git(root, '-c', 'user.name=FingMi Source Projection', '-c', 'user.email=projection@invalid.example',
+        'commit', '--no-gpg-sign', '-q', '-m', 'Verified retained FFmpeg source projection')
+    require(git(root, 'rev-parse', 'HEAD^{tree}') == PROJECTED
+            and not git(root, 'status', '--porcelain', '--untracked-files=all'),
+            'FFmpeg projected checkout drift')
+    print('PASS_FFMPEG_NO_AV3A_PROJECTED_TREE', PROJECTED, plan['projected_count'],
+          plan['delta_count'], 'excluded', plan['excluded_count'], flush=True)
+    return root
+
+
+def main():
+    require(len(sys.argv) == 3, 'usage: prepare-ffmpeg-source.py <candidate> <scratch-parent>')
+    src, scratch = (Path(p).resolve() for p in sys.argv[1:])
     with tempfile.TemporaryDirectory(prefix='fingmi-ffmpeg-projection-', dir=scratch) as tmp:
         work = Path(tmp)
-        deadline = time.monotonic() + 360
-        ports(src, work, deadline)
-        archive = work / 'pre-av3a.tar.gz'
-        # This is a deliberate fixed CLEAN ancestor input, not a fallback or an
-        # archive of the AV3A-bearing target. The ancestor's full tree was
-        # independently reconstructed from its metadata before choosing this URL.
-        fetch('https://codeload.github.com/FongMi/FFmpeg/tar.gz/' + BASE,
-              archive, 120 * 1024 * 1024, deadline)
-        root = work / 'ffmpeg'
-        extract_base(archive, root, plan)
-        archive.unlink()
-        git(root, 'init', '-q', '--template=')
-        tree_identity(root, BASE_TREE, plan['base_count'])
-        print('PASS_FFMPEG_PRE_AV3A_ANCESTOR_TREE', BASE_TREE, plan['base_count'], flush=True)
-        for row in plan['delta']:
-            path = root / row['path']
-            data = fixed_raw(work, 'FongMi/FFmpeg', TARGET, row['path'], row['bytes'], row['blob'], deadline)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-            path.chmod(0o755 if row['mode'] == '100755' else 0o644)
-        tree_identity(root, PROJECTED, plan['projected_count'])
-        require(blob((root / 'configure').read_bytes()) == 'ec3bc586e623ac2c4a0bcf05ecfbef374b7e45dc',
-                'FFmpeg projected configure drift')
-        # A local derived commit is not the upstream target commit. Its exact
-        # tree is the source contract for the producer overlay.
-        git(root, '-c', 'user.name=FingMi Source Projection', '-c', 'user.email=projection@invalid.example',
-            'commit', '--no-gpg-sign', '-q', '-m', 'Verified retained FFmpeg source projection')
-        require(git(root, 'rev-parse', 'HEAD^{tree}') == PROJECTED
-                and not git(root, 'status', '--porcelain', '--untracked-files=all'),
-                'FFmpeg projected checkout drift')
-        print('PASS_FFMPEG_NO_AV3A_PROJECTED_TREE', PROJECTED, plan['projected_count'],
-              plan['delta_count'], 'excluded', plan['excluded_count'], flush=True)
+        root = materialize(src, work)
         configure_probe(root, work)
         print('FFMPEG_SOURCE_AND_CONFIGURE_ONLY_NO_PRODUCER_BINARY_NO_AAR_NO_APK', flush=True)
 

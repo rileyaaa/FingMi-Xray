@@ -1,0 +1,963 @@
+{
+  "schema": 1,
+  "producer": {
+    "repository": "FongMi/mpv-android",
+    "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "recipe_count": 71,
+    "recipes": [
+      {
+        "path": "LICENSE",
+        "blob": "81d2ff31ab3e434d6f67fa5ac1e15e345f175db6",
+        "bytes": 1099,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/Android.mk",
+        "blob": "adb27cc7c030541adc70fca2de689ffa8a293612",
+        "bytes": 981,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/Application.mk",
+        "blob": "0c26848ddd938352781fdf32e4e7301be356edf5",
+        "bytes": 290,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/event.cpp",
+        "blob": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c",
+        "bytes": 5150,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/event.h",
+        "blob": "ebb20d2de839b2d2890f9922dc1e87dca7e3e1f6",
+        "bytes": 45,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/globals.h",
+        "blob": "bd7b034dabe63f0e8833491264acab3cfdf8892f",
+        "bytes": 347,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/jni_utils.cpp",
+        "blob": "51a1ebfbf69ec871300a281a009f805a925d8f47",
+        "bytes": 9403,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/jni_utils.h",
+        "blob": "95f4a00e0ae69c7f187546077d35cf368af599b5",
+        "bytes": 1307,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/log.cpp",
+        "blob": "b5dad1a8b5c6ee3b8d7af2b226ff6dd09ed80166",
+        "bytes": 845,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/log.h",
+        "blob": "763ca5e8375436b00d6ebe3ade668ef0328254c1",
+        "bytes": 439,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/main.cpp",
+        "blob": "0abeaf6b3146f41b7fbd9f961aa78f134f7179ce",
+        "bytes": 7655,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/property.cpp",
+        "blob": "f39455b1152d0854a0d72c9aa95c8d4d7d36e0d6",
+        "bytes": 6271,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/render.cpp",
+        "blob": "9ddee412d1860da16902f615eecc31a02672acf9",
+        "bytes": 1898,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/request.cpp",
+        "blob": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+        "bytes": 13189,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/request.h",
+        "blob": "066273c02a44b71a18215b7cd47e00c120d60196",
+        "bytes": 933,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/stream.cpp",
+        "blob": "a4ebe55984fa12de9b0a354da4a98cfcfa634d5d",
+        "bytes": 5513,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/stream.h",
+        "blob": "67839881345f715332a4821458b09bd9e4fd97a4",
+        "bytes": 115,
+        "mode": "100644"
+      },
+      {
+        "path": "app/src/main/jni/thumbnail.cpp",
+        "blob": "ac5af164a68ed7d36b39e9732fd850beac5579ca",
+        "bytes": 4160,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/buildall.sh",
+        "blob": "d86e302235e1f1ad8e8e965905bc93b2776d78a1",
+        "bytes": 5127,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/export-renderer-sdk.sh",
+        "blob": "ad7d2cfc37b4931644d28fcd6303a458d0731340",
+        "bytes": 8824,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/include/cmake-android.sh",
+        "blob": "a14b6e968e1d8e4c96e8fdb78153e7415bd0b476",
+        "bytes": 1081,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/include/depinfo.sh",
+        "blob": "2b9b3e40ccbcc8934f751d596959414306db67c2",
+        "bytes": 2273,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/include/ffmpeg-shared.py",
+        "blob": "bd849b950facc1b296d8e726b8c3bcd1295eb472",
+        "bytes": 9763,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/include/patch-libbluray.sh",
+        "blob": "5004cc07ef6d63768f17700db63e5d553ff8504d",
+        "bytes": 623,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/include/path.sh",
+        "blob": "9420e0aa4b4d1451aa61f4eb758399a269b4e316",
+        "bytes": 519,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/patches/libass-font-size-em.patch",
+        "blob": "274dd89668537313da66d2fba8ef9449f5a37456",
+        "bytes": 5948,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libbluray-1.4.1-bdj-pointer.patch",
+        "blob": "fa1916e8f209a032aa6dc0c3171311851d81cd07",
+        "bytes": 2347,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libbluray-1.4.1-checked-seek.patch",
+        "blob": "1c2b51cc29b6d3b4d60d7cdbeee72eb9aec80478",
+        "bytes": 16216,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libbluray-1.4.1-menu-info.patch",
+        "blob": "f7b6107bf8595fed125d316da72e1ef003690701",
+        "bytes": 2945,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libbluray-1.4.1-still-eof.patch",
+        "blob": "e47713624fc26baddf961bc2e819b03b41014f70",
+        "bytes": 498,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-active-logical-stream.patch",
+        "blob": "e5b4fa59b7aa9a4e5a5bc9a7df38c5ed3fad8c3f",
+        "bytes": 4602,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-block-replay.patch",
+        "blob": "6138955dbd55724f2950e3ac495400e26284ed70",
+        "bytes": 3298,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-go-up-hop.patch",
+        "blob": "10e6a41b6b15355d0bfe9da9424dea531c33f7b8",
+        "bytes": 358,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-menu-audio-count.patch",
+        "blob": "402af0f364e4bbc013e317476e2c0d255081bd3c",
+        "bytes": 1412,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-menu-availability.patch",
+        "blob": "6239ea58b34fe61e1b0fe60d301a5a4e5ef41b60",
+        "bytes": 1359,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-pgc-cell-duration.patch",
+        "blob": "4249cc7e4b146c48cd656fd71aa0d752f208ae17",
+        "bytes": 689,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-preserve-stream-callbacks.patch",
+        "blob": "1afe320e788e77bd449c541d1ecfcebe46c89643",
+        "bytes": 1292,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-stream-attributes.patch",
+        "blob": "fc7e0f16f75c054dcc08e22ad23d25d8517109c2",
+        "bytes": 1608,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-time-search-floor.patch",
+        "blob": "2d9e7a4e29b67ea00144791daecd4397b152ad2e",
+        "bytes": 13372,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-title-chapter-duration.patch",
+        "blob": "4c05a2d07c73bf4527e573663772925f3b74b10f",
+        "bytes": 332,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-title-scope.patch",
+        "blob": "f71a2bffb0248e37c585e73208b2953806ca0034",
+        "bytes": 40368,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdnav-7.0.0-vm-copy-failure.patch",
+        "blob": "9e0fa453e0ee3edb58dc78c1c6472297515eb3f6",
+        "bytes": 271,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/libdvdread-7.0.1-iso9660.patch",
+        "blob": "24887e5ca34f3ceba8fac2c0d2b3ceab475288ea",
+        "bytes": 25731,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/patches/shaderc-r30-validator-friendly-names.patch",
+        "blob": "cdadcec79a53f9f17269e5a24dacb42bea9f1056",
+        "bytes": 489,
+        "mode": "100644"
+      },
+      {
+        "path": "buildscripts/scripts/bzip2.sh",
+        "blob": "9508bec33c9c98bad4ce950093446041abc4a37f",
+        "bytes": 873,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/curl.sh",
+        "blob": "bafcbcdc8a9c80a8439b5f1b5e8902590af59797",
+        "bytes": 514,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/dav1d.sh",
+        "blob": "aef89de752d6962422ece72438703eaceed6b360",
+        "bytes": 404,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/ffmpeg.sh",
+        "blob": "90e6de21643a374285a90fdde3a1369b32311451",
+        "bytes": 2941,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/fontconfig.sh",
+        "blob": "bfcaf3cd2f6e3412f12a546b7a3f61ceef72f545",
+        "bytes": 407,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/freetype2.sh",
+        "blob": "deceb0b4914eca44d492928be57a072c5a6b5e3d",
+        "bytes": 346,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/fribidi.sh",
+        "blob": "41bd064a31db6927380a43f0a4862ecbe6c05e90",
+        "bytes": 374,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/harfbuzz.sh",
+        "blob": "30cc17690df328c063275d1dcf1cfb4e06fb23e2",
+        "bytes": 423,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libarchive.sh",
+        "blob": "6b7b97253ff3925808b42ac6627be857eeb09178",
+        "bytes": 1500,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libaribcaption.sh",
+        "blob": "c328b51944aef413afe073b4fbd747780cade389",
+        "bytes": 696,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libass.sh",
+        "blob": "56be0700dc3ef1bf0b61c9c23ee600fff7ca8bd0",
+        "bytes": 495,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libbluray.sh",
+        "blob": "b9e01a5ddc0595b402c1d9151ced6f996ba54f56",
+        "bytes": 1266,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libdvdnav.sh",
+        "blob": "ef7abaa1837a2619777744112703c7b54807ed0b",
+        "bytes": 434,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libdvdread.sh",
+        "blob": "8b5a37c581e61238df47b9aca87abd89dc97aad3",
+        "bytes": 431,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libiconv.sh",
+        "blob": "41c541d0b2ef3e7b02bad598023c8d700dcae53e",
+        "bytes": 704,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libplacebo.sh",
+        "blob": "aefb98393edd3e2d94bfe9b2f66d0ef0b8c911af",
+        "bytes": 1433,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/libxml2.sh",
+        "blob": "598ac3031f45b4d8fbd5dd1e18833adcfcdb28cd",
+        "bytes": 579,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/lua.sh",
+        "blob": "fa5ebccd7c37b5e185289996d74dcd9f5c2e1e05",
+        "bytes": 1158,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/mbedtls.sh",
+        "blob": "ef3598b7e42fc42aa27cfaea0b322a572050ce6c",
+        "bytes": 548,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/mpv.sh",
+        "blob": "d641ebb6526c471c3301793271e6667a5c5a3bbd",
+        "bytes": 3891,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/rubberband.sh",
+        "blob": "8dc975019509cbf812607b4f8c2e2793a719994f",
+        "bytes": 751,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/shaderc.sh",
+        "blob": "5a05a380a7011d1ebf84835fd54afb9f480dd900",
+        "bytes": 3467,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/uavs3d.sh",
+        "blob": "2050074c4e97728bb0e185b2f8a23d57e9f3316a",
+        "bytes": 1051,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/uchardet.sh",
+        "blob": "6f773665111162eb199946f94297fdf73717ad41",
+        "bytes": 679,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/unibreak.sh",
+        "blob": "d18dbea57a3660e9d734837bbe8a3c011a9af1cb",
+        "bytes": 333,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/xz.sh",
+        "blob": "bd488f2086ee320c4224c9a06c8370a8d40bdb7c",
+        "bytes": 541,
+        "mode": "100755"
+      },
+      {
+        "path": "buildscripts/scripts/zstd.sh",
+        "blob": "d13fe3de1fb9f6e718c4fa11e049ac7a1b92a1a3",
+        "bytes": 919,
+        "mode": "100755"
+      }
+    ],
+    "ffmpeg_source_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+    "overlay_blob": "17b4c32229095e04c5bb31212b67dee719b08d1b"
+  },
+  "toolchain": {
+    "ndk": "30.0.16248370",
+    "api": 24,
+    "meson": {
+      "name": "meson",
+      "kind": "git",
+      "repository": "mesonbuild/meson",
+      "commit": "70598bb7825f0f804fb31ec2795de5e79e7692a0",
+      "tree": "12297c9f42b7b9232616c432b1fed98948d8a7f0",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+        }
+      ],
+      "submodules": []
+    },
+    "cmake": "3.31.5"
+  },
+  "dependencies": [
+    {
+      "name": "mbedtls",
+      "kind": "archive",
+      "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2",
+      "hash_algorithm": "sha256",
+      "hash": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6",
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "blob": "776ac77eaf5a0da545f95ad7386b9954378fa8ae"
+        }
+      ],
+      "proof": "Mbed-TLS/mbedtls release asset 464469768; tag commit 068ff080b369adfac81509f9b57b2afabaf82dc5; framework gitlink dde0c4a0e448a0552f18817dcea633bb851fd288",
+      "bytes": 5473689
+    },
+    {
+      "name": "dav1d",
+      "kind": "git",
+      "repository": "videolan/dav1d",
+      "commit": "2a0775ca5ea055450bdfbfe81758a3c9e001f58a",
+      "tree": "18bd962130cde5ee2d1743badad84f04af8b0190",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": "8d4d6418c1ab4adf0a05bddfc11182216d5238a1"
+        }
+      ],
+      "submodules": []
+    },
+    {
+      "name": "libxml2",
+      "kind": "git",
+      "repository": "GNOME/libxml2",
+      "commit": "96498992efa48d52b0e8b83058bd88dbdaf153c1",
+      "tree": "015caab0d02c2033cbf9e800efc2263e00acd1fd",
+      "licenses": [
+        {
+          "path": "Copyright",
+          "blob": "8c0b7c15dd9b66501511f5971ec9cae971997a0d"
+        }
+      ],
+      "submodules": []
+    },
+    {
+      "name": "freetype2",
+      "kind": "git",
+      "repository": "freetype/freetype",
+      "commit": "37515cf56ba3349656049edbed89ffc6f6466f2d",
+      "tree": "9ae032bd6c9a81300af54b4c9d92b975e1404a5c",
+      "licenses": [
+        {
+          "path": "LICENSE.TXT",
+          "blob": "0f9df2177a47a3e463e45d295afdcc783766836e"
+        },
+        {
+          "path": "docs/FTL.TXT",
+          "blob": "b9e8cbd66ffff526113350953f4a2f4252a92f49"
+        },
+        {
+          "path": "docs/GPLv2.TXT",
+          "blob": "b2fe7b6af3535ebc1e018dd2fe6c993330c031fa"
+        }
+      ],
+      "submodules": [
+        {
+          "path": "subprojects/dlg",
+          "repository": "nyorain/dlg",
+          "commit": "395ccad2c1e0daae535c4d20bb0a3f2424648e17",
+          "tree": "2cb75941a2859cf0801048f5b613a1e02f500184",
+          "licenses": [
+            {
+              "path": "LICENSE",
+              "blob": "36b7cd93cdfbac762f5be4c6ce276df2ea6305c2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "libaribcaption",
+      "kind": "git",
+      "repository": "xqq/libaribcaption",
+      "commit": "0a3a209d3f0b3650b92941248b9701bf69584a1f",
+      "tree": "c069212d1f7cb3fbfd0dc28793c170ffe8fd7bc5",
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "blob": "2b7474a54cf77cd09338a68e7a96e3e862db76f7"
+        }
+      ],
+      "submodules": []
+    },
+    {
+      "name": "uavs3d",
+      "kind": "git",
+      "repository": "uavs3/uavs3d",
+      "commit": "e72f7c34be2f4de725c1ae498e8c4f3559e99b5b",
+      "tree": "6a89b203293ac285a2ad9a827ce07a7a8a999fbd",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": "ce30f0fa3022f854345fb04021b1c1fc9882db9c"
+        }
+      ],
+      "submodules": []
+    },
+    {
+      "name": "fribidi",
+      "kind": "archive",
+      "url": "https://github.com/fribidi/fribidi/releases/download/v1.0.17/fribidi-1.0.17.tar.xz",
+      "hash_algorithm": "sha256",
+      "hash": "6949dcde27d41cebad1fd741fcafc36d55a1020d2d872d4a6eb3914caabbada2",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "fribidi/fribidi release v1.0.17 asset metadata",
+      "bytes": 1203284
+    },
+    {
+      "name": "harfbuzz",
+      "kind": "archive",
+      "url": "https://github.com/harfbuzz/harfbuzz/releases/download/15.0.0/harfbuzz-15.0.0.tar.xz",
+      "hash_algorithm": "sha256",
+      "hash": "968536e9abd782f07f7954044c0c4020199fcdd39b41d221ec42d2a3be4a44df",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "harfbuzz/harfbuzz release 15.0.0 asset metadata",
+      "bytes": 20396372
+    },
+    {
+      "name": "unibreak",
+      "kind": "archive",
+      "url": "https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0/libunibreak-8.0.tar.gz",
+      "hash_algorithm": "sha256",
+      "hash": "9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4",
+      "licenses": [
+        {
+          "path": "LICENCE",
+          "blob": null
+        }
+      ],
+      "proof": "adah1972/libunibreak release libunibreak_8_0 asset metadata",
+      "bytes": 1088508
+    },
+    {
+      "name": "fontconfig",
+      "kind": "archive",
+      "url": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.gz",
+      "hash_algorithm": "sha256",
+      "hash": "9ae01e1d53acdef56010c5451cd34aa41d325b2faccd8606448d8fa01b2496b3",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "msys2/MINGW-packages@ba8b44a275d6d4a4f5d9790cc6ae6edeabce4aeb mingw-w64-fontconfig/PKGBUILD blob 6d7cf1c893cca28fa8af4d267c95f3080f1d30f8"
+    },
+    {
+      "name": "libass",
+      "kind": "git",
+      "repository": "libass/libass",
+      "commit": "a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448",
+      "tree": "f83e1a4640ef81fd258eea9d6b4fae9deb5d49e8",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": "3ff0e11457a6edccfab065cae0f905a6e1ed80ee"
+        }
+      ],
+      "submodules": []
+    },
+    {
+      "name": "lua",
+      "kind": "archive",
+      "url": "https://www.lua.org/ftp/lua-5.2.4.tar.gz",
+      "hash_algorithm": "sha256",
+      "hash": "b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b",
+      "licenses": [
+        {
+          "path": "doc/readme.html",
+          "blob": null
+        }
+      ],
+      "proof": "fixed upstream producer download-deps.sh 415a027b2097375d8425aea144e8d93a6cbb245f"
+    },
+    {
+      "name": "curl",
+      "kind": "archive",
+      "url": "https://github.com/curl/curl/releases/download/curl-8_23_0/curl-8.23.0.tar.gz",
+      "hash_algorithm": "sha256",
+      "hash": "e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "curl/curl release curl-8_23_0 asset metadata",
+      "bytes": 4465093
+    },
+    {
+      "name": "libbluray",
+      "kind": "archive",
+      "url": "https://get.videolan.org/libbluray/1.4.1/libbluray-1.4.1.tar.xz",
+      "hash_algorithm": "sha256",
+      "hash": "76b5dc40097f28dca4ebb009c98ed51321b2927453f75cc72cf74acd09b9f449",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        },
+        {
+          "path": "subprojects/libudfread/COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "NixOS/nixpkgs libbluray package blob f32dc6936dea748f799daaab585acb6b778586ec; producer job confirms libudfread 1.2.0"
+    },
+    {
+      "name": "libiconv",
+      "kind": "archive",
+      "url": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz",
+      "hash_algorithm": "sha512",
+      "hash": "1e8150f9bca907579330cd9c44ebbee46a260271fbe8f50d5ee24a39ef29c8d254505e85c3409324f7440596da711a8bd49e89f848a6be0cb3238a58c24aaecd",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        },
+        {
+          "path": "COPYING.LIB",
+          "blob": null
+        }
+      ],
+      "proof": "microsoft/vcpkg libiconv 1.19 portfile blob 357e8c7ff3259e05a1100f9844be6937b5adecd6"
+    },
+    {
+      "name": "uchardet",
+      "kind": "archive",
+      "url": "https://gitlab.freedesktop.org/uchardet/uchardet/-/archive/v0.0.8/uchardet-v0.0.8.tar.gz",
+      "hash_algorithm": "sha512",
+      "hash": "8d7a0abe1fcf7e92f9e264252eefa5810176603e3d3d825a23c3f5d23cd4f7cce9a0a9539e84bd70af5b66688394e48af00a00ce759a5a3d69b650f92351b6f2",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "microsoft/vcpkg uchardet 0.0.8 portfile blob 7aeed9e2f125b2cc92cde024ea4a17d7a66541b7"
+    },
+    {
+      "name": "bzip2",
+      "kind": "archive",
+      "url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+      "hash_algorithm": "sha512",
+      "hash": "083f5e675d73f3233c7930ebe20425a533feedeaaa9d8cc86831312a6581cefbe6ed0d08d2fa89be81082f2a5abdabca8b3c080bf97218a1bd59dc118a30b9f3",
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "blob": null
+        }
+      ],
+      "proof": "microsoft/vcpkg bzip2 1.0.8 portfile blob d91aac67a2427824b142d9e95a54195dc76cf790"
+    },
+    {
+      "name": "xz",
+      "kind": "archive",
+      "url": "https://github.com/tukaani-project/xz/releases/download/v5.8.1/xz-5.8.1.tar.xz",
+      "hash_algorithm": "sha256",
+      "hash": "0b54f79df85912504de0b14aec7971e3f964491af1812d83447005807513cd9e",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "msys2/MINGW-packages@a0d2e2e23792ff3f9d6849d43cc29ecff81a181a mingw-w64-xz/PKGBUILD blob 24c978e788c2e0f1da3073c2fcb7e6b9ab28977f",
+      "bytes": 1461872
+    },
+    {
+      "name": "zstd",
+      "kind": "archive",
+      "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "hash_algorithm": "sha256",
+      "hash": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "blob": null
+        },
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "msys2/MINGW-packages@651add43993e6d21dd5a3b0fc9627eb219549c04 mingw-w64-zstd/PKGBUILD blob 22776ac86ee492d7711a68fd4decaf3d90c47e4d"
+    },
+    {
+      "name": "libarchive",
+      "kind": "archive",
+      "url": "https://github.com/libarchive/libarchive/releases/download/v3.8.7/libarchive-3.8.7.tar.xz",
+      "hash_algorithm": "sha256",
+      "hash": "d3a8ba457ae25c27c84fd2830a2efdcc5b1d40bf585d4eb0d35f47e99e5d4774",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "libarchive/libarchive release v3.8.7 asset metadata",
+      "bytes": 6012112
+    },
+    {
+      "name": "libdvdread",
+      "kind": "archive",
+      "url": "https://get.videolan.org/libdvdread/7.0.1/libdvdread-7.0.1.tar.xz",
+      "hash_algorithm": "sha256",
+      "hash": "2e3e04a305c15c3963aa03ae1b9a83c1d239880003fcf3dde986d3943355d407",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "NixOS/nixpkgs libdvdread package blob 0dd1fc1f66d6afe740152b4d5a093b1f1df8e86d"
+    },
+    {
+      "name": "libdvdnav",
+      "kind": "archive",
+      "url": "https://code.videolan.org/videolan/libdvdnav/-/archive/7.0.0/libdvdnav-7.0.0.tar.gz",
+      "hash_algorithm": "sha256",
+      "hash": "15d28086937647a95c3d6b083f0a86678cd4dd428914e319c64adf52cadec786",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": null
+        }
+      ],
+      "proof": "msys2/MINGW-packages mingw-w64-libdvdnav/PKGBUILD blob c0c7eea9a54275d3fa10cc37ae124a7fe7bc561c; same official tag archive, not the release tar.xz; require exact upstream patch replay"
+    },
+    {
+      "name": "rubberband",
+      "kind": "git",
+      "repository": "breakfastquay/rubberband",
+      "commit": "1d95888bec3ae0a17c0c4af791810d5a63f6bc35",
+      "tree": "66d0698fb6fa8c270854fe362dc01286eca7f255",
+      "licenses": [
+        {
+          "path": "COPYING",
+          "blob": "9b4cfd7f63bfd118e0da1832d9279a9c6cf3e2c9"
+        }
+      ],
+      "submodules": []
+    },
+    {
+      "name": "libplacebo",
+      "kind": "git",
+      "repository": "FongMi/libplacebo",
+      "commit": "dc98e2fceb82233b3bb75e9c6249e581c57f3f2d",
+      "tree": "9062af39bd52427409f04418ead256aaa6bfae03",
+      "licenses": [
+        {
+          "path": "LICENSE",
+          "blob": "20fb9c7da21cb5a29e10f614a03661a935181652"
+        }
+      ],
+      "submodules": [
+        {
+          "path": "3rdparty/Vulkan-Headers",
+          "repository": "KhronosGroup/Vulkan-Headers",
+          "commit": "74d8a6cb930c68ef617b202c3ff3c59d919e086b",
+          "tree": "2601bf086adb8bcecd6b2a254338d1062027d526",
+          "licenses": [
+            {
+              "path": "LICENSE.md",
+              "blob": "d6a0648b652ade1defb1eb481643d2f8d14828b5"
+            }
+          ]
+        },
+        {
+          "path": "3rdparty/fast_float",
+          "repository": "fastfloat/fast_float",
+          "commit": "97b54ca9e75f5303507699d27c6b4f4efe4641a1",
+          "tree": "ddba8c52570b3fb36fbf13fe8864f46f128567af",
+          "licenses": [
+            {
+              "path": "LICENSE-APACHE",
+              "blob": "26f4398f24999c3908a11653e3b5ba6f9d681123"
+            },
+            {
+              "path": "LICENSE-BOOST",
+              "blob": "127a5bc39ba030c7cb99cc0aedc4f280ffe27310"
+            },
+            {
+              "path": "LICENSE-MIT",
+              "blob": "2fb2a37ad7fda521092c8b7b16911176c3f8a81b"
+            }
+          ]
+        },
+        {
+          "path": "3rdparty/glad",
+          "repository": "Dav1dde/glad",
+          "commit": "73db193f853e2ee079bf3ca8a64aa2eaf6459043",
+          "tree": "ee6498929fd8531f2943c18abd274dc76b0f8857",
+          "licenses": [
+            {
+              "path": "LICENSE",
+              "blob": "4965a6bffc963db608b12cbb91906d029abc3fc6"
+            }
+          ]
+        },
+        {
+          "path": "3rdparty/jinja",
+          "repository": "pallets/jinja",
+          "commit": "15206881c006c79667fe5154fe80c01c65410679",
+          "tree": "e200557b4756d9367d7a08930480efe5ad867bc5",
+          "licenses": [
+            {
+              "path": "LICENSE.txt",
+              "blob": "c37cae49ec77ad6ebb25568c1605f1fee5313cfb"
+            }
+          ]
+        },
+        {
+          "path": "3rdparty/markupsafe",
+          "repository": "pallets/markupsafe",
+          "commit": "297fc8e356e6836a62087949245d09a28e9f1b13",
+          "tree": "f6cc9d32027d928d7306c3d15e4f9e1653d6de62",
+          "licenses": [
+            {
+              "path": "LICENSE.txt",
+              "blob": "9d227a0cc43c3268d15722b763bd94ad298645a1"
+            }
+          ]
+        },
+        {
+          "path": "demos/3rdparty/nuklear",
+          "commit": "242f35efa067a46c595645eeda7b1771ea1f83b1",
+          "omitted": "upstream -Ddemos=false; no source acquisition"
+        }
+      ]
+    },
+    {
+      "name": "mpv",
+      "kind": "git",
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "tree": "b345d7f7388bf86cfb1201a2db4f0b784c54eb84",
+      "licenses": [
+        {
+          "path": "Copyright",
+          "blob": "61d3a038e75a28fdf40ec229b2c38f98d8ee8c16"
+        },
+        {
+          "path": "LICENSE.GPL",
+          "blob": "9efa6fbc962836e243e20f7f23db062e2c077d28"
+        },
+        {
+          "path": "LICENSE.LGPL",
+          "blob": "d35234e4098a1401c1b730aeede8d091d458815e"
+        }
+      ],
+      "submodules": []
+    }
+  ],
+  "ffmpeg_order": [
+    "mbedtls",
+    "dav1d",
+    "libxml2",
+    "freetype2",
+    "libaribcaption",
+    "uavs3d",
+    "ffmpeg"
+  ],
+  "mpv_order": [
+    "fontconfig",
+    "fribidi",
+    "harfbuzz",
+    "unibreak",
+    "libass",
+    "lua",
+    "curl",
+    "libbluray",
+    "libiconv",
+    "uchardet",
+    "bzip2",
+    "xz",
+    "zstd",
+    "libarchive",
+    "libdvdread",
+    "libdvdnav",
+    "rubberband",
+    "shaderc",
+    "libplacebo",
+    "mpv"
+  ],
+  "source_policy": "Pinned release archive digests or fixed commit+tree, exact recipe blobs; no binary cache, no official APK input, no target AV3A-bearing FFmpeg archive. All archive licenses are checked/hashed on runner before execution; final distribution notices/corresponding source and runtime acceptance remain separate."
+}

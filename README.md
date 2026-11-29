@@ -10,3 +10,5 @@
 最终验收：arm64-v8a 与 armeabi-v7a 可安装、兼容更新的 APK；保留上游媒体能力、现有 Xray 导入/分享/播放/直播自动规则、待机网络恢复；正式稳定 Xray Core 与旧链接相容。编译、合成测试与设备实际行为分别记录。不得绕过依赖来源、许可证、签名或此前明确停止的边界；不自动发布，不修改 main、tag 或既有发布。
 
 沿用原 01 文件路径作为唯一 Actions 验收入口：保留手动 workflow_dispatch，仅新分支 `.ac-trigger` 的 push 可自动触发；构建只读，隔离回执只写 `ci/last-run-summary.md`。#46225866517 真实65路径、Recovery/Catvod JUnit 2/2、16/16、现用 Xray 黄金配套 AAR/双 ABI ELF 与 Xray library/JUnit 3/3、精确工具链 Node 双 ABI AAR、单一 ac-run.log 回执通过，非 APK。01 YAML 冻结。下一批限定302个固定 Media3 source blob（5 Java AAR、原 catalog/Gradle、真实 timeline snapshot）及正式 MPV runtime 只读兼容审计入口已提交，尚未真实运行；不采用官方 runtime、旧 AAR 或无授权 AV3A。#46226851260 已实证 library-only 修订通过，65路径、Recovery/Catvod、retained Xray 与双 ABI Node 真库通过；Media3 固定302源已取到但 release unit test task 缺失，MPV signer 旧文本解析失败。已准备 AGP9 host test model 守门、真实 apksig signer API 与无 AV3A 干净祖先+86固定差量来源投影、unified consumer 接线，修订后的真 runner 尚未通过。完整宿主/媒体 native/安装/覆盖升级/签署身份/许可与真机仍未闭合。
+
+#46227688946 已实证五个 Media3 Release AAR/5项 timeline JUnit、MPV 只读审计及 FFmpeg 无 AV3A 精确源投影/两 ABI cross-configure-only；不采用官方 runtime。新 native producer/consumer 候选固定25依赖、71作者构建/JNI/patch、1278 Media3 source，接原真实 TV AAR 输入契约；新构建未验证，非 APK。允许白名单 native-media scoped 验证，正式验收必须全量。

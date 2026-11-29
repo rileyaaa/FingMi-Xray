@@ -376,6 +376,45 @@ def isolate_library_root(dst):
     print('ISOLATED_LIBRARY_ONLY_ROOT_AGP_9_5_1', flush=True)
 
 
+
+def validation_scope(src):
+    # The immutable workflow invokes only these two ordinary entry modes.
+    # A scoped push requires a fixed marker shape, genuine event/repo/ref, and
+    # the trigger commit's actual parent, not a caller-supplied command.
+    if os.environ.get('GITHUB_EVENT_NAME') != 'push':
+        return 'full'
+    sha = os.environ.get('GITHUB_SHA', '')
+    require(os.environ.get('GITHUB_REPOSITORY') == 'rileyaaa/FingMi-Xray' and
+            os.environ.get('GITHUB_REF') == 'refs/heads/dev/fingmi-5.9-clean' and
+            re.fullmatch(r'[0-9a-f]{40}', sha), 'unexpected push validation context')
+    marker = subprocess.check_output(['git', '-C', str(src), 'show', sha + ':.ac-trigger'])
+    require(marker == (src / '.ac-trigger').read_bytes() and len(marker) <= 1024,
+            'trigger marker identity drift')
+    fields = {}
+    for line in marker.decode('ascii').splitlines():
+        key, sep, value = line.partition('=')
+        require(sep and key not in fields and key in ('utc', 'target', 'purpose', 'scope'),
+                'invalid trigger marker field')
+        fields[key] = value
+    require(set(fields) in ({'utc', 'target', 'purpose'}, {'utc', 'target', 'purpose', 'scope'})
+            and re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z', fields['utc'])
+            and re.fullmatch(r'[0-9a-f]{40}', fields['target'])
+            and 1 <= len(fields['purpose']) <= 240
+            and all(32 <= ord(c) < 127 for c in fields['purpose']),
+            'invalid trigger marker value')
+    commit = subprocess.check_output(['git', '-C', str(src), 'cat-file', '-p', sha], text=True)
+    parents = re.findall(r'(?m)^parent ([0-9a-f]{40})$', commit.partition('\n\n')[0])
+    require(parents == [fields['target']], 'marker target is not the trigger commit parent')
+    scope = fields.get('scope', 'full')
+    require(scope in ('full', 'native-media'), 'unknown validation scope')
+    return scope
+
+
+def native_media(src, dst, env):
+    subprocess.run([sys.executable, str(src / 'migration/build-native-producer.py'),
+                    str(src), str(dst.parent)], env=env, check=True, timeout=3000)
+
+
 def main():
     require(len(sys.argv) == 4, 'usage: build-libraries.py <candidate> <new-project> recovery|node')
     src, dst = [Path(p).resolve() for p in sys.argv[1:3]]
@@ -391,6 +430,15 @@ def main():
     sdk = Path(env['ANDROID_HOME'])
     jar = sdk / 'platforms/android-37.0/android.jar'
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
+    scope = validation_scope(src)
+    print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
+    if scope == 'native-media':
+        if mode == 'node':
+            print('SCOPE_NATIVE_MEDIA_NODE_NOT_RUN; FULL_VALIDATION_REQUIRED', flush=True)
+            return
+        native_media(src, dst, env)
+        print('SCOPE_NATIVE_MEDIA_ONLY; FULL_VALIDATION_REQUIRED; NO_APK_NO_UPLOAD', flush=True)
+        return
     modules = ('catvod', 'tv-recovery') if mode == 'recovery' else ('catvod', 'nodejs')
     if mode == 'node':
         throttle_maven(env)
@@ -466,9 +514,8 @@ def main():
         failures.append(independent_gate('MEDIA_JAVA_SOURCE_BUILD', lambda:
             subprocess.run([sys.executable, str(src / 'migration/build-media-java.py'),
                             str(src), str(dst.parent)], env=env, check=True)))
-        failures.append(independent_gate('FFMPEG_NO_AV3A_SOURCE_CONFIGURE', lambda:
-            subprocess.run([sys.executable, str(src / 'migration/prepare-ffmpeg-source.py'),
-                            str(src), str(dst.parent)], env=env, check=True, timeout=1000)))
+        failures.append(independent_gate('NATIVE_MEDIA_PRODUCER_CONSUMER', lambda:
+            native_media(src, dst, env)))
         if any(failures):
             print('INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED', failures, flush=True)
             raise SystemExit(next(rc for rc in failures if rc))
