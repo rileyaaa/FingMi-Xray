@@ -1,0 +1,54 @@
+{
+  "run": 46273504537,
+  "candidate_job": 141379452911,
+  "receipt_job": 141380303863,
+  "candidate_conclusion": "success",
+  "receipt_conclusion": "success",
+  "target": "6765aab77595774934f9b90a54a9099216246ff5",
+  "trigger": "6c63b8d64d4b8759a42bf0c3bedbdf793eb3ea41",
+  "receipt": "3bef2ab0927ac06214bde9e49e79528e94dd7e3c",
+  "prior_run": 46272100965,
+  "actual_source_contract": 7,
+  "actual_added_classes": {
+    "common": 1,
+    "exoplayer": 7
+  },
+  "actual_changed_old_classes": 0,
+  "actual_call_edges": 10,
+  "actual_policy_assertions": 19745,
+  "aar_sha256": {
+    "lib-common": "50ed196dd5daafd91c588ff5f2aa3f3a434019ffe0905bbbc83f3abd59a62939",
+    "lib-exoplayer": "7e7c93e6b028ef6930449ac5aa592b13b32f92e5a1d41601b2042d19c2a8a811",
+    "lib-extractor": "9770d59181f95ca96e38f45946fcfb5013819bb19d5fa711b30c75a961f00651"
+  },
+  "not_run": [
+    "Android JUnit",
+    "actual Android extraction and dual renderer activation",
+    "PlayerView",
+    "complete TV javac",
+    "APK",
+    "device"
+  ],
+  "legacy_release": {
+    "tag": "v5.6.3-xray.2",
+    "release_declared_package": "com.fongmi.android.tv",
+    "release_declared_version_code": 563002,
+    "assets": [
+      {
+        "id": 792339964,
+        "abi": "arm64-v8a",
+        "bytes": 133304111,
+        "sha256": "132499ac2abc137345db19c8afd6a5c3ecc1edc7b73e1f2d57d97accb8d5140f"
+      },
+      {
+        "id": 792339971,
+        "abi": "armeabi-v7a",
+        "bytes": 117821543,
+        "sha256": "e8879fcdcde7102776a23c7e5e3637c10d5060783575d9f8730977cb49af117a"
+      }
+    ],
+    "asset_digests_are_not_certificate_fingerprints": true,
+    "certificate_verified": false,
+    "device_path_verified": false
+  }
+}

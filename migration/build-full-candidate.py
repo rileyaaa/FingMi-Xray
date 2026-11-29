@@ -28,6 +28,7 @@ EQUALIZER = 'f8e80bc60293a3cb66c3a33b35753e4ff20b920e'
 ISO_SUBTITLE = '7a46d0c9056a7c0dcc22e9239bbb744d64a186bd'
 LIBASS_FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 LIBASS_POSITION = '28202eb81bac156253a130b0e27278ead162b0dc'
+LIBASS_SESSION = '7555b54b69a465c511b2972319490baeb65aeccc'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -636,6 +637,10 @@ def libass_position(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-libass-position.py', LIBASS_POSITION)))
 
 
+def libass_session(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-libass-session.py', LIBASS_SESSION)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -645,6 +650,7 @@ def preflight(src):
     iso_subtitle(src)['preflight'](src)
     libass_font(src)['preflight'](src)
     libass_position(src)['preflight'](src)
+    libass_session(src)['preflight'](src, libass_position(src))
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -669,6 +675,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     font_state = {}
     font_missing = None
     position_state = {}
+    session_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -705,8 +712,19 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         require(seen.isdisjoint(position_state['added']),'libass position class collision')
         seen.update(position_state['added'])
 
-    def compile_host():
+    def adopt_libass_session():
         require(position_state and position_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run secondary text AAR bytes changed before session adoption')
+        session_state.update(libass_session(src)['adopt'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), position_state))
+        require(seen.isdisjoint(session_state['added']), 'libass session class collision')
+        seen.update(session_state['added'])
+
+    def compile_host():
+        # An adoption failure is never approval: diagnostic compilation may
+        # only consume the last still byte-identical structurally proven set.
+        structural_state = session_state or position_state
+        require(structural_state and structural_state['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
@@ -731,8 +749,11 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             src,root,work,aars,env,deadline,producer,iso_subtitle_state)),
         ('LIBASS_FONT_CONFIG_ADOPTION', adopt_libass_font),
         ('LIBASS_POSITION_ADOPTION', adopt_libass_position),
+        ('LIBASS_SESSION_ADOPTION', adopt_libass_session),
         ('SECONDARY_TEXT_ANDROID_JUNIT', lambda: libass_position(src)['selection_helper'](src)['verify'](
-            src, root, work, aars, env, deadline, producer, libass_position(src), position_state)),
+            src, root, work, aars, env, deadline, producer, libass_position(src), session_state)),
+        ('LIBASS_SESSION_ANDROID_JUNIT', lambda: libass_session(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), session_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -752,12 +773,15 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'ISO_SUBTITLE_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION'),
             'LIBASS_FONT_CONFIG_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION'),
             'LIBASS_POSITION_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION'),
-            'SECONDARY_TEXT_ANDROID_JUNIT': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
+            'LIBASS_SESSION_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
+            'SECONDARY_TEXT_ANDROID_JUNIT': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION'),
+            'LIBASS_SESSION_ANDROID_JUNIT': ('LIBASS_SESSION_ADOPTION','SECONDARY_TEXT_ANDROID_JUNIT'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
                                         'ISO_SUBTITLE_AAR_REPRODUCTION','ISO_SUBTITLE_ADOPTION',
-                                        'LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','SECONDARY_TEXT_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION',
+                                        'SECONDARY_TEXT_ANDROID_JUNIT','LIBASS_SESSION_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
