@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Exact AAR member evidence; no exception to the existing strict delta gate.
+"""Exact AAR evidence and one pinned, occupied package-directory entry.
 
-Also exercise the actual generated Fontconfig file with a runner-owned
-Linux libass. No Android JNI, host controller or dual-track playback claim.
+All original class and payload checks remain mandatory. Also exercise the
+actual Java-generated config with a trusted runner-only Linux libass.
+No Android JNI, host controller or dual-track playback claim.
 """
 from io import BytesIO
 import hashlib
@@ -10,9 +11,10 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import urllib.request
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
 LIBASS_REF = 'a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448'
 LIBASS_FILES = {
@@ -25,6 +27,19 @@ HARNESS_BLOB = '67b0b94f6a898e85ad96980bf5c26c00757b7b89'
 MAX_ZIP_BYTES = 64 * 1024 * 1024
 MAX_MEMBERS = 10000
 MAX_DIFF = 128
+RUNNER_LIBASS = 'migration/libass-font/prepare-runner-libass.py'
+RUNNER_LIBASS_BLOB = 'bc94063e2d21b23adbf21c7227dd692e3da052c2'
+PACKAGE_DIR = 'androidx/media3/exoplayer/libass/'
+FONT_CLASS = PACKAGE_DIR + 'LibassFontConfig.class'
+EMPTY_SHA = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+# Exact metadata observed in 46266621810; not a generic directory exclusion.
+PACKAGE_ENTRY = {
+    'bytes': 0, 'comment_sha256': EMPTY_SHA, 'compressed_bytes': 0,
+    'compression': ZIP_STORED, 'crc32': '00000000', 'create_system': 3,
+    'date_time': [1981, 1, 1, 1, 1, 2], 'directory': True,
+    'external_attr': '41ed0000', 'extra_sha256': EMPTY_SHA,
+    'flags': 0, 'internal_attr': 0, 'sha256': EMPTY_SHA,
+}
 
 def require(ok, why):
     if not ok:
@@ -39,6 +54,15 @@ def digest(raw):
 def emit(label, value):
     print(label, json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(',', ':')), flush=True)
 
+def safe_member(name):
+    # A directory may have exactly one terminal slash, never an empty
+    # component, traversal, drive prefix, backslash or control character.
+    body = name[:-1] if name.endswith('/') else name
+    return (bool(body) and len(name) <= 512 and not name.startswith('/')
+            and all(part not in ('', '.', '..') for part in body.split('/'))
+            and '\\' not in name and ':' not in name
+            and not any(ord(x) < 32 or ord(x) == 127 for x in name))
+
 def archive_members(raw):
     require(len(raw) <= MAX_ZIP_BYTES, 'ZIP input bound')
     with ZipFile(BytesIO(raw)) as z:
@@ -46,9 +70,7 @@ def archive_members(raw):
         names = [i.filename for i in infos]
         require(len(names) <= MAX_MEMBERS and len(names) == len(set(names))
                 and sum(i.file_size for i in infos) <= MAX_ZIP_BYTES
-                and all(i.filename and len(i.filename) <= 512 and not i.filename.startswith('/')
-                        and not any(x in ('..', '.') for x in i.filename.split('/'))
-                        and '\\' not in i.filename and not any(ord(x) < 32 for x in i.filename)
+                and all(i.orig_filename == i.filename and safe_member(i.filename)
                         for i in infos), 'ZIP member bounds/identity')
         rows = {}
         for i in infos:
@@ -62,6 +84,103 @@ def archive_members(raw):
                 'extra_sha256': digest(i.extra), 'comment_sha256': digest(i.comment),
             }
         return rows
+
+def snapshot_inventory(state):
+    classes = {n: row['sha256'] for n, row in state['inner'].items()
+               if n.endswith('.class')}
+    return (classes,
+            {n: row['sha256'] for n, row in state['inner'].items() if n not in classes},
+            {n: row['sha256'] for n, row in state['outer'].items() if n != 'classes.jar'})
+
+def strict_package_delta(before, after, old_inventory, new_inventory, delta):
+    # Bind this decision to the same byte inventories consumed by the
+    # unchanged general-purpose adoption gate.
+    require(snapshot_inventory(before) == old_inventory and
+            snapshot_inventory(after) == new_inventory, 'snapshot/inventory identity drift')
+    require(not any(n.startswith(PACKAGE_DIR) for n in before['inner']),
+            'package directory or child already existed')
+    require({n for n in after['inner'] if n.startswith(PACKAGE_DIR)} ==
+            {PACKAGE_DIR, FONT_CLASS}, 'package is not occupied solely by the expected class')
+    require(after['inner'].get(PACKAGE_DIR) == PACKAGE_ENTRY and
+            after['inner'][FONT_CLASS]['bytes'] > 0 and
+            not after['inner'][FONT_CLASS]['directory'],
+            'package directory metadata or expected class identity')
+    require(PACKAGE_DIR not in old_inventory[1] and
+            new_inventory[1].get(PACKAGE_DIR) == EMPTY_SHA,
+            'package directory must be the exact new empty member')
+    # Do not edit either ZIP or the original inventory. Exempt only the
+    # one previously observed member, then execute the original strict gate.
+    new_meta = dict(new_inventory[1])
+    del new_meta[PACKAGE_DIR]
+    delta(old_inventory, (new_inventory[0], new_meta, new_inventory[2]),
+          {FONT_CLASS}, set())
+
+def delta_selftest(delta):
+    """Real synthetic ZIP fixtures; original shared gate remains unchanged."""
+    existing = 'androidx/media3/exoplayer/Existing.class'
+    old_entries = [(existing, b'old class', None), ('META-INF/LICENSE', b'license', None)]
+    dir_info = {}
+    new_entries = old_entries + [(PACKAGE_DIR, b'', dir_info), (FONT_CLASS, b'new class', None)]
+    outer = [('AndroidManifest.xml', b'manifest', None),
+             ('res/raw/test.txt', b'resource', None),
+             ('jni/arm64-v8a/libfixture.so', b'native', None)]
+
+    def zip_bytes(entries):
+        stream = BytesIO()
+        with ZipFile(stream, 'w') as z:
+            for name, data, overrides in entries:
+                i = ZipInfo(name, (1981, 1, 1, 1, 1, 2))
+                i.create_system = 3
+                i.external_attr = 0x41ed0000 if name.endswith('/') else 0x81a40000
+                i.compress_type = ZIP_STORED
+                for k, v in (overrides or {}).items():
+                    setattr(i, k, v)
+                z.writestr(i, data)
+        return stream.getvalue()
+
+    def fixture(inner, payload):
+        jar = zip_bytes(inner)
+        return {'inner': archive_members(jar),
+                'outer': archive_members(zip_bytes(payload + [('classes.jar', jar, None)]))}
+
+    def verify(old, new, payload=outer):
+        a, b = fixture(old, outer), fixture(new, payload)
+        strict_package_delta(a, b, snapshot_inventory(a), snapshot_inventory(b), delta)
+
+    verify(old_entries, new_entries)
+    def old_gate():
+        a, b = fixture(old_entries, outer), fixture(new_entries, outer)
+        delta(snapshot_inventory(a), snapshot_inventory(b), {FONT_CLASS}, set())
+
+    mutants = [
+        ('unmodified old gate rejects real-shaped directory', old_gate),
+        ('missing expected directory', lambda: verify(old_entries, old_entries + [(FONT_CLASS, b'new class', None)])),
+        ('arbitrary new empty directory', lambda: verify(old_entries, old_entries + [('other/', b'', None), (FONT_CLASS, b'new class', None)])),
+        ('additional unrelated directory', lambda: verify(old_entries, new_entries + [('other/', b'', None)])),
+        ('nonempty directory entry', lambda: verify(old_entries, old_entries + [(PACKAGE_DIR, b'x', None), (FONT_CLASS, b'new class', None)])),
+        ('directory symlink mode', lambda: verify(old_entries, old_entries + [(PACKAGE_DIR, b'', {'external_attr': 0xa1ff0000}), (FONT_CLASS, b'new class', None)])),
+        ('directory changed permissions', lambda: verify(old_entries, old_entries + [(PACKAGE_DIR, b'', {'external_attr': 0x41ff0000}), (FONT_CLASS, b'new class', None)])),
+        ('directory compressed', lambda: verify(old_entries, old_entries + [(PACKAGE_DIR, b'', {'compress_type': ZIP_DEFLATED}), (FONT_CLASS, b'new class', None)])),
+        ('directory comment', lambda: verify(old_entries, old_entries + [(PACKAGE_DIR, b'', {'comment': b'changed'}), (FONT_CLASS, b'new class', None)])),
+        ('empty package without class', lambda: verify(old_entries, old_entries + [(PACKAGE_DIR, b'', None)])),
+        ('unexpected second class', lambda: verify(old_entries, new_entries + [(PACKAGE_DIR + 'Extra.class', b'extra', None)])),
+        ('extra package file', lambda: verify(old_entries, new_entries + [(PACKAGE_DIR + 'font.ttf', b'font', None)])),
+        ('old class changed', lambda: verify(old_entries, [(existing, b'changed', None)] + new_entries[1:])),
+        ('old nonclass file changed', lambda: verify(old_entries, [old_entries[0], ('META-INF/LICENSE', b'changed', None)] + new_entries[2:])),
+        ('outer resource changed', lambda: verify(old_entries, new_entries, [outer[0], ('res/raw/test.txt', b'changed', None), outer[2]])),
+        ('native changed', lambda: verify(old_entries, new_entries, outer[:2] + [('jni/arm64-v8a/libfixture.so', b'changed', None)])),
+        ('traversal path', lambda: verify(old_entries, new_entries + [(PACKAGE_DIR + '../extra/', b'', None)])),
+        ('empty path component', lambda: verify(old_entries, new_entries + [(PACKAGE_DIR + '/extra/', b'', None)])),
+        ('preexisting directory', lambda: verify(old_entries + [(PACKAGE_DIR, b'', None)], new_entries)),
+        ('outer directory added', lambda: verify(old_entries, new_entries, outer + [(PACKAGE_DIR, b'', None)])),
+    ]
+    for label, action in mutants:
+        try:
+            action()
+        except RuntimeError:
+            continue
+        raise RuntimeError('libass package directory mutant accepted: ' + label)
+    print('PASS_LIBASS_EXACT_PACKAGE_DIRECTORY_SELFTEST', 1, len(mutants), flush=True)
 
 def intermediate_index(root, aar):
     # Observe actual AGP intermediate members in the same module build tree.
@@ -181,26 +300,20 @@ def report(before, after):
                     except (BadZipFile, ValueError, OSError, RuntimeError) as exc:
                         emit('LIBASS_AAR_NESTED_ZIP_UNRESOLVED', {'layer': layer + ':' + name,
                              'reason': type(exc).__name__})
-    print('LIBASS_AAR_EVIDENCE_COMPLETE_NO_DELTA_EXCEPTION', flush=True)
+    print('LIBASS_AAR_EVIDENCE_COMPLETE_BEFORE_STRICT_GATE', flush=True)
 
 def prepare(src, work, env, deadline, step, media, installed_owner):
     folder = work / 'libass-native-consumer'
     folder.mkdir()
     clean = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
              'HOME': str(folder)}
-    listing = subprocess.check_output(['/usr/bin/dpkg-query', '-L', 'libass9'],
-                                      text=True, env=clean, timeout=15).splitlines()
-    candidates = [Path(p) for p in listing if re.fullmatch(
-        r'/usr/lib/x86_64-linux-gnu/libass\.so\.9\.[0-9]+\.[0-9]+', p)
-        and Path(p).is_file() and Path(p).resolve() == Path(p)]
-    require(len(candidates) == 1, 'unique preinstalled libass9 payload absent')
-    library = candidates[0]
-    installed_owner(library, {'libass9'})
-    cc = Path('/usr/bin/cc').resolve()
-    require(cc.is_file() and cc.parent == Path('/usr/bin'), 'runner C compiler absent')
-    installed_owner(cc, {'gcc-12', 'gcc-13', 'gcc-14', 'gcc-15',
-        'gcc-12-x86-64-linux-gnu', 'gcc-13-x86-64-linux-gnu',
-        'gcc-14-x86-64-linux-gnu', 'gcc-15-x86-64-linux-gnu'})
+    package_script = src / RUNNER_LIBASS
+    require(package_script.is_file() and package_script.resolve() == package_script and
+            blob(package_script.read_bytes()) == RUNNER_LIBASS_BLOB,
+            'fixed trusted runner libass acquisition helper drift')
+    package = runpy.run_path(str(package_script))
+    native = package['prepare'](src, work)
+    library, cc = native['library'], native['cc']
     opener = urllib.request.build_opener(media['NoRedirect']())
     for name, (oid, length) in LIBASS_FILES.items():
         url = 'https://raw.githubusercontent.com/libass/libass/' + LIBASS_REF + '/' + name
@@ -229,14 +342,19 @@ def prepare(src, work, env, deadline, step, media, installed_owner):
     executable = folder / 'libass-font-contract'
     step('libass-native-consumer-compile',
          [cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-I', folder,
+          *('-Wl,-rpath-link,' + str(d) for d in native['dirs']),
           source, library, '-ldl', '-o', executable],
          folder, clean, work / 'logs', deadline, 60)
+    runtime_env = dict(clean)
+    if native['dirs']:
+        runtime_env['LD_LIBRARY_PATH'] = os.pathsep.join(map(str, native['dirs']))
+    package['verify_linkage'](executable, native, runtime_env)
     emit('LIBASS_HOST_NATIVE_INPUT', {'official_header_commit': LIBASS_REF,
          'library_sha256': digest(library.read_bytes()), 'harness_blob': HARNESS_BLOB})
-    return {'exe': executable, 'library': library, 'env': clean}
+    return {'exe': executable, 'library': library, 'env': runtime_env}
 
 def verify(state, work, fixture, deadline, step, label):
-    require(state, 'preinstalled native consumer unavailable')
+    require(state, 'trusted native consumer unavailable')
     folder, font, first, second = fixture
     family = {'DejaVuSans.ttf': 'DejaVu Sans',
               'LiberationSans-Regular.ttf': 'Liberation Sans'}.get(font.name)

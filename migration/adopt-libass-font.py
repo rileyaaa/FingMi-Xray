@@ -2,9 +2,10 @@
 """Same-author fontconfig source port, real source/AAR tests and native consumption.
 
 No libass JNI/dual-track/renderer claim. This focused lane never resolves
-Robolectric, installs packages, builds FFmpeg/MPV, or creates an APK.
-Actual Linux libass consumer is tested separately; archive diagnostics do not
-relax the existing byte gate or approve an unreviewed member.
+Robolectric, installs system packages, builds FFmpeg/MPV, or creates an APK.
+Only the observed occupied package directory has a pinned metadata rule;
+all original class and payload checks remain mandatory. Actual Linux libass
+consumes installed or verified official runner-only library bytes.
 """
 import concurrent.futures
 import hashlib
@@ -32,7 +33,9 @@ PORT_BLOB = 'a845c8e88f5096360e3a231a79f422e2dadc50b3'
 TEST = 'migration/libass-font/LibassFontConfigContract.java'
 TEST_BLOB = 'bc9feabc4171116f185b46ec00bb024a499a3f1b'
 CONSUMPTION = 'migration/libass-font/verify-consumption.py'
-CONSUMPTION_BLOB = 'a3e53a174c23cf8d7aa56679b9776fef4232a7b6'
+CONSUMPTION_BLOB = 'b63a004735e56cbafbb70e82912cc3c26f25faa9'
+RUNNER_LIBASS = 'migration/libass-font/prepare-runner-libass.py'
+RUNNER_LIBASS_BLOB = 'bc94063e2d21b23adbf21c7227dd692e3da052c2'
 HARNESS = 'migration/libass-font/LibassNativeFontContract.c'
 HARNESS_BLOB = '67b0b94f6a898e85ad96980bf5c26c00757b7b89'
 LICENSE = 'd645695673349e3947e8e5ae42332d0ac3164cd7'
@@ -85,10 +88,13 @@ def preflight(src):
     fixed(src, PORT, PORT_BLOB)
     fixed(src, TEST, TEST_BLOB)
     fixed(src, CONSUMPTION, CONSUMPTION_BLOB)
+    fixed(src, RUNNER_LIBASS, RUNNER_LIBASS_BLOB)
     fixed(src, HARNESS, HARNESS_BLOB)
     fixed(src, MEDIA, MEDIA_BLOB)
     fixed(src, MANIFEST, MANIFEST_BLOB)
     fixed(src, OPS, OPS_BLOB)
+    helper(src, CONSUMPTION, CONSUMPTION_BLOB)['delta_selftest'](
+        helper(src, OPS, OPS_BLOB)['delta'])
     fixed(src, 'LICENSE.md', 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7')
     paths = list(HOST)
     host, external, session, path = (fixed(src, n, HOST[n]).decode('utf-8') for n in paths)
@@ -253,20 +259,43 @@ def adopt(src, root, work, aars, env, deadline, media, producer, native_state=No
     after = ops['archive'](exo)
     candidate_snapshot = consumption['snapshot'](root, exo)
     consumption['report'](baseline_snapshot, candidate_snapshot)
-    # Preserve the original class/non-class/native byte gate verbatim.
-    ops['delta'](before[1], after[1], {CLASS}, set())
+    # Permit only the exact occupied directory observed in 46266621810;
+    # no archive rewriting and no change to the shared byte-delta checker.
+    require(before[0] == baseline_snapshot['jar'] and
+            after[0] == candidate_snapshot['jar'], 'same classes.jar evidence identity')
+    consumption['strict_package_delta'](baseline_snapshot, candidate_snapshot,
+                                         before[1], after[1], ops['delta'])
+    require(candidate_snapshot['inner'][CLASS]['bytes'] == 4096 and
+            after[1][0][CLASS] == 'f016a29064ff1c5fa0c66fef9926df073595a167d60887289c6e0088ed26b894',
+            'previously observed font class bytes drift')
+    if set(aars) == {'lib-common', 'lib-exoplayer'}:
+        require(sha(exo) == '8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2'
+                and hashlib.sha256(after[0]).hexdigest() ==
+                    '7b04cc78372e6c81f220e48bbdba58fcbe8e2729e4613f165307f0a339f4ff05',
+                '46266621810 exact candidate AAR/classes.jar drift')
+        print('PASS_LIBASS_FONT_46266621810_EXACT_CANDIDATE_REPLAY', flush=True)
+    print('PASS_LIBASS_FONT_OCCUPIED_PACKAGE_DIRECTORY_EXACT',
+          'androidx/media3/exoplayer/libass/', 0, flush=True)
     require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'},
             'unrelated AAR drift')
     shas = {n: sha(p) for n, p in aars.items()}
     jar = work / 'libass-font-actual-aar.jar'
     jar.write_bytes(after[0])
     fixture = verify_config(src, work, jar, env, deadline, step, 'aar')
-    if native_state is None:
-        native_state = consumption['prepare'](src, work, env, deadline, step, media, installed_owner)
-    consumption['verify'](native_state, work, fixture, deadline, step, 'aar')
-    require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during contract')
+    require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during Java contract')
     print('PASS_LIBASS_FONT_REAL_AAR_STRICT_DELTA', exo.stat().st_size, shas['lib-exoplayer'],
           1, len(others), after[1][0][CLASS], 'NO_ANDROID_RENDERER_OR_DEVICE', flush=True)
+    if native_state is None:
+        try:
+            native_state = consumption['prepare'](src, work, env, deadline, step, media, installed_owner)
+        except Exception:
+            print('LIBASS_NATIVE_CONSUMER_AAR_NOT_RUN_TRUSTED_INPUT_UNAVAILABLE', flush=True)
+            raise
+    if not native_state:
+        print('LIBASS_NATIVE_CONSUMER_AAR_NOT_RUN_PRIOR_NATIVE_GATE_FAILED', flush=True)
+        raise RuntimeError('independent native consumer gate failed')
+    consumption['verify'](native_state, work, fixture, deadline, step, 'aar')
+    require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR changed during native contract')
     return {'shas': shas, 'added': {CLASS}}
 
 def main(src, scratch, env):
@@ -312,12 +341,19 @@ def main(src, scratch, env):
         try:
             native_state = consumption['prepare'](src, work, env, deadline, run_step,
                                                   media, installed_owner)
-            consumption['verify'](native_state, work, fixture, deadline, run_step, 'source')
         except Exception:
             traceback.print_exc()
             native_failed = True
             native_state = {}
-            print('LIBASS_NATIVE_CONSUMER_FAILED_CONTINUE_INDEPENDENT_AAR_EVIDENCE', flush=True)
+            print('LIBASS_NATIVE_CONSUMER_SOURCE_NOT_RUN_TRUSTED_INPUT_UNAVAILABLE', flush=True)
+        else:
+            try:
+                consumption['verify'](native_state, work, fixture, deadline, run_step, 'source')
+            except Exception:
+                traceback.print_exc()
+                native_failed = True
+                native_state = {}
+                print('LIBASS_NATIVE_CONSUMER_SOURCE_FAILED_CONTINUE_INDEPENDENT_AAR', flush=True)
 
         acquisition = min(deadline, time.monotonic() + 360)
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:

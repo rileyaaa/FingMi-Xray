@@ -1,0 +1,207 @@
+{
+  "run": 46266621810,
+  "candidate_job": 141357920419,
+  "receipt_job": 141358731110,
+  "trigger": "aabbef3515a95e908c0e0f0d63149293f09d14dd",
+  "receipt": "a08ecf59de2839492dfbd611dd91d57869121609",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "artifacts": 0,
+  "raw_log_excerpt": [
+    "2026-11-29T13:17:02.5738804Z Ubuntu",
+    "2026-11-29T13:17:02.5742034Z Image: ubuntu-24.04",
+    "2026-11-29T13:17:02.5742556Z Version: 20261122.23.1",
+    "2026-11-29T13:17:02.5743797Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261122.23/images/ubuntu/Ubuntu2404-Readme.md",
+    "2026-11-29T13:17:12.6328573Z PASS_LIBASS_FONT_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:17:20.1163117Z LIBASS_FONT_RUNNER_INPUT DejaVuSans.ttf fonts-dejavu-core 2.37-8 759720 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+    "2026-11-29T13:17:20.2025078Z LIBASS_FONT_RUNNER_INPUT fc-list fontconfig 2.15.0-1.1ubuntu2 14720 6ba4c9975e6c4a933627e223b15eb99a6f88b958ea38b33427b0ace1f8ac06a7",
+    "2026-11-29T13:17:21.4898049Z PASS_LIBASS_FONT_CONFIG_JVM 24",
+    "2026-11-29T13:17:21.7744904Z PASS_LIBASS_FONT_ACTUAL_CONFIG_CONSUMPTION source 24 2 NATIVE_HOST_FONTCONFIG_NOT_ANDROID_LIBASS_RENDERING",
+    "2026-11-29T13:17:21.7745643Z PASS_LIBASS_FONT_SOURCE_CONTRACT_ONLY_REAL_AAR_STILL_REQUIRED",
+    "2026-11-29T13:17:21.7850042Z dpkg-query: package 'libass9' is not installed",
+    "2026-11-29T13:17:21.8309531Z LIBASS_NATIVE_CONSUMER_FAILED_CONTINUE_INDEPENDENT_AAR_EVIDENCE",
+    "2026-11-29T13:19:40.1134115Z LIBASS_FONT_BASELINE_AAR lib-common 665440 f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+    "2026-11-29T13:19:40.1237507Z LIBASS_FONT_BASELINE_AAR lib-exoplayer 1792164 6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+    "2026-11-29T13:19:40.1252169Z PASS_LIBASS_FONT_46265563136_EXACT_BASELINE_REPLAY",
+    "2026-11-29T13:19:40.1276441Z PASS_LIBASS_FONT_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:19:40.1856485Z PASS_LIBASS_FONT_SAME_AUTHOR_APACHE_SOURCE 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 2b2ab5e722bff6ce70915a9b948531538ada1dd8 d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "2026-11-29T13:19:56.0649841Z LIBASS_AAR_PAIR_IDENTITY {\"after_aar\":{\"bytes\":1794796,\"sha256\":\"8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2\"},\"after_classes_jar\":{\"bytes\":1877600,\"sha256\":\"7b04cc78372e6c81f220e48bbdba58fcbe8e2729e4613f165307f0a339f4ff05\"},\"after_classes_jar_origins\":[\"libraries/exoplayer/buildout/intermediates/aar_main_jar/release/syncReleaseLibJars/classes.jar\"],\"after_intermediate_scan_complete\":true,\"before_aar\":{\"bytes\":1792164,\"sha256\":\"6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388\"},\"before_classes_jar\":{\"bytes\":1874965,\"sha256\":\"29b0efebb867a56c40fb3ef64e0bb690af6d80bf135cd1cb4c9f4fffcad392db\"},\"before_classes_jar_origins\":[\"libraries/exoplayer/buildout/intermediates/aar_main_jar/release/syncReleaseLibJars/classes.jar\"],\"before_intermediate_scan_complete\":true}",
+    "2026-11-29T13:19:56.0652260Z LIBASS_AAR_MEMBER_SUMMARY {\"after_members\":172,\"before_members\":172,\"class_changed\":0,\"layer\":\"aar\",\"nonclass_changed\":0,\"zip_metadata_only_changed\":0}",
+    "2026-11-29T13:19:56.0660692Z LIBASS_AAR_MEMBER_SUMMARY {\"after_members\":964,\"before_members\":962,\"class_changed\":1,\"layer\":\"classes.jar\",\"nonclass_changed\":1,\"zip_metadata_only_changed\":0}",
+    "2026-11-29T13:19:56.0664398Z LIBASS_AAR_MEMBER_DELTA {\"after\":{\"bytes\":0,\"comment_sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"compressed_bytes\":0,\"compression\":0,\"crc32\":\"00000000\",\"create_system\":3,\"date_time\":[1981,1,1,1,1,2],\"directory\":true,\"external_attr\":\"41ed0000\",\"extra_sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"flags\":0,\"internal_attr\":0,\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"after_origin_matches\":[\"libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes/androidx/media3/exoplayer/libass\"],\"before\":null,\"before_origin_matches\":[],\"kind\":\"directory\",\"layer\":\"classes.jar\",\"member\":\"androidx/media3/exoplayer/libass/\"}",
+    "2026-11-29T13:19:56.0667481Z LIBASS_AAR_MEMBER_DELTA {\"after\":{\"bytes\":4096,\"comment_sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"compressed_bytes\":2307,\"compression\":8,\"crc32\":\"4a271086\",\"create_system\":3,\"date_time\":[1981,1,1,1,1,2],\"directory\":false,\"external_attr\":\"81a40000\",\"extra_sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"flags\":0,\"internal_attr\":0,\"sha256\":\"f016a29064ff1c5fa0c66fef9926df073595a167d60887289c6e0088ed26b894\"},\"after_origin_matches\":[],\"before\":null,\"before_origin_matches\":[],\"kind\":\"class\",\"layer\":\"classes.jar\",\"member\":\"androidx/media3/exoplayer/libass/LibassFontConfig.class\"}",
+    "2026-11-29T13:19:56.0714706Z LIBASS_AAR_EVIDENCE_COMPLETE_NO_DELTA_EXCEPTION",
+    "2026-11-29T13:19:56.2907734Z RuntimeError: audio adoption: non-class or native payload delta"
+  ],
+  "actual_pair": {
+    "after_aar": {
+      "bytes": 1794796,
+      "sha256": "8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2"
+    },
+    "after_classes_jar": {
+      "bytes": 1877600,
+      "sha256": "7b04cc78372e6c81f220e48bbdba58fcbe8e2729e4613f165307f0a339f4ff05"
+    },
+    "after_classes_jar_origins": [
+      "libraries/exoplayer/buildout/intermediates/aar_main_jar/release/syncReleaseLibJars/classes.jar"
+    ],
+    "after_intermediate_scan_complete": true,
+    "before_aar": {
+      "bytes": 1792164,
+      "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+    },
+    "before_classes_jar": {
+      "bytes": 1874965,
+      "sha256": "29b0efebb867a56c40fb3ef64e0bb690af6d80bf135cd1cb4c9f4fffcad392db"
+    },
+    "before_classes_jar_origins": [
+      "libraries/exoplayer/buildout/intermediates/aar_main_jar/release/syncReleaseLibJars/classes.jar"
+    ],
+    "before_intermediate_scan_complete": true
+  },
+  "actual_member_summary": [
+    {
+      "after_members": 172,
+      "before_members": 172,
+      "class_changed": 0,
+      "layer": "aar",
+      "nonclass_changed": 0,
+      "zip_metadata_only_changed": 0
+    },
+    {
+      "after_members": 964,
+      "before_members": 962,
+      "class_changed": 1,
+      "layer": "classes.jar",
+      "nonclass_changed": 1,
+      "zip_metadata_only_changed": 0
+    }
+  ],
+  "actual_member_deltas": [
+    {
+      "after": {
+        "bytes": 0,
+        "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "compressed_bytes": 0,
+        "compression": 0,
+        "crc32": "00000000",
+        "create_system": 3,
+        "date_time": [
+          1981,
+          1,
+          1,
+          1,
+          1,
+          2
+        ],
+        "directory": true,
+        "external_attr": "41ed0000",
+        "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flags": 0,
+        "internal_attr": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "after_origin_matches": [
+        "libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes/androidx/media3/exoplayer/libass"
+      ],
+      "before": null,
+      "before_origin_matches": [],
+      "kind": "directory",
+      "layer": "classes.jar",
+      "member": "androidx/media3/exoplayer/libass/"
+    },
+    {
+      "after": {
+        "bytes": 4096,
+        "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "compressed_bytes": 2307,
+        "compression": 8,
+        "crc32": "4a271086",
+        "create_system": 3,
+        "date_time": [
+          1981,
+          1,
+          1,
+          1,
+          1,
+          2
+        ],
+        "directory": false,
+        "external_attr": "81a40000",
+        "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "flags": 0,
+        "internal_attr": 0,
+        "sha256": "f016a29064ff1c5fa0c66fef9926df073595a167d60887289c6e0088ed26b894"
+      },
+      "after_origin_matches": [],
+      "before": null,
+      "before_origin_matches": [],
+      "kind": "class",
+      "layer": "classes.jar",
+      "member": "androidx/media3/exoplayer/libass/LibassFontConfig.class"
+    }
+  ],
+  "source_jvm_assertions": 24,
+  "source_fontconfig_discovery": "PASS_LINUX_FC_LIST_NOT_LIBASS_RENDERER",
+  "native_consumer": "NOT_RUN_DPKG_LIBASS9_NOT_INSTALLED",
+  "runner": {
+    "os": "Ubuntu 24.04.5 LTS",
+    "image": "ubuntu-24.04",
+    "version": "20261122.23.1"
+  },
+  "repair": {
+    "status": "WIRED_NOT_RUN",
+    "adoption_helper_blob": "53683c41f96e1e3d50061616ab8f3049ff8ae3c2",
+    "strict_evidence_helper_blob": "b63a004735e56cbafbb70e82912cc3c26f25faa9",
+    "runner_package_helper_blob": "bc94063e2d21b23adbf21c7227dd692e3da052c2",
+    "shared_delta_unchanged": "c822938157278258e33a7e84fde16676d9083d5b",
+    "only_new_directory": "androidx/media3/exoplayer/libass/",
+    "exact_directory_metadata": {
+      "bytes": 0,
+      "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compressed_bytes": 0,
+      "compression": 0,
+      "crc32": "00000000",
+      "create_system": 3,
+      "date_time": [
+        1981,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "directory": true,
+      "external_attr": "41ed0000",
+      "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "flags": 0,
+      "internal_attr": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "exact_class_metadata": {
+      "bytes": 4096,
+      "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compressed_bytes": 2307,
+      "compression": 8,
+      "crc32": "4a271086",
+      "create_system": 3,
+      "date_time": [
+        1981,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "directory": false,
+      "external_attr": "81a40000",
+      "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "flags": 0,
+      "internal_attr": 0,
+      "sha256": "f016a29064ff1c5fa0c66fef9926df073595a167d60887289c6e0088ed26b894"
+    },
+    "policy": "Original inventory bound to actual two ZIP byte snapshots, no path ambiguity, absent directory/children before and exactly directory + one expected class after, strict observed directory metadata and original class/file/native gate on all other members. No archive rewriting. Pin same scoped candidate AAR and jar SHA256 and observed new class digest. One positive and 20 rejecting real ZIP fixture cases wired.",
+    "native_package_policy": "Prefer installed dpkg member manifest and SHA256. Otherwise only disposable Ubuntu Noble amd64 official archive/security signed Release and package index, exact candidate version and selected package SHA256/size fixed before download, only reviewed missing native libraries; no upgrades/removals, no installation, independent DEB hash/identity and extracted member hashes, runtime loader dependencies and actual dladdr path. Signed-index version and hashes not yet observed; no arbitrary cache/third party. Source and actual AAR libass raster gates required, failure/NOT_RUN separate from AAR structural pass."
+  },
+  "remaining": "Android libass JNI, dual-track host integration, all original mandatory Android JUnit, full dual ABI APK and real devices remain unverified."
+}

@@ -490,7 +490,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-font.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='bc2883a0991b506f791745f6bdd1984795c05a2e',
+                git_blob(helper.read_bytes())=='53683c41f96e1e3d50061616ab8f3049ff8ae3c2',
                 'scoped libass font helper identity drift')
         result=independent_gate('SCOPED_LIBASS_FONT_CONFIG',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
@@ -505,7 +505,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='5e8bff196797f6a9dfa74abe3da22475aafc8ee0',
+                git_blob(helper.read_bytes())=='7a3fb865631366915fc24cc147ff4f08e744537f',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
