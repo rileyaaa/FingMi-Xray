@@ -1,4 +1,4 @@
-utc=2026-11-29T14:08:07Z
-target=8ffb10abd158a6fcb3f26ba2f88bfea0e5987158
-purpose=verify exact libass state class inventory independent Javac provenance and callback ownership
+utc=2026-11-29T14:18:06Z
+target=e23d877cb975cdc1aad347923d95fab274b11bec
+purpose=verify same-task Javac input identities and independent libass state contracts
 scope=libass-position
