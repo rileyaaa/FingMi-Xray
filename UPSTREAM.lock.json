@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUNNER_65_PORTS_RECOVERY_CATVOD_AND_EXACT_NODE_DUAL_ABI_PASS_XRAY_LIBRARY_RESTORE_PENDING",
+  "build_status": "RUNNER_65_PORTS_RECOVERY_CATVOD_RETAINED_XRAY_AND_EXACT_NODE_PASS_MEDIA_JAVA_SOURCE_CLOSURE_PENDING",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -318,24 +318,24 @@
     "status": "RUNNER_65_ROW_CANDIDATE_RECOVERY_AND_CATVOD_LIBRARY_JUNIT_2_AND_16_PASS"
   },
   "candidate_build": {
-    "run": 46224990312,
-    "previous_run": 46224324465,
+    "run": 46225866517,
+    "previous_run": 46224990312,
     "attempt": 1,
     "event": "push",
-    "target": "9abd9e12b9986d76df2b89f2b858614dcebfa7f6",
-    "trigger": "7d1559ff1fb7e9e338de58114a2a0c48a9d50abd",
-    "candidate_job": 141227922005,
+    "target": "e8c0641eafffbf680d4fa573fd9febe5280e128b",
+    "trigger": "30ac55513e451627f6574d43b279726114bce2a0",
+    "candidate_job": 141230673083,
     "candidate_result": "success",
-    "receipt_job": 141228349536,
+    "receipt_job": 141231286610,
     "receipt_result": "success",
-    "receipt_commit": "4a75321fa91a6dcf126e59cbb3996834338397cb",
-    "receipt_blob": "04c7a04cfd688b24333dc4cf1ca8017479f63351",
-    "receipt_log": "VERIFIED_SINGLE_AC_RUN_LOG_30362_BYTES_3_PHASES_11_LABELS",
-    "raw_tree": "fa1dbf211bf9f397459b43ca27a3cd12a81d7b68",
-    "raw_files": 1428,
-    "ported_tree": "4397e4f8845ea4dbb4c873cb37281329f414b3e7",
-    "ported_files": 1437,
-    "local_commit": "30f0b78aca960ce056e80f39faf2c852fb485bbd",
+    "receipt_commit": "930a0e343881ad05d659258ec2d39553cfc83e3f",
+    "receipt_blob": "c3f3f82883bd8c9dd5cd880d44beeb1513d50b2a",
+    "receipt_log": "VERIFIED_SINGLE_AC_RUN_LOG_35402_BYTES_3_PHASES_11_LABELS_XRAY_DETAIL_RAW_JOB_ONLY",
+    "raw_tree": "342ef6cc8a910a72a1ffec0ff85b424d041c0a67",
+    "raw_files": 1429,
+    "ported_tree": "ef3d80ef49a9f39155d0063adbaf3e28847de562",
+    "ported_files": 1438,
+    "local_commit": "51900ff0b6806c748212ab7e0d37542f5f0f8e3a",
     "ports": 65,
     "recovery_ports": 14,
     "host_ports": 51,
@@ -352,16 +352,16 @@
       "cmake_guard_repair": "VERIFIED_REAL_RUN"
     },
     "node_exact": {
-      "aar_bytes": 31994163,
-      "aar_sha256": "fdc9db822df6c52c1545a6fd32edbff1b3b581a8910912bb1e25352c8596f2d1",
+      "aar_bytes": 31994162,
+      "aar_sha256": "798e173d641252d19d7aff14f788436d09fe506ec481093e977e493d790677c8",
       "bridges": {
         "arm64-v8a": {
           "bytes": 1050816,
-          "sha256": "a18c6d2e21e28141d8205f2cf4a532098776bfa19ebae3c9c5124f624787629b"
+          "sha256": "adde100f03ffd46a739f317cd0ac0e2cb96accec2aa50accb62dd1d1ef70ab5a"
         },
         "armeabi-v7a": {
           "bytes": 664392,
-          "sha256": "ce54f528ed32f2cce52bbb2089627854a68d3c2fd34e9dec695287f77cbdf16b"
+          "sha256": "ddb1c63d998e9a8fc02a97ded2d88e1aad24a492ad64b6ace36d49c0f44fc2be"
         }
       }
     },
@@ -382,10 +382,11 @@
       }
     },
     "node_distribution_status": "NOT_PROVEN",
-    "artifacts": 0
+    "artifacts": 0,
+    "xray_gate": "PASS_RETAINED_AAR_BOTH_ARM_ELF_16K_API_V2_ANDROID_LIBRARY_JUNIT_3_NATIVE_RUNTIME_NOT_RUN"
   },
   "retained_core": {
-    "status": "ISOLATED_RESTORE_BUILD_ENTRY_PREPARED_NOT_RUN",
+    "status": "RUNNER_RETAINED_AAR_AND_ANDROID_LIBRARY_PASS_NATIVE_RUNTIME_AND_DISTRIBUTION_PENDING",
     "reference": "f03faa5d6e5abb1be87f66eab7e406094790457f",
     "builder_blob": "53be6168ee484548549ef99ff558b6dc2cd3dfb2",
     "fetch_script_blob": "c489ce7a184027cc7516c6ab462113007db71382",
@@ -425,6 +426,20 @@
       "bytes": 72646741,
       "sha256": "545ea2be9c242511bc145755cf4bda2485ade42966e096f8b4d3da2a230e8974",
       "release_asset_id": 472797042
+    },
+    "verification": {
+      "run": 46225866517,
+      "job": 141230673083,
+      "aar_bytes": 95015581,
+      "aar_sha256": "f690eaa2cff91bf8c6d136fb3586f6e2a5d7adaa323552a12725199cbfb408c4",
+      "java_sources": 25,
+      "classes": 27,
+      "jadx_exit": 3,
+      "junit": 3,
+      "jni_bytes": {
+        "arm64-v8a": 51121408,
+        "armeabi-v7a": 48676892
+      }
     }
   },
   "frozen_workflow": {
@@ -432,7 +447,7 @@
     "blob": "b1d1150202c02063651cc66632a24cb046186082",
     "commit": "93f760e6c4cb272473e2e532f830c5a79cf9fc52",
     "verified_run": 46224324465,
-    "latest_verified_run": 46224990312
+    "latest_verified_run": 46225866517
   },
   "host_port": {
     "reference": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
@@ -473,5 +488,65 @@
       "bdj"
     ],
     "av3a": "UNAUTHORIZED_DO_NOT_PACKAGE"
+  },
+  "media_java_source": {
+    "status": "SELECTED_REAL_SOURCE_PLAN_AND_EXACT_SNAPSHOT_PATCH_REPLAYED_RUNNER_BUILD_PENDING",
+    "manifest_blob": "8abff1b1abea46e56113e2939fd3027966ef2052",
+    "source_count": 302,
+    "source_bytes": 3135559,
+    "source": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+    "modules": [
+      {
+        "dir": "common",
+        "name": "lib-common",
+        "required_class": "androidx/media3/common/MediaItem.class",
+        "tree": "70c01945120e5e1ec780d8f987d4aef1fbac671e",
+        "historical_aar_sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+      },
+      {
+        "dir": "database",
+        "name": "lib-database",
+        "required_class": "androidx/media3/database/StandaloneDatabaseProvider.class",
+        "tree": "4b17bde909283355be9b2258dae8faf3ffe425e8",
+        "historical_aar_sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+      },
+      {
+        "dir": "datasource",
+        "name": "lib-datasource",
+        "required_class": "androidx/media3/datasource/DefaultDataSource.class",
+        "tree": "34348ead45039173b329fdab28816838655c0b7f",
+        "historical_aar_sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+      },
+      {
+        "dir": "datasource_okhttp",
+        "name": "lib-datasource-okhttp",
+        "required_class": "androidx/media3/datasource/okhttp/OkHttpDataSource$Factory.class",
+        "tree": "dd2df6ce9ffc8987d04612c85941c9b5bec81a0f",
+        "historical_aar_sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
+      },
+      {
+        "dir": "ui_danmaku",
+        "name": "lib-ui-danmaku",
+        "required_class": "androidx/media3/ui/danmaku/DanmakuController.class",
+        "tree": "29836ee83fd4eaed28170e547141e71127284ea2",
+        "historical_aar_sha256": null
+      }
+    ],
+    "patches": [
+      {
+        "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuTimeline.java",
+        "base": "0ec1319a7c619883f67acda6bdf6b97e4e2f3f9e",
+        "result": "95a62a14559cc4049ba73e69cb8fe7b829ccbd52"
+      },
+      {
+        "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuController.java",
+        "base": "7bf291c6d1a94bc7a8028b1dbaf05b4245b19c0a",
+        "result": "721d0e2433d24bdbeb8451e43638ee8f9a0aa06a"
+      }
+    ],
+    "test_blob": "243aff31419b50e68afa29d675cf41e55c0cfc39",
+    "script_blob": "28f8c1096fe798425bdd287fa23ff3c187b8a87d",
+    "scope": "5 Java AARs only; no AV3A/native artifact/old AAR, no host APK"
   }
 }

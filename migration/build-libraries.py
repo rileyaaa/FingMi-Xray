@@ -406,6 +406,9 @@ def main():
         tests(dst, 'catvod', 16)
         print('RETAINED_XRAY_LIBRARY_BEGIN', flush=True)
         validate_retained_xray(src, dst, env, jar)
+        throttle_maven(env)
+        subprocess.run([sys.executable, str(src / 'migration/build-media-java.py'),
+                        str(src), str(dst.parent)], env=env, check=True)
     else:
         run(dst, ':nodejs:assembleDebug', env=env)
         check_node(dst)

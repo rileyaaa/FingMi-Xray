@@ -1,0 +1,1901 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+  "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+  "source_count": 302,
+  "source_bytes": 3135559,
+  "modules": [
+    {
+      "dir": "common",
+      "name": "lib-common",
+      "required_class": "androidx/media3/common/MediaItem.class",
+      "tree": "70c01945120e5e1ec780d8f987d4aef1fbac671e",
+      "historical_aar_sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+    },
+    {
+      "dir": "database",
+      "name": "lib-database",
+      "required_class": "androidx/media3/database/StandaloneDatabaseProvider.class",
+      "tree": "4b17bde909283355be9b2258dae8faf3ffe425e8",
+      "historical_aar_sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+    },
+    {
+      "dir": "datasource",
+      "name": "lib-datasource",
+      "required_class": "androidx/media3/datasource/DefaultDataSource.class",
+      "tree": "34348ead45039173b329fdab28816838655c0b7f",
+      "historical_aar_sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+    },
+    {
+      "dir": "datasource_okhttp",
+      "name": "lib-datasource-okhttp",
+      "required_class": "androidx/media3/datasource/okhttp/OkHttpDataSource$Factory.class",
+      "tree": "dd2df6ce9ffc8987d04612c85941c9b5bec81a0f",
+      "historical_aar_sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
+    },
+    {
+      "dir": "ui_danmaku",
+      "name": "lib-ui-danmaku",
+      "required_class": "androidx/media3/ui/danmaku/DanmakuController.class",
+      "tree": "29836ee83fd4eaed28170e547141e71127284ea2",
+      "historical_aar_sha256": null
+    }
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "bytes": 11358,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic-settings/build.gradle.kts",
+      "blob": "e9ad9b8743b603f7c7b3b9d95b8c9265085d93f4",
+      "bytes": 740,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic-settings/settings.gradle.kts",
+      "blob": "80bcdc98fc6f80240bc8210cfecee4d97f2b9f8c",
+      "bytes": 656,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic-settings/src/main/kotlin/androidx/media3/buildlogic/Media3Module.kt",
+      "blob": "dd0ba59bc385b36ee35d2a8efa11330d0323c77d",
+      "bytes": 846,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic-settings/src/main/kotlin/androidx/media3/buildlogic/Media3Modules.kt",
+      "blob": "3cbed6d7383d97d027d8430c8ef73acf36b36d71",
+      "bytes": 9597,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic-settings/src/main/kotlin/androidx/media3/buildlogic/media3LocalIntegration.kt",
+      "blob": "afb758034fb69089fee0e584ec08fb8872d5e3a0",
+      "bytes": 1360,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic-settings/src/main/kotlin/gradlebuild.media3-settings-logic.settings.gradle.kts",
+      "blob": "b566d392fca43d765cb795ce346c1489f7f77f37",
+      "bytes": 870,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/build.gradle.kts",
+      "blob": "1ea60326a58a92ba047e651bb44513253a8e9558",
+      "bytes": 925,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/settings.gradle.kts",
+      "blob": "6191afc0971a6fb8c89432ecf50d6f97e3a9e3d6",
+      "bytes": 816,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/src/main/kotlin/androidx/media3/buildlogic/aarTypeWorkaround.kt",
+      "blob": "c5c5c13bb0bd3e4cab696495063271af0a1e9454",
+      "bytes": 4761,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/src/main/kotlin/androidx/media3/buildlogic/commonConfig.kt",
+      "blob": "9b013c79038592c2176ded3eac3d846caab7d718",
+      "bytes": 4225,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/src/main/kotlin/gradlebuild.media3-build-logic.gradle.kts",
+      "blob": "169e6d1df4b4cfd85c23dd9442effc8c856e4869",
+      "bytes": 614,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/src/main/kotlin/media3.android-application.gradle.kts",
+      "blob": "b8ab7111285d354d87869bb80514752f13a961c1",
+      "bytes": 1315,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/src/main/kotlin/media3.android-library.gradle.kts",
+      "blob": "2e4759eb6a109e676a9a0cc65113b2e56038d359",
+      "bytes": 1429,
+      "mode": "100644"
+    },
+    {
+      "path": "build-logic/src/main/kotlin/media3.publish.gradle.kts",
+      "blob": "97d1044800ddbf6be3f8cbfdfca85d8f90ffb250",
+      "bytes": 2524,
+      "mode": "100644"
+    },
+    {
+      "path": "build.gradle.kts",
+      "blob": "a6c6d2d378f959393cbbe66350044267e82b99cb",
+      "bytes": 3289,
+      "mode": "100644"
+    },
+    {
+      "path": "gradle.properties",
+      "blob": "4ff964296115d95e0e0999a805e86f49c3286649",
+      "bytes": 216,
+      "mode": "100644"
+    },
+    {
+      "path": "gradle/libs.versions.toml",
+      "blob": "7d0a7a49d49bce8f46c5a3007b24251c288b232b",
+      "bytes": 13653,
+      "mode": "100644"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.jar",
+      "blob": "41d9927a4d4fb3f96a785543079b8df6723c946b",
+      "bytes": 59821,
+      "mode": "100644"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "blob": "7b0b78c686dd7e9d549c696b6a3ce38a8d43779e",
+      "bytes": 202,
+      "mode": "100644"
+    },
+    {
+      "path": "gradlew",
+      "blob": "1b6c787337ffb79f0e3cf8b1e9f00f680a959de1",
+      "bytes": 8070,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/common/README.md",
+      "blob": "462062c6b6168cfb6c17e343bdc1cd7a9562cf9c",
+      "bytes": 274,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/build.gradle.kts",
+      "blob": "c283d72fb4ddcea0632ba9060e2d6b525c9bb33f",
+      "bytes": 2387,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/proguard-rules.txt",
+      "blob": "2eb313c45d5e7d7e9dc44a36d559949f2df869e5",
+      "bytes": 844,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/AndroidManifest.xml",
+      "blob": "d6113b2bb56d7817e6a0bfd027ccc0a3ffe63752",
+      "bytes": 844,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/AdOverlayInfo.java",
+      "blob": "98b2b81d5740ce0fde9a8b590bb89c925989214b",
+      "bytes": 4297,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/AdPlaybackState.java",
+      "blob": "b9637bb6b8fb808810df00a1b1bbba11081bd833",
+      "bytes": 75653,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/AdViewProvider.java",
+      "blob": "8aae3c347d6c4c9e9847ae4a3198242823869d68",
+      "bytes": 1943,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/AudioAttributes.java",
+      "blob": "97c5cbcadd139e92ea2f5474cae2ca2b968dd0a5",
+      "bytes": 16563,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/AuxEffectInfo.java",
+      "blob": "d46158c46cb2546fcd15891f12700f7fb70b9c44",
+      "bytes": 3122,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/BasePlayer.java",
+      "blob": "c760bc8ee531e0dadeb370348aa8b600fe77d8a0",
+      "bytes": 14405,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/BundleListRetriever.java",
+      "blob": "f6181086a029287220098e951205bdb7ca701a8c",
+      "bytes": 4201,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/BundleableByteArray.java",
+      "blob": "e65c04e380ef7d29473aba56e5c012f36b5ce276",
+      "bytes": 8044,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/C.java",
+      "blob": "4750bd5c042b0093155ae1793f703ac7401f0e52",
+      "bytes": 73197,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/CacheDataReader.java",
+      "blob": "9410e9a19a60b884a8f4e1d8363d1a0221c48a8a",
+      "bytes": 1084,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ColorInfo.java",
+      "blob": "7ba562d86c9949ab468293dbbd140b70ac1aa9d1",
+      "bytes": 18942,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/DataReader.java",
+      "blob": "f328077afa0d20f85ad00b32e14092dea2fb749d",
+      "bytes": 1872,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/DebugViewProvider.java",
+      "blob": "b225b5dc9ced49e8c4124844a10386f9460ecdcc",
+      "bytes": 1420,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/DeviceInfo.java",
+      "blob": "518a5d5528ec72ab72e422e2a261c471cb120c5f",
+      "bytes": 7872,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/DolbyVisionOutputPolicy.java",
+      "blob": "3a0958a2c61453d12b3094a0d98169ea70bfbf82",
+      "bytes": 4295,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/DrmInitData.java",
+      "blob": "655fbfca09955dc84285c827065f3800b0cc4358",
+      "bytes": 13111,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Effect.java",
+      "blob": "cf86adc1fbc29d63470e46df9d054352dbf73f54",
+      "bytes": 1016,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ErrorMessageProvider.java",
+      "blob": "ca88eee594c3fa1b12287a5030be13ae70b9c73c",
+      "bytes": 1181,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/FileTypes.java",
+      "blob": "f32a90de4d042624c14dcc6d3b4bcb6f4da7b4eb",
+      "bytes": 16033,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/FlagSet.java",
+      "blob": "ee5309513ef7f5a7062b57c270b0b5b6de3c2312",
+      "bytes": 6978,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Format.java",
+      "blob": "741805e55f7c317431cb13d2b7f2ae425fe95e08",
+      "bytes": 74861,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ForwardingPlayer.java",
+      "blob": "154fc7869b6e370883647aa40e0be04bf15f5a3c",
+      "bytes": 36594,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ForwardingSimpleBasePlayer.java",
+      "blob": "d42116baecc60e49890de9f426f1b4e67f7ba0e0",
+      "bytes": 21216,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/FrameInfo.java",
+      "blob": "3dc96b17fcbbe63f8e56a9af177769f9288e146b",
+      "bytes": 1762,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/GlObjectsProvider.java",
+      "blob": "fbf350465bf6b38f1500248f502017739f1d0400",
+      "bytes": 3732,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/GlTextureInfo.java",
+      "blob": "dd92eaca5219a6897e536e8dc1d539b9240a2c1b",
+      "bytes": 2992,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/HeartRating.java",
+      "blob": "bd2a2b97e725f42d0ee3e39efe8d1b3864d62b9b",
+      "bytes": 2860,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/IllegalSeekPositionException.java",
+      "blob": "55ceb318618c8bd801eedf865acb20484ef7f4f0",
+      "bytes": 1599,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Label.java",
+      "blob": "e1fc5e4a4aeebaaca6dcc50fd163587ac259eb48",
+      "bytes": 2832,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/MediaChapter.java",
+      "blob": "e1d2405b0616a4751c521e046d2c86495da6e09b",
+      "bytes": 3640,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/MediaEdition.java",
+      "blob": "88f76e876a2a5a14e290bf407e4e6bf52d8abb0b",
+      "bytes": 3702,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/MediaItem.java",
+      "blob": "8404c1cc968d432bb070c4a95e5f7cd570dcbdb7",
+      "bytes": 94072,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/MediaLibraryInfo.java",
+      "blob": "ccdc71b23021b753aecadcb18ad68ca64288c08b",
+      "bytes": 4464,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/MediaMetadata.java",
+      "blob": "a991bda8faa2cbea28714ce9a0f606c063b05d17",
+      "bytes": 63205,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Metadata.java",
+      "blob": "a7f718121c0bf39bc2d52bedb68ed08b45ece45b",
+      "bytes": 7409,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/MimeTypes.java",
+      "blob": "af883407b0cf80224bad58d831ec89cfc88b3275",
+      "bytes": 40713,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/OnInputFrameProcessedListener.java",
+      "blob": "fbdf7c675cd992cec21f0e80fa7776785c398974",
+      "bytes": 1580,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/OverlaySettings.java",
+      "blob": "2b6a197115b5024e2fb810fa64da1d11a04bd8c0",
+      "bytes": 5131,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ParserException.java",
+      "blob": "c3a4acfcbdac4d6eeb6d5fbbb906d7cf1be2e03e",
+      "bytes": 4864,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/PercentageRating.java",
+      "blob": "d74ee6f51708c7f135a534997d7029e7105ce277",
+      "bytes": 2834,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/PlaybackException.java",
+      "blob": "f585c34351d640d86ab1b45a13935f7948ba06dd",
+      "bytes": 27189,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/PlaybackParameters.java",
+      "blob": "c0d50d6f909fb17a8b55ac08e3ae1a229b19d058",
+      "bytes": 4980,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Player.java",
+      "blob": "68cef5bf4661a43a1b3a710294d674c56c98b61a",
+      "bytes": 143742,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/PlayerTransferState.java",
+      "blob": "2ae147efcd5a5791c3866c46330515e6846770d3",
+      "bytes": 11905,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/PriorityTaskManager.java",
+      "blob": "3c8a57e9e7ee9d319cff1e47564ecbedfaac09e5",
+      "bytes": 4223,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Rating.java",
+      "blob": "4c2594c2b84f319ee4a9e8684b6a3e2cdd2f9e09",
+      "bytes": 3014,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/SimpleBasePlayer.java",
+      "blob": "7c71099cd39895584bf30a6dbc83d614a621b4c0",
+      "bytes": 183670,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/SpeedParameters.java",
+      "blob": "01eb4cc6730c615e2a08ae8a46da49dffcf85617",
+      "bytes": 1497,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/StarRating.java",
+      "blob": "29579ae66e4b5fb7b343fc76b6db36723f4c728b",
+      "bytes": 4342,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/StreamKey.java",
+      "blob": "ea60419261f1d236296211fb78c83c83228b98aa",
+      "bytes": 5331,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/SurfaceInfo.java",
+      "blob": "3ade4d1a52d9886ec5bd4c046acfdcf6c3cc5738",
+      "bytes": 3250,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ThumbRating.java",
+      "blob": "7879f846f125e0cc1f85f306740773a5a6c00ac9",
+      "bytes": 2853,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Timeline.java",
+      "blob": "ddc1080ffda65aefa60c1ada149008785e11f325",
+      "bytes": 69464,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/TrackGroup.java",
+      "blob": "23243202dd6664e117d3bf03a922628192ba1f4d",
+      "bytes": 8816,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/TrackSelectionOverride.java",
+      "blob": "0783ee11bc66db2b750a0afc0b4b3b2b602baeec",
+      "bytes": 5072,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/TrackSelectionParameters.java",
+      "blob": "0e08358f4d6a2967b4f3c3561963aaac75dc899d",
+      "bytes": 70206,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/Tracks.java",
+      "blob": "d605bbd575915348cafba013ed9118d4c38f65e7",
+      "bytes": 15166,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/VideoCompositorSettings.java",
+      "blob": "cf7846e293cbc41f30ef4ac1b411ba74e08261a8",
+      "bytes": 2063,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/VideoFrameProcessingException.java",
+      "blob": "29b6bc1071f38d043dbf37aaba1436c6d0acc46a",
+      "bytes": 4126,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/VideoFrameProcessor.java",
+      "blob": "6ece89f2fbb4920c19ea5932f6a63d5a9881e942",
+      "bytes": 18711,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/VideoGraph.java",
+      "blob": "660c56a8cf85115741986aee3ae0fc84001a8c52",
+      "bytes": 11130,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/VideoSize.java",
+      "blob": "57970c3ca30aa32aeffe0347971fae88205be5d1",
+      "bytes": 5117,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/ViewProvider.java",
+      "blob": "32343a59fa3357d589fa5cbe8f05c0921b2ba44e",
+      "bytes": 1657,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioBecomingNoisyManager.java",
+      "blob": "7399db795a8db89c28861dea8eb634ff8bfadf62",
+      "bytes": 3998,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioFocusManager.java",
+      "blob": "90a252e88d536b71344b3b8c65e746a6a2b77345",
+      "bytes": 15614,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioFocusRequestCompat.java",
+      "blob": "f256729f6eaa3e04501136ece4d5e068d3628a6d",
+      "bytes": 14865,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioManagerCompat.java",
+      "blob": "769129b14caf3fcecb04b3c9a637910aae0022be",
+      "bytes": 10038,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioMixingUtil.java",
+      "blob": "33b03feecc85e0d8863f1b50fe07db45b8b8c5df",
+      "bytes": 6555,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioProcessingPipeline.java",
+      "blob": "db69712cfb1afb7a26d328c080519f1e0fe439b7",
+      "bytes": 15045,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioProcessor.java",
+      "blob": "906e4d2d79794136fd5586d4028ecc675c5bf71b",
+      "bytes": 13868,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/AudioProcessorChain.java",
+      "blob": "0c776c727feebb9fb268a132b4db808aba3bd22b",
+      "bytes": 3075,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/BaseAudioProcessor.java",
+      "blob": "e0e7033943c067e721f70854d4c50bf92826d543",
+      "bytes": 4861,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/ChannelMixingAudioProcessor.java",
+      "blob": "781d984d25c82b79501964c77369f2800decf91f",
+      "bytes": 3539,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/ChannelMixingMatrix.java",
+      "blob": "b88f21277c8bc1bf4ed20110e68fd6e6e43520a9",
+      "bytes": 12663,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/DefaultGainProvider.java",
+      "blob": "1bc50a83617c7dd9293d97d7fd179ab7e8a31ddd",
+      "bytes": 8028,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/GainProcessor.java",
+      "blob": "6310864a45c6f749ef0f53ba15a3d33e005d48f9",
+      "bytes": 5802,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/Sonic.java",
+      "blob": "8f4d08448f1b7a4d00d8d524f91158546446e85a",
+      "bytes": 42393,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/SonicAudioProcessor.java",
+      "blob": "350a2d9448c93576c24c7456e25596bc903896f3",
+      "bytes": 11257,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/SpeedChangingAudioProcessor.java",
+      "blob": "c2974531c2a7db4beedabbc95422028524e4813e",
+      "bytes": 15937,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/SpeedProvider.java",
+      "blob": "1610c726d640a274709451377c81cadf1ee3aa81",
+      "bytes": 1980,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/SynchronizedSonicAudioProcessor.java",
+      "blob": "25348eee33b49111dae7c15ea701726edf455df9",
+      "bytes": 3399,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/ToInt16PcmAudioProcessor.java",
+      "blob": "bfbc28bf3ec9a9911045ae8afbbd7529c6ab26c7",
+      "bytes": 8371,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/audio/package-info.java",
+      "blob": "43c4c65ce14696767a1d7e0445e0f08d7b8cf1f7",
+      "bytes": 714,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/package-info.java",
+      "blob": "c798fe16b6ee42b3491262fb00b108dd12e9042a",
+      "bytes": 712,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/Cue.java",
+      "blob": "74e808c45f88648d91fa77bbbb6f475d6320c601",
+      "bytes": 37119,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/CueGroup.java",
+      "blob": "51e183c60c5e2f7adde869c2c8858cb9716cf320",
+      "bytes": 3922,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/CustomSpanBundler.java",
+      "blob": "ec73f99beff36e77d051321c73caf47079f0a76f",
+      "bytes": 5748,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/HorizontalTextInVerticalContextSpan.java",
+      "blob": "4180f482781ed54122f1e2efdb2fc434d404c993",
+      "bytes": 1453,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/LanguageFeatureSpan.java",
+      "blob": "a24f887124ada11adf5cd15c1c88ee28178977f3",
+      "bytes": 857,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/LetterSpacingSpan.java",
+      "blob": "e9882445202f9b65adae29f4675034c6d5d88f04",
+      "bytes": 2874,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/RubySpan.java",
+      "blob": "b0cd5a665a38d1774ac60b90dd9c5be8589fb40c",
+      "bytes": 2536,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/SpanUtil.java",
+      "blob": "cbf2d1cc5826c2fc1d51d28a22897279552a0d42",
+      "bytes": 4139,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/TextAnnotation.java",
+      "blob": "e96c6cf60e4ffbf28db8da75e474b57a60eb1f83",
+      "bytes": 2274,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/TextEmphasisSpan.java",
+      "blob": "e02c7100982234baa04027b5791d8cb927c7df8b",
+      "bytes": 4049,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/VoiceSpan.java",
+      "blob": "4fad58e6d67e50f0d1ec0d8c442023c0129b0742",
+      "bytes": 1509,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/text/package-info.java",
+      "blob": "a3c99c0bbe333021a752c53be3766b30581351e6",
+      "bytes": 717,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/Assertions.java",
+      "blob": "f11c2d01222d534660b9e34a962602f3cd3af16e",
+      "bytes": 6099,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/AtomicFile.java",
+      "blob": "67faee9d3050cc632b842f46b3ac1c08d546b3f6",
+      "bytes": 6888,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/BackgroundExecutor.java",
+      "blob": "0a7453ba9e4f2e5ab9029d027aada272693076b5",
+      "bytes": 1964,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/BackgroundThreadStateHandler.java",
+      "blob": "c1f2503a3a2a4c1dab814d72dc8e4b959ef28588",
+      "bytes": 6275,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/BitmapLoader.java",
+      "blob": "50876375cd42648dd6f216fdefbe543ee3825baf",
+      "bytes": 2120,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/BundleCollectionUtil.java",
+      "blob": "4df3ccfb1c7453ccd35c2dc989ed4c6a2fd33310",
+      "bytes": 6975,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/CircularIntArray.java",
+      "blob": "43161da7a43bb369c485f6d8ec9b25e29c8c1beb",
+      "bytes": 2458,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/Clock.java",
+      "blob": "a397bead82a4ac228cb420b7622ce5868313a55d",
+      "bytes": 2076,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/CodecSpecificDataUtil.java",
+      "blob": "2809bc1fcf49ceb5aefe6197b79efbcda96388af",
+      "bytes": 97069,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ColorParser.java",
+      "blob": "697fbe14d007904568af687d323a2e91274919f5",
+      "bytes": 11170,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ConditionVariable.java",
+      "blob": "89d52387c551e44fedbee7104140c3baef4fa767",
+      "bytes": 5897,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ConstantRateTimestampIterator.java",
+      "blob": "4e0c4a37f3bd1d84ae14e7b3f7a9f392528a8b0e",
+      "bytes": 4072,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/Consumer.java",
+      "blob": "ea014e89f44102b4b9a05676ab5327e00e020db8",
+      "bytes": 970,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/CopyOnWriteMultiset.java",
+      "blob": "d55f36e393c083e7611db56a60c578ab91ba2cbb",
+      "bytes": 4614,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/EGLSurfaceTexture.java",
+      "blob": "b6e9856502b6e2dca6134266cdb26ac6308f4e12",
+      "bytes": 10491,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ElapsedRealtimeTicker.java",
+      "blob": "0455e6d1afbebcde84de6e195a66fc08521fd9d7",
+      "bytes": 1175,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ExperimentalApi.java",
+      "blob": "19a96b1201a85b6cc055c356db351e4d5ab74fb0",
+      "bytes": 1811,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/FormatNameUtil.java",
+      "blob": "d20cc8ab49fd5c0ad169f0a266deb1d95bab2319",
+      "bytes": 9793,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/GlProgram.java",
+      "blob": "245bd3a3e4a0a2f519061e976db99824915e9a2a",
+      "bytes": 21279,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/GlRect.java",
+      "blob": "a838d450a6dd2524c5de9cb2d16972ee99410ea3",
+      "bytes": 1552,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/GlUtil.java",
+      "blob": "e733576d82f1a48ea0dd4310813309331266d027",
+      "bytes": 47362,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/HandlerWrapper.java",
+      "blob": "cb1c8c38fae125c917655a7df54cc97408782687",
+      "bytes": 2949,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/LibraryLoader.java",
+      "blob": "7b210c4f37b7626e5bc582e9a3a9ae8116d09951",
+      "bytes": 2749,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ListenerSet.java",
+      "blob": "3366f4c09752763ae7042fabba08bceead00fc24",
+      "bytes": 16524,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/Log.java",
+      "blob": "cead0186d8d08eee3a5941ccb290a5c6c2c499df",
+      "bytes": 11753,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/LongArray.java",
+      "blob": "5a8a34cb52b9dffb70ce0003666233dd9dd62d05",
+      "bytes": 2575,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/LongArrayQueue.java",
+      "blob": "4aff82b2e4b24dc1fd3f5e9a10cfb8e1850538ed",
+      "bytes": 3888,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/MediaFormatUtil.java",
+      "blob": "14e7a14e4964c0adc4a5e188fe42ea70287c2601",
+      "bytes": 24452,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/NetworkTypeObserver.java",
+      "blob": "2fb3d3308a0c462beda120932246a635b6baa852",
+      "bytes": 11521,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/NonNullApi.java",
+      "blob": "703919e061311f6e48fbc4c4d0ef9f2efd32d909",
+      "bytes": 1413,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/NotificationUtil.java",
+      "blob": "988d45ee6c9307a7ce913432498768c43aea902d",
+      "bytes": 6114,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/NullableType.java",
+      "blob": "1de1bd1d18164da6a6f568c4d402c2cc16794858",
+      "bytes": 1420,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ParsableBitArray.java",
+      "blob": "4af197365d40c4a1ab8d7e22a19a60a0a7a71cfb",
+      "bytes": 10996,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/ParsableByteArray.java",
+      "blob": "c936a14f9bcea516fbc234755eeee33cefdb6514",
+      "bytes": 35927,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/RepeatModeUtil.java",
+      "blob": "3dd8b300fb85fe7a63b891e648e2ab53c5337a4d",
+      "bytes": 3824,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/RunnableFutureTask.java",
+      "blob": "d4ab9324bb8df1d2a86073519395f54db462b489",
+      "bytes": 4871,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/Size.java",
+      "blob": "f36e969aad0d695e285ea824f91c28e7bca6a465",
+      "bytes": 3310,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/SpeedProviderUtil.java",
+      "blob": "f6eadad59a6b697676b005e964826fc9d9e3e522",
+      "bytes": 7321,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/StuckPlayerDetector.java",
+      "blob": "fbeca16077d3db918eecdb397501ee11d681e399",
+      "bytes": 15976,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/StuckPlayerException.java",
+      "blob": "cc79bfff3bc264ed934e26eb9b9b8d352eb6d929",
+      "bytes": 4785,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/SystemClock.java",
+      "blob": "3765f0f5e6fb39fc3d72add1dd9581eb841429c7",
+      "bytes": 1779,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/SystemHandlerWrapper.java",
+      "blob": "ea8b248e4b3252d1ff639cac00a55b0b96dfd59c",
+      "bytes": 5187,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/TimedValueQueue.java",
+      "blob": "1f36dc91f292a15b502c1092ab37be232cab7d78",
+      "bytes": 5698,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/TimestampAdjuster.java",
+      "blob": "a63159575c7e3510a758c067c39c774501179829",
+      "bytes": 12041,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/TimestampConsumer.java",
+      "blob": "eeb3c36070100fe6ce8ed04064e0a884a2b938e2",
+      "bytes": 897,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/TimestampIterator.java",
+      "blob": "9be1b525a250c7d871420f3b97e72683901672ac",
+      "bytes": 1315,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/TraceUtil.java",
+      "blob": "634aae42c2305187d365ae7ccac0f5a80758395b",
+      "bytes": 1571,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/UnknownNull.java",
+      "blob": "7897a25fcbe34ff865d6ad1d6227a31e399c8e80",
+      "bytes": 1206,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/UnstableApi.java",
+      "blob": "29d11cb3ff97a12dae172d44a6a8295e22874b59",
+      "bytes": 3237,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/UriUtil.java",
+      "blob": "b50a8d8a0e850660ae946d4018eb367a3241e231",
+      "bytes": 13216,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/Util.java",
+      "blob": "9b1b7fdf44415afe6651f511344ecd41f1d516f3",
+      "bytes": 177930,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/WakeLockManager.java",
+      "blob": "130064599327bb2a058b342e5f5d4cffa4da1312",
+      "bytes": 6682,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/WavUtil.java",
+      "blob": "6de0be6056a03dcdd1a6891aba551e30195c6daf",
+      "bytes": 5071,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/WifiLockManager.java",
+      "blob": "e7b77a02aedbd93b577320560d821621266b1d50",
+      "bytes": 6277,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/XmlPullParserUtil.java",
+      "blob": "3266ee427f40b4a7326847882bb90bc7d7ce0af2",
+      "bytes": 4950,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/util/package-info.java",
+      "blob": "101291610662ba93c6ccab22a25f660cfec9a632",
+      "bytes": 669,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/AsyncFrame.java",
+      "blob": "4453ff5690652d3b64f9f4ab80ea5ded143768f6",
+      "bytes": 1778,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/DefaultHardwareBufferFrame.java",
+      "blob": "590dc4dc06ccfe84b12337f0a79b3608cd5258f1",
+      "bytes": 4238,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/Frame.java",
+      "blob": "56ccdb274ccf64524420ad6362b2b4498c881912",
+      "bytes": 4119,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/FrameProcessor.java",
+      "blob": "963706ca9327bd6b7735183efd849aadcc26e64a",
+      "bytes": 3682,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/FrameWriter.java",
+      "blob": "f640a349cb3a64ff60c735bcbf2a787923efcc1d",
+      "bytes": 4024,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/HardwareBufferFrame.java",
+      "blob": "963b906617a2a7d7b436fd3daba2258fc6f88773",
+      "bytes": 2296,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/HardwareBufferNativeHelpers.java",
+      "blob": "4255616bbc554b9ed8a1de6664cac33f1aed74ee",
+      "bytes": 2458,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/HardwareBufferPool.java",
+      "blob": "2aa8a85ff86ec33873ac6ae0a124f77f48a84b1a",
+      "bytes": 8162,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/SurfaceHolderFrameWriter.java",
+      "blob": "b2a894bcef68704b70d1179d4db9208317911320",
+      "bytes": 23839,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/SyncFenceWrapper.java",
+      "blob": "92316b86150f1c2e0e03e5e591da21b059ee62ee",
+      "bytes": 2271,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/common/src/main/java/androidx/media3/common/video/package-info.java",
+      "blob": "c54127e497391dd07ba92c27a23b08076248c995",
+      "bytes": 718,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/README.md",
+      "blob": "27ab3841a7bd2e5317307c47ca02fbcc7a98ce7a",
+      "bytes": 276,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/build.gradle.kts",
+      "blob": "dbc79cded27f8419ba3ca6c73273d41fc98b4436",
+      "bytes": 1036,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/AndroidManifest.xml",
+      "blob": "f93cf99b493e62e984089a13f2cad21e307947d2",
+      "bytes": 708,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/DatabaseIOException.java",
+      "blob": "913cac9caade69051438f11079fcca370d988741",
+      "bytes": 1089,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/DatabaseProvider.java",
+      "blob": "eb3a58a83e956379dbd310ebdd43472701ae06ed",
+      "bytes": 2494,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/DefaultDatabaseProvider.java",
+      "blob": "78000703b1d09daed2049b7e2880654739f6c845",
+      "bytes": 1503,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/ExoDatabaseProvider.java",
+      "blob": "5015e61bad6af69560b0501f2462201f7971a132",
+      "bytes": 975,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/StandaloneDatabaseProvider.java",
+      "blob": "2f94009eb888e872890d7770c3fbe485a18ba381",
+      "bytes": 3414,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/VersionTable.java",
+      "blob": "5fae2e12424143d9698835da9ae293e0cfc3180e",
+      "bytes": 6448,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/database/src/main/java/androidx/media3/database/package-info.java",
+      "blob": "3c55831fca1846d98dcb044dc77de939ae9d6143",
+      "bytes": 714,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/README.md",
+      "blob": "c66311bb70aabfe782e1e82494d7676750eb233f",
+      "bytes": 336,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/build.gradle.kts",
+      "blob": "a9fa11daff69762c82de54b33833bfad481dcbb6",
+      "bytes": 1633,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/proguard-rules.txt",
+      "blob": "9f9a436085a60f949a445c643c7a7c5631ff66e7",
+      "bytes": 681,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/AndroidManifest.xml",
+      "blob": "f93cf99b493e62e984089a13f2cad21e307947d2",
+      "bytes": 708,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/AesCipherDataSink.java",
+      "blob": "30c07ae745533845892e90a83376d2987e0c058a",
+      "bytes": 3793,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/AesCipherDataSource.java",
+      "blob": "3ea6c86645d28c80309d3fb66ad672d585bfda95",
+      "bytes": 2607,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/AesFlushingCipher.java",
+      "blob": "d5c1b19f26aa1cbc1d4abb461b45e3d7ea432ec3",
+      "bytes": 5621,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/AssetDataSource.java",
+      "blob": "4e6c0a2f5b3dbce345d93997e55b10f3cfbb9d79",
+      "bytes": 5475,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/BaseDataSource.java",
+      "blob": "e5d7fd4e779e1f6729012ef8b1ffd56ac41f9224",
+      "bytes": 3635,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/BitmapUtil.java",
+      "blob": "8fb82ee0c8f95ce755d62678af3842d589de0ba5",
+      "bytes": 4246,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/ByteArrayDataSink.java",
+      "blob": "61f056669c21c0b6124c6112b2be7347ee57c3f1",
+      "bytes": 2007,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/ByteArrayDataSource.java",
+      "blob": "560b079aeb2d8dad7ef536abac4804e9d9cf87aa",
+      "bytes": 3714,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/ByteArrayUploadDataProvider.java",
+      "blob": "9892906849ed1c9f07657b95bdf1ddbd1a930eb2",
+      "bytes": 1804,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/ContentDataSource.java",
+      "blob": "b486f21b491dc1071618db60ceddcbeb9fa6923f",
+      "bytes": 8618,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSchemeDataSource.java",
+      "blob": "2068afcb1c7f25c2161b07f709aa539d87660574",
+      "bytes": 3848,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSink.java",
+      "blob": "9674e99c275bcf99b0ba9fc4df88a7be3b14b219",
+      "bytes": 2114,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSource.java",
+      "blob": "fc93269055c2a260549ed348b50c18cdb0879c4d",
+      "bytes": 4451,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSourceBitmapLoader.java",
+      "blob": "398cd79a26cc1191531d7c51aef2b349da9f53ce",
+      "bytes": 9836,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSourceException.java",
+      "blob": "a2ad3ba6d562feb5ca0fc1da1a8b1ac6ca88be9b",
+      "bytes": 3758,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSourceInputStream.java",
+      "blob": "61cfca5d7b3d40b4c4d2417b51c9fa605a158235",
+      "bytes": 3154,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSourceUtil.java",
+      "blob": "aa14615c8e0b754dccb6901ce31b55c562c236c7",
+      "bytes": 3125,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DataSpec.java",
+      "blob": "5d0e52cee49672ab418d4c14bacda64ec39b34aa",
+      "bytes": 19877,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DefaultDataSource.java",
+      "blob": "835347761a4a48117ed0e8cc2fbaaedb1e763b5b",
+      "bytes": 16215,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DefaultDataSourceFactory.java",
+      "blob": "a57e715bf73dc8194d30761f07b9ee33beb27b5d",
+      "bytes": 3572,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/DefaultHttpDataSource.java",
+      "blob": "7f84d2717077d66917c53b24bf5d73025a61bd40",
+      "bytes": 31027,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/FileDataSource.java",
+      "blob": "528c2106852f473688590145718d08d8af848d77",
+      "bytes": 6874,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/FileDescriptorDataSource.java",
+      "blob": "293b90f47baa5a58cd0129466eeee59770f03fb8",
+      "bytes": 6840,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/HttpDataSource.java",
+      "blob": "e88187cec0f437c59015c18d15f3847d85e942dc",
+      "bytes": 17966,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/HttpEngineDataSource.java",
+      "blob": "07b96e9a1016452a5c21ba80de2f1180edb9fbef",
+      "bytes": 40947,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/HttpUtil.java",
+      "blob": "3bb7f8b498159d318950c443dd413276148b9382",
+      "bytes": 7578,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/IsoDataReader.java",
+      "blob": "29a818b46eaf080fbd0a9d6b95694cbf5518ea4f",
+      "bytes": 6364,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/IsoDataSource.java",
+      "blob": "aebe4bc210053e9fe3d7039dbed1718644d1a86f",
+      "bytes": 14657,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/MediaDataSourceAdapter.java",
+      "blob": "9a2d5ff0ae6377f42ade8a5de2d157240e028725",
+      "bytes": 3584,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/PlaceholderDataSource.java",
+      "blob": "dd299201924c7e28c56a08e2b510e2215d494b69",
+      "bytes": 1731,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/PriorityDataSource.java",
+      "blob": "259ae39f200a5aee386a61cea91d092b0ffe0321",
+      "bytes": 4476,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/PriorityDataSourceFactory.java",
+      "blob": "d5dd4b701245ef0c4aa13235c34146dfbc7322c9",
+      "bytes": 1932,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/RawResourceDataSource.java",
+      "blob": "5ad4975d56a5e6faf1aed748619d3e7959ea0ebd",
+      "bytes": 14347,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/ResolvingDataSource.java",
+      "blob": "6d71bf8f7960fd20e4a8a8078bf7b2155ae99225",
+      "bytes": 4612,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/SmbDataSource.java",
+      "blob": "4568f873d15ccac99f04f9ee39df3dc7b9e00d4c",
+      "bytes": 5451,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/StatsDataSource.java",
+      "blob": "68a196a9dc74374a8c4ce49212d48b451ef6e894",
+      "bytes": 3839,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/TeeDataSource.java",
+      "blob": "a4f2ae54c0cc9babeeb65b1630f1f5d2638b89b2",
+      "bytes": 3087,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/TransferListener.java",
+      "blob": "31bf10d55c8d83267d11bc2a22d0e58f57caa005",
+      "bytes": 3272,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/UdpDataSource.java",
+      "blob": "bfee97e2a7b7beec786b162829670a704e654079",
+      "bytes": 6075,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/Cache.java",
+      "blob": "74ed185607c345055c6d78e145d6c24bdb8a197c",
+      "bytes": 13316,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheDataSink.java",
+      "blob": "e3cffd3d0a855f93b746f012e585ddd450491e30",
+      "bytes": 10251,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheDataSource.java",
+      "blob": "30610d18f023bd991390088c4b3df3a71a4be18f",
+      "bytes": 33462,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheEvictor.java",
+      "blob": "3bccb30a705bddf4d318566a334f3283843ae25d",
+      "bytes": 1736,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheFileMetadata.java",
+      "blob": "ab34e27718270c021afc3ade4f97d76cc8107800",
+      "bytes": 974,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheFileMetadataIndex.java",
+      "blob": "b1155b398efd5e0db50e57f033aac434be427917",
+      "bytes": 9133,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheKeyFactory.java",
+      "blob": "dddf1f1885d26ad442588d6bcac3793ae2d1bb0f",
+      "bytes": 1584,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheSpan.java",
+      "blob": "bb5ff0be624dba7db1c10a8d680eb5c46baf931c",
+      "bytes": 3607,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CacheWriter.java",
+      "blob": "2b31e216b4b6ae30fb0833a2879f56207d3e01bb",
+      "bytes": 9439,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CachedContent.java",
+      "blob": "f166fbc9f1ea0f60b3ec46923536cefe1d6c8b59",
+      "bytes": 11516,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/CachedContentIndex.java",
+      "blob": "c8eee00be7913e8651c9745f696c0c0520eaae0f",
+      "bytes": 36266,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/ContentMetadata.java",
+      "blob": "e04100b8b31c09e6d4e7422203ae5da27d319fa4",
+      "bytes": 2882,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/ContentMetadataMutations.java",
+      "blob": "6af404986b0e8789f1c49f127d266568538225b9",
+      "bytes": 5019,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/DefaultContentMetadata.java",
+      "blob": "aa13cde5e6b423289191ff2cf823a02f50d87f3e",
+      "bytes": 5350,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/LeastRecentlyUsedCacheEvictor.java",
+      "blob": "780a2d0c4adca2d15b53de589a492c8b8914ab81",
+      "bytes": 2570,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/NoOpCacheEvictor.java",
+      "blob": "78610b9a12cf46d86ad3ea5297c0f4edbb66ea91",
+      "bytes": 1539,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/ReusableBufferedOutputStream.java",
+      "blob": "ddbb0a568789c13e7bc49bebbc51b677a45e4c77",
+      "bytes": 2088,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/SimpleCache.java",
+      "blob": "dadac2008facdba0aae34eca89a63c59999f9081",
+      "bytes": 28468,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/SimpleCacheSpan.java",
+      "blob": "3b42a2f0a258c5e287ba188638c93bdcd958ab66",
+      "bytes": 8007,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/cache/package-info.java",
+      "blob": "55895a8b15b6a5be5e0f4f474d19ced2207b25c6",
+      "bytes": 722,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource/src/main/java/androidx/media3/datasource/package-info.java",
+      "blob": "65e919569f22aee82024d88ca2f5b9f926e71cf1",
+      "bytes": 716,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource_okhttp/README.md",
+      "blob": "5ff08c11f8d73cc98ea4d2ea07d764cd77b5e3f0",
+      "bytes": 1937,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource_okhttp/build.gradle.kts",
+      "blob": "9e7561acb28dd96aededd82e83f1b74b74b0a942",
+      "bytes": 1149,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource_okhttp/proguard-rules.txt",
+      "blob": "5df7040ee67ed57ba34a9946f72f6a7bbcc88594",
+      "bytes": 205,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource_okhttp/src/main/AndroidManifest.xml",
+      "blob": "1ff380ae566672a9c5317db2ef6a2c986da437c9",
+      "bytes": 709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource_okhttp/src/main/java/androidx/media3/datasource/okhttp/OkHttpDataSource.java",
+      "blob": "2c1f61cc2d3148d1e3986480504d8d057fd18825",
+      "bytes": 18063,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/datasource_okhttp/src/main/java/androidx/media3/datasource/okhttp/package-info.java",
+      "blob": "a284de9828725fbd319fa98ca2344ef73f53affd",
+      "bytes": 723,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/build.gradle.kts",
+      "blob": "c5f06b78b92d8b44b0467a3cd022b1f386ed53a1",
+      "bytes": 1346,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/Danmaku.java",
+      "blob": "6debf76c0af918082d3aada1067caffc61f93a19",
+      "bytes": 6322,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuConfig.java",
+      "blob": "6a648c9e82ed561f75b2681076076522306b9b52",
+      "bytes": 20682,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuController.java",
+      "blob": "7bf291c6d1a94bc7a8028b1dbaf05b4245b19c0a",
+      "bytes": 24560,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuLoadTask.java",
+      "blob": "6aff8dc74c6a416cf04e8dc54a97c7590d4cb367",
+      "bytes": 5452,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuMeasurement.java",
+      "blob": "f46768fc9df504e3162c086bbebfcaca964ca5a2",
+      "bytes": 2260,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuPainter.java",
+      "blob": "35a709511e392c82d651b374e1b22e39478198c1",
+      "bytes": 13052,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuRenderItem.java",
+      "blob": "a2bcd99515a3a5b586f5ccb3fe460a3024ab394b",
+      "bytes": 1847,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuRenderPool.java",
+      "blob": "49f3ab062edca4fd9d68c95595c85bf4a3a329db",
+      "bytes": 10691,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuSegmentLoader.java",
+      "blob": "44c5b25428a399291056ecc62b9a90d29ea946b8",
+      "bytes": 6888,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuSegmentState.java",
+      "blob": "3921609981ae1488abaa07895aaac28668c998b2",
+      "bytes": 6211,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuSourceLoader.java",
+      "blob": "c6ad8b2cb7184c2e1e669fa70290d648bcc3bd32",
+      "bytes": 3164,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuTimeline.java",
+      "blob": "0ec1319a7c619883f67acda6bdf6b97e4e2f3f9e",
+      "bytes": 8258,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuTrackManager.java",
+      "blob": "79355663218cadfbd4fd4baa40de9aeecba89bf3",
+      "bytes": 11144,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuView.java",
+      "blob": "2142ac75048dfca17ade5aa37b7fbd766db9f657",
+      "bytes": 17650,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/PaintColorState.java",
+      "blob": "fb3d0eb7ab6da4dd0e1cde13b391a948a1cdf67d",
+      "bytes": 1143,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/PlaybackClock.java",
+      "blob": "aa59a1ab7d02762216ee256962381ab70a6417fb",
+      "bytes": 1369,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/ShadowPaintState.java",
+      "blob": "84a30ee65fe7110f25275f8e8c1310e98dd1e92a",
+      "bytes": 1264,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/BiliFetcher.java",
+      "blob": "f37fc476788d6d2411edbcc8da172557de367ccc",
+      "bytes": 2821,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/Fetcher.java",
+      "blob": "d35ceb7bdde552f5a5e7e6d1617fac2f93d0509c",
+      "bytes": 1784,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/FetcherUtil.java",
+      "blob": "98805c32fb3c27dd6488b4dafc26e84483dbdc15",
+      "bytes": 2360,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/IQIYIFetcher.java",
+      "blob": "d0b184b4afe5a0dc7224c02afc213acba0f88686",
+      "bytes": 5568,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/MGTVFetcher.java",
+      "blob": "6f8f5ab75cfa6c0162739b4fbacc03e252ccb6e1",
+      "bytes": 6287,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/QQFetcher.java",
+      "blob": "83a64bfc56353e5816cfc79ce83bcfc4bd53fce0",
+      "bytes": 4538,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/fetcher/YoukuFetcher.java",
+      "blob": "8291747e6dc234b93d7526c03164edab49bbb030",
+      "bytes": 11131,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/BiliParser.java",
+      "blob": "ec76bdd44668e8f0d6436f980f1d0d231aac7fca",
+      "bytes": 2656,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/IQIYIParser.java",
+      "blob": "2588dceb2ac3f10ebbd23901b259c327913de00b",
+      "bytes": 8114,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/MGTVParser.java",
+      "blob": "132c2ca081d6319adadc9acafe5ba471e78eea0d",
+      "bytes": 3679,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/Parser.java",
+      "blob": "9d69ff692ca2450b1ec8dbfe5b5aaf71e07d32e4",
+      "bytes": 1301,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/ParserUtil.java",
+      "blob": "b2a4020c69106a08603d1e92e01b14f212c70b50",
+      "bytes": 7885,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/QQParser.java",
+      "blob": "9c4ba5a925c38c3e2095344f01e76691471d0f3b",
+      "bytes": 3168,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/TxtParser.java",
+      "blob": "7e312f3de66807ff1a72e114a032230185fd4bd1",
+      "bytes": 2865,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/parser/YoukuParser.java",
+      "blob": "77dcde22159e595e15134dee0829bad1045711c5",
+      "bytes": 3211,
+      "mode": "100644"
+    },
+    {
+      "path": "settings.gradle.kts",
+      "blob": "fc62b6a79272334d94ad3512f2f776b0c17cceaf",
+      "bytes": 1162,
+      "mode": "100644"
+    }
+  ],
+  "patches": [
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuTimeline.java",
+      "base": "0ec1319a7c619883f67acda6bdf6b97e4e2f3f9e",
+      "result": "95a62a14559cc4049ba73e69cb8fe7b829ccbd52",
+      "edits": [
+        [
+          "  private int itemCount;\n",
+          "  private int itemCount;\n  private List<Danmaku> snapshot = Collections.emptyList();\n  private boolean snapshotDirty;\n"
+        ],
+        [
+          "  void setSortedItems(Danmaku[] items) {\n    chunks.clear();",
+          "  void setSortedItems(Danmaku[] items) {\n    snapshotDirty = true;\n    chunks.clear();"
+        ],
+        [
+          "  void clear() {\n    chunks.clear();",
+          "  void clear() {\n    snapshotDirty |= itemCount != 0;\n    chunks.clear();"
+        ],
+        [
+          "    if (incoming.length > 0) {\n      chunks.add(incoming);\n      itemCount += incoming.length;",
+          "    if (incoming.length > 0) {\n      snapshotDirty = true;\n      chunks.add(incoming);\n      itemCount += incoming.length;"
+        ],
+        [
+          "  int size() {\n    return itemCount;\n  }\n",
+          "  int size() {\n    return itemCount;\n  }\n\n  // The existing sorted chunks are the only content owner. Window/seek changes do not\n  // invalidate the published list. Copy once on a content change, never on each UI poll.\n  List<Danmaku> snapshot() {\n    if (snapshotDirty) {\n      List<Danmaku> next = subList(Long.MIN_VALUE, Long.MAX_VALUE);\n      if (!snapshot.equals(next)) {\n        snapshot = Collections.unmodifiableList(new ArrayList<>(next));\n      }\n      snapshotDirty = false;\n    }\n    return snapshot;\n  }\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuController.java",
+      "base": "7bf291c6d1a94bc7a8028b1dbaf05b4245b19c0a",
+      "result": "721d0e2433d24bdbeb8451e43638ee8f9a0aa06a",
+      "edits": [
+        [
+          "  /** Replaces the current source with {@code items}. */\n",
+          "  /** Returns the immutable, time-ordered snapshot of the actual loaded source timeline. */\n  public List<Danmaku> getItems() {\n    return timeline.snapshot();\n  }\n\n  /** Replaces the current source with {@code items}. */\n"
+        ]
+      ]
+    }
+  ],
+  "test_blob": "243aff31419b50e68afa29d675cf41e55c0cfc39"
+}
