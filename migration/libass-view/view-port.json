@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+  "patches": [
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerView.java",
+      "base": "c1f543c4979abc1d39a14a7b0df461b6345161ea",
+      "result": "512f8fc21efb05f41efa9c549167626c1efe59ee",
+      "edits": [
+        [
+          "    if (subtitleView != null) {\n      subtitleView.setCues(null);\n    }\n    danmakuController.setPlayer(player);",
+          "    if (subtitleView != null) {\n      subtitleView.releaseSubtitleBinding();\n      subtitleView.setCues(null);\n    }\n    danmakuController.setPlayer(player);"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/SubtitleView.java",
+      "base": "891ef21078d45231515d7f06a8499700ccbb5bf2",
+      "result": "a97f6cf35109a8f1c6d1673967617fa2a8e105ef",
+      "edits": [
+        [
+          "    default void setVideoViewport(Rect videoViewport) {}",
+          "    default void setVideoViewport(Rect videoViewport) {}\n\n    /** Changes bitmap brightness without changing text or cue alpha. */\n    void setBitmapSubtitleBrightness(float brightness);"
+        ],
+        [
+          "  @Nullable private Runnable pendingClearRunnable;",
+          "  @Nullable private Runnable pendingClearRunnable;\n  @Nullable private Runnable subtitleBindingRelease;\n  private boolean ordinaryCuesSuppressed;\n  private float bitmapSubtitleBrightness = 1f;"
+        ],
+        [
+          "  private boolean containsBitmap(List<Cue> cues) {",
+          "  /** Replace the actual subtitle view owner; the old owner releases synchronously. */\n  @UnstableApi\n  public void setSubtitleBindingRelease(Runnable release) {\n    if (subtitleBindingRelease == release) return;\n    releaseSubtitleBinding();\n    subtitleBindingRelease = release;\n  }\n\n  @UnstableApi\n  public void clearSubtitleBindingRelease(Runnable expected) {\n    if (subtitleBindingRelease == expected) subtitleBindingRelease = null;\n  }\n\n  /* package */ void releaseSubtitleBinding() {\n    Runnable release = subtitleBindingRelease;\n    subtitleBindingRelease = null;\n    if (release != null) release.run();\n  }\n\n  /** Unlike normal bitmap cue hold, a media boundary clears immediately. */\n  @UnstableApi\n  public void clearCuesImmediately() {\n    cancelPendingBitmapCueClear();\n    cues = Collections.emptyList();\n    updateOutput();\n  }\n\n  /** Keep the normal cue cache and settings current; hide only its actual output child. */\n  @UnstableApi\n  public void setOrdinaryCuesSuppressed(boolean suppressed) {\n    ordinaryCuesSuppressed = suppressed;\n    innerSubtitleView.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);\n  }\n\n  @UnstableApi\n  public boolean isCanvasSubtitleOutput() {\n    return viewType == VIEW_TYPE_CANVAS;\n  }\n\n  @UnstableApi\n  public void getVideoViewport(Rect out) {\n    out.set(videoViewport);\n  }\n\n  private boolean containsBitmap(List<Cue> cues) {"
+        ],
+        [
+          "    output.setVideoViewport(videoViewport);\n    addView(view);",
+          "    output.setVideoViewport(videoViewport);\n    output.setBitmapSubtitleBrightness(bitmapSubtitleBrightness);\n    addView(view, 0);\n    setOrdinaryCuesSuppressed(ordinaryCuesSuppressed);\n    updateOutput();"
+        ],
+        [
+          "  private void applyTextSizeScale(float textSizeScale) {",
+          "  /** Applies a user scale to the caller's base fraction and embedded cue sizes. */\n  @UnstableApi\n  public void setTextSizeScale(float scale, float baseFraction) {\n    if (!Float.isFinite(scale) || !Float.isFinite(baseFraction) || scale <= 0f\n        || baseFraction <= 0f || !Float.isFinite(scale * baseFraction)) {\n      throw new IllegalArgumentException(\"Invalid subtitle scale\");\n    }\n    defaultTextSizeType = Cue.TEXT_SIZE_TYPE_FRACTIONAL;\n    defaultTextSize = scale * baseFraction;\n    textSizeScale = scale;\n    updateOutput();\n  }\n\n  /** Applies brightness to image cues only, preserving their original Bitmap and alpha. */\n  @UnstableApi\n  public void setBitmapSubtitleBrightness(float brightness) {\n    if (!Float.isFinite(brightness) || brightness < .5f || brightness > 2f)\n      throw new IllegalArgumentException(\"Invalid bitmap subtitle brightness\");\n    bitmapSubtitleBrightness = brightness;\n    output.setBitmapSubtitleBrightness(brightness);\n  }\n\n  private void applyTextSizeScale(float textSizeScale) {"
+        ],
+        [
+          "  /* package */ void setVideoViewport(int left, int top, int right, int bottom) {",
+          "  @UnstableApi\n  public void setVideoViewport(int left, int top, int right, int bottom) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/CanvasSubtitleOutput.java",
+      "base": "28fd870e64c0a026f219725d28eaa0253b93d478",
+      "result": "34d8c0b5ede62a017661073f08c95ffbbd4d4e68",
+      "edits": [
+        [
+          "  private float bottomPosition;",
+          "  private float bottomPosition;\n  private float bitmapSubtitleBrightness = 1f;"
+        ],
+        [
+          "  @Override\n  public void setVideoViewport(Rect videoViewport) {",
+          "  @Override\n  public void setBitmapSubtitleBrightness(float brightness) {\n    bitmapSubtitleBrightness = brightness;\n    invalidate();\n  }\n\n  @Override\n  public void setVideoViewport(Rect videoViewport) {"
+        ],
+        [
+          "      SubtitlePainter painter = painters.get(i);\n      painter.layout(",
+          "      SubtitlePainter painter = painters.get(i);\n      painter.setBitmapSubtitleBrightness(bitmapSubtitleBrightness);\n      painter.layout("
+        ]
+      ]
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/SubtitlePainter.java",
+      "base": "d3f496715c9d59bf0460731aacff9a7df6ed3da9",
+      "result": "a2869b53e08eb52df6894e9c5d2aa13ec5d200b9",
+      "edits": [
+        [
+          "  private final Paint bitmapPaint;",
+          "  private final Paint bitmapPaint;\n  private float bitmapSubtitleBrightness = 1f;"
+        ],
+        [
+          "  /**\n   * Lays out the provided {@link Cue} with the specified styling.",
+          "  void setBitmapSubtitleBrightness(float brightness) {\n    if (brightness == bitmapSubtitleBrightness) return;\n    bitmapSubtitleBrightness = brightness;\n    bitmapPaint.setColorFilter(brightness == 1f ? null :\n        new android.graphics.ColorMatrixColorFilter(new float[] {\n            brightness, 0, 0, 0, 0,\n            0, brightness, 0, 0, 0,\n            0, 0, brightness, 0, 0,\n            0, 0, 0, 1, 0\n        }));\n  }\n\n  /**\n   * Lays out the provided {@link Cue} with the specified styling."
+        ]
+      ]
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/WebViewSubtitleOutput.java",
+      "base": "9098f4ad5626a30ffeff971058f764b2899c7cc8",
+      "result": "290d4178e57ae17ff452ecc837a2919492ccab1b",
+      "edits": [
+        [
+          "  @Override\n  protected void onLayout(boolean changed, int left, int top, int right, int bottom) {",
+          "  @Override\n  public void setBitmapSubtitleBrightness(float brightness) {\n    canvasSubtitleOutput.setBitmapSubtitleBrightness(brightness);\n  }\n\n  @Override\n  protected void onLayout(boolean changed, int left, int top, int right, int bottom) {"
+        ]
+      ]
+    }
+  ],
+  "host": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+      "base": "a924836d66ad69ca11460d57c68bfaacf5cf101e",
+      "result": "f737449d716b5b002104340127d856f03b833c3e",
+      "edits": [
+        [
+          "        playerViewController.setSecondarySubtitleViewConfigurator(this::applySecondarySubtitleStyle);",
+          "        playerViewController.setPrimarySubtitleViewConfigurator(SubtitleSetting::applyStyle);\n        playerViewController.setSecondarySubtitleViewConfigurator(this::applySecondarySubtitleStyle);"
+        ]
+      ]
+    }
+  ]
+}

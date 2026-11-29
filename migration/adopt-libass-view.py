@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Actual PlayerView subtitle layer adoption after the fixed route/offset candidates."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+BASE = 'migration/libass-view/'
+UI = 'androidx/media3/ui/'
+ASS = UI + 'libass/'
+JAVA = 'libraries/ui/src/main/java/'
+SOURCES = {
+    'SubtitleViewEpoch.java': 'f8a2fee11ffef320bc9cdd48574552ab3452806f',
+    'SubtitleViewEpochContract.java': '518f1bb10b84c7212863a03afacb6615b0363c9c',
+    'LibassSubtitleLayer.java': 'a3ddbec7a88bd310fccaa84cef40f0dc5ad7657e',
+    'LibassPlayerViewController.java': 'c4ff1cbeb57e3dfde69c21e37d64a2b0dad733ac',
+    'LibassViewFrameFixture.java': 'dc90b66346691567d14357d2845c746c7a280942',
+    'LibassPlayerViewControllerTest.java': '777c1c2faac0a58beb6304eaa9a82ecf1427e106',
+}
+PRODUCT = ('SubtitleViewEpoch.java', 'LibassSubtitleLayer.java', 'LibassPlayerViewController.java')
+PLAN = 'bc27c866a1fc647919619d1a216cdfa0bf3bfd77'
+ROUTE = '16b27924f8eee288881832541f97552da7387df8'
+PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
+DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
+AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
+OLD_OWNERS = {UI + n for n in ('PlayerView', 'SubtitleView', 'CanvasSubtitleOutput',
+                               'SubtitlePainter', 'WebViewSubtitleOutput')}
+NEW_OWNERS = {ASS + n.removesuffix('.java') for n in PRODUCT}
+ADDED = {ASS + n + '.class' for n in (
+    'SubtitleViewEpoch', 'LibassSubtitleLayer', 'LibassSubtitleLayer$NativeSlot',
+    'LibassPlayerViewController', 'LibassPlayerViewController$Source',
+    'LibassPlayerViewController$SessionSource')}
+REQUIRED = {n + '.class' for n in OLD_OWNERS} | {UI + 'SubtitleView$Output.class'}
+TEST = ASS.replace('/', '.') + 'LibassPlayerViewControllerTest'
+FIXTURE = 'androidx.media3.exoplayer.libass.LibassViewFrameFixture'
+CASES = {'nativeEmptyHoldAndOrdinaryFallback', 'sameUriTransitionAndActualTrackCallbackClearNative',
+         'playerReplacementDetachAndOldCloseCannotAffectNewOwner', 'forcedStyleAndExplicitFaceUseRealOrdinaryOutput'}
+MARKER = 'PASS_LIBASS_VIEW_EPOCH_CONTRACT 40'
+HOST = 'app/src/main/java/com/fongmi/android/tv/'
+UI_DEP = 'dependencies { implementation(project(":lib-exoplayer")) }\n'
+
+
+def require(ok, why):
+    if not ok:
+        raise RuntimeError('libass view: ' + why)
+
+
+def blob(raw):
+    return hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+
+
+def fixed(root, path, oid):
+    p = root / path
+    require(p.is_file() and p.resolve() == p and blob(p.read_bytes()) == oid, 'fixed input ' + path)
+    return p
+
+
+def files(src):
+    return {n: fixed(src, BASE + n, oid) for n, oid in SOURCES.items()}
+
+
+def plan(src):
+    q = json.loads(fixed(src, BASE + 'view-port.json', PLAN).read_bytes())
+    require(q['schema'] == 1 and q['media'] == '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
+            and q['tv'] == 'd3a0b84b24cf6628d72a4dbc2be453875b005536'
+            and len(q['patches']) == len(OLD_OWNERS)
+            and {row['path'] for row in q['patches']} == {JAVA + n + '.java' for n in OLD_OWNERS}
+            and len(q['host']) == 1 and q['host'][0]['path'] == HOST + 'player/exo/ExoSubtitleController.java',
+            'patch scope')
+    return q
+
+
+def preflight(src):
+    files(src)
+    q = plan(src)
+    route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
+    fixed(src, 'migration/adopt-subtitle-presentation.py', PRESENTATION)
+    route['project'](src, q['host'])
+    settings = fixed(src, HOST + 'setting/SubtitleSetting.java',
+                     '6cfef21353c64457afe43f328feedecb8dd7276b').read_text(encoding='utf-8')
+    engine = fixed(src, HOST + 'player/exo/ExoPlayerEngine.java',
+                   '968e64bc90344a0053b2b1783ac5d42d5ac06489').read_text(encoding='utf-8')
+    activity = fixed(src, HOST + 'ui/activity/PlaybackActivity.java',
+                     'c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850').read_text(encoding='utf-8')
+    require(all(s in settings for s in ('ExternalFont.getTypeface(font)', 'setBitmapSubtitleBrightness(',
+            'setTextSizeScale(getAppliedScale(), (float) DEFAULT_TEXT_SIZE_FRACTION)',
+            'setApplyEmbeddedStyles(!isStyleForced())'))
+            and 'subtitles.bindPlayerView(playerView);' in engine
+            and 'playerView.setPlayer(player);' in activity
+            and 'player().bindPlayerView(playerView);' in activity,
+            'actual host view/style call edges')
+    print('PASS_LIBASS_VIEW_FIXED_HOST_PROJECTION_NOT_ANDROID', flush=True)
+
+
+def apply_host(src, root):
+    route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
+    for p, raw in route['project'](root, plan(src)['host']).items():
+        p.write_bytes(raw)
+
+
+def run_local(src, scratch, java_home, env, step, jar=None):
+    source = files(src)
+    classes = scratch / 'epoch-classes'
+    classes.mkdir()
+    clean = dict(env, LC_ALL='C.UTF-8')
+    for key in ('CLASSPATH', 'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS'):
+        clean.pop(key, None)
+    home = Path(java_home)
+    command = [home / 'bin/javac', '--release', '8', '-encoding', 'UTF-8',
+               '-Xlint:all,-options', '-Werror', '-d', classes]
+    if jar is None:
+        command += [source['SubtitleViewEpoch.java']]
+    else:
+        command += ['-cp', jar]
+    step('libass-view-epoch-javac', command + [source['SubtitleViewEpochContract.java']], scratch, clean)
+    cp = str(classes) if jar is None else os.pathsep.join(map(str, (classes, jar)))
+    raw = step('libass-view-epoch-jvm', [home / 'bin/java', '-ea', '-cp', cp,
+               ASS.replace('/', '.') + 'SubtitleViewEpochContract'], scratch, clean)
+    require(raw.splitlines().count(MARKER) == 1, 'actual epoch contract result')
+
+
+def local(src):
+    # Pure source contract deliberately needs no Android project or Gradle.
+    files(src)
+    plan(src)
+    javac = shutil.which('javac')
+    require(javac is not None, 'JDK absent')
+    def step(label, cmd, cwd, env):
+        result = subprocess.run(list(map(str, cmd)), cwd=cwd, env=env, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60, check=True)
+        print(result.stdout, end='', flush=True)
+        return result.stdout
+    with tempfile.TemporaryDirectory(prefix='libass-view-') as temp:
+        run_local(src, Path(temp).resolve(), Path(javac).resolve().parent.parent, os.environ, step)
+
+
+def adopt(src, root, work, aars, env, deadline, producer, position, prior):
+    preflight(src)
+    source = files(src)
+    sha = position['sha']
+    require(prior['shas'] == {n: sha(p) for n, p in aars.items()}, 'same-run offset AAR drift')
+    route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
+    writes = route['project'](root, plan(src)['patches'])
+    font = position['font_helper'](src)
+    ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
+    proof = position['state_helper'](src)['class_proof'](src, position)
+    aar = aars['lib-ui']
+    before = ops['archive'](aar)
+    require(ADDED.isdisjoint(before[1][0]) and REQUIRED <= set(before[1][0]), 'class baseline')
+    others = {n: sha(p) for n, p in aars.items() if n != 'lib-ui'}
+    proof['intermediate_family'](root, aar, before[1][0], OLD_OWNERS, 'libass-view-before')
+    scratch = work / 'libass-view-class-evidence'
+    scratch.mkdir()
+    original = scratch / 'original'
+    original.mkdir()
+    originals = []
+    for p, raw in writes.items():
+        old = original / p.name
+        old.write_bytes(p.read_bytes())
+        originals.append(old)
+        p.write_bytes(raw)
+    additions = []
+    for name in PRODUCT:
+        dest = root / (JAVA + ASS + name)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        require(dest.parent.resolve() == dest.parent and not dest.exists(), 'new UI source collision')
+        with dest.open('xb') as out:
+            out.write(source[name].read_bytes())
+        additions.append(dest)
+    gradle = root / 'libraries/ui/build.gradle.kts'
+    raw = gradle.read_text(encoding='utf-8')
+    require('implementation(project(":lib-exoplayer"))' not in raw and UI_DEP not in raw,
+            'UI implementation dependency drift')
+    # Only the already built, fixed source project; no new Maven coordinate.
+    with gradle.open('a', encoding='utf-8') as out:
+        out.write('\n' + UI_DEP)
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    script, captures = proof['capture_script'](root, scratch, modules=('lib-ui',))
+    step = producer['run_step']
+    step('libass-view-real-ui-assemble', command + ['--no-build-cache', '--init-script', script,
+        ':lib-ui:assembleRelease'], root, env, work / 'logs', deadline, 600)
+    after = ops['archive'](aar)
+    owners = OLD_OWNERS | NEW_OWNERS
+    proof['intermediate_family'](root, aar, after[1][0], owners, 'libass-view-after')
+    config = proof['load_capture'](captures, 'lib-ui', root, Path(env['ANDROID_HOME']))
+    require(all(str(p) in config['sources'] for p in (*writes, *additions)), 'actual UI Javac inputs')
+    def family_bytes(jar):
+        classes = proof['class_bytes'](jar)
+        return {n: classes[n] for n in proof['family'](classes, owners)}
+    replay_old = proof['source_replay']('libass-view-replay-old', config, originals,
+        before[0], owners, scratch, env, step, work / 'logs', deadline, root, 'lib-ui')
+    replay_new = proof['source_replay']('libass-view-replay-new', config, [*writes, *additions],
+        before[0], owners, scratch, env, step, work / 'logs', deadline, root, 'lib-ui')
+    require(replay_old == family_bytes(before[0]) and replay_new == family_bytes(after[0]),
+            'exact independent UI class family byte witness')
+    require(set(replay_new) == set(replay_old) | ADDED and ADDED.isdisjoint(replay_old),
+            'exact new UI class inventory')
+    changed = {n for n in replay_old if replay_old[n] != replay_new[n]}
+    require(REQUIRED <= changed <= proof['family'](replay_old, OLD_OWNERS), 'reviewed UI family delta')
+    ops['delta'](before[1], after[1], ADDED, changed)
+    require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-ui'}, 'other AAR drift')
+    print('LIBASS_VIEW_EXACT_UI_CLASS_DELTA', json.dumps({'added': sorted(ADDED), 'changed': sorted(changed)},
+          sort_keys=True), flush=True)
+    jar = scratch / 'actual-ui.jar'
+    jar.write_bytes(after[0])
+    shas = {n: sha(p) for n, p in aars.items()}
+    def local_step(label, cmd, cwd, clean):
+        step(label, cmd, cwd, clean, work / 'logs', deadline, 90)
+        return (work / 'logs' / (label + '.log')).read_text(encoding='utf-8')
+    run_local(src, scratch, env['JAVA_HOME'], env, local_step, jar=jar)
+    require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR drift during view contract')
+    print('PASS_LIBASS_VIEW_REAL_AAR_STRICT_REPLAY', len(ADDED), len(changed), flush=True)
+    return {'added': ADDED, 'shas': shas}
+
+
+def verify(src, root, work, aars, env, deadline, producer, position, state):
+    require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()}, 'AAR drift before UI tests')
+    module = root / 'libraries/ui'
+    for clazz, name in ((TEST, 'LibassPlayerViewControllerTest.java'), (FIXTURE, 'LibassViewFrameFixture.java')):
+        dest = module / 'src/test/java' / (clazz.replace('.', '/') + '.java')
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open('xb') as out:
+            out.write(files(src)[name].read_bytes())
+    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', '8119746863711b5dbe36447be79a0866d81a1712')))
+    prior_video = runpy.run_path(str(fixed(src, 'migration/adopt-host-video-transform.py',
+                                         '3aa65f37ed12e361f2afd3b4109e506f1ab99c62')))
+    cases = {TEST: CASES, prior_ui['UI_TEST_CLASS']: prior_ui['UI_CASES'],
+             prior_video['TEST_CLASS']: prior_video['CASES']}
+    for clazz, oid in ((prior_ui['UI_TEST_CLASS'], prior_ui['UI_TEST_BLOB']),
+                       (prior_video['TEST_CLASS'], prior_video['TEST_BLOB'])):
+        fixed(module, 'src/test/java/' + clazz.replace('.', '/') + '.java', oid)
+    deps = runpy.run_path(str(fixed(src, 'migration/prepare-gradle-deps.py', DEPS)))
+    agent = runpy.run_path(str(fixed(src, 'migration/prepare-jacoco-agent.py', AGENT)))
+    agent['verify'](src, root, env, position, 'lib-ui')
+    test_env = deps['offline_test_environment'](env)
+    model = (module / 'build.gradle.kts').read_text(encoding='utf-8')
+    require(model.count(UI_DEP) == 1 and model.count('val fingmiHostUiComponents =') == 1
+            and model.count('testImplementation(libs.robolectric)') == 1, 'fixed UI model')
+    command = position['font_helper'](src)['command'](test_env) + [':lib-ui:testReleaseUnitTest']
+    for clazz in cases:
+        command += ['--tests', clazz]
+    label = 'libass-view-real-android-junit'
+    agent['run_test_step'](producer, label, command, root, test_env, work / 'logs', deadline, 600,
+                           'lib-ui', tuple(cases))
+    log = work / 'logs' / (label + '.log')
+    lines = log.read_text(encoding='utf-8').splitlines()
+    require(all(lines.count(name) == 1 for name in (
+        'HOST_UI_RELEASE_UNIT_TEST_BUILDER_ENABLED :lib-ui release',
+        'HOST_UI_RELEASE_UNIT_TEST_MODEL_PRESENT :lib-ui release',
+        'HOST_UI_RELEASE_UNIT_TEST_EXECUTION :lib-ui:testReleaseUnitTest',
+        '> Task :lib-ui:testReleaseUnitTest')), 'actual UI test task/model not executed')
+    agent['verify'](src, root, env, position, 'lib-ui', log)
+    deps['verify_sdk'](env)
+    for clazz, expected in cases.items():
+        reports = list(module.rglob('TEST-' + clazz + '.xml'))
+        require(len(reports) == 1, 'JUnit report ' + clazz)
+        report = ET.parse(reports[0]).getroot()
+        rows = report.findall('testcase')
+        require(len(rows) == len(expected) == int(report.get('tests', '0'))
+                and {row.get('name') for row in rows} == expected
+                and all(int(report.get(k, '0')) == 0 for k in ('errors', 'failures', 'skipped'))
+                and all(row.get('classname') == clazz and all(row.find(k) is None
+                        for k in ('error', 'failure', 'skipped')) for row in rows), 'JUnit result ' + clazz)
+    require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()}, 'AAR drift during UI tests')
+    print('PASS_LIBASS_VIEW_ACTUAL_UI_FIXTURE_JUNIT', sum(map(len, cases.values())),
+          'SYNTHETIC_FRAMES_NOT_NATIVE_DEVICE', flush=True)
+
+
+if __name__ == '__main__':
+    require(len(sys.argv) == 3 and sys.argv[1] == '--local',
+            'usage: adopt-libass-view.py --local <source-root>')
+    local(Path(sys.argv[2]).resolve())

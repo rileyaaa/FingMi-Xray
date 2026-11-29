@@ -42,6 +42,7 @@ CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
 EMBEDDED_TRANSCRIPT = 'f2e09e1bb3176bfff565b2d7c043f3396a4567fe'
 LIBASS_ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 SUBTITLE_PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
+LIBASS_VIEW = 'c4c3822d0d8536e890b859434c4acbc586dadbbe'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -511,7 +512,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -525,6 +526,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     host_ui(src)['apply_host'](src, root, libass_position(src))
     if native_route_ready:
         libass_route(src)['apply_host'](src, root)
+    if native_view_ready:
+        libass_view(src)['apply_host'](src, root)
     shutil.copyfile(src / 'app/proguard-rules.pro', root / 'app/proguard-rules.pro')
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
@@ -709,6 +712,10 @@ def subtitle_presentation(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-subtitle-presentation.py', SUBTITLE_PRESENTATION)))
 
 
+def libass_view(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-libass-view.py', LIBASS_VIEW)))
+
+
 def prepare_android_libass(src,work,states,native,notices,env,deadline,producer,readelf):
     # Native links are independent of the Android test SDK and are attempted
     # before any Media3 Gradle consumer. A failed native lane cannot supply
@@ -745,6 +752,7 @@ def preflight(src):
     embedded_transcript(src)['preflight'](src)
     libass_route(src)['preflight'](src)
     subtitle_presentation(src)['preflight'](src)
+    libass_view(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -783,6 +791,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     embedded_transcript_state = {}
     libass_route_state = {}
     subtitle_presentation_state = {}
+    libass_view_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -1201,17 +1210,52 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_SUBTITLE_PRESENTATION_IMPORT_INVENTORY_UNCHANGED',len(before),
               'NO_JAVAC_DIAGNOSTIC_REDUCTION',flush=True)
 
+    def adopt_libass_view():
+        prior = subtitle_presentation_state
+        require(prior and prior['shas']=={n:digest(p) for n,p in aars.items()},
+                'same-run subtitle presentation AAR bytes changed before view')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        name = 'lib-ui'
+        backup = work / 'libass-view-prior-ui.aar'
+        require(not backup.exists(), 'libass view rollback collision')
+        shutil.copyfile(aars[name], backup)
+        require(digest(backup)==prior['shas'][name], 'libass view rollback input drift')
+        try:
+            candidate = libass_view(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'libass view class inventory')
+            resolved = {'androidx.media3.ui.libass.LibassPlayerViewController'}
+            require(resolved <= set(before) and
+                    audit(src, seen | candidate['added'], {'androidx.media3.ui.R'}) ==
+                    {k: v for k, v in before.items() if k not in resolved},
+                    'HOST_LIBASS_VIEW_IMPORT_INVENTORY_DELTA')
+        except Exception:
+            require(digest(backup)==prior['shas'][name] and
+                    all(digest(p)==prior['shas'][n] for n,p in aars.items() if n != name),
+                    'cannot recover exact prior libass view AARs')
+            shutil.copyfile(backup, aars[name])
+            require(prior['shas']=={n:digest(p) for n,p in aars.items()}, 'libass view rollback drift')
+            print('LIBASS_VIEW_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK', flush=True)
+            raise
+        finally:
+            backup.unlink()
+        libass_view_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_LIBASS_VIEW_IMPORT_DELTA',len(before),len(before)-1,
+              'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE',flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = libass_view_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
                   ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
         host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, deadline, producer,
-                                                   native_route_ready=bool(libass_route_state))
+                                                   native_route_ready=bool(libass_route_state),
+                                                   native_view_ready=bool(libass_view_state))
 
     for label, action in (
         ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),
@@ -1271,6 +1315,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_SUBTITLE_PRESENTATION_ADOPTION', adopt_subtitle_presentation),
         ('HOST_SUBTITLE_OFFSET_ANDROID_JUNIT', lambda: subtitle_presentation(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), subtitle_presentation_state)),
+        ('HOST_LIBASS_VIEW_ADOPTION', adopt_libass_view),
+        ('HOST_LIBASS_VIEW_ANDROID_JUNIT', lambda: libass_view(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), libass_view_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -1320,6 +1367,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_LIBASS_ROUTE_ANDROID_JUNIT': ('HOST_LIBASS_ROUTE_ADOPTION','LIBASS_SESSION_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT'),
             'HOST_SUBTITLE_PRESENTATION_ADOPTION': ('HOST_LIBASS_ROUTE_ADOPTION',),
             'HOST_SUBTITLE_OFFSET_ANDROID_JUNIT': ('HOST_SUBTITLE_PRESENTATION_ADOPTION','LIBASS_SESSION_ANDROID_JUNIT'),
+            'HOST_LIBASS_VIEW_ADOPTION': ('HOST_SUBTITLE_PRESENTATION_ADOPTION',),
+            'HOST_LIBASS_VIEW_ANDROID_JUNIT': ('HOST_LIBASS_VIEW_ADOPTION','HOST_UI_ANDROID_JUNIT','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -1329,7 +1378,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

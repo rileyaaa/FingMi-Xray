@@ -115,3 +115,6 @@
 
 # 双字幕偏移和原生帧呈现基础（冷缓存停跑期间）
 实际 ExoPlayer 独立主副 offset API、原 handler 消息和 logical text RendererHolder 分发的后置源码候选；旧单 offset 仍广播两槽，真实 TextRenderer 的已应用值继续供上一批 native route 使用，不另减偏移。新增单槽 LibassFramePresenter，消费固定 LibassFrame/LibassImage 的 null、changed=false、changed=true 空帧和有像素帧，执行有界裁剪/反向 alpha/source-over，并隔离主副缓存。JDK21 Java8目标本地 22+28 项、3 负控通过，非 Android/产品 JNI。新 AAR 与 Android JUnit 门未跑；Presenter 尚未接入 PlayerView，普通字幕实际 View 回退、强制样式/所选字体 face、SubtitleView 设置接口、MPV 双 offset 和设备仍未闭合，不宣称本批完整显示链通过。见 [证据](docs/evidence/subtitle-presentation-local.json)。不新发 AC，历史130不扣减。
+
+# Libass PlayerView 实际绑定候选（冷缓存停跑期间）
+固定 TV ExoSubtitleController → LibassPlayerViewController → 真实 PlayerView/SubtitleView 双槽：同一绑定代际、setPlayer 同步解绑、窗口分离/重新挂载、换源/seek/切轨即时清屏，原生 null/空/unchanged 分别处理；正常 cue 缓存不被 native 画面覆盖。沿用已选 route/实际 period 时钟、上一批帧合成及双 offset，未改 MPV。普通主副 SubtitleSetting 真 configurator、基础字号/bitmap brightness 真输出接线；无 exact JNI forced style/字体 face 时保留普通解析器真实回退，不宣称原生样式等效。JDK21 Java8 绑定代际/样式策略40项与3负控实际通过；固定5个Media3 UI和1个TV源精确投影。真实UI AAR/实际View JUnit、原生帧JNI/真实设备与普通renderer迟到cue完整归属尚未验收，现有 setBackendPlayer/ISO 等宿主缺件不删除。见 [证据](docs/evidence/libass-view-local.json)。无新AC，历史130不扣减。
