@@ -121,3 +121,6 @@
 
 # Libass 字体/强制样式边界与设置生命周期（65d38f59 后续）
 已按固定 libass a6613d25 源码核实公开接口不能直接绑定用户的 TTC face；FULL_STYLE 仍跳过显式定位并允许行内标签覆盖。系统 libass 0.17.3 用生成的同名双 face TTC 和独立光栅对照实际通过21项，不是产品 JNI。Exo 现一次发布同一 CaptionStyleCompat、已选文件/index/host revision、持久选择存在性和两槽布局；未解析选择不误恢复 native，样式/字体更新取消旧调度，清除选择才恢复原生资格。原 native/JNI 和非 Exo 原设置消费不变，不扩大字体访问。纯 Java 43项及四负控通过，实际 UI AAR/Android/固定产品原生样式与设备仍未验收。见 [本轮证据](docs/evidence/libass-appearance-local.json)，不发 AC，不扣历史130。
+
+
+普通字幕 renderer 归属候选（79f2f133 后）：固定 TV 双逻辑 TextRenderer 以生产时 period、真实 SampleStream 与 reset generation 标记 ordinary cue/clear，由实际 playing holder 选择并随 PlaybackInfoUpdate 进入原应用线程确认序列。未确认的旧批次不重放；最终确认仅恢复实际所选槽快照，已确认批次保留生产顺序。主副输出区分主动边界清屏与普通解码 clear，普通字幕及显式字体/样式回退保留。JDK 21 Java 8 合同 39/39，六负控均拒绝；真实 AAR、两项实际 TextRenderer 样本 fixture、完整播放器异步链路/设备仍未验收。见 [证据](docs/evidence/ordinary-cue-local.json)；不发新 AC，不扣历史 130。

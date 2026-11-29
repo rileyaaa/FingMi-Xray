@@ -18,6 +18,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.libass.LibassSubtitleController;
 import androidx.media3.exoplayer.text.SecondaryTextOutput;
+import androidx.media3.exoplayer.text.OwnedTextOutput;
 import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
@@ -61,7 +62,6 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
   @Nullable private LibassSubtitleLayer layer;
   @Nullable private Runnable queued;
   @Nullable private SecondaryTextOutput.Listener secondaryListener;
-  @Nullable private CueGroup blockedSecondary;
   private SubtitleAppearance<CaptionStyleCompat> appearance = SubtitleAppearance.original();
   @Nullable private Consumer<SubtitleView> primaryConfigurator, secondaryConfigurator;
   private boolean closed;
@@ -106,11 +106,15 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
       target.addOnLayoutChangeListener(this);
       player.addListener(this);
       secondaryListener = cues -> {
-        if (view == target && epoch.active(target) && target.getPlayer() == player
-            && cues != blockedSecondary && source.selection().activeSecondarySelection != null
-            && player.getPlaybackState() != Player.STATE_IDLE
-            && player.getPlaybackState() != Player.STATE_ENDED && layer != null) {
-          layer.secondary.setCues(cues.cues);
+        if (view == target && epoch.active(target) && target.getPlayer() == player && layer != null) {
+          // The actual renderer/acknowledgement lane owns cue provenance. No current-selection
+          // guess or equality comparison against an old CueGroup at the View boundary.
+          if (cues == OwnedTextOutput.BOUNDARY_CLEAR) {
+            layer.secondary.clearCuesImmediately();
+          } else if (player.getPlaybackState() != Player.STATE_IDLE
+              && player.getPlaybackState() != Player.STATE_ENDED) {
+            layer.secondary.setCues(cues.cues);
+          }
         }
       };
       output.addListener(secondaryListener);
@@ -140,7 +144,6 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     source.clear();
     forgetGeometry();
     selection = SubtitleSelectionState.EMPTY;
-    blockedSecondary = null;
   }
 
   @Override public void close() {
@@ -231,9 +234,8 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     selection = source.selection();
     if (player.getPlaybackState() != Player.STATE_IDLE && player.getPlaybackState() != Player.STATE_ENDED) {
       if (player.isCommandAvailable(Player.COMMAND_GET_TEXT)) layer.primary.setCues(player.getCurrentCues().cues);
-      CueGroup current = output.getCurrentCues();
-      if (current != blockedSecondary && selection.activeSecondarySelection != null)
-        layer.secondary.setCues(current.cues);
+      // This cache was invalidated before the acknowledged media/track callbacks.
+      layer.secondary.setCues(output.getCurrentCues().cues);
     }
     requestFrame();
   }
@@ -258,6 +260,13 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
         && a.trackIndices.equals(b.trackIndices));
   }
 
+  @Override public void onCues(CueGroup cues) {
+    // Stock PlayerView receives the primary CueGroup first. Only the dedicated owner-boundary
+    // clear bypasses its bitmap hold; an ordinary decoder clear keeps the original timing.
+    if (cues == OwnedTextOutput.BOUNDARY_CLEAR && view != null && layer != null
+        && epoch.owns(view) && view.getPlayer() == player) layer.primary.clearCuesImmediately();
+  }
+
   @Override public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
     reset(true, true);
   }
@@ -272,7 +281,9 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     boolean first = !sameSelection(selection.primarySelection, next.primarySelection);
     boolean second = !sameSelection(selection.activeSecondarySelection, next.activeSecondarySelection);
     selection = next;
-    if (first || second) reset(first, second);
+    // Native route may need a refresh even when the ordinary SampleStream was retained.
+    // Ordinary slot clearing is driven by the actual owned output boundary, not selector guesses.
+    if (first || second) reset(false, false);
     else requestFrame();
   }
 
@@ -287,7 +298,6 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     if (view == null || layer == null || !epoch.owns(view)) return;
     epoch.reset(view);
     cancelFrame();
-    if (second) blockedSecondary = output.getCurrentCues();
     layer.clear(first, second);
     source.clear();
     forgetGeometry();

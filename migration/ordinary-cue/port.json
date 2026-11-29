@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "patches": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TextRenderer.java",
+      "base": "98dd087266a5a72a95ae22ea7041ec701a75919f",
+      "result": "d67a15e95d1c936ccae2652d281ff5a47c653587",
+      "edits": [
+        [
+          "  private final TextOutput output;",
+          "  private final TextOutput output;\n  @Nullable private OrdinaryCueDispatch.Slot<CueGroup> ordinaryCueSlot;\n  @Nullable private OrdinaryCueDispatch.Origin<CueGroup> legacyCueOrigin;"
+        ],
+        [
+          "  /** Returns the text display offset in microseconds. */",
+          "  /** Register only actual player-owned output on its application looper, before enabling. */\n  public void bindOrdinaryCueOutput(OrdinaryCueDispatch<CueGroup> dispatch, int index,\n      Looper applicationLooper) {\n    if (ordinaryCueSlot != null) throw new IllegalStateException(\"Cue output already bound\");\n    if (output instanceof OwnedTextOutput && outputHandler != null\n        && outputHandler.getLooper() == applicationLooper) {\n      ordinaryCueSlot = dispatch.register(index, (OwnedTextOutput) output);\n    }\n  }\n\n  /** Returns the text display offset in microseconds. */"
+        ],
+        [
+          "    streamFormat = formats[0];\n    if (!isCuesWithTiming(streamFormat)) {",
+          "    if (ordinaryCueSlot != null) ordinaryCueSlot.replace(mediaPeriodId, checkNotNull(getStream()), offsetUs);\n    streamFormat = formats[0];\n    if (!isCuesWithTiming(streamFormat)) {"
+        ],
+        [
+          "    lastRendererPositionUs = positionUs;\n    if (cuesResolver != null) {",
+          "    if (ordinaryCueSlot != null) ordinaryCueSlot.reset();\n    lastRendererPositionUs = positionUs;\n    if (cuesResolver != null) {"
+        ],
+        [
+          "        subtitleDecoder.setOutputStartTimeUs(getLastResetPositionUs());",
+          "        subtitleDecoder.setOutputStartTimeUs(getLastResetPositionUs());\n        if (ordinaryCueSlot != null) legacyCueOrigin = ordinaryCueSlot.current();"
+        ],
+        [
+          "          getPresentationTimeUs(getRendererPositionUs(getCurrentEventTimeUs(subtitlePositionUs)));",
+          "          getLegacyPresentationTimeUs(getRendererPositionUs(getCurrentEventTimeUs(subtitlePositionUs)));"
+        ],
+        [
+          "      updateOutput(cueGroup);\n    }\n    textOffsetChanged = false;",
+          "      updateOutput(cueGroup, legacyCueOrigin);\n    }\n    textOffsetChanged = false;"
+        ],
+        [
+          "    clearOutput();\n    lastRendererPositionUs = C.TIME_UNSET;",
+          "    clearOutput();\n    if (ordinaryCueSlot != null) ordinaryCueSlot.retire();\n    legacyCueOrigin = null;\n    lastRendererPositionUs = C.TIME_UNSET;"
+        ],
+        [
+          "    subtitleDecoder = null;\n    decoderReplacementState = REPLACEMENT_STATE_NONE;",
+          "    subtitleDecoder = null;\n    legacyCueOrigin = null;\n    decoderReplacementState = REPLACEMENT_STATE_NONE;"
+        ],
+        [
+          "    subtitleDecoder = subtitleDecoderFactory.createDecoder(checkNotNull(streamFormat));\n    subtitleDecoder.setOutputStartTimeUs(getLastResetPositionUs());",
+          "    subtitleDecoder = subtitleDecoderFactory.createDecoder(checkNotNull(streamFormat));\n    subtitleDecoder.setOutputStartTimeUs(getLastResetPositionUs());\n    if (ordinaryCueSlot != null) legacyCueOrigin = ordinaryCueSlot.current();"
+        ],
+        [
+          "  private void updateOutput(CueGroup cueGroup) {\n    if (outputHandler != null) {",
+          "  private void updateOutput(CueGroup cueGroup) {\n    updateOutput(cueGroup, ordinaryCueSlot == null ? null : ordinaryCueSlot.current());\n  }\n\n  private void updateOutput(CueGroup cueGroup, @Nullable OrdinaryCueDispatch.Origin<CueGroup> origin) {\n    if (ordinaryCueSlot != null) {\n      ordinaryCueSlot.emit(origin, cueGroup);\n      return;\n    }\n    if (outputHandler != null) {"
+        ],
+        [
+          "    Log.e(TAG, \"Subtitle decoding failed. streamFormat=\" + streamFormat, e);\n    clearOutput();",
+          "    Log.e(TAG, \"Subtitle decoding failed. streamFormat=\" + streamFormat, e);\n    updateOutput(new CueGroup(ImmutableList.of(), getLegacyPresentationTimeUs(lastRendererPositionUs)), legacyCueOrigin);"
+        ],
+        [
+          "  @SideEffectFree\n  private long getTextPositionUs(long rendererPositionUs) {",
+          "  private long getLegacyPresentationTimeUs(long positionUs) {\n    checkState(positionUs != C.TIME_UNSET);\n    return legacyCueOrigin == null ? getPresentationTimeUs(positionUs)\n        : positionUs - legacyCueOrigin.streamOffsetUs;\n  }\n\n  @SideEffectFree\n  private long getTextPositionUs(long rendererPositionUs) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImplInternal.java",
+      "base": "aab5868caafc85912d0ac167873ec3eacbe10f9e",
+      "result": "055734b76d55b8bf1effeaed1fba028318de6d08",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.trackselection.TrackSelectorResult;",
+          "import androidx.media3.exoplayer.trackselection.TrackSelectorResult;\nimport androidx.media3.common.text.CueGroup;\nimport androidx.media3.exoplayer.text.OrdinaryCueDispatch;\nimport androidx.media3.exoplayer.text.OwnedTextOutput;\nimport androidx.media3.exoplayer.text.TextRenderer;"
+        ],
+        [
+          "    public PlaybackInfo playbackInfo;\n    public int operationAcks;",
+          "    public PlaybackInfo playbackInfo;\n    @Nullable public OrdinaryCueDispatch.Batch<CueGroup> ordinaryCues;\n    public int operationAcks;"
+        ],
+        [
+          "  private PlaybackInfoUpdate playbackInfoUpdate;",
+          "  private PlaybackInfoUpdate playbackInfoUpdate;\n  private final OrdinaryCueDispatch<CueGroup> ordinaryCueDispatch;\n  private final OrdinaryCueDispatch.Application<CueGroup> ordinaryCueApplication;"
+        ],
+        [
+          "    this.renderers = new RendererHolder[renderers.length];\n    for (int i = 0; i < renderers.length; i++) {",
+          "    this.renderers = new RendererHolder[renderers.length];\n    ordinaryCueDispatch = new OrdinaryCueDispatch<>(renderers.length, OwnedTextOutput.BOUNDARY_CLEAR,\n        (first, second) -> ((MediaPeriodId) first).equalsExceptNextAdGroupIndex((MediaPeriodId) second));\n    for (int i = 0; i < renderers.length; i++) {\n      // Fixed TV has two logical TextRenderers; physical prewarming is video only.\n      // Do not change custom renderer outputs or a custom physical text-prewarming pair.\n      if (renderers[i] instanceof TextRenderer && secondaryRenderers[i] == null) {\n        ((TextRenderer) renderers[i]).bindOrdinaryCueOutput(ordinaryCueDispatch, i, applicationLooper);\n      }"
+        ],
+        [
+          "    this.hasSecondaryRenderers = hasSecondaryRenderers;\n\n    mediaClock",
+          "    this.hasSecondaryRenderers = hasSecondaryRenderers;\n    ordinaryCueApplication = ordinaryCueDispatch.application();\n\n    mediaClock"
+        ],
+        [
+          "  private void maybeNotifyPlaybackInfoChanged(int messageNumber) {\n    playbackInfoUpdate.setPlaybackInfo(playbackInfo);\n    if (playbackInfoUpdate.hasPendingChange) {",
+          "  OrdinaryCueDispatch.Application<CueGroup> getOrdinaryCueApplication() {\n    return ordinaryCueApplication;\n  }\n\n  private void maybeNotifyPlaybackInfoChanged(int messageNumber) {\n    playbackInfoUpdate.setPlaybackInfo(playbackInfo);\n    // The selected stream is the playing holder's actual SampleStream, not the reading-ahead\n    // renderer's current format, a URI, or the application player's current MediaItem.\n    @Nullable MediaPeriodHolder playing = queue.getPlayingPeriod();\n    boolean hasPlayingOwner = playing != null && playing.prepared\n        && playbackInfo.playbackState != Player.STATE_IDLE\n        && playbackInfo.playbackState != Player.STATE_ENDED\n        && playbackInfo.periodId.equalsExceptNextAdGroupIndex(playing.info.id);\n    playbackInfoUpdate.ordinaryCues = ordinaryCueDispatch.collect(\n        hasPlayingOwner ? playing.info.id : null, hasPlayingOwner ? playing.sampleStreams : null,\n        playbackInfoUpdate.hasPendingChange);\n    if (playbackInfoUpdate.hasPendingChange || playbackInfoUpdate.ordinaryCues != null) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImpl.java",
+      "base": "d4ed3c70b94b4840ad1a61d71bed961bc45141b9",
+      "result": "020a677b7ff7c333e417eef3db0274b8dfe01469",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.text.TextOutput;",
+          "import androidx.media3.exoplayer.text.OrdinaryCueDispatch;\nimport androidx.media3.exoplayer.text.OwnedTextOutput;"
+        ],
+        [
+          "  private CueGroup currentCueGroup;",
+          "  private CueGroup currentCueGroup;\n  private final OrdinaryCueDispatch.Application<CueGroup> ordinaryCueApplication;"
+        ],
+        [
+          "      Looper playbackLooper = internalPlayer.getPlaybackLooper();",
+          "      ordinaryCueApplication = internalPlayer.getOrdinaryCueApplication();\n      Looper playbackLooper = internalPlayer.getPlaybackLooper();"
+        ],
+        [
+          "    stuckPlayerDetector.release();\n    if (!internalPlayer.release()) {",
+          "    stuckPlayerDetector.release();\n    ordinaryCueApplication.close();\n    if (!internalPlayer.release()) {"
+        ],
+        [
+          "          oldMaskingMediaItemIndex,\n          /* repeatCurrentMediaItem= */ false);\n    }\n  }\n\n  // Calling deprecated listeners.",
+          "          oldMaskingMediaItemIndex,\n          /* repeatCurrentMediaItem= */ false,\n          playbackInfoUpdate.ordinaryCues);\n    }\n  }\n\n  // Calling deprecated listeners."
+        ],
+        [
+          "      boolean repeatCurrentMediaItem) {\n\n    // Assign playback info immediately",
+          "      boolean repeatCurrentMediaItem) {\n    updatePlaybackInfo(playbackInfo, timelineChangeReason, positionDiscontinuity,\n        positionDiscontinuityReason, discontinuityWindowStartPositionUs, oldMaskingMediaItemIndex,\n        repeatCurrentMediaItem, null);\n  }\n\n  @SuppressWarnings(\"deprecation\")\n  private void updatePlaybackInfo(\n      PlaybackInfo playbackInfo,\n      @TimelineChangeReason int timelineChangeReason,\n      boolean positionDiscontinuity,\n      @DiscontinuityReason int positionDiscontinuityReason,\n      long discontinuityWindowStartPositionUs,\n      int oldMaskingMediaItemIndex,\n      boolean repeatCurrentMediaItem,\n      @Nullable OrdinaryCueDispatch.Batch<CueGroup> acknowledgedCues) {\n\n    // Assign playback info immediately"
+        ],
+        [
+          "    boolean staticMetadataChanged =\n        !previousPlaybackInfo.staticMetadata.equals(newPlaybackInfo.staticMetadata);",
+          "    boolean cueBoundary = positionDiscontinuity || mediaItemTransitioned\n        || !previousPlaybackInfo.periodId.equalsExceptNextAdGroupIndex(newPlaybackInfo.periodId)\n        || (previousPlaybackInfo.playbackState != newPlaybackInfo.playbackState\n            && (newPlaybackInfo.playbackState == STATE_IDLE || newPlaybackInfo.playbackState == STATE_ENDED));\n    long cueTicket = ordinaryCueApplication.begin(acknowledgedCues, cueBoundary);\n    boolean staticMetadataChanged =\n        !previousPlaybackInfo.staticMetadata.equals(newPlaybackInfo.staticMetadata);"
+        ],
+        [
+          "    updateAvailableCommands();\n    listeners.flushEvents();\n\n    if (previousPlaybackInfo.sleepingForOffload",
+          "    updateAvailableCommands();\n    listeners.flushEvents();\n    // Masked source/seek operations clear immediately, but must not publish any old batch.\n    // After the final operation acknowledgement, deliver only this update's selected origins.\n    ordinaryCueApplication.finish(acknowledgedCues, cueBoundary, cueTicket,\n        () -> !playerReleased && this.playbackInfo == newPlaybackInfo\n            && (acknowledgedCues == null || pendingOperationAcks == 0));\n\n    if (previousPlaybackInfo.sleepingForOffload"
+        ],
+        [
+          "          TextOutput,\n          MetadataOutput,",
+          "          OwnedTextOutput,\n          MetadataOutput,"
+        ],
+        [
+          "    // TextOutput implementation\n",
+          "    // TextOutput implementation\n    @Override\n    public void invalidateCueCache() {\n      currentCueGroup = OwnedTextOutput.BOUNDARY_CLEAR;\n    }\n\n    @SuppressWarnings(\"deprecation\")\n    @Override\n    public void deliver(CueGroup group, java.util.function.BooleanSupplier stillCurrent) {\n      if (!stillCurrent.getAsBoolean()) return;\n      // ListenerSet can flush recursively. Check at each actual invocation, not just before posting.\n      listeners.sendEvent(EVENT_CUES, listener -> {\n        if (stillCurrent.getAsBoolean()) listener.onCues(group.cues);\n      });\n      if (!stillCurrent.getAsBoolean()) return;\n      currentCueGroup = group;\n      listeners.sendEvent(EVENT_CUES, listener -> {\n        if (stillCurrent.getAsBoolean()) listener.onCues(group);\n      });\n    }\n\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/SecondaryTextOutput.java",
+      "base": "a763daa30b2cc72d717569eb62444851a9e11f42",
+      "result": "4095dd20aaf43a19c873f83ebcdc054abbe64262",
+      "edits": [
+        [
+          "public final class SecondaryTextOutput implements TextOutput {",
+          "public final class SecondaryTextOutput implements OwnedTextOutput {"
+        ],
+        [
+          "  @Override public void onCues(CueGroup cues) {\n    current = Objects.requireNonNull(cues);\n    for (Listener listener : listeners) listener.onSecondaryCues(cues);\n  }",
+          "  @Override public void onCues(CueGroup cues) { deliver(cues, () -> true); }\n\n  @Override public void invalidateCueCache() { current = BOUNDARY_CLEAR; }\n\n  @Override public void deliver(CueGroup cues, java.util.function.BooleanSupplier stillCurrent) {\n    if (!stillCurrent.getAsBoolean()) return;\n    current = Objects.requireNonNull(cues);\n    for (Listener listener : listeners) {\n      if (!stillCurrent.getAsBoolean()) return;\n      listener.onSecondaryCues(cues);\n    }\n  }"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/libass/LibassSubtitleController.java",
+      "base": "196566b341e82fde4003d0da6beb82b7f4cb5a35",
+      "result": "4b9b59bf7850ac1e464eab6b95981111998fdb2b",
+      "edits": [
+        [
+          "    if (!closed) { session.clearFrames(); output.clear(); }",
+          "    if (!closed) session.clearFrames();"
+        ],
+        [
+          "      session.clearFrames(); output.clear();",
+          "      session.clearFrames();"
+        ]
+      ]
+    }
+  ]
+}

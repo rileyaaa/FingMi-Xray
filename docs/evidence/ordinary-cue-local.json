@@ -1,0 +1,99 @@
+{
+  "base": "79f2f133f4e9a628fe23f62c35eca87037affe64",
+  "branch": "dev/fingmi-5.9-clean",
+  "scope": "ordinary subtitle ownership candidate; no Android pass",
+  "upstream": {
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "TextRenderer": "148a71982cb641a64cd3da4d6371326668b0f0a7",
+    "BaseRenderer": "fb63a3f3790f85cf70fe3fdd80952489a438f534",
+    "MediaPeriodHolder": "0bd317d58712d2d1a9b1931a430180171be318ee",
+    "DefaultRenderersFactory": "180705bee56a3d8b3ba0c983f20626ce034287d4",
+    "ExoPlayerImpl": "8c7d8524224d4b29a3ea3fb590f058be7073bd6e",
+    "ExoPlayerImplInternal": "b0413c4b2ff1b161826838172ed50c2c18a98cc5",
+    "ExoUtil": "3854f2c178a2a0c73af4a258543ccb3950de7da9"
+  },
+  "projection": {
+    "plan": "954a690aac35d5fad401fa7a9331b7d5eeaa853d",
+    "files": 5,
+    "method": "fixed source and previous overlay anchors independently replayed; result git blobs computed"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "command": "javac --release 8 -encoding UTF-8 -Xlint:all,-options -Werror -d classes OrdinaryCueDispatch.java OrdinaryCueDispatchContract.java; java -ea -cp classes androidx.media3.exoplayer.text.OrdinaryCueDispatchContract",
+    "contract": 39,
+    "passed": 39,
+    "dispatch_blob": "137e47bbc9dcb8c3c870784b40e94f6d3d4a9bb3",
+    "contract_blob": "c61a23d7199a8ab286646bcc5bb073cb7910faa1",
+    "dispatch_sha256": "db7638057aa7fd7d74b6f1e9edc81354bfc34b965761a7323c0814eb9783c45f",
+    "contract_sha256": "65a64ea291f2186035cc1c5fc67c15d33199c7f18b9c903fc713d08c2ce65923",
+    "negative_controls": [
+      {
+        "name": "stream_value_equality",
+        "compiled": true,
+        "exit": 1,
+        "expected_assertion": true
+      },
+      {
+        "name": "ignore_period",
+        "compiled": true,
+        "exit": 1,
+        "expected_assertion": true
+      },
+      {
+        "name": "reuse_seek_generation",
+        "compiled": true,
+        "exit": 1,
+        "expected_assertion": true
+      },
+      {
+        "name": "restamp_current",
+        "compiled": true,
+        "exit": 1,
+        "expected_assertion": true
+      },
+      {
+        "name": "ignore_pending_ack",
+        "compiled": true,
+        "exit": 1,
+        "expected_assertion": true
+      },
+      {
+        "name": "ignore_ticket",
+        "compiled": true,
+        "exit": 1,
+        "expected_assertion": true
+      }
+    ],
+    "stdout": "docs/evidence/ordinary-cue-contract.txt",
+    "stdout_blob": "a614f3ba48e5f24c8ff2f63bace36e006b72308a",
+    "stdout_sha256": "177ffa167869ce11593acaed6b27c2878de9599ab1cdc84824ff6ee4cd5a718d",
+    "limitations": "synthetic period/stream/cue values; actual production generic class only; full helper not executed"
+  },
+  "integration": {
+    "adopt": "HOST_ORDINARY_CUE_ADOPTION",
+    "android": "HOST_ORDINARY_CUE_ANDROID_JUNIT",
+    "expected_added_classes": 9,
+    "fixture_cases": [
+      "sameUriPeriodReplacementRejectsQueuedRendererOutput",
+      "samePeriodTrackChangeRetainsOtherSlot"
+    ],
+    "aar": "NOT_RUN",
+    "android_compile": "NOT_RUN",
+    "android_fixture": "NOT_RUN",
+    "full_exoplayer_async": "OPEN",
+    "legacy_decoder_runtime": "OPEN",
+    "device": "NOT_RUN",
+    "scope": "registered app-looper owned TextRenderer; custom non-owned or physical text prewarm pairs retain original path; skipped unacknowledged batches recover only selected snapshot; not replay history"
+  },
+  "ci": {
+    "new_run": false,
+    "last_full": 46293583044,
+    "blockers": [
+      "NanoHTTPD Maven 429",
+      "offline Robolectric SDK 9/16",
+      "commons-compress 1.28.0"
+    ],
+    "historical_javac_reduction": 0
+  }
+}

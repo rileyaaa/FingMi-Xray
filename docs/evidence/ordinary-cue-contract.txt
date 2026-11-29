@@ -1,0 +1,8 @@
+PASS_ORDINARY_CUE_DISPATCH_CONTRACT 39
+PASS_REJECTED_MUTANT stream_value_equality 1 Exception in thread "main" java.lang.AssertionError: equal stream is not actual selected stream
+PASS_REJECTED_MUTANT ignore_period 1 Exception in thread "main" java.lang.AssertionError: period mismatches even reused stream: [P:boundary, S:boundary, P:future P, S:future S]
+PASS_REJECTED_MUTANT reuse_seek_generation 1 Exception in thread "main" java.lang.AssertionError: same stream reset has fresh generation: [P:boundary, S:boundary, P:queued preseek, P:old decoder after reset, P:clear, P:seek P, S:still S]
+PASS_REJECTED_MUTANT restamp_current 1 Exception in thread "main" java.lang.AssertionError: track switch rejects old cue and old clear: [S:boundary, S:OLD SECONDARY, S:NEW SECONDARY, S:clear, P:A3]
+PASS_REJECTED_MUTANT ignore_pending_ack 1 Exception in thread "main" java.lang.AssertionError: pending acknowledgement guard: [P:boundary, S:boundary, P:queued OLD, S:clear]
+PASS_REJECTED_MUTANT ignore_ticket 1 Exception in thread "main" java.lang.AssertionError: reentry cancels remainder of old application delivery: [P:boundary, S:boundary, P:trigger, S:not after new mask]
+PASS_ORDINARY_CUE_DISPATCH_NEGATIVE_CONTROLS 6

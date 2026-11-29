@@ -20,7 +20,7 @@ SOURCES = {
     'SubtitleViewEpoch.java': 'f8a2fee11ffef320bc9cdd48574552ab3452806f',
     'SubtitleViewEpochContract.java': '518f1bb10b84c7212863a03afacb6615b0363c9c',
     'LibassSubtitleLayer.java': 'a3ddbec7a88bd310fccaa84cef40f0dc5ad7657e',
-    'LibassPlayerViewController.java': 'c22283b940b51dd46daffa04f0fcefca1a83cc8d',
+    'LibassPlayerViewController.java': '32281cfbb6b95172b67e2fa5c4281a6c0c1b6206',
     'SubtitleAppearance.java': '0345b020970076fc6ed1118387c2ef9b9f35f377',
     'LibassViewFrameFixture.java': 'dc90b66346691567d14357d2845c746c7a280942',
     'LibassPlayerViewControllerTest.java': 'b11759bc9baea793d5e344ffa472bc4975a4978a',
