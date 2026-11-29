@@ -804,16 +804,35 @@ def build_producer(src, work, plan, deadline):
     native_out = work / 'native'
     native_out.mkdir()
     runtime_failures = []
+    gpu_project = src / 'migration/mpv-gpu-output/project.py'
+    require(gpu_project.is_file() and gpu_project.resolve() == gpu_project
+            and blob(gpu_project.read_bytes()) == '60a9a7ef894c2f65dd86eadf8255d18a1fe9fbca',
+            'fixed MPV GPU output projection helper drift')
+    gpu = runpy.run_path(str(gpu_project))
+    gpu['preflight']()
     for abi, (scripts, arch, prefix) in states.items():
         remaining_names = [n for n in plan['mpv_order'] if n not in renderer_names]
         for name in remaining_names:
             copy_dep(seed / 'deps', name, scripts / 'deps' / name)
         patches(scripts, env, logs, deadline, arch)
+        gpu_command = gpu['project_native'](scripts / 'deps/mpv')
+        run_step(arch + '-mpv-gpu-output-source-contract',
+                 [sys.executable, src / 'migration/mpv-gpu-output/native-contract.py', gpu_command],
+                 scripts, env, logs, deadline, 180)
+        gpu_log = (logs / (arch + '-mpv-gpu-output-source-contract.log')).read_text(encoding='utf-8')
+        require(gpu_log.splitlines().count('PASS_GPU_NATIVE_SOURCE_CONTRACT checks=26') == 1
+                and sum(line.startswith('PASS_GPU_NATIVE_NEGATIVE ') for line in gpu_log.splitlines()) == 2,
+                'MPV GPU output source contract markers')
         for name in remaining_names:
             run_step(arch + '-' + name, ['bash', scripts / 'buildall.sh', '--arch', arch, '-n', name],
                      scripts, env, logs, deadline, 800)
         library = prefix / 'lib/libmpv.so'
         verify_elf(library, abi, env, readelf, True)
+        require(blob(gpu_command.read_bytes()) == '7574bb1d3ab846940caee80f768d47027299ca84'
+                and b'android-set-gpu-output-for-entry\0' in library.read_bytes(),
+                'MPV entry-bound GPU command missing from actual built core')
+        print('PASS_MPV_GPU_OUTPUT_NATIVE_BUILT_COMMAND', abi, digest(library),
+              'NOT_DEVICE_COMMAND_EXECUTION', flush=True)
         # Actual author JNI sources, no mpv-android Gradle/signing branch.
         root = scripts.parent
         native_env = dict(env, ANDROID_NDK_ROOT=str(ndk),
@@ -918,7 +937,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'fbfb670edcc002d4f5bb87670254e97bf0a035f5',
+        require(blob(full_script.read_bytes()) == 'dc71960d61d02c9bb6d290c95e497f6a424d6cd0',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

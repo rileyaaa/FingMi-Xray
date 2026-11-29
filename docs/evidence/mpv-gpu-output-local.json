@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "base": "645fc7b06d4c143cd4068c53f18a3a2bb04724c0",
+  "scope": "Fixed TV VideoOutputOption: actual source adoption of entry-bound native GPU output switch; no runtime approval",
+  "tv": {
+    "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "panel": "26108b6b106f3503d908c15b27443a40b101cb14",
+    "manager_original": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+    "manager_recovered": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+    "engine": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+    "startup": "23a5812369a20c978b4cd7015af31c0cbb6a16f1"
+  },
+  "media": {
+    "ref": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "java_plan": "0da030480e7ada31898dd371a422345c2bb232e0",
+    "host_plan": "1c8166eaae8aab4251c0ea7c41e7182c10c43f32",
+    "projected_files": 5,
+    "new_source": "5fb8a8e37c6c5ae1a418517e35aa5f0fb74960be",
+    "bridge": "a560850dbb75aeda03941482d07defc184f91e5e"
+  },
+  "native": {
+    "repo": "FongMi/mpv",
+    "ref": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "command_original": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+    "command_projected": "7574bb1d3ab846940caee80f768d47027299ca84",
+    "plan": "7228945add3d0322548b6469c7822d26f65a7579",
+    "exact_projected_slice": "1ecbb179df3c3195ff45955d6139abad642fe6c2",
+    "mpv_android_ref": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "unchanged_request_cpp": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+    "original_two_argument_command": "retained",
+    "new_command": "android-set-gpu-output-for-entry",
+    "command_success": "target VO reconfig receipt only, not presented frame"
+  },
+  "local": {
+    "javac": "21.0.12.1 --release 8",
+    "java_checks": 36,
+    "java_negative": [
+      "optimistic_receipt",
+      "old_config",
+      "direct_allowed"
+    ],
+    "java_boundary": "five complete projected Java classes and MPVLib Java bridge; JNI getters, command queue, Android, Guava, config and dependent classes are fixtures; MpvPlayer full class statically replayed only",
+    "native_c_checks": 26,
+    "native_negative": [
+      "missing_entry_guard",
+      "wrong_target_accepted"
+    ],
+    "native_boundary": "exact projected C command body compiled with MPContext/VO/option/seek boundary fixture; not libmpv or GPU",
+    "native_negative_initial_issue": "quoted include accidentally selected baseline source; isolated angle include and reran complete positive/negative suite",
+    "log_blob": "c956cd813996d13e816fcfea9be88efe7a04dbcf",
+    "log_sha256": "d7ee0b744b89e611c6c5f179088bdad0ba6691ad4a423216adc0f839fb34f930"
+  },
+  "build": {
+    "projection": "60a9a7ef894c2f65dd86eadf8255d18a1fe9fbca",
+    "adoption": "b2a8fa4389d2fbd7f120084c1b022f1a1edb0056",
+    "full": "dc71960d61d02c9bb6d290c95e497f6a424d6cd0",
+    "producer": "ddc7a4c6bd3b7c269623765235dac9149ce41dc9",
+    "consumer": "21aca7b91412d922b18e92de0ead3ca88c791bb4",
+    "native_arm64": "NOT_RUN",
+    "native_armv7": "NOT_RUN",
+    "aar": "NOT_RUN",
+    "host_javac": "NOT_RUN",
+    "device": "NOT_RUN",
+    "required": "HOST_MPV_GPU_OUTPUT_ADOPTION"
+  },
+  "remaining": [
+    "native actual command compilation/ABI and actual Java AAR/TV compile",
+    "GPU switch and rollback on actual devices including direct/unavailable, four combinations, surface/OSD lifecycle",
+    "property reads not atomic; native successful old command followed by dropped receipt and automatic redirect child, external future cancellation race remain unproven",
+    "VideoTransform native geometry delegation and surface frame tokens not adopted; historical geometry JUnit not device proof",
+    "Motion SDK/class blockers unchanged"
+  ],
+  "dependency_recovery": "not established",
+  "actions": "not triggered",
+  "historical_javac_130": "unchanged"
+}

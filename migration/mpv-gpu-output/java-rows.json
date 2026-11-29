@@ -1,0 +1,59 @@
+[
+  {
+    "path": "nativebridge/MpvFileEventOwner.java",
+    "base": "52a52dc7bb0aded33f0fbac09dd78c48adfcb17c",
+    "result": "ca148ee3456ae13fe6ce3a3369b5446d70f65582",
+    "edits": [
+      [
+        "  boolean isLoadedEntry(long id) {",
+        "  long loadedEntryId() { return isLoadedEntry(entryId) ? entryId : 0; }\n\n  boolean isLoadedEntry(long id) {"
+      ]
+    ]
+  },
+  {
+    "path": "nativebridge/MpvClient.java",
+    "base": "a48e1f626549dff32d7da6185410922ce7c83f02",
+    "result": "683cdfd8c82802d477053b6c699eb25947b4be41",
+    "edits": [
+      [
+        "import androidx.annotation.Nullable;",
+        "import androidx.annotation.Nullable;\nimport com.google.common.util.concurrent.Futures;\nimport com.google.common.util.concurrent.ListenableFuture;\nimport com.google.common.util.concurrent.SettableFuture;\nimport java.util.function.Consumer;"
+      ],
+      [
+        "  private long pendingLoadRequestId;",
+        "  @Nullable private GpuOutputChange gpuOutputChange;\n  private long pendingLoadRequestId;"
+      ],
+      [
+        "    loadFailure = null;\n    return active;",
+        "    loadFailure = null;\n    cancelGpuOutputIfStale();\n    return active;"
+      ],
+      [
+        "    List<MpvFileEventOwner.Event> accepted = fileEvents.event(event);",
+        "    List<MpvFileEventOwner.Event> accepted = fileEvents.event(event);\n    cancelGpuOutputIfStale();"
+      ],
+      [
+        "  public boolean create(Context context) {",
+        "  /** The actual initialized GPU output must match the app-owned pair. */\n  public boolean canSetGpuOutput(@Nullable MpvGpuOutput current) {\n    return current != null && fileEvents.loadedEntryId() > 0\n        && Boolean.TRUE.equals(getPropertyBoolean(\"android-gpu-output-switch-supported\"))\n        && Boolean.TRUE.equals(getPropertyBoolean(\"vo-configured\"))\n        && current.matches(getPropertyString(\"current-vo\"), getPropertyString(\"current-gpu-context\"));\n  }\n\n  public boolean isGpuOutputPending() { return gpuOutputChange != null; }\n\n  public @Nullable Boolean getPendingGpuOutput(boolean gpuNextOption) {\n    GpuOutputChange change = gpuOutputChange;\n    return change == null || change.gpuNextOption != gpuNextOption ? null\n        : (gpuNextOption ? change.target.gpuNext : change.target.vulkan);\n  }\n\n  public ListenableFuture<Void> setGpuOutput(@Nullable MpvGpuOutput current,\n      boolean gpuNextOption, boolean enabled, Consumer<MpvGpuOutput> commit) {\n    if (gpuOutputChange != null || !canSetGpuOutput(current)) {\n      return Futures.immediateFailedFuture(new IllegalStateException(\"GPU output unavailable or pending\"));\n    }\n    if (current == null) throw new IllegalStateException(\"Missing configured GPU output\");\n    MpvGpuOutput target = current.change(gpuNextOption, enabled);\n    long entry = fileEvents.loadedEntryId();\n    if (entry <= 0) return Futures.immediateCancelledFuture();\n    GpuOutputChange change = new GpuOutputChange(allocateRequestId(), fileEvents.currentRequest(), entry, gpuNextOption, target);\n    gpuOutputChange = change;\n    // Always obtain the actual command receipt, even for a no-op. The native\n    // entry guard is required; a queued command must never affect a new file.\n    if (!submitCommand(change.commandId, \"command:android-set-gpu-output-for-entry\", new String[] {\n        \"android-set-gpu-output-for-entry\", target.gpuNext ? \"yes\" : \"no\",\n        target.vulkan ? \"yes\" : \"no\", Long.toString(entry)}, success -> {\n          if (gpuOutputChange != change) return;\n          if (!ownsGpuOutput(change)) {\n            cancelGpuOutputIfStale();\n            return;\n          }\n          gpuOutputChange = null;\n          if (success) {\n            commit.accept(target);\n            change.result.set(null);\n          } else {\n            change.result.setException(new IllegalStateException(\"Native GPU output switch failed\"));\n          }\n        })) {\n      if (gpuOutputChange == change) gpuOutputChange = null;\n      change.result.setException(new IllegalStateException(\"GPU output command rejected\"));\n    }\n    return change.result;\n  }\n\n  private boolean ownsGpuOutput(GpuOutputChange change) {\n    return fileEvents.isCurrentRequest(change.requestId) && fileEvents.isLoadedEntry(change.entryId);\n  }\n\n  private void cancelGpuOutputIfStale() {\n    GpuOutputChange change = gpuOutputChange;\n    if (change != null && !ownsGpuOutput(change)) {\n      gpuOutputChange = null;\n      pendingRequests.remove(change.commandId);\n      change.result.cancel(false);\n    }\n  }\n\n  private static final class GpuOutputChange {\n    final long commandId;\n    final long requestId;\n    final long entryId;\n    final boolean gpuNextOption;\n    final MpvGpuOutput target;\n    final SettableFuture<Void> result = SettableFuture.create();\n\n    GpuOutputChange(long commandId, long requestId, long entryId, boolean gpuNextOption, MpvGpuOutput target) {\n      this.commandId = commandId;\n      this.requestId = requestId;\n      this.entryId = entryId;\n      this.gpuNextOption = gpuNextOption;\n      this.target = target;\n    }\n  }\n\n  public boolean create(Context context) {"
+      ],
+      [
+        "  private boolean submitCommand(\n      String action, String[] command, @Nullable ResultCallback callback) {\n    long requestId = allocateRequestId();",
+        "  private boolean submitCommand(\n      String action, String[] command, @Nullable ResultCallback callback) {\n    return submitCommand(allocateRequestId(), action, command, callback);\n  }\n\n  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback) {"
+      ]
+    ]
+  },
+  {
+    "path": "nativebridge/MpvCommandDispatcher.java",
+    "base": "b2db839d185a3a62c2786f28ae8e2dc16a97462f",
+    "result": "5176e6359e9ffc0f85c9da6826ef1c08c1119537",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.audio.MpvAudioFilterCommand;",
+        "import androidx.media3.mpvplayer.audio.MpvAudioFilterCommand;\nimport androidx.annotation.Nullable;\nimport com.google.common.util.concurrent.ListenableFuture;\nimport java.util.function.Consumer;"
+      ],
+      [
+        "  public boolean toggleGeneralStats() {",
+        "  public boolean canSetGpuOutput(@Nullable MpvGpuOutput current) {\n    return client.canSetGpuOutput(current);\n  }\n\n  public boolean isGpuOutputPending() { return client.isGpuOutputPending(); }\n\n  public @Nullable Boolean getPendingGpuOutput(boolean gpuNextOption) {\n    return client.getPendingGpuOutput(gpuNextOption);\n  }\n\n  public ListenableFuture<Void> setGpuOutput(@Nullable MpvGpuOutput current,\n      boolean gpuNextOption, boolean enabled, Consumer<MpvGpuOutput> commit) {\n    return client.setGpuOutput(current, gpuNextOption, enabled, commit);\n  }\n\n  public boolean toggleGeneralStats() {"
+      ]
+    ]
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "repository": "FongMi/mpv",
+  "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+  "path": "player/command.c",
+  "base": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+  "result": "7574bb1d3ab846940caee80f768d47027299ca84",
+  "base_slice": "07bde2da7219388f6b777b3621adf2e1cc0376b1",
+  "result_slice": "1ecbb179df3c3195ff45955d6139abad642fe6c2",
+  "edits": [
+    [
+      "    bool gpu_next = cmd->args[0].v.b;\n    bool vulkan = cmd->args[1].v.b;",
+      "    bool gpu_next = cmd->args[0].v.b;\n    bool vulkan = cmd->args[1].v.b;\n    // The two-argument upstream command retains its original contract.\n    // Embedding requests use the three-argument, entry-bound command below.\n    bool entry_bound = cmd->num_args == 3;\n    int64_t expected_entry = entry_bound ? cmd->args[2].v.i64 : 0;"
+    ],
+    [
+      "    handle_option_callbacks(mpctx);\n    struct track *track = mpctx->current_track[0][STREAM_VIDEO];\n    struct vo *vo = mpctx->video_out;",
+      "    handle_option_callbacks(mpctx);\n    if (entry_bound && (expected_entry <= 0 || !mpctx->playing ||\n                        mpctx->playing->id != expected_entry))\n        return;\n    struct track *track = mpctx->current_track[0][STREAM_VIDEO];\n    struct vo *vo = mpctx->video_out;"
+    ],
+    [
+      "    cmd->success = init_android_gpu_video_output(mpctx, track, &params,\n                                                 retained_video_wid);\n    if (!cmd->success) {",
+      "    cmd->success = init_android_gpu_video_output(mpctx, track, &params,\n                                                 retained_video_wid);\n    // A successful rebuild is not necessarily the requested GPU output:\n    // native Dolby Vision routing or backend fallback may select another VO.\n    if (entry_bound && cmd->success &&\n        (!mpctx->video_out || !mpctx->video_out->context_name ||\n         strcmp(mpctx->video_out->driver->name, values[0]) != 0 ||\n         strcmp(mpctx->video_out->context_name, values[2]) != 0))\n    {\n        uninit_video_out(mpctx);\n        cmd->success = false;\n    }\n    if (!cmd->success) {"
+    ],
+    [
+      "    { \"android-set-gpu-output\", cmd_android_set_gpu_output,\n        { {\"gpu-next\", OPT_BOOL(v.b)}, {\"vulkan\", OPT_BOOL(v.b)} } },",
+      "    { \"android-set-gpu-output\", cmd_android_set_gpu_output,\n        { {\"gpu-next\", OPT_BOOL(v.b)}, {\"vulkan\", OPT_BOOL(v.b)} } },\n    { \"android-set-gpu-output-for-entry\", cmd_android_set_gpu_output,\n        { {\"gpu-next\", OPT_BOOL(v.b)}, {\"vulkan\", OPT_BOOL(v.b)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)} } },"
+    ]
+  ]
+}

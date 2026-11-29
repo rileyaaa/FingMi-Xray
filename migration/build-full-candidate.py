@@ -38,6 +38,7 @@ MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
 MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 MPV_OFFSET = '5ff6db85504b4ee33d63e6d014c31a59f670f37f'
 MPV_OWNER = 'c8a036ff5337d9e781cca3dff8327e52b7ed276d'
+MPV_GPU_OUTPUT = 'b2a8fa4389d2fbd7f120084c1b022f1a1edb0056'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
@@ -702,6 +703,10 @@ def mpv_owner(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-owner.py', MPV_OWNER)))
 
 
+def mpv_gpu_output(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-gpu-output.py', MPV_GPU_OUTPUT)))
+
+
 def subtitle_content(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-subtitle-content.py', SUBTITLE_CONTENT)))
 
@@ -778,6 +783,7 @@ def preflight(src):
     mpv_decoder(src)['preflight'](src)
     mpv_offset(src)['preflight'](src)
     mpv_owner(src)['preflight'](src)
+    mpv_gpu_output(src)['preflight'](src)
     subtitle_content(src)['preflight'](src)
     subtitle_transcript(src)['preflight'](src)
     content_type(src)['preflight'](src)
@@ -823,6 +829,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     mpv_decoder_state = {}
     mpv_offset_state = {}
     mpv_owner_state = {}
+    mpv_gpu_output_state = {}
     subtitle_content_state = {}
     subtitle_transcript_state = {}
     content_type_state = {}
@@ -1108,10 +1115,44 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_MPV_OWNER_IMPORT_INVENTORY_UNCHANGED',len(before),
               'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_OR_HOST_COMPILE',flush=True)
 
-    def adopt_subtitle_content():
+    def adopt_mpv_gpu_output():
         prior = mpv_owner_state
         require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
-                'same-run MPV owner AAR bytes changed before subtitle content adoption')
+                'same-run MPV owner AAR bytes changed before GPU output adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        name = 'lib-mpvplayer'
+        backup = work / 'mpv-gpu-output-prior.aar'
+        require(not backup.exists(), 'MPV GPU output rollback collision')
+        shutil.copyfile(aars[name], backup)
+        require(digest(backup)==prior['shas'][name], 'MPV GPU output rollback input drift')
+        try:
+            candidate = mpv_gpu_output(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'MPV GPU output class collision')
+            missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+            resolved = {'androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption'}
+            require(resolved <= set(before) and missing == {k:v for k,v in before.items() if k not in resolved},
+                    'HOST_MPV_GPU_OUTPUT_IMPORT_INVENTORY_DELTA')
+        except Exception:
+            require(digest(backup)==prior['shas'][name] and
+                    all(digest(p)==prior['shas'][n] for n,p in aars.items() if n != name),
+                    'cannot recover reviewed MPV owner diagnostic AAR set')
+            shutil.copyfile(backup, aars[name])
+            require(prior['shas']=={n:digest(p) for n,p in aars.items()},
+                    'MPV GPU output diagnostic rollback bytes drift')
+            print('MPV_GPU_OUTPUT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            backup.unlink()
+        mpv_gpu_output_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_MPV_GPU_OUTPUT_IMPORT_DELTA',len(before),len(missing),
+              'EXPLICIT_IMPORTS_ONLY_NOT_NATIVE_RUNTIME_OR_HOST_COMPILE',flush=True)
+
+    def adopt_subtitle_content():
+        prior = mpv_gpu_output_state
+        require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run MPV GPU output AAR bytes changed before subtitle content adoption')
         before = audit(src, seen, {'androidx.media3.ui.R'})
         names = ('lib-common', 'lib-exoplayer', 'lib-mpvplayer')
         backups = {name: work / ('subtitle-content-prior-' + name + '.aar') for name in names}
@@ -1482,7 +1523,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -1532,6 +1573,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_MPV_DECODER_ADOPTION', adopt_mpv_decoder),
         ('HOST_MPV_OFFSET_ADOPTION', adopt_mpv_offset),
         ('HOST_MPV_OWNER_ADOPTION', adopt_mpv_owner),
+        ('HOST_MPV_GPU_OUTPUT_ADOPTION', adopt_mpv_gpu_output),
         ('HOST_SUBTITLE_CONTENT_ADOPTION', adopt_subtitle_content),
         ('HOST_SUBTITLE_CONTENT_ANDROID_JUNIT', lambda: subtitle_content(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), subtitle_content_state)),
@@ -1603,7 +1645,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_MPV_DECODER_ADOPTION': ('HOST_MPV_CONFIG_ADOPTION',),
             'HOST_MPV_OFFSET_ADOPTION': ('HOST_MPV_DECODER_ADOPTION',),
             'HOST_MPV_OWNER_ADOPTION': ('HOST_MPV_OFFSET_ADOPTION',),
-            'HOST_SUBTITLE_CONTENT_ADOPTION': ('HOST_MPV_OWNER_ADOPTION',),
+            'HOST_MPV_GPU_OUTPUT_ADOPTION': ('HOST_MPV_OWNER_ADOPTION',),
+            'HOST_SUBTITLE_CONTENT_ADOPTION': ('HOST_MPV_GPU_OUTPUT_ADOPTION',),
             'HOST_SUBTITLE_CONTENT_ANDROID_JUNIT': ('HOST_SUBTITLE_CONTENT_ADOPTION',),
             'HOST_SUBTITLE_TRANSCRIPT_ADOPTION': ('HOST_SUBTITLE_CONTENT_ADOPTION',),
             'HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT': ('HOST_SUBTITLE_TRANSCRIPT_ADOPTION',),
@@ -1634,7 +1677,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

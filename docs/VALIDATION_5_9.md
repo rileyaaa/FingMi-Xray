@@ -154,3 +154,12 @@ JDK Java8目标实际43项与source-only jar连续10次通过、三个负控、h
 - clang17 实际跨目标编译 neutral ELF32 ARM / ELF64 AArch64 fixture，llvm-ar 归档、GNU readelf2.44 读取，2 正例和 manifest 1 正例；错 ABI、缺 API、混 ABI、重复 API、undefined API、重复 manifest、hash 漂移 7 个负例均被拒绝。它们只证明校验器行为，不是同源 motion archive 或 GPU/JNI 产物；实际 sdk-link-contract.c 尚未编译。
 - 新独立 SDK 链接诊断（不触发 AC）：固定生产 export 后逐 ABI 真实编译和链接独立 API24 PIE，核源/许可、同次 export manifest/receipt/header/archive、真实14 API定义、ELF16KiB、静态 SDK 与实际动态依赖；探针自身预置无 GPU/invalid phase/失效 output 等真实 SDK 调用断言，仅未来实际设备运行才计。当前固定实体未取得，真实链接与运行 NOT_RUN；新检查无权替代生产门，不向 AAR/APK 注入探针，不自动执行 adb 或下载依赖。原普通 FFmpeg JNI/Media3 渲染代码不改。
 - 原日志 141254530943 已独立回读双 ABI archive 安装和 export manifest；本地测试原始输出见 `migration/motion-sdk/local-contract.txt`，具体 SHA/边界见 [evidence/motion-sdk-boundary-local.json](evidence/motion-sdk-boundary-local.json)。仍缺 Java factory/controller、实际 GPU prepared-view 消费/调度/失效、普通与 disabled/unsupported 实际回归、Android AAR/设备及双 ABI 全量宿主；无可信 Gradle 恢复不重跑，不改冻结 YAML、main、签名、发布或原授权边界。
+
+
+### MPV VideoOutputOption 独立宿主接线（645fc7b0 后）
+
+已核固定 TV 的四个实际消费者与初始化配置，目标为真正调用固定 native GPU 输出命令，不增加播放功能或触碰 Motion 阻断。固定5个 Java 源投影及1个新实体、固定 native command.c 投影；MpvPlayer 整类为精确源码重放，尚未 Android Javac。
+
+- 本地 javac21.0.12.1 --release 8 实编完整 projected MpvClient/MpvCommandDispatcher/MpvFileEventOwner/MpvOptions/MpvGpuOutput 和已有真实 MPVLib Java bridge，运行显式 JNI 属性夹具、命令队列及 Android/Guava/config/依赖夹具，36项正例。独立编译3变体（提前提交、丢已确认配置、允许直通）均在对应断言失败。此处未运行实际 Guava/Android/MpvPlayer/TV 或 libmpv。
+- 本地 C11 实编从精确 projected command.c 提取的实际命令体（slice Git blob 1ecbb179df3c3195ff45955d6139abad642fe6c2），MPContext/VO/option/seek 依赖为测试边界；26项，2个独立变体去掉 entry 检查和错误目标检查均在对应断言失败。首次负控因 quoted include 优先命中本地原切片导致误通过，已改成隔离 angle include、重跑正负全套后才记录，未删减断言。无实际 GPU 或 core 编译/设备。
+- 新 helper 固定计划/fixture SHA，native 两 ABI 源合同及实际编译后命令名注册字节检查、原 ELF/来源验证；新 AAR adoption 必须真实 class 证据、同跑其它17 AAR不变、原 import 差异门与整包前置。新构建门未运行；原始输出 `migration/mpv-gpu-output/local-contract.txt`，详见 [evidence/mpv-gpu-output-local.json](evidence/mpv-gpu-output-local.json)。仍需真实双 ABI libmpv/JNI、Android AAR/宿主两 flavor javac、普通/直通/不可用及四组合运行切换、Surface/OSD/paused/seek/stop/redirect 生命周期、真实回退和实际媒体位置。Java 属性快照竞态和取消后自动 redirect 状态不算闭合。真实 native 几何委托仍缺，Motion SDK/类缺口不变。历史130 javac 不扣减，未触发 AC、无签名/发布/主枝改动。

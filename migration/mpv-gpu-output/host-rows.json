@@ -1,0 +1,52 @@
+[
+  {
+    "path": "MpvPlayer.java",
+    "base": "e0de19a1470fedf6874cd6a9b5ae5aefa5eebdab",
+    "result": "cd4ac0b8f4d5cdc233db517c98a5d89674e08108",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;",
+        "import androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;\nimport androidx.media3.mpvplayer.nativebridge.MpvGpuOutput;"
+      ],
+      [
+        "  /** Returns video effect support for the currently selected output and video track. */",
+        "  /** Runtime Android GPU choices; direct MediaCodec output is not switchable here. */\n  public enum VideoOutputOption { GPU_NEXT, VULKAN }\n\n  public boolean canSetVideoOutput() {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        && commandDispatcher.canSetGpuOutput(options.getConfiguredGpuOutput());\n  }\n\n  public boolean canSetVideoOutputOption() {\n    verifyApplicationThread();\n    return canSetVideoOutput() && !commandDispatcher.isGpuOutputPending();\n  }\n\n  public @Nullable Boolean getPendingVideoOutput(VideoOutputOption option) {\n    verifyApplicationThread();\n    checkNotNull(option);\n    return playerInfo.isReleased() ? null\n        : commandDispatcher.getPendingGpuOutput(option == VideoOutputOption.GPU_NEXT);\n  }\n\n  public ListenableFuture<Void> setVideoOutput(VideoOutputOption option, boolean enabled) {\n    verifyApplicationThread();\n    checkNotNull(option);\n    if (playerInfo.isReleased()) return Futures.immediateCancelledFuture();\n    if (!nativeLifecycle.isInitialized()) {\n      return Futures.immediateFailedFuture(new IllegalStateException(\"Video output unavailable\"));\n    }\n    return commandDispatcher.setGpuOutput(options.getConfiguredGpuOutput(),\n        option == VideoOutputOption.GPU_NEXT, enabled, options::onGpuOutputApplied);\n  }\n\n  /** Returns video effect support for the currently selected output and video track. */"
+      ]
+    ]
+  },
+  {
+    "path": "options/MpvOptions.java",
+    "base": "64ce3001dd1dbd95647c4fb28e8d0e9e9c54f72e",
+    "result": "215e249db88bcfc519f9495df930d1e75209a758",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.audio.MpvAudioCapabilities;",
+        "import androidx.media3.mpvplayer.audio.MpvAudioCapabilities;\nimport androidx.media3.mpvplayer.nativebridge.MpvGpuOutput;"
+      ],
+      [
+        "  @Nullable private String deferredVideoOutput;",
+        "  @Nullable private String deferredVideoOutput;\n  @Nullable private MpvGpuOutput appliedGpuOutput;"
+      ],
+      [
+        "    config.applyPreInit(strings);",
+        "    config.applyPreInit((name, value) -> {\n      if (appliedGpuOutput == null || !MpvGpuOutput.ownsOption(name)) strings.set(name, value);\n    });\n    writeAppliedGpuOutput(strings);"
+      ],
+      [
+        "    config.applyAppOwned(strings);",
+        "    config.applyAppOwned((name, value) -> {\n      if (appliedGpuOutput == null || !MpvGpuOutput.ownsOption(name)) strings.set(name, value);\n    });\n    writeAppliedGpuOutput(strings);"
+      ],
+      [
+        "  /** Defers Android VO creation from player initialization to the next loadfile. */",
+        "  public @Nullable MpvGpuOutput getConfiguredGpuOutput() {\n    if (appliedGpuOutput != null) return appliedGpuOutput;\n    String[] values = new String[3];\n    boolean[] duplicate = {false};\n    config.applyAppOwned((name, value) -> {\n      int index = \"vo\".equals(name) ? 0 : \"gpu-api\".equals(name) ? 1\n          : \"gpu-context\".equals(name) ? 2 : -1;\n      if (index >= 0) {\n        if (values[index] != null) duplicate[0] = true;\n        values[index] = value;\n      }\n    });\n    return duplicate[0] ? null : MpvGpuOutput.fromOptions(values[0], values[1], values[2]);\n  }\n\n  /** Commit only from the entry-bound native command success callback. */\n  public void onGpuOutputApplied(MpvGpuOutput output) {\n    appliedGpuOutput = output;\n    deferredVideoOutput = output.driver();\n  }\n\n  private void writeAppliedGpuOutput(StringOptionWriter strings) {\n    if (appliedGpuOutput != null) {\n      strings.set(\"vo\", appliedGpuOutput.driver());\n      strings.set(\"gpu-api\", appliedGpuOutput.api());\n      strings.set(\"gpu-context\", appliedGpuOutput.context());\n    }\n  }\n\n  /** Defers Android VO creation from player initialization to the next loadfile. */"
+      ],
+      [
+        "    if (configuredVideoOutput == null",
+        "    if (appliedGpuOutput != null) configuredVideoOutput = appliedGpuOutput.driver();\n    if (configuredVideoOutput == null"
+      ],
+      [
+        "    return config.isVideoSharpnessSupported();",
+        "    return appliedGpuOutput == null ? config.isVideoSharpnessSupported() : !appliedGpuOutput.gpuNext;"
+      ]
+    ]
+  }
+]

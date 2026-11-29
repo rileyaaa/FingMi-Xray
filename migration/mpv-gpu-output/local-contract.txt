@@ -1,0 +1,8 @@
+javac 21.0.12.1
+PASS_MPV_GPU_OUTPUT_LOCAL checks=36
+PASS_GPU_JAVA_NEGATIVE optimistic_receipt Exception in thread "main" java.lang.AssertionError: no optimistic config
+PASS_GPU_JAVA_NEGATIVE old_config Exception in thread "main" java.lang.AssertionError: successful commit and sharpness
+PASS_GPU_JAVA_NEGATIVE direct_allowed Exception in thread "main" java.lang.AssertionError: direct output unavailable
+PASS_GPU_NATIVE_SOURCE_CONTRACT checks=26
+PASS_GPU_NATIVE_NEGATIVE missing_entry_guard FAIL_GPU_NATIVE wrong entry rejected
+PASS_GPU_NATIVE_NEGATIVE wrong_target_accepted FAIL_GPU_NATIVE mismatched target rollback

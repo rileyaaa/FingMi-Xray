@@ -158,3 +158,8 @@
 ### 5.9.0 Motion SDK 同源边界（尚未接入 Exo 插帧）
 
 固定 TV 的 FfmpegMotionRenderersFactory / FfmpegMotionInterpolationController 未在固定 Media3 或作者可见 main/release 找到。已确认同源 GPU 核心是固定 mpv 的 libmpv-motion.a、motion.h 和 motion_clock.h，而非以 FFmpeg minterpolate 替换。历史双 ABI SDK export 有真实日志；本轮原作者时钟测试、21 项微秒边界、4 个独立 clock 负控及真实 ELF fixture 校验 3 正7反通过。新增同跑次 SDK 独立 Android 链接诊断，未执行、不包装、不启用插帧；真实控制器、双帧调度、GPU/设备和宿主编译仍缺。详见 [证据](docs/evidence/motion-sdk-boundary-local.json)。
+
+
+### MPV GPU 输出运行时切换（源码候选）
+
+固定 TV 的 `VideoOutputOption` 已有实际设置/Engine 消费，但旧 Media3 MPV 缺接口。本轮沿原 `android-set-gpu-output` 实现增加 entry-bound 同源命令与 Java 请求回执接线，成功才更新后续 loadfile 的三项配置，拒绝直通/无实际 GPU 输出，换源/redirect/stop/release 取消过期请求。实际 Java 消费者本地36项+3负控、固定 C 命令体26项+2负控通过；真实双 ABI native 编译/AAR/设备仍未跑。新增 `HOST_MPV_GPU_OUTPUT_ADOPTION` 强制门。VideoTransform 已有历史 AAR/几何 JUnit，不重复采用；实际 MPV native 几何委托和像素/Surface 生命周期尚未闭合。Motion 阻断保持原样。详见 [证据](docs/evidence/mpv-gpu-output-local.json)。
