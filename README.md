@@ -24,3 +24,5 @@
 #46233568703 真实官方25依赖、双 ABI FFmpeg/JNI/MPV/Player/完整 renderer 已过；ARMv7 原 runtime 4KiB、API24 archive relink 16KiB 且2338公开导出精确一致，但11个新增或签名不同的 imports 拒绝；无 paired AAR/APK。已准备同 NDK API21+GC、仅真实 LTO 证据允许的条件第二模式、早期 fail-closed 与实际四 consumer 后置守门；9项本地 ABI 合成测试过，真实新重链未验。Node scope 跳过；详细 receipt 仍受冻结 allowlist 限制。
 
 #46235913641 真 API21+GC ARMv7 runtime 16KiB、2338 exports/166 imports 完全匹配、两 ABI 实际4 media consumers、完整 renderer、11 AAR（两配对 AAR 真双 ABI 同次字节）均通过；host_contract 错将合法审定移植 app Gradle 当 drift 拒绝。已实现固定上游/计划/重放/候选对象逐层核验，提前真 buildSrc preflight、同次真实 VerifyMpvNativeTask/PrepareRuntimeTask 双 ABI payload，14项真源 replay 与10项合成 payload 本地检查过；新实际 host/payload、全 app/runtime APK 和设备未验，Node scope 跳过。
+
+#46238001276 真 native-media candidate/receipt 成功：16项宿主身份、11 AAR 同次双ABI配对、真 TV native contract/MPV runtime payload 全过；NO_APK/NO_UPLOAD。实际596 Java源仍有76项 explicit imports 缺口。新 full scope 候选已准备同固定版本7公共模块（701源码）、4 JVM/Recovery/Catvod/现用Xray/Node完整库回归、同次 unsigned MPV双ABI APK、完整TV/手机源真实编译和条件unsigned split APK验证；不执行产品签名配置或读取凭据、不装/不发布，完整定制API与真机/覆盖/许可仍未闭合。新真实构建尚未跑。

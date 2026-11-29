@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46235913641_DUAL_ABI_RUNTIME_EXACT_IMPORT_EXPORTS_AND_11_AARS_PAIR_PASS_HOST_CONTRACT_REJECTED_LEGITIMATE_REVIEWED_APP_PORT; HOST_IDENTITY_AND_REAL_RUNTIME_TASK_CANDIDATE_NOT_RUN",
+  "build_status": "RUN_46238001276_NATIVE_MEDIA_SCOPE_SUCCESS_11_AARS_EXACT_PAIRED_HOST_CONTRACT_DUAL_ABI_MPV_PAYLOAD_PASS_NO_APK; FULL_UNSIGNED_VALIDATION_AND_PUBLIC_MEDIA_EXTENSION_NOT_RUN",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -808,7 +808,7 @@
     "scope": "No AV3A vendor/decoder bodies fetched; archive of clean ancestor only plus selected fixed raw blobs, no target archive/clone/cache; exact projected tree + NDK30 dependency-free configure only, no complete producer binary, renderer SDK or AAR"
   },
   "native_media_candidate": {
-    "status": "RUN_46235913641_DUAL_ABI_RUNTIME_EXACT_IMPORT_EXPORTS_AND_11_AARS_PAIR_PASS_HOST_CONTRACT_REJECTED_LEGITIMATE_REVIEWED_APP_PORT; HOST_IDENTITY_AND_REAL_RUNTIME_TASK_CANDIDATE_NOT_RUN",
+    "status": "RUN_46238001276_NATIVE_MEDIA_SCOPE_SUCCESS_11_AARS_EXACT_PAIRED_HOST_CONTRACT_DUAL_ABI_MPV_PAYLOAD_PASS_NO_APK; FULL_UNSIGNED_VALIDATION_AND_PUBLIC_MEDIA_EXTENSION_NOT_RUN",
     "scope": "native-media",
     "full_before_release": true,
     "workflow_unchanged": true,
@@ -823,126 +823,100 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "46a172f556c062bee84a842051065079db80e82d",
-      "migration/build-native-consumers.py": "306ba9939950c32b05fa1a6aac7eb599bde016cd",
-      "migration/build-native-producer.py": "31e64f06647126d461843e4bc3dcea04d5fad073",
+      "migration/build-libraries.py": "30e4d9be918243cc72ca12a70bea590840a5bbe2",
+      "migration/build-native-consumers.py": "6d769008badafab096891c596c6b4c41cdfcb51c",
+      "migration/build-native-producer.py": "b82d6f027660d1fda6d73516378ebceef3ba49bb",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
-      "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe"
+      "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
+      "migration/build-full-candidate.py": "8403a61d8fee064e0250838a7855d4071c6cb842",
+      "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804"
     },
     "unverified": [
-      "real fixed host input gate and actual VerifyMpvNativeTask / PrepareRuntimeTask both ABI payload metadata",
-      "full TV app source/remaining Media3 module closure and seven separately unresolved host paths",
-      "app and runtime APK builds, ELF and ZIP alignment, signer identity and upgrade",
-      "actual device load/playback/ISO/EPG/danmaku/recovery and C++ exception/thread behavior",
-      "Xray TLS/HY2/TOFU and upgrade",
-      "Node bridge/other runtime actual compatibility, Node producer and corresponding source/distribution notices"
+      "full scope new real runner recovery/Xray/Node and public 7-module extension",
+      "actual unsigned MPV APK pair and actual full host compile/APK both device flavors/ABIs",
+      "custom 5.9 media API source closure, original 7 unresolved host paths, remaining runtime packages",
+      "real device C++ exception/thread behavior, media playback/ISO/EPG/danmaku/recovery and Xray TLS/HY2/TOFU",
+      "same original signer, compatible upgrade, runtime catalog/signature/payload loader, all relevant source/license and distribution gates"
     ],
     "last_attempt": {
-      "run": 46235913641,
-      "trigger": "21a5772ac52bf4cbf57b90fe23d5b50aace926a2",
-      "candidate_job": 141261801206,
-      "candidate_result": "failure",
-      "receipt_job": 141266406076,
+      "run": 46238001276,
+      "trigger": "dedaa18cb57d67ebdcf8f159a81bed950d0167e9",
+      "candidate_job": 141268206465,
+      "candidate_result": "success",
+      "receipt_job": 141272754783,
       "receipt_result": "success",
-      "receipt_commit": "dcc6917af6e82ed6109ac1d8ea7fe7c1b416eef7",
-      "receipt_blob": "f3c890c54b90915edfde73564c6c9ab11459e939",
+      "receipt_commit": "0356680b0757f5bd97a007b304d2ede8d9175e7e",
+      "receipt_blob": "5b085399efd9456b2d9d8f6c26ece6c62d9228fd",
       "log_capture": {
-        "bytes": 188810,
+        "bytes": 195377,
         "phases": 3,
-        "labels": 6,
-        "concrete_reason_in_receipt": false
+        "labels": 6
       },
-      "raw_tree": "59516a9990b937ce144f9822d331edb4dd639e86",
-      "raw_files": 1444,
-      "ported_tree": "c1143b7db2613a54e7085c657b7521119b877e04",
-      "ported_files": 1453,
-      "local_commit": "c969cdf24fb7a1601663780e812891f329203b15",
+      "scope": "native-media",
+      "raw_tree": "4067c1aa8e7de90138eb5cf95617e0eea9e9ed03",
+      "raw_files": 1445,
+      "ported_tree": "edf5f40763bed2ad1e0f34068958d2a24f7e8205",
+      "ported_files": 1454,
+      "local_commit": "6f3c7eca4f64f2d98b3aeb060114ca4d3c817ae3",
       "ports": 65,
+      "host_replay_selftest": 16,
+      "host_identity_pass": true,
+      "buildsrc_preflight": true,
       "native_preflight": {
         "count": 25,
         "failed": 0
       },
       "ffmpeg": {
-        "status": "PASS_DUAL_ABI_UNIFIED_FFMPEG_PRODUCER",
         "arm64": {
           "bytes": 105926064,
-          "sha256": "edb4089a6b84ecdcb83baeb14e087d586cab65d58450b2e257a34ca4526b4d68"
+          "sha256": "7c57c67722f086a628aef88bab8505782909986df45198fe442197812cd3f2c2"
         },
         "armv7": {
           "bytes": 89221780,
-          "sha256": "f7019a983599dd3c61773471005815c8ce3cbb67425dd0bb2c39099d2ab30fa4"
+          "sha256": "7507102c09dff868ff63e9206c3f86aeea6fc493a308a349d88b4cd13bbe57a5"
         }
       },
       "ffmpeg_jni": {
-        "status": "PASS_DUAL_ABI_FFMPEG_JNI_NO_MPV_AAR_NO_APK",
         "arm64": {
           "bytes": 8590320,
-          "sha256": "571b8760c0aa46a5e0bca2663e052d2ee3ee3bfd8b07deecdc0f70402b192785"
+          "sha256": "244742a5bc0636ccc4fe561cb76c46bd49732b64dca5ba551c19aba115facde1"
         },
         "armv7": {
           "bytes": 7426324,
-          "sha256": "944f961bfc91a2883776ddc541787369f8a30386697a6ce60f79ce90f8451c38"
+          "sha256": "d4c2b641e648237cbe535156c9a650d8ddad2fb18764ca4312903743072c065a"
         }
       },
-      "mpv": {
+      "renderer_manifest_sha256": "258ae3a2d34ccda8b05052e23d66a3cd0032508631b3b77c296a2d5104fd9b12",
+      "runtime": {
         "arm64": {
-          "bytes": 23920512,
-          "sha256": "7a3db218fe1c20d4ead9c8e128092ac95c2d8f8a61c14b0023a850953f3b2893",
-          "player": {
-            "bytes": 56648,
-            "sha256": "fd3de3fd760178da8e0c55a80d39c221d20c1823239bdcb30233b003a85678d9"
-          },
-          "runtime": {
-            "bytes": 9485032,
-            "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
-            "mode": "original-NDK-shared",
-            "exports": 2337,
-            "imports": 164,
-            "elf16k": true,
-            "consumer_matches": [
-              45,
-              134,
-              16,
-              113
-            ]
-          }
+          "bytes": 9485032,
+          "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+          "mode": "original-NDK-shared",
+          "consumer_matches": [
+            45,
+            134,
+            16,
+            113
+          ]
         },
         "armv7": {
-          "bytes": 21419832,
-          "sha256": "445687f613ecd61341018c7080b214da09bb7816c82ef593d99f23cd1b939b5a",
-          "player": {
-            "bytes": 40988,
-            "sha256": "8e48c3caeb3527c5a35a5a89001eac0598732dcdaec43509b437316d0852f4b1"
-          },
-          "runtime": {
-            "bytes": 7348844,
-            "sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
-            "original_sha256": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4",
-            "mode": "same-NDK-api21-gc-archive-relink-candidate",
-            "exports": 2338,
-            "imports": 166,
-            "missing_exports": 0,
-            "extra_exports": 0,
-            "changed_exports": 0,
-            "new_or_changed_imports": 0,
-            "removed_or_changed_imports": 0,
-            "elf16k": true,
-            "consumer_matches": [
-              46,
-              146,
-              20,
-              123
-            ]
-          }
+          "bytes": 7348844,
+          "sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+          "mode": "same-NDK-api21-gc-archive-relink-candidate",
+          "exports": 2338,
+          "imports": 166,
+          "exact_import_export": true,
+          "consumer_matches": [
+            46,
+            146,
+            20,
+            123
+          ]
         }
-      },
-      "renderer_export": {
-        "status": "PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER",
-        "files_manifest_sha256": "b5df27d427a0256256ef7c1de251bfda0b7b42fa3389ffc0f75e61563a66c999"
       },
       "aars": {
         "lib-common": {
@@ -982,15 +956,15 @@
           "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
         },
         "lib-decoder-ffmpeg": {
-          "bytes": 73780303,
-          "sha256": "65a9bb8fbfc2019bf355ea6e7eb2718031119d7ad3ea7beb5e8f7c0fbd1bd395"
+          "bytes": 73779100,
+          "sha256": "9482cd325be020e50078cbb2335a21aaf75bc0abb4708c503c20b24caf859dee"
         },
         "lib-mpvplayer": {
-          "bytes": 22384312,
-          "sha256": "dc113b3bbbe9afbaaae8073b2a622362de783ce8f68ef28d9ed0cbffe3203217"
+          "bytes": 22383507,
+          "sha256": "9b9f66edd329661b0ccfdc0fb0417a68e02f24943f865d5099b5d99a0743ee03"
         }
       },
-      "paired_aar_status": "PASS_NATIVE_MEDIA_AAR_PAIR_BOTH_ABIS_EXACT_SAME_RUN_BYTES",
+      "timeline_junit": 5,
       "mpv_java_native_abi": {
         "both_abis": true,
         "jni_exports": 18,
@@ -998,18 +972,122 @@
         "stream": 5,
         "jvm_registry": true
       },
+      "host_runtime_payloads": {
+        "arm64": {
+          "runtime_json_sha256": "3cfc20d14aebf12df0078bb6ccb55ab7e38ed4db8e2ac52bf7be319fc06a3997",
+          "host_cxx_sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+          "libmpv": {
+            "bytes": 23920512,
+            "sha256": "7f8db9d3e897837a04a546bfa9393cc39461e90a30f78b02252b4dce0dbb48e2"
+          },
+          "libplayer": {
+            "bytes": 56648,
+            "sha256": "cbd29bbb89d8d6ad8e73bff65a5ee19bd607328799cef582d7d4639d4296df8f"
+          }
+        },
+        "armv7": {
+          "runtime_json_sha256": "a885150ac5c62a4a53f74a4733c6e7cf4b635e1031be1101ebd3764e795187c4",
+          "host_cxx_sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+          "libmpv": {
+            "bytes": 21419832,
+            "sha256": "6e488c22633adba3a1b170d7193bb33e4abe687826cb2f51aca0733b901903f3"
+          },
+          "libplayer": {
+            "bytes": 40988,
+            "sha256": "a75d9d10259cf96881a8aad1e74ca419008fd9408d44970902a7c4c4d5753d7f"
+          }
+        }
+      },
+      "explicit_import_inventory": {
+        "java_sources": 596,
+        "count": 76,
+        "missing": {
+          "androidx.media3.common.DecoderMode": 7,
+          "androidx.media3.common.DiscMenuController": 5,
+          "androidx.media3.common.DiscMenuState": 4,
+          "androidx.media3.common.VideoTransform": 2,
+          "androidx.media3.common.audio.AudioChannelMix": 1,
+          "androidx.media3.common.audio.AudioChannelMode": 4,
+          "androidx.media3.common.audio.AudioEffectParameters": 5,
+          "androidx.media3.common.audio.AudioEffectProcessor": 1,
+          "androidx.media3.common.text.SubtitleContent": 6,
+          "androidx.media3.common.text.SubtitleFontFile": 1,
+          "androidx.media3.common.text.SubtitleOffsets": 8,
+          "androidx.media3.common.text.SubtitleSelectionState": 8,
+          "androidx.media3.common.util.LocalClearKeyLicense": 2,
+          "androidx.media3.common.util.TrackSelectionUtil": 1,
+          "androidx.media3.datasource.IsoUri": 1,
+          "androidx.media3.datasource.ProgressiveIsoCache": 2,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+          "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+          "androidx.media3.effect.ColorToneAdjustEffect": 1,
+          "androidx.media3.effect.DetailAdjustEffect": 1,
+          "androidx.media3.effect.VideoAdjustment": 2,
+          "androidx.media3.exoplayer.DecoderManager": 2,
+          "androidx.media3.exoplayer.DecoderMode": 1,
+          "androidx.media3.exoplayer.audio.AudioEqualizerController": 1,
+          "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+          "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+          "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+          "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+          "androidx.media3.exoplayer.libass.LibassConfiguration": 1,
+          "androidx.media3.exoplayer.libass.LibassFontConfig": 1,
+          "androidx.media3.exoplayer.libass.LibassFontFile": 1,
+          "androidx.media3.exoplayer.libass.LibassPlaybackSession": 4,
+          "androidx.media3.exoplayer.libass.LibassSubtitleController": 2,
+          "androidx.media3.exoplayer.rtsp.RtspMediaSource": 1,
+          "androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource": 1,
+          "androidx.media3.exoplayer.source.DefaultPositionMediaSource": 1,
+          "androidx.media3.exoplayer.source.EndTrimMediaSource": 1,
+          "androidx.media3.exoplayer.text.DefaultSubtitleContentLoader": 1,
+          "androidx.media3.exoplayer.text.SecondaryTextOutput": 1,
+          "androidx.media3.exoplayer.text.SubtitleTranscript": 1,
+          "androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory": 1,
+          "androidx.media3.exoplayer.text.SubtitleTranscriptSession": 2,
+          "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector": 1,
+          "androidx.media3.mpvplayer.MpvConfigFileInspector": 1,
+          "androidx.media3.mpvplayer.MpvDecoderMode": 2,
+          "androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption": 3,
+          "androidx.media3.mpvplayer.MpvSubtitleContentLoader": 1,
+          "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+          "androidx.media3.session.CommandButton": 1,
+          "androidx.media3.session.DefaultMediaNotificationProvider": 1,
+          "androidx.media3.session.LibraryResult": 2,
+          "androidx.media3.session.MediaController": 1,
+          "androidx.media3.session.MediaLibraryService": 1,
+          "androidx.media3.session.MediaLibraryService.LibraryParams": 1,
+          "androidx.media3.session.MediaLibraryService.MediaLibrarySession": 2,
+          "androidx.media3.session.MediaSession": 3,
+          "androidx.media3.session.MediaSession.ControllerInfo": 1,
+          "androidx.media3.session.SessionCommand": 1,
+          "androidx.media3.session.SessionCommands": 1,
+          "androidx.media3.session.SessionError": 2,
+          "androidx.media3.session.SessionResult": 1,
+          "androidx.media3.session.SessionToken": 1,
+          "androidx.media3.ui.AspectRatioFrameLayout": 3,
+          "androidx.media3.ui.CaptionStyleCompat": 3,
+          "androidx.media3.ui.DefaultTimeBar": 1,
+          "androidx.media3.ui.DefaultTrackNameProvider": 2,
+          "androidx.media3.ui.PlayerSeekView": 6,
+          "androidx.media3.ui.PlayerView": 13,
+          "androidx.media3.ui.R": 1,
+          "androidx.media3.ui.SubtitleView": 4,
+          "androidx.media3.ui.TimeBar": 1,
+          "androidx.media3.ui.TrackNameProvider": 1,
+          "androidx.media3.ui.danmaku.DanmakuPlayerViewController": 1,
+          "androidx.media3.ui.libass.LibassPlayerViewController": 1
+        },
+        "wildcards": []
+      },
       "node_original_elf_audit": {
-        "arm64_import_matches": 174,
-        "armv7_import_matches": 175,
-        "shared_runtime_needed": true,
-        "overlap": 0,
-        "unmatched_ndk1_imports": 0,
+        "arm64_matches": 174,
+        "armv7_matches": 175,
+        "unmatched_ndk1": 0,
         "bridge_built": false
       },
-      "first_error": "RuntimeError: fixed host library input drift",
-      "first_error_utc": "2026-11-29T07:18:46.1461549Z",
-      "first_error_location": "build-native-consumers.py:503 host_contract after 11 AARs",
-      "host_contract": "NOT_RUN_REVIEWED_APP_BLOB_REJECTED_BY_PREPORT_ASSERTION",
+      "terminal": "SCOPE_NATIVE_MEDIA_ONLY; FULL_VALIDATION_REQUIRED; NO_APK_NO_UPLOAD",
       "apk": "NOT_RUN",
       "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
       "artifacts": 0
@@ -1460,6 +1538,179 @@
         "apk": "NOT_RUN",
         "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
         "artifacts": 0
+      },
+      {
+        "run": 46235913641,
+        "trigger": "21a5772ac52bf4cbf57b90fe23d5b50aace926a2",
+        "candidate_job": 141261801206,
+        "candidate_result": "failure",
+        "receipt_job": 141266406076,
+        "receipt_result": "success",
+        "receipt_commit": "dcc6917af6e82ed6109ac1d8ea7fe7c1b416eef7",
+        "receipt_blob": "f3c890c54b90915edfde73564c6c9ab11459e939",
+        "log_capture": {
+          "bytes": 188810,
+          "phases": 3,
+          "labels": 6,
+          "concrete_reason_in_receipt": false
+        },
+        "raw_tree": "59516a9990b937ce144f9822d331edb4dd639e86",
+        "raw_files": 1444,
+        "ported_tree": "c1143b7db2613a54e7085c657b7521119b877e04",
+        "ported_files": 1453,
+        "local_commit": "c969cdf24fb7a1601663780e812891f329203b15",
+        "ports": 65,
+        "native_preflight": {
+          "count": 25,
+          "failed": 0
+        },
+        "ffmpeg": {
+          "status": "PASS_DUAL_ABI_UNIFIED_FFMPEG_PRODUCER",
+          "arm64": {
+            "bytes": 105926064,
+            "sha256": "edb4089a6b84ecdcb83baeb14e087d586cab65d58450b2e257a34ca4526b4d68"
+          },
+          "armv7": {
+            "bytes": 89221780,
+            "sha256": "f7019a983599dd3c61773471005815c8ce3cbb67425dd0bb2c39099d2ab30fa4"
+          }
+        },
+        "ffmpeg_jni": {
+          "status": "PASS_DUAL_ABI_FFMPEG_JNI_NO_MPV_AAR_NO_APK",
+          "arm64": {
+            "bytes": 8590320,
+            "sha256": "571b8760c0aa46a5e0bca2663e052d2ee3ee3bfd8b07deecdc0f70402b192785"
+          },
+          "armv7": {
+            "bytes": 7426324,
+            "sha256": "944f961bfc91a2883776ddc541787369f8a30386697a6ce60f79ce90f8451c38"
+          }
+        },
+        "mpv": {
+          "arm64": {
+            "bytes": 23920512,
+            "sha256": "7a3db218fe1c20d4ead9c8e128092ac95c2d8f8a61c14b0023a850953f3b2893",
+            "player": {
+              "bytes": 56648,
+              "sha256": "fd3de3fd760178da8e0c55a80d39c221d20c1823239bdcb30233b003a85678d9"
+            },
+            "runtime": {
+              "bytes": 9485032,
+              "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+              "mode": "original-NDK-shared",
+              "exports": 2337,
+              "imports": 164,
+              "elf16k": true,
+              "consumer_matches": [
+                45,
+                134,
+                16,
+                113
+              ]
+            }
+          },
+          "armv7": {
+            "bytes": 21419832,
+            "sha256": "445687f613ecd61341018c7080b214da09bb7816c82ef593d99f23cd1b939b5a",
+            "player": {
+              "bytes": 40988,
+              "sha256": "8e48c3caeb3527c5a35a5a89001eac0598732dcdaec43509b437316d0852f4b1"
+            },
+            "runtime": {
+              "bytes": 7348844,
+              "sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+              "original_sha256": "2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4",
+              "mode": "same-NDK-api21-gc-archive-relink-candidate",
+              "exports": 2338,
+              "imports": 166,
+              "missing_exports": 0,
+              "extra_exports": 0,
+              "changed_exports": 0,
+              "new_or_changed_imports": 0,
+              "removed_or_changed_imports": 0,
+              "elf16k": true,
+              "consumer_matches": [
+                46,
+                146,
+                20,
+                123
+              ]
+            }
+          }
+        },
+        "renderer_export": {
+          "status": "PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER",
+          "files_manifest_sha256": "b5df27d427a0256256ef7c1de251bfda0b7b42fa3389ffc0f75e61563a66c999"
+        },
+        "aars": {
+          "lib-common": {
+            "bytes": 665440,
+            "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+          },
+          "lib-database": {
+            "bytes": 7197,
+            "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+          },
+          "lib-datasource": {
+            "bytes": 182361,
+            "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+          },
+          "lib-datasource-okhttp": {
+            "bytes": 9879,
+            "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
+          },
+          "lib-ui-danmaku": {
+            "bytes": 117003,
+            "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+          },
+          "lib-container": {
+            "bytes": 67910,
+            "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23"
+          },
+          "lib-decoder": {
+            "bytes": 19842,
+            "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c"
+          },
+          "lib-extractor": {
+            "bytes": 1099488,
+            "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9"
+          },
+          "lib-exoplayer": {
+            "bytes": 1792164,
+            "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+          },
+          "lib-decoder-ffmpeg": {
+            "bytes": 73780303,
+            "sha256": "65a9bb8fbfc2019bf355ea6e7eb2718031119d7ad3ea7beb5e8f7c0fbd1bd395"
+          },
+          "lib-mpvplayer": {
+            "bytes": 22384312,
+            "sha256": "dc113b3bbbe9afbaaae8073b2a622362de783ce8f68ef28d9ed0cbffe3203217"
+          }
+        },
+        "paired_aar_status": "PASS_NATIVE_MEDIA_AAR_PAIR_BOTH_ABIS_EXACT_SAME_RUN_BYTES",
+        "mpv_java_native_abi": {
+          "both_abis": true,
+          "jni_exports": 18,
+          "callbacks": 10,
+          "stream": 5,
+          "jvm_registry": true
+        },
+        "node_original_elf_audit": {
+          "arm64_import_matches": 174,
+          "armv7_import_matches": 175,
+          "shared_runtime_needed": true,
+          "overlap": 0,
+          "unmatched_ndk1_imports": 0,
+          "bridge_built": false
+        },
+        "first_error": "RuntimeError: fixed host library input drift",
+        "first_error_utc": "2026-11-29T07:18:46.1461549Z",
+        "first_error_location": "build-native-consumers.py:503 host_contract after 11 AARs",
+        "host_contract": "NOT_RUN_REVIEWED_APP_BLOB_REJECTED_BY_PREPORT_ASSERTION",
+        "apk": "NOT_RUN",
+        "node": "NOT_RUN_SCOPE_NATIVE_MEDIA",
+        "artifacts": 0
       }
     ],
     "cxx_runtime_candidate": {
@@ -1598,7 +1849,7 @@
       "verified_run": 46233568703
     },
     "host_input_repair": {
-      "status": "LOCAL_EXACT_REPLAY_14_AND_SYNTHETIC_PAYLOAD_CHECK_10_PASS_REAL_GIT_WORKTREE_AND_TASKS_NOT_RUN",
+      "status": "RUN_46238001276_REAL_16_TESTS_EXACT_HOST_REPLAY_BUILDSRC_VERIFYMPVNATIVETASK_PREPARERUNTIMETASK_BOTH_ABIS_PASS",
       "helper_blob": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
       "helper_sha256": "3cf2773be1e30fe2e8f86e633e1307b45092e921d3c9df9a909f4554c6bfeba0",
       "producer_blob": "31e64f06647126d461843e4bc3dcea04d5fad073",
@@ -1640,7 +1891,101 @@
       "no_signing": true,
       "no_apk": true,
       "receipt_scope": "generic BUILD FAILED/SUCCESSFUL only; no concrete native reason label in frozen YAML",
-      "distribution_approved": false
+      "distribution_approved": false,
+      "verified_run": 46238001276
+    },
+    "full_candidate_validation": {
+      "status": "FULL_SCOPE_CANDIDATE_NOT_RUN",
+      "scope": "full",
+      "helper_blob": "8403a61d8fee064e0250838a7855d4071c6cb842",
+      "producer_blob": "b82d6f027660d1fda6d73516378ebceef3ba49bb",
+      "consumer_blob": "6d769008badafab096891c596c6b4c41cdfcb51c",
+      "libraries_blob": "30e4d9be918243cc72ca12a70bea590840a5bbe2",
+      "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
+      "source_plan": {
+        "repo": "FongMi/media",
+        "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+        "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+        "additional_files": 701,
+        "additional_bytes": 6133206,
+        "base_files": 1278,
+        "combined_files": 1979,
+        "modules": [
+          {
+            "dir": "session",
+            "name": "lib-session",
+            "required_class": "androidx/media3/session/MediaSession.class",
+            "tree": "e259a6c1546ca7493b50a8cbb01b968e40636f0c"
+          },
+          {
+            "dir": "ui",
+            "name": "lib-ui",
+            "required_class": "androidx/media3/ui/PlayerView.class",
+            "tree": "6605e7f6d590061a66ae51044173c244661d78da"
+          },
+          {
+            "dir": "exoplayer_rtsp",
+            "name": "lib-exoplayer-rtsp",
+            "required_class": "androidx/media3/exoplayer/rtsp/RtspMediaSource.class",
+            "tree": "1996f032d3e8622742ad124cf11a1369a8e20096"
+          },
+          {
+            "dir": "effect",
+            "name": "lib-effect",
+            "required_class": "androidx/media3/effect/GlEffect.class",
+            "tree": "699a3fc8d9c4457f7588df9893a4873a3a56fec3"
+          },
+          {
+            "dir": "exoplayer_hls",
+            "name": "lib-exoplayer-hls",
+            "required_class": "androidx/media3/exoplayer/hls/HlsMediaSource.class",
+            "tree": "3272a287bc78b37a1ae8844aeeb686ca980ed734"
+          },
+          {
+            "dir": "exoplayer_dash",
+            "name": "lib-exoplayer-dash",
+            "required_class": "androidx/media3/exoplayer/dash/DashMediaSource.class",
+            "tree": "aaae9d588921a6dcd6eab652d8885417eb42f913"
+          },
+          {
+            "dir": "exoplayer_smoothstreaming",
+            "name": "lib-exoplayer-smoothstreaming",
+            "required_class": "androidx/media3/exoplayer/smoothstreaming/SsMediaSource.class",
+            "tree": "3eb6e17fc47befa5d7f05947a2bd509fa0c148b9"
+          }
+        ]
+      },
+      "source_gap": {
+        "prior_run": 46238001276,
+        "import_count": 76,
+        "fixed_media_paths_found": 25,
+        "fixed_media_paths_absent": 51,
+        "qualification": "path existence is not exact class or API closure; MpvPlayer.VideoOutputOption absent from fixed outer file; ui.R generated from resources; public main/release trees lack custom 5.9 source path set",
+        "checked_public_heads": {
+          "main": "73b2872f0374df7eea48ff6d015577f44a79d34a",
+          "release": "2bc207851df311340767e913931ca7b28cab1794"
+        }
+      },
+      "gates": [
+        "four retained real JVM scripts",
+        "recovery/catvod AGP/JUnit",
+        "fixed SDK NDK/CMake and frozen Node lane",
+        "retained Xray exact golden JNI/bindings and library/JUnit same-run AAR",
+        "same-run native 11 AAR and true host/payload gate",
+        "independent unsigned MPV runtime dual ABI APK",
+        "7 public Media3 AAR extension and updated import inventory",
+        "complete actual TV source host compile both flavors in separate unsigned validation project, only if same-run 18 AAR and retained Xray present; unsigned APK split attempt only after actual compile pass"
+      ],
+      "unsigned_guard_local": {
+        "section_blob": "eb68da8b81caeeeeb9a6d2059a7e02d12e7e0aff",
+        "sha256": "5fc56e76ada7623873c243aaaa4da207e9a42f463d4a74aeb1f23155c46c79eb",
+        "bytes": 2472,
+        "count": 4,
+        "scope": "synthetic ZIP only, one positive and three negative (v1 marker, duplicate, signing block marker); exact section local compile/pass, full Gradle not run"
+      },
+      "signing": "Separate scratch unsigned validation build models; original product signing config and credentials not edited, read as credential inputs, or evaluated; no temporary signer, debug variants disabled, actual APK unsigned/ZIP/native gates",
+      "scope_limit": "No upload/install/release. Full host APK not presumed buildable. Runtime APK test version 590/5.9.0 not production runtime release version. Original custom API source closure and remaining runtime modules/rights/signer/catalog/device not established.",
+      "receipt": "Frozen allowlist only generic build labels; full job logs needed for exact errors"
     }
   }
 }

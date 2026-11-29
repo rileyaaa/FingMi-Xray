@@ -1,0 +1,4263 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+  "base_manifest_blob": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+  "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+  "source_count": 701,
+  "source_bytes": 6133206,
+  "modules": [
+    {
+      "dir": "session",
+      "name": "lib-session",
+      "required_class": "androidx/media3/session/MediaSession.class",
+      "tree": "e259a6c1546ca7493b50a8cbb01b968e40636f0c"
+    },
+    {
+      "dir": "ui",
+      "name": "lib-ui",
+      "required_class": "androidx/media3/ui/PlayerView.class",
+      "tree": "6605e7f6d590061a66ae51044173c244661d78da"
+    },
+    {
+      "dir": "exoplayer_rtsp",
+      "name": "lib-exoplayer-rtsp",
+      "required_class": "androidx/media3/exoplayer/rtsp/RtspMediaSource.class",
+      "tree": "1996f032d3e8622742ad124cf11a1369a8e20096"
+    },
+    {
+      "dir": "effect",
+      "name": "lib-effect",
+      "required_class": "androidx/media3/effect/GlEffect.class",
+      "tree": "699a3fc8d9c4457f7588df9893a4873a3a56fec3"
+    },
+    {
+      "dir": "exoplayer_hls",
+      "name": "lib-exoplayer-hls",
+      "required_class": "androidx/media3/exoplayer/hls/HlsMediaSource.class",
+      "tree": "3272a287bc78b37a1ae8844aeeb686ca980ed734"
+    },
+    {
+      "dir": "exoplayer_dash",
+      "name": "lib-exoplayer-dash",
+      "required_class": "androidx/media3/exoplayer/dash/DashMediaSource.class",
+      "tree": "aaae9d588921a6dcd6eab652d8885417eb42f913"
+    },
+    {
+      "dir": "exoplayer_smoothstreaming",
+      "name": "lib-exoplayer-smoothstreaming",
+      "required_class": "androidx/media3/exoplayer/smoothstreaming/SsMediaSource.class",
+      "tree": "3eb6e17fc47befa5d7f05947a2bd509fa0c148b9"
+    }
+  ],
+  "files": [
+    {
+      "path": "libraries/effect/build.gradle.kts",
+      "blob": "5700a2b0a74b5b207641d8060311705b41174cb7",
+      "bytes": 1875,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/README.md",
+      "blob": "ea56fd79fc40483481e4322c6753a5afb22abf10",
+      "bytes": 759,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/AndroidManifest.xml",
+      "blob": "4e7fb8877837f6e916b2f6fd390b52443da48669",
+      "bytes": 704,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/AlphaScale.java",
+      "blob": "f74534c0597d391553ce5b3b9b67d3b25644fb50",
+      "bytes": 1832,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/AlphaScaleShaderProgram.java",
+      "blob": "17ae24beb0718315f21dfdd72dbd87884f4a7cab",
+      "bytes": 3300,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/BaseGlShaderProgram.java",
+      "blob": "72d2f8f727046038f846a92fb4853c7f241b8990",
+      "bytes": 8862,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/BitmapOverlay.java",
+      "blob": "23df3ef294c4ca2184ec012e0414d953ed548bd1",
+      "bytes": 7034,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/BitmapTextureManager.java",
+      "blob": "7c2db083814ac4c2be635be12c35207aaa41f19e",
+      "bytes": 9339,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/BitmapToHardwareBufferProcessor.java",
+      "blob": "9cfaa394d8818b7dbea86d286d712307b1660f68",
+      "bytes": 10765,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/Brightness.java",
+      "blob": "49afee5a2d9623fca0da71bec9f05a2345e2841f",
+      "bytes": 2116,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ByteBufferConcurrentEffect.java",
+      "blob": "cf1d3df2342b1cff375c1e99be0687557a5c727d",
+      "bytes": 11120,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ByteBufferGlEffect.java",
+      "blob": "28444c7ac87b08ba665eae85f834994f61d27a82",
+      "bytes": 8161,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/CanvasOverlay.java",
+      "blob": "64aa29e93b7e0462845e264eb15a09fb4e51126d",
+      "bytes": 3361,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ChainingGlShaderProgramListener.java",
+      "blob": "a1fa48fa03f9ba9c8f5f0c12c2c4a3291ef56130",
+      "bytes": 3876,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ColorLut.java",
+      "blob": "96f133bf295fd3e569d32fc68b399c9b2808f8c7",
+      "bytes": 1626,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ColorLutShaderProgram.java",
+      "blob": "c7e4884dc03dec9369ca1fa55e63e4f8fda9ca66",
+      "bytes": 3925,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/Contrast.java",
+      "blob": "a4e8a33df43e5117c37c1538e95341ccdd8dce17",
+      "bytes": 2336,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ConvolutionFunction1D.java",
+      "blob": "f8b56a83c29445d5b4cd194252981f600a2d1d2f",
+      "bytes": 2102,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/Crop.java",
+      "blob": "f3364552da12d325e467db91151d441ad15534a7",
+      "bytes": 4008,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DebugTraceUtil.java",
+      "blob": "ed0471ceb347bfca4a829a7d587178ff5e5908a2",
+      "bytes": 15920,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DebugViewEffect.java",
+      "blob": "07e4883dd84c74c0a85be1b05bf6ca46cfee866f",
+      "bytes": 1741,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DebugViewShaderProgram.java",
+      "blob": "7ddaf9934bcffb457f4dc38453d1fd85cf4d32cb",
+      "bytes": 10388,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultCompositorGlProgram.java",
+      "blob": "356da7370630acc9c1c42ad56785125135780934",
+      "bytes": 5406,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultFrameDroppingShaderProgram.java",
+      "blob": "04e498c94451f3ad47c5a1119374eaf00b6b9443",
+      "bytes": 7270,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultGlFrameProcessor.java",
+      "blob": "6b7c146a559cfa7fbd1dddecd9a891bdf3744f7a",
+      "bytes": 21113,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultGlObjectsProvider.java",
+      "blob": "d16ed49380c349a34a165b7982e4a46d55a59778",
+      "bytes": 3683,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultGlTextureFrameCompositingProcessor.java",
+      "blob": "3304df25783d8fa62f13dae8f297a94d6231ab02",
+      "bytes": 11816,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultHardwareBufferEffectsPipeline.kt",
+      "blob": "91b9f6b751c148fc61867eaea976a3e8f6bd8c4b",
+      "bytes": 21412,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultShaderProgram.java",
+      "blob": "a8702493e4848ad7c0cf3309c411404ca7f40b17",
+      "bytes": 31318,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultVideoCompositor.java",
+      "blob": "17c772b74113ab501dad0df6a0393ceccc297b6e",
+      "bytes": 18407,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DefaultVideoFrameProcessor.java",
+      "blob": "cef0340c2cc28994aa3ccc8e69e2e2ed9658a82b",
+      "bytes": 58834,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/DrawableOverlay.java",
+      "blob": "7ac859eff2d657bd5ae9a48661bb26bc227aaef4",
+      "bytes": 3521,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ExternalShaderProgram.java",
+      "blob": "ea3afb1ea54a531fb5326cc8eb64203ec0ed410a",
+      "bytes": 1422,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ExternalTextureManager.java",
+      "blob": "cf79622d6b43156a2e8715c84a3573f6e325eeeb",
+      "bytes": 26702,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FinalShaderProgramWrapper.java",
+      "blob": "c5a9d2a94c6069656fd10b1eca7538f7173aa739",
+      "bytes": 27971,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FrameCache.java",
+      "blob": "db825228ff8446aa8a902c18aba8bb8785c4554f",
+      "bytes": 2070,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FrameCacheGlShaderProgram.java",
+      "blob": "0d4929185c0f7c92bce1baee466fe90610e7db11",
+      "bytes": 3215,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FrameConsumptionManager.java",
+      "blob": "22168410754148fcb8e63b241cb2e33847dfd6a3",
+      "bytes": 4445,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FrameDropEffect.java",
+      "blob": "2805b98b6b668251a2a3f664b5d8018bc8450f91",
+      "bytes": 3188,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FrameProcessorUtils.java",
+      "blob": "92a7f5cb8fae038b5d694d21be5a2fa30a54ef34",
+      "bytes": 12301,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/FrameWriterGlTextureFrameConsumer.java",
+      "blob": "cbcde6091cc3f5cc3a012e557a5ef8290b0f794f",
+      "bytes": 10897,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GainmapShaderProgram.java",
+      "blob": "76729d293c7416e8490641fc59b4472263f1cc22",
+      "bytes": 1068,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GainmapUtil.java",
+      "blob": "6b77463b70d34e9d5a7db5fbeff1426fdc317f72",
+      "bytes": 4183,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GaussianBlur.java",
+      "blob": "1b4d24bf9359f4930c0b5f62b1061b72bbc402d3",
+      "bytes": 1955,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GaussianBlurWithFrameOverlaid.java",
+      "blob": "28aa22d6671ba7d372e9f86d945d4af5e6578b1f",
+      "bytes": 3349,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GaussianFunction.java",
+      "blob": "31492144bb20cc1f34a049d1ba09d5d86e844469",
+      "bytes": 2749,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlCompositionFrame.java",
+      "blob": "dfcd365f06d14f882f3cdd94603f745a8878f2a8",
+      "bytes": 1619,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlEffect.java",
+      "blob": "86b4af59a42f6c17797873eca0d43cd576db4f41",
+      "bytes": 2071,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlMatrixTransformation.java",
+      "blob": "858d34a7254a2f3d09bb03b5c86788f671eeb80c",
+      "bytes": 2705,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlShaderProgram.java",
+      "blob": "b92dd23b2318c9951928adca8f1ecc5f64b991d2",
+      "bytes": 8510,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlShaderProgramAdapter.java",
+      "blob": "bd44d45f9fc82f5262a29310420ae4da6aed8ccd",
+      "bytes": 10414,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlTextureCopier.java",
+      "blob": "d097bc33b4442b3fe68d68669920c909d350fcfc",
+      "bytes": 7507,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlTextureFrame.java",
+      "blob": "fc3d3355d5deb0af88e677459b611751665e0ae1",
+      "bytes": 9044,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlTextureFrameAggregator.java",
+      "blob": "4f1e5740ec7799c2968c9bacdc0c41ee04c458f7",
+      "bytes": 13670,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlTextureFrameConsumer.java",
+      "blob": "5b49d3146776017b95b9d7476ed215cbe1d826c1",
+      "bytes": 2544,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlTextureFrameProcessorChain.java",
+      "blob": "ef49887f156b12e067680e49a1d4c7e2ba620b30",
+      "bytes": 6521,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/GlTextureProducer.java",
+      "blob": "9a6da9d98eabf04c46d7d7f8bc8574981ba0d8ff",
+      "bytes": 2082,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HardwareBufferFrame.java",
+      "blob": "2d1c9be52e7d6e8462796d0d33e6af7e8565f22f",
+      "bytes": 13765,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HardwareBufferFrameProcessor.java",
+      "blob": "883ce02dd00fc3d08d834423e90f26632e8fc957",
+      "bytes": 1496,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HardwareBufferFrameQueue.java",
+      "blob": "2f6c655c3e59e7ca1cb409fedb31c8693683e95d",
+      "bytes": 8025,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HardwareBufferJniWrapper.kt",
+      "blob": "7217612848bf6457e857a8785482c8b122c77c01",
+      "bytes": 2739,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HardwareBufferToGlTextureConverter.java",
+      "blob": "8d11c7ee2cf689162ad54460694ae95d9c85eb16",
+      "bytes": 10229,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HslAdjustment.java",
+      "blob": "da824ec60d665383bac41503e7fe68fc2245dd9d",
+      "bytes": 5033,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/HslShaderProgram.java",
+      "blob": "cba335dc9af1f2ce3d83cdfda49cb8c45fbe451e",
+      "bytes": 4226,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/InputSwitcher.java",
+      "blob": "2e51aa45d829740ad7c39350ba1c31b58eabc7cc",
+      "bytes": 13988,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/LanczosResample.java",
+      "blob": "9124cb2469011c3cf40284c11f51f73182391d7c",
+      "bytes": 8015,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/MatrixTransformation.java",
+      "blob": "5473485caedfa802ba2b30c4bf99f33d38cbb066",
+      "bytes": 1548,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/MatrixUtils.java",
+      "blob": "4d2baa0e9bbbdf54ab98cb6b583544dfb72dadcc",
+      "bytes": 13460,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/MultipleInputVideoGraph.java",
+      "blob": "5360054da11b64475d74c4413b7cc327e11b98c5",
+      "bytes": 23073,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/OverlayEffect.java",
+      "blob": "49416f29e313d357d17caffdcd8985af043f6224",
+      "bytes": 2045,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/OverlayMatrixProvider.java",
+      "blob": "a8857f66b905b88063fa7c41c121f4279cb0c895",
+      "bytes": 7019,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/OverlayShaderProgram.java",
+      "blob": "8823f1a5ad4aa617ba4201c318d426166cf75226",
+      "bytes": 15920,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/package-info.java",
+      "blob": "24f00aec6f2b824076f965858fc5b03392769752",
+      "bytes": 708,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/PacketConsumer.kt",
+      "blob": "75f4390b711243420f86d585492afb43cee2b05c",
+      "bytes": 2380,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/PacketConsumerCaller.kt",
+      "blob": "c99bce6b2cdb79c195b2756389e959be068e53b2",
+      "bytes": 5671,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/PacketConsumerUtil.kt",
+      "blob": "343bd6f8555509e1b2b01c259a9b84f46d91cbdc",
+      "bytes": 1570,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/PacketProcessor.kt",
+      "blob": "796b4c721dc599584e0e99ce2ede75d9683e5007",
+      "bytes": 1331,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/PassthroughShaderProgram.java",
+      "blob": "fe251d8522859522bd954206fc921eeb911095e7",
+      "bytes": 3514,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/Presentation.java",
+      "blob": "0ecf0a2998d988dc2c587de60742a5dd6be58a5c",
+      "bytes": 13944,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/QueuingGlShaderProgram.java",
+      "blob": "54e9b66a722ceca66909d7965d4e38ea7c7fb0ca",
+      "bytes": 13825,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/RenderingPacketConsumer.kt",
+      "blob": "115af8b71b972cc7a1998df7c4215f64f2394420",
+      "bytes": 1209,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/RepeatingFrameShaderProgram.java",
+      "blob": "664ea4fb6a3daeb3f3be66e13787f1e0bafe0b1c",
+      "bytes": 1099,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/RepeatingGainmapShaderProgram.java",
+      "blob": "a6e6e67f986fcee2baf8d18193ae14c09c43fac8",
+      "bytes": 769,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ReplayableFrameCacheGlShaderProgram.java",
+      "blob": "b8f9410d4afb7e7fecf5992c26d388c8d64332c1",
+      "bytes": 5061,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/RgbAdjustment.java",
+      "blob": "440704fa886bd6bc574588ecf32ca52e63215f7b",
+      "bytes": 3519,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/RgbFilter.java",
+      "blob": "c4fa07f50ffc60671d87eac791500290bfec0390",
+      "bytes": 3795,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/RgbMatrix.java",
+      "blob": "05f0be162bbc3251e15b51c8a329b8612ae3c180",
+      "bytes": 1956,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SamplerOverlayMatrixProvider.java",
+      "blob": "48b01ecb4798e1db87d1f398908d565f10310fc7",
+      "bytes": 1733,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ScaleAndRotateTransformation.java",
+      "blob": "5b17b91f96012c1b3c0dac5b8ba83bd791e369b2",
+      "bytes": 6678,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ScaledLanczosFunction.java",
+      "blob": "3544db566d0e860a2e7ccd128ddd50b6a49b9493",
+      "bytes": 2282,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SeparableConvolution.java",
+      "blob": "b9c032333d50a56b09434115555a31ffdb4af506",
+      "bytes": 2277,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SeparableConvolutionShaderProgram.java",
+      "blob": "5963c098a75df3ff4eba408ca6f56d67e5ae16be",
+      "bytes": 16853,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SharpSeparableConvolutionShaderProgram.java",
+      "blob": "0e9f949bd2b21d83854f5403444da186250139f6",
+      "bytes": 4090,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SimpleFrameDroppingShaderProgram.java",
+      "blob": "cdd07288e9fa8173f9853e2405d4b2e81b754017",
+      "bytes": 2635,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SimpleGlFrameProcessor.kt",
+      "blob": "df46d63608d485db468dda3ee17ee039a28f6a6e",
+      "bytes": 21969,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SingleColorLut.java",
+      "blob": "1f1be7407f3f85e7cb2614bf60a263a7077db68e",
+      "bytes": 6080,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SingleContextGlObjectsProvider.kt",
+      "blob": "ffb0dc769825cfb9716ccdc0acd4c74396ffd225",
+      "bytes": 1675,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SingleInputVideoGraph.java",
+      "blob": "13e31df78035dace6729e01b6a1c3675961f5143",
+      "bytes": 10424,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SpeedChangeEffect.java",
+      "blob": "266624a2b62eb0ed1ff569f7fe472a826c70bcb5",
+      "bytes": 2572,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/SpeedChangeShaderProgram.java",
+      "blob": "bf13849bd6b23edbfbc786b3db4081b67ccef92f",
+      "bytes": 3856,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/StaticOverlaySettings.java",
+      "blob": "5b1c4d43f6bc92bea5f26e76ea657ebf82426e8c",
+      "bytes": 5735,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TexIdTextureManager.java",
+      "blob": "05f0ec55a0dbaf1251f1923f46091ccc96dd343b",
+      "bytes": 5108,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TextOverlay.java",
+      "blob": "b9bdcc1ea722aebe1b1a475a5e2d560b33cbf995",
+      "bytes": 4956,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TextureManager.java",
+      "blob": "3b4a20dc55de8983e4f4a62fb5297e4ca3c04ba4",
+      "bytes": 6530,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TextureOverlay.java",
+      "blob": "f5d2befe471fbd025499c67a201e1f8fe048ae70",
+      "bytes": 3313,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TexturePool.java",
+      "blob": "093b400855ffb1cf410486471689c2f78f2d8141",
+      "bytes": 6050,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ThumbnailStripEffect.java",
+      "blob": "5d7057c947bdf219e728a604304ef835b7e3450b",
+      "bytes": 3096,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/ThumbnailStripShaderProgram.java",
+      "blob": "2fd2927e20e2b76a0a0c100cd63e483c432dd0ce",
+      "bytes": 4029,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TimedGlTextureInfo.java",
+      "blob": "4876c5154987f184d988da5cb4494e0a5d3ddf19",
+      "bytes": 1155,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TimestampAdjustment.java",
+      "blob": "63af603471f8456c760b0b141319c0a1c0d9d388",
+      "bytes": 2576,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TimestampAdjustmentShaderProgram.java",
+      "blob": "287b1b1406667c7ded31fb01e7cff4e7568cb2b5",
+      "bytes": 3973,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TimestampWrapper.java",
+      "blob": "282e2d8cc4cfd3a8b01f7a8e631e39c72b9ae1b1",
+      "bytes": 2725,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/TimestampWrapperShaderProgram.java",
+      "blob": "6e441fbd048de02b635a94d5fd5621e7a8e37f6f",
+      "bytes": 6187,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/VideoCompositor.java",
+      "blob": "7e8af0e6812563e8ded0d9c9707f64867b15e07d",
+      "bytes": 3369,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/java/androidx/media3/effect/VideoFrameProcessingTaskExecutor.java",
+      "blob": "7e06d48fb26fac29e58a61c5797e799642c674bf",
+      "bytes": 10609,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_alpha_scale_es2.glsl",
+      "blob": "154a3e5ff97d0085e62d76b23f199a31d3380a6c",
+      "bytes": 1000,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_copy_es2.glsl",
+      "blob": "0d38f9eae8b3c2569ae2c00fcff1a7064012a117",
+      "bytes": 905,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_hdr_to_ultra_hdr_es3.glsl",
+      "blob": "6559348247f4b50711dc570dbdc812370d3a02ee",
+      "bytes": 4213,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_hsl_es2.glsl",
+      "blob": "019527e88dbfac32bb71c900247c66042771be0f",
+      "bytes": 2691,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_lut_es2.glsl",
+      "blob": "f8100ce10e68eda2eff7181eb69ed542f389caf7",
+      "bytes": 4769,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_oetf_es3.glsl",
+      "blob": "0f5c7567219a8b2d8d52602ebb2599e0810b8f23",
+      "bytes": 4404,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_separable_convolution_es2.glsl",
+      "blob": "205db7384fc0bb0265a3f6244ccbf0ec58c464b4",
+      "bytes": 4879,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_es2.glsl",
+      "blob": "8759c5d0423b0339606dbd10191ad8df0be72f88",
+      "bytes": 1110,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_external_yuv_es3.glsl",
+      "blob": "5a8dcba4e102af86c98e3b609eb8ca6e48543b8e",
+      "bytes": 13490,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_hdr_internal_es3.glsl",
+      "blob": "f62291d4bd543cbfa113c4344b2ea306508755b5",
+      "bytes": 12848,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_sdr_external_es2.glsl",
+      "blob": "01a6a4225796fc84ae99a1f38104ac420e9e1b89",
+      "bytes": 5305,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_sdr_internal_es2.glsl",
+      "blob": "9439c493e17cb587c6de4d1a625bcf42368c1790",
+      "bytes": 6650,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_sdr_oetf_es2.glsl",
+      "blob": "f78bc37e7350cb5f4575167d34da887af2afd8f0",
+      "bytes": 3316,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/fragment_shader_transformation_ultra_hdr_es3.glsl",
+      "blob": "6129761b2956830b2e27d0be56f5c48782c7956d",
+      "bytes": 9642,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/insert_overlay_fragment_shader_methods.glsl",
+      "blob": "ebc1260c3ee7073958cd771381abb72dd4c1b0a4",
+      "bytes": 895,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/insert_ultra_hdr.glsl",
+      "blob": "9455f8ed2444247c1ba9fa7f380880d48a58d1d1",
+      "bytes": 2828,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/vertex_shader_thumbnail_strip_es2.glsl",
+      "blob": "a72b22a08b97a85b1db06cf7a39ac37ffed6db26",
+      "bytes": 1197,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/vertex_shader_transformation_es2.glsl",
+      "blob": "79313ca59c122abdf82d550931f48cd4b6e8f553",
+      "bytes": 1164,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/effect/src/main/res/raw/vertex_shader_transformation_es3.glsl",
+      "blob": "6615d2b522628d03d29a0a9ea28a8e4afd5c58e9",
+      "bytes": 1156,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/build.gradle.kts",
+      "blob": "eb528e161b83ed90e80b2f83fae1f348b680121c",
+      "bytes": 1165,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/README.md",
+      "blob": "fb1358d531d2e63cc247518f4f37c764a98a7849",
+      "bytes": 1666,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/AndroidManifest.xml",
+      "blob": "2e431777b76ee4df6521f9b2ecfa1ca3b6dd7edc",
+      "bytes": 709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/BaseUrlExclusionList.java",
+      "blob": "ebf923e23bddf458bf8f8865d811a85ca697bf10",
+      "bytes": 7946,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashChunkSource.java",
+      "blob": "52b28c3c78304b55d9a31c45c8e64b2632e326f3",
+      "bytes": 7619,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashManifestStaleException.java",
+      "blob": "e0e28be627a22809ce5cb26e21ce0af509ab051e",
+      "bytes": 915,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashMediaPeriod.java",
+      "blob": "fd22ef8f9d55ab365ac9a80e60544031be3f805f",
+      "bytes": 53586,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashMediaSource.java",
+      "blob": "621ed30896e67df2dfe66bc70a7eb20cbdafa477",
+      "bytes": 73824,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashSegmentIndex.java",
+      "blob": "5a49e7c8f9dda4acc7ebccb754d7c824b63c097a",
+      "bytes": 5444,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashUtil.java",
+      "blob": "a1e7cad2e0225237892202d5bf54e3f7b2f03898",
+      "bytes": 15173,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DashWrappingSegmentIndex.java",
+      "blob": "2a8713e6bb48b7b7f0af7dd0ce1b07c3bb993e41",
+      "bytes": 2660,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/DefaultDashChunkSource.java",
+      "blob": "f11ca99265cfa7233df72f6883da33e36f960fe6",
+      "bytes": 47536,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/EventSampleStream.java",
+      "blob": "0c655b4e2cbb1921c035b1e24a1bfd2b4daf5ef0",
+      "bytes": 4847,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/AdaptationSet.java",
+      "blob": "6522052503bfebf60749f5fb0318e327a8d246a2",
+      "bytes": 2988,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/BaseUrl.java",
+      "blob": "ed25a02e4e56f111868a514e050dabc0a18c796f",
+      "bytes": 2486,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/DashManifest.java",
+      "blob": "d18af4e579dc925835714bbc5e1df83492d24ef9",
+      "bytes": 9186,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/DashManifestParser.java",
+      "blob": "5dc5ca1f56ddd38bf8a3b96e6d24e1133d347098",
+      "bytes": 92639,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/Descriptor.java",
+      "blob": "325b977d004552619710300fa1d168bc000a832e",
+      "bytes": 2009,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/EventStream.java",
+      "blob": "f987404e59d1d67a8328fc83afa5fff78a0912e1",
+      "bytes": 1923,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/Location.java",
+      "blob": "7384f5814b3e1b4a831f077bda3cbd8a7428c0ee",
+      "bytes": 1890,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/package-info.java",
+      "blob": "ae1b49372477a153d3a1a7b7a8ffaca51ccd4b48",
+      "bytes": 729,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/Period.java",
+      "blob": "539bcf17926aad397dd876e4731d00096dd46f5f",
+      "bytes": 3711,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/ProgramInformation.java",
+      "blob": "75baf71cf4f6a66f0967b85b07ed1aa612f1309d",
+      "bytes": 2765,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/RangedUri.java",
+      "blob": "f824eb359482955cfdb12364f0428b991ffc2a32",
+      "bytes": 4503,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/Representation.java",
+      "blob": "a2dd1fb058cc532d5b33a8572c9ae817b46d4636",
+      "bytes": 14398,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/SegmentBase.java",
+      "blob": "de1fc70343812270e804a7e1193f2fa3b6c81c37",
+      "bytes": 23065,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/ServiceDescriptionElement.java",
+      "blob": "3d737c069fd3fdb74e19b922634de12e8e7ca6b1",
+      "bytes": 2678,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/SingleSegmentIndex.java",
+      "blob": "73bff6bc645547ee211c0e21b9cffe79f08a2776",
+      "bytes": 2051,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/UrlTemplate.java",
+      "blob": "083a1b34b3fc5e9fca3c2456ec6f2dd861dde0ef",
+      "bytes": 7349,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/manifest/UtcTimingElement.java",
+      "blob": "522e593b429235ac8daa6db60e299f0836098ce2",
+      "bytes": 1088,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/offline/DashDownloader.java",
+      "blob": "70ba0f1bc3bfd073037e62c6b52cf9ebe8df2e03",
+      "bytes": 13504,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/offline/package-info.java",
+      "blob": "36b834742474a2c83e49b6a59020d51c686f7ffd",
+      "bytes": 728,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/package-info.java",
+      "blob": "33dfc9ba2ac503751df0b50419e7eef3eb05e5d5",
+      "bytes": 720,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_dash/src/main/java/androidx/media3/exoplayer/dash/PlayerEmsgHandler.java",
+      "blob": "777f070517a3d8e7d46753452f34c0b0230fd074",
+      "bytes": 14573,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/build.gradle.kts",
+      "blob": "340a837e1a08949bdf6d5fe8120c983c2206d95c",
+      "bytes": 1366,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/README.md",
+      "blob": "3a1ae0c63d1e3c5c31142d6b92da6bd11be06a34",
+      "bytes": 1638,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/AndroidManifest.xml",
+      "blob": "2e431777b76ee4df6521f9b2ecfa1ca3b6dd7edc",
+      "bytes": 709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/Aes128DataSource.java",
+      "blob": "851f9435e62950bbf359d322a42be067606e2579",
+      "bytes": 4360,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/AssetListParser.java",
+      "blob": "c56ca0140af3d057ddefc491e7119419a45da071",
+      "bytes": 4877,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/BundledHlsMediaChunkExtractor.java",
+      "blob": "b9cf93545b098c1b7621b5c2ab0bf00961bc3557",
+      "bytes": 7075,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/DefaultHlsDataSourceFactory.java",
+      "blob": "4ae37333517bd2df4240d622f2cca2a3a922a0a2",
+      "bytes": 1363,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/DefaultHlsExtractorFactory.java",
+      "blob": "aab87173812afd2853120a8bf38aae1e1b1b53a0",
+      "bytes": 14560,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/FullSegmentEncryptionKeyCache.java",
+      "blob": "e3a6da2d87294d162e149c85c122fa3219d55fa2",
+      "bytes": 2681,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsChunkSource.java",
+      "blob": "5b784e919502340dc014de84bebec2b34ffd9cd0",
+      "bytes": 61442,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsContentSteeringTracker.java",
+      "blob": "bdfb49c7837632877b816e044376d6c88b05e1a6",
+      "bytes": 14961,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsDataSourceFactory.java",
+      "blob": "4ca31530c0f3436af90abb137ca5f7c4256bc110",
+      "bytes": 1210,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsExtractorFactory.java",
+      "blob": "193d44d843e130aa400f5e1086b9d8d2460c88a4",
+      "bytes": 6301,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsInterstitialsAdsLoader.java",
+      "blob": "a0d0dd9046f32ff8b2d5dae904045dc691b6684f",
+      "bytes": 108009,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsManifest.java",
+      "blob": "7e1791d8fb0b7679a4e47262ee9b81a798872bec",
+      "bytes": 1563,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsMediaChunk.java",
+      "blob": "da16fd0d2ac0d2cd87fb0ab87c37635125a98c09",
+      "bytes": 29528,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsMediaChunkExtractor.java",
+      "blob": "128b8663be396af0ca3aa953e0211b69b23bf389",
+      "bytes": 3610,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsMediaPeriod.java",
+      "blob": "02c0d38323c79af4cb009cf1615dec56b0d97e89",
+      "bytes": 47427,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsMediaSource.java",
+      "blob": "2b9d257148e36f34066ec4718116e05bf54301aa",
+      "bytes": 33536,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsSampleStream.java",
+      "blob": "d7bb951a8dba8638ec754646c697e7bbae23d0c2",
+      "bytes": 3824,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsSampleStreamWrapper.java",
+      "blob": "69a2753d5ebc4ee1c987977d0741fd7bd8a8977b",
+      "bytes": 82657,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/HlsTrackMetadataEntry.java",
+      "blob": "10181ff8356bd52dc61e8cfbe5c54c8cb59f3b41",
+      "bytes": 6173,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/MediaParserHlsMediaChunkExtractor.java",
+      "blob": "f90c98b445e3d28c2df19172619823c2395c61fc",
+      "bytes": 13308,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/offline/HlsDownloader.java",
+      "blob": "d0008e32b70fc8542f0771e7edb934f6ec24e3df",
+      "bytes": 12086,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/offline/package-info.java",
+      "blob": "a6d85716a337a2f42badc1dc0069eda6587170e3",
+      "bytes": 727,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/package-info.java",
+      "blob": "7f513fed8487a24402ab01488bf678120a96d732",
+      "bytes": 719,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/DefaultHlsPlaylistParserFactory.java",
+      "blob": "5ac8b458a4c7b6cfb29abe289dfc996fe9ec192a",
+      "bytes": 1503,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/DefaultHlsPlaylistTracker.java",
+      "blob": "1a8a5d6007ae3b5408056e8940440d197f7bd3d7",
+      "bytes": 59935,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/FilteringHlsPlaylistParserFactory.java",
+      "blob": "669c1543480d5b33a3990de6020bc6e1a111a990",
+      "bytes": 2391,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsAdsParser.java",
+      "blob": "0da63dcbb3f9ee28014e1be935248129c8d4d171",
+      "bytes": 15878,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsMediaPlaylist.java",
+      "blob": "e77956cd636844077b8c3e2f31c86772465175e1",
+      "bytes": 61254,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsMultivariantPlaylist.java",
+      "blob": "076b29ec5aa141055f10aed070eaac8fecd22ff5",
+      "bytes": 15119,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsPlaylist.java",
+      "blob": "1d7b410ed8cc9b0cb544e9b6d017c3b61a94f3a9",
+      "bytes": 1698,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsPlaylistParser.java",
+      "blob": "27fb66a73b3eca21ea6ee872072ca290079ee960",
+      "bytes": 89919,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsPlaylistParserFactory.java",
+      "blob": "d08097e7620040999420883dfbb2c8f455e01b9e",
+      "bytes": 1857,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsPlaylistTracker.java",
+      "blob": "c8c3786c7f5cc211ea2096ad8e0ed888349c5381",
+      "bytes": 10931,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/HlsRedundantGroup.java",
+      "blob": "5bbf03b1f1a8e1e2531c6e4e543b3d5719192a25",
+      "bytes": 26981,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/playlist/package-info.java",
+      "blob": "df8bcdb19f0080a4003876cef2bbe61d182f731f",
+      "bytes": 728,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/SampleQueueMappingException.java",
+      "blob": "c5aee55536eb50fe23ddec37933c11f866220a53",
+      "bytes": 1295,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/TimestampAdjusterProvider.java",
+      "blob": "da3565fa21aaf890f81b2a4fd4965a31c5f49632",
+      "bytes": 2027,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/UnexpectedSampleTimestampException.java",
+      "blob": "f2c90eb9cdf6f71f5ed23b4027fade9163f0fad1",
+      "bytes": 2622,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_hls/src/main/java/androidx/media3/exoplayer/hls/WebvttExtractor.java",
+      "blob": "e6fbd62e9f5b07c4adc7d40d5be933028f139269",
+      "bytes": 9120,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/build.gradle.kts",
+      "blob": "80504e64e3fe9c8e34cdf8ee0138655fa5e2a205",
+      "bytes": 1262,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/README.md",
+      "blob": "f9dfb5e122699ac58c89a66a5b00d26f3b5af5d6",
+      "bytes": 1337,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/AndroidManifest.xml",
+      "blob": "51cff09a7d76382f83e60a9887aa2ea40e2acc26",
+      "bytes": 705,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/MediaDescription.java",
+      "blob": "3947550d604dd2cd3dac423d0183890415f77ab6",
+      "bytes": 14267,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/package-info.java",
+      "blob": "ba6f47edb4d9cc700bb0e75c8e66987b5907524b",
+      "bytes": 716,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/DefaultRtpPayloadReaderFactory.java",
+      "blob": "6eb616619aa42844dc7f542be8b75fb508b2e9e0",
+      "bytes": 2580,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/package-info.java",
+      "blob": "c7762eb988bad5bab21ee6fcd494913c235cb396",
+      "bytes": 723,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAacReader.java",
+      "blob": "6650e155923efb6e638466d380de162dfc719d1f",
+      "bytes": 6386,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAc3Reader.java",
+      "blob": "43e626ed628c1a7dc5f3a7f53597f4bc0444df00",
+      "bytes": 7951,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpAmrReader.java",
+      "blob": "df6ce813c202d85d1694d746d5f6151f72c89fa1",
+      "bytes": 6858,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH263Reader.java",
+      "blob": "bcbf0a8e21b375c8661d7e6d21a16613638b8e47",
+      "bytes": 9040,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH264Reader.java",
+      "blob": "3a792d374d1c9115cd54730fae707e3e154474da",
+      "bytes": 14433,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpH265Reader.java",
+      "blob": "bef5e5cb0ef9153f267a2c85ed1f180a90bc6ab7",
+      "bytes": 16064,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMp2tReader.java",
+      "blob": "d9391b0edb0c632bef5652ed4255727e14664e6e",
+      "bytes": 7077,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMp4aReader.java",
+      "blob": "f6e23b4979c5c4115069becfce29873dadd2215d",
+      "bytes": 6981,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpMpeg4Reader.java",
+      "blob": "ac1359f7ec5048b40fe21888ba73725a21214456",
+      "bytes": 4991,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpOpusReader.java",
+      "blob": "3643a9da16fe41204118c25b3750f94240dcf5d8",
+      "bytes": 5778,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpPayloadReader.java",
+      "blob": "ca314fafccc1b460cd17d07af6a01f90ad031eec",
+      "bytes": 3455,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpPcmReader.java",
+      "blob": "c01329d06263390103c911e776836b1973d44847",
+      "bytes": 3604,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpReaderUtils.java",
+      "blob": "b8a09096f1a8d948234a4f0f762c030ed13c40bb",
+      "bytes": 1879,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpVp8Reader.java",
+      "blob": "2af7d610bb5132f6648ce0a3c9b7a90f4f206daa",
+      "bytes": 8081,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/reader/RtpVp9Reader.java",
+      "blob": "229880a436789882904b968cbe1d64a50ed969b5",
+      "bytes": 10053,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpDataChannel.java",
+      "blob": "e14e486f2af3963319d0e4c9eb819e84cdb5f44b",
+      "bytes": 2244,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpDataLoadable.java",
+      "blob": "7f7873d173a424f111639a1f0a251253fe84d379",
+      "bytes": 7856,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpExtractor.java",
+      "blob": "23f27a63f165338b5b1c91b30987a4a37fc1875d",
+      "bytes": 7964,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpPacket.java",
+      "blob": "a5cc488b465ae1d978a5ba7075ffce6a9e5aeade",
+      "bytes": 12019,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpPacketReorderingQueue.java",
+      "blob": "d745dbc402da3e6c906b69957660fc41b8bebf36",
+      "bytes": 7624,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpPayloadFormat.java",
+      "blob": "c284e0b5a7b1b919e9f223e250274bd89e0f2a1a",
+      "bytes": 7621,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtpUtils.java",
+      "blob": "b3933e2f7d1a6bb67fcd2937bfbfcb6f94c68705",
+      "bytes": 1259,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspAuthenticationInfo.java",
+      "blob": "e9924a1122bb61578be0c08ab3e06bbef85de141",
+      "bytes": 6401,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspClient.java",
+      "blob": "c2d2f7982385440532d9c7f9a9127a09d4e3a540",
+      "bytes": 37615,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspDescribeResponse.java",
+      "blob": "515f1f1c67dc43c346e62307638d103881a6eb44",
+      "bytes": 1467,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspHeaders.java",
+      "blob": "3060cf7a293c7dad99dceeaf628d2bb1b30ef06a",
+      "bytes": 11059,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaPeriod.java",
+      "blob": "ff16dd5fbaa83769c443a4e9d316256ed77d2852",
+      "bytes": 35711,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaSource.java",
+      "blob": "ed1c0f775ee40911f5ad86a2c622037df5db37e7",
+      "bytes": 13331,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMediaTrack.java",
+      "blob": "d82ca01fda760ee947d33c954331683bb5c0f683",
+      "bytes": 23473,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMessageChannel.java",
+      "blob": "3bdfab528c7cd393b2912b5c331173eb7bfcfc5d",
+      "bytes": 17873,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspMessageUtil.java",
+      "blob": "10b7cf98d3f32e93b5e203ec3a97224e7d2ef1d0",
+      "bytes": 20004,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspOptionsResponse.java",
+      "blob": "822cd724042854669f5ca29f4ad279dba9d134dc",
+      "bytes": 1572,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspPlayResponse.java",
+      "blob": "f74f9d834ef43de1a75ba26e98599f83964025f3",
+      "bytes": 1776,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspRequest.java",
+      "blob": "ad5f0fa47b85000a7aeb359ac08fe0b5f66a8080",
+      "bytes": 3556,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspResponse.java",
+      "blob": "ab437e533071ff4095867362450f143881aea6c7",
+      "bytes": 1791,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspSessionTiming.java",
+      "blob": "6d2c86467e33b6b6802a5929dc71c22f473a2c8e",
+      "bytes": 6313,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspSetupResponse.java",
+      "blob": "45cc68837c8e222d124fa793134f02e96586d1fd",
+      "bytes": 1483,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/RtspTrackTiming.java",
+      "blob": "3c8c781dc3ae43d25c8eae818fb3ecbac26fd3fc",
+      "bytes": 6306,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/SessionDescription.java",
+      "blob": "96d5d69ac439a1c00623308c1c4c8b0b3c4f6f7e",
+      "bytes": 11003,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/SessionDescriptionParser.java",
+      "blob": "1404c7f12122360ff36156a56c218b864e61bce6",
+      "bytes": 11101,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/TransferRtpDataChannel.java",
+      "blob": "742106b6aa129ce9649f7c5a419e756dc6d84ad9",
+      "bytes": 4333,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/TransferRtpDataChannelFactory.java",
+      "blob": "b9a11b289c044e7e97958bea5dde8e7ef2e7a7bc",
+      "bytes": 1462,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/UdpDataSourceRtpDataChannel.java",
+      "blob": "1c69978314977353f2e19b6e107dd48b0ac9b6e7",
+      "bytes": 3585,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_rtsp/src/main/java/androidx/media3/exoplayer/rtsp/UdpDataSourceRtpDataChannelFactory.java",
+      "blob": "ac5203460acd389e2ea7a4fda02dcd70a53594fc",
+      "bytes": 2924,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/build.gradle.kts",
+      "blob": "ca7fbf9d16eae915fe5ec7d46aa71000a55f00ac",
+      "bytes": 1077,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/README.md",
+      "blob": "3436869b4755dac634341c00cbe5ae7a7856443a",
+      "bytes": 1697,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/AndroidManifest.xml",
+      "blob": "2e431777b76ee4df6521f9b2ecfa1ca3b6dd7edc",
+      "bytes": 709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/DefaultSsChunkSource.java",
+      "blob": "6bce5cd840f72f17a0662bf280a4b8e65a46cff1",
+      "bytes": 20343,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/manifest/package-info.java",
+      "blob": "e1006b9a139c1e68c420d8bd4447ecacbb211816",
+      "bytes": 740,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/manifest/SsManifest.java",
+      "blob": "f906323a176f9029fb215fe16b1e85fbd69d9f4b",
+      "bytes": 12422,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/manifest/SsManifestParser.java",
+      "blob": "8792bf0a4d1019453916378877afa3336011b14e",
+      "bytes": 29609,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/offline/package-info.java",
+      "blob": "bbddff54b50f74f38c4b205ff117e5788830acd2",
+      "bytes": 739,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/offline/SsDownloader.java",
+      "blob": "16e2b975a1ee83adf77dd5ee8d34ad7faaa5420b",
+      "bytes": 9213,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/package-info.java",
+      "blob": "66564875248a510d8e4e942adac6eb14f9d4495a",
+      "bytes": 731,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/SsChunkSource.java",
+      "blob": "8b96c5882756f2ee63975f5ba266f98645c418d0",
+      "bytes": 5155,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/SsMediaPeriod.java",
+      "blob": "e868c605eecb1239bb4864c32ad78418b60dcaab",
+      "bytes": 12415,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/exoplayer_smoothstreaming/src/main/java/androidx/media3/exoplayer/smoothstreaming/SsMediaSource.java",
+      "blob": "46089e6249bfd6a4bc1578dfef7fa9557f46db5e",
+      "bytes": 29317,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/build.gradle.kts",
+      "blob": "1e1fb879d7cc0f1876d209d9df727698d3e1a928",
+      "bytes": 1486,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/README.md",
+      "blob": "08f62bd578df594471acb19ef7e0f25f85e2a091",
+      "bytes": 765,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/aidl/androidx/media3/session/IMediaController.aidl",
+      "blob": "a3535a83fc2bb92c4648b3e7f7f7d1e820cd779a",
+      "bytes": 3338,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/aidl/androidx/media3/session/IMediaSession.aidl",
+      "blob": "3a542b30f1b6d7349f65f42d50efcebceb1ee2c3",
+      "bytes": 8025,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/aidl/androidx/media3/session/IMediaSessionService.aidl",
+      "blob": "a45532f8389613d97d855f968784035ea409e5e3",
+      "bytes": 1291,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/AndroidManifest.xml",
+      "blob": "f42c643f129c577875edf563c39f4e1b80208429",
+      "bytes": 1671,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/AndroidAutoConnectionStateObserver.java",
+      "blob": "7dfb6a26301766a9630857ecef365114f7eb54d6",
+      "bytes": 4524,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/artwork/BitmapProcessor.java",
+      "blob": "d60f20569cd43e879d3cc3274b7daacbc845d7c7",
+      "bytes": 6879,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/artwork/package-info.java",
+      "blob": "9c5db83ef66d52617955035839bb485307d8bea5",
+      "bytes": 717,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/BitmapLoader.java",
+      "blob": "1aad3d72a0eafe4fd0c335ca1c92ca1fcf73d1bd",
+      "bytes": 890,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/BluetoothValidationActivity.java",
+      "blob": "afaedd23c55cb57d8bfc809b9eb909ca61209c20",
+      "bytes": 1311,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/CacheBitmapLoader.java",
+      "blob": "2140237f7f4b0d48afc62b973c4bfed94367d269",
+      "bytes": 5350,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/CommandButton.java",
+      "blob": "ed1fd37f930a7f1c6ab1ab7185ba36dd95f53da0",
+      "bytes": 92139,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/ConnectedControllersManager.java",
+      "blob": "2218875e86d671f5ab160aae4559ed34386c18a5",
+      "bytes": 16359,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/ConnectionRequest.java",
+      "blob": "be69328a1563650500adee33e7193cafb09b7294",
+      "bytes": 4047,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/ConnectionState.java",
+      "blob": "769334f89d9aeb533e602937f74a9f92a5058d27",
+      "bytes": 12584,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/CustomCommandPendingIntentBuilder.java",
+      "blob": "db66ae300764aac0b3b24d46c1578ebbecb8de92",
+      "bytes": 5603,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/DefaultActionFactory.java",
+      "blob": "a6f1cf06e3b91a0c31ea4b4b2deecc7bd4b32ccd",
+      "bytes": 6179,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/DefaultMediaNotificationProvider.java",
+      "blob": "53b5e7127ea552d92be1e3648741f36c00744970",
+      "bytes": 30095,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/IMediaControllerCallback.java",
+      "blob": "ed6be5435cd168cabb986697c581905bf2791967",
+      "bytes": 9813,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/IMediaSession.java",
+      "blob": "56a5a26ee7113cf47c305f18f826e72ca723446a",
+      "bytes": 13429,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/LegacyParcelableUtil.java",
+      "blob": "8cb3e7a5846d8c9ff0c113a04fcbdbb6a376b5f9",
+      "bytes": 2765,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaBrowserCompat.java",
+      "blob": "15141c90a67dfc58479432b67ade039759b2f2bd",
+      "bytes": 59217,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaBrowserCompatUtils.java",
+      "blob": "6dc68a51088e6bd1ddeecca117595eeae5c12770",
+      "bytes": 3036,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaBrowserProtocol.java",
+      "blob": "96835578ebba9feabc4c681b7e8b58040b603486",
+      "bytes": 6891,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaBrowserServiceCompat.java",
+      "blob": "208b3c2f13d6b5bcf7322c717bb3d334b7a804a2",
+      "bytes": 69960,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaButtonReceiver.java",
+      "blob": "46d3d19e8e5986448c7642c259e11667248208f2",
+      "bytes": 10680,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaConstants.java",
+      "blob": "80009dd6eea1e7655929fb555b7b79e8edb7fcc7",
+      "bytes": 32235,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaControllerCompat.java",
+      "blob": "2ac982e364adb1bd39d13bf544772b8c9f955542",
+      "bytes": 62441,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaDescriptionCompat.java",
+      "blob": "c526cd6817bfd4d69f45654cdfffc13e816d3973",
+      "bytes": 15849,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaMetadataCompat.java",
+      "blob": "1b67a3c0aa68bac0aecd697b50d97465f2a108d9",
+      "bytes": 29256,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaSessionCompat.java",
+      "blob": "44a4f27c2ca4444906cc17f74782e9b9308beaf0",
+      "bytes": 88730,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/MediaSessionManager.java",
+      "blob": "4cee171908e1068dc82849f826717625ac591459",
+      "bytes": 14580,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/package-info.java",
+      "blob": "9fef70fd6d378f325e72ade35e149839cfdd6e25",
+      "bytes": 716,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/PlaybackStateCompat.java",
+      "blob": "33750a7a4c768019f9d8e1cb32d9f87259cc73c0",
+      "bytes": 44726,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/RatingCompat.java",
+      "blob": "f2b479d1fe409fadea64ee483ede41315465b81b",
+      "bytes": 12904,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/legacy/VolumeProviderCompat.java",
+      "blob": "8eadb89bc373e42a3c4b98a50a6b57ae832e3c5a",
+      "bytes": 6271,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/LegacyConversions.java",
+      "blob": "53817e47a57a30bc8b4e3953a0ce10f364ce0162",
+      "bytes": 72832,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/LibraryResult.java",
+      "blob": "e91d38ad6cb1e2ad1cfeec795772f41c83488545",
+      "bytes": 20931,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaBrowser.java",
+      "blob": "4f656494763a153735d4ad6d94e1d1ea1b24e315",
+      "bytes": 21956,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaBrowserImplBase.java",
+      "blob": "5601c7ba36c9c58d2ac4ba4e037c79e9ecae3317",
+      "bytes": 8500,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaBrowserImplLegacy.java",
+      "blob": "9d052df5fedf9116dbfc6625ebfab65a3096310f",
+      "bytes": 28786,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaButtonReceiver.java",
+      "blob": "e05f84d039c802e29be1c0340f2e996ea826e453",
+      "bytes": 13950,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaConstants.java",
+      "blob": "777d27e271788f68853428400b2bdc118a2365ef",
+      "bytes": 25302,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaController.java",
+      "blob": "122d903f0291dbb6eeece8e099ffbd7aa9347fe6",
+      "bytes": 84267,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaControllerHolder.java",
+      "blob": "000906a7b98758e1c400ed7bb9b4eccc5687b947",
+      "bytes": 1883,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaControllerImplBase.java",
+      "blob": "136a237427f6c50e984e7bbdd0c55e4fd552e115",
+      "bytes": 150062,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaControllerImplLegacy.java",
+      "blob": "806f7401224884d0c1f7cad50fe3de16809aeecd",
+      "bytes": 101825,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaControllerStub.java",
+      "blob": "f6a3927023cdfe6edb8219c46df6af158dfddf61",
+      "bytes": 15326,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaLibraryService.java",
+      "blob": "4712828ece7de08441c875cc486940feb5358079",
+      "bytes": 47009,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaLibraryServiceLegacyStub.java",
+      "blob": "f706da2691af09957131fbe9412d4e7393759d53",
+      "bytes": 30387,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaLibrarySessionImpl.java",
+      "blob": "a26bea00cecb3b1585751695faa7c24c7d8d35ca",
+      "bytes": 19282,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaNotification.java",
+      "blob": "5d8265ba7ff3b95e8d5ab8e3b7c76e9586606f2b",
+      "bytes": 10111,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaNotificationManager.java",
+      "blob": "89050a3878c894d435da0b21f62217f4a3c6d02d",
+      "bytes": 23424,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSession.java",
+      "blob": "ffc8692eafe5fba1beaf8ab699263565fec8cd40",
+      "bytes": 128508,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSessionImpl.java",
+      "blob": "a78026a9e6c575fad9256a00e83eaf0a623d4808",
+      "bytes": 101164,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSessionLegacyStub.java",
+      "blob": "3f162bc13d084c0c33690a30db4bfd2c6a611d5d",
+      "bytes": 94252,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSessionManager.java",
+      "blob": "513432f3a27e18261afad895d867fdad7ad068f3",
+      "bytes": 20396,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSessionService.java",
+      "blob": "50f02be54e55469a8a3a42fd6574ca11e109a8c2",
+      "bytes": 46780,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSessionServiceLegacyStub.java",
+      "blob": "be4cbd602418b6a7072910cfe35462bf0304b9fa",
+      "bytes": 5722,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaSessionStub.java",
+      "blob": "252590a754ae3b665a5a76b30d830bbe90c90efc",
+      "bytes": 115274,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaStyleNotificationHelper.java",
+      "blob": "c8354239aeaac26a1505ca6ebd7b267fb5681b69",
+      "bytes": 19709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/MediaUtils.java",
+      "blob": "628ced887961cc379c9fe8aa1d81f695a815791e",
+      "bytes": 13165,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/package-info.java",
+      "blob": "e905f9010bfe95bf4e3af5fd8c0f312317da2c7b",
+      "bytes": 709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/PlaybackPendingIntentBuilder.java",
+      "blob": "90ee5211d2836ea848e8c386775ba7364c97e008",
+      "bytes": 10884,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/PlayerInfo.java",
+      "blob": "fe29d159dadfac52d8dadf4a5549ded96585b5cd",
+      "bytes": 50478,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/PlayerWrapper.java",
+      "blob": "86e77842a5643bc33ed5af1dc0bb57d3f2552b82",
+      "bytes": 28106,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/QueueTimeline.java",
+      "blob": "f6952f645337d5cf32ba071f8dd10365908648f7",
+      "bytes": 13675,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SequencedFutureManager.java",
+      "blob": "3b3f985753cd5823a785b7403f7ba1f1eaad5a16",
+      "bytes": 5639,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionCommand.java",
+      "blob": "bbe3083c50c23edd086a954920ba66416be0157b",
+      "bytes": 7990,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionCommands.java",
+      "blob": "b3dbb98d9b6be25104ff30c8638731126e9e19d3",
+      "bytes": 8973,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionError.java",
+      "blob": "dbc41c72f545491d572216dbbfc5a73b900b36be",
+      "bytes": 9845,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionPositionInfo.java",
+      "blob": "dd271f904fd391869d8ef263b455eb294ac71799",
+      "bytes": 11175,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionResult.java",
+      "blob": "9fc25dfebd0dccb42a98135a89f1de62282c1e41",
+      "bytes": 10897,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionToken.java",
+      "blob": "7776f1394bc709f61d6365bf0ac52a34dbb6b30b",
+      "bytes": 22950,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionTokenImplBase.java",
+      "blob": "b37b5c10089d2cbf253e91da48cc9635ea7e440a",
+      "bytes": 9536,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionTokenImplLegacy.java",
+      "blob": "a36a722fed499690acf4fa28077c21b4be756d21",
+      "bytes": 7073,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SessionUtil.java",
+      "blob": "84991d0e03437e0b6ea1206f2c2a6aa43c5c0eea",
+      "bytes": 3363,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SimpleBitmapLoader.java",
+      "blob": "6a9e575a30d2cd6c1984b2899212262d4a384b55",
+      "bytes": 4348,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SizeAvoidingBitmapLoader.java",
+      "blob": "6433a984c5a1f0b29a946647d7d6961bcba8730a",
+      "bytes": 3270,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/java/androidx/media3/session/SizeLimitedBitmapLoader.java",
+      "blob": "82f460156d51c646772d072037221f8d58b5cd27",
+      "bytes": 3791,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_album.xml",
+      "blob": "0675dbf1610690437c11428361be3eab0131564c",
+      "bytes": 1759,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_artist.xml",
+      "blob": "70f6b592c4780c62ed1db5b3721cdf4ba2c4877f",
+      "bytes": 1974,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_block.xml",
+      "blob": "c668f75e0ac241d69fb4cff981519097502b85ab",
+      "bytes": 1413,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_bookmark_filled.xml",
+      "blob": "c72139539dab16aecc371dfd4116fb444e92b36d",
+      "bytes": 1025,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_bookmark_unfilled.xml",
+      "blob": "d5eb109db989428445354a11d318c0b54baf8aa1",
+      "bytes": 1251,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_check_circle_filled.xml",
+      "blob": "475abe1659889d541cd6ce682f269553ccc164ed",
+      "bytes": 1236,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_check_circle_unfilled.xml",
+      "blob": "3dce1459602ea71028deb3d3618e5af9b78db04e",
+      "bytes": 1510,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_closed_captions_off.xml",
+      "blob": "835b04930073888cdf12f2ce94d3220c55129817",
+      "bytes": 2016,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_closed_captions.xml",
+      "blob": "bf20dec49b4588b7f39eb7643d1db1bcf4188017",
+      "bytes": 2181,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_fast_forward.xml",
+      "blob": "0fc49b7ea0c7147742e3865ee7380f78f3f4621e",
+      "bytes": 970,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_feed.xml",
+      "blob": "5615008fb403aa95408129d63b568fb3774718c1",
+      "bytes": 1379,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_flag_filled.xml",
+      "blob": "a8840a9a71eea73e9401ef71ca13b82030843069",
+      "bytes": 1025,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_flag_unfilled.xml",
+      "blob": "605cc9ae663b97476543bbdc531fa50134c6fa02",
+      "bytes": 1171,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_heart_filled.xml",
+      "blob": "475a38e960457e357707566188e913600454af13",
+      "bytes": 1189,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_heart_unfilled.xml",
+      "blob": "67caeda98036b2deedbf674b06ae6e6fff1523d9",
+      "bytes": 1783,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_minus_circle_filled.xml",
+      "blob": "0acb2cd81e616e559b2ca70ce8aa681f7c5cc0de",
+      "bytes": 1427,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_minus_circle_unfilled.xml",
+      "blob": "4460267217e3b622df83cc9c29d07021a7c98d4c",
+      "bytes": 1638,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_minus.xml",
+      "blob": "1d8a81208baadf5118046b9f50709b4dae7588e9",
+      "bytes": 945,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_next.xml",
+      "blob": "8311011b23387135d5f0fc1dcc4de18079a530e4",
+      "bytes": 978,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_pause.xml",
+      "blob": "1742b0aa247b59f14779b5e7b274c31e2272a471",
+      "bytes": 986,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_play.xml",
+      "blob": "e8074cdcc594bc22f19c3bf71b287449ec82e236",
+      "bytes": 937,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_0_5.xml",
+      "blob": "b326d62d2364bbb56acc2079c095ca531e2da4a8",
+      "bytes": 1834,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_0_8.xml",
+      "blob": "701e1ec8fe349be20d8d18f37de6c3c69770a668",
+      "bytes": 2334,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_1_0.xml",
+      "blob": "2b31699bee98da40a37b620a8c428a70eef5c1a5",
+      "bytes": 1627,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_1_2.xml",
+      "blob": "7cd316a42fa218347a76dde9f5367a4964c9c54e",
+      "bytes": 1555,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_1_5.xml",
+      "blob": "d3c1ff429c8684a9e680c66db8c7aba552c96e47",
+      "bytes": 1485,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_1_8.xml",
+      "blob": "f2e3d01881468f4132d7eff8138b28c615cd21e5",
+      "bytes": 1985,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed_2_0.xml",
+      "blob": "59945c0094418b3c25209df80f600ec1c7164f0b",
+      "bytes": 1913,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playback_speed.xml",
+      "blob": "a2ab3877ffac55c9b7a30614a63d17e065e37fc6",
+      "bytes": 1451,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playlist_add.xml",
+      "blob": "19e1b71c1ca16031c7848659d00f5a247bfd8d5d",
+      "bytes": 1132,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_playlist_remove.xml",
+      "blob": "4bf573a497f0d5052ddd1870d610d3dafbf75976",
+      "bytes": 1132,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_plus_circle_filled.xml",
+      "blob": "add0779bdfc9ccc4f8f911ecf2b555bebd92e82e",
+      "bytes": 1284,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_plus_circle_unfilled.xml",
+      "blob": "9d914861369e09856627c5aa25e9615a25fa9825",
+      "bytes": 1558,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_plus.xml",
+      "blob": "35818951c5cff6584e9a67add2ee5b94e9bf028a",
+      "bytes": 1009,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_previous.xml",
+      "blob": "6f6f5c62b650900e68c457ffc2f24c6822880b0d",
+      "bytes": 978,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_quality.xml",
+      "blob": "642fe5faa826cb212485be6c4d18d99f0b6ccb77",
+      "bytes": 1246,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_queue_add.xml",
+      "blob": "721f79df1874805001be4a5a5a45d228b8665835",
+      "bytes": 1560,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_queue_next.xml",
+      "blob": "ebb4e93c2e52a4e1e642ad2afce2351977cf91e2",
+      "bytes": 1540,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_queue_remove.xml",
+      "blob": "b9d84feba3554928506d635650af85eb09f56e9a",
+      "bytes": 1496,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_radio.xml",
+      "blob": "348da8a6bb4b16a034a3b6f6c77d0b5c6e56c5d8",
+      "bytes": 1698,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_repeat_all.xml",
+      "blob": "f1d9ab9bc3a2f74f6ba2084b98c60d9c0ca564fe",
+      "bytes": 1097,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_repeat_off.xml",
+      "blob": "6033841837051d45dce0dd22c05c9cf936080bbc",
+      "bytes": 1126,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_repeat_one.xml",
+      "blob": "99c65e7b2135bf9009188385984700a1423ba215",
+      "bytes": 1154,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_rewind.xml",
+      "blob": "d1c60e7ddd230649327d2053cada0dd602979fcc",
+      "bytes": 970,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_settings.xml",
+      "blob": "e4868b0314b0045836a7ea6288a5f847f7ead600",
+      "bytes": 1462,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_share.xml",
+      "blob": "6e97280a7653bcd5a4f70a54deca2132a692eba4",
+      "bytes": 2340,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_shuffle_off.xml",
+      "blob": "3d70083d77a4726a2301432eef1b4214464b24f6",
+      "bytes": 1136,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_shuffle_on.xml",
+      "blob": "dc32cb13e16ff5e2be91e8fb92936af5ffa08e95",
+      "bytes": 1107,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_shuffle_star.xml",
+      "blob": "6d114fa0114c3bb30182c2121ff9d4f0e134cefc",
+      "bytes": 1281,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_signal.xml",
+      "blob": "c9327fee84da136e39e2e92ede071cc60a7fdce3",
+      "bytes": 1719,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_back_10.xml",
+      "blob": "5d95499108e50a6495ce73498d92c25212912e87",
+      "bytes": 1730,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_back_15.xml",
+      "blob": "543a13ecd959a3887528176dbef1e3b52781c00e",
+      "bytes": 2154,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_back_30.xml",
+      "blob": "bc7f1adae1bac0fe8fa3d4df9913421560c63881",
+      "bytes": 1850,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_back_5.xml",
+      "blob": "a28ac0deeb55753a602991a48242c20e75346ced",
+      "bytes": 1496,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_back.xml",
+      "blob": "0263058dbebd9269f3289bc35f4261e0eb6ae676",
+      "bytes": 1319,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_forward_10.xml",
+      "blob": "3f38e943eae235e8fdff4a36338779f626c757c9",
+      "bytes": 1730,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_forward_15.xml",
+      "blob": "aa6136231ef6aa0ca33b8e6f1dd564d7edf4f671",
+      "bytes": 2044,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_forward_30.xml",
+      "blob": "0c753297423e39ff620d928908697dd6bbb87ea3",
+      "bytes": 1850,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_forward_5.xml",
+      "blob": "1f622d5049b9a4c0e5c42a431243df80cbfec330",
+      "bytes": 1496,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_skip_forward.xml",
+      "blob": "c04f93b477b2a1d6914e92d5897f8eae10b4abf1",
+      "bytes": 1319,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_star_filled.xml",
+      "blob": "9c99def8bcf91339d71c623344cfb6c185b43457",
+      "bytes": 992,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_star_unfilled.xml",
+      "blob": "583bc5fced86460b69fe5e2b617f5b7899146025",
+      "bytes": 1170,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_stop.xml",
+      "blob": "a2bd219508176317ea3344c50f7f276b44de5fea",
+      "bytes": 945,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_subtitles_off.xml",
+      "blob": "174ab51f749c1f21460668ac9989b3db3b7bb0d9",
+      "bytes": 1571,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_subtitles.xml",
+      "blob": "cbfd2e2e111ada0d9fdcb0c6f9620654a6e02915",
+      "bytes": 1587,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_sync.xml",
+      "blob": "a3381293a251ac365c0b8177a5a2ceb6f563b755",
+      "bytes": 1342,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_thumb_down_filled.xml",
+      "blob": "d67829f2e6b640160cca0ee1f20a24756073e3be",
+      "bytes": 1149,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_thumb_down_unfilled.xml",
+      "blob": "f2084e6d5ed3451b61a5b694f4234336a406e904",
+      "bytes": 1437,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_thumb_up_filled.xml",
+      "blob": "aa1e5589258f5c486588b81cbc3f7131965711aa",
+      "bytes": 1153,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_thumb_up_unfilled.xml",
+      "blob": "c34cc1f5c36a2ebe80bfbf217246e610eeb44d01",
+      "bytes": 1441,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_volume_down.xml",
+      "blob": "065008df50ff0265379e1e7c28a52971aa1ce062",
+      "bytes": 1160,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_volume_off.xml",
+      "blob": "8cf1079337c8d0d573acaf1e1570d10782bf9986",
+      "bytes": 1525,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable-anydpi/media3_icon_volume_up.xml",
+      "blob": "22b80bb99e8741de738e55347b513e1e2f228a39",
+      "bytes": 1351,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable/media_session_service_notification_ic_music_note.xml",
+      "blob": "697a0ded6e67358dcf135cc74a6a3e59cc7a0ea0",
+      "bytes": 1291,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/drawable/media3_icon_circular_play.png",
+      "blob": "eabf12f38a1de0da267044d2a713b8dec9a8327f",
+      "bytes": 2683,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_media_action.xml",
+      "blob": "c06f54d708f0b9df405407d143e0a0f942dc54a8",
+      "bytes": 1008,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_big_media_custom.xml",
+      "blob": "904e0363b1a4a9185c36bf8809592bf3d18a7e72",
+      "bytes": 3965,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_big_media_narrow_custom.xml",
+      "blob": "9518a73be75dd74c8c64a7bd9fc2dbd0e5e9521c",
+      "bytes": 4094,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_big_media_narrow.xml",
+      "blob": "8a165b89c5e4af97337d082cfb31aa95630df097",
+      "bytes": 2119,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_big_media.xml",
+      "blob": "63887c1e336327856440a4d8e37a13bb87d2766b",
+      "bytes": 2022,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_lines_media.xml",
+      "blob": "62aa29c2f288c24905f6eaa76d24e17534def0db",
+      "bytes": 4252,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_media_custom.xml",
+      "blob": "744f74696c56503725e9e311a5341f7d5c035fcc",
+      "bytes": 3700,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/layout/media3_notification_template_media.xml",
+      "blob": "575af959b01fc2d6b6da0637f093e74c3428feee",
+      "bytes": 1808,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-af/strings.xml",
+      "blob": "411a56307c6469add3d175d25443c4391481b763",
+      "bytes": 2095,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-am/strings.xml",
+      "blob": "b5605cb3e5704c1b08c32ad69fc621c74076aa85",
+      "bytes": 2569,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ar/strings.xml",
+      "blob": "57a12a3a37f0a915796f3acdcca166f8ed0ddee9",
+      "bytes": 2705,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-as/strings.xml",
+      "blob": "80f70f3393cd9eb18f5730dcf60cc11b1770774d",
+      "bytes": 3018,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-az/strings.xml",
+      "blob": "c9cf90be1d46ab63277296183616b7f32c19fec4",
+      "bytes": 2145,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-b+sr+Latn/strings.xml",
+      "blob": "529cd5ff278ac4ba9574521970cac0bf163f4764",
+      "bytes": 2183,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-be/strings.xml",
+      "blob": "6589167ece5313c5e521dff3a2b765fb52829916",
+      "bytes": 2823,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-bg/strings.xml",
+      "blob": "a36b69174ccb27ac385bc51c7454d7cfb1df77c2",
+      "bytes": 2886,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-bn/strings.xml",
+      "blob": "17c7019a00577e31b4195542c6a8ee6ba12d4416",
+      "bytes": 2995,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-bs/strings.xml",
+      "blob": "9894c0e3d977fa1c6b6a16e8ff43e373393a6316",
+      "bytes": 2248,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ca/strings.xml",
+      "blob": "068d041852f8ba743d165c9b4e1e8da37a6635e1",
+      "bytes": 2253,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-cs/strings.xml",
+      "blob": "2221a52df441d76415a4741b1a69e0099f50a667",
+      "bytes": 2173,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-da/strings.xml",
+      "blob": "bcb3b1d71b445cb5a35fc2019aa296c0edb0de53",
+      "bytes": 2118,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-de/strings.xml",
+      "blob": "f98475c55ce1d6d0523d26ede7d8cf2a93aae428",
+      "bytes": 2296,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-el/strings.xml",
+      "blob": "6dc509e54e7e503444ff60854e34b8b90a7095d6",
+      "bytes": 3036,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-en-rAU/strings.xml",
+      "blob": "6148eb3569d178a01443b30550672766b8ff025f",
+      "bytes": 1998,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-en-rGB/strings.xml",
+      "blob": "6148eb3569d178a01443b30550672766b8ff025f",
+      "bytes": 1998,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-en-rIN/strings.xml",
+      "blob": "6148eb3569d178a01443b30550672766b8ff025f",
+      "bytes": 1998,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-es-rUS/strings.xml",
+      "blob": "861254cc9710babc53f3d7d3887b1d10a9cce871",
+      "bytes": 2221,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-es/strings.xml",
+      "blob": "e8f6345ae210c5975ff9b31d4a70880bda564c37",
+      "bytes": 2189,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-et/strings.xml",
+      "blob": "25594d6e5dae60e2355f57432f4d5326f3194c26",
+      "bytes": 2140,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-eu/strings.xml",
+      "blob": "75ec9ab864e9ca727a1660f5f82a85d2e185b33d",
+      "bytes": 2202,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-fa/strings.xml",
+      "blob": "7cc8e7f9d56e412516f57a60eae18ff96669ee22",
+      "bytes": 2548,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-fi/strings.xml",
+      "blob": "a08293fbc1f07cb040a470a5acc890a0cff67db7",
+      "bytes": 2122,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-fr-rCA/strings.xml",
+      "blob": "824faf639f8a8d5bff98fdbf86d67209102fe407",
+      "bytes": 2269,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-fr/strings.xml",
+      "blob": "37295e9fe4357c7b98a193a3d04321e3706dd0c5",
+      "bytes": 2253,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-gl/strings.xml",
+      "blob": "ddffac96b641b46c09411215759ecc5cc3dd5355",
+      "bytes": 2218,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-gu/strings.xml",
+      "blob": "c801dcee63ffea877fec2cecf2a6c2d392e419c2",
+      "bytes": 2949,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-hi/strings.xml",
+      "blob": "43951c8b303219eac497da3a4973d7875e7b593a",
+      "bytes": 3217,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-hr/strings.xml",
+      "blob": "482a1172b6115e592be99befdfc173e43fd13266",
+      "bytes": 2179,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-hu/strings.xml",
+      "blob": "0998917bda2a2c3930063cf47925e875da9f0aa3",
+      "bytes": 2184,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-hy/strings.xml",
+      "blob": "44f9e8129a96c96def9d91248c6c0343ecda3448",
+      "bytes": 2748,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-in/strings.xml",
+      "blob": "8b2ddb04704e5f59ca6274af14007e988fe44805",
+      "bytes": 2071,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-is/strings.xml",
+      "blob": "36128377a20481991b5b48dac6ef82481f617b59",
+      "bytes": 2139,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-it/strings.xml",
+      "blob": "f96f40278a70779d7c66966259ac6b9b2331de1e",
+      "bytes": 2170,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-iw/strings.xml",
+      "blob": "347d117f4c72f42cba23de407bd2d0e02141cd2f",
+      "bytes": 2455,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ja/strings.xml",
+      "blob": "c6fbd1a53341ebe1714e3a8218ff986dd745d7b2",
+      "bytes": 2432,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ka/strings.xml",
+      "blob": "0d7b5dfd9602167dd986379db973a3576ba46cce",
+      "bytes": 3192,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-kk/strings.xml",
+      "blob": "0a4146384e1ff775562f11c0af02f6b011511bd5",
+      "bytes": 2695,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-km/strings.xml",
+      "blob": "a1eb4278accb9a41fdfa959c529ba07bc0c5e90e",
+      "bytes": 3272,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-kn/strings.xml",
+      "blob": "a5678c937db72085d945b204b372d6ce7e3415be",
+      "bytes": 3412,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ko/strings.xml",
+      "blob": "1a31d73d34ac62b27c273fb4875bceb8567797c8",
+      "bytes": 2413,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ky/strings.xml",
+      "blob": "3c0ffbc344a9246b3078592a608abf9281979674",
+      "bytes": 2752,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-lo/strings.xml",
+      "blob": "c08e2a46f34e17399e597aecfde384c288a15026",
+      "bytes": 3053,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-lt/strings.xml",
+      "blob": "f4805c4a35fec7fcf6c52794329fad0e3db0159e",
+      "bytes": 2174,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-lv/strings.xml",
+      "blob": "7064065013d9f4c9562651f30cd9a0f1e946daa5",
+      "bytes": 2195,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-mk/strings.xml",
+      "blob": "6b3061ce863d9ca583f521400c73741544894265",
+      "bytes": 2767,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ml/strings.xml",
+      "blob": "23fb36b0b57ba568e43a33a0c8b25b827e81688e",
+      "bytes": 3347,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-mn/strings.xml",
+      "blob": "18e4ce58baf5fb47b99433bc5146aa88dddaba79",
+      "bytes": 2727,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-mr/strings.xml",
+      "blob": "094d76be6aa7234a7536d1cb524bc4f9e0aac4ce",
+      "bytes": 2878,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ms/strings.xml",
+      "blob": "41b01c957f5a2d04243156bc3bec4060bb832ed5",
+      "bytes": 2131,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-my/strings.xml",
+      "blob": "129b6ed53581f31eb4c122b0a86b20cf8ff9add1",
+      "bytes": 3306,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-nb/strings.xml",
+      "blob": "c92891b4655403427636e27fe86f4d62f5b3a5c6",
+      "bytes": 2074,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ne/strings.xml",
+      "blob": "e98b38b88f3ace32ba6be978875048b7fc003b58",
+      "bytes": 3183,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-nl/strings.xml",
+      "blob": "a8ecc52dc441d0aa09c5eb99ee1ee19bce0fdbeb",
+      "bytes": 2125,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-or/strings.xml",
+      "blob": "9e26e3bbd54e0d9127096fc7807ae648760505e0",
+      "bytes": 3149,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-pa/strings.xml",
+      "blob": "8dd9a7670f6f21b7f4765a1d6979194496abd1c4",
+      "bytes": 3038,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-pl/strings.xml",
+      "blob": "ec8d17bc099a18bbf4bcac807927b8c3ba8633a7",
+      "bytes": 2236,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-pt-rPT/strings.xml",
+      "blob": "c59fde7da2b7a1029a61bae30ffad6a697a3c118",
+      "bytes": 2182,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-pt/strings.xml",
+      "blob": "78caa9ef1ebdcb63b8477768e1dd63921944d8d1",
+      "bytes": 2146,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ro/strings.xml",
+      "blob": "c87ac5ebd50251b63112ed6f727c0bd3d113c14f",
+      "bytes": 2182,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ru/strings.xml",
+      "blob": "680e32d385b219cb2423c52e93b9e37caefb5109",
+      "bytes": 2861,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-si/strings.xml",
+      "blob": "a527d7c4e8824e49eadeaec632ac99c48ff58a1f",
+      "bytes": 3008,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-sk/strings.xml",
+      "blob": "f1e819e78d57f586febcb224b3867b238b5b1571",
+      "bytes": 2198,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-sl/strings.xml",
+      "blob": "343821cd8ea6fcb0b3658f94466ee7bfcceb525b",
+      "bytes": 2176,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-sq/strings.xml",
+      "blob": "6d263095474bb39a05508ce377a89965515ab02e",
+      "bytes": 2229,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-sr/strings.xml",
+      "blob": "c79b3644749c75fb72e60a4288e572ab95a111cd",
+      "bytes": 2717,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-sv/strings.xml",
+      "blob": "953c70e2d2d76134c82d68aad4e5d4e9e485fb4a",
+      "bytes": 2121,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-sw/strings.xml",
+      "blob": "5396418514bea99eeb8569b84a2171a2ce016f3a",
+      "bytes": 2191,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ta/strings.xml",
+      "blob": "1ef1ebe4b1b89e8a5d4bd54763b90756318725fb",
+      "bytes": 3364,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-te/strings.xml",
+      "blob": "0d995d90d6905564f9f6cbddc6610f162752c24f",
+      "bytes": 3311,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-th/strings.xml",
+      "blob": "acfe388896af6f87adf481b329aa0da9665fccb2",
+      "bytes": 3154,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-tl/strings.xml",
+      "blob": "0f649862c287fe5dbfcd89bbec10c8d86400e031",
+      "bytes": 2132,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-tr/strings.xml",
+      "blob": "e699a765960ac788a65deaf718bbe58559a89b56",
+      "bytes": 2133,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-uk/strings.xml",
+      "blob": "8db61953b2967fd8c443715c6428e9c2b10f3aef",
+      "bytes": 2752,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-ur/strings.xml",
+      "blob": "09bb8f3fb5ebabc399610f901a9e8dde97b61c3b",
+      "bytes": 2487,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-uz/strings.xml",
+      "blob": "585d04297bbac3cbbe3623cdf9fbbe091bf78aae",
+      "bytes": 2098,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-vi/strings.xml",
+      "blob": "72df9bada2968b5a190390f59e7d746f9111fbd0",
+      "bytes": 2340,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-zh-rCN/strings.xml",
+      "blob": "3cdf9cef83d94a7ebaeb4f798ec6fe5b52df2f27",
+      "bytes": 2036,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-zh-rHK/strings.xml",
+      "blob": "b44a7446bc736ceb0a91dc5425166dad9ce1e489",
+      "bytes": 2039,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-zh-rTW/strings.xml",
+      "blob": "ee4cbe76c455e0043371162317accba214010b7a",
+      "bytes": 2078,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values-zu/strings.xml",
+      "blob": "02a59670a0f9a42031d7fdcba0d8c8c66d2fc8bb",
+      "bytes": 2171,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/colors_material.xml",
+      "blob": "13f01b63b2b882ddae18edcfaceae1b8af95f160",
+      "bytes": 920,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/colors.xml",
+      "blob": "e0dd8c965bea53d30fc0f7d7610f87e71839f677",
+      "bytes": 900,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/config.xml",
+      "blob": "1a048e9e51c5fbe523f9ba8058f71c80a5a4ddd6",
+      "bytes": 878,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/drawables.xml",
+      "blob": "12713d56e56a0dfcd58968b7e214097c8e6df3f4",
+      "bytes": 788,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/ids.xml",
+      "blob": "0dacdaedce8d8c3a27f30509300aea08219698c1",
+      "bytes": 753,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/strings.xml",
+      "blob": "44fd3a7392d891bf9765581d278bfa6f41671159",
+      "bytes": 5411,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/session/src/main/res/values/styles.xml",
+      "blob": "ec5bbc6e8d841f3e32586bcb0ee09034106702a1",
+      "bytes": 1070,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/build.gradle.kts",
+      "blob": "4e6b59ea116605a0d647a58a72abe987b4ae51a9",
+      "bytes": 1317,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/lint-baseline.xml",
+      "blob": "50639a1f85a2e71c434b229788de1dfde942c5a9",
+      "bytes": 1630,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/proguard-rules.txt",
+      "blob": "a7e28210ea6c2ca8a93a3fd78ac89673d0ee40d9",
+      "bytes": 3266,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/README.md",
+      "blob": "e7d13bbeb37a8330e24aa375d14fd4ab148e4a08",
+      "bytes": 825,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/AndroidManifest.xml",
+      "blob": "1ff380ae566672a9c5317db2ef6a2c986da437c9",
+      "bytes": 709,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/AspectRatioFrameLayout.java",
+      "blob": "e1d838ec891e82b5b75f58aa269b6802965a5ef1",
+      "bytes": 8439,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/BidiUtils.java",
+      "blob": "36cef69069c491214abe239f223fdeb18a71357d",
+      "bytes": 7196,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/CanvasSubtitleOutput.java",
+      "blob": "28fd870e64c0a026f219725d28eaa0253b93d478",
+      "bytes": 9494,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/CaptionStyleCompat.java",
+      "blob": "ed345004f91fbdaa2398dbda3a5367d05a24f133",
+      "bytes": 6437,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/DebugTextView.java",
+      "blob": "85f05d18a861e2dcf49455a4bd8eee69c60e228b",
+      "bytes": 2948,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/DefaultMediaDescriptionAdapter.java",
+      "blob": "8bfdea9a5a69267c3c439f2a3fe27180635dc0fb",
+      "bytes": 3124,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/DefaultTimeBar.java",
+      "blob": "b52eb7f1239069ea2f42b286d40b0e628a8a4420",
+      "bytes": 39405,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/DefaultTrackNameProvider.java",
+      "blob": "d63bbd227186afa6fff6ff4c4b3e16100cbb1414",
+      "bytes": 7420,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/HtmlUtils.java",
+      "blob": "6c9da8498431d9ff5650c61aca70e6750d8ad9e1",
+      "bytes": 1441,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/LegacyPlayerControlView.java",
+      "blob": "8138945a9107bc57ddda5c1d363e0a78e23c3ff5",
+      "bytes": 52718,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/MpvOsdSurfaceBridge.java",
+      "blob": "02b7595514a774c1774979b54a60327bde6d1d09",
+      "bytes": 4251,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/package-info.java",
+      "blob": "9e3380b1a44c39114d543b9a06641d09e10381de",
+      "bytes": 708,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerControlView.java",
+      "blob": "f1efc67156d033e9ace9ccb71e368cbd66b977c2",
+      "bytes": 103521,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerControlViewLayoutManager.java",
+      "blob": "fa9ba6515b730e40c7e8b6978e4744e548ada9ee",
+      "bytes": 27346,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerDebugView.java",
+      "blob": "f1aae09b38cb46478e16e64966a441d42b48071c",
+      "bytes": 7719,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerNotificationManager.java",
+      "blob": "d0159e4cad98e73c1dbfb30e6582a658c4802b8a",
+      "bytes": 61839,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerSeekView.java",
+      "blob": "df60bf96f2541944882192ade91346f002368b49",
+      "bytes": 20339,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerView.java",
+      "blob": "d98439852845556acc9efa9a57f8a52f8c1455bc",
+      "bytes": 81813,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/SpannedToHtmlConverter.java",
+      "blob": "5f91f5ddb82ec595f3bbf08520cf026189d5952b",
+      "bytes": 14439,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/SubtitlePainter.java",
+      "blob": "d3f496715c9d59bf0460731aacff9a7df6ed3da9",
+      "bytes": 20934,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/SubtitleView.java",
+      "blob": "891ef21078d45231515d7f06a8499700ccbb5bf2",
+      "bytes": 16294,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/SubtitleViewUtils.java",
+      "blob": "0dbb1468fa3484c91dfe0055f72e42a35c913e4b",
+      "bytes": 8523,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/TimeBar.java",
+      "blob": "65e7a8f120851af64e48b6ab4866b32e58bfc698",
+      "bytes": 5393,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/TrackNameProvider.java",
+      "blob": "dc425ebf95552f37bb00fd8b75beec96984c0a24",
+      "bytes": 963,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/TrackSelectionDialogBuilder.java",
+      "blob": "ad8e5e67a7f9009e4b77fe4410b53ca1469cd26c",
+      "bytes": 12838,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/TrackSelectionView.java",
+      "blob": "60d3b7c81bbb93ed6db87b75e60955270d2ff275",
+      "bytes": 16734,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/WearUnsuitableOutputPlaybackSuppressionResolverListener.java",
+      "blob": "311fcf6b21235b0a95e45623714bac9738fdbd2f",
+      "bytes": 10936,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/java/androidx/media3/ui/WebViewSubtitleOutput.java",
+      "blob": "9098f4ad5626a30ffeff971058f764b2899c7cc8",
+      "bytes": 16040,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_edit_mode_logo.xml",
+      "blob": "80ff1844cd4d555a3ac155cd499cf3c46d0c64c3",
+      "bytes": 4533,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_audiotrack.xml",
+      "blob": "7ee298e35778913faf12428aa16ffb80e2fd2c12",
+      "bytes": 1399,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_check.xml",
+      "blob": "ad5d63ac5c5658cf37e42f5f58f09e6f9f1f616b",
+      "bytes": 1015,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_chevron_left.xml",
+      "blob": "d614a9e2f2020462cc56499f2f021eb8cd9e9bba",
+      "bytes": 936,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_chevron_right.xml",
+      "blob": "9b25426dd192c7ec2beef3ce1a94526dde3f8a07",
+      "bytes": 937,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_default_album_image.xml",
+      "blob": "d95f42ab3d7150a5d34b9490469ca54851c80dcf",
+      "bytes": 1177,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_forward.xml",
+      "blob": "dd023b2fd845d6df1465430a63f271cec162f79f",
+      "bytes": 1135,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_fullscreen_enter.xml",
+      "blob": "f0faf4d02540b9cde8f0584ec1c4008efad46d1e",
+      "bytes": 1024,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_fullscreen_exit.xml",
+      "blob": "73d35277a34f58493c454f8d0900dce622577ece",
+      "bytes": 1023,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_pause_circle_filled.xml",
+      "blob": "6789374094a5b20a5c229dd77a3170c30579a7d2",
+      "bytes": 1036,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_play_circle_filled.xml",
+      "blob": "f00f85f543b4d12a816004fe59c2432c54fdd256",
+      "bytes": 1022,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_rewind.xml",
+      "blob": "487a1783697278e18e3ad0e023dc304c815e7633",
+      "bytes": 1142,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_settings.xml",
+      "blob": "2dab2c0f1736501f064dc353451ca021cb15b430",
+      "bytes": 1800,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_skip_next.xml",
+      "blob": "183434e8641cf1cde52fa7595db909a67d0c38c2",
+      "bytes": 965,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_skip_previous.xml",
+      "blob": "363b94f3dcd9ecdf659da0dfef0d7ac741a318e8",
+      "bytes": 963,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_speed.xml",
+      "blob": "fd1fd8e1d5ea8c1a540f4f561a221666b7c8c21d",
+      "bytes": 1499,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_subtitle_off.xml",
+      "blob": "ea6819eb3af2d41f06e04cc9ae39989616692386",
+      "bytes": 1468,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_ic_subtitle_on.xml",
+      "blob": "b1d36cde79374644945a0e86d388d1ae5f9b19dc",
+      "bytes": 1275,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_circular_play.xml",
+      "blob": "3fbd1a93fdd58004fa01a7603cc7f081ad59ecfa",
+      "bytes": 1385,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_fastforward.xml",
+      "blob": "4b86e109e969a1dcee8b7a8b6c2829bf6d37fb70",
+      "bytes": 942,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_fullscreen_enter.xml",
+      "blob": "db11f299bea44345b123db4f5f0488a6413e3b4f",
+      "bytes": 1068,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_fullscreen_exit.xml",
+      "blob": "782d9ff34d43ed14c6f9d1bcea2671c38dae538b",
+      "bytes": 1066,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_next.xml",
+      "blob": "6305bcbc900a5261fdd0126a031a70608b8341b0",
+      "bytes": 937,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_pause.xml",
+      "blob": "45cd68bed6c2ae7bd6e5caaede2dd23b62badd4c",
+      "bytes": 940,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_play.xml",
+      "blob": "c8c4cdb127da42e83f448eae300edcfa0c175187",
+      "bytes": 915,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_previous.xml",
+      "blob": "9564a2a350fe98276f8a9c24824ef5a1cba81913",
+      "bytes": 935,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_repeat_all.xml",
+      "blob": "dad37fa1f0d76eb77a3ce02f36222f581307ffe1",
+      "bytes": 994,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_repeat_off.xml",
+      "blob": "132eae0d76d65b0753c45aadc486bf7e819cdfb7",
+      "bytes": 994,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_repeat_one.xml",
+      "blob": "d51010566aa4d395e63ce792d86008fd626d0f31",
+      "bytes": 1028,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_rewind.xml",
+      "blob": "976b70617091572efbab3d41b49c7461c13b26a9",
+      "bytes": 953,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_shuffle_off.xml",
+      "blob": "283ce30c3c33cff913d2ce5c838482ac1ef26153",
+      "bytes": 1081,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_shuffle_on.xml",
+      "blob": "123c06c43ed789a264545bd237753508d69aacfd",
+      "bytes": 1081,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_stop.xml",
+      "blob": "191e96bbcdde99e9a038154835700e0d8ad80341",
+      "bytes": 1019,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable-anydpi/exo_icon_vr.xml",
+      "blob": "2a2b86339bb60e5f8750032fe143118a6e2811ec",
+      "bytes": 1411,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable/exo_chapter_bubble_background.xml",
+      "blob": "f212b33dda0ed5c0b8636b4bb957f9ba4c26f372",
+      "bytes": 908,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/drawable/exo_rounded_rectangle.xml",
+      "blob": "c5bbb6ecc31b49d774866b493ec53862f1f47b56",
+      "bytes": 873,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/font/roboto_medium_numbers.ttf",
+      "blob": "b61ac79ddf1fb7fe0b90370806f6da05ac2ef8b3",
+      "bytes": 3316,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_chapter_bubble.xml",
+      "blob": "a170e6e9675fb928ec3129067e3ddfefedae4567",
+      "bytes": 1420,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_legacy_player_control_view.xml",
+      "blob": "acfddf114625611946a46dc88a57caaa44bfc0af",
+      "bytes": 3103,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_list_divider.xml",
+      "blob": "0382999160e281ca89bc8c7eb9c539dc42ae30f7",
+      "bytes": 860,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_player_control_ffwd_button.xml",
+      "blob": "f6cf386605a8a8c285e3cdd3f1ed5edf40ae9a9d",
+      "bytes": 1038,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_player_control_rewind_button.xml",
+      "blob": "1017484760f6cd10fe75ee6321399e3d413d5372",
+      "bytes": 1036,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_player_control_view.xml",
+      "blob": "8d8c9f303b212304062b1bec0df8dc5382b57717",
+      "bytes": 6371,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_player_seek_view.xml",
+      "blob": "a70718a881ee2fa5ef816b68baa9df33f1ee5572",
+      "bytes": 1763,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_player_view.xml",
+      "blob": "ff41984a03ec71d14e8b53bda5ea155d452019aa",
+      "bytes": 3341,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_styled_settings_list_item.xml",
+      "blob": "c93fc019851e56dd285acb0df14ad0eda1b936b1",
+      "bytes": 2473,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_styled_settings_list.xml",
+      "blob": "70b44c8d76f5edd80b42fd34c0be2de7bdfc52d6",
+      "bytes": 986,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_styled_sub_settings_list_item.xml",
+      "blob": "aa936c4084110b1404452587719e336af3b59ecd",
+      "bytes": 1931,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/layout/exo_track_selection_dialog.xml",
+      "blob": "04f278633bad823eb7c24e7e7955f8613f7451df",
+      "bytes": 1010,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-af/strings.xml",
+      "blob": "14c25fc2e1a5b05543057b7b303787ea1995bc69",
+      "bytes": 3675,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-am/strings.xml",
+      "blob": "9421407438a97aa57e941102e362b39ef6e49270",
+      "bytes": 4330,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ar/strings.xml",
+      "blob": "b25333dfba7fe775bfc234b434b6a098c541ed8a",
+      "bytes": 5181,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-as/strings.xml",
+      "blob": "3b2b33a82f2f20a3549ae2a4d5f173524be4709c",
+      "bytes": 5051,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-az/strings.xml",
+      "blob": "29f5358c3f16a58293033cd9dd885296ed5cc0ba",
+      "bytes": 3796,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-b+sr+Latn/strings.xml",
+      "blob": "0935a0d1ad67d1d9eb9d180d8d1f75f03126c285",
+      "bytes": 3851,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-be/strings.xml",
+      "blob": "2c44e3ec36b02ed98353fe5cae2b15479b3c9fc7",
+      "bytes": 4746,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-bg/strings.xml",
+      "blob": "3e384c195c2602eb9edddb204908d8c8e0cb4ae7",
+      "bytes": 4684,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-bn/strings.xml",
+      "blob": "713963c2d077ca4611db8f994d3d2375b527567d",
+      "bytes": 4917,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-bs/strings.xml",
+      "blob": "a959b6c10a661c9a6a8f179c0381f7e55957a735",
+      "bytes": 3971,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ca/strings.xml",
+      "blob": "bfe8a302d594f1af862440c2809902a3bd8b391e",
+      "bytes": 3790,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-cs/strings.xml",
+      "blob": "81485db539ff1704efaf2e555870e64756ea304f",
+      "bytes": 4105,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-da/strings.xml",
+      "blob": "7ff9b7f2251a590ca725de3e5b3cfd3ae9ccd24d",
+      "bytes": 3652,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-de/strings.xml",
+      "blob": "00eaf1b698435f7fe3216c99c0b480a1a79914f6",
+      "bytes": 3822,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-el/strings.xml",
+      "blob": "54e84911a65b50f6f64767fda0b1b12f7fd34c94",
+      "bytes": 4724,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-en-rAU/strings.xml",
+      "blob": "e7fbaed6ed5337f2b9fb9e9f7cdc302f1ce374d9",
+      "bytes": 3583,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-en-rGB/strings.xml",
+      "blob": "e7fbaed6ed5337f2b9fb9e9f7cdc302f1ce374d9",
+      "bytes": 3583,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-en-rIN/strings.xml",
+      "blob": "e7fbaed6ed5337f2b9fb9e9f7cdc302f1ce374d9",
+      "bytes": 3583,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-es-rUS/strings.xml",
+      "blob": "3c0cafe45f8b1d8e190c807b5348e59e3c7ca223",
+      "bytes": 3712,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-es/strings.xml",
+      "blob": "dddf5514fb56ae3f99f1328518141dd29eb15812",
+      "bytes": 3718,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-et/strings.xml",
+      "blob": "3f221c10149d72d17d71ba8fbe545c38efd0b588",
+      "bytes": 3713,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-eu/strings.xml",
+      "blob": "73d0a7911c076f147645cecbcdb04f02a9a7e6af",
+      "bytes": 3797,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-fa/strings.xml",
+      "blob": "53557b970acae119929748233790853ee4316d10",
+      "bytes": 4348,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-fi/strings.xml",
+      "blob": "fc8420bd9f8e44af871153c85341bb801637662d",
+      "bytes": 3721,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-fr-rCA/strings.xml",
+      "blob": "384c93db1570c78cca0d4df47e3f4af70416c0d9",
+      "bytes": 3858,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-fr/strings.xml",
+      "blob": "649796734091093cacf31028cc1d6fc9a476a4cc",
+      "bytes": 3868,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-gl/strings.xml",
+      "blob": "ff9d2dd4b745e53290768a4b89140506156c7a2d",
+      "bytes": 3819,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-gu/strings.xml",
+      "blob": "73c16b5aa4930626f6f37e7ce8478bd95400405d",
+      "bytes": 4787,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-hi/strings.xml",
+      "blob": "b59cca6fd2c802f1f1671999ad802820d39ba123",
+      "bytes": 4895,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-hr/strings.xml",
+      "blob": "3b36874f36443b172210633261e15c81e9a0c837",
+      "bytes": 4037,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-hu/strings.xml",
+      "blob": "71928da90fb60704e9e1ab9ce18b9d4b406822f8",
+      "bytes": 3859,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-hy/strings.xml",
+      "blob": "abb3c0197635584862d4abd693486bfc7d452e88",
+      "bytes": 4412,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-in/strings.xml",
+      "blob": "0181c1da2513033914b399c5f49e326f27491deb",
+      "bytes": 3662,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-is/strings.xml",
+      "blob": "e64d1448a14737e1c9a2d61f97cf2ef7c3feb048",
+      "bytes": 3767,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-it/strings.xml",
+      "blob": "b5fa17bdb8ed85b94903e5c3ab6fe8ada9fd456d",
+      "bytes": 3813,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-iw/strings.xml",
+      "blob": "8d5807884f47f7633ba564b863a1334a8cc1ba3d",
+      "bytes": 4182,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ja/strings.xml",
+      "blob": "193ecb416e696083453ca54f502d162f91452317",
+      "bytes": 3825,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ka/strings.xml",
+      "blob": "63af8ea3158066b282f8682c9a51d4653108c641",
+      "bytes": 5294,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-kk/strings.xml",
+      "blob": "72becd0c35b51ccb7e3d22ac5eeac4b05586ee58",
+      "bytes": 4524,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-km/strings.xml",
+      "blob": "13d92d1d3ed430ce4671484d93997ff7beb2fc4f",
+      "bytes": 4955,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-kn/strings.xml",
+      "blob": "0bf85e0f98fe3e7e22e64616454cf8a0bffd1f66",
+      "bytes": 5359,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ko/strings.xml",
+      "blob": "19721b2fe0e3a533f535e7aabd23d0d13718df4a",
+      "bytes": 3738,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ky/strings.xml",
+      "blob": "f37ee169a05b542eed64b4749d30d5cfcb9b89b8",
+      "bytes": 4562,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-lo/strings.xml",
+      "blob": "16333975039f5d9b66ac4b14a24778ee157a1942",
+      "bytes": 4736,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-lt/strings.xml",
+      "blob": "2759547a6729061462664ae64dc455c85309edff",
+      "bytes": 4014,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-lv/strings.xml",
+      "blob": "5cde2b691a57b6fcc6f6b4e2c2bb42114134c624",
+      "bytes": 3981,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-mk/strings.xml",
+      "blob": "37684a883f7d1f4ec1f7da86c7127e54794eaacf",
+      "bytes": 4504,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ml/strings.xml",
+      "blob": "4e27f4d905df8b531c1e40bc943ef3da853e7280",
+      "bytes": 5461,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-mn/strings.xml",
+      "blob": "c89e484b8a809ad0c394c67f518c0e8a0fe528fd",
+      "bytes": 4588,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-mr/strings.xml",
+      "blob": "291ecb6a68b9978187b2903943587ac908390390",
+      "bytes": 4743,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ms/strings.xml",
+      "blob": "c60c62e62193beea45cc0b26719f161c2f26891b",
+      "bytes": 3614,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-my/strings.xml",
+      "blob": "44da3165421ede5e950cfcf842ecf8c2d1d998c1",
+      "bytes": 5205,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-nb/strings.xml",
+      "blob": "de6b140f7db648ab947ff7e9d525a346c33a637d",
+      "bytes": 3702,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ne/strings.xml",
+      "blob": "e32bdaf20388fb3500ae171afb68f9e7e8e0903a",
+      "bytes": 5414,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-nl/strings.xml",
+      "blob": "7eba8c4f5a9c293628630214ac2a6a4411e2c605",
+      "bytes": 3698,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-or/strings.xml",
+      "blob": "57fd4eb022173b6da6aadc78257eacc8344f0373",
+      "bytes": 5233,
+      "mode": "100755"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-pa/strings.xml",
+      "blob": "5f2197f467f652e459bd68a09d99167ae61acef1",
+      "bytes": 4717,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-pl/strings.xml",
+      "blob": "83d29fc2bc1bd79fcc48ba852a9e00cadc76a003",
+      "bytes": 4151,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-pt-rPT/strings.xml",
+      "blob": "604f66517096140338cfeff1686d5f928ea834e2",
+      "bytes": 3695,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-pt/strings.xml",
+      "blob": "3fd23dfd06fe6db23401812e392fc36aedf0f989",
+      "bytes": 3747,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ro/strings.xml",
+      "blob": "0ee3d462e92042899e20acf355da564ed9ffba93",
+      "bytes": 3974,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ru/strings.xml",
+      "blob": "a42e1d161be2b27e4a645ffaa7033b6590fa8311",
+      "bytes": 4925,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-si/strings.xml",
+      "blob": "d923220969b329f3f105ad21c60b98a39d2b6a6a",
+      "bytes": 4969,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-sk/strings.xml",
+      "blob": "34224f0c379331ebf65dad1912b2cda280969a40",
+      "bytes": 4188,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-sl/strings.xml",
+      "blob": "23008090a124d072ee1e0c494cdd73b84e6ebce6",
+      "bytes": 4123,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-sq/strings.xml",
+      "blob": "8d6e925b979355d95c67cede7912d04bff395407",
+      "bytes": 3851,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-sr/strings.xml",
+      "blob": "a02a5917f1066a4b1910cc13ed8feaf557465346",
+      "bytes": 4488,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-sv/strings.xml",
+      "blob": "0b13563352445d90c0dff31aa603d3c4167d752d",
+      "bytes": 3748,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-sw/strings.xml",
+      "blob": "671017f06546e938710a12ec0aab8a93b59e0c60",
+      "bytes": 3751,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ta/strings.xml",
+      "blob": "dbd3be1804437885022e7cb88e2b19f8f1ff9ed2",
+      "bytes": 5609,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-te/strings.xml",
+      "blob": "6b50a053fae2905069792dfcfc9d14ff8ac342d8",
+      "bytes": 5360,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-th/strings.xml",
+      "blob": "350015a4bd0ede5b93b7081dca56a0e35ec490fa",
+      "bytes": 4821,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-tl/strings.xml",
+      "blob": "ffaf1771caf592d22dc3a8b73e0eab5ae261c8ff",
+      "bytes": 3762,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-tr/strings.xml",
+      "blob": "63c7714c1ff497d520fdcf8348112b7099484a5e",
+      "bytes": 3691,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-uk/strings.xml",
+      "blob": "e28cc973d2a75489af703137fb80864688e43739",
+      "bytes": 5049,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-ur/strings.xml",
+      "blob": "e9bde268e172a9c82d788de7740919d10c27a2b9",
+      "bytes": 4192,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-uz/strings.xml",
+      "blob": "c3365a4485dab273bdc1457a67725814cd6a91e1",
+      "bytes": 3766,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-vi/strings.xml",
+      "blob": "060847595e8c255943516225b32dece95ef55183",
+      "bytes": 3998,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-zh-rCN/strings.xml",
+      "blob": "32478952b38707c4e969160ee5160498882974b0",
+      "bytes": 3615,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-zh-rHK/strings.xml",
+      "blob": "991ce5dec476a6f1b9d3361c881e1cf304d6d81f",
+      "bytes": 3633,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-zh-rTW/strings.xml",
+      "blob": "b66867278ffb874dd665f86bf5354a3e47bd0e6b",
+      "bytes": 3669,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values-zu/strings.xml",
+      "blob": "ee2bc62dccc340da6f6d1b96ab7f86c42bcd6d2b",
+      "bytes": 3862,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/attrs.xml",
+      "blob": "0b350c7ccf9f8692a6c120f188a5a9c49bada88b",
+      "bytes": 10404,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/colors.xml",
+      "blob": "196bfed3943340d328feaf6421d5eee4348a37bb",
+      "bytes": 1102,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/constants.xml",
+      "blob": "f495e5a531caa71fad5708f3f5073d7484789973",
+      "bytes": 1021,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/dimens.xml",
+      "blob": "bd8bcf4d15e89c3e0ef9372a60ec1b0103071fe1",
+      "bytes": 3100,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/drawables.xml",
+      "blob": "a515d86b74571b0ab09ca6f143b7b201ee1473fb",
+      "bytes": 4737,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/ids.xml",
+      "blob": "5272f2f4f9ddd5388bb62d214aafb9df1a8f08c2",
+      "bytes": 2762,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/public.xml",
+      "blob": "e9c958a03d88d58461158997bd21d44a8dd9bca3",
+      "bytes": 700,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/strings.xml",
+      "blob": "27aa7190f234860e5aac05fab8efd37c7680449b",
+      "bytes": 12741,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/styles_legacy.xml",
+      "blob": "c104d858640bdf1919e73eb6ba1e36c66b75a9e7",
+      "bytes": 2472,
+      "mode": "100644"
+    },
+    {
+      "path": "libraries/ui/src/main/res/values/styles.xml",
+      "blob": "88dcdb11967f37f278cba1fd54ca2e8c2a8a565a",
+      "bytes": 8709,
+      "mode": "100644"
+    }
+  ],
+  "scope": "PUBLIC_PRODUCTION_MODULES_ONLY_NO_PRIVATE_5_9_CUSTOM_API_OR_BINARY_SUBSTITUTION"
+}

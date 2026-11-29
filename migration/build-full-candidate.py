@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""Full-scope, runner-local continuation of the real 5.9 media build.
+
+Never evaluate the product signing blocks, read a key, publish, upload, install,
+or represent an unsigned validation APK as a production/upgrade candidate.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import time
+import traceback
+import tempfile
+import warnings
+import concurrent.futures
+from io import BytesIO
+from zipfile import ZipFile
+
+EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
+BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
+MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
+MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
+EXTRA = ('session', 'ui', 'exoplayer_rtsp', 'effect', 'exoplayer_hls',
+         'exoplayer_dash', 'exoplayer_smoothstreaming')
+ABIS = ('arm64-v8a', 'armeabi-v7a')
+ABI_FLAVORS = dict(arm64=ABIS[0], arm32=ABIS[1])
+FIXED_RUNTIME = {
+    'runtime/build.gradle': 'ec26527b2e102c84fe26a4db40913d2c99d90491',
+    'runtime/src/main/AndroidManifest.xml': 'c997a6174e206b1b168056163beb34e20e8a7c33',
+    'runtime/proguard-rules.pro': '2ae9f711cfa0307e84660ecb9720a3dd7ca2037b',
+    'app/src/main/res/drawable/ic_module_mpv.xml': '0699566c909440624e3fdec3877fcf2069ed9c8c',
+}
+APP_PORT = '2b23d58023175cddb475758fa75d2f3adaaa0a8c'
+SETTINGS_PORT = '5b2c701a7d96c4651ea6d5b6f755d71af291e555'
+APP_LIBS = {
+    'hook-release.aar': '179856a41a3e03ce569f00a66b8a82ca1071830c',
+    'tvbus-release.aar': '2fda22082087a1702436717c72efe05b65efe5ca',
+}
+
+
+def require(ok, why):
+    if not ok:
+        raise RuntimeError('full candidate: ' + why)
+
+
+def blob(data):
+    return hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def fixed(src, path, sha):
+    file = src / path
+    require(file.is_file() and file.resolve() == file and blob(file.read_bytes()) == sha,
+            'FIXED_INPUT_DRIFT ' + path)
+    return file
+
+
+def extra_plan(src):
+    base = json.loads(fixed(src, 'migration/native-media-source.json', BASE_PLAN).read_bytes())
+    plan = json.loads(fixed(src, 'migration/full-media-source.json', EXTRA_PLAN).read_bytes())
+    rows = plan['files']
+    names = tuple(row['dir'] for row in plan['modules'])
+    require(plan['schema'] == 1 and plan['repository'] == 'FongMi/media' and
+            plan['commit'] == MEDIA_REF and plan['tree'] == MEDIA_TREE and
+            plan['base_manifest_blob'] == BASE_PLAN and plan['license_blob'] == base['license_blob']
+            and names == EXTRA and len(rows) == plan['source_count'] == 701
+            and sum(row['bytes'] for row in rows) == plan['source_bytes'] == 6133206
+            and len({row['path'] for row in rows}) == len(rows)
+            and not {row['path'] for row in rows}.intersection(row['path'] for row in base['files']),
+            'PUBLIC_MEDIA_PLAN_IDENTITY')
+    for row in rows:
+        path = row['path']
+        parts = path.split('/')
+        require(parts[0] == 'libraries' and parts[1] in EXTRA and
+                ((len(parts) >= 4 and parts[2:4] == ['src', 'main']) or
+                 (len(parts) == 3 and parts[2] in ('build.gradle.kts', 'README.md',
+                                                  'lint-baseline.xml', 'proguard-rules.txt'))) and
+                all(p not in ('', '.', '..', '.git') for p in parts) and '\\' not in path and
+                not re.search(r'\.(?:so|aar|apk|jar|a|dll|zip|dex|exe)$', path, re.I) and
+                re.fullmatch(r'[0-9a-f]{40}', row['blob']) and
+                row['mode'] in ('100644', '100755') and 0 <= row['bytes'] < 2 * 1024 * 1024,
+                'PUBLIC_MEDIA_PATH_DRIFT')
+    require(all(row['name'] == 'lib-' + row['dir'].replace('_', '-') for row in plan['modules']),
+            'PUBLIC_MEDIA_MODULE_DRIFT')
+    return base, plan
+
+
+def extend_media(src, root, work, aars, seen, env, deadline, media, producer):
+    base, plan = extra_plan(src)
+    require(blob((root / 'LICENSE').read_bytes()) == plan['license_blob'],
+            'PUBLIC_MEDIA_LICENSE_DRIFT')
+    rows = plan['files']
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for i in range(0, len(rows), 8):
+            require(time.monotonic() < deadline, 'PUBLIC_MEDIA_SOURCE_DEADLINE')
+            list(pool.map(lambda row: media['retrieve'](root, row), rows[i:i+8]))
+    for row in rows:
+        file = root / row['path']
+        require(file.is_file() and not file.is_symlink() and
+                file.stat().st_size == row['bytes'] and blob(file.read_bytes()) == row['blob'],
+                'PUBLIC_MEDIA_BLOB_DRIFT ' + row['path'])
+    settings = root / 'settings.gradle.kts'
+    data = settings.read_text(encoding='utf-8')
+    old = ', '.join('"' + m['name'] + '"' for m in base['modules'])
+    new = ', '.join('"' + m['name'] + '"' for m in base['modules'] + plan['modules'])
+    anchor = '  if (gradleName in setOf(' + old + ') && (moduleInfo.includeInCompositeBuild || gradle.parent == null)) {'
+    require(data.count(anchor) == 1, 'PUBLIC_MEDIA_SETTINGS_DRIFT')
+    settings.write_text(data.replace(anchor, anchor.replace(old, new), 1), encoding='utf-8')
+    for row in plan['modules']:
+        path = root / 'libraries' / row['dir'] / 'build.gradle.kts'
+        text = path.read_text(encoding='utf-8')
+        lines = []
+        for line in text.splitlines(keepends=True):
+            if re.match(r'\s*(?:testImplementation|androidTestImplementation|androidTestRuntimeOnly)\(', line):
+                require(line.strip().endswith(')'), 'PUBLIC_MEDIA_MULTILINE_TEST_DEPENDENCY')
+            else:
+                lines.append(line)
+        path.write_text(''.join(lines), encoding='utf-8')
+    before = {name: digest(aar) for name, aar in aars.items()}
+    print('PASS_FULL_PUBLIC_MEDIA_SOURCE', len(rows), plan['source_bytes'], flush=True)
+    command = ['bash', 'gradlew', '--no-daemon', '--no-configuration-cache', '--console=plain',
+               '--max-workers=2', '-Dorg.gradle.java.home=' + env['JAVA_HOME'],
+               '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m']
+    if env.get('FINGMI_GRADLE_OFFLINE') == '1':
+        command.append('--offline')
+    producer['run_step']('full-public-media-gradle',
+                         command + [':' + row['name'] + ':assembleRelease' for row in plan['modules']],
+                         root, env, work / 'logs', deadline, 900)
+    added = {}
+    for row in plan['modules']:
+        name = row['name']
+        outputs = [p for p in (root / 'libraries' / row['dir']).rglob(name + '-release.aar')
+                   if 'outputs' in p.parts]
+        require(len(outputs) == 1, 'PUBLIC_MEDIA_AAR_ABSENT ' + name)
+        aar = outputs[0]
+        with ZipFile(aar) as z:
+            names = z.namelist()
+            require(len(names) == len(set(names)) and z.testzip() is None and
+                    [n for n in names if n.endswith('.jar')] == ['classes.jar'] and
+                    not any(n.endswith(('.so', '.apk', '.aar', '.a', '.dll')) for n in names),
+                    'PUBLIC_MEDIA_AAR_PAYLOAD_DRIFT ' + name)
+            with ZipFile(BytesIO(z.read('classes.jar'))) as jar:
+                entries = jar.namelist()
+                classes = {n for n in entries if n.endswith('.class')}
+                require(len(entries) == len(set(entries)) and jar.testzip() is None and
+                        row['required_class'] in classes and not seen.intersection(classes),
+                        'PUBLIC_MEDIA_CLASS_DRIFT ' + name)
+                seen.update(classes)
+            if row['dir'] == 'ui':
+                require('R.txt' in names and z.getinfo('R.txt').file_size > 0 and
+                        any(n.startswith('res/') and not n.endswith('/') for n in names),
+                        'PUBLIC_MEDIA_UI_RESOURCES_ABSENT')
+            if row['dir'] == 'session':
+                require(any(n.endswith('/IMediaSession.class') for n in classes),
+                        'PUBLIC_MEDIA_SESSION_AIDL_ABSENT')
+        added[name] = aar
+        print('FULL_PUBLIC_MEDIA_AAR', name, aar.stat().st_size, digest(aar), flush=True)
+    require(all(digest(aars[name]) == sha for name, sha in before.items()),
+            'BASE_MEDIA_AAR_CHANGED_BY_EXTENSION')
+    aars.update(added)
+    print('PASS_FULL_PUBLIC_MEDIA_AAR_EXTENSION', len(added), len(aars), flush=True)
+
+
+def gradle_base(src, root, host, env):
+    root.mkdir()
+    for path in ('gradlew', 'gradle/wrapper/gradle-wrapper.jar',
+                 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml'):
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(host / path, target)
+    # Only verified upstream buildSrc files, never its generated caches.
+    for path in sorted((src / 'buildSrc').rglob('*')):
+        if path.is_file():
+            require(path.resolve() == path, 'BUILDSRC_SYMLINK')
+            target = root / path.relative_to(src)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    props = ('android.builder.sdkDownload=false\n'
+             'org.gradle.java.installations.auto-download=false\n'
+             'org.gradle.java.installations.auto-detect=false\n'
+             'org.gradle.java.installations.paths=' + env['JAVA_HOME'] + '\n')
+    (root / 'gradle.properties').write_text(props, encoding='utf-8')
+    (root / 'local.properties').write_text('sdk.dir=' + env['ANDROID_HOME'] + '\n', encoding='utf-8')
+    # No user signing inputs, no debug variants, no release/export/publish task.
+    (root / 'no-signing.init.gradle').write_text("""
+gradle.taskGraph.whenReady { graph ->
+    def forbidden = graph.allTasks.find { task ->
+        task.name ==~ /(?i)(sign(?:Arm64|Arm32|Leanback|Mobile|Release|Debug)|validateSigning|publish|export|install|uninstall).*/ ||
+            task.name ==~ /(?i).*(assemble|package|bundle).*debug.*/
+    }
+    if (forbidden != null) throw new GradleException("Forbidden validation task: " + forbidden.path)
+}
+""", encoding='utf-8')
+
+
+def gradle_command(root, env):
+    cmd = ['bash', 'gradlew', '--no-daemon', '--no-configuration-cache', '--console=plain',
+           '--max-workers=2', '-I', str(root / 'no-signing.init.gradle'),
+           '-Dorg.gradle.java.home=' + env['JAVA_HOME'],
+           '-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED']
+    if env.get('FINGMI_GRADLE_OFFLINE') == '1':
+        cmd.append('--offline')
+    return cmd
+
+
+def unsigned_archive(apk, z):
+    names = z.namelist()
+    require(len(names) == len(set(names)) and z.testzip() is None, 'APK_ZIP_INTEGRITY')
+    require(not any(re.match(r'^META-INF/(?:[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)$', name, re.I)
+                    for name in names), 'APK_V1_SIGNATURE_PRESENT')
+    # Signing blocks precede the ZIP central directory. A successful signed
+    # artifact is explicitly forbidden, not relabeled as an unsigned probe.
+    require(z.start_dir >= 16, 'APK_CENTRAL_DIRECTORY')
+    with apk.open('rb') as stream:
+        stream.seek(z.start_dir - 16)
+        require(stream.read(16) != b'APK Sig Block 42', 'APK_SIGNING_BLOCK_PRESENT')
+    return names
+
+
+def selftest_unsigned_archive():
+    # ZIP controls only; never create a cryptographic signature or a key.
+    with tempfile.TemporaryDirectory(prefix='fingmi-unsigned-guard-') as tmp:
+        root = Path(tmp)
+        good = root / 'unsigned.zip'
+        with ZipFile(good, 'w') as z:
+            z.writestr('AndroidManifest.xml', b'fixture')
+        with ZipFile(good) as z:
+            unsigned_archive(good, z)
+            start = z.start_dir
+        v1 = root / 'v1-marker.zip'
+        with ZipFile(v1, 'w') as z:
+            z.writestr('AndroidManifest.xml', b'fixture')
+            z.writestr('META-INF/TEST.SF', b'fixture marker, not a signature')
+        dup = root / 'duplicate.zip'
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', UserWarning)
+            with ZipFile(dup, 'w') as z:
+                z.writestr('AndroidManifest.xml', b'a')
+                z.writestr('AndroidManifest.xml', b'b')
+        block = root / 'block-marker.zip'
+        raw = bytearray(good.read_bytes())
+        raw[start:start] = b'APK Sig Block 42'
+        eocd = raw.rfind(b'PK\x05\x06')
+        raw[eocd+16:eocd+20] = (start + 16).to_bytes(4, 'little')
+        block.write_bytes(raw)
+        for path, reason in ((v1, 'APK_V1_SIGNATURE_PRESENT'), (dup, 'APK_ZIP_INTEGRITY'),
+                             (block, 'APK_SIGNING_BLOCK_PRESENT')):
+            try:
+                with ZipFile(path) as z:
+                    unsigned_archive(path, z)
+            except RuntimeError as exc:
+                require(str(exc) == 'full candidate: ' + reason, 'UNSIGNED_GUARD_WRONG_REJECTION')
+            else:
+                raise RuntimeError('full candidate: UNSIGNED_GUARD_MUTANT_ACCEPTED')
+    print('PASS_FULL_UNSIGNED_ARCHIVE_SELFTEST 4', flush=True)
+
+
+def apk_tools(env):
+    sdk = Path(env['ANDROID_HOME']).resolve()
+    tools = sdk / 'build-tools/37.0.0'
+    require(re.search(r'(?m)^Pkg\.Revision\s*=\s*37\.0\.0\s*$',
+                      (tools / 'source.properties').read_text()), 'APK_BUILD_TOOLS_DRIFT')
+    paths = tuple(tools / name for name in ('aapt2', 'zipalign', 'apksigner'))
+    require(all(p.is_file() and os.access(p, os.X_OK) for p in paths), 'APK_TOOLS_ABSENT')
+    return paths
+
+
+def apk_common(apk, package, abi, env, producer, version_code='590', version_name='5.9.0'):
+    aapt, zipalign, signer = apk_tools(env)
+    out = producer['output']
+    with ZipFile(apk) as z:
+        names = unsigned_archive(apk, z)
+        native = [n for n in names if n.startswith('lib/') and n.endswith('.so')]
+        require(native and all(n.startswith('lib/' + abi + '/') and len(n.split('/')) == 3 for n in native),
+                'APK_ABI_INVENTORY ' + abi)
+        require(not any(re.search(r'arcdav3a|avs3a', n, re.I) for n in native), 'APK_UNAUTHORIZED_AV3A')
+        require(all(z.getinfo(n).compress_type == 0 for n in native), 'APK_COMPRESSED_NATIVE')
+    badging = out([aapt, 'dump', 'badging', apk], apk.parent, env)
+    head = re.search(r"(?m)^package: name='([^']+)' versionCode='([^']+)' versionName='([^']*)'", badging)
+    require(head and head.groups() == (package, version_code, version_name), 'APK_PACKAGE_IDENTITY')
+    require(re.search(r"(?m)^native-code:\s+'" + re.escape(abi) + r"'\s*$", badging),
+            'APK_BADGING_ABI ' + abi)
+    out([zipalign, '-c', '-P', '16', '4', apk], apk.parent, env)
+    check = subprocess.run([str(signer), 'verify', str(apk)], cwd=apk.parent, env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    require(check.returncode == 1, 'APK_UNSIGNED_VERIFIER_STATUS ' + str(check.returncode))
+    return native
+
+
+def verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained):
+    name = lib.name
+    module = 'mpvplayer' if name == 'libc++_shared.so' else 'decoder_ffmpeg'
+    if name == 'libgojni.so':
+        wanted = {'arm64-v8a': '40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece',
+                  'armeabi-v7a': '6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e'}[abi]
+        source = retained
+    else:
+        wanted = expected[(module, abi, name)]
+        source = aars['lib-mpvplayer' if module == 'mpvplayer' else 'lib-decoder-ffmpeg']
+    if digest(lib) == wanted:
+        return
+    require(name != 'libc++_shared.so', 'HOST_APK_CXX_BYTES')
+    ndk = Path(env['ANDROID_HOME']).resolve() / 'ndk/28.2.13676358'
+    require(re.search(r'(?m)^Pkg\.Revision\s*=\s*28\.2\.13676358\s*$',
+                      (ndk / 'source.properties').read_text()), 'HOST_APK_STRIP_TOOLCHAIN_DRIFT')
+    strip = ndk / 'toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip'
+    require(strip.is_file() and os.access(strip, os.X_OK), 'HOST_APK_STRIP_TOOL_ABSENT')
+    original = lib.parent / ('original-' + name)
+    stripped = lib.parent / ('stripped-' + name)
+    with ZipFile(source) as z:
+        original.write_bytes(z.read('jni/' + abi + '/' + name))
+    require(digest(original) == wanted, 'HOST_APK_SOURCE_BYTES_DRIFT')
+    producer['output']([strip, '--strip-unneeded', '-o', stripped, original], lib.parent, env, 90)
+    require(digest(stripped) == digest(lib), 'HOST_APK_NATIVE_BYTE_DRIFT ' + name)
+    print('PASS_HOST_APK_EXACT_STRIP_REPLAY', abi, name, wanted, digest(lib), flush=True)
+
+
+def build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf):
+    for path, sha in FIXED_RUNTIME.items():
+        fixed(src, path, sha)
+    root = work / 'mpv-unsigned-apk-validation'
+    gradle_base(src, root, host, env)
+    (root / 'settings.gradle').write_text("""
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'mpv-unsigned-validation'
+""", encoding='utf-8')
+    # A separate no-code Android application model using the exact upstream
+    # runtime manifest, icon, rules, ABI packaging and same-run prepared
+    # payload. Product runtime/build.gradle remains read-only and is never
+    # evaluated, and no signing config or credential is supplied.
+    (root / 'build.gradle').write_text("""
+plugins { alias libs.plugins.android.application }
+android {
+    namespace = 'com.fongmi.runtime.mpv'
+    enableKotlin = false
+    compileSdk libs.versions.compileSdk.get().toInteger()
+    buildToolsVersion = libs.versions.buildTools.get()
+    defaultConfig {
+        applicationId 'com.fongmi.runtime.mpv'
+        minSdk libs.versions.minSdk.get().toInteger()
+        targetSdk libs.versions.targetSdk.get().toInteger()
+        versionCode 590
+        versionName '5.9.0'
+        manifestPlaceholders = [runtimeLabel: 'mpv', runtimeIcon: 'ic_module_mpv', runtimeHasCode: false]
+    }
+    flavorDimensions = ['abi']
+    productFlavors {
+        arm64 { dimension 'abi'; ndk { abiFilters 'arm64-v8a' } }
+        arm32 { dimension 'abi'; ndk { abiFilters 'armeabi-v7a' } }
+    }
+    buildFeatures { buildConfig = false }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    packaging.jniLibs {
+        useLegacyPackaging = false
+        keepDebugSymbols.add('**/*.so')
+        excludes.add('**/libc++_shared.so')
+    }
+    androidResources { noCompress += ['imy', 'zip'] }
+}
+androidComponents.beforeVariants(androidComponents.selector().withBuildType('debug')) { builder -> builder.enable = false }
+""", encoding='utf-8')
+    for source, dest in (
+        ('runtime/src/main/AndroidManifest.xml', 'src/main/AndroidManifest.xml'),
+        ('runtime/proguard-rules.pro', 'proguard-rules.pro'),
+        ('app/src/main/res/drawable/ic_module_mpv.xml', 'src/main/res/drawable/ic_module_mpv.xml'),
+    ):
+        target = root / dest
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / source, target)
+    for flavor, abi in ABI_FLAVORS.items():
+        payload = host / 'build/payload' / abi
+        shutil.copytree(payload / 'lib', root / 'src' / flavor / 'jniLibs')
+        shutil.copytree(payload / 'assets', root / 'src' / flavor / 'assets')
+    producer['run_step']('full-mpv-unsigned-apks',
+                         gradle_command(root, env) + ['assembleArm64Release', 'assembleArm32Release'],
+                         root, env, work / 'logs', deadline, 420)
+    apks = sorted((root / 'build/outputs/apk').rglob('*.apk'))
+    require(len(apks) == 2, 'MPV_UNSIGNED_APK_COUNT')
+    for flavor, abi in ABI_FLAVORS.items():
+        matches = [p for p in apks if flavor in p.relative_to(root / 'build/outputs/apk').parts]
+        require(len(matches) == 1, 'MPV_UNSIGNED_APK_FLAVOR ' + flavor)
+        apk = matches[0]
+        native = apk_common(apk, 'com.fongmi.runtime.mpv', abi, env, producer)
+        expected_names = {'lib/' + abi + '/libmpv.so', 'lib/' + abi + '/libplayer.so'}
+        require(set(native) == expected_names, 'MPV_APK_RUNTIME_DUPLICATE_OR_MISSING')
+        with ZipFile(apk) as z:
+            require(not any(re.fullmatch(r'classes\d*\.dex', n) for n in z.namelist()) and
+                    z.read('assets/runtime.json') == (host / 'build/payload' / abi / 'assets/runtime.json').read_bytes(),
+                    'MPV_APK_METADATA_OR_CODE_DRIFT')
+            inspect = root / ('inspect-' + abi)
+            inspect.mkdir()
+            for name in sorted(native):
+                lib = inspect / name.rsplit('/', 1)[-1]
+                lib.write_bytes(z.read(name))
+                require(digest(lib) == expected[('mpvplayer', abi, lib.name)], 'MPV_APK_NATIVE_BYTE_DRIFT')
+                producer['verify_elf'](lib, abi, env, readelf, True)
+        print('PASS_UNSIGNED_MPV_RUNTIME_VALIDATION_APK', abi, apk.stat().st_size, digest(apk),
+              'NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION', flush=True)
+    print('PASS_DUAL_ABI_UNSIGNED_MPV_RUNTIME_VALIDATION_APK', flush=True)
+
+
+def host_projection(src):
+    # Select only the exact non-signing parts of the reviewed product build
+    # file for a new, isolated compilation project. Do not edit its signing
+    # block, configure it, or provide placeholder passwords/keystores.
+    source = fixed(src, 'app/build.gradle', APP_PORT).read_text(encoding='utf-8')
+    head = source.index('def localProps =')
+    android = source.index('android {\n')
+    before_sign = source.index('    signingConfigs {\n')
+    after_sign = source.index('    configurations.configureEach {\n')
+    require(0 < head < android < before_sign < after_sign, 'APP_MODEL_ANCHORS')
+    result = (source[:head] + source[android:before_sign] + """
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+""" + source[after_sign:] + """
+androidComponents.beforeVariants(androidComponents.selector().withBuildType('debug')) { builder -> builder.enable = false }
+""")
+    require('signingConfig' not in result and 'localProps' not in result and
+            'implementation fileTree(dir: "libs", include: ["*.aar"])' in result and
+            'AbiApkPackaging.configure' in result, 'APP_UNSIGNED_PROJECTION_DRIFT')
+    return result
+
+
+def build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf):
+    require(retained is not None and retained.is_file() and not retained.is_symlink(),
+            'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
+    root = work / 'host-unsigned-validation'
+    gradle_base(src, root, host, env)
+    # The complete actual main/leanback/mobile sources and resources, not a
+    # curated subset, and the original catvod/xray/recovery dependencies.
+    for path in ('catvod', 'tv-recovery', 'libxray', 'xray'):
+        shutil.copytree(src / path, root / path)
+    for path in ('app/src', 'app/schemas', 'app/libs'):
+        shutil.copytree(src / path, root / path)
+    shutil.copyfile(src / 'app/proguard-rules.pro', root / 'app/proguard-rules.pro')
+    require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
+            all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
+            'FIXED_HOST_BUNDLED_AAR_DRIFT')
+    for name, aar in aars.items():
+        target = root / 'app/libs' / (name + '-release.aar')
+        require(not target.exists(), 'HOST_AAR_COLLISION ' + name)
+        shutil.copyfile(aar, target)
+        require(digest(target) == digest(aar), 'HOST_AAR_COPY_DRIFT')
+    xray_aar = root / 'libxray/libs/libXray.aar'
+    require(not xray_aar.exists(), 'HOST_RETAINED_XRAY_COLLISION')
+    xray_aar.parent.mkdir(exist_ok=True)
+    shutil.copyfile(retained, xray_aar)
+    require(digest(xray_aar) == digest(retained), 'HOST_XRAY_COPY_DRIFT')
+    settings = fixed(src, 'settings.gradle', SETTINGS_PORT).read_text(encoding='utf-8')
+    for name in ('chaquo', 'nodejs', 'quickjs', 'thunder'):
+        anchor = "include ':" + name + "'\n"
+        require(settings.count(anchor) == 1, 'HOST_ENGINE_SCOPE_DRIFT')
+        settings = settings.replace(anchor, '', 1)
+    (root / 'settings.gradle').write_text(settings, encoding='utf-8')
+    shutil.copyfile(fixed(src, 'build.gradle', 'e75bf126cf8e166daf53b2e7605b812cb5987275'), root / 'build.gradle')
+    (root / 'app/build.gradle').write_text(host_projection(src), encoding='utf-8')
+    print('FULL_HOST_UNSIGNED_INPUTS', len(aars), digest(xray_aar),
+          'COMPLETE_SOURCE_NO_PRODUCT_SIGNING', flush=True)
+    cmd = gradle_command(root, env)
+    producer['run_step']('full-host-actual-compile',
+        cmd + ['--continue', ':app:compileLeanbackReleaseJavaWithJavac',
+               ':app:compileMobileReleaseJavaWithJavac'],
+        root, env, work / 'logs', deadline, 600)
+    print('PASS_FULL_HOST_ACTUAL_COMPILE_BOTH_DEVICE_FLAVORS_NO_SIGNING', flush=True)
+    # Only after genuine source/resource compilation, attempt the complete
+    # unsigned split APK build. Release signing and installation remain out of scope.
+    producer['run_step']('full-host-unsigned-apks',
+        cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
+        root, env, work / 'logs', deadline, 600)
+    apks = list((root / 'app/build/outputs/apk').rglob('*.apk'))
+    require(len(apks) == 4, 'HOST_UNSIGNED_APK_COUNT')
+    for device in ('leanback', 'mobile'):
+        for abi in ABIS:
+            name = device + '-' + abi.replace('-', '_') + '.apk'
+            files = [p for p in apks if p.name == name]
+            require(len(files) == 1, 'HOST_UNSIGNED_APK_SPLIT ' + name)
+            apk = files[0]
+            native = apk_common(apk, 'com.fongmi.android.tv', abi, env, producer)
+            prefix = 'lib/' + abi + '/'
+            require(prefix + 'libc++_shared.so' in native and prefix + 'libffmpeg.so' in native
+                    and prefix + 'libffmpegJNI.so' in native and prefix + 'libgojni.so' in native and
+                    not any(prefix + lib in native for lib in ('libmpv.so', 'libplayer.so', 'libnode.so')),
+                    'HOST_APK_MODULE_BOUNDARY ' + abi)
+            inspect = root / ('inspect-' + device + '-' + abi)
+            inspect.mkdir()
+            with ZipFile(apk) as z:
+                for n in native:
+                    lib = inspect / n.rsplit('/', 1)[-1]
+                    lib.write_bytes(z.read(n))
+                    header = producer['output']([readelf, '-hW', lib], inspect, env)
+                    cls, machine = ('ELF64', 'AArch64') if abi == ABIS[0] else ('ELF32', 'ARM')
+                    require(re.search(r'(?m)^\s*Class:\s+' + cls + r'\s*$', header) and
+                            re.search(r'(?m)^\s*Machine:\s+' + machine + r'\s*$', header) and
+                            re.search(r'(?m)^\s*Type:\s+DYN\b', header), 'HOST_APK_ELF_ABI ' + lib.name)
+                    loads = [l.split() for l in producer['output']([readelf, '-lW', lib], inspect, env).splitlines()
+                             if l.lstrip().startswith('LOAD ')]
+                    require(loads and all(int(l[-1], 16) >= 16384 and int(l[1], 16) % 16384 == int(l[2], 16) % 16384
+                                          for l in loads), 'HOST_APK_ELF_16K ' + lib.name)
+                    print('HOST_UNSIGNED_APK_ELF', device, abi, lib.name, digest(lib), flush=True)
+                    if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so'):
+                        verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained)
+                        if lib.name != 'libgojni.so':
+                            producer['verify_elf'](lib, abi, env, readelf, lib.name.endswith('JNI.so'))
+            print('PASS_UNSIGNED_TV_HOST_VALIDATION_APK', device, abi, apk.stat().st_size, digest(apk),
+                  'NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION', flush=True)
+    print('PASS_DUAL_ABI_UNSIGNED_TV_HOST_VALIDATION_APKS_BOTH_FLAVORS', flush=True)
+
+
+def preflight(src):
+    extra_plan(src)
+    host_projection(src)
+    for path, sha in FIXED_RUNTIME.items():
+        fixed(src, path, sha)
+    selftest_unsigned_archive()
+    print('PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK', flush=True)
+
+
+def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit):
+    # Run each independent real target even if another one is blocked. No
+    # artifact survives the enclosing runner-local temporary directory.
+    host = work / 'host-media-input'
+    failures = []
+    for label, action in (
+        ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),
+        ('PUBLIC_MEDIA_EXTENSION', lambda: extend_media(src, root, work, aars, seen, env, deadline, media, producer)),
+        ('HOST_UNSIGNED_CANDIDATE', lambda: build_host_candidate(src, work, host, aars, retained, expected, env, deadline, producer, readelf)),
+    ):
+        if label == 'HOST_UNSIGNED_CANDIDATE' and len(aars) != 18:
+            print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'PUBLIC_MODULES_INCOMPLETE', flush=True)
+            failures.append(label)
+            continue
+        try:
+            action()
+            if label == 'PUBLIC_MEDIA_EXTENSION':
+                audit(src, seen, {'androidx.media3.ui.R'})
+        except Exception:
+            traceback.print_exc()
+            print('FULL_CANDIDATE_GATE_FAILED', label, flush=True)
+            failures.append(label)
+        else:
+            print('FULL_CANDIDATE_GATE_PASS', label, flush=True)
+    require(not failures, 'FULL_CANDIDATE_GATES_FAILED ' + ','.join(failures))
+    print('FULL_UNSIGNED_BUILD_VALIDATION_ONLY; SIGNER_UPGRADE_DEVICE_DISTRIBUTION_NOT_RUN', flush=True)

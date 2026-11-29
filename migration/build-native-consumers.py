@@ -623,10 +623,11 @@ def verify_runtime_payload(host, abi, expected, producer):
           json.dumps(files, sort_keys=True), flush=True)
 
 
-def audit_host_media_imports(src, classes):
+def audit_host_media_imports(src, classes, generated_resources=()):
     # Explicit imports only: a bounded inventory to plan the next app build,
     # not a claim of complete classpath, resources, reflective or native ABI.
     available = {name[:-6].replace('/', '.').replace('$', '.') for name in classes}
+    available.update(generated_resources)
     sources = []
     for root in (src / 'app/src', src / 'catvod/src'):
         for folder in sorted(root.iterdir()):
@@ -651,7 +652,9 @@ def audit_host_media_imports(src, classes):
             if name not in available:
                 missing[name] = missing.get(name, 0) + 1
     print('HOST_MEDIA_EXPLICIT_IMPORT_INVENTORY_NO_APP_COMPILE', len(sources), len(missing),
-          json.dumps(dict(missing=missing, wildcard_imports=sorted(wildcards)), sort_keys=True), flush=True)
+          json.dumps(dict(missing=missing, wildcard_imports=sorted(wildcards),
+                          generated_resources=sorted(generated_resources)), sort_keys=True), flush=True)
+    return missing
 
 
 def host_contract(src, work, root, aars, expected, env, deadline, media, producer):
@@ -680,7 +683,8 @@ def host_contract(src, work, root, aars, expected, env, deadline, media, produce
     print('PASS_DUAL_ABI_TV_MPV_RUNTIME_PAYLOAD_NO_APK_NO_SIGNING', flush=True)
 
 
-def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline, early_jni):
+def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline, early_jni,
+                    full=False, retained=None):
     media = runpy.run_path(str(src / 'migration/build-media-java.py'))
     producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
     require, digest = producer['require'], producer['digest']
@@ -743,3 +747,10 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
             print('PASS_NATIVE_MEDIA_AAR_PAIR', name, 'both ABIs exact same-run bytes', flush=True)
     audit_host_media_imports(src, seen)
     host_contract(src, work, root, aars, expected, env, deadline, media, producer)
+    if full:
+        script = src / 'migration/build-full-candidate.py'
+        require(producer['blob'](script.read_bytes()) == '8403a61d8fee064e0250838a7855d4071c6cb842',
+                'full candidate script identity drift')
+        full_build = runpy.run_path(str(script))
+        full_build['continue_full'](src, work, root, aars, seen, expected, env, deadline,
+                                   media, producer, readelf, retained, audit_host_media_imports)

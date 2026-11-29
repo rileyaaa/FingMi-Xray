@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real AGP library builds on a fixed candidate; never an APK/release build."""
+"""Fixed candidate validation. Full scope adds separate unsigned APK checks only."""
 import hashlib
 import os
 from pathlib import Path
@@ -296,7 +296,7 @@ def check_retained_xray_aar(archive, work, env):
     print('PASS_RETAINED_XRAY_AAR', archive.stat().st_size, digest(archive), flush=True)
 
 
-def validate_retained_xray(src, recovery, env, jar, golden):
+def validate_retained_xray(src, recovery, env, jar, golden, retained_output=None):
     builder = src / 'migration/build-published-libxray-aar.py'
     require(builder.is_file() and git_blob(builder.read_bytes()) == '53be6168ee484548549ef99ff558b6dc2cd3dfb2',
             'retained published libXray builder drift')
@@ -329,6 +329,14 @@ def validate_retained_xray(src, recovery, env, jar, golden):
         check_retained_xray_aar(aar, work, env)
         run(project, ':xray:assembleDebug', ':xray:testDebugUnitTest', env=env)
         tests(project, 'xray', 3)
+        if retained_output is not None:
+            require(not retained_output.exists() and retained_output.is_relative_to(recovery),
+                    'retained Xray full-candidate output collision')
+            retained_output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(aar, retained_output)
+            require(digest(retained_output) == digest(aar), 'retained Xray same-run copy drift')
+            print('PASS_RETAINED_XRAY_FULL_CANDIDATE_INPUT', retained_output.stat().st_size,
+                  digest(retained_output), flush=True)
         print('RETAINED_XRAY_LIBRARY_ONLY_NO_NATIVE_EXECUTION_NO_APK_NO_UPLOAD', flush=True)
 
 
@@ -410,10 +418,13 @@ def validation_scope(src):
     return scope
 
 
-def native_media(src, dst, env):
+def native_media(src, dst, env, full=False, retained=None):
+    command = [sys.executable, str(src / 'migration/build-native-producer.py'),
+               str(src), str(dst.parent)]
+    if full:
+        command.extend(('--full-candidate', str(retained) if retained is not None else 'none'))
     try:
-        subprocess.run([sys.executable, str(src / 'migration/build-native-producer.py'),
-                        str(src), str(dst.parent)], env=env, check=True, timeout=3000)
+        subprocess.run(command, env=env, check=True, timeout=3000)
     except subprocess.CalledProcessError as exc:
         print('NATIVE_MEDIA_TERMINAL', 'COMMAND_EXIT', exc.returncode, flush=True)
         # The frozen CI receipt accepts this generic, truthful build-failure
@@ -425,6 +436,26 @@ def native_media(src, dst, env):
               'TIMEOUT' if isinstance(exc, subprocess.TimeoutExpired) else 'LAUNCH_FAILED', flush=True)
         print('BUILD FAILED', flush=True)
         raise
+
+
+def retained_jvm_regressions(src, env):
+    # Same actual tests as the fixed-source preflight; JVM/test doubles are
+    # not device or Android Binder evidence.
+    scripts = {
+        'test-tv-network-recovery-reentry.py': '88a58dec587f2e3e60e73695352b4d09c0c5e5d1',
+        'test-xray-normalizer-parity.py': '6bc818b0fa49219671a25fa076c4b1b6e4ca8f97',
+        'test-xray-error-sanitizer.py': 'd6ca9faff308936688d34ead80abd35a809c5d93',
+        'test-xray-session-races.py': '4825fb9e83cf80a00a6d6673cb3554928592aafb',
+    }
+    failures = []
+    for name, sha in scripts.items():
+        path = src / 'tests' / name
+        require(path.is_file() and not path.is_symlink() and git_blob(path.read_bytes()) == sha,
+                'retained regression input drift ' + name)
+        failures.append(independent_gate('FULL_RETAINED_JVM_' + name, lambda:
+            subprocess.run([sys.executable, str(path)], cwd=src, env=env, check=True, timeout=180)))
+    require(not any(failures), 'retained JVM regression failure')
+    print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
 
 
 def main():
@@ -504,30 +535,48 @@ def main():
     (dst / 'local.properties').write_text(local, encoding='utf-8')
     require(not (dst / 'app').exists(), 'independent project must not configure app signing')
     if mode == 'recovery':
-        failures = [independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))]
+        failures = [independent_gate('RETAINED_JVM_REGRESSIONS',
+                                     lambda: retained_jvm_regressions(src, env))]
+        recovery_rc = independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))
+        failures.append(recovery_rc)
+        # Install the already approved exact Node/AGP SDK packages once if
+        # absent, before the independent unsigned packaging targets; the
+        # frozen node step verifies and reuses them later.
+        failures.append(independent_gate('FULL_EXACT_SDK_TOOLCHAIN', lambda:
+            select_node_toolchain(sdk, env)))
         throttle_maven(env)
+        retained = dst / 'full-inputs/libXray.aar'
+        retained_ready = False
         with tempfile.TemporaryDirectory(prefix='fingmi-golden-', dir=dst.parent) as tmp:
             golden = Path(tmp)
             golden_rc = independent_gate('GOLDEN_ASSETS', lambda: fetch_golden(golden, env))
             failures.append(golden_rc)
             if golden_rc == 0:
-                failures.append(independent_gate('MPV_OFFICIAL_RUNTIME_AUDIT', lambda:
-                    subprocess.run([sys.executable, str(src / 'migration/audit-mpv-runtime.py'),
-                                    str(golden)], env=env, check=True)))
-                if failures[0] == 0:
+                # The official runtime mismatch is an already established
+                # rejection, not an input to this candidate. Keep its prior
+                # evidence; no redundant official APK audit/download.
+                print('OFFICIAL_MPV_REJECTED_NOT_ADOPTED_USE_SAME_RUN_SOURCE', flush=True)
+                if recovery_rc == 0:
                     print('RETAINED_XRAY_LIBRARY_BEGIN', flush=True)
-                    failures.append(independent_gate('RETAINED_XRAY_LIBRARY', lambda:
-                        validate_retained_xray(src, dst, env, jar, golden)))
+                    xray_rc = independent_gate('RETAINED_XRAY_LIBRARY', lambda:
+                        validate_retained_xray(src, dst, env, jar, golden, retained))
+                    failures.append(xray_rc)
+                    retained_ready = xray_rc == 0
                 else:
                     print('RETAINED_XRAY_LIBRARY_NOT_RUN_RECOVERY_AGP_GATE_FAILED', flush=True)
             else:
-                print('MPV_AND_XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
+                print('XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
         throttle_maven(env)
-        failures.append(independent_gate('MEDIA_JAVA_SOURCE_BUILD', lambda:
-            subprocess.run([sys.executable, str(src / 'migration/build-media-java.py'),
-                            str(src), str(dst.parent)], env=env, check=True)))
-        failures.append(independent_gate('NATIVE_MEDIA_PRODUCER_CONSUMER', lambda:
-            native_media(src, dst, env)))
+        # The real 5-module/timeline JUnit gate is already included in the
+        # same-run native producer/consumer; no separate redundant build.
+        try:
+            failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
+                native_media(src, dst, env, full=True, retained=retained if retained_ready else None)))
+        finally:
+            if retained.is_file() and not retained.is_symlink():
+                retained.unlink()
+            if retained.parent.is_dir() and not any(retained.parent.iterdir()):
+                retained.parent.rmdir()
         if any(failures):
             print('INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED', failures, flush=True)
             raise SystemExit(next(rc for rc in failures if rc))

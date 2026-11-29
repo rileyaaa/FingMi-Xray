@@ -865,9 +865,21 @@ def build_producer(src, work, plan, deadline):
 
 
 def main():
-    require(len(sys.argv) == 3, 'usage: build-native-producer.py <candidate> <scratch-parent>')
-    src, scratch = (Path(p).resolve() for p in sys.argv[1:])
+    require(len(sys.argv) in (3, 5) and
+            (len(sys.argv) == 3 or sys.argv[3] == '--full-candidate'),
+            'usage: build-native-producer.py <candidate> <scratch-parent> [--full-candidate <retained-aar|none>]')
+    src, scratch = (Path(p).resolve() for p in sys.argv[1:3])
+    full = len(sys.argv) == 5
+    retained = None if not full or sys.argv[4] == 'none' else Path(sys.argv[4]).resolve()
+    if retained is not None:
+        require(retained.is_file() and retained.is_relative_to(scratch) and
+                retained.name == 'libXray.aar', 'full candidate retained AAR path drift')
     plan = read_plan(src)
+    if full:
+        full_script = src / 'migration/build-full-candidate.py'
+        require(blob(full_script.read_bytes()) == '8403a61d8fee064e0250838a7855d4071c6cb842',
+                'full candidate script identity drift')
+        runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
     deadline = time.monotonic() + 2820
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
@@ -880,8 +892,10 @@ def main():
         states, native, renderer, notices, readelf, env, early_jni = build_producer(src, work, plan, deadline)
         # Same scratch lifetime and exact producer outputs: no artifact transport,
         # pre-existing AAR or unrelated old renderer binaries.
-        consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env, deadline, early_jni)
-    print('PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)
+        consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env,
+                                    deadline, early_jni, full=full, retained=retained)
+    print('PASS_FULL_CANDIDATE_UNSIGNED_VALIDATION_NO_UPLOAD' if full else
+          'PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)
 
 
 if __name__ == '__main__':
