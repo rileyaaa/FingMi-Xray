@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "base": "aa28b207657c707ec2b661a82aded6354a0c066e",
+  "scope": "ordered event and unknown property host consumer regression; exact projected Java, JDK synthetic JNI; NOT real libmpv",
+  "fixed": {
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "producer": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "sources": {
+      "include/mpv/client.h": "f970b9ab5dc792a20c8a5d4eca5a4526fbadb594",
+      "player/loadfile.c": "79f6c166f4ef7693af11ebd715d5bb8ea49bde4a",
+      "player/client.c": "06323330b1962d0f68d26bb9a856dde80b0e18b5",
+      "player/playloop.c": "f722f3951d729814bdf1fbe211d38bc231db70f9",
+      "app/src/main/jni/event.cpp": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c"
+    }
+  },
+  "source_evidence": [
+    "client.h 1534-1549 permits playlist update before REDIRECT",
+    "loadfile.c 2017-2021 transfer+notify precedes termination and 2295 END",
+    "playloop.c 452 SEEK and 1221 PLAYBACK_RESTART are ordered playback notifications; no payload",
+    "MpvEventAdapter original unknown property invalidates host, seek/restart skip owner; no playlist observer"
+  ],
+  "environment": {
+    "mpv_executable": "absent",
+    "libmpv": "not found by ldconfig or local inspected roots",
+    "android": "no SDK found",
+    "dependency_recovery": "not established",
+    "real_native": "NOT_RUN"
+  },
+  "projection": {
+    "consumer_rows": "bbc6f2afe592627419e2a815aa83a8b18b7ba5ed",
+    "adapter": {
+      "base": "3fc334d033a6b100e18aa7d92d5736a6f89cc8f9",
+      "prior": "246cb2eb99f2035b510219a0c3e6330d2242312f",
+      "result": "ef1cb28fd4ad9ba9762e8c125fab9fe79cb6d2ae",
+      "anchors": 18
+    },
+    "unchanged": [
+      "MpvClient a48e1f626549dff32d7da6185410922ce7c83f02",
+      "MpvCommandDispatcher b2db839d185a3a62c2786f28ae8e2dc16a97462f",
+      "MpvMediaLoader 898777b864def102b1b00899211ec87443338a12",
+      "native projection, bridge, MpvPlayer, MpvPlayerComponents"
+    ],
+    "owner": "52a52dc7bb0aded33f0fbac09dd78c48adfcb17c",
+    "fixture": "8396bd30093a6969f385722202635ccf3e058847",
+    "order_fixture": "80a57233ceff8777c406dd446fa7a71891ee2a66",
+    "runner": "fd49459f153d490e5fe43f6bf9365d1cd5ace1ab",
+    "log": "f94830b195a70cb45ea04a60a0f82378a2a1c18b"
+  },
+  "local": {
+    "source_replay": "4/4 exact upstream and projected blobs",
+    "javac": "21.0.12.1 --release 8 -Xlint:all,-options -Werror",
+    "cxx": "14.2.0 -std=c++11 -Wall -Wextra -Werror",
+    "jvm": "-Xcheck:jni",
+    "prior_contract": {
+      "checks": 48,
+      "negative_controls": 5
+    },
+    "order_contract": {
+      "checks": 16,
+      "negative_controls": 2,
+      "mutants": [
+        "ungated_seek_restart",
+        "unknown_property_refresh"
+      ]
+    },
+    "stdout": "migration/mpv-load-owner/order-contract.txt",
+    "boundary": "synthetic events; stub host/Android/Media3; no actual media or actual property value source"
+  },
+  "gate": "existing HOST_MPV_OWNER_ADOPTION strengthened with two additional markers; actual AAR gate NOT_RUN",
+  "pending": [
+    "fixed native real same URI WAV and playlist redirect, actual property delivery timing",
+    "Android actual JNI and both ABI",
+    "real position/track and other property value provenance",
+    "full multiple playlist and device playback",
+    "APK and device",
+    "ISO menu/navigation/BD-J"
+  ],
+  "historical_javac_130": "unchanged",
+  "ci": "not triggered",
+  "protected": "no main/frozen YAML/signing/release or protection bypass"
+}

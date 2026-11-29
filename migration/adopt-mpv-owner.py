@@ -7,7 +7,7 @@ from pathlib import Path
 import runpy
 import sys
 
-PROJECT = '0366878233bffea2c3bdc7e2c61d7f07a8d8d481'
+PROJECT = 'e1537447a4de7b9fa6126229d7ad96ed844c4ae7'
 DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 MPV = 'androidx/media3/mpvplayer/'
 NB = MPV + 'nativebridge/'
@@ -79,7 +79,9 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         root, fixtures / 'mpv_file_event.h'], scratch, clean, work / 'logs', deadline, 180)
     output = (work / 'logs/mpv-owner-local-contract.log').read_text(encoding='utf-8')
     require(output.splitlines().count('PASS_MPV_OWNER_ACTUAL_CONSUMERS_SYNTHETIC_JNI checks=48') == 1
-            and sum(line.startswith('PASS_NEGATIVE_CONTROL ') for line in output.splitlines()) == 5,
+            and sum(line.startswith('PASS_NEGATIVE_CONTROL ') for line in output.splitlines()) == 5
+            and output.splitlines().count('PASS_MPV_ORDERED_EVENT_CONTRACT checks=16') == 1
+            and sum(line.startswith('PASS_ORDER_NEGATIVE_CONTROL ') for line in output.splitlines()) == 2,
             'local contract markers')
     script, capture = proof['capture_script'](root, scratch, modules=('lib-mpvplayer',))
     command = font['command'](env)
@@ -114,5 +116,5 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             'source drift during assembly')
     shas = {n: sha(p) for n, p in aars.items()}
     print('PASS_MPV_OWNER_REAL_AAR_EXACT_JAVAC', json.dumps(sorted(changed)),
-          '48 5 NOT_LIBMPV_OR_DEVICE_RUNTIME', flush=True)
+          '48 5 + 16 2 NOT_LIBMPV_OR_DEVICE_RUNTIME', flush=True)
     return {'shas': shas, 'added': ADDED}

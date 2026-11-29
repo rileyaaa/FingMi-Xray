@@ -1,0 +1,11 @@
+javac 21.0.12.1
+c++ (Debian 14.2.0-19) 14.2.0
+PASS_MPV_OWNER_ACTUAL_CONSUMERS_SYNTHETIC_JNI checks=48
+PASS_MPV_ORDERED_EVENT_CONTRACT checks=16
+PASS_ORDER_NEGATIVE_CONTROL ungated_seek_restart Exception in thread "main" java.lang.AssertionError: events [SEEK, RESTART] expected []
+PASS_ORDER_NEGATIVE_CONTROL unknown_property_refresh Exception in thread "main" java.lang.AssertionError: unknown playlist changed host state
+PASS_NEGATIVE_CONTROL wrong_request Exception in thread "main" java.lang.AssertionError: events [] expected [START, LOADED:2]
+PASS_NEGATIVE_CONTROL wrong_entry Exception in thread "main" java.lang.AssertionError: events [START, LOADED:1, END:0:0:null] expected [START, LOADED:2]
+PASS_NEGATIVE_CONTROL no_redirect_range Exception in thread "main" java.lang.AssertionError: events [START, START, LOADED:4, END:0:0:null] expected [START, START, LOADED:5]
+PASS_NEGATIVE_CONTROL no_reentry_guard Exception in thread "main" java.lang.AssertionError: events [START, LOADED:11, END:0:0:null] expected [START]
+PASS_NEGATIVE_CONTROL no_snapshot_guard Exception in thread "main" java.lang.AssertionError: old queued track snapshot rejected

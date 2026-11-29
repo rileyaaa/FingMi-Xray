@@ -83,7 +83,7 @@
   {
     "path": "nativebridge/MpvEventAdapter.java",
     "base": "3fc334d033a6b100e18aa7d92d5736a6f89cc8f9",
-    "result": "246cb2eb99f2035b510219a0c3e6330d2242312f",
+    "result": "ef1cb28fd4ad9ba9762e8c125fab9fe79cb6d2ae",
     "edits": [
       [
         "  private final MpvLoadGeneration loadGeneration;",
@@ -120,6 +120,42 @@
       [
         "    void onReply(long requestId, int error);",
         "    void onReply(long requestId, int error, long result);"
+      ],
+      [
+        "  private long nativeLoadedEntry;",
+        "  // Only the typed START/END stream sets this event-thread association.\n  private long nativeActiveEntry;\n  private long nativeLoadedEntry;"
+      ],
+      [
+        "          new MpvNativePlayerEvent(MPVLib.MpvEvent.MPV_EVENT_SEEK, playerEventHost::onSeek),\n",
+        ""
+      ],
+      [
+        "    playerEventHost.runOnPlayerLooper(\n        () -> {\n          MpvObservedProperty property = findProperty(propertyName);\n          if (property == null || dispatcher.dispatch(property)) {\n            playerEventHost.invalidateState();\n          }\n        });",
+        "    // In particular, playlist notifications are not a file ownership signal.\n    MpvObservedProperty property = findProperty(propertyName);\n    if (property == null) return;\n    playerEventHost.runOnPlayerLooper(\n        () -> {\n          if (dispatcher.dispatch(property)) {\n            playerEventHost.invalidateState();\n          }\n        });"
+      ],
+      [
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_QUEUE_OVERFLOW) {\n      nativeLoadedEntry = 0;",
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_QUEUE_OVERFLOW) {\n      nativeActiveEntry = 0;\n      nativeLoadedEntry = 0;"
+      ],
+      [
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN) {\n      nativeLoadedEntry = 0;",
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_SHUTDOWN) {\n      nativeActiveEntry = 0;\n      nativeLoadedEntry = 0;"
+      ],
+      [
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) {\n      @Nullable Double positionSeconds = propertyEventHost.readPosition();\n      playerEventHost.runOnPlayerLooper(\n          () -> playerEventHost.onPlaybackRestart(positionSeconds));\n      return;\n    }",
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_SEEK\n        || eventId == MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART) {\n      // These are ordered playback events (not synthesized property notifications).\n      // Bind the event to this event thread's typed lifecycle, never a current URI.\n      long entry = nativeActiveEntry;\n      if (entry <= 0) return;\n      Runnable delivery;\n      if (eventId == MPVLib.MpvEvent.MPV_EVENT_SEEK) {\n        delivery = playerEventHost::onSeek;\n      } else {\n        if (nativeLoadedEntry != entry) return;\n        @Nullable Double positionSeconds = propertyEventHost.readPosition();\n        delivery = () -> playerEventHost.onPlaybackRestart(positionSeconds);\n      }\n      MpvFileEventOwner.Event event = new MpvFileEventOwner.Event(eventId, entry,\n          0, 0, null, 0, 0, delivery);\n      playerEventHost.runOnPlayerLooper(() -> client.onFileEvent(event));\n      return;\n    }"
+      ],
+      [
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_START_FILE) {\n      nativeLoadedEntry = 0;",
+        "    if (eventId == MPVLib.MpvEvent.MPV_EVENT_START_FILE) {\n      nativeActiveEntry = entryId > 0 ? entryId : 0;\n      nativeLoadedEntry = 0;"
+      ],
+      [
+        "      if (entryId <= 0) return;\n      nativeLoadedEntry = entryId;",
+        "      if (entryId <= 0 || entryId != nativeActiveEntry) return;\n      nativeLoadedEntry = entryId;"
+      ],
+      [
+        "    } else if (eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE) {\n      nativeLoadedEntry = 0;",
+        "    } else if (eventId == MPVLib.MpvEvent.MPV_EVENT_END_FILE) {\n      if (entryId <= 0 || entryId == nativeActiveEntry) {\n        nativeActiveEntry = 0;\n        nativeLoadedEntry = 0;\n      }"
       ]
     ]
   }

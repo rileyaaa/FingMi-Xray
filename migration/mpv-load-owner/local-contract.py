@@ -16,11 +16,11 @@ NB = MPV + 'nativebridge/'
 INPUTS = {
     'nativebridge/MpvClient.java': 'a48e1f626549dff32d7da6185410922ce7c83f02',
     'nativebridge/MpvCommandDispatcher.java': 'b2db839d185a3a62c2786f28ae8e2dc16a97462f',
-    'nativebridge/MpvEventAdapter.java': '246cb2eb99f2035b510219a0c3e6330d2242312f',
+    'nativebridge/MpvEventAdapter.java': 'ef1cb28fd4ad9ba9762e8c125fab9fe79cb6d2ae',
     'media/MpvMediaLoader.java': '898777b864def102b1b00899211ec87443338a12',
 }
 BRIDGE = 'a560850dbb75aeda03941482d07defc184f91e5e'
-OWNER = '963216cc7a0779d73142738394602a12213f07f5'
+OWNER = '52a52dc7bb0aded33f0fbac09dd78c48adfcb17c'
 HEADER = '221f780ea36db77cd37607b73cbbfb6d0e8f681b'
 
 
@@ -119,6 +119,7 @@ def main(media, header):
     values['is/xyz/mpv/MPVLib.java'] = fixed(java/'is/xyz/mpv/MPVLib.java',BRIDGE)
     values[NB+'MpvFileEventOwner.java'] = fixed(java/NB/'MpvFileEventOwner.java',OWNER)
     values[NB+'OwnerContract.java'] = (HERE/'OwnerContract.java').read_text()
+    values[NB+'OrderContract.java'] = (HERE/'OrderContract.java').read_text()
     header_text = fixed(header,HEADER)
     javac = Path(shutil.which('javac')).resolve()
     home = javac.parent.parent
@@ -153,7 +154,23 @@ def main(media, header):
                 if result.returncode!=1 or 'java.lang.AssertionError:' not in result.stdout:
                     raise RuntimeError('negative control '+name+': '+result.stdout)
                 print('PASS_NEGATIVE_CONTROL',name,next(x for x in result.stdout.splitlines() if 'AssertionError:' in x))
-            else: print(require_success(result).strip())
+            else:
+                print(require_success(result).strip())
+                print(require_success(run([home/'bin/java','-Xcheck:jni','-cp',classes,NB.replace('/','.')+'OrderContract',lib],root)).strip())
+                # A separately compiled mutant of the new ordering gate is checked below.
+                for mutant_name, old, new in [
+                    ('ungated_seek_restart', 'playerEventHost.runOnPlayerLooper(() -> client.onFileEvent(event));\n      return;', 'playerEventHost.runOnPlayerLooper(delivery);\n      return;'),
+                    ('unknown_property_refresh', 'if (property == null) return;', 'if (property == null) { playerEventHost.runOnPlayerLooper(playerEventHost::invalidateState); return; }')]:
+                    source = root/(NB+'MpvEventAdapter.java')
+                    original = source.read_text()
+                    if original.count(old)!=1: raise RuntimeError('mutant anchor '+mutant_name)
+                    source.write_text(original.replace(old,new,1))
+                    require_success(run([javac,'--release','8','-encoding','UTF-8','-Xlint:all,-options','-Werror','-cp',classes,'-d',classes,source],root))
+                    neg=run([home/'bin/java','-Xcheck:jni','-cp',classes,NB.replace('/','.')+'OrderContract',lib],root)
+                    if neg.returncode!=1 or 'java.lang.AssertionError:' not in neg.stdout: raise RuntimeError('ordering negative '+mutant_name+': '+neg.stdout)
+                    print('PASS_ORDER_NEGATIVE_CONTROL',mutant_name,next(x for x in neg.stdout.splitlines() if 'AssertionError:' in x))
+                    source.write_text(original)
+                    require_success(run([javac,'--release','8','-encoding','UTF-8','-Xlint:all,-options','-Werror','-cp',classes,'-d',classes,source],root))
 
 if __name__=='__main__':
     main(Path(sys.argv[1]).resolve(strict=True),Path(sys.argv[2]).resolve(strict=True))

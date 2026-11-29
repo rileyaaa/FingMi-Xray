@@ -93,7 +93,7 @@ public final class MpvFileEventOwner {
   }
 
   public List<Event> event(Event event) {
-    if (requestId == 0 || event.entryId <= 0 || !isLifecycle(event.kind)) {
+    if (requestId == 0 || event.entryId <= 0 || !isOwnedEvent(event.kind)) {
       return Collections.emptyList();
     }
     if (awaitingReply) {
@@ -123,6 +123,8 @@ public final class MpvFileEventOwner {
       loaded = true;
       return true;
     }
+    if (event.kind == MpvEvent.MPV_EVENT_SEEK) return started;
+    if (event.kind == MpvEvent.MPV_EVENT_PLAYBACK_RESTART) return loaded;
     if (event.kind == MpvEvent.MPV_EVENT_END_FILE && started) {
       if (event.reason == MpvEndFileReason.MPV_END_FILE_REASON_REDIRECT && event.error >= 0
           && event.insertId > entryId && event.insertCount > 0
@@ -140,9 +142,11 @@ public final class MpvFileEventOwner {
     return false;
   }
 
-  private static boolean isLifecycle(int kind) {
+  private static boolean isOwnedEvent(int kind) {
     return kind == MpvEvent.MPV_EVENT_START_FILE
         || kind == MpvEvent.MPV_EVENT_FILE_LOADED
-        || kind == MpvEvent.MPV_EVENT_END_FILE;
+        || kind == MpvEvent.MPV_EVENT_END_FILE
+        || kind == MpvEvent.MPV_EVENT_SEEK
+        || kind == MpvEvent.MPV_EVENT_PLAYBACK_RESTART;
   }
 }

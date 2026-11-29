@@ -146,3 +146,7 @@
 
 # MPV 文件事件真实消费者接线（a0c33486 后）
 固定 loadfile 请求在 MpvClient 登记实际 request ID，再走已有 long-result 命令取 playlist_entry_id；MpvMediaLoader/MpvCommandDispatcher/MpvEventAdapter 在原应用 looper 交付匹配的 START/LOADED/END。拒收无身份事件、旧 ACK/旧 entry，限制早到队列64项；stop/release/fail 撤销归属，pending load 即使 native idle 也需实际 stop。REDIRECT 使用固定 END payload 的插入 ID/数目限定后继 entry，不按 URI、最新请求或任意下一个 START 猜测；旧普通命令回执与既有 per-file options 保留。完整四个固定消费者候选 Java8 与实际 JDK JNI 合成驱动48项、5独立负控通过；两个宿主类及三个 native 文件固定源重放，尚未 Android 实编。新增 HOST_MPV_OWNER_ADOPTION 在已有 offset gate 后，严格 AAR class family/nonclass/native/其余17 AAR 差异门保留。真实 libmpv/Android JNI/双ABI/AAR/APK/设备未运行；单次合法后继归属不等于完整多项 native playlist 行为，其他无身份属性/seek/restart 仍旧路径，track 读取时的 native 归属仍待实证。无可信依赖恢复，不发 AC，不扣历史130，不开未验菜单。见 [证据](docs/evidence/mpv-load-owner-local.json)。
+
+
+# MPV 有序播放事件与提前 playlist 通知（aa28b207 后）
+固定 loadfile.c 在 END/REDIRECT 前通知 playlist 更新，client.h 明示可能先看到插入项。候选不订阅 playlist，现拒绝未登记 property 的状态刷新；REDIRECT 归属仍只用原 entry 与 END 确认的插入范围。固定 playloop.c 的 SEEK/PLAYBACK_RESTART 是同一播放流的有序通知，现经 typed START/END 关联 entry 后进入既有 request/entry owner；SEEK 需已 START、RESTART 需已 LOADED，早到事件仍按原回执顺序交付，旧请求/stop/overflow 不可触发新媒体 seek/restart。保持普通命令、audio reconfig 与已登记属性处理；position/track 等即时属性读值的真正原生归属仍未证明。固定四消费者投影重放通过；原 48/5 保留，新增单一定向顺序合同16项与2独立负控拒绝，纳入同一 HOST_MPV_OWNER_ADOPTION；没有真实 libmpv、Android SDK、实际 AAR/两ABI/APK/设备运行，不扣历史130、不开放菜单、不发 AC。见 [证据](docs/evidence/mpv-ordered-events-local.json)。

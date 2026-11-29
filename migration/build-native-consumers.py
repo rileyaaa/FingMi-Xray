@@ -286,7 +286,7 @@ def prepare_native(src, root, states, native, renderer, notices, env, work, dead
     runpy.run_path(str(helper))['apply'](root, 'media')
     helper = src / 'migration/mpv-load-owner/project.py'
     require(helper.is_file() and not helper.is_symlink() and
-            blob(helper.read_bytes()) == '0366878233bffea2c3bdc7e2c61d7f07a8d8d481',
+            blob(helper.read_bytes()) == 'e1537447a4de7b9fa6126229d7ad96ed844c4ae7',
             'MPV owner projection helper identity drift')
     runpy.run_path(str(helper))['apply'](root, 'bridge')
     ndk = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370'
@@ -704,7 +704,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_ass={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='4202f7da1060c48099966b228b3378a481c59516',
+        require(producer['blob'](script.read_bytes())=='3dd59c4d408934e38959e08b552b5392b7fa5fb6',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](

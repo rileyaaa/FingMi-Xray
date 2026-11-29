@@ -31,7 +31,7 @@ public final class OwnerContract implements MpvEventAdapter.PlayerEventHost, Mpv
   final MpvCommandDispatcher dispatcher;
   final MpvMediaLoader loader;
   final MpvEventAdapter adapter;
-  int enqueueError, failures, snapshot, trackUpdates, legacyEvents, legacyEnds;
+  int enqueueError, failures, snapshot, trackUpdates, legacyEvents, legacyEnds, invalidations;
   boolean released, reenter;
   String[] command;
 
@@ -72,7 +72,7 @@ public final class OwnerContract implements MpvEventAdapter.PlayerEventHost, Mpv
 
   public void runOnPlayerLooper(Runnable r) { if (!released) looper.add(() -> { if (!released) r.run(); }); }
   public void runOnPlayerLooperAfterRelease(Runnable r) { looper.add(r); }
-  public void invalidateState() {}
+  public void invalidateState() { invalidations++; }
   public void onStartFile() { hits.add("START"); if (reenter) { reenter=false; load(); } }
   public void onFileLoaded(Tracks tracks) { hits.add("LOADED:" + tracks.id); }
   public void onEndFile(int reason, int error, String detail) { hits.add("END:"+reason+":"+error+":"+detail); }
