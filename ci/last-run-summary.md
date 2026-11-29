@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46262880607/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46264079541/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: e17fa36f43c59c2b4e67fed31d3efc526cf5aa37
+- Trigger SHA: 7960f456e4bfba6d5f231730d856099ae26a23de
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 141346275661
-- UTC: 2026-11-29T12:39:46+00:00
+- Job ID: 141350003163
+- UTC: 2026-11-29T12:53:09+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -15,8 +15,8 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
-- recovery: BUILD SUCCESSFUL
-- recovery: BUILD SUCCESSFUL
+- recovery: MAVEN_CENTRAL_429
+- recovery: MAVEN_CENTRAL_429
 - recovery: BUILD SUCCESSFUL
 - recovery: BUILD FAILED
 - node: [no allowlisted lines in final 250 lines]
