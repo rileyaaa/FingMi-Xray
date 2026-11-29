@@ -1,0 +1,16 @@
+motion clock: cadence, speed, repeat, seek, target change, invalid input passed
+PASS_MOTION_CLOCK_FIXED_SOURCE 21 MICROSECONDS_ONLY_NO_GPU
+PASS_MOTION_CLOCK_NEGATIVE raw-pts clock contract line 27: sample(&clock, base + 8333, 1, 60) == 3600.0
+PASS_MOTION_CLOCK_NEGATIVE backwards-seek clock contract line 36: sample(&clock, 1000000, 1, 120) == 1.0
+PASS_MOTION_CLOCK_NEGATIVE target-change clock contract line 34: clock.fps == 120 && clock.tick == 0 && clock.elapsed == 0
+PASS_MOTION_CLOCK_NEGATIVE disabled-rate clock contract line 38: !clock.initialized
+PASS_MOTION_ELF_FIXTURE arm64-v8a REAL_OBJECT_NOT_SDK
+PASS_MOTION_ELF_FIXTURE armeabi-v7a REAL_OBJECT_NOT_SDK
+PASS_MOTION_ELF_NEGATIVE wrong-abi
+PASS_MOTION_ELF_NEGATIVE missing-api
+PASS_MOTION_ELF_NEGATIVE mixed-abi
+PASS_MOTION_ELF_NEGATIVE duplicate-api
+PASS_MOTION_ELF_NEGATIVE undefined-api
+PASS_MOTION_MANIFEST_FIXTURE
+PASS_MOTION_ELF_NEGATIVE duplicate-manifest
+PASS_MOTION_ELF_NEGATIVE manifest-hash-drift

@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "base": "58efe8ac97625ac2c71bca8fc0a5731cdb2787cd",
+  "scope": "Independent same-source Motion SDK provenance, clock and link contract; no host motion implementation",
+  "host": {
+    "repository": "FongMi/TV",
+    "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "consumers": {
+      "ExoUtil.java": "3854f2c178a2a0c73af4a258543ccb3950de7da9",
+      "ExoPlayerSession.java": "dfde10b51a6605c6656126847b9c582a032e8c82",
+      "MotionSettingPanel.java": "7a5aedc4c79e205330861afb4d93d3a9b4fee43a"
+    },
+    "missing": [
+      "FfmpegMotionRenderersFactory",
+      "FfmpegMotionInterpolationController"
+    ],
+    "status": "UNADOPTED"
+  },
+  "media_search": {
+    "repository": "FongMi/media",
+    "trees": [
+      {
+        "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+        "paths": 9123,
+        "truncated": false
+      },
+      {
+        "commit": "73b2872f0374df7eea48ff6d015577f44a79d34a",
+        "paths": 9102,
+        "truncated": false
+      },
+      {
+        "commit": "2bc207851df311340767e913931ca7b28cab1794",
+        "paths": 8613,
+        "truncated": false
+      }
+    ],
+    "matching_target_class_paths": 0,
+    "ordinary_consumer": {
+      "FfmpegVideoDecoder.java": "572e497551668602ccb71938ae1f23c27042d76f",
+      "FfmpegVideoRenderer.java": "017aeb038ae25325307d9817279cbbe16852dd38",
+      "ffvideo.cc": "f974e722f8f8f7ea94421b2419f2260430d2fa6d",
+      "ffvideo_placebo.cc": "2b48276d22ff481ad19c9e0a9b0d6960a8eac42d",
+      "ffvideo_gles.cc": "0fb8655dd609d6be3f8084ff208f8f7083d1fa62",
+      "CMakeLists.txt": "086fe3a78b1c6f7dcb70faf133e8fa22e4b83479"
+    },
+    "scope": "Fixed and main/release tree metadata only; not a claim about all public histories or private sources"
+  },
+  "same_source": {
+    "mpv": {
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "tree": "b345d7f7388bf86cfb1201a2db4f0b784c54eb84",
+      "core": "b078f6c6c200c42dabc5a6c4af7b179bb9f3e402",
+      "header": "496976cec08a30dd64aaaac89b69441d1b000dd7",
+      "clock": "8b41b4e039e6207911cad6ca57da86995b38e88c",
+      "original_clock_test": "c3903f7164f2cc4ecb7fa3e2a6b7fe97eae6740b",
+      "license": "d35234e4098a1401c1b730aeede8d091d458815e"
+    },
+    "libplacebo": {
+      "commit": "dc98e2fceb82233b3bb75e9c6249e581c57f3f2d",
+      "tree": "9062af39bd52427409f04418ead256aaa6bfae03",
+      "renderer_header": "5d913a460398c275bca5e618942ee6bf71eef47e",
+      "license": "20fb9c7da21cb5a29e10f614a03661a935181652"
+    },
+    "producer": {
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "mpv_recipe": "d641ebb6526c471c3301793271e6667a5c5a3bbd",
+      "renderer_export": "ad7d2cfc37b4931644d28fcd6303a458d0731340",
+      "ndk": "30.0.16248370"
+    },
+    "not_replacement": {
+      "ffmpeg": "963c8cbbebb0250f747f0019516bda55bc638da9",
+      "minterpolate": "75bffd4bf58bdcf81d2fe3ff07b38576a1e0cb58"
+    }
+  },
+  "historical": {
+    "run": 46233568703,
+    "job": 141254530943,
+    "read_raw_log": true,
+    "arm64_archive_install": "2026-11-29T06:47:30.7656591Z",
+    "armv7_archive_install": "2026-11-29T06:51:15.1871584Z",
+    "renderer_export_exit0": "2026-11-29T06:51:18.7426098Z",
+    "manifest_timestamp": "2026-11-29T06:51:18.7427583Z",
+    "manifest_sha256": "0534336b622ef26d4e37031e6b1866713565cae88128d4819001ac28ac8244ba",
+    "individual_archives_sha256": "not established",
+    "current_payload_available": false
+  },
+  "local": {
+    "compiler": "GCC 14.2.0-19, C11 -O2 -Wall -Wextra -Werror",
+    "upstream_clock_test": "PASS",
+    "microsecond_checks": 21,
+    "clock_mutants": [
+      "raw-pts",
+      "backwards-seek",
+      "target-change",
+      "disabled-rate"
+    ],
+    "mutant_result": "4 independently compiled, expected assertion rejected",
+    "target_change_control_initial_survived": "fixed test with explicit clock epoch assertion; reran all",
+    "elf": "Clang 17 real freestanding ARMv7/AArch64 object fixtures, llvm-ar, GNU readelf 2.44",
+    "elf_manifest_positive": 3,
+    "elf_manifest_negative": [
+      "wrong-abi",
+      "missing-api",
+      "mixed-abi",
+      "duplicate-api",
+      "undefined-api",
+      "duplicate-manifest",
+      "manifest-hash-drift"
+    ],
+    "local_log_blob": "cacd3b84c979bf9c88d555e39f3bd90e98fbcd99",
+    "local_log_sha256": "129947cbf0f443f1ec3496fd98ef343f23c69bea96c393ae7ecf42e67af7ceba",
+    "fixed_clock_source_only": true,
+    "fixture_boundary": "no actual motion archive or GPU simulation",
+    "python_syntax": "PASS"
+  },
+  "new_contract": {
+    "helper_blob": "1340e10ab1c29c4e903e4eec3bdda54c861f477b",
+    "clock_blob": "26ef0585ace0245856fda187f7ecb6ac50896bb4",
+    "link_probe_blob": "3fdc4975db9ad837bf3282aa7394456a8dbbbd78",
+    "producer_blob": "42beb9d5b24e4bf1db858786cda678a20dc5619a",
+    "required_api_count": 14,
+    "arm64": "NOT_RUN",
+    "armv7": "NOT_RUN",
+    "no_gpu_runtime": "NOT_RUN",
+    "gpu_rendering": "NOT_RUN",
+    "ordinary_decoder_unchanged": true,
+    "packaging": "NO_PROBE_PAYLOAD",
+    "adoption_gate": "diagnostic only until genuine renderer/controller; original gates unchanged"
+  },
+  "remaining": [
+    "actual fixed same-run archive and headers",
+    "actual two-ABI NDK compilation/link",
+    "actual device no-GPU rejection and real GPU prepared-view rendering",
+    "renderer ownership, cadence, pending success/failure",
+    "TV factory/controller, true Android AAR and host javac",
+    "dual ABI APK, device ordinary/disabled/unsupported regression"
+  ],
+  "history_javac_130": "unchanged; no inferred decrement",
+  "actions": "not triggered",
+  "dependency_recovery": "not established"
+}

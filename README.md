@@ -154,3 +154,7 @@
 ### 5.9.0 Exo 四档解码策略候选（待实际 AAR）
 
 固定 TV 已有两种 VOD MediaSource 候选，本轮不重复引入。针对历史真实 javac 缺失的 Exo `DecoderMode` / `DecoderManager`，在固定 Media3 的 `DecodeTrackSelector`、主/预热渲染器和 MediaCodec 生命周期接入四档策略。实际候选 Java 本地边界 32 项、独立负控 3 项通过；新增强制 `HOST_EXO_DECODER_ADOPTION` / `HOST_EXO_DECODER_ANDROID_JUNIT` 尚未执行。未补 FFmpeg 插帧工厂、未证明设备解码切换、未扣减历史 javac 130。详见 [本轮证据](docs/evidence/exo-decoder-policy-local.json)。
+
+### 5.9.0 Motion SDK 同源边界（尚未接入 Exo 插帧）
+
+固定 TV 的 FfmpegMotionRenderersFactory / FfmpegMotionInterpolationController 未在固定 Media3 或作者可见 main/release 找到。已确认同源 GPU 核心是固定 mpv 的 libmpv-motion.a、motion.h 和 motion_clock.h，而非以 FFmpeg minterpolate 替换。历史双 ABI SDK export 有真实日志；本轮原作者时钟测试、21 项微秒边界、4 个独立 clock 负控及真实 ELF fixture 校验 3 正7反通过。新增同跑次 SDK 独立 Android 链接诊断，未执行、不包装、不启用插帧；真实控制器、双帧调度、GPU/设备和宿主编译仍缺。详见 [证据](docs/evidence/motion-sdk-boundary-local.json)。

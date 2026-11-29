@@ -877,6 +877,26 @@ def build_producer(src, work, plan, deadline):
     require((renderer / 'provenance.properties').is_file() and (renderer / 'files.sha256').is_file(),
             'renderer SDK export absent')
     print('PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER', digest(renderer / 'files.sha256'), flush=True)
+    # The Motion SDK export is real, but the fixed Media3 consumer is absent.
+    # Exercise the same-run static SDK independently; do not add a renderer,
+    # alter the early JNI lane, or let this diagnostic approve host motion.
+    # Bound this optional work without borrowing the original build deadline.
+    probe_deadline = min(deadline - 180, time.monotonic() + 90)
+    if probe_deadline - time.monotonic() < 30:
+        print('MOTION_SDK_CONSUMER_LINK_NOT_RUN', 'INSUFFICIENT_REMAINING_BUDGET', flush=True)
+    else:
+        try:
+            helper = src / 'migration/motion-sdk/motion-sdk-contract.py'
+            require(helper.is_file() and not helper.is_symlink() and
+                    blob(helper.read_bytes()) == '1340e10ab1c29c4e903e4eec3bdda54c861f477b',
+                    'motion SDK diagnostic helper identity drift')
+            runpy.run_path(str(helper))['probe'](
+                src, seed / 'deps/mpv', renderer, states, ndk, work, env,
+                probe_deadline, readelf, run_step)
+        except Exception as exc:
+            print('MOTION_SDK_CONSUMER_LINK_NOT_READY', 'PROVENANCE_OR_PROBE',
+                  type(exc).__name__, str(exc), flush=True)
+    print('HOST_MOTION_INTERPOLATION_UNADOPTED', 'SDK_PROBE_ONLY', flush=True)
     for abi in runtime_failures:
         print('CXX_RUNTIME_TERMINAL_DETAIL', abi, 'ACTUAL_CONSUMER_OR_IDENTITY_GATE',
               'REJECTED', flush=True)
