@@ -1,0 +1,301 @@
+{
+  "schema": 1,
+  "upstream": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+  "preflight_base": "caf2563fe957b45364a993939f6466da6394c580",
+  "preflight_tree": "def641acd8193136b268b141e3e237de5ac09339",
+  "status": "EXACT_SOURCE_REPLAY_NOT_COMPILED",
+  "rows": [
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+      "base": "4b8a2c24a794a57a56d6ac411315de89bed7c7d5",
+      "result": "2f4be2da401ee81e91f792fc534a4f7bb67ca8e8",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.App;",
+          "import com.fingmi.integration.recovery.FongMiNetworkRecovery;\nimport com.fongmi.android.tv.App;"
+        ],
+        [
+          "    private Clock mClock;",
+          "    private Clock mClock;\n    private FongMiNetworkRecovery mNetworkRecovery;\n    private boolean recoveryResumed;"
+        ],
+        [
+          "        setAdapter();\n        checkPermission();",
+          "        setAdapter();\n        mNetworkRecovery = new FongMiNetworkRecovery(\n                getApplication(),\n                () -> mViewModel.cancelResultRequest(),\n                () -> mBinding.progressLayout.showProgress(),\n                this::canRecoverHome,\n                () -> {\n                    // The existing pending Intent is consumed only by onConfigReady.\n                    showContent();\n                    getVideo();\n                });\n        checkPermission();"
+        ],
+        [
+          "        if (allGranted) DLNARendererService.start(this);",
+          "        if (allGranted && !isFinishing() && !isDestroyed()) mNetworkRecovery.onLocalNetworkPermissionGranted();"
+        ],
+        [
+          "        actionReady = true;\n        showContent();\n        consumeAction();",
+          "        actionReady = true;\n        showContent();\n        consumeAction();\n        checkNetworkGeneration();"
+        ],
+        [
+          "    @Override\n    protected void onResume() {\n        super.onResume();\n        mClock.start();\n    }\n\n    @Override\n    protected void onPause() {\n        super.onPause();",
+          "    private boolean canRecoverHome() {\n        // Initial config and pending external playback must retain upstream order.\n        return actionReady && recoveryResumed && !isFinishing() && !isDestroyed();\n    }\n\n    private void checkNetworkGeneration() {\n        if (canRecoverHome() && mNetworkRecovery != null) mNetworkRecovery.check();\n    }\n\n    @Override\n    protected void onResume() {\n        super.onResume();\n        mClock.start();\n        recoveryResumed = true;\n        checkNetworkGeneration();\n    }\n\n    @Override\n    public void onWindowFocusChanged(boolean hasFocus) {\n        super.onWindowFocusChanged(hasFocus);\n        if (hasFocus) checkNetworkGeneration();\n    }\n\n    @Override\n    protected void onPause() {\n        recoveryResumed = false;\n        super.onPause();"
+        ],
+        [
+          "    protected void onDestroy() {\n        if (--instanceCount",
+          "    protected void onDestroy() {\n        recoveryResumed = false;\n        if (mNetworkRecovery != null) mNetworkRecovery.close();\n        if (--instanceCount"
+        ]
+      ],
+      "provenance": {
+        "repository": "FongMi/TV",
+        "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "source": "4b8a2c24a794a57a56d6ac411315de89bed7c7d5",
+        "reviewed": "2f4be2da401ee81e91f792fc534a4f7bb67ca8e8"
+      }
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/model/SiteViewModel.java",
+      "base": "6caf2594eb23388c501593a0a8f1a825e60a5ae5",
+      "result": "4c114952e524c6c5bb734b858110102055032d0c",
+      "edits": [
+        [
+          "    public void stopSearch() {",
+          "    /** Retire only Home's result lane; keep the upstream action/search lanes. */\n    public void cancelResultRequest() {\n        tasks.cancel(TaskType.RESULT);\n        loadingHome = false;\n    }\n\n    public void stopSearch() {"
+        ]
+      ],
+      "provenance": {
+        "repository": "FongMi/TV",
+        "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "source": "6caf2594eb23388c501593a0a8f1a825e60a5ae5",
+        "reviewed": "4c114952e524c6c5bb734b858110102055032d0c"
+      }
+    },
+    {
+      "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/TvNetworkLifecycle.java",
+      "base": "3591fb17bb0b69a583760644331f1fbd1606deda",
+      "result": "97a04e5cad533cd5d2b94a4a64c5fdaf500ada1a",
+      "edits": [
+        [
+          "    public void onActivityResumed(@NonNull Activity activity) {\n        boolean startDlna;",
+          "    public void onActivityResumed(@NonNull Activity activity) {\n        startRendererIfNeeded();\n    }\n\n    /** A resumed Home may retry after a local-network permission grant or screen ON. */\n    public void startRendererIfNeeded() {\n        boolean startDlna;"
+        ],
+        [
+          "            startDlna = !dlnaStarted;",
+          "            if (startedActivities.isEmpty() || backgroundPending) return;\n            startDlna = !dlnaStarted;"
+        ]
+      ],
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "caf2563fe957b45364a993939f6466da6394c580",
+        "source": "3591fb17bb0b69a583760644331f1fbd1606deda",
+        "reviewed": "97a04e5cad533cd5d2b94a4a64c5fdaf500ada1a"
+      }
+    },
+    {
+      "path": "app/src/main/java/com/fingmi/integration/recovery/FongMiNetworkRecovery.java",
+      "base": null,
+      "result": "6b4495c6fdc7fab013cc2f38ab37a7937dfc6a72",
+      "add": "package com.fingmi.integration.recovery;\n\nimport android.app.Application;\nimport android.content.Context;\nimport android.net.ConnectivityManager;\nimport android.net.Network;\nimport android.net.NetworkCapabilities;\n\nimport com.fingmi.tvrecovery.NetworkRecoveryCoordinator;\nimport com.fingmi.tvrecovery.TvNetworkLifecycle;\nimport com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.loader.BaseLoader;\nimport com.fongmi.android.tv.utils.ImgUtil;\nimport com.github.catvod.net.OkHttp;\n\nimport java.util.function.BooleanSupplier;\n\n/** The app-owned adapter between the independent recovery core and FongMi resources. */\npublic final class FongMiNetworkRecovery implements AutoCloseable {\n\n    private final NetworkRecoveryCoordinator coordinator;\n    private final TvNetworkLifecycle lifecycle;\n\n    public FongMiNetworkRecovery(\n            Application application,\n            Runnable cancelRequests,\n            Runnable showProgress,\n            BooleanSupplier homeRecoverable,\n            Runnable refreshHome) {\n        lifecycle = TvNetworkLifecycle.get(application, new TvNetworkLifecycle.Renderer() {\n            @Override public void start() { TvDlnaLifecycle.start(application); }\n            @Override public void stop() { TvDlnaLifecycle.stop(application); }\n        });\n        coordinator = new NetworkRecoveryCoordinator(\n                TvNetworkLifecycle.recoveredGeneration(),\n                new NetworkRecoveryCoordinator.Hooks() {\n                    @Override public long generation() { return TvNetworkLifecycle.generation(); }\n                    @Override public boolean canRecoverHome() { return homeRecoverable.getAsBoolean(); }\n                    @Override public void cancelRequests() { cancelRequests.run(); }\n                    @Override public void resetApiAndDns() {\n                        OkHttp.resetApiNetworkForResume();\n                        ImgUtil.resetNetworkFailures();\n                    }\n                    @Override public void clearSpiders(Runnable after) { BaseLoader.get().clear(after); }\n                    @Override public boolean networkReady() { return hasInternetCapability(application); }\n                    @Override public void schedule(Runnable action, long delay) { App.post(action, delay); }\n                    @Override public void unschedule(Runnable action) { App.removeCallbacks(action); }\n                    @Override public void showProgress() { showProgress.run(); }\n                    @Override public void refreshHome() {\n                        if (!homeRecoverable.getAsBoolean()) return;\n                        TvNetworkLifecycle.markRecovered(TvNetworkLifecycle.generation());\n                        refreshHome.run();\n                    }\n                });\n    }\n\n    private static boolean hasInternetCapability(Context context) {\n        try {\n            ConnectivityManager connectivity =\n                    (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);\n            if (connectivity == null) return false;\n            Network network = connectivity.getActiveNetwork();\n            if (network == null) return false;\n            NetworkCapabilities capabilities = connectivity.getNetworkCapabilities(network);\n            return capabilities != null\n                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);\n        } catch (RuntimeException ignored) {\n            return false;\n        }\n    }\n\n    public void check() {\n        lifecycle.startRendererIfNeeded();\n        coordinator.check();\n    }\n\n    public void onLocalNetworkPermissionGranted() { lifecycle.startRendererIfNeeded(); }\n\n    @Override public void close() { coordinator.close(); }\n}\n",
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "6294b1327c88f35a8e6300995548939246eef30d",
+        "reviewed": "6b4495c6fdc7fab013cc2f38ab37a7937dfc6a72"
+      }
+    },
+    {
+      "path": "app/src/leanback/java/com/fingmi/integration/recovery/TvDlnaLifecycle.java",
+      "base": null,
+      "result": "a0bc77a9ef7eed0453f924b98616c78ec6e2b20c",
+      "add": "package com.fingmi.integration.recovery;\n\nimport android.Manifest;\nimport android.content.Context;\nimport android.content.pm.PackageManager;\nimport android.os.Build;\n\nimport com.fongmi.android.tv.service.DLNARendererService;\n\n/** Leanback-only bridge for the TV DLNA renderer lifecycle. */\nfinal class TvDlnaLifecycle {\n\n    private TvDlnaLifecycle() {\n    }\n\n    static void start(Context context) {\n        // TV 5.9.0 requests local-network permission on API 37+. A failed\n        // start leaves the lifecycle eligible to retry after the grant.\n        if (Build.VERSION.SDK_INT >= 37 && context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {\n            throw new SecurityException(\"Local-network permission required for renderer\");\n        }\n        DLNARendererService.start(context);\n    }\n\n    static void stop(Context context) {\n        DLNARendererService.stop(context);\n    }\n}\n",
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "93b8bb30b57ebf8d22309ed2c7e003954cc8dc70",
+        "reviewed": "a0bc77a9ef7eed0453f924b98616c78ec6e2b20c"
+      }
+    },
+    {
+      "path": "catvod/src/test/java/com/github/catvod/net/OkProxySelectorTest.java",
+      "base": null,
+      "result": "fd7bafd2683b279e7790b16ba941cca15f94337a",
+      "add": "package com.github.catvod.net;\n\nimport static org.junit.Assert.assertEquals;\nimport static org.junit.Assert.assertFalse;\nimport static org.junit.Assert.assertNotEquals;\nimport static org.junit.Assert.assertNull;\nimport static org.junit.Assert.assertSame;\nimport static org.junit.Assert.assertTrue;\n\nimport com.github.catvod.bean.Proxy;\n\nimport org.junit.After;\nimport org.junit.Test;\n\nimport java.io.BufferedReader;\nimport java.io.InputStreamReader;\nimport java.net.InetAddress;\nimport java.net.InetSocketAddress;\nimport java.net.ServerSocket;\nimport java.net.Socket;\nimport java.net.SocketTimeoutException;\nimport java.net.URI;\nimport java.nio.charset.StandardCharsets;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\nimport java.util.concurrent.TimeUnit;\n\nimport okhttp3.OkHttpClient;\nimport okhttp3.Request;\nimport okhttp3.RequestBody;\nimport okhttp3.Response;\n\npublic class OkProxySelectorTest {\n\n    private final OkProxySelector selector = new OkProxySelector();\n\n    @After\n    public void tearDown() {\n        selector.clear();\n    }\n\n    @Test\n    public void redirectChainCarriesProxyAcrossIpTargets() throws Exception {\n        java.net.Proxy proxy = proxy(java.net.Proxy.Type.HTTP, 8080);\n        addRule(\"ott.example.com\", proxy);\n        OkProxySelector.Policy source = policy(new URI(\"http://ott.example.com/live\"), null);\n        OkProxySelector.Policy first = policy(new URI(\"http://233.1.2.3/stream\"), source);\n        OkProxySelector.Policy second = policy(new URI(\"http://233.1.2.4/stream\"), first);\n\n        assertEquals(List.of(proxy), first.select(new URI(\"http://233.1.2.3/stream\")));\n        assertEquals(List.of(proxy), second.select(new URI(\"http://233.1.2.4/stream\")));\n        assertSame(source.rule(), second.rule());\n    }\n\n    @Test\n    public void redirectUsesTargetHostRule() throws Exception {\n        java.net.Proxy sourceProxy = proxy(java.net.Proxy.Type.HTTP, 8080);\n        java.net.Proxy targetProxy = proxy(java.net.Proxy.Type.SOCKS, 1080);\n        addRule(\"ott.example.com\", sourceProxy);\n        addRule(\"cdn.example.com\", targetProxy);\n        OkProxySelector.Policy source = policy(new URI(\"http://ott.example.com/live\"), null);\n        OkProxySelector.Policy target = policy(new URI(\"http://cdn.example.com/stream\"), source);\n        OkProxySelector.Policy next = policy(new URI(\"http://233.1.2.3/stream\"), target);\n\n        assertEquals(List.of(targetProxy), target.select(new URI(\"http://cdn.example.com/stream\")));\n        assertEquals(List.of(targetProxy), next.select(new URI(\"http://233.1.2.3/stream\")));\n        assertNotEquals(source, target);\n    }\n\n    @Test\n    public void sameIpWithDifferentSourceRulesUsesDifferentPoolPolicy() throws Exception {\n        java.net.Proxy firstProxy = proxy(java.net.Proxy.Type.HTTP, 8080);\n        java.net.Proxy secondProxy = proxy(java.net.Proxy.Type.HTTP, 8081);\n        addRule(\"first.example.com\", firstProxy);\n        addRule(\"second.example.com\", secondProxy);\n        URI target = new URI(\"http://233.1.2.3/stream\");\n        OkProxySelector.Policy first = policy(target, policy(new URI(\"http://first.example.com/live\"), null));\n        OkProxySelector.Policy second = policy(target, policy(new URI(\"http://second.example.com/live\"), null));\n\n        assertEquals(List.of(firstProxy), first.select(target));\n        assertEquals(List.of(secondProxy), second.select(target));\n        assertNotEquals(first, second);\n    }\n\n    @Test\n    public void redirectDoesNotProxyLoopbackTarget() throws Exception {\n        java.net.Proxy proxy = proxy(java.net.Proxy.Type.HTTP, 8080);\n        addRule(\"ott.example.com\", proxy);\n        OkProxySelector.Policy source = policy(new URI(\"http://ott.example.com/live\"), null);\n        OkProxySelector.Policy target = policy(new URI(\"http://127.0.0.1/stream\"), source);\n\n        assertNull(target.rule());\n        assertNotEquals(List.of(proxy), target.select(new URI(\"http://127.0.0.1/stream\")));\n    }\n\n    @Test\n    public void clearOnAnotherThreadInvalidatesInheritedRule() throws Exception {\n        java.net.Proxy proxy = proxy(java.net.Proxy.Type.HTTP, 8080);\n        addRule(\"ott.example.com\", proxy);\n        OkProxySelector.Policy source = policy(new URI(\"http://ott.example.com/live\"), null);\n        Thread thread = new Thread(selector::clear);\n        thread.start();\n        thread.join();\n        addRule(\"other.example.com\", proxy);\n\n        assertNull(policy(new URI(\"http://233.1.2.3/stream\"), source).rule());\n    }\n\n    @Test\n    public void actualRedirectChainStaysOnHttpProxy() throws Exception {\n        try (ProxyServer server = new ProxyServer(\n                \"HTTP/1.1 302 Found\\r\\nLocation: http://233.1.2.3/stream\\r\\n\",\n                \"HTTP/1.1 302 Found\\r\\nLocation: http://233.1.2.4/stream\\r\\n\",\n                \"HTTP/1.1 200 OK\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy());\n            try (Response response = client().newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(200, response.code());\n                assertEquals(302, response.priorResponse().code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\", \"GET http://233.1.2.3/stream HTTP/1.1\", \"GET http://233.1.2.4/stream HTTP/1.1\"), server.requests());\n        }\n    }\n\n    @Test\n    public void retryAfterRedirectStaysOnHttpProxy() throws Exception {\n        try (ProxyServer server = new ProxyServer(\n                \"HTTP/1.1 302 Found\\r\\nLocation: http://233.1.2.3/stream\\r\\n\",\n                \"HTTP/1.1 503 Service Unavailable\\r\\nRetry-After: 0\\r\\n\",\n                \"HTTP/1.1 200 OK\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy());\n            try (Response response = client().newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(200, response.code());\n                assertEquals(503, response.priorResponse().code());\n                assertEquals(302, response.priorResponse().priorResponse().code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\", \"GET http://233.1.2.3/stream HTTP/1.1\", \"GET http://233.1.2.3/stream HTTP/1.1\"), server.requests());\n        }\n    }\n\n    @Test\n    public void proxyAuthenticationAfterRedirectKeepsProxyRule() throws Exception {\n        try (ProxyServer server = new ProxyServer(\n                \"HTTP/1.1 302 Found\\r\\nLocation: http://233.1.2.3/stream\\r\\n\",\n                \"HTTP/1.1 407 Proxy Authentication Required\\r\\nProxy-Authenticate: Basic realm=proxy\\r\\n\",\n                \"HTTP/1.1 200 OK\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy(), \"user:password\");\n            try (Response response = client().newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(200, response.code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\", \"GET http://233.1.2.3/stream HTTP/1.1\", \"GET http://233.1.2.3/stream HTTP/1.1\"), server.requests());\n            assertTrue(server.headers(2).contains(\"Proxy-Authorization: Basic dXNlcjpwYXNzd29yZA==\"));\n        }\n    }\n\n    @Test\n    public void redirectToDifferentProxyDoesNotForwardOldCredentials() throws Exception {\n        try (ProxyServer source = new ProxyServer(\n                \"HTTP/1.1 407 Proxy Authentication Required\\r\\nProxy-Authenticate: Basic realm=source\\r\\n\",\n                \"HTTP/1.1 302 Found\\r\\nLocation: http://cdn.example.com/stream\\r\\n\");\n             ProxyServer target = new ProxyServer(\"HTTP/1.1 200 OK\\r\\n\")) {\n            addRule(\"ott.example.com\", source.proxy(), \"source:password\");\n            addRule(\"cdn.example.com\", target.proxy(), \"target:password\");\n            try (Response response = client().newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(200, response.code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\", \"GET http://ott.example.com/live HTTP/1.1\"), source.requests());\n            assertTrue(source.headers(1).contains(\"Proxy-Authorization: Basic c291cmNlOnBhc3N3b3Jk\"));\n            assertEquals(List.of(\"GET http://cdn.example.com/stream HTTP/1.1\"), target.requests());\n            assertFalse(target.headers(0).stream().anyMatch(header -> header.startsWith(\"Proxy-Authorization:\")));\n        }\n    }\n\n    @Test\n    public void warmDirectConnectionDoesNotBypassRedirectProxy() throws Exception {\n        try (DirectServer direct = new DirectServer(); ProxyServer server = new ProxyServer(\n                \"HTTP/1.1 302 Found\\r\\nLocation: \" + direct.url() + \"\\r\\n\",\n                \"HTTP/1.1 200 OK\\r\\n\")) {\n            OkHttpClient client = client();\n            try (Response response = client.newCall(new Request.Builder().url(direct.url()).build()).execute()) {\n                assertEquals(200, response.code());\n            }\n            addRule(\"ott.example.com\", server.proxy());\n            try (Response response = client.newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(200, response.code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\", \"GET \" + direct.url() + \" HTTP/1.1\"), server.requests());\n            assertEquals(List.of(\"GET /stream HTTP/1.1\"), direct.requests());\n        }\n    }\n\n    @Test\n    public void noRedirectClientReturnsRedirectResponse() throws Exception {\n        try (ProxyServer server = new ProxyServer(\"HTTP/1.1 302 Found\\r\\nLocation: http://233.1.2.3/stream\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy());\n            OkHttpClient.Builder builder = client().newBuilder();\n            builder.interceptors().removeIf(item -> item instanceof ProxyRedirectInterceptor);\n            try (Response response = builder.build().newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(302, response.code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\"), server.requests());\n        }\n    }\n\n    @Test\n    public void crossSchemeRedirectRespectsClientSetting() throws Exception {\n        try (ProxyServer server = new ProxyServer(\"HTTP/1.1 302 Found\\r\\nLocation: https://233.1.2.3/stream\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy());\n            OkHttpClient client = client().newBuilder().followSslRedirects(false).build();\n            try (Response response = client.newCall(new Request.Builder().url(\"http://ott.example.com/live\").build()).execute()) {\n                assertEquals(302, response.code());\n            }\n            assertEquals(List.of(\"GET http://ott.example.com/live HTTP/1.1\"), server.requests());\n        }\n    }\n\n    @Test\n    public void redirect302ChangesPostToGetAndDropsCrossHostAuthorization() throws Exception {\n        try (ProxyServer server = new ProxyServer(\"HTTP/1.1 302 Found\\r\\nLocation: http://233.1.2.3/stream\\r\\n\", \"HTTP/1.1 200 OK\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy());\n            Request request = new Request.Builder().url(\"http://ott.example.com/live\").header(\"Authorization\", \"Bearer secret\").post(RequestBody.create(\"\", null)).build();\n            try (Response response = client().newCall(request).execute()) {\n                assertEquals(200, response.code());\n            }\n            assertEquals(List.of(\"POST http://ott.example.com/live HTTP/1.1\", \"GET http://233.1.2.3/stream HTTP/1.1\"), server.requests());\n            assertTrue(server.headers(0).contains(\"Authorization: Bearer secret\"));\n            assertFalse(server.headers(1).stream().anyMatch(header -> header.startsWith(\"Authorization:\")));\n        }\n    }\n\n    @Test\n    public void redirect307PreservesPostMethod() throws Exception {\n        try (ProxyServer server = new ProxyServer(\"HTTP/1.1 307 Temporary Redirect\\r\\nLocation: http://233.1.2.3/stream\\r\\n\", \"HTTP/1.1 200 OK\\r\\n\")) {\n            addRule(\"ott.example.com\", server.proxy());\n            Request request = new Request.Builder().url(\"http://ott.example.com/live\").post(RequestBody.create(\"\", null)).build();\n            try (Response response = client().newCall(request).execute()) {\n                assertEquals(200, response.code());\n            }\n            assertEquals(List.of(\"POST http://ott.example.com/live HTTP/1.1\", \"POST http://233.1.2.3/stream HTTP/1.1\"), server.requests());\n        }\n    }\n\n    @Test\n    public void nullUriHostKeepsDistinctOriginsAndExplicitPorts() throws Exception {\n        URI first = new URI(\"http://api_sub.example.com:8080/play\");\n        URI second = new URI(\"http://api_sub.example.com:8081/play\");\n        URI other = new URI(\"http://other_sub.example.com:8080/play\");\n        assertNull(first.getHost());\n        assertEquals(-1, first.getPort());\n        OkProxySelector.Policy policy = policy(first, null);\n        assertNotEquals(policy, policy(second, null));\n        assertNotEquals(policy, policy(other, null));\n        assertEquals(policy, policy(new URI(\"http://API_SUB.example.com:8080/other\"), null));\n        assertEquals(policy(new URI(\"http://api_sub.example.com/play\"), null), policy(new URI(\"http://api_sub.example.com:80/other\"), null));\n    }\n\n    @Test\n    public void nullUriHostCanReachHttpServerWithoutContentType() throws Exception {\n        for (String host : List.of(\"api_sub.example.com\", \"foo-.example.com\", \"-foo.example.com\", \"example.123\")) {\n            try (DirectServer direct = new DirectServer()) {\n                OkHttpClient client = client().newBuilder().dns(name -> List.of(InetAddress.getByName(\"127.0.0.2\"))).build();\n                Request request = new Request.Builder().url(okhttp3.HttpUrl.get(direct.url()).newBuilder().host(host).build()).build();\n                assertNull(request.url().uri().getHost());\n                try (Response response = client.newCall(request).execute()) {\n                    assertEquals(200, response.code());\n                    assertNull(response.body().contentType());\n                } finally {\n                    client.connectionPool().evictAll();\n                    client.dispatcher().executorService().shutdown();\n                }\n                assertEquals(List.of(\"GET /stream HTTP/1.1\"), direct.requests());\n            }\n        }\n    }\n\n    private OkProxySelector.Policy policy(URI uri, OkProxySelector.Policy previous) {\n        return selector.policy(okhttp3.HttpUrl.get(uri.toString()), previous);\n    }\n\n    private OkHttpClient client() {\n        return new OkHttpClient.Builder().proxySelector(selector).proxyAuthenticator(new OkAuthenticator(selector)).addInterceptor(new ProxyRedirectInterceptor(selector)).followRedirects(false).connectTimeout(1, TimeUnit.SECONDS).build();\n    }\n\n    private void addRule(String host, java.net.Proxy javaProxy) {\n        addRule(host, javaProxy, null);\n    }\n\n    private void addRule(String host, java.net.Proxy javaProxy, String userInfo) {\n        selector.getProxy().add(new Proxy() {\n            @Override\n            public List<String> getHosts() {\n                return List.of(host);\n            }\n\n            @Override\n            public List<java.net.Proxy> getProxies() {\n                return List.of(javaProxy);\n            }\n\n            @Override\n            public String getUserInfo(String proxyHost, String scheme) {\n                return userInfo;\n            }\n        });\n    }\n\n    private java.net.Proxy proxy(java.net.Proxy.Type type, int port) {\n        return new java.net.Proxy(type, InetSocketAddress.createUnresolved(\"proxy.example.com\", port));\n    }\n\n    private static String readRequest(Socket socket) throws Exception {\n        BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));\n        String request = reader.readLine();\n        String line;\n        while ((line = reader.readLine()) != null && !line.isEmpty()) { }\n        return request;\n    }\n\n    private static final class ProxyServer implements AutoCloseable {\n\n        private final ServerSocket server;\n        private final ExecutorService executor;\n        private final Future<List<String>> requests;\n        private final List<List<String>> headers;\n\n        private ProxyServer(String... replies) throws Exception {\n            server = new ServerSocket(0, 2, InetAddress.getLoopbackAddress());\n            server.setSoTimeout(3000);\n            executor = Executors.newSingleThreadExecutor();\n            headers = new ArrayList<>();\n            requests = executor.submit(() -> {\n                List<String> lines = new ArrayList<>();\n                for (String reply : replies) {\n                    try (Socket socket = server.accept()) {\n                        socket.setSoTimeout(3000);\n                        BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));\n                        lines.add(reader.readLine());\n                        List<String> requestHeaders = new ArrayList<>();\n                        String header;\n                        while ((header = reader.readLine()) != null && !header.isEmpty()) requestHeaders.add(header);\n                        headers.add(requestHeaders);\n                        socket.getOutputStream().write((reply + \"Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\").getBytes(StandardCharsets.US_ASCII));\n                        socket.getOutputStream().flush();\n                    }\n                }\n                return lines;\n            });\n        }\n\n        private java.net.Proxy proxy() {\n            return new java.net.Proxy(java.net.Proxy.Type.HTTP, new InetSocketAddress(InetAddress.getLoopbackAddress(), server.getLocalPort()));\n        }\n\n        private List<String> requests() throws Exception {\n            return requests.get(5, TimeUnit.SECONDS);\n        }\n\n        private List<String> headers(int index) throws Exception {\n            requests();\n            return headers.get(index);\n        }\n\n        @Override\n        public void close() throws Exception {\n            server.close();\n            executor.shutdownNow();\n        }\n    }\n\n    private static final class DirectServer implements AutoCloseable {\n\n        private final ServerSocket server;\n        private final ExecutorService executor;\n        private final Future<List<String>> requests;\n\n        private DirectServer() throws Exception {\n            server = new ServerSocket(0, 2, InetAddress.getByName(\"127.0.0.2\"));\n            executor = Executors.newSingleThreadExecutor();\n            requests = executor.submit(() -> {\n                List<String> lines = new ArrayList<>();\n                try (Socket socket = server.accept()) {\n                    socket.setSoTimeout(3000);\n                    lines.add(readRequest(socket));\n                    socket.getOutputStream().write(\"HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\n\\r\\n\".getBytes(StandardCharsets.US_ASCII));\n                    socket.getOutputStream().flush();\n                    socket.setSoTimeout(1000);\n                    try {\n                        String request = readRequest(socket);\n                        if (request != null) {\n                            lines.add(request);\n                            socket.getOutputStream().write(\"HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\".getBytes(StandardCharsets.US_ASCII));\n                        }\n                    } catch (SocketTimeoutException ignored) { }\n                }\n                return lines;\n            });\n        }\n\n        private String url() {\n            return \"http://127.0.0.2:\" + server.getLocalPort() + \"/stream\";\n        }\n\n        private List<String> requests() throws Exception {\n            return requests.get(5, TimeUnit.SECONDS);\n        }\n\n        @Override\n        public void close() throws Exception {\n            server.close();\n            executor.shutdownNow();\n        }\n    }\n}\n",
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "4d781efca5635e5ecb1e9d9cc97e42c24c25bcc3",
+        "reviewed": "fd7bafd2683b279e7790b16ba941cca15f94337a"
+      }
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/OkHttp.java",
+      "base": "a18050020acee6f0a854499e6390b30ec1c39f28",
+      "result": "ae6f304fd73cae2941c58c5ad4f80b49e6c71456",
+      "edits": [
+        [
+          "import java.security.cert.X509Certificate;\nimport java.util.Map;\nimport java.util.Objects;\nimport java.util.concurrent.TimeUnit;\n\nimport javax.net.ssl.SSLContext;\n",
+          "import java.security.cert.X509Certificate;\nimport java.util.Map;\nimport java.util.Objects;\nimport java.util.concurrent.LinkedBlockingQueue;\nimport java.util.concurrent.ThreadPoolExecutor;\nimport java.util.concurrent.TimeUnit;\n\nimport javax.net.ssl.SSLContext;\n"
+        ],
+        [
+          "\n    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(30);\n\n    private ResponseInterceptor responseInterceptor;\n    private RequestInterceptor requestInterceptor;\n    private AuthInterceptor authInterceptor;\n",
+          "\n    private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(30);\n\n    /**\n     * Recovered from the shipped APK (thread name: TvNetworkCleanup).\n     *\n     * Cleanup is intentionally serialized and daemon-backed so stale clients\n     * cannot keep the process alive.\n     */\n    private static final ThreadPoolExecutor NETWORK_CLEANUP;\n\n    static {\n        NETWORK_CLEANUP = new ThreadPoolExecutor(\n                0,\n                1,\n                5L,\n                TimeUnit.SECONDS,\n                new LinkedBlockingQueue<>(),\n                runnable -> {\n                    Thread thread = new Thread(runnable, \"TvNetworkCleanup\");\n                    thread.setDaemon(true);\n                    return thread;\n                });\n        NETWORK_CLEANUP.allowCoreThreadTimeOut(true);\n    }\n\n    private ResponseInterceptor responseInterceptor;\n    private RequestInterceptor requestInterceptor;\n    private AuthInterceptor authInterceptor;\n"
+        ],
+        [
+          "        return auth == null ? client : request -> client.newCall(applyAuth(request, auth));\n    }\n\n    static Request applyAuth(Request request, Auth.Context auth) {\n        String authorization = request.header(HttpHeaders.AUTHORIZATION);\n        Map<String, String> headers = authorization == null ? Map.of() : Map.of(HttpHeaders.AUTHORIZATION, authorization);\n",
+          "        return auth == null ? client : request -> client.newCall(applyAuth(request, auth));\n    }\n\n    /** Bind a media Auth.Context to the supplied playback client, never switch clients. */\n    public static Call.Factory player(OkHttpClient client, Auth.Context auth) {\n        Objects.requireNonNull(client);\n        return auth == null ? client : request -> client.newCall(applyAuth(request, auth));\n    }\n\n    static Request applyAuth(Request request, Auth.Context auth) {\n        String authorization = request.header(HttpHeaders.AUTHORIZATION);\n        Map<String, String> headers = authorization == null ? Map.of() : Map.of(HttpHeaders.AUTHORIZATION, authorization);\n"
+        ],
+        [
+          "        };\n    }\n\n    public void clear() {\n        cancelAll();\n        dns().clear();\n        selector().clear();\n        authInterceptor().clear();\n        requestInterceptor().clear();\n",
+          "        };\n    }\n\n    /**\n     * Shipped TV resume behavior.\n     *\n     * Only the normal API client is detached here. The dedicated player client\n     * is deliberately left alone so an allowed background playback session is\n     * not destroyed by HomeActivity's network-generation recovery.\n     */\n    public static void resetApiNetworkForResume() {\n        OkHttpClient oldClient;\n        synchronized (OkHttp.class) {\n            oldClient = get().client;\n            get().client = null;\n            dns().resetForNetworkChange();\n        }\n        cleanupClientAsync(oldClient);\n    }\n\n    /**\n     * Recovered client cleanup order. The decompiler damaged the try/catch\n     * edges in this block, but README intent and surrounding lifecycle code\n     * confirm all three resources are meant to be released.\n     */\n    public static void cleanupClientAsync(OkHttpClient client) {\n        if (client == null) return;\n        NETWORK_CLEANUP.execute(() -> {\n            try {\n                client.dispatcher().cancelAll();\n            } catch (Throwable ignored) {\n            }\n            try {\n                client.connectionPool().evictAll();\n            } catch (Throwable ignored) {\n            }\n            try {\n                client.dispatcher().executorService().shutdown();\n            } catch (Throwable ignored) {\n            }\n        });\n    }\n\n    public void clear() {\n        OkHttpClient oldClient;\n        synchronized (OkHttp.class) {\n            oldClient = client;\n            client = null;\n            dns().resetAndClear();\n        }\n        cleanupClientAsync(oldClient);\n        selector().clear();\n        authInterceptor().clear();\n        requestInterceptor().clear();\n"
+        ]
+      ],
+      "provenance": {
+        "repository": "FongMi/TV",
+        "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "source": "a18050020acee6f0a854499e6390b30ec1c39f28",
+        "reviewed": "ae6f304fd73cae2941c58c5ad4f80b49e6c71456"
+      }
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/api/loader/BaseLoader.java",
+      "base": "a4129fc79a16c2920907d184c8e264dd49435cb3",
+      "result": "9c2f598f91431cccf7de200c05f8473b8fc7e58f",
+      "edits": [
+        [
+          "import com.fongmi.android.tv.api.config.LiveConfig;",
+          "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.api.config.LiveConfig;"
+        ],
+        [
+          "import com.github.catvod.utils.Task;",
+          "import com.github.catvod.utils.Task;\nimport com.google.common.util.concurrent.MoreExecutors;"
+        ],
+        [
+          "import java.util.Objects;",
+          "import java.util.Objects;\nimport java.util.concurrent.Executor;"
+        ],
+        [
+          "    private final List<SpiderLoader> retiredLoaders;",
+          "    private final List<SpiderLoader> retiredLoaders;\n    private final Executor clearExecutor = MoreExecutors.newSequentialExecutor(Task.executor());"
+        ],
+        [
+          "    public void clear() {\n        clear(false);\n    }\n\n    public void destroy() {\n        clear(true);\n    }\n\n    private void clear(boolean exiting) {",
+          "    public void clear() {\n        clear(null);\n    }\n\n    /** Notify Home only after its retired loaders have been cleared. */\n    public void clear(Runnable onComplete) {\n        clear(false, onComplete);\n    }\n\n    public void destroy() {\n        clear(true, null);\n    }\n\n    private void clear(boolean exiting, Runnable onComplete) {"
+        ],
+        [
+          "        }\n        Task.execute(() -> clearLoaders(previous, retired));",
+          "            // Queue under the same lock as the upstream loader swap so another\n            // owner cannot enqueue a newer clear ahead of this generation.\n            // Keep the dedicated FIFO on Task's normal pool, not the DB lane.\n            clearExecutor.execute(() -> {\n                try {\n                    clearLoaders(previous, retired);\n                } finally {\n                    if (onComplete != null) App.post(onComplete);\n                }\n            });\n        }"
+        ]
+      ],
+      "provenance": {
+        "repository": "FongMi/TV",
+        "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "source": "a4129fc79a16c2920907d184c8e264dd49435cb3",
+        "reviewed": "9c2f598f91431cccf7de200c05f8473b8fc7e58f"
+      }
+    },
+    {
+      "path": "app/src/mobile/java/com/fingmi/integration/recovery/TvDlnaLifecycle.java",
+      "base": null,
+      "result": "b57a1c05233294233c9295ee014d674dd4e22248",
+      "add": "package com.fingmi.integration.recovery;\n\nimport android.content.Context;\n\n/** Mobile has DLNA casting but no TV MediaRenderer service. */\nfinal class TvDlnaLifecycle {\n\n    private TvDlnaLifecycle() {\n    }\n\n    static void start(Context context) {\n    }\n\n    static void stop(Context context) {\n    }\n}\n",
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "b57a1c05233294233c9295ee014d674dd4e22248"
+      }
+    },
+    {
+      "path": "catvod/src/main/java/com/github/catvod/net/OkDns.java",
+      "base": "e3341a3eb467ab62cac6b5a466ac99ed0304a258",
+      "result": "566d3739aed1a259389fe1ea2e73cc482dd441d6",
+      "edits": [
+        [
+          "    private volatile DnsOverHttps doh;\n\n    public OkDns() {\n        this.map = new ConcurrentHashMap<>();\n    }\n\n    public synchronized void setDoh(Doh item) {\n        HttpUrl url = HttpUrl.parse(item.getUrl());\n        this.doh = url == null ? null : new DnsOverHttps.Builder().client(new OkHttpClient()).url(url).bootstrapDnsHosts(item.getHosts()).build();\n        this.supplier = null;\n    }\n\n    public synchronized void setDoh(Supplier<Doh> supplier) {\n        this.supplier = supplier;\n    }\n\n    public void clear() {\n        map.clear();\n    }\n\n    public void addAll(List<String> hosts) {\n        map.putAll(hosts.stream().filter(Objects::nonNull).map(host -> host.split(\"=\", 2)).filter(splits -> splits.length == 2).collect(Collectors.toMap(s -> s[0].trim(), s -> s[1].trim(), (oldHost, newHost) -> newHost)));\n    }\n\n    private String get(String hostname) {\n        String target = map.get(hostname);\n        if (target != null) return target;\n        for (Map.Entry<String, String> entry : map.entrySet()) if (Util.containOrMatch(hostname, entry.getKey())) return entry.getValue();\n        return hostname;\n    }\n\n    @NonNull\n    @Override\n    public List<InetAddress> lookup(@NonNull String hostname) throws UnknownHostException {\n        Supplier<Doh> supplier = this.supplier;\n        if (supplier != null) initDoh(supplier);\n        return (doh != null ? doh : Dns.SYSTEM).lookup(get(hostname));\n    }\n\n    private synchronized void initDoh(Supplier<Doh> supplier) {\n        if (supplier != this.supplier) return;\n        setDoh(supplier.get());\n",
+          "    private volatile Doh currentDoh;\n    private volatile DnsOverHttps doh;\n    private volatile OkHttpClient dohClient;\n\n    public OkDns() {\n        this.map = new ConcurrentHashMap<>();\n    }\n\n    public synchronized void setDoh(Doh item) {\n        currentDoh = item;\n        supplier = null;\n        rebuildDoh(item);\n    }\n\n    public synchronized void setDoh(Supplier<Doh> supplier) {\n        currentDoh = null;\n        this.supplier = supplier;\n        rebuildDoh(null);\n    }\n\n    /**\n     * Recovered TV resume behavior (R8 ha2).\n     *\n     * If DoH is still lazy, discard its stale transport and keep the supplier\n     * for the next lookup. If a concrete DoH selection is already active,\n     * rebuild it immediately with a fresh OkHttpClient.\n     */\n    public synchronized void resetForNetworkChange() {\n        if (supplier != null) rebuildDoh(null);\n        else rebuildDoh(currentDoh);\n    }\n\n    public synchronized void resetAndClear() {\n        Supplier<Doh> oldSupplier = supplier;\n        Doh oldDoh = currentDoh;\n        rebuildDoh(null);\n        supplier = oldSupplier;\n        currentDoh = oldDoh;\n        map.clear();\n    }\n\n    private void rebuildDoh(Doh item) {\n        OkHttpClient oldClient = dohClient;\n        doh = null;\n        dohClient = null;\n\n        if (item != null) {\n            HttpUrl url = HttpUrl.parse(item.getUrl());\n            if (url != null) {\n                dohClient = new OkHttpClient();\n                doh = new DnsOverHttps.Builder()\n                        .client(dohClient)\n                        .url(url)\n                        .bootstrapDnsHosts(item.getHosts())\n                        .build();\n            }\n        }\n\n        OkHttp.cleanupClientAsync(oldClient);\n    }\n\n    public void clear() {\n        map.clear();\n    }\n\n    public void addAll(List<String> hosts) {\n        map.putAll(hosts.stream().filter(Objects::nonNull).map(host -> host.split(\"=\", 2)).filter(splits -> splits.length == 2).collect(Collectors.toMap(s -> s[0].trim(), s -> s[1].trim(), (oldHost, newHost) -> newHost)));\n    }\n\n    private String get(String hostname) {\n        String target = map.get(hostname);\n        if (target != null) return target;\n        for (Map.Entry<String, String> entry : map.entrySet()) if (Util.containOrMatch(hostname, entry.getKey())) return entry.getValue();\n        return hostname;\n    }\n\n    @NonNull\n    @Override\n    public List<InetAddress> lookup(@NonNull String hostname) throws UnknownHostException {\n        Dns resolver;\n        synchronized (this) {\n            if (doh == null) {\n                Supplier<Doh> lazy = supplier;\n                if (lazy != null) {\n                    initDoh(lazy);\n                } else if (currentDoh != null) {\n                    rebuildDoh(currentDoh);\n                }\n            }\n            resolver = doh != null ? doh : Dns.SYSTEM;\n        }\n        return resolver.lookup(get(hostname));\n    }\n\n    private synchronized void initDoh(Supplier<Doh> supplier) {\n        if (supplier != this.supplier) return;\n        Doh item = supplier.get();\n        currentDoh = item;\n        this.supplier = null;\n        rebuildDoh(item);\n"
+        ]
+      ],
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "566d3739aed1a259389fe1ea2e73cc482dd441d6",
+        "upstream": "e3341a3eb467ab62cac6b5a466ac99ed0304a258"
+      }
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/OkGlideModule.java",
+      "base": "cd3ffb9d3b435d7f69f2b13759c6cc4bdc447b54",
+      "result": "3d56c8210ae54bda0f3e4dd73daef608be046562",
+      "edits": [
+        [
+          "        registry.replace(GlideUrl.class, InputStream.class, new OkHttpUrlLoader.Factory(OkHttp.client()));\n",
+          "        registry.replace(\n                GlideUrl.class,\n                InputStream.class,\n                new OkHttpUrlLoader.Factory(request -> OkHttp.client().newCall(request)));\n"
+        ]
+      ],
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "3d56c8210ae54bda0f3e4dd73daef608be046562",
+        "upstream": "cd3ffb9d3b435d7f69f2b13759c6cc4bdc447b54"
+      }
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/utils/ImgUtil.java",
+      "base": "84099006ea25ac9a8fd5a0c4b713b84d24f1bd2f",
+      "result": "5dfe59a32f385e74e05b350694743d4a6c71f295",
+      "edits": [
+        [
+          "import java.util.regex.Pattern;",
+          "import java.util.regex.Pattern;\nimport java.util.concurrent.atomic.AtomicLong;"
+        ],
+        [
+          "    private static final Set<String> failed = Collections.synchronizedSet(new HashSet<>());",
+          "    private static final Set<String> failed = Collections.synchronizedSet(new HashSet<>());\n    private static final AtomicLong networkFailureEpoch = new AtomicLong();"
+        ],
+        [
+          "    public record Image(String mime, byte[] data) {",
+          "    public static void resetNetworkFailures() {\n        networkFailureEpoch.incrementAndGet();\n        failed.clear();\n    }\n\n    public record Image(String mime, byte[] data) {"
+        ],
+        [
+          "    private static RequestListener<Drawable> getListener(String text, String url, ImageView view, boolean vod) {\n        return new RequestListener<>() {",
+          "    private static RequestListener<Drawable> getListener(String text, String url, ImageView view, boolean vod) {\n        long requestEpoch = networkFailureEpoch.get();\n        return new RequestListener<>() {"
+        ],
+        [
+          "            public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {\n                view.setImageDrawable(getTextDrawable(text, vod));",
+          "            public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {\n                if (requestEpoch != networkFailureEpoch.get()) return true;\n                view.setImageDrawable(getTextDrawable(text, vod));"
+        ]
+      ],
+      "provenance": {
+        "repository": "rileyaaa/FingMi-Xray",
+        "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+        "source": "05ccbd9502b3cb1b16f6b689dede70d033aac1f3",
+        "upstream": "84099006ea25ac9a8fd5a0c4b713b84d24f1bd2f",
+        "old_upstream": "cdd09762527313c43797b34bc0216a48a6680756"
+      }
+    },
+    {
+      "path": "app/build.gradle",
+      "base": "4db9cae3dcf725ee039bcfe8307dd320039d2f83",
+      "result": "2b23d58023175cddb475758fa75d2f3adaaa0a8c",
+      "edits": [
+        [
+          "    implementation project(':catvod')",
+          "    implementation project(':catvod')\n    implementation project(':xray')\n    implementation project(':tv-recovery')"
+        ]
+      ],
+      "provenance": {
+        "repository": "FongMi/TV",
+        "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "source": "4db9cae3dcf725ee039bcfe8307dd320039d2f83"
+      }
+    },
+    {
+      "path": "settings.gradle",
+      "base": "2676642e1bf14dda12ecf06aca1321b0a05a6fa3",
+      "result": "5b2c701a7d96c4651ea6d5b6f755d71af291e555",
+      "edits": [
+        [
+          "include ':thunder'\nrootProject.name = \"TV\"",
+          "include ':thunder'\ninclude ':libxray'\ninclude ':xray'\ninclude ':tv-recovery'\nrootProject.name = \"TV\""
+        ]
+      ],
+      "provenance": {
+        "repository": "FongMi/TV",
+        "ref": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "source": "2676642e1bf14dda12ecf06aca1321b0a05a6fa3"
+      }
+    }
+  ]
+}

@@ -170,14 +170,18 @@
         {
           "abi": "arm64-v8a",
           "bytes": 48803656,
-          "blob": "7d67394af0372548427e861114347e6823aa1024"
+          "blob": "7d67394af0372548427e861114347e6823aa1024",
+          "sha256": "2c591838e691f3d0f18f4c5e4232a75f467a08cea33d8637aa6ea5a8d47bc416"
         },
         {
           "abi": "armeabi-v7a",
           "bytes": 42630016,
-          "blob": "b3ee38e42c29663d4eca7d7fef290a2959603fa2"
+          "blob": "b3ee38e42c29663d4eca7d7fef290a2959603fa2",
+          "sha256": "e9a2f2e6489398fb8968134f75ed385e27563ff2c56ec614b224d354e298511b"
         }
-      ]
+      ],
+      "physical_verification": "PASS_RUN_46220001967_BOTH_ABIS_START_ELF_16K",
+      "distribution_status": "UNVERIFIED_DO_NOT_DISTRIBUTE"
     }
   },
   "retained": [
@@ -290,6 +294,27 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "BLOCKED_UPSTREAM_OBJECT_IMPORT_AND_MATCHED_DEPENDENCIES",
-  "workflow_status": "MANUAL_01_SOURCE_AND_MODULE_PREFLIGHT_ONLY_NOT_ANDROID_BUILD"
+  "build_status": "RUNNER_SOURCE_TREE_VERIFIED_REMOTE_IMPORT_PENDING_RECOVERY_PORT_REPLAYED_NOT_COMPILED",
+  "workflow_status": "MANUAL_01_CANDIDATE_LIBRARY_BUILD_NOT_RUN",
+  "preflight": {
+    "run": 46220001967,
+    "job": 141212343440,
+    "head": "caf2563fe957b45364a993939f6466da6394c580",
+    "result": "success",
+    "tree": "def641acd8193136b268b141e3e237de5ac09339",
+    "files": 1423,
+    "upstream_files": 1363,
+    "java": "21.0.13.1",
+    "sdk": "android-37.0 rev2",
+    "sdk_sha256": "bf1b4387cc7ca94fc6ef684f040d9d16fbf16248e181819f020736ea2053f177",
+    "build_tools": "37.0.0",
+    "recovery_assertions": 153,
+    "recovery_mutants": 18,
+    "retained_regressions": "PASS"
+  },
+  "recovery_port": {
+    "file": "migration/recovery-port.json",
+    "rows": 14,
+    "status": "EXACT_SOURCE_REPLAY_NOT_COMPILED"
+  }
 }
