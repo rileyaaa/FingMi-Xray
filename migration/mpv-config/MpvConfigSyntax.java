@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Source-backed lexical stage for the missing config inspector. Not an MPV
@@ -35,10 +37,12 @@ final class MpvConfigSyntax {
     static final class Result {
         final List<Entry> entries;
         final List<Integer> invalidLines;
+        final Set<String> profiles;
 
-        Result(List<Entry> entries, List<Integer> invalidLines) {
+        Result(List<Entry> entries, List<Integer> invalidLines, Set<String> profiles) {
             this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
             this.invalidLines = Collections.unmodifiableList(new ArrayList<>(invalidLines));
+            this.profiles = Collections.unmodifiableSet(new LinkedHashSet<>(profiles));
         }
     }
 
@@ -51,6 +55,8 @@ final class MpvConfigSyntax {
                 && (input[1] & 255) == 0xbb && (input[2] & 255) == 0xbf ? 3 : 0;
         int line = 0;
         String profile = "default";
+        Set<String> profiles = new LinkedHashSet<>();
+        profiles.add(profile);
         while (start < input.length) {
             line++;
             int end = start;
@@ -65,6 +71,8 @@ final class MpvConfigSyntax {
                     int close = find(input, p + 1, limit, (byte) ']');
                     if (close == limit || !finished(input, close + 1, limit)) throw malformed();
                     profile = decode(input, p + 1, close);
+                    if (profile.isEmpty()) profile = "default";
+                    profiles.add(profile);
                     continue;
                 }
                 if (p + 1 < limit && input[p] == '-' && input[p + 1] == '-') p += 2;
@@ -110,7 +118,7 @@ final class MpvConfigSyntax {
                 if (invalid.size() > 16) break;
             }
         }
-        return new Result(entries, invalid);
+        return new Result(entries, invalid, profiles);
     }
 
     private static boolean optionByte(byte b) {

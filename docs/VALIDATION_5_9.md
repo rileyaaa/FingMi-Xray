@@ -54,3 +54,6 @@ adb -s "$SERIAL" shell dumpsys package com.fongmi.android.tv
 
 ## 5. 固定 SDK 限流处理（46292012191）
 固定 SDK28 JAR 17:57:24Z HTTP429，未取得 Retry-After header 或当前服务恢复证据。禁止立即同 URL 重跑、换镜像、导入未验证缓存。现有 full-sdk-cache-only 只使用本 runner 已存在且精确校验的两个 SDK，缺件时仍为失败，不能产 host APK；独立 Android Libass 原生和完整宿主诊断可继续。正常冷却后，新的 full 将用同一实际Gradle项目按SDK独立串行准备、运行时闭包独立解析、最后原 joint offline严格复核；缓存完整则直接 joint offline。每缺件SDK最多一次正常在线解析，429后同次全部在线停止。新 Android libass 必须两ABI真实producer、精确AAR成员、JNI/R8、ABI/ELF/16KiB通过，不能把Linux JNI算Android运行；当前尚待真跑。
+
+## 6. 冷缓存停止条件（46293583044）
+实际 NanoHTTPD 2.3.1 POM 429，两个固定SDK无缓存，离线 buildSrc 缺 commons-compress 1.28.0；完整host和Android Libass仍未运行。本轮不再发相同cache-only或探测受限Central。原依赖供应恢复或已明确批准、精确匹配固定坐标/摘要与真实metadata的正式仓库可用证据后，才单次正常full。当前独立新增MPV静态配置检查：无Gradle可本地 `python3 migration/adopt-mpv-config.py --local <candidate-source-root>`，Java8目标19+37项；本地jar fixture不是Android AAR。真实full必须有 HOST_MPV_CONFIG_ADOPTION 的同次实际MPV AAR严格差异、实际jar回归，再按原host/unsigned门执行。需另做固定native MPV与常见静态profile/include、动态profile、字体目录及两种UI实际提示对比；不把静态扫描当作native完整语义。

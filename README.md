@@ -92,3 +92,5 @@
 
 #46292012191 唯一独立红门为固定 Robolectric SDK28 Maven Central HTTP429；Node 双ABI真实通过，VOD/宿主未运行。新同一实际Gradle工程分离SDK28/36、运行时及最终完整联合离线回放；每SDK缺件最多一次在线，不重试429；缓存完整优先offline。新增同次原生Android libmedia3ass双ABI构建/实际Exoplayer AAR及JNI/R8守门，固定libass/字体整形源与许可，不用Linux SO。当前选择既有full-sdk-cache-only，不再次下载SDK，缺SDK则真实测试门保持红，独立媒体/宿主诊断可继续。实测待跑，见依赖证据与验证手册。
 
+
+#46293583044 冷缓存复验真红：NanoHTTPD固定POM 429，两SDK无缓存，离线buildSrc缺commons-compress。不再重复cache-only或探测限流服务；未找到可直接复用的已验证缓存/已批准Maven镜像，连接器不支持cache清单。独立补实际TV的MpvConfigFileInspector：固定源码词法、静态profile/include、额外字体目录与界面选项冲突，JDK21 Java8目标19+37项真实本地回归通过（非native/AAR/宿主）。新增同次真实MPV AAR严格+8 class与实际jar回归门，保留所有旧门；动态/内置profile及native完整语义待验。普通源码提交，不触发新AC，等原依赖恢复证据。

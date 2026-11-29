@@ -1,0 +1,169 @@
+{
+  "run": 46293583044,
+  "candidate_job": 141442434246,
+  "receipt_job": 141442939589,
+  "candidate": "failure",
+  "receipt_result": "success",
+  "trigger": "be640d5f2824ab5e15063a593cf2faa9188d4bd6",
+  "receipt_commit": "80890ea89342b89e1ff22c01607d112c42bc8c61",
+  "scope": "full-sdk-cache-only",
+  "raw_selected": [
+    "2026-11-29T18:10:07.1682337Z BUILD FAILED in 11s",
+    "2026-11-29T18:10:30.5743929Z DEPENDENCY_ATTEMPT_DETAIL BUILD FAILED in 4s",
+    "2026-11-29T18:10:37.4657510Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T18:10:37.4658225Z Could not GET 'https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom'. Received status code 429 from server: Too Many Requests",
+    "2026-11-29T18:10:37.4689200Z DEPENDENCY_ATTEMPT_DETAIL             > Could not GET 'https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom'. Received status code 429 from server: Too Many Requests",
+    "2026-11-29T18:10:37.4699192Z DEPENDENCY_ATTEMPT_DETAIL BUILD FAILED in 6s",
+    "2026-11-29T18:10:37.4700153Z FIXED_DEPENDENCY_RESULT node-nanohttpd-prepare 1 RATE_LIMIT",
+    "2026-11-29T18:10:43.0553351Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T18:10:43.0582736Z PASS_FIXED_SDK_LANE_SCHEDULE_SELFTEST 9",
+    "2026-11-29T18:10:43.0585136Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    "2026-11-29T18:10:43.0586397Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+    "2026-11-29T18:10:43.0597499Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T18:10:43.0597817Z FULL_INDEPENDENT_MEDIA_BUILD_CONTINUES_MANDATORY_JUNIT_UNCLOSED_NO_HOST_APK",
+    "2026-11-29T18:10:43.2296156Z PASS_ANDROID_LIBASS_LINK_INPUT_SELFTEST 1 6",
+    "2026-11-29T18:10:43.2296613Z PASS_ANDROID_LIBASS_FIXED_JNI_SOURCE_PREFLIGHT 12",
+    "2026-11-29T18:10:43.2309198Z PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK",
+    "2026-11-29T18:10:48.2283238Z    > Could not resolve org.apache.commons:commons-compress:1.28.0.",
+    "2026-11-29T18:10:48.2284188Z       > No cached version of org.apache.commons:commons-compress:1.28.0 available for offline mode.",
+    "2026-11-29T18:10:48.2286193Z BUILD FAILED in 4s",
+    "2026-11-29T18:10:48.3992832Z BUILD FAILED",
+    "2026-11-29T18:10:48.4021206Z FULL_CANDIDATE_PRODUCER_CONSUMER_EXIT 1",
+    "2026-11-29T18:10:48.4021640Z INDEPENDENT_LIBRARY_MEDIA_GATES_FAILED [0, 0, 1, 0, 1, 0, 1, 1]",
+    "2026-11-29T18:10:48.5960330Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-29T18:10:52.8212632Z BUILD FAILED in 4s"
+  ],
+  "conclusion": {
+    "nanohttpd": "2.3.1 original POM HTTP429 at 18:10:37Z, rate-limit latch engaged",
+    "sdk": "both pinned instrumented SDK jars absent, no online SDK fetch in cache-only lane",
+    "buildSrc": "org.apache.commons:commons-compress:1.28.0 no cached version offline, full producer/consumer failed before native graph",
+    "android_libass": "fixed JNI preflight 12 and 1 positive/6 negative input checks actually pass; native link/AAR/Android not run",
+    "node": "failed; do not reuse earlier successful Node result as current",
+    "host": "NOT_RUN",
+    "vod": "NOT_RUN",
+    "apk": "NOT_RUN",
+    "independent_failures": [
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1
+    ]
+  },
+  "cache_audit": {
+    "workflow_blob": "b1d1150202c02063651cc66632a24cb046186082",
+    "workflow": "no cross-run Gradle cache restore/save or dependency artifact transport",
+    "repository": "current dev tree has no tracked jar/aar/zip/pom/module dependency payload; existing helper uses original Central and Google only; no approved formal Maven mirror found in reviewed project config/docs",
+    "artifact_counts": {
+      "46293583044": 0,
+      "46290554231": 0,
+      "46292012191": 0,
+      "46279918340": 0
+    },
+    "cache_api": "GitHub connector rejects GET actions/caches endpoint; cannot assert repository cache inventory is empty",
+    "local": "/home/oai/.gradle/caches/modules-2/files-2.1 and /home/oai/.m2/repository absent; Gradle/mpv executables absent; javac 21.0.12.1 present",
+    "policy": "No Maven endpoint probe, download, alternate mirror, credential read, cache fabrication, rerun, or new marker. Cold runner cache-only has a concrete observed failure and is not to be repeated without a verified usable input. Original Central recovery or explicitly approved repository and matching fixed hashes plus original metadata/offline closure required. No recovered artifact claimed."
+  },
+  "historical_host_diagnostics": {
+    "run": 46279918340,
+    "blob": "9ed003d4f07bd48a6181a81582d9a8be9f7e61bb",
+    "unique": 130,
+    "matching": [
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvConfigFile.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer",
+          "symbol: class MpvConfigFileInspector"
+        ]
+      }
+    ],
+    "status": "historical, not subtracted"
+  },
+  "source_provenance": {
+    "tv": {
+      "repository": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "blobs": {
+        "MpvConfigFile": "ac1bb5cfed03ecfadab22671562413997ad5639a",
+        "MpvUtil": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+        "ExternalFont": "6d91178353fbf391290c7820992e401fa03d39e7",
+        "mobileMpvConfDialog": "277401a769bcb87204d774792614049947775ccf",
+        "Path": "3af3d32987f60a3dd3bff1fe5c82a9bde2f5d149"
+      },
+      "fact": "config inspector receives Path.mpv(), static conflict name set and explicit subtitle fonts dir; UI separately scans default font directory; configured options intentionally ignored by native app setting still must be mentioned for conflict warning. Recovery host_rows do not alter those two callers."
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "MpvPlayerOptionDefaults": "5f1d400661a984918949a69d479cc0d6db3f0696",
+      "fact": "addConfigOptions uses absolute config-dir, config=yes",
+      "newer_public_checks": {
+        "main": "73b2872f0374df7eea48ff6d015577f44a79d34a",
+        "release": "2bc207851df311340767e913931ca7b28cab1794",
+        "result": "no exact missing class names in either inspected tree; no branch import"
+      }
+    },
+    "mpv": {
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "blobs": {
+        "parse_configfile": "fef03c96b02efb6986575a769c58d84f767dc0ab",
+        "m_config_frontend": "53d51f904779e731f09984052b53720c17bb57f3",
+        "path": "8be6303b3b74e4cba01637136c46419f35fa0e95",
+        "m_option": "70818c6a78276a7f45047bd17f2278676e948800",
+        "options": "5d2c3bfc821ecb9776858e0ea0b358774c95e88a",
+        "player_main": "2fbb19d602ad57192bdfb8dca1ac7b8382108ca2",
+        "configfiles": "46ad9cceadd00398a42d23a29e90da16014948f5",
+        "doc_mpv": "b55de35df304b93f7d697ae0b8d276feac8b28b3",
+        "doc_options": "57d4c01d8dd4591721e4eef15e6efec72e51b34d"
+      },
+      "fact": "default profile entries applied after parse; include during default application appends its own default entries; named profile stack/depth, comma escaping, configdir and user path semantics; native option validation and auto profiles remain native."
+    }
+  },
+  "local": {
+    "toolchain": "javac 21.0.12.1, --release 8, -encoding UTF-8, -Xlint:all,-options -Werror; LC_ALL=C.UTF-8; initial C locale could not create Chinese path; with UTF-8 actual path fixture passed",
+    "source_blobs": {
+      "MpvConfigSyntax.java": [
+        "55488ce729e6a49a3a5e4166d97fbacda791b4cd",
+        "6604474ba7705f03a2813ce60d2a8a4848d9d177c5199775dbae5dd7d64fbe79"
+      ],
+      "MpvConfigFileInspector.java": [
+        "78dc72c5c71934c9e69a396de9d680410bfb23c0",
+        "7425bbb0123b137a1df54e9e2a278ac3a5e94302ce4888729f29ca2c7011c4a1"
+      ],
+      "MpvConfigSyntaxTest.java": [
+        "065a15c9ea0535b7299acfecd23c8ddb63d2e35b",
+        "b394f648f5964eb2afadf62167a485b472dfdf85c15947e910779a3410e89bfe"
+      ],
+      "MpvConfigFileInspectorTest.java": [
+        "d26e3207a0240dd21c768579f99a4726bc649898",
+        "24aa840b9be7406dab9a67d7fe58189a8fee41de5adc654763cd4a531fd2ddaf"
+      ],
+      "adopt-mpv-config.py": [
+        "66419bf4252d0b3ffaf95df24899ba909f623f43",
+        "adf0b0f43f7f81b857cdbd7819005a06d1bebcaef2d49f9307dc6ded3a541712"
+      ]
+    },
+    "results": [
+      "PASS_MPV_CONFIG_LEXICAL_JVM 19 NOT_NATIVE_PROFILE_INCLUDE_OR_HOST_COMPILE",
+      "PASS_MPV_CONFIG_FILE_INSPECTOR_JVM 37 STATIC_ONLY_NOT_NATIVE_OR_HOST_COMPILE",
+      "PASS_MPV_CONFIG_LOCAL_JDK_NO_GRADLE_NO_NATIVE",
+      "PASS_MPV_CONFIG_LOCAL_JAR_CONSUMPTION_FIXTURE_NOT_AAR"
+    ],
+    "classes": 8,
+    "limits": "real Java source and temporary files; local source-only jar verifies test consumer wiring, not actual Android AAR. Static mentions only, not native option registry/validation, builtin or Lua auto profiles, native runtime path aliases or file:// / remote includes. Incomplete static traversal records unresolved and suppresses uncertain explicit font path; actual UI integration/native comparison and APK not yet run. Explicit local files only, bounded bytes/depth/operations, no config writes."
+  },
+  "adoption": {
+    "full": "7e243be270823fc3907edcae6c0f47407094599b",
+    "producer": "4f54ed58cb2011ece3111430419a87fd06c18d4c",
+    "consumer": "2f3fbfee3a5f8e5839dd002121864430fda66803",
+    "gate": "HOST_MPV_CONFIG_ADOPTION mandatory for host packaging; actual same-run lib-mpvplayer AAR strict +8 classes/0 other change, tests compile only against actual classes.jar. Exact previous AAR restore only for diagnostic javac on failure. Old 26 gates retained. Actual Gradle and host not run.",
+    "trigger": "not issued, dependency unavailable, branch remains unlocked"
+  }
+}
