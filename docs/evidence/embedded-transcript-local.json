@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "base": "b272765d4a3683f57bdd1496df4cfd69a561a57c",
+  "branch": "dev/fingmi-5.9-clean",
+  "scope": "Selected embedded Matroska/WebM SSA/SubRip/WebVTT text already decoded by the actual TextRenderer, merge cues with known duration, one non-dynamic non-live non-placeholder content period. Existing TV content panel, not native ASS overlay or full-file extraction.",
+  "fixed": {
+    "tv_commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "tv": {
+      "ExoPlayerSession_projected": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+      "ExoPlayerEngine_projected": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+      "ExoUtil": "3854f2c178a2a0c73af4a258543ccb3950de7da9",
+      "PlaybackContentPanel": "eecf356bc57ddc7fe6d5193f23c33220011fcee7",
+      "MediaItemFactory": "c62d527ae4c8e22f228055981957991ae1be3f40"
+    },
+    "media": {
+      "RendererHolder": "7bf617d2789b0cc5c71ff9bfd23f2abf461262f3",
+      "BaseRenderer": "fb63a3f3790f85cf70fe3fdd80952489a438f534",
+      "MergingMediaPeriod": "26e729bdb92a5591e253f732bd7067ed9e159376",
+      "CueDecoder": "7329de0d0981cdf9e330f62f532090fb0285866b",
+      "SubtitleTranscodingTrackOutput": "a54ce0cb06786c3920b48c0f2670185243453a06",
+      "MatroskaExtractor_base": "9cae8be0110251017bea5cb3c621d9e522f936b4",
+      "MatroskaExtractor_projected": "9320c06c7683adc4d6485d71f52c13ec2e371242",
+      "ExoPlayerImpl_base": "8c7d8524224d4b29a3ea3fb590f058be7073bd6e",
+      "TextRenderer_base": "148a71982cb641a64cd3da4d6371326668b0f0a7",
+      "NoSampleRenderer": "1aea9431480c6d1ee2393fee1ae8dcd77717fb0b"
+    }
+  },
+  "source_contract": [
+    "Matroska text parser emits timed encoded cues through existing SubtitleTranscodingTrackOutput; CueDecoder uses the actual buffer timestamp and duration encoded in the cue bundle.",
+    "RendererHolder passes selected Format including the merged child prefix, MediaPeriodId and renderer offset to the real TextRenderer. BaseRenderer.readSource adds streamOffsetUs. Capture before consuming read, publish only after actual decode and ordinary cuesResolver.addCues. No second decoder or parser timestamp guessing.",
+    "ExoPlayerImpl exposes exact playbackInfo.periodId on application thread. Compare full MediaPeriodId, exact MediaItem/requestMetadata reference and selected Format value; reject duplicate equal formats, wrong player/period/selection/mapping or stale slot. No prefix stripping.",
+    "Window time = renderer sample start minus stream offset plus actual Timeline.Period.positionInWindowUs, checked arithmetic, known interval clipped to window. User signed offset applied once afterward.",
+    "Session attaches only real player TextRenderer through playback-thread PlayerMessage, not preloader. At most two slots, 20000 entries and 1000000 characters each; stable immutable PARTIAL/TRUNCATED snapshots; clear on disable, detach, media/period/mapping change; drop deselected slot. Same-period reread deduplicated. Existing external source and loader path retained."
+  ],
+  "files": {
+    "migration/embedded-transcript/EmbeddedSubtitleCapture.java": {
+      "git_blob": "fa16dab0538e0f1f1fc36d7049216081e5cbf0ed",
+      "sha256": "4816710cbdf76de2a31a0d82b5d23e6e7ef1da7dd707ffd497de4c4f6595c1d9"
+    },
+    "migration/embedded-transcript/EmbeddedSubtitleCaptureTest.java": {
+      "git_blob": "79e0c06e375e0ebefd52a2baa2e47ceb12be6f26",
+      "sha256": "458ac50334a4d600ba661b63f883db275662a7a848bb76853c773b81f9315bdd"
+    },
+    "migration/embedded-transcript/EmbeddedSubtitleListener.java": {
+      "git_blob": "21ff07c27641fe6ed1f6cefdeef530942528f0d9",
+      "sha256": "df6cd973c0182a9433c1c6f6df6633a952041f3f2649b2e180630cc9694166d7"
+    },
+    "migration/embedded-transcript/EmbeddedTranscriptContract.java": {
+      "git_blob": "e445a3b53f90d62b24c5b25ff49857173d540e28",
+      "sha256": "f7ef2f4eac753b8e8c6534331b8593d8f5b873e85dfb12bd73443e02e8d82e84"
+    },
+    "migration/embedded-transcript/EmbeddedTranscriptStore.java": {
+      "git_blob": "c3384fe6ea480a25fecf632e9a03f1c65cb32716",
+      "sha256": "62f1c346288755ae6ef77c306546a65b4a4e6a4485f981cc0115b58160acf77e"
+    },
+    "migration/embedded-transcript/SubtitleContent.java": {
+      "git_blob": "a419149495c58dc03a1b1d2a04837be96f2095dd",
+      "sha256": "8a8db24c60c2405d307e529169738c887c1133a901df6824ceb35e43d2472ea1"
+    },
+    "migration/embedded-transcript/SubtitleTranscriptSession.java": {
+      "git_blob": "d61d3aea5b0b5991f4f5b2d6faf96fd4f06952fc",
+      "sha256": "5058f61d09f3903a53643539993ed9aaedcf767c3039c49935728f3a0857d910"
+    },
+    "migration/embedded-transcript/TranscriptPlaybackAccess.java": {
+      "git_blob": "861879cbb566b920ef9a936ac96f2aabb8de799e",
+      "sha256": "94ba4b822147ef005feabcea0a1337ed2ac8c5058c898c90b3d3353588c436da"
+    }
+  },
+  "port": {
+    "blob": "8a4f3a3a7a52b443360f12df4455f6f7491f07ab",
+    "ExoPlayerImpl_result": "f9b6f2bb6641f088ca4a906bb4cb8715beee921f",
+    "TextRenderer_result": "ee3cc4ffaf514374cd12e6294e5e4c1fc48a0d79"
+  },
+  "helper": {
+    "blob": "f2e09e1bb3176bfff565b2d7c043f3396a4567fe",
+    "sha256": "da8295b4da8aa98624941fe92efd28134eae6bae7b1b40a8edb8f2d8ab4b2228"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": [
+      "--release",
+      "8",
+      "-encoding",
+      "UTF-8",
+      "-Xlint:all,-options",
+      "-Werror"
+    ],
+    "source_and_helper": "PASS_EMBEDDED_TRANSCRIPT_LOCAL 47 PERIOD_MAPPING_AND_TICKET_NOT_ANDROID_RENDERER",
+    "separate_product_jar": {
+      "runs": 5,
+      "result": "47/47 each",
+      "previous_content": "PASS_SUBTITLE_CONTENT_LOCAL 20 VALUE_AND_BOUNDED_IO_NOT_ANDROID_PARSER",
+      "previous_lifecycle": "PASS_SUBTITLE_TRANSCRIPT_LOCAL 59 REAL_EXECUTOR_OWNERSHIP_NOT_ANDROID_PLAYER"
+    },
+    "negative_controls": [
+      {
+        "mutation": "omit stream offset subtraction",
+        "rejected": "captured not whole file"
+      },
+      {
+        "mutation": "ignore period equality",
+        "rejected": "same uid other window sequence"
+      },
+      {
+        "mutation": "publish old ticket into replacement slot",
+        "rejected": "changed mapping invalidates ticket"
+      }
+    ],
+    "class_bytes_old_vs_new": {
+      "changed": [
+        "SubtitleContent$Builder.class"
+      ],
+      "unchanged": [
+        "SubtitleContent.class",
+        "SubtitleContent$1.class",
+        "SubtitleContent$Entry.class",
+        "SubtitleContent$State.class"
+      ]
+    },
+    "helper_py_compile": "PASS",
+    "android_dependent_source_compile": "NOT_RUN",
+    "note": "Pure store and value model actually compiled; period/Format stand-ins in local contract. Android-specific adapters and true cue renderer JUnit are source only."
+  },
+  "gates": {
+    "full": "1542614b7d01a9d219039e20ad95a2673fe46505",
+    "producer": "a7962720a50158a41260a8299c78cd84256c2d4b",
+    "consumers": "c3f0e8d3df744ff50642a46636ac6596ea4c1ec6",
+    "HOST_EMBEDDED_TRANSCRIPT_ADOPTION": {
+      "status": "NOT_RUN",
+      "required_added_exo": 7,
+      "required_replaced_common": 1,
+      "required_replaced_exo": 3,
+      "other_aars_unchanged": 16,
+      "nonclass_payload_unchanged": true,
+      "actual_jar_checks": [
+        47,
+        20,
+        59
+      ]
+    },
+    "HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT": {
+      "status": "NOT_RUN",
+      "new_cases": [
+        "actualRendererUsesSelectedFormatAndPeriodClock",
+        "canceledDuringConsumingReadNeverPublishes",
+        "sameUidDifferentWindowSequenceRejected",
+        "exactSelectedFormatsRejectAmbiguity"
+      ],
+      "recheck_previous_classes": [
+        "DefaultSubtitleContentLoaderTest",
+        "SubtitleTranscriptSessionTest"
+      ],
+      "previous_gates_retained": true
+    },
+    "host_javac_historical_130_unchanged": true
+  },
+  "not_run": [
+    "Android compilation and real AAR class delta",
+    "real TextRenderer JUnit / previous Android JUnit after adoption",
+    "actual media extraction / session attachment and full player/TV panel on device",
+    "native libass trackKey selection and overlay clock",
+    "whole file transcript, unselected and already consumed samples, legacy/bitmap/replacement cues, multiple periods/live/dynamic/ad, MPV",
+    "full host javac, unsigned/signed APK, dual ABI, 16KiB, upgrade/real device"
+  ],
+  "paused": {
+    "run": 46293583044,
+    "reason": "No new trustworthy recovery evidence for original 429 and missing cold cache dependencies; no Maven/cache-only probe and no new AC.",
+    "frozen_workflow_unchanged": true,
+    "main_sign_release_untouched": true
+  }
+}

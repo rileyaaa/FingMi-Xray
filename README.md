@@ -106,3 +106,6 @@
 
 # 独立媒体源格式解析（冷缓存停跑期间）
 固定 TV 的 ContentTypeResolvingMediaSource 真消费接线：原 MediaSource.Factory/DataSource.Factory，不另造播放器或网络客户端。已知格式/本地/RTSP 不探测；仅未知 HTTP(S) MIME/后缀一次4KiB有界识别，标准 manifest MIME 或 HLS特征/MPD/SS根，原普通M3U/未知内容保留原source。真实 Loader/CompositeMediaSource 负责生命周期和迟到拒绝；仅内部子source MIME变化，原公开 MediaItem/requestMetadata/period UIDs 保留。JDK21 Java8目标43项、local jar连续10次、3负控、helper本地执行与两Android源语法解析通过；真实Android未编译运行。新增 Exo+5严格AAR和5项真实Android JUnit必需门待验。历史130不预扣，原429停跑条件不变，无新 AC。见 [证据](docs/evidence/content-type-local.json)。
+
+# 内嵌文本字幕实际采样（冷缓存停跑期间）
+固定 TV 的 PlaybackContentPanel → SubtitleTranscriptSession 现有消费接线：仅单静态非直播内容 period 的已选 Matroska/WebM SSA/SRT/VTT merge 文本，真实 TextRenderer 在消费 read 前取得代际/轨道 ticket、原 CueDecoder 与 cuesResolver 后交付，不另解码；真实播放 periodId 含 windowSequenceNumber、原 MediaItem/requestMetadata、完整选中 Format（含 merged ID）核对。windowUs=renderer sampleUs-streamOffsetUs+period.positionInWindowUs，已知区间裁剪、主副 offset 各一次；迟到/取消/重选/映射漂移拒绝。仅已消费样本 PARTIAL/TRUNCATED，绝非全文件或原生 ASS overlay。JDK21 Java8目标47项、本地产物jar连续5次、旧20/59回归、3负控通过；真实Android/AAR及新4项和旧10项JUnit未跑。新增两必需门，历史130不扣减，无新AC，原429暂停不变。见 [证据](docs/evidence/embedded-transcript-local.json)。

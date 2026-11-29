@@ -39,6 +39,7 @@ MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
+EMBEDDED_TRANSCRIPT = 'f2e09e1bb3176bfff565b2d7c043f3396a4567fe'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -692,6 +693,10 @@ def content_type(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-content-type.py', CONTENT_TYPE)))
 
 
+def embedded_transcript(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-embedded-transcript.py', EMBEDDED_TRANSCRIPT)))
+
+
 def prepare_android_libass(src,work,states,native,notices,env,deadline,producer,readelf):
     # Native links are independent of the Android test SDK and are attempted
     # before any Media3 Gradle consumer. A failed native lane cannot supply
@@ -725,6 +730,7 @@ def preflight(src):
     subtitle_content(src)['preflight'](src)
     subtitle_transcript(src)['preflight'](src)
     content_type(src)['preflight'](src)
+    embedded_transcript(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -760,6 +766,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     subtitle_content_state = {}
     subtitle_transcript_state = {}
     content_type_state = {}
+    embedded_transcript_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -1079,10 +1086,45 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_CONTENT_TYPE_IMPORT_DELTA',len(before),len(missing),
               'EXPLICIT_IMPORTS_ONLY_NOT_REAL_PLAYBACK_OR_HOST_COMPILE',flush=True)
 
+    def adopt_embedded_transcript():
+        prior = content_type_state
+        require(prior and prior['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run content type AAR bytes changed before embedded adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        names = ('lib-common', 'lib-exoplayer')
+        backups = {name:work / ('embedded-transcript-prior-' + name + '.aar') for name in names}
+        for name, backup in backups.items():
+            require(not backup.exists(), 'embedded transcript rollback collision')
+            shutil.copyfile(aars[name], backup)
+            require(digest(backup)==prior['shas'][name], 'embedded rollback input drift')
+        try:
+            candidate = embedded_transcript(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            require(seen.isdisjoint(candidate['added']), 'embedded transcript class collision')
+            require(audit(src, seen | candidate['added'], {'androidx.media3.ui.R'}) == before,
+                    'HOST_EMBEDDED_TRANSCRIPT_IMPORT_INVENTORY_UNCHANGED')
+        except Exception:
+            require(all(digest(p)==prior['shas'][n] for n,p in backups.items()) and
+                    all(digest(p)==prior['shas'][n] for n,p in aars.items() if n not in names),
+                    'cannot recover reviewed embedded diagnostic AAR set')
+            for name, backup in backups.items():
+                shutil.copyfile(backup, aars[name])
+            require(prior['shas']=={n:digest(p) for n,p in aars.items()},
+                    'embedded diagnostic rollback bytes drift')
+            print('EMBEDDED_TRANSCRIPT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK',flush=True)
+            raise
+        finally:
+            for backup in backups.values():
+                backup.unlink()
+        embedded_transcript_state.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_EMBEDDED_TRANSCRIPT_IMPORT_INVENTORY_UNCHANGED',len(before),
+              'NO_JAVAC_DIAGNOSTIC_REDUCTION',flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -1137,6 +1179,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_CONTENT_TYPE_ADOPTION', adopt_content_type),
         ('HOST_CONTENT_TYPE_ANDROID_JUNIT', lambda: content_type(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), content_type_state)),
+        ('HOST_EMBEDDED_TRANSCRIPT_ADOPTION', adopt_embedded_transcript),
+        ('HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT', lambda: embedded_transcript(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), embedded_transcript_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -1179,6 +1224,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT': ('HOST_SUBTITLE_TRANSCRIPT_ADOPTION',),
             'HOST_CONTENT_TYPE_ADOPTION': ('HOST_SUBTITLE_TRANSCRIPT_ADOPTION',),
             'HOST_CONTENT_TYPE_ANDROID_JUNIT': ('HOST_CONTENT_TYPE_ADOPTION',),
+            'HOST_EMBEDDED_TRANSCRIPT_ADOPTION': ('HOST_CONTENT_TYPE_ADOPTION',),
+            'HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT': ('HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -1188,7 +1235,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

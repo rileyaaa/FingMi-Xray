@@ -1,0 +1,40 @@
+{
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "patches": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImpl.java",
+      "base": "8c7d8524224d4b29a3ea3fb590f058be7073bd6e",
+      "result": "f9b6f2bb6641f088ca4a906bb4cb8715beee921f",
+      "edits": [
+        [
+          "/ Stale event.\n        return;\n      }\n      sendRendererMessage(TRACK_TYPE_AUDIO, MSG_SET_VIRTUAL_DEVICE_ID, virtualDeviceId);\n    }\n  }\n}\n",
+          "/ Stale event.\n        return;\n      }\n      sendRendererMessage(TRACK_TYPE_AUDIO, MSG_SET_VIRTUAL_DEVICE_ID, virtualDeviceId);\n    }\n  }\n\n  // Exact playbackInfo identity, not a reconstructed UID or window index.\n  @Nullable MediaPeriodId transcriptPlayingPeriodId() {\n    verifyApplicationThread();\n    return playbackInfo.timeline.isEmpty() || playbackInfo.playbackState == Player.STATE_IDLE\n        ? null : playbackInfo.periodId;\n  }\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TextRenderer.java",
+      "base": "148a71982cb641a64cd3da4d6371326668b0f0a7",
+      "result": "ee3cc4ffaf514374cd12e6294e5e4c1fc48a0d79",
+      "edits": [
+        [
+          "  private long textOffsetUs;",
+          "  private long textOffsetUs;\n  @Nullable private EmbeddedSubtitleListener embeddedSubtitleListener;"
+        ],
+        [
+          "  @Override\n  protected void onStreamChanged(",
+          "  /** Assigned by an immediate PlayerMessage on the actual playback thread. */\n  void setEmbeddedSubtitleListener(@Nullable EmbeddedSubtitleListener listener) {\n    embeddedSubtitleListener = listener;\n  }\n\n  @Override\n  protected void onStreamChanged("
+        ],
+        [
+          "    readResult = readSource(formatHolder, cueDecoderInputBuffer, /* readFlags= */ 0);",
+          "    // Ticket before the consuming read, never when only peeking. A UI\n    // cancellation during read/decode must not publish into a new slot.\n    java.util.function.Consumer<CuesWithTiming> embeddedCapture = null;\n    EmbeddedSubtitleListener listener = embeddedSubtitleListener;\n    MediaSource.MediaPeriodId periodId = getMediaPeriodId();\n    Format format = streamFormat;\n    if (listener != null && periodId != null && format != null) {\n      try {\n        embeddedCapture = listener.begin(getTimeline(), periodId, format, getStreamOffsetUs());\n      } catch (RuntimeException failure) {\n        Log.w(TAG, \"Embedded subtitle capture begin failed: \" + failure.getClass().getSimpleName());\n      }\n    }\n    readResult = readSource(formatHolder, cueDecoderInputBuffer, /* readFlags= */ 0);"
+        ],
+        [
+          "        return cuesResolver.addCues(cuesWithTiming, positionUs);",
+          "        boolean outputNeedsUpdating = cuesResolver.addCues(cuesWithTiming, positionUs);\n        if (embeddedCapture != null) {\n          try {\n            embeddedCapture.accept(cuesWithTiming);\n          } catch (RuntimeException failure) {\n            Log.w(TAG, \"Embedded subtitle capture failed: \" + failure.getClass().getSimpleName());\n          }\n        }\n        return outputNeedsUpdating;"
+        ]
+      ]
+    }
+  ]
+}
