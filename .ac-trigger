@@ -1,4 +1,4 @@
-utc=2026-11-29T10:25:06Z
-target=ced47636c121967deca101a50d3e3e94e64566a2
-purpose=validate actual Media3 AGP release unit-test consumer variants and offline graph replay before same-run media candidate; retain proven offline Node path
-scope=full
+utc=2026-11-29T10:38:05Z
+target=94cd07b36c6e5fac6d18baf00de4d92e5ec1004e
+purpose=validate independent native media ISO fragment and SDR without online fixed Robolectric SDK download; mandatory JUnit remains red if unavailable; actual host compile only until all gates pass
+scope=full-sdk-cache-only
