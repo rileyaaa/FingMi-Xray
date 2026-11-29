@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "upstream": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "patches": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayer.java",
+      "base": "94488a5915a7df1d06a46e18028e1448f038d6d0",
+      "result": "41a9bfb96ded474f01aafc1129e997694617dba1",
+      "edits": [
+        [
+          "remove.\n   */\n  @UnstableApi\n  void removeVideoCodecParametersChangeListener(CodecParametersChangeListener listener);\n}\n",
+          "remove.\n   */\n  @UnstableApi\n  void removeVideoCodecParametersChangeListener(CodecParametersChangeListener listener);\n  /** Sets independent primary and secondary text display offsets, in milliseconds. */\n  @UnstableApi\n  void setSubtitleOffsets(androidx.media3.common.text.SubtitleOffsets offsets);\n\n  /** Returns the requested offsets. Positive values delay text. */\n  @UnstableApi\n  androidx.media3.common.text.SubtitleOffsets getSubtitleOffsets();\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImpl.java",
+      "base": "390c4fae9d4d03e1dce15b02b9a7db3d9a38f2ec",
+      "result": "d4ed3c70b94b4840ad1a61d71bed961bc45141b9",
+      "edits": [
+        [
+          "  private long textOffsetMs;",
+          "  private androidx.media3.common.text.SubtitleOffsets subtitleOffsets = androidx.media3.common.text.SubtitleOffsets.ZERO;"
+        ],
+        [
+          "  public void setTextOffsetMs(long textOffsetMs) {\n    verifyApplicationThread();\n    if (this.textOffsetMs == textOffsetMs) {\n      return;\n    }\n    this.textOffsetMs = textOffsetMs;\n    internalPlayer.setTextOffsetMs(textOffsetMs);\n  }",
+          "  public void setTextOffsetMs(long textOffsetMs) {\n    verifyApplicationThread();\n    // The legacy command still applies the same offset to both text slots.\n    setSubtitleOffsets(new androidx.media3.common.text.SubtitleOffsets(textOffsetMs, textOffsetMs));\n\n\n\n  }"
+        ],
+        [
+          "    return textOffsetMs;\n  }",
+          "    return subtitleOffsets.primaryMs;\n  }"
+        ],
+        [
+          " LibassPlaybackAccess.Snapshot(info.periodId, positionUs, groups[0], groups[1],\n        offsets[0], offsets[1]);\n  }\n\n}\n",
+          " LibassPlaybackAccess.Snapshot(info.periodId, positionUs, groups[0], groups[1],\n        offsets[0], offsets[1]);\n  }\n\n  @Override\n  public void setSubtitleOffsets(androidx.media3.common.text.SubtitleOffsets offsets) {\n    verifyApplicationThread();\n    offsets = SubtitleOffsetDispatch.checked(offsets);\n    if (subtitleOffsets.equals(offsets)) {\n      return;\n    }\n    internalPlayer.setSubtitleOffsets(offsets);\n    subtitleOffsets = offsets;\n  }\n\n  @Override\n  public androidx.media3.common.text.SubtitleOffsets getSubtitleOffsets() {\n    verifyApplicationThread();\n    return subtitleOffsets;\n  }\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImplInternal.java",
+      "base": "b0413c4b2ff1b161826838172ed50c2c18a98cc5",
+      "result": "aab5868caafc85912d0ac167873ec3eacbe10f9e",
+      "edits": [
+        [
+          "  public void setTextOffsetMs(long textOffsetMs) {\n    handler.obtainMessage(MSG_SET_TEXT_OFFSET, Long.valueOf(textOffsetMs)).sendToTarget();\n  }",
+          "  public void setTextOffsetMs(long textOffsetMs) {\n    setSubtitleOffsets(new androidx.media3.common.text.SubtitleOffsets(textOffsetMs, textOffsetMs));\n  }"
+        ],
+        [
+          "          setTextOffsetMsInternal((Long) checkNotNull(msg.obj));",
+          "          setTextOffsetMsInternal((androidx.media3.common.text.SubtitleOffsets) checkNotNull(msg.obj));"
+        ],
+        [
+          "  private void setTextOffsetMsInternal(long textOffsetMs) throws ExoPlaybackException {\n    for (RendererHolder renderer : renderers) {\n      renderer.setTextOffsetMs(textOffsetMs);\n    }\n  }",
+          "  private void setTextOffsetMsInternal(androidx.media3.common.text.SubtitleOffsets offsets) throws ExoPlaybackException {\n    SubtitleOffsetDispatch.apply(renderers, offsets,\n        renderer -> renderer.getTrackType() == C.TRACK_TYPE_TEXT,\n        RendererHolder::setTextOffsetMs);\n  }"
+        ],
+        [
+          "    this.toIndex = toIndex;\n      this.newFromIndex = newFromIndex;\n      this.shuffleOrder = shuffleOrder;\n    }\n  }\n}\n",
+          "    this.toIndex = toIndex;\n      this.newFromIndex = newFromIndex;\n      this.shuffleOrder = shuffleOrder;\n    }\n  }\n  public void setSubtitleOffsets(androidx.media3.common.text.SubtitleOffsets offsets) {\n    handler.obtainMessage(MSG_SET_TEXT_OFFSET, SubtitleOffsetDispatch.checked(offsets)).sendToTarget();\n  }\n}\n"
+        ]
+      ]
+    }
+  ]
+}

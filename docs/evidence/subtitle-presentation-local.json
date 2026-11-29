@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "baseline": "e12438ec71ec5c33d3601e9bbecf64aac515b9ee",
+  "branch": "dev/fingmi-5.9-clean",
+  "upstream": {
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "offset_value_blob": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
+    "route_frame_blob": "88576ea6febd3777771dafc569e2778168635334",
+    "route_image_blob": "89c6e155deb320edfb1df306aa0afa8c3ca382a9",
+    "renderer_holder_blob": "7bf617d2789b0cc5c71ff9bfd23f2abf461262f3",
+    "offset_port_blob": "990777766d3ff05ca1a4abb49b5b3a7a84675a0a"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "target": 8,
+    "command": "javac --release 8 -encoding UTF-8 -Xlint:all,-options -Werror -d strict *.java",
+    "result": [
+      "PASS_DUAL_SUBTITLE_OFFSET_CONTRACT 22",
+      "PASS_LIBASS_FRAME_PRESENTATION_CONTRACT 28"
+    ],
+    "mutants": [
+      {
+        "change": "secondaryMs -> primaryMs",
+        "result": "AssertionError: offset check 3"
+      },
+      {
+        "change": "unchanged -> null",
+        "result": "AssertionError: frame check 4"
+      },
+      {
+        "change": "remove inverted alpha",
+        "result": "AssertionError: frame check 2"
+      }
+    ],
+    "sha256": {
+      "SubtitleOffsetDispatch.java": "c91381f15a99547240cbead5e8c4fa00d0c33f28d8102feade37665cf237374f",
+      "OffsetContract.java": "f5924e8ca86a721ea056914059b2e601c304adf4e476c2c04370764726180b6f",
+      "LibassFramePresenter.java": "5f2203510fb0dad5a87644861715634204cd304af4db84426098ace55df111cb",
+      "FrameContract.java": "2a3a49aa5e2f78b92bb63b8344fca73cac78562d90963781ebbc34c13af52c9e"
+    },
+    "scope": "actual pure Java classes compiled against exact prior public frame/image and offset value source; synthetic inputs; no Android, JNI, View or actual AAR"
+  },
+  "candidate": {
+    "helper": "a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1",
+    "build": "7d6d3c2033db1d42a98d53eecd0f29e6fa8bc46b",
+    "aar_gate": "HOST_SUBTITLE_PRESENTATION_ADOPTION",
+    "aar_expected": {
+      "added": 4,
+      "replaced": 3
+    },
+    "android_gate": "HOST_SUBTITLE_OFFSET_ANDROID_JUNIT",
+    "android_test_blob": "daeb2f5aeec99b0ece99899de24d444aa5ddb265",
+    "android_cases": 2,
+    "status": "NOT_RUN",
+    "helper_cli": "NOT_RUN",
+    "pending": [
+      "PlayerView lifecycle and ordinary cue rendering",
+      "native forced style and selected font face",
+      "SubtitleView setting APIs",
+      "MPV dual offset",
+      "actual Android native and full host APK/device/update"
+    ]
+  },
+  "ci": {
+    "new_trigger": false,
+    "last_run": 46293583044,
+    "result": "failure",
+    "blockers": [
+      "NanoHTTPD 2.3.1 Maven HTTP 429",
+      "offline Robolectric Android 9/16",
+      "commons-compress 1.28.0"
+    ],
+    "historical_javac_reduction_claimed": 0
+  }
+}

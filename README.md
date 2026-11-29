@@ -112,3 +112,6 @@
 
 # 原生 Libass 选轨、时钟与实际 source 归属（冷缓存停跑期间）
 用实际 ProgressiveMediaPeriod 原始 TrackGroup、MergingMediaPeriod 的真实合并别名和 TimeOffsetMediaPeriod offset；实际已确认 playbackInfo 的选轨/period clock、TextRenderer 已应用 offset；每个真正初始化 extractor 独立 native state，period release 先撤销 route。固定 TV 的旧 clock renderer/MediaItem preload 归属调用仅在后置 scratch host port 移除。JDK21 Java8目标41项、独立 jar 五次与3负控、本机系统 Libass 0.17.3直接光栅11项通过（不是产品JNI）。新后置 AAR、最终 AAR真实 Linux JNI、Android JUnit 三门 NOT_RUN，实际 PlayerView/字体样式/双offset公开接口仍开，不能称原生显示完成。历史130不扣减，原429暂停不变，无新AC。见 [证据](docs/evidence/libass-route-local.json)。
+
+# 双字幕偏移和原生帧呈现基础（冷缓存停跑期间）
+实际 ExoPlayer 独立主副 offset API、原 handler 消息和 logical text RendererHolder 分发的后置源码候选；旧单 offset 仍广播两槽，真实 TextRenderer 的已应用值继续供上一批 native route 使用，不另减偏移。新增单槽 LibassFramePresenter，消费固定 LibassFrame/LibassImage 的 null、changed=false、changed=true 空帧和有像素帧，执行有界裁剪/反向 alpha/source-over，并隔离主副缓存。JDK21 Java8目标本地 22+28 项、3 负控通过，非 Android/产品 JNI。新 AAR 与 Android JUnit 门未跑；Presenter 尚未接入 PlayerView，普通字幕实际 View 回退、强制样式/所选字体 face、SubtitleView 设置接口、MPV 双 offset 和设备仍未闭合，不宣称本批完整显示链通过。见 [证据](docs/evidence/subtitle-presentation-local.json)。不新发 AC，历史130不扣减。
