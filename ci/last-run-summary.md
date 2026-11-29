@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46225866517/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46226339061/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 30ac55513e451627f6574d43b279726114bce2a0
+- Trigger SHA: 8ad77b488d5ca4d978b81ef19e5aee1dd6860bca
 - Event: push
-- Job Status: candidate = success
-- Job ID: 141230673083
-- UTC: 2026-11-29T04:43:48+00:00
+- Job Status: candidate = failure
+- Job ID: 141232146046
+- UTC: 2026-11-29T04:48:35+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -15,13 +15,12 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
-- recovery: CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC
-- recovery: BUILD SUCCESSFUL
-- recovery: PASS_ANDROID_LIBRARY_JUNIT catvod 16
-- recovery: BUILD SUCCESSFUL
-- node: PASS_NODE_BRIDGE_AAR arm64-v8a
-- node: PASS_NODE_BRIDGE_AAR armeabi-v7a
-- node: NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD
-- node: NODE_EXACT_TOOLCHAIN_VERIFIED
+- recovery: ISOLATED_GRADLE_DAEMON_JDK21
+- recovery: Gradle build failed
+- recovery: BUILD FAILED
+- node: NODE_TOOLCHAIN_PROFILE exact 28.2.13676358 3.22.1
+- node: ISOLATED_GRADLE_DAEMON_JDK21
+- node: Gradle build failed
+- node: BUILD FAILED
 
 Scope: candidate library build only; no APK, signing, release or distribution approval.
