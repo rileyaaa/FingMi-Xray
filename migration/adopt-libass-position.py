@@ -24,6 +24,8 @@ FONT_HELPER = 'migration/adopt-libass-font.py'
 FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 STATE_HELPER = 'migration/adopt-libass-state.py'
 STATE_HELPER_BLOB = '6fd77b9ae118e4d4ac4212aecc1968e9793a02d0'
+SELECTION_HELPER = 'migration/adopt-secondary-text.py'
+SELECTION_HELPER_BLOB = 'd1bb3a5ef7e9178d15d55163097a60b15116a389'
 BASE = 'migration/libass-position/'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
@@ -78,8 +80,13 @@ def font_helper(src):
 def state_helper(src):
     return runpy.run_path(str(fixed(src, STATE_HELPER, STATE_HELPER_BLOB)))
 
-def preflight(src):
-    evidence_selftest()
+def selection_helper(src):
+    return runpy.run_path(str(fixed(src, SELECTION_HELPER, SELECTION_HELPER_BLOB)))
+
+def preflight(src, verify_prior=True):
+    if verify_prior:
+        evidence_selftest()
+    selection_helper(src)['preflight'](src, globals())
     state_helper(src)['preflight'](src, globals())
     font = font_helper(src)
     for name, oid in {**SOURCES, TEST: TEST_BLOB, JNI: JNI_BLOB}.items():
@@ -302,10 +309,15 @@ def adopt(src, root, work, aars, env, deadline, media, producer):
     result = state_helper(src)['adopt'](src, root, work, aars, env, deadline,
                                        media, producer, globals(), native)
     require(ADDED.isdisjoint(result['added']), 'state class collision')
-    return {'shas': result['shas'], 'added': ADDED | result['added']}
+    require(result['shas'] == {n: sha(p) for n, p in aars.items()},
+            'state AAR changed before secondary text adoption')
+    selection = selection_helper(src)['adopt'](src, root, work, aars, env, deadline,
+                                                producer, globals())
+    require((ADDED | result['added']).isdisjoint(selection['added']), 'secondary text class collision')
+    return {'shas': selection['shas'], 'added': ADDED | result['added'] | selection['added']}
 
 def main(src, scratch, env):
-    font = preflight(src)
+    font = preflight(src, verify_prior=False)
     media = font['helper'](src, font['MEDIA'], font['MEDIA_BLOB'])
     plan = json.loads(fixed(src, font['MANIFEST'], font['MANIFEST_BLOB']).read_bytes())
     excluded = ('decoder_ffmpeg', 'mpvplayer')
@@ -320,7 +332,7 @@ def main(src, scratch, env):
             and all('/jni/' not in r['path'] and '/jniLibs/' not in r['path']
                     and not r['path'].endswith(('.so', '.a', '.aar', '.apk', '.dll')) for r in rows),
             'fixed Java-only source closure')
-    with tempfile.TemporaryDirectory(prefix='fingmi-libass-position-', dir=scratch) as tmp:
+    with tempfile.TemporaryDirectory(prefix='fingmi-secondary-text-', dir=scratch) as tmp:
         work = Path(tmp)
         root = work / 'media'
         root.mkdir()
@@ -340,10 +352,15 @@ def main(src, scratch, env):
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open('xb') as out:
             out.write(fixed(src, font['PORT'], font['PORT_BLOB']).read_bytes())
-        # Reconstruct the already accepted font AAR as input to this new test;
-        # no prior font/JVM/raster tests are rerun in this focused scope.
+        # Reconstruct the accepted complete state AARs in one ordinary build.
+        # No previous font, position, independent class replay or JNI fixture
+        # is rerun. Exact accepted SHA-256 identities are required instead.
+        for name, oid in SOURCES.items():
+            with (root / TARGET / name).open('xb') as out:
+                out.write(fixed(src, BASE + name, oid).read_bytes())
+        state_helper(src)['port'](src, root, media, globals())
         step = font['run_step']
-        step('libass-position-prior-font-aar-input', font['command'](env) +
+        step('secondary-text-prior-state-aar-input', font['command'](env) +
              [':lib-common:assembleRelease', ':lib-extractor:assembleRelease', ':lib-exoplayer:assembleRelease'],
              root, env, work / 'logs', deadline, 600)
         aars = {}
@@ -352,17 +369,12 @@ def main(src, scratch, env):
                      if 'outputs' in p.parts]
             require(len(files) == 1, 'actual baseline AAR ' + name)
             aars[name] = files[0]
-        ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
-        jar, inventory = ops['archive'](aars['lib-exoplayer'])
-        require(sha(aars['lib-common']) ==
-                    'f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186'
-                and sha(aars['lib-exoplayer']) == FONT_AAR_SHA
-                and hashlib.sha256(jar).hexdigest() == FONT_JAR_SHA
-                and inventory[0].get(font['CLASS']) == FONT_CLASS_SHA,
-                'prior accepted real font AAR input drift')
-        print('PASS_LIBASS_POSITION_PRIOR_FONT_AAR_IDENTITY_ONLY', FONT_AAR_SHA, flush=True)
-        adopt(src, root, work, aars, env, deadline, media, {'run_step': step})
-    print('PASS_SCOPED_LIBASS_POSITION_AND_STATE_NO_ANDROID_EXTRACTION_NATIVE_HOST_APK_OR_DEVICE', flush=True)
+        require({n: sha(p) for n, p in aars.items()} == selection_helper(src)['PRIOR'],
+                'previous accepted state AAR exact input drift')
+        selection_helper(src)['adopt'](src, root, work, aars, env, deadline,
+                                       {'run_step': step}, globals())
+        print('SCOPED_SECONDARY_TEXT_ANDROID_JUNIT_NOT_RUN_FULL_GATE_REQUIRED', flush=True)
+    print('PASS_SCOPED_SECONDARY_TEXT_SOURCE_AND_POLICY_NO_ANDROID_HOST_APK_OR_DEVICE', flush=True)
 
 if __name__ == '__main__':
     require(len(sys.argv) == 3, 'usage: adopt-libass-position.py <candidate> <scratch-parent>')

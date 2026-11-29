@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46271178848_REAL_STATE_AAR_INVENTORY_7_ADD_2_ADD_6_CHANGE_AND_AGP_OWNERSHIP_PASS; INDEPENDENT_JAVAC_PATH_PRECONDITION_FAILED; SAME_TASK_PATH_EVIDENCE_REPAIR_AND_INDEPENDENT_CONTRACT_WIRED_NOT_RUN; ANDROID_JNI_JUNIT_HOST_APK_NOT_RUN",
+  "build_status": "RUN_46272100965_LIBASS_STATE_EXACT_CLASS_REPLAY_SAME_TASK_INPUTS_CALLBACK_ABI_LINUX_JNI_40_PASS; SECONDARY_TEXT_ACTUAL_HOST_SELECTOR_OUTPUT_STATE_WIRED_NOT_RUN; ANDROID_JUNIT_HOST_APK_NOT_RUN",
   "latest_gradle_scoped_closure": {
     "run_id": 46262880607,
     "candidate_job": 141346275661,
@@ -362,9 +362,9 @@
     "scope": "libass-position",
     "evidence_path": "docs/evidence/libass-state-inventory-46269969788.json",
     "evidence_blob": "959e1d83ba4ae7a202f6b276723bf789fe4ddc60",
-    "helper_blob": "a173bdb90f89f809904946dfa7feba4e90e0f64f",
+    "helper_blob": "28202eb81bac156253a130b0e27278ead162b0dc",
     "source_files": {
-      "migration/adopt-libass-position.py": "a173bdb90f89f809904946dfa7feba4e90e0f64f",
+      "migration/adopt-libass-position.py": "28202eb81bac156253a130b0e27278ead162b0dc",
       "migration/libass-position/LibassConfiguration.java": "41c878291cf8cdcd66b1aeb2f6ceacc3c4a0d82a",
       "migration/libass-position/LibassFrame.java": "30a11db43ba12733a635b2f87520717cb930ef46",
       "migration/libass-position/LibassImage.java": "14f38c97175d3afea7bdc473121b46022d6ba08d",
@@ -413,10 +413,10 @@
     "scoped_position_retest": "NO_PREVIOUS_50_RERUN; EXACT_AAR_AND_JNI_IDENTITY_INPUT_AFTER_NEW_CLASS_GATE"
   },
   "latest_libass_media_state_batch": {
-    "status": "ACTUAL_AAR_INVENTORY_AND_AGP_JAVAC_OWNERSHIP_PASS; SOURCE_REPLAY_INPUT_PATH_PRECONDITION_FAILED; SAME_TASK_FIX_WIRED_NOT_RUN",
+    "status": "RUN_46272100965_ACTUAL_SAME_TASK_INPUTS_SOURCE_CLASS_REPLAY_CALLBACK_ABI_AND_LINUX_STATE_JNI_40_PASS",
     "scope": "libass-position",
-    "evidence_path": "docs/evidence/libass-javac-inputs-46271178848.json",
-    "evidence_blob": "17992d9f78cc1be4197ee2378ddfd8bfefd1c24b",
+    "evidence_path": "docs/evidence/libass-state-pass-46272100965.json",
+    "evidence_blob": "f83e3c575c68be0d01135eafadd8832aa57f8f73",
     "helper_blob": "6fd77b9ae118e4d4ac4212aecc1968e9793a02d0",
     "source_files": {
       "migration/adopt-libass-state.py": "6fd77b9ae118e4d4ac4212aecc1968e9793a02d0",
@@ -435,15 +435,15 @@
     "complete_session_transcript_controller_player_view": "NOT_IMPLEMENTED",
     "mandatory_android_junit": "NOT_RUN",
     "full_android_apk": "NOT_RUN",
-    "run": 46271178848,
-    "candidate_job": 141372212694,
-    "receipt_job": 141373222605,
-    "trigger": "389be6df3c7b680b27a695d5ef45c342b81e8104",
-    "receipt": "38f9dc8183ba2b16cd2276ee5a0d9bc4c5d1b36c",
-    "candidate": "failure",
+    "run": 46272100965,
+    "candidate_job": 141375078155,
+    "receipt_job": 141375989043,
+    "trigger": "331047634f1de293a36dfdfb40e0451a6c6948f7",
+    "receipt": "ab7961d68393c1667786ebb5b1ab05e85969c614",
+    "candidate": "success",
     "receipt_result": "success",
-    "previous_evidence_path": "docs/evidence/libass-state-inventory-46269969788.json",
-    "previous_evidence_blob": "959e1d83ba4ae7a202f6b276723bf789fe4ddc60",
+    "previous_evidence_path": "docs/evidence/libass-javac-inputs-46271178848.json",
+    "previous_evidence_blob": "17992d9f78cc1be4197ee2378ddfd8bfefd1c24b",
     "class_proof_blob": "cbb2d48eea66977ef783636c86c20408c6a0bd0c",
     "actual_state_class_inventory": {
       "exoplayer_added": 7,
@@ -461,8 +461,8 @@
       4,
       17
     ],
-    "compiled_callback_abi": "WIRED_NOT_RUN",
-    "actual_native_state_assertions": "NOT_RUN",
+    "compiled_callback_abi": "PASS_5_1_5",
+    "actual_native_state_assertions": 40,
     "actual_aar_pair": {
       "after": {
         "lib-common": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
@@ -479,13 +479,63 @@
       4,
       17
     ],
-    "actual_source_replay": "NOT_RUN_PATH_PRECONDITION",
-    "missing_input_identity": "NOT_LOGGED; EXACT_NO_SOURCE_KOTLIN_OUTPUT_HYPOTHESIS",
+    "actual_source_replay": "PASS_EXACT_FIXED_SOURCE_CLASS_BYTES",
+    "missing_input_identity": "ACTUAL_SAME_TASK_KOTLIN_NO_SOURCE_CLASSES_ONLY_EXO_INDEX_23_MKV_INDEX_19",
     "same_task_path_guard_selftest_expected": [
       2,
       15
     ],
-    "scoped_independent_contract": "EXACT_OBSERVED_AAR_PAIR_ONLY; PROOF_FAILURE_REMAINS_FAILURE"
+    "scoped_independent_contract": "EXACT_OBSERVED_AAR_PAIR_ONLY; PROOF_FAILURE_REMAINS_FAILURE",
+    "same_task_path_guard_selftest_actual": [
+      2,
+      15
+    ],
+    "actual_same_task_inputs": {
+      "exoplayer": [
+        24,
+        2
+      ],
+      "extractor": [
+        20,
+        2
+      ]
+    },
+    "actual_linux_state_raster": [
+      2231,
+      3746,
+      2319,
+      1561
+    ]
+  },
+  "latest_secondary_text_selection_batch": {
+    "status": "SOURCE_WIRED_NOT_RUN",
+    "scope": "libass-position",
+    "evidence_path": "docs/evidence/libass-state-pass-46272100965.json",
+    "evidence_blob": "f83e3c575c68be0d01135eafadd8832aa57f8f73",
+    "helper_blob": "d1bb3a5ef7e9178d15d55163097a60b15116a389",
+    "source_files": {
+      "migration/adopt-secondary-text.py": "d1bb3a5ef7e9178d15d55163097a60b15116a389",
+      "migration/subtitle-selection/SecondaryTextOutput.java": "a763daa30b2cc72d717569eb62444851a9e11f42",
+      "migration/subtitle-selection/SecondaryTextPolicy.java": "cc5c65eaf74fd20d369294689db63f8c56250e98",
+      "migration/subtitle-selection/SecondaryTextPolicyContract.java": "b461faeb7eef3e373260b7030a90364e51dc467f",
+      "migration/subtitle-selection/SecondaryTextTrackSelector.java": "25d5574d833f6a94deb5cf4a1dad9ab819d520e9",
+      "migration/subtitle-selection/SecondaryTextTrackSelectorTest.java": "b7f78006264c85a493021d468bb77cf2f3146252",
+      "migration/subtitle-selection/SubtitleSelectionState.java": "100bed8029c0f49bff5294ef0fc87746b9f0eeab"
+    },
+    "expected_common_add": 1,
+    "expected_exo_add": 7,
+    "expected_old_class_delta": 0,
+    "expected_policy_assertions": 19745,
+    "expected_android_junit_cases": 6,
+    "android_junit": "NOT_RUN_MANDATORY_FULL_GATE",
+    "full_host_import_reduction_predicted": [
+      "androidx.media3.common.text.SubtitleSelectionState",
+      "androidx.media3.exoplayer.text.SecondaryTextOutput",
+      "androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector"
+    ],
+    "full_host_compile": "NOT_RUN",
+    "libass_session_controller_player_view": "NOT_IMPLEMENTED",
+    "android_native_apk_device": "NOT_RUN"
   },
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
@@ -1015,16 +1065,16 @@
     "mpv_java_base": "36da8033843061ffbcbf560ed77566ffdca4dd98",
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
-      "migration/build-libraries.py": "be9a8323336ae156bd9dc3f443c379fd44723f37",
-      "migration/build-native-consumers.py": "6ed4747092df7a8d3e7d8db4a9428cd337e7a941",
-      "migration/build-native-producer.py": "65cc240d4baf55abd3af457f7cdff33aa3f77dfc",
+      "migration/build-libraries.py": "8065e35879fd7ebf1fdd483261ea1203ca48892f",
+      "migration/build-native-consumers.py": "7b5f2c5447ccfde33e7c958cc36814b6fb2f8a80",
+      "migration/build-native-producer.py": "68b36956d4227a04949325322e7897e74255d468",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "f197ab948bb4c8afb1c2a0055c5fdf29712875da",
+      "migration/build-full-candidate.py": "d57ca1c0e30a1c375d78548d156aae2389c91ab4",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
@@ -1060,7 +1110,7 @@
       "migration/audio-effects/AudioEqualizerController.java": "5c793e897af856a1d8c9dd7497bc159bb283bef5",
       "migration/audio-effects/EqualizerBandContract.java": "36002b517b7c8c7fd23d96a72f8af8b4250eb631",
       "migration/adopt-audio-equalizer.py": "f8e80bc60293a3cb66c3a33b35753e4ff20b920e",
-      "migration/verify-java-media-effects.py": "8124eb23a64ee3051cb66e8bc3e676c2124addcd",
+      "migration/verify-java-media-effects.py": "63282d8076c76d67793d65cb0cc52f2cb27fb827",
       "migration/iso-subtitle/ProgressiveIsoCache.java": "c07d779db76914c5ec65cdeb4d6bcb9d71fcf986",
       "migration/iso-subtitle/SubtitleOffsets.java": "d6b899ae5b2b7f09e1d22074d38d464a24514845",
       "migration/iso-subtitle/SubtitleOffsetsContract.java": "8f4d039a773e80953f48fbb38ecc8a45e8560cf4",
@@ -1073,7 +1123,7 @@
       "migration/libass-font/verify-consumption.py": "b63a004735e56cbafbb70e82912cc3c26f25faa9",
       "migration/libass-font/prepare-runner-libass.py": "bc94063e2d21b23adbf21c7227dd692e3da052c2",
       "migration/libass-font/LibassNativeFontContract.c": "67b0b94f6a898e85ad96980bf5c26c00757b7b89",
-      "migration/adopt-libass-position.py": "a173bdb90f89f809904946dfa7feba4e90e0f64f",
+      "migration/adopt-libass-position.py": "28202eb81bac156253a130b0e27278ead162b0dc",
       "migration/libass-position/LibassConfiguration.java": "41c878291cf8cdcd66b1aeb2f6ceacc3c4a0d82a",
       "migration/libass-position/LibassFrame.java": "30a11db43ba12733a635b2f87520717cb930ef46",
       "migration/libass-position/LibassImage.java": "14f38c97175d3afea7bdc473121b46022d6ba08d",
@@ -1086,7 +1136,14 @@
       "migration/libass-state/LibassMediaState.java": "aa148891434054044df5feb6feb348e8048bdd6c",
       "migration/libass-state/LibassMediaStateContract.java": "373e794d564081a86579d9ec2ee6164df7fa14d8",
       "migration/libass-state/matroska-ass-port.json": "1c6e2e56950f720124effb53edf3f2bc39e8af79",
-      "migration/libass-state/verify-class-delta.py": "cbb2d48eea66977ef783636c86c20408c6a0bd0c"
+      "migration/libass-state/verify-class-delta.py": "cbb2d48eea66977ef783636c86c20408c6a0bd0c",
+      "migration/adopt-secondary-text.py": "d1bb3a5ef7e9178d15d55163097a60b15116a389",
+      "migration/subtitle-selection/SecondaryTextOutput.java": "a763daa30b2cc72d717569eb62444851a9e11f42",
+      "migration/subtitle-selection/SecondaryTextPolicy.java": "cc5c65eaf74fd20d369294689db63f8c56250e98",
+      "migration/subtitle-selection/SecondaryTextPolicyContract.java": "b461faeb7eef3e373260b7030a90364e51dc467f",
+      "migration/subtitle-selection/SecondaryTextTrackSelector.java": "25d5574d833f6a94deb5cf4a1dad9ab819d520e9",
+      "migration/subtitle-selection/SecondaryTextTrackSelectorTest.java": "b7f78006264c85a493021d468bb77cf2f3146252",
+      "migration/subtitle-selection/SubtitleSelectionState.java": "100bed8029c0f49bff5294ef0fc87746b9f0eeab"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -2150,10 +2207,10 @@
     "full_candidate_validation": {
       "status": "RUN_46256540126_STRICT_ISO_SDR_STRUCTURE_AND_JVM_PASS_EGL_LOADER_FAILED_SDK_JUNIT_NOT_RUN_HOST_200_DIAGNOSTICS",
       "scope": "full",
-      "helper_blob": "f197ab948bb4c8afb1c2a0055c5fdf29712875da",
-      "producer_blob": "65cc240d4baf55abd3af457f7cdff33aa3f77dfc",
-      "consumer_blob": "6ed4747092df7a8d3e7d8db4a9428cd337e7a941",
-      "libraries_blob": "be9a8323336ae156bd9dc3f443c379fd44723f37",
+      "helper_blob": "d57ca1c0e30a1c375d78548d156aae2389c91ab4",
+      "producer_blob": "68b36956d4227a04949325322e7897e74255d468",
+      "consumer_blob": "7b5f2c5447ccfde33e7c958cc36814b6fb2f8a80",
+      "libraries_blob": "8065e35879fd7ebf1fdd483261ea1203ca48892f",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
         "repo": "FongMi/media",
@@ -3749,7 +3806,7 @@
       "scoped_java_media_effects": {
         "status": "RUN_46262880607_ISO_SUBTITLE_AAR_VALUE_PASS_GRADLE_CACHE_IDENTITY_PASS_SCOPED_CLOSURE_REPAIR_WIRED_NOT_RUN",
         "scope": "java-media-effects",
-        "helper": "8124eb23a64ee3051cb66e8bc3e676c2124addcd",
+        "helper": "63282d8076c76d67793d65cb0cc52f2cb27fb827",
         "base_run": 46256540126,
         "source_count": 1293,
         "source_bytes": 12615953,

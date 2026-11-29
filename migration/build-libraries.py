@@ -490,14 +490,14 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='a173bdb90f89f809904946dfa7feba4e90e0f64f',
+                git_blob(helper.read_bytes())=='28202eb81bac156253a130b0e27278ead162b0dc',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
         if result:
             print('BUILD FAILED',flush=True)
             raise SystemExit(result)
-        print('SCOPE_LIBASS_POSITION_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
+        print('SCOPE_SECONDARY_TEXT_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
         return
     if scope == 'libass-font':
         if mode == 'node':
@@ -520,7 +520,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='8124eb23a64ee3051cb66e8bc3e676c2124addcd',
+                git_blob(helper.read_bytes())=='63282d8076c76d67793d65cb0cc52f2cb27fb827',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
