@@ -1,4 +1,4 @@
-utc=2026-11-29T06:27:14Z
-target=69a9547dd2751f5b18394118da554d3f49809cee
-purpose=verify fixed direct VideoLAN archives and native transport diagnostics then resume dual ABI MPV runtime and renderer paired AAR
+utc=2026-11-29T06:59:03Z
+target=d3ec6caab9795161e895a65240b8b9ec3fbcb24e
+purpose=verify same NDK API21 GC and conditional fat LTO runtime ABI before native rebuild and paired host AAR contract
 scope=native-media
