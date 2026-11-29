@@ -1,4 +1,4 @@
-utc=2026-11-29T07:54:25Z
-target=6b3a8cdab94ca11b64a73466bd821caa01473260
-purpose=full candidate retained regressions public media closure and actual isolated unsigned dual ABI MPV APK and TV host compilation
-scope=full
+utc=2026-11-29T08:39:58Z
+target=e0424eb138aac0426c6eab26b04851a3475ee5d3
+purpose=verify exact same-source audio channel API candidate and current reviewed Live EPG VOD JVM regressions without redundant native builds
+scope=host-source
