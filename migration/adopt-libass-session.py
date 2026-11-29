@@ -159,6 +159,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     producer['run_step']('libass-session-real-android-junit',
         font['command'](test_env) + [':lib-exoplayer:testReleaseUnitTest', '--tests', TEST_CLASS],
         root, test_env, work / 'logs', deadline, 600)
+    position['selection_helper'](src)['verify_runtime_log'](work / 'logs/libass-session-real-android-junit.log')
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + TEST_CLASS + '.xml'))
     require(len(reports) == 1, 'actual session Android JUnit report absent/ambiguous')

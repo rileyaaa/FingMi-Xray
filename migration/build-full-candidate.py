@@ -27,10 +27,11 @@ MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
 EQUALIZER = 'f8e80bc60293a3cb66c3a33b35753e4ff20b920e'
 ISO_SUBTITLE = '7a46d0c9056a7c0dcc22e9239bbb744d64a186bd'
 LIBASS_FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-LIBASS_POSITION = '28202eb81bac156253a130b0e27278ead162b0dc'
-LIBASS_SESSION = '7555b54b69a465c511b2972319490baeb65aeccc'
-HOST_UI = 'd9abbc62538614e4db05225f417eda394bbbe8f5'
+LIBASS_POSITION = 'a75e0c5a8530d5c495a11332f79ad03fff24bc5a'
+LIBASS_SESSION = '20f4a1d304f7b0c2b0b00720bd85360f69b72c9d'
+HOST_UI = '222015635d664bd7c8ad254a2da12e22b457fbd8'
 HOST_TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
+HOST_VIDEO = '51484ac2a25131823d8d38dcf8a28a89dc6f4ad5'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -652,6 +653,10 @@ def host_track(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-host-track.py', HOST_TRACK)))
 
 
+def host_video(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-host-video-transform.py', HOST_VIDEO)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -664,6 +669,7 @@ def preflight(src):
     libass_session(src)['preflight'](src, libass_position(src))
     host_ui(src)['preflight'](src, libass_position(src))
     host_track(src)['preflight'](src, libass_position(src))
+    host_video(src)['preflight'](src, libass_position(src))
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -691,6 +697,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     session_state = {}
     ui_state = {}
     track_state = {}
+    video_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -751,10 +758,18 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         require(seen.isdisjoint(track_state['added']), 'host track class collision')
         seen.update(track_state['added'])
 
+    def adopt_host_video():
+        require(track_state and track_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run track AAR bytes changed before video transform adoption')
+        video_state.update(host_video(src)['adopt'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), track_state))
+        require(seen.isdisjoint(video_state['added']), 'host video value class collision')
+        seen.update(video_state['added'])
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        require(track_state and track_state['shas']=={name:digest(path) for name,path in aars.items()},
+        require(video_state and video_state['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
@@ -790,6 +805,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_TRACK_SELECTION_ADOPTION', adopt_host_track),
         ('HOST_TRACK_SELECTION_ANDROID_JUNIT', lambda: host_track(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), track_state)),
+        ('HOST_VIDEO_TRANSFORM_ADOPTION', adopt_host_video),
+        ('HOST_VIDEO_TRANSFORM_ANDROID_JUNIT', lambda: host_video(src)['verify'](
+            src, root, work, aars, env, deadline, producer, libass_position(src), video_state)),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -811,19 +829,25 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'LIBASS_POSITION_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION'),
             'LIBASS_SESSION_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
             'SECONDARY_TEXT_ANDROID_JUNIT': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION'),
-            'LIBASS_SESSION_ANDROID_JUNIT': ('LIBASS_SESSION_ADOPTION','SECONDARY_TEXT_ANDROID_JUNIT'),
+            # A selector assertion failure must not suppress the independent
+            # session test. It still requires the actual shared module model;
+            # both test gates remain mandatory for host packaging.
+            'LIBASS_SESSION_ANDROID_JUNIT': ('LIBASS_SESSION_ADOPTION',),
             'HOST_UI_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION'),
             'HOST_UI_ANDROID_JUNIT': ('HOST_UI_ADOPTION',),
             'HOST_TRACK_SELECTION_ADOPTION': ('HOST_UI_ADOPTION',),
             'HOST_TRACK_SELECTION_ANDROID_JUNIT': ('HOST_TRACK_SELECTION_ADOPTION',),
-            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION'),
+            'HOST_VIDEO_TRANSFORM_ADOPTION': ('HOST_TRACK_SELECTION_ADOPTION',),
+            'HOST_VIDEO_TRANSFORM_ANDROID_JUNIT': ('HOST_VIDEO_TRANSFORM_ADOPTION',),
+            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
                                         'ISO_SUBTITLE_AAR_REPRODUCTION','ISO_SUBTITLE_ADOPTION',
                                         'LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION',
                                         'SECONDARY_TEXT_ANDROID_JUNIT','LIBASS_SESSION_ANDROID_JUNIT',
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
-                                        'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
+                                        'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
+                                        'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

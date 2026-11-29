@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerView.java",
+  "base": "d98439852845556acc9efa9a57f8a52f8c1455bc",
+  "result": "c1f543c4979abc1d39a14a7b0df461b6345161ea",
+  "edits": [
+    [
+      "import android.annotation.SuppressLint;",
+      "import android.animation.ValueAnimator;\nimport android.annotation.SuppressLint;"
+    ],
+    [
+      "import android.graphics.Rect;",
+      "import android.graphics.Rect;\nimport android.graphics.RectF;"
+    ],
+    [
+      "import androidx.media3.common.VideoSize;",
+      "import androidx.media3.common.VideoSize;\nimport androidx.media3.common.VideoTransform;"
+    ],
+    [
+      "  @Nullable private View surfaceView;",
+      "  @Nullable private View surfaceView;\n  private VideoTransform videoTransform = VideoTransform.DEFAULT;\n  private float videoAspectRatioOverride;\n  @Nullable private ValueAnimator videoTransformAnimator;\n  private boolean transformClipActive;\n  private boolean savedViewClipChildren;\n  private boolean savedContentClipChildren;"
+    ],
+    [
+      "    if (oldSurfaceView != null) {\n      contentFrame.removeView(oldSurfaceView);\n    }\n  }",
+      "    if (oldSurfaceView != null) {\n      contentFrame.removeView(oldSurfaceView);\n    }\n    applyVideoTransform();\n  }"
+    ],
+    [
+      "  protected void onDetachedFromWindow() {\n    super.onDetachedFromWindow();",
+      "  protected void onDetachedFromWindow() {\n    finishVideoTransformAnimation();\n    super.onDetachedFromWindow();"
+    ],
+    [
+      "  /** Returns the {@link ResizeMode}. */\n  @UnstableApi\n  public @ResizeMode int getResizeMode()",
+      "  /** Current additional transform, independent of the source/override aspect ratio. */\n  @UnstableApi\n  public VideoTransform getVideoTransform() {\n    return videoTransform;\n  }\n\n  @UnstableApi\n  public void setVideoTransform(VideoTransform transform) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    cancelVideoTransformAnimation();\n    videoTransform = checkNotNull(transform);\n    applyVideoTransform();\n  }\n\n  /** Untransformed video bounds in PlayerView coordinates for gesture anchoring. */\n  @UnstableApi\n  public RectF getVideoBounds() {\n    if (contentFrame == null) {\n      return new RectF();\n    }\n    Rect bounds = new Rect(0, 0, contentFrame.getWidth(), contentFrame.getHeight());\n    offsetDescendantRectToMyCoords(contentFrame, bounds);\n    return new RectF(bounds);\n  }\n\n  @UnstableApi\n  public float getVideoAspectRatioOverride() {\n    return videoAspectRatioOverride;\n  }\n\n  /** Zero restores the source ratio; the separate scale and pan are preserved. */\n  @UnstableApi\n  public void setVideoAspectRatioOverride(float ratio) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    checkArgument(ratio >= 0f && !Float.isInfinite(ratio));\n    videoAspectRatioOverride = ratio == 0f ? 0f : ratio;\n    updateAspectRatio();\n  }\n\n  @UnstableApi\n  public void animateVideoTransform(VideoTransform target, long durationMs) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    checkNotNull(target);\n    checkArgument(durationMs >= 0);\n    cancelVideoTransformAnimation();\n    if (durationMs == 0 || target.equals(videoTransform)) {\n      videoTransform = target;\n      applyVideoTransform();\n      return;\n    }\n    VideoTransform start = videoTransform;\n    ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);\n    videoTransformAnimator = animator;\n    animator.setDuration(durationMs);\n    animator.addUpdateListener(value -> {\n      float fraction = (Float) value.getAnimatedValue();\n      videoTransform = fraction == 1f ? target : new VideoTransform(\n          interpolateVideoTransform(start.scaleX, target.scaleX, fraction),\n          interpolateVideoTransform(start.scaleY, target.scaleY, fraction),\n          interpolateVideoTransform(start.panX, target.panX, fraction),\n          interpolateVideoTransform(start.panY, target.panY, fraction));\n      applyVideoTransform();\n    });\n    animator.start();\n  }\n\n  @UnstableApi\n  public void finishVideoTransformAnimation() {\n    if (videoTransformAnimator != null) {\n      ValueAnimator animator = videoTransformAnimator;\n      videoTransformAnimator = null;\n      animator.end();\n      animator.removeAllUpdateListeners();\n    }\n  }\n\n  private void cancelVideoTransformAnimation() {\n    if (videoTransformAnimator != null) {\n      ValueAnimator animator = videoTransformAnimator;\n      videoTransformAnimator = null;\n      animator.removeAllUpdateListeners();\n      animator.cancel();\n    }\n  }\n\n  private static float interpolateVideoTransform(float start, float end, float fraction) {\n    return (float) ((1d - fraction) * start + (double) fraction * end);\n  }\n\n  private static float videoTranslation(float pan, float scale, int length) {\n    double pixels = (double) pan * scale * length;\n    return (float) Math.max(-Float.MAX_VALUE, Math.min(Float.MAX_VALUE, pixels));\n  }\n\n  private void applyVideoTransform() {\n    if (surfaceView == null) {\n      return;\n    }\n    // The original aspect-ratio frame must not crop a zoom back to the\n    // untransformed letterbox. Keep the viewport clip in dispatchDraw and\n    // restore the original view-group policy when the transform is reset.\n    boolean transformed = !VideoTransform.DEFAULT.equals(videoTransform);\n    if (contentFrame != null && transformed != transformClipActive) {\n      if (transformed) {\n        savedViewClipChildren = getClipChildren();\n        savedContentClipChildren = contentFrame.getClipChildren();\n        setClipChildren(false);\n        contentFrame.setClipChildren(false);\n      } else {\n        setClipChildren(savedViewClipChildren);\n        contentFrame.setClipChildren(savedContentClipChildren);\n      }\n      transformClipActive = transformed;\n    }\n    int width = surfaceView.getWidth();\n    int height = surfaceView.getHeight();\n    // Transform only the video output. The subtitle, danmaku, controller and\n    // ad overlay siblings retain the original layout/scale.\n    surfaceView.setPivotX(width / 2f);\n    surfaceView.setPivotY(height / 2f);\n    surfaceView.setScaleX(videoTransform.scaleX);\n    surfaceView.setScaleY(videoTransform.scaleY);\n    surfaceView.setTranslationX(videoTranslation(videoTransform.panX, videoTransform.scaleX, width));\n    surfaceView.setTranslationY(videoTranslation(videoTransform.panY, videoTransform.scaleY, height));\n  }\n\n  /** Returns the {@link ResizeMode}. */\n  @UnstableApi\n  public @ResizeMode int getResizeMode()"
+    ],
+    [
+      "    super.onLayout(changed, left, top, right, bottom);\n    if (contentFrame != null && subtitleView != null) {",
+      "    super.onLayout(changed, left, top, right, bottom);\n    applyVideoTransform();\n    if (contentFrame != null && subtitleView != null) {"
+    ],
+    [
+      "    float videoAspectRatio =\n        (height == 0 || width == 0) ? 0 : (width * videoSize.pixelWidthHeightRatio) / height;",
+      "    float videoAspectRatio = videoAspectRatioOverride > 0f ? videoAspectRatioOverride :\n        (height == 0 || width == 0) ? 0 : (width * videoSize.pixelWidthHeightRatio) / height;"
+    ],
+    [
+      "  protected void dispatchDraw(Canvas canvas) {\n    super.dispatchDraw(canvas);",
+      "  protected void dispatchDraw(Canvas canvas) {\n    if (transformClipActive) {\n      int save = canvas.save();\n      canvas.clipRect(0, 0, getWidth(), getHeight());\n      super.dispatchDraw(canvas);\n      canvas.restoreToCount(save);\n    } else {\n      super.dispatchDraw(canvas);\n    }"
+    ]
+  ]
+}

@@ -178,6 +178,117 @@ def adopt(src, root, work, aars, env, deadline, producer, position):
             'AAR drift during new policy contract')
     return {'shas': hashes, 'added': ADDED_COMMON | ADDED_EXO}
 
+# Exact release runtime block already registered by configure_iso_test in
+# the pinned adopt-media-source-ports.py (216c09cf0439a72b0a5c8799b2b689002d40d948).
+# Reuse that real model instead of rejecting it or appending duplicate dependencies.
+ISO_RUNTIME_BLOCK = """
+dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}
+val fingmiIsoEditionComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
+fingmiIsoEditionComponents.beforeVariants(fingmiIsoEditionComponents.selector().withBuildType("release")) { builder ->
+    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
+    unit.enable = true
+    println("ISO_EDITION_RELEASE_UNIT_TEST_BUILDER_ENABLED")
+}
+fingmiIsoEditionComponents.onVariants(fingmiIsoEditionComponents.selector().withBuildType("release")) { variant ->
+    check((variant as? com.android.build.api.variant.HasHostTests)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
+    println("ISO_EDITION_RELEASE_UNIT_TEST_MODEL_PRESENT")
+}
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
+}
+"""
+
+
+def configure_runtime(root):
+    module = root / 'libraries/exoplayer'
+    gradle = module / 'build.gradle.kts'
+    text = gradle.read_text(encoding='utf-8')
+    require('fingmiSecondaryTextComponents' not in text, 'duplicate secondary registration')
+    if 'val fingmiIsoEditionComponents =' in text:
+        require(text.count(ISO_RUNTIME_BLOCK) == 1
+                and text.count('testImplementation(libs.junit)') == 1
+                and text.count('testImplementation(libs.robolectric)') == 1
+                and text.count('systemProperty("robolectric.offline", "true")') == 1
+                and text.count('systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))') == 1,
+                'existing fixed ISO release test model drift')
+        model = 'REUSE_FIXED_ISO'
+    else:
+        require('testImplementation(' not in text, 'unrecognized existing exoplayer test model')
+        model = 'REGISTER_NEW'
+    with gradle.open('a', encoding='utf-8') as out:
+        if model == 'REGISTER_NEW':
+            out.write("""
+dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
+}
+""")
+        # A distinct project/variant callback checks the actual existing
+        # builder and unit model even when the ISO lane already enabled them.
+        out.write("""
+check(project.path == ":lib-exoplayer" && projectDir.canonicalFile == rootProject.file("libraries/exoplayer").canonicalFile)
+val fingmiSecondaryTextComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
+fingmiSecondaryTextComponents.beforeVariants(fingmiSecondaryTextComponents.selector().withBuildType("release")) { builder ->
+    check(builder.name == "release")
+    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
+""")
+        if model == 'REGISTER_NEW':
+            out.write("    unit.enable = true\n")
+        else:
+            out.write("    check(unit.enable)\n")
+        out.write("""
+    println("SECONDARY_TEXT_RELEASE_UNIT_TEST_BUILDER_ENABLED :lib-exoplayer release")
+}
+fingmiSecondaryTextComponents.onVariants(fingmiSecondaryTextComponents.selector().withBuildType("release")) { variant ->
+    check(variant.name == "release")
+    check((variant as? com.android.build.api.variant.HasHostTests)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
+    println("SECONDARY_TEXT_RELEASE_UNIT_TEST_MODEL_PRESENT :lib-exoplayer release")
+}
+tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    if (name == "testReleaseUnitTest") {
+        check(path == ":lib-exoplayer:testReleaseUnitTest")
+        testLogging {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            showCauses = true
+            showStackTraces = true
+        }
+        doFirst {
+            println("SECONDARY_TEXT_RELEASE_UNIT_TEST_EXECUTION :lib-exoplayer:testReleaseUnitTest")
+        }
+    }
+}
+""")
+    print('SECONDARY_TEXT_TEST_MODEL_MODE', model, flush=True)
+    return model
+
+
+def verify_runtime_log(path, model=None):
+    lines = path.read_text(encoding='utf-8').splitlines()
+    required = ('SECONDARY_TEXT_RELEASE_UNIT_TEST_BUILDER_ENABLED :lib-exoplayer release',
+                'SECONDARY_TEXT_RELEASE_UNIT_TEST_MODEL_PRESENT :lib-exoplayer release',
+                'SECONDARY_TEXT_RELEASE_UNIT_TEST_EXECUTION :lib-exoplayer:testReleaseUnitTest',
+                '> Task :lib-exoplayer:testReleaseUnitTest')
+    require(all(lines.count(label) == 1 for label in required),
+            'actual exoplayer release unit task/model did not execute')
+    if model == 'REUSE_FIXED_ISO':
+        require(lines.count('ISO_EDITION_RELEASE_UNIT_TEST_BUILDER_ENABLED') == 1
+                and lines.count('ISO_EDITION_RELEASE_UNIT_TEST_MODEL_PRESENT') == 1,
+                'prior ISO test model not present during execution')
+
+
 def verify(src, root, work, aars, env, deadline, producer, position, state):
     # Real Android/JUnit is a mandatory independent full-build gate; never
     # download a substitute SDK or re-resolve against a different repository.
@@ -187,31 +298,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
         'ac2e62cb789295e5eb36862e701daa1522119b88')))
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
-    gradle = module / 'build.gradle.kts'
-    require('testImplementation(' not in gradle.read_text(), 'unexpected existing exoplayer test model')
-    with gradle.open('a', encoding='utf-8') as out:
-        out.write("""
-dependencies {
-    testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
-}
-val fingmiSecondaryTextComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
-fingmiSecondaryTextComponents.beforeVariants(fingmiSecondaryTextComponents.selector().withBuildType("release")) { builder ->
-    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
-        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
-    unit.enable = true
-    println("SECONDARY_TEXT_RELEASE_UNIT_TEST_BUILDER_ENABLED")
-}
-fingmiSecondaryTextComponents.onVariants(fingmiSecondaryTextComponents.selector().withBuildType("release")) { variant ->
-    check((variant as? com.android.build.api.variant.HasHostTests)
-        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
-    println("SECONDARY_TEXT_RELEASE_UNIT_TEST_MODEL_PRESENT")
-}
-tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
-    systemProperty("robolectric.offline", "true")
-    systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
-}
-""")
+    model = configure_runtime(root)
     dest = module / 'src/test/java' / (TEST_CLASS.replace('.', '/') + '.java')
     dest.parent.mkdir(parents=True, exist_ok=True)
     with dest.open('xb') as out:
@@ -220,6 +307,7 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     producer['run_step']('secondary-text-real-android-selector-junit',
         font['command'](test_env) + [':lib-exoplayer:testReleaseUnitTest', '--tests', TEST_CLASS],
         root, test_env, work / 'logs', deadline, 600)
+    verify_runtime_log(work / 'logs/secondary-text-real-android-selector-junit.log', model)
     deps['verify_sdk'](env)
     reports = list(module.rglob('TEST-' + TEST_CLASS + '.xml'))
     require(len(reports) == 1, 'actual Android JUnit report absent/ambiguous')

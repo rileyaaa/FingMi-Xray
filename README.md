@@ -77,3 +77,5 @@
 #46274712559 实际全量：Session exo+10改1/13实际调用边真绿；固定SDK9/16空缓存致五组Android JUnit未运行（GLES12像素已过），真双flavor host javac 137/139 errors，137报告去重，未产host APK。新批次字体实际SFNT/TTC face与PlayerView唯一弹幕owner、LiveDanmaku主线程及代际/解绑，真实AAR+1/+3/+1与36字体JVM、4 Android view JUnit门；局部先验新改动再按原Maven来源正常恢复固定SDK一次，429停；全量门不减，冻结YAML不动。详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。
 
 #46278753253 实证：字体/弹幕 AAR +1/+3/+1、36 JVM、10字节码边已过，固定Robolectric SDK9/16及原依赖正常取得离线核验过（同runner），真 lib-ui release task未注册而非测试逻辑失败。现修正目标 :lib-ui 的专属 release builder/model/task/execution 与原4例XML，不用ui-danmaku替代；新增真实音轨ID命令 common选择/禁用/auto/逆序与6项测试，保持所有强校验。下一轮正常 full，不动冻结YAML，详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。
+
+#46279918340 原始实证：固定SDK与PCM8/ISO3+host video1/cache4+offset1/音轨6过；真实lib-ui task运行，四项同一view.setPlayer NPE。双字幕因已配置ISO测试模型未运行，会话未运行。现复用精确ISO model、保留各自测试/完整栈；UI测试只补stock Robolectric SurfaceHolder Rect契约，并加原stock负对照重放实际栈。独立补真VideoTransform/PlayerView十处精确改动（含缩放裁剪与恢复），新增严AAR与4例真实view测试。本轮定向host-android，不重跑已过的独立原生/PCM/ISO/音轨/字体测试；整包仍需全部原门与新门、130条历史javac未闭合。详见 [依赖与证据](docs/DEPENDENCIES_5_9.md)。

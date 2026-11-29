@@ -423,7 +423,7 @@ def validation_scope(src):
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
-                      'java-media-effects', 'libass-font', 'libass-position', 'host-ui'), 'unknown validation scope')
+                      'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android'), 'unknown validation scope')
     return scope
 
 
@@ -484,21 +484,25 @@ def main():
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
     scope = validation_scope(src)
     print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
-    if scope == 'host-ui':
+    if scope in ('host-ui', 'host-android'):
         if mode == 'node':
             print('SCOPE_HOST_UI_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
             return
         helper=src/'migration/adopt-host-ui.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='d9abbc62538614e4db05225f417eda394bbbe8f5',
+                git_blob(helper.read_bytes())=='222015635d664bd7c8ad254a2da12e22b457fbd8',
                 'scoped host UI helper identity drift')
         throttle_maven(env)
-        result=independent_gate('SCOPED_HOST_UI',lambda:subprocess.run(
-            [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=2200))
+        command = [sys.executable, str(helper), str(src), str(dst.parent)]
+        if scope == 'host-android':
+            command.append('--android-ownership')
+        label = 'SCOPED_HOST_ANDROID' if scope == 'host-android' else 'SCOPED_HOST_UI'
+        result=independent_gate(label,lambda:subprocess.run(
+            command,env=env,check=True,timeout=2200))
         if result:
             print('BUILD FAILED',flush=True)
             raise SystemExit(result)
-        print('SCOPE_HOST_UI_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
+        print(label + '_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD',flush=True)
         return
     if scope == 'libass-position':
         if mode == 'node':
@@ -506,7 +510,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='28202eb81bac156253a130b0e27278ead162b0dc',
+                git_blob(helper.read_bytes())=='a75e0c5a8530d5c495a11332f79ad03fff24bc5a',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))

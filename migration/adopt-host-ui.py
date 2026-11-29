@@ -9,11 +9,16 @@ import runpy
 import sys
 import tempfile
 import time
+import traceback
 import xml.etree.ElementTree as ET
 
 BASE = 'migration/host-ui/'
 FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-POSITION = '28202eb81bac156253a130b0e27278ead162b0dc'
+POSITION = 'a75e0c5a8530d5c495a11332f79ad03fff24bc5a'
+SESSION = '20f4a1d304f7b0c2b0b00720bd85360f69b72c9d'
+VIDEO = '51484ac2a25131823d8d38dcf8a28a89dc6f4ad5'
+TRACK = 'd18f003db92dc7f2d783e623be5ad7b0ed879626'
+MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
 PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 EXTRA = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 HOST_PLAN = '86beb3d76cc264295c9eb6ed050e57ad3eea781f'
@@ -32,7 +37,11 @@ EXPECTED = {'lib-common': COMMON, 'lib-exoplayer': EXO, 'lib-ui': UI}
 FONT_TEST = 'FontFileContract.java'
 FONT_TEST_BLOB = '6059d899690c5ad85b061b866fc100246604bb86'
 UI_TEST = 'DanmakuPlayerViewControllerTest.java'
-UI_TEST_BLOB = '0571154188feca5fedafb31925e4977aede113f3'
+UI_TEST_BLOB = '6212c6c9e9d5afb24c5ab46ebe5ef5cd51424b63'
+FIXTURE_TEST = 'SurfaceFrameFixtureContractTest.java'
+FIXTURE_TEST_BLOB = '9afb004d8f4d35af096bbf26e51ca088d124b0e5'
+FIXTURE_TEST_CLASS = 'androidx.media3.ui.danmaku.SurfaceFrameFixtureContractTest'
+FIXTURE_MARKER = 'PASS_STOCK_ROBOLECTRIC_SURFACE_FRAME_NEGATIVE_CONTROL_NOT_PRODUCT'
 UI_TEST_CLASS = 'androidx.media3.ui.danmaku.DanmakuPlayerViewControllerTest'
 UI_CASES = {'actualOwnerSnapshotAndDetach', 'sameUriNewGenerationClearsOldTimeline',
             'liveDispatchAndQueuedOldGeneration', 'disabledAndClosedDoNotDispatch'}
@@ -83,6 +92,7 @@ def preflight(src, position):
         position['fixed'](src, BASE + name, oid)
     position['fixed'](src, BASE + FONT_TEST, FONT_TEST_BLOB)
     position['fixed'](src, BASE + UI_TEST, UI_TEST_BLOB)
+    position['fixed'](src, BASE + FIXTURE_TEST, FIXTURE_TEST_BLOB)
     external = position['fixed'](src, 'app/src/main/java/com/fongmi/android/tv/player/subtitle/ExternalFont.java',
                                  '6d91178353fbf391290c7820992e401fa03d39e7').read_text()
     require(all(s in external for s in ('LibassFontFile.getFamilyName(file)', 'LibassFontFile.listFaces(file)',
@@ -248,16 +258,25 @@ fingmiHostUiComponents.onVariants(fingmiHostUiComponents.selector().withBuildTyp
 tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     if (name == "testReleaseUnitTest") {
         check(path == ":lib-ui:testReleaseUnitTest")
+        testLogging {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            showCauses = true
+            showStackTraces = true
+            showStandardStreams = true
+        }
         doFirst {
             println("HOST_UI_RELEASE_UNIT_TEST_EXECUTION :lib-ui:testReleaseUnitTest")
         }
     }
 }
 """)
-    target = module / 'src/test/java' / (UI_TEST_CLASS.replace('.', '/') + '.java')
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open('xb') as out:
-        out.write(position['fixed'](src, BASE + UI_TEST, UI_TEST_BLOB).read_bytes())
+    for name, oid, clazz in ((UI_TEST, UI_TEST_BLOB, UI_TEST_CLASS),
+                             (FIXTURE_TEST, FIXTURE_TEST_BLOB, FIXTURE_TEST_CLASS)):
+        target = module / 'src/test/java' / (clazz.replace('.', '/') + '.java')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as out:
+            out.write(position['fixed'](src, BASE + name, oid).read_bytes())
     command = position['font_helper'](src)['command'](test_env)
     # Task discovery must precede execution and be bound to the exact module.
     # A successful :lib-ui-danmaku variant or test task is not evidence here.
@@ -272,7 +291,7 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
             'actual :lib-ui release unit test task graph absent')
     print('PASS_HOST_UI_REAL_RELEASE_TASK_MODEL :lib-ui:testReleaseUnitTest', flush=True)
     producer['run_step']('host-ui-real-view-junit',
-        command + [':lib-ui:testReleaseUnitTest', '--tests', UI_TEST_CLASS],
+        command + [':lib-ui:testReleaseUnitTest', '--tests', UI_TEST_CLASS, '--tests', FIXTURE_TEST_CLASS],
         root, test_env, work / 'logs', deadline, 600)
     lines = (work / 'logs/host-ui-real-view-junit.log').read_text(encoding='utf-8').splitlines()
     require(all(lines.count(label) == 1 for label in model)
@@ -290,12 +309,145 @@ tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
             and all(row.get('classname') == UI_TEST_CLASS
                     and all(row.find(k) is None for k in ('error', 'failure', 'skipped')) for row in rows),
             'actual UI JUnit result drift')
+    fixture = list(module.rglob('TEST-' + FIXTURE_TEST_CLASS + '.xml'))
+    require(len(fixture) == 1, 'stock framework negative control result absent/ambiguous')
+    diagnostic = ET.parse(fixture[0]).getroot()
+    diagnostic_rows = diagnostic.findall('testcase')
+    require(len(diagnostic_rows) == int(diagnostic.get('tests', '0')) == 1
+            and diagnostic_rows[0].get('name') == 'stockShadowReproducesOriginalBindStack'
+            and diagnostic_rows[0].get('classname') == FIXTURE_TEST_CLASS
+            and all(int(diagnostic.get(k, '0')) == 0 for k in ('errors', 'failures', 'skipped'))
+            and all(diagnostic_rows[0].find(k) is None for k in ('error', 'failure', 'skipped'))
+            and sum((node.text or '').splitlines().count(FIXTURE_MARKER)
+                    for node in diagnostic.findall('.//system-out')) == 1,
+            'stock shadow negative-control cause/stack drift')
     require(state['shas'] == {n: position['sha'](p) for n, p in aars.items()},
             'AAR drift during Android view tests')
+    print('PASS_HOST_UI_STOCK_SURFACE_FRAME_CAUSE_REPRODUCED_NOT_PRODUCT', flush=True)
     print('PASS_HOST_UI_ACTUAL_ANDROID_VIEW_JUNIT', len(rows), 'NOT_DEVICE', flush=True)
 
 
-def main(src, scratch, env):
+def scoped_android_ownership(src, root, work, modules, env, deadline, media, position, font):
+    """Reconstruct the real prior source ports, not downloaded previous AARs.
+    Run only the three unclosed Android groups and new video transform gates.
+    Full/native/previous successful independent test gates are NOT claimed.
+    """
+    selection = position['selection_helper'](src)
+    session = runpy.run_path(str(position['fixed'](src, 'migration/adopt-libass-session.py', SESSION)))
+    video = runpy.run_path(str(position['fixed'](src, 'migration/adopt-host-video-transform.py', VIDEO)))
+    track = runpy.run_path(str(position['fixed'](src, 'migration/adopt-host-track.py', TRACK)))
+    ports = runpy.run_path(str(position['fixed'](src, 'migration/adopt-media-source-ports.py', MEDIA_PORTS)))
+    position['preflight'](src, verify_prior=False)
+    session['preflight'](src, position)
+    video['preflight'](src, position)
+    track['preflight'](src, position)
+    # Reconstruct only the already accepted source ports needed by the
+    # targeted Android tests, with exact source provenance and no native input.
+    for name, oid in position['SOURCES'].items():
+        with (root / position['TARGET'] / name).open('xb') as out:
+            out.write(position['fixed'](src, position['BASE'] + name, oid).read_bytes())
+    position['state_helper'](src)['port'](src, root, media, position)
+    for name, (module, package, oid) in {**selection['SOURCES'], **SOURCES}.items():
+        directory = root / 'libraries' / module / 'src/main/java' / package
+        directory.mkdir(parents=True, exist_ok=True)
+        base = selection['BASE'] if name in selection['SOURCES'] else BASE
+        with (directory / name).open('xb') as out:
+            out.write(position['fixed'](src, base + name, oid).read_bytes())
+    selector = position['fixed'](root, session['SELECTOR_SOURCE'], session['SELECTOR_BASE'])
+    original = selector.read_text(encoding='utf-8')
+    require(original.endswith('}\n'), 'exact selector source EOF drift')
+    patched = (original[:-2] + session['SELECTOR_TAIL']).encode('utf-8')
+    require(position['blob'](patched) == session['SELECTOR_PORT'], 'exact selector generation port drift')
+    selector.write_bytes(patched)
+    for name, oid in session['SOURCES'].items():
+        with (root / session['TARGET'] / name).open('xb') as out:
+            out.write(position['fixed'](src, session['BASE'] + name, oid).read_bytes())
+    target = root / 'libraries/common/src/main/java' / track['TARGET'] / track['SOURCE']
+    with target.open('xb') as out:
+        out.write(position['fixed'](src, track['BASE'] + track['SOURCE'], track['SOURCE_BLOB']).read_bytes())
+    step = font['run_step']
+    producer = {'run_step': step}
+    names = ('lib-common', 'lib-extractor', 'lib-exoplayer', 'lib-ui', 'lib-ui-danmaku')
+    step('host-android-real-prior-source-aar-inputs', font['command'](env) +
+        [':' + n + ':assembleRelease' for n in names], root, env, work / 'logs', deadline, 600)
+    aars = {}
+    ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
+    classes = set()
+    required = {
+        'lib-common': COMMON | selection['ADDED_COMMON'] | {track['CLASS']},
+        'lib-extractor': position['state_helper'](src)['ADDED_EXTRACTOR'],
+        'lib-exoplayer': EXO | position['ADDED'] | selection['ADDED_EXO'] | session['ADDED']
+                         | position['state_helper'](src)['ADDED_EXO'] | {font['CLASS']},
+        'lib-ui': UI,
+        'lib-ui-danmaku': {'androidx/media3/ui/danmaku/DanmakuController.class',
+                           'androidx/media3/ui/danmaku/DanmakuView.class'},
+    }
+    for name in names:
+        dirs = [m['dir'] for m in modules if m['name'] == name]
+        require(len(dirs) == 1, 'fixed scoped module identity')
+        outputs = [p for p in (root / 'libraries' / dirs[0]).rglob(name + '-release.aar')
+                   if 'outputs' in p.parts]
+        require(len(outputs) == 1, 'actual reconstructed AAR absent ' + name)
+        aars[name] = outputs[0]
+        archive = ops['archive'](outputs[0])[1]
+        require(required[name] <= set(archive[0]) and classes.isdisjoint(archive[0]),
+                'reconstructed prior source class inventory/collision ' + name)
+        classes.update(archive[0])
+        print('HOST_ANDROID_REAL_INPUT_CLASSES', name,
+              json.dumps({c: archive[0][c] for c in sorted(required[name])}, sort_keys=True), flush=True)
+    state = {'shas': {n: position['sha'](p) for n, p in aars.items()}}
+    print('PASS_HOST_ANDROID_REAL_RECONSTRUCTED_PRIOR_SOURCE_AARS_NOT_FULL',
+          json.dumps(state['shas'], sort_keys=True), flush=True)
+    deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py', DEPS)))
+    deps['selftest']()
+    owned = work / 'fixed-gradle-deps'
+    owned.mkdir()
+    deps['prepare_robolectric'](src, env, owned)
+    # Verify the exact model block against the actual unchanged ISO helper
+    # by applying the real configure function to a disposable projection.
+    # Only the model is replayed: no already-passing ISO test is rerun.
+    model_root = work / 'exact-iso-model-projection'
+    gradle = model_root / 'libraries/exoplayer/build.gradle.kts'
+    gradle.parent.mkdir(parents=True)
+    gradle.touch(exist_ok=False)
+    ports['configure_iso_test'](src, model_root, False)
+    block = gradle.read_text(encoding='utf-8')
+    require(block == selection['ISO_RUNTIME_BLOCK'], 'fixed ISO runtime model bytes drift')
+    actual = root / 'libraries/exoplayer/build.gradle.kts'
+    require('testImplementation(' not in actual.read_text(), 'unexpected scoped exoplayer test deps')
+    with actual.open('a', encoding='utf-8') as out:
+        out.write(block)
+    failures = []
+    video_state = {}
+    def check(label, action):
+        try:
+            action()
+            print('SCOPED_HOST_ANDROID_GATE_PASS', label, flush=True)
+        except Exception:
+            traceback.print_exc()
+            failures.append(label)
+            print('SCOPED_HOST_ANDROID_GATE_FAILED', label, flush=True)
+    check('SECONDARY_TEXT_ANDROID_JUNIT', lambda: selection['verify'](
+        src, root, work, aars, env, deadline, producer, position, state))
+    # Session tests are independent of selector assertions after the real
+    # shared module model is installed; its own model/XML gates still apply.
+    check('LIBASS_SESSION_ANDROID_JUNIT', lambda: session['verify'](
+        src, root, work, aars, env, deadline, producer, position, state))
+    check('HOST_UI_ANDROID_JUNIT', lambda: verify(
+        src, root, work, aars, env, deadline, producer, position, state))
+    check('HOST_VIDEO_TRANSFORM_ADOPTION', lambda: video_state.update(video['adopt'](
+        src, root, work, aars, env, deadline, producer, position, state)))
+    if video_state:
+        check('HOST_VIDEO_TRANSFORM_ANDROID_JUNIT', lambda: video['verify'](
+            src, root, work, aars, env, deadline, producer, position, video_state))
+    else:
+        failures.append('HOST_VIDEO_TRANSFORM_ANDROID_JUNIT')
+        print('SCOPED_HOST_ANDROID_GATE_NOT_RUN HOST_VIDEO_TRANSFORM_ANDROID_JUNIT', flush=True)
+    require(not failures, 'SCOPED_HOST_ANDROID_GATES_FAILED ' + ','.join(failures))
+    print('PASS_SCOPED_HOST_ANDROID_OWNERSHIP_AND_VIDEO_ONLY_FULL_GATES_STILL_REQUIRED_NO_APK', flush=True)
+
+
+def main(src, scratch, env, android_ownership=False):
     position = position_helper(src)
     preflight(src, position)
     font = position['font_helper'](src)
@@ -340,6 +492,8 @@ def main(src, scratch, env):
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open('xb') as out:
             out.write(position['fixed'](src, font['PORT'], font['PORT_BLOB']).read_bytes())
+        if android_ownership:
+            return scoped_android_ownership(src, root, work, modules, env, deadline, media, position, font)
         # A baseline build is needed for strict same-run AAR comparison. No
         # previous font/JNI, selector, pixel, PCM, or native tests are replayed.
         step = font['run_step']
@@ -370,5 +524,6 @@ def main(src, scratch, env):
 
 
 if __name__ == '__main__':
-    require(len(sys.argv) == 3, 'usage: adopt-host-ui.py <candidate> <scratch-parent>')
-    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), dict(os.environ))
+    require(len(sys.argv) == 3 or (len(sys.argv) == 4 and sys.argv[3] == '--android-ownership'),
+            'usage: adopt-host-ui.py <candidate> <scratch-parent> [--android-ownership]')
+    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), dict(os.environ), len(sys.argv) == 4)

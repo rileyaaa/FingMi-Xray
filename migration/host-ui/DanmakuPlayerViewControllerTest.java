@@ -4,7 +4,10 @@ package androidx.media3.ui.danmaku;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
+import android.graphics.Rect;
 import android.os.Looper;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 import androidx.media3.common.MediaItem;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -21,12 +24,31 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
+import org.robolectric.shadows.ShadowSurfaceView;
 
 /** Real fixed PlayerView, owner, render view and playback player; no native decode. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 28, shadows = {DanmakuPlayerViewControllerTest.LaidOutSurfaceFrameShadow.class})
 @LooperMode(LooperMode.Mode.PAUSED)
 public final class DanmakuPlayerViewControllerTest {
+  /** Only repair the stock 4.16 shadow's null SurfaceHolder frame. The actual
+   * PlayerView, SurfaceView, ExoPlayer, callback set and danmaku owner are retained.
+   * No fake video Surface, renderer or decoded frame is provided. */
+  @Implements(SurfaceView.class)
+  public static class LaidOutSurfaceFrameShadow extends ShadowSurfaceView {
+    @RealObject private SurfaceView realView;
+    private final FakeSurfaceHolder holder = new FakeSurfaceHolder() {
+      @Override public Rect getSurfaceFrame() {
+        return new Rect(0, 0, realView.getWidth(), realView.getHeight());
+      }
+    };
+    @Implementation @Override protected SurfaceHolder getHolder() { return holder; }
+    @Override public FakeSurfaceHolder getFakeSurfaceHolder() { return holder; }
+  }
+
   private ActivityController<Activity> activity;
   private ExoPlayer player;
   private PlayerView view;
@@ -46,6 +68,13 @@ public final class DanmakuPlayerViewControllerTest {
         View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY));
     view.layout(0, 0, 1280, 720);
     player.setMediaItem(media()); // no prepare or network.
+    assertTrue("Retain the original SurfaceView path", view.getVideoSurfaceView() instanceof SurfaceView);
+    SurfaceView surface = (SurfaceView) view.getVideoSurfaceView();
+    Rect frame = surface.getHolder().getSurfaceFrame();
+    assertNotNull("Actual framework Rect contract", frame);
+    assertEquals(surface.getWidth(), frame.width());
+    assertEquals(surface.getHeight(), frame.height());
+    assertTrue(frame.width() > 0 && frame.height() > 0);
     view.setPlayer(player);
     controller = new DanmakuPlayerViewController();
     controller.bind(view);
