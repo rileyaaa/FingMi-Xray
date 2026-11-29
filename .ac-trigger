@@ -1,4 +1,4 @@
-utc=2026-11-29T16:43:42Z
-target=e09bb38e6ba1e93d0b603dbb2626abd52ffa442e
-purpose=actual fixed Jacoco agent offline consumer proof; exact PlayerView class replay; real ownership and geometry JUnit
+utc=2026-11-29T17:05:16Z
+target=ac5a91b2e4e40e00f8427bd1712fc40866d507fe
+purpose=complete real Exoplayer and UI release-test dependency closure; offline replay and ownership geometry JUnit
 scope=host-android
