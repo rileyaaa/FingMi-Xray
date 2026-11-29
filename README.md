@@ -9,4 +9,4 @@
 
 最终验收：arm64-v8a 与 armeabi-v7a 可安装、兼容更新的 APK；保留上游媒体能力、现有 Xray 导入/分享/播放/直播自动规则、待机网络恢复；正式稳定 Xray Core 与旧链接相容。编译、合成测试与设备实际行为分别记录。不得绕过依赖来源、许可证、签名或此前明确停止的边界；不自动发布，不修改 main、tag 或既有发布。
 
-沿用原 01 文件路径作为唯一 Actions 验收入口：保留手动 workflow_dispatch，另外仅新分支 `.ac-trigger` 的 push 可触发；构建只读，隔离回执只写 `ci/last-run-summary.md`。真实来源预检 #46220001967 通过；#46222989987 的 marker push、真实本地 14 路径恢复接线和回执提交通过，两个库构建被工具链阻断，原回执日志不可得。已修隔离 JDK 选择、定向 Node 诊断工具链及白名单日志传递，修订尚未在 runner 执行。没有远端产品源码导入、完整 APK、签名、上传或发布。完整 Leanback app/媒体依赖、Xray 宿主接线、双 ABI APK 和 Node 独立分发门仍未闭合；详细见依赖记录。
+沿用原 01 文件路径作为唯一 Actions 验收入口：保留手动 workflow_dispatch，仅新分支 `.ac-trigger` 的 push 可自动触发；构建只读，隔离回执只写 `ci/last-run-summary.md`。#46223481613 已证 marker push 与脱敏回执、真实恢复/catvod library 构建和恢复 JUnit 2/2；Catvod 定向 JUnit 被 Maven 429 阻断、Node 双 ABI 替代工具链诊断 AAR 已过但精确工具链未过。已提交 Catvod 隔离依赖修订，真实执行待验；Xray 宿主和 #114 精确来源重放已独立核对，合并计划尚未落地。没有远端产品源码导入、完整 APK、签名、上传或发布；保留黄金版配套 Xray bindings/JNI、完整媒体及原有安全/功能门槛；详情见依赖记录。

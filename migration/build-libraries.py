@@ -123,6 +123,30 @@ def check_node(project):
     print('NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD', flush=True)
 
 
+CATVOD_BUILD_BLOB = '1a401c03e62cb84b2c5f14cf63578681386eccc7'
+PROXY_TEST_BLOB = 'fd7bafd2683b279e7790b16ba941cca15f94337a'
+
+
+def isolate_proxy_junit(project):
+    # The existing targeted test is plain JUnit with real OkHttp and sockets.
+    # Do not change the candidate, product dependencies, or any test body.
+    module = project / 'catvod'
+    gradle = module / 'build.gradle'
+    test = module / 'src/test/java/com/github/catvod/net/OkProxySelectorTest.java'
+    require(not (module / 'test.gradle').exists(), 'unexpected Catvod test Gradle override')
+    test_roots = sorted(p for p in (module / 'src').iterdir() if p.name.startswith('test'))
+    require(test_roots == [module / 'src/test'], 'unexpected Catvod test source sets')
+    entries = sorted(p for p in test_roots[0].rglob('*') if p.is_file() or p.is_symlink())
+    require(entries == [test] and not test.is_symlink() and
+            git_blob(test.read_bytes()) == PROXY_TEST_BLOB, 'Catvod targeted JUnit source drift')
+    data = gradle.read_bytes()
+    require(git_blob(data) == CATVOD_BUILD_BLOB, 'Catvod isolated Gradle source drift')
+    anchor = b"    testImplementation 'org.robolectric:robolectric:4.16'\n"
+    require(data.count(anchor) == 1, 'Catvod Robolectric dependency anchor drift')
+    gradle.write_bytes(data.replace(anchor, b'', 1))
+    print('CATVOD_TARGETED_JUNIT_NO_UNUSED_ROBOLECTRIC', flush=True)
+
+
 def main():
     require(len(sys.argv) == 4, 'usage: build-libraries.py <candidate> <new-project> recovery|node')
     src, dst = [Path(p).resolve() for p in sys.argv[1:3]]
@@ -189,6 +213,7 @@ def main():
         run(dst, ':catvod:assembleDebug', ':tv-recovery:assembleDebug',
             ':tv-recovery:testDebugUnitTest', env=env)
         tests(dst, 'tv-recovery')
+        isolate_proxy_junit(dst)
         run(dst, ':catvod:testDebugUnitTest', '--tests',
             'com.github.catvod.net.OkProxySelectorTest', env=env)
         tests(dst, 'catvod', 16)

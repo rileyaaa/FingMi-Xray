@@ -294,8 +294,8 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUNNER_LOCAL_PORTED_TREE_VERIFIED_LIBRARY_BUILDS_TOOLCHAIN_BLOCKED",
-  "workflow_status": "MARKER_PUSH_RECEIPT_VERIFIED_LOG_TAIL_REPAIR_NOT_RUN",
+  "build_status": "RUNNER_RECOVERY_LIBRARY_PASSED_CATVOD_JUNIT_DEP_BLOCKED_NODE_DIAGNOSTIC_PASSED",
+  "workflow_status": "MARKER_PUSH_AND_BOUNDED_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
     "job": 141212343440,
@@ -315,28 +315,70 @@
   "recovery_port": {
     "file": "migration/recovery-port.json",
     "rows": 14,
-    "status": "RUNNER_EXACT_SOURCE_REPLAY_NOT_COMPILED"
+    "status": "RUNNER_PORT_14_AND_RECOVERY_CATVOD_LIBRARY_BUILD_PASS_CATVOD_JUNIT_NOT_RUN"
   },
   "candidate_build": {
-    "run": 46222989987,
+    "run": 46223481613,
+    "previous_run": 46222989987,
     "attempt": 1,
     "event": "push",
-    "trigger": "6d4f3523a27f49c7921ba210b6785a2ab20f0cfc",
-    "candidate_job": 141221649086,
+    "target": "e36067b3bbe59c3ea718f79baf3420aa55e3c330",
+    "trigger": "5427e1c0c6815d8ebc4c76b178733a9f76601128",
+    "candidate_job": 141223184776,
     "candidate_result": "failure",
-    "receipt_job": 141221723715,
+    "receipt_job": 141223627857,
     "receipt_result": "success",
-    "receipt_commit": "02526c8771939208fb1ca63b7ac4afeb93bf09bb",
-    "receipt_blob": "20033e66c6a3b6a48b991899fedd80d3e6862459",
-    "raw_tree": "cec9a0cc265339f773b1afa50435f4ea3a93a863",
-    "raw_files": 1427,
-    "ported_tree": "1ac01a24c24d1f29a593603d77db404852099f60",
-    "ported_files": 1431,
-    "local_commit": "6f5ca64e8e96038178dd32cdcbcd2017340b62ec",
+    "receipt_commit": "24d4cda661bb8406b497e2a300aa6a5f3ae7683e",
+    "receipt_blob": "fccd975396fc58fc16cd9c4d613d53120e177ace",
+    "receipt_log": "9_VERIFIED_ALLOWLIST_LABELS",
+    "raw_tree": "5f937d048bb7f9f909f68aefbe1f4b6a612dcd5a",
+    "raw_files": 1428,
+    "ported_tree": "95d343c685513028efab81744d41030ab6f71f08",
+    "ported_files": 1432,
+    "local_commit": "b101254660e8c55efc6e624ec1c6d16f819cb26c",
     "ports": 14,
-    "recovery_gate": "JETBRAINS_DAEMON_JDK_UNAVAILABLE",
-    "node_gate": "PINNED_NDK_CMAKE_UNAVAILABLE",
-    "receipt_log": "UNAVAILABLE_OMITTED",
-    "repair": "NOT_RUN"
+    "recovery_gate": "PASS_ANDROID_LIBRARY_ASSEMBLE_AND_JUNIT_2",
+    "catvod_gate": "PASS_ASSEMBLE_JUNIT_NOT_RUN_MAVEN_CENTRAL_429_ROBOLECTRIC_NATIVE_RUNTIME",
+    "catvod_junit_repair": "ISOLATED_UNUSED_ROBOLECTRIC_REMOVAL_SYNTHETIC_6_OF_6_RUNNER_NOT_RUN",
+    "node_gate": "EXACT_TOOLCHAIN_ABSENT_DIAGNOSTIC_AAR_BOTH_ABIS_PASS",
+    "node_diagnostic": {
+      "ndk": "29.0.14206865",
+      "cmake": "3.31.5",
+      "aar_bytes": 32025811,
+      "aar_sha256": "ea1d110f9fe2e06b1eb8151de1cd5833e57992b66c6c12e8f82ecfc0119c16a2",
+      "bridges": {
+        "arm64-v8a": {
+          "bytes": 1107096,
+          "sha256": "d272da1b6e5f285778983942e185b0f119104a3f92cc4ba0842a02d072cd226a"
+        },
+        "armeabi-v7a": {
+          "bytes": 704192,
+          "sha256": "95580e8ab0ca269a3d841f326210c68917e15e67c3fa1b28696c96b7e5a6e749"
+        }
+      }
+    },
+    "artifacts": 0
+  },
+  "retained_core": {
+    "status": "PINNED_GOLDEN_API_V2_PAIR_RESTORE_PENDING_NOT_OFFICIAL_AAR_DIRECT",
+    "reference": "f03faa5d6e5abb1be87f66eab7e406094790457f",
+    "builder_blob": "53be6168ee484548549ef99ff558b6dc2cd3dfb2",
+    "fetch_script_blob": "c489ce7a184027cc7516c6ab462113007db71382",
+    "official_container": {
+      "tag": "v26.7.28",
+      "zip_sha256": "28b7dc9d6cc8455fcca5cbd56e387003a7bfb558128651a64899dc3a8ccff666",
+      "aar_sha256": "4708a361a74f7e955635dbe3661cefb459bdc867423c3b1826a2c5a6ea4ac77d"
+    },
+    "golden_release": "v5.6.0-xray.5",
+    "apks": {
+      "arm64-v8a": {
+        "sha256": "b5ac05193c1e19809fc7ffb3048f7d75aaa2124eace9953d669f4a81a477c21d",
+        "jni_sha256": "40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece"
+      },
+      "armeabi-v7a": {
+        "sha256": "cacc7a90ce082adf955fc80a444b54f8cc86d5b5c3ac7acb13d1392b59928bda",
+        "jni_sha256": "6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e"
+      }
+    }
   }
 }
