@@ -1,4 +1,4 @@
-utc=2026-11-29T12:43:00Z
-target=22174d53ab5a3259d5263fddc7b3d2a318c4032a
-purpose=verify configuration-scoped fixed SDK closure, independent release digests and mandatory Android JUnit after real closure repair
-scope=java-media-effects
+utc=2026-11-29T13:03:50Z
+target=0f72f1fca66d6636926158c02341a17bfea21fb6
+purpose=verify real subtitle font configuration source, native Fontconfig discovery and strict exoplayer AAR delta
+scope=libass-font
