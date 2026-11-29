@@ -1,0 +1,1162 @@
+{
+  "baseline": "4e5b3faedd505a08cba3a4a334fb7a6eb971f7a4",
+  "historical": {
+    "run": 46279918340,
+    "source": "docs/evidence/host-android-javac-46279918340.json",
+    "blob": "9ed003d4f07bd48a6181a81582d9a8be9f7e61bb",
+    "summary": {
+      "visible": 524,
+      "unique": 130,
+      "emitted": 130,
+      "javac_reported_counts": [
+        130,
+        132,
+        130,
+        132
+      ],
+      "tasks_seen": [
+        ":app:compileLeanbackReleaseJavaWithJavac",
+        ":app:compileMobileReleaseJavaWithJavac"
+      ],
+      "bounded_or_truncated": false,
+      "complete_api_closure_not_inferred": true
+    },
+    "count": 130,
+    "groups": {
+      "decoder": {
+        "count": 34,
+        "sources": [
+          "migration/mpv-decoder/DecoderMode.java",
+          "migration/mpv-decoder/MpvDecoderMode.java",
+          "migration/exo-decoder/DecoderManager.java",
+          "migration/exo-decoder/DecoderMode.java"
+        ],
+        "gates": [
+          "HOST_MPV_DECODER_ADOPTION",
+          "HOST_EXO_DECODER_ADOPTION",
+          "HOST_EXO_DECODER_ANDROID_JUNIT"
+        ],
+        "status": "SOURCE_CANDIDATES_SAME_RUN_NOT_VERIFIED"
+      },
+      "subtitle": {
+        "count": 30,
+        "sources": [
+          "migration/subtitle-content/SubtitleContent.java",
+          "migration/subtitle-content/DefaultSubtitleContentLoader.java",
+          "migration/subtitle-content/MpvSubtitleContentLoader.java",
+          "migration/subtitle-transcript/SubtitleTranscript.java",
+          "migration/subtitle-transcript/SubtitleTranscriptParserFactory.java",
+          "migration/subtitle-transcript/SubtitleTranscriptSession.java",
+          "migration/embedded-transcript/SubtitleTranscriptSession.java"
+        ],
+        "gates": [
+          "HOST_SUBTITLE_CONTENT_ADOPTION",
+          "HOST_SUBTITLE_CONTENT_ANDROID_JUNIT",
+          "HOST_SUBTITLE_TRANSCRIPT_ADOPTION",
+          "HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT",
+          "HOST_EMBEDDED_TRANSCRIPT_ADOPTION",
+          "HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT"
+        ],
+        "status": "SOURCE_CANDIDATES_NOT_REAL_HOST_COMPILE; MPV_RUNTIME_LOADER_SELECTION_STILL_OPEN"
+      },
+      "libass_view": {
+        "count": 2,
+        "sources": [
+          "migration/libass-view/LibassPlayerViewController.java",
+          "migration/libass-view/view-port.json"
+        ],
+        "gates": [
+          "HOST_ANDROID_LIBASS_ADOPTION",
+          "HOST_LIBASS_ROUTE_ADOPTION",
+          "HOST_LIBASS_VIEW_ADOPTION",
+          "HOST_LIBASS_VIEW_ANDROID_JUNIT"
+        ],
+        "status": "SOURCE_CANDIDATES_SAME_RUN_NOT_VERIFIED"
+      },
+      "iso_disc": {
+        "count": 26,
+        "sources": [
+          "migration/iso-disc-preparation/IsoDiscPreparation.java",
+          "migration/mpv-disc-stream/MpvDiscStream.java"
+        ],
+        "gates": [
+          "HOST_ISO_DISC_PREPARATION_ADOPTION",
+          "HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT",
+          "HOST_MPV_DISC_STREAM_ADOPTION"
+        ],
+        "status": "TWO_HISTORICAL_ISO_PREPARATION_IMPORT_ROWS_HAVE_CANDIDATE; DISC_MENU_AND_BDJ_NAVIGATION_BLOCKED; NO_TITLE_PLAYLIST_INDEX_EQUIVALENCE"
+      },
+      "motion": {
+        "count": 16,
+        "sources": [
+          "migration/motion-sdk/motion-sdk-contract.py"
+        ],
+        "gates": [],
+        "status": "BLOCKED_MATCHED_REAL_MOTION_PRODUCER; ExtensionRendererMode diagnostic may be consequent on missing parent factory; no empty renderer"
+      },
+      "video": {
+        "count": 12,
+        "sources": [
+          "migration/host-video/VideoTransform.java",
+          "migration/mpv-gpu-output/java-rows.json",
+          "migration/mpv-owned-geometry/consumer-rows.json"
+        ],
+        "gates": [
+          "HOST_VIDEO_TRANSFORM_ADOPTION",
+          "HOST_VIDEO_TRANSFORM_ANDROID_JUNIT",
+          "HOST_MPV_GPU_OUTPUT_ADOPTION",
+          "HOST_MPV_GEOMETRY_ADOPTION"
+        ],
+        "status": "SOURCE_CANDIDATES_SAME_RUN_NOT_VERIFIED"
+      },
+      "vod": {
+        "count": 4,
+        "sources": [
+          "migration/host-vod-source/DefaultPositionMediaSource.java",
+          "migration/host-vod-source/EndTrimMediaSource.java"
+        ],
+        "gates": [
+          "HOST_VOD_SOURCE_ADOPTION",
+          "HOST_VOD_SOURCE_ANDROID_JUNIT"
+        ],
+        "status": "SOURCE_CANDIDATES_SAME_RUN_NOT_VERIFIED"
+      },
+      "content_type": {
+        "count": 1,
+        "sources": [
+          "migration/content-type/ContentTypeResolvingMediaSource.java"
+        ],
+        "gates": [
+          "HOST_CONTENT_TYPE_ADOPTION",
+          "HOST_CONTENT_TYPE_ANDROID_JUNIT"
+        ],
+        "status": "SOURCE_CANDIDATE_SAME_RUN_NOT_VERIFIED"
+      },
+      "mpv_config": {
+        "count": 1,
+        "sources": [
+          "migration/mpv-config/MpvConfigFileInspector.java"
+        ],
+        "gates": [
+          "HOST_MPV_CONFIG_ADOPTION"
+        ],
+        "status": "SOURCE_CANDIDATE_SAME_RUN_NOT_VERIFIED"
+      },
+      "cmg_drm": {
+        "count": 4,
+        "sources": [],
+        "gates": [],
+        "status": "NO_MATCHED_IMPLEMENTATION_ADOPTED; preserve actual engine routing and protected-content boundaries"
+      }
+    },
+    "mapping": [
+      {
+        "index": 1,
+        "group": "iso_disc",
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 23,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 2,
+        "group": "iso_disc",
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1521,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 3,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+        "line": 20,
+        "symbol": "androidx.media3.exoplayer.iso",
+        "iso_import": "BdjRuntime: BLOCKED"
+      },
+      {
+        "index": 4,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlaybackLog.java",
+        "line": 11,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 5,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 10,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 6,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 12,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 7,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 13,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 8,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 25,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 9,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 28,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 10,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 29,
+        "symbol": "androidx.media3.exoplayer.iso",
+        "iso_import": "IsoDiscPreparation: SOURCE_CANDIDATE"
+      },
+      {
+        "index": 11,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 30,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 12,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 150,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 13,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 190,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 14,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 379,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 15,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 383,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 16,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 387,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 17,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 449,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 18,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 455,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 19,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 580,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 20,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 5,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 21,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 6,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 22,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 12,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 23,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 27,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 24,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 55,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 25,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 60,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 26,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 64,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 27,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 128,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 28,
+        "group": "cmg_drm",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 7,
+        "symbol": "symbol: class CmgConfiguration"
+      },
+      {
+        "index": 29,
+        "group": "cmg_drm",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 8,
+        "symbol": "symbol: class MpvDrmSupport"
+      },
+      {
+        "index": 30,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoCommand.java",
+        "line": 6,
+        "symbol": "symbol: class VideoTransform"
+      },
+      {
+        "index": 31,
+        "group": "cmg_drm",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 6,
+        "symbol": "symbol: class LocalClearKeyLicense"
+      },
+      {
+        "index": 32,
+        "group": "content_type",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 24,
+        "symbol": "symbol: class ContentTypeResolvingMediaSource"
+      },
+      {
+        "index": 33,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 28,
+        "symbol": "symbol: class SubtitleTranscript"
+      },
+      {
+        "index": 34,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 29,
+        "symbol": "symbol: class SubtitleTranscriptParserFactory"
+      },
+      {
+        "index": 35,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 30,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 36,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 63,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 37,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 66,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 38,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 73,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 39,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 77,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 40,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 9,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 41,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 10,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 42,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 18,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 43,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 21,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 44,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 25,
+        "symbol": "androidx.media3.exoplayer.iso",
+        "iso_import": "IsoDiscPreparation: SOURCE_CANDIDATE"
+      },
+      {
+        "index": 45,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 26,
+        "symbol": "androidx.media3.exoplayer.iso",
+        "iso_import": "IsoNavigationPlayerController: BLOCKED"
+      },
+      {
+        "index": 46,
+        "group": "vod",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 27,
+        "symbol": "symbol: class DefaultPositionMediaSource"
+      },
+      {
+        "index": 47,
+        "group": "vod",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 28,
+        "symbol": "symbol: class EndTrimMediaSource"
+      },
+      {
+        "index": 48,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 54,
+        "symbol": "symbol: class IsoNavigationPlayerController"
+      },
+      {
+        "index": 49,
+        "group": "vod",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 64,
+        "symbol": "symbol: class EndTrimMediaSource"
+      },
+      {
+        "index": 50,
+        "group": "vod",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 65,
+        "symbol": "symbol: class EndTrimMediaSource"
+      },
+      {
+        "index": 51,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 179,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 52,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 189,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 53,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 224,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 54,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 230,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 55,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 236,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 56,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 370,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 57,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 14,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 58,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 15,
+        "symbol": "symbol: class DecoderManager"
+      },
+      {
+        "index": 59,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 16,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 60,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 26,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 61,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 61,
+        "symbol": "symbol: class DecoderManager"
+      },
+      {
+        "index": 62,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 64,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 63,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 73,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 64,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 111,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 65,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 119,
+        "symbol": "symbol: class SubtitleTranscriptSession"
+      },
+      {
+        "index": 66,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 171,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 67,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 179,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 68,
+        "group": "libass_view",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 11,
+        "symbol": "androidx.media3.ui.libass"
+      },
+      {
+        "index": 69,
+        "group": "libass_view",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 20,
+        "symbol": "symbol: class LibassPlayerViewController"
+      },
+      {
+        "index": 70,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 14,
+        "symbol": "symbol: class FfmpegMotionRenderersFactory"
+      },
+      {
+        "index": 71,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 15,
+        "symbol": "symbol: class DecoderManager"
+      },
+      {
+        "index": 72,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 88,
+        "symbol": "symbol: class DecoderManager"
+      },
+      {
+        "index": 73,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 98,
+        "symbol": "symbol: class FfmpegMotionRenderersFactory"
+      },
+      {
+        "index": 74,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 104,
+        "symbol": "symbol: class DecoderManager"
+      },
+      {
+        "index": 75,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 118,
+        "symbol": "symbol: class ExtensionRendererMode"
+      },
+      {
+        "index": 76,
+        "group": "cmg_drm",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+        "line": 11,
+        "symbol": "symbol: class LocalClearKeyLicense"
+      },
+      {
+        "index": 77,
+        "group": "mpv_config",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvConfigFile.java",
+        "line": 6,
+        "symbol": "symbol: class MpvConfigFileInspector"
+      },
+      {
+        "index": 78,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 6,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 79,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 7,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 80,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 15,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 81,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 18,
+        "symbol": "symbol: class MpvDecoderMode"
+      },
+      {
+        "index": 82,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 20,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 83,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 119,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 84,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 123,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 85,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 130,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 86,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 147,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 87,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 209,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 88,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 274,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 89,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 280,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 90,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 286,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 91,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
+        "line": 14,
+        "symbol": "symbol: class MpvDecoderMode"
+      },
+      {
+        "index": 92,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 7,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 93,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 11,
+        "symbol": "symbol: class DefaultSubtitleContentLoader"
+      },
+      {
+        "index": 94,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 12,
+        "symbol": "symbol: class MpvSubtitleContentLoader"
+      },
+      {
+        "index": 95,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 25,
+        "symbol": "symbol: class MpvSubtitleContentLoader"
+      },
+      {
+        "index": 96,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/player/subtitle/SubtitleFileContent.java",
+        "line": 36,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 97,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 9,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 98,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 48,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 99,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 56,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 100,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java",
+        "line": 72,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 101,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 31,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 102,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 32,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 103,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 126,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 104,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 131,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 105,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 206,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 106,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "symbol": "DiscMenuController"
+      },
+      {
+        "index": 107,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "symbol": "symbol: class DiscMenuController"
+      },
+      {
+        "index": 108,
+        "group": "iso_disc",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 442,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 109,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+        "line": 6,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 110,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+        "line": 73,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 111,
+        "group": "decoder",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/DecoderSettingPanel.java",
+        "line": 80,
+        "symbol": "symbol: class DecoderMode"
+      },
+      {
+        "index": 112,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 8,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 113,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 9,
+        "symbol": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 114,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 10,
+        "symbol": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 115,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 34,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 116,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 39,
+        "symbol": "symbol: class FfmpegMotionInterpolationController"
+      },
+      {
+        "index": 117,
+        "group": "motion",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 162,
+        "symbol": "symbol: class FormatSupport"
+      },
+      {
+        "index": 118,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 20,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 119,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 63,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 120,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 64,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 121,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 340,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 122,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 351,
+        "symbol": "SubtitleContent"
+      },
+      {
+        "index": 123,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 361,
+        "symbol": "SubtitleContent"
+      },
+      {
+        "index": 124,
+        "group": "subtitle",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/PlaybackContentPanel.java",
+        "line": 391,
+        "symbol": "symbol: class SubtitleContent"
+      },
+      {
+        "index": 125,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java",
+        "line": 12,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 126,
+        "group": "video",
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java",
+        "line": 236,
+        "symbol": "symbol: class VideoOutputOption"
+      },
+      {
+        "index": 127,
+        "group": "iso_disc",
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 34,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 128,
+        "group": "iso_disc",
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1531,
+        "symbol": "symbol: class DiscMenuState"
+      },
+      {
+        "index": 129,
+        "group": "video",
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/custom/TouchInput.java",
+        "line": 12,
+        "symbol": "symbol: class VideoTransform"
+      },
+      {
+        "index": 130,
+        "group": "video",
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/custom/TouchInput.java",
+        "line": 297,
+        "symbol": "symbol: class VideoTransform"
+      }
+    ],
+    "status": "RECONCILIATION_ONLY_NOT_NEW_JAVAC_DO_NOT_SUBTRACT"
+  },
+  "pin_repair": {
+    "old_full_guard": "dc71960d61d02c9bb6d290c95e497f6a424d6cd0",
+    "actual_baseline_full": "118eebdc491cd4b0467847901b0cba2b85e7c6a5",
+    "new_full": "2035b6f8738941d0f35332e586066735a30e5e87",
+    "producer": "7f2527629156c1c39428e1f5444b3e44c1e6e860",
+    "consumer": "3b809a3c47c77b8769f80e599551858d168941f0",
+    "reason": "Both actual full entry points reject baseline full helper due to exact stale blob. Change only expected identity; no gate weakening.",
+    "scope": "source identity readback; no producer or consumer execution"
+  },
+  "sources": {
+    "tv": {
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "mpv_util": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "subtitle_setting": "6cfef21353c64457afe43f328feedecb8dd7276b"
+    },
+    "media": {
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "license": "Apache-2.0; LICENSE d645695673349e3947e8e5ae42332d0ac3164cd7 retained",
+      "controller": "0123a8ebc628e0c3005216ea39e9d68803b55840",
+      "option_defaults": "5f1d400661a984918949a69d479cc0d6db3f0696",
+      "player": "773b1560def27c628974a498dab3de6e8cc1e58f",
+      "projections": [
+        {
+          "base": "7f795441fb0a74c4b1fd03044749759caa6d2b77",
+          "result": "e7f5186d4a6ac079911c6c17edc508f3f9b5abe4",
+          "sha256": "c37cb16bf6c491633f394c6fbc213a2d8fad81b8232238db113edb88abc3fcf5"
+        },
+        {
+          "base": "4f16f5888ada742d962f7a929050e8955d7f116b",
+          "result": "149d01a466debad4e41b770f4826bb275c8065b5",
+          "sha256": "d630b9ce15d5451dcaf4a4529456a0295ef6dde9f7cc442397804b2347a76217"
+        }
+      ]
+    },
+    "mpv": {
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "options": "5d2c3bfc821ecb9776858e0ea0b358774c95e88a",
+      "manual": "57d4c01d8dd4591721e4eef15e6efec72e51b34d",
+      "sd_ass": "09ca2e2c6010726d88137a73a8ae831f118b2edb",
+      "license": "unchanged original MPV source/license; no native source copied or modified"
+    }
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "flags": "--release 8 -encoding UTF-8 -Xlint:all,-options -Werror -proc:none",
+    "rows": "56dfe31c09bdb368156ca88f54ef3658d07992b6",
+    "contract": "d46201e12f75ebc6f272c3e72c5de83a0f268a85",
+    "script": "3c3703a024c228cbd8f96b76828b6c862c309d75",
+    "checks": {
+      "total": 80,
+      "positive": 54,
+      "rejected_invalid": 26
+    },
+    "baseline_compile_negative": "PASS_FIXED_OLD_SOURCE_COMPILE_NEGATIVE",
+    "mutants": [
+      "unconditional secondary-sid",
+      "reversed primary vertical offset",
+      "secondary offset uses primary",
+      "constant brightness",
+      "default style forced",
+      "legacy off writes secondary position",
+      "unchecked brightness range"
+    ],
+    "mutants_result": "PASS_MPV_SUBTITLE_LAYOUT_MUTANTS 7",
+    "first_mutant_initial_marker": "first run rejected at old unset defaults; corrected expected assertion marker, product sources unchanged; rerun passed all seven",
+    "class_delta": [
+      "androidx/media3/mpvplayer/MpvSubtitleOptions.class",
+      "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder.class",
+      "androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.class"
+    ],
+    "scope": "exact projected Java files; test-only Android/Guava/annotations/Util/config writer; not actual AAR or Android"
+  },
+  "adoption": {
+    "helper": "9b6995c8848abf7dc6486e086f53e62386977536",
+    "full": "2035b6f8738941d0f35332e586066735a30e5e87",
+    "gate": "HOST_MPV_SUBTITLE_LAYOUT_ADOPTION",
+    "status": "NOT_RUN",
+    "rollback": "exact prior AAR diagnostic only; full APK requires gate"
+  },
+  "open": [
+    "actual fixed AAR and runtime property application/restoration",
+    "actual ASS/bitmap subtitle rendering/device dual ABI",
+    "MpvSubtitleOptions setFontFamily/setFontFile actual file/face mapping not implemented",
+    "MPV content loader and real primary/secondary track selection not implemented by this batch",
+    "ISO title/playlist/navigation, BD-J, Motion and CMG/DRM",
+    "fixed dependencies recovery and complete APK"
+  ],
+  "last_full": {
+    "run": 46293583044,
+    "status": "completed/failure",
+    "action": "NO_NEW_AC; prior fixed dependency recovery not demonstrated"
+  }
+}

@@ -205,3 +205,10 @@ JDK Java8目标实际43项与source-only jar连续10次通过、三个负控、h
 - 使用固定源文件 MpvAudioFilter.java 与 MpvAudioFilterCommand.java 的精确 Git blob，按 migration/mpv-dynamic-normalization/local-contract.py 离线投影，JDK21.0.12.1 javac --release 8 实跑 11 正、16 拒绝（总 27），另原版编译负控和唯一 Builder class 差异通过；Guava/Android 注解/Util 为本地测试替身，不是实际 Android 依赖或全宿主编译。脚本接受两个固定源文件路径，可选 --system-ffmpeg 仅做本机比较，无下载。
 - 系统 FFmpeg 7.1.5-0+deb13u1 实跑自制 40s 8kHz PCM，对照 anull、maxgain=4、maxgain=2 的稳定区 RMS 分别为 0.0070710678 / 0.0282836640 / 0.0141419334；越界 targetrms 与 maxgain 两条负控均失败。非锁定 Android producer，不能当作固定 native MPV 图实际可用或 A/V sync 通过。
 - HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION 尚未执行；依赖恢复后须通过真实同跑 AAR capture/精确 class replay/实际 AAR 合同及原全量各门，再用两 ABI 自制音讯验证普通 PCM 的开关、参数变化、与 EQ/压缩/音量混合、原 graph/command 路径、失败与回退、passthrough、seek/换源/停止、真实音频输出与 A/V sync/lookahead。保留历史130，不将本地结果计为 APK、真实设备或安装更新验收。见 [结构化证据](evidence/mpv-dynamic-normalization-local.json)。无可信依赖恢复，不发 AC。
+
+
+### MPV subtitle appearance 与 full pin（4e5b3fae 后）
+
+- 130 条旧真实 javac 的逐项索引映射与候选/门在 [证据](evidence/mpv-subtitle-layout-local.json)；只对照，不减少旧统计。两实际入口 guard 原 expected full blob 与当前 full 不符，已同提交更新为新 full 的精确 blob；回读验证身份，非真实 runner/Gradle 运行。未触发 AC。
+- 两完整固定 Apache-2.0 Java 源经 Git blob 核验及精确投影，JDK21.0.12.1 --release 8 -encoding UTF-8 -Xlint:all,-options -Werror -proc:none 本地执行80项（54正、26拒绝），原版缺方法 javac 负控及7个独立重新编译的变异失败。首个负控先在旧未配置输出断言拒绝，修正预期 marker 后完整复跑；产品源不变。额外独立本地同输入 class inventory 相等，仅 options 外层、Builder 与 Defaults 三 class 变化。Android/Guava/Util/config writer 是测试替身，未真跑实际 AAR、运行时 JNI、渲染或真机。复现命令 python3 migration/mpv-subtitle-layout/local-contract.py <fixed-MpvSubtitleOptions.java> <fixed-MpvSubtitleOptionDefaults.java>。
+- HOST_MPV_SUBTITLE_LAYOUT_ADOPTION 真实 AAR、精确 replay、实际 AAR config writer/Android test-only shims、其它17 AAR及全部原门仍未执行。真实设备需两 ABI 验证主副位置/正负移位、bitmap RGB/alpha、默认/forced/系统样式切换、配置恢复、每文件应用、选轨不变、换源/seek/停止；字体文件/face、真实主副选轨和 MPV 内容 loader 不在此批闭合。依赖恢复未证，不盲跑全量，不动冻结 YAML/main/签名/发布。

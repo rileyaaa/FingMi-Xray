@@ -1,0 +1,60 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvSubtitleOptions.java",
+    "base": "7f795441fb0a74c4b1fd03044749759caa6d2b77",
+    "result": "e7f5186d4a6ac079911c6c17edc508f3f9b5abe4",
+    "edits": [
+      [
+        "  private static final int STYLE_CUSTOM = 2;",
+        "  private static final int STYLE_CUSTOM = 2;\n  private static final int STYLE_DEFAULT = 3;"
+      ],
+      [
+        "  private final boolean secondaryOverrideAssStyles;",
+        "  private final boolean secondaryOverrideAssStyles;\n  private final double verticalOffset;\n  private final double secondaryVerticalOffset;\n  private final double bitmapSubtitleBrightness;\n  private final boolean secondaryPositionSet;\n  private final boolean secondaryAssStyleSet;"
+      ],
+      [
+        "    secondaryOverrideAssStyles = builder.secondaryOverrideAssStyles;",
+        "    secondaryOverrideAssStyles = builder.secondaryOverrideAssStyles;\n    verticalOffset = builder.verticalOffset;\n    secondaryVerticalOffset = builder.secondaryVerticalOffset;\n    bitmapSubtitleBrightness = builder.bitmapSubtitleBrightness;\n    secondaryPositionSet = builder.secondaryPositionSet;\n    secondaryAssStyleSet = builder.secondaryAssStyleSet;"
+      ],
+      [
+        "  /** Builder for {@link MpvSubtitleOptions}. */",
+        "  public boolean hasDefaultStyle() {\n    return style == STYLE_DEFAULT;\n  }\n\n  public double getVerticalOffset() {\n    return verticalOffset;\n  }\n\n  public double getSecondaryVerticalOffset() {\n    return secondaryVerticalOffset;\n  }\n\n  public double getBitmapSubtitleBrightness() {\n    return bitmapSubtitleBrightness;\n  }\n\n  public boolean isSecondaryPositionSet() {\n    return secondaryPositionSet;\n  }\n\n  public boolean isSecondaryAssStyleSet() {\n    return secondaryAssStyleSet;\n  }\n\n  /** Builder for {@link MpvSubtitleOptions}. */"
+      ],
+      [
+        "    private boolean secondaryOverrideAssStyles;",
+        "    private boolean secondaryOverrideAssStyles;\n    // NaN means unspecified internally only; public setters reject non-finite values.\n    private double verticalOffset = Double.NaN;\n    private double secondaryVerticalOffset = Double.NaN;\n    private double bitmapSubtitleBrightness = Double.NaN;\n    private boolean secondaryPositionSet;\n    private boolean secondaryAssStyleSet;"
+      ],
+      [
+        "      secondaryTrack = trackId;\n      secondaryPosition = position;",
+        "      secondaryTrack = trackId;\n      secondaryPositionSet = false;\n      secondaryAssStyleSet = false;\n      secondaryPosition = position;"
+      ],
+      [
+        "    public MpvSubtitleOptions build() {",
+        "    @CanIgnoreReturnValue\n    public Builder setVerticalOffset(double value) {\n      checkState(!buildCalled);\n      checkArgument(Double.isFinite(value) && value >= -100 && value <= 100);\n      verticalOffset = value;\n      return this;\n    }\n\n    @CanIgnoreReturnValue\n    public Builder setSecondaryVerticalOffset(double value) {\n      checkState(!buildCalled);\n      checkArgument(Double.isFinite(value) && value >= -100 && value <= 100);\n      secondaryVerticalOffset = value;\n      return this;\n    }\n\n    @CanIgnoreReturnValue\n    public Builder setBitmapSubtitleBrightness(double value) {\n      checkState(!buildCalled);\n      checkArgument(Double.isFinite(value) && value >= 0.5 && value <= 2.0);\n      bitmapSubtitleBrightness = value;\n      return this;\n    }\n\n    @CanIgnoreReturnValue\n    public Builder setSecondarySubtitlePosition(double value) {\n      checkState(!buildCalled);\n      checkArgument(Double.isFinite(value) && value >= 0 && value <= 150);\n      secondaryPosition = value;\n      secondaryPositionSet = true;\n      return this;\n    }\n\n    @CanIgnoreReturnValue\n    public Builder setSecondaryAssStyleOverride(boolean override) {\n      checkState(!buildCalled);\n      secondaryOverrideAssStyles = override;\n      secondaryAssStyleSet = true;\n      return this;\n    }\n\n    @CanIgnoreReturnValue\n    public Builder setDefaultStyle(int foregroundColor, int backgroundColor, int edgeType,\n        int edgeColor, double edgeSize, double shadowOffset) {\n      setCustomStyle(foregroundColor, backgroundColor, edgeType, edgeColor, edgeSize, shadowOffset);\n      style = STYLE_DEFAULT;\n      return this;\n    }\n\n    public MpvSubtitleOptions build() {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.java",
+    "base": "4f16f5888ada742d962f7a929050e8955d7f116b",
+    "result": "149d01a466debad4e41b770f4826bb275c8065b5",
+    "edits": [
+      [
+        "      addCustomStyleOptions(builder, options);\n    }",
+        "      addCustomStyleOptions(builder, options);\n    } else if (options.hasDefaultStyle()) {\n      addStyleOptions(builder, options);\n    }"
+      ],
+      [
+        "    if (options.isSecondarySubtitleConfigured()) {\n      addSecondarySubtitleOptions(builder, options);\n    }",
+        "    if (!Double.isNaN(options.getVerticalOffset())) {\n      addSubtitleDouble(builder, \"sub-offset-y\", options.getVerticalOffset());\n    }\n    if (!Double.isNaN(options.getSecondaryVerticalOffset())) {\n      addSubtitleDouble(builder, \"secondary-sub-offset-y\", options.getSecondaryVerticalOffset());\n    }\n    if (!Double.isNaN(options.getBitmapSubtitleBrightness())) {\n      addSubtitleDouble(builder, \"image-subs-brightness\", options.getBitmapSubtitleBrightness());\n    }\n    addSecondarySubtitleOptions(builder, options);"
+      ],
+      [
+        "    addSubtitleString(builder, OPT_SUBTITLE_ASS_OVERRIDE, SUB_ASS_OVERRIDE_FORCE);\n    addSubtitleString(builder, OPT_SUBTITLE_COLOR, formatColor(options.getForegroundColor()));",
+        "    addSubtitleString(builder, OPT_SUBTITLE_ASS_OVERRIDE, SUB_ASS_OVERRIDE_FORCE);\n    addStyleOptions(builder, options);\n  }\n\n  private static void addStyleOptions(\n      MpvPlayerConfig.Builder builder, MpvSubtitleOptions options) {\n    addSubtitleString(builder, OPT_SUBTITLE_COLOR, formatColor(options.getForegroundColor()));"
+      ],
+      [
+        "    addSubtitleString(\n        builder,\n        OPT_SECONDARY_SUBTITLE_ASS_OVERRIDE,\n        options.shouldOverrideSecondaryAssStyles()\n            ? SUB_ASS_OVERRIDE_FORCE\n            : SUB_ASS_OVERRIDE_SCALE);\n    int track = options.getSecondaryTrack();\n    addSubtitleString(builder, OPT_SECONDARY_SUBTITLE_TRACK, getSecondarySubtitleTrackValue(track));\n    if (track != SECONDARY_TRACK_OFF) {",
+        "    boolean legacy = options.isSecondarySubtitleConfigured();\n    if (legacy || options.isSecondaryAssStyleSet()) {\n      addSubtitleString(\n          builder,\n          OPT_SECONDARY_SUBTITLE_ASS_OVERRIDE,\n          options.shouldOverrideSecondaryAssStyles()\n              ? SUB_ASS_OVERRIDE_FORCE\n              : SUB_ASS_OVERRIDE_SCALE);\n    }\n    int track = options.getSecondaryTrack();\n    if (legacy) {\n      addSubtitleString(builder, OPT_SECONDARY_SUBTITLE_TRACK, getSecondarySubtitleTrackValue(track));\n    }\n    if (options.isSecondaryPositionSet() || (legacy && track != SECONDARY_TRACK_OFF)) {"
+      ]
+    ]
+  }
+]

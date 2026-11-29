@@ -188,3 +188,8 @@
 ### MPV 动态响度正規化（固定 TV 实际消费）
 
 新增固定 Media3 缺失的 addDynamicNormalization，保持既有音效开关、filter graph/commands 路径；实际用已启用的 FFmpeg dynaudnorm，不用旧 loudnorm 替代。完整固定 Java 原码本地 27 项合同、旧版编译负控和唯一 Builder class 差异通过（依赖为测试 stub）；系统 FFmpeg 合成 PCM 对照通过，非固定 Android producer。新增强制 HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION 尚未运行。ISO 跨后端 edition 映射、真实双 ABI AAR/设备、完整 APK 和固定依赖恢复仍未验，不发新 AC。见 [证据](docs/evidence/mpv-dynamic-normalization-local.json)。
+
+
+### MPV 字幕外观原消费与完整构建入口修复（4e5b3fae 后）
+
+固定 TV MpvUtil 的六个缺失外观方法已接入原 MPV option writer：主副垂直位移、图像字幕亮度、副字幕位置/ASS override、默认非强制样式。旧 secondary-sid 只由原选轨 API 写入；本地两完整固定源码 80 项合同（含 26 拒绝）及七个变异负控、原版缺方法编译负控通过。真实 Android AAR/设备、字体文件/face 与真实选轨/内容 loader 尚未闭合。修复 producer/consumer 两处 stale full helper blob pin，保原严格守门；新 HOST_MPV_SUBTITLE_LAYOUT_ADOPTION 待真运行。历史130逐条对应记录、固定依赖阻塞及证据见 [记录](docs/evidence/mpv-subtitle-layout-local.json)。无新 AC。
