@@ -1,0 +1,61 @@
+{
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "patches": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImpl.java",
+      "base": "f9b6f2bb6641f088ca4a906bb4cb8715beee921f",
+      "result": "390c4fae9d4d03e1dce15b02b9a7db3d9a38f2ec",
+      "edits": [
+        [
+          "nfo.timeline.isEmpty() || playbackInfo.playbackState == Player.STATE_IDLE\n        ? null : playbackInfo.periodId;\n  }\n}\n",
+          "nfo.timeline.isEmpty() || playbackInfo.playbackState == Player.STATE_IDLE\n        ? null : playbackInfo.periodId;\n  }\n\n  /** Snapshot the acknowledged playing period, never the reading-ahead renderer clock. */\n  @Nullable LibassPlaybackAccess.Snapshot libassPlaybackSnapshot() {\n    verifyApplicationThread();\n    PlaybackInfo info = playbackInfo;\n    if (pendingOperationAcks != 0 || info.timeline.isEmpty() || info.periodId.isAd()\n        || info.playbackState != Player.STATE_READY) return null;\n    int periodIndex = info.timeline.getIndexOfPeriod(info.periodId.periodUid);\n    if (periodIndex == C.INDEX_UNSET) return null;\n    Timeline.Period period = info.timeline.getPeriod(periodIndex, new Timeline.Period());\n    if (info.timeline.getWindow(period.windowIndex, new Timeline.Window()).isPlaceholder) return null;\n    long positionUs = info.sleepingForOffload ? info.getEstimatedPositionUs() : info.positionUs;\n    if (positionUs < 0) return null;\n    TrackGroup[] groups = new TrackGroup[2];\n    long[] offsets = new long[2];\n    int slot = 0;\n    for (int i = 0; i < renderers.length && slot < 2; i++) {\n      Renderer renderer = renderers[i];\n      if (renderer.getTrackType() != C.TRACK_TYPE_TEXT) continue;\n      if (renderer instanceof androidx.media3.exoplayer.text.TextRenderer) {\n        offsets[slot] = ((androidx.media3.exoplayer.text.TextRenderer) renderer).getTextOffsetUs();\n        ExoTrackSelection selection = info.trackSelectorResult.selections[i];\n        if (selection != null && selection.length() == 1 && selection.getTrackGroup().length == 1\n            && selection.getSelectedIndexInTrackGroup() == 0\n            && selection.getSelectedFormat().equals(selection.getTrackGroup().getFormat(0))) {\n          TrackGroup group = selection.getTrackGroup();\n          for (int j = 0; j < info.trackGroups.length; j++) {\n            if (info.trackGroups.get(j) == group) { groups[slot] = group; break; }\n          }\n        }\n      }\n      slot++;\n    }\n    return new LibassPlaybackAccess.Snapshot(info.periodId, positionUs, groups[0], groups[1],\n        offsets[0], offsets[1]);\n  }\n\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TextRenderer.java",
+      "base": "ee3cc4ffaf514374cd12e6294e5e4c1fc48a0d79",
+      "result": "98dd087266a5a72a95ae22ea7041ec701a75919f",
+      "edits": [
+        [
+          "  private long textOffsetUs;",
+          "  private volatile long textOffsetUs;"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/libass/LibassMediaState.java",
+      "base": "aa148891434054044df5feb6feb348e8048bdd6c",
+      "result": "454e15d15c8101dec1a62cc48f5303d8e9220d49",
+      "edits": [
+        [
+          "yte[] data;\n\n    FontAttachment(String name, byte[] data) {\n      this.name = name;\n      this.data = data;\n    }\n  }\n}\n",
+          "yte[] data;\n\n    FontAttachment(String name, byte[] data) {\n      this.name = name;\n      this.data = data;\n    }\n  }\n\n  /** Selected route already applied the child and renderer offsets, exactly once. */\n  synchronized LibassFrame renderSelected(int index, String key, long nativeTimeUs, boolean force) {\n    if (closed || width == 0 || !tracks.containsKey(key)) return null;\n    Slot target = slot(index);\n    select(target, key);\n    target.offsetUs = 0;\n    if (force) target.dirty = true;\n    if (nativeTimeUs < 0) {\n      target.dirty = true;\n      return new LibassFrame(1, null);\n    }\n    return renderFrame(index, nativeTimeUs);\n  }\n\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/libass/LibassFrame.java",
+      "base": "30a11db43ba12733a635b2f87520717cb930ef46",
+      "result": "88576ea6febd3777771dafc569e2778168635334",
+      "edits": [
+        [
+          "/* package */ final class LibassFrame {",
+          "public final class LibassFrame {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/libass/LibassImage.java",
+      "base": "14f38c97175d3afea7bdc473121b46022d6ba08d",
+      "result": "89c6e155deb320edfb1df306aa0afa8c3ca382a9",
+      "edits": [
+        [
+          "/* package */ final class LibassImage {",
+          "public final class LibassImage {"
+        ]
+      ]
+    }
+  ]
+}

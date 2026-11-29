@@ -109,3 +109,6 @@
 
 # 内嵌文本字幕实际采样（冷缓存停跑期间）
 固定 TV 的 PlaybackContentPanel → SubtitleTranscriptSession 现有消费接线：仅单静态非直播内容 period 的已选 Matroska/WebM SSA/SRT/VTT merge 文本，真实 TextRenderer 在消费 read 前取得代际/轨道 ticket、原 CueDecoder 与 cuesResolver 后交付，不另解码；真实播放 periodId 含 windowSequenceNumber、原 MediaItem/requestMetadata、完整选中 Format（含 merged ID）核对。windowUs=renderer sampleUs-streamOffsetUs+period.positionInWindowUs，已知区间裁剪、主副 offset 各一次；迟到/取消/重选/映射漂移拒绝。仅已消费样本 PARTIAL/TRUNCATED，绝非全文件或原生 ASS overlay。JDK21 Java8目标47项、本地产物jar连续5次、旧20/59回归、3负控通过；真实Android/AAR及新4项和旧10项JUnit未跑。新增两必需门，历史130不扣减，无新AC，原429暂停不变。见 [证据](docs/evidence/embedded-transcript-local.json)。
+
+# 原生 Libass 选轨、时钟与实际 source 归属（冷缓存停跑期间）
+用实际 ProgressiveMediaPeriod 原始 TrackGroup、MergingMediaPeriod 的真实合并别名和 TimeOffsetMediaPeriod offset；实际已确认 playbackInfo 的选轨/period clock、TextRenderer 已应用 offset；每个真正初始化 extractor 独立 native state，period release 先撤销 route。固定 TV 的旧 clock renderer/MediaItem preload 归属调用仅在后置 scratch host port 移除。JDK21 Java8目标41项、独立 jar 五次与3负控、本机系统 Libass 0.17.3直接光栅11项通过（不是产品JNI）。新后置 AAR、最终 AAR真实 Linux JNI、Android JUnit 三门 NOT_RUN，实际 PlayerView/字体样式/双offset公开接口仍开，不能称原生显示完成。历史130不扣减，原429暂停不变，无新AC。见 [证据](docs/evidence/libass-route-local.json)。

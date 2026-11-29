@@ -1,0 +1,81 @@
+{
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "patches": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/BundledExtractorsAdapter.java",
+      "base": "384769f1b663dfdb26863f4683f625cafe31566c",
+      "result": "3c0dced3cf5fd4da85cfcb43f6c07c3dd7fd3f80",
+      "edits": [
+        [
+          "            sniffFailures.build());\n      }\n    }\n    extractor.init(output);\n  }\n",
+          "            sniffFailures.build());\n      }\n    }\n    initSelectedExtractor(output);\n  }\n"
+        ],
+        [
+          "\n  @Override\n  public void release() {\n    if (extractor != null) {\n      extractor.release();",
+          "\n  @Override\n  public void release() {\n    nativeAssExtractor = null;\n    if (extractor != null) {\n      extractor.release();"
+        ],
+        [
+          "        ? extractor.getUnderlyingImplementation().getClass().getSimpleName()\n        : null;\n  }\n}\n",
+          "        ? extractor.getUnderlyingImplementation().getClass().getSimpleName()\n        : null;\n  }\n\n  @Nullable private volatile androidx.media3.exoplayer.libass.LibassNativeExtractor nativeAssExtractor;\n\n  private void initSelectedExtractor(ExtractorOutput output) {\n    Extractor selected = checkNotNull(extractor);\n    selected.init(output);\n    nativeAssExtractor = selected instanceof androidx.media3.exoplayer.libass.LibassNativeExtractor\n        ? (androidx.media3.exoplayer.libass.LibassNativeExtractor) selected : null;\n  }\n\n  @Nullable public androidx.media3.exoplayer.libass.LibassNativeExtractor getNativeAssExtractor() {\n    return nativeAssExtractor;\n  }\n\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/ProgressiveMediaPeriod.java",
+      "base": "6c73c4a3544c068e41cb2c484fa2e4b315778dc6",
+      "result": "e63db0237e95a93a24031347f5b4d20860e05e5e",
+      "edits": [
+        [
+          "  }\n\n  public void release() {\n    if (prepared) {\n      // Discard as much as we can synchronously. We only do this if we're prepared, since otherwise\n      // sampleQueues may still be being modified by the loading thread.\n      for (SampleQueue sampleQueue : sampleQueues) {\n        sampleQueue.preRelease();",
+          "  }\n\n  public void release() {\n    retireLibassTracks();\n    if (prepared) {\n      // Discard only after preparation; the loading thread may otherwise modify queues.\n      for (SampleQueue sampleQueue : sampleQueues) {\n        sampleQueue.preRelease();"
+        ],
+        [
+          "      trackArray[i] = new TrackGroup(/* id= */ Integer.toString(i), trackFormat);\n      sampleQueues[i].setReadEndTimeUs(endPositionUs);\n    }\n    trackState = new TrackState(new TrackGroupArray(trackArray), trackIsAudioVideoFlags);\n    if (isSingleSample && durationUs == C.TIME_UNSET) {\n      durationUs = singleSampleDurationUs;",
+          "      trackArray[i] = new TrackGroup(/* id= */ Integer.toString(i), trackFormat);\n      sampleQueues[i].setReadEndTimeUs(endPositionUs);\n    }\n    trackState = registerLibassTracks(new TrackState(new TrackGroupArray(trackArray), trackIsAudioVideoFlags));\n    if (isSingleSample && durationUs == C.TIME_UNSET) {\n      durationUs = singleSampleDurationUs;"
+        ],
+        [
+          "      return outputMode.get() == OutputMode.DISCARDING ? discardingTrackOutput : sampleQueue;\n    }\n  }\n}\n",
+          "      return outputMode.get() == OutputMode.DISCARDING ? discardingTrackOutput : sampleQueue;\n    }\n  }\n\n  @Nullable private androidx.media3.exoplayer.libass.LibassTrackRegistry.Period libassPeriod;\n\n  private TrackState registerLibassTracks(TrackState state) {\n    libassPeriod = androidx.media3.exoplayer.libass.LibassTrackRegistry.register(state.tracks, progressiveMediaExtractor);\n    return state;\n  }\n\n  private void retireLibassTracks() {\n    if (libassPeriod != null) {\n      libassPeriod.close();\n      libassPeriod = null;\n    }\n  }\n\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/MergingMediaPeriod.java",
+      "base": "26e729bdb92a5591e253f732bd7067ed9e159376",
+      "result": "f48f5858369c01031a8c75eb178a19bbab0c35a1",
+      "edits": [
+        [
+          "        TrackGroup mergedTrackGroup =\n            new TrackGroup(/* id= */ i + \":\" + childTrackGroup.id, mergedFormats);\n        childTrackGroupByMergedTrackGroup.put(mergedTrackGroup, childTrackGroup);\n        trackGroupArray[trackGroupIndex++] = mergedTrackGroup;\n      }\n    }",
+          "        TrackGroup mergedTrackGroup =\n            new TrackGroup(/* id= */ i + \":\" + childTrackGroup.id, mergedFormats);\n        childTrackGroupByMergedTrackGroup.put(mergedTrackGroup, childTrackGroup);\n        trackGroupArray[trackGroupIndex++] = registerLibassAlias(mergedTrackGroup, childTrackGroup, i);\n      }\n    }"
+        ],
+        [
+          "      return 31 * super.hashCode() + trackGroup.hashCode();\n    }\n  }\n}\n",
+          "      return 31 * super.hashCode() + trackGroup.hashCode();\n    }\n  }\n\n  private TrackGroup registerLibassAlias(TrackGroup merged, TrackGroup child, int index) {\n    long offset = periodsWithTimeOffsets[index] ? ((TimeOffsetMediaPeriod) periods[index]).libassTimeOffsetUs() : 0;\n    androidx.media3.exoplayer.libass.LibassTrackRegistry.alias(merged, child, offset);\n    return merged;\n  }\n\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/TimeOffsetMediaPeriod.java",
+      "base": "9c72c0cd7ba636084c6ea72863d1d03c447bbe2f",
+      "result": "6432dc6fa811dace0cb81e4a5b21555313125c24",
+      "edits": [
+        [
+          "      return sampleStream.getFlags();\n    }\n  }\n}\n",
+          "      return sampleStream.getFlags();\n    }\n  }\n\n  long libassTimeOffsetUs() {\n    return timeOffsetUs;\n  }\n\n}\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/DefaultMediaSourceFactory.java",
+      "base": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+      "result": "ae361cb342674a1d0baf7ee54384829dadb435a1",
+      "edits": [
+        [
+          "              () ->\n                  new Extractor[] {\n                    subtitleParserFactory.supportsFormat(format)\n                        ? new SubtitleExtractor(\n                            subtitleParserFactory.create(format),\n                            /* format= */ null,",
+          "              () ->\n                  new Extractor[] {\n                    subtitleParserFactory.supportsFormat(format)\n                        ? androidx.media3.exoplayer.libass.LibassNativeExtractor.createSubtitleExtractor(\n                            subtitleParserFactory.create(format),\n                            /* format= */ null,"
+        ]
+      ]
+    }
+  ]
+}

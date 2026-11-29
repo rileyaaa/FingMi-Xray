@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "base": "0badc46f6b65c4722c2e865f55cf0e93073c972a",
+  "branch": "dev/fingmi-5.9-clean",
+  "scope": "Native ASS source ownership, exact selected TrackGroup routing and playing-period frame backend candidate. PlayerView actual draw consumer and dual-offset public API remain open.",
+  "fixed": {
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "tv_commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": {
+      "ProgressiveMediaPeriod": "6c73c4a3544c068e41cb2c484fa2e4b315778dc6",
+      "BundledExtractorsAdapter": "384769f1b663dfdb26863f4683f625cafe31566c",
+      "MergingMediaPeriod": "26e729bdb92a5591e253f732bd7067ed9e159376",
+      "TimeOffsetMediaPeriod": "9c72c0cd7ba636084c6ea72863d1d03c447bbe2f",
+      "DefaultMediaSourceFactory": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+      "MatroskaExtractor_projected": "9320c06c7683adc4d6485d71f52c13ec2e371242",
+      "BaseTrackSelection": "bdfe06d6e30279e7c94945d6d882b77af34a30a2",
+      "ExoPlayerImplInternal": "b0413c4b2ff1b161826838172ed50c2c18a98cc5",
+      "PlaybackInfo": "f27a4eb6337d9a5800c01b78e8b9cba01188b93e",
+      "PreloadMediaSource": "20cedc7349d7709692bb1e6ff52d99357dfc4ff9",
+      "PreloadMediaPeriod": "c47b2b7e15cb9922b810aae9bf371391ea00efce",
+      "ExoPlayerImpl_prior": "f9b6f2bb6641f088ca4a906bb4cb8715beee921f",
+      "TextRenderer_prior": "ee3cc4ffaf514374cd12e6294e5e4c1fc48a0d79"
+    },
+    "tv": {
+      "ExoUtil": "3854f2c178a2a0c73af4a258543ccb3950de7da9",
+      "ExoPlayerSession": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+      "ExoSubtitleController": "a924836d66ad69ca11460d57c68bfaacf5cf101e",
+      "ExoMediaSourceFactory": "591bac5944a2e1b95b3ac73a25dfa1eb678b4830"
+    }
+  },
+  "source_contract": [
+    "ProgressiveMediaPeriod registers the actual original group instance before onPrepared; actual chosen BundledExtractorsAdapter wrapper published after init. The actual MergingMediaPeriod registers each constructed merged group with its original group and actual TimeOffsetMediaPeriod offset. No merged ID splitting, URI equality or guessed prefix.",
+    "Playing snapshot uses acknowledged playbackInfo.periodId, actual trackSelectorResult.selections and identity membership in playbackInfo.trackGroups, first two actual text renderers, period position (existing offload estimate only if sleeping) and the actual applied signed text offsets. It rejects pending operation acks, idle/buffering/ended, ad and placeholder periods. No NoSampleRenderer clock.",
+    "Native child time = playing period position - actual merge offset - actual applied text renderer offset; overflow or unknown returns no native frame; negative time clears instead of clamping to zero. Real native owner per initialized extractor; progressive period lease retires synchronously, actual loader releases native state, session closes remaining states. Actual preloaded period can be promoted without URI or initial sequence guessing.",
+    "Ordinary decoder output and non-ASS SubtitleExtractor preserved; external parser capture only exact unique raw configured ASS id. Normal extractor implementation and sniff details delegated. Old MediaItem slot owner replaced, obsolete NoSampleRenderer and preload calls removed only in projected host after adoption; previous old tests preserved on their earlier AAR.",
+    "Frame interface added at existing controller. Fixed TV references missing LibassPlayerViewController and SubtitleFontFile, so actual screen composition, style/font override, dual offset host public API and real player lifecycle remain unverified/open. No claim of full native display or all source variants."
+  ],
+  "files": {
+    "migration/libass-route/LibassRouteIndex.java": "5d8e512f1ac01d405de955ce4bdcac0a4ec74286",
+    "migration/libass-route/LibassRouteContract.java": "40dee5990b03ddf87061176fcd1dbb58a3e3b1b1",
+    "migration/libass-route/LibassTrackRegistry.java": "6591b8d9183b93b29632d567e6c8767b26cb7382",
+    "migration/libass-route/LibassNativeExtractor.java": "f3757d65d300d86a663100cbc179c335ecd20c23",
+    "migration/libass-route/LibassNativeOwner.java": "dfaa5d4a45b53bfb831f6170f3febfe4c245cca1",
+    "migration/libass-route/LibassNativeRender.java": "ad99d228141b505d95b7325a23d58bde033a6f90",
+    "migration/libass-route/LibassPlaybackAccess.java": "aad094d03393af3f21845e4420de3823e40c9056",
+    "migration/libass-route/LibassExtractorsFactory.java": "24df693d5818c4bb629836724e0591077e59f13b",
+    "migration/libass-route/LibassSessionParserFactory.java": "a965b31e09ef13a090ca31c6f8e0c4c445c43aad",
+    "migration/libass-route/LibassPlaybackSession.java": "47dce0d85f512c458b0bfc6eb92e394c734c989d",
+    "migration/libass-route/LibassSubtitleController.java": "196566b341e82fde4003d0da6beb82b7f4cb5a35",
+    "migration/libass-route/LibassRouteNativeContract.java": "f858bb90c21c608de0a5b214ec50e54af8dc1883",
+    "migration/libass-route/LibassMergeFixture.java": "b55749f28ec5df3966c2d965ba043ad60ef2f72a",
+    "migration/libass-route/LibassPlaybackSessionTest.java": "6bc519f9ea811371b88508fd0550ebee835930a7",
+    "migration/libass-route/source-port.json": "f0339119edd7b8343c939e97aeff459de99ffea6",
+    "migration/libass-route/render-port.json": "c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2",
+    "migration/libass-route/host-port.json": "c5061a821aa69c9df68813dd8068e368ccfdf15c",
+    "migration/libass-route/native_probe.py": "267d73c9e27754e09f6ce4be213194812b1a3f40"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": [
+      "--release",
+      "8",
+      "-encoding",
+      "UTF-8",
+      "-Xlint:all,-options",
+      "-Werror"
+    ],
+    "actual_production_pure": "PASS_LIBASS_ROUTE_LOCAL 41 EXACT_GROUP_LEASE_CLOCK_NOT_ANDROID_OR_JNI",
+    "independent_product_jar": {
+      "runs": 5,
+      "checks_per_run": 41,
+      "sha256": "4ea45848f09a4a1d75dfbfefa945ce7f3459bf39d47227870c8e590aadd34bc5",
+      "classes": 4
+    },
+    "mutants": [
+      {
+        "mutation": "identity replaced by equals",
+        "rejected": "IllegalStateException: Native ASS group already bound"
+      },
+      {
+        "mutation": "omit actual child offset subtraction",
+        "rejected": "AssertionError: actual positive merge offset and user delay"
+      },
+      {
+        "mutation": "do not retire owner",
+        "rejected": "AssertionError: retained old aliases cannot render"
+      }
+    ],
+    "java_syntax_only": {
+      "files": 11,
+      "marker": "PASS_JAVA_SYNTAX_ONLY 11 NO_ANDROID_API_RESOLUTION"
+    },
+    "system_libass": {
+      "status": "PASS",
+      "scope": "independent ctypes ABI diagnostic on preinstalled system libass; not product JNI, AAR or Android",
+      "version": "0.17.3",
+      "package": "libass9:amd64 1:0.17.3-1+b1",
+      "library_sha256": "583776d5983289468cf71d56b192a4f61f98e871322c9d8cbd0c127f96d82a0c",
+      "checks": 11,
+      "old": {
+        "images": 2,
+        "raster": "8f6fe6dd0fa0e10153ee913f069516046a98fa8a461c3128e6b48a9d52389a42"
+      },
+      "next": {
+        "images": 2,
+        "raster": "e5a022ef1ea2c4559ea54ffd990637cc2f5200667a48cbf124988a358af7ca08"
+      },
+      "header_abi_reference": {
+        "ass_h": "efd18c8c530723cdea1377496e94e3b3bc493747",
+        "ass_types_h": "bf6c1e4436d9282f2136c60c89633b075d5e868a"
+      }
+    },
+    "product_jni": "NOT_RUN; local development headers and locked runner input unavailable",
+    "android_and_full_helper": "NOT_RUN"
+  },
+  "gates": {
+    "helper": "16b27924f8eee288881832541f97552da7387df8",
+    "full": "f4bc878ea04f75df274c7898e355aca1eed19ba8",
+    "producer": "29828aee0a27000e217ab5674a9e1902f31db8c5",
+    "consumers": "6609fe1a81503046729e9317305c678507e163b6",
+    "HOST_LIBASS_ROUTE_ADOPTION": {
+      "status": "NOT_RUN",
+      "expected_exo_added": 12,
+      "expected_exo_replaced": 17,
+      "expected_exo_removed": 1,
+      "other_aars": 17,
+      "strict_nonclass_and_native": true,
+      "actual_jar_checks": 41
+    },
+    "HOST_LIBASS_ROUTE_REAL_JNI": {
+      "status": "NOT_RUN",
+      "checks": 27,
+      "actual_final_aar_and_prior_same_run_locked_linux_jni": true
+    },
+    "HOST_LIBASS_ROUTE_ANDROID_JUNIT": {
+      "status": "NOT_RUN",
+      "cases": [
+        "actualMergedFormatsUseExactChildGroups",
+        "selectedExtractorInstancesOwnIndependentNativeStates",
+        "ordinaryAndDisabledParserPathsArePreserved",
+        "activatedSelectionBelongsToExactGeneration"
+      ],
+      "previous_ordinary_subtitle_cases": 14,
+      "fixture_limit": "actual MergingMediaPeriod, chosen adapter and parser APIs with synthetic children; not actual end-to-end player/seek or Android native draw"
+    }
+  },
+  "historical_host_javac_130_unchanged": true,
+  "not_run": [
+    "new Android source compilation and exact AAR delta",
+    "new final AAR product JNI contract and actual Android JUnit",
+    "actual playing ExoPlayerImpl snapshot through seek, preload promotion and switch",
+    "native Matroska/ASS real file Android callback/seek, PlayerView renderer and styles",
+    "dual offset public API, complex live/dynamic sources, Android/MPV/native overlay",
+    "complete host javac, unsigned/signed APK, dual ABI,16KiB, real device/upgrade"
+  ],
+  "paused": {
+    "run": 46293583044,
+    "reason": "No credible new recovery evidence for original HTTP429/missing dependencies. No new dependency probe, cache-only run or AC.",
+    "frozen_workflow_unchanged": true,
+    "main_sign_release_untouched": true
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "repository": "FongMi/TV",
+  "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+  "patches": [
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+      "base": "3854f2c178a2a0c73af4a258543ccb3950de7da9",
+      "result": "7ed63480e57b1ccdf5db941eb66c0ca83ff27998",
+      "edits": [
+        [
+          "            if (libassPlaybackSession != null && libassPlaybackSession.isAvailable()) out.add(libassPlaybackSession.createClockRenderer());\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+      "base": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+      "result": "3cbabea603aa9cf59710ec0200729aadb05eb9a5",
+      "edits": [
+        [
+          "        libassPlaybackSession.setPreloadMediaItem(mediaItem);\n",
+          ""
+        ],
+        [
+          "        libassPlaybackSession.setPreloadMediaItem(null);\n",
+          ""
+        ]
+      ]
+    }
+  ]
+}
