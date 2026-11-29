@@ -150,3 +150,7 @@
 
 # MPV 有序播放事件与提前 playlist 通知（aa28b207 后）
 固定 loadfile.c 在 END/REDIRECT 前通知 playlist 更新，client.h 明示可能先看到插入项。候选不订阅 playlist，现拒绝未登记 property 的状态刷新；REDIRECT 归属仍只用原 entry 与 END 确认的插入范围。固定 playloop.c 的 SEEK/PLAYBACK_RESTART 是同一播放流的有序通知，现经 typed START/END 关联 entry 后进入既有 request/entry owner；SEEK 需已 START、RESTART 需已 LOADED，早到事件仍按原回执顺序交付，旧请求/stop/overflow 不可触发新媒体 seek/restart。保持普通命令、audio reconfig 与已登记属性处理；position/track 等即时属性读值的真正原生归属仍未证明。固定四消费者投影重放通过；原 48/5 保留，新增单一定向顺序合同16项与2独立负控拒绝，纳入同一 HOST_MPV_OWNER_ADOPTION；没有真实 libmpv、Android SDK、实际 AAR/两ABI/APK/设备运行，不扣历史130、不开放菜单、不发 AC。见 [证据](docs/evidence/mpv-ordered-events-local.json)。
+
+### 5.9.0 Exo 四档解码策略候选（待实际 AAR）
+
+固定 TV 已有两种 VOD MediaSource 候选，本轮不重复引入。针对历史真实 javac 缺失的 Exo `DecoderMode` / `DecoderManager`，在固定 Media3 的 `DecodeTrackSelector`、主/预热渲染器和 MediaCodec 生命周期接入四档策略。实际候选 Java 本地边界 32 项、独立负控 3 项通过；新增强制 `HOST_EXO_DECODER_ADOPTION` / `HOST_EXO_DECODER_ANDROID_JUNIT` 尚未执行。未补 FFmpeg 插帧工厂、未证明设备解码切换、未扣减历史 javac 130。详见 [本轮证据](docs/evidence/exo-decoder-policy-local.json)。

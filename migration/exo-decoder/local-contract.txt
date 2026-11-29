@@ -1,0 +1,4 @@
+PASS_EXO_DECODER_LOCAL_BOUNDARY 32
+PASS_NEGATIVE_CONTROL hardware only
+PASS_NEGATIVE_CONTROL strict FFmpeg renderer
+PASS_NEGATIVE_CONTROL actual renderer refresh requested

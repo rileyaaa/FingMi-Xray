@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "files": [
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/trackselection/DecodeTrackSelector.java",
+      "base": "181c7b300aa8c02969ae880ab8bcec4e95c97a91",
+      "result": "da22373a70ef46a94ea1c4a11116f836358499ed",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.RendererCapabilities;",
+          "import androidx.media3.exoplayer.DecoderManager;\nimport androidx.media3.exoplayer.DecoderMode;\nimport androidx.media3.exoplayer.Renderer;\nimport androidx.media3.exoplayer.RendererCapabilities;"
+        ],
+        [
+          "      DEFAULT_RENDERER_DECODE_PREFERENCES;\n",
+          "      DEFAULT_RENDERER_DECODE_PREFERENCES;\n  @Nullable private volatile DecoderManager decoderManager;\n"
+        ],
+        [
+          "  @Override\n  protected boolean isRendererAllowed(RendererCapabilities rendererCapability, TrackGroup group) {\n",
+          "  public final synchronized void setDecoderManager(DecoderManager manager) {\n    Objects.requireNonNull(manager);\n    if (decoderManager == manager) return;\n    if (decoderManager != null) throw new IllegalStateException(\"Selector already registered\");\n    decoderManager = manager;\n    invalidate(/* parameters= */ null);\n  }\n\n  public final void invalidateDecoderMode(@Nullable Renderer renderer) {\n    invalidate(/* parameters= */ null);\n    if (renderer != null) invalidateForRendererCapabilitiesChange(renderer);\n  }\n\n  @Override\n  protected boolean isRendererAllowed(RendererCapabilities rendererCapability, TrackGroup group) {\n    DecoderManager manager = decoderManager;\n    if (manager != null && (group.type == C.TRACK_TYPE_AUDIO || group.type == C.TRACK_TYPE_VIDEO)) {\n      DecoderMode mode = manager.getMode(group.type);\n      if (mode == DecoderMode.AUTO) return true;\n      return rendererCapability.getTrackType() == group.type && mode.allowsRenderer(\n          isMediaCodecRenderer(rendererCapability, group.type),\n          isFfmpegRenderer(rendererCapability, group.type));\n    }\n"
+        ],
+        [
+          "    RendererDecodePreferences decodePreferences = rendererDecodePreferences;\n    @C.DecodeMode",
+          "    DecoderManager manager = decoderManager;\n    if (manager != null) {\n      DecoderMode mode = manager.getMode(group.type);\n      return mode == DecoderMode.FFMPEG\n          ? isFfmpegRenderer(rendererCapability, group.type)\n              && formatSupportLevel >= C.FORMAT_EXCEEDS_CAPABILITIES\n          : isMediaCodecRenderer(rendererCapability, group.type)\n              && formatSupportLevel == C.FORMAT_HANDLED;\n    }\n    RendererDecodePreferences decodePreferences = rendererDecodePreferences;\n    @C.DecodeMode"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java",
+      "base": "180705bee56a3d8b3ba0c983f20626ce034287d4",
+      "result": "3f164cfc40bebbd068ccf80c05bac9026cfab7fc",
+      "edits": [
+        [
+          "  private MediaCodecSelector mediaCodecSelector;",
+          "  private MediaCodecSelector mediaCodecSelector;\n  @Nullable private DecoderManager decoderManager;"
+        ],
+        [
+          "    this.mediaCodecSelector = mediaCodecSelector;\n    return this;\n  }",
+          "    this.mediaCodecSelector = mediaCodecSelector;\n    return this;\n  }\n\n  /** Binds the primary and pre-warming renderers to the same decoder policy. */\n  @CanIgnoreReturnValue\n  public final DefaultRenderersFactory setDecoderManager(@Nullable DecoderManager manager) {\n    decoderManager = manager;\n    return this;\n  }\n\n  private MediaCodecSelector selectorForTrackType(@C.TrackType int type) {\n    DecoderManager manager = decoderManager;\n    return manager == null ? mediaCodecSelector\n        : manager.createMediaCodecSelector(mediaCodecSelector, type);\n  }"
+        ],
+        [
+          "    buildVideoRenderers(\n        context,\n        extensionRendererMode,\n        mediaCodecSelector,",
+          "    buildVideoRenderers(\n        context,\n        extensionRendererMode,\n        selectorForTrackType(C.TRACK_TYPE_VIDEO),"
+        ],
+        [
+          "      buildAudioRenderers(\n          context,\n          extensionRendererMode,\n          mediaCodecSelector,",
+          "      buildAudioRenderers(\n          context,\n          extensionRendererMode,\n          selectorForTrackType(C.TRACK_TYPE_AUDIO),"
+        ],
+        [
+          "      return buildSecondaryVideoRenderer(\n          renderer,\n          context,\n          extensionRendererMode,\n          mediaCodecSelector,",
+          "      return buildSecondaryVideoRenderer(\n          renderer,\n          context,\n          extensionRendererMode,\n          selectorForTrackType(C.TRACK_TYPE_VIDEO),"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.java",
+      "base": "cd731fd2d0f0b3c68ab82b8ce248fdd006cc7496",
+      "result": "086427f65ad5317a0694b40bb9e7097ca9ceab05",
+      "edits": [
+        [
+          "import androidx.media3.exoplayer.DecoderCounters;",
+          "import androidx.media3.exoplayer.DecoderCounters;\nimport androidx.media3.exoplayer.DecoderMode;\nimport androidx.media3.exoplayer.DecoderManager.ManagedCodecSelector;"
+        ],
+        [
+          "  @Nullable private MediaCodecInfo codecInfo;",
+          "  @Nullable private MediaCodecInfo codecInfo;\n  @Nullable private DecoderMode allocatedDecoderMode;"
+        ],
+        [
+          "  private void initCodec(MediaCodecInfo codecInfo, @Nullable MediaCrypto crypto) throws Exception {\n    this.codecInfo = codecInfo;",
+          "  private void initCodec(MediaCodecInfo codecInfo, @Nullable MediaCrypto crypto) throws Exception {\n    this.codecInfo = codecInfo;\n    allocatedDecoderMode = mediaCodecSelector instanceof ManagedCodecSelector\n        ? ((ManagedCodecSelector) mediaCodecSelector).getMode() : null;"
+        ],
+        [
+          "    availableCodecInfos = null;\n    codecInfo = null;",
+          "    availableCodecInfos = null;\n    codecInfo = null;\n    allocatedDecoderMode = null;"
+        ],
+        [
+          "  protected void onDisabled() {\n    inputFormat = null;",
+          "  protected void onDisabled() {\n    if (mediaCodecSelector instanceof ManagedCodecSelector) availableCodecInfos = null;\n    inputFormat = null;"
+        ],
+        [
+          "  protected boolean shouldReleaseCodecInsteadOfFlushing() {\n",
+          "  protected boolean shouldReleaseCodecInsteadOfFlushing() {\n    if (mediaCodecSelector instanceof ManagedCodecSelector\n        && ((ManagedCodecSelector) mediaCodecSelector).mustRelease(allocatedDecoderMode, codecInfo)) {\n      return true;\n    }\n"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/ExoPlayerImplInternal.java",
+      "base": "b0413c4b2ff1b161826838172ed50c2c18a98cc5",
+      "result": "f3b7a78fb0c7d3a01989a386658b02850fce81c6",
+      "edits": [
+        [
+          "  private void reselectTracksInternalAndSeek() throws ExoPlaybackException {\n    reselectTracksInternal();\n    seekToCurrentPosition(/* sendDiscontinuity= */ true);\n  }",
+          "  private void reselectTracksInternalAndSeek() throws ExoPlaybackException {\n    reselectTracksInternal();\n    // An asynchronous capabilities change may outlive the prepared period.\n    MediaPeriodHolder playing = queue.getPlayingPeriod();\n    if (playing != null && playing.prepared) {\n      seekToCurrentPosition(/* sendDiscontinuity= */ true);\n    }\n  }"
+        ]
+      ]
+    }
+  ]
+}

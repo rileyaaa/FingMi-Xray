@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "base": "9cf2983883940ca7bb16c3d545f33bd9c929a6c1",
+  "scope": "Exo four-mode policy and fixed Media3 source integration; local boundary contract only",
+  "upstream": {
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "host_session": "dfde10b51a6605c6656126847b9c582a032e8c82",
+    "recovery_session": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+    "host_util": "3854f2c178a2a0c73af4a258543ccb3950de7da9"
+  },
+  "vod": {
+    "existing": [
+      "4d02949882c176eb6f11f9fd1959942b6c051870",
+      "b585ea74b2a31026f450e3db507cdb570f885894"
+    ],
+    "helper": "4d47ba8e4080bcaf654521ebbf129c8ea619bc34",
+    "gates": [
+      "HOST_VOD_SOURCE_ADOPTION",
+      "HOST_VOD_SOURCE_ANDROID_JUNIT"
+    ],
+    "status": "existing candidates; not changed or counted passed"
+  },
+  "historical_javac": {
+    "evidence": "docs/evidence/host-android-javac-46279918340.json",
+    "unique_errors": 130,
+    "remaining_count_not_recomputed": true,
+    "selected_imports": [
+      "androidx.media3.exoplayer.DecoderManager",
+      "androidx.media3.exoplayer.DecoderMode"
+    ]
+  },
+  "projection": {
+    "plan": "2d60f0f07875a4630fe2e9ef259d1f8083e193a8",
+    "fixed_sources": 4,
+    "unique_anchors": 16,
+    "result_blobs_verified": true,
+    "full_projected_selector_compiled_locally": "da22373a70ef46a94ea1c4a11116f836358499ed",
+    "other_three_static_only": true
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "release": 8,
+    "runner": "46b339d2ed7c8aa9facdf948a45171e7f8073f4f",
+    "test": "358819159aa1f9bef400780885313fb0f8e1bcd3",
+    "output": "33f07b4a1f1986943b9749d1b9b720f7f5b360f1",
+    "checks": 32,
+    "negative_controls": [
+      "hardware only",
+      "strict FFmpeg renderer",
+      "actual renderer refresh requested"
+    ],
+    "boundary": "actual candidate Java policy and projected selector; stub Android/Media3 types, fake metadata and player/renderer callbacks; no codec instance, actual AAR, full host compile, or device"
+  },
+  "gates": {
+    "adoption": "HOST_EXO_DECODER_ADOPTION",
+    "android": "HOST_EXO_DECODER_ANDROID_JUNIT",
+    "status": "NOT_RUN",
+    "mandatory_for_unsigned_candidate": true
+  },
+  "remaining": [
+    "real exact AAR/class replay",
+    "fixed Robolectric SDK and dependency gate",
+    "FfmpegMotionRenderersFactory and FfmpegMotionInterpolationController",
+    "host javac",
+    "device codec selection and switch lifecycle, concurrent/prewarming behavior",
+    "native dual ABI and APK"
+  ],
+  "dependency_recovery": "not established",
+  "actions": "not triggered"
+}
