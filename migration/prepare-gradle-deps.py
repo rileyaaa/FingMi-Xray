@@ -328,7 +328,109 @@ def attempt(root, env, label, offline, deadline, task='prepareFixedDependencies'
     print('FIXED_DEPENDENCY_RESULT',label,rc,reason,flush=True)
     return rc,reason
 
-def inventory(root,env,expected):
+def fixed_dependency_closure(keys,expected,scope,exact=False,report=True):
+    """Require one exact JAR per fixed G:A in this resolution scope."""
+    keys=list(keys)
+    failures=[]
+    wanted={(coord,coord.split(':')[1]+'-'+coord.split(':')[2]+'.jar') for coord in expected}
+    for coord,name in sorted(wanted):
+        selected=sorted(k for k in keys if k[0].rsplit(':',1)[0]==coord.rsplit(':',1)[0])
+        if selected!=[(coord,name)]:
+            failures.append({'expected':[coord,name],'selected_count':len(selected),
+                             'selected':[list(k) for k in selected[:8]]})
+    if exact:
+        extra=sorted(set(keys)-wanted)
+        if extra:
+            failures.append({'unexpected_count':len(extra),
+                             'unexpected':[list(k) for k in extra[:8]]})
+    if not keys or failures:
+        if report:
+            print('FIXED_DEPENDENCY_CLOSURE_MISMATCH',scope,json.dumps(
+                {'artifact_count':len(keys),'failures':failures},sort_keys=True),flush=True)
+        raise RuntimeError('fixed Gradle dependencies: fixed dependency closure incomplete or version drift '+scope)
+    if report:
+        print('PASS_FIXED_DEPENDENCY_CLOSURE_SCOPE',scope,len(keys),len(wanted),flush=True)
+
+
+def scoped_dependency_closure(rows,expected,report=True):
+    """The two SDKS are separate nontransitive configurations, not one graph."""
+    runtime_expected=(ROBO,NATIVE,JUNIT,PLUGINAPI)
+    require(set(expected) in (set(runtime_expected),set(runtime_expected)|set(SDKS)),
+            'unexpected actual fixed dependency contract')
+    include_sdks=set(SDKS).issubset(expected)
+    names={ACTUAL_COMPILE,ACTUAL_RUNTIME}|(set(SDK_CONFIGS) if include_sdks else set())
+    by_scope={name:[] for name in names}
+    for row in rows:
+        scope=row['configuration']
+        require(scope in by_scope,'unexpected actual dependency configuration')
+        by_scope[scope].append((row['coordinate'],Path(row['file']).name))
+    # Preserve the original single-version guard across actual test
+    # compile/runtime, and require all four fixed artifacts at runtime.
+    # Native runtime can legitimately be absent on the compile classpath.
+    actual=set(by_scope[ACTUAL_COMPILE]+by_scope[ACTUAL_RUNTIME])
+    sdk_module=SDKS[0].rsplit(':',1)[0]
+    for scope in (ACTUAL_COMPILE,ACTUAL_RUNTIME):
+        leaked=[k for k in by_scope[scope] if k[0].rsplit(':',1)[0]==sdk_module]
+        if leaked:
+            if report:
+                print('FIXED_DEPENDENCY_SDK_SCOPE_LEAK',scope,json.dumps(leaked[:8]),flush=True)
+            raise RuntimeError('fixed Gradle dependencies: SDK in actual test classpath '+scope)
+    fixed_dependency_closure(actual,runtime_expected,'actual-test-compile-and-runtime',report=report)
+    fixed_dependency_closure(by_scope[ACTUAL_RUNTIME],runtime_expected,ACTUAL_RUNTIME,report=report)
+    if include_sdks:
+        for scope,coord in zip(SDK_CONFIGS,SDKS):
+            fixed_dependency_closure(by_scope[scope],(coord,),scope,exact=True,report=report)
+
+
+def scoped_closure_selftest():
+    def row(scope,coord,name=None):
+        _,artifact,version=coord.split(':')
+        return {'configuration':scope,'coordinate':coord,'file':name or artifact+'-'+version+'.jar'}
+    fixed_runtime=(ROBO,NATIVE,JUNIT,PLUGINAPI)
+    expected=(*fixed_runtime,*SDKS)
+    compile_rows=[row(ACTUAL_COMPILE,c) for c in (ROBO,JUNIT,PLUGINAPI)]
+    runtime_rows=[row(ACTUAL_RUNTIME,c) for c in fixed_runtime]
+    actual=compile_rows+runtime_rows
+    sdk_rows=[row(scope,coord) for scope,coord in zip(SDK_CONFIGS,SDKS)]
+    good=actual+sdk_rows
+    # Both distinct SDK versions must pass together, and the no-SDK replay
+    # must verify exactly the same actual test contract.
+    scoped_dependency_closure(good,expected,report=False)
+    scoped_dependency_closure(actual,fixed_runtime,report=False)
+    fixed_dependency_closure([(NODE,'nanohttpd-2.3.1.jar')],(NODE,),'node',report=False)
+    cases=(
+        (good[:-1],SDK_CONFIGS[1]),
+        (actual+[row(SDK_CONFIGS[0],SDKS[1]),sdk_rows[1]],SDK_CONFIGS[0]),
+        (good+[row(SDK_CONFIGS[0],SDKS[1])],SDK_CONFIGS[0]),
+        (good+[sdk_rows[0]],SDK_CONFIGS[0]),
+        (good+[row(SDK_CONFIGS[1],JUNIT)],SDK_CONFIGS[1]),
+        (good+[row(ACTUAL_RUNTIME,SDKS[0])],'SDK in actual test classpath '+ACTUAL_RUNTIME),
+        (good+[row(ACTUAL_COMPILE,SDKS[1])],'SDK in actual test classpath '+ACTUAL_COMPILE),
+        (good+[row(ACTUAL_COMPILE,'junit:junit:4.12')],'actual-test-compile-and-runtime'),
+        ([x for x in good if x!=row(ACTUAL_RUNTIME,NATIVE)]+[row(ACTUAL_COMPILE,NATIVE)],ACTUAL_RUNTIME),
+        (good+[row(ACTUAL_RUNTIME,PLUGINAPI)],ACTUAL_RUNTIME),
+        ([x for x in good if x!=sdk_rows[1]]+[row(SDK_CONFIGS[1],SDKS[1],'wrong.jar')],SDK_CONFIGS[1]),
+        ([x for x in good if x!=row(ACTUAL_RUNTIME,JUNIT)]+[row(ACTUAL_RUNTIME,'junit:junit:4.12')],
+         'actual-test-compile-and-runtime'),
+    )
+    for rows,reason in cases:
+        try:
+            scoped_dependency_closure(rows,expected,report=False)
+        except RuntimeError as exc:
+            require(str(exc).endswith(reason),'scoped closure negative reason drift '+reason)
+        else:
+            raise RuntimeError('scoped closure accepted invalid fixture '+reason)
+    try:
+        fixed_dependency_closure([(NODE,'nanohttpd-2.3.1.jar'),('org.nanohttpd:nanohttpd:2.3.0',
+                                  'nanohttpd-2.3.0.jar')],(NODE,),'node',report=False)
+    except RuntimeError as exc:
+        require(str(exc).endswith('node'),'Node closure negative reason drift')
+    else:
+        raise RuntimeError('Node closure accepted version drift')
+    print('PASS_FIXED_DEPENDENCY_SCOPED_CLOSURE_SELFTEST',3+len(cases)+1,flush=True)
+
+
+def inventory(root,env,expected,scoped=False):
     data=json.loads((root/'resolved.json').read_text(encoding='utf-8'))
     rows=data['rows'] if isinstance(data,dict) else data
     cache=Path(env.get('GRADLE_USER_HOME',str(Path.home()/'.gradle'))).resolve()/'caches/modules-2/files-2.1'
@@ -358,10 +460,10 @@ def inventory(root,env,expected):
                                 published_digest(row['coordinate']),row)
         require(key not in result or result[key]==value,'ambiguous resolved artifact')
         result[key]=value
-    require(result and all(sum(k[0]==coord for k in result)==1 and
-            all(k[0]==coord for k in result if k[0].rsplit(':',1)[0]==coord.rsplit(':',1)[0])
-            for coord in expected),
-            'fixed dependency closure incomplete or version drift')
+    if scoped:
+        scoped_dependency_closure(rows,expected)
+    else:
+        fixed_dependency_closure(result,expected,'detached-fixed')
     for coord in expected:
         key=next(k for k in result if k[0]==coord)
         size,sha,_=result[key]
@@ -376,7 +478,7 @@ def actual_inventory(root,env,expected,include_sdks=True):
     require(isinstance(data,dict) and set(data)=={'consumers','rows'} and
             set(data['consumers'])==names and {row['configuration'] for row in data['rows']}==names,
             'actual host-test configuration closure drift')
-    rows=inventory(root,env,expected)
+    rows=inventory(root,env,expected,scoped=True)
     graph={'consumers':{},'artifacts':[]}
     for name in sorted(names):
         attributes=data['consumers'][name]
@@ -629,6 +731,7 @@ def prepare_robolectric(src,env,owned,cache_only=False):
     # instrumented SDK JAR from the network. If missing, the mandatory test
     # gate remains red, but independent media work can proceed.
     cache_identity_selftest()
+    scoped_closure_selftest()
     cached=cached_sdk_inputs(env) if cache_only else None
     media=runpy.run_path(str(fixed(src,'migration/build-media-java.py',MEDIA_HELPER)))
     plan=json.loads(fixed(src,'migration/media-java-source.json',MEDIA_PLAN).read_bytes())

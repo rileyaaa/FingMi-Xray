@@ -1,0 +1,102 @@
+{
+  "run_id": 46262880607,
+  "candidate_job": 141346275661,
+  "receipt_job": 141347978639,
+  "trigger": "e17fa36f43c59c2b4e67fed31d3efc526cf5aa37",
+  "receipt": "113f1922edb80f29b4dadea1d1ecacbdf95049ef",
+  "candidate": "failure",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T12:37:37.8986029Z PASS_SCOPED_EXACT_46256540126_ISO_SDR_AAR_REPRODUCTION 10 1 NO_REPEAT_NATIVE_OR_LINE_LAYOUT_CONTROLS",
+    "2026-11-29T12:37:56.2983358Z PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE",
+    "2026-11-29T12:37:56.3016556Z SDR_ACTUAL_LOG_REPLAY PASS_SDR_ACTUAL_MESA_GLES_PIXEL_CASES 12 TWO_REUSED_PROGRAMS_NO_ANDROID_DEVICE",
+    "2026-11-29T12:38:14.9655845Z PASS_EQUALIZER_REAL_AAR_STRICT_DELTA 1796163 8135ebb5ac7172dfd3956af0f597da485eb9720503a0e0fe6c181076ee5b8354 2 9 EXISTING_ISO_CLASSES_AND_PAYLOAD_EXACT",
+    "2026-11-29T12:38:15.9622892Z PASS_ACTUAL_EQUALIZER_BAND_CONTRACT 1023 REAL_AAR_NO_ANDROID_AUDIO_SESSION",
+    "2026-11-29T12:39:14.0736151Z FIXED_DEPENDENCY_RESULT robolectric-runtime-prepare 0 PASS",
+    "2026-11-29T12:39:14.0879247Z FIXED_DEPENDENCY_CACHE_IDENTITY {\"bytes\": 10167, \"configuration\": \"releaseUnitTestCompileClasspath\", \"coordinate\": \"org.robolectric:pluginapi:4.16\", \"expected_directory\": \"b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"expected_sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\", \"layout_match\": true, \"published_pin_match\": true, \"relative_parts\": [\"org.robolectric\", \"pluginapi\", \"4.16\", \"b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"pluginapi-4.16.jar\"], \"sha1\": \"0b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\", \"variant\": \"org.robolectric:pluginapi:4.16 variant apiElements\"}",
+    "2026-11-29T12:39:14.0934878Z FIXED_DEPENDENCY_CACHE_IDENTITY {\"bytes\": 2936569, \"configuration\": \"releaseUnitTestCompileClasspath\", \"coordinate\": \"com.google.guava:guava:33.4.8-jre\", \"expected_directory\": \"cb7510a733595f02fe633ffff62d40cfc3056e9\", \"expected_sha256\": null, \"layout_match\": true, \"published_pin_match\": true, \"relative_parts\": [\"com.google.guava\", \"guava\", \"33.4.8-jre\", \"cb7510a733595f02fe633ffff62d40cfc3056e9\", \"guava-33.4.8-android.jar\"], \"sha1\": \"0cb7510a733595f02fe633ffff62d40cfc3056e9\", \"sha256\": \"a1f8a4bafe5a77232d333356843e194599b30837574a7f4be1063daaaaab102c\", \"variant\": \"com.google.guava:guava:33.4.8-jre variant androidApiElements\"}",
+    "2026-11-29T12:39:14.1198849Z FIXED_DEPENDENCY_CACHE_IDENTITY {\"bytes\": 51934, \"configuration\": \"releaseUnitTestCompileClasspath\", \"coordinate\": \"org.ow2.asm:asm-tree:9.8\", \"expected_directory\": \"18419ca5b77a2f81097c741e7872e6ab8d2f40d\", \"expected_sha256\": null, \"layout_match\": true, \"published_pin_match\": true, \"relative_parts\": [\"org.ow2.asm\", \"asm-tree\", \"9.8\", \"18419ca5b77a2f81097c741e7872e6ab8d2f40d\", \"asm-tree-9.8.jar\"], \"sha1\": \"018419ca5b77a2f81097c741e7872e6ab8d2f40d\", \"sha256\": \"14b7880cb7c85eed101e2710432fc3ffb83275532a6a894dc4c4095d49ad59f1\", \"variant\": \"org.ow2.asm:asm-tree:9.8 configuration compile\"}",
+    "2026-11-29T12:39:14.1608772Z FIXED_DEPENDENCY_CACHE_IDENTITY {\"bytes\": 10167, \"configuration\": \"releaseUnitTestRuntimeClasspath\", \"coordinate\": \"org.robolectric:pluginapi:4.16\", \"expected_directory\": \"b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"expected_sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\", \"layout_match\": true, \"published_pin_match\": true, \"relative_parts\": [\"org.robolectric\", \"pluginapi\", \"4.16\", \"b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"pluginapi-4.16.jar\"], \"sha1\": \"0b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\", \"variant\": \"org.robolectric:pluginapi:4.16 variant runtimeElements\"}",
+    "2026-11-29T12:39:14.1656252Z FIXED_DEPENDENCY_CACHE_IDENTITY {\"bytes\": 2936569, \"configuration\": \"releaseUnitTestRuntimeClasspath\", \"coordinate\": \"com.google.guava:guava:33.4.8-jre\", \"expected_directory\": \"cb7510a733595f02fe633ffff62d40cfc3056e9\", \"expected_sha256\": null, \"layout_match\": true, \"published_pin_match\": true, \"relative_parts\": [\"com.google.guava\", \"guava\", \"33.4.8-jre\", \"cb7510a733595f02fe633ffff62d40cfc3056e9\", \"guava-33.4.8-android.jar\"], \"sha1\": \"0cb7510a733595f02fe633ffff62d40cfc3056e9\", \"sha256\": \"a1f8a4bafe5a77232d333356843e194599b30837574a7f4be1063daaaaab102c\", \"variant\": \"com.google.guava:guava:33.4.8-jre variant androidRuntimeElements\"}",
+    "2026-11-29T12:39:14.1941343Z FIXED_DEPENDENCY_CACHE_IDENTITY {\"bytes\": 51934, \"configuration\": \"releaseUnitTestRuntimeClasspath\", \"coordinate\": \"org.ow2.asm:asm-tree:9.8\", \"expected_directory\": \"18419ca5b77a2f81097c741e7872e6ab8d2f40d\", \"expected_sha256\": null, \"layout_match\": true, \"published_pin_match\": true, \"relative_parts\": [\"org.ow2.asm\", \"asm-tree\", \"9.8\", \"18419ca5b77a2f81097c741e7872e6ab8d2f40d\", \"asm-tree-9.8.jar\"], \"sha1\": \"018419ca5b77a2f81097c741e7872e6ab8d2f40d\", \"sha256\": \"14b7880cb7c85eed101e2710432fc3ffb83275532a6a894dc4c4095d49ad59f1\", \"variant\": \"org.ow2.asm:asm-tree:9.8 configuration runtime\"}",
+    "2026-11-29T12:39:15.0312889Z RuntimeError: fixed Gradle dependencies: fixed dependency closure incomplete or version drift",
+    "2026-11-29T12:39:15.0314277Z SCOPED_MANDATORY_PCM_ISO_VIDEO_ANDROID_JUNIT_NOT_RUN_FIXED_SDK_UNAVAILABLE",
+    "2026-11-29T12:39:33.3384647Z ISO_SUBTITLE_REAL_AAR lib-common 684846 ff65779ebb911b532266900abe8a3449660c8354aa9b5024da9fe33207673953",
+    "2026-11-29T12:39:33.3526087Z ISO_SUBTITLE_REAL_AAR lib-datasource 185662 3777d6e90a87b0f1abe34f49be8368ae9c511278c0f1142688c82c266fd43d92",
+    "2026-11-29T12:39:34.0456776Z PASS_SUBTITLE_OFFSETS_ACTUAL_AAR_VALUE_CONTRACT 49",
+    "2026-11-29T12:39:34.0496595Z PASS_ISO_SUBTITLE_STRICT_AAR_DELTA_AND_VALUE_JVM 2 2 8 ANDROID_CACHE_AND_HOST_JUNIT_REQUIRED",
+    "2026-11-29T12:39:34.0497896Z SCOPED_MANDATORY_ISO_SUBTITLE_JUNIT_NOT_RUN_MISSING_PREREQUISITES"
+  ],
+  "prior_pluginapi_identity": {
+    "coordinate": "org.robolectric:pluginapi:4.16",
+    "bytes": 10167,
+    "sha1": "0b3d7f28e7910dd93aa857624bea3aa25610eca9",
+    "cache_directory": "b3d7f28e7910dd93aa857624bea3aa25610eca9",
+    "sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428",
+    "independent_sha256_match": true,
+    "central_sidecar_comparison": "NOT_RUN: failure before verify_central_pluginapi"
+  },
+  "closure": {
+    "online_gradle_exit": 0,
+    "original_helper": "a579e1d742487f94c0a7ddd0548d543e25007e06",
+    "original_lines": "361-364; 657-658",
+    "proven_static_defect": "Global G:A uniqueness across all configurations necessarily rejects the two independently required android-all-instrumented versions, including when both are valid. Original log does not expose full resolution manifest; no additional missing/drifting coordinate claimed.",
+    "expected_sdk28": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    "expected_sdk36": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+    "independent_sources": {
+      "robolectric_bazel": {
+        "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+        "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f",
+        "sdk28": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+        "sdk36": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+      },
+      "jetbrains_kotlin": {
+        "commit": "b38aa842d54804e9a1c608ccf826f4b3f91a34e4",
+        "blob": "8599fabafa924c3f3e534f122fdb28325c89e991",
+        "scope": "15 exact JAR SHA256 pins read back, including SDK36; no pin altered"
+      }
+    },
+    "repair": "Configuration-scoped exact SDK closure; retain compile/runtime combined fixed module versions, mandatory actual runtime and original cache/published identity; reject SDK leakage or extra SDK-scope artifacts; bounded mismatch diagnostics; detached Node single version unchanged.",
+    "selftest": "16 Python closure positives/negatives wired before real preparation, NOT_RUN in connector-only session",
+    "new_execution": "NOT_RUN"
+  },
+  "helper_pins": {
+    "migration/prepare-gradle-deps.py": {
+      "before": "a579e1d742487f94c0a7ddd0548d543e25007e06",
+      "after": "ac2e62cb789295e5eb36862e701daa1522119b88"
+    },
+    "migration/verify-audio-effects.py": {
+      "before": "da40247d2d0bbe6aea5b5af03773b560f0437363",
+      "after": "3832b7c22daff3174d07776610e83f9197deea4c"
+    },
+    "migration/adopt-media-source-ports.py": {
+      "before": "4d1d9d72a43edbe2e9d16a80b65a44bbedb333b4",
+      "after": "216c09cf0439a72b0a5c8799b2b689002d40d948"
+    },
+    "migration/adopt-iso-subtitle.py": {
+      "before": "fed506f81de6c43a872f2e8946acd1a88abdd7a5",
+      "after": "7a46d0c9056a7c0dcc22e9239bbb744d64a186bd"
+    },
+    "migration/build-full-candidate.py": {
+      "before": "2843cd97249ace5fca40962347e87ef7f66fe48c",
+      "after": "015388778329e1eab6c47f0b6d368e7d25202cfa"
+    },
+    "migration/build-native-producer.py": {
+      "before": "efe85072d166f4891c3449266d7ad019a6f14a6e",
+      "after": "c78592bb570b6e9b547d664c5341ec7ac151f0ec"
+    },
+    "migration/build-native-consumers.py": {
+      "before": "8453974418228405e74ba90ab44984239b7251bf",
+      "after": "a21ece376bd249e132f7ee1594f94adbf27c30fe"
+    },
+    "migration/verify-java-media-effects.py": {
+      "before": "58ac314dd383932f31eb5041592a52e15a60e7c9",
+      "after": "4b33fc31cac72b79257a36894b0322f7231e0938"
+    },
+    "migration/build-libraries.py": {
+      "before": "ac7d6035652df17a320799dcb0f2cc582658571a",
+      "after": "a07726ddc343adfd81a05f2dcb3090b20307041a"
+    }
+  },
+  "limits": "Mandatory PCM/ISO/video/cache/host offset JUnit NOT_RUN; no host APK/install/update/device. No native rebuild or workflow change."
+}
