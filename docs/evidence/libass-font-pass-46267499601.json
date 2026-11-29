@@ -1,0 +1,147 @@
+{
+  "run": 46267499601,
+  "candidate_job": 141360672846,
+  "receipt_job": 141361583192,
+  "trigger": "eb76b92ca3eabf16ec7bc57ea7397073991831e4",
+  "receipt": "b79058b05afed31d2a6c293f3853c5bea8421374",
+  "candidate": "success",
+  "receipt_result": "success",
+  "raw_log_excerpt": [
+    "2026-11-29T13:27:03.3995785Z PASS_LIBASS_EXACT_PACKAGE_DIRECTORY_SELFTEST 1 20",
+    "2026-11-29T13:27:03.4014682Z PASS_LIBASS_FONT_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:27:09.4922490Z LIBASS_FONT_RUNNER_INPUT DejaVuSans.ttf fonts-dejavu-core 2.37-8 759720 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+    "2026-11-29T13:27:09.5819709Z LIBASS_FONT_RUNNER_INPUT fc-list fontconfig 2.15.0-1.1ubuntu2 14720 6ba4c9975e6c4a933627e223b15eb99a6f88b958ea38b33427b0ace1f8ac06a7",
+    "2026-11-29T13:27:10.5695411Z PASS_LIBASS_FONT_CONFIG_JVM 24",
+    "2026-11-29T13:27:10.8545470Z PASS_LIBASS_FONT_ACTUAL_CONFIG_CONSUMPTION source 24 2 NATIVE_HOST_FONTCONFIG_NOT_ANDROID_LIBASS_RENDERING",
+    "2026-11-29T13:27:10.8546110Z PASS_LIBASS_FONT_SOURCE_CONTRACT_ONLY_REAL_AAR_STILL_REQUIRED",
+    "2026-11-29T13:27:27.4492313Z LIBASS_OFFICIAL_PACKAGE_VERIFIED {\"architecture\": \"amd64\", \"bytes\": 103874, \"filename\": \"pool/universe/liba/libass/libass9_0.17.1-2build1_amd64.deb\", \"package\": \"libass9\", \"sha256\": \"a3dd7b4e6fa05d0d6607739b3c1f60a305f2fb78d9f6e8b8e38d10d0b4fc4052\", \"version\": \"1:0.17.1-2build1\"}",
+    "2026-11-29T13:27:27.4559965Z LIBASS_OFFICIAL_PACKAGE_VERIFIED {\"architecture\": \"amd64\", \"bytes\": 25012, \"filename\": \"pool/universe/libu/libunibreak/libunibreak5_5.1-2build1_amd64.deb\", \"package\": \"libunibreak5\", \"sha256\": \"62576c95652b6c0a02e3d0fe9e2da6d0666c375d71c43da9d884c77417956ae4\", \"version\": \"5.1-2build1\"}",
+    "2026-11-29T13:27:27.4823125Z LIBASS_OFFICIAL_EXTRACTED_LIBRARY {\"bytes\": 227328, \"name\": \"libass.so.9.2.1\", \"package\": \"libass9\", \"sha256\": \"64f3d967f24112a29183c5e7727992180262d8f45032d5aeb64288f5521323a0\", \"system_install\": false}",
+    "2026-11-29T13:27:27.9290610Z PASS_LIBASS_NATIVE_SAME_AUTHOR_CONFIG_CONSUMER_REFERENCE",
+    "2026-11-29T13:27:29.9163759Z PASS_LIBASS_HOST_LINKED_PACKAGE_PROVENANCE 6",
+    "2026-11-29T13:27:29.9240733Z LIBASS_HOST_ACTUAL_RASTER version=01701000 top=1986/57/87/1 bottom=1986/277/307/1 empty=0/0",
+    "2026-11-29T13:27:29.9241383Z PASS_LIBASS_HOST_REAL_FONTCONFIG_RASTER_TWO_CONTEXTS_EMPTY_NEGATIVE",
+    "2026-11-29T13:27:29.9241947Z PASS_LIBASS_NATIVE_CONFIG_CONSUMPTION source LINUX_NOT_ANDROID_JNI_OR_DUAL_TRACK_HOST",
+    "2026-11-29T13:29:55.6878823Z LIBASS_FONT_BASELINE_AAR lib-common 665440 f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+    "2026-11-29T13:29:55.6984681Z LIBASS_FONT_BASELINE_AAR lib-exoplayer 1792164 6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+    "2026-11-29T13:29:55.7000225Z PASS_LIBASS_FONT_46265563136_EXACT_BASELINE_REPLAY",
+    "2026-11-29T13:29:55.7149025Z PASS_LIBASS_EXACT_PACKAGE_DIRECTORY_SELFTEST 1 20",
+    "2026-11-29T13:29:55.7164438Z PASS_LIBASS_FONT_FIXED_HOST_PREFLIGHT",
+    "2026-11-29T13:29:55.7789883Z PASS_LIBASS_FONT_SAME_AUTHOR_APACHE_SOURCE 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 2b2ab5e722bff6ce70915a9b948531538ada1dd8 d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "2026-11-29T13:30:12.4034272Z PASS_LIBASS_FONT_46266621810_EXACT_CANDIDATE_REPLAY",
+    "2026-11-29T13:30:12.4034750Z PASS_LIBASS_FONT_OCCUPIED_PACKAGE_DIRECTORY_EXACT androidx/media3/exoplayer/libass/ 0",
+    "2026-11-29T13:30:12.5004149Z LIBASS_FONT_RUNNER_INPUT DejaVuSans.ttf fonts-dejavu-core 2.37-8 759720 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280",
+    "2026-11-29T13:30:12.5911978Z LIBASS_FONT_RUNNER_INPUT fc-list fontconfig 2.15.0-1.1ubuntu2 14720 6ba4c9975e6c4a933627e223b15eb99a6f88b958ea38b33427b0ace1f8ac06a7",
+    "2026-11-29T13:30:13.3766836Z PASS_LIBASS_FONT_CONFIG_JVM 24",
+    "2026-11-29T13:30:13.5854767Z PASS_LIBASS_FONT_ACTUAL_CONFIG_CONSUMPTION aar 24 2 NATIVE_HOST_FONTCONFIG_NOT_ANDROID_LIBASS_RENDERING",
+    "2026-11-29T13:30:13.5871849Z PASS_LIBASS_FONT_REAL_AAR_STRICT_DELTA 1794796 8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2 1 1 f016a29064ff1c5fa0c66fef9926df073595a167d60887289c6e0088ed26b894 NO_ANDROID_RENDERER_OR_DEVICE",
+    "2026-11-29T13:30:13.5949414Z LIBASS_HOST_ACTUAL_RASTER version=01701000 top=1986/57/87/1 bottom=1986/277/307/1 empty=0/0",
+    "2026-11-29T13:30:13.5950007Z PASS_LIBASS_HOST_REAL_FONTCONFIG_RASTER_TWO_CONTEXTS_EMPTY_NEGATIVE",
+    "2026-11-29T13:30:13.5950483Z PASS_LIBASS_NATIVE_CONFIG_CONSUMPTION aar LINUX_NOT_ANDROID_JNI_OR_DUAL_TRACK_HOST",
+    "2026-11-29T13:30:13.6646513Z PASS_SCOPED_LIBASS_FONT_ONLY_NO_ROBOLECTRIC_NATIVE_REBUILD_HOST_APK_OR_DEVICE"
+  ],
+  "actual": {
+    "directory_selftest": {
+      "positive": 1,
+      "negative": 20
+    },
+    "source_jvm": 24,
+    "aar_jvm": 24,
+    "exoplayer_aar": {
+      "bytes": 1794796,
+      "sha256": "8f5e49c6a0dd5bdf0dcc9c0c41dd9ea04d0aa9ca862547ba1e4a4929407c41a2"
+    },
+    "jar_sha256": "7b04cc78372e6c81f220e48bbdba58fcbe8e2729e4613f165307f0a339f4ff05",
+    "font_class_sha256": "f016a29064ff1c5fa0c66fef9926df073595a167d60887289c6e0088ed26b894",
+    "verified_packages": [
+      {
+        "architecture": "amd64",
+        "bytes": 103874,
+        "filename": "pool/universe/liba/libass/libass9_0.17.1-2build1_amd64.deb",
+        "package": "libass9",
+        "sha256": "a3dd7b4e6fa05d0d6607739b3c1f60a305f2fb78d9f6e8b8e38d10d0b4fc4052",
+        "version": "1:0.17.1-2build1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 25012,
+        "filename": "pool/universe/libu/libunibreak/libunibreak5_5.1-2build1_amd64.deb",
+        "package": "libunibreak5",
+        "sha256": "62576c95652b6c0a02e3d0fe9e2da6d0666c375d71c43da9d884c77417956ae4",
+        "version": "5.1-2build1"
+      }
+    ],
+    "libass_linux_library_sha256": "64f3d967f24112a29183c5e7727992180262d8f45032d5aeb64288f5521323a0",
+    "real_raster": {
+      "version": "0.17.1",
+      "top": 1986,
+      "bottom": 1986,
+      "empty": 0
+    },
+    "android_jni": "NOT_RUN",
+    "android_junit": "NOT_RUN",
+    "host_apk": "NOT_RUN"
+  },
+  "next_batch": {
+    "status": "WIRED_NOT_RUN",
+    "scope": "libass-position",
+    "files": [
+      {
+        "path": "migration/adopt-libass-position.py",
+        "blob": "8c0ad59dabfe5efd2734803a00f07725d814dd6e",
+        "bytes": 15207
+      },
+      {
+        "path": "migration/libass-position/LibassConfiguration.java",
+        "blob": "41c878291cf8cdcd66b1aeb2f6ceacc3c4a0d82a",
+        "bytes": 2198
+      },
+      {
+        "path": "migration/libass-position/LibassFrame.java",
+        "blob": "30a11db43ba12733a635b2f87520717cb930ef46",
+        "bytes": 1358
+      },
+      {
+        "path": "migration/libass-position/LibassImage.java",
+        "blob": "14f38c97175d3afea7bdc473121b46022d6ba08d",
+        "bytes": 1978
+      },
+      {
+        "path": "migration/libass-position/LibassNative.java",
+        "blob": "d9f37369021a56acea9534c72550b005b1d7eab8",
+        "bytes": 1899
+      },
+      {
+        "path": "migration/libass-position/LibassPositionContract.java",
+        "blob": "fdd249db15b0c1b202279b7c8069f2066a06dd8e",
+        "bytes": 8331
+      },
+      {
+        "path": "migration/libass-position/LibassTrack.java",
+        "blob": "94484b745f63722b5055355737689ed9d178aa10",
+        "bytes": 9016
+      },
+      {
+        "path": "migration/libass-position/media3ass.c",
+        "blob": "9d08969998060394622f785f8dddb9206f2bec87",
+        "bytes": 16499
+      }
+    ],
+    "source": {
+      "repository": "FongMi/media",
+      "commit": "9dae39e9689ee305c83f94bd11cf3bcecb9d6171",
+      "java_license": "Apache-2.0 source headers retained",
+      "native_license": "MIT source header retained",
+      "original_blobs": {
+        "LibassTrack.java": "18c65387f902990574f34f06d852ecab4a60e117",
+        "LibassNative.java": "64ccdc3e82871b435e7a6f7cd7521a8933d7e774",
+        "LibassFrame.java": "d0d57cc920953a7c82da9a0152d4926a535df1fe",
+        "LibassImage.java": "2af50c44b12df3b313712bf28424a307afd6f4b5",
+        "media3ass.c": "949c5b0db7ca8a5867e52e895920518d82651376"
+      }
+    },
+    "host": "Actual ExoPlayerSession LibassConfiguration.Builder and signed primary/secondary position fractions; position track core is not the missing playback session/controller.",
+    "contract": "Actual accepted font AAR reconstructed, no old fixture rerun; six added classes only, original shared delta gate, real AAR Java classes through source-built JNI against same verified Linux libass; signed displacement/crop/restore/same-time/scale/independent native tracks/flush/seek/close/immutable raster. New tests not executed; no Android native artifact.",
+    "full_gate": "Same-run position AAR and Linux JNI required; final Android APK additionally requires exact libmedia3ass.so for both ABIs in real exoplayer AAR and producer expected mapping, normal strip/ELF/16KiB checks; existing mandatory Android JUnit remains."
+  }
+}

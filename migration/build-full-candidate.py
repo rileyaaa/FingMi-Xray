@@ -27,6 +27,7 @@ MEDIA_PORTS = '216c09cf0439a72b0a5c8799b2b689002d40d948'
 EQUALIZER = 'f8e80bc60293a3cb66c3a33b35753e4ff20b920e'
 ISO_SUBTITLE = '7a46d0c9056a7c0dcc22e9239bbb744d64a186bd'
 LIBASS_FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
+LIBASS_POSITION = '8c0ad59dabfe5efd2734803a00f07725d814dd6e'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -303,14 +304,16 @@ def apk_common(apk, package, abi, env, producer, version_code='590', version_nam
 
 def verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained):
     name = lib.name
-    module = 'mpvplayer' if name == 'libc++_shared.so' else 'decoder_ffmpeg'
+    module = ('exoplayer' if name == 'libmedia3ass.so' else
+              'mpvplayer' if name == 'libc++_shared.so' else 'decoder_ffmpeg')
     if name == 'libgojni.so':
         wanted = {'arm64-v8a': '40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece',
                   'armeabi-v7a': '6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e'}[abi]
         source = retained
     else:
         wanted = expected[(module, abi, name)]
-        source = aars['lib-mpvplayer' if module == 'mpvplayer' else 'lib-decoder-ffmpeg']
+        source = aars[{'mpvplayer': 'lib-mpvplayer', 'decoder_ffmpeg': 'lib-decoder-ffmpeg',
+                       'exoplayer': 'lib-exoplayer'}[module]]
     if digest(lib) == wanted:
         return
     require(name != 'libc++_shared.so', 'HOST_APK_CXX_BYTES')
@@ -551,6 +554,15 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     # executed or failed. A genuine javac diagnostic is not APK approval.
     require(root.is_dir() and env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
             'HOST_UNSIGNED_APK_PREREQUISITES_UNCLOSED')
+    # Desktop JNI is not a production Android native input. Require the actual
+    # same-run dual-ABI producer identity and its exact AAR member before APK.
+    with ZipFile(aars['lib-exoplayer']) as archive:
+        for abi in ABIS:
+            key = ('exoplayer', abi, 'libmedia3ass.so')
+            member = 'jni/' + abi + '/libmedia3ass.so'
+            require(key in expected and archive.namelist().count(member) == 1 and
+                    hashlib.sha256(archive.read(member)).hexdigest() == expected[key],
+                    'HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED ' + abi)
     cmd=gradle_command(root,env)
     producer['run_step']('full-host-unsigned-apks',
         cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
@@ -566,7 +578,8 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
             native = apk_common(apk, 'com.fongmi.android.tv', abi, env, producer)
             prefix = 'lib/' + abi + '/'
             require(prefix + 'libc++_shared.so' in native and prefix + 'libffmpeg.so' in native
-                    and prefix + 'libffmpegJNI.so' in native and prefix + 'libgojni.so' in native and
+                    and prefix + 'libffmpegJNI.so' in native and prefix + 'libgojni.so' in native
+                    and prefix + 'libmedia3ass.so' in native and
                     not any(prefix + lib in native for lib in ('libmpv.so', 'libplayer.so', 'libnode.so')),
                     'HOST_APK_MODULE_BOUNDARY ' + abi)
             inspect = root / ('inspect-' + device + '-' + abi)
@@ -585,7 +598,8 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
                     require(loads and all(int(l[-1], 16) >= 16384 and int(l[1], 16) % 16384 == int(l[2], 16) % 16384
                                           for l in loads), 'HOST_APK_ELF_16K ' + lib.name)
                     print('HOST_UNSIGNED_APK_ELF', device, abi, lib.name, digest(lib), flush=True)
-                    if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so'):
+                    if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so',
+                                    'libmedia3ass.so'):
                         verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained)
                         if lib.name != 'libgojni.so':
                             producer['verify_elf'](lib, abi, env, readelf, lib.name.endswith('JNI.so'))
@@ -618,6 +632,10 @@ def libass_font(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-libass-font.py', LIBASS_FONT)))
 
 
+def libass_position(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-libass-position.py', LIBASS_POSITION)))
+
+
 def preflight(src):
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -626,6 +644,7 @@ def preflight(src):
     equalizer(src)['preflight'](src)
     iso_subtitle(src)['preflight'](src)
     libass_font(src)['preflight'](src)
+    libass_position(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -648,6 +667,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     iso_subtitle_state = {}
     iso_subtitle_missing = None
     font_state = {}
+    font_missing = None
+    position_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -677,8 +698,15 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         require(seen.isdisjoint(font_state['added']),'libass font class collision')
         seen.update(font_state['added'])
 
-    def compile_host():
+    def adopt_libass_position():
         require(font_state and font_state['shas']=={name:digest(path) for name,path in aars.items()},
+                'same-run font AAR bytes changed before position adoption')
+        position_state.update(libass_position(src)['adopt'](src,root,work,aars,env,deadline,media,producer))
+        require(seen.isdisjoint(position_state['added']),'libass position class collision')
+        seen.update(position_state['added'])
+
+    def compile_host():
+        require(position_state and position_state['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
@@ -702,6 +730,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('ISO_SUBTITLE_ADOPTION',lambda:iso_subtitle(src)['verify'](
             src,root,work,aars,env,deadline,producer,iso_subtitle_state)),
         ('LIBASS_FONT_CONFIG_ADOPTION', adopt_libass_font),
+        ('LIBASS_POSITION_ADOPTION', adopt_libass_position),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -720,11 +749,12 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'ISO_SUBTITLE_AAR_REPRODUCTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION'),
             'ISO_SUBTITLE_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION'),
             'LIBASS_FONT_CONFIG_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION'),
-            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION'),
+            'LIBASS_POSITION_ADOPTION': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION'),
+            'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
                                         'ISO_SUBTITLE_AAR_REPRODUCTION','ISO_SUBTITLE_ADOPTION',
-                                        'LIBASS_FONT_CONFIG_ADOPTION','HOST_ACTUAL_COMPILE'),
+                                        'LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
@@ -791,8 +821,17 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                 require(iso_subtitle_missing is not None and resolved<=set(iso_subtitle_missing) and
                         missing=={k:v for k,v in iso_subtitle_missing.items() if k not in resolved},
                         'LIBASS_FONT_CONFIG_IMPORT_INVENTORY_DELTA')
+                font_missing = missing
                 print('PASS_FULL_LIBASS_FONT_IMPORT_DELTA',len(iso_subtitle_missing),len(missing),
                       'EXPLICIT_IMPORTS_ONLY_NOT_APP_COMPILE_OR_RENDERING',flush=True)
+            if label == 'LIBASS_POSITION_ADOPTION':
+                missing=audit(src,seen,{'androidx.media3.ui.R'})
+                resolved={'androidx.media3.exoplayer.libass.LibassConfiguration'}
+                require(font_missing is not None and resolved<=set(font_missing) and
+                        missing=={k:v for k,v in font_missing.items() if k not in resolved},
+                        'LIBASS_POSITION_IMPORT_INVENTORY_DELTA')
+                print('PASS_FULL_LIBASS_POSITION_IMPORT_DELTA',len(font_missing),len(missing),
+                      'EXPLICIT_IMPORTS_ONLY_LINUX_JNI_NOT_ANDROID_PLAYER',flush=True)
         except Exception:
             traceback.print_exc()
             print('FULL_CANDIDATE_GATE_FAILED', label, flush=True)
