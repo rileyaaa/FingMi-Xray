@@ -1,4 +1,4 @@
-utc=2026-11-29T12:15:08Z
-target=d47d8758b4b0b74ec28288aa8301fa77d62dacc2
-purpose=validate ISO sector cache and subtitle offset real AAR and JUnit; prepare fixed Robolectric SDK once, no native or Node repeat
+utc=2026-11-29T12:17:32Z
+target=72cb862fa54b118f51b3505d53d5c606eca075a8
+purpose=verify repaired reviewed host projection pin and actual ISO/subtitle AAR and fixed SDK tests
 scope=java-media-effects
