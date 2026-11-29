@@ -294,8 +294,8 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUNNER_SOURCE_TREE_VERIFIED_REMOTE_IMPORT_PENDING_RECOVERY_PORT_REPLAYED_NOT_COMPILED",
-  "workflow_status": "MANUAL_01_CANDIDATE_LIBRARY_BUILD_NOT_RUN",
+  "build_status": "RUNNER_LOCAL_PORTED_TREE_VERIFIED_LIBRARY_BUILDS_TOOLCHAIN_BLOCKED",
+  "workflow_status": "MARKER_PUSH_RECEIPT_VERIFIED_LOG_TAIL_REPAIR_NOT_RUN",
   "preflight": {
     "run": 46220001967,
     "job": 141212343440,
@@ -315,6 +315,28 @@
   "recovery_port": {
     "file": "migration/recovery-port.json",
     "rows": 14,
-    "status": "EXACT_SOURCE_REPLAY_NOT_COMPILED"
+    "status": "RUNNER_EXACT_SOURCE_REPLAY_NOT_COMPILED"
+  },
+  "candidate_build": {
+    "run": 46222989987,
+    "attempt": 1,
+    "event": "push",
+    "trigger": "6d4f3523a27f49c7921ba210b6785a2ab20f0cfc",
+    "candidate_job": 141221649086,
+    "candidate_result": "failure",
+    "receipt_job": 141221723715,
+    "receipt_result": "success",
+    "receipt_commit": "02526c8771939208fb1ca63b7ac4afeb93bf09bb",
+    "receipt_blob": "20033e66c6a3b6a48b991899fedd80d3e6862459",
+    "raw_tree": "cec9a0cc265339f773b1afa50435f4ea3a93a863",
+    "raw_files": 1427,
+    "ported_tree": "1ac01a24c24d1f29a593603d77db404852099f60",
+    "ported_files": 1431,
+    "local_commit": "6f5ca64e8e96038178dd32cdcbcd2017340b62ec",
+    "ports": 14,
+    "recovery_gate": "JETBRAINS_DAEMON_JDK_UNAVAILABLE",
+    "node_gate": "PINNED_NDK_CMAKE_UNAVAILABLE",
+    "receipt_log": "UNAVAILABLE_OMITTED",
+    "repair": "NOT_RUN"
   }
 }

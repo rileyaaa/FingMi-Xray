@@ -23,6 +23,37 @@ def require(ok, why):
         raise RuntimeError(why)
 
 
+def git_blob(data):
+    return hashlib.sha1(b'blob ' + str(len(data)).encode('ascii') + b'\0' + data).hexdigest()
+
+
+def select_node_toolchain(sdk):
+    def paths(ndk_version, cmake_version):
+        return (sdk / 'ndk' / ndk_version / 'source.properties',
+                sdk / 'cmake' / cmake_version / 'bin/cmake')
+
+    profile = 'exact'
+    ndk_version, cmake_version = '28.2.13676358', '3.22.1'
+    ndk, cmake = paths(ndk_version, cmake_version)
+    if not (ndk.is_file() and cmake.is_file()):
+        print('NODE_EXACT_TOOLCHAIN_MISSING', flush=True)
+        profile = 'diagnostic'
+        ndk_version, cmake_version = '29.0.14206865', '3.31.5'
+        ndk, cmake = paths(ndk_version, cmake_version)
+        require(ndk.is_file() and cmake.is_file(),
+                'preinstalled pinned Node diagnostic NDK/CMake missing')
+    revision = re.search(r'(?m)^Pkg\.Revision[ \t]*=[ \t]*([^\r\n]+)$',
+                         ndk.read_text(encoding='utf-8'))
+    require(revision and revision.group(1).strip() == ndk_version, 'Node NDK revision drift')
+    require((ndk.parent / 'toolchains/llvm/prebuilt/linux-x86_64/bin/clang++').is_file(),
+            'Node NDK clang++ missing')
+    version = subprocess.check_output([str(cmake), '--version'], text=True)
+    require(re.search(r'^cmake version ' + re.escape(cmake_version) + r'$', version, re.M),
+            'Node CMake version drift')
+    print('NODE_TOOLCHAIN_PROFILE', profile, ndk_version, cmake_version, flush=True)
+    return profile, ndk_version, cmake_version
+
+
 def digest(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
@@ -30,7 +61,9 @@ def digest(path):
 
 def run(project, *tasks, env):
     subprocess.run(['bash', 'gradlew', '--no-daemon', '--no-configuration-cache',
-                    '--console=plain', '--stacktrace', *tasks], cwd=project, env=env, check=True)
+                    '--console=plain', '--stacktrace',
+                    '-Dorg.gradle.java.home=' + env['JAVA_HOME'], *tasks],
+                   cwd=project, env=env, check=True)
 
 
 def tests(project, module, expected=None):
@@ -107,16 +140,33 @@ def main():
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
     modules = ('catvod', 'tv-recovery') if mode == 'recovery' else ('catvod', 'nodejs')
     if mode == 'node':
-        # AGP 9.5 documented default; do not install or select arbitrary NDK.
-        ndk = sdk / 'ndk/28.2.13676358/source.properties'
-        cmake = sdk / 'cmake/3.22.1/bin/cmake'
-        require(ndk.is_file() and cmake.is_file(), 'preinstalled AGP default NDK/CMake missing')
-        print('NODE_TOOLCHAIN', ndk.read_text().strip(), cmake, flush=True)
+        node_profile, ndk_version, cmake_version = select_node_toolchain(sdk)
     dst.mkdir()
     for path in ('gradle', *modules):
         shutil.copytree(src / path, dst / path)
     for path in ('gradlew', 'gradle.properties', 'build.gradle'):
         shutil.copyfile(src / path, dst / path)
+    # Only this disposable library project uses the already verified runner JDK21.
+    # Keep the fixed upstream JetBrains daemon criteria intact in the source tree.
+    daemon = dst / 'gradle/gradle-daemon-jvm.properties'
+    require(daemon.is_file() and git_blob(daemon.read_bytes()) ==
+            '5c34300fa6dcc608b3e326737a7a19e54a1910fd',
+            'upstream daemon criteria drift')
+    daemon.unlink()
+    print('ISOLATED_GRADLE_DAEMON_JDK21', version.strip(), flush=True)
+    if mode == 'node':
+        gradle = dst / 'nodejs/build.gradle'
+        data = gradle.read_bytes()
+        require(git_blob(data) == 'ce351d5dea5828a387bad7b61e9c52ffcc5912d1',
+                'upstream Node Gradle drift')
+        text = data.decode('utf-8')
+        sdk_anchor = '    compileSdk libs.versions.compileSdk.get().toInteger()\n'
+        cmake_anchor = "            version = '3.22.1'\n"
+        require(text.count(sdk_anchor) == 1 and text.count(cmake_anchor) == 1,
+                'Node isolated toolchain anchors drift')
+        text = text.replace(sdk_anchor, sdk_anchor + "\n    ndkVersion = '" + ndk_version + "'\n", 1)
+        text = text.replace(cmake_anchor, "            version = '" + cmake_version + "'\n", 1)
+        gradle.write_text(text, encoding='utf-8')
     settings = (src / 'settings.gradle').read_text(encoding='utf-8')
     settings, removed = re.subn(r'(?m)^include [^\n]+\n', '', settings)
     require(removed == 9, 'unexpected settings include count')
@@ -124,7 +174,9 @@ def main():
         ''.join(f"include ':{name}'\n" for name in modules), encoding='utf-8')
     props = dst / 'gradle.properties'
     with props.open('a', encoding='utf-8') as f:
-        f.write('\nandroid.builder.sdkDownload=false\norg.gradle.java.installations.auto-download=false\n')
+        f.write('\nandroid.builder.sdkDownload=false\norg.gradle.java.installations.auto-download=false\n'
+                'org.gradle.java.installations.auto-detect=false\n'
+                'org.gradle.java.installations.paths=' + str(java) + '\n')
     wrapper = dst / 'gradle/wrapper/gradle-wrapper.properties'
     text = wrapper.read_text(encoding='utf-8')
     require('gradle-9.7.1-bin.zip' in text and 'distributionSha256Sum=' not in text,
@@ -143,6 +195,8 @@ def main():
     else:
         run(dst, ':nodejs:assembleDebug', env=env)
         check_node(dst)
+        if node_profile != 'exact':
+            raise RuntimeError('exact Node toolchain not verified; alternate diagnostic only')
 
 
 if __name__ == '__main__':

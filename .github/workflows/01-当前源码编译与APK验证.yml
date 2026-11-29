@@ -16,12 +16,18 @@ jobs:
     if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/dev/fingmi-5.9-clean'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      log_tail: ${{ steps.capture.outputs.tail }}
     steps:
       - name: Materialize fixed Git candidate and reviewed port
         id: stage
         shell: bash
         run: |
           set -euo pipefail
+          umask 077
+          logdir=$(mktemp -d "$RUNNER_TEMP/fingmi-ci-log.XXXXXXXX")
+          printf 'FINGMI_CI_LOG_DIR=%s\n' "$logdir" >> "$GITHUB_ENV"
+          bash -euo pipefail <<'BUILD_STAGE' 2>&1 | tee "$logdir/stage.log"
           work=$(mktemp -d "$RUNNER_TEMP/fingmi-build.XXXXXXXX")
           printf 'FINGMI_WORK=%s\n' "$work" >> "$GITHUB_ENV"
           repo="$work/fork"
@@ -42,20 +48,91 @@ jobs:
           git -C "$repo" worktree add --detach "$work/candidate" "$local_commit"
           test "$(git -C "$work/candidate" rev-parse HEAD^{tree})" = "$tree"
           printf 'LOCAL_PORTED_COMMIT %s %s\n' "$local_commit" "$tree"
+          BUILD_STAGE
 
       - name: Build actual recovery and catvod libraries and JUnit
         if: steps.stage.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/recovery-build" recovery
+          python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/recovery-build" recovery 2>&1 | tee "$FINGMI_CI_LOG_DIR/recovery.log"
 
       - name: Build actual dual ABI Node bridge AAR
         if: always() && steps.stage.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/node-build" node
+          python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/node-build" node 2>&1 | tee "$FINGMI_CI_LOG_DIR/node.log"
+
+      - name: Capture only allowlisted build log labels
+        id: capture
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          rules = [
+              (r'PASS_PRIOR_CANDIDATE_IDENTITY [0-9a-f]{40}', 'PASS_PRIOR_CANDIDATE_IDENTITY'),
+              (r'PASS_LOCAL_TV_PORTED_TREE \{.*\}', 'PASS_LOCAL_TV_PORTED_TREE'),
+              (r'LOCAL_PORTED_COMMIT [0-9a-f]{40} [0-9a-f]{40}', 'LOCAL_PORTED_COMMIT'),
+              (r'ISOLATED_GRADLE_DAEMON_JDK21 javac 21(?:\.[0-9]+)*', 'ISOLATED_GRADLE_DAEMON_JDK21'),
+              (r'PASS_ANDROID_LIBRARY_JUNIT tv-recovery [0-9]+', 'PASS_ANDROID_LIBRARY_JUNIT tv-recovery'),
+              (r'PASS_ANDROID_LIBRARY_JUNIT catvod 16', 'PASS_ANDROID_LIBRARY_JUNIT catvod 16'),
+              (r'NODE_EXACT_TOOLCHAIN_MISSING', 'NODE_EXACT_TOOLCHAIN_MISSING'),
+              (r'NODE_TOOLCHAIN_PROFILE exact 28\.2\.13676358 3\.22\.1', 'NODE_TOOLCHAIN_PROFILE exact 28.2.13676358 3.22.1'),
+              (r'NODE_TOOLCHAIN_PROFILE diagnostic 29\.0\.14206865 3\.31\.5', 'NODE_TOOLCHAIN_PROFILE diagnostic 29.0.14206865 3.31.5'),
+              (r'PASS_NODE_BRIDGE_AAR arm64-v8a [0-9]+ [0-9a-f]{64}', 'PASS_NODE_BRIDGE_AAR arm64-v8a'),
+              (r'PASS_NODE_BRIDGE_AAR armeabi-v7a [0-9]+ [0-9a-f]{64}', 'PASS_NODE_BRIDGE_AAR armeabi-v7a'),
+              (r'NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD', 'NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD'),
+              (r'BUILD SUCCESSFUL(?: in [0-9hms ]+)?', 'BUILD SUCCESSFUL'),
+              (r'BUILD FAILED(?: in [0-9hms ]+)?', 'BUILD FAILED'),
+              (r'FAILURE: Build failed with an exception\.', 'Gradle build failed'),
+              (r'Cannot find a Java installation on your machine .*vendor=JetBrains.*', 'JetBrains daemon JDK unavailable'),
+              (r'RuntimeError: fixed SDK37 jar absent/drift', 'fixed SDK37 jar absent/drift'),
+              (r'RuntimeError: preinstalled AGP default NDK/CMake missing', 'preinstalled AGP default NDK/CMake missing'),
+              (r'RuntimeError: preinstalled pinned Node diagnostic NDK/CMake missing', 'preinstalled pinned Node diagnostic NDK/CMake missing'),
+              (r'RuntimeError: exact Node toolchain not verified; alternate diagnostic only', 'exact Node toolchain not verified; alternate diagnostic only'),
+          ]
+          phases = ('stage', 'recovery', 'node')
+          root = Path(os.environ['RUNNER_TEMP']).resolve()
+          rawdir = os.environ.get('FINGMI_CI_LOG_DIR', '')
+          logdir = Path(rawdir) if rawdir else None
+          tail = []
+          if (logdir is not None and logdir.parent == root and
+                  logdir.name.startswith('fingmi-ci-log.') and logdir.is_dir() and
+                  not logdir.is_symlink()):
+              for phase in phases:
+                  path = logdir / (phase + '.log')
+                  labels = []
+                  if path.is_file() and not path.is_symlink():
+                      if path.stat().st_size <= 16 * 1024 * 1024:
+                          for line in path.read_text(encoding='utf-8', errors='replace').splitlines()[-250:]:
+                              for pattern, label in rules:
+                                  if re.fullmatch(pattern, line):
+                                      labels.append(label)
+                                      break
+                          if not labels:
+                              labels = ['[no allowlisted lines in final 250 lines]']
+                      else:
+                          labels = ['[log exceeds inspection limit; omitted]']
+                      path.unlink()
+                  else:
+                      labels = ['[phase log unavailable; omitted]']
+                  tail.extend(phase + ': ' + label for label in labels[-4:])
+              try:
+                  logdir.rmdir()
+              except OSError:
+                  pass
+          else:
+              tail = ['[candidate logs unavailable; omitted]']
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write('tail=' + json.dumps(tail, separators=(',', ':')) + '\n')
+          PY
 
   receipt:
     needs: candidate
@@ -71,6 +148,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_RESULT: ${{ needs.candidate.result }}
+          CANDIDATE_TAIL: ${{ needs.candidate.outputs.log_tail }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -89,7 +167,7 @@ jobs:
           result = os.environ['CANDIDATE_RESULT']
           prefix = f'repos/{repo}/'
 
-          def api(path, method='GET', body=None, raw=False):
+          def api(path, method='GET', body=None):
               args = ['gh', 'api', '--method', method, prefix + path]
               if body is not None:
                   args += ['--input', '-']
@@ -101,7 +179,7 @@ jobs:
                   raise SystemExit('Receipt API timeout') from None
               if p.returncode != 0:
                   raise SystemExit('Receipt API request failed; raw response withheld')
-              return p.stdout if raw else json.loads(p.stdout)
+              return json.loads(p.stdout)
 
           if not (re.fullmatch(r'[0-9a-f]{40}', sha) and rid.isdecimal()
                   and attempt.isdecimal() and event in ('push', 'workflow_dispatch')
@@ -119,39 +197,42 @@ jobs:
           if (job['status'], job['conclusion']) != ('completed', result):
               raise SystemExit('Candidate conclusion mismatch')
 
-          # Never copy arbitrary job output, error details, commands, or paths.
-          # Match only actual timestamped lines and emit fixed public labels.
-          rules = [
-              (r'PASS_PRIOR_CANDIDATE_IDENTITY [0-9a-f]{40}', 'PASS_PRIOR_CANDIDATE_IDENTITY'),
-              (r'PASS_LOCAL_TV_PORTED_TREE \{.*\}', 'PASS_LOCAL_TV_PORTED_TREE'),
-              (r'LOCAL_PORTED_COMMIT [0-9a-f]{40} [0-9a-f]{40}', 'LOCAL_PORTED_COMMIT'),
-              (r'PASS_ANDROID_LIBRARY_JUNIT tv-recovery [0-9]+', 'PASS_ANDROID_LIBRARY_JUNIT tv-recovery'),
-              (r'PASS_ANDROID_LIBRARY_JUNIT catvod 16', 'PASS_ANDROID_LIBRARY_JUNIT catvod 16'),
-              (r'PASS_NODE_BRIDGE_AAR arm64-v8a [0-9]+ [0-9a-f]{64}', 'PASS_NODE_BRIDGE_AAR arm64-v8a'),
-              (r'PASS_NODE_BRIDGE_AAR armeabi-v7a [0-9]+ [0-9a-f]{64}', 'PASS_NODE_BRIDGE_AAR armeabi-v7a'),
-              (r'NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD', 'NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD'),
-              (r'BUILD SUCCESSFUL(?: in [0-9hms ]+)?', 'BUILD SUCCESSFUL'),
-              (r'BUILD FAILED(?: in [0-9hms ]+)?', 'BUILD FAILED'),
-              (r'RuntimeError: fixed SDK37 jar absent/drift', 'fixed SDK37 jar absent/drift'),
-              (r'RuntimeError: preinstalled AGP default NDK/CMake missing', 'preinstalled AGP default NDK/CMake missing'),
-              (r'##\[error\]Process completed with exit code [0-9]+\.', 'Process completed with nonzero exit code'),
-          ]
-          tail = []
+          # Only the read-only candidate emits bounded fixed labels. Revalidate
+          # before persisting; never fetch or write arbitrary raw job output.
+          labels = {
+              "PASS_PRIOR_CANDIDATE_IDENTITY",
+              "PASS_LOCAL_TV_PORTED_TREE",
+              "LOCAL_PORTED_COMMIT",
+              "ISOLATED_GRADLE_DAEMON_JDK21",
+              "PASS_ANDROID_LIBRARY_JUNIT tv-recovery",
+              "PASS_ANDROID_LIBRARY_JUNIT catvod 16",
+              "NODE_EXACT_TOOLCHAIN_MISSING",
+              "NODE_TOOLCHAIN_PROFILE exact 28.2.13676358 3.22.1",
+              "NODE_TOOLCHAIN_PROFILE diagnostic 29.0.14206865 3.31.5",
+              "PASS_NODE_BRIDGE_AAR arm64-v8a",
+              "PASS_NODE_BRIDGE_AAR armeabi-v7a",
+              "NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD",
+              "BUILD SUCCESSFUL",
+              "BUILD FAILED",
+              "Gradle build failed",
+              "JetBrains daemon JDK unavailable",
+              "fixed SDK37 jar absent/drift",
+              "preinstalled AGP default NDK/CMake missing",
+              "preinstalled pinned Node diagnostic NDK/CMake missing",
+              "exact Node toolchain not verified; alternate diagnostic only",
+              "[no allowlisted lines in final 250 lines]",
+              "[log exceeds inspection limit; omitted]",
+              "[phase log unavailable; omitted]",
+          }
+          valid = {phase + ': ' + label for phase in ('stage', 'recovery', 'node')
+                   for label in labels} | {'[candidate logs unavailable; omitted]'}
           try:
-              logs = api(f'actions/jobs/{job["id"]}/logs', raw=True)
-              if len(logs) <= 16 * 1024 * 1024:
-                  for line in logs.decode('utf-8', errors='replace').splitlines()[-250:]:
-                      m = re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z (.*)', line)
-                      if m:
-                          for pattern, label in rules:
-                              if re.fullmatch(pattern, m[1]):
-                                  tail.append(label)
-                                  break
-              else:
-                  tail = ['[log exceeds inspection limit; omitted]']
-          except SystemExit:
-              tail = ['[job log unavailable; omitted]']
-          tail = tail[-12:] or ['[no allowlisted lines in final 250 log lines]']
+              tail = json.loads(os.environ.get('CANDIDATE_TAIL', ''))
+          except (ValueError, TypeError):
+              tail = []
+          if (not isinstance(tail, list) or not 1 <= len(tail) <= 12 or
+                  not all(isinstance(line, str) and line in valid for line in tail)):
+              tail = ['[candidate log tail missing or invalid; omitted]']
           utc = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
           summary = '\n'.join([
               '# Latest CI receipt', '',
