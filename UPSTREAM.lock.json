@@ -294,7 +294,7 @@
     "status": "NOT_ADOPTED",
     "adoption_gate": "REAL_TLS_AND_HY2_TOFU_PIN_CA_HOSTNAME_OLD_LINK_AND_MATCHED_BINDINGS_JNI_REQUIRED"
   },
-  "build_status": "RUN_46240139664_FULL_CANDIDATE_FAILURE_HOST_CUSTOM_MEDIA3_JAVAC; MPV_UNSIGNED_DUAL_ABI_APKS_AND_18_AARS_AND_NODE_PASS; HOST_SOURCE_SCOPED_VALIDATION_PREPARED",
+  "build_status": "RUN_46243715957_HOST_SOURCE_ONLY_PASS; PRIOR_FULL_HOST_CUSTOM_MEDIA3_JAVAC_FAILURE; SAME_RUN_AUDIO_ADOPTION_WIRED_NOT_VALIDATED",
   "workflow_status": "FROZEN_SINGLE_AC_RUN_LOG_AND_REDACTED_RECEIPT_VERIFIED",
   "preflight": {
     "run": 46220001967,
@@ -824,21 +824,22 @@
     "mpv_java_reference": "58656ed251ddec0d07ac416149428cbb22524fc8",
     "blobs": {
       "migration/build-libraries.py": "ae925449ab45493a11a6d3aefc22fa329542375f",
-      "migration/build-native-consumers.py": "e9255bbef5bef041842016dedfacce4b6cda334f",
-      "migration/build-native-producer.py": "de880756a5b33d48b7e0f830f67c8bb55c991567",
+      "migration/build-native-consumers.py": "98d00c7e75349e96051bd56952cf553af713bc71",
+      "migration/build-native-producer.py": "ac7e3388417746d7b74c40b9ea5ded8fd9d169c3",
       "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
       "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
       "migration/prepare-ffmpeg-source.py": "f7c7813863a55348661c26185f172ce0d180fd1c",
       "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
       "migration/native-source-transport.py": "207adddfce3c03663f871c82aad43eae53cdb1ad",
       "migration/verify-host-inputs.py": "7d41381a3787586f0fa3f9238ea478f570ca06fe",
-      "migration/build-full-candidate.py": "85d6b5adbc2c0328b1ccc02863aa3319757d4118",
+      "migration/build-full-candidate.py": "63b3e5a6dc151868d5ec62bda8b3f8eea5e944ee",
       "migration/full-media-source.json": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "migration/verify-audio-source-port.py": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
       "migration/verify-ported-host.py": "8dbea924ca3c60a1c03e4ac49bda5f4024cbe48b",
       "migration/host-regression/test-upstream-live-host.py": "bb5803aea6e5e45efeb32baca4046fcc7a89f16e",
       "migration/host-regression/metadata_114_jvm.py": "6b68b17760a2111c49ece9e8b77507aa86aa1dc9",
-      "migration/host-regression/patched-test.py": "509c248336fa6ebc498d0fed10752751d85f53b9"
+      "migration/host-regression/patched-test.py": "509c248336fa6ebc498d0fed10752751d85f53b9",
+      "migration/adopt-audio-source-port.py": "c822938157278258e33a7e84fde16676d9083d5b"
     },
     "unverified": [
       "full scope new real runner recovery/Xray/Node and public 7-module extension",
@@ -1902,9 +1903,9 @@
     "full_candidate_validation": {
       "status": "RUN_46240139664_FULL_CANDIDATE_FAILURE_ONLY_HOST_ACTUAL_JAVAC_CUSTOM_API_GAP",
       "scope": "full",
-      "helper_blob": "85d6b5adbc2c0328b1ccc02863aa3319757d4118",
-      "producer_blob": "de880756a5b33d48b7e0f830f67c8bb55c991567",
-      "consumer_blob": "e9255bbef5bef041842016dedfacce4b6cda334f",
+      "helper_blob": "63b3e5a6dc151868d5ec62bda8b3f8eea5e944ee",
+      "producer_blob": "ac7e3388417746d7b74c40b9ea5ded8fd9d169c3",
+      "consumer_blob": "98d00c7e75349e96051bd56952cf553af713bc71",
       "libraries_blob": "ae925449ab45493a11a6d3aefc22fa329542375f",
       "source_plan_blob": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
       "source_plan": {
@@ -2056,7 +2057,8 @@
         "same-run native 11 AAR and true host/payload gate",
         "independent unsigned MPV runtime dual ABI APK",
         "7 public Media3 AAR extension and updated import inventory",
-        "complete actual TV source host compile both flavors in separate unsigned validation project, only if same-run 18 AAR and retained Xray present; unsigned APK split attempt only after actual compile pass"
+        "full-scope same-run audio source adoption after baseline 18 AAR: exact common two new classes and one actual MPV legacy delegate replacement, unchanged all other classes, native payload and 16 AARs, actual rebuilt AAR JVM oracle and exact two-import delta; host blocked on audio failure",
+        "complete actual TV source host compile both flavors in separate unsigned validation project, only if same-run 18 AAR, successful audio adoption and retained Xray present; unsigned APK split attempt only after actual compile pass"
       ],
       "unsigned_guard_local": {
         "section_blob": "eb68da8b81caeeeeb9a6d2059a7e02d12e7e0aff",
@@ -2574,7 +2576,7 @@
       }
     },
     "host_source_candidate": {
-      "status": "SCRIPT_PREPARED_NOT_RUN_NOT_ADOPTED",
+      "status": "RUN_46243715957_HOST_SOURCE_ONLY_PASS_NOT_ADOPTED_IN_THAT_RUN",
       "scope": "host-source",
       "full_validation_required": true,
       "changes": {
@@ -2609,7 +2611,106 @@
       },
       "host_regressions": "Exact reviewed historical harness inputs; current ported source blob checks, Live controller and #114 EPG/VOD races and negative controls; JVM boundary doubles, not device",
       "javac_diagnostics": "Future full host isolated model -Xmaxerrs 1000, bounded 8MiB/1000 records, source-relative symbols, not complete API inference; no full rerun just for diagnostics",
-      "remaining": "Matching coherent custom Media3 source and licenses not established; host full source still blocked; all 51 imports remain actual measured until later integrated full rerun; no unsigned host APK, signer, install, upgrade, distribution or device pass"
+      "remaining": "Matching coherent custom Media3 source and licenses not established; host full source still blocked; all 51 imports remain actual measured until later integrated full rerun; no unsigned host APK, signer, install, upgrade, distribution or device pass",
+      "last_attempt": {
+        "run": 46243715957,
+        "trigger": "2e86daecccea4b7b4a56b21b5018603090a86c96",
+        "receipt": "53fea6d3f54c8eb0e57bf5cec8b71582096a1dee",
+        "candidate_job": 141286025449,
+        "receipt_job": 141286690162,
+        "candidate": "success",
+        "receipt_conclusion": "success",
+        "scope": "host-source",
+        "raw_tree": "9e16e2bfd905a7883301795fc7ad0b0181a1df50",
+        "ported_tree": "8e824f583a0d737fab7f7357b10f0b60eb7fe670",
+        "recovery_paths": 14,
+        "host_paths": 51,
+        "actual_current_live_metadata_vod_jvm": "pass; boundary doubles, no device",
+        "oracle_comparisons": 1118,
+        "common_candidate_bytes": 668779,
+        "common_candidate_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+        "guava_sha256": "2c3e41d1b380f2044d257947a3aa82dabf3ae4b978622745254aa18b6cf89ab0",
+        "scope_limit": "exactly two new common classes; no other class or AAR payload change; JVM-compiled test delegate, not product MPV AAR; no native/Node/APK run or product adoption"
+      }
+    },
+    "audio_adoption_candidate": {
+      "status": "SOURCE_WIRED_FOR_FULL_SCOPE_NOT_RUN",
+      "helper_blob": "c822938157278258e33a7e84fde16676d9083d5b",
+      "verifier_blob": "33de3bf4d85802aeeb15539c2cc3402016e39e6c",
+      "previous_run": 46243715957,
+      "source_ports": {
+        "mix": {
+          "source_repo": "FongMi/media",
+          "source_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+          "source_blob": "a2525e10bcabc8fd103d5d14ecf9eebb5ccd6518",
+          "port_blob": "27eb731935fb290b92c93242d00c7579cb38c4f1",
+          "legacy_delegate_blob": "05530134aa45fa6312b2ef1770429275c2ecc46b",
+          "license": "Apache-2.0"
+        },
+        "mode": {
+          "source_repo": "FongMi/TV",
+          "source_commit": "c616c0aa3613e87529791587a9f71b78c278c991",
+          "source_blob": "60a7825ff4e2e57883deb250e276dd2295e8a731",
+          "port_blob": "554a9ae222182a4d3c9fe0b98820610f802757ce",
+          "license": "GPL-3.0; retain original license and corresponding source; no distribution"
+        },
+        "baseline_common_sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "gate": "Real AGP source build, exactly two added classes, other classes and AAR payload equal, real Guava, JVM comparison to both exact historical source bodies and real delegate; no product adoption before evidence"
+      },
+      "common_before_sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+      "common_required_sha256": "54a6b7fa3208acbd6ffd13c6c5783731f893567735e644657273392a45bf1710",
+      "host_fixed_consumers": {
+        "app/src/main/java/com/fongmi/android/tv/setting/AudioSetting.java": "abfa35a88fdd40f00454fea8abfdad5daba7635c",
+        "app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectConfig.java": "fe304d22b3b1a4c22b80c8d846259603d030af5d",
+        "app/src/main/java/com/fongmi/android/tv/player/effect/audio/MpvAudioEffectFilter.java": "bdf041d959aaf37b4b7c7eb4b9652ff1075b5445"
+      },
+      "gate": "baseline full scope unchanged; new 1 positive and 7 synthetic delta mutants at preflight (not yet run); rebuild common and mpv from actual same-run source, two new common classes and one exact delegate replacement only, all unrelated class/non-class/native/16 other AAR bytes unchanged; legacy javap descriptors match; actual jars and pinned Guava run same 1118 source oracle comparisons; exactly two explicit missing imports removed in same-run inventory; actual both flavor host javac next, fail closed",
+      "license": "Apache-2.0 and original TV GPL-3.0 retained separately in scratch; no distribution permission inferred",
+      "remaining_source_review": {
+        "TV_history": {
+          "commit": "c616c0aa3613e87529791587a9f71b78c278c991",
+          "tree": "8aa6eebcf6bdf320841ef1158f0434faabc7a61f",
+          "license_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+          "audio": {
+            "AudioEffectConfig": "3df57178de690a71d2967ee854b3a883871f5c25",
+            "AudioEffectProcessor": "daf5d21646531cad476325dec0185691ed1df1ab",
+            "AudioEqualizerController": "59a07daaaf060f09269b001c5d8c4ed74c289270",
+            "AudioLimiter": "86dd59f193f86b32a2e4a56e367489c2e648ef65",
+            "AudioLoudnessNormalizer": "67f3332873896ce78a77fbf6d4926d64d32358f6",
+            "AudioSoftwareEqualizer": "ae747a1cb5887790f0805b87eb663385657f8486",
+            "AudioStabilizer": "4a446cdd010341bcc7b729cc07ae65fd59ae0aab"
+          },
+          "video": {
+            "ColorToneAdjustEffect": "59144016814d854280a44f1c22c2dce7dc1d5c19",
+            "ColorToneAdjustShaderProgram": "3363a2cfa392585df8a08d72442df014ab4925b1",
+            "DetailAdjustEffect": "8b44ab24e13b2e3fb6e5620b679dae3ba8f91e5a",
+            "DetailAdjustShaderProgram": "924ecce06a8c122c61776cf49eb3d6f5a956c408",
+            "VideoAdjustShaderProgram": "94aa0be4f702eeb096e5dc4dcfa217d36e0febba",
+            "VideoEffectProfile": "dcc512ff82b64e7a5febe2d1c0b01e9d2fab3d5e"
+          },
+          "gap": "5.9 uses builder with explicit frequencies/levels and already effective preamp, floating stability/balance; old config recomputes preamp and depends on TV settings. MPV loudness changed loudnorm to addDynamicNormalization; current software processor and equalizer need actual PCM and device audio session tests; old color/detail depends on host profile and needs independent parameter and real shader/HDR/redraw verification. Historical inputs, not adoption."
+        },
+        "libass": {
+          "commit": "9dae39e9689ee305c83f94bd11cf3bcecb9d6171",
+          "tree": "ddaae88bbefa24449c1293078e307e02fb2867ab",
+          "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+          "build_blob": "073f18d601b302798793ee8be1b5203695355afa",
+          "jni_blob": "949c5b0db7ca8a5867e52e895920518d82651376",
+          "gitlink": "d3f00a43ca66e42a2c34de964b1a7dbbfa9dbc8b",
+          "session_blob": "bebf11146596dbc94c16b3ca55a52b1b7a76756a",
+          "gap": "old one text offset and view/session; 5.9 constructor LibassConfiguration, createMediaComponents(mediaItem, extractorsFactory, transcript), secondary selection and player-view controller absent; full same-source closure/license and both native ABIs not proven"
+        },
+        "iso": {
+          "fixed_exoplayer_IsoMediaSource": "e126d2897a460eb5ad92bdd6696430993cddb8f9",
+          "fixed_IsoUtil": "e9543f98492e9e6c7d5221ea5be6ec3f704d1cd0",
+          "fixed_UdfFileSystem": "304b7b3d7a684f4b400f16aaf4bef79d2c094c18",
+          "host_ExoPlayerEngine": "0cc4391d238316a77b6a1d655e5f7574dfd2f398",
+          "host_ExoMediaSourceFactory": "d2fdb8706c3261feb5687d676278c676e12289c1",
+          "host_MediaItemFactory": "c62d527ae4c8e22f228055981957991ae1be3f40",
+          "gap": "fixed extractor/read support is not 5.9 menu/navigation/BD-J, progressive disk cache or edition URI contract. Need matching source and actual read/seek/cache cancellation, navigation and device validation."
+        }
+      },
+      "scope_limit": "no test/AC of integration yet; previous measured 51 explicit imports / 49 outer types / 39 complete javac diagnostics unchanged as historical; full expected delta not measured; signing/install/update/device/distribution remain blocked"
     }
   }
 }
