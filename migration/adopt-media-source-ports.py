@@ -89,7 +89,7 @@ def fixed(root, path, oid):
     return data
 
 def dependency_helper(src):
-    fixed(src, 'migration/prepare-gradle-deps.py', 'e1e92472a3f35dec658874c444012c59db29d45c')
+    fixed(src, 'migration/prepare-gradle-deps.py', 'd03051e6d870a25fed9620758dde6d77ce40c2b7')
     return runpy.run_path(str(src / 'migration/prepare-gradle-deps.py'))
 
 

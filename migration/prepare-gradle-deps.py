@@ -5,6 +5,7 @@ No mirrors, cache metadata fabrication, dependency substitutions or credentials.
 Gradle resolves the original Maven coordinates with its own repository metadata.
 After 429, online resolution stops for the entire candidate.
 """
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -21,6 +22,11 @@ NODE = 'org.nanohttpd:nanohttpd:2.3.1'
 ROBO = 'org.robolectric:robolectric:4.16'
 NATIVE = 'org.robolectric:nativeruntime-dist-compat:1.0.18'
 JUNIT = 'junit:junit:4.13.2'
+ACTUAL_RUNTIME = 'releaseUnitTestRuntimeClasspath'
+ACTUAL_COMPILE = 'releaseUnitTestCompileClasspath'
+SDK_CONFIGS = ('fingmiSdk28Warm', 'fingmiSdk36Warm')
+ACTUAL_TASK = ':lib-common:prepareFixedDependencies'
+GUAVA_MODULE = 'com.google.guava:guava'
 # Robolectric 4.16 DefaultSdkProvider (469ef9ea...) uses i7. The tests use
 # SDK28; the same version may lazily load its latest compile-time SDK36.
 SDKS = ('org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7',
@@ -65,10 +71,15 @@ def limited(env):
             return True
     return False
 
+VARIANT_MISMATCH = re.compile(r'No matching variant of |Cannot choose between (?:the following )?variants|Multiple incompatible variants', re.I)
+
+
 def classify(log):
     # Never classify a compile/test/identity failure as a retryable download.
     if RATE.search(log) or re.search(r'Received status code 429\b|HTTP (?:status )?429\b', log, re.I):
         return 'RATE_LIMIT'
+    if VARIANT_MISMATCH.search(log):
+        return 'VARIANT_MISMATCH'
     if CACHE_MISS.search(log):
         return 'CACHE_MISS'
     if TRANSIENT.search(log):
@@ -83,12 +94,17 @@ def selftest():
              (origin+'503 from server: Service Unavailable','OTHER_FAILURE'),
              ('No cached version of '+NODE+' available for offline mode.','CACHE_MISS'),
              ('No cached version of x\n'+origin+'429','RATE_LIMIT'),
+             ('No matching variant of com.google.guava:guava:33.4.8-jre was found.','VARIANT_MISMATCH'),
+             ('Cannot choose between the following variants of x','VARIANT_MISMATCH'),
+             ('No cached version of x\nNo matching variant of y','VARIANT_MISMATCH'),
+             (origin+'502\nNo matching variant of y','VARIANT_MISMATCH'),
+             ('No matching variant of y\n'+origin+'429','RATE_LIMIT'),
              ('java.lang.AssertionError: invalid class','OTHER_FAILURE'),
              ("Could not GET 'https://untrusted.invalid/x'. Received status code 502",'OTHER_FAILURE'))
     require(all(classify(raw) == expected for raw, expected in cases), 'retry classifier selftest')
     print('PASS_FIXED_DEPENDENCY_RETRY_CLASSIFIER',len(cases),flush=True)
 
-def attempt(root, env, label, offline, deadline):
+def attempt(root, env, label, offline, deadline, task='prepareFixedDependencies'):
     timeout=min(240,int(deadline-time.monotonic()))
     require(timeout>0,'dependency preparation deadline before '+label)
     target = root / 'resolved.json'
@@ -98,10 +114,11 @@ def attempt(root, env, label, offline, deadline):
     log = root / (label + '.log')
     command = ['bash','gradlew','--no-daemon','--no-configuration-cache','--console=plain',
                '--max-workers=1','-Dorg.gradle.java.home='+env['JAVA_HOME'],
-               '-Dorg.gradle.jvmargs=-Xmx1024m']
+               '-Dorg.gradle.jvmargs=-Xmx1024m' if task == 'prepareFixedDependencies'
+               else '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=768m']
     if offline:
         command.append('--offline')
-    command.append('prepareFixedDependencies')
+    command.append(task)
     print('FIXED_DEPENDENCY_ATTEMPT',label,'offline' if offline else 'online',flush=True)
     with log.open('xb') as stream:
         p = subprocess.Popen(command,cwd=root,env=env,stdout=stream,stderr=subprocess.STDOUT,
@@ -114,14 +131,23 @@ def attempt(root, env, label, offline, deadline):
             rc=124
     require(log.stat().st_size < 8*1024*1024,'dependency log cap')
     raw=log.read_text(encoding='utf-8',errors='replace')
-    reason='PASS' if rc==0 else classify(raw)
-    if reason=='RATE_LIMIT':
+    detected=classify(raw)
+    reason='PASS' if rc==0 else detected if detected=='RATE_LIMIT' else 'TIMEOUT' if rc==124 else detected
+    if detected=='RATE_LIMIT':
         env['FINGMI_GRADLE_OFFLINE']='1'
         print('GRADLE_OFFLINE_AFTER_RATE_LIMIT',flush=True)
         # Preserve the actual matching Maven Central diagnostic for the frozen
         # receipt and throttle_maven(), even when it occurred outside the tail.
         for match in list(RATE.finditer(raw))[:1]:
             print(match.group(),flush=True)
+    if rc and VARIANT_MISMATCH.search(raw):
+        # Preserve at least one actual, redacted variant diagnostic even if
+        # Gradle's detailed variant list is outside the bounded tail.
+        for line in raw.splitlines():
+            if VARIANT_MISMATCH.search(line):
+                print('FIXED_DEPENDENCY_VARIANT_MISMATCH',label,
+                      line.replace(str(root),'<dependency-project>').replace(str(Path.home()),'<home>')[:600],flush=True)
+                break
     if rc:
         for line in raw.splitlines()[-55:]:
             print('DEPENDENCY_ATTEMPT_DETAIL',line.replace(str(root),'<dependency-project>').replace(str(Path.home()),'<home>'),flush=True)
@@ -130,9 +156,10 @@ def attempt(root, env, label, offline, deadline):
 
 def inventory(root,env,expected):
     data=json.loads((root/'resolved.json').read_text(encoding='utf-8'))
+    rows=data['rows'] if isinstance(data,dict) else data
     cache=Path(env.get('GRADLE_USER_HOME',str(Path.home()/'.gradle'))).resolve()/'caches/modules-2/files-2.1'
     result={}
-    for row in data:
+    for row in rows:
         group,artifact,version=row['coordinate'].split(':')
         require(all(re.fullmatch(r'[A-Za-z0-9_.+-]+',s) for s in (group,artifact,version)),
                 'unexpected dependency coordinate')
@@ -140,7 +167,19 @@ def inventory(root,env,expected):
         require(path.is_file() and path.resolve()==path and path.is_relative_to(cache),
                 'resolved artifact is not in normal Gradle cache')
         parts=path.relative_to(cache).parts
-        require(len(parts)==5 and parts[:3]==(group,artifact,version) and
+        # Guava's genuine Gradle metadata publishes both variants, including
+        # a cross-version relative artifact URL. Allow only that exact pair
+        # when the *resolved* variant declares the corresponding environment.
+        versions={version}
+        if row.get('coordinate','').startswith(GUAVA_MODULE+':'):
+            match=re.fullmatch(r'([0-9]+\.[0-9]+\.[0-9]+)-(jre|android)',version)
+            if match:
+                flavor={'standard-jvm':'jre','android':'android'}.get(
+                    row.get('attributes',{}).get('org.gradle.jvm.environment'))
+                require(flavor is not None and path.name=='guava-'+match[1]+'-'+flavor+'.jar',
+                        'selected Guava variant/artifact disagreement')
+                versions.add(match[1]+'-'+flavor)
+        require(len(parts)==5 and parts[:2]==(group,artifact) and parts[2] in versions and
                 re.fullmatch(r'[0-9a-f]{40}',parts[3]) and digest(path,'sha1')==parts[3],
                 'Gradle cache content identity mismatch '+row['coordinate'])
         key=(row['coordinate'],path.name)
@@ -159,16 +198,64 @@ def inventory(root,env,expected):
         print('FIXED_DEPENDENCY_CACHE_ARTIFACT',coord,size,sha,flush=True)
     return result
 
-def resolve(root,env,label,expected):
+def actual_inventory(root,env,expected,include_sdks=True):
+    data=json.loads((root/'resolved.json').read_text(encoding='utf-8'))
+    names={ACTUAL_COMPILE,ACTUAL_RUNTIME}|(set(SDK_CONFIGS) if include_sdks else set())
+    require(isinstance(data,dict) and set(data)=={'consumers','rows'} and
+            set(data['consumers'])==names and {row['configuration'] for row in data['rows']}==names,
+            'actual host-test configuration closure drift')
+    rows=inventory(root,env,expected)
+    graph={'consumers':{},'artifacts':[]}
+    for name in sorted(names):
+        attributes=data['consumers'][name]
+        require(isinstance(attributes,dict) and all(isinstance(k,str) and isinstance(v,str)
+                for k,v in attributes.items()), 'consumer attribute shape')
+        graph['consumers'][name]=attributes
+        if name in (ACTUAL_COMPILE,ACTUAL_RUNTIME):
+            usage='java-api' if name==ACTUAL_COMPILE else 'java-runtime'
+            require(attributes.get('org.gradle.usage')==usage,'actual test consumer usage drift '+name)
+            print('ACTUAL_MEDIA_TEST_CONSUMER',name,json.dumps(attributes,sort_keys=True),flush=True)
+    for row in data['rows']:
+        key=(row['coordinate'],Path(row['file']).name)
+        size,sha,_=rows[key]
+        require(isinstance(row['variant'],str) and isinstance(row['attributes'],dict),
+                'resolved variant shape')
+        if row['configuration'] in (ACTUAL_COMPILE,ACTUAL_RUNTIME):
+            graph['artifacts'].append({'configuration':row['configuration'],'coordinate':key[0],
+                'filename':key[1],'variant':row['variant'],'attributes':row['attributes'],
+                'bytes':size,'sha256':sha})
+    runtime=[row for row in graph['artifacts'] if row['configuration']==ACTUAL_RUNTIME]
+    require(all(sum(row['coordinate']==coord for row in runtime)==1 for coord in (ROBO,NATIVE,JUNIT)),
+            'actual runtime does not contain fixed Robolectric/JUnit/native dependency')
+    guava=[row for row in runtime if row['coordinate'].startswith(GUAVA_MODULE+':')]
+    require(len(guava)==1 and guava[0]['attributes'].get('org.gradle.jvm.environment') in
+            ('standard-jvm','android'),'actual runtime Guava selection absent or ambiguous')
+    print('ACTUAL_MEDIA_TEST_GUAVA_RUNTIME',json.dumps(guava[0],sort_keys=True),flush=True)
+    graph['artifacts'].sort(key=lambda row:json.dumps(row,sort_keys=True))
+    # Compare only actual test configurations; SDK configurations have their
+    # own exact artifact identities and remain outside the actual PCM graph.
+    graph['consumers']={name:graph['consumers'][name] for name in (ACTUAL_COMPILE,ACTUAL_RUNTIME)}
+    return rows,graph
+
+
+def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False):
     deadline=time.monotonic()+(300 if label=='node-nanohttpd' else 420)
-    rc,reason=attempt(root,env,label+'-cache',True,deadline)
-    if rc==0:
-        result=inventory(root,env,expected)
-        print('PASS_FIXED_DEPENDENCIES_OFFLINE',label,len(result),flush=True)
-        return result
-    require(reason=='CACHE_MISS' and not limited(env),
-            label+' cannot prepare online: '+reason)
-    rc,reason=attempt(root,env,label+'-prepare',False,deadline)
+    read=(lambda: actual_inventory(root,env,expected)) if actual else (lambda: inventory(root,env,expected))
+    # The actual Android project may have cold AGP/build-logic plugin metadata
+    # before a configuration can exist. Prepare that exact fixed graph once
+    # online (normal Gradle cache) when permitted, then prove offline replay.
+    # If already limited, only attempt offline. The proven Node path keeps
+    # its original cache-first behavior.
+    if not actual or limited(env):
+        rc,reason=attempt(root,env,label+'-cache',True,deadline,task)
+        if rc==0:
+            result=read()
+            print('PASS_FIXED_DEPENDENCIES_OFFLINE',label,len(result[0] if actual else result),flush=True)
+            return result
+        require(reason=='CACHE_MISS' and not limited(env),
+                label+' cannot prepare online: '+reason)
+    require(not limited(env),'rate limit before fixed preparation')
+    rc,reason=attempt(root,env,label+'-prepare',False,deadline,task)
     if rc and reason=='TRANSIENT_CENTRAL' and not limited(env):
         # One bounded retry for gateway failure only; no retries for 429/503,
         # authentication, checksum, metadata, source or test failures.
@@ -176,24 +263,23 @@ def resolve(root,env,label,expected):
         require(deadline-time.monotonic()>35,'insufficient retry budget')
         time.sleep(30)
         require(not limited(env),'rate limit before retry')
-        rc,reason=attempt(root,env,label+'-retry',False,deadline)
+        rc,reason=attempt(root,env,label+'-retry',False,deadline,task)
     require(rc==0,label+' preparation failed: '+reason)
-    online=inventory(root,env,expected)
-    rc,reason=attempt(root,env,label+'-offline-verify',True,deadline)
+    online=read()
+    rc,reason=attempt(root,env,label+'-offline-verify',True,deadline,task)
     require(rc==0,label+' offline replay failed: '+reason)
-    offline=inventory(root,env,expected)
-    require(online==offline,label+' resolved artifacts changed during offline replay')
-    print('PASS_FIXED_DEPENDENCIES_OFFLINE',label,len(offline),flush=True)
+    offline=read()
+    require(online==offline,label+' resolved artifacts or selected variants changed during offline replay')
+    print('PASS_FIXED_DEPENDENCIES_OFFLINE',label,len(offline[0] if actual else offline),flush=True)
     return offline
 
 def project(root,kind):
     (root/'settings.gradle').write_text("rootProject.name = 'fingmi-fixed-dependencies'\n",encoding='utf-8')
     # Same repository identities as the actual fixed builds. No mavenLocal or
     # alternate host. For Node the only target is Central's fixed NanoHTTPD.
-    repositories='google(); mavenCentral()' if kind=='robolectric' else 'mavenCentral()'
-    configurations={
-        'runtimeWarm': [ROBO,JUNIT], 'sdk28Warm':[SDKS[0]], 'sdk36Warm':[SDKS[1]]
-    } if kind=='robolectric' else {'runtimeWarm':[NODE]}
+    require(kind=='node','detached warm-up permitted only for proven Node coordinate')
+    repositories='mavenCentral()'
+    configurations={'runtimeWarm':[NODE]}
     text='import groovy.json.JsonOutput\nrepositories { '+repositories+' }\n'
     for name,coords in configurations.items():
         text+="configurations.create('%s') { canBeConsumed = false; canBeResolved = true; transitive = %s; attributes { attribute(org.gradle.api.attributes.Usage.USAGE_ATTRIBUTE, objects.named(org.gradle.api.attributes.Usage, org.gradle.api.attributes.Usage.JAVA_RUNTIME)); attribute(org.gradle.api.attributes.Category.CATEGORY_ATTRIBUTE, objects.named(org.gradle.api.attributes.Category, org.gradle.api.attributes.Category.LIBRARY)) } }\n"%(name,'false' if name.startswith('sdk') else 'true')
@@ -240,26 +326,137 @@ def prepare_node(src,prepared,env,owned):
             json.dump({'coordinate':NODE,'bytes':size,'sha256':sha},out)
     print('PASS_NODE_NANOHTTPD_PREPARED_FOR_FROZEN_OFFLINE_LANE',flush=True)
 
+def configure_pcm_runtime(root):
+    path = root / 'libraries/common/build.gradle.kts'
+    text = path.read_text(encoding='utf-8')
+    require('testImplementation(' not in text and 'fingmiPcmComponents' not in text,
+            'unexpected common test model')
+    # The existing pinned Media3 catalog already provides JUnit 4.13.2 and
+    # Robolectric 4.16. Only the disposable common module gets these test deps.
+    with path.open('a', encoding='utf-8') as out:
+        out.write("""
+dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}
+val fingmiPcmComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
+fingmiPcmComponents.beforeVariants(fingmiPcmComponents.selector().withBuildType("release")) { builder ->
+    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
+    unit.enable = true
+    println("AUDIO_PCM_RELEASE_UNIT_TEST_BUILDER_ENABLED")
+}
+fingmiPcmComponents.onVariants(fingmiPcmComponents.selector().withBuildType("release")) { variant ->
+    check((variant as? com.android.build.api.variant.HasHostTests)
+        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
+    println("AUDIO_PCM_RELEASE_UNIT_TEST_MODEL_PRESENT")
+}
+""")
+
+
+
+def install_actual_probe(root,include_sdks):
+    """Read the actual AGP consumer, not a hand-made Robolectric graph."""
+    script=root/'fingmi-actual-test-runtime.gradle'
+    require(not script.exists(),'actual runtime probe collision')
+    text="""import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.attributes.Usage
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.LibraryElements
+import org.gradle.api.attributes.Bundling
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.gradle.api.attributes.java.TargetJvmVersion
+
+def names = ['releaseUnitTestCompileClasspath', 'releaseUnitTestRuntimeClasspath']
+"""
+    if include_sdks:
+        # These are standalone, nontransitive Android SDK test resources, not
+        # an alternative runtime graph. Their fixed coordinates are unchanged.
+        for name,coord in zip(SDK_CONFIGS,SDKS):
+            text+="""
+configurations.create('%s') {
+    canBeConsumed = false
+    canBeResolved = true
+    transitive = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                  objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21)
+    }
+}
+dependencies.add('%s','%s')
+names.add('%s')
+"""%(name,name,coord,name)
+    text+="""
+def attributesOf = { container ->
+    container.keySet().collectEntries { attr ->
+        [(attr.name): String.valueOf(container.getAttribute(attr))]
+    }
+}
+tasks.register('prepareFixedDependencies') {
+    doLast {
+        def rows = []
+        def consumers = [:]
+        names.each { name ->
+            def conf = configurations.getByName(name)
+            if (!conf.canBeResolved) throw new GradleException('Actual test configuration cannot resolve: ' + name)
+            consumers[name] = attributesOf(conf.attributes)
+            // Same public artifact-view API used by the proven Node check.
+            // Filter project components, not module metadata or variants.
+            def view = conf.incoming.artifactView {
+                componentFilter { id -> id instanceof ModuleComponentIdentifier }
+            }
+            view.artifacts.artifacts.each { artifact ->
+                def id = artifact.id.componentIdentifier
+                rows.add([configuration: name, coordinate: id.group + ':' + id.module + ':' + id.version,
+                          file: artifact.file.canonicalPath, variant: artifact.variant.displayName,
+                          attributes: attributesOf(artifact.variant.attributes)])
+            }
+        }
+        rootProject.file('resolved.json').text = JsonOutput.toJson([consumers: consumers, rows: rows])
+    }
+}
+"""
+    script.write_text(text,encoding='utf-8')
+    with (root/'libraries/common/build.gradle.kts').open('a',encoding='utf-8') as out:
+        out.write('\napply(from = rootProject.file("fingmi-actual-test-runtime.gradle"))\n')
+
+
 def prepare_robolectric(src,env,owned):
     media=runpy.run_path(str(fixed(src,'migration/build-media-java.py',MEDIA_HELPER)))
     plan=json.loads(fixed(src,'migration/media-java-source.json',MEDIA_PLAN).read_bytes())
-    selected={r['path']:r for r in plan['files'] if r['path'] in (*WRAPPER,'gradle/libs.versions.toml')}
-    require(set(selected)==set((*WRAPPER,'gradle/libs.versions.toml')) and
-            plan['commit']==media['REF'],'Media3 wrapper/source plan drift')
+    selected=plan['files']
+    require(plan['repository']=='FongMi/media' and plan['commit']==media['REF'] and
+            plan['tree']=='b7a4d78a2168bd5065034d37a242b7e51785ea4e' and
+            len(selected)==302 and len({row['path'] for row in selected})==302 and
+            all(media['source_allowed'](row['path']) for row in selected),
+            'fixed Media3 common test project closure drift')
     with tempfile.TemporaryDirectory(prefix='robolectric-deps-',dir=owned) as tmp:
         root=Path(tmp)
-        for row in selected.values():
-            media['retrieve'](root,row)
+        acquisition=time.monotonic()+300
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            for i in range(0,len(selected),4):
+                require(time.monotonic()<acquisition,'fixed test project source deadline')
+                list(pool.map(lambda row:media['retrieve'](root,row),selected[i:i+4]))
+        require({p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
+                =={row['path'] for row in selected} and
+                blob((root/'LICENSE').read_bytes())==plan['license_blob'],'fixed source/license closure')
         catalog=(root/'gradle/libs.versions.toml').read_text(encoding='utf-8')
         require('robolectricVersion = "4.16"' in catalog and 'junitVersion = "4.13.2"' in catalog,
                 'fixed Media3 test catalog drift')
-        wrapper=root/WRAPPER[2]
-        text=wrapper.read_text(encoding='utf-8')
-        require('gradle-9.1.0-all.zip' in text and 'distributionSha256Sum=' not in text,
-                'Media3 wrapper drift')
-        wrapper.write_text(text+'\ndistributionSha256Sum='+media['GRADLE_SHA']+'\n',encoding='utf-8')
-        project(root,'robolectric')
-        rows=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,*SDKS))
+        media['configure'](root,plan,src/'migration/DanmakuTimelineSnapshotTest.java')
+        configure_pcm_runtime(root)
+        install_actual_probe(root,True)
+        rows,graph=resolve(root,env,'robolectric-runtime',(ROBO,NATIVE,JUNIT,*SDKS),
+                           task=ACTUAL_TASK,actual=True)
+        with (owned/'actual-common-test-graph.json').open('x',encoding='utf-8') as out:
+            json.dump(graph,out,sort_keys=True)
+        print('PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE',len(graph['artifacts']),flush=True)
         sdk=owned/'robolectric-sdk'
         sdk.mkdir()
         manifest={}
@@ -305,6 +502,31 @@ def verify_sdk(env):
                 and digest(path,'sha1')==row['cache_sha1'] and digest(path)==row['sha256'],
                 'prepared runtime bytes drift '+coord)
     return sdk
+
+def verify_actual_pcm_graph(root,env,deadline):
+    verify_sdk(env)
+    test_env=dict(env,FINGMI_GRADLE_OFFLINE='1')
+    expected_path=Path(env['FINGMI_ROBOLECTRIC_SDK_DIR']).parent/'actual-common-test-graph.json'
+    expected=json.loads(expected_path.read_text(encoding='utf-8'))
+    install_actual_probe(root,False)
+    rc,reason=attempt(root,test_env,'actual-common-graph-offline',True,deadline,ACTUAL_TASK)
+    require(rc==0,'actual PCM runtime configuration offline failed: '+reason)
+    _,actual=actual_inventory(root,test_env,(ROBO,NATIVE,JUNIT),include_sdks=False)
+    if actual!=expected:
+        for name in (ACTUAL_COMPILE,ACTUAL_RUNTIME):
+            if actual['consumers'][name]!=expected['consumers'][name]:
+                print('ACTUAL_MEDIA_TEST_CONSUMER_DRIFT',name,json.dumps(
+                    {'prepared':expected['consumers'][name],'actual':actual['consumers'][name]},
+                    sort_keys=True),flush=True)
+        before={json.dumps(row,sort_keys=True) for row in expected['artifacts']}
+        after={json.dumps(row,sort_keys=True) for row in actual['artifacts']}
+        for row in sorted(before-after):
+            print('ACTUAL_MEDIA_TEST_PREPARED_ONLY',row,flush=True)
+        for row in sorted(after-before):
+            print('ACTUAL_MEDIA_TEST_SAME_RUN_ONLY',row,flush=True)
+        raise RuntimeError('actual same-run PCM external test graph differs from prepared graph')
+    print('PASS_ACTUAL_PCM_TEST_GRAPH_IDENTICAL_TO_PREPARED',len(actual['artifacts']),flush=True)
+
 
 def configure_node_verification(dst,owned,env):
     manifest=owned/'node.json'

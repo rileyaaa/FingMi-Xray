@@ -97,7 +97,7 @@ def select_node_toolchain(sdk, env):
 def dependency_helper(src):
     path = src / 'migration/prepare-gradle-deps.py'
     require(path.is_file() and path.resolve() == path and
-            git_blob(path.read_bytes()) == 'e1e92472a3f35dec658874c444012c59db29d45c', 'fixed dependency helper drift')
+            git_blob(path.read_bytes()) == 'd03051e6d870a25fed9620758dde6d77ce40c2b7', 'fixed dependency helper drift')
     return runpy.run_path(str(path))
 
 
@@ -505,7 +505,7 @@ def main():
             raise SystemExit(prep_rc)
         helper = src / 'migration/verify-audio-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes()) == '1394b856d4d09fab9de1a7c0b802b62b5877d367',
+                git_blob(helper.read_bytes()) == 'cfd3b557ba4b4841314336f18087bdcb25390c3b',
                 'audio effects helper identity drift')
         result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)],

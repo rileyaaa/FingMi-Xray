@@ -83,7 +83,7 @@ def fixed(src, path, oid):
     return raw
 
 def dependency_helper(src):
-    fixed(src, 'migration/prepare-gradle-deps.py', 'e1e92472a3f35dec658874c444012c59db29d45c')
+    fixed(src, 'migration/prepare-gradle-deps.py', 'd03051e6d870a25fed9620758dde6d77ce40c2b7')
     return runpy.run_path(str(src / 'migration/prepare-gradle-deps.py'))
 
 
@@ -140,30 +140,10 @@ def common_aar(root):
     return files[0]
 
 def configure_pcm_tests(src, root):
+    dependency_helper(src)['configure_pcm_runtime'](root)
     path = root / 'libraries/common/build.gradle.kts'
-    text = path.read_text(encoding='utf-8')
-    require('testImplementation(' not in text and 'fingmiPcmComponents' not in text,
-            'unexpected common test model')
-    # The existing pinned Media3 catalog already provides JUnit 4.13.2 and
-    # Robolectric 4.16. Only the disposable common module gets these test deps.
     with path.open('a', encoding='utf-8') as out:
         out.write("""
-dependencies {
-    testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
-}
-val fingmiPcmComponents = extensions.getByType(com.android.build.api.variant.AndroidComponentsExtension::class.java)
-fingmiPcmComponents.beforeVariants(fingmiPcmComponents.selector().withBuildType("release")) { builder ->
-    val unit = requireNotNull((builder as? com.android.build.api.variant.HasHostTestsBuilder)
-        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE))
-    unit.enable = true
-    println("AUDIO_PCM_RELEASE_UNIT_TEST_BUILDER_ENABLED")
-}
-fingmiPcmComponents.onVariants(fingmiPcmComponents.selector().withBuildType("release")) { variant ->
-    check((variant as? com.android.build.api.variant.HasHostTests)
-        ?.hostTests?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE) != null)
-    println("AUDIO_PCM_RELEASE_UNIT_TEST_MODEL_PRESENT")
-}
 tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", requireNotNull(System.getenv("FINGMI_ROBOLECTRIC_SDK_DIR")))
@@ -266,6 +246,7 @@ def validate_effects(src, root, work, common, env, deadline, producer):
         deps = dependency_helper(src)
         test_env = deps['offline_test_environment'](env)
         configure_pcm_tests(src, root)
+        deps['verify_actual_pcm_graph'](root, test_env, deadline)
         step('audio-effects-pcm-tests', command(test_env) + [':lib-common:testReleaseUnitTest', '--tests', TEST_CLASS],
              root, test_env, work / 'logs', deadline, 900)
         deps['verify_sdk'](env)
