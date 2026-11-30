@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "base": "afb649d91462c80a61028734de8147a7f0cff61e",
+  "status": "LOCAL_PROJECTED_METHOD_CONTRACT_PASS_REAL_AAR_NOT_RUN",
+  "dependency_recheck": {
+    "run": 46293583044,
+    "candidate_job": 141442434246,
+    "candidate": "failure",
+    "receipt_job": 141442939589,
+    "receipt": "success",
+    "trigger": "be640d5f2824ab5e15063a593cf2faa9188d4bd6",
+    "receipt_commit": "80890ea89342b89e1ff22c01607d112c42bc8c61",
+    "receipt_parent_verified": true,
+    "artifact_count": 0,
+    "source_evidence": "docs/evidence/dependency-recovery-46293583044.json",
+    "source_evidence_blob": "3544a0ce5cd987b16751e8e289d5e76d909023b0",
+    "prepare": "651d634ac0565d781fa525f06d802d52b453c6c1",
+    "build_libraries": "0932282b7065dffcd201e53f261784e43c802b2a",
+    "workflow": "b1d1150202c02063651cc66632a24cb046186082",
+    "raw_selected": [
+      "18:10:07Z com.android.library 9.5.1 plugin not found; no HTTP status",
+      "18:10:37Z original Maven Central nanohttpd-2.3.1.pom GET 429",
+      "18:10:43Z both locked android-all-instrumented SDK9/SDK16 i7 absent",
+      "18:10:48Z commons-compress:1.28.0 no cached version in offline mode"
+    ],
+    "local": "normal Gradle files-2.1, .m2/repository and /opt/gradle absent, gradle executable absent; JDK 21.0.12.1 present",
+    "full_threshold": "build-libraries.py dependency_helper exact blob; recovery/retained Xray gates, real Robolectric graph and offline replay; ordinary full stops before native producer if media_prep fails; cache-only continuation does not approve APK; producer and consumer exact full script pin",
+    "recovery_verified": false,
+    "new_artifact_bytes_obtained": false,
+    "external_network_probes": 0,
+    "new_actions": false,
+    "scope": "existing approved GitHub reads and local environment inspection only; no claim provider currently down or cache inventory globally empty"
+  },
+  "sources": {
+    "tv": {
+      "repo": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "engine": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "log_session": "d11414eb7c3c8a881b8fd5fdca2a88d5b4cf170a",
+      "util": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "contract": "actual LogSession listener App.post(updateLog), constructor, start/stop/60-minute expiry and release cleanup; existing logcat collection unchanged"
+    },
+    "media": {
+      "repo": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "license": "Apache-2.0",
+      "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "player_original": "773b1560def27c628974a498dab3de6e8cc1e58f",
+      "hosts_original": "e7c584bff2e92e62c46801bd67ad21f5dce6609e",
+      "lifecycle": "599a1ee73885c15d4186502b4f4b2bc4238607cf",
+      "property_accessor_original": "b5e528cedb0eacb1b9174a1db8ec15a8c5c4990d",
+      "playback_properties": "37b514b9189cedaf8da59d1d8df6c256d61afcdb",
+      "event_handler_projected": "85972ceb90549db35f0600219b3792188257b577"
+    },
+    "mpv_android": {
+      "repo": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "main_cpp": "0abeaf6b3146f41b7fbd9f961aa78f134f7179ce",
+      "event_cpp": "9cf6e2ee4ebb835dad5547d2fc62af118b66d68c",
+      "request_cpp": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+      "contract": "terminal-default subscription, initial all=v, ALOGV plus existing Java observer, single FIFO; no new native change"
+    },
+    "mpv": {
+      "repo": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "options_c": "5d2c3bfc821ecb9776858e0ea0b358774c95e88a",
+      "m_option_c": "70818c6a78276a7f45047bd17f2278676e948800",
+      "command_c": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+      "main_c": "2fbb19d602ad57192bdfb8dca1ac7b8382108ca2",
+      "msg_c": "821d403dfb5145c3ec28ecc67a689deafc45a11c",
+      "client_c": "06323330b1962d0f68d26bb9a856dde80b0e18b5",
+      "client_h": "f970b9ab5dc792a20c8a5d4eca5a4526fbadb594",
+      "contract": "OPT_MSGLEVELS replaces map, UPDATE_TERM -> mp_update_logging -> mp_msg_update_msglevels, terminal-default buffer uses terminal level even with terminal disabled"
+    }
+  },
+  "font_boundary": {
+    "ass_mp_c": "b8e9e5aeabcc96544b001ac161465aa8717a475c",
+    "sd_ass_c": "09ca2e2c6010726d88137a73a8ae831f118b2edb",
+    "options_rst": "57d4c01d8dd4591721e4eef15e6efec72e51b34d",
+    "assessment": "Reviewed fixed TV setFontFamily/setFontFile and fixed native font setup/options; existing family, default font, provider and directory do not establish exact arbitrary file plus TTC face selection. No font API stub, no native font changes."
+  },
+  "projections": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "base": "0904d22a7d9e064e3068d434919f34564016e72d",
+      "result": "ec2bde9f16cb567f70132c914920a2edf4780221",
+      "anchors": 2
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerHosts.java",
+      "base": "3e4a01dd838af9c96647e695d4f852b4419e15f8",
+      "result": "6ecc0463da19983c90da3dd64868a332e3d73657",
+      "anchors": 3
+    }
+  ],
+  "files": {
+    "migration/mpv-log-mode/rows.json": "b5fbebe2ad2989470e7477b8dae737a2705c2cac",
+    "migration/mpv-log-mode/verify-local.py": "dac550b7911008e362dd201d0629b87f5db9a73d",
+    "migration/adopt-mpv-log-mode.py": "0120c1e8905bd3bbafb239f49196f98f26ecf96d",
+    "migration/build-full-candidate.py": "b98cd9d5e04e575c3d55b3d178e999782d9bdb46",
+    "migration/build-native-producer.py": "23a14275f4b76fde08a6733f549f8c94ba185932",
+    "migration/build-native-consumers.py": "a261df72aac324251201e69c1b75cd188ad47493"
+  },
+  "implementation": {
+    "methods": [
+      "setVerboseLoggingEnabled(boolean)",
+      "applyRequestedLogMode",
+      "applyRuntimeLogMode"
+    ],
+    "policy": "Explicit host request true all=v, false all=info (retain ordinary info/warn/error); unset preserves preexisting configuration. No process-global setting; application-thread, released and initialized guards. Before init record only; actual preinit after config and postinit after app-owned settings, accepted FILE_LOADED reapplies latest mode; no new per-file captured option, no logger/server/upload changes.",
+    "limits": "Exact original newer upstream false-level policy not available; normal level chosen to retain ordinary information. Native FIFO command success, asynchronous buffered messages, custom native profiles/scripts, actual logcat and session timing not tested. Not a privacy cutoff guarantee."
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8",
+    "checks": 26,
+    "mutants": 8,
+    "script_sha256": "e0cc72573172f127b4dd39a3b14994c2e94ae6d9064828d24a7b490dc2c7ca78",
+    "rows_sha256": "e6548d745da409825489c740b83a338f0b813d03958e7496b8eb39df906332a7",
+    "command": "python3 migration/mpv-log-mode/verify-local.py migration/mpv-log-mode/rows.json",
+    "markers": [
+      "PASS_MPV_LOG_MODE_PROJECTED_METHODS 26",
+      "PASS_MPV_LOG_MODE_MUTANTS 8"
+    ],
+    "negative_cases": [
+      "reverse-off",
+      "early-write",
+      "global-mode",
+      "skip-preinit",
+      "skip-postinit",
+      "skip-loaded",
+      "released-write",
+      "wrong-thread"
+    ],
+    "boundary": "Compiles exact additive field/methods and three exact changed hook statement blocks from pinned manifest inside synthetic Java scaffold; not whole original MpvPlayer/MpvPlayerHosts compile, Android or JNI. Original and projected complete source blob chains verified via GitHub connector."
+  },
+  "real_gate": {
+    "name": "HOST_MPV_LOG_MODE_ADOPTION",
+    "status": "NOT_RUN",
+    "prerequisite": "HOST_MPV_SUBTITLE_SESSION_ADOPTION",
+    "module": "lib-mpvplayer",
+    "class_inventory": "unchanged; old/new independent exact source replay for MpvPlayer and MpvPlayerHosts families, unrelated class/resource/native and 17 other AARs unchanged, actual descriptor (Z)V and three host bytecode call sites required",
+    "rollback": "exact prior AAR only for diagnostic compile; APK gate mandatory"
+  },
+  "historical_javac_deduction": 0
+}

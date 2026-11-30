@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "rows": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "base": "0904d22a7d9e064e3068d434919f34564016e72d",
+      "result": "ec2bde9f16cb567f70132c914920a2edf4780221",
+      "edits": [
+        [
+          "  @Nullable private AudioOutputListener audioOutputListener;",
+          "  @Nullable private AudioOutputListener audioOutputListener;\n  @Nullable private Boolean verboseLoggingEnabled;"
+        ],
+        [
+          "  public void setAudioOutputListener(@Nullable AudioOutputListener listener) {",
+          "  /** The TV's explicitly started diagnostic log session controls native verbosity. */\n  public void setVerboseLoggingEnabled(boolean enabled) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased()) return;\n    verboseLoggingEnabled = enabled;\n    applyRuntimeLogMode();\n  }\n\n  void applyRequestedLogMode(MpvOptions.StringOptionWriter writer) {\n    if (!playerInfo.isReleased() && verboseLoggingEnabled != null) {\n      writer.set(\"msg-level\", verboseLoggingEnabled ? \"all=v\" : \"all=info\");\n    }\n  }\n\n  void applyRuntimeLogMode() {\n    if (!playerInfo.isReleased() && nativeLifecycle.isInitialized()) {\n      applyRequestedLogMode(playbackProperties::setStringOptionOrProperty);\n    }\n  }\n\n  public void setAudioOutputListener(@Nullable AudioOutputListener listener) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerHosts.java",
+      "base": "3e4a01dd838af9c96647e695d4f852b4419e15f8",
+      "result": "6ecc0463da19983c90da3dd64868a332e3d73657",
+      "edits": [
+        [
+          "        player.applySubtitleOffsetsToNative();",
+          "        player.applySubtitleOffsetsToNative();\n        // This hook belongs to the accepted FILE_LOADED event. Reapply the latest\n        // player request, not a captured per-file logging option from an old load.\n        player.applyRuntimeLogMode();"
+        ],
+        [
+          "        options.applyPreInit(properties::setStringOptionOrProperty);",
+          "        options.applyPreInit(properties::setStringOptionOrProperty);\n        player.applyRequestedLogMode(properties::setStringOptionOrProperty);"
+        ],
+        [
+          "        options.applyAppOwned(properties::setStringOptionOrProperty);",
+          "        options.applyAppOwned(properties::setStringOptionOrProperty);\n        player.applyRuntimeLogMode();"
+        ]
+      ]
+    }
+  ]
+}

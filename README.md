@@ -196,3 +196,6 @@
 
 ### 5.9.0 MPV 主副字幕与内容面板（源码候选）
 固定 TV 的九个 MPV 消费入口已精确投影，复用现有 `SubtitleFileContent` / `TranscriptLoads`，不新增网络或原生依赖。主副轨以实际 native slot、当前 entry 和源代际核对，副轨使用 file-local option；面板仅加载与宿主批准 URI 精确对应的外部字幕，其他内容退回 unsupported，原生播放不替换。本地真实 Java 组合合同 39 项通过（含拒绝路径，另完整复跑三次）；Android/native/mapper 读取及实际 AAR 未运行。新强制门 `HOST_MPV_SUBTITLE_SESSION_ADOPTION`；详见 [本地证据](docs/evidence/mpv-subtitle-session-local.json)。固定依赖仍未恢复，不触发全量 AC。
+
+### 5.9.0 MPV 诊断日志会话（源码候选）
+补齐固定 TV `LogSession` 实际调用的 `setVerboseLoggingEnabled(boolean)`，沿既有 native msg-level/terminal-default 通路；未主动设置保留原配置，显式开启 all=v、关闭 all=info，保留普通诊断。初始化和已接受 FILE_LOADED 使用最新请求，释放后不再写入。不新增日志服务、上传、JNI 或依赖。本地精确新增方法/接线片段 JVM 26 项及 8 独立负控通过，真 AAR/native/设备未验。新强制门 `HOST_MPV_LOG_MODE_ADOPTION`；[证据](docs/evidence/mpv-log-mode-local.json)。固定依赖恢复仍未证实，不触发全量 AC。
