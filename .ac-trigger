@@ -1,4 +1,4 @@
-utc=2026-11-30T12:06:11Z
-target=aecc990f20be330ce0fef0953f3c051ad5a5d771
-purpose=validate actual MPV layout strict JVM contract with proven same-task NO-SOURCE input projection
+utc=2026-11-30T12:54:19Z
+target=16d6edeffa44e7067f26e538a6b0bbabddc9b536
+purpose=validate strict same-run MPV Gradle source-only and native packaging projection and late host AAR adoption
 scope=host-javac
