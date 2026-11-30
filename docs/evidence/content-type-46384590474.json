@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "reviewed_head": "e4c4d5cd781c10b02f3415cfce4001a508d236d8",
+  "trigger": "83d65315c1552a39f295e7e9a4812a82f1ac6387",
+  "source_fix": "cd0ae8338ad9c6624cdd48961deabbbf39bd1814",
+  "run": 46384590474,
+  "candidate_job": 141731615440,
+  "receipt_job": 141733582814,
+  "candidate": "failure",
+  "receipt": "success",
+  "verdicts": {
+    "fixed_tv_source_contract": "PASS",
+    "bounded_local_probe": "PASS_43",
+    "real_aar_strict_delta": "PASS_5_43",
+    "historical_class_pair": "EXACT_MATCH",
+    "fixed_source_binary_replay": "PASS_5_EXACT_RAW_AND_AAR_BYTES",
+    "real_aar_full_javac_rebuild": "PASS",
+    "android_junit": "NOT_RUN",
+    "full_host": "NOT_RUN",
+    "apk": "NOT_RUN",
+    "node": "NOT_RUN"
+  },
+  "real_aar_sha256": "944b150a0ee421e94ec412e30b011bdf6aa111b14f27692c79b86131832aab4e",
+  "log_excerpt": [
+    "2026-11-30T08:49:14.6821012Z PASS_CONTENT_TYPE_FIXED_TV_SOURCE_CONTRACT_NOT_HOST_JAVAC",
+    "2026-11-30T08:49:31.9413886Z PASS_CONTENT_TYPE_PROBE_LOCAL 43 BOUNDED_IO_NOT_ANDROID_SOURCE",
+    "2026-11-30T08:49:31.9441694Z PASS_CONTENT_TYPE_REAL_AAR_STRICT_DELTA 5 43 NOT_REAL_PLAYBACK_OR_HOST_JAVAC",
+    "2026-11-30T08:49:51.5210463Z PASS_EXO_DECODER_RAW_SIBLING_PHASE content-type-rerun 963 942 ACTUAL_COMPILER_INPUT_NOT_AAR_REPLACEMENT",
+    "2026-11-30T08:49:53.0127730Z CONTENT_TYPE_ORIGINAL_SOURCE_BINARY {\"binary_parent_sha256\": \"26df7dbe52690b30f565bff82e9118e10eec07ae04ccc66284599bb67f8d431e\", \"historical_exact_hash_pair\": true, \"historical_sizes_match\": true, \"name\": \"androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$1.class\", \"sizes\": [1907, 1900], \"source_parent_sha256\": \"ff02dba7212709710d89b40d6ee990e5dac537533141f02c31fd388bd6bc7628\"}",
+    "2026-11-30T08:49:53.3057995Z CONTENT_TYPE_ORIGINAL_CONSTRUCTOR_LOCAL content-old-binary-parent 0      16     2  arg0   Landroidx/media3/common/Timeline;",
+    "2026-11-30T08:49:53.7136104Z CONTENT_TYPE_ORIGINAL_CONSTRUCTOR_LOCAL content-old-source-parent 0      16     2 timeline   Landroidx/media3/common/Timeline;",
+    "2026-11-30T08:49:55.3873144Z PASS_CONTENT_TYPE_REAL_SOURCE_BINARY_REPLAY 5 EXACT_RAW_AND_AAR_BYTES HISTORICAL_PAIR_MATCH=True",
+    "2026-11-30T08:49:55.3907436Z PASS_CONTENT_TYPE_REAL_AAR_FULL_JAVAC_REBUILD 944b150a0ee421e94ec412e30b011bdf6aa111b14f27692c79b86131832aab4e",
+    "2026-11-30T08:50:40.7052429Z GRADLE_OFFLINE_AFTER_RATE_LIMIT",
+    "2026-11-30T08:50:40.7053620Z Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar'. Received status code 429 from server: Too Many Requests",
+    "2026-11-30T08:50:40.7094642Z DEPENDENCY_ATTEMPT_DETAIL > Task :lib-common:prepareFixedSdk28 FAILED",
+    "2026-11-30T08:50:40.7102908Z DEPENDENCY_ATTEMPT_DETAIL          > Could not GET 'https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar'. Received status code 429 from server: Too Many Requests",
+    "2026-11-30T08:50:41.1930099Z SCOPED_CONTENT_TYPE_LIBRARY_EXIT 1",
+    "2026-11-30T08:50:41.3871226Z SCOPED_CONTENT_TYPE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED"
+  ],
+  "dependency": {
+    "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    "sdk28_size": 106130412,
+    "sdk28_sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+    "sdk36_size": 213431622,
+    "sdk36_sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+    "status": "HTTP_429_THEN_OFFLINE_MISSING_ENTITY",
+    "artifact_inventory": {
+      "46373398281": [],
+      "46375235851": [],
+      "46384590474": []
+    },
+    "physical_reusable_input": "NOT_ESTABLISHED",
+    "note": "Earlier successful same-run identities are not transferable physical cache entities. No cache restore or Maven request was attempted in this review."
+  },
+  "previous_full": {
+    "run": 46375235851,
+    "job": 141701097022,
+    "gate_pass": 38,
+    "gate_fail": 2,
+    "gate_not_run": 24,
+    "host_diagnostic_start": "2026-11-30T08:33:06.705Z",
+    "host_diagnostic_exit": 124,
+    "elapsed_seconds": 10,
+    "actual_app_javac": "NOT_REACHED",
+    "native_inner_deadline_seconds": 2820,
+    "native_outer_timeout_seconds": 3000,
+    "frozen_workflow_minutes": 60
+  }
+}

@@ -342,3 +342,14 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 ### #46375235851 完整候选后续
 
 真实 38 个内层 gate PASS、2 FAILED、24 NOT_RUN；首因是 ContentTypeResolvingMediaSource$1.class 原始 AAR replay 单类七字节差异，并非 TextRenderer typedef 或 ZIP-only。实际本地 JDK21 源/二进制父类负例复现相同差值，具名私有 ItemIdentityTimeline 修正并保留全部原门；新真实 scope content-type-library 尚待验证。原双 ABI Node 和固定工具链实过，不单独重跑。宿主诊断仅到 buildSrc 后内部超时，未进入真实 host javac，完整 APK 未产。详见 [验证记录](docs/VALIDATION_5_9.md) 及 [同跑证据](docs/evidence/full-46375235851.json)。冻结 YAML/main/签名/发布不动。
+
+### Content Type #46384590474：实际 AAR 精确回放通过，JUnit 固定 SDK28 阻塞（11/30）
+
+- 原始 candidate 141731615440 为 failure，receipt 141733582814 为 success；回执 e4c4d5cd 的直接父与 Trigger 均为 83d65315c1552a39f295e7e9a4812a82f1ac6387，源码修正 cd0ae8338ad9c6624cdd48961deabbbf39bd1814。不能仅以红色 job 或末尾 429 判定生产 AAR 未执行。
+- 实际固定 TV source contract、43 项 bounded local probe、5 class / 43 probe 严格真实 AAR delta 通过；08:49:51 raw sibling phase 963 / 942；08:49:53 原匿名类 1907 / 1900 B、两端历史 SHA 精确一致，构造器 local 分别 arg0 / timeline。08:49:55 实际新源/二进制父类路径 5 class raw 与 AAR bytes 精确一致（HISTORICAL_PAIR_MATCH=True），真实 full Javac rebuild AAR SHA-256 944b150a0ee421e94ec412e30b011bdf6aa111b14f27692c79b86131832aab4e。此前七字节差异已在真实定向链闭合，不重复同一生产探针，不降低任何 class、非 class、ZIP 检查。完整 embedded-transcript 组合仍需实测。
+- 08:50:40 固定 SDK28 Maven Central GET 429，离线缺实体，Android JUnit NOT_RUN；该定向 run 未验 Node、完整宿主、APK。固定 SDK28 106130412 B / SHA-256 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7；SDK36 213431622 B / SHA-256 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec。46373398281、46375235851、46384590474 的 Actions artifacts 均为空；固定 hash/历史同跑次成功不等于新 runner 有实体。现有 fresh full-gradle-home 与 canonical 固定大小/摘要门保留；尚无经核实的跨跑次可用缓存，不重新 GET、不绕限流、不触发 AC。
+- 独立源证据：固定 FongMi/media 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d，实际读取六源与十份 plan，按现有 full 顺序重放 16 阶段 / 70 唯一精确编辑，重新计算每级 Git blob 全匹配。ExoPlayerImpl、ExoPlayerImplInternal、ExoPlayer、TextRenderer、DefaultMediaSourceFactory、PlayerView；后段 Ordinary Cue + Exo Decoder 组合按 full adopter 的 base/result，而非独立 decoder 基线。此项仅源字节证据，不是新 Java/AAR 测试。
+- 46375235851 的 24 项后段 NOT_RUN 仍未解除；真实宿主诊断仅 10 秒 exit 124，未到 app Javac。2820 秒 native 内部期限、3000 秒外层及冻结 60 分钟限制仍保留；日志多次 Gradle 调用约 20–30 秒，不能将全部用时认作启动开销，不引入跨项目 buildSrc 生成缓存或未经证明的 daemon 生命周期变化。后续需实质缩短 full 路径并在固定依赖可达时做真实组合/完整双 ABI 验收，不能把历史定向绿累加成 APK。
+- 本轮只保存实际回读与独立 source replay 证据，未改生产源码、构建门、YAML、签名、发布或 .ac-trigger。
+
+证据：[真实 Content Type 回放](docs/evidence/content-type-46384590474.json)、[后段精确源组合](docs/evidence/late-source-composition-e4c4d5cd.json)。

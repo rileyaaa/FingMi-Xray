@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "reviewed_head": "e4c4d5cd781c10b02f3415cfce4001a508d236d8",
+  "upstream": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d"
+  },
+  "method": "Fetched real fixed upstream UTF-8 sources and pinned plan texts via GitHub connector; independently computed Git blob SHA-1 over UTF-8 bytes with blob header; checked exact unique replacement anchors and recomputed every intermediate result blob. Used full-composed decoder base/result from current adopter, not the standalone decoder base.",
+  "result": "PASS_EXACT_SOURCE_COMPOSITION",
+  "source_files": 6,
+  "stages": 16,
+  "exact_edits": 70,
+  "files": [
+    {
+      "name": "ExoPlayerImpl.java",
+      "upstream_blob": "8c7d8524224d4b29a3ea3fb590f058be7073bd6e",
+      "stages": [
+        {
+          "plan": "migration/embedded-transcript/port.json",
+          "plan_blob": "8a4f3a3a7a52b443360f12df4455f6f7491f07ab",
+          "result_blob": "f9b6f2bb6641f088ca4a906bb4cb8715beee921f",
+          "unique_exact_edits": 1
+        },
+        {
+          "plan": "migration/libass-route/render-port.json",
+          "plan_blob": "c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2",
+          "result_blob": "390c4fae9d4d03e1dce15b02b9a7db3d9a38f2ec",
+          "unique_exact_edits": 1
+        },
+        {
+          "plan": "migration/subtitle-presentation/offset-port.json",
+          "plan_blob": "990777766d3ff05ca1a4abb49b5b3a7a84675a0a",
+          "result_blob": "d4ed3c70b94b4840ad1a61d71bed961bc45141b9",
+          "unique_exact_edits": 4
+        },
+        {
+          "plan": "migration/ordinary-cue/port.json",
+          "plan_blob": "954a690aac35d5fad401fa7a9331b7d5eeaa853d",
+          "result_blob": "020a677b7ff7c333e417eef3db0274b8dfe01469",
+          "unique_exact_edits": 10
+        }
+      ]
+    },
+    {
+      "name": "ExoPlayerImplInternal.java",
+      "upstream_blob": "b0413c4b2ff1b161826838172ed50c2c18a98cc5",
+      "stages": [
+        {
+          "plan": "migration/subtitle-presentation/offset-port.json",
+          "plan_blob": "990777766d3ff05ca1a4abb49b5b3a7a84675a0a",
+          "result_blob": "aab5868caafc85912d0ac167873ec3eacbe10f9e",
+          "unique_exact_edits": 4
+        },
+        {
+          "plan": "migration/ordinary-cue/port.json",
+          "plan_blob": "954a690aac35d5fad401fa7a9331b7d5eeaa853d",
+          "result_blob": "055734b76d55b8bf1effeaed1fba028318de6d08",
+          "unique_exact_edits": 6
+        },
+        {
+          "plan": "migration/exo-decoder/port.json",
+          "plan_blob": "2d60f0f07875a4630fe2e9ef259d1f8083e193a8",
+          "result_blob": "ef6735670ccf9d5691e90209b9b72be0a09ec341",
+          "unique_exact_edits": 1
+        }
+      ]
+    },
+    {
+      "name": "ExoPlayer.java",
+      "upstream_blob": "94488a5915a7df1d06a46e18028e1448f038d6d0",
+      "stages": [
+        {
+          "plan": "migration/subtitle-presentation/offset-port.json",
+          "plan_blob": "990777766d3ff05ca1a4abb49b5b3a7a84675a0a",
+          "result_blob": "41a9bfb96ded474f01aafc1129e997694617dba1",
+          "unique_exact_edits": 1
+        }
+      ]
+    },
+    {
+      "name": "text/TextRenderer.java",
+      "upstream_blob": "148a71982cb641a64cd3da4d6371326668b0f0a7",
+      "stages": [
+        {
+          "plan": "migration/embedded-transcript/port.json",
+          "plan_blob": "8a4f3a3a7a52b443360f12df4455f6f7491f07ab",
+          "result_blob": "ee3cc4ffaf514374cd12e6294e5e4c1fc48a0d79",
+          "unique_exact_edits": 4
+        },
+        {
+          "plan": "migration/libass-route/render-port.json",
+          "plan_blob": "c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2",
+          "result_blob": "98dd087266a5a72a95ae22ea7041ec701a75919f",
+          "unique_exact_edits": 1
+        },
+        {
+          "plan": "migration/ordinary-cue/port.json",
+          "plan_blob": "954a690aac35d5fad401fa7a9331b7d5eeaa853d",
+          "result_blob": "d67a15e95d1c936ccae2652d281ff5a47c653587",
+          "unique_exact_edits": 13
+        }
+      ]
+    },
+    {
+      "name": "source/DefaultMediaSourceFactory.java",
+      "upstream_blob": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+      "stages": [
+        {
+          "plan": "migration/libass-route/source-port.json",
+          "plan_blob": "f0339119edd7b8343c939e97aeff459de99ffea6",
+          "result_blob": "ae361cb342674a1d0baf7ee54384829dadb435a1",
+          "unique_exact_edits": 1
+        },
+        {
+          "plan": "migration/iso-disc-preparation/port.json",
+          "plan_blob": "d7efbd81a9e3b7756e504e729da0e083c09395d1",
+          "result_blob": "9bd89da5464d19285b8d9c2e370c37f95a064a88",
+          "unique_exact_edits": 3
+        }
+      ]
+    },
+    {
+      "name": "PlayerView.java",
+      "upstream_blob": "d98439852845556acc9efa9a57f8a52f8c1455bc",
+      "stages": [
+        {
+          "plan": "migration/host-video/player-view-transform.json",
+          "plan_blob": "6586ddcbc91b9cf04b116bacae1f3ba4382fd002",
+          "result_blob": "c1f543c4979abc1d39a14a7b0df461b6345161ea",
+          "unique_exact_edits": 10
+        },
+        {
+          "plan": "migration/libass-view/view-port.json",
+          "plan_blob": "bc27c866a1fc647919619d1a216cdfa0bf3bfd77",
+          "result_blob": "512f8fc21efb05f41efa9c549167626c1efe59ee",
+          "unique_exact_edits": 1
+        },
+        {
+          "plan": "migration/backend-image/port.json",
+          "plan_blob": "fef446cbd31590862248f3371b13a914bc50a9e0",
+          "result_blob": "9cac5b55fa4e9576761a5f27274a35c3d3d32cf7",
+          "unique_exact_edits": 9
+        }
+      ]
+    }
+  ],
+  "decoder_full_composed_annotation_lines": [
+    1334,
+    1347,
+    2494,
+    2693
+  ],
+  "limits": "Source-only evidence. No Javac, AGP, AAR, Android JUnit, native, APK or device validation was executed by this check."
+}
