@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "run": 46401343991,
+  "candidate_job": 141788321892,
+  "receipt_job": 141803835991,
+  "candidate": "failure",
+  "receipt_result": "success",
+  "trigger": "be77956cda84497d914aff2a88648819e7645804",
+  "receipt": "88c5f66e034071e17dd0006b21610c3e6a49274c",
+  "receipt_parent_and_trigger": "MATCH",
+  "actual": {
+    "gate_counts": {
+      "pass": 32,
+      "failed": 2,
+      "not_run": 30,
+      "full_deferred": 21,
+      "blocked_adoptions": 9
+    },
+    "ordinary_cue": {
+      "utc": "11:02:50.3682809Z",
+      "added": 9,
+      "changed": 18,
+      "contract": 39,
+      "result": "PASS_ACTUAL_AAR_STRICT_REPLAY"
+    },
+    "iso_disc_preparation": {
+      "utc": "11:03:12.8260834Z",
+      "result": "PASS_ACTUAL_AAR_EXACT_REPLAY_NOT_DISC_NAVIGATION"
+    },
+    "exo_decoder": {
+      "utc": "11:03:25.0083485Z",
+      "result": "PASS_ACTUAL_AAR_EXACT_REPLAY"
+    },
+    "libass_view": {
+      "assemble": {
+        "utc": "11:02:56.2803158Z",
+        "exit": 0,
+        "seconds": 5.6
+      },
+      "old_replay_exit": 0,
+      "new_replay_exit": 0,
+      "old_classes": {
+        "androidx/media3/ui/CanvasSubtitleOutput.class": "c3dabf822f4ea2ace6104f120e6b6e86c8c63fcd9e32743996c643fd203cf01d",
+        "androidx/media3/ui/PlayerView$1.class": "c936f33b3091bffa6195459664e4fa055ee908e84db4a8cdd4317915dea49db6",
+        "androidx/media3/ui/PlayerView$Api34.class": "8f8b0cfa93bc91fd0e88693d2252836fcaacde492ffb3d9cb9627865f976169d",
+        "androidx/media3/ui/PlayerView$ArtworkDisplayMode.class": "1ef304059fcee71bd9ac9298efe96976222ebfd5345b7a08ed7cb43a8e1cafca",
+        "androidx/media3/ui/PlayerView$ComponentListener.class": "2ea47aeb2bc5603826bbd8eab3d010dd6a872ec6602e950236644d9eaadbc168",
+        "androidx/media3/ui/PlayerView$ControllerVisibilityListener.class": "6968e08f79407ab2b1481996020251b1e9daf2e86e080590edd5885f677bb516",
+        "androidx/media3/ui/PlayerView$FullscreenButtonClickListener.class": "d105f0966940bb95ba348c7f369fe8e8aa43d4e25f27687d1e1306fd3fbcd971",
+        "androidx/media3/ui/PlayerView$ImageDisplayMode.class": "bef61c83d2ae19e8443f984909662e22835fa09237984b0d067c4ba89985302c",
+        "androidx/media3/ui/PlayerView$ShowBuffering.class": "4b18a50a2dc48198e8b91d8533a269f9219378da5cb92ad26cacf4f2f2bed2f5",
+        "androidx/media3/ui/PlayerView$SurfaceSyncGroupCompatV34.class": "6c17a12a758f0a7ddb8a97fcdb52f5379183f95cba2afad3b195b63730d692df",
+        "androidx/media3/ui/PlayerView.class": "c86f18f725ec9450964f2f46ba4c9503f820891f03111615e8c95814d605168e",
+        "androidx/media3/ui/SubtitlePainter.class": "d574823c4f12a9348e2348259932c86ca4d19e02bcf68c978f61b95b59176139",
+        "androidx/media3/ui/SubtitleView$Output.class": "0f2252e32781f386c0dc8b639f617d113db78c61bbefb135a8182a0156cdc0fc",
+        "androidx/media3/ui/SubtitleView$ViewType.class": "1de2b20d779a2862046f538dbd68342cdf1f3edbb575faf6fd54ec0b21bd372c",
+        "androidx/media3/ui/SubtitleView.class": "3d08c7ec365cd0aaf87d85a73f61b7cf8da0ceb19b3a383522625fd612f03ed0",
+        "androidx/media3/ui/WebViewSubtitleOutput$1.class": "dab71ed6a91eeae6d5590368853b1180c0bbe6bdeae76615842d2745ace848ea",
+        "androidx/media3/ui/WebViewSubtitleOutput$2.class": "4acfcfd9b615b3d81d0dc1ffc66ba5e3031ab57da9c144e51dca6fd8be1d0b69",
+        "androidx/media3/ui/WebViewSubtitleOutput.class": "15ed0f716dcc548af75074e4798d39bfa5c1eba544610a5655723735af3e498d"
+      },
+      "new_classes": {
+        "androidx/media3/ui/CanvasSubtitleOutput.class": "b5c50e4cacc5a4932cf8acb074af4e3133c6839ffd8af924a5d1abc577800e96",
+        "androidx/media3/ui/PlayerView$1.class": "c936f33b3091bffa6195459664e4fa055ee908e84db4a8cdd4317915dea49db6",
+        "androidx/media3/ui/PlayerView$Api34.class": "fd5151a3694c4183223bc48cfb104f584ab9bf3ac48e48d7891292fb3e3c609e",
+        "androidx/media3/ui/PlayerView$ArtworkDisplayMode.class": "1ef304059fcee71bd9ac9298efe96976222ebfd5345b7a08ed7cb43a8e1cafca",
+        "androidx/media3/ui/PlayerView$ComponentListener.class": "badc04f4baa282e8c209797dc7e9aedfa612189ffd8e142e4687ee2fe6ee2b65",
+        "androidx/media3/ui/PlayerView$ControllerVisibilityListener.class": "6968e08f79407ab2b1481996020251b1e9daf2e86e080590edd5885f677bb516",
+        "androidx/media3/ui/PlayerView$FullscreenButtonClickListener.class": "d105f0966940bb95ba348c7f369fe8e8aa43d4e25f27687d1e1306fd3fbcd971",
+        "androidx/media3/ui/PlayerView$ImageDisplayMode.class": "bef61c83d2ae19e8443f984909662e22835fa09237984b0d067c4ba89985302c",
+        "androidx/media3/ui/PlayerView$ShowBuffering.class": "4b18a50a2dc48198e8b91d8533a269f9219378da5cb92ad26cacf4f2f2bed2f5",
+        "androidx/media3/ui/PlayerView$SurfaceSyncGroupCompatV34.class": "0a7e345f955c3f927b7a93bf4ca1384fb8b66e81ebc59c85b52e0d731ddb33dd",
+        "androidx/media3/ui/PlayerView.class": "2531a30ff065011e8372d22565797c672e2812f508c2a2e6bb5f6b2fd21af947",
+        "androidx/media3/ui/SubtitlePainter.class": "175da10e66e943f0e7bc85ab850a6d55075a29c26cb9d0262a72379da5a02254",
+        "androidx/media3/ui/SubtitleView$Output.class": "38a628ec93734f950d56356054469eaac54c0415379cce10c7884ab6bade7f7a",
+        "androidx/media3/ui/SubtitleView$ViewType.class": "1de2b20d779a2862046f538dbd68342cdf1f3edbb575faf6fd54ec0b21bd372c",
+        "androidx/media3/ui/SubtitleView.class": "04c9915e326188e1360365fe3cdf01fd42d6fdff780d53a4ff1e281f9e160295",
+        "androidx/media3/ui/WebViewSubtitleOutput$1.class": "dab71ed6a91eeae6d5590368853b1180c0bbe6bdeae76615842d2745ace848ea",
+        "androidx/media3/ui/WebViewSubtitleOutput$2.class": "80bb9f3abc22e3a76ff944dcd22de2075fdade7b8bcd81e5fa62dd14a49ba60b",
+        "androidx/media3/ui/WebViewSubtitleOutput.class": "ce5d5bf131dae5753de1efb06d30eefeb875c13aa5ab899e19c1ae0fff081ce0",
+        "androidx/media3/ui/libass/LibassPlayerViewController$SessionSource.class": "45468fd915d244363dd43d690860f4d585a268b726733d176cf88cb1a604b790",
+        "androidx/media3/ui/libass/LibassPlayerViewController$Source.class": "464c93b163f0cf66febe721b6453588b4dcfc80bf2fb438795f698b4795932c8",
+        "androidx/media3/ui/libass/LibassPlayerViewController.class": "833a936c86864f254e033cdb26261dd0f4e0b446555c497bfbc97c637b3502be",
+        "androidx/media3/ui/libass/LibassSubtitleLayer$NativeSlot.class": "87fa9384cdf602585b4625f1c044131685d5690a3e5076287f2e3adc1232bf42",
+        "androidx/media3/ui/libass/LibassSubtitleLayer.class": "98da67293485a490f6b165c6e56c73eb32a9954c81f8dd1fe01104ca5730177d",
+        "androidx/media3/ui/libass/SubtitleAppearance.class": "d4a5724d7be4df031784fd7dcaec9efc56c5632b130f0471a6d9a77838f87416",
+        "androidx/media3/ui/libass/SubtitleViewEpoch.class": "3849a0ad08b6727c53dc425199352cd9ec0673492bad79eb2ffe8a232210d54a"
+      },
+      "changed": [
+        "androidx/media3/ui/CanvasSubtitleOutput.class",
+        "androidx/media3/ui/PlayerView$Api34.class",
+        "androidx/media3/ui/PlayerView$ComponentListener.class",
+        "androidx/media3/ui/PlayerView$SurfaceSyncGroupCompatV34.class",
+        "androidx/media3/ui/PlayerView.class",
+        "androidx/media3/ui/SubtitlePainter.class",
+        "androidx/media3/ui/SubtitleView$Output.class",
+        "androidx/media3/ui/SubtitleView.class",
+        "androidx/media3/ui/WebViewSubtitleOutput$2.class",
+        "androidx/media3/ui/WebViewSubtitleOutput.class"
+      ],
+      "added": [
+        "androidx/media3/ui/libass/LibassPlayerViewController$SessionSource.class",
+        "androidx/media3/ui/libass/LibassPlayerViewController$Source.class",
+        "androidx/media3/ui/libass/LibassPlayerViewController.class",
+        "androidx/media3/ui/libass/LibassSubtitleLayer$NativeSlot.class",
+        "androidx/media3/ui/libass/LibassSubtitleLayer.class",
+        "androidx/media3/ui/libass/SubtitleAppearance.class",
+        "androidx/media3/ui/libass/SubtitleViewEpoch.class"
+      ],
+      "first_failure": {
+        "utc": "11:02:59.3554564Z",
+        "site": "adopt-libass-view.py:217 -> adopt-audio-source-port.py:109",
+        "exception": "audio adoption: non-class or native payload delta",
+        "actual_class_inventory_and_independent_replay_passed": true,
+        "actual_failed_member_names_hashes": "NOT_EMITTED",
+        "rollback": "PRIOR_UI_AAR_DIAGNOSTIC_ONLY"
+      }
+    },
+    "host": {
+      "utc": "11:04:13.5698572Z",
+      "visible": 176,
+      "unique": 46,
+      "truncated": false,
+      "tasks": [
+        "compileLeanbackReleaseJavaWithJavac",
+        "compileMobileReleaseJavaWithJavac"
+      ],
+      "result": "FAIL_PARTIAL_AARS",
+      "classification": {
+        "disc_menu": 21,
+        "motion_family": 16,
+        "interactive_iso": 3,
+        "libass_view": 2,
+        "protection_interface_inventory_only": 4
+      }
+    },
+    "blocked_adoptions": [
+      "HOST_BACKEND_IMAGE_ADOPTION",
+      "HOST_MPV_GEOMETRY_ADOPTION",
+      "HOST_MPV_DISC_STREAM_ADOPTION",
+      "HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION",
+      "HOST_MPV_SUBTITLE_LAYOUT_ADOPTION",
+      "HOST_MPV_SUBTITLE_SESSION_ADOPTION",
+      "HOST_MPV_LOG_MODE_ADOPTION",
+      "HOST_MPV_DEFERRED_SEEK_ADOPTION",
+      "HOST_MPV_DISC_MENU_STATE_ADOPTION"
+    ]
+  },
+  "physical_evidence_boundary": {
+    "artifact_count": 0,
+    "baseline_ui_sha256_from_same_run_host_video": "00ecbd2d0f00e852c876127d8fc82c4a47c7f1396a3121171618628b2d5a86fc",
+    "failed_candidate_aar_bytes": "NOT_AVAILABLE",
+    "note": "Full log provides real class hashes, task executions and aggregate nonclass failure, not the failed archive member map. No claim of actual failed member identity."
+  },
+  "same_run_precedent": {
+    "utc": "11:00:10.7911882Z",
+    "module": "lib-ui",
+    "new_class": "androidx/media3/ui/danmaku/DanmakuPlayerViewController.class",
+    "added_nonclass": [
+      "androidx/media3/ui/danmaku/"
+    ],
+    "metadata_utc": "11:00:10.7999809Z",
+    "directory_metadata": {
+      "bytes": 0,
+      "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "compressed_bytes": 0,
+      "compression": 0,
+      "crc32": "00000000",
+      "create_system": 3,
+      "date_time": [
+        1981,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "directory": true,
+      "external_attr": "41ed0000",
+      "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "flags": 0,
+      "internal_attr": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "result": "PASS_HOST_UI_REAL_AAR_STRICT_DELTA"
+  },
+  "fixed_source": {
+    "media": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "full_source_manifest": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
+    "ui_resource_files": 141,
+    "ui_manifest_files": 1,
+    "ui_manifest_blob": "1ff380ae566672a9c5317db2ef6a2c986da437c9",
+    "ui_libass_package_in_fixed_base": 0,
+    "view_plan": "bc27c866a1fc647919619d1a216cdfa0bf3bfd77",
+    "five_existing_java_patches_and_four_new_sources": true,
+    "resource_projection": false,
+    "existing_gradle_projection": "Append only implementation(project(\":lib-exoplayer\")) to prior owned UI model; no new Maven coordinate."
+  },
+  "fix": {
+    "files": {
+      "migration/libass-view/verify-view-package.py": "6d8b408fb854fc0e59d172a35c553afeaa909d8b",
+      "migration/adopt-libass-view.py": "2df20eaf66f45cff66f74fc956d98ca9d0719ce4",
+      "migration/build-full-candidate.py": "cd6023e8f6007e4b9835ebdaff86c68a516a0317",
+      "migration/build-native-producer.py": "082dfdc3f24d60b423b68dec87ec42a9f7d36da1",
+      "migration/build-native-consumers.py": "035bd3563f956e9d3bbb21fa48c638e97b830ed6",
+      "migration/verify-iso-library.py": "bfefac6300f300c9df64c095b67c7bcf4d3e6662",
+      "migration/verify-exo-decoder-library.py": "380b34e7b817c6e3c82bf88f847139e34732c17c",
+      "migration/verify-content-type-library.py": "6ec8c72dddb547a4a34ca6b4f0ade5dc420c16c2",
+      "migration/verify-java-media-effects.py": "f98dbb7ea7031c53edd531f71b23bf624b55493b",
+      "migration/build-libraries.py": "3b0c90589b9cb385b8a32a50b88378ee2c03ec49"
+    },
+    "expected_only_new_nonclass": "androidx/media3/ui/libass/",
+    "status": "CONDITIONAL_REVIEWED_EXACT_DIRECTORY_ADDITION_NOT_CLAIM_OF_PREVIOUS_FAILED_MEMBER",
+    "metadata": "Exact pinned PACKAGE_ENTRY from libass-font/verify-consumption.py b63a004735e56cbafbb70e82912cc3c26f25faa9, matching actual same-run UI danmaku precedent",
+    "class_occupants": 7,
+    "require_all_other_inner_nonclass_and_outer_payload_hashes_equal": true,
+    "require_actual_resource_sources_match_fixed_142_blobs_before_and_after": true,
+    "actual_packager": "Unchanged embedded-transcript/verify-package.py b81865f1ffddeb67bdb58d51aef88b28cb300086 observes actual JavaCompile/extract/sync/bundle; exact raw family replay, actual transformer output, classes.jar SHA, AAR output SHA; unchanged source replay + strict class delta",
+    "archive_rewrite": false,
+    "full_graph": "Byte-identical except one view helper pin; all 64 gates and package prerequisites unchanged",
+    "new_product_source": "NONE"
+  },
+  "local": {
+    "exact_helper_git_blob": "6d8b408fb854fc0e59d172a35c553afeaa909d8b",
+    "python_compile": "PASS",
+    "zip_positive": 1,
+    "zip_negative": 17,
+    "tests": "Real synthetic ZIPs using locally copied relevant existing archive_members/snapshot_inventory/delta functions. Actual runner calls same tests using full pinned helpers. Resource/source gate and actual AGP tasks NOT_RUN."
+  },
+  "independent_media": {
+    "ordinary_cue_iso_decoder": "PASS_SAME_RUN_NO_HISTORIC_AAR_MIX",
+    "blocked": [
+      "HOST_BACKEND_IMAGE_ADOPTION",
+      "HOST_MPV_GEOMETRY_ADOPTION",
+      "HOST_MPV_DISC_STREAM_ADOPTION",
+      "HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION",
+      "HOST_MPV_SUBTITLE_LAYOUT_ADOPTION",
+      "HOST_MPV_SUBTITLE_SESSION_ADOPTION",
+      "HOST_MPV_LOG_MODE_ADOPTION",
+      "HOST_MPV_DEFERRED_SEEK_ADOPTION",
+      "HOST_MPV_DISC_MENU_STATE_ADOPTION"
+    ],
+    "downstream_static_review": "Backend image adds to existing androidx/media3/ui namespace; reviewed MPV additions use existing package families, disc stream retains its already reviewed consumer rules comparison. No speculative downstream gate edits.",
+    "motion_sdk_link": "PASS_14_API_EACH_ABI_ARCHIVE_IDENTITIES_UNCHANGED_NOT_GPU_OR_HOST_RENDERER",
+    "remaining": "Interactive ISO navigation backend and Exo Motion renderer/controller not closed. Protection interface inventory only."
+  },
+  "full": "NO_APK: Android JUnit and Node/full packaging remain separate, no device or signing/release. Frozen YAML/main/protection unchanged."
+}

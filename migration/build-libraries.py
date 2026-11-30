@@ -562,7 +562,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'd886505d31bd397c496fed90d18d0531d42e92e6',
+                and git_blob(helper.read_bytes()) == '6ec8c72dddb547a4a34ca6b4f0ade5dc420c16c2',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -579,7 +579,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '1f4f0f639b368993e53fbf78c923684895609418',
+                and git_blob(helper.read_bytes()) == '380b34e7b817c6e3c82bf88f847139e34732c17c',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -596,7 +596,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '7c3b62ced584571aa93a17102e502e4ee39d7fcd',
+                and git_blob(helper.read_bytes()) == 'bfefac6300f300c9df64c095b67c7bcf4d3e6662',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -663,7 +663,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='b73947261c3fd126ed9ddb003568d473b3b492b8',
+                git_blob(helper.read_bytes())=='f98dbb7ea7031c53edd531f71b23bf624b55493b',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

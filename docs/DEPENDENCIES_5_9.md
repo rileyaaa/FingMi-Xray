@@ -894,3 +894,7 @@ scope=host-javac 复用 full 的实际固定 TV wrapper、SDK37、Recovery/Catvo
 ### #46395623999：同源媒体依赖与 Ordinary Cue 真实包装交接
 
 本次 Motion 双 ABI 实际 link 14 API/ABI 与 #46389019589 同 archive SHA；非 GPU/Android 播放和宿主 Motion 接口证据。已有 MPV 前段八项 adoption、PCM 与 ISO/SDR 非 Robolectric support 真实通过；晚期 12 门依赖累计 AAR，不能拼装历史定向产物。Ordinary Cue 原失败在旧 raw/packed 直接等值守门，不是 Maven、JDK 或缺依赖；修复仅捕获现有实际编译及原有 AGP typedef/AAR writer，使用固定 helper 和同跑次物理产物，保留 exact raw/pack、AAR 容器身份及所有非类检查。不更换 SDK、工具链、源、许可或坐标，不新增镜像、不请求固定 Robolectric JAR、不改 DRM/授权。详见 [真实日志与修复证据](evidence/ordinary-cue-46395623999.json)。
+
+### #46401343991：UI 资源边界与同跑媒体链
+
+Ordinary Cue/ISO Disc Preparation/Exo Decoder 已真实采用，不能等同整包。View 新增同源普通 Java package，原失败仅聚合 nonclass/payload，不可取得原失败 AAR；同跑 lib-ui Danmaku 精确目录先例支持单一新增 occupied package 的严格验证。保持固定141 UI资源及manifest、原 Gradle implementation 指向本轮已构建 exoplayer，无新坐标、二进制、授权或资源替代；只审定 exact empty directory、7 class occupancy、actual Javac/AGP sync/bundle 和物理 AAR 字节，任何其它成员差异仍红。Motion SDK 双 ABI 实链仍过，不等于 renderer/GPU；九个晚期 adoption 保留原 gate，互动 ISO 和 Exo Motion 真实后端未闭合，内容保护接口仅列。见 [实际证据](evidence/libass-view-46401343991.json)。

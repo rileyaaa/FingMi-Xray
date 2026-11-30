@@ -29,6 +29,8 @@ PRODUCT = ('SubtitleViewEpoch.java', 'LibassSubtitleLayer.java', 'LibassPlayerVi
            'SubtitleAppearance.java')
 APPEARANCE = '42da597a0a9413b21b116c0d21a16fc44aa15e7b'
 PLAN = 'bc27c866a1fc647919619d1a216cdfa0bf3bfd77'
+VIEW_PACKAGE = '6d8b408fb854fc0e59d172a35c553afeaa909d8b'
+ACTUAL_PACKAGE = 'b81865f1ffddeb67bdb58d51aef88b28cb300086'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 PRESENTATION = '80507f3069069b662b173ac5d9891e231ec2d88e'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
@@ -90,6 +92,8 @@ def preflight(src):
     plan(src)
     route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
     fixed(src, 'migration/adopt-subtitle-presentation.py', PRESENTATION)
+    fixed(src, BASE + 'verify-view-package.py', VIEW_PACKAGE)
+    fixed(src, 'migration/embedded-transcript/verify-package.py', ACTUAL_PACKAGE)
     appearance_helper(src)['host_writes'](src, src, route)
     settings = fixed(src, HOST + 'setting/SubtitleSetting.java',
                      '6cfef21353c64457afe43f328feedecb8dd7276b').read_text(encoding='utf-8')
@@ -160,7 +164,16 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
     proof = position['state_helper'](src)['class_proof'](src, position)
     aar = aars['lib-ui']
+    review = runpy.run_path(str(fixed(src, BASE + 'verify-view-package.py', VIEW_PACKAGE)))
+    package = runpy.run_path(str(fixed(src, 'migration/embedded-transcript/verify-package.py', ACTUAL_PACKAGE)))
+    zip_evidence = font['helper'](src, font['CONSUMPTION'], font['CONSUMPTION_BLOB'])
+    review['selftest'](ops, zip_evidence)
+    resources = review['resource_sources'](src, root)
+    old_ref = work / 'libass-view-prior-ui.aar'
+    package['fixed_reference'](old_ref, aar, prior['shas']['lib-ui'])
     before = ops['archive'](aar)
+    require(before == ops['archive'](old_ref), 'actual prior UI AAR byte reference')
+    before_members = review['snapshot'](old_ref, before, zip_evidence)
     require(ADDED.isdisjoint(before[1][0]) and REQUIRED <= set(before[1][0]), 'class baseline')
     others = {n: sha(p) for n, p in aars.items() if n != 'lib-ui'}
     proof['intermediate_family'](root, aar, before[1][0], OLD_OWNERS, 'libass-view-before')
@@ -183,6 +196,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             out.write(source[name].read_bytes())
         additions.append(dest)
     gradle = root / 'libraries/ui/build.gradle.kts'
+    require(gradle.is_file() and gradle.resolve() == gradle, 'actual UI Gradle path')
     raw = gradle.read_text(encoding='utf-8')
     require('implementation(project(":lib-exoplayer"))' not in raw and UI_DEP not in raw,
             'UI implementation dependency drift')
@@ -193,11 +207,29 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     if '--offline' not in command:
         command.append('--offline')
     script, captures = proof['capture_script'](root, scratch, modules=('lib-ui',))
+    owners = OLD_OWNERS | NEW_OWNERS
+    witness = package['capture'](root, scratch, {'lib-ui': owners}, {'lib-ui': aar})
+    tasks = [item for task in ('compileReleaseJavaWithJavac', 'extractReleaseAnnotations',
+             'syncReleaseLibJars', 'bundleReleaseAar') for item in (':lib-ui:' + task, '--rerun')]
     step = producer['run_step']
     step('libass-view-real-ui-assemble', command + ['--no-build-cache', '--init-script', script,
-        ':lib-ui:assembleRelease'], root, env, work / 'logs', deadline, 600)
+        '--init-script', witness, *tasks, ':lib-ui:assembleRelease'],
+        root, env, work / 'logs', deadline, 600)
+    candidate_sha = sha(aar)
     after = ops['archive'](aar)
-    owners = OLD_OWNERS | NEW_OWNERS
+    after_members = review['snapshot'](aar, after, zip_evidence)
+    print('LIBASS_VIEW_ACTUAL_CONTAINER_IDENTITY', json.dumps({
+        'before_aar_sha256': prior['shas']['lib-ui'], 'after_aar_sha256': candidate_sha,
+        'before_classes_jar_sha256': hashlib.sha256(before[0]).hexdigest(),
+        'after_classes_jar_sha256': hashlib.sha256(after[0]).hexdigest()},
+        sort_keys=True), flush=True)
+    review['differences'](before_members, after_members, before[1], after[1])
+    package['verify_bundle'](scratch, 'lib-ui', root, aar, prior['shas']['lib-ui'])
+    package['fixed_reference'](old_ref, aar, prior['shas']['lib-ui'])
+    require(review['resource_sources'](src, root) == resources
+            and gradle.read_text(encoding='utf-8') == raw + '\n' + UI_DEP,
+            'UI resource or fixed implementation dependency drift')
+    require(sha(aar) == candidate_sha, 'UI AAR container changed after actual bundle')
     proof['intermediate_family'](root, aar, after[1][0], owners, 'libass-view-after')
     config = proof['load_capture'](captures, 'lib-ui', root, Path(env['ANDROID_HOME']))
     require(all(str(p) in config['sources'] for p in (*writes, *additions)), 'actual UI Javac inputs')
@@ -214,7 +246,15 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             'exact new UI class inventory')
     changed = {n for n in replay_old if replay_old[n] != replay_new[n]}
     require(REQUIRED <= changed <= proof['family'](replay_old, OLD_OWNERS), 'reviewed UI family delta')
-    ops['delta'](before[1], after[1], ADDED, changed)
+    # The new physical AAR must be the actual bundle of this compiler and
+    # sync task, not a reconstructed or normalized ZIP. Its packed family
+    # is independently compared to the actual raw replay.
+    packaged, _ = package['verify'](scratch, 'lib-ui', owners, after, replay_new, proof)
+    require(packaged == replay_new, 'UI compiler/packaged family bytes changed')
+    review['strict_delta'](before_members, after_members, before[1], after[1],
+                           ADDED, changed, ops, zip_evidence)
+    require(sha(old_ref) == prior['shas']['lib-ui'] and sha(aar) == candidate_sha and
+            ops['archive'](aar) == after, 'UI archive changed during member proof')
     require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-ui'}, 'other AAR drift')
     print('LIBASS_VIEW_EXACT_UI_CLASS_DELTA', json.dumps({'added': sorted(ADDED), 'changed': sorted(changed)},
           sort_keys=True), flush=True)
