@@ -4,9 +4,12 @@ import ast
 import hashlib
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import tempfile
+import time
 
-HELPER = '9987c123ef476c845a4fbf51b8193fe437393665'
+HELPER = 'c60899843abf08c0e1db7ffc5e3980b38c6c141c'
 
 
 def require(ok, why):
@@ -53,6 +56,54 @@ def actual_graph(folder, policy):
           len(policy['DEFERRED']), 'NO_GRADLE_EXECUTION', flush=True)
 
 
+def budget_regressions(folder, policy):
+    window = policy['full_native_window']
+    require(window(100, 585) == (2965, 3405), 'observed 485s preparation')
+    require(window(100, 670) == (2880, 3490), 'last full 2820s window')
+    require(window(100, 800) == (2750, 3490), 'slower preparation clips native only')
+    require(window(100, 100) == (3000, 2920), 'old upper bounds retained')
+    for started, now in ((100, 3190), (100, 99), (float('nan'), 100), (100, float('inf'))):
+        try:
+            window(started, now)
+        except RuntimeError as exc:
+            if (started, now) == (100, 3190):
+                require(str(exc) == 'native build deadline before full-native-admission',
+                        'admission diagnostic grammar')
+        else:
+            raise AssertionError('invalid/expired full admission accepted')
+    # Exercise the exact native output wrapper with real, owned local children.
+    # No producer import, native input, Gradle, Android or device is needed.
+    source = folder / 'build-native-producer.py'
+    parsed = ast.parse(source.read_bytes())
+    wanted = {'require', 'budget_timeout', 'output'}
+    nodes = [node for node in parsed.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
+    require(len(nodes) == len(wanted), 'budget regression source functions absent')
+    ns = {'subprocess': subprocess, 'time': time}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), ns)
+    bound, out = ns['budget_timeout'], ns['output']
+    require(bound(None, 120, 'apk-verification') == 120, 'non-audit output cap')
+    require(bound(time.monotonic() + 5, 0.25, 'apk-verification') == 0.25, 'audit local cap')
+    require(0 < bound(time.monotonic() + 0.5, 120, 'apk-verification') <= 0.5, 'audit shared cap')
+    for completed, expected in ((False, 'native build deadline before apk-verification'),
+                                (True, 'native step failed: apk-verification-deadline-after-check')):
+        try:
+            bound(time.monotonic() - 1, 120, 'apk-verification', completed=completed)
+        except RuntimeError as exc:
+            require(str(exc) == expected, 'audit deadline diagnostic grammar')
+        else:
+            raise AssertionError('expired APK audit accepted')
+    require(out([sys.executable, '-c', 'print("owned-budget-child")'], folder, {},
+                deadline=time.monotonic() + 5) == 'owned-budget-child', 'real child output')
+    try:
+        out([sys.executable, '-c', 'import time; time.sleep(2)'], folder, {},
+            deadline=time.monotonic() + 0.1)
+    except subprocess.TimeoutExpired:
+        pass
+    else:
+        raise AssertionError('real child escaped remaining APK audit deadline')
+    print('PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE', flush=True)
+
+
 def verify(scratch, *, graph=True):
     folder = Path(__file__).resolve().parent
     helper = folder / 'host-javac-scope.py'
@@ -61,6 +112,7 @@ def verify(scratch, *, graph=True):
     m = runpy.run_path(str(helper))
     if graph:
         actual_graph(folder, m)
+    budget_regressions(folder, m)
     deferred, host, package, disc = (m[k] for k in ('DEFERRED', 'HOST', 'PACKAGE', 'DISC'))
     old, new = m['DISC_ORIGINAL'], m['DISC_SCOPED']
     labels = (new[0], new[1], *sorted(deferred - {package}),

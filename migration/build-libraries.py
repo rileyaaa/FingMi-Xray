@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import xml.etree.ElementTree as ET
 import zipfile
@@ -459,15 +460,30 @@ def validation_scope(src):
     return scope
 
 
-def native_media(src, dst, env, full=False, retained=None, host_javac=False):
+def native_media(src, dst, env, full=False, retained=None, host_javac=False, recovery_started=None):
     command = [sys.executable, str(src / 'migration/build-native-producer.py'),
                str(src), str(dst.parent)]
     require(not host_javac or full and retained is not None, 'scoped host compile input absent')
     if full:
         command.extend(('--host-javac' if host_javac else '--full-candidate',
                         str(retained) if retained is not None else 'none'))
+    env = dict(env)
+    env.pop('FINGMI_FULL_NATIVE_DEADLINE', None)
+    timeout = 3000
+    if recovery_started is not None:
+        require(full and not host_javac and env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1',
+                'full native budget context drift')
+        policy = src / 'migration/host-javac-scope.py'
+        require(policy.is_file() and policy.resolve() == policy and
+                git_blob(policy.read_bytes()) == 'c60899843abf08c0e1db7ffc5e3980b38c6c141c', 'full native budget policy identity')
+        now = time.monotonic()
+        timeout, deadline = runpy.run_path(str(policy))['full_native_window'](recovery_started, now)
+        env['FINGMI_FULL_NATIVE_DEADLINE'] = repr(deadline)
+        print('FULL_NATIVE_ADMISSION_SECONDS', round(now - recovery_started, 1),
+              round(timeout, 1), round(deadline - now, 1),
+              'PREPARATION_OUTER_INNER', flush=True)
     try:
-        subprocess.run(command, env=env, check=True, timeout=3000)
+        subprocess.run(command, env=env, check=True, timeout=timeout)
     except subprocess.CalledProcessError as exc:
         print('NATIVE_MEDIA_TERMINAL', 'COMMAND_EXIT', exc.returncode, flush=True)
         # The frozen CI receipt accepts this generic, truthful build-failure
@@ -502,6 +518,7 @@ def retained_jvm_regressions(src, env):
 
 
 def main():
+    recovery_started = time.monotonic()
     require(len(sys.argv) == 4, 'usage: build-libraries.py <candidate> <new-project> recovery|node')
     src, dst = [Path(p).resolve() for p in sys.argv[1:3]]
     mode = sys.argv[3]
@@ -534,7 +551,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == 'eb09c703b7d2e29e53294b8987a5eac2eb2c951b', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == '273b2681c59ac654e2ee258e891ebde05c97577a', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:
@@ -881,7 +898,8 @@ def main():
                     print('FULL_INDEPENDENT_MEDIA_BUILD_CONTINUES_MANDATORY_JUNIT_UNCLOSED_NO_HOST_APK',flush=True)
                 failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
                     native_media(src, dst, env, full=True, retained=retained if retained_ready else None,
-                                 host_javac=host_javac)))
+                                 host_javac=host_javac,
+                                 recovery_started=recovery_started if scope == 'full' else None)))
         finally:
             if retained.is_file() and not retained.is_symlink():
                 retained.unlink()

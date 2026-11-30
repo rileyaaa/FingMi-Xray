@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "base": "194232f0375af1c2d4e10bcc8df0b8f9ef16b764",
+  "prior_budget_commit": "a4a042550eaf36335c1ec4c752cd4f276664132b",
+  "scope": "Read-only original job log timestamp accounting and actual local budget function regression. No new Actions, Gradle, APK or Android.",
+  "old_caps": {
+    "candidate_job_seconds": 3600,
+    "receipt_job_seconds": 300,
+    "receipt_api_calls": 7,
+    "receipt_api_timeout_each": 45,
+    "receipt_api_worst_sum": 315,
+    "explicit_candidate_step_timeout": "none",
+    "native_outer": 3000,
+    "native_shared": 2820,
+    "owned_full_host_reserve": 300,
+    "host_javac_reserve": 240,
+    "subtitle_assemble": 600,
+    "host_compile": 600,
+    "host_assemble": 600,
+    "mpv_assemble": 420
+  },
+  "observed": [
+    {
+      "run": 46450953707,
+      "candidate_job": 141961042662,
+      "receipt_job": 141999565026,
+      "scope": "full",
+      "candidate": "failure",
+      "receipt": "success",
+      "utc": {
+        "first": "2026-11-30T15:29:47.4063209Z",
+        "recovery": "2026-11-30T15:29:52.1277027Z",
+        "robolectric_preparation_exit": "2026-11-30T15:37:56.6651603Z",
+        "first_native_step": "2026-11-30T15:37:57.3658742Z",
+        "renderer_export": "2026-11-30T16:00:55.1303590Z",
+        "base_media_host_input": "2026-11-30T16:03:32.1890403Z",
+        "mpv_assemble_begin": "2026-11-30T16:03:32.2448702Z",
+        "mpv_assemble_exit": "2026-11-30T16:03:56.4368399Z",
+        "mpv_gate_pass": "2026-11-30T16:03:57.3765870Z",
+        "subtitle_begin": "2026-11-30T16:24:29.4971600Z",
+        "subtitle_exit124": "2026-11-30T16:24:56.5762433Z",
+        "host_prelaunch_failure": "2026-11-30T16:24:58.3207035Z",
+        "producer_exit": "2026-11-30T16:25:12.3697644Z",
+        "node_phase": "2026-11-30T16:25:12.5240200Z",
+        "last": "2026-11-30T16:25:36.8725813Z",
+        "receipt_first": "2026-11-30T16:25:45.2121065Z",
+        "receipt_last": "2026-11-30T16:25:53.4870320Z"
+      },
+      "seconds": {
+        "setup": 4.7,
+        "prep": 485.2,
+        "native_to_renderer": 1377.8,
+        "renderer_to_base_media": 157.1,
+        "base_media_to_subtitle": 1257.3,
+        "subtitle": 27,
+        "host_compile": null,
+        "first_native_to_last_step": 2819.2,
+        "native_cleanup": 15.8,
+        "node_tail": 24.3,
+        "candidate": 3349.5,
+        "candidate_slack": 250.5,
+        "receipt_gap": 8.3,
+        "receipt": 8.3
+      },
+      "gate_counts": {
+        "pass": 32,
+        "failed": 2,
+        "not_run": 31
+      },
+      "notes": "Actual 24.2s two MPV runtime APK assembly plus about 0.94s until audit gate pass, not full host APK. Subtitle 124 was shared remaining time, not its local 600s cap. Host staged but no Gradle launch. Native deadline starts shortly before first native marker."
+    },
+    {
+      "run": 46415391176,
+      "candidate_job": 141836652667,
+      "receipt_job": 141855822807,
+      "scope": "host-javac",
+      "candidate": "failure",
+      "receipt": "success",
+      "utc": {
+        "first": "2026-11-30T12:06:22.9829135Z",
+        "recovery": "2026-11-30T12:06:27.3947359Z",
+        "retained_xray_exit": "2026-11-30T12:09:19.0321229Z",
+        "first_native_step": "2026-11-30T12:09:19.6240230Z",
+        "renderer_export": "2026-11-30T12:27:25.3661364Z",
+        "base_media_host_input": "2026-11-30T12:30:42.5670038Z",
+        "subtitle_begin": "2026-11-30T12:36:46.6397166Z",
+        "subtitle_exit": "2026-11-30T12:36:52.5721754Z",
+        "mpv_subtitle_session_failure": "2026-11-30T12:39:42.4481832Z",
+        "daemon_stopped": "2026-11-30T12:39:43.0851931Z",
+        "host_compile_begin": "2026-11-30T12:39:44.7366952Z",
+        "host_compile_exit": "2026-11-30T12:40:40.8757718Z",
+        "producer_exit": "2026-11-30T12:41:02.4563556Z",
+        "node_phase": "2026-11-30T12:41:02.5554607Z",
+        "last": "2026-11-30T12:41:02.6571605Z",
+        "receipt_first": "2026-11-30T12:41:13.2149276Z",
+        "receipt_last": "2026-11-30T12:41:18.0900327Z"
+      },
+      "seconds": {
+        "setup": 4.4,
+        "prep": 172.2,
+        "native_to_renderer": 1085.7,
+        "renderer_to_base_media": 197.2,
+        "base_media_to_subtitle": 364.1,
+        "subtitle": 5.9,
+        "subtitle_to_host_launch": 178.1,
+        "host_compile": 56.1,
+        "first_native_to_last_step": 1881.3,
+        "native_cleanup": 21.6,
+        "node_tail": 0.1,
+        "candidate": 2079.7,
+        "candidate_slack": 1520.3,
+        "receipt_gap": 10.6,
+        "receipt": 4.9
+      },
+      "notes": "Actual host Javac failed with 44 unique diagnostics; scope deferred 21 full gates including Node and host APK, not a complete full validation or controlled same-run benchmark."
+    }
+  ],
+  "comparison": {
+    "matched_successful_media_gradle_steps": 26,
+    "no_daemon_full_seconds": 662.3,
+    "daemon_scoped_seconds": 153.4,
+    "difference": 508.9,
+    "ffmpeg_shaderc_four_steps_full": 786.2,
+    "ffmpeg_shaderc_four_steps_scoped": 596.2,
+    "not_controlled_benchmark": true,
+    "slow_base_media": 1534.9,
+    "post_base_media_budget_with_300_reserve": 985.1,
+    "illustrative_pre_subtitle_after_reusing_observed_difference": 748.4,
+    "scoped_suffix_before_host_launch": 178.1,
+    "illustrative_remaining": 58.6,
+    "remaining_full_android_junit_gates": 10,
+    "remaining_structural_gates_also_unclosed": true
+  },
+  "planning_seconds": {
+    "stage": 60,
+    "preparation": 550,
+    "native_and_base_aar": 1300,
+    "post_base_media_aar_and_all_tests": 1220,
+    "host_teardown_stage_javac": 120,
+    "host_assemble": 120,
+    "host_apk_audit": 60,
+    "native_cleanup": 60,
+    "node_and_capture": 90,
+    "candidate_total": 3580,
+    "slack": 20,
+    "receipt_separate": 300,
+    "warning": "120/120 are planning targets only, not enforced independent timeouts; four host APKs have no observed successful duration. Full 300 reserve applies at post-base-media entry and does not establish a completed base graph. MPV audit 15 seconds is inside media deadline; host audit 60 inside 300 host reserve, not extra."
+  },
+  "policy": {
+    "full_only_native_admission": "elapsed from actual recovery main entry; outer=min(3000,3450-elapsed); effective=min(2820,outer-60); fail before native if <=300 remains; same-boot monotonic absolute deadline is passed only to owned full producer, not host-javac or other scopes; no hard limit increased",
+    "examples": [
+      {
+        "preparation": 485,
+        "outer": 2965,
+        "inner": 2820
+      },
+      {
+        "preparation": 570,
+        "outer": 2880,
+        "inner": 2820
+      },
+      {
+        "preparation": 700,
+        "outer": 2750,
+        "inner": 2690
+      },
+      {
+        "preparation": 3090,
+        "result": "REJECT_BEFORE_NATIVE"
+      }
+    ],
+    "apk": "MPV assemble uses media_deadline-15; full host assemble uses host_deadline-60; all original 420/600 local caps, actual commands, output inventory, unsigned/signer status, ELF/ZIP alignment, byte replay and 64 predecessors unchanged. Bound all external audit calls by remaining shared deadline plus original per-tool cap; expire final check before PASS; distinguish pre-launch and post-check deadline grammar. Python zip/hash/I/O, earlier recovery commands and independent Node may still run longer; no job-wide watchdog or promise. Outer timeout may still interrupt stalled work; YAML fixed."
+  },
+  "source_blobs": {
+    "migration/host-javac-scope.py": "c60899843abf08c0e1db7ffc5e3980b38c6c141c",
+    "migration/test-host-javac-scope.py": "273b2681c59ac654e2ee258e891ebde05c97577a",
+    "migration/build-libraries.py": "8c3f6406a9cf6583bba2d6d2326d2f7d6a5bb31d",
+    "migration/build-native-producer.py": "870702fc4d9dbf19ea253dc8b18bbf6a37168ddb",
+    "migration/build-native-consumers.py": "cbbca661986369c98a4f22a5df4d9c26467f8509",
+    "migration/build-full-candidate.py": "e48e47e29408b098158ed0285f0c6c2f5a26f38c"
+  },
+  "local": {
+    "environment": "Python 3.13.5 Linux x86_64",
+    "exact_excerpt_git_blobs": {
+      "policy_constants_require_window": "5c73f88f8c2fb5af55e842c0b066e59c389ecc67",
+      "producer_require": "20ecff4ebe280925e22a9d091b734eeb35ae0b7e",
+      "producer_budget_timeout_output": "b09299c059187b0be7cda43257d49022ba1c0291",
+      "test_require": "6d02d98e9868fa49e9728b3483f0ef8ba1c55d6f",
+      "test_budget_regressions": "8c44352e6d8150fbe2165fcdb305773dbe210cda"
+    },
+    "execution": "Connector-fetched source excerpts independently materialized in owned /tmp; all five Git blob digests matched before Python compile/exec. Actual local child success and sleeping child bounded by timeout. Temp files deleted. No complete repository working tree or remote git shell operation.",
+    "exit": 0,
+    "stdout": "PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE",
+    "elapsed_seconds": 1.033,
+    "mutations": [
+      {
+        "name": "unbounded-audit",
+        "observed": "PASS_BUDGET_MUTATION_REJECTED unbounded-audit host-javac scope regression: audit shared cap"
+      },
+      {
+        "name": "ignore-preparation",
+        "observed": "PASS_BUDGET_MUTATION_REJECTED ignore-preparation host-javac scope regression: slower preparation clips native only"
+      }
+    ],
+    "notes": "Final source excerpts tested after distinguishing post-check from prelaunch diagnostics and using require checks rather than optimized-away assert. Existing full-source actual_graph and other daemon regression not rerun locally; original complete regression entry remains invoked by ordinary owned scopes and includes new test. Exact textual full gate/prerequisite block verified unchanged, 65 gates and 64 package predecessors retained. No actual Gradle daemon or Android commands."
+  },
+  "not_run": [
+    "full recovery or dependency probe, actual inherited job-wide bound on hosted runner",
+    "actual full owned daemon reuse on all 65 gates; ten previously unrun JUnit and later structural gates",
+    "new true host Javac and four host APK assemble/ELF/ZIP/byte replay, receipt under new failure modes",
+    "installed APK/signing/device/certificate acceptance"
+  ],
+  "guards": {
+    "workflow": "3932b253d1c75d2eb842b53b174433e54a683018",
+    "trigger": "12fb1e7a58d25355f5bad8d527428c48379ee840",
+    "latest_run": 46464796459,
+    "previous_receipt": "aa8e3c10b30f4c56467460d45e56ec67a25e0f64",
+    "previous_trigger": "df5145e29a45557c70d7cd9d35728dc013c9e2c0",
+    "next_probe_earliest_taipei": "2026-12-01T03:00:00+08:00",
+    "historical_javac": 44,
+    "no_new_ci": true,
+    "no_product_source_changes": true
+  }
+}

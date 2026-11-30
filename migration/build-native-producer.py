@@ -6,6 +6,7 @@ old native caches, signing, uploads or an AV3A-bearing FFmpeg target archive.
 """
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -54,9 +55,21 @@ def clean_env():
     return env
 
 
-def output(command, cwd, env, timeout=120):
-    return subprocess.check_output([str(x) for x in command], cwd=cwd, env=env,
-                                   stderr=subprocess.STDOUT, text=True, timeout=timeout).strip()
+def budget_timeout(deadline, timeout, label, *, completed=False):
+    if deadline is None:
+        return timeout
+    remaining = deadline - time.monotonic()
+    require(remaining > 0, ('native step failed: ' + label + '-deadline-after-check') if completed
+            else 'native build deadline before ' + label)
+    return min(timeout, remaining)
+
+
+def output(command, cwd, env, timeout=120, *, deadline=None):
+    result = subprocess.check_output([str(x) for x in command], cwd=cwd, env=env,
+                                     stderr=subprocess.STDOUT, text=True,
+                                     timeout=budget_timeout(deadline, timeout, 'apk-verification')).strip()
+    budget_timeout(deadline, timeout, 'apk-verification', completed=True)
+    return result
 
 
 def run_step(label, command, cwd, env, logs, deadline, timeout=900):
@@ -394,22 +407,22 @@ def recipe_sources(src, plan, prepare, root, work):
     runpy.run_path(str(helper))['apply'](root, 'native')
 
 
-def verify_elf(path, abi, env, readelf, require_unified=False):
+def verify_elf(path, abi, env, readelf, require_unified=False, *, deadline=None):
     require(path.is_file() and 0 < path.stat().st_size <= 128 * 1024 * 1024,
             'native ELF absent/oversized: ' + path.name)
     cls, machine = ('ELF64', 'AArch64') if abi == 'arm64-v8a' else ('ELF32', 'ARM')
-    header = output([readelf, '-hW', path], path.parent, env)
+    header = output([readelf, '-hW', path], path.parent, env, deadline=deadline)
     require(re.search(r'(?m)^\s*Class:\s+' + cls + r'\s*$', header) and
             re.search(r'(?m)^\s*Machine:\s+' + machine + r'\s*$', header) and
             re.search(r'(?m)^\s*Type:\s+DYN\b', header), 'native ELF ABI mismatch: ' + path.name)
-    dynamic = output([readelf, '-dW', path], path.parent, env)
+    dynamic = output([readelf, '-dW', path], path.parent, env, deadline=deadline)
     needed = set(re.findall(r'\(NEEDED\).*\[([^\]]+)\]', dynamic))
     require(not needed.intersection(SPLIT) and
             re.search(r'\(SONAME\).*\[' + re.escape(path.name) + r'\]', dynamic) and
             (not require_unified or 'libffmpeg.so' in needed) and
             not any(re.search(r'arcdav3a|avs3a', x, re.I) for x in needed),
             'native ELF unified dependency/SONAME mismatch: ' + path.name)
-    segments = [l.split() for l in output([readelf, '-lW', path], path.parent, env).splitlines()
+    segments = [l.split() for l in output([readelf, '-lW', path], path.parent, env, deadline=deadline).splitlines()
                 if l.lstrip().startswith('LOAD ')]
     aligned = bool(segments) and all(int(l[-1], 16) >= 16384 and
                                     int(l[1], 16) % 16384 == int(l[2], 16) % 16384 for l in segments)
@@ -1052,11 +1065,19 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '14d72be8e4164f2c39bcf86ce0b4f7ebdb5d213a',
+        require(blob(full_script.read_bytes()) == 'e48e47e29408b098158ed0285f0c6c2f5a26f38c',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
     deadline = time.monotonic() + 2820
+    cap = os.environ.get('FINGMI_FULL_NATIVE_DEADLINE')
+    if cap is not None:
+        require(full and not host_javac and os.environ.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1',
+                'full native admission context drift')
+        limit = float(cap)
+        require(math.isfinite(limit) and limit > time.monotonic(), 'full native admission deadline expired')
+        deadline = min(deadline, limit)
+        print('FULL_NATIVE_EFFECTIVE_SECONDS', round(deadline - time.monotonic(), 1), flush=True)
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
         work = Path(tmp)
         consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))

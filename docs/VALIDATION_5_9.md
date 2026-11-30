@@ -564,3 +564,36 @@ PY
 4. **单独验证实际出站，不以 VALIDATE 或 running 签收。** 必须获得真实配套 Core 的正常 CA 信任输入路径、同证书匹配的本地完整协议对端（TCP TLS + 所选实际 transport；HY2 真实 QUIC + authentication），并确认现有 Core 与宿主 destination policy 允许该纯自有测试目标。使用已核验的局部测试信任根而非修改系统信任或关闭校验；若 native 信任库不支持此测试 CA 的正规注入，标 BLOCKED，不改安全策略。对端必须实际观察握手及所需协议的数据成功/明确失败；正常可信 A 通过、未知 CA C/错误 SAN W 拒绝；同 CA 的 B 在固定 A pin 下拒绝、没有有效应用请求、A 恢复通过。还需已有 pin、旧分享转换到 runtime config 的 pcs/正常 name 约束和无 allowInsecure 放宽的证据。App 私网目标拦截/blackhole 不得修改；如果本机目标被原规则禁止，标 BLOCKED 并与证书拒绝分列，不能用网络超时冒充 pin rejection。禁止流量截获、替换公开域名或连接用户端点；Core 停止后确认该自有连接/监听清理。保存 native/Service 具体失败类别及只含合成数据的证据，不保存密钥、原始用户链接或真实流量。
 
 本轮本地缺实际 Core/JNI/AAR/配套绑定、Android SDK/NDK/Gradle/adb/JADX、两 ARM QEMU/Android root/bridge、已固定历史 JSON/ECJ jar（检视范围内不存在）、已安装/获准测试 APK及真实 Android Binder/KeyStore 与完整本地协议 peer。正常 TLS 的 Core CA/hostname、TOFU 首次提交/保存/restart/轮换拒绝、HY2 完整握手/认证、真实导入、宿主APK和设备/签名证书仍 NOT_RUN；不重复 HDMV 143/7，也不扣减44 Javac。AGP解析与 Central429分列，保持台北03:00或更晚的依赖探针计划，不发 Maven 请求、不触发 AC。无 Core/产品/签名/发布/内容保护/冻结 YAML/.ac-trigger 修改。
+
+### 2026-12-01：runner 预算收口（实读两跑次，实际本机预算函数验证）
+
+基线 194232f0375af1c2d4e10bcc8df0b8f9ef16b764；原预算提交 a4a042550eaf36335c1ec4c752cd4f276664132b。冻结 YAML 3932b253d1c75d2eb842b53b174433e54a683018 的 candidate job 3600s，stage/recovery/node/capture 无单独 step timeout；receipt 为独立 300s job，不从 candidate 借时。receipt 7 次顺序 API 各 45s，极端累计 315s 已超过自身 job cap，不能承诺永不超时，也不改 YAML 或回执事务。原 native 外层 subprocess 3000s、内层 monotonic 2820s；post-base-media 才从同一 deadline 扣 owned full 300s/host-javac 240s，非新增时长。原字幕/宿主 Javac/宿主 assemble 单次 600s，MPV assemble 420s，均受共享截止限制。非原生前置、依赖和 Node 并非都包含于2820。
+
+实读 #46450953707 candidate 141961042662 failure / receipt 141999565026 success，以及 #46415391176 candidate 141836652667 failure / receipt 141855822807 success。以下秒数来自原 job 输出 UTC timestamp，非队列时间；首个 native step 与内部 monotonic 起点有很小差异；不将未出现的 marker 算为零耗时。
+
+| 实际区间 | full #46450953707 | host-javac #46415391176 |
+|---|---:|---:|
+| job 首行至 recovery phase | 4.7 | 4.4 |
+| recovery phase 至首 native step | 485.2 | 172.2 |
+| 首 native step 至 renderer export | 1377.8 | 1085.7 |
+| renderer export 至 tv-real-native-contract exit | 157.1 | 197.2 |
+| 基础 AAR 至 subtitle-content begin | 1257.3 | 364.1 |
+| subtitle-content assemble | 27.0 (124) | 5.9 (0) |
+| subtitle begin 至 host javac begin | NOT_RUN | 178.1 |
+| 真双 flavor Javac | 未启动 | 56.1 (1) |
+| 首 native step 至最后实际 step | 2819.2 | 1881.3 |
+| 最后 step 至 producer exit | 15.8 | 21.6 |
+| node phase 至 job 最后行 | 24.3 | 0.1（定向不跑 Node） |
+| candidate 总时间 / 3600s 余量 | 3349.5 / 250.5 | 2079.7 / 1520.3 |
+| candidate 最后行至 receipt 首行 | 8.3 | 10.6 |
+| receipt 自身实测 | 8.3 | 4.9 |
+
+Full 15:37:56.665Z Robolectric preparation exit0；15:37:57.365Z 首 native buildSrc；16:03:32.189Z 基础同次 AAR/host contract；16:24:29.497Z subtitle-content-real-aar-assemble begin，16:24:56.576Z exit124/27.0s（600s 局部上限不等于剩余共享时间），16:24:58.320Z native build deadline before full-host-actual-compile，实际未启动 host Gradle；16:25:12.369Z producer failure，Node 双 ABI 仍真绿。该 full 32 PASS/2 FAILED/31 NOT_RUN。MPV 两个独立 runtime 验证 APK assemble 24.2s、assemble exit 到 audit gate PASS 约0.94s，非四个宿主 APK。Scoped 12:36:52.572Z subtitle-content 真实过、12:39:42.448Z MPV subtitle session gate 红，12:39:43.085Z owned Media3 daemon stopped、12:39:44.736Z host Gradle begin、12:40:40.875Z exit1/56.1s；真实44 unique diagnostics 不扣减。两个 scope 的相同成功 Gradle 步骤26个 662.3s vs 153.4s，差508.9s，未控制 runner/输入/全部任务，不能视作保证收益；FFmpeg/shaderc四大编译 786.2s vs 596.2s 也存在190s跨跑次差异，禁止以此断言 daemon 因果或盲目并行共享 producer。
+
+**预算模型（规划而非已跑满）：** candidate 内预留 stage60 + preparation550 + native2820 + cleanup60 + Node/capture90 =3580s，留20s。Native 目标拆成 producer/基础AAR 1300 + 后续完整 AAR/delta/JUnit 1220 + host 300。Host 300 内以 stop/stage/真实双 flavor Javac120 + 四 host split assemble120 + audit60 为规划；120/120 并非新的单步硬上限，实际完整5.9 host APK耗时尚无证据。若沿慢 full 基础 native 1534.9s，则后续 media 只余985.1s；即使把观测的508.9s差额全扣除，字幕前1257.3→748.4，再借定向178.1s后缀估计，只剩58.6s；该后缀还含失败 gate 与 host 准备，并未跑 full 剩余10个 Android JUnit及后续结构门，故不能证明2,820s必够。优先保留 a4a04255 已审的同 owned Media3 root/JDK/wrapper/Gradle home 的 daemon，逐条实际构建与 delta/测试仍不省略；实际新 full尚未证明其收益。若仍不够先核真实重复启动/编译/任务时间；仅在同源真实数据支持时考虑同一 host root 的 compile→assemble daemon 重用（独立审核、原任务/签名守门及失败清理不变），本次不引入第二套 daemon、不跨 run 复用未核实产物，不自动触发 CI。
+
+**本次最小修正：** 普通 owned full recovery main 入口记录实际 monotonic 起点，到 native admission 扣掉已用前置时间；stage60、后续 Node/capture90 的规划 allowance 从3600中留出。outer=min(3000,3450-elapsed)，effective=min(2820,outer-60 cleanup)，同一 Linux boot 的绝对 monotonic 截止传给 full producer，preflight 也消耗该传入截止；剩余不超过300时不启动 native，明确 native build deadline before full-native-admission。485s前置得到2965/2820；570s 得2880/2820；700s 得2750/2690；3090s 不启动。其他 scope 的 admission 保持原3000/2820，不受继承的该 env 影响；300/240 reserve不变。该入口不是冻结 job 的全程 watchdog：实际 stage 可能超60、SDK/依赖前置有自己的上限或不受此限制、Node失败后可能仍需安装固定工具、Python ZIP/hash/I/O/清理可能耗时，不能承诺任何不可控 runner 必在60min完成；不会借用 receipt 预算。原外层 timeout 仍存在，故不能将它当清理已完成的证据。
+
+APK 现有 assemble 结束后的 aapt2/zipalign/apksigner/readelf/llvm-strip 此前各有独立60/90/120s timeout而未扣共享剩余。只在现有两处真实打包入口把 MPV assemble 的截止留15s于同一 media audit，把宿主 assemble 截止留60s于同一 host audit；旧420/600s局部上限不提高。余量不足明确失败，所有原 APK数量、flavor/ABI/包名、ELF/ZIP 16KiB、unsigned检查、module boundary、逐字节或固定strip重放仍全部必需。实际 audit tool timeout=min(原timeout,remaining)，完成后及最终 PASS 前再次检查；区分 prelaunch deadline 与 native step failed: apk-verification-deadline-after-check，不能把已执行检查写成未启动；不伪造 exit124。现有64个 package prerequisites、65 gate及21个定向 deferred 的原文本块逐字不变。实际 Gradle/AAR/APK校验未运行。
+
+**本机真证据：** Linux x86_64/Python 3.13.5，连接器固定源的5个精确摘录（policy constants/require/window、producer require、producer budget_timeout/output、test require、test budget_regressions）逐一复算 Git blob，再在自有 /tmp 编译并执行同一新增测试函数；实际成功的本机子进程和0.1s截止的2s sleep负例，退出0、PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE，1.033s。另独立编译两个变异取消审计剩余限制/忽略前置耗时，原测试按 audit shared cap / slower preparation clips native only 拒绝。未重跑完整工作树 actual_graph 或全部原 daemon tests；保留原普通入口的完整回归接线，新增测试在该入口运行；最终精确 pin 同步。见 docs/evidence/full-runner-budget-local.json。真正新 full admission/daemon/字幕AAR/完整JUnit/真实宿主/四APK对齐及 receipt 新故障分支均 NOT_RUN。旧44 diagnostics 不扣减；最近 #46464796459 AGP解析失败早于Central429，分列、不重探、不跑 AC；03:00 台北或更晚的低成本 probe 计划不改；冻结YAML/.ac-trigger/main/签名/发布/凭据/内容保护不动。

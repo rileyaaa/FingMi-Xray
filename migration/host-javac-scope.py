@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Independent host Javac scope; never grants full-candidate credit."""
+import math
 import os
 from pathlib import Path
 import stat
@@ -24,13 +25,31 @@ DISC = 'HOST_MPV_DISC_STREAM_ADOPTION'
 DISC_ORIGINAL = ('HOST_MPV_GEOMETRY_ADOPTION', 'ISO_SUBTITLE_ADOPTION')
 DISC_SCOPED = ('HOST_MPV_GEOMETRY_ADOPTION', 'ISO_SUBTITLE_AAR_REPRODUCTION')
 RESERVE_SECONDS = 240
-FULL_RESERVE_SECONDS = 300  # within the existing native deadline, including daemon stop and host preparation
+FULL_RESERVE_SECONDS = 300  # within the native deadline; host preparation, compile, APK and audit share it
+CANDIDATE_JOB_SECONDS = 3600
+STAGE_ALLOWANCE_SECONDS = 60
+NODE_TAIL_ALLOWANCE_SECONDS = 90
+NATIVE_CLEANUP_ALLOWANCE_SECONDS = 60
+NATIVE_LIMIT_SECONDS = 2820
+NATIVE_OUTER_LIMIT_SECONDS = 3000
 WRAPPER_SHA256 = 'b84e04fa845fecba48551f425957641074fcc00a88a84d2aae5808743b35fc85'
 
 
 def require(ok, why):
     if not ok:
         raise RuntimeError('host-javac scope: ' + why)
+
+
+def full_native_window(recovery_started, now):
+    """Admission budget from the actual recovery entry, not a new job timeout."""
+    require(math.isfinite(recovery_started) and math.isfinite(now)
+            and now >= recovery_started, 'invalid recovery monotonic clock')
+    recovery_limit = CANDIDATE_JOB_SECONDS - STAGE_ALLOWANCE_SECONDS - NODE_TAIL_ALLOWANCE_SECONDS
+    outer = min(NATIVE_OUTER_LIMIT_SECONDS, recovery_limit - (now - recovery_started))
+    deadline = min(now + NATIVE_LIMIT_SECONDS, now + outer - NATIVE_CLEANUP_ALLOWANCE_SECONDS)
+    if deadline - now <= FULL_RESERVE_SECONDS:
+        raise RuntimeError('native build deadline before full-native-admission')
+    return outer, deadline
 
 
 def plan(labels, prerequisites):

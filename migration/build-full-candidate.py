@@ -20,7 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
-HOST_JAVAC_POLICY = '9987c123ef476c845a4fbf51b8193fe437393665'
+HOST_JAVAC_POLICY = 'c60899843abf08c0e1db7ffc5e3980b38c6c141c'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
@@ -315,7 +315,8 @@ def apk_tools(env):
     return paths
 
 
-def apk_common(apk, package, abi, env, producer, version_code='590', version_name='5.9.0'):
+def apk_common(apk, package, abi, env, producer, version_code='590', version_name='5.9.0', *, deadline):
+    producer['budget_timeout'](deadline, 120, 'apk-verification')
     aapt, zipalign, signer = apk_tools(env)
     out = producer['output']
     with ZipFile(apk) as z:
@@ -325,19 +326,22 @@ def apk_common(apk, package, abi, env, producer, version_code='590', version_nam
                 'APK_ABI_INVENTORY ' + abi)
         require(not any(re.search(r'arcdav3a|avs3a', n, re.I) for n in native), 'APK_UNAUTHORIZED_AV3A')
         require(all(z.getinfo(n).compress_type == 0 for n in native), 'APK_COMPRESSED_NATIVE')
-    badging = out([aapt, 'dump', 'badging', apk], apk.parent, env)
+    badging = out([aapt, 'dump', 'badging', apk], apk.parent, env, deadline=deadline)
     head = re.search(r"(?m)^package: name='([^']+)' versionCode='([^']+)' versionName='([^']*)'", badging)
     require(head and head.groups() == (package, version_code, version_name), 'APK_PACKAGE_IDENTITY')
     require(re.search(r"(?m)^native-code:\s+'" + re.escape(abi) + r"'\s*$", badging),
             'APK_BADGING_ABI ' + abi)
-    out([zipalign, '-c', '-P', '16', '4', apk], apk.parent, env)
+    out([zipalign, '-c', '-P', '16', '4', apk], apk.parent, env, deadline=deadline)
     check = subprocess.run([str(signer), 'verify', str(apk)], cwd=apk.parent, env=env,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=producer['budget_timeout'](deadline, 60, 'apk-verification'))
+    producer['budget_timeout'](deadline, 60, 'apk-verification', completed=True)
     require(check.returncode == 1, 'APK_UNSIGNED_VERIFIER_STATUS ' + str(check.returncode))
     return native
 
 
-def verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained):
+def verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained, *, deadline):
+    producer['budget_timeout'](deadline, 120, 'apk-verification')
     name = lib.name
     module = ('exoplayer' if name in ('libmedia3ass.so', 'libfingmi_disc.so') else
               'mpvplayer' if name == 'libc++_shared.so' else 'decoder_ffmpeg')
@@ -362,7 +366,7 @@ def verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retaine
     with ZipFile(source) as z:
         original.write_bytes(z.read('jni/' + abi + '/' + name))
     require(digest(original) == wanted, 'HOST_APK_SOURCE_BYTES_DRIFT')
-    producer['output']([strip, '--strip-unneeded', '-o', stripped, original], lib.parent, env, 90)
+    producer['output']([strip, '--strip-unneeded', '-o', stripped, original], lib.parent, env, 90, deadline=deadline)
     require(digest(stripped) == digest(lib), 'HOST_APK_NATIVE_BYTE_DRIFT ' + name)
     print('PASS_HOST_APK_EXACT_STRIP_REPLAY', abi, name, wanted, digest(lib), flush=True)
 
@@ -433,16 +437,20 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType('deb
         payload = host / 'build/payload' / abi
         shutil.copytree(payload / 'lib', root / 'src' / flavor / 'jniLibs')
         shutil.copytree(payload / 'assets', root / 'src' / flavor / 'assets')
+    # Keep a small audit allowance for the two independently checked MPV APKs.
+    assembly_deadline = deadline - 15
+    print('MPV_APK_ASSEMBLY_BUDGET_SECONDS', max(0, int(assembly_deadline - time.monotonic())),
+          'AUDIT_RESERVE', 15, flush=True)
     producer['run_step']('full-mpv-unsigned-apks',
                          gradle_command(root, env) + ['assembleArm64Release', 'assembleArm32Release'],
-                         root, env, work / 'logs', deadline, 420)
+                         root, env, work / 'logs', assembly_deadline, 420)
     apks = sorted((root / 'build/outputs/apk').rglob('*.apk'))
     require(len(apks) == 2, 'MPV_UNSIGNED_APK_COUNT')
     for flavor, abi in ABI_FLAVORS.items():
         matches = [p for p in apks if flavor in p.relative_to(root / 'build/outputs/apk').parts]
         require(len(matches) == 1, 'MPV_UNSIGNED_APK_FLAVOR ' + flavor)
         apk = matches[0]
-        native = apk_common(apk, 'com.fongmi.runtime.mpv', abi, env, producer)
+        native = apk_common(apk, 'com.fongmi.runtime.mpv', abi, env, producer, deadline=deadline)
         expected_names = {'lib/' + abi + '/libmpv.so', 'lib/' + abi + '/libplayer.so'}
         require(set(native) == expected_names, 'MPV_APK_RUNTIME_DUPLICATE_OR_MISSING')
         with ZipFile(apk) as z:
@@ -455,9 +463,12 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType('deb
                 lib = inspect / name.rsplit('/', 1)[-1]
                 lib.write_bytes(z.read(name))
                 require(digest(lib) == expected[('mpvplayer', abi, lib.name)], 'MPV_APK_NATIVE_BYTE_DRIFT')
-                producer['verify_elf'](lib, abi, env, readelf, True)
-        print('PASS_UNSIGNED_MPV_RUNTIME_VALIDATION_APK', abi, apk.stat().st_size, digest(apk),
+                producer['verify_elf'](lib, abi, env, readelf, True, deadline=deadline)
+        apk_sha = digest(apk)
+        producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
+        print('PASS_UNSIGNED_MPV_RUNTIME_VALIDATION_APK', abi, apk.stat().st_size, apk_sha,
               'NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION', flush=True)
+    producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
     print('PASS_DUAL_ABI_UNSIGNED_MPV_RUNTIME_VALIDATION_APK', flush=True)
 
 
@@ -632,9 +643,14 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
                         ('HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED ' if library == 'libmedia3ass.so'
                          else 'HOST_ANDROID_HDMV_NATIVE_PRODUCER_NOT_CLOSED ') + abi)
     cmd=gradle_command(root,env)
+    # Assembly must not consume the entire native window before the four
+    # required APK identity, ELF, alignment and byte-replay audits.
+    assembly_deadline = deadline - 60
+    print('HOST_APK_ASSEMBLY_BUDGET_SECONDS', max(0, int(assembly_deadline - time.monotonic())),
+          'AUDIT_RESERVE', 60, flush=True)
     producer['run_step']('full-host-unsigned-apks',
         cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
-        root, env, work / 'logs', deadline, 600)
+        root, env, work / 'logs', assembly_deadline, 600)
     apks = list((root / 'app/build/outputs/apk').rglob('*.apk'))
     require(len(apks) == 4, 'HOST_UNSIGNED_APK_COUNT')
     for device in ('leanback', 'mobile'):
@@ -643,7 +659,7 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
             files = [p for p in apks if p.name == name]
             require(len(files) == 1, 'HOST_UNSIGNED_APK_SPLIT ' + name)
             apk = files[0]
-            native = apk_common(apk, 'com.fongmi.android.tv', abi, env, producer)
+            native = apk_common(apk, 'com.fongmi.android.tv', abi, env, producer, deadline=deadline)
             prefix = 'lib/' + abi + '/'
             require(prefix + 'libc++_shared.so' in native and prefix + 'libffmpeg.so' in native
                     and prefix + 'libffmpegJNI.so' in native and prefix + 'libgojni.so' in native
@@ -656,23 +672,26 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
                 for n in native:
                     lib = inspect / n.rsplit('/', 1)[-1]
                     lib.write_bytes(z.read(n))
-                    header = producer['output']([readelf, '-hW', lib], inspect, env)
+                    header = producer['output']([readelf, '-hW', lib], inspect, env, deadline=deadline)
                     cls, machine = ('ELF64', 'AArch64') if abi == ABIS[0] else ('ELF32', 'ARM')
                     require(re.search(r'(?m)^\s*Class:\s+' + cls + r'\s*$', header) and
                             re.search(r'(?m)^\s*Machine:\s+' + machine + r'\s*$', header) and
                             re.search(r'(?m)^\s*Type:\s+DYN\b', header), 'HOST_APK_ELF_ABI ' + lib.name)
-                    loads = [l.split() for l in producer['output']([readelf, '-lW', lib], inspect, env).splitlines()
+                    loads = [l.split() for l in producer['output']([readelf, '-lW', lib], inspect, env, deadline=deadline).splitlines()
                              if l.lstrip().startswith('LOAD ')]
                     require(loads and all(int(l[-1], 16) >= 16384 and int(l[1], 16) % 16384 == int(l[2], 16) % 16384
                                           for l in loads), 'HOST_APK_ELF_16K ' + lib.name)
                     print('HOST_UNSIGNED_APK_ELF', device, abi, lib.name, digest(lib), flush=True)
                     if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so',
                                     'libmedia3ass.so', 'libfingmi_disc.so'):
-                        verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained)
+                        verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained, deadline=deadline)
                         if lib.name != 'libgojni.so':
-                            producer['verify_elf'](lib, abi, env, readelf, lib.name.endswith('JNI.so'))
-            print('PASS_UNSIGNED_TV_HOST_VALIDATION_APK', device, abi, apk.stat().st_size, digest(apk),
+                            producer['verify_elf'](lib, abi, env, readelf, lib.name.endswith('JNI.so'), deadline=deadline)
+            apk_sha = digest(apk)
+            producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
+            print('PASS_UNSIGNED_TV_HOST_VALIDATION_APK', device, abi, apk.stat().st_size, apk_sha,
                   'NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION', flush=True)
+    producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
     print('PASS_DUAL_ABI_UNSIGNED_TV_HOST_VALIDATION_APKS_BOTH_FLAVORS', flush=True)
 
 
