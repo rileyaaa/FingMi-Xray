@@ -898,3 +898,7 @@ scope=host-javac 复用 full 的实际固定 TV wrapper、SDK37、Recovery/Catvo
 ### #46401343991：UI 资源边界与同跑媒体链
 
 Ordinary Cue/ISO Disc Preparation/Exo Decoder 已真实采用，不能等同整包。View 新增同源普通 Java package，原失败仅聚合 nonclass/payload，不可取得原失败 AAR；同跑 lib-ui Danmaku 精确目录先例支持单一新增 occupied package 的严格验证。保持固定141 UI资源及manifest、原 Gradle implementation 指向本轮已构建 exoplayer，无新坐标、二进制、授权或资源替代；只审定 exact empty directory、7 class occupancy、actual Javac/AGP sync/bundle 和物理 AAR 字节，任何其它成员差异仍红。Motion SDK 双 ABI 实链仍过，不等于 renderer/GPU；九个晚期 adoption 保留原 gate，互动 ISO 和 Exo Motion 真实后端未闭合，内容保护接口仅列。见 [实际证据](evidence/libass-view-46401343991.json)。
+
+### #46408065978：真实 NO-SOURCE slot 与独立 MPV JVM 合同
+
+Libass View、Backend Image、MPV geometry/disc stream/dynamic 实际采用通过。Layout 实际 AAR及三 class delta 通过至后置合同；同任务完整23/2输入仅一已证 NO-SOURCE Kotlin path缺席，非缺少 Kotlin 二进制。保留原 Gradle/独立重编完整输入、固定依赖、所有警告与 -Werror；独立 JVM 合同只使用原证据核验后的真实 class providers，精确移除该缺席 slot，合同前后重验原 capture、实体 SHA、AAR/原 classes.jar，不造 placeholder、不换依赖。其它真实缺失/漂移继续失败。四个后继 MPV adoption 原 gate 保留。Motion 双 ABI link 仍过原范围，不等于 Exo renderer/GPU；互动 ISO 后端未闭合，内容保护仅记缺件。完整 full/SDK JUnit/双 ABI APK/设备仍未验。详见 [实际证据](evidence/mpv-subtitle-layout-46408065978.json)。

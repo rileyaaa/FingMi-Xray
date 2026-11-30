@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "run": 46408065978,
+  "candidate_job": 141811464203,
+  "receipt_job": 141833412103,
+  "candidate": "failure",
+  "receipt_result": "success",
+  "trigger": "ed729d5c1395298f1c77cc1569b8823eb81c95a8",
+  "receipt": "e56bf0c0ba8a5386d4e8daf243c896ae00546a95",
+  "receipt_parent_and_trigger": "MATCH",
+  "actual": {
+    "gate_counts": {
+      "pass": 37,
+      "failed": 2,
+      "not_run": 25,
+      "full_deferred": 21,
+      "blocked_adoptions": 4
+    },
+    "libass_view": {
+      "utc": "11:56:46.5125715Z",
+      "class_delta": {
+        "added": 7,
+        "changed": 10
+      },
+      "resource_inputs": 142,
+      "container": {
+        "after_aar_sha256": "967805e5d078a5c4fd9f187d1fdc83e92699f61657c2da4036ea68af85adc6bb",
+        "after_classes_jar_sha256": "09ed0f2c7b07ad5872843cf77c95ea5fe09a1ebe6aa947919f4612c81300ef74",
+        "before_aar_sha256": "00ecbd2d0f00e852c876127d8fc82c4a47c7f1396a3121171618628b2d5a86fc",
+        "before_classes_jar_sha256": "af48b5d778e7675aceaedc09b5610deab350aac43704de9c4951810876e71eac"
+      },
+      "actual_nonclass_delta": {
+        "count": 1,
+        "layer": "jar_nonclass",
+        "members": {
+          "androidx/media3/ui/libass/": {
+            "after": {
+              "bytes": 0,
+              "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "compressed_bytes": 0,
+              "compression": 0,
+              "crc32": "00000000",
+              "create_system": 3,
+              "date_time": [
+                1981,
+                1,
+                1,
+                1,
+                1,
+                2
+              ],
+              "directory": true,
+              "external_attr": "41ed0000",
+              "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "flags": 0,
+              "internal_attr": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "before": null
+          }
+        }
+      },
+      "outer_payload_delta": 0,
+      "result": "PASS_ACTUAL_AAR_STRICT_REPLAY"
+    },
+    "backend_image": {
+      "utc": "11:56:53.4885537Z",
+      "contract": 25,
+      "result": "PASS_REAL_UI_AAR_EXACT_REPLAY_NOT_DEVICE"
+    },
+    "mpv_geometry": {
+      "utc": "11:57:54.8148953Z",
+      "delta": {
+        "common": {
+          "added": 2,
+          "changed": 0
+        },
+        "mpvplayer": {
+          "added": 0,
+          "changed": 18
+        },
+        "ui": {
+          "added": 0,
+          "changed": 5
+        }
+      },
+      "result": "PASS"
+    },
+    "mpv_disc_stream": {
+      "utc": "11:58:26.7848847Z",
+      "contract": 83,
+      "result": "PASS"
+    },
+    "mpv_dynamic": {
+      "utc": "11:58:36.0924146Z",
+      "contract": 27,
+      "result": "PASS_ACTUAL_AAR"
+    },
+    "layout": {
+      "source_contract": 80,
+      "mutants": 7,
+      "old_source_negative": "PASS",
+      "actual_assemble": {
+        "utc": "11:58:50.8034646Z",
+        "seconds": 5,
+        "exit": 0
+      },
+      "old_replay": {
+        "classes": {
+          "androidx/media3/mpvplayer/MpvSubtitleOptions$1.class": "87dceda26c598e406d16e899ed54b455189ddfb8a921d56bed0a90527de207ee",
+          "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder.class": "c5117a133154603365f6a81cb0526b63d9518327ba109f325ecb0e96b505d5da",
+          "androidx/media3/mpvplayer/MpvSubtitleOptions.class": "382e7cc6e8443a1d9e621694de123d280e601f319fe58021de69fd68d8799948",
+          "androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.class": "6dac0532c11bc7b8766466b6ab69be59f7b3304b875855d060c9f7608bfee24d"
+        },
+        "label": "layout-old"
+      },
+      "new_replay": {
+        "classes": {
+          "androidx/media3/mpvplayer/MpvSubtitleOptions$1.class": "87dceda26c598e406d16e899ed54b455189ddfb8a921d56bed0a90527de207ee",
+          "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder.class": "6d8189ec57e9a1cbd064034bbc018213e58f611556352aa8979b3d329a1f78f9",
+          "androidx/media3/mpvplayer/MpvSubtitleOptions.class": "29ae3a49736a23d37581e2a1a7e9803bcb894a91ad7f43844235dd790934e616",
+          "androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.class": "51210a166e494757288af7abf106e163f021ee222526f18b4d4e65e22588d18e"
+        },
+        "label": "layout-new"
+      },
+      "actual_class_delta": {
+        "added": 0,
+        "changed": [
+          "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder.class",
+          "androidx/media3/mpvplayer/MpvSubtitleOptions.class",
+          "androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.class"
+        ]
+      },
+      "exact_class_and_nonclass_delta": "PASS_BEFORE_CONTRACT",
+      "same_task_inputs": {
+        "classpath": 23,
+        "bootstrap": 2,
+        "before_after_bytes_equal": true,
+        "no_source": {
+          "kotlin": {
+            "executed": true,
+            "failure": null,
+            "kotlinSources": [],
+            "noSource": true,
+            "outputs": [
+              "/home/runner/work/_temp/fingmi-build.1kkAv3Mh/fingmi-native-media-tdli06ub/media/libraries/mpvplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes",
+              "/home/runner/work/_temp/fingmi-build.1kkAv3Mh/fingmi-native-media-tdli06ub/media/libraries/mpvplayer/buildout/kotlin/compileReleaseKotlin/cacheable",
+              "/home/runner/work/_temp/fingmi-build.1kkAv3Mh/fingmi-native-media-tdli06ub/media/libraries/mpvplayer/buildout/kotlin/compileReleaseKotlin/classpath-snapshot"
+            ],
+            "skipMessage": "NO-SOURCE",
+            "skipped": true,
+            "task": ":lib-mpvplayer:compileReleaseKotlin"
+          },
+          "label": "layout-contract",
+          "missing": [
+            {
+              "index": 22,
+              "path": "/home/runner/work/_temp/fingmi-build.1kkAv3Mh/fingmi-native-media-tdli06ub/media/libraries/mpvplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes",
+              "role": "classpath"
+            }
+          ],
+          "problems": []
+        }
+      },
+      "first_failure": {
+        "utc": "11:58:53.7883695Z",
+        "label": "mpv-subtitle-layout-actual-aar-contract",
+        "exception": "warning: [path] bad path element .../mpvplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes: no such file or directory; error: warnings found and -Werror specified",
+        "exit": 1,
+        "seconds": 0.6,
+        "rollback": "EXACT_PRIOR_AAR_DIAGNOSTIC_ONLY",
+        "cause": "Separate strict JVM contract received the full real Gradle classpath including the already-proved absent NO-SOURCE slot; not missing compiled Kotlin classes."
+      }
+    },
+    "host": {
+      "utc": "11:59:59.7838496Z",
+      "visible": 168,
+      "unique": 44,
+      "truncated": false,
+      "seconds": 63,
+      "actual_tasks": [
+        "compileLeanbackReleaseJavaWithJavac",
+        "compileMobileReleaseJavaWithJavac"
+      ],
+      "result": "FAIL_PARTIAL_AARS",
+      "classification": {
+        "disc_menu": 21,
+        "motion_family": 16,
+        "interactive_iso": 3,
+        "protection_interface_inventory_only": 4
+      }
+    },
+    "blocked_adoptions": [
+      "HOST_MPV_SUBTITLE_SESSION_ADOPTION",
+      "HOST_MPV_LOG_MODE_ADOPTION",
+      "HOST_MPV_DEFERRED_SEEK_ADOPTION",
+      "HOST_MPV_DISC_MENU_STATE_ADOPTION"
+    ]
+  },
+  "fixed_source": {
+    "media": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "manifest": "fd8ee5881e666523a4d310e8d681a99d1c03f804",
+    "mpvplayer_kotlin_files_in_fixed_source": 0,
+    "layout_rows": "56dfe31c09bdb368156ca88f54ef3658d07992b6",
+    "original_jvm_contract": "3c3703a024c228cbd8f96b76828b6c862c309d75",
+    "original_class_proof": "88d9a7378ef3b3e5a5f068fa94132267c60d5e58",
+    "mpv_module_proof_projection": "06c887a3635fa4decdec6827dd4315f59c6c7c81"
+  },
+  "fix": {
+    "files": {
+      "migration/mpv-subtitle-layout/contract-classpath.py": "07e0f82c2b76ca464278ce795659327137449bd1",
+      "migration/adopt-mpv-subtitle-layout.py": "13087e2e366834c151fe0df80fff69bd43c323c8",
+      "migration/build-full-candidate.py": "a532e0cdbe4fb4f74b25fbe33c74eecffee29a40",
+      "migration/build-native-producer.py": "fc698fb320e96d0727062d529690685999af8a99",
+      "migration/build-native-consumers.py": "b3908ff15a75dc0b69b0e2af522c555b385ad436",
+      "migration/verify-iso-library.py": "244cdf4baef3637d9c83dfecb30ce8a22b7e752f",
+      "migration/verify-exo-decoder-library.py": "40592f32acc14a6fc1cc5e81c28b89d6fb6987d2",
+      "migration/verify-content-type-library.py": "c8d02b9080fca7e492e68a23633c540c8b58c1f9",
+      "migration/verify-java-media-effects.py": "a37bd450a8063d025a79d150297f77a4eb30b708",
+      "migration/build-libraries.py": "a9972ff858bd57d3c50d4e1f535c1a2093637714"
+    },
+    "scope": "Only the separate actual-AAR JVM option contract constructs a class-provider classpath after the unchanged same-task verified_paths guard. Exactly one proved absent Kotlin NO-SOURCE slot may be omitted; preserve complete actual Gradle capture/replay, all real providers and bootstrap in order. Real present Kotlin output retained. Original javac flags and 80 checks unchanged. No placeholder, no warning filtering/suppression, no generic existence-based path filter. Recheck full captured inputs, extracted classes.jar and actual AAR identity after contract.",
+    "full_graph": "Byte identical except one layout helper pin; all 64 full gates and package prerequisites unchanged",
+    "new_product_source": "NONE"
+  },
+  "local": {
+    "helper_blob": "07e0f82c2b76ca464278ce795659327137449bd1",
+    "helper_sha256": "064cc2a141593abd4c8c98d0fbb864fbe5d1ed877058888ece42a18d0faafb94",
+    "python_compile": "PASS",
+    "filesystem_positive": 2,
+    "filesystem_negative": 14,
+    "proof_scope": "Local copied observe_path/hash_file/verified_paths functions with existing mpv module expansion, plus same exact new helper; runner uses full pinned proof.",
+    "javac": "OpenJDK 21.0.12.1",
+    "fixture": {
+      "old_unprojected": "FAIL_RC1_PATH_WARNING_WERROR",
+      "new_exact_projection": "PASS_REAL_JAVAC_AND_JVM_FIXTURE",
+      "additional_missing_dependency": "FAIL_RC1_PATH_WARNING_WERROR",
+      "after_input_revalidation": "PASS"
+    },
+    "actual_gradle_or_mpv_aar_contract": "NOT_RUN"
+  },
+  "independent_media": {
+    "motion_sdk_link": "PASS_ACTUAL_ARM64_AND_ARMV7_14_API_EACH_SAME_PINNED_ARCHIVES_NOT_GPU_OR_HOST_RENDERER",
+    "later_chain": "Read remaining four adoption entries; no repeated strict-layout contract classpath consumer. No speculative changes. Their actual gates remain mandatory.",
+    "remaining": "Exo Motion renderer/controller and actual interactive ISO backend not closed; content protection interfaces inventory only."
+  },
+  "full": "NO_APK; full Android JUnit, Node, dual ABI package, installation/update and device playback not established. No frozen YAML/main/signing/release/protection changes."
+}

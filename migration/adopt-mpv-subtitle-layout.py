@@ -12,6 +12,7 @@ FILES = {
     'rows.json': '56dfe31c09bdb368156ca88f54ef3658d07992b6',
     'LayoutContract.java': 'd46201e12f75ebc6f272c3e72c5de83a0f268a85',
     'local-contract.py': '3c3703a024c228cbd8f96b76828b6c862c309d75',
+    'contract-classpath.py': '07e0f82c2b76ca464278ce795659327137449bd1',
 }
 DISC = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
 HOST = 'app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java'
@@ -96,6 +97,10 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
                    'PASS_FIXED_OLD_SOURCE_COMPILE_NEGATIVE', 'PASS_MPV_SUBTITLE_LAYOUT_MUTANTS 7'):
         require(log.count(marker) == 1, 'source contract marker '+marker)
     proof = u['class_proof'](src, scratch)
+    contract_helper = src / (DIR + 'contract-classpath.py')
+    u['fixed'](contract_helper, FILES['contract-classpath.py'])
+    contract_inputs = runpy.run_path(str(contract_helper))
+    contract_inputs['selftest'](proof)
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
     name = 'lib-mpvplayer'
@@ -110,6 +115,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     script, captures = proof['capture_script'](root, scratch, modules=(name,))
     step('mpv-subtitle-layout-real-aar', command+['--no-build-cache', '--init-script', script,
          ':'+name+':assembleRelease'], root, env, work/'logs', deadline, 600)
+    candidate_sha = sha(aar)
     after = ops['archive'](aar)
     config = proof['load_capture'](captures, name, root, Path(env['ANDROID_HOME']))
     require(all(str(p) in config['sources'] for p in targets), 'actual Javac source membership')
@@ -128,10 +134,20 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     proof['intermediate_family'](root, aar, after[1][0], OWNERS, name+'-layout-after')
     jar = scratch/'actual-classes.jar'
     jar.write_bytes(after[0])
-    cp, boot = proof['verified_paths'](config, root, name, Path(env['ANDROID_HOME']), 'layout-contract')
+    sdk = Path(env['ANDROID_HOME'])
+    require(sha(aar) == candidate_sha and jar.read_bytes() == after[0],
+            'actual layout AAR or extracted classes.jar drift before contract')
+    cp, boot = contract_inputs['inputs'](proof, config, root, sdk, 'layout-contract-before')
     label = 'mpv-subtitle-layout-actual-aar-contract'
     step(label, [sys.executable, src/(DIR+'local-contract.py'), '--actual-aar',
          os.pathsep.join(map(str, [jar, *cp, *boot]))], scratch, clean, work/'logs', deadline, 120)
+    require(proof['load_capture'](captures, name, root, sdk) == config and
+            contract_inputs['inputs'](proof, config, root, sdk, 'layout-contract-after') == (cp, boot),
+            'actual contract input evidence drift')
+    require(sha(aar) == candidate_sha and jar.read_bytes() == after[0],
+            'actual layout AAR or extracted classes.jar drift during contract')
+    print('PASS_MPV_LAYOUT_CONTRACT_SAME_INPUTS_BEFORE_AFTER', len(cp), len(boot),
+          candidate_sha, 'NO_COMPILER_FLAGS_CHANGED', flush=True)
     log = (work/'logs'/(label+'.log')).read_text(encoding='utf-8').splitlines()
     require(log.count('PASS_MPV_SUBTITLE_LAYOUT_CONTRACT 80') == 1
             and log.count('PASS_ACTUAL_AAR_CONFIG_WRITER_WITH_ANDROID_TEST_SHIMS') == 1,
@@ -139,6 +155,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     require(all(p.read_bytes() == data for p, data in zip(targets, replacements)), 'source drift')
     require(all(sha(p) == prior['shas'][n] for n, p in aars.items() if n != name), 'unrelated AAR drift')
     reviewed = dict(prior['shas'])
-    reviewed[name] = sha(aar)
+    require(sha(aar) == candidate_sha, 'final layout AAR drift')
+    reviewed[name] = candidate_sha
     print('PASS_MPV_SUBTITLE_LAYOUT_REAL_AAR_EXACT_DELTA', flush=True)
     return {'shas': reviewed, 'added': set()}

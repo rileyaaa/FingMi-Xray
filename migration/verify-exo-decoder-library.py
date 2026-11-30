@@ -13,9 +13,9 @@ import time
 import traceback
 
 PINS = {
-    'migration/verify-iso-library.py': 'bfefac6300f300c9df64c095b67c7bcf4d3e6662',
+    'migration/verify-iso-library.py': '244cdf4baef3637d9c83dfecb30ce8a22b7e752f',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': '082dfdc3f24d60b423b68dec87ec42a9f7d36da1',
+    'migration/build-native-producer.py': 'fc698fb320e96d0727062d529690685999af8a99',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
     'migration/adopt-exo-decoder.py': '5900e7bb0d21ab873a73343a43932feb89606c69',
     'migration/adopt-libass-position.py': '92ef52755b4e601d3a208130e3623c935599537f',
