@@ -2,13 +2,20 @@
 """Same-stage raw Javac and actual AGP typedef packaging proof, only for Exo decoder."""
 import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
-import runpy
+from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 EXO = 'androidx/media3/exoplayer/'
 TYPEDEFS = {EXO + 'mediacodec/MediaCodecRenderer$' + n + '.class' for n in (
     'ReconfigurationState', 'DrainState', 'DrainAction', 'AdaptationWorkaroundMode')}
 OUTER = EXO + 'mediacodec/MediaCodecRenderer.class'
+QUEUE_SOURCE = 'libraries/exoplayer/src/main/java/' + EXO + 'MediaPeriodQueue.java'
+QUEUE_BLOB = 'b694ff810f595327247ae2de01af5c094d76c4b7'
+QUEUE = EXO + 'MediaPeriodQueue.class'
+QUEUE_TYPEDEF = EXO + 'MediaPeriodQueue$UpdatePeriodQueueResult.class'
+MAX_CLASSES = 4096
+MAX_CLASS_BYTES = 128 * 1024 * 1024
 
 
 def require(ok, why):
@@ -68,6 +75,7 @@ def install(root, scratch, proof, owners):
     phase = scratch / 'phase.gradle'
     phase.write_text("""
 import groovy.json.JsonOutput
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.gradle.api.tasks.compile.JavaCompile
@@ -85,29 +93,41 @@ gradle.projectsEvaluated {
     def hash = { byte[] b -> MessageDigest.getInstance('SHA-256').digest(b).encodeHex().toString() }
     def raw = {
         File dir = javac.destinationDirectory.get().asFile.canonicalFile
+        if (!dir.isDirectory()) throw new GradleException('actual Javac destination missing')
         def rows = new TreeMap()
-        owners.each { owner ->
-            File main = new File(dir, owner + '.class')
-            main.parentFile.listFiles()?.each { f ->
-                def name = dir.toPath().relativize(f.toPath()).toString()
-                if (belongs(name)) {
-                    if (!f.isFile() || f.absoluteFile != f.canonicalFile)
-                        throw new GradleException('unexpected raw class path')
-                    rows[name] = f.bytes
+        long total = 0
+        def paths = Files.walk(dir.toPath())
+        try {
+            paths.forEach { path ->
+                if (Files.isSymbolicLink(path)) throw new GradleException('raw class symlink')
+                if (Files.isRegularFile(path) && path.toString().endsWith('.class')) {
+                    def name = dir.toPath().relativize(path).toString()
+                    total += Files.size(path)
+                    if (rows.size() >= 4096 || total > 134217728L)
+                        throw new GradleException('raw compiler class bound')
+                    rows[name] = path.toFile().bytes
                 }
             }
+        } finally {
+            paths.close()
         }
-        if (rows.isEmpty() || rows.size() > 256) throw new GradleException('raw family bound')
+        if (rows.isEmpty()) throw new GradleException('empty raw compiler class tree')
         rows
     }
+    def family = { rows -> rows.findAll { n, b -> belongs(n) } }
     def hashes = { rows -> rows.collectEntries { n,b -> [(n):hash(b)] } }
     def result = [:]
     def write = {
         new File(%s).setText(JsonOutput.toJson(result), 'UTF-8')
-        println('EXO_DECODER_AGP_PHASE ' + JsonOutput.toJson(result))
+        // Full hash maps stay in owned scratch. Keep stdout bounded.
+        def compact = result.findAll { key, value -> !key.endsWith('All') }
+        compact.allClassCounts = result.findAll { key, value -> key.endsWith('All') }
+            .collectEntries { key, value -> [(key): value.size()] }
+        println('EXO_DECODER_AGP_PHASE ' + JsonOutput.toJson(compact))
     }
     javac.doLast {
-        result.javac = hashes(raw())
+        result.javacAll = hashes(raw())
+        result.javac = family(result.javacAll)
         result.javacTask = javac.path
         write()
     }
@@ -120,7 +140,8 @@ gradle.projectsEvaluated {
         if (version != '9.0.1') throw new GradleException('unexpected AGP version ' + version)
         result.agp = version
         def rows = raw()
-        result.packInput = hashes(rows)
+        result.packInputAll = hashes(rows)
+        result.packInput = family(result.packInputAll)
         write()
         File javacDir = javac.destinationDirectory.get().asFile.canonicalFile
         if (!pack.inputs.files.files.any { it.canonicalFile == javacDir })
@@ -149,7 +170,8 @@ gradle.projectsEvaluated {
             def stream = method.invoke(remover, n, new ByteArrayInputStream(b))
             if (stream != null) stream.withCloseable { transformed[n] = hash(it.bytes) }
         }
-        result.transformed = transformed
+        result.transformedAll = transformed
+        result.transformed = family(transformed)
         write()
     }
     pack.doLast {
@@ -159,14 +181,17 @@ gradle.projectsEvaluated {
             throw new GradleException('classes.jar is not the actual packaging task output')
         new ZipFile(jar).withCloseable { z ->
             z.entries().each { entry ->
-                if (belongs(entry.name)) {
+                if (entry.name.endsWith('.class')) {
+                    if (rows.size() >= 4096) throw new GradleException('packed class bound')
                     if (rows.containsKey(entry.name)) throw new GradleException('duplicate packed class')
                     rows[entry.name] = z.getInputStream(entry).withCloseable { hash(it.bytes) }
                 }
             }
         }
-        result.packOutput = rows
-        result.packInputAfter = hashes(raw())
+        result.packOutputAll = rows
+        result.packOutput = family(rows)
+        result.packInputAfterAll = hashes(raw())
+        result.packInputAfter = family(result.packInputAfterAll)
         write()
     }
 }
@@ -205,6 +230,88 @@ def validate(trace, raw, packed):
     print('PASS_EXO_DECODER_EXACT_PACKAGING_STAGE', len(raw), len(packed), sorted(removed),
           sorted(changed), flush=True)
     return result
+
+
+def all_equal(label, left, right):
+    require(isinstance(left, dict) and isinstance(right, dict)
+            and 0 < len(left) <= MAX_CLASSES and 0 < len(right) <= MAX_CLASSES,
+            label + ' full class inventory bound')
+    differences = sorted(n for n in set(left) | set(right) if left.get(n) != right.get(n))
+    if differences:
+        report(label, {n: left[n] for n in differences if n in left},
+               {n: right[n] for n in differences if n in right})
+    require(not differences, label + ' full class identity mismatch')
+    print('EXO_DECODER_FULL_CLASS_IDENTITY', label, len(left),
+          sha(json.dumps(left, sort_keys=True, separators=(',', ':')).encode()), flush=True)
+
+
+def class_archive(rows):
+    # Only a transient replay input. No production classes.jar is edited.
+    require(0 < len(rows) <= MAX_CLASSES and sum(map(len, rows.values())) <= MAX_CLASS_BYTES,
+            'raw compiler archive bound')
+    with BytesIO() as stream:
+        with ZipFile(stream, 'w', compression=ZIP_STORED) as out:
+            for name, raw in sorted(rows.items()):
+                require(name.endswith('.class') and all(part not in ('', '.', '..')
+                        for part in name.split('/')) and chr(92) not in name and chr(0) not in name
+                        and raw[:4] == b'\xca\xfe\xba\xbe', 'invalid raw class member ' + name)
+                out.writestr(ZipInfo(name), raw)
+        return stream.getvalue()
+
+
+def full_phase(phase, raw, packed, label):
+    # All sibling bytes, not just the selected target family, must be from
+    # the same real JavaCompile and packaging task. No AAR or class is patched.
+    for name, observed in (
+        ('javacAll', raw), ('packInputAll', raw), ('packInputAfterAll', raw),
+        ('transformedAll', packed), ('packOutputAll', packed),
+    ):
+        all_equal(label + '-' + name, phase[name], observed)
+    declared = {line[2:] + '.class' for line in phase['recipe'] if line.startswith('D ')}
+    require(set(packed) <= set(raw) and set(raw) - set(packed) == declared & set(raw),
+            label + ' full recipe/class inventory mismatch')
+    require(QUEUE in raw and QUEUE in packed and QUEUE_TYPEDEF in raw
+            and QUEUE_TYPEDEF not in packed and QUEUE_TYPEDEF in declared,
+            label + ' actual queue typedef phase evidence missing')
+    report(label + '-queue-typedef',
+           {n: v for n, v in raw.items() if n in (QUEUE, QUEUE_TYPEDEF)},
+           {n: v for n, v in packed.items() if n in (QUEUE, QUEUE_TYPEDEF)})
+    print('PASS_EXO_DECODER_RAW_SIBLING_PHASE', label, len(raw), len(packed),
+          'ACTUAL_COMPILER_INPUT_NOT_AAR_REPLACEMENT', flush=True)
+
+
+def raw_sibling_archive(root, aar, config, phase, packed, label):
+    queue = root / QUEUE_SOURCE
+    require(queue.is_file() and queue.resolve() == queue and str(queue) in config['sources'],
+            'fixed queue must belong to the actual same-task JavaCompile')
+    source = queue.read_bytes()
+    require(hashlib.sha1(b'blob %d\0' % len(source) + source).hexdigest() == QUEUE_BLOB,
+            'fixed MediaPeriodQueue source drift')
+    directory = aar.parent.parent.parent / 'intermediates/javac/release/compileReleaseJavaWithJavac/classes'
+    require(directory.is_dir() and directory.resolve() == directory and directory.is_relative_to(root),
+            'raw compiler output identity')
+    rows = {}
+    total = 0
+    for path in sorted(directory.rglob('*')):
+        require(not path.is_symlink() and path.resolve() == path, 'raw compiler path drift')
+        if path.is_file() and path.suffix == '.class':
+            total += path.stat().st_size
+            require(len(rows) < MAX_CLASSES and total <= MAX_CLASS_BYTES, 'raw compiler tree bound')
+            rows[path.relative_to(directory).as_posix()] = path.read_bytes()
+    manifest = {n: sha(v) for n, v in rows.items()}
+    full_phase(phase, manifest, packed, label)
+    jar = class_archive(rows)
+    print('EXO_DECODER_RAW_REPLAY_ARCHIVE', label, len(rows), len(jar), sha(jar),
+          'EXCLUDES_TARGET_FAMILY_IN_EXISTING_SOURCE_REPLAY', flush=True)
+    return manifest, jar
+
+
+def unchanged_siblings(proof, before, after, owners):
+    old_targets = proof['family'](before, owners)
+    new_targets = proof['family'](after, owners)
+    all_equal('exo-decoder-unrelated-raw-siblings',
+              {n: v for n, v in before.items() if n not in old_targets},
+              {n: v for n, v in after.items() if n not in new_targets})
 
 
 def replay(proof, label, config, sources, jar, owners, folder, env, step, logs, deadline, root, raw):

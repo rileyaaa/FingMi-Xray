@@ -548,7 +548,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '87c1fda58e079bb53148e93d17d0e737c0a9ce4b',
+                and git_blob(helper.read_bytes()) == '4ad3bbee6dbadd9ceeef3c55c6834e0de61ae310',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -565,7 +565,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '4ffce1a99d393b946ce7a74ba91feb5e819a79a5',
+                and git_blob(helper.read_bytes()) == '60261a2b778c194d269337a837ecf643334a5877',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(

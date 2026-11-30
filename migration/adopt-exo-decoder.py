@@ -110,7 +110,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
         '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
     phases = runpy.run_path(str(fixed(src, 'migration/exo-decoder/verify-agp-phases.py',
-        '4807bd388fd4dd5605d0838a1890ab5f0a519cb3')))
+        'd33a6a2f64759ae15975e240984e44fed491125a')))
     # Log the previous ambiguous comparison without treating it as a pass.
     previous_raw, previous_packed = phases['snapshot'](root, aar, proof, ops, OLD, 'pre-adoption')
     command = font['command'](env)
@@ -135,6 +135,11 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     old_phase = phases['validate'](trace, old_raw, old_packed)
     old_config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
     require(all(str(p) in old_config['sources'] for p in writes), 'actual baseline Javac inputs')
+    # AAR packaging strips source-retention typedefs from siblings as well
+    # as the target family. Replay against verified raw Javac bytes from
+    # this very stage, never the delivered AAR or an invented annotation.
+    old_siblings, old_raw_jar = phases['raw_sibling_archive'](
+        root, aar, old_config, old_phase, before[1][0], 'baseline')
     original = scratch / 'original'
     original.mkdir()
     saved = []
@@ -143,7 +148,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
         with backup.open('xb') as stream:
             stream.write(p.read_bytes())
         saved.append(backup)
-    replay_old = phases['replay'](proof, 'exo-decoder-original', old_config, saved, before[0],
+    replay_old = phases['replay'](proof, 'exo-decoder-original', old_config, saved, old_raw_jar,
         OWNERS, scratch, env, step, work / 'logs', deadline, root, old_raw)
     for p, raw in writes.items():
         p.write_bytes(raw)
@@ -169,8 +174,11 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     require(old_phase['recipeSha256'] == new_phase['recipeSha256'] and
             old_phase['transformerClassSha256'] == new_phase['transformerClassSha256'],
             'actual packaging recipe or transformer drift')
+    new_siblings, new_raw_jar = phases['raw_sibling_archive'](
+        root, aar, config, new_phase, after[1][0], 'projected')
+    phases['unchanged_siblings'](proof, old_siblings, new_siblings, OWNERS)
     replay_new = phases['replay'](proof, 'exo-decoder-projected', config, [*writes, *additions],
-        before[0], OWNERS, scratch, env, step, work / 'logs', deadline, root, new_raw)
+        new_raw_jar, OWNERS, scratch, env, step, work / 'logs', deadline, root, new_raw)
     require(set(replay_new) == set(replay_old) | ADDED and ADDED.isdisjoint(replay_old),
             'raw independent class inventory')
     require(set(new_packed) == set(old_packed) | ADDED and ADDED.isdisjoint(old_packed),

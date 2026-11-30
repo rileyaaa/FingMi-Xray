@@ -1,0 +1,1322 @@
+{
+  "schema": 1,
+  "run": 46371197003,
+  "scope": "exo-decoder-library",
+  "trigger": "911b4bef4d1eff7dd74cbd6c31f9a5108753ec03",
+  "source_commit": "6babf5a8d2412045ebe52c5a170ff739f4a1651f",
+  "receipt": {
+    "commit": "1b199cb43f6fc48caca06f2031e92e0a17e3b6d3",
+    "job": 141691170751,
+    "conclusion": "success",
+    "parent_and_trigger_verified": true
+  },
+  "candidate": {
+    "job": 141688164121,
+    "conclusion": "failure",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46371197003/job/141688164121"
+  },
+  "artifacts": 0,
+  "fixed": {
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "manifest": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "adopter": "c3a8c34327bad146a8469192259632d8c50ec288",
+    "phase_helper": "4807bd388fd4dd5605d0838a1890ab5f0a519cb3",
+    "class_proof": "88d9a7378ef3b3e5a5f068fa94132267c60d5e58",
+    "strict_delta": "c822938157278258e33a7e84fde16676d9083d5b",
+    "dependency_helper": "651d634ac0565d781fa525f06d802d52b453c6c1",
+    "workflow": "b1d1150202c02063651cc66632a24cb046186082"
+  },
+  "actual": {
+    "aars": [
+      {
+        "utc": "2026-11-30T07:10:12.6773860Z",
+        "phase": "original",
+        "module": "lib-common",
+        "bytes": 665440,
+        "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "classes": 390
+      },
+      {
+        "utc": "2026-11-30T07:10:12.6789293Z",
+        "phase": "original",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T07:10:12.6905125Z",
+        "phase": "original",
+        "module": "lib-datasource",
+        "bytes": 182361,
+        "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b",
+        "classes": 112
+      },
+      {
+        "utc": "2026-11-30T07:10:12.6919583Z",
+        "phase": "original",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T07:10:12.6992413Z",
+        "phase": "original",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T07:10:12.7067307Z",
+        "phase": "original",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T07:10:12.7116946Z",
+        "phase": "original",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T07:10:12.7728836Z",
+        "phase": "original",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T07:10:12.8790376Z",
+        "phase": "original",
+        "module": "lib-exoplayer",
+        "bytes": 1792164,
+        "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+        "classes": 937
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0299537Z",
+        "phase": "common-enum",
+        "module": "lib-common",
+        "bytes": 666161,
+        "sha256": "9f9f1a87cb08b5f05c1fda1e64ee9af335b229c56d6dcc32ae016952f2c79935",
+        "classes": 391
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0308968Z",
+        "phase": "common-enum",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0419733Z",
+        "phase": "common-enum",
+        "module": "lib-datasource",
+        "bytes": 182361,
+        "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b",
+        "classes": 112
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0430716Z",
+        "phase": "common-enum",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0501244Z",
+        "phase": "common-enum",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0546534Z",
+        "phase": "common-enum",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T07:10:31.0565808Z",
+        "phase": "common-enum",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T07:10:31.1185185Z",
+        "phase": "common-enum",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T07:10:31.2231687Z",
+        "phase": "common-enum",
+        "module": "lib-exoplayer",
+        "bytes": 1792164,
+        "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+        "classes": 937
+      }
+    ],
+    "phases": {
+      "pre-adoption-raw-versus-aar": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "baseline-raw-versus-aar": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "previous-to-same-stage-raw": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "previous-to-same-stage-packed": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b",
+          "after_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "javac-to-pack-input": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "pack-input-stable": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "pack-input-to-disk": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "real-transform-to-pack-output": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b",
+          "after_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "pack-output-to-aar": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b",
+          "after_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      },
+      "raw-to-real-transform": {
+        "androidx/media3/exoplayer/DefaultRenderersFactory$ExtensionRendererMode.class": {
+          "before_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7",
+          "after_sha256": "f3f337a7cc48786d73af2c7aa8c6ee055edd40bbd027fa796df49e68a6051ee7"
+        },
+        "androidx/media3/exoplayer/DefaultRenderersFactory.class": {
+          "before_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9",
+          "after_sha256": "fc2933e943a224777d4f21d179aed6e77a360659bd02026a6927321bd51b2ee9"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$1.class": {
+          "before_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145",
+          "after_sha256": "dfcbcd0261052b0454d4ad582ab3294277ab1eb20ef0ff4220ff23906ab3d145"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MediaSourceListUpdateMessage.class": {
+          "before_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407",
+          "after_sha256": "f7d96a9718a1f0ff215f6fcf57e693c4ef906a69a8fd33cfc7121710c99e4407"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$MoveMediaItemsMessage.class": {
+          "before_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c",
+          "after_sha256": "f694d0f07acdd74480d2296fd5db6321030383fc383d1326053e0c136d56774c"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PendingMessageInfo.class": {
+          "before_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb",
+          "after_sha256": "06f4b3134bfe0785a332a8d5f6d853d11f1354f88ad00241bd5d0774cf4b4ceb"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdate.class": {
+          "before_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583",
+          "after_sha256": "ae75e38993c8f20cc9d6a20fd51f3e62d2501cf9955b812938952d55915ac583"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PlaybackInfoUpdateListener.class": {
+          "before_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2",
+          "after_sha256": "09c6a41d5cad6a56c62d600ddcd6e3d8ffe7f75f4598f4f1ffc1ff7f07d267d2"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$PositionUpdateForPlaylistChange.class": {
+          "before_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0",
+          "after_sha256": "d9ae0a7950831999f535f130dd4d64fb174fb9db138befdb75d794bba02529a0"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal$SeekPosition.class": {
+          "before_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e",
+          "after_sha256": "c87c8e5a19f644e4eaa16f27da5fe2a9e2394f6592fb49ec36a8d6047188953e"
+        },
+        "androidx/media3/exoplayer/ExoPlayerImplInternal.class": {
+          "before_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8",
+          "after_sha256": "2e40f2d4d0aff619d5f0321d70d5d824c9b16327e059e144367155a202bdfce8"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$1.class": {
+          "before_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca",
+          "after_sha256": "7fe59e034cc2cf81c02d666fdcabf0d43c9df5f92cc5c2bd4be7d5ba79ecb5ca"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class": {
+          "before_sha256": "0bd8ad587743a9e88a029f2437404379e2497254f710b0e73ef72fe8b4af023a",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$Api31.class": {
+          "before_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b",
+          "after_sha256": "d54c56b07e8ea212509271619949ee228e20d40b3df18cc1a7e88be897b5f15b"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DecoderInitializationException.class": {
+          "before_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836",
+          "after_sha256": "55e28584b397dcfcb8ee8af7621e89dc2b3d21da9b05e748ab0423c0e54ce836"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class": {
+          "before_sha256": "4edce74db608704835eea45b2d60db1a9aa6978d3a8f2dbdc21d019ead385e30",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class": {
+          "before_sha256": "e39179322c1931c339a8fceae33b416dbcb12bcb1f5f1c24bb128ea7c1757821",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$MediaCodecRendererCodecAdapterListener.class": {
+          "before_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391",
+          "after_sha256": "00ce3729dd26577ec76fafb91456c9244024ebdc3a4ade66706e503d17220391"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$OutputStreamInfo.class": {
+          "before_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608",
+          "after_sha256": "df185556b6d235a238e42021a642678d47b1448cac926a0cc701a180ad560608"
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class": {
+          "before_sha256": "e7d345e0871d951ea7c1dad518ae723ed2e1edf95a8b2e4b4f05abc2c19ef29d",
+          "after_sha256": null
+        },
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class": {
+          "before_sha256": "9fa87e38ac914184210b4a526d63847ea795f03f2c060f559d508fa82ee8c6f1",
+          "after_sha256": "1ed2d9534d3fff2f577bbcead892af840bea2c0b76e0eaaa2239ba9c9b0f532b"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$1.class": {
+          "before_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5",
+          "after_sha256": "115fbaf9d6572d8ad1e3f0ff0ba1ec5bfcbeea83413b272d6ac8a1bc93dd46d5"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector$RendererDecodePreferences.class": {
+          "before_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839",
+          "after_sha256": "a5a821ffec6085d4b1c2f7107fa2ec3f7ba0eba8a09bfb1cac782679c200b839"
+        },
+        "androidx/media3/exoplayer/trackselection/DecodeTrackSelector.class": {
+          "before_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45",
+          "after_sha256": "f328819ef7f0073c1e9765a9668e5fc2419d4be549bbeff3482a0de1f5a16a45"
+        }
+      }
+    },
+    "phase_result": {
+      "raw_classes": 24,
+      "packed_classes": 20,
+      "removed": [
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class",
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class",
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class",
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class"
+      ],
+      "rewritten": [
+        "androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class"
+      ],
+      "full_task_phase_trace": "runner-local, no artifact; validated stage identity marker and all selected-family hashes present in raw job log"
+    },
+    "compiler": {
+      "args": [
+        "-Xlint:-options"
+      ],
+      "bootstrap": [
+        "/usr/local/lib/android/sdk/platforms/android-36/android.jar",
+        "/usr/local/lib/android/sdk/build-tools/36.0.0/core-lambda-stubs.jar"
+      ],
+      "classpath": [
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/exoplayer/buildout/intermediates/compile_r_class_jar/release/generateReleaseRFile/R.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/extractor/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/container/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/datasource/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/decoder/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/database/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/common/buildout/intermediates/compile_library_classes_jar/release/bundleLibCompileToJarRelease/classes.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.findbugs/jsr305/3.0.2/25ea2e8b0c338a877313bd4672d3fe056ea78f0d/jsr305-3.0.2.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.15.0/38c8485a652f808c8c149150da4e5c2b0bd17f9a/error_prone_annotations-2.15.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.checkerframework/checker-qual/3.13.0/e29afc6adb63a39286d38dc0e00d164117c02f0d/checker-qual-3.13.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-annotations-jvm/1.9.0/720f92d981dfc9d9dc392727989e93b8609af070/kotlin-annotations-jvm-1.9.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.j2objc/j2objc-annotations/2.8/c85270e307e7b822f1086b93689124b89768e273/j2objc-annotations-2.8.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.codehaus.mojo/animal-sniffer-annotations/1.21/419a9acd297cb6fe6f91b982d909f2c20e9fa5c0/animal-sniffer-annotations-1.21.jar",
+        "/home/runner/.gradle/caches/9.1.0/transforms/b7173feced545949a28e576286993da3/transformed/exifinterface-1.3.6-api.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.googlecode.juniversalchardet/juniversalchardet/1.0.3/cd49678784c46aa8789c060538e0154013bb421b/juniversalchardet-1.0.3.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/guava/33.3.1-android/36162b3b4e9df67dae90db62a2c54616ca42c1bd/guava-33.3.1-android.jar",
+        "/home/runner/.gradle/caches/9.1.0/transforms/669a8c3c268816549073f38aedeffef0/transformed/annotation-experimental-1.3.1-api.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/androidx.annotation/annotation-jvm/1.6.0/a7257339a052df0f91433cf9651231bbb802b502/annotation-jvm-1.6.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/failureaccess/1.0.2/c4a06a64e650562f30b7bf9aaec1bfed43aca12b/failureaccess-1.0.2.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/com.google.guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/b421526c5f297295adef1c886e5246c39d4ac629/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/1.8.0/1796921c7a3e2e2665a83e6c8d33399336cd39bc/kotlin-stdlib-1.8.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib-common/1.8.0/f7197e7cc76453ac59f8b0f8d5137cc600becd36/kotlin-stdlib-common-1.8.0.jar",
+        "/home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/13.0/919f0dfe192fb4e063e7dacadee7f8bb9a2672a9/annotations-13.0.jar",
+        "/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/exoplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+      ],
+      "compiler": "/usr/lib/jvm/temurin-21-jdk-amd64",
+      "debug": true,
+      "debugLevel": null,
+      "encoding": "UTF-8",
+      "label": "exo-decoder-original",
+      "processors": [],
+      "release": null,
+      "source": "1.8",
+      "target": "1.8"
+    },
+    "replay": {
+      "args": [
+        "-Xlint:-options"
+      ],
+      "boot_entries": 2,
+      "classpath_entries": 24,
+      "debug": "-g",
+      "jdk": "/usr/lib/jvm/temurin-21-jdk-amd64",
+      "label": "exo-decoder-original",
+      "source": "1.8",
+      "sources": {
+        "DecodeTrackSelector.java": "c21d5aca20c26fa61c4586d07b1a557d7a9746f7114ff3cc75ca6eab9587a9dd",
+        "DefaultRenderersFactory.java": "6d126e106b879cea2b16d2d4581cb202b1f40ca375ed7f5fb42af0d82d065e21",
+        "ExoPlayerImplInternal.java": "6b8372f25e1bdaf1756b5f2bd58996137efca0bca7b0ee84cb75da020d4bba3c",
+        "MediaCodecRenderer.java": "d6c42a8080a299650f36c818cb9949b016c1b65061ea486b0dc8fb5428b3dd55"
+      },
+      "target": "1.8"
+    },
+    "errors": [
+      "2026-11-30T07:11:01.4079956Z /home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/exo-decoder-evidence/original/ExoPlayerImplInternal.java:1305: error: cannot find symbol",
+      "2026-11-30T07:11:01.4081160Z     @MediaPeriodQueue.UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4082592Z   symbol:   class UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4083057Z   location: class MediaPeriodQueue",
+      "2026-11-30T07:11:01.4083966Z /home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/exo-decoder-evidence/original/ExoPlayerImplInternal.java:1318: error: cannot find symbol",
+      "2026-11-30T07:11:01.4084829Z     @MediaPeriodQueue.UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4085966Z   symbol:   class UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4086419Z   location: class MediaPeriodQueue",
+      "2026-11-30T07:11:01.4087196Z /home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/exo-decoder-evidence/original/ExoPlayerImplInternal.java:2461: error: cannot find symbol",
+      "2026-11-30T07:11:01.4088333Z       @MediaPeriodQueue.UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4089430Z   symbol:   class UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4089879Z   location: class MediaPeriodQueue",
+      "2026-11-30T07:11:01.4090653Z /home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/exo-decoder-evidence/original/ExoPlayerImplInternal.java:2660: error: cannot find symbol",
+      "2026-11-30T07:11:01.4091496Z         @MediaPeriodQueue.UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4092820Z   symbol:   class UpdatePeriodQueueResult",
+      "2026-11-30T07:11:01.4093253Z   location: class MediaPeriodQueue"
+    ],
+    "sdks": [
+      {
+        "utc": "2026-11-30T07:13:50.4112417Z",
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "bytes": 106130412,
+        "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+      },
+      {
+        "utc": "2026-11-30T07:13:50.7437291Z",
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "bytes": 213431622,
+        "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+      }
+    ],
+    "pluginapi": {
+      "actual_cache_directory": "b3d7f28e7910dd93aa857624bea3aa25610eca9",
+      "actual_sha1": "0b3d7f28e7910dd93aa857624bea3aa25610eca9",
+      "actual_sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428",
+      "bytes": 10167,
+      "coordinate": "org.robolectric:pluginapi:4.16",
+      "filename": "pluginapi-4.16.jar",
+      "independent_sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428",
+      "official_sha1": "0b3d7f28e7910dd93aa857624bea3aa25610eca9",
+      "official_sha256": "ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428"
+    },
+    "dependency_result": {
+      "sdk_standalone_online_offline": "PASS",
+      "runtime_unique": 45,
+      "joint_unique": 47,
+      "actual_common_test_configuration_artifacts": 80,
+      "actual_gradle_graph": "PASS",
+      "same_runner_only": true,
+      "junit": "NOT_RUN_PRODUCTION_ADOPTION_INCOMPLETE",
+      "jacoco_host_test_closure": "NOT_RUN",
+      "nanohttpd_commons_compress": "NO_NEW_RECOVERY_EVIDENCE"
+    },
+    "markers": [
+      "2026-11-30T07:06:30.0913743Z PASS_EXO_DECODER_FIXED_TV_CONSUMERS_NOT_JAVAC",
+      "2026-11-30T07:07:34.8126789Z NATIVE_STEP_BEGIN exo-decoder-baseline-assemble",
+      "2026-11-30T07:10:12.6208340Z NATIVE_STEP_EXIT exo-decoder-baseline-assemble 0 157.8",
+      "2026-11-30T07:10:12.8792553Z NATIVE_STEP_BEGIN exo-decoder-common-enum-assemble",
+      "2026-11-30T07:10:30.9940307Z NATIVE_STEP_EXIT exo-decoder-common-enum-assemble 0 18.1",
+      "2026-11-30T07:10:31.2233023Z PASS_SCOPED_EXO_DECODER_COMMON_REAL_AAR_DELTA",
+      "2026-11-30T07:10:31.2240499Z PASS_EXO_DECODER_FIXED_TV_CONSUMERS_NOT_JAVAC",
+      "2026-11-30T07:10:31.5016679Z NATIVE_STEP_BEGIN exo-decoder-same-stage-baseline",
+      "2026-11-30T07:10:59.5443461Z NATIVE_STEP_EXIT exo-decoder-same-stage-baseline 0 28.0",
+      "2026-11-30T07:10:59.6961432Z PASS_EXO_DECODER_EXACT_PACKAGING_STAGE 24 20 ['androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$AdaptationWorkaroundMode.class', 'androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainAction.class', 'androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$DrainState.class', 'androidx/media3/exoplayer/mediacodec/MediaCodecRenderer$ReconfigurationState.class'] ['androidx/media3/exoplayer/mediacodec/MediaCodecRenderer.class']",
+      "2026-11-30T07:10:59.6971039Z PASS_LIBASS_STATE_EXACT_NO_SOURCE_OUTPUT_PATH {\"classpath_index\": 23, \"label\": \"lib-exoplayer-same-task\", \"path\": \"/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/exoplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes\", \"preserved\": true, \"task\": \":lib-exoplayer:compileReleaseKotlin\"}",
+      "2026-11-30T07:10:59.6972577Z PASS_LIBASS_STATE_SAME_TASK_JAVAC_INPUTS lib-exoplayer 24 2 BEFORE_AFTER_BYTES_EQUAL",
+      "2026-11-30T07:10:59.7234779Z PASS_LIBASS_STATE_EXACT_NO_SOURCE_OUTPUT_PATH {\"classpath_index\": 23, \"label\": \"exo-decoder-original\", \"path\": \"/home/runner/work/_temp/fingmi-build.sBfdKvwa/fingmi-exo-decoder-7tqhbixh/media/libraries/exoplayer/buildout/intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes\", \"preserved\": true, \"task\": \":lib-exoplayer:compileReleaseKotlin\"}",
+      "2026-11-30T07:10:59.7863327Z NATIVE_STEP_BEGIN exo-decoder-original",
+      "2026-11-30T07:11:01.4093930Z NATIVE_STEP_EXIT exo-decoder-original 1 1.6",
+      "2026-11-30T07:11:01.4122660Z SCOPED_EXO_DECODER_PRODUCTION_GATE_FAILED",
+      "2026-11-30T07:11:01.4293978Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-30T07:11:01.4295148Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "2026-11-30T07:11:01.4347360Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-30T07:11:01.4348172Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "2026-11-30T07:11:25.0377069Z FIXED_DEPENDENCY_ATTEMPT fingmiSdk28Warm-prepare online",
+      "2026-11-30T07:12:10.7457600Z FIXED_DEPENDENCY_RESULT fingmiSdk28Warm-prepare 0 PASS",
+      "2026-11-30T07:12:10.9144612Z FIXED_DEPENDENCY_ATTEMPT fingmiSdk28Warm-offline-verify offline",
+      "2026-11-30T07:12:22.6424998Z FIXED_DEPENDENCY_RESULT fingmiSdk28Warm-offline-verify 0 PASS",
+      "2026-11-30T07:12:22.8071569Z PASS_FIXED_SDK_STANDALONE_OFFLINE fingmiSdk28Warm org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-30T07:12:22.8083987Z FIXED_DEPENDENCY_ATTEMPT fingmiSdk36Warm-prepare online",
+      "2026-11-30T07:12:38.1475859Z FIXED_DEPENDENCY_RESULT fingmiSdk36Warm-prepare 0 PASS",
+      "2026-11-30T07:12:38.4792129Z FIXED_DEPENDENCY_ATTEMPT fingmiSdk36Warm-offline-verify offline",
+      "2026-11-30T07:12:50.3962326Z FIXED_DEPENDENCY_RESULT fingmiSdk36Warm-offline-verify 0 PASS",
+      "2026-11-30T07:12:50.7288930Z PASS_FIXED_SDK_STANDALONE_OFFLINE fingmiSdk36Warm org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "2026-11-30T07:12:50.7289714Z FIXED_DEPENDENCY_ATTEMPT robolectric-runtime-only-cache offline",
+      "2026-11-30T07:13:02.5057669Z FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS",
+      "2026-11-30T07:13:02.5058216Z FIXED_DEPENDENCY_ATTEMPT robolectric-runtime-only-prepare online",
+      "2026-11-30T07:13:21.2613217Z FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS",
+      "2026-11-30T07:13:21.6592097Z ACTUAL_MEDIA_TEST_CONSUMER releaseUnitTestCompileClasspath {\"com.android.build.api.attributes.AgpVersionAttr\": \"9.0.1\", \"com.android.build.api.attributes.BuildTypeAttr\": \"release\", \"org.gradle.category\": \"library\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.usage\": \"java-api\", \"org.jetbrains.kotlin.platform.type\": \"androidJvm\"}",
+      "2026-11-30T07:13:21.6594474Z ACTUAL_MEDIA_TEST_CONSUMER releaseUnitTestRuntimeClasspath {\"com.android.build.api.attributes.AgpVersionAttr\": \"9.0.1\", \"com.android.build.api.attributes.BuildTypeAttr\": \"release\", \"org.gradle.category\": \"library\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.usage\": \"java-runtime\", \"org.jetbrains.kotlin.platform.type\": \"androidJvm\"}",
+      "2026-11-30T07:13:21.6597935Z ACTUAL_MEDIA_TEST_GUAVA_RUNTIME {\"attributes\": {\"artifactType\": \"jar\", \"org.gradle.category\": \"library\", \"org.gradle.dependency.bundling\": \"external\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.jvm.version\": \"8\", \"org.gradle.libraryelements\": \"jar\", \"org.gradle.status\": \"release\", \"org.gradle.usage\": \"java-runtime\"}, \"bytes\": 2936569, \"configuration\": \"releaseUnitTestRuntimeClasspath\", \"coordinate\": \"com.google.guava:guava:33.4.8-jre\", \"filename\": \"guava-33.4.8-android.jar\", \"sha256\": \"a1f8a4bafe5a77232d333356843e194599b30837574a7f4be1063daaaaab102c\", \"variant\": \"com.google.guava:guava:33.4.8-jre variant androidRuntimeElements\"}",
+      "2026-11-30T07:13:21.7900303Z FIXED_PLUGINAPI_ORIGINAL_RELEASE_COMPARISON {\"actual_cache_directory\": \"b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"actual_sha1\": \"0b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"actual_sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\", \"bytes\": 10167, \"coordinate\": \"org.robolectric:pluginapi:4.16\", \"filename\": \"pluginapi-4.16.jar\", \"independent_sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\", \"official_sha1\": \"0b3d7f28e7910dd93aa857624bea3aa25610eca9\", \"official_sha256\": \"ffdb38f7d0a667e10d0609472ec13792018a69ccaf52c776166e03c61eae6428\"}",
+      "2026-11-30T07:13:21.7903624Z FIXED_DEPENDENCY_ATTEMPT robolectric-runtime-only-offline-verify offline",
+      "2026-11-30T07:13:34.3131146Z FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS",
+      "2026-11-30T07:13:34.7018737Z ACTUAL_MEDIA_TEST_CONSUMER releaseUnitTestCompileClasspath {\"com.android.build.api.attributes.AgpVersionAttr\": \"9.0.1\", \"com.android.build.api.attributes.BuildTypeAttr\": \"release\", \"org.gradle.category\": \"library\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.usage\": \"java-api\", \"org.jetbrains.kotlin.platform.type\": \"androidJvm\"}",
+      "2026-11-30T07:13:34.7021412Z ACTUAL_MEDIA_TEST_CONSUMER releaseUnitTestRuntimeClasspath {\"com.android.build.api.attributes.AgpVersionAttr\": \"9.0.1\", \"com.android.build.api.attributes.BuildTypeAttr\": \"release\", \"org.gradle.category\": \"library\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.usage\": \"java-runtime\", \"org.jetbrains.kotlin.platform.type\": \"androidJvm\"}",
+      "2026-11-30T07:13:34.7024851Z ACTUAL_MEDIA_TEST_GUAVA_RUNTIME {\"attributes\": {\"artifactType\": \"jar\", \"org.gradle.category\": \"library\", \"org.gradle.dependency.bundling\": \"external\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.jvm.version\": \"8\", \"org.gradle.libraryelements\": \"jar\", \"org.gradle.status\": \"release\", \"org.gradle.usage\": \"java-runtime\"}, \"bytes\": 2936569, \"configuration\": \"releaseUnitTestRuntimeClasspath\", \"coordinate\": \"com.google.guava:guava:33.4.8-jre\", \"filename\": \"guava-33.4.8-android.jar\", \"sha256\": \"a1f8a4bafe5a77232d333356843e194599b30837574a7f4be1063daaaaab102c\", \"variant\": \"com.google.guava:guava:33.4.8-jre variant androidRuntimeElements\"}",
+      "2026-11-30T07:13:34.7027612Z PASS_FIXED_DEPENDENCIES_OFFLINE robolectric-runtime-only 45",
+      "2026-11-30T07:13:34.7028184Z FIXED_DEPENDENCY_ATTEMPT robolectric-runtime-joint-offline offline",
+      "2026-11-30T07:13:47.3843877Z FIXED_DEPENDENCY_RESULT robolectric-runtime-joint-offline 0 PASS",
+      "2026-11-30T07:13:48.2685050Z ACTUAL_MEDIA_TEST_CONSUMER releaseUnitTestCompileClasspath {\"com.android.build.api.attributes.AgpVersionAttr\": \"9.0.1\", \"com.android.build.api.attributes.BuildTypeAttr\": \"release\", \"org.gradle.category\": \"library\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.usage\": \"java-api\", \"org.jetbrains.kotlin.platform.type\": \"androidJvm\"}",
+      "2026-11-30T07:13:48.2688648Z ACTUAL_MEDIA_TEST_CONSUMER releaseUnitTestRuntimeClasspath {\"com.android.build.api.attributes.AgpVersionAttr\": \"9.0.1\", \"com.android.build.api.attributes.BuildTypeAttr\": \"release\", \"org.gradle.category\": \"library\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.usage\": \"java-runtime\", \"org.jetbrains.kotlin.platform.type\": \"androidJvm\"}",
+      "2026-11-30T07:13:48.2693431Z ACTUAL_MEDIA_TEST_GUAVA_RUNTIME {\"attributes\": {\"artifactType\": \"jar\", \"org.gradle.category\": \"library\", \"org.gradle.dependency.bundling\": \"external\", \"org.gradle.jvm.environment\": \"android\", \"org.gradle.jvm.version\": \"8\", \"org.gradle.libraryelements\": \"jar\", \"org.gradle.status\": \"release\", \"org.gradle.usage\": \"java-runtime\"}, \"bytes\": 2936569, \"configuration\": \"releaseUnitTestRuntimeClasspath\", \"coordinate\": \"com.google.guava:guava:33.4.8-jre\", \"filename\": \"guava-33.4.8-android.jar\", \"sha256\": \"a1f8a4bafe5a77232d333356843e194599b30837574a7f4be1063daaaaab102c\", \"variant\": \"com.google.guava:guava:33.4.8-jre variant androidRuntimeElements\"}",
+      "2026-11-30T07:13:48.2696975Z PASS_FIXED_DEPENDENCIES_OFFLINE robolectric-runtime 47",
+      "2026-11-30T07:13:48.2697709Z PASS_FIXED_ROBOLECTRIC_SPLIT_SDK_RUNTIME_JOINT_OFFLINE 2 45",
+      "2026-11-30T07:13:48.2707364Z PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE 80",
+      "2026-11-30T07:13:49.6212920Z PASS_ROBOLECTRIC_FIXED_RUNTIME_AND_LOCAL_SDK_PREPARED",
+      "2026-11-30T07:13:50.2463947Z PASS_SCOPED_EXO_DECODER_FIXED_SDK_AND_ACTUAL_GRADLE_GRAPH",
+      "2026-11-30T07:13:50.4112417Z FIXED_ROBOLECTRIC_SDK_CACHE_CANDIDATE org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7 OFFLINE_METADATA_RESOLUTION_REQUIRED",
+      "2026-11-30T07:13:50.7437291Z FIXED_ROBOLECTRIC_SDK_CACHE_CANDIDATE org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec OFFLINE_METADATA_RESOLUTION_REQUIRED",
+      "2026-11-30T07:13:50.7438804Z SCOPED_EXO_DECODER_ANDROID_JUNIT_NOT_RUN PRODUCTION_ADOPTION_INCOMPLETE MANDATORY_FULL_TEST_GATE_UNSATISFIED",
+      "2026-11-30T07:13:51.7811967Z SCOPED_EXO_DECODER_LIBRARY_EXIT 1"
+    ]
+  },
+  "cause": {
+    "source": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/MediaPeriodQueue.java",
+      "blob": "b694ff810f595327247ae2de01af5c094d76c4b7",
+      "declaration_line": 1538,
+      "annotation": "package-private @Retention(SOURCE) @Target(TYPE_USE) @IntDef"
+    },
+    "old_replay": "source_replay used packaged classes.jar siblings, whereas Gradle compiles sibling declarations as part of the same module; captured ordered 24 classpath / 2 boot inputs before/after identical; original error four references to same annotation",
+    "queue_raw_pack_exact_hashes": "NOT_CAPTURED_IN_OLD_TARGET_FAMILY; new actual proof required",
+    "fix": "Use same-task complete raw sibling class snapshot, prove all raw and actual transformer/pack/AAR class maps, require actual queue recipe, exclude recompiled family using original proof."
+  },
+  "not_run": [
+    "projected decoder adoption",
+    "actual Android Exo decoder JUnit",
+    "full host javac",
+    "APK",
+    "device"
+  ],
+  "historical_host_diagnostic_deduction": 0
+}
