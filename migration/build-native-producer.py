@@ -1028,7 +1028,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '3c1e4c7c192a5ff970ed1532715e0b65f64ee18a',
+        require(blob(full_script.read_bytes()) == '6123d8b903607a9ea10415776142c19d8dc4b919',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

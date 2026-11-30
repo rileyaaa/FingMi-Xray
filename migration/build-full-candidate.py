@@ -52,7 +52,7 @@ MPV_DEFERRED_SEEK = '26a0a706fa062dd991ff616e7c11d7a1b30ba7b0'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
-EMBEDDED_TRANSCRIPT = 'cd0fcb7da6db97f0d8a56ea5919173f50c2af750'
+EMBEDDED_TRANSCRIPT = '46abdc2262018784e8cbab2d418e8896ac90018d'
 LIBASS_ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 SUBTITLE_PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
 ORDINARY_CUE = '4b374862377a64519766803b5b1123d554f6cd3b'
@@ -1437,7 +1437,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             require(digest(backup)==prior['shas'][name], 'embedded rollback input drift')
         try:
             candidate = embedded_transcript(src)['adopt'](
-                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior, backups)
             require(seen.isdisjoint(candidate['added']), 'embedded transcript class collision')
             require(audit(src, seen | candidate['added'], {'androidx.media3.ui.R'}) == before,
                     'HOST_EMBEDDED_TRANSCRIPT_IMPORT_INVENTORY_UNCHANGED')

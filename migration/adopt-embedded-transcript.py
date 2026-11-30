@@ -30,7 +30,7 @@ SOURCES = {
 }
 PORT = '8a4f3a3a7a52b443360f12df4455f6f7491f07ab'
 PROOF = '88d9a7378ef3b3e5a5f068fa94132267c60d5e58'
-PACKAGE_PROOF = '6a62aeb88a6cc3e9e6facdf1b10c5c41cc587009'
+PACKAGE_PROOF = '3032d11b34164cb1d9f6f2b9c5179dddf96228bc'
 OLD_OWNERS = {'lib-common': {COMMON + 'SubtitleContent'},
               'lib-exoplayer': {EXO + 'ExoPlayerImpl', TEXT + 'TextRenderer', TEXT + 'SubtitleTranscriptSession'}}
 NEW_OWNERS = {'lib-common': OLD_OWNERS['lib-common'],
@@ -196,7 +196,7 @@ def family_selftest(ops):
     print('PASS_EMBEDDED_TRANSCRIPT_EXACT_FAMILY_SELFTEST', 2, len(bad) + 3, flush=True)
 
 
-def adopt(src, root, work, aars, env, deadline, producer, position, prior):
+def adopt(src, root, work, aars, env, deadline, producer, position, prior, backups):
     preflight(src)
     files = sources(src)
     sha = position['sha']
@@ -228,12 +228,21 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         additions[target] = files[name].read_bytes()
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
-    before = {n: ops['archive'](aars[n]) for n in REPLACED}
+    # The full entry already created separate byte-exact rollback copies.
+    # They are the immutable comparison inputs, not the Gradle output paths.
+    package = runpy.run_path(str(fixed(src, BASE + 'verify-package.py', PACKAGE_PROOF)))
+    require(set(backups)==set(REPLACED), 'original AAR reference inventory')
+    for n, original_path in backups.items():
+        require(original_path == work / ('embedded-transcript-prior-' + n + '.aar'),
+                'original AAR reference path '+n)
+        package['fixed_reference'](original_path, aars[n], prior['shas'][n])
+        require(sha(aars[n]) == prior['shas'][n], 'live original AAR drift '+n)
+    before = {n: ops['archive'](backups[n]) for n in REPLACED}
     require(ADDED.isdisjoint(before['lib-exoplayer'][1][0]), 'class collision')
     others = {n: sha(p) for n, p in aars.items() if n not in REPLACED}
     family_selftest(ops)
-    package = runpy.run_path(str(fixed(src, BASE + 'verify-package.py', PACKAGE_PROOF)))
     package['selftest']()
+    package['rebuild_selftest'](ops)
     scratch = work / 'embedded-transcript-real-aar-test'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -271,25 +280,36 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     baseline.mkdir()
     def actual_assemble(folder, owners, label):
         script, captures = proof['capture_script'](root, folder, modules=modules)
-        packaging = package['capture'](root, folder, owners)
+        packaging = package['capture'](root, folder, owners, aars)
         # Force the real compiler, annotations, sync and bundle actions only
         # for these modules. Same Gradle graph; no source/flag substitutions.
         tasks = [item for n in modules for task in ('compileReleaseJavaWithJavac',
                  'extractReleaseAnnotations', 'syncReleaseLibJars', 'bundleReleaseAar')
                  for item in (':' + n + ':' + task, '--rerun')]
+        start = {n: sha(p) for n, p in aars.items()}
+        require(start == prior['shas'], 'original AAR bytes changed before real assembly '+label)
         step(label, command + ['--no-build-cache', '--init-script', script,
              '--init-script', packaging, *tasks], root, clean, logs, deadline, 600)
+        for n in modules:
+            package['verify_bundle'](folder, n, root, aars[n], start[n])
+        require(others == {n: sha(p) for n,p in aars.items() if n not in REPLACED},
+                'unrelated AAR changed during actual assembly '+label)
         return captures
     captures = actual_assemble(baseline, OLD_OWNERS, 'embedded-transcript-original-actual-assemble')
-    require(prior['shas'] == {n: sha(p) for n, p in aars.items()},
-            'original compiler capture altered prior AARs')
+    # A real bundle task writes its own output. Compare the rebuilt witness to
+    # the independent, original SHA-bound reference, never update prior shas.
+    rebuilt, verdicts = {}, {}
+    rebuilt_shas = {n: sha(aars[n]) for n in modules}
+    for n in modules:
+        rebuilt[n], verdicts[n] = package['compare_rebuild'](
+            n, backups[n], aars[n], prior['shas'][n], ops)
+    require(all(verdicts.values()), 'original AAR replay member/container drift '+str(verdicts))
     def family(jar, owners):
         entries = proof['class_bytes'](jar)
         return {n: entries[n] for n in proof['family'](entries, owners)}
     original = {}
     for n in modules:
-        baseline_aar = ops['archive'](aars[n])
-        require(baseline_aar == before[n], 'actual original AAR replay drift ' + n)
+        baseline_aar = rebuilt[n]
         config = proof['load_capture'](captures, n, root, sdk)
         require(all(str(p) in config['sources'] for p in old_paths[n]), 'actual old Javac membership ' + n)
         replay = proof['source_replay']('embedded-original-' + n, config, old_paths[n],
@@ -299,6 +319,16 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         package['report'](n + '-prior-versus-same-task-raw', prior_raw[n], actual_raw)
         require(prior_raw[n] == actual_raw and original[n] == family(before[n][0], OLD_OWNERS[n]),
                 'prior AAR/raw not reproduced by original fixed compiler and packager ' + n)
+    # Re-establish the exact original container bytes before any source edit.
+    # The full entry retains the same originals for its failure rollback.
+    for n in modules:
+        package['fixed_reference'](backups[n], aars[n], prior['shas'][n])
+        require(sha(aars[n]) == rebuilt_shas[n] and ops['archive'](aars[n]) == rebuilt[n],
+                'rebuilt AAR drift after compiler witness '+n)
+        shutil.copyfile(backups[n], aars[n])
+    require(prior['shas'] == {n: sha(p) for n,p in aars.items()},
+            'exact prior AAR bytes not restored before source projection')
+    print('PASS_EMBEDDED_TRANSCRIPT_ORIGINAL_AAR_BYTES_RESTORED',len(modules),flush=True)
     for target, raw in writes.items():
         target.write_bytes(raw)
     for target, raw in additions.items():
@@ -348,6 +378,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         folder.mkdir()
         helper[method](src, folder, env['JAVA_HOME'], env, step, jars=jars)
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR drift during contracts')
+    for n in modules:
+        package['fixed_reference'](backups[n], aars[n], prior['shas'][n])
     print('PASS_EMBEDDED_TRANSCRIPT_REAL_AAR_STRICT_DELTA', len(ADDED), sum(map(len, verified_changes.values())), 47, 20, 59,
           'NOT_REAL_DEVICE_OR_COMPLETE_TRANSCRIPT', flush=True)
     return {'shas': shas, 'added': ADDED}

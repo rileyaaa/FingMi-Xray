@@ -1,0 +1,840 @@
+{
+  "schema": 1,
+  "run": {
+    "id": 46344503765,
+    "attempt": 1,
+    "branch": "dev/fingmi-5.9-clean",
+    "trigger": "9614f84d15a0bff1772350f4a08fb6aa020b4342",
+    "receipt_commit": "13fae607d4e3b0325c62237cf2033984bce061d6",
+    "receipt_parent_verified": true,
+    "candidate_job": 141603549393,
+    "candidate_conclusion": "failure",
+    "receipt_job": 141620751018,
+    "receipt_conclusion": "success",
+    "artifact_count": 0,
+    "raw_log_lines": 7693
+  },
+  "fixed": {
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "workflow_blob": "b1d1150202c02063651cc66632a24cb046186082",
+    "native_libass_script": "d22f1a6611cc8c05c9eb04b88d19e03d022b90cd",
+    "previous": "docs/evidence/full-host-46338362027.json"
+  },
+  "dependency_and_retained_pass": [
+    "2026-11-30T03:02:23.2069657Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+    "2026-11-30T03:03:52.9024304Z PASS_ANDROID_LIBRARY_JUNIT tv-recovery 2",
+    "2026-11-30T03:04:09.2114985Z PASS_ANDROID_LIBRARY_JUNIT catvod 16",
+    "2026-11-30T03:04:09.2115341Z RECOVERY_CATVOD_EXIT 0",
+    "2026-11-30T03:04:17.3134986Z FULL_ACTUAL_AGP_OFFLINE_REPLAY_EXIT 0",
+    "2026-11-30T03:04:56.5790433Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1",
+    "2026-11-30T03:06:02.5276856Z PASS_ANDROID_LIBRARY_JUNIT xray 3",
+    "2026-11-30T03:06:02.7292696Z PASS_RETAINED_XRAY_FULL_CANDIDATE_INPUT 95015581 751b0c6eae58df0f7f9933005a2a2988cc95bd009eda903107846de8d2fa9624",
+    "2026-11-30T03:08:25.0561191Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+    "2026-11-30T03:08:37.4206193Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+    "2026-11-30T03:08:52.8230996Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+    "2026-11-30T03:09:04.3042063Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+    "2026-11-30T03:09:58.2277749Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+    "2026-11-30T03:09:58.2279058Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+    "2026-11-30T03:09:58.2287782Z PASS_FIXED_ROBOLECTRIC_SPLIT_SDK_RUNTIME_JOINT_OFFLINE 2 45",
+    "2026-11-30T03:09:58.2302704Z PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE 80",
+    "2026-11-30T03:10:19.2512369Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.apache.commons:commons-compress:1.28.0",
+    "2026-11-30T03:10:27.3984338Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS_OFFLINE_REPLAY",
+    "2026-11-30T03:32:15.7913257Z PASS_DUAL_ABI_UNSIGNED_MPV_RUNTIME_VALIDATION_APK",
+    "2026-11-30T03:34:39.2546748Z PASS_ACTUAL_PCM_TEST_GRAPH_IDENTICAL_TO_PREPARED 80",
+    "2026-11-30T03:53:36.1899337Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1",
+    "2026-11-30T03:53:36.4323692Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+    "2026-11-30T03:53:46.2119613Z PASS_ACTUAL_NODE_NANOHTTPD_OFFLINE 51211 de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+    "2026-11-30T03:53:56.4406676Z PASS_NODE_BRIDGE_AAR arm64-v8a 1050816 fc3159aa9f891ef06f94414dcf5653001be27a78677a8181c3d798866e1b3c53",
+    "2026-11-30T03:53:56.6537556Z PASS_NODE_BRIDGE_AAR armeabi-v7a 664392 35f0cf7f89256f114b2ca3a2c2840a01241ebc91a1a6070ef9fa2077f73431d8"
+  ],
+  "gate": {
+    "pass": [
+      "2026-11-30T03:32:15.7913822Z FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK",
+      "2026-11-30T03:33:40.0499228Z FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION",
+      "2026-11-30T03:34:02.1118072Z FULL_CANDIDATE_GATE_PASS AUDIO_SOURCE_ADOPTION",
+      "2026-11-30T03:34:19.4516816Z FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_AAR_REPRODUCTION",
+      "2026-11-30T03:35:02.8947098Z FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_ADOPTION",
+      "2026-11-30T03:36:42.6755252Z FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_AAR_REPRODUCTION",
+      "2026-11-30T03:37:08.7761265Z FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_SOURCE_ADOPTION",
+      "2026-11-30T03:37:28.4501147Z FULL_CANDIDATE_GATE_PASS AUDIO_EQUALIZER_SOURCE_ADOPTION",
+      "2026-11-30T03:37:46.5553671Z FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_AAR_REPRODUCTION",
+      "2026-11-30T03:38:24.7901431Z FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_ADOPTION",
+      "2026-11-30T03:38:54.9201751Z FULL_CANDIDATE_GATE_PASS LIBASS_FONT_CONFIG_ADOPTION",
+      "2026-11-30T03:40:26.4057034Z FULL_CANDIDATE_GATE_PASS LIBASS_POSITION_ADOPTION",
+      "2026-11-30T03:40:45.7750408Z FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ADOPTION",
+      "2026-11-30T03:41:45.1386914Z FULL_CANDIDATE_GATE_PASS SECONDARY_TEXT_ANDROID_JUNIT",
+      "2026-11-30T03:42:06.9457186Z FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ANDROID_JUNIT",
+      "2026-11-30T03:42:28.2191225Z FULL_CANDIDATE_GATE_PASS HOST_UI_ADOPTION",
+      "2026-11-30T03:43:42.2899451Z FULL_CANDIDATE_GATE_PASS HOST_UI_ANDROID_JUNIT",
+      "2026-11-30T03:43:58.6302205Z FULL_CANDIDATE_GATE_PASS HOST_TRACK_SELECTION_ADOPTION",
+      "2026-11-30T03:44:17.5338019Z FULL_CANDIDATE_GATE_PASS HOST_TRACK_SELECTION_ANDROID_JUNIT",
+      "2026-11-30T03:44:42.0938305Z FULL_CANDIDATE_GATE_PASS HOST_VIDEO_TRANSFORM_ADOPTION",
+      "2026-11-30T03:45:08.8158559Z FULL_CANDIDATE_GATE_PASS HOST_VIDEO_TRANSFORM_ANDROID_JUNIT",
+      "2026-11-30T03:45:27.5345758Z FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ADOPTION",
+      "2026-11-30T03:45:50.7916096Z FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ANDROID_JUNIT",
+      "2026-11-30T03:46:09.7144981Z FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION",
+      "2026-11-30T03:46:29.8355413Z FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION",
+      "2026-11-30T03:46:55.6942817Z FULL_CANDIDATE_GATE_PASS HOST_MPV_DECODER_ADOPTION",
+      "2026-11-30T03:47:21.0537968Z FULL_CANDIDATE_GATE_PASS HOST_MPV_OFFSET_ADOPTION",
+      "2026-11-30T03:47:54.6221318Z FULL_CANDIDATE_GATE_PASS HOST_MPV_OWNER_ADOPTION",
+      "2026-11-30T03:48:22.7106648Z FULL_CANDIDATE_GATE_PASS HOST_MPV_GPU_OUTPUT_ADOPTION",
+      "2026-11-30T03:48:47.7202806Z FULL_CANDIDATE_GATE_PASS HOST_MPV_SURFACE_TARGET_ADOPTION",
+      "2026-11-30T03:49:14.0282227Z FULL_CANDIDATE_GATE_PASS HOST_MPV_SURFACE_ATTACHMENT_ADOPTION",
+      "2026-11-30T03:49:40.9278522Z FULL_CANDIDATE_GATE_PASS HOST_MPV_OWNED_FRAME_ADOPTION",
+      "2026-11-30T03:50:05.9085672Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_CONTENT_ADOPTION",
+      "2026-11-30T03:50:28.5156173Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_CONTENT_ANDROID_JUNIT",
+      "2026-11-30T03:50:47.8232341Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_TRANSCRIPT_ADOPTION",
+      "2026-11-30T03:51:09.8748936Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT",
+      "2026-11-30T03:51:29.2784853Z FULL_CANDIDATE_GATE_PASS HOST_CONTENT_TYPE_ADOPTION",
+      "2026-11-30T03:51:51.4876151Z FULL_CANDIDATE_GATE_PASS HOST_CONTENT_TYPE_ANDROID_JUNIT"
+    ],
+    "failed": [
+      "2026-11-30T03:52:18.3708983Z FULL_CANDIDATE_GATE_FAILED HOST_EMBEDDED_TRANSCRIPT_ADOPTION",
+      "2026-11-30T03:53:12.9046951Z FULL_CANDIDATE_GATE_FAILED HOST_ACTUAL_COMPILE"
+    ],
+    "not_run": [
+      "2026-11-30T03:52:18.3710122Z FULL_CANDIDATE_GATE_NOT_RUN HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3710997Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_ROUTE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3711989Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_ROUTE_REAL_JNI SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3712758Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_ROUTE_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3713606Z FULL_CANDIDATE_GATE_NOT_RUN HOST_SUBTITLE_PRESENTATION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3714462Z FULL_CANDIDATE_GATE_NOT_RUN HOST_SUBTITLE_OFFSET_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3715284Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ORDINARY_CUE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3716090Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ORDINARY_CUE_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3716887Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_VIEW_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3717855Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_VIEW_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3718671Z FULL_CANDIDATE_GATE_NOT_RUN HOST_BACKEND_IMAGE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3719491Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ISO_DISC_PREPARATION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3720374Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3721210Z FULL_CANDIDATE_GATE_NOT_RUN HOST_EXO_DECODER_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3722008Z FULL_CANDIDATE_GATE_NOT_RUN HOST_EXO_DECODER_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3722804Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_GEOMETRY_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3723616Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_DISC_STREAM_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3724456Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3725353Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_SUBTITLE_LAYOUT_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3726207Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_SUBTITLE_SESSION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3727022Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_LOG_MODE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:52:18.3727931Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_DEFERRED_SEEK_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T03:53:12.9047308Z FULL_CANDIDATE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE"
+    ]
+  },
+  "native_libass": {
+    "raw": [
+      "2026-11-30T03:26:09.0254484Z PASS_CXX_RUNTIME_CANDIDATE_NO_DEVICE_NO_DISTRIBUTION arm64-v8a original-NDK-shared 7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+      "2026-11-30T03:29:09.3296651Z PASS_CXX_RUNTIME_CANDIDATE_NO_DEVICE_NO_DISTRIBUTION armeabi-v7a same-NDK-api21-gc-archive-relink-candidate 9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+      "2026-11-30T03:29:10.0680817Z PASS_ANDROID_LIBASS_VERSION_PROVIDER_SELFTEST 5 6",
+      "2026-11-30T03:29:10.0887593Z NATIVE_STEP_BEGIN android-libass-compile-arm64-v8a",
+      "2026-11-30T03:29:10.1520914Z NATIVE_STEP_EXIT android-libass-compile-arm64-v8a 0 0.1",
+      "2026-11-30T03:29:10.1521489Z NATIVE_STEP_BEGIN android-libass-cxx-driver-control-arm64-v8a",
+      "2026-11-30T03:29:10.1843849Z NATIVE_STEP_EXIT android-libass-cxx-driver-control-arm64-v8a 0 0.0",
+      "2026-11-30T03:29:10.1945900Z NATIVE_ELF arm64-v8a libmedia3ass.so 4674416 33d6e0da68d1642c9c142aa279b3a38822472310d814c2005f23183ff0ca6e7c ELF_16K=True NEEDED=libc++_shared.so,libc.so,libdl.so,liblog.so,libm.so,libz.so",
+      "2026-11-30T03:29:10.2581024Z ANDROID_LIBASS_CXX_DRIVER_CONTROL arm64-v8a {\"imports\": 133, \"old_needed\": [\"libc++_shared.so\", \"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libz.so\"], \"original_exports\": 2337, \"original_sha256\": \"7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df\", \"selected_exports\": 2337, \"selected_sha256\": \"7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df\", \"version_aware_cpp_imports\": {}}",
+      "2026-11-30T03:29:10.2582953Z NATIVE_STEP_BEGIN android-libass-c-driver-link-arm64-v8a",
+      "2026-11-30T03:29:10.2903261Z NATIVE_STEP_EXIT android-libass-c-driver-link-arm64-v8a 0 0.0",
+      "2026-11-30T03:29:10.3004759Z NATIVE_ELF arm64-v8a libmedia3ass.so 4674384 055182d783b6333cfe5830021d745bfc4baf74fa10eb72202b5bbcf754ed4ba1 ELF_16K=True NEEDED=libc.so,libdl.so,liblog.so,libm.so,libz.so",
+      "2026-11-30T03:29:10.3038008Z ANDROID_LIBASS_C_DRIVER_DELTA arm64-v8a {\"added_imports\": [], \"changed_imports\": [], \"new_needed\": [\"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libz.so\"], \"old_needed\": [\"libc++_shared.so\", \"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libz.so\"], \"removed_imports\": [], \"same_jni_exports\": true}",
+      "2026-11-30T03:29:10.3304917Z ANDROID_LIBASS_ACTUAL_IMPORT_PROVIDERS arm64-v8a {\"api\": 24, \"elf_version_info\": \"Version symbols section '.gnu.version' contains 136 entries:\\n Addr: 0000000000000f90  Offset: 0x000f90  Link: 2 (.dynsym)\\n  000:   0 (*local*)       2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  004:   2 (LIBC)          2 (LIBC)          1 (*global*)      2 (LIBC)       \\n  008:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  00c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  010:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  014:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  018:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  01c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  020:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  024:   2 (LIBC)          3 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  028:   2 (LIBC)          3 (LIBC)          3 (LIBC)          3 (LIBC)       \\n  02c:   2 (LIBC)          3 (LIBC)          3 (LIBC)          2 (LIBC)       \\n  030:   2 (LIBC)          3 (LIBC)          3 (LIBC)          2 (LIBC)       \\n  034:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  038:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  03c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  040:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  044:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  048:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  04c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  050:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  054:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  058:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  05c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  060:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  064:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  068:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  06c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  070:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  074:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  078:   3 (LIBC)          3 (LIBC)          3 (LIBC)          2 (LIBC)       \\n  07c:   2 (LIBC)          4 (LIBC)          4 (LIBC)          1 (*global*)   \\n  080:   1 (*global*)      1 (*global*)      1 (*global*)      2 (LIBC)       \\n  084:   2 (LIBC)          1 (*global*)      1 (*global*)      1 (*global*)   \\n\\nVersion needs section '.gnu.version_r' contains 3 entries:\\n Addr: 00000000000010a0  Offset: 0x0010a0  Link: 6 (.dynstr)\\n  0x0000: Version: 1  File: libm.so  Cnt: 1\\n  0x0030:   Name: LIBC  Flags: none  Version: 3\\n  0x0010: Version: 1  File: libdl.so  Cnt: 1\\n  0x0040:   Name: LIBC  Flags: none  Version: 4\\n  0x0020: Version: 1  File: libc.so  Cnt: 1\\n  0x0050:   Name: LIBC  Flags: none  Version: 2\", \"optional_weak_absent\": {\"memfd_create\": [\"NOTYPE\", \"WEAK\", \"DEFAULT\"]}, \"provider_sha256\": {\"libc.so\": \"6d8cd8eb8ce43eb99d542399ceb51f0704de146b0d3e7e6ce163e9565858c878\", \"libdl.so\": \"66519076378f1867d0439937038c6b00e96a58b0365354e6079daaf284be97ea\", \"liblog.so\": \"de9a3533a2fa14ee1ba442dd24b111d5557affd6648ed853df9265b27e19ff07\", \"libm.so\": \"85c271d16a0efe0855442278b07c7ace3e1cfa902bf040800d4721216793b5e2\", \"libz.so\": \"c51421b620dfb6284a8b179c82249fa421ef082e2fe946a585229a3fc4b30a49\"}, \"resolved\": {\"__android_log_vprint\": {\"liblog.so\": [\"__android_log_vprint\"]}, \"__assert2@LIBC\": {\"libc.so\": [\"__assert2@@LIBC\"]}, \"__cxa_atexit@LIBC\": {\"libc.so\": [\"__cxa_atexit@@LIBC\"]}, \"__cxa_finalize@LIBC\": {\"libc.so\": [\"__cxa_finalize@@LIBC\"]}, \"__errno@LIBC\": {\"libc.so\": [\"__errno@@LIBC\"]}, \"__gnu_strerror_r@LIBC\": {\"libc.so\": [\"__gnu_strerror_r@@LIBC\"]}, \"__register_atfork@LIBC\": {\"libc.so\": [\"__register_atfork@@LIBC\"]}, \"__system_property_get@LIBC\": {\"libc.so\": [\"__system_property_get@@LIBC\"]}, \"abort@LIBC\": {\"libc.so\": [\"abort@@LIBC\"]}, \"access@LIBC\": {\"libc.so\": [\"access@@LIBC\"]}, \"atoi@LIBC\": {\"libc.so\": [\"atoi@@LIBC\"]}, \"bsearch@LIBC\": {\"libc.so\": [\"bsearch@@LIBC\"]}, \"calloc@LIBC\": {\"libc.so\": [\"calloc@@LIBC\"]}, \"chmod@LIBC\": {\"libc.so\": [\"chmod@@LIBC\"]}, \"close@LIBC\": {\"libc.so\": [\"close@@LIBC\"]}, \"closedir@LIBC\": {\"libc.so\": [\"closedir@@LIBC\"]}, \"dlopen@LIBC\": {\"libdl.so\": [\"dlopen@@LIBC\"]}, \"dlsym@LIBC\": {\"libdl.so\": [\"dlsym@@LIBC\"]}, \"dup@LIBC\": {\"libc.so\": [\"dup@@LIBC\"]}, \"exp2@LIBC\": {\"libm.so\": [\"exp2@@LIBC\"]}, \"exp@LIBC\": {\"libm.so\": [\"exp@@LIBC\"]}, \"expm1@LIBC\": {\"libm.so\": [\"expm1@@LIBC\"]}, \"fclose@LIBC\": {\"libc.so\": [\"fclose@@LIBC\"]}, \"fcntl@LIBC\": {\"libc.so\": [\"fcntl@@LIBC\"]}, \"fdopen@LIBC\": {\"libc.so\": [\"fdopen@@LIBC\"]}, \"feof@LIBC\": {\"libc.so\": [\"feof@@LIBC\"]}, \"ferror@LIBC\": {\"libc.so\": [\"ferror@@LIBC\"]}, \"fflush@LIBC\": {\"libc.so\": [\"fflush@@LIBC\"]}, \"fmod@LIBC\": {\"libm.so\": [\"fmod@@LIBC\"]}, \"fopen@LIBC\": {\"libc.so\": [\"fopen@@LIBC\"]}, \"fprintf@LIBC\": {\"libc.so\": [\"fprintf@@LIBC\"]}, \"fputc@LIBC\": {\"libc.so\": [\"fputc@@LIBC\"]}, \"fputs@LIBC\": {\"libc.so\": [\"fputs@@LIBC\"]}, \"fread@LIBC\": {\"libc.so\": [\"fread@@LIBC\"]}, \"free@LIBC\": {\"libc.so\": [\"free@@LIBC\"]}, \"freelocale@LIBC\": {\"libc.so\": [\"freelocale@@LIBC\"]}, \"frexp@LIBC\": {\"libm.so\": [\"frexp@@LIBC\"]}, \"fseek@LIBC\": {\"libc.so\": [\"fseek@@LIBC\"]}, \"fstat@LIBC\": {\"libc.so\": [\"fstat@@LIBC\"]}, \"fstatfs@LIBC\": {\"libc.so\": [\"fstatfs@@LIBC\"]}, \"ftell@LIBC\": {\"libc.so\": [\"ftell@@LIBC\"]}, \"fwrite@LIBC\": {\"libc.so\": [\"fwrite@@LIBC\"]}, \"getauxval@LIBC\": {\"libc.so\": [\"getauxval@@LIBC\"]}, \"getcwd@LIBC\": {\"libc.so\": [\"getcwd@@LIBC\"]}, \"getenv@LIBC\": {\"libc.so\": [\"getenv@@LIBC\"]}, \"getpid@LIBC\": {\"libc.so\": [\"getpid@@LIBC\"]}, \"getprogname@LIBC\": {\"libc.so\": [\"getprogname@@LIBC\"]}, \"hypotf@LIBC\": {\"libm.so\": [\"hypotf@@LIBC\"]}, \"inflate\": {\"libz.so\": [\"inflate\"]}, \"inflateEnd\": {\"libz.so\": [\"inflateEnd\"]}, \"inflateInit2_\": {\"libz.so\": [\"inflateInit2_\"]}, \"inflateReset\": {\"libz.so\": [\"inflateReset\"]}, \"initstate@LIBC\": {\"libc.so\": [\"initstate@@LIBC\"]}, \"ldexp@LIBC\": {\"libc.so\": [\"ldexp@@LIBC\"]}, \"link@LIBC\": {\"libc.so\": [\"link@@LIBC\"]}, \"log1p@LIBC\": {\"libm.so\": [\"log1p@@LIBC\"]}, \"longjmp@LIBC\": {\"libc.so\": [\"longjmp@@LIBC\"]}, \"lstat@LIBC\": {\"libc.so\": [\"lstat@@LIBC\"]}, \"malloc@LIBC\": {\"libc.so\": [\"malloc@@LIBC\"]}, \"memchr@LIBC\": {\"libc.so\": [\"memchr@@LIBC\"]}, \"memcmp@LIBC\": {\"libc.so\": [\"memcmp@@LIBC\"]}, \"memcpy@LIBC\": {\"libc.so\": [\"memcpy@@LIBC\"]}, \"memmove@LIBC\": {\"libc.so\": [\"memmove@@LIBC\"]}, \"memset@LIBC\": {\"libc.so\": [\"memset@@LIBC\"]}, \"mkdir@LIBC\": {\"libc.so\": [\"mkdir@@LIBC\"]}, \"mkostemp@LIBC\": {\"libc.so\": [\"mkostemp@@LIBC\"]}, \"mmap@LIBC\": {\"libc.so\": [\"mmap@@LIBC\"]}, \"mprotect@LIBC\": {\"libc.so\": [\"mprotect@@LIBC\"]}, \"munmap@LIBC\": {\"libc.so\": [\"munmap@@LIBC\"]}, \"newlocale@LIBC\": {\"libc.so\": [\"newlocale@@LIBC\"]}, \"open@LIBC\": {\"libc.so\": [\"open@@LIBC\"]}, \"opendir@LIBC\": {\"libc.so\": [\"opendir@@LIBC\"]}, \"perror@LIBC\": {\"libc.so\": [\"perror@@LIBC\"]}, \"posix_fadvise@LIBC\": {\"libc.so\": [\"posix_fadvise@@LIBC\"]}, \"pow@LIBC\": {\"libm.so\": [\"pow@@LIBC\"]}, \"printf@LIBC\": {\"libc.so\": [\"printf@@LIBC\"]}, \"pthread_mutex_destroy@LIBC\": {\"libc.so\": [\"pthread_mutex_destroy@@LIBC\"]}, \"pthread_mutex_init@LIBC\": {\"libc.so\": [\"pthread_mutex_init@@LIBC\"]}, \"pthread_mutex_lock@LIBC\": {\"libc.so\": [\"pthread_mutex_lock@@LIBC\"]}, \"pthread_mutex_unlock@LIBC\": {\"libc.so\": [\"pthread_mutex_unlock@@LIBC\"]}, \"putchar@LIBC\": {\"libc.so\": [\"putchar@@LIBC\"]}, \"puts@LIBC\": {\"libc.so\": [\"puts@@LIBC\"]}, \"qsort@LIBC\": {\"libc.so\": [\"qsort@@LIBC\"]}, \"random@LIBC\": {\"libc.so\": [\"random@@LIBC\"]}, \"read@LIBC\": {\"libc.so\": [\"read@@LIBC\"]}, \"readdir@LIBC\": {\"libc.so\": [\"readdir@@LIBC\"]}, \"readlink@LIBC\": {\"libc.so\": [\"readlink@@LIBC\"]}, \"realloc@LIBC\": {\"libc.so\": [\"realloc@@LIBC\"]}, \"realpath@LIBC\": {\"libc.so\": [\"realpath@@LIBC\"]}, \"rename@LIBC\": {\"libc.so\": [\"rename@@LIBC\"]}, \"rewind@LIBC\": {\"libc.so\": [\"rewind@@LIBC\"]}, \"rmdir@LIBC\": {\"libc.so\": [\"rmdir@@LIBC\"]}, \"setjmp@LIBC\": {\"libc.so\": [\"setjmp@@LIBC\"]}, \"setlocale@LIBC\": {\"libc.so\": [\"setlocale@@LIBC\"]}, \"setstate@LIBC\": {\"libc.so\": [\"setstate@@LIBC\"]}, \"sincos@LIBC\": {\"libm.so\": [\"sincos@@LIBC\"]}, \"sincosf@LIBC\": {\"libm.so\": [\"sincosf@@LIBC\"]}, \"snprintf@LIBC\": {\"libc.so\": [\"snprintf@@LIBC\"]}, \"sprintf@LIBC\": {\"libc.so\": [\"sprintf@@LIBC\"]}, \"sscanf@LIBC\": {\"libc.so\": [\"sscanf@@LIBC\"]}, \"stat@LIBC\": {\"libc.so\": [\"stat@@LIBC\"]}, \"stderr@LIBC\": {\"libc.so\": [\"stderr@@LIBC\"]}, \"stdin@LIBC\": {\"libc.so\": [\"stdin@@LIBC\"]}, \"stdout@LIBC\": {\"libc.so\": [\"stdout@@LIBC\"]}, \"strcat@LIBC\": {\"libc.so\": [\"strcat@@LIBC\"]}, \"strchr@LIBC\": {\"libc.so\": [\"strchr@@LIBC\"]}, \"strcmp@LIBC\": {\"libc.so\": [\"strcmp@@LIBC\"]}, \"strcpy@LIBC\": {\"libc.so\": [\"strcpy@@LIBC\"]}, \"strdup@LIBC\": {\"libc.so\": [\"strdup@@LIBC\"]}, \"strerror@LIBC\": {\"libc.so\": [\"strerror@@LIBC\"]}, \"strlen@LIBC\": {\"libc.so\": [\"strlen@@LIBC\"]}, \"strncmp@LIBC\": {\"libc.so\": [\"strncmp@@LIBC\"]}, \"strncpy@LIBC\": {\"libc.so\": [\"strncpy@@LIBC\"]}, \"strndup@LIBC\": {\"libc.so\": [\"strndup@@LIBC\"]}, \"strrchr@LIBC\": {\"libc.so\": [\"strrchr@@LIBC\"]}, \"strstr@LIBC\": {\"libc.so\": [\"strstr@@LIBC\"]}, \"strtod@LIBC\": {\"libc.so\": [\"strtod@@LIBC\"]}, \"strtol@LIBC\": {\"libc.so\": [\"strtol@@LIBC\"]}, \"strtoll@LIBC\": {\"libc.so\": [\"strtoll@@LIBC\"]}, \"strtoull@LIBC\": {\"libc.so\": [\"strtoull@@LIBC\"]}, \"symlink@LIBC\": {\"libc.so\": [\"symlink@@LIBC\"]}, \"sysconf@LIBC\": {\"libc.so\": [\"sysconf@@LIBC\"]}, \"tanf@LIBC\": {\"libm.so\": [\"tanf@@LIBC\"]}, \"time@LIBC\": {\"libc.so\": [\"time@@LIBC\"]}, \"unlink@LIBC\": {\"libc.so\": [\"unlink@@LIBC\"]}, \"uselocale@LIBC\": {\"libc.so\": [\"uselocale@@LIBC\"]}, \"utimes@LIBC\": {\"libc.so\": [\"utimes@@LIBC\"]}, \"vasprintf@LIBC\": {\"libc.so\": [\"vasprintf@@LIBC\"]}, \"vfprintf@LIBC\": {\"libc.so\": [\"vfprintf@@LIBC\"]}, \"vsnprintf@LIBC\": {\"libc.so\": [\"vsnprintf@@LIBC\"]}, \"wcslen@LIBC\": {\"libc.so\": [\"wcslen@@LIBC\"]}, \"write@LIBC\": {\"libc.so\": [\"write@@LIBC\"]}}, \"unresolved\": {}}",
+      "2026-11-30T03:29:10.3324504Z PASS_ANDROID_LIBASS_CXX_DRIVER_REDUNDANT_DEPENDENCY_REMOVED arm64-v8a 133 132 1 NO_DEVICE",
+      "2026-11-30T03:29:10.3373140Z PASS_ANDROID_LIBASS_NATIVE_LINK arm64-v8a 4674384 055182d783b6333cfe5830021d745bfc4baf74fa10eb72202b5bbcf754ed4ba1 JNI_EXPORTS_2_NO_DEVICE",
+      "2026-11-30T03:29:10.3504784Z NATIVE_STEP_BEGIN android-libass-compile-armeabi-v7a",
+      "2026-11-30T03:29:10.4137303Z NATIVE_STEP_EXIT android-libass-compile-armeabi-v7a 0 0.1",
+      "2026-11-30T03:29:10.4138074Z NATIVE_STEP_BEGIN android-libass-cxx-driver-control-armeabi-v7a",
+      "2026-11-30T03:29:10.4460773Z NATIVE_STEP_EXIT android-libass-cxx-driver-control-armeabi-v7a 0 0.0",
+      "2026-11-30T03:29:10.4550699Z NATIVE_ELF armeabi-v7a libmedia3ass.so 4316900 6b61fce8f8b3d50a54038a2cd313f1044e75ba66b93aa0ca0b6555aba788c97a ELF_16K=True NEEDED=libc++_shared.so,libc.so,libdl.so,liblog.so,libm.so,libz.so",
+      "2026-11-30T03:29:10.5151316Z ANDROID_LIBASS_CXX_DRIVER_CONTROL armeabi-v7a {\"imports\": 138, \"old_needed\": [\"libc++_shared.so\", \"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libz.so\"], \"original_exports\": 2338, \"original_sha256\": \"2ee592c9ba3372da027384deb1070def5ae76f3ea2246bd447360faa73ac22f4\", \"selected_exports\": 2338, \"selected_sha256\": \"9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8\", \"version_aware_cpp_imports\": {}}",
+      "2026-11-30T03:29:10.5152603Z NATIVE_STEP_BEGIN android-libass-c-driver-link-armeabi-v7a",
+      "2026-11-30T03:29:10.5472520Z NATIVE_STEP_EXIT android-libass-c-driver-link-armeabi-v7a 0 0.0",
+      "2026-11-30T03:29:10.5563696Z NATIVE_ELF armeabi-v7a libmedia3ass.so 4316876 24ba02f71531f315dcecc31eac53c1186a436c399d62836c007a96a33a3727b8 ELF_16K=True NEEDED=libc.so,libdl.so,liblog.so,libm.so,libz.so",
+      "2026-11-30T03:29:10.5598412Z ANDROID_LIBASS_C_DRIVER_DELTA armeabi-v7a {\"added_imports\": [], \"changed_imports\": [], \"new_needed\": [\"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libz.so\"], \"old_needed\": [\"libc++_shared.so\", \"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libz.so\"], \"removed_imports\": [], \"same_jni_exports\": true}",
+      "2026-11-30T03:29:10.5875363Z ANDROID_LIBASS_ACTUAL_IMPORT_PROVIDERS armeabi-v7a {\"api\": 24, \"elf_version_info\": \"Version symbols section '.gnu.version' contains 141 entries:\\n Addr: 0000000000000abc  Offset: 0x000abc  Link: 2 (.dynsym)\\n  000:   0 (*local*)       2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  004:   2 (LIBC)          2 (LIBC)          1 (*global*)      2 (LIBC)       \\n  008:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  00c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  010:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  014:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  018:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  01c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  020:   2 (LIBC)          2 (LIBC)          3 (LIBC)          3 (LIBC)       \\n  024:   2 (LIBC)          2 (LIBC)          3 (LIBC)          2 (LIBC)       \\n  028:   3 (LIBC)          3 (LIBC)          3 (LIBC)          2 (LIBC)       \\n  02c:   3 (LIBC)          3 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  030:   3 (LIBC)          3 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  034:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  038:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  03c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  040:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  044:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  048:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  04c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  050:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  054:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  058:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  05c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  060:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  064:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  068:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  06c:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  070:   2 (LIBC)          2 (LIBC)          2 (LIBC)          2 (LIBC)       \\n  074:   2 (LIBC)          2 (LIBC)          2 (LIBC)          3 (LIBC)       \\n  078:   3 (LIBC)          3 (LIBC)          3 (LIBC)          3 (LIBC)       \\n  07c:   3 (LIBC)          3 (LIBC)          3 (LIBC)          3 (LIBC)       \\n  080:   2 (LIBC)          2 (LIBC)          4 (LIBC)          4 (LIBC)       \\n  084:   1 (*global*)      1 (*global*)      1 (*global*)      1 (*global*)   \\n  088:   2 (LIBC)          2 (LIBC)          2 (LIBC)          1 (*global*)   \\n  08c:   1 (*global*)   \\n\\nVersion needs section '.gnu.version_r' contains 3 entries:\\n Addr: 0000000000000bd8  Offset: 0x000bd8  Link: 6 (.dynstr)\\n  0x0000: Version: 1  File: libm.so  Cnt: 1\\n  0x0030:   Name: LIBC  Flags: none  Version: 3\\n  0x0010: Version: 1  File: libdl.so  Cnt: 1\\n  0x0040:   Name: LIBC  Flags: none  Version: 4\\n  0x0020: Version: 1  File: libc.so  Cnt: 1\\n  0x0050:   Name: LIBC  Flags: none  Version: 2\", \"optional_weak_absent\": {}, \"provider_sha256\": {\"libc.so\": \"7bab98125fd60c106bfccfa421a416a18607000e511f88c723fc9c786d1ff9e6\", \"libdl.so\": \"34f80b31118b7fda4ba3331b7bc3b54c03c700902dc3411546abf0d47cde4a66\", \"liblog.so\": \"c4198281d8ca25f2d92dd700c7f3db47f32845fd2eab952fdc43be3979262e21\", \"libm.so\": \"750b82be6feff2ee6cdd5bd43d28cd1e61122febb6d73bc7fb8e4d8c233d662a\", \"libz.so\": \"8568b7906557e4bb86fbf0d4fa5c53f28b9ccd56c3c99e61e2fa6aa60cec348e\"}, \"resolved\": {\"__android_log_vprint\": {\"liblog.so\": [\"__android_log_vprint\"]}, \"__assert2@LIBC\": {\"libc.so\": [\"__assert2@@LIBC\"]}, \"__cxa_atexit@LIBC\": {\"libc.so\": [\"__cxa_atexit@@LIBC\"]}, \"__cxa_finalize@LIBC\": {\"libc.so\": [\"__cxa_finalize@@LIBC\"]}, \"__errno@LIBC\": {\"libc.so\": [\"__errno@@LIBC\"]}, \"__gnu_strerror_r@LIBC\": {\"libc.so\": [\"__gnu_strerror_r@@LIBC\"]}, \"__register_atfork@LIBC\": {\"libc.so\": [\"__register_atfork@@LIBC\"]}, \"abort@LIBC\": {\"libc.so\": [\"abort@@LIBC\"]}, \"access@LIBC\": {\"libc.so\": [\"access@@LIBC\"]}, \"atoi@LIBC\": {\"libc.so\": [\"atoi@@LIBC\"]}, \"bsearch@LIBC\": {\"libc.so\": [\"bsearch@@LIBC\"]}, \"calloc@LIBC\": {\"libc.so\": [\"calloc@@LIBC\"]}, \"ceilf@LIBC\": {\"libm.so\": [\"ceilf@@LIBC\"]}, \"chmod@LIBC\": {\"libc.so\": [\"chmod@@LIBC\"]}, \"close@LIBC\": {\"libc.so\": [\"close@@LIBC\"]}, \"closedir@LIBC\": {\"libc.so\": [\"closedir@@LIBC\"]}, \"dlopen@LIBC\": {\"libdl.so\": [\"dlopen@@LIBC\"]}, \"dlsym@LIBC\": {\"libdl.so\": [\"dlsym@@LIBC\"]}, \"dup@LIBC\": {\"libc.so\": [\"dup@@LIBC\"]}, \"exp2@LIBC\": {\"libm.so\": [\"exp2@@LIBC\"]}, \"exp@LIBC\": {\"libm.so\": [\"exp@@LIBC\"]}, \"expm1@LIBC\": {\"libm.so\": [\"expm1@@LIBC\"]}, \"fclose@LIBC\": {\"libc.so\": [\"fclose@@LIBC\"]}, \"fcntl@LIBC\": {\"libc.so\": [\"fcntl@@LIBC\"]}, \"fdopen@LIBC\": {\"libc.so\": [\"fdopen@@LIBC\"]}, \"feof@LIBC\": {\"libc.so\": [\"feof@@LIBC\"]}, \"ferror@LIBC\": {\"libc.so\": [\"ferror@@LIBC\"]}, \"fflush@LIBC\": {\"libc.so\": [\"fflush@@LIBC\"]}, \"floor@LIBC\": {\"libm.so\": [\"floor@@LIBC\"]}, \"floorf@LIBC\": {\"libm.so\": [\"floorf@@LIBC\"]}, \"fmod@LIBC\": {\"libm.so\": [\"fmod@@LIBC\"]}, \"fopen@LIBC\": {\"libc.so\": [\"fopen@@LIBC\"]}, \"fprintf@LIBC\": {\"libc.so\": [\"fprintf@@LIBC\"]}, \"fputc@LIBC\": {\"libc.so\": [\"fputc@@LIBC\"]}, \"fputs@LIBC\": {\"libc.so\": [\"fputs@@LIBC\"]}, \"fread@LIBC\": {\"libc.so\": [\"fread@@LIBC\"]}, \"free@LIBC\": {\"libc.so\": [\"free@@LIBC\"]}, \"freelocale@LIBC\": {\"libc.so\": [\"freelocale@@LIBC\"]}, \"frexp@LIBC\": {\"libm.so\": [\"frexp@@LIBC\"]}, \"fseek@LIBC\": {\"libc.so\": [\"fseek@@LIBC\"]}, \"fstat@LIBC\": {\"libc.so\": [\"fstat@@LIBC\"]}, \"fstatfs@LIBC\": {\"libc.so\": [\"fstatfs@@LIBC\"]}, \"ftell@LIBC\": {\"libc.so\": [\"ftell@@LIBC\"]}, \"fwrite@LIBC\": {\"libc.so\": [\"fwrite@@LIBC\"]}, \"getcwd@LIBC\": {\"libc.so\": [\"getcwd@@LIBC\"]}, \"getenv@LIBC\": {\"libc.so\": [\"getenv@@LIBC\"]}, \"getpid@LIBC\": {\"libc.so\": [\"getpid@@LIBC\"]}, \"getprogname@LIBC\": {\"libc.so\": [\"getprogname@@LIBC\"]}, \"hypotf@LIBC\": {\"libm.so\": [\"hypotf@@LIBC\"]}, \"inflate\": {\"libz.so\": [\"inflate\"]}, \"inflateEnd\": {\"libz.so\": [\"inflateEnd\"]}, \"inflateInit2_\": {\"libz.so\": [\"inflateInit2_\"]}, \"inflateReset\": {\"libz.so\": [\"inflateReset\"]}, \"initstate@LIBC\": {\"libc.so\": [\"initstate@@LIBC\"]}, \"ldexp@LIBC\": {\"libc.so\": [\"ldexp@@LIBC\"]}, \"link@LIBC\": {\"libc.so\": [\"link@@LIBC\"]}, \"log1p@LIBC\": {\"libm.so\": [\"log1p@@LIBC\"]}, \"longjmp@LIBC\": {\"libc.so\": [\"longjmp@@LIBC\"]}, \"lrint@LIBC\": {\"libm.so\": [\"lrint@@LIBC\"]}, \"lround@LIBC\": {\"libm.so\": [\"lround@@LIBC\"]}, \"lstat@LIBC\": {\"libc.so\": [\"lstat@@LIBC\"]}, \"malloc@LIBC\": {\"libc.so\": [\"malloc@@LIBC\"]}, \"memchr@LIBC\": {\"libc.so\": [\"memchr@@LIBC\"]}, \"memcmp@LIBC\": {\"libc.so\": [\"memcmp@@LIBC\"]}, \"memcpy@LIBC\": {\"libc.so\": [\"memcpy@@LIBC\"]}, \"memmove@LIBC\": {\"libc.so\": [\"memmove@@LIBC\"]}, \"memset@LIBC\": {\"libc.so\": [\"memset@@LIBC\"]}, \"mkdir@LIBC\": {\"libc.so\": [\"mkdir@@LIBC\"]}, \"mkostemp@LIBC\": {\"libc.so\": [\"mkostemp@@LIBC\"]}, \"mmap64@LIBC\": {\"libc.so\": [\"mmap64@@LIBC\"]}, \"mprotect@LIBC\": {\"libc.so\": [\"mprotect@@LIBC\"]}, \"munmap@LIBC\": {\"libc.so\": [\"munmap@@LIBC\"]}, \"newlocale@LIBC\": {\"libc.so\": [\"newlocale@@LIBC\"]}, \"open@LIBC\": {\"libc.so\": [\"open@@LIBC\"]}, \"opendir@LIBC\": {\"libc.so\": [\"opendir@@LIBC\"]}, \"perror@LIBC\": {\"libc.so\": [\"perror@@LIBC\"]}, \"posix_fadvise64@LIBC\": {\"libc.so\": [\"posix_fadvise64@@LIBC\"]}, \"pow@LIBC\": {\"libm.so\": [\"pow@@LIBC\"]}, \"printf@LIBC\": {\"libc.so\": [\"printf@@LIBC\"]}, \"pthread_mutex_destroy@LIBC\": {\"libc.so\": [\"pthread_mutex_destroy@@LIBC\"]}, \"pthread_mutex_init@LIBC\": {\"libc.so\": [\"pthread_mutex_init@@LIBC\"]}, \"pthread_mutex_lock@LIBC\": {\"libc.so\": [\"pthread_mutex_lock@@LIBC\"]}, \"pthread_mutex_unlock@LIBC\": {\"libc.so\": [\"pthread_mutex_unlock@@LIBC\"]}, \"putchar@LIBC\": {\"libc.so\": [\"putchar@@LIBC\"]}, \"puts@LIBC\": {\"libc.so\": [\"puts@@LIBC\"]}, \"qsort@LIBC\": {\"libc.so\": [\"qsort@@LIBC\"]}, \"random@LIBC\": {\"libc.so\": [\"random@@LIBC\"]}, \"read@LIBC\": {\"libc.so\": [\"read@@LIBC\"]}, \"readdir@LIBC\": {\"libc.so\": [\"readdir@@LIBC\"]}, \"readlink@LIBC\": {\"libc.so\": [\"readlink@@LIBC\"]}, \"realloc@LIBC\": {\"libc.so\": [\"realloc@@LIBC\"]}, \"realpath@LIBC\": {\"libc.so\": [\"realpath@@LIBC\"]}, \"rename@LIBC\": {\"libc.so\": [\"rename@@LIBC\"]}, \"rewind@LIBC\": {\"libc.so\": [\"rewind@@LIBC\"]}, \"rmdir@LIBC\": {\"libc.so\": [\"rmdir@@LIBC\"]}, \"round@LIBC\": {\"libm.so\": [\"round@@LIBC\"]}, \"roundf@LIBC\": {\"libm.so\": [\"roundf@@LIBC\"]}, \"setjmp@LIBC\": {\"libc.so\": [\"setjmp@@LIBC\"]}, \"setlocale@LIBC\": {\"libc.so\": [\"setlocale@@LIBC\"]}, \"setstate@LIBC\": {\"libc.so\": [\"setstate@@LIBC\"]}, \"sincos@LIBC\": {\"libm.so\": [\"sincos@@LIBC\"]}, \"sincosf@LIBC\": {\"libm.so\": [\"sincosf@@LIBC\"]}, \"snprintf@LIBC\": {\"libc.so\": [\"snprintf@@LIBC\"]}, \"sprintf@LIBC\": {\"libc.so\": [\"sprintf@@LIBC\"]}, \"sscanf@LIBC\": {\"libc.so\": [\"sscanf@@LIBC\"]}, \"stat@LIBC\": {\"libc.so\": [\"stat@@LIBC\"]}, \"stderr@LIBC\": {\"libc.so\": [\"stderr@@LIBC\"]}, \"stdin@LIBC\": {\"libc.so\": [\"stdin@@LIBC\"]}, \"stdout@LIBC\": {\"libc.so\": [\"stdout@@LIBC\"]}, \"strcat@LIBC\": {\"libc.so\": [\"strcat@@LIBC\"]}, \"strchr@LIBC\": {\"libc.so\": [\"strchr@@LIBC\"]}, \"strcmp@LIBC\": {\"libc.so\": [\"strcmp@@LIBC\"]}, \"strcpy@LIBC\": {\"libc.so\": [\"strcpy@@LIBC\"]}, \"strdup@LIBC\": {\"libc.so\": [\"strdup@@LIBC\"]}, \"strerror@LIBC\": {\"libc.so\": [\"strerror@@LIBC\"]}, \"strlen@LIBC\": {\"libc.so\": [\"strlen@@LIBC\"]}, \"strncmp@LIBC\": {\"libc.so\": [\"strncmp@@LIBC\"]}, \"strncpy@LIBC\": {\"libc.so\": [\"strncpy@@LIBC\"]}, \"strndup@LIBC\": {\"libc.so\": [\"strndup@@LIBC\"]}, \"strrchr@LIBC\": {\"libc.so\": [\"strrchr@@LIBC\"]}, \"strstr@LIBC\": {\"libc.so\": [\"strstr@@LIBC\"]}, \"strtod@LIBC\": {\"libc.so\": [\"strtod@@LIBC\"]}, \"strtol@LIBC\": {\"libc.so\": [\"strtol@@LIBC\"]}, \"strtoll@LIBC\": {\"libc.so\": [\"strtoll@@LIBC\"]}, \"strtoull@LIBC\": {\"libc.so\": [\"strtoull@@LIBC\"]}, \"symlink@LIBC\": {\"libc.so\": [\"symlink@@LIBC\"]}, \"sysconf@LIBC\": {\"libc.so\": [\"sysconf@@LIBC\"]}, \"tanf@LIBC\": {\"libm.so\": [\"tanf@@LIBC\"]}, \"time@LIBC\": {\"libc.so\": [\"time@@LIBC\"]}, \"trunc@LIBC\": {\"libm.so\": [\"trunc@@LIBC\"]}, \"unlink@LIBC\": {\"libc.so\": [\"unlink@@LIBC\"]}, \"uselocale@LIBC\": {\"libc.so\": [\"uselocale@@LIBC\"]}, \"utimes@LIBC\": {\"libc.so\": [\"utimes@@LIBC\"]}, \"vasprintf@LIBC\": {\"libc.so\": [\"vasprintf@@LIBC\"]}, \"vfprintf@LIBC\": {\"libc.so\": [\"vfprintf@@LIBC\"]}, \"vsnprintf@LIBC\": {\"libc.so\": [\"vsnprintf@@LIBC\"]}, \"wcslen@LIBC\": {\"libc.so\": [\"wcslen@@LIBC\"]}, \"write@LIBC\": {\"libc.so\": [\"write@@LIBC\"]}}, \"unresolved\": {}}",
+      "2026-11-30T03:29:10.5895364Z PASS_ANDROID_LIBASS_CXX_DRIVER_REDUNDANT_DEPENDENCY_REMOVED armeabi-v7a 138 138 0 NO_DEVICE",
+      "2026-11-30T03:29:10.5931482Z PASS_ANDROID_LIBASS_NATIVE_LINK armeabi-v7a 4316876 24ba02f71531f315dcecc31eac53c1186a436c399d62836c007a96a33a3727b8 JNI_EXPORTS_2_NO_DEVICE",
+      "2026-11-30T03:29:10.5932012Z PASS_ANDROID_LIBASS_DUAL_ABI_NATIVE_NO_DEVICE_NO_AAR",
+      "2026-11-30T03:45:51.1024546Z NATIVE_STEP_BEGIN android-libass-real-exoplayer-aar",
+      "2026-11-30T03:46:09.1528771Z NATIVE_STEP_EXIT android-libass-real-exoplayer-aar 0 18.0",
+      "2026-11-30T03:46:09.3786514Z NATIVE_STEP_BEGIN android-libass-actual-java-jni-abi",
+      "2026-11-30T03:46:09.6459121Z NATIVE_STEP_EXIT android-libass-actual-java-jni-abi 0 0.3",
+      "2026-11-30T03:46:09.6459697Z PASS_ANDROID_LIBASS_REAL_AAR_NATIVE_AND_R8_RULES 2 12 NO_ANDROID_LOAD_OR_DEVICE",
+      "2026-11-30T03:46:09.7144981Z FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION"
+    ],
+    "classification": "PASS_THIS_RUN: same fixed C++ reference and selected exports, zero version-aware C++ imports, same JNI exports and same 133/138 import identities, only redundant libc++ DT_NEEDED removed. 132/138 API24 providers resolved, arm64 one memfd_create NOTYPE WEAK DEFAULT optional absent, no unresolved strong imports; both actual ELF16KiB, actual AAR both native bytes and 12 JNI descriptors/R8. Native script unchanged. No Android load, device, complete host APK or release evidence."
+  },
+  "embedded": {
+    "raw": [
+      "2026-11-30T03:09:59.5775037Z PASS_EMBEDDED_TRANSCRIPT_FIXED_SOURCE_CONSUMER_NOT_HOST_JAVAC",
+      "2026-11-30T03:51:29.2421739Z PASS_CONTENT_TYPE_REAL_AAR_STRICT_DELTA 5 43 NOT_REAL_PLAYBACK_OR_HOST_JAVAC",
+      "2026-11-30T03:51:51.4875375Z PASS_CONTENT_TYPE_REAL_ANDROID_JUNIT 5 REAL_LOADER_SOURCE_LIFECYCLE_SYNTHETIC_CHILD_NO_NETWORK_OR_DEVICE",
+      "2026-11-30T03:51:51.6129565Z PASS_EMBEDDED_TRANSCRIPT_FIXED_SOURCE_CONSUMER_NOT_HOST_JAVAC",
+      "2026-11-30T03:51:51.9465834Z PASS_EMBEDDED_TRANSCRIPT_EXACT_FAMILY_SELFTEST 2 8",
+      "2026-11-30T03:51:51.9482690Z PASS_EMBEDDED_TRANSCRIPT_PACKAGE_CONTRACT_SELFTEST 2 5",
+      "2026-11-30T03:51:51.9562556Z EMBEDDED_TRANSCRIPT_PACKAGING_DELTA {\"changed\": {}, \"label\": \"lib-common-prior\", \"packaged_only\": [], \"raw_only\": []}",
+      "2026-11-30T03:51:51.9614631Z EMBEDDED_TRANSCRIPT_PACKAGING_DELTA {\"changed\": {\"androidx/media3/exoplayer/text/TextRenderer.class\": {\"packaged_sha256\": \"2f8769a27e6882c1ea8cedb13d4cc3fc662da8a596d780e416fca560e62e24de\", \"raw_sha256\": \"c1a080f409b6aff652d33fdce7dd48c5ca5b350e578eba95f2ba2bf241d638e1\"}}, \"label\": \"lib-exoplayer-prior\", \"packaged_only\": [], \"raw_only\": [\"androidx/media3/exoplayer/text/TextRenderer$ReplacementState.class\"]}",
+      "2026-11-30T03:51:51.9618581Z NATIVE_STEP_BEGIN embedded-transcript-original-actual-assemble",
+      "2026-11-30T03:52:18.1533920Z x/media3/exoplayer/text/TextRenderer$ReplacementState\"]},\"transformer\":{\"className\":\"com.android.tools.lint.typedefs.TypedefRemover\",\"jar\":\"lint-typedef-remover-32.0.1.jar\",\"sha256\":\"0710eba41387b5d9fbdaaf061e52cb9a56e40cdda5a01db37d1497fee019aa78\",\"method\":\"public java.io.InputStream com.android.tools.lint.typedefs.TypedefRemover.filter(java.lang.String,java.io.InputStream)\"},\"mainJar\":\"<work>/fingmi-native-media-xg77zwkb/media/libraries/exoplayer/buildout/intermediates/aar_main_jar/release/syncReleaseLibJars/classes.jar\",\"packaged\":{\"androidx/media3/exoplayer/ExoPlayerImpl$1.class\":\"f174b39123799cb0e04e536a28227cfb97d6da0f1c6c0d8a166b3d64d032500a\",\"androidx/media3/exoplayer/ExoPlayerImpl$Api31.class\":\"1f37848b44207fa36cda42f0a7c31e7db08d8c7585bdf095b096d92e597d1145\",\"androidx/media3/exoplayer/ExoPlayerImpl$CodecParameterListenerManager.class\":\"9b2347cbb807e8ac7393181ef156975e6781cab35542a2658e702d3e335e9f16\",\"androidx/media3/exoplayer/ExoPlayerImpl$ComponentListener.class\":\"56875da20db8078aa368afffcc133b8dcac78c5d12cdcd43c4e4335c424fab6b\",\"androidx/media3/exoplayer/ExoPlayerImpl$FrameMetadataListener.class\":\"12cfcc3aa04cb5a9fc09b3389fbef8b69ba659c237ff9fd3168b98688d48c2c6\",\"androidx/media3/exoplayer/ExoPlayerImpl$MediaSourceHolderSnapshot.class\":\"aae1cc76611b2c290bf7d91d7102a194d015ab0ba65299ebb9a90beaff672d71\",\"androidx/media3/exoplayer/ExoPlayerImpl$VirtualDeviceIdChangeListener.class\":\"16f112bb8759f2df7155d68a0d21a21203943150b7bc5af2889ececf7915d9d2\",\"androidx/media3/exoplayer/ExoPlayerImpl.class\":\"16a2934ececf83a4c7921dcfbfb88a00c492291c3041f83b20347a20b142a316\",\"androidx/media3/exoplayer/text/SubtitleTranscriptSession$1.class\":\"a4984926a2c90142222d93661885cb87836d07b548e7be89cc2d6c46ddc3b158\",\"androidx/media3/exoplayer/text/SubtitleTranscriptSession.class\":\"23c8fe19a69f963a8c97fdd237bc77734bcd5706e1577fa7c1bdde7e0a7685f9\",\"androidx/media3/exoplayer/text/TextRenderer.class\":\"2f8769a27e6882c1ea8cedb13d4cc3fc662da8a596d780e416fca560e62e24de\"},\"mainJarSha256\":\"c97b1817100d24308205bdb4d7f1a690215e1920c90ea7b135b0af1dd70f0036\"}",
+      "2026-11-30T03:52:18.1545354Z ",
+      "2026-11-30T03:52:18.1545506Z > Task :lib-exoplayer:bundleReleaseAar",
+      "2026-11-30T03:52:18.1545758Z ",
+      "2026-11-30T03:52:18.1546437Z [Incubating] Problems report is available at: file://<work>/fingmi-native-media-xg77zwkb/media/buildout/reports/problems/problems-report.html",
+      "2026-11-30T03:52:18.1547193Z ",
+      "2026-11-30T03:52:18.1547461Z BUILD SUCCESSFUL in 25s",
+      "2026-11-30T03:52:18.1547771Z 110 actionable tasks: 8 executed, 102 up-to-date",
+      "2026-11-30T03:52:18.1548036Z ",
+      "2026-11-30T03:52:18.1548308Z NATIVE_STEP_EXIT embedded-transcript-original-actual-assemble 0 26.2",
+      "2026-11-30T03:52:18.3688077Z EMBEDDED_TRANSCRIPT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK",
+      "2026-11-30T03:52:18.3700260Z Traceback (most recent call last):",
+      "2026-11-30T03:52:18.3702262Z   File \"<work>/candidate/migration/build-full-candidate.py\", line 2087, in continue_full",
+      "2026-11-30T03:52:18.3702886Z     action()",
+      "2026-11-30T03:52:18.3703505Z   File \"<work>/candidate/migration/build-full-candidate.py\", line 1439, in adopt_embedded_transcript",
+      "2026-11-30T03:52:18.3704198Z     candidate = embedded_transcript(src)['adopt'](",
+      "2026-11-30T03:52:18.3704551Z                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "2026-11-30T03:52:18.3705224Z   File \"<work>/candidate/migration/adopt-embedded-transcript.py\", line 284, in adopt",
+      "2026-11-30T03:52:18.3706067Z     require(prior['shas'] == {n: sha(p) for n, p in aars.items()},",
+      "2026-11-30T03:52:18.3706894Z   File \"<work>/candidate/migration/adopt-embedded-transcript.py\", line 67, in require",
+      "2026-11-30T03:52:18.3707794Z     raise RuntimeError('embedded transcript: ' + message)",
+      "2026-11-30T03:52:18.3708368Z RuntimeError: embedded transcript: original compiler capture altered prior AARs",
+      "2026-11-30T03:52:18.3708983Z FULL_CANDIDATE_GATE_FAILED HOST_EMBEDDED_TRANSCRIPT_ADOPTION"
+    ],
+    "confirmed_previous_mismatch": {
+      "common": "no raw/package difference",
+      "exoplayer": {
+        "removed": "androidx/media3/exoplayer/text/TextRenderer$ReplacementState.class",
+        "changed": "androidx/media3/exoplayer/text/TextRenderer.class",
+        "raw_sha256": "c1a080f409b6aff652d33fdce7dd48c5ca5b350e578eba95f2ba2bf241d638e1",
+        "packaged_sha256": "2f8769a27e6882c1ea8cedb13d4cc3fc662da8a596d780e416fca560e62e24de",
+        "actual_tool": "lint-typedef-remover-32.0.1.jar",
+        "tool_sha256": "0710eba41387b5d9fbdaaf061e52cb9a56e40cdda5a01db37d1497fee019aa78",
+        "actual_recipe_target_observed": true,
+        "actual_same_plugin_transform_sync_family_comparison": "PASS: task didLast assertion followed by successful real assembly",
+        "actual_rebuilt_sync_jar_sha256": "c97b1817100d24308205bdb4d7f1a690215e1920c90ea7b135b0af1dd70f0036"
+      }
+    },
+    "first_failure": {
+      "time_utc": "2026-11-30T03:52:18Z",
+      "assertion": "original compiler capture altered prior AARs",
+      "location": "adopt-embedded-transcript.py:284",
+      "assembly": "exit 0, 110 tasks, 8 executed, 102 up-to-date; actual :lib-exoplayer:bundleReleaseAar last task visible",
+      "proof_boundary": "Prior snapshots were made before Gradle and exact SHA checked. The real rebuild explicitly scheduled compileReleaseJavaWithJavac, extractReleaseAnnotations, syncReleaseLibJars, bundleReleaseAar with --rerun for both modules. Existing same-plugin witness runs successfully; full guard compares all 18 old SHA values to real overwritten output paths. Exact rollback proves the other 16 AARs unchanged and two target originals restored. At least one target changed whole container SHA. Old log does not identify which target or its old/new member/metadata delta; zero artifacts. No assertion of timestamp/order or payload drift.",
+      "not_run": "independent source replay, new embedded source projection, actual new embedded AAR and JUnit"
+    }
+  },
+  "host": {
+    "summary": {
+      "visible": 216,
+      "unique": 56,
+      "emitted": 56,
+      "javac_reported_counts": [
+        54,
+        54,
+        54,
+        54
+      ],
+      "tasks_seen": [
+        ":app:compileLeanbackReleaseJavaWithJavac",
+        ":app:compileMobileReleaseJavaWithJavac"
+      ],
+      "bounded_or_truncated": false,
+      "complete_api_closure_not_inferred": true
+    },
+    "diagnostics": [
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 23,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1521,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+        "line": 20,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 13,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 28,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 29,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 150,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 190,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 27,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.hls",
+          "symbol: class CmgConfiguration"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer.media",
+          "symbol: class MpvDrmSupport"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class LocalClearKeyLicense"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 10,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 21,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 25,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 26,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 54,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class IsoNavigationPlayerController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 179,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 189,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 16,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 61,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 73,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 111,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 171,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 179,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 11,
+        "category": "missing-package",
+        "package": "androidx.media3.ui.libass",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 20,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoSubtitleController",
+          "symbol: class LibassPlayerViewController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionRenderersFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 88,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoUtil",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 98,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoUtil",
+          "symbol: class FfmpegMotionRenderersFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 104,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoRenderersFactory",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 118,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoRenderersFactory",
+          "symbol: class ExtensionRendererMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+        "line": 11,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class LocalClearKeyLicense"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 147,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 31,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 32,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 126,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 131,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 206,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "category": "missing-package",
+        "package": "DiscMenuController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 442,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 9,
+        "category": "missing-package",
+        "package": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 10,
+        "category": "missing-package",
+        "package": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 34,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 39,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 162,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FormatSupport"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 34,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1531,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoActivity",
+          "symbol: class DiscMenuState"
+        ]
+      }
+    ],
+    "last_explicit_import_inventory": {
+      "generated_resources": [
+        "androidx.media3.ui.R"
+      ],
+      "missing": {
+        "androidx.media3.common.DiscMenuController": 5,
+        "androidx.media3.common.DiscMenuState": 4,
+        "androidx.media3.common.util.LocalClearKeyLicense": 2,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+        "androidx.media3.exoplayer.DecoderManager": 2,
+        "androidx.media3.exoplayer.DecoderMode": 1,
+        "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+        "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+        "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+        "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+        "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+        "androidx.media3.ui.libass.LibassPlayerViewController": 1
+      },
+      "wildcard_imports": []
+    },
+    "classification": "56 deduplicated real diagnostics remain; disc menu/ISO navigation and Motion not closed. Skipped downstream stages not independent failures. Full host APK, actual install/update and device NOT_RUN."
+  },
+  "patch": {
+    "blobs": {
+      "migration/adopt-embedded-transcript.py": "46abdc2262018784e8cbab2d418e8896ac90018d",
+      "migration/embedded-transcript/verify-package.py": "3032d11b34164cb1d9f6f2b9c5179dddf96228bc",
+      "migration/build-full-candidate.py": "6123d8b903607a9ea10415776142c19d8dc4b919",
+      "migration/build-native-producer.py": "ff15469ee02aab305a35a178d99b4ccbe78db62a",
+      "migration/build-native-consumers.py": "0f0bdea563a2db148fcb4c0eb9f38e418beebe7d"
+    },
+    "unchanged_native_libass": "d22f1a6611cc8c05c9eb04b88d19e03d022b90cd",
+    "unchanged_full_gate_requirements": true,
+    "actual_new_AGP_validation": "NOT_RUN",
+    "comparison": "Reuse full entry's two already SHA-bound rollback files as immutable reference paths, distinct inode from mutable actual Gradle output; record configured/Javac/extract/sync/bundle hashes. After actual original rebuild compare all member payload digests and nested classes.jar entries, central/local ZIP stable fields, comments/extra/permissions, order, timestamp, compressed stream hashes, offsets/size/CRC. Only exact bytes or demonstrated container representation differences with complete member equality and stable metadata accepted as independent witness; any content or unreviewed metadata drift fails. Same installed AGP transformer and independent actual old raw Javac proof remain. Require exact rebuilt bytes unchanged during replay; restore exact original AAR SHA for all 18 before any source projection; prior shas never changed. Projected actual output still requires exact sync jar/AAR bytes, original whole-AAR delta and all mandatory JUnit. No new production Java/native changes or removed gates.",
+    "logging": "bounded per-domain diff counts and up to 16 named examples, actual writer stages relative paths, no workflow/receipt change",
+    "local_control": {
+      "environment": "local Linux Python, real synthetic AAR/JAR files, no Gradle/Android NDK",
+      "tested_inserted_block_git_blob": "b915f80d317829bfcd25f2dd2ff3e18753e7f7fd",
+      "tested_inserted_block_sha256": "26271e90eb77c466c648f6e89126c55d96bf23e3a41ba3872f1119e8dad54f73",
+      "actual_stdout": "PASS_EMBEDDED_TRANSCRIPT_IMMUTABLE_REBUILD_SELFTEST 3 10",
+      "positive": [
+        "byte identical",
+        "outer timestamp/order representation only",
+        "nested classes.jar timestamp/order representation only"
+      ],
+      "negative": [
+        "class payload",
+        "jar nonclass payload",
+        "native payload",
+        "manifest payload",
+        "added outer member",
+        "added class",
+        "inner ZIP comment",
+        "file attribute",
+        "same reference/output inode",
+        "incorrect reference SHA"
+      ],
+      "scope": "test block Git blob readback matched exact local Git blob; existing actual archive/delta logic copied for fixture; no real AGP assembly or stage hook test claimed"
+    }
+  }
+}
