@@ -1,0 +1,49 @@
+{
+  "upstream": "FongMi/TV@d3a0b84b24cf6628d72a4dbc2be453875b005536",
+  "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+  "base": "d6dad3fed2b3e5623e0d4aab3051a4a45ff399da",
+  "result": "04288ce684e995463e0c6db46dc6a8d19ab89af1",
+  "edits": [
+    [
+      "discMenuHeldKeys.clear();",
+      "clearDiscMenuUiOwnership();",
+      6
+    ],
+    [
+      "    private final SparseBooleanArray discMenuHeldKeys = new SparseBooleanArray();",
+      "    private final SparseBooleanArray discMenuHeldKeys = new SparseBooleanArray();\n    private final DiscMenuUiOwnership discMenuUi = new DiscMenuUiOwnership();"
+    ],
+    [
+      "    @Nullable\n    private DiscMenuController discMenu() {\n        if (mService == null || !isOwner() || isWebPlaybackActive()) return null;",
+      "    private void clearDiscMenuUiOwnership() {\n        discMenuHeldKeys.clear();\n        discMenuUi.invalidate();\n    }\n\n    @Nullable\n    private DiscMenuController discMenu() {\n        if (mService == null || !isNativePlaybackCurrent()) return null;"
+    ],
+    [
+      "    private boolean requestDiscMenuOpen(DiscMenuController menu, String action) {\n        if (menu.open(action, result -> onDiscMenuOpened(menu, result))) return true;\n        Notify.show(R.string.play_disc_menu_unavailable);\n        return false;\n    }\n\n    private void onDiscMenuOpened(DiscMenuController menu, DiscMenuController.OpenResult result) {\n        if (discMenu() != menu || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;",
+      "    private boolean requestDiscMenuOpen(DiscMenuController menu, String action) {\n        if (discMenu() != menu) return false;\n        Object ticket = discMenuUi.beginOpen(menu);\n        if (menu.open(action, result -> onDiscMenuOpened(menu, ticket, result))) return true;\n        // A synchronous completion may already have consumed this request.\n        onDiscMenuOpened(menu, ticket, DiscMenuController.OpenResult.UNAVAILABLE);\n        return false;\n    }\n\n    private void onDiscMenuOpened(DiscMenuController menu, Object ticket, DiscMenuController.OpenResult result) {\n        if (!discMenuUi.finishOpen(ticket, menu) || discMenu() != menu || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;"
+    ],
+    [
+      "        if (isLock() || menu == null || !menu.isActive() || !menu.supportsPointer()) return false;\n        if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || event.getPointerCount() != 1) return true;\n        View surface = getPlayerView().getVideoSurfaceView();\n        if (surface == null || surface.getWidth() <= 0 || surface.getHeight() <= 0) return true;\n        if (event.getActionMasked() == MotionEvent.ACTION_UP && event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout()) onDiscMenuLongPress();\n        else if (event.getActionMasked() == MotionEvent.ACTION_DOWN || event.getActionMasked() == MotionEvent.ACTION_MOVE || event.getActionMasked() == MotionEvent.ACTION_UP) getPlayerView().dispatchDiscMenuTouchEvent(event);",
+      "        if (isLock() || menu == null || !menu.isActive() || !menu.supportsPointer()) {\n            discMenuUi.cancelPointer();\n            return false;\n        }\n        int action = event.getActionMasked();\n        if (action == MotionEvent.ACTION_CANCEL || event.getPointerCount() != 1) {\n            discMenuUi.cancelPointer();\n            return true;\n        }\n        View surface = getPlayerView().getVideoSurfaceView();\n        if (surface == null || surface.getWidth() <= 0 || surface.getHeight() <= 0) {\n            discMenuUi.cancelPointer();\n            return true;\n        }\n        if (action == MotionEvent.ACTION_DOWN) discMenuUi.beginPointer(menu, surface, event.getDownTime());\n        if (!discMenuUi.ownsPointer(menu, surface, event.getDownTime())) {\n            discMenuUi.cancelPointer();\n            return true;\n        }\n        if (action == MotionEvent.ACTION_UP) {\n            discMenuUi.cancelPointer();\n            if (event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout()) onDiscMenuLongPress();\n            else getPlayerView().dispatchDiscMenuTouchEvent(event);\n        } else if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {\n            getPlayerView().dispatchDiscMenuTouchEvent(event);\n        }"
+    ],
+    [
+      "    public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {\n        if (!isNativePlaybackCurrent()) return;",
+      "    public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {\n        if (!isNativePlaybackCurrent()) return;\n        if (state.phase != DiscMenuState.PHASE_ACTIVE) discMenuUi.cancelPointer();"
+    ],
+    [
+      "    private void onPlaybackReplaced() {\n        playbackReplaced = true;",
+      "    private void onPlaybackReplaced() {\n        clearDiscMenuUiOwnership();\n        playbackReplaced = true;"
+    ],
+    [
+      "    private void releaseBinding() {\n        playbackPlayerState.setValue(null);",
+      "    private void releaseBinding() {\n        clearDiscMenuUiOwnership();\n        playbackPlayerState.setValue(null);"
+    ],
+    [
+      "    private void detachPlayerView() {\n        liveDanmaku.setDataSource(null);",
+      "    private void detachPlayerView() {\n        discMenuUi.cancelPointer();\n        liveDanmaku.setDataSource(null);"
+    ],
+    [
+      "        public void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {\n            if (!isNativePlaybackCurrent()) return;",
+      "        public void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {\n            if (!isNativePlaybackCurrent()) return;\n            clearDiscMenuUiOwnership();"
+    ]
+  ]
+}

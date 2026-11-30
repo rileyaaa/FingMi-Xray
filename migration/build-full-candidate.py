@@ -541,6 +541,9 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     for path in ('app/src', 'app/schemas', 'app/libs'):
         shutil.copytree(src / path, root / path)
     host_ui(src)['apply_host'](src, root, libass_position(src))
+    menu_host = runpy.run_path(str(fixed(src, 'migration/disc-menu-host/project.py', 'ff2038b7c769f4aca885137e78800da5ddafd48f')))
+    menu_host['apply'](root)
+    menu_host['contract'](env['JAVA_HOME'])
     if native_route_ready:
         libass_route(src)['apply_host'](src, root)
     if native_view_ready:
@@ -825,6 +828,7 @@ def preflight(src):
     libass_position(src)['preflight'](src)
     libass_session(src)['preflight'](src, libass_position(src))
     host_ui(src)['preflight'](src, libass_position(src))
+    runpy.run_path(str(fixed(src, 'migration/disc-menu-host/project.py', 'ff2038b7c769f4aca885137e78800da5ddafd48f')))['preflight']()
     host_track(src)['preflight'](src, libass_position(src))
     host_video(src)['preflight'](src, libass_position(src))
     host_vod(src)['preflight'](src, libass_position(src))

@@ -1,0 +1,48 @@
+{
+  "base": "4ecdf69ec75bd99191ea7af8162780012365554e",
+  "upstream": {
+    "TV": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "original": "3ed88dcf1bb9e06b86b09e07bff1065768ba996b",
+    "recovery": "c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850",
+    "host_ui": "d6dad3fed2b3e5623e0d4aab3051a4a45ff399da",
+    "projected": "04288ce684e995463e0c6db46dc6a8d19ab89af1",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "compile": "javac --release 17 -Xlint:all -Werror",
+    "stdout": "DISC_MENU_HOST_OWNERSHIP_PASS 19",
+    "negative": [
+      [
+        "ticket",
+        4
+      ],
+      [
+        "owner",
+        1
+      ],
+      [
+        "surface",
+        12
+      ],
+      [
+        "invalidate",
+        15
+      ]
+    ],
+    "note": "First --release 8 attempt failed due to obsolete option warnings under -Werror; release 17 passed. Each independent mutant compiled and failed expected assertion (exit 1). Helper/test bytes match local Git blob. Exact host source replay verified with existing recovery/UI rows; no Android or native runtime test."
+  },
+  "status": {
+    "host_activity_projection": "SOURCE_REPLAY_PASS",
+    "android_compile": "NOT_RUN",
+    "native_discnav_entry_binding": "OPEN",
+    "DiscMenuController": "OPEN",
+    "DiscMenuState": "OPEN",
+    "IsoNavigationPlayerController": "OPEN",
+    "unencrypted_ISO_playback": "NOT_RUN",
+    "Motion": "OPEN",
+    "full": "NOT_RUN",
+    "historical_javac_deduction": 0
+  }
+}
