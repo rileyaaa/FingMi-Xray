@@ -1,4 +1,4 @@
-utc=2026-11-30T08:46:20Z
-target=cd0ae8338ad9c6624cdd48961deabbbf39bd1814
-purpose=real ContentType anonymous constructor source binary proof and fixed exact AAR rebuild JUnit
-scope=content-type-library
+utc=2026-11-30T09:16:42Z
+target=4a2b13953f1645db4fdc86dff52a3f7dc0c24670
+purpose=real full-source host javac scoped build with same-run native and AAR chain without Robolectric warm or APK
+scope=host-javac
