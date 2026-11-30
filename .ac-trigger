@@ -1,4 +1,4 @@
-utc=2026-11-30T01:09:52Z
-target=8a35af19a24f735668b6c96189a43dd689603fad
-purpose=normal full same-run fixed Gradle dependency recovery and original gates
+utc=2026-11-30T02:01:18Z
+target=a9f9fb4989f2e267fd531478c5e3dffe97a01d77
+purpose=normal full exact embedded transcript class replay and original host gates
 scope=full
