@@ -1,0 +1,85 @@
+{
+  "scope": "SOURCE_PROJECTION_AND_LOCAL_CONTRACTS_ONLY",
+  "base": "a2d22ea19aae65b95801b9cf1260d6d50151dfb5",
+  "fixed_upstream": {
+    "media3": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba"
+  },
+  "source": {
+    "project": "9dd306354a936b19c723df62c10a1f5276798f0a",
+    "adopter": "e2be831c07dbc71eeca51e373447025ce33786ef",
+    "full": "b6b4fbb2592edec1626ac0d3b6d7ebcf1d770441",
+    "producer": "a96360f763cd54fbe8b30da29d2da7b20d82ec6e",
+    "consumers": "72927612c5fd61696f24fcd67c1bd946663d276b",
+    "native_rows": "dcfd20e4494cb02e458c731824a60ccc5ee24233",
+    "client_row": "b04e3587c5a12446fa40a067f57e155a4fcd3549",
+    "player_row": "bb171c13eae5993b9e0856df387ebe72d881d034",
+    "option_rows": "8ef1c1e8085de1b74aa93253243b1df13628a0e7",
+    "host_row": "60e0487650176fff2728a1e5abfe6672028bb36b"
+  },
+  "local": {
+    "java": "JDK 21.0.12.1 --release 8 -Xlint:all,-options -Werror",
+    "c": "GCC 14.2.0 -std=c11 -O2 -Wall -Wextra -Werror",
+    "command": "python verify-local.py . MpvFileEventOwner.java MPVLib.java",
+    "owner": "ca148ee3456ae13fe6ce3a3369b5446d70f65582",
+    "fixture": "c8be6fc9e71dc8d961b06a12f87525fb3f337bd9",
+    "output": [
+      "PASS_MOTION_CONTROL_OWNER 42 NOT_ANDROID_OR_GPU_RUNTIME",
+      "PASS_MOTION_JAVA_MUTANT no-command-reply publication before reply",
+      "PASS_MOTION_JAVA_MUTANT wrong-receipt wrong renderer receipt",
+      "PASS_MOTION_JAVA_MUTANT wrong-load old file receipt rejected",
+      "PASS_MOTION_JAVA_MUTANT wrong-surface surface rebuild invalidates receipt",
+      "PASS_MOTION_JAVA_MUTANT unhealthy-renderer wrong renderer receipt",
+      "PASS_MOTION_JAVA_MUTANT reentrant-read surface changed during read",
+      "PASS_MOTION_NATIVE_RECEIPT 1025 NOT_LIBMPV_OR_GPU_RUNTIME",
+      "PASS_MOTION_C_MUTANT wrong-entry",
+      "PASS_MOTION_C_MUTANT wrong-wid",
+      "PASS_MOTION_C_MUTANT old-epoch",
+      "PASS_MOTION_C_MUTANT unhealthy"
+    ]
+  },
+  "semantics": {
+    "success": "Native command reply plus live owner-bound VO publication of same token and FPS and healthy renderer configuration, with current attachment and output checks. Not evidence of an interpolated frame.",
+    "disable": "Restore captured timing baseline if known; retain current GPU output until existing host rebuild restores requested preferences. No invented timing baseline.",
+    "timeout": "Java timeout/cancellation is not proof of immediate same-file native rollback. Native rejection uses option/VO rollback; committed options are reapplied on next file. No stale Java success.",
+    "poll": "500 ms while listener or pending command; 10 s receipt deadline."
+  },
+  "dependency": {
+    "new_fetch": false,
+    "new_run": false,
+    "last_actual_probe": {
+      "run": 46354641253,
+      "candidate": 141635780389,
+      "http": 429,
+      "artifact_bytes": 0,
+      "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "expected_bytes": 106130412,
+      "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+    },
+    "sdk36": {
+      "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "expected_bytes": 213431622,
+      "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+      "status": "missing in last full run; not rechecked by SDK28 probe"
+    },
+    "nanohttpd": "2.3.1 recovered in earlier run; no durable current cache evidence",
+    "approved_mirror": false
+  },
+  "gates": {
+    "android_actual_aar": "NOT_RUN",
+    "dual_abi_native": "NOT_RUN",
+    "renderer_gpu_frames": "NOT_RUN",
+    "device": "NOT_RUN",
+    "apk": "NOT_RUN",
+    "host_javac": "NOT_RUN",
+    "historical_unique_diagnostics": 56,
+    "historical_run": 46344503765,
+    "remaining": [
+      "Exo genuine ISO navigation VM/controller",
+      "Exo Motion renderer factory and interpolation controller",
+      "BD-J runtime provenance and implementation",
+      "Unverified existing projected API adoption and full host compile",
+      "Signed install/update and actual playback; Xray stable replacement equivalence not verified"
+    ]
+  }
+}

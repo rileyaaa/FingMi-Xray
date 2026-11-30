@@ -1,0 +1,74 @@
+[
+  {
+    "path": "player/command.c",
+    "base": "8e11144b46cfc68fd0a40f4e79d65424b52c6d99",
+    "result": "1a4ffab0f1112a86aca2e7dfceb8e2dcb6af9518",
+    "edits": [
+      [
+        "#include \"player/disc-menu-command.h\"",
+        "#include \"player/disc-menu-command.h\"\n#include \"video/out/motion-control.h\""
+      ],
+      [
+        "static int mp_property_android_gpu_output_switch(void *ctx,",
+        "// A renderer snapshot is not a frame receipt. Only publish it for a currently\n// restarted file, with the actual attached output and selected video track.\nstatic int mp_property_android_motion_owner_state(void *ctx,\n                                                    struct m_property *prop,\n                                                    int action, void *arg)\n{\n    MPContext *mpctx = ctx;\n    struct track *track = mpctx->current_track[0][STREAM_VIDEO];\n    struct vo *vo = mpctx->video_out;\n    struct voctrl_motion_info info;\n    int64_t entry = mpctx->playing ? mpctx->playing->id : 0;\n    if (entry <= 0 || mpctx->stop_play || !mpctx->playback_initialized ||\n        !mpctx->restart_complete || !track || track->attached_picture ||\n        !mpctx->vo_chain || mpctx->vo_chain->track != track ||\n        !vo || !vo->context_name || strcmp(vo->driver->name, \"gpu-next\") ||\n        !motion_owner_matches(entry, entry, mpctx->opts->vo->WinID,\n                              vo_get_video_frame_wid(vo)) ||\n        !vo_get_motion_info(vo, &info) || !info.state)\n        return m_property_strdup_ro(action, arg, \"\");\n    double display = vo_get_display_fps(vo);\n    // The cap is based on the known display cadence, not measured synthesis FPS.\n    int cap = info.target_fps > 0 && info.supported &&\n        mpctx->opts->vo->display_fps_override == 0 && isfinite(display) && display > 0\n        ? (int)(fmin(display, info.target_fps) * 1000) : 0;\n    return m_property_strdup_ro(action, arg,\n        mp_tprintf(128, \"%lld:%d:%d:%s:%lld:%d\", (long long)entry,\n            info.target_fps, info.supported, info.state,\n            (long long)info.config_receipt, cap));\n}\n\nstatic int mp_property_android_gpu_output_switch(void *ctx,"
+      ],
+      [
+        "    {\"android-gpu-output-switch-supported\", mp_property_android_gpu_output_switch},",
+        "    {\"android-gpu-output-switch-supported\", mp_property_android_gpu_output_switch},\n    {\"android-motion-owner-state\", mp_property_android_motion_owner_state},"
+      ],
+      [
+        "static void cmd_android_surface_frame(void *p)",
+        "// Reuse the existing paired GPU transaction/rollback. For an already selected\n// gpu-next Vulkan output only the three Motion-related options are updated.\nstatic void cmd_android_set_motion_for_entry(void *p)\n{\n    struct mp_cmd_ctx *cmd = p;\n    MPContext *mpctx = cmd->mpctx;\n    int fps = cmd->args[0].v.i;\n    const char *sync = cmd->args[1].v.s;\n    const char *display = cmd->args[2].v.s;\n    bool allow_switch = cmd->args[3].v.b;\n    int64_t entry = cmd->args[4].v.i64;\n    int64_t wid = cmd->args[5].v.i64;\n    int64_t receipt = cmd->args[6].v.i64;\n    cmd->success = false;\n    if ((fps != 0 && fps != 60 && fps != 120) || receipt <= 0)\n        return;\n    if (fps && (strcmp(sync, \"display-resample\") || strcmp(display, \"0\")))\n        return;\n    handle_option_callbacks(mpctx);\n    struct track *track = mpctx->current_track[0][STREAM_VIDEO];\n    struct vo *vo = mpctx->video_out;\n    if (!motion_owner_matches(entry, mpctx->playing ? mpctx->playing->id : 0,\n                              wid, mpctx->opts->vo->WinID) ||\n        mpctx->stop_play || !mpctx->playback_initialized || !mpctx->restart_complete ||\n        !mpctx->vo_chain || !track || track->attached_picture ||\n        mpctx->vo_chain->track != track || !vo || !vo->context_name ||\n        vo_get_video_frame_wid(vo) != wid ||\n        (strcmp(vo->driver->name, \"gpu\") && strcmp(vo->driver->name, \"gpu-next\")) ||\n        (strcmp(vo->context_name, \"android\") && strcmp(vo->context_name, \"androidvk\")))\n        return;\n    bool next = !strcmp(vo->driver->name, \"gpu-next\");\n    bool vulkan = !strcmp(vo->context_name, \"androidvk\");\n    bool rebuild = fps && !(next && vulkan);\n    if ((rebuild && !allow_switch) || (!fps && !next))\n        return;\n\n    const char *names[] = {\"motion-interpolation\", \"video-sync\", \"display-fps-override\",\n                           \"vo\", \"gpu-api\", \"gpu-context\"};\n    const char *values[] = {mp_tprintf(16, \"%d\", fps), sync, display,\n                            \"gpu-next\", \"vulkan\", \"androidvk\"};\n    int count = rebuild ? MP_ARRAY_SIZE(names) : 3;\n    struct gpu_output_option options[MP_ARRAY_SIZE(names)] = {0};\n    struct m_config *config = mpctx->mconfig;\n    for (int n = 0; n < count; n++) {\n        struct m_config_option *co = m_config_get_co(config, bstr0(names[n]));\n        if (!co || !co->data)\n            goto done;\n        options[n].option = co;\n        m_option_copy(co->opt, &options[n].old, co->data);\n        if (m_option_parse(mpctx->log, co->opt, bstr0(names[n]),\n                           bstr0(values[n]), &options[n].target) < 0)\n            goto done;\n    }\n    struct mp_image_params params = vo_get_current_params(vo);\n    if (!params.imgfmt)\n        goto done;\n    params.repr.dovi = NULL;\n    double pts = get_current_time(mpctx);\n    if (rebuild)\n        uninit_video_out(mpctx);\n    set_gpu_output_options(config, options, count, false);\n    bool initialized = !rebuild ||\n        init_android_gpu_video_output(mpctx, track, &params, wid);\n    vo = mpctx->video_out;\n    if (initialized && vo && vo->context_name &&\n        !strcmp(vo->driver->name, \"gpu-next\") &&\n        (!fps || !strcmp(vo->context_name, \"androidvk\")) &&\n        motion_owner_matches(entry, mpctx->playing ? mpctx->playing->id : 0,\n                             wid, mpctx->opts->vo->WinID) &&\n        vo_control(vo, VOCTRL_UPDATE_RENDER_OPTS, NULL) == VO_TRUE)\n        cmd->success = vo_confirm_motion_config(vo, fps, receipt);\n    if (!cmd->success) {\n        if (rebuild)\n            uninit_video_out(mpctx);\n        set_gpu_output_options(config, options, count, true);\n        if (rebuild) {\n            if (!init_android_gpu_video_output(mpctx, track, &params, wid)) {\n                MP_ERR(mpctx, \"Failed to restore GPU output after Motion change.\\n\");\n                mpctx->error_playing = MPV_ERROR_VO_INIT_FAILED;\n                error_on_track(mpctx, track);\n                handle_force_window(mpctx, true);\n            }\n        } else if (mpctx->video_out) {\n            vo_control(mpctx->video_out, VOCTRL_UPDATE_RENDER_OPTS, NULL);\n        }\n    }\n    if (rebuild && mpctx->vo_chain && !mpctx->seek.type && pts != MP_NOPTS_VALUE) {\n        queue_seek(mpctx, MPSEEK_ABSOLUTE, pts, MPSEEK_EXACT, 0);\n        execute_queued_seek(mpctx);\n    }\n    mp_wakeup_core(mpctx);\ndone:\n    for (int n = 0; n < count; n++) {\n        struct m_config_option *co = options[n].option;\n        if (co) {\n            m_option_free(co->opt, &options[n].target);\n            m_option_free(co->opt, &options[n].old);\n        }\n    }\n}\n\nstatic void cmd_android_surface_frame(void *p)"
+      ],
+      [
+        "    { \"android-set-gpu-output-for-entry\", cmd_android_set_gpu_output,\n        { {\"gpu-next\", OPT_BOOL(v.b)}, {\"vulkan\", OPT_BOOL(v.b)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)} } },",
+        "    { \"android-set-gpu-output-for-entry\", cmd_android_set_gpu_output,\n        { {\"gpu-next\", OPT_BOOL(v.b)}, {\"vulkan\", OPT_BOOL(v.b)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)} } },\n    { \"android-set-motion-for-entry\", cmd_android_set_motion_for_entry,\n        { {\"fps\", OPT_INT(v.i)}, {\"video-sync\", OPT_STRING(v.s)},\n          {\"display-fps-override\", OPT_STRING(v.s)}, {\"allow-output-change\", OPT_BOOL(v.b)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)}, {\"wid\", OPT_INT64(v.i64)},\n          {\"receipt\", OPT_INT64(v.i64)} } },"
+      ]
+    ]
+  },
+  {
+    "path": "video/out/vo.c",
+    "base": "966f16fbed9eb47cff103dd18703e0e0cc01e9da",
+    "result": "7969306c15e8b2f566d3ee53901899f43373319c",
+    "edits": [
+      [
+        "#include \"vo.h\"",
+        "#include \"vo.h\"\n#include \"motion-control.h\""
+      ],
+      [
+        "    in->motion_info_valid = info != NULL;\n    if (info)\n        in->motion_info = *info;",
+        "    int64_t receipt = in->motion_info_valid && info\n        ? motion_retained_receipt(in->motion_info.config_receipt, in->motion_info.epoch_ns,\n            in->motion_info.target_fps, info->epoch_ns, info->target_fps,\n            info->supported, info->state) : 0;\n    in->motion_info_valid = info != NULL;\n    if (info) {\n        in->motion_info = *info;\n        in->motion_info.config_receipt = receipt;\n    }"
+      ],
+      [
+        "bool vo_get_motion_info(struct vo *vo, struct voctrl_motion_info *info)",
+        "bool vo_confirm_motion_config(struct vo *vo, int fps, int64_t receipt)\n{\n    struct vo_internal *in = vo->in;\n    mp_mutex_lock(&in->lock);\n    bool valid = receipt > 0 && in->motion_info_valid &&\n        in->motion_info.target_fps == fps &&\n        motion_config_healthy(fps, in->motion_info.supported, in->motion_info.state);\n    if (valid)\n        in->motion_info.config_receipt = receipt;\n    mp_mutex_unlock(&in->lock);\n    return valid;\n}\n\nbool vo_get_motion_info(struct vo *vo, struct voctrl_motion_info *info)"
+      ]
+    ]
+  },
+  {
+    "path": "video/out/vo.h",
+    "base": "50a7f82fc34bc8ea4089b39f14c903e08734a9ac",
+    "result": "28a5497a2e1c93d9cc417aa1260cbba752b58cec",
+    "edits": [
+      [
+        "    bool supported;\n    int target_fps;\n    const char *state;",
+        "    bool supported;\n    int target_fps;\n    // Owned by this VO's publication lock; never populated from requested options.\n    int64_t config_receipt;\n    const char *state;"
+      ],
+      [
+        "bool vo_get_motion_info(struct vo *vo, struct voctrl_motion_info *info);",
+        "bool vo_get_motion_info(struct vo *vo, struct voctrl_motion_info *info);\nbool vo_confirm_motion_config(struct vo *vo, int fps, int64_t receipt);"
+      ]
+    ]
+  },
+  {
+    "path": "video/out/gpu_next/video.c",
+    "base": "210521fb02aff77b412de250cf7e8c192803d850",
+    "result": "5a68c4403befdc19d6a1b829f788411db13d4105",
+    "edits": [
+      [
+        ".state = p->motion && p->paused ? \"paused\"",
+        ".state = p->motion && p->paused && p->motion_state != MOTION_ERROR ? \"paused\""
+      ]
+    ]
+  }
+]

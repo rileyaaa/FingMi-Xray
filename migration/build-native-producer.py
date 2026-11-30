@@ -859,7 +859,7 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned geometry input drift before menu state')
         menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
         require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
-                and blob(menu_helper.read_bytes()) == '909e39e455110a2d2b1102f9a94f8d2882a94c3f',
+                and blob(menu_helper.read_bytes()) == 'e2be831c07dbc71eeca51e373447025ce33786ef',
                 'fixed MPV menu state projection helper drift')
         menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
         expected_core_sources = dict(geometry_core_sources)
@@ -876,6 +876,11 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned menu property absent from actual built core')
         require(b'discnav-for-entry\0' in core_binary,
                 'MPV owned menu command absent from actual built core')
+        require(all(name + b'\0' in core_binary for name in
+                    (b'android-motion-owner-state', b'android-set-motion-for-entry')),
+                'MPV owner-bound Motion command/property missing from actual built core')
+        print('PASS_MOTION_NATIVE_BUILT', abi, digest(library),
+              'NOT_DEVICE_RENDERER_EXECUTION', flush=True)
         print('PASS_DISC_MENU_COMMAND_NATIVE_BUILT', abi, digest(library),
               'NOT_DEVICE_COMMAND_EXECUTION', flush=True)
         print('PASS_DISC_MENU_OWNER_NATIVE_BUILT_PROPERTY', abi, digest(library),
@@ -1045,7 +1050,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'be18e72cc3260b867dbd6743b1bf9550a4e4488d',
+        require(blob(full_script.read_bytes()) == 'b6b4fbb2592edec1626ac0d3b6d7ebcf1d770441',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

@@ -289,3 +289,12 @@ JDK Java8目标实际43项与source-only jar连续10次通过、三个负控、h
 TV 的实际 `MpvUtil` 入口复用已存在的 MPV pre-init/app-owned option 写入接口：60/120 写入 `motion-interpolation`、`video-sync=display-resample`、`display-fps-override=0`，使用真实检测刷新率而非目标插帧率；0 不覆盖用户自定义配置。Motion 设置面板按 player、MediaItem identity 和播放事件归属处理异步回执，切片/idle/释放后不再接受旧回执写入设置。此处只闭合初始选项和 UI 回执归属；MPV 动态更新/状态监听（含 `setAllowMotionInterpolationOutputChange`）和 Exo Motion factory/controller 仍需真实实现，未增加空接口。
 
 本地 JDK 实编合同：ISO owner 21、Motion startup 32、Motion receipt 12，九个独立变异均拒绝。Timeline 等为最小边界 fixture，不是 Android/光盘 VM/renderer 真测。新增 ISO 类族纳入原 `HOST_ISO_DISC_PREPARATION_ADOPTION` 精确 AAR 重编与回滚门；原 full 入口 pin 同步。实际 AGP、双 ABI APK 与设备均 NOT_RUN；历史 56 条宿主诊断不扣减。SDK28 延续 46354641253 的 HTTP 429 实证，本轮未再 GET、未触发 AC。详见 `docs/evidence/iso-motion-playback-local.json`。
+
+
+### MPV Motion 動態控制（基線 a2d22ea1）
+
+源碼投影將原生 `android-set-motion-for-entry`、`android-motion-owner-state` 接入實際 MpvClient、MpvPlayer、MpvOptions 與 MpvPlayerEngine。只有 native reply、同一 load/entry/Surface 與 VO 發布的 token、目標 FPS、健康 renderer 設定一致才完成 Future。500 ms 按需讀取，10 s 回執期限；切片、Surface 重建、釋放使舊回執失效。禁用保留已知原 timing 選項，GPU 偏好由既有宿主重建恢復；超時不等於立即原地回滾，設定成功也不等於已輸出插幀。
+
+本地實編 Java 42/42、C 1025/1025；Java 六個與 C 四個變異全部拒絕。實際 AAR、雙 ABI libmpv、宿主 javac、APK、GPU 幀、真機均 NOT_RUN；新增實際 AAR class-family 與 native binary command/property 門未執行。原驗收門不降級。詳見 [本地證據](evidence/mpv-motion-control-local.json)（根 README 路徑為 docs/evidence/）。
+
+依賴沿用已核實的 46354641253 SDK28 HTTP 429、0 實體 bytes；SDK36 在上次全量缺失且本探針未覆核；NanoHTTPD 2.3.1 曾恢復但無跨 runner 持久實體。無已批准鏡像、不重新 GET、不觸發 AC。46344503765 的 56 條去重 host 診斷不作預扣；Exo ISO 導航 VM/controller、Exo Motion factory/controller、BD-J 真實 runtime 與完整宿主編譯仍未閉合。

@@ -1,0 +1,67 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+    "base": "dcd06c29bb3d4172d7708562d5d18ddc19f5e418",
+    "result": "ecc8986fa0adf94a91bc86caeb8e53f09603fe32",
+    "edits": [
+      [
+        "  public boolean canSetGpuOutput(@Nullable MpvGpuOutput current) {",
+        "  public @Nullable MpvMotionControl.State readMotionState() { return client.readMotionState(); }\n  public @Nullable MpvMotionControl.Settings readMotionSettings() { return client.readMotionSettings(); }\n  public boolean isMotionPending() { return client.isMotionPending(); }\n  public boolean canSetMotion(@Nullable MpvGpuOutput current, boolean allowSwitch) {\n    return client.canSetMotion(current, allowSwitch);\n  }\n  public ListenableFuture<Void> setMotion(@Nullable MpvGpuOutput current, boolean allowSwitch,\n      MpvMotionControl.Settings target, Runnable commit) {\n    return client.setMotion(current, allowSwitch, target, commit);\n  }\n  public @Nullable MpvMotionControl.State refreshMotion() { return client.refreshMotion(); }\n  public void cancelMotionChange() { client.cancelMotionChange(); }\n\n  public boolean canSetGpuOutput(@Nullable MpvGpuOutput current) {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvOptions.java",
+    "base": "215e249db88bcfc519f9495df930d1e75209a758",
+    "result": "0d37e0adbb98582d994339dcb38a8a072182c061",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.nativebridge.MpvGpuOutput;",
+        "import androidx.media3.mpvplayer.nativebridge.MpvGpuOutput;\nimport androidx.media3.mpvplayer.nativebridge.MpvMotionControl;"
+      ],
+      [
+        "  @Nullable private MpvGpuOutput appliedGpuOutput;",
+        "  @Nullable private MpvGpuOutput appliedGpuOutput;\n  @Nullable private MpvMotionControl.Settings appliedMotion;\n  @Nullable private MpvMotionControl.Settings disabledMotionBaseline;"
+      ],
+      [
+        "    config.applyPreInit((name, value) -> {\n      if (appliedGpuOutput == null || !MpvGpuOutput.ownsOption(name)) strings.set(name, value);\n    });\n    writeAppliedGpuOutput(strings);",
+        "    config.applyPreInit((name, value) -> {\n      if ((appliedGpuOutput == null || !MpvGpuOutput.ownsOption(name))\n          && (appliedMotion == null || !MpvMotionControl.Settings.ownsOption(name))) strings.set(name, value);\n    });\n    writeAppliedGpuOutput(strings);\n    writeAppliedMotion(strings);"
+      ],
+      [
+        "    config.applyAppOwned((name, value) -> {\n      if (appliedGpuOutput == null || !MpvGpuOutput.ownsOption(name)) strings.set(name, value);\n    });\n    writeAppliedGpuOutput(strings);",
+        "    config.applyAppOwned((name, value) -> {\n      if ((appliedGpuOutput == null || !MpvGpuOutput.ownsOption(name))\n          && (appliedMotion == null || !MpvMotionControl.Settings.ownsOption(name))) strings.set(name, value);\n    });\n    writeAppliedGpuOutput(strings);\n    writeAppliedMotion(strings);"
+      ],
+      [
+        "  private void writeAppliedGpuOutput(StringOptionWriter strings) {",
+        "  public boolean isMotionOutputChangeAllowed() { return config.isMotionOutputChangeAllowed(); }\n\n  /** Capture the real current option baseline before a command can change it.\n   * This is also used on a later file when a native command completed but its\n   * old-owner receipt was never accepted by the app.\n   */\n  public MpvMotionControl.Settings prepareMotionSettings(MpvMotionControl.Settings actual, int fps) {\n    if (appliedMotion == null) appliedMotion = actual;\n    if (actual.fps == 0) disabledMotionBaseline = actual;\n    return fps == 0 && disabledMotionBaseline != null\n        ? disabledMotionBaseline.target(0) : actual.target(fps);\n  }\n\n  public void onMotionApplied(MpvMotionControl.Settings target, MpvGpuOutput output) {\n    appliedMotion = target;\n    onGpuOutputApplied(output);\n  }\n\n  private void writeAppliedMotion(StringOptionWriter strings) {\n    if (appliedMotion != null) {\n      strings.set(\"motion-interpolation\", Integer.toString(appliedMotion.fps));\n      strings.set(\"video-sync\", appliedMotion.sync);\n      strings.set(\"display-fps-override\", appliedMotion.display);\n    }\n  }\n\n  private void writeAppliedGpuOutput(StringOptionWriter strings) {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerConfig.java",
+    "base": "3cb8359f28475fb098305ab58b7121000627f59e",
+    "result": "df662bb06a00f8d49e5d65460725d0ce2b7ecc51",
+    "edits": [
+      [
+        "  private final boolean videoSharpnessSupported;",
+        "  private final boolean videoSharpnessSupported;\n  private final boolean motionOutputChangeAllowed;"
+      ],
+      [
+        "    this.videoSharpnessSupported = builder.videoSharpnessSupported;",
+        "    this.videoSharpnessSupported = builder.videoSharpnessSupported;\n    this.motionOutputChangeAllowed = builder.motionOutputChangeAllowed;"
+      ],
+      [
+        "  @RestrictTo(LIBRARY_GROUP)\n  public boolean isVideoSharpnessSupported() {",
+        "  @RestrictTo(LIBRARY_GROUP)\n  public boolean isMotionOutputChangeAllowed() { return motionOutputChangeAllowed; }\n\n  @RestrictTo(LIBRARY_GROUP)\n  public boolean isVideoSharpnessSupported() {"
+      ],
+      [
+        "    private boolean videoSharpnessSupported = true;",
+        "    private boolean videoSharpnessSupported = true;\n    private boolean motionOutputChangeAllowed;"
+      ],
+      [
+        "    public MpvPlayerConfig build() {",
+        "    @CanIgnoreReturnValue\n    public Builder setAllowMotionInterpolationOutputChange(boolean allowed) {\n      checkState(!buildCalled);\n      motionOutputChangeAllowed = allowed;\n      return this;\n    }\n\n    public MpvPlayerConfig build() {"
+      ]
+    ]
+  }
+]

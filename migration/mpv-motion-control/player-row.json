@@ -1,0 +1,35 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+  "base": "1cbd2912436279d06aa81e5e537e13f5e45252c4",
+  "result": "be58055537ae669b40641222a5e8466b516bd1b6",
+  "edits": [
+    [
+      "import androidx.media3.mpvplayer.nativebridge.MpvGpuOutput;",
+      "import androidx.media3.mpvplayer.nativebridge.MpvGpuOutput;\nimport androidx.media3.mpvplayer.nativebridge.MpvMotionControl;"
+    ],
+    [
+      "import java.util.List;",
+      "import java.util.List;\nimport java.util.ArrayList;\nimport java.util.Objects;"
+    ],
+    [
+      "  private final Handler handler;",
+      "  private final Handler handler;\n  private final ArrayList<Runnable> motionListeners = new ArrayList<>();\n  private final Runnable motionPoll = this::pollMotion;\n  @Nullable private MpvMotionControl.State lastMotionState;\n  private boolean lastMotionPending;"
+    ],
+    [
+      "    return canSetVideoOutput() && !commandDispatcher.isGpuOutputPending();",
+      "    return canSetVideoOutput() && !commandDispatcher.isGpuOutputPending()\n        && !commandDispatcher.isMotionPending();"
+    ],
+    [
+      "  /** Runtime Android GPU choices; direct MediaCodec output is not switchable here. */",
+      "  /** The current renderer's Motion capability, not the requested setting. */\n  public boolean isMotionInterpolationSupported() {\n    verifyApplicationThread();\n    MpvMotionControl.State state = readMotionState();\n    return state != null && state.supported;\n  }\n\n  public int getMotionInterpolationFps() {\n    verifyApplicationThread();\n    MpvMotionControl.State state = readMotionState();\n    return state == null ? 0 : state.fps;\n  }\n\n  public float getMotionInterpolationEffectiveTargetFps() {\n    verifyApplicationThread();\n    MpvMotionControl.State state = readMotionState();\n    return state == null ? 0 : state.effectiveCap();\n  }\n\n  public boolean isMotionInterpolationUpdatePending() {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && commandDispatcher.isMotionPending();\n  }\n\n  public boolean canSetMotionInterpolationFps() {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        && commandDispatcher.canSetMotion(options.getConfiguredGpuOutput(),\n            options.isMotionOutputChangeAllowed());\n  }\n\n  public ListenableFuture<Void> setMotionInterpolationFps(int fps) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased()) return Futures.immediateCancelledFuture();\n    if (!MpvMotionControl.isTarget(fps) || !canSetMotionInterpolationFps())\n      return Futures.immediateFailedFuture(new IllegalStateException(\"Motion unavailable\"));\n    MpvGpuOutput current = options.getConfiguredGpuOutput();\n    MpvMotionControl.Settings actual = commandDispatcher.readMotionSettings();\n    if (current == null || actual == null)\n      return Futures.immediateFailedFuture(new IllegalStateException(\"Motion options unavailable\"));\n    MpvMotionControl.Settings target = options.prepareMotionSettings(actual, fps);\n    MpvGpuOutput output = fps > 0 ? new MpvGpuOutput(true, true) : current;\n    ListenableFuture<Void> result = commandDispatcher.setMotion(current,\n        options.isMotionOutputChangeAllowed(), target, () -> options.onMotionApplied(target, output));\n    scheduleMotionPoll();\n    return result;\n  }\n\n  public void addMotionInterpolationListener(Runnable listener) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased() && !motionListeners.contains(checkNotNull(listener))) {\n      motionListeners.add(listener);\n      scheduleMotionPoll();\n    }\n  }\n\n  public void removeMotionInterpolationListener(Runnable listener) {\n    verifyApplicationThread();\n    motionListeners.remove(listener);\n    if (motionListeners.isEmpty() && !commandDispatcher.isMotionPending())\n      handler.removeCallbacks(motionPoll);\n  }\n\n  private @Nullable MpvMotionControl.State readMotionState() {\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        ? commandDispatcher.readMotionState() : null;\n  }\n\n  private void scheduleMotionPoll() {\n    handler.removeCallbacks(motionPoll);\n    if (!playerInfo.isReleased()) handler.post(motionPoll);\n  }\n\n  private void pollMotion() {\n    if (playerInfo.isReleased()) return;\n    MpvMotionControl.State state = nativeLifecycle.isInitialized()\n        ? commandDispatcher.refreshMotion() : null;\n    if (playerInfo.isReleased()) return;\n    boolean pending = commandDispatcher.isMotionPending();\n    boolean changed = !Objects.equals(lastMotionState, state) || lastMotionPending != pending;\n    lastMotionState = state;\n    lastMotionPending = pending;\n    if (changed) {\n      for (Runnable listener : new ArrayList<>(motionListeners)) {\n        if (!playerInfo.isReleased() && motionListeners.contains(listener)) listener.run();\n      }\n    }\n    // Property publication is updated by the real VO, including phase changes\n    // that do not have a dedicated libmpv playback event. Bound polling is\n    // used only while a consumer or an outstanding command requires it.\n    handler.removeCallbacks(motionPoll);\n    if (!playerInfo.isReleased() && (!motionListeners.isEmpty() || commandDispatcher.isMotionPending()))\n      handler.postDelayed(motionPoll, 500);\n  }\n\n  /** Runtime Android GPU choices; direct MediaCodec output is not switchable here. */"
+    ],
+    [
+      "          artworkLoader.release();\n          handler.removeCallbacksAndMessages(null);",
+      "          artworkLoader.release();\n          motionListeners.clear();\n          commandDispatcher.cancelMotionChange();\n          lastMotionState = null;\n          lastMotionPending = false;\n          handler.removeCallbacksAndMessages(null);"
+    ],
+    [
+      "  public boolean canSetMotionInterpolationFps() {",
+      "  /** Compare the committed configuration, not a claim about frame rendering. */\n  public boolean matchesConfiguredVideoOutput(boolean gpuNext, boolean vulkan) {\n    verifyApplicationThread();\n    MpvGpuOutput configured = options.getConfiguredGpuOutput();\n    return configured != null && configured.gpuNext == gpuNext && configured.vulkan == vulkan;\n  }\n\n  public boolean canSetMotionInterpolationFps() {"
+    ]
+  ]
+}

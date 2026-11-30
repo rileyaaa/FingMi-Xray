@@ -1,0 +1,43 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+  "base": "f57b383a8665e1b38945915302560f8cc2c640dd",
+  "result": "cd489281d0bc000e9263e8b8ca3fe906878e02c9",
+  "edits": [
+    [
+      "import android.os.Handler;",
+      "import android.os.Handler;\nimport android.os.SystemClock;"
+    ],
+    [
+      "  @Nullable private GpuOutputChange gpuOutputChange;",
+      "  @Nullable private GpuOutputChange gpuOutputChange;\n  private static final AtomicLong NEXT_MOTION_TOKEN = new AtomicLong(1);\n  private final MpvMotionControl motionControl = new MpvMotionControl(fileEvents);\n  @Nullable private MotionChange motionChange;"
+    ],
+    [
+      "    loadFailure = null;\n    cancelGpuOutputIfStale();\n    return active;",
+      "    loadFailure = null;\n    cancelGpuOutputIfStale();\n    cancelMotionChange();\n    return active;"
+    ],
+    [
+      "    retireStaleMenuRequests();\n    cancelGpuOutputIfStale();",
+      "    retireStaleMenuRequests();\n    cancelGpuOutputIfStale();\n    retireStaleMotion();"
+    ],
+    [
+      "  private void deliverFileEvents(long requestId, List<MpvFileEventOwner.Event> events) {\n    retireStaleMenuRequests();",
+      "  private void deliverFileEvents(long requestId, List<MpvFileEventOwner.Event> events) {\n    retireStaleMenuRequests();\n    retireStaleMotion();"
+    ],
+    [
+      "    if (gpuOutputChange != null || !canSetGpuOutput(current)) {",
+      "    if (gpuOutputChange != null || motionChange != null || !canSetGpuOutput(current)) {"
+    ],
+    [
+      "  public boolean create(Context context) {",
+      "  /** Current renderer publication, not an option echo or a synthesized-frame claim. */\n  public @Nullable MpvMotionControl.State readMotionState() {\n    return motionControl.read(() -> confirmedVideoSurfaceId,\n        () -> getPropertyString(\"android-motion-owner-state\"));\n  }\n\n  public @Nullable MpvMotionControl.Settings readMotionSettings() {\n    long load = fileEvents.currentRequest(), entry = fileEvents.loadedEntryId();\n    if (entry <= 0) return null;\n    MpvMotionControl.Settings settings = MpvMotionControl.Settings.parse(\n        getPropertyString(\"options/motion-interpolation\"), getPropertyString(\"options/video-sync\"),\n        getPropertyString(\"options/display-fps-override\"));\n    return fileEvents.isCurrentRequest(load) && fileEvents.isLoadedEntry(entry) ? settings : null;\n  }\n\n  public boolean isMotionPending() {\n    return motionChange != null;\n  }\n\n  public boolean canSetMotion(@Nullable MpvGpuOutput current, boolean allowSwitch) {\n    if (motionChange != null || gpuOutputChange != null || current == null\n        || confirmedVideoSurfaceId <= 0 || frameReadyEntry != fileEvents.loadedEntryId()\n        || !canSetGpuOutput(current)) return false;\n    MpvMotionControl.State state = readMotionState();\n    if (current.gpuNext && current.vulkan)\n      return state != null && (state.supported || state.fps > 0);\n    // This is permission to attempt a real native transaction, not proof of support.\n    return allowSwitch || (state != null && state.fps > 0);\n  }\n\n  public ListenableFuture<Void> setMotion(@Nullable MpvGpuOutput current, boolean allowSwitch,\n      MpvMotionControl.Settings target, Runnable commit) {\n    if (!canSetMotion(current, allowSwitch) || current == null\n        || !MpvMotionControl.isTarget(target.fps))\n      return Futures.immediateFailedFuture(new IllegalStateException(\"Motion unavailable or pending\"));\n    if (target.fps == 0 && !current.gpuNext)\n      return Futures.immediateFailedFuture(new IllegalStateException(\"No Motion renderer\"));\n    long token = NEXT_MOTION_TOKEN.getAndUpdate(n -> n == Long.MAX_VALUE ? n : n + 1);\n    MpvMotionControl.Ticket ticket = token == Long.MAX_VALUE ? null :\n        motionControl.begin(confirmedVideoSurfaceId, token, target.fps);\n    if (ticket == null) return Futures.immediateCancelledFuture();\n    MpvGpuOutput output = target.fps > 0 ? new MpvGpuOutput(true, true) : current;\n    MotionChange change = new MotionChange(allocateRequestId(), ticket, output, commit);\n    motionChange = change;\n    if (!submitCommand(change.commandId, \"command:android-set-motion-for-entry\", new String[] {\n        \"android-set-motion-for-entry\", Integer.toString(target.fps), target.sync, target.display,\n        allowSwitch ? \"yes\" : \"no\", Long.toString(ticket.entry),\n        Long.toString(confirmedVideoSurfaceWid), Long.toString(ticket.token)}, success -> {\n          if (motionChange != change) return;\n          if (!motionControl.owns(ticket, confirmedVideoSurfaceId)) {\n            cancelMotionChange();\n          } else if (!motionControl.acknowledge(ticket, confirmedVideoSurfaceId, success)) {\n            failMotion(change, \"Native Motion transaction rejected\");\n          }\n        }, ticket.load, ticket.entry)) {\n      failMotion(change, \"Motion command queue rejected\");\n    }\n    return change.result;\n  }\n\n  /** Called on the player looper, including after a paused-output rebuild. */\n  public @Nullable MpvMotionControl.State refreshMotion() {\n    retireStaleMotion();\n    MpvMotionControl.State state = readMotionState();\n    MotionChange change = motionChange;\n    if (change == null) return state;\n    if (motionControl.confirmed(change.ticket, confirmedVideoSurfaceId, state)\n        && change.output.matches(getPropertyString(\"current-vo\"), getPropertyString(\"current-gpu-context\"))\n        && motionChange == change && motionControl.owns(change.ticket, confirmedVideoSurfaceId)) {\n      motionChange = null;\n      pendingRequests.remove(change.commandId);\n      change.commit.run();\n      change.result.set(null);\n    } else if (SystemClock.elapsedRealtime() >= change.deadline) {\n      failMotion(change, \"Current renderer Motion receipt timed out\");\n    }\n    return state;\n  }\n\n  private void retireStaleMotion() {\n    MotionChange change = motionChange;\n    if (change != null && (change.result.isCancelled()\n        || !motionControl.owns(change.ticket, confirmedVideoSurfaceId))) cancelMotionChange();\n  }\n\n  public void cancelMotionChange() {\n    MotionChange change = motionChange;\n    motionChange = null;\n    if (change != null) {\n      pendingRequests.remove(change.commandId);\n      change.result.cancel(false);\n    }\n  }\n\n  private void failMotion(MotionChange change, String message) {\n    if (motionChange != change) return;\n    motionChange = null;\n    pendingRequests.remove(change.commandId);\n    change.result.setException(new IllegalStateException(message));\n  }\n\n  private static final class MotionChange {\n    final long commandId;\n    final long deadline = SystemClock.elapsedRealtime() + 10000;\n    final MpvMotionControl.Ticket ticket;\n    final MpvGpuOutput output;\n    final Runnable commit;\n    final SettableFuture<Void> result = SettableFuture.create();\n\n    MotionChange(long commandId, MpvMotionControl.Ticket ticket, MpvGpuOutput output, Runnable commit) {\n      this.commandId = commandId;\n      this.ticket = ticket;\n      this.output = output;\n      this.commit = commit;\n    }\n  }\n\n  public boolean create(Context context) {"
+    ],
+    [
+      "    confirmedVideoSurfaceWid = 0;\n  }",
+      "    confirmedVideoSurfaceWid = 0;\n    cancelMotionChange();\n  }"
+    ],
+    [
+      "  public void onCommandReply(long requestId, int error) {\n    PendingRequest request",
+      "  public void onCommandReply(long requestId, int error) {\n    retireStaleMotion();\n    PendingRequest request"
+    ]
+  ]
+}

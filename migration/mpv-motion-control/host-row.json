@@ -1,0 +1,11 @@
+{
+  "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+  "base": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+  "result": "2d9323afb2822c9873f2872a9abf8153d036bf22",
+  "edits": [
+    [
+      "    public boolean needsRebuild() {\n        boolean outputChanged = audioPassThrough != OutputSetting.isAudioPassThrough() || dolbyVisionOutputPolicy != OutputSetting.getDolbyVisionOutputPolicy();",
+      "    public boolean needsRebuild() {\n        updateMotionFps(); // The settings Future may have posted its UI receipt after the listener.\n        MpvUtil.VideoOptions requested = MpvUtil.getVideoOptions();\n        boolean motionOutputChanged = !player.isMotionInterpolationUpdatePending()\n                && !player.matchesConfiguredVideoOutput(requested.gpuNext(), requested.vulkan());\n        boolean outputChanged = motionOutputChanged || audioPassThrough != OutputSetting.isAudioPassThrough() || dolbyVisionOutputPolicy != OutputSetting.getDolbyVisionOutputPolicy();"
+    ]
+  ]
+}

@@ -35,6 +35,10 @@ ADDED |= {'androidx/media3/common/DiscMenuController' + suffix + '.class'
 ADDED |= {P + 'nativebridge/MpvDiscMenuCommands' + suffix + '.class'
           for suffix in ('', '$Open', '$Queue', '$Timer', '$TimerAdapter')}
 COMMAND_PROJECT = 'a5d1bde884b7e76fb5bc8caf852b9cc1e8a2a5ec'
+MOTION_PROJECT = '9dd306354a936b19c723df62c10a1f5276798f0a'
+ADDED |= {P + 'nativebridge/MpvMotionControl' + suffix + '.class'
+          for suffix in ('', '$Settings', '$State', '$Ticket')}
+ADDED.add(P + 'nativebridge/MpvClient$MotionChange.class')
 
 
 def require(ok, why):
@@ -59,8 +63,15 @@ def command_project(src):
     return runpy.run_path(str(path))
 
 
+def motion_project(src):
+    path = src / 'migration/mpv-motion-control/project.py'
+    fixed(path, MOTION_PROJECT)
+    return runpy.run_path(str(path))
+
+
 def preflight(src):
     command_project(src)['preflight'](src)
+    motion_project(src)['preflight'](src)
     data = {name: fixed(src / (DIR + name), oid) for name, oid in FILES.items()}
     host = src / 'app/src/main/java/com/fongmi/android/tv'
     manager = fixed(host / 'player/PlayerManager.java', '6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa')
@@ -110,6 +121,11 @@ def apply_native(src, root):
         p.write_bytes(raw)
     changes.update(commands)
     print('DISC_MENU_COMMAND_NATIVE_SOURCE_PROJECTED', len(commands), flush=True)
+    motion = motion_project(src)['native_changes'](src, root, project)
+    for p, raw in motion.items():
+        p.write_bytes(raw)
+    changes.update(motion)
+    print('MOTION_NATIVE_SOURCE_PROJECTED', len(motion), flush=True)
     return changes
 
 
@@ -119,6 +135,7 @@ def apply_host(src, root):
     for p, raw in changes.items():
         p.write_bytes(raw)
     print('DISC_MENU_DIRECT_HOST_LISTENER_PROJECTED', flush=True)
+    motion_project(src)['apply_host'](src, root, project)
 
 
 def contract(src, root, env):
@@ -201,6 +218,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     contract(src, root, env)
     menu_commands = command_project(src)
     menu_commands['contract'](src, root, env)
+    motion = motion_project(src)
+    motion['contract'](src, root, env)
     scratch = work / 'mpv-disc-menu-state-evidence'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -210,14 +229,14 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     if '--offline' not in command:
         command.append('--offline')
     step = producer['run_step']
-    specs = menu_commands['specs'](src, data)
+    specs = motion['specs'](src, menu_commands['specs'](src, data))
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
             and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'menu state and command module inventory')
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (4, 2), 'lib-ui': (1, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (6, 3), 'lib-ui': (1, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()
@@ -265,4 +284,5 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         all_changes.update(changes)
         print('PASS_DISC_MENU_STATE_AND_COMMAND_ACTUAL_AAR', name, len(added), len(changed), flush=True)
     require(all(p.read_bytes() == raw for p, raw in all_changes.items()), 'source drift after build')
+    print('PASS_MOTION_ACTUAL_AAR_CLASS_PROOF', 'NOT_DEVICE_RENDERER_EXECUTION', flush=True)
     return {'shas': reviewed, 'added': ADDED}
