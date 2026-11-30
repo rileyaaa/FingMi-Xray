@@ -1,4 +1,4 @@
-utc=2026-11-30T15:28:00Z
-target=446a09c1ea640983e750e229c7df10f507f21f31
-purpose=validate full same-run dual ABI HDMV JNI and Media3 adoption, actual Leanback and Mobile Javac, unsigned APK ELF and 16 KiB gates with bounded diagnostic receipt
+utc=2026-11-30T16:41:21Z
+target=a4a042550eaf36335c1ec4c752cd4f276664132b
+purpose=validate full same-run owned Media3 daemon reuse and reserved host compile budget, dual ABI JNI AAR and actual Leanback Mobile Javac, unsigned APK ELF 16 KiB and bounded timeout diagnostics
 scope=full
