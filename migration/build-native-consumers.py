@@ -738,7 +738,7 @@ def host_contract(src, work, root, aars, expected, env, deadline, media, produce
 
 
 def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline, early_jni,
-                    full=False, retained=None):
+                    full=False, retained=None, host_javac=False):
     media = runpy.run_path(str(src / 'migration/build-media-java.py'))
     producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
     require, digest = producer['require'], producer['digest']
@@ -746,7 +746,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_ass={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='a3c3b91cadce5d4baa5dead544722f71500d1889',
+        require(producer['blob'](script.read_bytes())=='e11e4b3cf6c2f2c857a9d92d8af0b7d885c8e80c',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](
@@ -813,4 +813,5 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     if full:
         require(full_build is not None, 'full helper not prepared')
         full_build['continue_full'](src, work, root, aars, seen, expected, env, deadline,
-                                   media, producer, readelf, retained, audit_host_media_imports,native_ass)
+                                   media, producer, readelf, retained, audit_host_media_imports,native_ass,
+                                   host_javac=host_javac)

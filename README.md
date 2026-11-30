@@ -353,3 +353,7 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 - 本轮只保存实际回读与独立 source replay 证据，未改生产源码、构建门、YAML、签名、发布或 .ac-trigger。
 
 证据：[真实 Content Type 回放](docs/evidence/content-type-46384590474.json)、[后段精确源组合](docs/evidence/late-source-composition-e4c4d5cd.json)。
+
+### 独立真实宿主 Javac 编排（d9e990f6 后）
+
+新增普通入口 scope=host-javac，仅诊断真实完整固定 TV/手机宿主编译，不取 SDK28/36 Robolectric runtime、不构建 Node 或 runtime/host APK；保留同跑 retained Xray、实际双 ABI native producer/consumer、18 AAR 与全部生产 adoption。原 full 的 64 gate、原动作及 63 个 APK 前置保持；新 scope 43 个执行门、21 个明确 NOT_RUN（其中 PCM/ISO 两组合门保留非 Robolectric 部分），仅将 MPV disc-stream 的诊断依赖指向同跑 ISO/subtitle 结构 AAR，而 full 仍要求原 JUnit 门。临时 Media3 Gradle daemon 仅在本 scope 的同跑私有 Gradle home / 固定 media root 复用，宿主前停止；在原 2820s 内留 240s 给宿主诊断，不增加 CI 时限。完整 input chain 未闭合或预算不足只能给部分 AAR 诊断且 scope 失败。真 host 两任务强制实际编译、前后 AAR 身份一致；不接受缓存/UP-TO-DATE。局部调度合同与14负例通过，实际 runner 速度、组合 AAR、host Javac 未验。最终仍需原 full 与签名/双 ABI 安装覆盖及设备验证；不重跑已关闭的 ContentType 单项。

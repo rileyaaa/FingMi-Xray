@@ -882,3 +882,7 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 - 本轮只保存实际回读与独立 source replay 证据，未改生产源码、构建门、YAML、签名、发布或 .ac-trigger。
 
 证据：[真实 Content Type 回放](evidence/content-type-46384590474.json)、[后段精确源组合](evidence/late-source-composition-e4c4d5cd.json)。
+
+### 独立宿主 Javac 依赖边界（d9e990f6 后）
+
+scope=host-javac 复用 full 的实际固定 TV wrapper、SDK37、Recovery/Catvod、retained Xray、commons-compress 实际 buildSrc 在线/离线及固定内容、Media3/双 ABI native 输入与原严格 class/native/AAR 比较。不调用 SDK28/36/JUnit warm 或 Node 依赖准备，不新增 Maven 坐标、不取未证实缓存、不改变源、哈希、许可证、网络 429 停止策略。生产依赖仍走现有正常 Gradle 解析与离线消费；如果真实生产输入缺失/429，照原停止，不以本 scope 当作 SDK 已恢复。原 full 依赖准备与 Node/Android 测试均保留。Scoped 仅使用新建 0700 full-gradle-home 中固定 Gradle 9.1.0 media wrapper 的正常 daemon，不复制 build outputs、不启用 configuration cache、不改任务、JVM 参数、offline 或 --no-build-cache；host 编译用原 9.7.1 wrapper 且停止 scoped media daemon。真实 daemon 生命周期和节时未测，不推广到 full 前先据实际运行核对。

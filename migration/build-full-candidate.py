@@ -20,6 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
+HOST_JAVAC_POLICY = '0b77503ce28de7b12ac2d250c905b4a09439a92a'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
@@ -530,7 +531,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False, host_javac=False):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -583,15 +584,28 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
     print('FULL_HOST_UNSIGNED_INPUTS', len(aars), digest(xray_aar),
           'COMPLETE_SOURCE_NO_PRODUCT_SIGNING', flush=True)
     cmd = gradle_command(root, env)
+    label = 'full-host-actual-compile'
+    input_shas = {name: digest(path) for name, path in aars.items()}
+    retained_sha = digest(retained)
+    # Fresh owned host project; insist on actual compilation, not cache or
+    # UP-TO-DATE. The original two flavor tasks and --continue are retained.
     try:
-        producer['run_step']('full-host-actual-compile',
-            cmd + ['--continue', ':app:compileLeanbackReleaseJavaWithJavac',
-                   ':app:compileMobileReleaseJavaWithJavac'],
+        producer['run_step'](label,
+            cmd + ['--no-build-cache', '--continue', ':app:compileLeanbackReleaseJavaWithJavac',
+                   '--rerun', ':app:compileMobileReleaseJavaWithJavac', '--rerun'],
             root, env, work / 'logs', deadline, 600)
+        policy = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
+        policy['compile_tasks_executed']((work / 'logs' / (label + '.log')).read_text(encoding='utf-8'))
     except Exception:
-        report_host_javac(work / 'logs/full-host-actual-compile.log')
+        report_host_javac(work / 'logs' / (label + '.log'))
         raise
-    print('PASS_FULL_HOST_ACTUAL_COMPILE_BOTH_DEVICE_FLAVORS_NO_SIGNING', flush=True)
+    require(input_shas == {name: digest(path) for name, path in aars.items()} and
+            all(digest(root / 'app/libs' / (name + '-release.aar')) == value
+                for name, value in input_shas.items()) and
+            digest(retained) == digest(xray_aar) == retained_sha, 'host compile input byte drift')
+    print('HOST_ACTUAL_COMPILE_AAR_INPUTS', json.dumps(input_shas, sort_keys=True), flush=True)
+    print('PASS_HOST_JAVAC_SCOPE_ACTUAL_COMPILE_BOTH_DEVICE_FLAVORS_NO_SIGNING' if host_javac else
+          'PASS_FULL_HOST_ACTUAL_COMPILE_BOTH_DEVICE_FLAVORS_NO_SIGNING', flush=True)
     return root
 
 
@@ -877,7 +891,27 @@ def preflight(src):
     print('PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK', flush=True)
 
 
-def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit, native_ass):
+def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit, native_ass, *, host_javac=False):
+    if not host_javac:
+        return _continue_full(src, work, root, aars, seen, expected, env, deadline,
+                              media, producer, readelf, retained, audit, native_ass)
+    policy = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
+    require(retained is not None and not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
+            'scoped host compile must use the retained input without SDK28 warm')
+    with policy['OwnedMediaGradle'](work, root, env, producer, deadline) as runner:
+        return _continue_full(src, work, root, aars, seen, expected, env, deadline,
+                              media, dict(producer, run_step=runner.step), readelf,
+                              retained, audit, native_ass, policy=policy, scoped_gradle=runner)
+
+
+def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf,
+                   retained, audit, native_ass, *, policy=None, scoped_gradle=None):
+    host_javac = policy is not None
+    host_deadline = deadline
+    if host_javac:
+        # Same 2820s native deadline; reserve time within it, never extend it.
+        deadline -= policy['RESERVE_SECONDS']
+        print('HOST_JAVAC_SCOPE_RESERVE_SECONDS', policy['RESERVE_SECONDS'], flush=True)
     # Run each independent real target even if another one is blocked. No
     # artifact survives the enclosing runner-local temporary directory.
     host = work / 'host-media-input'
@@ -1981,13 +2015,39 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
                   ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
-        host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, deadline, producer,
+        if host_javac:
+            scoped_gradle.stop()
+            complete = not failures and bool(mpv_disc_menu_state_result)
+            print('HOST_JAVAC_SCOPE_INPUTS', 'COMPLETE_STRUCTURAL_CHAIN' if complete else
+                  'PARTIAL_REVIEWED_AARS_DIAGNOSTIC_ONLY', flush=True)
+            if not complete and not failures:
+                failures.append('HOST_JAVAC_SCOPE_INCOMPLETE_STRUCTURAL_CHAIN')
+        host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, host_deadline, producer,
                                                    native_route_ready=bool(libass_route_state),
                                                    native_view_ready=bool(libass_view_state),
                                                     menu_state_ready=bool(mpv_disc_menu_state_result),
-                                                    iso_route_ready=bool(iso_disc_preparation_state))
+                                                    iso_route_ready=bool(iso_disc_preparation_state),
+                                                    host_javac=host_javac)
 
-    for label, action in (
+    def scoped_support(label):
+        # Preserve non-Robolectric work from the two combined validation gates.
+        before = {n: digest(p) for n, p in aars.items()}
+        if label == 'AUDIO_EFFECTS_ADOPTION':
+            jar = work / 'verified-pcm-common.jar'
+            require(before['lib-common'] == '2018d2a01368eded120ea87665df0499e283a03d8a2d350ae13a04fb33725292'
+                    and jar.read_bytes() == audio_adoption(src)['archive'](aars['lib-common'])[0],
+                    'scoped PCM host contract input drift')
+            audio_effects(src)['host_contract'](src, work, jar, env, deadline, producer)
+        elif label == 'ISO_URI_SDR_SOURCE_ADOPTION':
+            require(ports_state['shas'] == before and not ports_state['independent_failures'],
+                    'scoped ISO/SDR independent source gates unclosed')
+            media_ports(src)['compile_host_video'](src, root, work, aars, env, deadline, producer)
+        else:
+            raise RuntimeError('unknown scoped support gate')
+        require(before == {n: digest(p) for n, p in aars.items()}, 'scoped support AAR drift')
+        print('HOST_JAVAC_SCOPE_SUPPORT_PASS', label, 'NON_ROBOLECTRIC_ONLY', flush=True)
+
+    gates = (
         ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),
         ('PUBLIC_MEDIA_EXTENSION', lambda: extend_media(src, root, work, aars, seen, env, deadline, media, producer)),
         ('AUDIO_SOURCE_ADOPTION', lambda: audio_adoption(src)['adopt'](
@@ -2075,8 +2135,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
-    ):
-        prerequisites = {
+    )
+    prerequisites = {
             'AUDIO_SOURCE_ADOPTION': ('PUBLIC_MEDIA_EXTENSION',),
             'AUDIO_EFFECTS_AAR_REPRODUCTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION'),
             'AUDIO_EFFECTS_ADOPTION': ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
@@ -2154,9 +2214,28 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
                                         'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_MPV_GEOMETRY_ADOPTION','HOST_MPV_DISC_STREAM_ADOPTION','HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION','HOST_MPV_SUBTITLE_LAYOUT_ADOPTION','HOST_MPV_SUBTITLE_SESSION_ADOPTION','HOST_MPV_LOG_MODE_ADOPTION','HOST_MPV_DEFERRED_SEEK_ADOPTION','HOST_MPV_DISC_MENU_STATE_ADOPTION','HOST_ACTUAL_COMPILE'),
-        }
-        if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
-            print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
+    }
+    active_prerequisites = policy['plan']((label for label, _ in gates), prerequisites) if host_javac else prerequisites
+    prefix = 'HOST_JAVAC_SCOPE_GATE' if host_javac else 'FULL_CANDIDATE_GATE'
+    for label, action in gates:
+        if host_javac and label in policy['DEFERRED']:
+            print(prefix + '_NOT_RUN', label, 'FULL_VALIDATION_REQUIRED', flush=True)
+            if label in ('AUDIO_EFFECTS_ADOPTION', 'ISO_URI_SDR_SOURCE_ADOPTION'):
+                try:
+                    require(len(aars) == 18 and not any(p in failures for p in prerequisites[label])
+                            and time.monotonic() < deadline, 'scoped support prerequisite or budget')
+                    scoped_support(label)
+                except Exception:
+                    traceback.print_exc()
+                    failures.append('HOST_JAVAC_SCOPE_SUPPORT_' + label)
+                    print('HOST_JAVAC_SCOPE_SUPPORT_FAILED', label, flush=True)
+            continue
+        if host_javac and label != 'HOST_ACTUAL_COMPILE' and time.monotonic() >= deadline:
+            print(prefix + '_NOT_RUN', label, 'HOST_COMPILE_RESERVED_BUDGET', flush=True)
+            failures.append(label)
+            continue
+        if label in prerequisites and (len(aars) != 18 or any(p in failures for p in active_prerequisites[label])):
+            print(prefix + '_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)
             if label == 'HOST_UNSIGNED_CANDIDATE':
                 print('HOST_UNSIGNED_APK_NOT_RUN_MANDATORY_GATES_UNCLOSED',flush=True)
             failures.append(label)
@@ -2236,9 +2315,14 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                       'EXPLICIT_IMPORTS_ONLY_LINUX_JNI_NOT_ANDROID_PLAYER',flush=True)
         except Exception:
             traceback.print_exc()
-            print('FULL_CANDIDATE_GATE_FAILED', label, flush=True)
+            print(prefix + '_FAILED', label, flush=True)
             failures.append(label)
         else:
-            print('FULL_CANDIDATE_GATE_PASS', label, flush=True)
-    require(not failures, 'FULL_CANDIDATE_GATES_FAILED ' + ','.join(failures))
-    print('FULL_UNSIGNED_BUILD_VALIDATION_ONLY; SIGNER_UPGRADE_DEVICE_DISTRIBUTION_NOT_RUN', flush=True)
+            print(prefix + '_PASS', label, flush=True)
+    require(not failures, prefix + 'S_FAILED ' + ','.join(failures))
+    if host_javac:
+        require(mpv_disc_menu_state_result and host_state.get('root'), 'complete scoped host input chain absent')
+        print('PASS_HOST_JAVAC_SCOPE_ALL_STRUCTURAL_GATES_AND_ACTUAL_COMPILE',
+              len(active_prerequisites), 'FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+    else:
+        print('FULL_UNSIGNED_BUILD_VALIDATION_ONLY; SIGNER_UPGRADE_DEVICE_DISTRIBUTION_NOT_RUN', flush=True)

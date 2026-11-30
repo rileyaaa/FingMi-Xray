@@ -453,16 +453,19 @@ def validation_scope(src):
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
                       'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android',
-                      'dependency-probe', 'iso-library', 'exo-decoder-library', 'content-type-library'),
+                      'dependency-probe', 'iso-library', 'exo-decoder-library', 'content-type-library',
+                      'host-javac'),
             'unknown validation scope')
     return scope
 
 
-def native_media(src, dst, env, full=False, retained=None):
+def native_media(src, dst, env, full=False, retained=None, host_javac=False):
     command = [sys.executable, str(src / 'migration/build-native-producer.py'),
                str(src), str(dst.parent)]
+    require(not host_javac or full and retained is not None, 'scoped host compile input absent')
     if full:
-        command.extend(('--full-candidate', str(retained) if retained is not None else 'none'))
+        command.extend(('--host-javac' if host_javac else '--full-candidate',
+                        str(retained) if retained is not None else 'none'))
     try:
         subprocess.run(command, env=env, check=True, timeout=3000)
     except subprocess.CalledProcessError as exc:
@@ -520,8 +523,18 @@ def main():
             raise SystemExit(result)
         print('SCOPE_DEPENDENCY_PROBE_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
         return
+    host_javac = scope == 'host-javac'
+    owned_full = scope in ('full', 'host-javac')
+    if host_javac and mode == 'node':
+        print('HOST_JAVAC_SCOPE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
+        return
+    if host_javac:
+        regression = src / 'migration/test-host-javac-scope.py'
+        require(regression.is_file() and regression.resolve() == regression and
+                git_blob(regression.read_bytes()) == '1400d305bcdd896e1d86167d59c77393d28ec0d4', 'scoped scheduler regression identity')
+        runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
-    if scope == 'full':
+    if owned_full:
         # Both frozen workflow phases share the same runner-local scratch root.
         # Never seed cache contents or assume a preceding run can supply them.
         home = dst.parent / 'full-gradle-home'
@@ -549,7 +562,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '783e4cccdaf3ef7c89766f3a628955e6e3f31a2d',
+                and git_blob(helper.read_bytes()) == '611a2f9bbc3dcbf8bbd366a8c03db967351e9e41',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -566,7 +579,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '7fd10336a4f9bbdb39fe544290abb35f1679a5c0',
+                and git_blob(helper.read_bytes()) == 'eb38a1b2d8a4d385b59fb653be9b4f3dcdb51466',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -583,7 +596,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '40189f5136a860ace2cfded20529d1512611929b',
+                and git_blob(helper.read_bytes()) == '4ab7677eb862410df47d6a8ea963b70da404324d',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -650,7 +663,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='588beb42b61266e8d39d0c26c91c66d5ad6e6b57',
+                git_blob(helper.read_bytes())=='8ba63df2c3d94e7c421cff59437e69bb3be8d0d3',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
@@ -712,7 +725,7 @@ def main():
     if mode == 'node':
         throttle_maven(env)
         node_profile, ndk_version, cmake_version = select_node_toolchain(sdk, env)
-    if scope == 'full':
+    if owned_full:
         for path, sha in (
                 ('gradlew', '4f906e0c811fc9e230eb44819f509cd0627f2600'),
                 ('gradle/wrapper/gradle-wrapper.jar', 'e708b1c023ec8b20f512888fe07c5bd3ff77bb8f'),
@@ -777,7 +790,7 @@ def main():
             env=env, check=True, timeout=360)))
         recovery_rc = independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))
         failures.append(recovery_rc)
-        if scope == 'full':
+        if owned_full:
             stop_full_after_limit(env)
             if recovery_rc == 0:
                 failures.append(independent_gate('FULL_ACTUAL_AGP_OFFLINE_REPLAY', lambda:
@@ -785,8 +798,11 @@ def main():
         # Install the already approved exact Node/AGP SDK packages once if
         # absent, before the independent unsigned packaging targets; the
         # frozen node step verifies and reuses them later.
-        failures.append(independent_gate('FULL_EXACT_SDK_TOOLCHAIN', lambda:
-            select_node_toolchain(sdk, env)))
+        if host_javac:
+            print('HOST_JAVAC_SCOPE_NODE_TOOLCHAIN_NOT_RUN', flush=True)
+        else:
+            failures.append(independent_gate('FULL_EXACT_SDK_TOOLCHAIN', lambda:
+                select_node_toolchain(sdk, env)))
         throttle_maven(env)
         # Prepare both known cold Maven dependency lanes before the expensive
         # native graph. Use the exact wrappers and normal shared Gradle cache.
@@ -794,16 +810,20 @@ def main():
         deps['selftest']()
         owned = dst.parent / 'fixed-gradle-deps'
         owned.mkdir()
-        if scope == 'full':
+        if owned_full:
             stop_full_after_limit(env)
         def node_preparation():
             deps['prepare_node'](src, dst, env, owned)
-            if scope == 'full':
+            if owned_full:
                 verify_recovered_coordinate(src, env, 'org.nanohttpd:nanohttpd:2.3.1')
-        node_prep = independent_gate('NODE_DEPENDENCY_PREPARATION', node_preparation)
-        failures.append(node_prep)
+        node_prep = 0
+        if host_javac:
+            print('HOST_JAVAC_SCOPE_NODE_DEPENDENCY_NOT_RUN', flush=True)
+        else:
+            node_prep = independent_gate('NODE_DEPENDENCY_PREPARATION', node_preparation)
+            failures.append(node_prep)
         throttle_maven(env)
-        if scope == 'full':
+        if owned_full:
             stop_full_after_limit(env)
         retained = dst / 'full-inputs/libXray.aar'
         retained_ready = False
@@ -827,23 +847,27 @@ def main():
             else:
                 print('XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
         throttle_maven(env)
-        if scope == 'full':
+        if owned_full:
             stop_full_after_limit(env)
         env.pop('FINGMI_ROBOLECTRIC_SDK_DIR',None)
         cache_only = scope == 'full-sdk-cache-only'
         if cache_only:
             print('FULL_FIXED_ROBOLECTRIC_SDK_CACHE_ONLY_NO_ONLINE_DOWNLOAD',flush=True)
-        media_prep = independent_gate('ROBOLECTRIC_DEPENDENCY_PREPARATION', lambda:
-            deps['prepare_robolectric'](src, env, owned, cache_only=cache_only))
-        failures.append(media_prep)
+        media_prep = 0
+        if host_javac:
+            print('HOST_JAVAC_SCOPE_FIXED_ROBOLECTRIC_SDK_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
+        else:
+            media_prep = independent_gate('ROBOLECTRIC_DEPENDENCY_PREPARATION', lambda:
+                deps['prepare_robolectric'](src, env, owned, cache_only=cache_only))
+            failures.append(media_prep)
         if media_prep:
             env.pop('FINGMI_ROBOLECTRIC_SDK_DIR',None)
             print('MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',flush=True)
         throttle_maven(env)
         try:
-            if scope == 'full':
+            if owned_full:
                 stop_full_after_limit(env)
-            if scope == 'full' and (node_prep or recovery_rc):
+            if owned_full and (node_prep or recovery_rc or (host_javac and not retained_ready)):
                 print('FULL_CANDIDATE_NOT_RUN_AGP_OR_FIXED_NODE_DEPENDENCIES_UNAVAILABLE', flush=True)
                 print('BUILD FAILED', flush=True)
             elif media_prep and not cache_only:
@@ -853,7 +877,8 @@ def main():
                 if media_prep:
                     print('FULL_INDEPENDENT_MEDIA_BUILD_CONTINUES_MANDATORY_JUNIT_UNCLOSED_NO_HOST_APK',flush=True)
                 failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
-                    native_media(src, dst, env, full=True, retained=retained if retained_ready else None)))
+                    native_media(src, dst, env, full=True, retained=retained if retained_ready else None,
+                                 host_javac=host_javac)))
         finally:
             if retained.is_file() and not retained.is_symlink():
                 retained.unlink()

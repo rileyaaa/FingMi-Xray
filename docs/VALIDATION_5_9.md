@@ -383,3 +383,11 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 - 本轮只保存实际回读与独立 source replay 证据，未改生产源码、构建门、YAML、签名、发布或 .ac-trigger。
 
 证据：[真实 Content Type 回放](evidence/content-type-46384590474.json)、[后段精确源组合](evidence/late-source-composition-e4c4d5cd.json)。
+
+### 独立 host-javac 构建编排与实际宿主门（d9e990f6 后）
+
+- 46375235851/job 141701097022 的真实 15 项可移出独立编译诊断的测试/runtime APK step 合计 348.5s；不等于纯 Gradle 启动耗时，也不是新 scope 实测节省。原 host diagnostic 10s exit124，仍未实际 Javac。
+- 新普通 scope=host-javac，固定入口验证 push/repo/ref/target parent 不变。Node 阶段明确 NOT_RUN。保持 64 个原 full gate 的动作及顺序、整个 prerequisites 字面体不变；host-javac-scope.py 独立生成 43 个实际门，21 项按 FULL_VALIDATION_REQUIRED 标 NOT_RUN，含 MPV/host unsigned APK、Android JUnit 和两组合验证；PCM 实际固定 host contract、ISO/SDR 实际 host video Javac/数值与原独立 gates 保留。唯一 scoped dependency 边替换是 HOST_MPV_DISC_STREAM_ADOPTION 的 ISO_SUBTITLE_ADOPTION -> ISO_SUBTITLE_AAR_REPRODUCTION（仍要求 same-run geometry、真实 ISO AAR/源、原 strict delta）；原 full 不变，63 项前置全部保留。保持非 Android JNI、native Libass、所有 strict adoption、双 ABI、源与真实 AAR 检查；不使用历史 AAR 作为输入。
+- 同跑新建 owned 0700 Gradle home + 固定 Media3 9.1.0 wrapper，限定 media root 的已有命令只把 --no-daemon 换为 --daemon，保持任务/参数/offline/禁 configuration cache；正常、失败和异常路径在原 deadline 内尝试一次有界 --stop，先停止 media daemon 才开始宿主 9.7.1 编译。scope 原 2820s 内给 host 留 240s；超预算的后续门标 NOT_RUN 并失败，不得以部分已审 AAR 的诊断冒充完整。未改 3000s outer/60min YAML。全量执行路径不启用 scoped daemon。
+- 实际 host compile（full/scoped）仍使用完整主/Leanback/Mobile 源与实际 18 AAR/retained Xray，增加 --no-build-cache、两实际 Javac task 各 --rerun；两个真实 task 行必须各一次，NO-SOURCE/FROM-CACHE/UP-TO-DATE 不算，编译前后实际 AAR及 host 复制/retained SHA 一致。只有 scoped 43 个门及实际 host 编译均成功、末尾完整 adoption state 存在才给 scoped PASS；不可产 APK、不可替代 full。失败实际日志仍可见原 job，冻结 receipt allowlist 不扩充。
+- 本地 Python 实跑精确 helper blob 0b77503ce28de7b12ac2d250c905b4a09439a92a / regression blob 1400d305bcdd896e1d86167d59c77393d28ec0d4：正向 synthetic graph/command/teardown 与14负例；静态重新解析远端实际 64 labels/62 prerequisites entries/63 package edges、43 active/21 deferred，无 forward 或其他 deferred edge，原 full action tuple 与 prerequisite 文本逐字相等。实际 scope 入口还会先用 Python compile/AST 验证这 8 个普通脚本与真实 graph，随后运行 fixture；本地未在 clone 执行该实际 AST 路径。真实 Gradle daemon、实际宿主编译、加速收益、APK、设备均 NOT_RUN；下一次只允许新 host-javac scope 一次，不能以定向成功代替原 full。

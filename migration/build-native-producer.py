@@ -1039,18 +1039,20 @@ def build_producer(src, work, plan, deadline):
 
 def main():
     require(len(sys.argv) in (3, 5) and
-            (len(sys.argv) == 3 or sys.argv[3] == '--full-candidate'),
-            'usage: build-native-producer.py <candidate> <scratch-parent> [--full-candidate <retained-aar|none>]')
+            (len(sys.argv) == 3 or sys.argv[3] in ('--full-candidate', '--host-javac')),
+            'usage: build-native-producer.py <candidate> <scratch-parent> [--full-candidate|--host-javac <retained-aar|none>]')
     src, scratch = (Path(p).resolve() for p in sys.argv[1:3])
     full = len(sys.argv) == 5
+    host_javac = full and sys.argv[3] == '--host-javac'
     retained = None if not full or sys.argv[4] == 'none' else Path(sys.argv[4]).resolve()
     if retained is not None:
         require(retained.is_file() and retained.is_relative_to(scratch) and
                 retained.name == 'libXray.aar', 'full candidate retained AAR path drift')
+    require(not host_javac or retained is not None, 'scoped host compile requires retained Xray input')
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'a3c3b91cadce5d4baa5dead544722f71500d1889',
+        require(blob(full_script.read_bytes()) == 'e11e4b3cf6c2f2c857a9d92d8af0b7d885c8e80c',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
@@ -1066,8 +1068,10 @@ def main():
         # Same scratch lifetime and exact producer outputs: no artifact transport,
         # pre-existing AAR or unrelated old renderer binaries.
         consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env,
-                                    deadline, early_jni, full=full, retained=retained)
-    print('PASS_FULL_CANDIDATE_UNSIGNED_VALIDATION_NO_UPLOAD' if full else
+                                    deadline, early_jni, full=full, retained=retained,
+                                    host_javac=host_javac)
+    print('PASS_HOST_JAVAC_SCOPE_NO_APK_FULL_VALIDATION_REQUIRED' if host_javac else
+          'PASS_FULL_CANDIDATE_UNSIGNED_VALIDATION_NO_UPLOAD' if full else
           'PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)
 
 
