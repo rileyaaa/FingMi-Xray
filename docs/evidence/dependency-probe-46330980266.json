@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "previous_evidence": "docs/evidence/dependency-recovery-46293583044.json",
+  "run": {
+    "id": 46330980266,
+    "attempt": 1,
+    "branch": "dev/fingmi-5.9-clean",
+    "runner": "ubuntu-24.04",
+    "scope": "dependency-probe",
+    "event": "push",
+    "candidate": 141560470576,
+    "candidate_conclusion": "failure",
+    "receipt": 141560541651,
+    "receipt_conclusion": "success",
+    "conclusion": "failure",
+    "trigger": "d819293d895172aeb77216a296034b6e6740ea7f",
+    "trigger_parent": "52b8a76e566ac976ffcc40915d52806ffc702f78",
+    "receipt_commit": "a864cfd7ffbab99d2e69fa9a52c810ec0e68e5bb",
+    "receipt_parent_verified": true,
+    "receipt_only_file": "ci/last-run-summary.md",
+    "artifact_count": 0,
+    "raw_log_lines": 338
+  },
+  "fixed": {
+    "workflow_blob": "b1d1150202c02063651cc66632a24cb046186082",
+    "entry_blob": "590fed513e7fc182b175b9b74fa8ae8c53c24ddf",
+    "probe_blob": "cd7f3e59249073bba178cafb77a564b47c1790d9",
+    "expected_gradle": "9.7.1",
+    "previous_evidence_blob": "3544a0ce5cd987b16751e8e289d5e76d909023b0"
+  },
+  "actual": {
+    "selftest": "PASS",
+    "poms": [
+      {
+        "bytes": 1320,
+        "coordinate": "com.android.library:com.android.library.gradle.plugin:9.5.1",
+        "http": 200,
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha256": "5ad39d5b29bb0bc12ee743dd169f174f58b82b042fe6f90d64f4911f93d42eb4",
+        "url": "https://dl.google.com/dl/android/maven2/com/android/library/com.android.library.gradle.plugin/9.5.1/com.android.library.gradle.plugin-9.5.1.pom"
+      },
+      {
+        "bytes": 9034,
+        "coordinate": "com.android.tools.build:gradle:9.5.1",
+        "http": 200,
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha256": "27f79c54890d870893239696f6136a4026001b5c59bd6babf2cd6e90c0f53b0d",
+        "url": "https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.5.1/gradle-9.5.1.pom"
+      },
+      {
+        "bytes": 915,
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "http": 200,
+        "result": "PIN_MATCH",
+        "sha256": "567769c8e846fa98d24e656ac54f2a992226fa21086979f29b6ea44cdb8d91e3",
+        "url": "https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom"
+      },
+      {
+        "bytes": 1389,
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "http": 200,
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha256": "2b53c723d90304666cc9c3332f260e58b40e13a25713de025783d46080128a66",
+        "url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.pom"
+      },
+      {
+        "bytes": 1391,
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "http": 200,
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha256": "5275829c4d2f68823625cc477a4047394fb22cdce821077e6e8b3249a6f8408a",
+        "url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.pom"
+      },
+      {
+        "bytes": 25308,
+        "coordinate": "org.apache.commons:commons-compress:1.28.0",
+        "http": 200,
+        "result": "PIN_MATCH",
+        "sha256": "033f4c78d632da88d0eb8ead974fc14a264392cebf12ab6c68d6cea7adf0c64a",
+        "url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.pom"
+      }
+    ],
+    "cache": [
+      {
+        "coordinate": "com.android.library:com.android.library.gradle.plugin:9.5.1",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "com.android.tools.build:gradle:9.5.1",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "com.android.tools.build:gradle:9.5.1",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.apache.commons:commons-compress:1.28.0",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.apache.commons:commons-compress:1.28.0",
+        "kind": "jar",
+        "result": "ABSENT"
+      }
+    ],
+    "runner_gradle": [
+      {
+        "exit": 0,
+        "version": "9.9.2"
+      }
+    ],
+    "gradle": [
+      {
+        "result": "NOT_RUN_FIXED_GRADLE_NOT_INSTALLED_NO_BOOTSTRAP"
+      }
+    ],
+    "terminal": {
+      "apk": "NOT_RUN",
+      "cache_files_ok": false,
+      "full_build": "NOT_RUN",
+      "full_recovery_proven": false,
+      "offline_plugin_ok": false,
+      "pom_ok": true,
+      "sdk_download": "NOT_RUN"
+    },
+    "raw_selected": [
+      "2026-11-30T00:47:25.3194024Z CANDIDATE_VALIDATION_SCOPE dependency-probe recovery",
+      "2026-11-30T00:47:25.3759645Z DEPENDENCY_PROBE_SELFTEST_PASS",
+      "2026-11-30T00:47:25.3763566Z DEPENDENCY_CACHE {\"coordinate\": \"com.android.library:com.android.library.gradle.plugin:9.5.1\", \"kind\": \"pom\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3765249Z DEPENDENCY_CACHE {\"coordinate\": \"com.android.tools.build:gradle:9.5.1\", \"kind\": \"pom\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3766605Z DEPENDENCY_CACHE {\"coordinate\": \"com.android.tools.build:gradle:9.5.1\", \"kind\": \"jar\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3768459Z DEPENDENCY_CACHE {\"coordinate\": \"org.nanohttpd:nanohttpd:2.3.1\", \"kind\": \"pom\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3770423Z DEPENDENCY_CACHE {\"coordinate\": \"org.nanohttpd:nanohttpd:2.3.1\", \"kind\": \"jar\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3773202Z DEPENDENCY_CACHE {\"coordinate\": \"org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7\", \"kind\": \"pom\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3775136Z DEPENDENCY_CACHE {\"coordinate\": \"org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7\", \"kind\": \"jar\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3778590Z DEPENDENCY_CACHE {\"coordinate\": \"org.robolectric:android-all-instrumented:16-robolectric-13921718-i7\", \"kind\": \"pom\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3781011Z DEPENDENCY_CACHE {\"coordinate\": \"org.robolectric:android-all-instrumented:16-robolectric-13921718-i7\", \"kind\": \"jar\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3782714Z DEPENDENCY_CACHE {\"coordinate\": \"org.apache.commons:commons-compress:1.28.0\", \"kind\": \"pom\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.3784719Z DEPENDENCY_CACHE {\"coordinate\": \"org.apache.commons:commons-compress:1.28.0\", \"kind\": \"jar\", \"result\": \"ABSENT\"}",
+      "2026-11-30T00:47:25.4409406Z DEPENDENCY_POM {\"bytes\": 1320, \"coordinate\": \"com.android.library:com.android.library.gradle.plugin:9.5.1\", \"http\": 200, \"result\": \"POM_OBSERVED_NO_INDEPENDENT_PIN\", \"sha256\": \"5ad39d5b29bb0bc12ee743dd169f174f58b82b042fe6f90d64f4911f93d42eb4\", \"url\": \"https://dl.google.com/dl/android/maven2/com/android/library/com.android.library.gradle.plugin/9.5.1/com.android.library.gradle.plugin-9.5.1.pom\"}",
+      "2026-11-30T00:47:25.4823818Z DEPENDENCY_POM {\"bytes\": 9034, \"coordinate\": \"com.android.tools.build:gradle:9.5.1\", \"http\": 200, \"result\": \"POM_OBSERVED_NO_INDEPENDENT_PIN\", \"sha256\": \"27f79c54890d870893239696f6136a4026001b5c59bd6babf2cd6e90c0f53b0d\", \"url\": \"https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.5.1/gradle-9.5.1.pom\"}",
+      "2026-11-30T00:47:25.5173173Z DEPENDENCY_POM {\"bytes\": 915, \"coordinate\": \"org.nanohttpd:nanohttpd:2.3.1\", \"http\": 200, \"result\": \"PIN_MATCH\", \"sha256\": \"567769c8e846fa98d24e656ac54f2a992226fa21086979f29b6ea44cdb8d91e3\", \"url\": \"https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom\"}",
+      "2026-11-30T00:47:25.5532513Z DEPENDENCY_POM {\"bytes\": 1389, \"coordinate\": \"org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7\", \"http\": 200, \"result\": \"POM_OBSERVED_NO_INDEPENDENT_PIN\", \"sha256\": \"2b53c723d90304666cc9c3332f260e58b40e13a25713de025783d46080128a66\", \"url\": \"https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.pom\"}",
+      "2026-11-30T00:47:25.5942345Z DEPENDENCY_POM {\"bytes\": 1391, \"coordinate\": \"org.robolectric:android-all-instrumented:16-robolectric-13921718-i7\", \"http\": 200, \"result\": \"POM_OBSERVED_NO_INDEPENDENT_PIN\", \"sha256\": \"5275829c4d2f68823625cc477a4047394fb22cdce821077e6e8b3249a6f8408a\", \"url\": \"https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.pom\"}",
+      "2026-11-30T00:47:25.6333463Z DEPENDENCY_POM {\"bytes\": 25308, \"coordinate\": \"org.apache.commons:commons-compress:1.28.0\", \"http\": 200, \"result\": \"PIN_MATCH\", \"sha256\": \"033f4c78d632da88d0eb8ead974fc14a264392cebf12ab6c68d6cea7adf0c64a\", \"url\": \"https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.pom\"}",
+      "2026-11-30T00:47:29.6935835Z DEPENDENCY_GRADLE_VERSION {\"exit\": 0, \"version\": \"9.9.2\"}",
+      "2026-11-30T00:47:29.6936684Z DEPENDENCY_GRADLE {\"result\": \"NOT_RUN_FIXED_GRADLE_NOT_INSTALLED_NO_BOOTSTRAP\"}",
+      "2026-11-30T00:47:29.6938084Z DEPENDENCY_PROBE_TERMINAL {\"apk\": \"NOT_RUN\", \"cache_files_ok\": false, \"full_build\": \"NOT_RUN\", \"full_recovery_proven\": false, \"offline_plugin_ok\": false, \"pom_ok\": true, \"sdk_download\": \"NOT_RUN\"}",
+      "2026-11-30T00:47:29.7534517Z SCOPED_DEPENDENCY_PROBE_EXIT 1",
+      "2026-11-30T00:47:29.8366515Z CANDIDATE_VALIDATION_SCOPE dependency-probe node",
+      "2026-11-30T00:47:29.8367205Z SCOPE_DEPENDENCY_PROBE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED"
+    ]
+  },
+  "classification": {
+    "network": "Six original POM GETs HTTP 200 in this single runner; no HTTP 429/404/network failure observed. No alternate origin or retries. No JAR request or download. Not evidence of JAR or future-run availability.",
+    "identity": "NanoHTTPD POM matches prior independent SHA256; commons-compress POM matches prior independent SHA512, logged observed SHA256; AGP marker target and other POM coordinates checked, observed SHA256 only where no independent pin exists. Existing JARs all absent, not new identity/permission proof.",
+    "normal_gradle": "Only runner Gradle 9.9.2 version check succeeded. Exact 9.7.1 unavailable; no wrapper bootstrap or plugin DSL execution. Fixed actual Gradle resolution, buildSrc, complete dependency graph and production JARs NOT_RUN.",
+    "gate": "Candidate exit 1 because cache_files_ok and offline_plugin_ok false; diagnostic finished with explicit terminal result. No product source compilation failure inferred. Node/full build/SDK JAR downloads/APK NOT_RUN."
+  },
+  "next": {
+    "recovery_verified": false,
+    "full_trigger": false,
+    "reason": "Original POMs reachable, but normal cache is cold and exact resolver and fixed binary entities are unverified. Do not repeat metadata-only probe or cache-only full. Next useful scope is genuine normal dependency preparation (exact Gradle wrapper with fixed distribution checksum, original repositories; stop on 429, verify artifact identity and metadata, actual offline replay). Cold runner requires a legitimate same-run handoff to original full gates; do not assume cross-run reuse. No new mirror or provenance pin adopted."
+  }
+}
