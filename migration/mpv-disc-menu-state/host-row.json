@@ -1,0 +1,35 @@
+{
+  "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+  "base": "04288ce684e995463e0c6db46dc6a8d19ab89af1",
+  "result": "6aaa2cbbd4ebc0a98857c6c1d527b718e07d51e8",
+  "edits": [
+    [
+      "    private final DiscMenuUiOwnership discMenuUi = new DiscMenuUiOwnership();",
+      "    private final DiscMenuUiOwnership discMenuUi = new DiscMenuUiOwnership();\n    @Nullable private Player discMenuStatePlayer;\n    @Nullable private Player.Listener discMenuStateListener;"
+    ],
+    [
+      "    private void detachPlayerView() {\n        discMenuUi.cancelPointer();",
+      "    private void detachPlayerView() {\n        unbindDiscMenuState();\n        discMenuUi.cancelPointer();"
+    ],
+    [
+      "    private void releaseBinding() {\n        clearDiscMenuUiOwnership();",
+      "    private void releaseBinding() {\n        unbindDiscMenuState();\n        clearDiscMenuUiOwnership();"
+    ],
+    [
+      "        super.onStop();\n        clearDiscMenuUiOwnership();",
+      "        super.onStop();\n        unbindDiscMenuState();\n        clearDiscMenuUiOwnership();"
+    ],
+    [
+      "        playerView.setDiscMenuController(discMenu());\n        updatePlaybackDanmakuClient();",
+      "        playerView.setDiscMenuController(discMenu());\n        bindDiscMenuState(player);\n        updatePlaybackDanmakuClient();"
+    ],
+    [
+      "    private static void bindPlayerOutput(PlayerView playerView, Player player, int render) {",
+      "    // The local player owns this extension; do not assume MediaSession serializes it.\n    private void bindDiscMenuState(Player source) {\n        if (discMenuStatePlayer == source && discMenuStateListener != null && isNativePlaybackCurrent()) return;\n        unbindDiscMenuState();\n        if (!isNativePlaybackCurrent() || player().getPlayer() != source) return;\n        Player.Listener listener = new Player.Listener() {\n            @Override\n            public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {\n                if (discMenuStateListener != this || discMenuStatePlayer != source\n                        || !isNativePlaybackCurrent() || player().getPlayer() != source) return;\n                PlaybackActivity.this.onDiscMenuStateChanged(source.getDiscMenuState());\n                updateNativePlaybackEnd();\n            }\n        };\n        discMenuStatePlayer = source;\n        discMenuStateListener = listener;\n        source.addListener(listener);\n    }\n\n    private void unbindDiscMenuState() {\n        Player source = discMenuStatePlayer;\n        Player.Listener listener = discMenuStateListener;\n        discMenuStatePlayer = null;\n        discMenuStateListener = null;\n        if (source != null && listener != null) source.removeListener(listener);\n    }\n\n    private static void bindPlayerOutput(PlayerView playerView, Player player, int render) {"
+    ],
+    [
+      "        if (isNativePlaybackCurrent() && events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_DISC_MENU_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {\n            Player current = player().getPlayer();\n            boolean ended = current.getPlaybackState() == Player.STATE_ENDED && !current.getDiscMenuState().navigationPlaybackOngoing;\n            if (!ended) {\n                playbackEndHandled = false;\n            } else if (!playbackEndHandled) {\n                playbackEndHandled = true;\n                onPlaybackEnded();\n            }\n        }\n    }",
+      "        if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_DISC_MENU_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) updateNativePlaybackEnd();\n    }\n\n    private void updateNativePlaybackEnd() {\n        if (!isNativePlaybackCurrent()) return;\n        Player current = player().getPlayer();\n        boolean ended = current.getPlaybackState() == Player.STATE_ENDED && !current.getDiscMenuState().navigationPlaybackOngoing;\n        if (!ended) {\n            playbackEndHandled = false;\n        } else if (!playbackEndHandled) {\n            playbackEndHandled = true;\n            onPlaybackEnded();\n        }\n    }"
+    ]
+  ]
+}

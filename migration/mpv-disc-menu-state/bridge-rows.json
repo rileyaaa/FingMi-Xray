@@ -1,0 +1,64 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+    "base": "300fd2868a5741adacc51b67054e64cc8a2f9ccc",
+    "result": "83f4c6b43dc6a1dbfcb18c28b74636e76fa81942",
+    "edits": [
+      [
+        "import androidx.annotation.Nullable;",
+        "import androidx.annotation.Nullable;\nimport androidx.media3.common.DiscMenuState;"
+      ],
+      [
+        "  private final MpvFileEventOwner fileEvents = new MpvFileEventOwner();",
+        "  private final MpvFileEventOwner fileEvents = new MpvFileEventOwner();\n  static final String DISC_MENU_PROPERTY = \"disc-menu-owner-state\";\n  private final MpvDiscMenuState discMenuState = new MpvDiscMenuState(fileEvents);\n  private boolean discMenuTracking;"
+      ],
+      [
+        "  public boolean cancelFileEvents() {\n    boolean active = fileEvents.hasActiveRequest();",
+        "  public boolean cancelFileEvents() {\n    discMenuState.clear();\n    boolean active = fileEvents.hasActiveRequest();"
+      ],
+      [
+        "      event.deliver();",
+        "      if (event.kind == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED\n          && fileEvents.isLoadedEntry(event.entryId) && discMenuTracking) {\n        discMenuState.refresh(() -> getPropertyString(DISC_MENU_PROPERTY));\n      }\n      event.deliver();"
+      ],
+      [
+        "  public boolean create(Context context) {\n    retireDiscStream();",
+        "  public boolean create(Context context) {\n    setDiscMenuTracking(false);\n    retireDiscStream();"
+      ],
+      [
+        "  public boolean destroy() {\n    retireDiscStream();",
+        "  public boolean destroy() {\n    setDiscMenuTracking(false);\n    retireDiscStream();"
+      ],
+      [
+        "  public @Nullable String getPropertyString(String property) {",
+        "  void setDiscMenuTracking(boolean enabled) {\n    discMenuTracking = enabled;\n    if (!enabled) discMenuState.clear();\n  }\n\n  boolean onDiscMenuProperty(String value) {\n    return discMenuTracking && discMenuState.onProperty(value,\n        () -> getPropertyString(DISC_MENU_PROPERTY));\n  }\n\n  public DiscMenuState getDiscMenuState() {\n    return discMenuState.get();\n  }\n\n  public @Nullable String getPropertyString(String property) {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvEventAdapter.java",
+    "base": "d23f20c7efa123bdbfd76537084eb90e961ac532",
+    "result": "f5bd15c534bcbacd65e88244cb17175b41073d3a",
+    "edits": [
+      [
+        "import androidx.annotation.Nullable;",
+        "import androidx.annotation.Nullable;\nimport androidx.media3.common.DiscMenuState;"
+      ],
+      [
+        "    client.observeProperty(MpvClient.VIDEO_GEOMETRY_ACTIVE, MPVLib.MpvFormat.MPV_FORMAT_FLAG);",
+        "    client.observeProperty(MpvClient.VIDEO_GEOMETRY_ACTIVE, MPVLib.MpvFormat.MPV_FORMAT_FLAG);\n    this.client.setDiscMenuTracking(client.observeProperty(MpvClient.DISC_MENU_PROPERTY,\n        MPVLib.MpvFormat.MPV_FORMAT_STRING));"
+      ],
+      [
+        "  public void eventProperty(String propertyName, String value) {\n    if (MpvClient.VIDEO_FRAME_PROPERTY.equals(propertyName)) {",
+        "  public void eventProperty(String propertyName, String value) {\n    if (MpvClient.DISC_MENU_PROPERTY.equals(propertyName)) {\n      playerEventHost.runOnPlayerLooper(() -> {\n        if (client.onDiscMenuProperty(value)) playerEventHost.invalidateState();\n      });\n      return;\n    }\n    if (MpvClient.VIDEO_FRAME_PROPERTY.equals(propertyName)) {"
+      ],
+      [
+        "    playerEventHost.runOnPlayerLooper(\n        () -> commandReplyListener.onReply(requestId, error, result));",
+        "    dispatchDiscMenuOwnerChange(() -> commandReplyListener.onReply(requestId, error, result));"
+      ],
+      [
+        "    playerEventHost.runOnPlayerLooper(() -> client.onFileEvent(event));\n  }",
+        "    dispatchDiscMenuOwnerChange(() -> client.onFileEvent(event));\n  }\n\n  private void dispatchDiscMenuOwnerChange(Runnable delivery) {\n    playerEventHost.runOnPlayerLooper(() -> {\n      DiscMenuState before = client.getDiscMenuState();\n      delivery.run();\n      if (!before.equals(client.getDiscMenuState())) playerEventHost.invalidateState();\n    });\n  }"
+      ]
+    ]
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+  "base": "c8c6441217a7df9bc9a34db038757e68433e8d4a",
+  "result": "4129b48d79192f3f0ab442421555258fca139222",
+  "edits": [
+    [
+      "  public boolean stop() {",
+      "  public androidx.media3.common.DiscMenuState getDiscMenuState() {\n    return client.getDiscMenuState();\n  }\n\n  public boolean stop() {"
+    ]
+  ]
+}

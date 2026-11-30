@@ -14,7 +14,7 @@ FILES = {
     'rows.json': 'b5fbebe2ad2989470e7477b8dae737a2705c2cac',
     'verify-local.py': 'dac550b7911008e362dd201d0629b87f5db9a73d',
 }
-DISC = 'bbb8b9c133be33ce5f810d2251cfc7ab870b4183'
+DISC = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
 LICENSE = 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7'
 PREFIX = 'libraries/mpvplayer/src/main/java/'
 P = 'androidx/media3/mpvplayer/'

@@ -1,0 +1,44 @@
+[
+  {
+    "path": "player/command.c",
+    "base": "3f68c2e0d1e8847e3c42ac6e7220724ea3b85ef2",
+    "result": "636246cd5013f0759c2187d83ca152bc6f690184",
+    "edits": [
+      [
+        "#include \"stream/stream.h\"",
+        "#include \"stream/stream.h\"\n#include \"player/disc-menu-owner.h\""
+      ],
+      [
+        "static int mp_property_disc_menu_supported(void *ctx, struct m_property *prop,",
+        "// The entry ID and every flag are read in one core-thread VM snapshot.\nstatic int mp_property_disc_menu_owner_state(void *ctx, struct m_property *prop,\n                                             int action, void *arg)\n{\n    MPContext *mpctx = ctx;\n    int64_t entry = mpctx->playing ? mpctx->playing->id : 0;\n    struct stream_nav_state nav = {0};\n    struct stream *s = disc_nav_get_stream(mpctx);\n    bool have = entry > 0 && s &&\n        stream_control(s, STREAM_CTRL_GET_NAV_STATE, &nav) >= 1;\n    unsigned flags = disc_menu_owner_flags(&nav, have);\n    return m_property_strdup_ro(action, arg,\n        mp_tprintf(64, \"%lld:%u\", (long long)entry, flags));\n}\n\nstatic int mp_property_disc_menu_supported(void *ctx, struct m_property *prop,"
+      ],
+      [
+        "    {\"disc-menu-supported\", mp_property_disc_menu_supported},",
+        "    {\"disc-menu-supported\", mp_property_disc_menu_supported},\n    {\"disc-menu-owner-state\", mp_property_disc_menu_owner_state},"
+      ]
+    ]
+  },
+  {
+    "path": "player/discnav.c",
+    "base": "3c8c37ca61e27e2d8af671bf1c073db844ff21ec",
+    "result": "395e8ccfc8988a0d5e7563c96c9b28856d739175",
+    "edits": [
+      [
+        "#include \"stream/stream.h\"",
+        "#include \"stream/stream.h\"\n#include \"player/disc-menu-owner.h\"\n#include \"common/playlist.h\""
+      ],
+      [
+        "    bool menu_supported_seen;",
+        "    bool menu_supported_seen;\n    int64_t menu_owner_entry;\n    unsigned menu_owner_flags;"
+      ],
+      [
+        "    mp_image_unrefp(&st->bd_image);\n    *st = (struct disc_nav_state){0};",
+        "    mp_image_unrefp(&st->bd_image);\n    bool had_owner = st->menu_owner_entry > 0;\n    *st = (struct disc_nav_state){0};\n    if (had_owner)\n        mp_notify_property(mpctx, \"disc-menu-owner-state\");"
+      ],
+      [
+        "    bool have = s && stream_control(s, STREAM_CTRL_GET_NAV_STATE, &nav) >= 1;\n    bool is_dvd",
+        "    bool have = s && stream_control(s, STREAM_CTRL_GET_NAV_STATE, &nav) >= 1;\n    int64_t entry = mpctx->playing ? mpctx->playing->id : 0;\n    unsigned flags = disc_menu_owner_flags(&nav, entry > 0 && have);\n    if (entry != st->menu_owner_entry || flags != st->menu_owner_flags) {\n        st->menu_owner_entry = entry;\n        st->menu_owner_flags = flags;\n        mp_notify_property(mpctx, \"disc-menu-owner-state\");\n    }\n    bool is_dvd"
+      ]
+    ]
+  }
+]

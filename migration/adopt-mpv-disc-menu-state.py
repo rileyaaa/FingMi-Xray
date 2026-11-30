@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Project and verify the actual native-entry disc menu state path."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+
+DIR = 'migration/mpv-disc-menu-state/'
+FILES = {
+    'native-rows.json': '424730f41c7ded5b8036b007268cd93438f69359',
+    'common-rows.json': '3c3e1f83763771731f21b189511855431dfeaf40',
+    'bridge-rows.json': '8bf9acc21056ab06acefaeef3780099a5f5f88ea',
+    'player-row.json': 'b89831f852103ab97fa8f62eb2d55a4a77eb14ad',
+    'dispatcher-row.json': '759a0fff71c0e044edcb7584ca7639a185ff8b38',
+    'host-row.json': 'df60a1fcfc6e54f4ead900473f7301377cb01a9a',
+    'disc-menu-owner.h': 'b6cc8ab3fc14dde3440d58666e043171dcde78ea',
+    'DiscMenuState.java': '64693c93c048983b9c7fde2b5936756286a49bba',
+    'MpvDiscMenuState.java': '6cd698aa365d722865755cd2c865374141462fe5',
+    'DiscMenuNativeContract.c': '8d7c53a8b8a63df8333fce881d0b334838d7ad5f',
+    'MPVLib.java': 'c8be6fc9e71dc8d961b06a12f87525fb3f337bd9',
+    'DiscMenuStateContract.java': 'dc076fe2801e6d417f681d6eab4a662363ce8bef',
+}
+COMMON = 'libraries/common/src/main/java/'
+MPV = 'libraries/mpvplayer/src/main/java/'
+P = 'androidx/media3/mpvplayer/'
+OWNER = MPV + P + 'nativebridge/MpvFileEventOwner.java'
+PROOF = '88d9a7378ef3b3e5a5f068fa94132267c60d5e58'
+ADDED = {'androidx/media3/common/DiscMenuState.class', P + 'nativebridge/MpvDiscMenuState.class'}
+
+
+def require(ok, why):
+    if not ok:
+        raise RuntimeError('disc menu state: ' + why)
+
+
+def blob(raw):
+    return hashlib.sha1(b'blob %d\0' % len(raw) + raw).hexdigest()
+
+
+def fixed(path, oid):
+    require(path.is_file() and not path.is_symlink() and path.resolve() == path, 'path ' + str(path))
+    raw = path.read_bytes()
+    require(blob(raw) == oid, 'identity ' + str(path))
+    return raw
+
+
+def preflight(src):
+    data = {name: fixed(src / (DIR + name), oid) for name, oid in FILES.items()}
+    host = src / 'app/src/main/java/com/fongmi/android/tv'
+    manager = fixed(host / 'player/PlayerManager.java', '6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa')
+    activity = fixed(host / 'ui/activity/PlaybackActivity.java', 'c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850')
+    require(b'player.getDiscMenuState().navigationPlaybackOngoing' in manager
+            and b'onDiscMenuStateChanged' in manager
+            and b'current.getDiscMenuState().navigationPlaybackOngoing' in activity
+            and b'mController.addListener(this)' in activity, 'fixed TV menu consumers')
+    return data
+
+
+def project(root, rows, additions):
+    root = root.resolve(strict=True)
+    changes = {}
+    for row in rows:
+        target = root / row['path']
+        require(target.is_relative_to(root) and target not in changes, 'projection scope')
+        raw = fixed(target, row['base'])
+        for a, b in row['edits']:
+            a, b = a.encode(), b.encode()
+            require(a and raw.count(a) == 1, 'anchor ' + row['path'])
+            raw = raw.replace(a, b, 1)
+        require(blob(raw) == row['result'], 'projected identity ' + row['path'])
+        changes[target] = raw
+    for path, raw in additions.items():
+        target = root / path
+        require(target.is_relative_to(root) and target not in changes and not target.exists()
+                and not target.is_symlink() and target.parent.resolve() == target.parent
+                and target.parent.is_dir(), 'addition collision ' + path)
+        changes[target] = raw
+    return changes
+
+
+def apply_native(src, root):
+    data = preflight(src)
+    changes = project(root, json.loads(data['native-rows.json']),
+                      {'player/disc-menu-owner.h': data['disc-menu-owner.h']})
+    for p, raw in changes.items():
+        p.write_bytes(raw)
+    print('DISC_MENU_NATIVE_SOURCE_PROJECTED', len(changes), flush=True)
+    return changes
+
+
+def apply_host(src, root):
+    data = preflight(src)
+    changes = project(root, [json.loads(data['host-row.json'])], {})
+    for p, raw in changes.items():
+        p.write_bytes(raw)
+    print('DISC_MENU_DIRECT_HOST_LISTENER_PROJECTED', flush=True)
+
+
+def contract(src, root, env):
+    data = preflight(src)
+    owner = fixed(root / OWNER, 'ca148ee3456ae13fe6ce3a3369b5446d70f65582')
+    actual = fixed(root / (MPV + 'is/xyz/mpv/MPVLib.java'), 'ebddacdc2b2c26dd7b5ff49f66b28c87786d4e1f')
+    for n, value in (('MPV_EVENT_START_FILE', 6), ('MPV_EVENT_END_FILE', 7),
+                     ('MPV_EVENT_FILE_LOADED', 8), ('MPV_EVENT_SEEK', 20),
+                     ('MPV_EVENT_PLAYBACK_RESTART', 21), ('MPV_END_FILE_REASON_REDIRECT', 5)):
+        require(('int %s = %d;' % (n, value)).encode() in actual, 'native event constant ' + n)
+    clean = dict(env, LC_ALL='C.UTF-8')
+    for k in ('JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS', 'CLASSPATH'):
+        clean.pop(k, None)
+    java = Path(env['JAVA_HOME']) / 'bin'
+    with tempfile.TemporaryDirectory(prefix='disc-menu-state-') as tmp:
+        p = Path(tmp)
+        for n in ('disc-menu-owner.h', 'DiscMenuNativeContract.c', 'DiscMenuState.java',
+                  'MpvDiscMenuState.java', 'DiscMenuStateContract.java', 'MPVLib.java'):
+            (p / n).write_bytes(data[n])
+        (p / 'MpvFileEventOwner.java').write_bytes(owner)
+        subprocess.run(['cc', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
+                        str(p / 'DiscMenuNativeContract.c'), '-o', str(p / 'native')],
+                       env=clean, check=True, timeout=30)
+        out = subprocess.check_output([p / 'native'], env=clean, text=True, timeout=15)
+        require(out.strip() == 'PASS_DISC_MENU_NATIVE_FLAGS 256 NOT_LIBMPV_RUNTIME', 'native flag contract')
+        print(out.strip(), flush=True)
+        cases = [(None, None, None, None),
+                 ('late-owner', 'if (!owner.isLoadedEntry(entryOf(payload))) return false;', '// missing owner guard', 'stale owner caused read'),
+                 ('stale-value', 'return refresh(readCurrent);', 'return refresh(() -> payload);', 'check 7'),
+                 ('reentrant-owner', 'if (!owner.isCurrentRequest(currentRequest) || !owner.isLoadedEntry(currentEntry)) return false;',
+                  '// missing reentrant owner guard', 'check 101')]
+        for name, old, new, failure in cases:
+            classes = p / (name or 'baseline')
+            classes.mkdir()
+            raw = data['MpvDiscMenuState.java'].decode()
+            if name:
+                require(raw.count(old) == 1, 'mutant anchor')
+                raw = raw.replace(old, new, 1)
+            (p / 'MpvDiscMenuState.java').write_text(raw, encoding='utf-8')
+            subprocess.run([java / 'javac', '--release', '8', '-Xlint:all,-options', '-Werror',
+                            '-d', classes, *sorted(p.glob('*.java'))], env=clean, check=True, timeout=45)
+            result = subprocess.run([java / 'java', '-cp', classes,
+                'androidx.media3.mpvplayer.nativebridge.DiscMenuStateContract'], env=clean,
+                capture_output=True, text=True, timeout=20)
+            if name:
+                require(result.returncode == 1 and 'java.lang.AssertionError: ' + failure in result.stderr,
+                        'mutant not rejected ' + name)
+                print('PASS_DISC_MENU_OWNER_MUTANT', name, flush=True)
+            else:
+                require(result.returncode == 0 and result.stdout.strip() ==
+                        'PASS_DISC_MENU_OWNER_STATE 113 NOT_ANDROID_OR_NATIVE_RUNTIME', 'owner contract')
+                print(result.stdout.strip(), flush=True)
+
+
+def class_proof(src, folder):
+    raw = fixed(src / 'migration/libass-state/verify-class-delta.py', PROOF)
+    edits = (
+        (b"modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',))",
+         b"modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',), ('lib-common',), ('lib-mpvplayer',))"),
+        (b"module in ('lib-exoplayer', 'lib-extractor', 'lib-ui')",
+         b"module in ('lib-exoplayer', 'lib-extractor', 'lib-ui', 'lib-common', 'lib-mpvplayer')"),
+    )
+    for old, new in edits:
+        require(raw.count(old) == 1, 'class proof enumeration')
+        raw = raw.replace(old, new, 1)
+    p = folder / 'class-proof.py'
+    with p.open('xb') as stream:
+        stream.write(raw)
+    return runpy.run_path(str(p))
+
+
+def adopt(src, root, work, aars, env, deadline, producer, position, prior):
+    data = preflight(src)
+    root = root.resolve(strict=True)
+    sha = position['sha']
+    reviewed = dict(prior['shas'])
+    require(reviewed == {n: sha(p) for n, p in aars.items()}, 'prior AAR drift')
+    fixed(root / 'LICENSE', 'd645695673349e3947e8e5ae42332d0ac3164cd7')
+    fixed(root / 'LICENSE-TV-GPL-3.0.md', 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7')
+    contract(src, root, env)
+    scratch = work / 'mpv-disc-menu-state-evidence'
+    scratch.mkdir()
+    proof = class_proof(src, scratch)
+    font = position['font_helper'](src)
+    ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    step = producer['run_step']
+    specs = (
+        ('lib-common', COMMON, json.loads(data['common-rows.json']),
+         {COMMON + 'androidx/media3/common/DiscMenuState.java': data['DiscMenuState.java']}),
+        ('lib-mpvplayer', MPV, json.loads(data['bridge-rows.json']) +
+         [json.loads(data['player-row.json']), json.loads(data['dispatcher-row.json'])],
+         {MPV + P + 'nativebridge/MpvDiscMenuState.java': data['MpvDiscMenuState.java']}),
+    )
+    all_changes = {}
+    for name, prefix, rows, additions in specs:
+        require(len(rows) == 4 and len(additions) == 1, 'module source inventory')
+        changes = project(root, rows, additions)
+        folder = scratch / name
+        folder.mkdir()
+        old_sources = []
+        for row in rows:
+            p = root / row['path']
+            saved = folder / 'original' / row['path']
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_bytes(fixed(p, row['base']))
+            old_sources.append(saved)
+        owners = {p.relative_to(root / prefix).as_posix().removesuffix('.java') for p in changes}
+        oldowners = {row['path'][len(prefix):-5] for row in rows}
+        added = {p[len(prefix):-5] + '.class' for p in additions}
+        require(added <= ADDED and len(owners) == 5, 'class scope')
+        aar = aars[name]
+        before = ops['archive'](aar)
+        require({o + '.class' for o in oldowners} <= set(before[1][0])
+                and added.isdisjoint(before[1][0]), 'class baseline')
+        proof['intermediate_family'](root, aar, before[1][0], oldowners, name + '-menu-before')
+        for p, raw in changes.items():
+            p.write_bytes(raw)
+        script, captures = proof['capture_script'](root, folder, modules=(name,))
+        step('disc-menu-real-' + name, command + ['--no-build-cache', '--init-script', script,
+             ':' + name + ':assembleRelease'], root, env, work / 'logs', deadline, 600)
+        after = ops['archive'](aar)
+        config = proof['load_capture'](captures, name, root, Path(env['ANDROID_HOME']))
+        require(all(str(p) in config['sources'] for p in changes), 'actual JavaCompile sources')
+        def family(jar):
+            classes = proof['class_bytes'](jar)
+            return {n: classes[n] for n in proof['family'](classes, owners)}
+        old, new = family(before[0]), family(after[0])
+        for label, files, actual in ((name + '-menu-old', old_sources, old),
+                                     (name + '-menu-new', list(changes), new)):
+            replay = proof['source_replay'](label, config, files, before[0], owners, folder,
+                                            env, step, work / 'logs', deadline, root, name)
+            require(replay == actual, 'independent exact family ' + label)
+        require(set(new) == set(old) | added, 'class inventory')
+        changed = {n for n in old if old[n] != new[n]}
+        require({o + '.class' for o in oldowners} <= changed, 'required owner change')
+        ops['delta'](before[1], after[1], added, changed)
+        proof['intermediate_family'](root, aar, after[1][0], owners, name + '-menu-after')
+        require(all(sha(p) == reviewed[n] for n, p in aars.items() if n != name),
+                'unrelated AAR drift ' + name)
+        reviewed[name] = sha(aar)
+        all_changes.update(changes)
+        print('PASS_DISC_MENU_STATE_ACTUAL_AAR', name, len(added), len(changed), flush=True)
+    require(all(p.read_bytes() == raw for p, raw in all_changes.items()), 'source drift after build')
+    return {'shas': reviewed, 'added': ADDED}

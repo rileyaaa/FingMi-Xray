@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+  "base": "ec2bde9f16cb567f70132c914920a2edf4780221",
+  "result": "20bf7320f821f867828b4874b12363eb80856b2b",
+  "edits": [
+    [
+      "    return builder.build();",
+      "    builder.setDiscMenuState(commandDispatcher.getDiscMenuState());\n    return builder.build();"
+    ]
+  ]
+}

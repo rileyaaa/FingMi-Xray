@@ -13,7 +13,7 @@ MPV = 'androidx/media3/mpvplayer/'
 FILES = {
     MPV+'nativebridge/MpvClient.java': (0,'300fd2868a5741adacc51b67054e64cc8a2f9ccc'),
     MPV+'nativebridge/MpvFileEventOwner.java': (0,'ca148ee3456ae13fe6ce3a3369b5446d70f65582'),
-    MPV+'nativebridge/MpvCommandDispatcher.java': (0,'f54d51d8a7091ec1014ee08ca3b1add2d86dbb30'),
+    MPV+'nativebridge/MpvCommandDispatcher.java': (0,'c8c6441217a7df9bc9a34db038757e68433e8d4a'),
     MPV+'media/MpvMediaLoader.java': (0,'067fb324cd8812a9b53b50152a6461950576d8bf'),
     MPV+'media/MpvDiscStream.java': (0,'f4a681bf2a2e02ea74cd5a1af52305b8bab4640b'),
     'androidx/media3/datasource/ProgressiveIsoCache.java': (1,'41db45a9b1b0a675d227d42f1f6c52a54f02e01f'),

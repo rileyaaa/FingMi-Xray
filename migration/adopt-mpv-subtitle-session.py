@@ -15,7 +15,7 @@ FILES = {
     'MpvSubtitleSession.java': 'db825ef907759777423a7164e91d2b7ce2bbae79',
     'verify-local.py': 'b0c0144eba19917b3262e8dca6ef4229abaff828',
 }
-DISC = 'bbb8b9c133be33ce5f810d2251cfc7ab870b4183'
+DISC = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
 LICENSE = 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7'
 MPV = 'libraries/mpvplayer/src/main/java/'
 EXO = 'libraries/exoplayer/src/main/java/'

@@ -15,7 +15,7 @@ FILES = {
     'verify-local.py': '8c7fdf0879e02afc817b4030286903d8c76b141c',
     'local-contract.txt': '026775e64c68a1eff1e2dfb954ed453ee9db5590',
 }
-DISC = 'bbb8b9c133be33ce5f810d2251cfc7ab870b4183'
+DISC = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
 LICENSE = 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7'
 PREFIX = 'libraries/mpvplayer/src/main/java/'
 P = 'androidx/media3/mpvplayer/'
@@ -73,7 +73,7 @@ def adopt(src,root,work,aars,env,deadline,producer,position,prior):
     loader = u['fixed'](root/PREFIX/(P+'media/MpvMediaLoader.java'),
                          '067fb324cd8812a9b53b50152a6461950576d8bf').decode()
     dispatcher = u['fixed'](root/PREFIX/(P+'nativebridge/MpvCommandDispatcher.java'),
-                             'f54d51d8a7091ec1014ee08ca3b1add2d86dbb30').decode()
+                             'c8c6441217a7df9bc9a34db038757e68433e8d4a').decode()
     require('result = seekController.seekToPositionMs(targetPositionMs, seekCommand);' in player
             and 'seekController.reset();' in player and 'host.resetSeekState();' in loader
             and 'playbackState.startLoading(' in loader

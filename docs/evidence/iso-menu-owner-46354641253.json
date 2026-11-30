@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "base": "6d577ffe695ea7ee153188044cf29d037651f02f",
+  "run": {
+    "id": 46354641253,
+    "scope": "dependency-probe",
+    "candidate": 141635780389,
+    "conclusion": "failure",
+    "receipt_job": 141635835298,
+    "receipt_conclusion": "success",
+    "trigger": "3aae3cec97eefcb5478ae51b4bfcf5cdb0b6c04b",
+    "receipt": "d74bdb41e8580e6d3474a8fdd86ba880713b4d9f",
+    "receipt_parent_verified": true,
+    "artifacts": 0,
+    "utc": "2026-11-30T04:39:38.5941042Z"
+  },
+  "dependency": {
+    "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+    "url": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+    "expected_bytes": 106130412,
+    "expected_sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+    "cache_pom": "ABSENT",
+    "cache_jar": "ABSENT",
+    "http": 429,
+    "received_artifact_bytes": 0,
+    "raw_terminal": "artifact_pin_match=false; cache_written=false; full_build=NOT_RUN; full_recovery_proven=false",
+    "probe": "f22bebc3fc274e0f5da3cb14f12dd880ddef28a6",
+    "local_fixture": "7 method-only response cases; actual 429 from raw CI, not fixture"
+  },
+  "source": {
+    "upstream": {
+      "TV": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "mpv_android": "1bf892e3271e73d8649f2d209027f1fb17515d15"
+    },
+    "native_rows": "424730f41c7ded5b8036b007268cd93438f69359",
+    "common_rows": "3c3e1f83763771731f21b189511855431dfeaf40",
+    "bridge_rows": "8bf9acc21056ab06acefaeef3780099a5f5f88ea",
+    "host_row": "df60a1fcfc6e54f4ead900473f7301377cb01a9a",
+    "host_projected": "6aaa2cbbd4ebc0a98857c6c1d527b718e07d51e8",
+    "dispatcher": {
+      "prior_gpu": "5176e6359e9ffc0f85c9da6826ef1c08c1119537",
+      "stale_disc_base": "b2db839d185a3a62c2786f28ae8e2dc16a97462f",
+      "stale_result": "f54d51d8a7091ec1014ee08ca3b1add2d86dbb30",
+      "combined": "c8c6441217a7df9bc9a34db038757e68433e8d4a",
+      "state_consumer": "4129b48d79192f3f0ab442421555258fca139222",
+      "old_contract_83_7_retest": "NOT_RUN"
+    },
+    "helper": "52892f0003bd921c9d2c870569f83022c9082145",
+    "full": "31ef4669458d5fc0650a920b6d5a583db6e87226"
+  },
+  "local": {
+    "compiler": "JDK 21.0.12.1 --release 8 -Xlint:all,-options -Werror; GCC 14.2.0 C11",
+    "owner_blob": "ca148ee3456ae13fe6ce3a3369b5446d70f65582",
+    "actual_output": [
+      "PASS_DISC_MENU_NATIVE_FLAGS 256 NOT_LIBMPV_RUNTIME",
+      "PASS_DISC_MENU_OWNER_STATE 113 NOT_ANDROID_OR_NATIVE_RUNTIME",
+      "PASS_DISC_MENU_OWNER_MUTANT late-owner: stale owner caused read",
+      "PASS_DISC_MENU_OWNER_MUTANT stale-value: check 7",
+      "PASS_DISC_MENU_OWNER_MUTANT reentrant-owner: check 101"
+    ],
+    "scope": "Production flags and Java state helper plus exact previous MpvFileEventOwner; C VM struct and MPVLib constants are fixtures, not native or Android execution. Fixed source rows independently replayed. New full adoption and host projection execution not run."
+  },
+  "remaining": {
+    "menu_command_entry_guard": "OPEN",
+    "DiscMenuController": "OPEN",
+    "IsoNavigationPlayerController": "OPEN",
+    "BDJ": "OPEN",
+    "Motion": "OPEN",
+    "native_dual_abi": "NOT_RUN",
+    "actual_aars": "NOT_RUN",
+    "host_compile": "NOT_RUN",
+    "ordinary_unencrypted_iso_device": "NOT_RUN",
+    "full_apk": "NOT_RUN",
+    "historical_javac_deduction": 0,
+    "full_trigger": "NOT_TRIGGERED"
+  }
+}

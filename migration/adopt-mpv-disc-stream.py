@@ -12,13 +12,13 @@ from zipfile import ZipFile
 
 DIR = 'migration/mpv-disc-stream/'
 FILES = {
-    'consumer-rows.json': '6232c02dfd1e10a0225228c2b928ae3ccab21390',
+    'consumer-rows.json': 'bd93dfcaa6c46382c39a5c0dbf76eaae3b279dae',
     'local-rows.json': '8021990aa63a6bedba05ae15725fa3e76b7a9bb3',
     'rules.json': 'ff6728f697502c0c2fd1bf0ed261e1d47e291d3d',
     'MpvDiscStream.java': 'f4a681bf2a2e02ea74cd5a1af52305b8bab4640b',
     'DiscStreamContract.java': '02886afddf13293e2ed0d7514269154bde0e8996',
     'fixture.py': '3fe6b1cf1c5b750039f5e94ab11ab85e694a1528',
-    'local-contract.py': 'e05d2cb2aed3aac8ae7ab49f83a3000a4e9da2d2',
+    'local-contract.py': 'd85dd4e2cc3023540936bdbd258e78f8b62cd5c6',
     'local-contract.txt': '0ca740684fc3a4ae0101f4c8bb3cedfb1414ff52',
 }
 MPV = 'libraries/mpvplayer/src/main/java/'

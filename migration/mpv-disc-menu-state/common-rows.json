@@ -1,0 +1,98 @@
+[
+  {
+    "path": "libraries/common/src/main/java/androidx/media3/common/Player.java",
+    "base": "68cef5bf4661a43a1b3a710294d674c56c98b61a",
+    "result": "7279c0929b484ddbdba277c96563d989e3f050f6",
+    "edits": [
+      [
+        "    default void onMediaEditionsChanged(List<MediaEdition> editions) {}",
+        "    default void onMediaEditionsChanged(List<MediaEdition> editions) {}\n\n    /** Called for a change in the current player's disc menu state. */\n    @UnstableApi\n    default void onDiscMenuStateChanged(DiscMenuState state) {}"
+      ],
+      [
+        "    EVENT_MEDIA_EDITIONS_CHANGED\n  })",
+        "    EVENT_MEDIA_EDITIONS_CHANGED,\n    EVENT_DISC_MENU_STATE_CHANGED\n  })"
+      ],
+      [
+        "  @UnstableApi int EVENT_MEDIA_EDITIONS_CHANGED = 32;",
+        "  @UnstableApi int EVENT_MEDIA_EDITIONS_CHANGED = 32;\n\n  /** {@link #getDiscMenuState()} changed. */\n  @UnstableApi int EVENT_DISC_MENU_STATE_CHANGED = 33;"
+      ],
+      [
+        "  default List<MediaEdition> getCurrentMediaEditions() {\n    return Collections.emptyList();\n  }",
+        "  default List<MediaEdition> getCurrentMediaEditions() {\n    return Collections.emptyList();\n  }\n\n  /** Returns the current disc menu state; ordinary playback has no disc menu. */\n  @UnstableApi\n  default DiscMenuState getDiscMenuState() {\n    return DiscMenuState.EMPTY;\n  }"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/common/src/main/java/androidx/media3/common/SimpleBasePlayer.java",
+    "base": "7c71099cd39895584bf30a6dbc83d614a621b4c0",
+    "result": "dbc5a6a757540d5f3c834e80bacf78653ef5c1e1",
+    "edits": [
+      [
+        "      private ImmutableList<MediaEdition> currentMediaEditions;",
+        "      private ImmutableList<MediaEdition> currentMediaEditions;\n      private DiscMenuState discMenuState;"
+      ],
+      [
+        "        currentMediaEditions = ImmutableList.of();",
+        "        currentMediaEditions = ImmutableList.of();\n        discMenuState = DiscMenuState.EMPTY;"
+      ],
+      [
+        "        this.currentMediaEditions = state.currentMediaEditions;",
+        "        this.currentMediaEditions = state.currentMediaEditions;\n        this.discMenuState = state.discMenuState;"
+      ],
+      [
+        "      public Builder setCurrentMediaEditions(List<MediaEdition> currentMediaEditions) {\n        this.currentMediaEditions = ImmutableList.copyOf(currentMediaEditions);\n        return this;\n      }",
+        "      public Builder setCurrentMediaEditions(List<MediaEdition> currentMediaEditions) {\n        this.currentMediaEditions = ImmutableList.copyOf(currentMediaEditions);\n        return this;\n      }\n\n      @CanIgnoreReturnValue\n      public Builder setDiscMenuState(DiscMenuState discMenuState) {\n        this.discMenuState = checkNotNull(discMenuState);\n        return this;\n      }"
+      ],
+      [
+        "    public final ImmutableList<MediaEdition> currentMediaEditions;",
+        "    public final ImmutableList<MediaEdition> currentMediaEditions;\n\n    public final DiscMenuState discMenuState;"
+      ],
+      [
+        "      this.currentMediaEditions = builder.currentMediaEditions;",
+        "      this.currentMediaEditions = builder.currentMediaEditions;\n      this.discMenuState = builder.discMenuState;"
+      ],
+      [
+        "          && currentMediaEditions.equals(state.currentMediaEditions)",
+        "          && currentMediaEditions.equals(state.currentMediaEditions)\n          && discMenuState.equals(state.discMenuState)"
+      ],
+      [
+        "      result = 31 * result + currentMediaEditions.hashCode();",
+        "      result = 31 * result + currentMediaEditions.hashCode();\n      result = 31 * result + discMenuState.hashCode();"
+      ],
+      [
+        "  public final List<MediaEdition> getCurrentMediaEditions() {\n    verifyApplicationThreadAndInitState();\n    return state.currentMediaEditions;\n  }",
+        "  public final List<MediaEdition> getCurrentMediaEditions() {\n    verifyApplicationThreadAndInitState();\n    return state.currentMediaEditions;\n  }\n\n  @Override\n  public final DiscMenuState getDiscMenuState() {\n    verifyApplicationThreadAndInitState();\n    return state.discMenuState;\n  }"
+      ],
+      [
+        "    if (!previousState.currentMediaEditions.equals(newState.currentMediaEditions)) {\n      listeners.queueEvent(\n          Player.EVENT_MEDIA_EDITIONS_CHANGED,\n          listener -> listener.onMediaEditionsChanged(newState.currentMediaEditions));\n    }",
+        "    if (!previousState.currentMediaEditions.equals(newState.currentMediaEditions)) {\n      listeners.queueEvent(\n          Player.EVENT_MEDIA_EDITIONS_CHANGED,\n          listener -> listener.onMediaEditionsChanged(newState.currentMediaEditions));\n    }\n    if (!previousState.discMenuState.equals(newState.discMenuState)) {\n      listeners.queueEvent(Player.EVENT_DISC_MENU_STATE_CHANGED,\n          listener -> listener.onDiscMenuStateChanged(newState.discMenuState));\n    }"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/common/src/main/java/androidx/media3/common/ForwardingPlayer.java",
+    "base": "154fc7869b6e370883647aa40e0be04bf15f5a3c",
+    "result": "cbd83f79ddbd3c0c922834e349201a603ffb18ae",
+    "edits": [
+      [
+        "  public List<MediaEdition> getCurrentMediaEditions() {\n    return player.getCurrentMediaEditions();\n  }",
+        "  public List<MediaEdition> getCurrentMediaEditions() {\n    return player.getCurrentMediaEditions();\n  }\n\n  @Override\n  public DiscMenuState getDiscMenuState() {\n    return player.getDiscMenuState();\n  }"
+      ],
+      [
+        "    public void onMediaEditionsChanged(List<MediaEdition> editions) {\n      listener.onMediaEditionsChanged(editions);\n    }",
+        "    public void onMediaEditionsChanged(List<MediaEdition> editions) {\n      listener.onMediaEditionsChanged(editions);\n    }\n\n    @Override\n    public void onDiscMenuStateChanged(DiscMenuState state) {\n      listener.onDiscMenuStateChanged(state);\n    }"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/common/src/main/java/androidx/media3/common/ForwardingSimpleBasePlayer.java",
+    "base": "d42116baecc60e49890de9f426f1b4e67f7ba0e0",
+    "result": "68ecbc524b5efeefab2cf6d4dcb369d060030d6e",
+    "edits": [
+      [
+        "    state.setCurrentMediaEditions(player.getCurrentMediaEditions());",
+        "    state.setCurrentMediaEditions(player.getCurrentMediaEditions());\n    state.setDiscMenuState(player.getDiscMenuState());"
+      ]
+    ]
+  }
+]

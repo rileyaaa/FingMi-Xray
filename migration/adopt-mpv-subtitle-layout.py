@@ -13,7 +13,7 @@ FILES = {
     'LayoutContract.java': 'd46201e12f75ebc6f272c3e72c5de83a0f268a85',
     'local-contract.py': '3c3703a024c228cbd8f96b76828b6c862c309d75',
 }
-DISC = 'bbb8b9c133be33ce5f810d2251cfc7ab870b4183'
+DISC = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
 HOST = 'app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java'
 PREFIX = 'libraries/mpvplayer/src/main/java/'
 P = 'androidx/media3/mpvplayer/'

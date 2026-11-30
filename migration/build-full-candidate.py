@@ -43,12 +43,13 @@ MPV_SURFACE_TARGET = 'eeb84551738b3822d55cc8844b9d339464d3747d'
 MPV_SURFACE_ATTACHMENT = '25d475c92a41e4c71dbc5a3e51a2e990a65363fa'
 MPV_OWNED_FRAME = '359797ad39f423d6d2cc2869a87aaa9c849c6c4c'
 MPV_OWNED_GEOMETRY = 'da8795e518c9c36dbbc9bc7670d67518f984926e'
-MPV_DISC_STREAM = 'bbb8b9c133be33ce5f810d2251cfc7ab870b4183'
-MPV_DYNAMIC = '1a92f90a84829edff18b1c27c5284ff809355435'
-MPV_SUBTITLE_LAYOUT = '9b6995c8848abf7dc6486e086f53e62386977536'
-MPV_SUBTITLE_SESSION = '19888866807a83b30001c91e9f9734e875af7a0b'
-MPV_LOG_MODE = '0120c1e8905bd3bbafb239f49196f98f26ecf96d'
-MPV_DEFERRED_SEEK = '26a0a706fa062dd991ff616e7c11d7a1b30ba7b0'
+MPV_DISC_STREAM = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
+MPV_DYNAMIC = '6c865207b1aae9b9371c0c8a3c9e959ea8f315f8'
+MPV_SUBTITLE_LAYOUT = '31d0d12593dd632cbf44e064b6d89745b17d0616'
+MPV_SUBTITLE_SESSION = '3c82016805c6dee2907a5cf31efe4f42b611019d'
+MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
+MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
+MPV_DISC_MENU_STATE = '52892f0003bd921c9d2c870569f83022c9082145'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
@@ -529,7 +530,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -544,6 +545,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     menu_host = runpy.run_path(str(fixed(src, 'migration/disc-menu-host/project.py', 'ff2038b7c769f4aca885137e78800da5ddafd48f')))
     menu_host['apply'](root)
     menu_host['contract'](env['JAVA_HOME'])
+    if menu_state_ready:
+        mpv_disc_menu_state(src)['apply_host'](src, root)
     if native_route_ready:
         libass_route(src)['apply_host'](src, root)
     if native_view_ready:
@@ -756,6 +759,10 @@ def mpv_log_mode(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-log-mode.py', MPV_LOG_MODE)))
 
 
+def mpv_disc_menu_state(src):
+    return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-disc-menu-state.py', MPV_DISC_MENU_STATE)))
+
+
 def mpv_deferred_seek(src):
     return runpy.run_path(str(fixed(src, 'migration/adopt-mpv-deferred-seek.py', MPV_DEFERRED_SEEK)))
 
@@ -859,6 +866,7 @@ def preflight(src):
     mpv_subtitle_session(src)['preflight'](src)
     mpv_log_mode(src)['preflight'](src)
     mpv_deferred_seek(src)['preflight'](src)
+    mpv_disc_menu_state(src)['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -915,6 +923,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     mpv_subtitle_session_state = {}
     mpv_log_mode_state = {}
     mpv_deferred_seek_state = {}
+    mpv_disc_menu_state_result = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -1902,10 +1911,46 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         print('PASS_FULL_HOST_MPV_DEFERRED_SEEK_IMPORT_INVENTORY',len(before),
               'EXPLICIT_IMPORTS_ONLY_NOT_DEVICE_SEEK',flush=True)
 
+    def adopt_mpv_disc_menu_state():
+        prior = mpv_deferred_seek_state
+        require(prior and prior['shas']=={n:digest(p) for n,p in aars.items()},
+                'same-run reviewed AAR bytes changed before menu state adoption')
+        before = audit(src, seen, {'androidx.media3.ui.R'})
+        names = ('lib-common', 'lib-mpvplayer')
+        backups = {n: work / ('menu-state-prior-' + n + '.aar') for n in names}
+        for name, backup in backups.items():
+            require(not backup.exists(), 'menu state rollback collision')
+            shutil.copyfile(aars[name], backup)
+            require(digest(backup)==prior['shas'][name], 'menu state rollback identity')
+        try:
+            candidate = mpv_disc_menu_state(src)['adopt'](
+                src, root, work, aars, env, deadline, producer, libass_position(src), prior)
+            resolved = {'androidx.media3.common.DiscMenuState'}
+            require(resolved <= set(before) and seen.isdisjoint(candidate['added'])
+                    and audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
+                        == {k:v for k,v in before.items() if k not in resolved},
+                    'menu state exact import inventory')
+        except Exception:
+            require(all(digest(backups[n])==prior['shas'][n] for n in names)
+                    and all(digest(p)==prior['shas'][n] for n,p in aars.items() if n not in names),
+                    'cannot recover exact prior menu state AAR set')
+            for n, backup in backups.items():
+                shutil.copyfile(backup, aars[n])
+            require(prior['shas']=={n:digest(p) for n,p in aars.items()}, 'menu state rollback drift')
+            print('MPV_DISC_MENU_STATE_ROLLBACK_DIAGNOSTIC_ONLY_NO_APK', flush=True)
+            raise
+        finally:
+            for backup in backups.values():
+                backup.unlink()
+        mpv_disc_menu_state_result.update(candidate)
+        seen.update(candidate['added'])
+        print('PASS_FULL_HOST_MPV_DISC_MENU_STATE_IMPORT_DELTA', len(before), len(before)-1,
+              'NOT_DEVICE_MENU_OR_COMMAND_CONTROLLER', flush=True)
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = mpv_deferred_seek_state or mpv_log_mode_state or mpv_subtitle_session_state or mpv_subtitle_layout_state or mpv_dynamic_state or mpv_disc_state or mpv_geometry_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = mpv_disc_menu_state_result or mpv_deferred_seek_state or mpv_log_mode_state or mpv_subtitle_session_state or mpv_subtitle_layout_state or mpv_dynamic_state or mpv_disc_state or mpv_geometry_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -1913,7 +1958,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                   ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
         host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, deadline, producer,
                                                    native_route_ready=bool(libass_route_state),
-                                                   native_view_ready=bool(libass_view_state))
+                                                   native_view_ready=bool(libass_view_state),
+                                                    menu_state_ready=bool(mpv_disc_menu_state_result))
 
     for label, action in (
         ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),
@@ -1999,6 +2045,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         ('HOST_MPV_SUBTITLE_SESSION_ADOPTION', adopt_mpv_subtitle_session),
         ('HOST_MPV_LOG_MODE_ADOPTION', adopt_mpv_log_mode),
         ('HOST_MPV_DEFERRED_SEEK_ADOPTION', adopt_mpv_deferred_seek),
+        ('HOST_MPV_DISC_MENU_STATE_ADOPTION', adopt_mpv_disc_menu_state),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -2070,6 +2117,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
             'HOST_MPV_SUBTITLE_SESSION_ADOPTION': ('HOST_MPV_SUBTITLE_LAYOUT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_MPV_OWNER_ADOPTION'),
             'HOST_MPV_LOG_MODE_ADOPTION': ('HOST_MPV_SUBTITLE_SESSION_ADOPTION',),
             'HOST_MPV_DEFERRED_SEEK_ADOPTION': ('HOST_MPV_LOG_MODE_ADOPTION',),
+            'HOST_MPV_DISC_MENU_STATE_ADOPTION': ('HOST_MPV_DEFERRED_SEEK_ADOPTION',),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -2079,7 +2127,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_MPV_GEOMETRY_ADOPTION','HOST_MPV_DISC_STREAM_ADOPTION','HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION','HOST_MPV_SUBTITLE_LAYOUT_ADOPTION','HOST_MPV_SUBTITLE_SESSION_ADOPTION','HOST_MPV_LOG_MODE_ADOPTION','HOST_MPV_DEFERRED_SEEK_ADOPTION','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_MPV_GEOMETRY_ADOPTION','HOST_MPV_DISC_STREAM_ADOPTION','HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION','HOST_MPV_SUBTITLE_LAYOUT_ADOPTION','HOST_MPV_SUBTITLE_SESSION_ADOPTION','HOST_MPV_LOG_MODE_ADOPTION','HOST_MPV_DEFERRED_SEEK_ADOPTION','HOST_MPV_DISC_MENU_STATE_ADOPTION','HOST_ACTUAL_COMPILE'),
         }
         if label in prerequisites and (len(aars) != 18 or any(p in failures for p in prerequisites[label])):
             print('FULL_CANDIDATE_GATE_NOT_RUN', label, 'SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE', flush=True)

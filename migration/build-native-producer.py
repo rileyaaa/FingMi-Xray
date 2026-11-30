@@ -855,14 +855,27 @@ def build_producer(src, work, plan, deadline):
                      [sys.executable, src / 'migration/mpv-owned-geometry/local-contract.py', 'core', frame_core_root],
                      scripts, env, logs, deadline, 180)
             geometry['verify_markers']((logs / 'mpv-owned-geometry-core-contract.log').read_text(encoding='utf-8'), 'core')
+        require(all(p.read_bytes() == data for p, data in geometry_core_sources.items()),
+                'MPV owned geometry input drift before menu state')
+        menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
+        require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
+                and blob(menu_helper.read_bytes()) == '52892f0003bd921c9d2c870569f83022c9082145',
+                'fixed MPV menu state projection helper drift')
+        menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
+        expected_core_sources = dict(geometry_core_sources)
+        expected_core_sources.update(menu_sources)
         for name in remaining_names:
             run_step(arch + '-' + name, ['bash', scripts / 'buildall.sh', '--arch', arch, '-n', name],
                      scripts, env, logs, deadline, 800)
         library = prefix / 'lib/libmpv.so'
         verify_elf(library, abi, env, readelf, True)
-        require(all(p.read_bytes() == data for p, data in geometry_core_sources.items()),
-                'MPV owned geometry core input drift')
+        require(all(p.read_bytes() == data for p, data in expected_core_sources.items()),
+                'MPV owned geometry and menu state core input drift')
         core_binary = library.read_bytes()
+        require(b'disc-menu-owner-state\0' in core_binary,
+                'MPV owned menu property absent from actual built core')
+        print('PASS_DISC_MENU_OWNER_NATIVE_BUILT_PROPERTY', abi, digest(library),
+              'NOT_DEVICE_NAVIGATION', flush=True)
         require(b'android-set-gpu-output-for-entry\0' in core_binary,
                 'MPV entry-bound GPU command missing from actual built core')
         require(all(name + b'\0' in core_binary for name in
@@ -1028,7 +1041,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'bd9b8a10d223d5ac0208ce812085f6673a3680c6',
+        require(blob(full_script.read_bytes()) == '31ef4669458d5fc0650a920b6d5a583db6e87226',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
