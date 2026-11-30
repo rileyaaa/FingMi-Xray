@@ -109,7 +109,32 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     scratch.mkdir()
     proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
         '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
-    proof['intermediate_family'](root, aar, before[1][0], OLD, 'exo-decoder-before')
+    phases = runpy.run_path(str(fixed(src, 'migration/exo-decoder/verify-agp-phases.py',
+        '4807bd388fd4dd5605d0838a1890ab5f0a519cb3')))
+    # Log the previous ambiguous comparison without treating it as a pass.
+    previous_raw, previous_packed = phases['snapshot'](root, aar, proof, ops, OLD, 'pre-adoption')
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    step = producer['run_step']
+    baseline = scratch / 'baseline'
+    baseline.mkdir()
+    script, captures, phase, trace = phases['install'](root, baseline, proof, OLD)
+    # Re-execute only the two actual producer tasks against the now-current
+    # common enum inputs. No clean, global rerun, cache import or AAR edit.
+    step('exo-decoder-same-stage-baseline', command + ['--no-build-cache',
+        '--init-script', script, '--init-script', phase,
+        ':lib-exoplayer:compileReleaseJavaWithJavac', '--rerun',
+        ':lib-exoplayer:syncReleaseLibJars', '--rerun', ':lib-exoplayer:assembleRelease'],
+        root, env, work / 'logs', deadline, 600)
+    require(prior['shas'] == {n: sha(p) for n, p in aars.items()},
+            'pre-adoption same-stage baseline AAR byte drift')
+    old_raw, old_packed = phases['snapshot'](root, aar, proof, ops, OLD, 'baseline')
+    phases['report']('previous-to-same-stage-raw', previous_raw, old_raw)
+    phases['equal']('previous-to-same-stage-packed', previous_packed, old_packed)
+    old_phase = phases['validate'](trace, old_raw, old_packed)
+    old_config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
+    require(all(str(p) in old_config['sources'] for p in writes), 'actual baseline Javac inputs')
     original = scratch / 'original'
     original.mkdir()
     saved = []
@@ -118,6 +143,9 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
         with backup.open('xb') as stream:
             stream.write(p.read_bytes())
         saved.append(backup)
+    replay_old = phases['replay'](proof, 'exo-decoder-original', old_config, saved, before[0],
+        OWNERS, scratch, env, step, work / 'logs', deadline, root, old_raw)
+    for p, raw in writes.items():
         p.write_bytes(raw)
     additions = []
     for name in NEW:
@@ -126,31 +154,34 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
         with p.open('xb') as stream:
             stream.write(source[name].read_bytes())
         additions.append(p)
-    command = font['command'](env)
-    if '--offline' not in command:
-        command.append('--offline')
-    script, captures = proof['capture_script'](root, scratch, modules=('lib-exoplayer',))
-    step = producer['run_step']
+    projected = scratch / 'projected'
+    projected.mkdir()
+    script, captures, phase, trace = phases['install'](root, projected, proof, OWNERS)
     step('exo-decoder-real-assemble', command + ['--no-build-cache', '--init-script', script,
-        ':lib-exoplayer:assembleRelease'], root, env, work / 'logs', deadline, 600)
+        '--init-script', phase, ':lib-exoplayer:assembleRelease'],
+        root, env, work / 'logs', deadline, 600)
     after = ops['archive'](aar)
     config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
     require(all(str(p) in config['sources'] for p in [*writes, *additions]), 'actual exoplayer Javac inputs')
 
-    def family(jar):
-        classes = proof['class_bytes'](jar)
-        return {n: classes[n] for n in proof['family'](classes, OWNERS)}
-
-    replay_old = proof['source_replay']('exo-decoder-original', config, saved, before[0],
-        OWNERS, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
-    replay_new = proof['source_replay']('exo-decoder-projected', config, [*writes, *additions], before[0],
-        OWNERS, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
-    require(replay_old == family(before[0]) and replay_new == family(after[0]), 'exact class family replay')
-    require(set(replay_new) == set(replay_old) | ADDED and ADDED.isdisjoint(replay_old), 'class inventory')
-    changed = {n for n in replay_old if replay_old[n] != replay_new[n]}
+    new_raw, new_packed = phases['snapshot'](root, aar, proof, ops, OWNERS, 'projected')
+    new_phase = phases['validate'](trace, new_raw, new_packed)
+    require(old_phase['recipeSha256'] == new_phase['recipeSha256'] and
+            old_phase['transformerClassSha256'] == new_phase['transformerClassSha256'],
+            'actual packaging recipe or transformer drift')
+    replay_new = phases['replay'](proof, 'exo-decoder-projected', config, [*writes, *additions],
+        before[0], OWNERS, scratch, env, step, work / 'logs', deadline, root, new_raw)
+    require(set(replay_new) == set(replay_old) | ADDED and ADDED.isdisjoint(replay_old),
+            'raw independent class inventory')
+    require(set(new_packed) == set(old_packed) | ADDED and ADDED.isdisjoint(old_packed),
+            'exact packaged class inventory')
+    changed = {n for n in old_packed if old_packed[n] != new_packed[n]}
     require({n + '.class' for n in OLD} <= changed, 'actual consumer byte change')
+    # The expected changed set comes from the independently replayed raw
+    # family passed through the verified actual AGP packaging transformation.
+    # The original complete AAR delta (all class and nonclass/native members)
+    # is unchanged and must still pass.
     ops['delta'](before[1], after[1], ADDED, changed)
-    proof['intermediate_family'](root, aar, after[1][0], OWNERS, 'exo-decoder-after')
     require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}, 'other AAR drift')
     for row in rows:
         fixed(root, row['path'], row['result'])

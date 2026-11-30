@@ -1,0 +1,487 @@
+{
+  "schema": 1,
+  "run": 46369332925,
+  "scope": "exo-decoder-library",
+  "trigger": "1f54c1fdd1197c90ad81b1b310b63fc12b10f3d2",
+  "receipt": {
+    "commit": "0b9845b88b9a2ac9a8679b6423981fe1df4e2b81",
+    "parent_verified": true,
+    "job": 141683350565,
+    "conclusion": "success"
+  },
+  "candidate": {
+    "job": 141682271959,
+    "conclusion": "failure",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46369332925/job/141682271959"
+  },
+  "artifacts": 0,
+  "fixed": {
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "media_tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+    "manifest": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "adopter": "750b2e52a3bab02270a1072933f66776e8f10cf2",
+    "scope_script": "7a3d6709aff0a94ac047a7fdee0192b85388e68e",
+    "class_proof": "88d9a7378ef3b3e5a5f068fa94132267c60d5e58",
+    "strict_aar_delta": "c822938157278258e33a7e84fde16676d9083d5b",
+    "workflow": "b1d1150202c02063651cc66632a24cb046186082"
+  },
+  "actual": {
+    "aars": [
+      {
+        "utc": "2026-11-30T06:53:50.0829528Z",
+        "phase": "original",
+        "module": "lib-common",
+        "bytes": 665440,
+        "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "classes": 390
+      },
+      {
+        "utc": "2026-11-30T06:53:50.0841694Z",
+        "phase": "original",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T06:53:50.0948567Z",
+        "phase": "original",
+        "module": "lib-datasource",
+        "bytes": 182361,
+        "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b",
+        "classes": 112
+      },
+      {
+        "utc": "2026-11-30T06:53:50.0959950Z",
+        "phase": "original",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T06:53:50.1025522Z",
+        "phase": "original",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T06:53:50.1067890Z",
+        "phase": "original",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T06:53:50.1087023Z",
+        "phase": "original",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T06:53:50.1569988Z",
+        "phase": "original",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T06:53:50.2385074Z",
+        "phase": "original",
+        "module": "lib-exoplayer",
+        "bytes": 1792164,
+        "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+        "classes": 937
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8536128Z",
+        "phase": "common-enum",
+        "module": "lib-common",
+        "bytes": 666161,
+        "sha256": "9f9f1a87cb08b5f05c1fda1e64ee9af335b229c56d6dcc32ae016952f2c79935",
+        "classes": 391
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8545224Z",
+        "phase": "common-enum",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8629542Z",
+        "phase": "common-enum",
+        "module": "lib-datasource",
+        "bytes": 182361,
+        "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b",
+        "classes": 112
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8636737Z",
+        "phase": "common-enum",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8689073Z",
+        "phase": "common-enum",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8734935Z",
+        "phase": "common-enum",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T06:54:03.8753300Z",
+        "phase": "common-enum",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T06:54:03.9222920Z",
+        "phase": "common-enum",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T06:54:04.0028687Z",
+        "phase": "common-enum",
+        "module": "lib-exoplayer",
+        "bytes": 1792164,
+        "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+        "classes": 937
+      }
+    ],
+    "cache": [
+      {
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.apache.commons:commons-compress:1.28.0",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.apache.commons:commons-compress:1.28.0",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.jacoco:org.jacoco.agent:0.8.13",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.jacoco:org.jacoco.agent:0.8.13",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "junit:junit:4.13.2",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "junit:junit:4.13.2",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:nativeruntime-dist-compat:1.0.18",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:nativeruntime-dist-compat:1.0.18",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:robolectric:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:robolectric:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:pluginapi:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:pluginapi:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:annotations:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:annotations:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:junit:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:junit:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:nativeruntime:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:nativeruntime:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:plugins-maven-dependency-resolver:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:plugins-maven-dependency-resolver:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:resources:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:resources:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:sandbox:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:sandbox:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:shadowapi:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:shadowapi:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:shadows-framework:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:shadows-framework:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:utils:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:utils:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:utils-reflector:4.16",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "org.robolectric:utils-reflector:4.16",
+        "kind": "pom",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "com.hierynomus:asn-one:0.6.0",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "bytes": 1832,
+        "canonical_sha1": true,
+        "coordinate": "com.hierynomus:asn-one:0.6.0",
+        "kind": "pom",
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha1": "d9073aa4a80b11b4e7bc541435666998d4a50a5b",
+        "sha256": "c2e7f76d229f2a35e392922a23a53a0e3110e9e9877da7e71566d3baa33d07d2"
+      },
+      {
+        "coordinate": "org.slf4j:slf4j-api:2.0.9",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "bytes": 2816,
+        "canonical_sha1": true,
+        "coordinate": "org.slf4j:slf4j-api:2.0.9",
+        "kind": "pom",
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha1": "96a47b716e8241bca75562533e3a9fbb7ffbefb9",
+        "sha256": "9c3a654f9d0aa1a34b3178ebe53a89c76792e1d81fc1e9739cbe9b1610523385"
+      },
+      {
+        "coordinate": "net.engio:mbassador:1.3.0",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "bytes": 13846,
+        "canonical_sha1": true,
+        "coordinate": "net.engio:mbassador:1.3.0",
+        "kind": "pom",
+        "result": "POM_OBSERVED_NO_INDEPENDENT_PIN",
+        "sha1": "ab9d560db00b3e148f58d7a4faba551b5db953b5",
+        "sha256": "0bd5dd66857890df89f63f14c52ccfd8f61fcdc61f878724fd7c1c5ca8a3c1c7"
+      },
+      {
+        "coordinate": "androidx.concurrent:concurrent-futures:1.0.0",
+        "kind": "jar",
+        "result": "ABSENT"
+      },
+      {
+        "coordinate": "androidx.concurrent:concurrent-futures:1.0.0",
+        "kind": "pom",
+        "result": "ABSENT"
+      }
+    ],
+    "heads": [
+      {
+        "bytes_verified": false,
+        "content_length": "106130412",
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "downloaded_bytes": 0,
+        "expected_bytes": 106130412,
+        "http": 200,
+        "method": "HEAD",
+        "result": "METADATA_SIZE_MATCH_ONLY"
+      },
+      {
+        "bytes_verified": false,
+        "content_length": "213431622",
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "downloaded_bytes": 0,
+        "expected_bytes": 213431622,
+        "http": 200,
+        "method": "HEAD",
+        "result": "METADATA_SIZE_MATCH_ONLY"
+      }
+    ],
+    "raw": [
+      "2026-11-30T06:51:28.5575389Z PASS_EXO_DECODER_FIXED_TV_CONSUMERS_NOT_JAVAC",
+      "2026-11-30T06:51:30.0087319Z SCOPED_EXO_DECODER_COMPILE_SDK36_JAR d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a",
+      "2026-11-30T06:52:00.7563146Z SCOPED_EXO_DECODER_FIXED_SOURCE 1159 9",
+      "2026-11-30T06:52:00.7563625Z NATIVE_STEP_BEGIN exo-decoder-baseline-assemble",
+      "2026-11-30T06:53:50.0392489Z NATIVE_STEP_EXIT exo-decoder-baseline-assemble 0 109.3",
+      "2026-11-30T06:53:50.2387481Z NATIVE_STEP_BEGIN exo-decoder-common-enum-assemble",
+      "2026-11-30T06:54:03.8263065Z NATIVE_STEP_EXIT exo-decoder-common-enum-assemble 0 13.6",
+      "2026-11-30T06:54:04.0030244Z PASS_SCOPED_EXO_DECODER_COMMON_REAL_AAR_DELTA",
+      "2026-11-30T06:54:04.0035657Z PASS_EXO_DECODER_FIXED_TV_CONSUMERS_NOT_JAVAC",
+      "2026-11-30T06:54:04.1352605Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-30T06:54:04.1353355Z FIXED_ROBOLECTRIC_SDK_CACHE_ABSENT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "2026-11-30T06:54:04.1354539Z SCOPED_EXO_DECODER_INSTRUMENTED_SDK_MISSING [\"org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7\", \"org.robolectric:android-all-instrumented:16-robolectric-13921718-i7\"]",
+      "2026-11-30T06:54:04.5569617Z RuntimeError: libass class evidence: exo-decoder-before actual Javac intermediate / AAR class mismatch",
+      "2026-11-30T06:54:04.6381971Z SCOPED_EXO_DECODER_LIBRARY_EXIT 1",
+      "2026-11-30T06:54:04.8235847Z SCOPED_EXO_DECODER_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED"
+    ]
+  },
+  "failure": {
+    "stage": "before projection",
+    "error": "actual Javac intermediate / AAR class mismatch",
+    "per_class_hashes": "NOT_EMITTED_BEFORE_REQUIRE",
+    "historical_exact_member_delta": "UNKNOWN_NO_ARTIFACT",
+    "source_hypothesis": {
+      "source": "FongMi/media fixed MediaCodecRenderer.java",
+      "blob": "cd731fd2d0f0b3c68ab82b8ce248fdd006cc7496",
+      "private_source_retention_typedefs": [
+        "ReconfigurationState",
+        "DrainState",
+        "DrainAction",
+        "AdaptationWorkaroundMode"
+      ],
+      "mechanism": "AGP LibraryAarJarsTask consumes extractAnnotations typedef recipe; compare raw Javac independently against raw replay and actual AGP transformation against packaged class bytes. Not yet demonstrated on fixed AGP 9.0.1 runner.",
+      "reference": "https://android.googlesource.com/platform/tools/base/+/48abf15317f4a7a1d21c8f978a27ea9609f8995d%5E%21/"
+    }
+  },
+  "not_run": [
+    "projected decoder assemble",
+    "actual independent decoder class replay",
+    "Android JUnit",
+    "full host javac",
+    "APK",
+    "device"
+  ],
+  "head_http_200_is_not_recovery": true,
+  "historical_host_diagnostic_deduction": 0
+}

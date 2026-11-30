@@ -7,19 +7,17 @@ import os
 from pathlib import Path
 import re
 import runpy
-import ssl
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
+import traceback
 
 PINS = {
-    'migration/verify-iso-library.py': 'e6ecae46afa902b4189271d269e77f30d2de4518',
+    'migration/verify-iso-library.py': '4ffce1a99d393b946ce7a74ba91feb5e819a79a5',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': '7e7de0fde8ec88918cc2be2c260ec64fa1070acf',
+    'migration/build-native-producer.py': 'a5b520c8e8c83481b1d1a0cfddd3f7298e20c2ef',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
-    'migration/adopt-exo-decoder.py': '750b2e52a3bab02270a1072933f66776e8f10cf2',
+    'migration/adopt-exo-decoder.py': 'c3a8c34327bad146a8469192259632d8c50ec288',
     'migration/adopt-libass-position.py': '70bdcc9d4fa53ad26a61c2e47cb9fe2142a168ed',
     'migration/prepare-gradle-deps.py': '651d634ac0565d781fa525f06d802d52b453c6c1',
     'migration/probe-fixed-dependencies.py': 'cd7f3e59249073bba178cafb77a564b47c1790d9',
@@ -76,40 +74,6 @@ def audit_cache(src, env, deps, probe):
             require(cached[coord][0] == expected, 'instrumented SDK size ' + coord)
     missing = [c for c in deps['SDKS'] if c not in cached]
     print('SCOPED_EXO_DECODER_INSTRUMENTED_SDK_MISSING', json.dumps(missing), flush=True)
-    # At most one HEAD per missing SDK, same official origin, no redirects
-    # or body requests. Stop on any failure, including rate limits. A 200
-    # with correct size is metadata only, never byte or Gradle resolution proof.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
-        probe['NoRedirect'](), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
-    stop = deps['limited'](env)
-    for coord in missing:
-        expected = SDK_BYTES[deps['SDKS'].index(coord)]
-        group, artifact, version, stem = probe['names'](coord)
-        url = probe['CENTRAL'] + group.replace('.', '/') + '/' + artifact + '/' + version + '/' + stem + '.jar'
-        result = dict(coordinate=coord, expected_bytes=expected, method='HEAD', http=None,
-                      bytes_verified=False, downloaded_bytes=0)
-        if stop:
-            result['result'] = 'NOT_RUN_AFTER_LIMIT_OR_FAILURE'
-        else:
-            try:
-                req = urllib.request.Request(url, method='HEAD', headers={
-                    'User-Agent': 'FingMi-fixed-dependency-probe/1', 'Accept-Encoding': 'identity'})
-                with opener.open(req, timeout=8) as response:
-                    result.update(http=response.status, content_length=response.headers.get('Content-Length'))
-                    ok = response.status == 200 and result['content_length'] == str(expected)
-                    result['result'] = 'METADATA_SIZE_MATCH_ONLY' if ok else 'HTTP_OR_LENGTH_MISMATCH'
-                    stop = not ok
-            except urllib.error.HTTPError as exc:
-                result.update(http=exc.code, result='HTTP_' + str(exc.code))
-                exc.close()
-                stop = True
-                if result['http'] == 429:
-                    env['FINGMI_GRADLE_OFFLINE'] = '1'
-                    print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
-            except (OSError, ValueError) as exc:
-                result.update(result='NETWORK_ERROR', error_type=type(exc).__name__)
-                stop = True
-        print('SCOPED_EXO_DECODER_SDK_HEAD', json.dumps(result, sort_keys=True), flush=True)
     return missing
 
 
@@ -164,7 +128,10 @@ def main(src, scratch, env):
         root.mkdir()
         logs.mkdir()
         deadline = time.monotonic() + 2100
-        # Always report the dependency inventory even when production fails.
+        failures = []
+        state = None
+        # A real production failure must not hide the independent fixed
+        # dependency result. Neither lane is promoted to full host status.
         try:
             acquire = min(deadline, time.monotonic() + 420)
             selected = selection['files']
@@ -203,22 +170,52 @@ def main(src, scratch, env):
             iso['unchanged'](common, after, {'lib-exoplayer'})
             require(state['shas'] == {n: row[1] for n, row in after.items()}, 'adopter AAR identity')
             print('PASS_SCOPED_EXO_DECODER_PRODUCTION_AAR_NOT_FULL_HOST', flush=True)
-        finally:
+        except Exception:
+            traceback.print_exc()
+            failures.append('PRODUCTION_ADOPTION')
+            state = None
+            print('SCOPED_EXO_DECODER_PRODUCTION_GATE_FAILED', flush=True)
+        dependency_ready = False
+        try:
             missing = audit_cache(src, env, deps, probe)
-        if missing:
-            print('SCOPED_EXO_DECODER_ANDROID_JUNIT_NOT_RUN_FIXED_SDK_UNAVAILABLE', json.dumps(missing),
-                  'MANDATORY_FULL_TEST_GATE_UNSATISFIED', flush=True)
-        else:
-            # Both JARs alone are not sufficient. Only the existing actual
-            # offline Gradle graph, agent and original test may close this lane.
-            test_env = dict(env, FINGMI_GRADLE_OFFLINE='1')
+            # Previous run observed correct HEAD lengths, but zero JAR bytes.
+            # No repeat HEAD or separate direct GET. Use the existing real
+            # Gradle SDK lanes, with their fixed coordinates, sizes, independent
+            # SHA256, original repo order, offline replay and stop on 429.
             owned = work / 'fixed-gradle-deps'
             owned.mkdir()
-            deps['prepare_robolectric'](src, test_env, owned, cache_only=True)
-            position['selection_helper'](src)['configure_runtime'](root)
-            helper(src, 'prepare-jacoco-agent')['prepare'](src, root, test_env, deadline,
-                                                         position, 'lib-exoplayer')
-            adopter['verify'](src, root, work, aars, test_env, deadline, producer, position, state)
+            limited = deps['limited'](env)
+            require(not (missing and limited), 'missing SDK and normal repository already limited')
+            deps['prepare_robolectric'](src, env, owned, cache_only=limited)
+            deps['verify_sdk'](env)
+            dependency_ready = True
+            print('PASS_SCOPED_EXO_DECODER_FIXED_SDK_AND_ACTUAL_GRADLE_GRAPH', flush=True)
+        except Exception:
+            traceback.print_exc()
+            failures.append('FIXED_TEST_DEPENDENCIES')
+            print('SCOPED_EXO_DECODER_DEPENDENCY_GATE_FAILED', flush=True)
+        finally:
+            # Report bytes actually recovered even if a later SDK or runtime
+            # lane fails. The inventory alone is not a resolved graph.
+            deps['cached_sdk_inputs'](env, allow_missing=True)
+        if state is not None and dependency_ready:
+            try:
+                position['selection_helper'](src)['configure_runtime'](root)
+                # The real agent/host test closure uses the original bounded
+                # resolver, including offline replay and the existing throttle.
+                helper(src, 'prepare-jacoco-agent')['prepare'](src, root, env, deadline,
+                                                             position, 'lib-exoplayer')
+                test_env = dict(env, FINGMI_GRADLE_OFFLINE='1')
+                adopter['verify'](src, root, work, aars, test_env, deadline, producer, position, state)
+            except Exception:
+                traceback.print_exc()
+                failures.append('ACTUAL_ANDROID_JUNIT')
+                print('SCOPED_EXO_DECODER_ANDROID_JUNIT_GATE_FAILED', flush=True)
+        else:
+            print('SCOPED_EXO_DECODER_ANDROID_JUNIT_NOT_RUN',
+                  'PRODUCTION_ADOPTION_INCOMPLETE' if state is None else 'FIXED_DEPENDENCIES_INCOMPLETE',
+                  'MANDATORY_FULL_TEST_GATE_UNSATISFIED', flush=True)
+        require(not failures, 'independent required gates failed ' + ','.join(failures))
         print('SCOPED_EXO_DECODER_LIBRARY_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
 
 
