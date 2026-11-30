@@ -1,4 +1,4 @@
-utc=2026-11-30T06:51:01Z
-target=4bcaa370a4addd5f55f4cb4484701822e6b58d52
-purpose=real Exo decoder production AAR adoption and bounded fixed dependency readiness
+utc=2026-11-30T07:06:01Z
+target=6babf5a8d2412045ebe52c5a170ff739f4a1651f
+purpose=real Exo compiler and AGP packaging phase proof plus fixed SDK Gradle recovery
 scope=exo-decoder-library
