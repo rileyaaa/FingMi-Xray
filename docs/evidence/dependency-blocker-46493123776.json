@@ -1,0 +1,806 @@
+{
+  "schema": 1,
+  "base": "08fe7e9efcc3db062ff5316300653f7266caa0c2",
+  "run": {
+    "id": 46493123776,
+    "attempt": 1,
+    "trigger": "9ec834020d7ac1c9de07363fd6fd7aa585504441",
+    "receipt_commit": "08fe7e9efcc3db062ff5316300653f7266caa0c2",
+    "receipt_parent_verified": true,
+    "candidate": 142110750094,
+    "candidate_conclusion": "failure",
+    "receipt": 142111666827,
+    "receipt_conclusion": "success",
+    "artifact_count": 0,
+    "raw_log_lines": 1015,
+    "workflow": "3932b253d1c75d2eb842b53b174433e54a683018",
+    "raw_selected": [
+      {
+        "line": 200,
+        "raw": "2026-11-30T19:15:07.0004245Z FULL_OWNED_GRADLE_HOME recovery"
+      },
+      {
+        "line": 201,
+        "raw": "2026-11-30T19:15:13.0625206Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a"
+      },
+      {
+        "line": 202,
+        "raw": "2026-11-30T19:15:13.0661596Z ISOLATED_LIBRARY_ONLY_ROOT_AGP_9_5_1"
+      },
+      {
+        "line": 203,
+        "raw": "2026-11-30T19:15:13.0662563Z ISOLATED_GRADLE_DAEMON_JDK21 javac 21.0.13.1"
+      },
+      {
+        "line": 253,
+        "raw": "2026-11-30T19:15:41.2202915Z Downloading https://services.gradle.org/distributions/gradle-9.7.1-bin.zip"
+      },
+      {
+        "line": 256,
+        "raw": "2026-11-30T19:15:44.1671677Z Welcome to Gradle 9.7.1!"
+      },
+      {
+        "line": 275,
+        "raw": "2026-11-30T19:15:52.8691620Z Plugin [id: 'com.android.library', version: '9.5.1', apply: false] was not found in any of the following sources:"
+      },
+      {
+        "line": 279,
+        "raw": "2026-11-30T19:15:52.8694393Z - Plugin Repositories (could not resolve plugin artifact 'com.android.library:com.android.library.gradle.plugin:9.5.1')"
+      },
+      {
+        "line": 280,
+        "raw": "2026-11-30T19:15:52.8695203Z   Searched in the following repositories:"
+      },
+      {
+        "line": 281,
+        "raw": "2026-11-30T19:15:52.8695875Z     Gradle Central Plugin Repository"
+      },
+      {
+        "line": 282,
+        "raw": "2026-11-30T19:15:52.8696389Z     MavenRepo"
+      },
+      {
+        "line": 283,
+        "raw": "2026-11-30T19:15:52.8696772Z     Google"
+      },
+      {
+        "line": 291,
+        "raw": "2026-11-30T19:15:52.8701032Z org.gradle.api.plugins.UnknownPluginException: Plugin [id: 'com.android.library', version: '9.5.1', apply: false] was not found in any of the following sources:"
+      },
+      {
+        "line": 295,
+        "raw": "2026-11-30T19:15:52.8703633Z - Plugin Repositories (could not resolve plugin artifact 'com.android.library:com.android.library.gradle.plugin:9.5.1')"
+      },
+      {
+        "line": 296,
+        "raw": "2026-11-30T19:15:52.8704395Z   Searched in the following repositories:"
+      },
+      {
+        "line": 297,
+        "raw": "2026-11-30T19:15:52.8704881Z     Gradle Central Plugin Repository"
+      },
+      {
+        "line": 298,
+        "raw": "2026-11-30T19:15:52.8705353Z     MavenRepo"
+      },
+      {
+        "line": 299,
+        "raw": "2026-11-30T19:15:52.8705751Z     Google"
+      },
+      {
+        "line": 496,
+        "raw": "2026-11-30T19:15:52.9990904Z RECOVERY_CATVOD_EXIT 1"
+      },
+      {
+        "line": 630,
+        "raw": "2026-11-30T19:16:10.9954532Z FIXED_DEPENDENCY_ATTEMPT node-nanohttpd-cache offline"
+      },
+      {
+        "line": 648,
+        "raw": "2026-11-30T19:16:15.1371959Z DEPENDENCY_ATTEMPT_DETAIL       > No cached version of org.nanohttpd:nanohttpd:2.3.1 available for offline mode."
+      },
+      {
+        "line": 664,
+        "raw": "2026-11-30T19:16:15.1378846Z FIXED_DEPENDENCY_RESULT node-nanohttpd-cache 1 CACHE_MISS"
+      },
+      {
+        "line": 665,
+        "raw": "2026-11-30T19:16:15.1379231Z FIXED_DEPENDENCY_ATTEMPT node-nanohttpd-prepare online"
+      },
+      {
+        "line": 666,
+        "raw": "2026-11-30T19:16:22.0300637Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+      },
+      {
+        "line": 667,
+        "raw": "2026-11-30T19:16:22.0301820Z Could not GET 'https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom'. Received status code 429 from server: Too Many Requests"
+      },
+      {
+        "line": 703,
+        "raw": "2026-11-30T19:16:22.0330680Z FIXED_DEPENDENCY_RESULT node-nanohttpd-prepare 1 RATE_LIMIT"
+      },
+      {
+        "line": 717,
+        "raw": "2026-11-30T19:16:22.0342909Z NODE_DEPENDENCY_PREPARATION_EXIT 1"
+      },
+      {
+        "line": 718,
+        "raw": "2026-11-30T19:16:22.0343241Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+      },
+      {
+        "line": 719,
+        "raw": "2026-11-30T19:16:22.0343586Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+      },
+      {
+        "line": 720,
+        "raw": "2026-11-30T19:16:22.0343970Z FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN"
+      },
+      {
+        "line": 733,
+        "raw": "2026-11-30T19:16:22.0577171Z ##[error]Process completed with exit code 1."
+      },
+      {
+        "line": 759,
+        "raw": "2026-11-30T19:16:22.3462429Z FULL_OWNED_GRADLE_HOME node"
+      },
+      {
+        "line": 760,
+        "raw": "2026-11-30T19:16:22.3469390Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+      },
+      {
+        "line": 761,
+        "raw": "2026-11-30T19:16:22.3469820Z FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN"
+      },
+      {
+        "line": 767,
+        "raw": "2026-11-30T19:16:22.3678552Z ##[error]Process completed with exit code 1."
+      }
+    ],
+    "inner_full_gate_count": 0
+  },
+  "comparison": {
+    "prior": {
+      "run": 46464796459,
+      "trigger": "df5145e29a45557c70d7cd9d35728dc013c9e2c0",
+      "candidate": 142010433053,
+      "raw_log_lines": 1013,
+      "raw_selected": [
+        {
+          "line": 199,
+          "raw": "2026-11-30T16:41:42.6688783Z FULL_OWNED_GRADLE_HOME recovery"
+        },
+        {
+          "line": 200,
+          "raw": "2026-11-30T16:41:50.2369380Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a"
+        },
+        {
+          "line": 201,
+          "raw": "2026-11-30T16:41:50.2403070Z ISOLATED_LIBRARY_ONLY_ROOT_AGP_9_5_1"
+        },
+        {
+          "line": 202,
+          "raw": "2026-11-30T16:42:02.7193931Z ISOLATED_GRADLE_DAEMON_JDK21 javac 21.0.13.1"
+        },
+        {
+          "line": 252,
+          "raw": "2026-11-30T16:42:17.2675900Z Downloading https://services.gradle.org/distributions/gradle-9.7.1-bin.zip"
+        },
+        {
+          "line": 255,
+          "raw": "2026-11-30T16:42:20.6195430Z Welcome to Gradle 9.7.1!"
+        },
+        {
+          "line": 274,
+          "raw": "2026-11-30T16:42:29.1319756Z Plugin [id: 'com.android.library', version: '9.5.1', apply: false] was not found in any of the following sources:"
+        },
+        {
+          "line": 278,
+          "raw": "2026-11-30T16:42:29.1322107Z - Plugin Repositories (could not resolve plugin artifact 'com.android.library:com.android.library.gradle.plugin:9.5.1')"
+        },
+        {
+          "line": 279,
+          "raw": "2026-11-30T16:42:29.1323570Z   Searched in the following repositories:"
+        },
+        {
+          "line": 280,
+          "raw": "2026-11-30T16:42:29.1324226Z     Gradle Central Plugin Repository"
+        },
+        {
+          "line": 281,
+          "raw": "2026-11-30T16:42:29.1324824Z     MavenRepo"
+        },
+        {
+          "line": 282,
+          "raw": "2026-11-30T16:42:29.1325223Z     Google"
+        },
+        {
+          "line": 290,
+          "raw": "2026-11-30T16:42:29.1328932Z org.gradle.api.plugins.UnknownPluginException: Plugin [id: 'com.android.library', version: '9.5.1', apply: false] was not found in any of the following sources:"
+        },
+        {
+          "line": 294,
+          "raw": "2026-11-30T16:42:29.1331510Z - Plugin Repositories (could not resolve plugin artifact 'com.android.library:com.android.library.gradle.plugin:9.5.1')"
+        },
+        {
+          "line": 295,
+          "raw": "2026-11-30T16:42:29.1332325Z   Searched in the following repositories:"
+        },
+        {
+          "line": 296,
+          "raw": "2026-11-30T16:42:29.1332891Z     Gradle Central Plugin Repository"
+        },
+        {
+          "line": 297,
+          "raw": "2026-11-30T16:42:29.1333499Z     MavenRepo"
+        },
+        {
+          "line": 298,
+          "raw": "2026-11-30T16:42:29.1333914Z     Google"
+        },
+        {
+          "line": 495,
+          "raw": "2026-11-30T16:42:29.3278232Z RECOVERY_CATVOD_EXIT 1"
+        },
+        {
+          "line": 629,
+          "raw": "2026-11-30T16:42:48.7514605Z FIXED_DEPENDENCY_ATTEMPT node-nanohttpd-cache offline"
+        },
+        {
+          "line": 647,
+          "raw": "2026-11-30T16:42:52.8939746Z DEPENDENCY_ATTEMPT_DETAIL       > No cached version of org.nanohttpd:nanohttpd:2.3.1 available for offline mode."
+        },
+        {
+          "line": 663,
+          "raw": "2026-11-30T16:42:52.8946575Z FIXED_DEPENDENCY_RESULT node-nanohttpd-cache 1 CACHE_MISS"
+        },
+        {
+          "line": 664,
+          "raw": "2026-11-30T16:42:52.8946914Z FIXED_DEPENDENCY_ATTEMPT node-nanohttpd-prepare online"
+        },
+        {
+          "line": 665,
+          "raw": "2026-11-30T16:42:59.7854489Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+        },
+        {
+          "line": 666,
+          "raw": "2026-11-30T16:42:59.7855410Z Could not GET 'https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/nanohttpd-2.3.1.pom'. Received status code 429 from server: Too Many Requests"
+        },
+        {
+          "line": 702,
+          "raw": "2026-11-30T16:42:59.7880997Z FIXED_DEPENDENCY_RESULT node-nanohttpd-prepare 1 RATE_LIMIT"
+        },
+        {
+          "line": 716,
+          "raw": "2026-11-30T16:42:59.7892960Z NODE_DEPENDENCY_PREPARATION_EXIT 1"
+        },
+        {
+          "line": 717,
+          "raw": "2026-11-30T16:42:59.7893518Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+        },
+        {
+          "line": 718,
+          "raw": "2026-11-30T16:42:59.7893832Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+        },
+        {
+          "line": 719,
+          "raw": "2026-11-30T16:42:59.7894223Z FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN"
+        },
+        {
+          "line": 732,
+          "raw": "2026-11-30T16:42:59.8130689Z ##[error]Process completed with exit code 1."
+        },
+        {
+          "line": 757,
+          "raw": "2026-11-30T16:42:59.9779696Z FULL_OWNED_GRADLE_HOME node"
+        },
+        {
+          "line": 758,
+          "raw": "2026-11-30T16:42:59.9783842Z GRADLE_OFFLINE_AFTER_RATE_LIMIT"
+        },
+        {
+          "line": 759,
+          "raw": "2026-11-30T16:42:59.9784637Z FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN"
+        },
+        {
+          "line": 765,
+          "raw": "2026-11-30T16:42:59.9977851Z ##[error]Process completed with exit code 1."
+        }
+      ],
+      "inner_full_gate_count": 0,
+      "artifact_count": 0
+    },
+    "historical_successful_dependency_lane": {
+      "run": 46450953707,
+      "trigger": "99b5cc049c5552a05b247ab5eae8210f2d8af157",
+      "candidate": 141961042662,
+      "raw_log_lines": 7597,
+      "raw_selected": [
+        {
+          "line": 187,
+          "raw": "2026-11-30T15:29:52.2201770Z FULL_OWNED_GRADLE_HOME recovery"
+        },
+        {
+          "line": 188,
+          "raw": "2026-11-30T15:29:54.4889840Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a"
+        },
+        {
+          "line": 240,
+          "raw": "2026-11-30T15:30:33.2299710Z Downloading https://services.gradle.org/distributions/gradle-9.7.1-bin.zip"
+        },
+        {
+          "line": 243,
+          "raw": "2026-11-30T15:30:36.8904002Z Welcome to Gradle 9.7.1!"
+        },
+        {
+          "line": 365,
+          "raw": "2026-11-30T15:31:48.3150304Z RECOVERY_CATVOD_EXIT 0"
+        },
+        {
+          "line": 371,
+          "raw": "2026-11-30T15:31:57.4107105Z Welcome to Gradle 9.7.1."
+        },
+        {
+          "line": 387,
+          "raw": "2026-11-30T15:31:57.5953905Z FULL_ACTUAL_AGP_OFFLINE_REPLAY_EXIT 0"
+        },
+        {
+          "line": 555,
+          "raw": "2026-11-30T15:32:21.2449581Z FIXED_DEPENDENCY_RESULT node-nanohttpd-cache 1 CACHE_MISS"
+        },
+        {
+          "line": 557,
+          "raw": "2026-11-30T15:32:26.7359051Z FIXED_DEPENDENCY_RESULT node-nanohttpd-prepare 0 PASS"
+        },
+        {
+          "line": 561,
+          "raw": "2026-11-30T15:32:31.6266565Z FIXED_DEPENDENCY_RESULT node-nanohttpd-offline-verify 0 PASS"
+        },
+        {
+          "line": 568,
+          "raw": "2026-11-30T15:32:31.6343133Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1"
+        },
+        {
+          "line": 704,
+          "raw": "2026-11-30T15:36:14.3505416Z FIXED_DEPENDENCY_RESULT fingmiSdk28Warm-prepare 0 PASS"
+        },
+        {
+          "line": 709,
+          "raw": "2026-11-30T15:36:28.2773785Z FIXED_DEPENDENCY_RESULT fingmiSdk28Warm-offline-verify 0 PASS"
+        },
+        {
+          "line": 715,
+          "raw": "2026-11-30T15:36:43.2042485Z FIXED_DEPENDENCY_RESULT fingmiSdk36Warm-prepare 0 PASS"
+        },
+        {
+          "line": 720,
+          "raw": "2026-11-30T15:36:56.2233168Z FIXED_DEPENDENCY_RESULT fingmiSdk36Warm-offline-verify 0 PASS"
+        },
+        {
+          "line": 781,
+          "raw": "2026-11-30T15:37:09.5028353Z FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS"
+        },
+        {
+          "line": 783,
+          "raw": "2026-11-30T15:37:27.7341262Z FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS"
+        },
+        {
+          "line": 802,
+          "raw": "2026-11-30T15:37:41.3375175Z FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS"
+        },
+        {
+          "line": 820,
+          "raw": "2026-11-30T15:37:54.7244179Z FIXED_DEPENDENCY_RESULT robolectric-runtime-joint-offline 0 PASS"
+        },
+        {
+          "line": 842,
+          "raw": "2026-11-30T15:37:55.5327266Z PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE 80"
+        },
+        {
+          "line": 844,
+          "raw": "2026-11-30T15:37:56.6649489Z PASS_ROBOLECTRIC_FIXED_RUNTIME_AND_LOCAL_SDK_PREPARED"
+        },
+        {
+          "line": 896,
+          "raw": "2026-11-30T15:38:20.1686748Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"
+        },
+        {
+          "line": 904,
+          "raw": "2026-11-30T15:38:20.1690351Z Welcome to Gradle 9.7.1."
+        },
+        {
+          "line": 924,
+          "raw": "2026-11-30T15:38:20.1863152Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.apache.commons:commons-compress:1.28.0"
+        },
+        {
+          "line": 931,
+          "raw": "2026-11-30T15:38:29.9099872Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"
+        },
+        {
+          "line": 939,
+          "raw": "2026-11-30T15:38:29.9102066Z Welcome to Gradle 9.7.1."
+        },
+        {
+          "line": 957,
+          "raw": "2026-11-30T15:38:29.9106962Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"
+        },
+        {
+          "line": 958,
+          "raw": "2026-11-30T15:38:29.9107527Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS_OFFLINE_REPLAY"
+        },
+        {
+          "line": 959,
+          "raw": "2026-11-30T15:38:29.9107867Z PASS_REAL_TV_BUILDSRC_PREFLIGHT_NO_MEDIA_NO_APK"
+        },
+        {
+          "line": 7276,
+          "raw": "2026-11-30T16:25:12.6160489Z FULL_OWNED_GRADLE_HOME node"
+        },
+        {
+          "line": 7279,
+          "raw": "2026-11-30T16:25:12.6526026Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1"
+        },
+        {
+          "line": 7285,
+          "raw": "2026-11-30T16:25:12.9572060Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a"
+        },
+        {
+          "line": 7293,
+          "raw": "2026-11-30T16:25:24.5081108Z PASS_ACTUAL_NODE_NANOHTTPD_OFFLINE 51211 de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58"
+        }
+      ],
+      "artifact_count": 0,
+      "classification": "historical same-run actual dependency preparation and Node passed; subsequent full budget failed; not reusable current cache."
+    },
+    "probe": {
+      "run": 46491423716,
+      "evidence": "docs/evidence/dependency-probe-46491423716.json",
+      "evidence_blob": "3595ac2f73e6fa95d794ba3c859c1da31c60705e",
+      "poms_200": 6,
+      "independent_pom_matches": 2,
+      "cache_absent": 11,
+      "classification": "bounded Python direct POM GET, no redirects, exact coordinates/marker target; no fixed Gradle bootstrap or graph, no JAR, no proof of runner's subsequent Gradle path."
+    }
+  },
+  "source_review": {
+    "fixed_tv": {
+      "ref": "FongMi/TV@d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "settings_blob": "2676642e1bf14dda12ecf06aca1321b0a05a6fa3",
+      "root_blob": "e75bf126cf8e166daf53b2e7605b812cb5987275",
+      "catalog_blob": "ffe897ef8fb96cc9e722893100d404fa66b186ce",
+      "recovery_port_blob": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+      "ported_settings_blob": "5b2c701a7d96c4651ea6d5b6f755d71af291e555",
+      "plugin_repositories": [
+        "gradlePluginPortal()",
+        "mavenCentral()",
+        "google()"
+      ],
+      "dependency_repositories": [
+        "mavenCentral()",
+        "google()",
+        "fixed flatDir",
+        "fixed JitPack"
+      ],
+      "edits": "Recovery settings patch only adds libxray/xray/tv-recovery includes. build-libraries.py removes nine include lines in disposable project, appends actual catvod/tv-recovery or catvod/nodejs includes, only removes root android.application alias. Original pluginManagement, catalog and android.library 9.5.1 retained."
+    },
+    "gradle": {
+      "ref": "gradle/gradle@92f0512e7f06d84621afba191f75e265363890cf",
+      "repository_handler": {
+        "path": "platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/dsl/DefaultRepositoryHandler.java",
+        "blob": "fc99beacc4db09d5b9f53fbad591fdae746891da",
+        "fact": "google() calls createGoogleRepository() with name Google."
+      },
+      "factory": {
+        "path": "platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/repositories/DefaultBaseRepositoryFactory.java",
+        "blob": "2a92fdf3db563a376e47b104d37d9a750e0acc95",
+        "fact": "createGoogleRepository uses RepositoryHandler.GOOGLE_URL; Central uses its fixed URL and releasesOnly."
+      },
+      "constants": {
+        "path": "subprojects/core-api/src/main/java/org/gradle/api/artifacts/ArtifactRepositoryContainer.java",
+        "blob": "a261087555efc67f47c0466967a9df172bf69cd9",
+        "google": "https://dl.google.com/dl/android/maven2/",
+        "central": "https://repo.maven.apache.org/maven2/"
+      },
+      "plugin_resolver": {
+        "path": "platforms/extensibility/plugin-use/src/main/java/org/gradle/plugin/use/resolve/internal/ArtifactRepositoriesPluginResolver.java",
+        "blob": "12787f77a5dde768b345a7db886f31ffb667384a",
+        "fact": "exists() detached configuration setTransitive(false), lenient artifact view, returns getFailures().isEmpty(); handleNotFound iterates configured repository display names, not HTTP request trace. Thus UnknownPluginException shows unsuccessful marker resolution but not exact lower-level HTTP status, Google contact, missing implementation JAR or all-transitive failures."
+      },
+      "chain": {
+        "path": "platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/ivyservice/ivyresolve/RepositoryChainComponentMetaDataResolver.java",
+        "blob": "91a3791fb810747340ff3dd0f5775c31ee6fb2cf",
+        "fact": "Local-first then remote search; if a failed repository is disabled and continueOnConnectionFailure is false, queue cleared and fatal marked. This is a possible mechanism, not established in either historical run; no change to repository order/content routing or connection behavior."
+      }
+    },
+    "comparison": {
+      "current_entry": "8c3f6406a9cf6583bba2d6d2326d2f7d6a5bb31d",
+      "previous_entry": "d38fa867e55f6c668c49ad69d87dd6e3ef9793b1",
+      "historical_entry": "37a9a4fb37ca925d0f76f48ca401196da788df65",
+      "all_prepare_gradle_deps": "651d634ac0565d781fa525f06d802d52b453c6c1",
+      "all_recovery_port": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+      "identical_entry_sections": [
+        "throttle_maven",
+        "run(project, *tasks, env)",
+        "validate_recovery",
+        "isolate_library_root",
+        "settings creation through actual recovery and AGP offline replay"
+      ],
+      "method": "Exact retrieved text comparisons across three fixed refs; no assertion of entire entry identity. No proven product or dependency script defect in these sections."
+    }
+  },
+  "assets": {
+    "wrapper": {
+      "tv": {
+        "version": "9.7.1",
+        "distribution": "bin",
+        "origin": "https://services.gradle.org/distributions/gradle-9.7.1-bin.zip",
+        "official_release_metadata": "https://github.com/gradle/gradle-distributions/releases/tag/v9.7.1",
+        "asset_bytes": 151433392,
+        "sha256": "acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+        "upstream": "FongMi/TV@d3a0b84b24cf6628d72a4dbc2be453875b005536",
+        "wrapper_blobs": {
+          "gradlew": "4f906e0c811fc9e230eb44819f509cd0627f2600",
+          "jar": "e708b1c023ec8b20f512888fe07c5bd3ff77bb8f",
+          "properties": "b5720b64300eaa3fe50d7f0548e9da82ce067a24"
+        }
+      },
+      "media": {
+        "version": "9.1.0",
+        "distribution": "all",
+        "origin": "https://services.gradle.org/distributions/gradle-9.1.0-all.zip",
+        "official_release_metadata": "https://github.com/gradle/gradle-distributions/releases/tag/v9.1.0",
+        "asset_bytes": 232491070,
+        "sha256": "b84e04fa845fecba48551f425957641074fcc00a88a84d2aae5808743b35fc85",
+        "upstream": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+        "properties_blob": "7b0b78c686dd7e9d549c696b6a3ce38a8d43779e"
+      },
+      "classification": "Both official release asset digest fields re-read and match existing pins; no distributions downloaded this turn. Full creates owned 0700 Gradle home, copies fixed wrappers and appends distributionSha256Sum in disposable projects, invokes bash gradlew, uses JDK21; same-run recovery/node share home. Probe checks installed exact Gradle only and intentionally does not bootstrap. Previous failed full #46464796459 successfully bootstrapped 9.7.1 before AGP plugin resolution error. No new wrapper implementation needed."
+    },
+    "wrapper_recheck": "Official distribution release asset digests read again: TV 9.7.1-bin 151433392 B SHA256 matches, Media3 9.1.0-all 232491070 B SHA256 matches. Current full actual 9.7.1 bootstrapped. Media3 9.1.0 not reached; no new ZIP/JAR downloads in this review.",
+    "pin_reference": {
+      "source_evidence": "docs/evidence/dependency-recovery-46293583044.json",
+      "source_evidence_blob": "3544a0ce5cd987b16751e8e289d5e76d909023b0",
+      "artifacts": [
+        {
+          "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+          "origin": "https://repo.maven.apache.org/maven2/org/nanohttpd/nanohttpd/2.3.1/",
+          "jar": {
+            "name": "nanohttpd-2.3.1.jar",
+            "bytes": 51211,
+            "sha256": "de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58"
+          },
+          "pom": {
+            "name": "nanohttpd-2.3.1.pom",
+            "sha256": "567769c8e846fa98d24e656ac54f2a992226fa21086979f29b6ea44cdb8d91e3"
+          },
+          "historical": "46279918340 real jar, independent POM/JAR references agree",
+          "references": [
+            {
+              "repo": "guardianproject/torservices",
+              "commit": "e04534f68999d9287a8fb46050488a113b80b12d",
+              "path": "gradle/verification-metadata.xml",
+              "blob": "7320e70c540da6984e2f7a9cf29170148e71349b"
+            },
+            {
+              "repo": "permissionlesstech/bitchat-android",
+              "commit": "cd9828afd6676a5e4f64e5d178f8624d7aac8eb9",
+              "path": "gradle/verification-metadata.xml",
+              "blob": "5c36ce874eba1cec1ad70ccd80dcdeb0295d0e5e"
+            }
+          ]
+        },
+        {
+          "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+          "origin": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-robolectric-4913185-2-i7/",
+          "jar": {
+            "name": "android-all-instrumented-9-robolectric-4913185-2-i7.jar",
+            "bytes": 106130412,
+            "sha256": "dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7"
+          },
+          "sdk": 28,
+          "historical": "46279918340 actual jar matches existing independent pin",
+          "references": [
+            {
+              "repo": "robolectric/robolectric-bazel",
+              "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+              "path": "bazel/robolectric.bzl",
+              "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f"
+            }
+          ],
+          "metadata": "actual nontransitive Gradle config and original repository metadata/offline joint graph required; no new POM pin asserted"
+        },
+        {
+          "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+          "origin": "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/",
+          "jar": {
+            "name": "android-all-instrumented-16-robolectric-13921718-i7.jar",
+            "bytes": 213431622,
+            "sha256": "16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec"
+          },
+          "sdk": 36,
+          "historical": "46279918340 actual jar matches existing independent pin",
+          "references": [
+            {
+              "repo": "robolectric/robolectric-bazel",
+              "commit": "4930278330bf0595fdb5a2094fa6f1ab6866e241",
+              "path": "bazel/robolectric.bzl",
+              "blob": "ab568a1fcb7b0d4ae9698197bd43a07261eafd7f"
+            }
+          ],
+          "metadata": "actual nontransitive Gradle config and original repository metadata/offline joint graph required; no new POM pin asserted"
+        },
+        {
+          "coordinate": "org.apache.commons:commons-compress:1.28.0",
+          "origin": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.28.0/",
+          "jar": {
+            "name": "commons-compress-1.28.0.jar",
+            "sha256": "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca",
+            "sha512": "f1f140f4f40ab3cf3265919db9dbb95a631a29aa784e305f291de4e68876bb711d9217d62d7937cddddd393982decdf71a608b4b3ab7f4e6375cf28af2893d7f"
+          },
+          "pom": {
+            "name": "commons-compress-1.28.0.pom",
+            "sha512": "8e146052d06e3018b7336a52fbbe979b73e2cd1d318fe9fdb37e22f5ee39e65992351ce5278dc4da34a59256f797882d16b6dee34684742a8a5bfb4f0998d82f"
+          },
+          "references": [
+            {
+              "repo": "apache/spark-kubernetes-operator",
+              "commit": "5caf11bbb174800e10c0bf3f19abede5a305c371",
+              "blob": "5692689bf69543416c78916709949ade562bb32e",
+              "path": "gradle/verification-metadata.xml"
+            },
+            {
+              "repo": "sparrowwallet/sparrow",
+              "commit": "114389b28131563919e9aa67d4d9f1a8d7602acf",
+              "blob": "cf23e66ac648c7a851f647bb60583ca25f3d1c36",
+              "path": "gradle/verification-metadata.xml"
+            },
+            {
+              "repo": "SonarSource/sonar-kotlin",
+              "commit": "4ea931b3268a3be3d264303a976960bc514e0894",
+              "blob": "59b22cf41301effc690d5ac0fc9ca54465c7fac4",
+              "path": "gradle/verification-metadata.xml"
+            }
+          ],
+          "status": "independent reference digests only, no current product jar/POM or actual size observed"
+        }
+      ],
+      "readback": "All existing listed digest references read at pinned commits and blob SHAs matched: two NanoHTTPD references, official Robolectric Bazel SDKs, two Commons SHA512 references, SonarSource Commons SHA256. JetBrains/kotlin pinned verification metadata pluginapi 4.16 also checked. Four unpinned POMs remain observation-only, no new pin derived from probe.",
+      "acquisition": "Original Gradle repository resolution only; referenced repositories provide checksum evidence, not binary mirrors."
+    },
+    "missing_or_unproven": [
+      {
+        "coordinate": "com.android.library:com.android.library.gradle.plugin:9.5.1",
+        "required": "official Google Maven marker POM and genuine plugin metadata",
+        "state": "marker resolution failed both fulls; earlier POM direct GET200 only, no independent POM pin, actual Google request/status unknown"
+      },
+      {
+        "coordinate": "com.android.tools.build:gradle:9.5.1",
+        "required": "official Google POM/module/JAR plus genuine transitive plugin classpath and actual offline replay",
+        "state": "not reached/closed; previous probe POM200 no independent pin, JAR absent on probe runner, no independently verified current entity"
+      },
+      {
+        "coordinate": "org.nanohttpd:nanohttpd:2.3.1",
+        "required": "original Central POM and 51211-byte JAR, both existing independent SHA256; actual offline Node debugRuntimeClasspath",
+        "state": "current actual offline CACHE_MISS, later original POM GET429, JAR not proven downloaded or consumed"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+        "required": "original Central 106130412-byte JAR, existing independent SHA256 and SDK28 standalone/joint runtime graph",
+        "state": "NOT_RUN_AFTER_429, no current entity or graph; probe runner POM/JAR absent"
+      },
+      {
+        "coordinate": "org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+        "required": "original Central 213431622-byte JAR, existing independent SHA256 and SDK36 standalone/joint runtime graph",
+        "state": "NOT_RUN_AFTER_429, no current entity or graph; probe runner POM/JAR absent"
+      },
+      {
+        "coordinate": "org.apache.commons:commons-compress:1.28.0",
+        "required": "original Central POM SHA512, JAR SHA256/SHA512, actual buildSrc compileClasspath and offline recompilation",
+        "state": "NOT_RUN_AFTER_429, no current entity or graph; probe runner POM/JAR absent"
+      }
+    ],
+    "closure": "New owned 0700 full-gradle-home per run, same-run recovery/node share; no binary in dev tree with jar/aar/pom/module/zip extensions; three compared full runs artifact 0, frozen workflow no cross-run cache restore/save. Prior cache inventory API rejected, not repeated, so not claiming cache service empty. No approved available alternate mirror or authorized transport of complete genuine normal Gradle cache into this frozen workflow. Bare hashes or files are not normal repository metadata/variant closure. SDK POMs and Google POMs retain observation-only status; no new pins or artifact sources. Source/release legality not a product distribution approval."
+  },
+  "acceptance": {
+    "raw_selected": [
+      {
+        "line": 105,
+        "raw": "2026-11-30T19:15:05.8485161Z PASS_PRIOR_CANDIDATE_IDENTITY def641acd8193136b268b141e3e237de5ac09339"
+      },
+      {
+        "line": 171,
+        "raw": "2026-11-30T19:15:06.0684245Z PASS_LOCAL_TV_PORTED_TREE {\"base\": \"9ec834020d7ac1c9de07363fd6fd7aa585504441\", \"host_ports\": 51, \"ported_files\": 1997, \"ported_tree\": \"7e678258b61e0a6273402875b004f1959c0420b5\", \"ports\": 65, \"prior_tree\": \"def641acd8193136b268b141e3e237de5ac09339\", \"raw_files\": 1988, \"raw_tree\": \"fdc20d390333e0d6ac21ee99cb49dff98c7c9eb2\", \"recovery_ports\": 14, \"upstream\": \"d3a0b84b24cf6628d72a4dbc2be453875b005536\"}"
+      },
+      {
+        "line": 186,
+        "raw": "2026-11-30T19:15:06.8017498Z CANDIDATE_VALIDATION_SCOPE full recovery"
+      },
+      {
+        "line": 187,
+        "raw": "2026-11-30T19:15:06.8727103Z PASS_HOST_JAVAC_SCOPE_ACTUAL_SOURCE_GRAPH_AND_PYTHON_SYNTAX 65 44 21 NO_GRADLE_EXECUTION"
+      },
+      {
+        "line": 188,
+        "raw": "2026-11-30T19:15:06.9967410Z PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE"
+      },
+      {
+        "line": 198,
+        "raw": "2026-11-30T19:15:06.9999685Z PASS_FULL_OWNED_MEDIA_DAEMON_LOCAL_FAILURE_AND_RESERVE_POLICY_NO_GRADLE"
+      },
+      {
+        "line": 199,
+        "raw": "2026-11-30T19:15:07.0002974Z PASS_HOST_JAVAC_SCOPE_LOCAL_POLICY_AND_COMMAND_CONTRACT 14 NEGATIVES_SYNTHETIC_NO_GRADLE_ANDROID"
+      },
+      {
+        "line": 206,
+        "raw": "2026-11-30T19:15:26.0468224Z FULL_RETAINED_JVM_test-tv-network-recovery-reentry.py_EXIT 0"
+      },
+      {
+        "line": 209,
+        "raw": "2026-11-30T19:15:26.9642114Z FULL_RETAINED_JVM_test-xray-normalizer-parity.py_EXIT 0"
+      },
+      {
+        "line": 211,
+        "raw": "2026-11-30T19:15:28.0337105Z FULL_RETAINED_JVM_test-xray-error-sanitizer.py_EXIT 0"
+      },
+      {
+        "line": 239,
+        "raw": "2026-11-30T19:15:29.0529464Z FULL_RETAINED_JVM_test-xray-session-races.py_EXIT 0"
+      },
+      {
+        "line": 240,
+        "raw": "2026-11-30T19:15:29.0530143Z PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE"
+      },
+      {
+        "line": 241,
+        "raw": "2026-11-30T19:15:29.0530720Z RETAINED_JVM_REGRESSIONS_EXIT 0"
+      },
+      {
+        "line": 251,
+        "raw": "2026-11-30T19:15:41.0717937Z PASS_CURRENT_PORT_LIVE_METADATA_VOD_JVM_ONLY_BOUNDARY_DOUBLES_NO_ANDROID_DEVICE"
+      },
+      {
+        "line": 252,
+        "raw": "2026-11-30T19:15:41.1287915Z CURRENT_PORT_HOST_JVM_EXIT 0"
+      },
+      {
+        "line": 628,
+        "raw": "2026-11-30T19:16:10.9719360Z FULL_EXACT_SDK_TOOLCHAIN_EXIT 0"
+      },
+      {
+        "line": 629,
+        "raw": "2026-11-30T19:16:10.9943070Z PASS_FIXED_DEPENDENCY_RETRY_CLASSIFIER 13"
+      },
+      {
+        "line": 745,
+        "raw": "2026-11-30T19:16:22.1515863Z CANDIDATE_VALIDATION_SCOPE full node"
+      },
+      {
+        "line": 746,
+        "raw": "2026-11-30T19:16:22.2206069Z PASS_HOST_JAVAC_SCOPE_ACTUAL_SOURCE_GRAPH_AND_PYTHON_SYNTAX 65 44 21 NO_GRADLE_EXECUTION"
+      },
+      {
+        "line": 747,
+        "raw": "2026-11-30T19:16:22.3427619Z PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE"
+      },
+      {
+        "line": 757,
+        "raw": "2026-11-30T19:16:22.3458538Z PASS_FULL_OWNED_MEDIA_DAEMON_LOCAL_FAILURE_AND_RESERVE_POLICY_NO_GRADLE"
+      },
+      {
+        "line": 758,
+        "raw": "2026-11-30T19:16:22.3461500Z PASS_HOST_JAVAC_SCOPE_LOCAL_POLICY_AND_COMMAND_CONTRACT 14 NEGATIVES_SYNTHETIC_NO_GRADLE_ANDROID"
+      }
+    ],
+    "summary": "Actual stage source tree 1997 files, 65 ports (51 host,14 recovery), JDK21.0.13.1; retained four JVM regressions, current metadata/VOD JVM-only boundary tests, scheduler/budget local no-Gradle tests and exact SDK toolchain passed. No actual recovery Android JUnit, AGP offline replay, SDK28/36, buildSrc, producer native admission, subtitle AAR, host Javac, Node compile or APK/ELF/16KiB. Both ordinary steps exit1, not 124. No historical 44 diagnostics deducted; no new actual source error to bundle to Pro. Core/device/signing/update acceptance not run."
+  },
+  "decision": {
+    "status": "BLOCKED_FIXED_DEPENDENCY_SUPPLY_AND_PLUGIN_RESOLUTION_UNDIAGNOSED",
+    "supersedes": "Prior one controlled full admission in #46491423716 evidence has now been consumed and failed; POM 200 did not predict actual runner recovery. No repeated unchanged full, cache-only or same POM probe.",
+    "repair": "No evidence-based executable fix to dependency supply/config proven; do not modify working wrapper, repo order, credentials, versions, pins, network behavior or cache logic. Preserve existing normal offline-first/online once/actual offline replay and 429 stop. A future separately authorized legitimate route must provide credible actual original Gradle marker and implementation/classpath recovery, original Central Nano POM/JAR and verified SDK/runtime/buildSrc closure in usable runner; no fabricated cache or standalone external HTTP 200 as admission. Any future normal invocation should distinguish observed per-repository failure without unsafe debug/scan or extra retries; actual current Google HTTP cause unresolved.",
+    "next": "Hold until materially different evidence of normal official dependency resolution or specifically approved genuine cache transport compatible with frozen entry; if no such path, resource blocked. No further trigger now. New actual host compile/alignment diagnostics only after gates pass; existing historical source work stays separate.",
+    "code_changes": 0,
+    "new_maven_requests": 0,
+    "new_actions": false,
+    "historical_javac_deduction": 0
+  }
+}
