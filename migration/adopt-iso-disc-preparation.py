@@ -185,13 +185,14 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     require(len(additions) == 3, 'exact ISO source addition scope')
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
-    proof = position['state_helper'](src)['class_proof'](src, position)
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
     require(ADDED.isdisjoint(before[1][0]) and {n + '.class' for n in OLD} <= set(before[1][0]), 'class baseline')
     others = {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}
     scratch = work / 'iso-disc-preparation-evidence'
     scratch.mkdir()
+    proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
+        '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
     proof['intermediate_family'](root, aar, before[1][0], OLD, 'iso-disc-preparation-before')
     saved = []
     for target in writes:

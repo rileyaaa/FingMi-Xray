@@ -1,0 +1,638 @@
+{
+  "schema": 1,
+  "scope": "native-media",
+  "run": 46365371628,
+  "trigger": "85fca12d63ddf16c8209b058db035fcafe3164af",
+  "source_commit": "0b2051825905d7b8201418e05087d1dfbab048d5",
+  "receipt": {
+    "commit": "f6acf16390032612aed9b4f322e4c3c73de55fdf",
+    "job": 141677202540,
+    "status": "success",
+    "direct_parent_and_trigger_match": true
+  },
+  "candidate": {
+    "job": 141669733461,
+    "status": "success",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46365371628/job/141669733461"
+  },
+  "artifacts": 0,
+  "fixed": {
+    "migration/native-media-dependencies.json": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
+    "migration/native-media-source.json": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "migration/ffmpeg-source-projection.json": "eae5db4cde416a6ce64abf9151cb7ec69ec608ca",
+    "migration/build-native-producer.py": "fd739fc3c3393d1541f000ba2d9a36d02ebeb645",
+    "migration/build-native-consumers.py": "8254e436f0b9e8e26a39da202980cb3f6bf93f81",
+    "migration/prepare-cxx-runtime.py": "46707ac2725283b7eb78762b9c77db3e4adc84d6",
+    "migration/mpv-motion-control/project.py": "9dd306354a936b19c723df62c10a1f5276798f0a",
+    "migration/mpv-motion-control/native-rows.json": "dcfd20e4494cb02e458c731824a60ccc5ee24233",
+    "migration/adopt-mpv-disc-menu-state.py": "e2be831c07dbc71eeca51e373447025ce33786ef"
+  },
+  "source": {
+    "producer": "FongMi/mpv-android@1bf892e3271e73d8649f2d209027f1fb17515d15",
+    "producer_license": {
+      "path": "LICENSE",
+      "blob": "81d2ff31ab3e434d6f67fa5ac1e15e345f175db6",
+      "bytes": 1099,
+      "mode": "100644"
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+      "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "files": 1278,
+      "bytes": 12468745
+    },
+    "toolchain": {
+      "ndk": "30.0.16248370",
+      "api": 24,
+      "meson": {
+        "name": "meson",
+        "kind": "git",
+        "repository": "mesonbuild/meson",
+        "commit": "70598bb7825f0f804fb31ec2795de5e79e7692a0",
+        "tree": "12297c9f42b7b9232616c432b1fed98948d8a7f0",
+        "licenses": [
+          {
+            "path": "COPYING",
+            "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+          }
+        ],
+        "submodules": []
+      },
+      "cmake": "3.31.5"
+    },
+    "mpv_libplacebo": [
+      {
+        "name": "libplacebo",
+        "kind": "git",
+        "repository": "FongMi/libplacebo",
+        "commit": "dc98e2fceb82233b3bb75e9c6249e581c57f3f2d",
+        "tree": "9062af39bd52427409f04418ead256aaa6bfae03",
+        "licenses": [
+          {
+            "path": "LICENSE",
+            "blob": "20fb9c7da21cb5a29e10f614a03661a935181652"
+          }
+        ],
+        "submodules": [
+          {
+            "path": "3rdparty/Vulkan-Headers",
+            "repository": "KhronosGroup/Vulkan-Headers",
+            "commit": "74d8a6cb930c68ef617b202c3ff3c59d919e086b",
+            "tree": "2601bf086adb8bcecd6b2a254338d1062027d526",
+            "licenses": [
+              {
+                "path": "LICENSE.md",
+                "blob": "d6a0648b652ade1defb1eb481643d2f8d14828b5"
+              },
+              {
+                "path": "LICENSES/Apache-2.0.txt",
+                "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+              },
+              {
+                "path": "LICENSES/MIT.txt",
+                "blob": "8495fe9e901b430947d54980af7c77c0bb8a6221"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/fast_float",
+            "repository": "fastfloat/fast_float",
+            "commit": "97b54ca9e75f5303507699d27c6b4f4efe4641a1",
+            "tree": "ddba8c52570b3fb36fbf13fe8864f46f128567af",
+            "licenses": [
+              {
+                "path": "LICENSE-APACHE",
+                "blob": "26f4398f24999c3908a11653e3b5ba6f9d681123"
+              },
+              {
+                "path": "LICENSE-BOOST",
+                "blob": "127a5bc39ba030c7cb99cc0aedc4f280ffe27310"
+              },
+              {
+                "path": "LICENSE-MIT",
+                "blob": "2fb2a37ad7fda521092c8b7b16911176c3f8a81b"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/glad",
+            "repository": "Dav1dde/glad",
+            "commit": "73db193f853e2ee079bf3ca8a64aa2eaf6459043",
+            "tree": "ee6498929fd8531f2943c18abd274dc76b0f8857",
+            "licenses": [
+              {
+                "path": "LICENSE",
+                "blob": "4965a6bffc963db608b12cbb91906d029abc3fc6"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/jinja",
+            "repository": "pallets/jinja",
+            "commit": "15206881c006c79667fe5154fe80c01c65410679",
+            "tree": "e200557b4756d9367d7a08930480efe5ad867bc5",
+            "licenses": [
+              {
+                "path": "LICENSE.txt",
+                "blob": "c37cae49ec77ad6ebb25568c1605f1fee5313cfb"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/markupsafe",
+            "repository": "pallets/markupsafe",
+            "commit": "297fc8e356e6836a62087949245d09a28e9f1b13",
+            "tree": "f6cc9d32027d928d7306c3d15e4f9e1653d6de62",
+            "licenses": [
+              {
+                "path": "LICENSE.txt",
+                "blob": "9d227a0cc43c3268d15722b763bd94ad298645a1"
+              }
+            ]
+          },
+          {
+            "path": "demos/3rdparty/nuklear",
+            "commit": "242f35efa067a46c595645eeda7b1771ea1f83b1",
+            "omitted": "upstream -Ddemos=false; no source acquisition"
+          }
+        ]
+      },
+      {
+        "name": "mpv",
+        "kind": "git",
+        "repository": "FongMi/mpv",
+        "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+        "tree": "b345d7f7388bf86cfb1201a2db4f0b784c54eb84",
+        "licenses": [
+          {
+            "path": "Copyright",
+            "blob": "61d3a038e75a28fdf40ec229b2c38f98d8ee8c16"
+          },
+          {
+            "path": "LICENSE.GPL",
+            "blob": "9efa6fbc962836e243e20f7f23db062e2c077d28"
+          },
+          {
+            "path": "LICENSE.LGPL",
+            "blob": "d35234e4098a1401c1b730aeede8d091d458815e"
+          }
+        ],
+        "submodules": []
+      }
+    ],
+    "ffmpeg_projection_manifest": "eae5db4cde416a6ce64abf9151cb7ec69ec608ca",
+    "ffmpeg_projection_header": {
+      "schema": 1,
+      "repository": "FongMi/FFmpeg",
+      "base_commit": "46d42ccb2c965b1be48f92eba5d24f2de61be52e",
+      "base_tree": "7de91cb85c35c78b40c9b5a4bcc7f21591844072",
+      "base_count": 10953,
+      "base_bytes": 93361335,
+      "target_commit": "963c8cbbebb0250f747f0019516bda55bc638da9",
+      "target_tree": "42fda061a52b982df563d00ce72e1489597f4adf",
+      "projected_tree": "7ea728c5d575ad2aad9524cb67a5fa025233c5ff",
+      "projected_count": 10987,
+      "projected_bytes": 93869809,
+      "excluded_count": 63,
+      "excluded_bytes": 1416193,
+      "delta_count": 86,
+      "delta_bytes": 4491029,
+      "scope": "pre-AV3A ancestor archive plus exact retained target delta; no target archive, excluded bodies, upstream commit impersonation or binaries"
+    }
+  },
+  "actual": {
+    "native": {
+      "arm64-v8a": {
+        "libffmpeg.so": {
+          "bytes": 105926064,
+          "sha256": "56a128124d51269e9a2778230bbcb2fe8d7824508b7c31fe22461438d07e54f1",
+          "elf_16k": true,
+          "needed": [
+            "libandroid.so",
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libm.so",
+            "libmediandk.so",
+            "libz.so"
+          ],
+          "utc": "2026-11-30T06:32:24.9164201Z"
+        },
+        "libffmpegJNI.so": {
+          "bytes": 8590320,
+          "sha256": "331b436152cd94e9dcaee63cbcb508edfbd9adb9ef70d728434c7893aa338978",
+          "elf_16k": true,
+          "needed": [
+            "libEGL.so",
+            "libGLESv3.so",
+            "libandroid.so",
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libffmpeg.so",
+            "liblog.so",
+            "libm.so",
+            "libmediandk.so",
+            "libvulkan.so"
+          ],
+          "utc": "2026-11-30T06:35:39.7071569Z"
+        },
+        "libmpv.so": {
+          "bytes": 23941184,
+          "sha256": "271b380889d7c1a8540cd693a83cb8cca16db556b51c367375ac421129c0f899",
+          "elf_16k": true,
+          "needed": [
+            "libEGL.so",
+            "libGLESv2.so",
+            "libOpenSLES.so",
+            "libandroid.so",
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libffmpeg.so",
+            "libm.so",
+            "libvulkan.so",
+            "libz.so"
+          ],
+          "utc": "2026-11-30T06:32:24.9350355Z"
+        },
+        "libplayer.so": {
+          "bytes": 65496,
+          "sha256": "175733048eaf709453584179b9d411cb00d3dacae9c8447210693597c1aabf18",
+          "elf_16k": true,
+          "needed": [
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libffmpeg.so",
+            "liblog.so",
+            "libm.so",
+            "libmpv.so"
+          ],
+          "utc": "2026-11-30T06:32:24.9390951Z"
+        },
+        "libc++_shared.so": {
+          "bytes": 9485032,
+          "sha256": "7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+          "elf_16k": true,
+          "needed": [
+            "libc.so",
+            "libdl.so",
+            "libm.so"
+          ],
+          "utc": "2026-11-30T06:32:25.1995141Z"
+        }
+      },
+      "armeabi-v7a": {
+        "libffmpeg.so": {
+          "bytes": 89221780,
+          "sha256": "4a77052615f746afc7e3f82551c449def39a96508694c5952aae016231baecca",
+          "elf_16k": true,
+          "needed": [
+            "libandroid.so",
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libm.so",
+            "libmediandk.so",
+            "libz.so"
+          ],
+          "utc": "2026-11-30T06:34:43.2983729Z"
+        },
+        "libffmpegJNI.so": {
+          "bytes": 7426324,
+          "sha256": "a5dca82ca9e7457debd3dcfa4702e4a9369003c2471fe7a1862a99fc1ead499e",
+          "elf_16k": true,
+          "needed": [
+            "libEGL.so",
+            "libGLESv3.so",
+            "libandroid.so",
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libffmpeg.so",
+            "liblog.so",
+            "libm.so",
+            "libmediandk.so",
+            "libvulkan.so"
+          ],
+          "utc": "2026-11-30T06:35:40.1373691Z"
+        },
+        "libmpv.so": {
+          "bytes": 21436836,
+          "sha256": "9e60684f718d324f5e0c37d01e23364305e3b61a35311dfdc807038a7819a6d9",
+          "elf_16k": true,
+          "needed": [
+            "libEGL.so",
+            "libGLESv2.so",
+            "libOpenSLES.so",
+            "libandroid.so",
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libffmpeg.so",
+            "libm.so",
+            "libvulkan.so",
+            "libz.so"
+          ],
+          "utc": "2026-11-30T06:34:43.3163664Z"
+        },
+        "libplayer.so": {
+          "bytes": 50168,
+          "sha256": "e6525dad89a77bc8b9fb113b95fbfdb8c22638812220dded0a451116beaaa398",
+          "elf_16k": true,
+          "needed": [
+            "libc++_shared.so",
+            "libc.so",
+            "libdl.so",
+            "libffmpeg.so",
+            "liblog.so",
+            "libm.so",
+            "libmpv.so"
+          ],
+          "utc": "2026-11-30T06:34:43.3201650Z"
+        },
+        "libc++_shared.so": {
+          "bytes": 7348844,
+          "sha256": "9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+          "elf_16k": true,
+          "needed": [
+            "libc.so",
+            "libdl.so",
+            "libm.so"
+          ],
+          "utc": "2026-11-30T06:34:43.5611538Z"
+        }
+      }
+    },
+    "aar_inventory": [
+      {
+        "utc": "2026-11-30T06:37:45.5974217Z",
+        "name": "lib-common",
+        "bytes": 665440,
+        "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.5999686Z",
+        "name": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.6072961Z",
+        "name": "lib-datasource",
+        "bytes": 182361,
+        "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.6098153Z",
+        "name": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.6162692Z",
+        "name": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.6205755Z",
+        "name": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.6235598Z",
+        "name": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.6559030Z",
+        "name": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9"
+      },
+      {
+        "utc": "2026-11-30T06:37:45.7124820Z",
+        "name": "lib-exoplayer",
+        "bytes": 1792164,
+        "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+      },
+      {
+        "utc": "2026-11-30T06:37:47.4790371Z",
+        "name": "lib-decoder-ffmpeg",
+        "bytes": 73790983,
+        "sha256": "564ae8793d295804176ac31e30ba41120a9ec94e6487eabc1c3973ecd59ed978"
+      },
+      {
+        "utc": "2026-11-30T06:37:48.9555624Z",
+        "name": "lib-mpvplayer",
+        "bytes": 22414516,
+        "sha256": "03d37edf14f9a2e4c1c1d8309c95b2a11f6b02aabf6a37aaeb30893d01ad183c"
+      }
+    ],
+    "renderer_sdk_manifest_sha256": "f13e60681cad3db0fb5f620c600c6cd063293e8b50db507eb2548bbd362fb003",
+    "motion_sdk": {
+      "arm64-v8a": {
+        "archive_members": 1,
+        "archive_sha256": "3c94a90d01c3c19c912ee1894de8cc9e91310c7ebfc95a5c77c28422852578e8",
+        "defined_api": 14,
+        "linked_sha256": "d9d87c01814afe08029335e2d6a8f6c3e0801b71827a4ebd8d8c014a0d4d8b34",
+        "needed": [
+          "libandroid.so",
+          "libc++_shared.so",
+          "libc.so",
+          "libdl.so",
+          "liblog.so",
+          "libm.so",
+          "libmediandk.so",
+          "libvulkan.so"
+        ],
+        "runtime": "NOT_RUN"
+      },
+      "armeabi-v7a": {
+        "archive_members": 1,
+        "archive_sha256": "2786aa170b2604caca09dd9bb6efc53409f0f6e49a2b9d5b2ffcb6cf82ced641",
+        "defined_api": 14,
+        "linked_sha256": "03689a290e08fb1c5a68e09ecaeee54a6e749642136d109d0c30747579ff9c7a",
+        "needed": [
+          "libandroid.so",
+          "libc++_shared.so",
+          "libc.so",
+          "libdl.so",
+          "liblog.so",
+          "libm.so",
+          "libmediandk.so",
+          "libvulkan.so"
+        ],
+        "runtime": "NOT_RUN"
+      }
+    },
+    "runtime_origin": {
+      "arm64": "original NDK shared bytes",
+      "armv7": "same-NDK-api21-gc-archive-relink-candidate; original NDK shared ELF_16K=False; final ELF_16K=True; actual consumer import and ABI gates passed"
+    },
+    "raw_markers": [
+      "2026-11-30T06:18:56.1029250Z CXX_RUNTIME_ABI_DELTA 0 0 0 0 {\"changed\": [], \"extra\": [], \"missing\": [], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {}, \"removed_or_changed_import_count\": 0, \"removed_or_changed_imports\": []}",
+      "2026-11-30T06:18:56.1030438Z CXX_RUNTIME_ABI_DELTA 1 1 0 0 {\"changed\": [], \"extra\": [\"_Z3bazv\"], \"missing\": [\"_Z3foov\"], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {}, \"removed_or_changed_import_count\": 0, \"removed_or_changed_imports\": []}",
+      "2026-11-30T06:18:56.1031539Z CXX_RUNTIME_ABI_DELTA 0 0 1 0 {\"changed\": [\"_Z3bar\"], \"extra\": [], \"missing\": [], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {}, \"removed_or_changed_import_count\": 0, \"removed_or_changed_imports\": []}",
+      "2026-11-30T06:18:56.1032526Z CXX_RUNTIME_ABI_DELTA 0 0 1 0 {\"changed\": [\"_Z3bar\"], \"extra\": [], \"missing\": [], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {}, \"removed_or_changed_import_count\": 0, \"removed_or_changed_imports\": []}",
+      "2026-11-30T06:18:56.1033956Z CXX_RUNTIME_ABI_DELTA 0 0 0 1 {\"changed\": [], \"extra\": [], \"missing\": [], \"new_import_signatures\": {\"malloc@LIBC\": [\"FUNC\", \"GLOBAL\", \"DEFAULT\"]}, \"new_imports\": [\"malloc@LIBC\"], \"old_import_signatures\": {\"free@LIBC\": [\"FUNC\", \"GLOBAL\", \"DEFAULT\"]}, \"removed_or_changed_import_count\": 1, \"removed_or_changed_imports\": [\"free@LIBC\"]}",
+      "2026-11-30T06:18:56.1035326Z CXX_RUNTIME_ABI_DELTA 0 0 0 1 {\"changed\": [], \"extra\": [], \"missing\": [], \"new_import_signatures\": {\"free@LIBC\": [\"FUNC\", \"WEAK\", \"DEFAULT\"]}, \"new_imports\": [\"free@LIBC\"], \"old_import_signatures\": {\"free@LIBC\": [\"FUNC\", \"GLOBAL\", \"DEFAULT\"]}, \"removed_or_changed_import_count\": 1, \"removed_or_changed_imports\": [\"free@LIBC\"]}",
+      "2026-11-30T06:18:56.1036645Z CXX_RUNTIME_ABI_DELTA 0 0 0 1 {\"changed\": [], \"extra\": [], \"missing\": [], \"new_import_signatures\": {\"free@LIBC_N\": [\"FUNC\", \"GLOBAL\", \"DEFAULT\"]}, \"new_imports\": [\"free@LIBC_N\"], \"old_import_signatures\": {\"free@LIBC\": [\"FUNC\", \"GLOBAL\", \"DEFAULT\"]}, \"removed_or_changed_import_count\": 1, \"removed_or_changed_imports\": [\"free@LIBC\"]}",
+      "2026-11-30T06:18:56.1037814Z CXX_RUNTIME_ABI_DELTA 0 1 0 0 {\"changed\": [], \"extra\": [\"_Z5extra\"], \"missing\": [], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {}, \"removed_or_changed_import_count\": 0, \"removed_or_changed_imports\": []}",
+      "2026-11-30T06:18:56.1038844Z CXX_RUNTIME_ABI_DELTA 0 0 0 0 {\"changed\": [], \"extra\": [], \"missing\": [], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {\"free@LIBC\": [\"FUNC\", \"GLOBAL\", \"DEFAULT\"]}, \"removed_or_changed_import_count\": 1, \"removed_or_changed_imports\": [\"free@LIBC\"]}",
+      "2026-11-30T06:19:07.9997514Z CXX_RUNTIME_ABI_DELTA 0 0 0 0 {\"changed\": [], \"extra\": [], \"missing\": [], \"new_import_signatures\": {}, \"new_imports\": [], \"old_import_signatures\": {}, \"removed_or_changed_import_count\": 0, \"removed_or_changed_imports\": []}",
+      "2026-11-30T06:19:29.0294166Z NATIVE_SOURCE_LICENSE ffmpeg LICENSE.md e6dc72d5665a1ebd6dcc841de59278dad4ca77ecc47b03f1064a55c3e9ea8bb8",
+      "2026-11-30T06:19:29.0295785Z NATIVE_SOURCE_LICENSE ffmpeg COPYING.GPLv3 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "2026-11-30T06:19:40.4918907Z NATIVE_SOURCE_LICENSE mpv-android LICENSE a618084dcea6a9a555571ffc1c7dd828eb40c20c8287dc3c3cbf5831ce72c506",
+      "2026-11-30T06:19:40.4920956Z NATIVE_SOURCE_LICENSE fingmi-mpv-lifecycle LICENSE.md 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "2026-11-30T06:19:42.0207862Z NATIVE_SOURCE_LICENSE meson COPYING cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "2026-11-30T06:19:42.0208619Z PASS_NATIVE_GIT_SOURCE meson 70598bb7825f0f804fb31ec2795de5e79e7692a0 12297c9f42b7b9232616c432b1fed98948d8a7f0",
+      "2026-11-30T06:20:05.2778795Z NATIVE_SOURCE_LICENSE ndk-shaderc shaderc/LICENSE c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "2026-11-30T06:20:05.2780259Z NATIVE_SOURCE_LICENSE ndk-shaderc shaderc/third_party/LICENSE.spirv-tools 47e20ce182bc68fab1a0cfb129b03c326aaf4f2b6b7905aa9d376d31018bd29f",
+      "2026-11-30T06:20:05.2781304Z NATIVE_SOURCE_LICENSE ndk-shaderc glslang/LICENSE.txt adb783e734e906d1f46db5df29991dbde84bdb0ceab502ac2febb44fe3c2b5f4",
+      "2026-11-30T06:20:05.2782421Z NATIVE_SOURCE_LICENSE ndk-shaderc spirv-tools/LICENSE cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "2026-11-30T06:20:05.2783518Z NATIVE_SOURCE_LICENSE ndk-shaderc spirv-headers/LICENSE 9b243f6f0bf44e295ff411a0f7b7642d1d0dff7cdc42507e9f7206f439e51b5a",
+      "2026-11-30T06:20:07.5755946Z NATIVE_SOURCE_LICENSE mbedtls LICENSE 9b405ef4c89342f5eae1dd828882f931747f71001cfba7d114801039b52ad09b",
+      "2026-11-30T06:20:07.5756710Z NATIVE_SOURCE_LICENSE mbedtls 3rdparty/everest/README.md 96a16739f1453480c84b1c787f0d48ea15c1d307af0a2e9baea4d98b0f1d83f2",
+      "2026-11-30T06:20:07.5757606Z NATIVE_SOURCE_LICENSE mbedtls 3rdparty/p256-m/README.md 9708f7be7a7775254eacf8d7b3b2961e0905d203bda67c8be95e61c471664e39",
+      "2026-11-30T06:20:07.5767635Z NATIVE_SOURCE_LICENSE mbedtls/mbedtls-framework LICENSE 11402351e38392230bb8934ba1095c0c0049a296c0f8821f76e4672dff54b490",
+      "2026-11-30T06:20:07.5768593Z PASS_NATIVE_EMBEDDED_SOURCE mbedtls mbedtls-framework framework dde0c4a0e448a0552f18817dcea633bb851fd288 50e13842aeec74b4164df86fdfcfe4827aff6b13 checked=6 exact_inventory=False",
+      "2026-11-30T06:20:07.5769407Z PASS_NATIVE_ARCHIVE_SOURCE mbedtls 5473689 sha256 a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6",
+      "2026-11-30T06:20:08.6060238Z NATIVE_SOURCE_LICENSE dav1d COPYING dd92c3c2247c5651606fc23a5e2d6a1ebc5ace9a3e49cbde0e12f05ad1cb1ee5",
+      "2026-11-30T06:20:08.6060975Z PASS_NATIVE_GIT_SOURCE dav1d 2a0775ca5ea055450bdfbfe81758a3c9e001f58a 18bd962130cde5ee2d1743badad84f04af8b0190",
+      "2026-11-30T06:20:09.3890730Z NATIVE_SOURCE_LICENSE libxml2 Copyright 5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626",
+      "2026-11-30T06:20:09.3891513Z PASS_NATIVE_GIT_SOURCE libxml2 96498992efa48d52b0e8b83058bd88dbdaf153c1 015caab0d02c2033cbf9e800efc2263e00acd1fd",
+      "2026-11-30T06:20:10.3175963Z NATIVE_SOURCE_LICENSE freetype2 LICENSE.TXT bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b",
+      "2026-11-30T06:20:10.3176836Z NATIVE_SOURCE_LICENSE freetype2 docs/FTL.TXT 5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+      "2026-11-30T06:20:10.3177821Z NATIVE_SOURCE_LICENSE freetype2 docs/GPLv2.TXT c4120c6752c910c299e3bd9cb3a46ff262c268303ca2069b61f92f10a5656c18",
+      "2026-11-30T06:20:10.7001662Z NATIVE_SOURCE_LICENSE freetype2/subprojects/dlg LICENSE c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+      "2026-11-30T06:20:10.7002703Z PASS_NATIVE_GIT_SOURCE freetype2/subprojects/dlg 395ccad2c1e0daae535c4d20bb0a3f2424648e17 2cb75941a2859cf0801048f5b613a1e02f500184",
+      "2026-11-30T06:20:10.7003541Z PASS_NATIVE_GIT_SOURCE freetype2 37515cf56ba3349656049edbed89ffc6f6466f2d 9ae032bd6c9a81300af54b4c9d92b975e1404a5c",
+      "2026-11-30T06:20:11.0877168Z NATIVE_SOURCE_LICENSE libaribcaption LICENSE 5149f1ce4fe89190d86bfb440456701a3a7406fc2b19ef0d8b57661f62b32c04",
+      "2026-11-30T06:20:11.0878032Z PASS_NATIVE_GIT_SOURCE libaribcaption 0a3a209d3f0b3650b92941248b9701bf69584a1f c069212d1f7cb3fbfd0dc28793c170ffe8fd7bc5",
+      "2026-11-30T06:20:11.6185571Z NATIVE_SOURCE_LICENSE uavs3d COPYING 5a8dcb7da222df8a81b6e334000f859248196335e2d28e1db9f3c552827d7cdf",
+      "2026-11-30T06:20:11.6186366Z PASS_NATIVE_GIT_SOURCE uavs3d e72f7c34be2f4de725c1ae498e8c4f3559e99b5b 6a89b203293ac285a2ad9a827ce07a7a8a999fbd",
+      "2026-11-30T06:20:13.1534945Z NATIVE_SOURCE_LICENSE fontconfig COPYING 51a51aa9823704fd90bccc616cdd17ebabb5b2b3e9cbde886ca02c7002288067",
+      "2026-11-30T06:20:13.1536304Z PASS_NATIVE_ARCHIVE_SOURCE fontconfig 666753 sha256 9ae01e1d53acdef56010c5451cd34aa41d325b2faccd8606448d8fa01b2496b3",
+      "2026-11-30T06:20:13.6132358Z NATIVE_SOURCE_LICENSE fribidi COPYING 20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "2026-11-30T06:20:13.6133609Z PASS_NATIVE_ARCHIVE_SOURCE fribidi 1203284 sha256 6949dcde27d41cebad1fd741fcafc36d55a1020d2d872d4a6eb3914caabbada2",
+      "2026-11-30T06:20:16.8033556Z NATIVE_SOURCE_LICENSE harfbuzz COPYING ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+      "2026-11-30T06:20:16.8034472Z NATIVE_SOURCE_LICENSE harfbuzz src/ms-use/COPYING c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+      "2026-11-30T06:20:16.8035125Z PASS_NATIVE_ARCHIVE_SOURCE harfbuzz 20396372 sha256 968536e9abd782f07f7954044c0c4020199fcdd39b41d221ec42d2a3be4a44df",
+      "2026-11-30T06:20:17.1332236Z NATIVE_SOURCE_LICENSE unibreak LICENCE 0c57e2ec42ece17791a75d2f9b2f8e0663181be008667a507f765b3ef22522db",
+      "2026-11-30T06:20:17.1333305Z PASS_NATIVE_ARCHIVE_SOURCE unibreak 1088508 sha256 9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4",
+      "2026-11-30T06:20:17.5820825Z NATIVE_SOURCE_LICENSE libass COPYING f7e30699d02798351e7f839e3d3bfeb29ce65e44efa7735c225464c4fd7dfe9c",
+      "2026-11-30T06:20:17.5821626Z PASS_NATIVE_GIT_SOURCE libass a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448 f83e1a4640ef81fd258eea9d6b4fae9deb5d49e8",
+      "2026-11-30T06:20:18.7731053Z NATIVE_SOURCE_LICENSE lua doc/readme.html a686d9158c8878ee4c6e1c90d719949c2b70031b74d6e945e6e218a063ebcb20",
+      "2026-11-30T06:20:18.7731822Z PASS_NATIVE_ARCHIVE_SOURCE lua 252651 sha256 b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b",
+      "2026-11-30T06:20:19.6122603Z NATIVE_SOURCE_LICENSE curl COPYING 82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681",
+      "2026-11-30T06:20:19.6124061Z PASS_NATIVE_ARCHIVE_SOURCE curl 4465093 sha256 e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49",
+      "2026-11-30T06:20:21.9020121Z NATIVE_SOURCE_LICENSE libbluray COPYING b3aa400aca6d2ba1f0bd03bd98d03d1fe7489a3bbb26969d72016360af8a5c9d",
+      "2026-11-30T06:20:21.9021133Z NATIVE_SOURCE_LICENSE libbluray contrib/asm/LICENSE.txt 293b6af371eee28b0ff16f0334ea19e20a3d5522143faa4b95b346855507879a",
+      "2026-11-30T06:20:21.9021782Z NATIVE_SOURCE_LICENSE libbluray contrib/asm/SOURCE bc3e1dacd72d28d835d7aa16966e20a5d99afd82b63837f8cae970dbabde4743",
+      "2026-11-30T06:20:21.9056560Z NATIVE_SOURCE_LICENSE libbluray/libudfread COPYING dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+      "2026-11-30T06:20:21.9057639Z PASS_NATIVE_EMBEDDED_SOURCE libbluray libudfread contrib/libudfread 139a2194525f2745b98a98e4d8fa627d07440176 47d7ca1a3caad7129b3cca5519d79e106dc0bdd0 checked=26 exact_inventory=True",
+      "2026-11-30T06:20:21.9058389Z PASS_NATIVE_ARCHIVE_SOURCE libbluray 468052 sha256 76b5dc40097f28dca4ebb009c98ed51321b2927453f75cc72cf74acd09b9f449",
+      "2026-11-30T06:20:23.2037452Z NATIVE_SOURCE_LICENSE libiconv COPYING 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "2026-11-30T06:20:23.2038204Z NATIVE_SOURCE_LICENSE libiconv COPYING.LIB 20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "2026-11-30T06:20:23.2039640Z PASS_NATIVE_ARCHIVE_SOURCE libiconv 5921103 sha512 1e8150f9bca907579330cd9c44ebbee46a260271fbe8f50d5ee24a39ef29c8d254505e85c3409324f7440596da711a8bd49e89f848a6be0cb3238a58c24aaecd",
+      "2026-11-30T06:20:24.3772209Z NATIVE_SOURCE_LICENSE uchardet COPYING 107a29ccdd2d778aa2df5462f85dddfa099059abd22e064e07ec2cc9bafc37cd",
+      "2026-11-30T06:20:24.3773639Z PASS_NATIVE_ARCHIVE_SOURCE uchardet 330014 sha512 8d7a0abe1fcf7e92f9e264252eefa5810176603e3d3d825a23c3f5d23cd4f7cce9a0a9539e84bd70af5b66688394e48af00a00ce759a5a3d69b650f92351b6f2",
+      "2026-11-30T06:20:25.8393434Z NATIVE_SOURCE_LICENSE bzip2 LICENSE c6dbbf828498be844a89eaa3b84adbab3199e342eb5cb2ed2f0d4ba7ec0f38a3",
+      "2026-11-30T06:20:25.8394326Z PASS_NATIVE_ARCHIVE_SOURCE bzip2 810029 sha512 083f5e675d73f3233c7930ebe20425a533feedeaaa9d8cc86831312a6581cefbe6ed0d08d2fa89be81082f2a5abdabca8b3c080bf97218a1bd59dc118a30b9f3",
+      "2026-11-30T06:20:26.4358264Z NATIVE_SOURCE_LICENSE xz COPYING 616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8",
+      "2026-11-30T06:20:26.4359085Z NATIVE_SOURCE_LICENSE xz COPYING.0BSD 0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1",
+      "2026-11-30T06:20:26.4359633Z NATIVE_SOURCE_LICENSE xz COPYING.GPLv2 8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "2026-11-30T06:20:26.4360255Z NATIVE_SOURCE_LICENSE xz COPYING.GPLv3 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "2026-11-30T06:20:26.4365207Z NATIVE_SOURCE_LICENSE xz COPYING.LGPLv2.1 dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+      "2026-11-30T06:20:26.4365825Z PASS_NATIVE_ARCHIVE_SOURCE xz 1461872 sha256 0b54f79df85912504de0b14aec7971e3f964491af1812d83447005807513cd9e",
+      "2026-11-30T06:20:26.9541221Z NATIVE_SOURCE_LICENSE zstd LICENSE 7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+      "2026-11-30T06:20:26.9541982Z NATIVE_SOURCE_LICENSE zstd COPYING f9c375a1be4a41f7b70301dd83c91cb89e41567478859b77eef375a52d782505",
+      "2026-11-30T06:20:26.9542997Z PASS_NATIVE_ARCHIVE_SOURCE zstd 2434947 sha256 eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+      "2026-11-30T06:20:28.1013289Z NATIVE_SOURCE_LICENSE libarchive COPYING 30e556b3959e3985d66efefec5eaac51d4995053caa1d3cffe6eb916f146f229",
+      "2026-11-30T06:20:28.1014060Z PASS_NATIVE_ARCHIVE_SOURCE libarchive 6012112 sha256 d3a8ba457ae25c27c84fd2830a2efdcc5b1d40bf585d4eb0d35f47e99e5d4774",
+      "2026-11-30T06:20:28.9272934Z NATIVE_SOURCE_LICENSE libdvdread COPYING d6cb0e9e560f51085556949a84af12b79a00f10ab8b66c752537faf7cd665572",
+      "2026-11-30T06:20:28.9274219Z PASS_NATIVE_ARCHIVE_SOURCE libdvdread 90460 sha256 2e3e04a305c15c3963aa03ae1b9a83c1d239880003fcf3dde986d3943355d407",
+      "2026-11-30T06:20:31.0716385Z NATIVE_SOURCE_LICENSE libdvdnav COPYING 32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
+      "2026-11-30T06:20:31.0717010Z PASS_NATIVE_ARCHIVE_SOURCE libdvdnav 103813 sha256 15d28086937647a95c3d6b083f0a86678cd4dd428914e319c64adf52cadec786",
+      "2026-11-30T06:20:31.4807424Z NATIVE_SOURCE_LICENSE rubberband COPYING cedd4c1885d75991bf1077cc6e33359103cf04fbc996f20d30ab043d5fc5fcc5",
+      "2026-11-30T06:20:31.4808686Z NATIVE_SOURCE_LICENSE rubberband src/ext/kissfft/COPYING a2840585f8411be8e6826a31ef15ae65c950bd74a2437a73b013398a934ad0c6",
+      "2026-11-30T06:20:31.4810007Z NATIVE_SOURCE_LICENSE rubberband src/ext/speex/COPYING b3da65c2cff5522b5a22438afb1fa99873e6567a2aebb17b198c58b15b09d5f3",
+      "2026-11-30T06:20:31.4811054Z PASS_NATIVE_GIT_SOURCE rubberband 1d95888bec3ae0a17c0c4af791810d5a63f6bc35 66d0698fb6fa8c270854fe362dc01286eca7f255",
+      "2026-11-30T06:20:32.2587721Z NATIVE_SOURCE_LICENSE libplacebo LICENSE b3aa400aca6d2ba1f0bd03bd98d03d1fe7489a3bbb26969d72016360af8a5c9d",
+      "2026-11-30T06:20:34.3178078Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/Vulkan-Headers LICENSE.md ac24e5ea920e4318e4d02c4086ae51f53cfb03feed06c18df1019e7ada1ec7bc",
+      "2026-11-30T06:20:34.3179802Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/Vulkan-Headers LICENSES/Apache-2.0.txt cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "2026-11-30T06:20:34.3180931Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/Vulkan-Headers LICENSES/MIT.txt 1ca3502222d967f3be5751c55f6b7ee735b5383909c3b501495f54b216dbf227",
+      "2026-11-30T06:20:34.3182076Z PASS_NATIVE_GIT_SOURCE libplacebo/3rdparty/Vulkan-Headers 74d8a6cb930c68ef617b202c3ff3c59d919e086b 2601bf086adb8bcecd6b2a254338d1062027d526",
+      "2026-11-30T06:20:34.6458163Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/fast_float LICENSE-APACHE 097a889aa954d04e088b790b10a4014d6189561d0a6013935a73ce3d4ddaaf06",
+      "2026-11-30T06:20:34.6459086Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/fast_float LICENSE-BOOST 8d8291caf1cee26d23acf3eb67c9f9a2d58f1c681b16a4fbe8cbfb9e3c0b5a9b",
+      "2026-11-30T06:20:34.6460637Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/fast_float LICENSE-MIT e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6",
+      "2026-11-30T06:20:34.6461431Z PASS_NATIVE_GIT_SOURCE libplacebo/3rdparty/fast_float 97b54ca9e75f5303507699d27c6b4f4efe4641a1 ddba8c52570b3fb36fbf13fe8864f46f128567af",
+      "2026-11-30T06:20:35.1628748Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/glad LICENSE cbb325cd4ac5bd06717ffa34a322b984f9d285e4c67c8ca1b7380d6ef08c2a77",
+      "2026-11-30T06:20:35.1629624Z PASS_NATIVE_GIT_SOURCE libplacebo/3rdparty/glad 73db193f853e2ee079bf3ca8a64aa2eaf6459043 ee6498929fd8531f2943c18abd274dc76b0f8857",
+      "2026-11-30T06:20:35.5303415Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/jinja LICENSE.txt 3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b",
+      "2026-11-30T06:20:35.5304244Z PASS_NATIVE_GIT_SOURCE libplacebo/3rdparty/jinja 15206881c006c79667fe5154fe80c01c65410679 e200557b4756d9367d7a08930480efe5ad867bc5",
+      "2026-11-30T06:20:35.8400273Z NATIVE_SOURCE_LICENSE libplacebo/3rdparty/markupsafe LICENSE.txt 489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea",
+      "2026-11-30T06:20:35.8401106Z PASS_NATIVE_GIT_SOURCE libplacebo/3rdparty/markupsafe 297fc8e356e6836a62087949245d09a28e9f1b13 f6cc9d32027d928d7306c3d15e4f9e1653d6de62",
+      "2026-11-30T06:20:35.8402224Z PASS_NATIVE_GIT_SOURCE libplacebo dc98e2fceb82233b3bb75e9c6249e581c57f3f2d 9062af39bd52427409f04418ead256aaa6bfae03",
+      "2026-11-30T06:20:36.7965562Z NATIVE_SOURCE_LICENSE mpv Copyright bfe9ee4cceabcb8ecbfadf208d04156f73d801e6a57369a5606bb8341e204a23",
+      "2026-11-30T06:20:36.7966386Z NATIVE_SOURCE_LICENSE mpv LICENSE.GPL edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6",
+      "2026-11-30T06:20:36.7968257Z NATIVE_SOURCE_LICENSE mpv LICENSE.LGPL 72b672113d642cbb8ef5dcc76938db801983c56e50b1400ab930f1a64d6dc8d9",
+      "2026-11-30T06:20:36.7968997Z PASS_NATIVE_GIT_SOURCE mpv f964d1495355d5c6626df3de1d3eeb90ddee2aba b345d7f7388bf86cfb1201a2db4f0b784c54eb84",
+      "2026-11-30T06:29:38.5754369Z NATIVE_SOURCE_LICENSE media3-native-jni LICENSE cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "2026-11-30T06:29:40.5731526Z PASS_FFMPEG_NATIVE_JNI arm64-v8a 8590320 331b436152cd94e9dcaee63cbcb508edfbd9adb9ef70d728434c7893aa338978",
+      "2026-11-30T06:29:42.5279885Z PASS_FFMPEG_NATIVE_JNI armeabi-v7a 7426324 a5dca82ca9e7457debd3dcfa4702e4a9369003c2471fe7a1862a99fc1ead499e",
+      "2026-11-30T06:32:16.6887733Z PASS_MOTION_NATIVE_BUILT arm64-v8a 271b380889d7c1a8540cd693a83cb8cca16db556b51c367375ac421129c0f899 NOT_DEVICE_RENDERER_EXECUTION",
+      "2026-11-30T06:32:24.9917697Z PASS_CXX_RUNTIME_ORIGIN arm64-v8a sysroot/usr/lib/aarch64-linux-android/libc++_shared.so byte-identical",
+      "2026-11-30T06:32:25.0675466Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS arm64-v8a libffmpeg.so 45",
+      "2026-11-30T06:32:25.1453706Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS arm64-v8a libmpv.so 134",
+      "2026-11-30T06:32:25.1492620Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS arm64-v8a libplayer.so 35",
+      "2026-11-30T06:32:25.1598730Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS arm64-v8a libffmpegJNI.so 113",
+      "2026-11-30T06:32:25.1758530Z PASS_CXX_RUNTIME_CANDIDATE_NO_DEVICE_NO_DISTRIBUTION arm64-v8a original-NDK-shared 7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+      "2026-11-30T06:34:41.8615133Z PASS_MOTION_NATIVE_BUILT armeabi-v7a 9e60684f718d324f5e0c37d01e23364305e3b61a35311dfdc807038a7819a6d9 NOT_DEVICE_RENDERER_EXECUTION",
+      "2026-11-30T06:34:43.3655248Z PASS_CXX_RUNTIME_ORIGIN armeabi-v7a sysroot/usr/lib/arm-linux-androideabi/libc++_shared.so byte-identical",
+      "2026-11-30T06:34:43.4314405Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS armeabi-v7a libffmpeg.so 46",
+      "2026-11-30T06:34:43.5131471Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS armeabi-v7a libmpv.so 146",
+      "2026-11-30T06:34:43.5176912Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS armeabi-v7a libplayer.so 39",
+      "2026-11-30T06:34:43.5275372Z PASS_CXX_RUNTIME_CONSUMER_IMPORTS armeabi-v7a libffmpegJNI.so 123",
+      "2026-11-30T06:34:43.5411544Z PASS_CXX_RUNTIME_CANDIDATE_NO_DEVICE_NO_DISTRIBUTION armeabi-v7a same-NDK-api21-gc-archive-relink-candidate 9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+      "2026-11-30T06:34:44.1107833Z MOTION_SDK_CONSUMER_LINK_SUMMARY 2 of 2 NO_HOST_MOTION_API_OR_PLAYBACK_APPROVAL",
+      "2026-11-30T06:34:44.1108213Z HOST_MOTION_INTERPOLATION_UNADOPTED SDK_PROBE_ONLY",
+      "2026-11-30T06:37:47.4790992Z PASS_NATIVE_MEDIA_AAR_PAIR lib-decoder-ffmpeg both ABIs exact same-run bytes",
+      "2026-11-30T06:37:48.3527232Z PASS_MPV_JAVA_NATIVE_ABI_CONTRACT arm64-v8a 18 callbacks=12 stream=5",
+      "2026-11-30T06:37:48.3573738Z PASS_MPV_JAVA_NATIVE_ABI_CONTRACT armeabi-v7a 18 callbacks=12 stream=5",
+      "2026-11-30T06:37:48.9412316Z PASS_MPV_COMPILED_JAVA_CALLBACK_REGISTRY_JVM_ONLY",
+      "2026-11-30T06:37:48.9556144Z PASS_NATIVE_MEDIA_AAR_PAIR lib-mpvplayer both ABIs exact same-run bytes",
+      "2026-11-30T06:37:57.3205508Z PASS_REAL_TV_MPV_RUNTIME_PAYLOAD_NO_APK arm64-v8a b2115e35fb1c8f31e9cd52e04c8dc08928c441283d30ec6029f70d25c5466df5 [{\"path\": \"lib/arm64-v8a/libmpv.so\", \"sha256\": \"271b380889d7c1a8540cd693a83cb8cca16db556b51c367375ac421129c0f899\", \"size\": 23941184}, {\"path\": \"lib/arm64-v8a/libplayer.so\", \"sha256\": \"175733048eaf709453584179b9d411cb00d3dacae9c8447210693597c1aabf18\", \"size\": 65496}]",
+      "2026-11-30T06:37:57.3462577Z PASS_REAL_TV_MPV_RUNTIME_PAYLOAD_NO_APK armeabi-v7a 4c77664cdda4fd6ecdff1b91f84c49ae26c2d0dbc83d4782f889b080499e24f7 [{\"path\": \"lib/armeabi-v7a/libmpv.so\", \"sha256\": \"9e60684f718d324f5e0c37d01e23364305e3b61a35311dfdc807038a7819a6d9\", \"size\": 21436836}, {\"path\": \"lib/armeabi-v7a/libplayer.so\", \"sha256\": \"e6525dad89a77bc8b9fb113b95fbfdb8c22638812220dded0a451116beaaa398\", \"size\": 50168}]",
+      "2026-11-30T06:37:57.3464064Z PASS_NATIVE_MEDIA_HOST_INPUT_LAYOUT_NO_APP_APK 11",
+      "2026-11-30T06:37:57.3464376Z PASS_DUAL_ABI_TV_MPV_RUNTIME_PAYLOAD_NO_APK_NO_SIGNING",
+      "2026-11-30T06:37:59.0369001Z PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD",
+      "2026-11-30T06:37:59.1656625Z SCOPE_NATIVE_MEDIA_ONLY; FULL_VALIDATION_REQUIRED; NO_APK_NO_UPLOAD",
+      "2026-11-30T06:37:59.5773464Z SCOPE_NATIVE_MEDIA_NODE_NOT_RUN; FULL_VALIDATION_REQUIRED"
+    ]
+  },
+  "not_run": [
+    "full Motion Java adoption PASS_MOTION_ACTUAL_AAR_CLASS_PROOF",
+    "Android JNI runtime or GPU interpolation frames",
+    "Exo actual motion backend",
+    "complete host javac and APK",
+    "signed install/update/device playback/EPG/danmaku/standby",
+    "node build in this scope",
+    "SDK28/36 instrumented tests"
+  ],
+  "distribution_approved": false,
+  "history": {
+    "last_sdk28_probe": 46354641253,
+    "actual_result": "HTTP429, zero artifact bytes; no new SDK GET in native-media",
+    "last_full": 46350961901,
+    "previous_full_unique_host_diagnostics": 56,
+    "deduction": 0
+  }
+}

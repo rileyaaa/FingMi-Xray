@@ -78,8 +78,19 @@ def preflight(src):
     return q['files']
 
 
-def adopt(src, root, work, aars, env, deadline, producer, position, prior):
+def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, scoped_base=False):
     rows = preflight(src)
+    if not scoped_base:
+        # Full adoption follows subtitle-presentation and ordinary-cue.
+        # The independent lane instead starts at the original upstream base.
+        fixed(src, 'migration/subtitle-presentation/offset-port.json',
+              '990777766d3ff05ca1a4abb49b5b3a7a84675a0a')
+        fixed(src, 'migration/ordinary-cue/port.json',
+              '954a690aac35d5fad401fa7a9331b7d5eeaa853d')
+        rows = [dict(row, base='055734b76d55b8bf1effeaed1fba028318de6d08',
+                     result='ef6735670ccf9d5691e90209b9b72be0a09ec341')
+                if row['path'] == JAVA + EXO + 'ExoPlayerImplInternal.java' else row
+                for row in rows]
     source = files(src)
     common = fixed(root, COMMON, COMMON_BLOB)
     sha = position['sha']
@@ -89,7 +100,6 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     require(set(writes) == {root / row['path'] for row in rows}, 'source projection inventory')
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
-    proof = position['state_helper'](src)['class_proof'](src, position)
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
     require(ADDED.isdisjoint(before[1][0]) and all(n + '.class' in before[1][0] for n in OLD),
@@ -97,6 +107,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     others = {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}
     scratch = work / 'exo-decoder-evidence'
     scratch.mkdir()
+    proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
+        '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
     proof['intermediate_family'](root, aar, before[1][0], OLD, 'exo-decoder-before')
     original = scratch / 'original'
     original.mkdir()

@@ -170,14 +170,15 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     writes = route['project'](root, plan(src)['patches'])
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
-    proof = position['state_helper'](src)['class_proof'](src, position)
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
     require(ADDED.isdisjoint(before[1][0]) and REQUIRED <= set(before[1][0]), 'class baseline')
     others = {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}
-    proof['intermediate_family'](root, aar, before[1][0], OLD_OWNERS, 'ordinary-cue-before')
     scratch = work / 'ordinary-cue-class-evidence'
     scratch.mkdir()
+    proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
+        '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
+    proof['intermediate_family'](root, aar, before[1][0], OLD_OWNERS, 'ordinary-cue-before')
     original = scratch / 'original'
     original.mkdir()
     originals = []

@@ -453,7 +453,7 @@ def validation_scope(src):
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
                       'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android',
-                      'dependency-probe', 'iso-library'), 'unknown validation scope')
+                      'dependency-probe', 'iso-library', 'exo-decoder-library'), 'unknown validation scope')
     return scope
 
 
@@ -542,13 +542,30 @@ def main():
     sdk = Path(env['ANDROID_HOME'])
     jar = sdk / 'platforms/android-37.0/android.jar'
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
+    if scope == 'exo-decoder-library':
+        if mode == 'node':
+            print('SCOPED_EXO_DECODER_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
+            return
+        helper = src / 'migration/verify-exo-decoder-library.py'
+        require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
+                and git_blob(helper.read_bytes()) == '7a3d6709aff0a94ac047a7fdee0192b85388e68e',
+                'scoped Exo decoder helper identity drift')
+        throttle_maven(env)
+        rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
+            [sys.executable, str(helper), str(src), str(dst.parent)],
+            env=env, check=True, timeout=2300))
+        if rc:
+            print('BUILD FAILED', flush=True)
+            raise SystemExit(rc)
+        print('SCOPED_EXO_DECODER_LIBRARY_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+        return
     if scope == 'iso-library':
         if mode == 'node':
             print('SCOPED_ISO_LIBRARY_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'f7f3bbc79979dc32fa7e8ec7c4d0593776934720',
+                and git_blob(helper.read_bytes()) == 'e6ecae46afa902b4189271d269e77f30d2de4518',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
