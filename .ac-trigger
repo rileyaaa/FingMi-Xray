@@ -1,4 +1,4 @@
-utc=2026-11-30T06:10:38Z
-target=342c00fb370fba70a05d68215a9431dcc81bef70
-purpose=real ISO AAR existing package source relocation exact replay and strict payload; no clean repeat
-scope=iso-library
+utc=2026-11-30T06:18:05Z
+target=0b2051825905d7b8201418e05087d1dfbab048d5
+purpose=real dual ABI MPV Motion native producer FFmpeg JNI and same-run AAR verification
+scope=native-media
