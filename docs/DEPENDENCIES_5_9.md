@@ -907,3 +907,8 @@ Libass View、Backend Image、MPV geometry/disc stream/dynamic 实际采用通�
 ### #46415391176：MPV 包装配置的真实依赖身份
 
 固定 FongMi/media 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d（Apache-2.0）原 Gradle 1464 B / abf50d475ba2908baf28b145f19c8277d1d8a10b。selected_source -> build-media-java.configure 去掉隔离源闭包未取的7条测试依赖（不改生产依赖），1161 B / e0a0db72a1414ecd081d8a85963d15008515a7f6；随后 prepare_native 加原 NDK 30.0.16248370、双 ABI 三个原生文件检查、keepDebugSymbols，1479 B / 6b27a04b12047faa83fff19ab1346c18f834706f。之前 session-local 证据及本页旧记录的 1d06b37e3125d4fc52806cc5c30cb7b001845311（1782 B）为漏掉 configure 的精确重放；保留旧记录作为历史错误而不再采用。真实失败日志没有输出当时的文件实际哈希，不把独立复算当同跑实测。现产出端和消费者都守唯一完整投影，保留原 lib-exoplayer implementation、原实体/ABI/ELF/16KiB/native/AAR 门，不放宽、不新取二进制或坐标，不更改许可、SDK、Xray或DRM。Motion SDK 实际双 ABI link14/ABI，GPU/Exo renderer及互动导航仍缺实际证据；保护接口只记录。见 [同跑与投影证据](evidence/mpv-subtitle-session-46415391176.json)。
+
+
+### Exo Motion 真实消费端候选（尚未进入生产构建）
+
+FongMi/media 固定 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 的 ffvideo_placebo.h / .cc 原始 Git blob 分别为 3e745e751a0aead45859ea4cb1aecf676efd464d / 2b48276d22ff481ad19c9e0a9b0d6960a8eac42d，精确编辑结果 c046e3fa2cf6de49f7ee78fb8b7d48cc6ce5495a / 757d4d68e6842081264a5a3bbaff0cb2a0877a4e。新编写的 ffvideo_motion.h（c00c1733581642215e91be65616d5df14aff68c0）按 LGPL-2.1-or-later 提供；使用 FongMi/mpv 固定 f964d1495355d5c6626df3de1d3eeb90ddee2aba 的 motion.h（496976cec08a30dd64aaaac89b69441d1b000dd7）/motion.c（b078f6c6c200c42dabc5a6c4af7b179bb9f3e402），同源 libplacebo、既有 Android NDK/API 与 renderer SDK 生产链不改。以前真实 link-only 验收不等于本消费端链接。最终必须验证同次 libmpv-motion.a、libplacebo.a、libshaderc.a 的来源与 ABI/ELF/16 KiB，并保存对应许可证、源代码及静态链接所需的 relink 合规材料；未引入旧 AAR、未授权二进制或保护替代方案。当前早期 FFmpeg JNI 在 MPV Motion archive 之前编译，不能直接假设静态库已存在；需真实调整消费顺序并保持独立门禁、同跑次一致性后才启用投影。无可验证的 Exo ISO/BD-J 实现，不以普通播放伪称互动导航。

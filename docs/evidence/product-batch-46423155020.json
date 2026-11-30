@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "run": 46423155020,
+  "candidate_job": 141863225491,
+  "receipt": "88405429ad217f622ae0183997fa5309766a1f3d",
+  "trigger": "9411c2452fbddb03dbdd84b9081bf374c70d615b",
+  "observed": {
+    "result": "failure",
+    "mpv_gradle_packaging_projection": [
+      "e0a0db72a1414ecd081d8a85963d15008515a7f6",
+      "6b27a04b12047faa83fff19ab1346c18f834706f"
+    ],
+    "apt": "official Ubuntu noble/noble-updates/noble-security InRelease: select (11: Resource temporarily unavailable)",
+    "failed": [
+      "ACTUAL_SDR_GLSL",
+      "LIBASS_FONT_CONFIG_ADOPTION"
+    ],
+    "not_run": [
+      "HOST_ACTUAL_COMPILE",
+      "HOST_UNSIGNED_CANDIDATE"
+    ]
+  },
+  "previous_javac": {
+    "run": 46415391176,
+    "job": 141836652667,
+    "unique": 44,
+    "disc_menu": 21,
+    "motion": 16,
+    "interactive_iso": 3,
+    "other_protected_integration": 4,
+    "status": "unchanged; no new Javac execution"
+  },
+  "source_candidate": {
+    "status": "PARTIAL_SOURCE_NOT_STAGED_NOT_COMPILED",
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv_commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "motion_header": "496976cec08a30dd64aaaac89b69441d1b000dd7",
+    "motion_source": "b078f6c6c200c42dabc5a6c4af7b179bb9f3e402",
+    "license": "LGPL-2.1-or-later",
+    "native_helper_blob": "c00c1733581642215e91be65616d5df14aff68c0",
+    "ports": [
+      {
+        "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_placebo.h",
+        "base": "3e745e751a0aead45859ea4cb1aecf676efd464d",
+        "result": "c046e3fa2cf6de49f7ee78fb8b7d48cc6ce5495a"
+      },
+      {
+        "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_placebo.cc",
+        "base": "2b48276d22ff481ad19c9e0a9b0d6960a8eac42d",
+        "result": "757d4d68e6842081264a5a3bbaff0cb2a0877a4e"
+      }
+    ],
+    "unclosed": [
+      "actual producer archive binding and CMake link",
+      "GLES render-loop lookahead, presentation timestamps, context ownership and lifecycle",
+      "Exo renderer factory, controller and real support/acknowledgment",
+      "interactive ISO/BD-J authorized source",
+      "remaining protected integration unchanged"
+    ]
+  },
+  "diagnostics": {
+    "status": "CODE_ONLY_NOT_RUN",
+    "helper_blob": "6972329bb790653261f076a176c2056551fadbf3",
+    "entry_blob": "ec4b628cb7795f8e98a090b56cda73920a34248f",
+    "scope": "real job stdout only; two reports combined <=8192 bytes <=80 lines; live buffered log snapshot may omit tail; receipt unchanged",
+    "frozen_yaml": "b1d1150202c02063651cc66632a24cb046186082"
+  },
+  "triggered": false
+}

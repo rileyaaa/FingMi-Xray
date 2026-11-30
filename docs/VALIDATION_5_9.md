@@ -445,3 +445,12 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 - Motion SDK 实际 arm64-v8a、armeabi-v7a 各14 API真实链接，未执行 GPU/播放；互动 ISO、Exo Motion 与内容保护缺件按既有边界保留。full Android JUnit、Node、四 split APK、ABI/ELF/16KiB、签名、安装更新和设备功能仍需原验证。
 
 证据：[真实 run 与精确包装投影](evidence/mpv-subtitle-session-46415391176.json)。
+
+
+### 2026-11-30：转入真实产品修复批次（46423155020）
+
+- 实际候选失败：Ubuntu 官方 archive/security 的 noble、noble-updates、noble-security InRelease 连续 select(11)，SDR/Libass 门失败；不是 Maven 429。MPV Gradle 包装投影已由真实 runner 确认两个 blob：e0a0db72a1414ecd081d8a85963d15008515a7f6 / 6b27a04b12047faa83fff19ab1346c18f834706f。宿主 Javac、unsigned APK 未跑；前次 44 条独立诊断不变。
+- 现有 DiscMenu common/MPV 实现继续作为真实功能来源，不以替身计入已修复；FongMi/media 公开源码未找到 Exo Motion factory/controller 及互动 ISO 控制器对应实现。仅记录受保护集成缺口，不改 DRM。
+- 新增 `migration/exo-motion/` 的真实 Motion SDK 双帧捕获、插值和 libplacebo 绘制源候选及固定原始文件的精确投影；已有 EGL 适配器按 epoch/尺寸/时间间隔重置，只在 SDR 非旋转路线请求插值，原帧回退，提交计数不等于显示帧数。当前未接入生产构建：必须先闭合同跑次静态库来源/链接、GLES 前视与真实呈现时钟、Java 控制及真实能力回执，之后才跑正常全量。不能把该部分计入 16 条 Motion Javac 修复。
+- 普通 build-libraries 失败时输出 `CI_DIAG` 有界摘要（两阶段合计 ≤8 KiB/80 行），保留实际识别出的错误/异常、公共相对 Java 路径、官方 apt 状态，未知消息与绝对前缀不复制。只读正在缓冲的日志快照，可能缺尾；保留原退出码。冻结 YAML 的 capture 每阶段只接收最后 250 行中的最多四个固定标签，receipt 再验证最多十二个精确白名单标签，正文不能由普通脚本传入。将来若授权修改，需同时扩展 capture 的结构化限额/脱敏和 receipt 验证；当前不伪造、不修改。
+- 以上新增源码仅经固定输入 blob 与唯一编辑锚点复核；未执行 Python/C++/Gradle。未触发 Actions，不改 .ac-trigger，待合法产品修复批次齐备才全量验收。

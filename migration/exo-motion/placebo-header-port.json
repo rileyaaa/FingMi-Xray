@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_placebo.h",
+  "base": "3e745e751a0aead45859ea4cb1aecf676efd464d",
+  "base_bytes": 1443,
+  "result": "c046e3fa2cf6de49f7ee78fb8b7d48cc6ce5495a",
+  "result_bytes": 2289,
+  "edits": [
+    [
+      "#include <memory>\n",
+      "#include <memory>\n#include <stddef.h>\n#include <stdint.h>\n"
+    ],
+    [
+      "// Thin libplacebo OpenGL adapter.",
+      "\nenum class PlaceboMotionStatus {\n  kNotRequested, kInvalid, kUnsupported, kSdkError, kPrimed, kNoSamples,\n  kSubmitFailed, kSubmitted,\n};\n\nstruct PlaceboMotionRequest {\n  // Nonzero playback/surface/clock generation. Caller must change this on\n  // seek, discontinuity, pause/resume or a new surface.\n  uint64_t epoch = 0;\n  int64_t source_time_ns = 0;\n  const int64_t *sample_times_ns = nullptr;\n  size_t sample_count = 0;\n  bool (*submit)(void *, int64_t) = nullptr;\n  void *opaque = nullptr;\n};\n\nstruct PlaceboMotionResult {\n  PlaceboMotionStatus status = PlaceboMotionStatus::kNotRequested;\n  size_t submitted = 0;  // successful submissions, not display/quality proof\n};\n\n// Thin libplacebo OpenGL adapter."
+    ],
+    [
+      "              bool apply_dolby_vision_mapping);",
+      "              bool apply_dolby_vision_mapping,\n              const PlaceboMotionRequest *motion_request = nullptr,\n              PlaceboMotionResult *motion_result = nullptr);"
+    ]
+  ],
+  "scope": "real SDK pair-capture/render source candidate; not yet staged into production build; EGL scheduling, Java/controller, exact native consumer and device proof required"
+}
