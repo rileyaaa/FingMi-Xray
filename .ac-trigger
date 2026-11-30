@@ -1,4 +1,4 @@
-utc=2026-11-30T09:16:42Z
-target=4a2b13953f1645db4fdc86dff52a3f7dc0c24670
-purpose=real full-source host javac scoped build with same-run native and AAR chain without Robolectric warm or APK
+utc=2026-11-30T09:58:43Z
+target=365cf6a315e38b54d46de26349d491f81314aeb2
+purpose=real host javac after libass seek raster republication and SimpleExoPlayer offset delegation fixes
 scope=host-javac
