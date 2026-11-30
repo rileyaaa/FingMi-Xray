@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "base": "4e1ef72cfeb87abd70a5376abfc2601f40fd48f0",
+  "helper_blob": "c47cd4ddb93bcc1e6781f2dde22c131777f59d8a",
+  "transport_blob": "73292426e57936e6d1d9a7cced72594219b23b10",
+  "cancellation_test_blob": "c4f7f06e468cb83f46273eb6c01f5d7d58383eac",
+  "runner_blob": "dc9851f961741585f7d53c66ddcc1e6c745d0748",
+  "local": {
+    "link_aar_policy_positive": 2,
+    "link_aar_policy_rejected": 13,
+    "cross_thread_cancel": 7,
+    "full_component_assertions": 96,
+    "mutants_rejected": 4,
+    "actual_javap_descriptors": 5,
+    "compiled_classes": 7,
+    "libbluray": "Linux 1.3.4",
+    "scope": "local real JNI; Android/Media3 API fixtures; not Android or playback"
+  },
+  "graph": {
+    "full": 65,
+    "scoped": 44,
+    "package_prerequisites": 64,
+    "static_graph_check": "PASS_JS_INVENTORY; scheduler full Python regression not executed in this turn"
+  },
+  "not_run": [
+    "Android ARM64 and ARMv7 link, exact real AAR adoption, target APK and device",
+    "actual IsoNavigationPlayerController and overlay, seek/period/clock, BD-J/DVD/UDF"
+  ],
+  "historical_javac": {
+    "total": 44,
+    "deducted": 0
+  },
+  "actions": "NOT_TRIGGERED"
+}

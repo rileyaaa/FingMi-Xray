@@ -20,7 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
-HOST_JAVAC_POLICY = '0b77503ce28de7b12ac2d250c905b4a09439a92a'
+HOST_JAVAC_POLICY = 'cddd680672bd8f2c154575855f325fd5e709f8e7'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
@@ -35,6 +35,7 @@ HOST_TRACK = '0186e99b12aeb2fdb40c42acd1c7e09e8ae793e9'
 HOST_VIDEO = '3aa65f37ed12e361f2afd3b4109e506f1ab99c62'
 HOST_VOD = '4d47ba8e4080bcaf654521ebbf129c8ea619bc34'
 ANDROID_LIBASS = '2c6e81c0b308185a6caed2afa1658f6b8786f2ef'
+ANDROID_HDMV = 'c47cd4ddb93bcc1e6781f2dde22c131777f59d8a'
 MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
 MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 MPV_OFFSET = '5ff6db85504b4ee33d63e6d014c31a59f670f37f'
@@ -338,7 +339,7 @@ def apk_common(apk, package, abi, env, producer, version_code='590', version_nam
 
 def verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained):
     name = lib.name
-    module = ('exoplayer' if name == 'libmedia3ass.so' else
+    module = ('exoplayer' if name in ('libmedia3ass.so', 'libfingmi_disc.so') else
               'mpvplayer' if name == 'libc++_shared.so' else 'decoder_ffmpeg')
     if name == 'libgojni.so':
         wanted = {'arm64-v8a': '40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece',
@@ -618,11 +619,13 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     # same-run dual-ABI producer identity and its exact AAR member before APK.
     with ZipFile(aars['lib-exoplayer']) as archive:
         for abi in ABIS:
-            key = ('exoplayer', abi, 'libmedia3ass.so')
-            member = 'jni/' + abi + '/libmedia3ass.so'
-            require(key in expected and archive.namelist().count(member) == 1 and
-                    hashlib.sha256(archive.read(member)).hexdigest() == expected[key],
-                    'HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED ' + abi)
+            for library in ('libmedia3ass.so', 'libfingmi_disc.so'):
+                key = ('exoplayer', abi, library)
+                member = 'jni/' + abi + '/' + library
+                require(key in expected and archive.namelist().count(member) == 1 and
+                        hashlib.sha256(archive.read(member)).hexdigest() == expected[key],
+                        ('HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED ' if library == 'libmedia3ass.so'
+                         else 'HOST_ANDROID_HDMV_NATIVE_PRODUCER_NOT_CLOSED ') + abi)
     cmd=gradle_command(root,env)
     producer['run_step']('full-host-unsigned-apks',
         cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
@@ -639,7 +642,7 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
             prefix = 'lib/' + abi + '/'
             require(prefix + 'libc++_shared.so' in native and prefix + 'libffmpeg.so' in native
                     and prefix + 'libffmpegJNI.so' in native and prefix + 'libgojni.so' in native
-                    and prefix + 'libmedia3ass.so' in native and
+                    and prefix + 'libmedia3ass.so' in native and prefix + 'libfingmi_disc.so' in native and
                     not any(prefix + lib in native for lib in ('libmpv.so', 'libplayer.so', 'libnode.so')),
                     'HOST_APK_MODULE_BOUNDARY ' + abi)
             inspect = root / ('inspect-' + device + '-' + abi)
@@ -659,7 +662,7 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
                                           for l in loads), 'HOST_APK_ELF_16K ' + lib.name)
                     print('HOST_UNSIGNED_APK_ELF', device, abi, lib.name, digest(lib), flush=True)
                     if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so',
-                                    'libmedia3ass.so'):
+                                    'libmedia3ass.so', 'libfingmi_disc.so'):
                         verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained)
                         if lib.name != 'libgojni.so':
                             producer['verify_elf'](lib, abi, env, readelf, lib.name.endswith('JNI.so'))
@@ -841,7 +844,21 @@ def prepare_android_libass(src,work,states,native,notices,env,deadline,producer,
         return {}
 
 
+def android_hdmv(src):
+    return runpy.run_path(str(fixed(src, 'migration/build-android-disc.py', ANDROID_HDMV)))
+
+
+def prepare_android_hdmv(src, work, states, native, notices, env, deadline, producer, readelf):
+    try:
+        return android_hdmv(src)['build'](src, work, states, native, notices, env, deadline, producer, readelf)
+    except Exception:
+        traceback.print_exc()
+        print('ANDROID_HDMV_PRODUCER_UNCLOSED_NO_HOST_APK', flush=True)
+        return {}
+
+
 def preflight(src):
+    android_hdmv(src)['preflight'](src)
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
     audio_effects(src)['preflight'](src)
@@ -891,21 +908,21 @@ def preflight(src):
     print('PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK', flush=True)
 
 
-def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit, native_ass, *, host_javac=False):
+def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit, native_ass, native_disc, *, host_javac=False):
     if not host_javac:
         return _continue_full(src, work, root, aars, seen, expected, env, deadline,
-                              media, producer, readelf, retained, audit, native_ass)
+                              media, producer, readelf, retained, audit, native_ass, native_disc)
     policy = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
     require(retained is not None and not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
             'scoped host compile must use the retained input without SDK28 warm')
     with policy['OwnedMediaGradle'](work, root, env, producer, deadline) as runner:
         return _continue_full(src, work, root, aars, seen, expected, env, deadline,
                               media, dict(producer, run_step=runner.step), readelf,
-                              retained, audit, native_ass, policy=policy, scoped_gradle=runner)
+                              retained, audit, native_ass, native_disc, policy=policy, scoped_gradle=runner)
 
 
 def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf,
-                   retained, audit, native_ass, *, policy=None, scoped_gradle=None):
+                   retained, audit, native_ass, native_disc, *, policy=None, scoped_gradle=None):
     host_javac = policy is not None
     host_deadline = deadline
     if host_javac:
@@ -961,6 +978,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
     mpv_log_mode_state = {}
     mpv_deferred_seek_state = {}
     mpv_disc_menu_state_result = {}
+    hdmv_state = {}
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
@@ -2006,10 +2024,25 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         print('PASS_FULL_HOST_MPV_DISC_MENU_STATE_COMMAND_IMPORT_DELTA', len(before), len(before)-2,
               'NOT_DEVICE_MENU_OR_EXO_NAVIGATION', flush=True)
 
+    def adopt_hdmv_transport():
+        prior = mpv_disc_menu_state_result
+        helper = android_hdmv(src)
+        require(prior and seen.isdisjoint(helper['CLASSES']) and
+                all(('exoplayer', abi, helper['LIB']) not in expected for abi in ABIS),
+                'HDMV prior AAR/class/native ownership')
+        # No TV consumer import is claimed resolved by adding a transport.
+        require(audit(src, seen | helper['CLASSES'], {'androidx.media3.ui.R'}) ==
+                audit(src, seen, {'androidx.media3.ui.R'}), 'HDMV transport import boundary')
+        candidate = helper['adopt'](src, root, work, aars, env, deadline, producer,
+                                   libass_position(src), prior, native_disc)
+        hdmv_state.update(candidate)
+        seen.update(candidate['added'])
+        expected.update(candidate['expected'])
+
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = mpv_disc_menu_state_result or mpv_deferred_seek_state or mpv_log_mode_state or mpv_subtitle_session_state or mpv_subtitle_layout_state or mpv_dynamic_state or mpv_disc_state or mpv_geometry_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = hdmv_state or mpv_disc_menu_state_result or mpv_deferred_seek_state or mpv_log_mode_state or mpv_subtitle_session_state or mpv_subtitle_layout_state or mpv_dynamic_state or mpv_disc_state or mpv_geometry_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -2017,7 +2050,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                   ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
         if host_javac:
             scoped_gradle.stop()
-            complete = not failures and bool(mpv_disc_menu_state_result)
+            complete = not failures and bool(mpv_disc_menu_state_result) and bool(hdmv_state)
             print('HOST_JAVAC_SCOPE_INPUTS', 'COMPLETE_STRUCTURAL_CHAIN' if complete else
                   'PARTIAL_REVIEWED_AARS_DIAGNOSTIC_ONLY', flush=True)
             if not complete and not failures:
@@ -2132,6 +2165,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         ('HOST_MPV_LOG_MODE_ADOPTION', adopt_mpv_log_mode),
         ('HOST_MPV_DEFERRED_SEEK_ADOPTION', adopt_mpv_deferred_seek),
         ('HOST_MPV_DISC_MENU_STATE_ADOPTION', adopt_mpv_disc_menu_state),
+        ('HOST_EXO_HDMV_TRANSPORT_ADOPTION', adopt_hdmv_transport),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, deadline, producer, readelf)),
@@ -2204,6 +2238,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
             'HOST_MPV_LOG_MODE_ADOPTION': ('HOST_MPV_SUBTITLE_SESSION_ADOPTION',),
             'HOST_MPV_DEFERRED_SEEK_ADOPTION': ('HOST_MPV_LOG_MODE_ADOPTION',),
             'HOST_MPV_DISC_MENU_STATE_ADOPTION': ('HOST_MPV_DEFERRED_SEEK_ADOPTION',),
+            'HOST_EXO_HDMV_TRANSPORT_ADOPTION': ('HOST_MPV_DISC_MENU_STATE_ADOPTION','HOST_ANDROID_LIBASS_ADOPTION'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',
@@ -2213,7 +2248,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                                         'HOST_UI_ADOPTION','HOST_UI_ANDROID_JUNIT',
                                         'HOST_TRACK_SELECTION_ADOPTION','HOST_TRACK_SELECTION_ANDROID_JUNIT',
                                         'HOST_VIDEO_TRANSFORM_ADOPTION','HOST_VIDEO_TRANSFORM_ANDROID_JUNIT',
-                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_MPV_GEOMETRY_ADOPTION','HOST_MPV_DISC_STREAM_ADOPTION','HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION','HOST_MPV_SUBTITLE_LAYOUT_ADOPTION','HOST_MPV_SUBTITLE_SESSION_ADOPTION','HOST_MPV_LOG_MODE_ADOPTION','HOST_MPV_DEFERRED_SEEK_ADOPTION','HOST_MPV_DISC_MENU_STATE_ADOPTION','HOST_ACTUAL_COMPILE'),
+                                        'HOST_VOD_SOURCE_ADOPTION','HOST_VOD_SOURCE_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION','HOST_MPV_CONFIG_ADOPTION','HOST_MPV_DECODER_ADOPTION','HOST_MPV_OFFSET_ADOPTION','HOST_MPV_OWNER_ADOPTION','HOST_MPV_GPU_OUTPUT_ADOPTION','HOST_MPV_SURFACE_TARGET_ADOPTION','HOST_MPV_SURFACE_ATTACHMENT_ADOPTION','HOST_MPV_OWNED_FRAME_ADOPTION','HOST_SUBTITLE_CONTENT_ADOPTION','HOST_SUBTITLE_CONTENT_ANDROID_JUNIT','HOST_SUBTITLE_TRANSCRIPT_ADOPTION','HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT','HOST_CONTENT_TYPE_ADOPTION','HOST_CONTENT_TYPE_ANDROID_JUNIT','HOST_EMBEDDED_TRANSCRIPT_ADOPTION','HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT','HOST_LIBASS_ROUTE_ADOPTION','HOST_LIBASS_ROUTE_REAL_JNI','HOST_LIBASS_ROUTE_ANDROID_JUNIT','HOST_SUBTITLE_PRESENTATION_ADOPTION','HOST_SUBTITLE_OFFSET_ANDROID_JUNIT','HOST_ORDINARY_CUE_ADOPTION','HOST_ORDINARY_CUE_ANDROID_JUNIT','HOST_LIBASS_VIEW_ADOPTION','HOST_LIBASS_VIEW_ANDROID_JUNIT','HOST_BACKEND_IMAGE_ADOPTION','HOST_ISO_DISC_PREPARATION_ADOPTION','HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT','HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_MPV_GEOMETRY_ADOPTION','HOST_MPV_DISC_STREAM_ADOPTION','HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION','HOST_MPV_SUBTITLE_LAYOUT_ADOPTION','HOST_MPV_SUBTITLE_SESSION_ADOPTION','HOST_MPV_LOG_MODE_ADOPTION','HOST_MPV_DEFERRED_SEEK_ADOPTION','HOST_MPV_DISC_MENU_STATE_ADOPTION','HOST_EXO_HDMV_TRANSPORT_ADOPTION','HOST_ACTUAL_COMPILE'),
     }
     active_prerequisites = policy['plan']((label for label, _ in gates), prerequisites) if host_javac else prerequisites
     prefix = 'HOST_JAVAC_SCOPE_GATE' if host_javac else 'FULL_CANDIDATE_GATE'
@@ -2321,7 +2356,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
             print(prefix + '_PASS', label, flush=True)
     require(not failures, prefix + 'S_FAILED ' + ','.join(failures))
     if host_javac:
-        require(mpv_disc_menu_state_result and host_state.get('root'), 'complete scoped host input chain absent')
+        require(mpv_disc_menu_state_result and hdmv_state and host_state.get('root'), 'complete scoped host input chain absent')
         print('PASS_HOST_JAVAC_SCOPE_ALL_STRUCTURAL_GATES_AND_ACTUAL_COMPILE',
               len(active_prerequisites), 'FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
     else:

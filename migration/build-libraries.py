@@ -531,7 +531,7 @@ def main():
     if host_javac:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '1400d305bcdd896e1d86167d59c77393d28ec0d4', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == 'a28dc45747e9ab4f9fef64bff5823930d26cbb6e', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:

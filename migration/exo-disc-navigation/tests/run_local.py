@@ -43,7 +43,8 @@ def main():
                  '-o', folder/'libfingmi_disc.so'])
         def classes(folder, change=None):
             sources = list((ROOT/'java').glob('*.java')) + list((ROOT/'tests/api-fixtures').rglob('*.java'))
-            sources += [ROOT/'tests/SessionContract.java', ROOT/'tests/DataSourceContract.java']
+            sources += [ROOT/'tests/SessionContract.java', ROOT/'tests/DataSourceContract.java',
+                        ROOT/'tests/TransportCancellationContract.java']
             if change:
                 name, before, after = change
                 base = ROOT/'java'/name
@@ -60,7 +61,7 @@ def main():
                 'androidx.media3.exoplayer.source.iso.'+name, str(disc)],
                 capture_output=True, text=True, timeout=30)
         baseline = work/'baseline'; native(baseline); classes(baseline)
-        for name in ('SessionContract','DataSourceContract'):
+        for name in ('SessionContract','DataSourceContract','TransportCancellationContract'):
             result = execute(baseline, baseline, name)
             assert result.returncode == 0, result.stdout+result.stderr
             records.append({'case':name,'status':'PASS','stdout':result.stdout.strip(),
@@ -96,7 +97,7 @@ def main():
             records.append({'case':name,'status':'EXPECTED_REJECTION','diagnostic':expected})
             print('PASS_MUTATION_REJECTED',name)
         report = {
-            'schema':1,'base':'aa246b2df8c05f6d3f5bc5bbc37baf20f5093328',
+            'schema':1,'base':'4e1ef72cfeb87abd70a5376abfc2601f40fd48f0',
             'status':'LOCAL_COMPONENT_ONLY_NOT_ADOPTED', 'records':records,
             'toolchain':{'java':run([java/'bin/javac','-version']).strip(),
                          'cxx':run(['c++','--version']).splitlines()[0]},
@@ -106,7 +107,7 @@ def main():
                           'Authored HDMV folder has a legal NOP object and no media playlist. Real title events and the genuine read failure are tested.',
                           'No UDF ISO image, menu overlay, AV decode, APK, ARM ABI or device playback tested.',
                           'No repository write or Actions trigger.']}
-        (ROOT/'local-evidence.json').write_text(json.dumps(report,indent=2)+'\n')
-        print('PASS_OFFLINE_COMPONENT checks=89 mutation_rejections=4 NOT_ANDROID_NOT_HOST_INTEGRATION')
+        print('LOCAL_COMPONENT_EVIDENCE '+json.dumps(report,sort_keys=True), flush=True)
+        print('PASS_OFFLINE_COMPONENT checks=96 mutation_rejections=4 NOT_ANDROID_NOT_HOST_INTEGRATION')
 
 if __name__=='__main__': main()

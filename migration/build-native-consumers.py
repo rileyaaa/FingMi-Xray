@@ -754,12 +754,15 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     require, digest = producer['require'], producer['digest']
     full_build=None
     native_ass={}
+    native_disc={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='5e7253126121fc6da427d435c48a9f12f6dd6dd4',
+        require(producer['blob'](script.read_bytes())=='b61ac0a31aaea39e148396259b520ecb015442d2',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](
+            src,work,states,native,notices,env,deadline,producer,readelf)
+        native_disc=full_build['prepare_android_hdmv'](
             src,work,states,native,notices,env,deadline,producer,readelf)
     root = work / 'media'
     plan, old = selected_source(src, root, media, min(deadline, time.monotonic() + 480))
@@ -823,5 +826,5 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     if full:
         require(full_build is not None, 'full helper not prepared')
         full_build['continue_full'](src, work, root, aars, seen, expected, env, deadline,
-                                   media, producer, readelf, retained, audit_host_media_imports,native_ass,
+                                   media, producer, readelf, retained, audit_host_media_imports,native_ass,native_disc,
                                    host_javac=host_javac)

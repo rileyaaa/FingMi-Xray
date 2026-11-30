@@ -107,3 +107,10 @@ The last run's apt failure does not prove any host Javac result.
 text bundle. `repository-additions.patch` adds the component/evidence only; it does
 not edit existing source, workflow, pins, triggers, signing or protected-content
 code. Landing its files does **not** activate this component or complete integration.
+
+
+### 2026-11-30：HDMV 同跑次 Android 产出与真实 Exoplayer AAR 接线（尚未运行）
+
+以 4e1ef72c 为基线，新增普通构建 `migration/build-android-disc.py`（c47cd4ddb93bcc1e6781f2dde22c131777f59d8a）。直接使用既有固定 producer 的 libbluray 1.4.1/嵌套 libudfread 1.2.0、真实完整安装标头、固定 NDK r30/API24 与实际同次 ARM64/ARMv7 prefix，不取旧 AAR/额外二进制。pkg-config 仅可解析已审定静态库与 NDK 系统库；两 ABI 分别真编 C++17 JNI、链接 16 KiB、精确 SONAME/5 JNI exports、版本化 API24 与原已审 C++ runtime 导入，记录静态库/头/许可/对象/产物 SHA256。任一 ABI 失败不提供成对结果；保持先前独立诊断。后置 `HOST_EXO_HDMV_TRANSPORT_ADOPTION` 在原 common/MPV 菜单与 Android libass 门后真实 AGP 重编 lib-exoplayer，精确检查 7 新 class、5 native descriptor、两 .so、有限 NOTICE/许可资源与 R8 规则，旧 class/资源/native 保持，失败回滚。最终四 APK 原 ABI/ELF/16KiB/无签名/实际字节门增加 libfingmi_disc.so。同步原 full/scoped 图与 pin；不启用新播放器或替换现有普通 ISO，不涉及保护。
+
+实际本机新验证：新 cancel() 仅退休原生会话，不在控制线程操作 loader 缓冲/transfer；使用自制未加密 NOP BDMV 及 Linux 1.3.4 真 JNI，跨线程取消 7 项，完整回归 96 项及原 4 个编译变异均通过。新 helper 本机 2 正/13 负 link/严格 AAR 增量策略测试通过；真实本机编译 Java 7 类和 javap 5 descriptor 精确吻合，仍使用明确的测试 API fixtures。历史 local-evidence.json 不再由回归覆盖。Android NDK/Gradle、目标 native/AAR/宿主/APK/设备均未执行；未完成实际 IsoNavigationPlayerController、overlay、时间戳/seek/period/重开、BD-J、DVD/UDF 播放；44 条历史宿主诊断不扣减。当前新门只是实际产品构建和传输采用源码，不宣称 Exo 交互导航已经可用。未改冻结 YAML、.ac-trigger、DRM、签名或发布。

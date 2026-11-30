@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Exo transport for one explicit HDMV navigation session. Not a stock-ISO replacement.
@@ -27,7 +28,10 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
   private final EventSink sink;
   private final M2tsPacketReader packets = new M2tsPacketReader();
   private final byte[] input = new byte[HdmvNavigationSession.READ_LIMIT];
-  @Nullable private HdmvNavigationSession session;
+  // cancel() may be invoked by the source owner while the loader is reading.
+  // Packet buffers and transfer callbacks remain exclusively loader-owned.
+  private final AtomicBoolean cancelled = new AtomicBoolean();
+  @Nullable private volatile HdmvNavigationSession session;
   @Nullable private Uri uri;
   @Nullable private IOException terminalError;
   private boolean consumed;
@@ -44,6 +48,7 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
   @Override public long open(DataSpec spec) throws IOException {
     if (consumed) throw new IOException("DISC_SOURCE_ONE_SHOT");
     consumed = true;
+    if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
     transferInitializing(spec);
     if (!Uri.fromFile(authorizedSource.getAbsoluteFile()).equals(spec.uri))
       throw new IOException("DISC_SOURCE_URI_MISMATCH");
@@ -51,12 +56,17 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
     remaining = spec.length;
     if (remaining < 0 && remaining != C.LENGTH_UNSET)
       throw new IOException("DISC_INVALID_REQUEST_LENGTH");
-    session = new HdmvNavigationSession(authorizedSource);
+    HdmvNavigationSession opened = new HdmvNavigationSession(authorizedSource);
+    session = opened;
+    if (cancelled.get()) {
+      opened.close();
+      throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+    }
     uri = spec.uri;
     started = true;
     try { transferStarted(spec); }
     catch (RuntimeException | Error e) {
-      session.close();
+      opened.close();
       throw e;
     }
     return remaining;
@@ -68,7 +78,7 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
     if (length == 0) return 0;
     if (terminalError != null) throw terminalError;
     HdmvNavigationSession active = session;
-    if (!started || active == null || active.isClosed())
+    if (!started || active == null || active.isClosed() || cancelled.get())
       throw new InterruptedIOException("DISC_SOURCE_CLOSED");
     if (remaining == 0) return C.RESULT_END_OF_INPUT;
     int requested = remaining == C.LENGTH_UNSET ? length : (int) Math.min(length, remaining);
@@ -78,6 +88,8 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
         int bytes = packets.drain(output, outOffset, requested);
         if (bytes > 0) {
           if (remaining != C.LENGTH_UNSET) remaining -= bytes;
+          if (cancelled.get() || active.isClosed())
+            throw new InterruptedIOException("DISC_SOURCE_RETIRED");
           bytesTransferred(bytes);
           return bytes;
         }
@@ -109,16 +121,24 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
 
   public boolean send(HdmvNavigationSession.Action action, long presentationTimeUs) throws IOException {
     HdmvNavigationSession active = session;
+    if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
     if (active == null) throw new IOException("DISC_SOURCE_NOT_OPEN");
     return active.send(action, presentationTimeUs);
   }
 
   @Nullable @Override public Uri getUri() { return uri; }
 
-  @Override public void close() {
+  /** Retire from the controlling thread, without touching loader-owned buffers/listeners. */
+  public void cancel() {
+    cancelled.set(true);
     HdmvNavigationSession old = session;
-    session = null;
     if (old != null) old.close();
+  }
+
+  /** Loader-thread close (also permits reentrant close from EventSink). */
+  @Override public void close() {
+    cancel();
+    session = null;
     uri = null;
     offset = count = 0;
     packets.reset();

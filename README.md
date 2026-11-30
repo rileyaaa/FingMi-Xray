@@ -380,3 +380,8 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 ### 2026-11-30：HDMV 独立源码落库
 
 新增 [真实 HDMV JNI/Exo 传输组件](migration/exo-disc-navigation/README.md)，本机复跑 89 项断言、4 个变异拒绝通过；未接生产，未执行 Android/宿主 Javac，44 条历史诊断不扣减，所有原门禁保留。参见 [验收边界](docs/VALIDATION_5_9.md)。
+
+
+### HDMV 同源 Android 产品产出接线（未执行）
+
+普通 full 构建新增实际双 ABI HDMV JNI/link、Exoplayer AAR 后置采用及四 APK 精确 native 门；非 CI 实测，未启用互动 ISO route。详见 [验收记录](docs/VALIDATION_5_9.md)。

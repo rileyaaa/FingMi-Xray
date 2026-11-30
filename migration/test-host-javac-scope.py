@@ -6,7 +6,7 @@ from pathlib import Path
 import runpy
 import tempfile
 
-HELPER = '0b77503ce28de7b12ac2d250c905b4a09439a92a'
+HELPER = 'cddd680672bd8f2c154575855f325fd5e709f8e7'
 
 
 def require(ok, why):
@@ -47,7 +47,7 @@ def actual_graph(folder, policy):
                     entries.append(ast.literal_eval(node))
             prerequisites[name] = tuple(entries)
     scoped = policy['plan'](labels, prerequisites)
-    require(len(scoped) == 43 and len(prerequisites[policy['PACKAGE']]) == 63,
+    require(len(scoped) == 44 and len(prerequisites[policy['PACKAGE']]) == 64,
             'actual gate graph mismatch')
     print('PASS_HOST_JAVAC_SCOPE_ACTUAL_SOURCE_GRAPH_AND_PYTHON_SYNTAX', len(labels), len(scoped),
           len(policy['DEFERRED']), 'NO_GRADLE_EXECUTION', flush=True)
@@ -64,10 +64,10 @@ def verify(scratch, *, graph=True):
     deferred, host, package, disc = (m[k] for k in ('DEFERRED', 'HOST', 'PACKAGE', 'DISC'))
     old, new = m['DISC_ORIGINAL'], m['DISC_SCOPED']
     labels = (new[0], new[1], *sorted(deferred - {package}),
-              *('RETAINED_' + str(i) for i in range(39)), disc, host, package)
+              *('RETAINED_' + str(i) for i in range(40)), disc, host, package)
     pr = {disc: old, package: labels[:-1]}
-    require(len(m['plan'](labels, pr)) == 43 and m['plan'](labels, pr)[disc] == new
-            and pr[disc] == old and len(pr[package]) == 63, 'synthetic graph isolation')
+    require(len(m['plan'](labels, pr)) == 44 and m['plan'](labels, pr)[disc] == new
+            and pr[disc] == old and len(pr[package]) == 64, 'synthetic graph isolation')
     negatives = 0
     def reject(fn):
         nonlocal negatives

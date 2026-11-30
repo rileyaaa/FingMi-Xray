@@ -35,7 +35,7 @@ def require(ok, why):
 def plan(labels, prerequisites):
     """Check the original full graph; build a separate diagnostic projection."""
     labels = tuple(labels)
-    require(len(labels) == len(set(labels)) == 64 and labels[-2:] == (HOST, PACKAGE),
+    require(len(labels) == len(set(labels)) == 65 and labels[-2:] == (HOST, PACKAGE),
             'full gate inventory/order drift')
     require(set(prerequisites) <= set(labels) and DEFERRED <= set(labels), 'unknown gate')
     require(set(prerequisites[PACKAGE]) == set(labels) - {PACKAGE}, 'full package prerequisites drift')
@@ -51,7 +51,7 @@ def plan(labels, prerequisites):
         needed = DISC_SCOPED if label == DISC else before
         require(not DEFERRED.intersection(needed), 'unreviewed deferred dependency ' + label)
         scoped[label] = needed
-    require(len(scoped) == 43 and HOST in scoped and PACKAGE not in scoped, 'scoped gate inventory')
+    require(len(scoped) == 44 and HOST in scoped and PACKAGE not in scoped, 'scoped gate inventory')
     return scoped
 
 

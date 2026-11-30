@@ -917,3 +917,8 @@ FongMi/media 固定 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 的 ffvideo_placebo
 ### HDMV 独立导航组件来源（未采用）
 
 新增源码 GPL-3.0-only；使用既有固定 libbluray 1.4.1 LGPL-2.1-or-later API（原锁 SHA-256 76b5dc40097f28dca4ebb009c98ed51321b2927453f75cc72cf74acd09b9f449），本机仅实链 Linux 1.3.4。固定 Apache-2.0 BaseDataSource 与其他测试专用 API fixtures 仅供离线合同；未导入旧 AAR、二进制或新依赖坐标。来源/许可见 [SOURCE-NOTICE](../migration/exo-disc-navigation/SOURCE-NOTICE.md)。BD-J 原作者公开源可见，未取得已验证宿主兼容实体，不改签名校验；未做生产原生链接、ABI、ELF、16KiB 或 relink 合规验收。
+
+
+### HDMV Android 同跑次链接（候选源码）
+
+沿既有固定 libbluray 1.4.1 / libudfread 1.2.0、NDK r30/API24、同次 prefix/许可与既有成对 C++ ABI。新 JNI 只接受固定 source 与归属静态档案，链接输出与配套许可清单纳入严格 Exoplayer AAR；不引入新来源或旧二进制。实际对应源码、补丁及 relink 材料的完整分发收尾未验，禁止将 runner-local 候选作为发布。见 migration/build-android-disc.py 与 VALIDATION。
