@@ -514,3 +514,53 @@ On base aa8e3c10b30f4c56467460d45e56ec67a25e0f64, the exact BaseDataSource fixtu
 独立新复现：transferInitializing listener 在 loader 上被 latch 暂停，控制端提出 seek 后释放；原 04ab 的实际 stdout `INIT_FAULT periodFirst=false type=IllegalStateException ownerClosed=false ready=true start=0 end=0`，随后 AssertionError: failed initialization cannot authorize rebuild (exit1)。两次早先独立启动因 shell locale 的 UTF-8 路径未通过，明确不计此缺陷；用与定向 harness 一致的 C.UTF-8 才取得上述真实复现。最小生产修正把初始化的 RuntimeException/Error 接到已有 owner.failed 路径，与原 transfer-end 的异常清理共用 private helper，保留原异常并抑制清理异常；正常取消仍保留 token。无 native/JNI ABI/class inventory、受保护内容、播放器路由或原验证门变化。两种 ack 次序 x 正常取消/RuntimeException/Error，40 新断言，实际新 Period 117 + DataSource 19 + cancellation 7 =143；原6变异及新增 ignore-initializing-failure 真独立编译后 exit1，预期 failed initialization cannot authorize rebuild。实际新 DataSource blob `1d37ec2377cb1b985fc6f3683706883e0969d152`，Period contract `19367f4da967c9bcd20d6615eec872728e46b6bd` 与落库文本完全一致；既有完整 runner 加第10项变异（本机实际只跑其中7项）及准确父基线，同步原 Android helper/full/producer/consumer pin。证据见 `docs/evidence/hdmv-exceptional-release-local.json`，保留原 256/8 历史记录，不相加签收。
 
 本机无可用 Gradle/Android SDK/NDK/adb/sdkmanager/aapt2/ndk-build，标准 Gradle/Maven cache 不存在；未取得固定 Android build graph；Linux checked-seek API absent，实际负例 DISC_CHECKED_SEEK_API_UNAVAILABLE，Android 条件 host object 强未定义引用非 Android 链接。实际 HdmvPeriodMediaSource wrapper 本轮未编译，不写 stub；真实宿主、双 ABI APK/ELF/16KiB、签名证书、设备、正向 AV/IG/ISO seek、controller/renderer 集成未验证，历史44 Javac 不扣减。AGP 9.5.1 未证根因与 Central 429 分列，最早台北 03:00 低成本探针窗口不变；本轮未请求 Maven、未触发任何 AC，冻结 YAML/.ac-trigger 不改，main/发布/签名/内容保护不动。
+
+### 2026-12-01：现用 Core 独立证书验收准备（非 Android / 非真实 Core 运行）
+
+基线 a6213c746a360116bfef1c1a840e39ed80f0428d，main f03faa5d6e5abb1be87f66eab7e406094790457f 只读。两树 xray/src/main/ 全部28个 blob 相同。保留 v26.7.28 (Xray-core 5ca6f4b7d4dc20a881d4330e498892697627ec0c / v1.260327.1-0.20260728075948-5ca6f4b7d4dc)、API2 配套生成绑定及黄金 JNI；不换 v26.11.9。原 builder 53be6168ee484548549ef99ff558b6dc2cd3dfb2、原 build-libraries.py 的 check_retained_xray_aar 检查实际 AAR 成员、API2 invoke descriptor、两 ABI SHA/ELF/16KiB/Go build-info。固定预期 armeabi-v7a 6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e，arm64-v8a 40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece。当前会话未取得这些实际二进制，不拿静态 pin 或历史报告当本次装载。
+
+**实际入口与不能混用的证据。** 5.9.0 projection（migration/recovery-port.json）Action 60ec85c8db6b19a8a19154dec792139dbfa8a163 仅将 LAN 自有手机输入传给 XrayImportEvent；SettingXrayActivity 6afc494245c1650df121637cdaac1340c7c6abd3 使用 LocalConnectDialog.show(this, "xray")，事件只填输入框；Save 才调用 XraySettingsController.save / XrayPreferences.save（真实 normalize + AndroidKeyStore 加密）。既有 pin store fb0eb72e84431e45097b07f0a79190a719020d9b 与 security 2ee1c193c72c7f6cf7bc39150eb69dea9cd9bf32 保持原行为：正常安全链接不探测、不降级；仅为已经明确请求 insecure 的旧链接做原有 probe + TOFU 转换，运行配置必须约束 pcs 或保留显式受信任 name/pin，不允许 insecure 运行。TLS probe 走真实 LibXrayBridge.probeTlsCertificate，HY2 走 probeHysteria2Certificate；首次准备得到待提交 pin，已存 pin 精确比较，改变抛 "TLS server certificate changed; delete the saved Xray configuration before trusting the new certificate" 或 Hysteria2 同类错误。存储 identity TLS="tcp-tls\n"+lower(scheme)+"\n"+lower(host)+"\n"+port+"\n"+lower(serverName)，HY2=scheme+"\n"+lower(host)+"\n"+effectivePort+"\n"+lower(serverName)，其中 HY2 hopping 取首个实际探测端口，SNI/WS fallback 按实际代码；不要因换端口/改 SNI 或 scheme 产生新 identity 而伪造轮换通过。
+
+Service 真正 validate：prepare -> native testXray -> generation gate -> commitTrust；是配置验证成功及对应 operation 的 pin 提交，不证明实际 outbound TLS。START：prepare -> validateConfig -> runXray -> getXrayState.running -> session gate commitTrust；running 也不是握手成功。TEST 走 LibXrayBridge.testLatency 的固定 gstatic URL，本次以及纯本机验收都不得调用，不能用 DNS/hosts 重定向拦截外部域名。手机导入/Save 成功也不等于 probe、信任、握手或 native converter 成功。不得因导入事件或测试失败自动清 pin。当前 XrayCertificatePins 用 AndroidKeyStore AES/GCM 和真实 SharedPreferences；普通 JVM/内存替身不验证其持久化。
+
+main 历史证据边界：test-xray-transport-security-parity.py 52d02b23b5e7260636fc4a5d8c0b295d7293d09d 的 probe/pin store 为确定性替身；test-current-native-share-chain.py e3f9c0e6a4a35b49a815d09ffa52978d033a4a54 是真实固定双 ABI native convert/testXray（26个历史 oracle）但 Java probe/持久化仍为替身，缺 jar 时会访问 Maven，本次未执行；test-published-hy2-probe.py a2aa0b73e1d5a8f92e498f667a0df7d2ed20acb1 与 published-v7-hy2-success.json e04f633a1f93162b261e37fa8f80b8588df5f3cb 是历史 v7 实际本机 QUIC h3、SNI、证书 DER 指纹、关闭证据，不是 HY2 proxy authentication/流量、ARM64 或 Android。只读取这些测试及合成证据，未读取用户真实链接/凭据，也未重跑历史网络或分片捕获脚本。
+
+**本次独立本机实跑。** 使用授权连接器取得并逐一复算五个原 blob，Linux x86_64/JDK21.0.12.1、javac release17、Python3.13.5、OpenSSL3.5.5。原 python3 tests/test-xray-normalizer-parity.py exit0，33 normalizer boundaries + 8 display boundaries + released exact cases、6 Hysteria2 URI fragment regressions（后者是 exact cases 子集），无网络，非导入UI或Core converter。新增手动 tests/test-xray-certificate-fixture.py（不接新 CI 门）实际 7/7：同一 owned loopback 端口的 A/B 由同一私有 fixture CA 签发且 SAN 相同；单独无 pin 对照 B 的严格 CA 验证成功，固定 A 时 B 的 reference leaf mismatch 拒绝且 application_bytes=0；未知 CA/错误 SAN 分别实际 verify code20/62、0应用数据；恢复 A 成功。该脚本只做 reference TLS/fixture suitability，不实现/替换 Core 或 Android pin store，不把参考指纹检查称作真实 TOFU。没有关闭 CA/hostname 检查。首次 fixture teardown abrupt close 导致 BrokenPipeError，已仅修测试端 close_notify / 禁用 session tickets 后重跑；--prepare 在 setgid 父目录继承2700，明确 chmod 新目录0700 后实测所有文件0600、CA keys 不保留、四 public fingerprints 正确、已有路径 exit2拒绝覆盖。仅保留证据 JSON、无私钥/真实链接/认证资料。见 docs/evidence/xray-certificate-acceptance-local.json。
+
+~~~sh
+# 当前独立本机入口，无网络、无 APK/签名。
+LC_ALL=C.UTF-8 python3 tests/test-xray-normalizer-parity.py
+LC_ALL=C.UTF-8 python3 tests/test-xray-certificate-fixture.py
+
+# 后续得到另行批准的真实运行环境后，可准备短时有效的自有素材。
+# 使用自己拥有的全新目录；不要在仓库生成/提交任何 key。
+umask 077
+OWNED="$(mktemp -d)"
+python3 tests/test-xray-certificate-fixture.py --prepare "$OWNED/certs"
+# 本机 TCP probe 对端示例；每次停掉自有旧 listener 后使用同一端口换 A/B/C/W。
+# 只在同一回环命名空间使用；这里不是代理服务器或完整协议对端。
+openssl s_server -accept 127.0.0.1:8443 -cert "$OWNED/certs/A.pem" -key "$OWNED/certs/A.key" -alpn h2,http/1.1
+# 人工结束该自有进程，完成后删除仅本次创建的 OWNED 目录。
+~~~
+
+**下一次真实 Core / Android 接力（全部 NOT_RUN，不能提前标绿）**
+
+1. 保持前置第2/3节，不签名、不安装未经批准的 APK。须有同一候选的实际 retained libXray.aar、配套 generated bindings 和两 ABI 的真实 libgojni.so；已核验原配方本地 inputs 才允许执行现有 builder，不发起下载。示例（变量为已存在、按原 builder 验证的自有绝对路径）：
+~~~sh
+python3 migration/build-published-libxray-aar.py --official-aar "$OFFICIAL_AAR" --v7-apk "$V7_APK" --v8-apk "$V8_APK" --jadx "$JADX" --android-jar "$ANDROID_JAR" --work-dir "$OWNED/bindings" --to "$OWNED/libXray.aar"
+python3 - "$OWNED/libXray.aar" <<'PY'
+import os, runpy, sys, tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory(prefix='fingmi-retained-xray-inspect-') as tmp:
+    runpy.run_path('migration/build-libraries.py')['check_retained_xray_aar'](Path(sys.argv[1]).resolve(strict=True), Path(tmp), dict(os.environ))
+PY
+~~~
+上述检查只能证明 retained 实体/配套类/ABI/ELF 身份，仍非运行。若已有固定 ARM native runner，可在隔离只读 main 工具上用 scripts/recovery/run-published-libxray-converter.py --abi "$ABI" --cases "$OWNED/new-synthetic-cases.json" --jni "$PINNED_JNI" --bridge "$BRIDGE" --qemu "$QEMU" --android-root "$ANDROID_ROOT" --capture "$OWNED/native-result.json"；main 脚本固定 blob d04377fbb9e834c846aeb4fc3b70ded3dd96f5b2。仅新编写的合成 cases（API2 convertShareLinksToXrayJson、testXray、独立 probeTLSCertificate/probeHysteria2Certificate）且实际固定 JNI/ABI/loader/bridge 身份核验；不拿历史 JSON 回放冒充、不取用户 fixture、不运行缺件时自动下载的旧链。TLS 真实 probe 请求使用 server=127.0.0.1、port=自有 listener port、serverName=fingmi-cert.invalid、fingerprint=""、alpn 为实际匹配数组、timeout=10000，实际返回 data.sha256 必须等于独立 fixture.json leaf DER SHA256；返回指纹本身不是信任/完整协议。HY2 必须真正可用的自有 QUIC h3 peer，TCP s_server 不是 QUIC；原 main synthetic/main.go ba1ba266e8c2597c49ad15dd1671a77f59890bed 可在已备齐且固定 Go module 依赖的正常离线环境编译，历史 test-published-hy2-probe.py 的 --harness/--peer 仅证明原 v7 probe 契约。要求两 ABI 单独执行新合成 probe；缺 peer 或固定输入即 BLOCKED，不用其它 core 替换。
+
+2. 在另行获准的干净 ARM64 与真正 ARMv7 测试设备，使用实际 5.9.0 Leanback 原设置页/LocalConnectDialog 手机导入合成链接（合法旧 Base64 SS、VMess、Trojan 默认 TLS、HY2 pinSHA256/ports），确认导入只填、不写；显式 Save 后重新进入、进程重启实际读取，逐组断言规范化与无误覆盖；错误协议/端口、歧义 pin、错误导入不得覆盖原保存值。mobile 按其实际已接入入口，未有等价 UI 则单列 NOT_RUN，不伪造。记录 UI 状态和实际 operation 结果，屏蔽链接与凭据。不要使用旧用户链接或宿主真实配置。
+
+3. 真 Android 证书/pin 验收必须通过实际应用 context/KeyStore 和同一 XrayService 的真实 Binder（IXrayService.validate(operationId, link, udp, tlsFragment, callback)，实际 callback onResult 的 operationId/operation/success；固定生成 ID、等待有界回执；或已存在的等价真实调用）。只用隔离测试应用身份及自有 peer，关闭测试外连条件，不点固定外部 gstatic TEST。用真实 XrayCertificatePins.get(identity) 对合成 identity 在动作前后读回；不解读/导出用户 prefs 或密钥。当前没有可运行 Android instrumentation harness，不虚构 connectedAndroidTest 方法或以 Java 替身代替。依次独立：默认安全链接不造 pin；显式旧 insecure 输入仅经已有 security.prepare 转换为实际 pcs 验证，不运行未转换的 insecure 链；首次 prepare 读取 A、尚未 commit 时 pin 空；真正 VALIDATE/所属 operation 成功后 pin=A（只是配置校验成功）；实际取消/失败/失效 generation 不写；同一 identity 使用 A 再验证通过并保持 A；停自有 peer 后在同一地址/端口/SNI 换 B，必须真实探测 B，真实 Binder failure + 明确 certificate changed，存储仍 A、无自动接受/重置；重启进程后同样拒绝 B，恢复 A 则通过；显式已有 pcs/name 链不走 TOFU，仍必须由实际 Core 验证。独立测 probe 超时/不可达、无效配置和已存 pin 读取失败，禁止未失败证明即宣称拒绝正确。仅在干净测试环境检查原 migration/重启持久化，不触碰真实用户数据。
+
+4. **单独验证实际出站，不以 VALIDATE 或 running 签收。** 必须获得真实配套 Core 的正常 CA 信任输入路径、同证书匹配的本地完整协议对端（TCP TLS + 所选实际 transport；HY2 真实 QUIC + authentication），并确认现有 Core 与宿主 destination policy 允许该纯自有测试目标。使用已核验的局部测试信任根而非修改系统信任或关闭校验；若 native 信任库不支持此测试 CA 的正规注入，标 BLOCKED，不改安全策略。对端必须实际观察握手及所需协议的数据成功/明确失败；正常可信 A 通过、未知 CA C/错误 SAN W 拒绝；同 CA 的 B 在固定 A pin 下拒绝、没有有效应用请求、A 恢复通过。还需已有 pin、旧分享转换到 runtime config 的 pcs/正常 name 约束和无 allowInsecure 放宽的证据。App 私网目标拦截/blackhole 不得修改；如果本机目标被原规则禁止，标 BLOCKED 并与证书拒绝分列，不能用网络超时冒充 pin rejection。禁止流量截获、替换公开域名或连接用户端点；Core 停止后确认该自有连接/监听清理。保存 native/Service 具体失败类别及只含合成数据的证据，不保存密钥、原始用户链接或真实流量。
+
+本轮本地缺实际 Core/JNI/AAR/配套绑定、Android SDK/NDK/Gradle/adb/JADX、两 ARM QEMU/Android root/bridge、已固定历史 JSON/ECJ jar（检视范围内不存在）、已安装/获准测试 APK及真实 Android Binder/KeyStore 与完整本地协议 peer。正常 TLS 的 Core CA/hostname、TOFU 首次提交/保存/restart/轮换拒绝、HY2 完整握手/认证、真实导入、宿主APK和设备/签名证书仍 NOT_RUN；不重复 HDMV 143/7，也不扣减44 Javac。AGP解析与 Central429分列，保持台北03:00或更晚的依赖探针计划，不发 Maven 请求、不触发 AC。无 Core/产品/签名/发布/内容保护/冻结 YAML/.ac-trigger 修改。

@@ -1,0 +1,266 @@
+{
+  "schema": 1,
+  "base": "a6213c746a360116bfef1c1a840e39ed80f0428d",
+  "main_readonly": "f03faa5d6e5abb1be87f66eab7e406094790457f",
+  "scope": "Real local normalizer parity and certificate-fixture reference controls only; retained Core, Android and actual trust persistence NOT_RUN",
+  "environment": {
+    "arch": "x86_64",
+    "os": "Linux",
+    "jdk": "21.0.12.1",
+    "java_release": 17,
+    "python": "3.13.5",
+    "openssl": "3.5.5 27 Jan 2026",
+    "go": "go1.23.2 linux/amd64",
+    "locale": "C.UTF-8"
+  },
+  "retained_core": {
+    "version": "v26.7.28",
+    "core_build_version": "v1.260327.1-0.20260728075948-5ca6f4b7d4dc",
+    "core_commit": "5ca6f4b7d4dc20a881d4330e498892697627ec0c",
+    "official_container_sha256": "4708a361a74f7e955635dbe3661cefb459bdc867423c3b1826a2c5a6ea4ac77d",
+    "api_version": 2,
+    "builder_blob": "53be6168ee484548549ef99ff558b6dc2cd3dfb2",
+    "expected_jni_sha256": {
+      "armeabi-v7a": "6f01f219fe4087790cd8e647394de9dbefc61e0d750d927924b93f120b06fb7e",
+      "arm64-v8a": "40b08a399871973ba6ad5898ca7097961337d7aeddb4b3378b153a66679eeece"
+    },
+    "status": "SOURCE_AND_HISTORICAL_PINS_ONLY; no actual AAR/JNI present or loaded in this session"
+  },
+  "main_xray_production_blobs": [
+    {
+      "path": "xray/src/main/AndroidManifest.xml",
+      "sha": "c8205d5a145c0e4fd7a411d6d33b934ab9492e52"
+    },
+    {
+      "path": "xray/src/main/aidl/com/fingmi/xray/service/IXrayCallback.aidl",
+      "sha": "280c239c67d88914ac1d3717ead8d219310fd3e2"
+    },
+    {
+      "path": "xray/src/main/aidl/com/fingmi/xray/service/IXrayService.aidl",
+      "sha": "6b4a0565e7ddb7c4abbe1b4931c71d420628d513"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayConfigFactory.java",
+      "sha": "6a609745fea0a28e376580d8b6703a81fc3f68ab"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayDisplay.java",
+      "sha": "49f0c97bd9daba7df7ec570ba00d02b2a9d26c95"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayLiveAutoRules.java",
+      "sha": "3c8e3896d8d94d394be4ca7cdeae00ce287fbd94"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayPreferences.java",
+      "sha": "a9389e5dbca10ef228a1033926ee315370fc12b0"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/config/XrayShareLinkNormalizer.java",
+      "sha": "f652b3af7a06554dd16b35ea3f1b8c0bd0972b9a"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/core/LibXrayBridge.java",
+      "sha": "75a2826596251f8034b87fe6dc2448675891501b"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/network/PublicPlaybackDestinationInterceptor.java",
+      "sha": "2e3d2ec6ea90a0026d921fd77a7909ea811a9619"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/network/XrayHttpClient.java",
+      "sha": "f107adcb5091d187a8650600faaee920d4f96728"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/network/XrayProxySocketFactory.java",
+      "sha": "3637e951ac866a213d378632aa44f470f669a10a"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/security/XrayCertificatePins.java",
+      "sha": "fb0eb72e84431e45097b07f0a79190a719020d9b"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/security/XrayShareLinkSecurity.java",
+      "sha": "2ee1c193c72c7f6cf7bc39150eb69dea9cd9bf32"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayGenerationGate.java",
+      "sha": "f06e413ebfc4e791ecfca6385c08fb40cc93cc45"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayOperation.java",
+      "sha": "581497a03033c27bf0247bf8fc37cbade0831ed9"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/service/XrayService.java",
+      "sha": "d9589d2a12ddaacedc3e5b40979742cb357ca441"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/PlaybackIdentityGate.java",
+      "sha": "2729c0dd93cbc432b4cb3cd5b3aed11e33e31ffb"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayLiveAutoPlayback.java",
+      "sha": "b3b5c6e1279e4495dcf37b30447e5f522428daa7"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayOperationIds.java",
+      "sha": "4ba8b3c0ffb955b772f090ad24b2e3448b7e8f08"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackAddress.java",
+      "sha": "330191a7cdb74a6eb62b7dcd0d058b8de74eac1e"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackSession.java",
+      "sha": "22457acd9be3b67335a69d39456267df30948f84"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayResult.java",
+      "sha": "7739ec43272df4c985152faf030dbaaab362424b"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XrayServiceClient.java",
+      "sha": "43a9824512c7e18b7e255f7056f8f39ae62673b3"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySessionController.java",
+      "sha": "4b7d006e8e55723afb04785e54bbf49a9a6da89d"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySessionListener.java",
+      "sha": "b4e7c3f86e0382cbd12c65f26dcf91daedcee906"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/session/XraySettingsController.java",
+      "sha": "4dfb70c79c447be7d8c7289e3711d83833d42058"
+    },
+    {
+      "path": "xray/src/main/java/com/fingmi/xray/util/XrayErrorSanitizer.java",
+      "sha": "34eaa9bbcc1d02d561e21a6475a36dcae366a26e"
+    }
+  ],
+  "source_review": {
+    "phone_import": "projected Action 60ec85c8db6b19a8a19154dec792139dbfa8a163 -> XrayImportEvent d15b41f3af59fa05a3f247cb614d32e182cfdda9 -> SettingXrayActivity 6afc494245c1650df121637cdaac1340c7c6abd3; fill only, explicit save",
+    "validate": "actual prepare -> testXray -> current operation commitTrust; config validation not outbound handshake",
+    "test": "LibXrayBridge.testLatency uses https://www.gstatic.com/generate_204; NOT_RUN",
+    "start": "actual runXray/getXrayState then current session commitTrust; running not outbound handshake",
+    "pins": "actual AndroidKeyStore AES/GCM store; pending trust compares current saved value before write; not executed"
+  },
+  "normalizer": {
+    "inputs": {
+      "tests/test-xray-normalizer-parity.py": "6bc818b0fa49219671a25fa076c4b1b6e4ca8f97",
+      "xray/src/main/java/com/fingmi/xray/config/XrayShareLinkNormalizer.java": "f652b3af7a06554dd16b35ea3f1b8c0bd0972b9a",
+      "xray/src/main/java/com/fingmi/xray/config/XrayDisplay.java": "49f0c97bd9daba7df7ec570ba00d02b2a9d26c95",
+      "recovery/legacy-src/com/fongmi/android/tv/xray/legacy/LegacyXrayShareLinkNormalizer.java": "a1302c49b18f3db471eb2a69bc7d5a75336f10c7",
+      "recovery/legacy-src/com/fongmi/android/tv/xray/legacy/LegacyXrayDisplay.java": "0603b2733c26709aaf1a4027502f18d84498f0ed"
+    },
+    "command": "LC_ALL=C.UTF-8 python3 tests/test-xray-normalizer-parity.py",
+    "exit": 0,
+    "stdout": [
+      "PASS current config text parity: 33 normalizer boundaries + 8 display boundaries + released exact cases",
+      "PASS 6 Hysteria2 URI fragment regressions"
+    ],
+    "log_sha256": "3f9284fd4bd39035b30d2648b171f59499145e99b3771ffb283694642d7d4316",
+    "network": "None. All test input strings are repository synthetic examples; text-only legacy/current comparison."
+  },
+  "reference_fixture": {
+    "source_blob": "a3e6e39a41ec860cfe030e9c251ca518dcfa0b6b",
+    "command": "LC_ALL=C.UTF-8 python3 tests/test-xray-certificate-fixture.py",
+    "exit": 0,
+    "rows": [
+      {
+        "application_bytes": 1,
+        "case": "trusted-A",
+        "observed_sha256": "61fb5b2b2bcda94b84fb9f867eb972c97628cdf8145d70d897b4d2f4896af68e",
+        "peer_tls": true,
+        "result": "REFERENCE_TLS_OK"
+      },
+      {
+        "application_bytes": 1,
+        "case": "same-CA-B-unpinned-control",
+        "observed_sha256": "0525ab6409900cf662680efb0ae8bef1bb30e8c9baef72fcbc141456e5cdb5c9",
+        "peer_tls": true,
+        "result": "REFERENCE_TLS_OK"
+      },
+      {
+        "application_bytes": 1,
+        "case": "exact-leaf-A",
+        "observed_sha256": "61fb5b2b2bcda94b84fb9f867eb972c97628cdf8145d70d897b4d2f4896af68e",
+        "peer_tls": true,
+        "result": "REFERENCE_TLS_OK"
+      },
+      {
+        "application_bytes": 0,
+        "case": "rotated-B",
+        "observed_sha256": "0525ab6409900cf662680efb0ae8bef1bb30e8c9baef72fcbc141456e5cdb5c9",
+        "peer_tls": true,
+        "result": "REFERENCE_LEAF_MISMATCH"
+      },
+      {
+        "application_bytes": 0,
+        "case": "unknown-CA-C",
+        "peer_tls": false,
+        "result": "REFERENCE_CERT_VERIFY_REJECTED",
+        "verify_code": 20
+      },
+      {
+        "application_bytes": 0,
+        "case": "wrong-name-W",
+        "peer_tls": false,
+        "result": "REFERENCE_CERT_VERIFY_REJECTED",
+        "verify_code": 62
+      },
+      {
+        "application_bytes": 1,
+        "case": "restore-A",
+        "observed_sha256": "61fb5b2b2bcda94b84fb9f867eb972c97628cdf8145d70d897b4d2f4896af68e",
+        "peer_tls": true,
+        "result": "REFERENCE_TLS_OK"
+      }
+    ],
+    "terminal": "PASS_XRAY_CERTIFICATE_FIXTURE_REFERENCE_7_NOT_CORE_NOT_ANDROID_NOT_TOFU",
+    "log_sha256": "bcbcf5731979aaba4dced81e1195275a870018b8c88407307c0c7ff538b2abc5",
+    "prepare_mode": "PASS_PREPARE_PRIVATE_MODE_CA_KEYS_ABSENT_FOUR_PUBLIC_FINGERPRINTS",
+    "prepare_existing_exit": 2,
+    "prepare_existing_message": "prepare destination already exists",
+    "cleanup": "selftest and prepare test keys removed; no public/private key files committed; only public observed leaf digests",
+    "initial_failures": [
+      "Initial fixture process exited 1 from peer BrokenPipeError on abrupt TLS close during mismatching-leaf control. Changed fixture-only teardown to close_notify and disabled server session tickets for fresh handshakes; reran all 7.",
+      "Explicit --prepare path under inherited setgid parent initially produced 2700 directory instead of exact 0700 (files 0600); explicitly chmod new owned directory to 0700, reran selftest and prepare collision/control. No exposure and no product change."
+    ]
+  },
+  "historical_readonly": {
+    "transport_security_parity_blob": "52d02b23b5e7260636fc4a5d8c0b295d7293d09d",
+    "transport_security_limits": "Deterministic bridge and memory pin store, not actual native probe/Keystore.",
+    "current_native_chain_blob": "e3f9c0e6a4a35b49a815d09ffa52978d033a4a54",
+    "current_native_chain_limits": "Historical actual pinned native convert/testXray on both ABIs with probe/pin persistence doubles; not reexecuted here.",
+    "hy2_probe_blob": "a2aa0b73e1d5a8f92e498f667a0df7d2ed20acb1",
+    "hy2_v7_evidence_blob": "e04f633a1f93162b261e37fa8f80b8588df5f3cb",
+    "hy2_limits": "Historical actual v7 synthetic QUIC peer h3 SNI/ALPN/leaf fingerprint/close; not authenticated HY2 session, not arm64 proof.",
+    "native_capture_blob": "d04377fbb9e834c846aeb4fc3b70ded3dd96f5b2"
+  },
+  "missing": [
+    "retained matching libXray.aar / both actual ARM libgojni.so, matching generated bindings and owned fixed release inputs/JADX",
+    "Android SDK/NDK/Gradle/adb and approved installed ARM64/ARMv7 app/real AndroidKeyStore and Binder harness",
+    "qemu-arm-static/qemu-aarch64-static, fixed Android loader/root, bridge executable; no xray executable",
+    "exact historical json-20240303.jar/ecj-3.40.0.jar in inspected locations; old main test would download if missing, not executed",
+    "actual Core-recognized scoped CA test path and owned matching TLS/HY2 protocol peer, authorized runtime acceptance environment"
+  ],
+  "not_run": [
+    "Core probeTLSCertificate/probeHysteria2Certificate, converter/testXray on current actual JNI",
+    "real Android import/save/migration/persistence/TOFU first trust/restart/rotation/operation cancellation",
+    "native default CA/hostname verification, explicit pin/rotation rejection during actual outbound connection, actual HY2 auth and payload",
+    "Leanback/Mobile, APK/ELF/16KiB, installed signing certificate or device acceptance"
+  ],
+  "guards": {
+    "workflow": "3932b253d1c75d2eb842b53b174433e54a683018",
+    "trigger": "12fb1e7a58d25355f5bad8d527428c48379ee840",
+    "latest_run": 46464796459,
+    "agp_and_maven_429": "separate prior causes; no new probe",
+    "next_dependency_probe_earliest_taipei": "2026-12-01T03:00:00+08:00",
+    "no_core_change": true,
+    "no_network_downloads": true,
+    "no_ci": true
+  }
+}
