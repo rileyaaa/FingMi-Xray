@@ -168,8 +168,56 @@ def selftest():
         print('PASS_ANDROID_LIBASS_LINK_INPUT_SELFTEST',1,len(negatives),flush=True)
 
 
+def export_matches(name, exports):
+    # ELF versioned imports name@VERSION bind that version, including the
+    # provider's default name@@VERSION spelling. An unversioned import may
+    # bind only an unversioned/default definition, never a nondefault version.
+    if '@' in name:
+        base, version = name.split('@', 1)
+        require(base and version and '@' not in version, 'invalid versioned import '+name)
+        return {n for n in (base+'@'+version, base+'@@'+version) if n in exports}
+    return {n for n in exports if n == name or n.startswith(name+'@@')}
+
+
+def system_imports(imports, providers):
+    resolved, weak, missing = {}, {}, {}
+    for name, signature in sorted(imports.items()):
+        matches = {lib: sorted(found) for lib, exports in providers.items()
+                   if (found := export_matches(name, exports))}
+        if matches:
+            resolved[name] = matches
+        elif signature[1] == 'WEAK' and name == 'memfd_create':
+            # Preserve only the existing Android optional API reference;
+            # never convert a strong undefined symbol into an allowed one.
+            weak[name] = signature
+        else:
+            missing[name] = signature
+    return resolved, weak, missing
+
+
+def import_selftest():
+    fn = ('FUNC', 'GLOBAL', 'DEFAULT')
+    weak = ('NOTYPE', 'WEAK', 'DEFAULT')
+    exports = {'f@@LIBC':fn, 'g@OLD':fn, 'plain':fn}
+    require(export_matches('f@LIBC',exports)=={'f@@LIBC'}
+            and export_matches('f',exports)=={'f@@LIBC'}
+            and export_matches('g@OLD',exports)=={'g@OLD'}
+            and export_matches('plain',exports)=={'plain'}, 'ELF version positive control')
+    require(not export_matches('f@OTHER',exports) and not export_matches('g',exports)
+            and not export_matches('plain@LIBC',exports), 'ELF version negative control')
+    resolved, optional, missing = system_imports(
+        {'f@LIBC':fn,'memfd_create':weak}, {'libc.so':exports})
+    require(set(resolved)=={'f@LIBC'} and set(optional)=={'memfd_create'} and not missing,
+            'optional weak API control')
+    for name, signature in (('f@OTHER',fn),('memfd_create',fn),('unexpected_weak',weak)):
+        _, _, missing = system_imports({name:signature},{'libc.so':exports})
+        require(missing=={name:signature},'undefined import negative control '+name)
+    print('PASS_ANDROID_LIBASS_VERSION_PROVIDER_SELFTEST',5,6,flush=True)
+
+
 def build(src,work,states,native,notices,env,deadline,producer,readelf):
     preflight(src)
+    import_selftest()
     require(set(states)==set(ABIS), 'same-run producer ABI closure')
     plan=producer['read_plan'](src)
     deps={row['name']:row for row in plan['dependencies']}
@@ -231,42 +279,82 @@ def build(src,work,states,native,notices,env,deadline,producer,readelf):
                   *(['-pthread'] if '-pthread' in shlex.split(cflags) else []),
                   '-c',src/JNI,'-o',obj],
                  directory,env,work/'logs',deadline,120)
-            step('android-libass-link-'+abi,
-                 [cxx,'-shared','-Wl,-soname,libmedia3ass.so','-Wl,-z,max-page-size=16384',
-                  '-Wl,-z,defs','-Wl,--exclude-libs,ALL','-Wl,--version-script='+str(version),
-                  obj,'-Wl,--start-group',*archives.values(),'-Wl,--end-group',
-                  *system,'-llog','-lm','-ldl','-o',so],
-                 directory,env,work/'logs',deadline,180)
+            # Same real archives, object, SONAME and strict linker flags as
+            # the prior failing build. The only production change is the C
+            # link driver: do not add its C++ counterpart's unused runtime.
+            link = ['-shared','-Wl,-soname,libmedia3ass.so','-Wl,-z,max-page-size=16384',
+                    '-Wl,-z,defs','-Wl,--exclude-libs,ALL','-Wl,--version-script='+str(version),
+                    obj,'-Wl,--start-group',*archives.values(),'-Wl,--end-group',
+                    *system,'-llog','-lm','-ldl']
+            baseline_dir=directory/'cxx-driver-baseline'
+            baseline_dir.mkdir()
+            baseline=baseline_dir/'libmedia3ass.so'
+            step('android-libass-cxx-driver-control-'+abi,
+                 [cxx,*link,'-o',baseline],directory,env,work/'logs',deadline,180)
+            old_needed=producer['verify_elf'](baseline,abi,env,readelf)
+            require(old_needed<=DYNAMIC and {'liblog.so','libc.so','libc++_shared.so'}<=old_needed,
+                    'prior C++ driver NEEDED control drift '+str(sorted(old_needed)))
+            def dynsym(path):
+                return runtime['symbols'](output([readelf,'--dyn-syms','-W',path],directory,env))
+            old_definitions,old_imports=dynsym(baseline)
+            require(set(old_definitions)==EXPORTS and all(v[:3]==('FUNC','GLOBAL','DEFAULT')
+                    for v in old_definitions.values()),'unexpected prior JNI dynamic exports')
+            triple,_,size,sha=runtime['REFERENCE'][abi]
+            original=tc/'sysroot/usr/lib'/triple/'libc++_shared.so'
+            selected=native/abi/'libc++_shared.so'
+            require(runtime['identity'](original)==(size,sha),'C++ reference drift')
+            orig=dynsym(original)[0]
+            chosen=dynsym(selected)[0]
+            require(bool(orig) and chosen==orig,'selected runtime complete export ABI drift')
+            cpp={n:sorted(matches) for n in old_imports if (matches:=export_matches(n,orig))}
+            print('ANDROID_LIBASS_CXX_DRIVER_CONTROL',abi,json.dumps({
+                'imports':len(old_imports),'original_exports':len(orig),'selected_exports':len(chosen),
+                'version_aware_cpp_imports':cpp,'old_needed':sorted(old_needed),
+                'original_sha256':producer['digest'](original),
+                'selected_sha256':producer['digest'](selected)},sort_keys=True),flush=True)
+            # The old exact check failed on an empty set; prove emptiness
+            # with correct ELF version semantics and a strict real relink.
+            # If real C++ imports emerge, do not use this C-only lane.
+            require(old_imports and not cpp,'actual C++ runtime imports require a different reviewed link')
+            step('android-libass-c-driver-link-'+abi,
+                 [cc,*link,'-o',so],directory,env,work/'logs',deadline,180)
             needed=producer['verify_elf'](so,abi,env,readelf)
-            require(needed<=DYNAMIC and 'liblog.so' in needed and 'libc.so' in needed,
-                    'unexpected Android libass DT_NEEDED '+str(sorted(needed)))
-            definitions,imports=runtime['symbols'](output([readelf,'--dyn-syms','-W',so],directory,env))
-            require(set(definitions)==EXPORTS and all(v[:3]==('FUNC','GLOBAL','DEFAULT')
-                    for v in definitions.values()),'unexpected JNI dynamic exports')
-            if 'libc++_shared.so' in needed:
-                triple,_,size,sha=runtime['REFERENCE'][abi]
-                original=tc/'sysroot/usr/lib'/triple/'libc++_shared.so'
-                selected=native/abi/'libc++_shared.so'
-                require(runtime['identity'](original)==(size,sha),'C++ reference drift')
-                orig=runtime['symbols'](output([readelf,'--dyn-syms','-W',original],directory,env))[0]
-                chosen=runtime['symbols'](output([readelf,'--dyn-syms','-W',selected],directory,env))[0]
-                required=set(imports)&set(orig)
-                # Distinguish an empty name intersection from a real selected
-                # runtime ABI difference. Keep the existing rejection exactly;
-                # no symbol-version normalization or new runtime is adopted.
-                mismatch=sorted(k for k in required if chosen.get(k)!=orig[k])
-                print('ANDROID_LIBASS_CXX_IMPORT_IDENTITY',abi,json.dumps({
-                    'imports':len(imports),'original_exports':len(orig),
-                    'selected_exports':len(chosen),'intersection':len(required),
-                    'same_runtime_bytes':producer['digest'](original)==producer['digest'](selected),
-                    'mismatch':mismatch,
-                    'unmatched_imports':sorted(set(imports)-set(orig)),
-                    'original_sha256':producer['digest'](original),
-                    'selected_sha256':producer['digest'](selected),
-                },sort_keys=True),flush=True)
-                require(required and not mismatch,
-                        'actual libass imports not satisfied by selected runtime')
-                print('PASS_ANDROID_LIBASS_CXX_IMPORTS',abi,len(required),producer['digest'](selected),flush=True)
+            definitions,imports=dynsym(so)
+            print('ANDROID_LIBASS_C_DRIVER_DELTA',abi,json.dumps({
+                'old_needed':sorted(old_needed),'new_needed':sorted(needed),
+                'added_imports':sorted(set(imports)-set(old_imports)),
+                'removed_imports':sorted(set(old_imports)-set(imports)),
+                'changed_imports':sorted(n for n in set(old_imports)&set(imports)
+                                         if old_imports[n]!=imports[n]),
+                'same_jni_exports':definitions==old_definitions},sort_keys=True),flush=True)
+            require(needed==old_needed-{'libc++_shared.so'} and definitions==old_definitions
+                    and imports==old_imports,'C link changed more than redundant C++ DT_NEEDED')
+            # All actual remaining imports must resolve in the actual
+            # fixed API24 NDK stubs with correct symbol versions. Report
+            # the one unchanged weak optional API separately, not as a
+            # strong provider or device-runtime approval.
+            libdir=tc/'sysroot/usr/lib'/triple/'24'
+            providers={}
+            provider_hashes={}
+            for lib in sorted(needed):
+                path=libdir/lib
+                require(path.is_file() and path.resolve().is_relative_to(tc/'sysroot/usr/lib'/triple),
+                        'fixed API24 provider absent '+lib)
+                providers[lib]=dynsym(path)[0]
+                require(bool(providers[lib]),'empty API24 provider exports '+lib)
+                provider_hashes[lib]=producer['digest'](path)
+            resolved,weak,missing=system_imports(imports,providers)
+            versions=output([readelf,'--version-info','-W',so],directory,env)
+            require(len(versions)<=64*1024 and 'libc++_shared.so' not in versions,
+                    'C++ symbol version requirement survived C link')
+            print('ANDROID_LIBASS_ACTUAL_IMPORT_PROVIDERS',abi,json.dumps({
+                'api':24,'resolved':resolved,'optional_weak_absent':weak,
+                'unresolved':missing,'provider_sha256':provider_hashes,
+                'elf_version_info':versions},sort_keys=True),flush=True)
+            require(not missing and len(resolved)+len(weak)==len(imports),
+                    'unresolved Android libass API24 system imports '+str(sorted(missing)))
+            print('PASS_ANDROID_LIBASS_CXX_DRIVER_REDUNDANT_DEPENDENCY_REMOVED',abi,
+                  len(imports),len(resolved),len(weak),'NO_DEVICE',flush=True)
             require(all(producer['digest'](p)==records[n]['archive_sha256'] for n,p in archives.items()),
                     'static input bytes changed during link')
             sha=producer['digest'](so)

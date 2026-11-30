@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import shutil
@@ -29,6 +30,7 @@ SOURCES = {
 }
 PORT = '8a4f3a3a7a52b443360f12df4455f6f7491f07ab'
 PROOF = '88d9a7378ef3b3e5a5f068fa94132267c60d5e58'
+PACKAGE_PROOF = '6a62aeb88a6cc3e9e6facdf1b10c5c41cc587009'
 OLD_OWNERS = {'lib-common': {COMMON + 'SubtitleContent'},
               'lib-exoplayer': {EXO + 'ExoPlayerImpl', TEXT + 'TextRenderer', TEXT + 'SubtitleTranscriptSession'}}
 NEW_OWNERS = {'lib-common': OLD_OWNERS['lib-common'],
@@ -83,6 +85,7 @@ def preflight(src):
     sources(src)
     fixed(src, BASE + 'port.json', PORT)
     fixed(src, 'migration/libass-state/verify-class-delta.py', PROOF)
+    fixed(src, BASE + 'verify-package.py', PACKAGE_PROOF)
     host = 'app/src/main/java/com/fongmi/android/tv/player/'
     fixed(src, host + 'exo/ExoPlayerSession.java', '1361170eb1591ddccdca79251fd6cd6d0b17da9c')
     engine = fixed(src, host + 'exo/ExoPlayerEngine.java', '968e64bc90344a0053b2b1783ac5d42d5ac06489').read_text(encoding='utf-8')
@@ -229,6 +232,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     require(ADDED.isdisjoint(before['lib-exoplayer'][1][0]), 'class collision')
     others = {n: sha(p) for n, p in aars.items() if n not in REPLACED}
     family_selftest(ops)
+    package = runpy.run_path(str(fixed(src, BASE + 'verify-package.py', PACKAGE_PROOF)))
+    package['selftest']()
     scratch = work / 'embedded-transcript-real-aar-test'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -242,7 +247,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     if '--offline' not in command:
         command.append('--offline')
     modules = ('lib-common', 'lib-exoplayer')
-    old_paths, new_paths = {}, {}
+    old_paths, new_paths, prior_raw = {}, {}, {}
     for n in modules:
         prefix = root / 'libraries' / n.removeprefix('lib-') / JAVA
         old_paths[n] = sorted(p for p in writes if p.is_relative_to(prefix))
@@ -250,16 +255,32 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         require({p.relative_to(prefix).as_posix().removesuffix('.java') for p in old_paths[n]} == OLD_OWNERS[n]
                 and {p.relative_to(prefix).as_posix().removesuffix('.java') for p in new_paths[n]} == NEW_OWNERS[n],
                 'fixed compiler owner/source inventory ' + n)
-        proof['intermediate_family'](root, aars[n], before[n][1][0], OLD_OWNERS[n], n + '-embedded-prior')
+        prior_raw[n] = package['prior_raw'](root, aars[n], OLD_OWNERS[n], proof)
+        packaged = {k: v for k, v in before[n][1][0].items()
+                    if proof['family']({k}, OLD_OWNERS[n])}
+        package['report'](n + '-prior', prior_raw[n], packaged)
+    renderer = root / 'libraries/exoplayer' / JAVA / (TEXT + 'TextRenderer.java')
+    for raw in (renderer.read_bytes(), writes[renderer]):
+        text = raw.decode('utf-8')
+        require(re.search(r'@Retention\(RetentionPolicy\.SOURCE\)\s+@Target\(TYPE_USE\)\s+'
+                          r'@IntDef\(\{[^}]+\}\)\s+private @interface ReplacementState \{\}', text),
+                'fixed TextRenderer SOURCE-retention typedef changed')
     # Capture and replay original tasks BEFORE changing common or exoplayer;
     # the old Exo compiler classpath must not silently use the new common jar.
     baseline = scratch / 'baseline'
     baseline.mkdir()
-    script, captures = proof['capture_script'](root, baseline, modules=modules)
-    step('embedded-transcript-original-javac', command + ['--no-build-cache', '--init-script', script,
-        ':lib-common:compileReleaseJavaWithJavac', '--rerun',
-        ':lib-exoplayer:compileReleaseJavaWithJavac', '--rerun'],
-        root, clean, logs, deadline, 360)
+    def actual_assemble(folder, owners, label):
+        script, captures = proof['capture_script'](root, folder, modules=modules)
+        packaging = package['capture'](root, folder, owners)
+        # Force the real compiler, annotations, sync and bundle actions only
+        # for these modules. Same Gradle graph; no source/flag substitutions.
+        tasks = [item for n in modules for task in ('compileReleaseJavaWithJavac',
+                 'extractReleaseAnnotations', 'syncReleaseLibJars', 'bundleReleaseAar')
+                 for item in (':' + n + ':' + task, '--rerun')]
+        step(label, command + ['--no-build-cache', '--init-script', script,
+             '--init-script', packaging, *tasks], root, clean, logs, deadline, 600)
+        return captures
+    captures = actual_assemble(baseline, OLD_OWNERS, 'embedded-transcript-original-actual-assemble')
     require(prior['shas'] == {n: sha(p) for n, p in aars.items()},
             'original compiler capture altered prior AARs')
     def family(jar, owners):
@@ -267,13 +288,17 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         return {n: entries[n] for n in proof['family'](entries, owners)}
     original = {}
     for n in modules:
-        proof['intermediate_family'](root, aars[n], before[n][1][0], OLD_OWNERS[n], n + '-embedded-baseline')
+        baseline_aar = ops['archive'](aars[n])
+        require(baseline_aar == before[n], 'actual original AAR replay drift ' + n)
         config = proof['load_capture'](captures, n, root, sdk)
         require(all(str(p) in config['sources'] for p in old_paths[n]), 'actual old Javac membership ' + n)
-        original[n] = proof['source_replay']('embedded-original-' + n, config, old_paths[n],
+        replay = proof['source_replay']('embedded-original-' + n, config, old_paths[n],
             before[n][0], OLD_OWNERS[n], baseline, clean, step, logs, deadline, root, n)
-        require(original[n] == family(before[n][0], OLD_OWNERS[n]),
-                'prior AAR not reproduced by original fixed source ' + n)
+        original[n], actual_raw = package['verify'](baseline, n, OLD_OWNERS[n],
+            baseline_aar, replay, proof)
+        package['report'](n + '-prior-versus-same-task-raw', prior_raw[n], actual_raw)
+        require(prior_raw[n] == actual_raw and original[n] == family(before[n][0], OLD_OWNERS[n]),
+                'prior AAR/raw not reproduced by original fixed compiler and packager ' + n)
     for target, raw in writes.items():
         target.write_bytes(raw)
     for target, raw in additions.items():
@@ -281,11 +306,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             out.write(raw)
     projected = scratch / 'projected'
     projected.mkdir()
-    script, captures = proof['capture_script'](root, projected, modules=modules)
-    producer['run_step']('embedded-transcript-real-aar-assemble', command +
-        ['--no-build-cache', '--init-script', script,
-         ':lib-common:assembleRelease', ':lib-exoplayer:assembleRelease'],
-        root, clean, logs, deadline, 600)
+    captures = actual_assemble(projected, NEW_OWNERS, 'embedded-transcript-real-aar-assemble')
     jars = []
     verified_changes = {}
     for n in modules:
@@ -295,13 +316,13 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         added = ADDED if n == 'lib-exoplayer' else set()
         # Record the real inventory BEFORE any strict delta rejection.
         proof['report'](n + '-embedded-transcript', before[n], after, added, REPLACED[n])
-        proof['intermediate_family'](root, aars[n], after[1][0], NEW_OWNERS[n], n + '-embedded-after')
         config = proof['load_capture'](captures, n, root, sdk)
         require(all(str(p) in config['sources'] for p in new_paths[n]), 'actual new Javac membership ' + n)
         replay = proof['source_replay']('embedded-projected-' + n, config, new_paths[n],
             before[n][0], NEW_OWNERS[n], projected, clean, producer['run_step'], logs, deadline, root, n)
+        replay_packaged, _ = package['verify'](projected, n, NEW_OWNERS[n], after, replay, proof)
         changed = exact_family_delta(family(before[n][0], OLD_OWNERS[n]),
-            family(after[0], NEW_OWNERS[n]), original[n], replay, added, REPLACED[n])
+            family(after[0], NEW_OWNERS[n]), original[n], replay_packaged, added, REPLACED[n])
         # No family or prefix exemption: only the independently reproduced
         # concrete changed names may differ; enforce every original class,
         # all jar metadata, every native/resource member and other AAR bytes.
