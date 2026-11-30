@@ -89,6 +89,18 @@ class Collector:
             self.omitted += 1
             self.flush_java()
             return
+        # Normalize real step terminal/deadline evidence into the already
+        # frozen native-step label grammar. Never copy arbitrary messages.
+        m = re.fullmatch(r'NATIVE_STEP_EXIT ([a-z0-9][a-z0-9-]{0,70}) 124 [0-9]{1,6}(?:\.[0-9])?', line)
+        if m:
+            self.flush_java()
+            self.add('RuntimeError: native step failed: ' + m[1] + '-exit-124', -3)
+            return
+        m = re.fullmatch(r'RuntimeError: native build deadline before ([a-z0-9][a-z0-9-]{0,70})', line)
+        if m:
+            self.flush_java()
+            self.add('RuntimeError: native step failed: ' + m[1] + '-deadline-before-launch', -3)
+            return
         if self.pending:
             m = re.fullmatch(r'(symbol|location):\s+(class|interface|enum|package|variable|method)\s+(' + QUAL + r')(?:\(\))?', line)
             self.context_budget -= 1
@@ -139,7 +151,14 @@ class Collector:
         if re.fullmatch(r'RuntimeError: full candidate: HOST_JAVAC_SCOPE_GATES_FAILED ' + GATE + r'(?:,' + GATE + r')*', line):
             line = 'RuntimeError: full candidate: HOST_JAVAC_SCOPE_GATES_FAILED [gate list omitted]'
         if valid_body(line) and not line.startswith(('exit=', 'END omitted=')) and not re.match(SOURCE + ':', line):
-            priority = -2 if re.fullmatch(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_(?:FAILED|PASS|PASSED|NOT_RUN) (?:HOST_ACTUAL_COMPILE|HOST_UNSIGNED_CANDIDATE)(?: ' + GATE + ')?', line) else -1 if line.startswith(('FAILURE:', 'BUILD FAILED')) else 0
+            if re.fullmatch(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_(?:FAILED|PASS|PASSED|NOT_RUN) (?:HOST_ACTUAL_COMPILE|HOST_UNSIGNED_CANDIDATE)(?: ' + GATE + ')?', line):
+                priority = -2
+            elif line.startswith(('FAILURE:', 'BUILD FAILED')) or re.match(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_FAILED ', line):
+                priority = -1
+            elif re.match(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_PASS(?:ED)? ', line):
+                priority = 3
+            else:
+                priority = 0
             self.add(line, priority)
             return
         m = re.match(r'((?:Caused by: )?' + EXCEPTION + r'):', line)

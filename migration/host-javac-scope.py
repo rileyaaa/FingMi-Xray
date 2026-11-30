@@ -24,6 +24,7 @@ DISC = 'HOST_MPV_DISC_STREAM_ADOPTION'
 DISC_ORIGINAL = ('HOST_MPV_GEOMETRY_ADOPTION', 'ISO_SUBTITLE_ADOPTION')
 DISC_SCOPED = ('HOST_MPV_GEOMETRY_ADOPTION', 'ISO_SUBTITLE_AAR_REPRODUCTION')
 RESERVE_SECONDS = 240
+FULL_RESERVE_SECONDS = 300  # within the existing native deadline, including daemon stop and host preparation
 WRAPPER_SHA256 = 'b84e04fa845fecba48551f425957641074fcc00a88a84d2aae5808743b35fc85'
 
 
@@ -64,8 +65,8 @@ def compile_tasks_executed(log):
 
 
 class OwnedMediaGradle:
-    """Reuse only this scoped run's normal Media3 daemon, not build outputs."""
-    def __init__(self, work, root, env, producer, deadline):
+    """Reuse only this run's normal owned Media3 daemon, not build outputs."""
+    def __init__(self, work, root, env, producer, deadline, *, full=False):
         self.root = root
         self.work = work
         self.env = dict(env)
@@ -74,6 +75,10 @@ class OwnedMediaGradle:
         self.home = work.parent / 'full-gradle-home'
         self.used = False
         self.closed = False
+        self.disabled = False
+        self.reserve_seconds = FULL_RESERVE_SECONDS if full else RESERVE_SECONDS
+        self.prefix = 'FULL_CANDIDATE' if full else 'HOST_JAVAC_SCOPE'
+        self.stop_label = 'full-candidate-owned-media-daemon-stop' if full else 'host-javac-owned-media-daemon-stop'
         self.check(env)
         require(root == work / 'media' and root.resolve() == root and root.is_dir(), 'owned media root')
         props = (root / 'gradle/wrapper/gradle-wrapper.properties').read_text(encoding='utf-8')
@@ -91,30 +96,57 @@ class OwnedMediaGradle:
 
     def step(self, label, command, cwd, env, logs, deadline, timeout=900):
         command = list(command)
+        reused = False
         if cwd == self.root and command[:2] == ['bash', 'gradlew']:
             self.check(env)
             require(not self.closed, 'media command after daemon teardown')
-            if (command.count('--no-daemon') == 1 and '--no-configuration-cache' in command and
-                    '--max-workers=2' in command and '-Dorg.gradle.java.home=' + env['JAVA_HOME'] in command and
+            if (not self.disabled and command.count('--no-daemon') == 1 and
+                    '--no-configuration-cache' in command and '--max-workers=2' in command and
+                    '-Dorg.gradle.java.home=' + env['JAVA_HOME'] in command and
                     not any(x in command for x in ('--daemon', '--stop', '--status', '--foreground'))):
                 command[command.index('--no-daemon')] = '--daemon'
-                self.used = True
-                print('HOST_JAVAC_SCOPE_OWNED_MEDIA_DAEMON', label, flush=True)
-        return self.producer['run_step'](label, command, cwd, env, logs, deadline, timeout)
+                self.used = reused = True
+                print(self.prefix + '_OWNED_MEDIA_DAEMON', label, flush=True)
+        try:
+            return self.producer['run_step'](label, command, cwd, env, logs, deadline, timeout)
+        except (Exception, SystemExit):
+            if reused:
+                # A timed-out client may leave its daemon active. Stop it
+                # before an adoption handler restores AARs or another gate runs.
+                try:
+                    self._stop_daemons()
+                except (Exception, SystemExit):
+                    self.closed = True
+                    print(self.prefix + '_OWNED_MEDIA_DAEMON_STOP_FAILED_ABORT', flush=True)
+                    # No subsequent rollback/compile may consume uncertain bytes.
+                    raise SystemExit(1) from None
+                self.disabled = True  # no retry; independent later work uses original flags
+            raise
+
+    def _stop_daemons(self):
+        if self.used:
+            self.check(self.env)
+            self.producer['run_step'](self.stop_label,
+                ['bash', 'gradlew', '--stop', '--offline'], self.root, self.env,
+                self.work / 'logs', self.deadline, 30)
+            self.used = False
+            print(self.prefix + '_OWNED_MEDIA_DAEMON_STOPPED', flush=True)
 
     def stop(self):
         if self.closed:
             return
         self.closed = True
-        if self.used:
-            self.check(self.env)
-            self.producer['run_step']('host-javac-owned-media-daemon-stop',
-                ['bash', 'gradlew', '--stop', '--offline'], self.root, self.env,
-                self.work / 'logs', self.deadline, 30)
-            print('HOST_JAVAC_SCOPE_OWNED_MEDIA_DAEMON_STOPPED', flush=True)
+        self._stop_daemons()
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *exc):
-        self.stop()
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            self.stop()
+        else:
+            try:
+                self.stop()
+            except (Exception, SystemExit):
+                # Preserve the original failure; no further gate is entered.
+                print(self.prefix + '_OWNED_MEDIA_DAEMON_STOP_FAILED_DURING_ABORT', flush=True)

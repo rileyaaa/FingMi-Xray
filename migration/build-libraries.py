@@ -528,10 +528,10 @@ def main():
     if host_javac and mode == 'node':
         print('HOST_JAVAC_SCOPE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
         return
-    if host_javac:
+    if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == 'a28dc45747e9ab4f9fef64bff5823930d26cbb6e', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == 'eb09c703b7d2e29e53294b8987a5eac2eb2c951b', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:
@@ -907,7 +907,7 @@ if __name__ == '__main__':
     if len(sys.argv) == 4 and sys.argv[3] in ('recovery', 'node'):
         try:
             helper = Path(__file__).with_name('ci-diagnostics.py')
-            if not helper.is_symlink() and git_blob(helper.read_bytes()) == '8325d8cb504f209a17abe1787cf462fd4d2c05a3':
+            if not helper.is_symlink() and git_blob(helper.read_bytes()) == '4f2844accb8b2bd7a03bf09f6805a86120d91271':
                 runner = runpy.run_path(str(helper))['run_build']
         except Exception:
             # Diagnostic setup must not prevent the original build.

@@ -82,6 +82,7 @@ def run_step(label, command, cwd, env, logs, deadline, timeout=900):
         tail = stream.read().decode('utf-8', errors='replace')
     if tail:
         print(tail, flush=True)
+    print('NATIVE_STEP_EXIT', label, rc, round(time.monotonic() - started, 1), flush=True)
     # Keep the same-run Gradle offline guard after a genuine Central rate
     # limit; inspect the actual failing log, not unrelated native stdout.
     if (rc or env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1') and log.stat().st_size < 8 * 1024 * 1024 and command[:2] == ['bash', 'gradlew']:
@@ -96,7 +97,6 @@ def run_step(label, command, cwd, env, logs, deadline, timeout=900):
             if env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1':
                 print('FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN', flush=True)
                 raise SystemExit(1)
-    print('NATIVE_STEP_EXIT', label, rc, round(time.monotonic() - started, 1), flush=True)
     require(rc == 0, 'native step failed: ' + label)
 
 
@@ -1052,7 +1052,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'd7da375054abcc71608938e1a49a8d0108a005a0',
+        require(blob(full_script.read_bytes()) == '1d57fa2ced4a8f70cda9bedb7d571c187abc228e',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

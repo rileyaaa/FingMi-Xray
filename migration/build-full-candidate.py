@@ -20,7 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
-HOST_JAVAC_POLICY = 'cddd680672bd8f2c154575855f325fd5e709f8e7'
+HOST_JAVAC_POLICY = '9987c123ef476c845a4fbf51b8193fe437393665'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
@@ -588,6 +588,7 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
     label = 'full-host-actual-compile'
     input_shas = {name: digest(path) for name, path in aars.items()}
     retained_sha = digest(retained)
+    print('HOST_ACTUAL_COMPILE_BUDGET_SECONDS', max(0, int(deadline - time.monotonic())), flush=True)
     # Fresh owned host project; insist on actual compilation, not cache or
     # UP-TO-DATE. The original two flavor tasks and --continue are retained.
     try:
@@ -598,7 +599,11 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
         policy = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
         policy['compile_tasks_executed']((work / 'logs' / (label + '.log')).read_text(encoding='utf-8'))
     except Exception:
-        report_host_javac(work / 'logs' / (label + '.log'))
+        log = work / 'logs' / (label + '.log')
+        if log.is_file() and not log.is_symlink():
+            report_host_javac(log)
+        else:
+            print('HOST_ACTUAL_COMPILE_LOG_NOT_CREATED', flush=True)
         raise
     require(input_shas == {name: digest(path) for name, path in aars.items()} and
             all(digest(root / 'app/libs' / (name + '-release.aar')) == value
@@ -909,26 +914,31 @@ def preflight(src):
 
 
 def continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf, retained, audit, native_ass, native_disc, *, host_javac=False):
-    if not host_javac:
+    if not host_javac and env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') != '1':
+        # The existing non-owned cache-only route must not start a shared daemon.
         return _continue_full(src, work, root, aars, seen, expected, env, deadline,
                               media, producer, readelf, retained, audit, native_ass, native_disc)
     policy = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
-    require(retained is not None and not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
-            'scoped host compile must use the retained input without SDK28 warm')
-    with policy['OwnedMediaGradle'](work, root, env, producer, deadline) as runner:
+    if host_javac:
+        require(retained is not None and not env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
+                'scoped host compile must use the retained input without SDK28 warm')
+    with policy['OwnedMediaGradle'](work, root, env, producer, deadline, full=not host_javac) as runner:
         return _continue_full(src, work, root, aars, seen, expected, env, deadline,
                               media, dict(producer, run_step=runner.step), readelf,
-                              retained, audit, native_ass, native_disc, policy=policy, scoped_gradle=runner)
+                              retained, audit, native_ass, native_disc,
+                              policy=policy if host_javac else None, scoped_gradle=runner)
 
 
 def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, producer, readelf,
                    retained, audit, native_ass, native_disc, *, policy=None, scoped_gradle=None):
     host_javac = policy is not None
     host_deadline = deadline
-    if host_javac:
-        # Same 2820s native deadline; reserve time within it, never extend it.
-        deadline -= policy['RESERVE_SECONDS']
-        print('HOST_JAVAC_SCOPE_RESERVE_SECONDS', policy['RESERVE_SECONDS'], flush=True)
+    reserve = scoped_gradle.reserve_seconds if scoped_gradle is not None else 0
+    if reserve:
+        # Within the existing 2820s native deadline; do not extend any cap.
+        deadline -= reserve
+        print(('HOST_JAVAC_SCOPE' if host_javac else 'FULL_CANDIDATE') + '_RESERVE_SECONDS',
+              reserve, flush=True)
     # Run each independent real target even if another one is blocked. No
     # artifact survives the enclosing runner-local temporary directory.
     host = work / 'host-media-input'
@@ -2048,8 +2058,9 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
                   ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
-        if host_javac:
+        if scoped_gradle is not None:
             scoped_gradle.stop()
+        if host_javac:
             complete = not failures and bool(mpv_disc_menu_state_result) and bool(hdmv_state)
             print('HOST_JAVAC_SCOPE_INPUTS', 'COMPLETE_STRUCTURAL_CHAIN' if complete else
                   'PARTIAL_REVIEWED_AARS_DIAGNOSTIC_ONLY', flush=True)
@@ -2168,7 +2179,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         ('HOST_EXO_HDMV_TRANSPORT_ADOPTION', adopt_hdmv_transport),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
-            retained, expected, env, deadline, producer, readelf)),
+            retained, expected, env, host_deadline, producer, readelf)),
     )
     prerequisites = {
             'AUDIO_SOURCE_ADOPTION': ('PUBLIC_MEDIA_EXTENSION',),
@@ -2265,7 +2276,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                     failures.append('HOST_JAVAC_SCOPE_SUPPORT_' + label)
                     print('HOST_JAVAC_SCOPE_SUPPORT_FAILED', label, flush=True)
             continue
-        if host_javac and label != 'HOST_ACTUAL_COMPILE' and time.monotonic() >= deadline:
+        if reserve and label not in ('HOST_ACTUAL_COMPILE', 'HOST_UNSIGNED_CANDIDATE') and time.monotonic() >= deadline:
             print(prefix + '_NOT_RUN', label, 'HOST_COMPILE_RESERVED_BUDGET', flush=True)
             failures.append(label)
             continue

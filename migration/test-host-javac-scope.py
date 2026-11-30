@@ -6,7 +6,7 @@ from pathlib import Path
 import runpy
 import tempfile
 
-HELPER = 'cddd680672bd8f2c154575855f325fd5e709f8e7'
+HELPER = '9987c123ef476c845a4fbf51b8193fe437393665'
 
 
 def require(ok, why):
@@ -118,6 +118,55 @@ def verify(scratch, *, graph=True):
             require(sum(x[0] == 'host-javac-owned-media-daemon-stop' for x in calls) == 1, 'teardown count')
             reject(lambda: runner.step('closed', cmd, media, env, work / 'logs', 760, 90))
         require(len(calls) == 3, 'unexpected fake invocation')
+        calls.clear()
+        def full_step(*args):
+            calls.append(args)
+            if args[0] == 'failed-media':
+                raise RuntimeError('original media failure')
+        with m['OwnedMediaGradle'](work, media, env, {'run_step': full_step}, 1000, full=True) as runner:
+            require(runner.reserve_seconds == 300, 'full host reserve')
+            runner.step('full-media', cmd, media, env, work / 'logs', 700, 90)
+            require(calls[-1][1] == ['--daemon' if a == '--no-daemon' else a for a in cmd],
+                    'full only daemon flag changes')
+            try:
+                runner.step('failed-media', cmd, media, env, work / 'logs', 700, 90)
+            except RuntimeError as exc:
+                require(str(exc) == 'original media failure', 'media failure was masked')
+            else:
+                raise RuntimeError('media failure swallowed')
+            require(calls[-1][0] == 'full-candidate-owned-media-daemon-stop'
+                    and calls[-1][5:7] == (1000, 30), 'stop before rollback and reserved host deadline')
+            runner.step('independent-media', cmd, media, env, work / 'logs', 700, 90)
+            require(calls[-1][1] == cmd, 'failed daemon reused')
+            runner.stop()
+        require([x[0] for x in calls] == ['full-media', 'failed-media',
+                'full-candidate-owned-media-daemon-stop', 'independent-media'], 'no retry or duplicate teardown')
+        calls.clear()
+        def failed_stop(*args):
+            calls.append(args)
+            if args[0] in ('failed-media', 'full-candidate-owned-media-daemon-stop'):
+                raise RuntimeError('injected failure')
+        try:
+            with m['OwnedMediaGradle'](work, media, env, {'run_step': failed_stop}, 1000, full=True) as runner:
+                runner.step('failed-media', cmd, media, env, work / 'logs', 700, 90)
+        except SystemExit as exc:
+            require(exc.code == 1, 'unconfirmed teardown must abort')
+        else:
+            raise RuntimeError('unconfirmed teardown allowed continuation')
+        require([x[0] for x in calls] == ['failed-media', 'full-candidate-owned-media-daemon-stop'],
+                'teardown failure repeated')
+        calls.clear()
+        try:
+            with m['OwnedMediaGradle'](work, media, env, {'run_step': failed_stop}, 1000, full=True) as runner:
+                runner.step('full-media', cmd, media, env, work / 'logs', 700, 90)
+                raise ValueError('original body failure')
+        except ValueError as exc:
+            require(str(exc) == 'original body failure', 'body failure masked by cleanup')
+        else:
+            raise RuntimeError('body failure swallowed')
+        require([x[0] for x in calls] == ['full-media', 'full-candidate-owned-media-daemon-stop'],
+                'unexpected abort cleanup invocations')
+        print('PASS_FULL_OWNED_MEDIA_DAEMON_LOCAL_FAILURE_AND_RESERVE_POLICY_NO_GRADLE', flush=True)
         (home / 'init.d').mkdir()
         reject(lambda: m['OwnedMediaGradle'](work, media, env, {'run_step': step}, 1000))
     require(negatives == 14, 'negative inventory')

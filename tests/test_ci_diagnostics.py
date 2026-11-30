@@ -99,6 +99,27 @@ class Tests(unittest.TestCase):
         self.assertNotIn('END omitted=0', report)
         self.assertLessEqual(len(self.check_report(report)), 40)
 
+    def test_native_timeout_and_deadline_priority(self):
+        report = self.collector([
+            *('FULL_CANDIDATE_GATE_PASS TEST_GATE_' + str(i) for i in range(100)),
+            'NATIVE_STEP_EXIT subtitle-content-real-aar-assemble 124 27.0',
+            'RuntimeError: native build deadline before full-host-actual-compile',
+            'FULL_CANDIDATE_GATE_FAILED HOST_ACTUAL_COMPILE',
+            'FULL_CANDIDATE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE',
+            'NATIVE_STEP_EXIT /private/path 124 1.0',
+            'NATIVE_STEP_EXIT token-private 124 1.0',
+            'NATIVE_STEP_EXIT valid-step 0 1.0',
+            'NATIVE_STEP_EXIT bad-step 124 1.0 extra',
+            'RuntimeError: native build deadline before /private/path',
+            'RuntimeError: native build deadline before x\x00injected',
+        ])
+        lines = self.check_report(report)
+        self.assertIn('CI_DIAG recovery RuntimeError: native step failed: subtitle-content-real-aar-assemble-exit-124', lines[:6])
+        self.assertIn('CI_DIAG recovery RuntimeError: native step failed: full-host-actual-compile-deadline-before-launch', lines[:6])
+        self.assertNotIn('END omitted=0', report)
+        for forbidden in ('/private/path', 'token-private', 'valid-step', 'bad-step', 'injected'):
+            self.assertNotIn(forbidden, report)
+
     def invoke(self, command, phase='recovery'):
         runner = ('import runpy,sys,json; d=runpy.run_path(sys.argv[1]); '
                   'raise SystemExit(d["relay"](json.loads(sys.argv[2]),sys.argv[3],sys.argv[4]))')
