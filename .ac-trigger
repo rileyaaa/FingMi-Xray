@@ -1,4 +1,4 @@
-utc=2026-11-30T11:18:08Z
-target=f97b7ed83c6421e8a8c57d4e07530c376dc85e91
-purpose=validate actual libass UI occupied package delta and same-task AAR resource provenance
+utc=2026-11-30T12:06:11Z
+target=aecc990f20be330ce0fef0953f3c051ad5a5d771
+purpose=validate actual MPV layout strict JVM contract with proven same-task NO-SOURCE input projection
 scope=host-javac
