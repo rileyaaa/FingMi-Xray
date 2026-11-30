@@ -1,4 +1,4 @@
-utc=2026-11-30T04:04:13Z
-target=6e6068a8c143abc4ed8403a0eea983dc6dd19290
-purpose=normal full immutable original AAR and actual Gradle bundle rebuild comparison
-scope=full
+utc=2026-11-30T04:39:17Z
+target=22582e6690280e77050b4c3877068d0b56cc5ec3
+purpose=single normal fixed SDK28 JAR response and exact pinned bytes diagnostic
+scope=dependency-probe
