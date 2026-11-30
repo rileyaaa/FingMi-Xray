@@ -251,7 +251,20 @@ def build(src,work,states,native,notices,env,deadline,producer,readelf):
                 orig=runtime['symbols'](output([readelf,'--dyn-syms','-W',original],directory,env))[0]
                 chosen=runtime['symbols'](output([readelf,'--dyn-syms','-W',selected],directory,env))[0]
                 required=set(imports)&set(orig)
-                require(required and all(chosen.get(k)==orig[k] for k in required),
+                # Distinguish an empty name intersection from a real selected
+                # runtime ABI difference. Keep the existing rejection exactly;
+                # no symbol-version normalization or new runtime is adopted.
+                mismatch=sorted(k for k in required if chosen.get(k)!=orig[k])
+                print('ANDROID_LIBASS_CXX_IMPORT_IDENTITY',abi,json.dumps({
+                    'imports':len(imports),'original_exports':len(orig),
+                    'selected_exports':len(chosen),'intersection':len(required),
+                    'same_runtime_bytes':producer['digest'](original)==producer['digest'](selected),
+                    'mismatch':mismatch,
+                    'unmatched_imports':sorted(set(imports)-set(orig)),
+                    'original_sha256':producer['digest'](original),
+                    'selected_sha256':producer['digest'](selected),
+                },sort_keys=True),flush=True)
+                require(required and not mismatch,
                         'actual libass imports not satisfied by selected runtime')
                 print('PASS_ANDROID_LIBASS_CXX_IMPORTS',abi,len(required),producer['digest'](selected),flush=True)
             require(all(producer['digest'](p)==records[n]['archive_sha256'] for n,p in archives.items()),

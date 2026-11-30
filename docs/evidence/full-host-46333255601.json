@@ -1,0 +1,777 @@
+{
+  "schema": 1,
+  "run": {
+    "id": 46333255601,
+    "attempt": 1,
+    "branch": "dev/fingmi-5.9-clean",
+    "trigger": "5609147934ba70b2a120f8b78354bea795828f50",
+    "receipt_commit": "c0c8b52327754cbab5517b44daceb789ab81cb3d",
+    "receipt_parent_verified": true,
+    "candidate_job": 141567686226,
+    "candidate_conclusion": "failure",
+    "receipt_job": 141581952780,
+    "receipt_conclusion": "success",
+    "artifact_count": 0,
+    "raw_log_lines": 7629
+  },
+  "source": {
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "workflow_blob": "b1d1150202c02063651cc66632a24cb046186082",
+    "previous_probe": "docs/evidence/dependency-probe-46330980266.json"
+  },
+  "dependency_recovery": {
+    "status": "PASS_THIS_RUN_ONLY",
+    "raw": [
+      "2026-11-30T01:10:29.9320642Z FULL_OWNED_GRADLE_HOME recovery",
+      "2026-11-30T01:10:36.3011514Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+      "2026-11-30T01:11:07.6398885Z Welcome to Gradle 9.7.1!",
+      "2026-11-30T01:11:48.3938906Z PASS_ANDROID_LIBRARY_JUNIT tv-recovery 2",
+      "2026-11-30T01:12:03.0638274Z PASS_ANDROID_LIBRARY_JUNIT catvod 16",
+      "2026-11-30T01:12:03.0638736Z RECOVERY_CATVOD_EXIT 0",
+      "2026-11-30T01:12:09.6993729Z Welcome to Gradle 9.7.1.",
+      "2026-11-30T01:12:09.8185665Z FULL_ACTUAL_AGP_OFFLINE_REPLAY_EXIT 0",
+      "2026-11-30T01:12:41.5741233Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1",
+      "2026-11-30T01:13:47.3138019Z PASS_ANDROID_LIBRARY_JUNIT xray 3",
+      "2026-11-30T01:13:47.5224940Z PASS_RETAINED_XRAY_FULL_CANDIDATE_INPUT 95015581 7f420f538a50f2605de598467451566aa7cf1018fa740881b75ae7b9f1b11bdb",
+      "2026-11-30T01:15:47.4018096Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+      "2026-11-30T01:15:58.0003425Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+      "2026-11-30T01:15:58.0005386Z PASS_FIXED_SDK_STANDALONE_OFFLINE fingmiSdk28Warm org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-30T01:16:09.5377131Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+      "2026-11-30T01:16:19.4739054Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+      "2026-11-30T01:16:19.4740570Z PASS_FIXED_SDK_STANDALONE_OFFLINE fingmiSdk36Warm org.robolectric:android-all-instrumented:16-robolectric-13921718-i7",
+      "2026-11-30T01:17:05.0382245Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7 106130412 dbb1c88987b54cef3132695a1b4d2f4851ba06286a6fa7d15772f98fd1f0cdf7",
+      "2026-11-30T01:17:05.0383915Z FIXED_DEPENDENCY_CACHE_ARTIFACT org.robolectric:android-all-instrumented:16-robolectric-13921718-i7 213431622 16f1f751643d1d3d5592008846bbdfc1e57cff15e6ec303d26584de3b6ac25ec",
+      "2026-11-30T01:17:05.0395740Z PASS_FIXED_ROBOLECTRIC_SPLIT_SDK_RUNTIME_JOINT_OFFLINE 2 45",
+      "2026-11-30T01:17:05.0406512Z PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE 80",
+      "2026-11-30T01:17:05.9315497Z PASS_ROBOLECTRIC_FIXED_RUNTIME_AND_LOCAL_SDK_PREPARED",
+      "2026-11-30T01:17:23.7111393Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca",
+      "2026-11-30T01:17:23.7113725Z Welcome to Gradle 9.7.1.",
+      "2026-11-30T01:17:23.7242867Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.apache.commons:commons-compress:1.28.0",
+      "2026-11-30T01:17:30.7763644Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca",
+      "2026-11-30T01:17:30.7765131Z Welcome to Gradle 9.7.1.",
+      "2026-11-30T01:17:30.7768565Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca",
+      "2026-11-30T01:17:30.7769029Z PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS_OFFLINE_REPLAY",
+      "2026-11-30T01:17:30.7769354Z PASS_REAL_TV_BUILDSRC_PREFLIGHT_NO_MEDIA_NO_APK",
+      "2026-11-30T01:38:28.6724678Z PASS_ACTUAL_PCM_TEST_GRAPH_IDENTICAL_TO_PREPARED 80",
+      "2026-11-30T01:55:30.0265275Z FULL_OWNED_GRADLE_HOME node",
+      "2026-11-30T01:55:30.0599790Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1",
+      "2026-11-30T01:55:30.2669404Z FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256 acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a",
+      "2026-11-30T01:55:39.5286306Z PASS_ACTUAL_NODE_NANOHTTPD_OFFLINE 51211 de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+      "2026-11-30T01:55:48.9656855Z PASS_NODE_BRIDGE_AAR arm64-v8a 1050816 5ec02a19c0018e78f646912fcdef3c6052d76e0e11c22eefb9020c0c38655445",
+      "2026-11-30T01:55:49.1973343Z PASS_NODE_BRIDGE_AAR armeabi-v7a 664392 26e7e01b87c263a97d06af57138e90bf17166ed3abac8a569d87b5f6d57defdc"
+    ],
+    "rate_limit": "No actual 429 result in this run; printed workflow allowlist is not a rate-limit event. No cross-run cache promise."
+  },
+  "full_gate": {
+    "pass": [
+      "2026-11-30T01:36:19.3568248Z FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK",
+      "2026-11-30T01:37:35.8320943Z FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION",
+      "2026-11-30T01:37:55.3805726Z FULL_CANDIDATE_GATE_PASS AUDIO_SOURCE_ADOPTION",
+      "2026-11-30T01:38:11.0707918Z FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_AAR_REPRODUCTION",
+      "2026-11-30T01:38:50.2891261Z FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_ADOPTION",
+      "2026-11-30T01:40:26.6763047Z FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_AAR_REPRODUCTION",
+      "2026-11-30T01:40:50.7567400Z FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_SOURCE_ADOPTION",
+      "2026-11-30T01:41:08.8998361Z FULL_CANDIDATE_GATE_PASS AUDIO_EQUALIZER_SOURCE_ADOPTION",
+      "2026-11-30T01:41:26.0421826Z FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_AAR_REPRODUCTION",
+      "2026-11-30T01:42:02.8627023Z FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_ADOPTION",
+      "2026-11-30T01:42:33.4288408Z FULL_CANDIDATE_GATE_PASS LIBASS_FONT_CONFIG_ADOPTION",
+      "2026-11-30T01:43:58.9795334Z FULL_CANDIDATE_GATE_PASS LIBASS_POSITION_ADOPTION",
+      "2026-11-30T01:44:16.9864635Z FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ADOPTION",
+      "2026-11-30T01:45:13.4122324Z FULL_CANDIDATE_GATE_PASS SECONDARY_TEXT_ANDROID_JUNIT",
+      "2026-11-30T01:45:33.6709789Z FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ANDROID_JUNIT",
+      "2026-11-30T01:45:52.5396035Z FULL_CANDIDATE_GATE_PASS HOST_UI_ADOPTION",
+      "2026-11-30T01:47:01.4510073Z FULL_CANDIDATE_GATE_PASS HOST_UI_ANDROID_JUNIT",
+      "2026-11-30T01:47:16.6376338Z FULL_CANDIDATE_GATE_PASS HOST_TRACK_SELECTION_ADOPTION",
+      "2026-11-30T01:47:33.7526081Z FULL_CANDIDATE_GATE_PASS HOST_TRACK_SELECTION_ANDROID_JUNIT",
+      "2026-11-30T01:47:56.2894323Z FULL_CANDIDATE_GATE_PASS HOST_VIDEO_TRANSFORM_ADOPTION",
+      "2026-11-30T01:48:21.1536573Z FULL_CANDIDATE_GATE_PASS HOST_VIDEO_TRANSFORM_ANDROID_JUNIT",
+      "2026-11-30T01:48:38.1384144Z FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ADOPTION",
+      "2026-11-30T01:49:00.6348069Z FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ANDROID_JUNIT",
+      "2026-11-30T01:49:19.8619438Z FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION",
+      "2026-11-30T01:49:43.8712657Z FULL_CANDIDATE_GATE_PASS HOST_MPV_DECODER_ADOPTION",
+      "2026-11-30T01:50:06.8424484Z FULL_CANDIDATE_GATE_PASS HOST_MPV_OFFSET_ADOPTION",
+      "2026-11-30T01:50:37.3940671Z FULL_CANDIDATE_GATE_PASS HOST_MPV_OWNER_ADOPTION",
+      "2026-11-30T01:51:04.1320055Z FULL_CANDIDATE_GATE_PASS HOST_MPV_GPU_OUTPUT_ADOPTION",
+      "2026-11-30T01:51:28.1596919Z FULL_CANDIDATE_GATE_PASS HOST_MPV_SURFACE_TARGET_ADOPTION",
+      "2026-11-30T01:51:53.4541303Z FULL_CANDIDATE_GATE_PASS HOST_MPV_SURFACE_ATTACHMENT_ADOPTION",
+      "2026-11-30T01:52:19.7961771Z FULL_CANDIDATE_GATE_PASS HOST_MPV_OWNED_FRAME_ADOPTION",
+      "2026-11-30T01:52:42.7097790Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_CONTENT_ADOPTION",
+      "2026-11-30T01:53:04.3105394Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_CONTENT_ANDROID_JUNIT",
+      "2026-11-30T01:53:21.8206696Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_TRANSCRIPT_ADOPTION",
+      "2026-11-30T01:53:42.5906417Z FULL_CANDIDATE_GATE_PASS HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT",
+      "2026-11-30T01:54:00.7107241Z FULL_CANDIDATE_GATE_PASS HOST_CONTENT_TYPE_ADOPTION",
+      "2026-11-30T01:54:21.0757418Z FULL_CANDIDATE_GATE_PASS HOST_CONTENT_TYPE_ANDROID_JUNIT"
+    ],
+    "failed": [
+      "2026-11-30T01:49:00.7017595Z FULL_CANDIDATE_GATE_FAILED HOST_ANDROID_LIBASS_ADOPTION",
+      "2026-11-30T01:54:43.5225908Z FULL_CANDIDATE_GATE_FAILED HOST_EMBEDDED_TRANSCRIPT_ADOPTION",
+      "2026-11-30T01:55:27.6884985Z FULL_CANDIDATE_GATE_FAILED HOST_ACTUAL_COMPILE"
+    ],
+    "not_run": [
+      "2026-11-30T01:54:43.5226396Z FULL_CANDIDATE_GATE_NOT_RUN HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5226847Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_ROUTE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5227277Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_ROUTE_REAL_JNI SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5227712Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_ROUTE_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5228166Z FULL_CANDIDATE_GATE_NOT_RUN HOST_SUBTITLE_PRESENTATION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5228621Z FULL_CANDIDATE_GATE_NOT_RUN HOST_SUBTITLE_OFFSET_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5229050Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ORDINARY_CUE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5229477Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ORDINARY_CUE_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5229902Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_VIEW_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5230332Z FULL_CANDIDATE_GATE_NOT_RUN HOST_LIBASS_VIEW_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5230758Z FULL_CANDIDATE_GATE_NOT_RUN HOST_BACKEND_IMAGE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5231197Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ISO_DISC_PREPARATION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5231663Z FULL_CANDIDATE_GATE_NOT_RUN HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5232212Z FULL_CANDIDATE_GATE_NOT_RUN HOST_EXO_DECODER_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5232837Z FULL_CANDIDATE_GATE_NOT_RUN HOST_EXO_DECODER_ANDROID_JUNIT SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5233262Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_GEOMETRY_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5233685Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_DISC_STREAM_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5234147Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5234610Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_SUBTITLE_LAYOUT_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5235059Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_SUBTITLE_SESSION_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5235478Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_LOG_MODE_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:54:43.5235895Z FULL_CANDIDATE_GATE_NOT_RUN HOST_MPV_DEFERRED_SEEK_ADOPTION SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE",
+      "2026-11-30T01:55:27.6885478Z FULL_CANDIDATE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE"
+    ]
+  },
+  "native_libass": {
+    "raw": [
+      "2026-11-30T01:31:21.1006946Z PASS_CXX_RUNTIME_CANDIDATE_NO_DEVICE_NO_DISTRIBUTION arm64-v8a original-NDK-shared 7466ed097631a564ed6bff0b47768caa76bf03270d2047b5a65c03f497b824df",
+      "2026-11-30T01:33:43.4041531Z PASS_CXX_RUNTIME_CANDIDATE_NO_DEVICE_NO_DISTRIBUTION armeabi-v7a same-NDK-api21-gc-archive-relink-candidate 9f15ad81ce024acbe6a71f23a6765545efdb802172acaa22d5a86186b17dd8e8",
+      "2026-11-30T01:33:43.8933791Z PASS_MOTION_SDK_REAL_ANDROID_LINK_ONLY arm64-v8a {\"archive_members\": 1, \"archive_sha256\": \"3c94a90d01c3c19c912ee1894de8cc9e91310c7ebfc95a5c77c28422852578e8\", \"defined_api\": 14, \"linked_sha256\": \"d9d87c01814afe08029335e2d6a8f6c3e0801b71827a4ebd8d8c014a0d4d8b34\", \"needed\": [\"libandroid.so\", \"libc++_shared.so\", \"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libmediandk.so\", \"libvulkan.so\"], \"runtime\": \"NOT_RUN\"} NO_GPU_NO_DEVICE_NO_PLAYBACK",
+      "2026-11-30T01:33:43.9780261Z PASS_MOTION_SDK_REAL_ANDROID_LINK_ONLY armeabi-v7a {\"archive_members\": 1, \"archive_sha256\": \"2786aa170b2604caca09dd9bb6efc53409f0f6e49a2b9d5b2ffcb6cf82ced641\", \"defined_api\": 14, \"linked_sha256\": \"03689a290e08fb1c5a68e09ecaeee54a6e749642136d109d0c30747579ff9c7a\", \"needed\": [\"libandroid.so\", \"libc++_shared.so\", \"libc.so\", \"libdl.so\", \"liblog.so\", \"libm.so\", \"libmediandk.so\", \"libvulkan.so\"], \"runtime\": \"NOT_RUN\"} NO_GPU_NO_DEVICE_NO_PLAYBACK",
+      "2026-11-30T01:33:43.9782093Z MOTION_SDK_CONSUMER_LINK_SUMMARY 2 of 2 NO_HOST_MOTION_API_OR_PLAYBACK_APPROVAL",
+      "2026-11-30T01:33:43.9782705Z HOST_MOTION_INTERPOLATION_UNADOPTED SDK_PROBE_ONLY",
+      "2026-11-30T01:33:44.0316209Z NATIVE_STEP_BEGIN android-libass-compile-arm64-v8a",
+      "2026-11-30T01:33:44.0952682Z NATIVE_STEP_EXIT android-libass-compile-arm64-v8a 0 0.1",
+      "2026-11-30T01:33:44.0953064Z NATIVE_STEP_BEGIN android-libass-link-arm64-v8a",
+      "2026-11-30T01:33:44.1274421Z NATIVE_STEP_EXIT android-libass-link-arm64-v8a 0 0.0",
+      "2026-11-30T01:33:44.1347288Z NATIVE_ELF arm64-v8a libmedia3ass.so 4674416 b5abbc1005441104942dc39a35aab94a40364557242889f98e16b7a7c5b185dd ELF_16K=True NEEDED=libc++_shared.so,libc.so,libdl.so,liblog.so,libm.so,libz.so",
+      "2026-11-30T01:33:44.1692279Z RuntimeError: Android libass: actual libass imports not satisfied by selected runtime",
+      "2026-11-30T01:33:44.1692909Z ANDROID_LIBASS_NATIVE_LINK_FAILED arm64-v8a",
+      "2026-11-30T01:33:44.1800564Z NATIVE_STEP_BEGIN android-libass-compile-armeabi-v7a",
+      "2026-11-30T01:33:44.2437873Z NATIVE_STEP_EXIT android-libass-compile-armeabi-v7a 0 0.1",
+      "2026-11-30T01:33:44.2438237Z NATIVE_STEP_BEGIN android-libass-link-armeabi-v7a",
+      "2026-11-30T01:33:44.2753267Z NATIVE_STEP_EXIT android-libass-link-armeabi-v7a 0 0.0",
+      "2026-11-30T01:33:44.2823271Z NATIVE_ELF armeabi-v7a libmedia3ass.so 4316900 47504a5f6572ffaa1bef35b91583af9b78d35c037c54447098d2bbe53d4355a9 ELF_16K=True NEEDED=libc++_shared.so,libc.so,libdl.so,liblog.so,libm.so,libz.so",
+      "2026-11-30T01:33:44.3153164Z RuntimeError: Android libass: actual libass imports not satisfied by selected runtime",
+      "2026-11-30T01:33:44.3153658Z ANDROID_LIBASS_NATIVE_LINK_FAILED armeabi-v7a",
+      "2026-11-30T01:33:44.3159463Z RuntimeError: Android libass: dual ABI native producer incomplete arm64-v8a,armeabi-v7a",
+      "2026-11-30T01:33:44.3159929Z ANDROID_LIBASS_PRODUCER_UNCLOSED_NO_HOST_APK"
+    ],
+    "classification": "Both ABI actual compile/link and 16 KiB ELF passed; original dynamic export/selected runtime intersection assertion rejected both. Original log lacks intersection and mismatch members, so no claim of absent C++ symbols or accepted JNI AAR. New reporting retains exact gate."
+  },
+  "embedded_transcript": {
+    "raw": [
+      "2026-11-30T01:54:43.2583378Z NATIVE_STEP_EXIT embedded-transcript-real-aar-assemble 0 21.8",
+      "2026-11-30T01:54:43.5211598Z EMBEDDED_TRANSCRIPT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK",
+      "2026-11-30T01:54:43.5225615Z RuntimeError: audio adoption: unexpected class byte delta",
+      "2026-11-30T01:54:43.5225908Z FULL_CANDIDATE_GATE_FAILED HOST_EMBEDDED_TRANSCRIPT_ADOPTION"
+    ],
+    "classification": "Actual common and exoplayer assembly exited 0. Fixed initial four changed-class set rejected actual bytes, no member list was emitted; exact offending module or class is unproven. New rule requires original and projected actual task inputs and independent exact source replays before deriving concrete permitted changed names; no blanket family exemption."
+  },
+  "host_javac": {
+    "last_explicit_import_inventory": {
+      "generated_resources": [
+        "androidx.media3.ui.R"
+      ],
+      "missing": {
+        "androidx.media3.common.DiscMenuController": 5,
+        "androidx.media3.common.DiscMenuState": 4,
+        "androidx.media3.common.util.LocalClearKeyLicense": 2,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController": 4,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.FormatSupport": 1,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController.OutputState": 1,
+        "androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory": 1,
+        "androidx.media3.exoplayer.DecoderManager": 2,
+        "androidx.media3.exoplayer.DecoderMode": 1,
+        "androidx.media3.exoplayer.hls.CmgConfiguration": 1,
+        "androidx.media3.exoplayer.iso.BdjRuntime": 1,
+        "androidx.media3.exoplayer.iso.IsoDiscPreparation": 2,
+        "androidx.media3.exoplayer.iso.IsoNavigationPlayerController": 1,
+        "androidx.media3.mpvplayer.media.MpvDrmSupport": 1,
+        "androidx.media3.ui.libass.LibassPlayerViewController": 1
+      },
+      "wildcard_imports": []
+    },
+    "summary": {
+      "visible": 216,
+      "unique": 56,
+      "emitted": 56,
+      "javac_reported_counts": [
+        54,
+        54,
+        54,
+        54
+      ],
+      "tasks_seen": [
+        ":app:compileLeanbackReleaseJavaWithJavac",
+        ":app:compileMobileReleaseJavaWithJavac"
+      ],
+      "bounded_or_truncated": false,
+      "complete_api_closure_not_inferred": true
+    },
+    "diagnostics": [
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 23,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1521,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java",
+        "line": 20,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 12,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 13,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 28,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 29,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 150,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "line": 190,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlayerManager",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java",
+        "line": 27,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: interface PlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer.hls",
+          "symbol: class CmgConfiguration"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.mpvplayer.media",
+          "symbol: class MpvDrmSupport"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoMediaSourceFactory.java",
+        "line": 6,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class LocalClearKeyLicense"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 10,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 21,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 25,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 26,
+        "category": "missing-package",
+        "package": "androidx.media3.exoplayer.iso",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 54,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class IsoNavigationPlayerController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 179,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "line": 189,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 16,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 61,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 73,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 111,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 171,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+        "line": 179,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoPlayerSession",
+          "symbol: class DecoderMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 11,
+        "category": "missing-package",
+        "package": "androidx.media3.ui.libass",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoSubtitleController.java",
+        "line": 20,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoSubtitleController",
+          "symbol: class LibassPlayerViewController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 14,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionRenderersFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 15,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.exoplayer",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 88,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoUtil",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 98,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoUtil",
+          "symbol: class FfmpegMotionRenderersFactory"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 104,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoRenderersFactory",
+          "symbol: class DecoderManager"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java",
+        "line": 118,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class ExoRenderersFactory",
+          "symbol: class ExtensionRendererMode"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/media/MediaItemFactory.java",
+        "line": 11,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common.util",
+          "symbol: class LocalClearKeyLicense"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 7,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java",
+        "line": 147,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MpvPlayerEngine",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 31,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 32,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 126,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 131,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 206,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "category": "missing-package",
+        "package": "DiscMenuController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 212,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "line": 442,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class PlaybackActivity",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 8,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.decoder.ffmpeg",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 9,
+        "category": "missing-package",
+        "package": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 10,
+        "category": "missing-package",
+        "package": "androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController",
+        "details": []
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 34,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 39,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FfmpegMotionInterpolationController"
+        ]
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+        "line": 162,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class MotionSettingPanel",
+          "symbol: class FormatSupport"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 34,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: package androidx.media3.common",
+          "symbol: class DiscMenuState"
+        ]
+      },
+      {
+        "path": "app/src/mobile/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "line": 1531,
+        "category": "missing-symbol",
+        "package": "",
+        "details": [
+          "location: class VideoActivity",
+          "symbol: class DiscMenuState"
+        ]
+      }
+    ],
+    "classification": "Actual leanback/mobile Java compilation failed on rollback diagnostic AARs. Some missing UI, Exo DecoderManager/DecoderMode and IsoDiscPreparation are downstream of unrun adoption; independent DiscMenu/ISO navigation and FFmpeg Motion API missing remain. No full host API closure inferred, no historical 130 subtraction."
+  },
+  "runtime_artifacts": {
+    "raw": [
+      "2026-11-30T01:35:51.0673348Z PASS_NATIVE_MEDIA_AAR_PAIR lib-decoder-ffmpeg both ABIs exact same-run bytes",
+      "2026-11-30T01:35:52.5804811Z PASS_NATIVE_MEDIA_AAR_PAIR lib-mpvplayer both ABIs exact same-run bytes",
+      "2026-11-30T01:36:19.1845685Z PASS_UNSIGNED_MPV_RUNTIME_VALIDATION_APK arm64-v8a 24021489 fb38032d3348e6f13f37e97e2affba83c8d06408298619b48b5bc46ac4a86451 NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION",
+      "2026-11-30T01:36:19.3567263Z PASS_UNSIGNED_MPV_RUNTIME_VALIDATION_APK armeabi-v7a 21499409 580ad7a5601943dc7c807944ca3592549dbeacb1698049d54e72747bdb2e6ec1 NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION",
+      "2026-11-30T01:36:19.3567984Z PASS_DUAL_ABI_UNSIGNED_MPV_RUNTIME_VALIDATION_APK"
+    ],
+    "scope": "Unsigned MPV validation runtime only. No signed or complete TV APK, no installation, update, device playback or release."
+  },
+  "patch": {
+    "blobs": {
+      "migration/adopt-embedded-transcript.py": "3d8dac956d0ee874a642b017d7a195e85521eee7",
+      "migration/build-android-libass.py": "cdfe44f5cf12ef618ff4da93fcfe83311f0c8d7b",
+      "migration/build-full-candidate.py": "b9afabdd19bccb67059f1ad23cbcb98d7a3d8682",
+      "migration/build-native-producer.py": "ec840b2cd9ad5f9c9a59170ae632bf150adb9f7f",
+      "migration/build-native-consumers.py": "741a1b6ba3ccacec5e627947b1d52c1bc4351c34"
+    },
+    "proof": "88d9a7378ef3b3e5a5f068fa94132267c60d5e58",
+    "embedded_projection": "8a4f3a3a7a52b443360f12df4455f6f7491f07ab",
+    "production_java_native_source_changed": false,
+    "validation": "NOT_RUN; original fixed projection retained. No accepted native import relaxation. New actual compiler capture, both independent replays, exact whole-AAR delta and existing JUnit mandatory; 8 negative fixtures execute on runner."
+  }
+}

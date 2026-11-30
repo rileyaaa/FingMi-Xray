@@ -28,6 +28,13 @@ SOURCES = {
     'EmbeddedSubtitleCaptureTest.java': '79e0c06e375e0ebefd52a2baa2e47ceb12be6f26',
 }
 PORT = '8a4f3a3a7a52b443360f12df4455f6f7491f07ab'
+PROOF = '88d9a7378ef3b3e5a5f068fa94132267c60d5e58'
+OLD_OWNERS = {'lib-common': {COMMON + 'SubtitleContent'},
+              'lib-exoplayer': {EXO + 'ExoPlayerImpl', TEXT + 'TextRenderer', TEXT + 'SubtitleTranscriptSession'}}
+NEW_OWNERS = {'lib-common': OLD_OWNERS['lib-common'],
+              'lib-exoplayer': OLD_OWNERS['lib-exoplayer'] | {TEXT + n for n in
+                  ('EmbeddedSubtitleCapture', 'EmbeddedSubtitleListener', 'EmbeddedTranscriptStore')} |
+                  {EXO + 'TranscriptPlaybackAccess'}}
 PURE = {TEXT + n + '.class' for n in ('EmbeddedTranscriptStore', 'EmbeddedTranscriptStore$1',
                                      'EmbeddedTranscriptStore$Slot', 'EmbeddedTranscriptStore$Ticket')}
 ADDED = PURE | {TEXT + n + '.class' for n in ('EmbeddedSubtitleCapture', 'EmbeddedSubtitleListener')} | {EXO + 'TranscriptPlaybackAccess.class'}
@@ -75,6 +82,7 @@ def sources(src):
 def preflight(src):
     sources(src)
     fixed(src, BASE + 'port.json', PORT)
+    fixed(src, 'migration/libass-state/verify-class-delta.py', PROOF)
     host = 'app/src/main/java/com/fongmi/android/tv/player/'
     fixed(src, host + 'exo/ExoPlayerSession.java', '1361170eb1591ddccdca79251fd6cd6d0b17da9c')
     engine = fixed(src, host + 'exo/ExoPlayerEngine.java', '968e64bc90344a0053b2b1783ac5d42d5ac06489').read_text(encoding='utf-8')
@@ -118,6 +126,73 @@ def local(src):
         contract(src, Path(temp).resolve(), Path(javac).resolve().parent.parent, os.environ, step)
 
 
+def class_proof(src, scratch):
+    # Reuse the already accepted actual-task observer and strict independent
+    # javac implementation. Only expand its fixed module enumeration.
+    raw = fixed(src, 'migration/libass-state/verify-class-delta.py', PROOF).read_bytes()
+    for old, new in (
+        (b"modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',))",
+         b"modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',), ('lib-common', 'lib-exoplayer'))"),
+        (b"module in ('lib-exoplayer', 'lib-extractor', 'lib-ui')",
+         b"module in ('lib-exoplayer', 'lib-extractor', 'lib-ui', 'lib-common')"),
+    ):
+        require(raw.count(old) == 1, 'compiler proof module enumeration drift')
+        raw = raw.replace(old, new, 1)
+    path = scratch / 'verify-embedded-javac.py'
+    with path.open('xb') as stream:
+        stream.write(raw)
+    return runpy.run_path(str(path))
+
+
+def exact_family_delta(old, new, replay_old, replay_new, added, required):
+    require(old == replay_old and new == replay_new,
+            'actual embedded AAR family differs from independently compiled source')
+    require(set(old).isdisjoint(added) and set(new) == set(old) | added,
+            'embedded independently compiled family inventory drift')
+    changed = {n for n in old if old[n] != new[n]}
+    require(required <= changed, 'required embedded consumer byte delta missing')
+    return changed
+
+
+def family_selftest(ops):
+    # A nested compiler member is admissible only if both exact source
+    # witnesses agree. The original whole-AAR check still rejects changes
+    # outside the fixed families, missing members and nonclass/native drift.
+    before = {'owner.class': b'old', 'owner$1.class': b'old-inner'}
+    after = {'owner.class': b'new', 'owner$1.class': b'new-inner', 'new.class': b'new-type'}
+    added, required = {'new.class'}, {'owner.class'}
+    changed = exact_family_delta(before, after, dict(before), dict(after), added, required)
+    require(changed == {'owner.class', 'owner$1.class'}, 'nested family selftest')
+    bad = [
+        (before, after, dict(before, **{'owner$1.class': b'other'}), after),
+        (before, after, before, dict(after, **{'owner$1.class': b'other'})),
+        (before, dict(after, **{'unexpected.class': b'new'}), before,
+         dict(after, **{'unexpected.class': b'new'})),
+        (before, {n: v for n, v in after.items() if n != 'owner$1.class'}, before,
+         {n: v for n, v in after.items() if n != 'owner$1.class'}),
+        (before, dict(after, **{'owner.class': b'old'}), before,
+         dict(after, **{'owner.class': b'old'})),
+    ]
+    for args in bad:
+        try:
+            exact_family_delta(*args, added, required)
+        except RuntimeError:
+            continue
+        raise RuntimeError('embedded transcript: family witness negative control accepted')
+    left = ({**before, 'other.class': b'keep'}, {'manifest': b'same'}, {'jni': b'same'})
+    right = ({**after, 'other.class': b'keep'}, {'manifest': b'same'}, {'jni': b'same'})
+    ops['delta'](left, right, added, changed)
+    for mutant in ((dict(right[0], **{'other.class': b'drift'}), *right[1:]),
+                   (right[0], {'manifest': b'drift'}, right[2]),
+                   (right[0], right[1], {'jni': b'drift'})):
+        try:
+            ops['delta'](left, mutant, added, changed)
+        except RuntimeError:
+            continue
+        raise RuntimeError('embedded transcript: whole AAR negative control accepted')
+    print('PASS_EMBEDDED_TRANSCRIPT_EXACT_FAMILY_SELFTEST', 2, len(bad) + 3, flush=True)
+
+
 def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     preflight(src)
     files = sources(src)
@@ -153,27 +228,92 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     before = {n: ops['archive'](aars[n]) for n in REPLACED}
     require(ADDED.isdisjoint(before['lib-exoplayer'][1][0]), 'class collision')
     others = {n: sha(p) for n, p in aars.items() if n not in REPLACED}
+    family_selftest(ops)
+    scratch = work / 'embedded-transcript-real-aar-test'
+    scratch.mkdir()
+    proof = class_proof(src, scratch)
+    sdk = Path(env['ANDROID_HOME'])
+    step = producer['run_step']
+    logs = work / 'logs'
+    clean = dict(env, LC_ALL='C.UTF-8')
+    for key in ('JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS', 'CLASSPATH'):
+        clean.pop(key, None)
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    modules = ('lib-common', 'lib-exoplayer')
+    old_paths, new_paths = {}, {}
+    for n in modules:
+        prefix = root / 'libraries' / n.removeprefix('lib-') / JAVA
+        old_paths[n] = sorted(p for p in writes if p.is_relative_to(prefix))
+        new_paths[n] = sorted(p for p in (*writes, *additions) if p.is_relative_to(prefix))
+        require({p.relative_to(prefix).as_posix().removesuffix('.java') for p in old_paths[n]} == OLD_OWNERS[n]
+                and {p.relative_to(prefix).as_posix().removesuffix('.java') for p in new_paths[n]} == NEW_OWNERS[n],
+                'fixed compiler owner/source inventory ' + n)
+        proof['intermediate_family'](root, aars[n], before[n][1][0], OLD_OWNERS[n], n + '-embedded-prior')
+    # Capture and replay original tasks BEFORE changing common or exoplayer;
+    # the old Exo compiler classpath must not silently use the new common jar.
+    baseline = scratch / 'baseline'
+    baseline.mkdir()
+    script, captures = proof['capture_script'](root, baseline, modules=modules)
+    step('embedded-transcript-original-javac', command + ['--no-build-cache', '--init-script', script,
+        ':lib-common:compileReleaseJavaWithJavac', '--rerun',
+        ':lib-exoplayer:compileReleaseJavaWithJavac', '--rerun'],
+        root, clean, logs, deadline, 360)
+    require(prior['shas'] == {n: sha(p) for n, p in aars.items()},
+            'original compiler capture altered prior AARs')
+    def family(jar, owners):
+        entries = proof['class_bytes'](jar)
+        return {n: entries[n] for n in proof['family'](entries, owners)}
+    original = {}
+    for n in modules:
+        proof['intermediate_family'](root, aars[n], before[n][1][0], OLD_OWNERS[n], n + '-embedded-baseline')
+        config = proof['load_capture'](captures, n, root, sdk)
+        require(all(str(p) in config['sources'] for p in old_paths[n]), 'actual old Javac membership ' + n)
+        original[n] = proof['source_replay']('embedded-original-' + n, config, old_paths[n],
+            before[n][0], OLD_OWNERS[n], baseline, clean, step, logs, deadline, root, n)
+        require(original[n] == family(before[n][0], OLD_OWNERS[n]),
+                'prior AAR not reproduced by original fixed source ' + n)
     for target, raw in writes.items():
         target.write_bytes(raw)
     for target, raw in additions.items():
         with target.open('xb') as out:
             out.write(raw)
-    command = font['command'](env)
-    if '--offline' not in command:
-        command.append('--offline')
+    projected = scratch / 'projected'
+    projected.mkdir()
+    script, captures = proof['capture_script'](root, projected, modules=modules)
     producer['run_step']('embedded-transcript-real-aar-assemble', command +
-        [':lib-common:assembleRelease', ':lib-exoplayer:assembleRelease'], root, env, work / 'logs', deadline, 600)
-    scratch = work / 'embedded-transcript-real-aar-test'
-    scratch.mkdir()
+        ['--no-build-cache', '--init-script', script,
+         ':lib-common:assembleRelease', ':lib-exoplayer:assembleRelease'],
+        root, clean, logs, deadline, 600)
     jars = []
-    for n, replaced in REPLACED.items():
+    verified_changes = {}
+    for n in modules:
         outputs = [p for p in (root / 'libraries' / n.removeprefix('lib-')).rglob(n + '-release.aar') if 'outputs' in p.parts]
         require(outputs == [aars[n]], 'actual AAR identity ' + n)
         after = ops['archive'](aars[n])
-        ops['delta'](before[n][1], after[1], ADDED if n == 'lib-exoplayer' else set(), replaced)
+        added = ADDED if n == 'lib-exoplayer' else set()
+        # Record the real inventory BEFORE any strict delta rejection.
+        proof['report'](n + '-embedded-transcript', before[n], after, added, REPLACED[n])
+        proof['intermediate_family'](root, aars[n], after[1][0], NEW_OWNERS[n], n + '-embedded-after')
+        config = proof['load_capture'](captures, n, root, sdk)
+        require(all(str(p) in config['sources'] for p in new_paths[n]), 'actual new Javac membership ' + n)
+        replay = proof['source_replay']('embedded-projected-' + n, config, new_paths[n],
+            before[n][0], NEW_OWNERS[n], projected, clean, producer['run_step'], logs, deadline, root, n)
+        changed = exact_family_delta(family(before[n][0], OLD_OWNERS[n]),
+            family(after[0], NEW_OWNERS[n]), original[n], replay, added, REPLACED[n])
+        # No family or prefix exemption: only the independently reproduced
+        # concrete changed names may differ; enforce every original class,
+        # all jar metadata, every native/resource member and other AAR bytes.
+        ops['delta'](before[n][1], after[1], added, changed)
+        verified_changes[n] = sorted(changed)
+        print('PASS_EMBEDDED_TRANSCRIPT_EXACT_CLASS_REPLAY', n,
+              json.dumps(verified_changes[n], sort_keys=True), flush=True)
         jar = scratch / (n + '.jar')
         jar.write_bytes(after[0])
         jars.append(jar)
+    require(all(p.read_bytes() == raw for p, raw in {**writes, **additions}.items()),
+            'projected source drift after assembly/replay')
     require(others == {n: sha(p) for n, p in aars.items() if n not in REPLACED}, 'unrelated AAR drift')
     shas = {n: sha(p) for n, p in aars.items()}
     def step(label, cmd, cwd, clean):
@@ -187,7 +327,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         folder.mkdir()
         helper[method](src, folder, env['JAVA_HOME'], env, step, jars=jars)
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR drift during contracts')
-    print('PASS_EMBEDDED_TRANSCRIPT_REAL_AAR_STRICT_DELTA', len(ADDED), 4, 47, 20, 59,
+    print('PASS_EMBEDDED_TRANSCRIPT_REAL_AAR_STRICT_DELTA', len(ADDED), sum(map(len, verified_changes.values())), 47, 20, 59,
           'NOT_REAL_DEVICE_OR_COMPLETE_TRANSCRIPT', flush=True)
     return {'shas': shas, 'added': ADDED}
 
