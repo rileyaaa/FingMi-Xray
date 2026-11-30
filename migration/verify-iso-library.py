@@ -15,10 +15,10 @@ PINS = {
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
     'migration/native-media-source.json': '81a7f4e07dfae4d373e865c1dcf7d20d51d76385',
     'migration/media-java-source.json': '60ab9031f281f04d805323e8f396603d3b02e3bb',
-    'migration/build-native-producer.py': 'a96360f763cd54fbe8b30da29d2da7b20d82ec6e',
+    'migration/build-native-producer.py': 'fd739fc3c3393d1541f000ba2d9a36d02ebeb645',
     'migration/adopt-media-source-ports.py': 'dedbaaf88aafc2cbcc871a47b5c7bedd1c4d8561',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
-    'migration/adopt-iso-disc-preparation.py': 'ef1a208c85e4fca6d2e1cbedfbc73efb6a7ab773',
+    'migration/adopt-iso-disc-preparation.py': 'c5683be0f8401a55543ac1f7cac633f5f5f53072',
     'migration/libass-state/verify-class-delta.py': '88d9a7378ef3b3e5a5f068fa94132267c60d5e58',
     'migration/iso-library/payload-audit.py': 'd428a71713bb42b0260fac4a416be1bdbcd6045c',
     'migration/iso-library/IsoEditionAarContract.java': '23f1229a6f6d8687f116d7c030d9a2d651ebf9bf',
@@ -32,7 +32,7 @@ PKG = 'androidx/media3/exoplayer/'
 FACTORY = JAVA + PKG + 'source/DefaultMediaSourceFactory.java'
 SOURCE = JAVA + PKG + 'source/iso/IsoMediaSource.java'
 FACTORY_BASE = '5f4f23d57f52713fe6692033e80a1bb782bc668b'
-FACTORY_RESULT = 'ed4a5b4e3a0092324c2464a42c0d5c625178dda5'
+FACTORY_RESULT = 'b01057ae799f865125b7ec780663dc9fe202d057'
 OLD = {FACTORY[len(JAVA):-5], SOURCE[len(JAVA):-5]}
 TEST = 'androidx.media3.exoplayer.source.iso.IsoEditionAarContract'
 
@@ -134,11 +134,12 @@ def main(src, scratch, env):
     adopter = helper(src, 'migration/adopt-iso-disc-preparation.py')
     payload = helper(src, 'migration/iso-library/payload-audit.py')
     full_rows = adopter['preflight'](src)
+    adopter['local_route'](src)
     require(len(full_rows) == 1 and full_rows[0]['path'] == FACTORY, 'fixed host factory route')
     factory = dict(full_rows[0], base=FACTORY_BASE, result=FACTORY_RESULT)
     playback = adopter['playback_project'](src)
     iso_row, additions = playback['exo_inputs'](src)
-    additions[JAVA + PKG + 'iso/IsoDiscPreparation.java'] = adopter['files'](src)[adopter['SOURCE']].read_bytes()
+    additions[JAVA + adopter['PACKAGE'] + adopter['SOURCE']] = adopter['files'](src)[adopter['SOURCE']].read_bytes()
     require(len(additions) == 3 and len(adopter['ADDED']) == 5, 'production source additions')
     selection = plan(src)
     sdk = Path(env['ANDROID_HOME']) / 'platforms/android-36'
@@ -209,6 +210,11 @@ def main(src, scratch, env):
         proof_file.write_bytes(proof_bytes.replace(a, b))
         proof = runpy.run_path(str(proof_file))
         exo = uri['lib-exoplayer']
+        meta = exo[2][1][1]
+        require(meta.get(PKG + 'source/iso/') == hashlib.sha256(b'').hexdigest()
+                and PKG + 'iso/' not in meta,
+                'existing ISO package directory baseline drift')
+        print('SCOPED_ISO_EXISTING_PACKAGE_BASELINE', PKG + 'source/iso/', flush=True)
         uri_bytes = payload['snapshot'](exo[0], exo[1])
         proof['intermediate_family'](root, exo[0], exo[2][1][0], OLD, 'iso-library-before')
         for p, raw in writes.items():
@@ -255,33 +261,11 @@ def main(src, scratch, env):
             proof['intermediate_family'](root, artifact[0], new_classes, owners, label)
             return changed
 
-        mismatch = compare_payload('owner-incremental', new)
+        # Prior actual incremental and clean runs proved the old package's
+        # directory delta persistent. No repeat clean or post-build rewrite:
+        # the relocated production sources must pass the same strict gate.
+        compare_payload('owner-relocated', new)
         changed = exact_replay(new, captures, work, 'iso-library')
-        if mismatch:
-            # A single controlled same-source clean build distinguishes stale
-            # incremental outputs from persistent generated/payload changes.
-            # Never strip/rewrite the AAR, relax the delta, or accept nested ZIP
-            # layout equivalence as byte equality.
-            incremental_classes = new[2][1][0]
-            clean_work = work / 'clean-owner'
-            clean_work.mkdir()
-            step('iso-library-owner-clean', ports['command'](offline) +
-                ['--no-build-cache', ':lib-exoplayer:clean'], root, offline, logs, deadline, 120)
-            require(not new[0].exists() and all(p.read_bytes() == raw for p, raw in writes.items()),
-                    'clean did not remove output or changed source')
-            clean_script, clean_captures = proof['capture_script'](root, clean_work, modules=('lib-exoplayer',))
-            step('iso-library-owner-clean-assemble', ports['command'](offline) +
-                ['--no-build-cache', '--init-script', clean_script, ':lib-exoplayer:assembleRelease'],
-                root, offline, logs, deadline, 480)
-            final = inventory(root, selection, ops, 'owner-clean')
-            unchanged(uri, final, {'lib-exoplayer'})
-            new = final['lib-exoplayer']
-            clean_mismatch = compare_payload('owner-clean', new)
-            require(new[2][1][0] == incremental_classes, 'clean build changed class bytes')
-            require(exact_replay(new, clean_captures, clean_work, 'iso-library-clean') == changed,
-                    'clean build changed exact replay delta')
-            print('SCOPED_ISO_PAYLOAD_CLEAN_CONTROL', mismatch, clean_mismatch,
-                  'PERSISTENT_DELTA' if clean_mismatch else 'STRICT_BYTES_RESTORED', flush=True)
         ops['delta'](exo[2][1], new[2][1], added, changed)
         require(all(p.read_bytes() == raw for p, raw in writes.items()), 'source drift')
         print('PASS_SCOPED_ISO_REAL_OWNER_AAR_EXACT_REPLAY', json.dumps(sorted(added)),

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-package androidx.media3.exoplayer.iso;
+package androidx.media3.exoplayer.source.iso;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

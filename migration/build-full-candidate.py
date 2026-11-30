@@ -59,7 +59,7 @@ SUBTITLE_PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
 ORDINARY_CUE = '4b374862377a64519766803b5b1123d554f6cd3b'
 LIBASS_VIEW = '314a0b09410a593b7b346f5f9ef3e001784ba5c5'
 BACKEND_IMAGE = '731ba492d7143723840e868a8258c4de28aa6671'
-ISO_DISC_PREPARATION = 'ef1a208c85e4fca6d2e1cbedfbc73efb6a7ab773'
+ISO_DISC_PREPARATION = 'c5683be0f8401a55543ac1f7cac633f5f5f53072'
 EXO_DECODER = '3e48270022015c42c260844a3be72c0cd82bd028'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
@@ -530,7 +530,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -553,6 +553,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     if native_view_ready:
         libass_view(src)['apply_host'](src, root)
     shutil.copyfile(src / 'app/proguard-rules.pro', root / 'app/proguard-rules.pro')
+    if iso_route_ready:
+        iso_disc_preparation(src)['apply_host_imports'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -928,6 +930,26 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
     host_state = {}
     structural = ('PUBLIC_MEDIA_EXTENSION', 'AUDIO_SOURCE_ADOPTION',
                   'AUDIO_EFFECTS_AAR_REPRODUCTION', 'ISO_URI_SDR_AAR_REPRODUCTION')
+
+    # Preserve the original inventory reader. Once the exact relocated class
+    # is present, audit a real owned copy of the two source trees with the
+    # same checked import projection used by compile_host_candidate.
+    original_audit = audit
+    iso_audit_root = None
+
+    def audit(staged, classes, generated_resources=()):
+        nonlocal iso_audit_root
+        if 'androidx/media3/exoplayer/source/iso/IsoDiscPreparation.class' not in classes:
+            return original_audit(staged, classes, generated_resources)
+        require(staged == src, 'unexpected ISO import audit root')
+        if iso_audit_root is None:
+            projected = work / 'iso-disc-preparation-import-audit'
+            require(not projected.exists(), 'ISO import audit copy collision')
+            for folder in ('app/src', 'catvod/src'):
+                shutil.copytree(src / folder, projected / folder)
+            iso_disc_preparation(src)['apply_host_imports'](src, projected)
+            iso_audit_root = projected
+        return original_audit(iso_audit_root, classes, generated_resources)
 
     def reproduce_ports():
         ports_state.update(media_ports(src)['reproduce_full'](
@@ -1647,7 +1669,9 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         try:
             candidate = iso_disc_preparation(src)['adopt'](
                 src, root, work, aars, env, deadline, producer, libass_position(src), prior)
-            require(seen.isdisjoint(candidate['added']), 'ISO disc preparation class collision')
+            require(seen.isdisjoint(candidate['added']) and
+                    'androidx/media3/exoplayer/source/iso/IsoDiscPreparation.class' in candidate['added'],
+                    'ISO disc preparation class collision or relocated class absent')
             missing = audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
             resolved = {'androidx.media3.exoplayer.iso.IsoDiscPreparation'}
             require(resolved <= set(before) and missing == {k:v for k,v in before.items() if k not in resolved},
@@ -1960,7 +1984,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, deadline, producer,
                                                    native_route_ready=bool(libass_route_state),
                                                    native_view_ready=bool(libass_view_state),
-                                                    menu_state_ready=bool(mpv_disc_menu_state_result))
+                                                    menu_state_ready=bool(mpv_disc_menu_state_result),
+                                                    iso_route_ready=bool(iso_disc_preparation_state))
 
     for label, action in (
         ('MPV_UNSIGNED_APK', lambda: build_mpv_apks(src, work, host, expected, env, deadline, producer, readelf)),

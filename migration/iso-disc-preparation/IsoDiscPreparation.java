@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-package androidx.media3.exoplayer.iso;
+package androidx.media3.exoplayer.source.iso;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;

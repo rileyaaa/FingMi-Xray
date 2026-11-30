@@ -10,20 +10,20 @@ import xml.etree.ElementTree as ET
 
 BASE = 'migration/iso-disc-preparation/'
 EXO = 'androidx/media3/exoplayer/'
-PACKAGE = EXO + 'iso/'
+PACKAGE = EXO + 'source/iso/'
 JAVA = 'libraries/exoplayer/src/main/java/'
 TARGET = JAVA + EXO + 'source/DefaultMediaSourceFactory.java'
 SOURCE = 'IsoDiscPreparation.java'
 CONTRACT = 'IsoDiscPreparationContract.java'
 TEST = 'IsoDiscPreparationTest.java'
 SOURCES = {
-    SOURCE: 'f9c2c17535941c3399c9c5dcd225036b9e5a5327',
-    CONTRACT: '7c41048cce5313cfb77cda3f6421ed14bbedecd0',
-    TEST: '967565f5a9f67fefbd67c4825e8a43937e6bb815',
+    SOURCE: 'ac036d0026df065ab343161fd1cda8c9fc70f94a',
+    CONTRACT: '7bcfc36d7d8cceedafbbe9a39198dd41606f855b',
+    TEST: '21a2101c8b9d23b9438a8f24e165a8c51906c5b9',
     'FixedFileTypes.java': '559978ad7b533c2a1ecdddd935daa9006f89e38d',
-    'local-contract.py': '42e1b2e30402e23f90913f3fa7ba4018e60b611e',
+    'local-contract.py': 'b12b724674bfe6258edbb1389fe5e4659e558084',
 }
-PLAN = '02043cf10c09f7dd2fca4e3caef02ff23f300a9c'
+PLAN = 'd7efbd81a9e3b7756e504e729da0e083c09395d1'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
@@ -40,6 +40,17 @@ ADDED = {PACKAGE + 'IsoDiscPreparation.class'} | {
                  'IsoEditionOwnership$Uid', 'IsoEditionTimeline')}
 TEST_CLASS = PACKAGE.replace('/', '.') + TEST.removesuffix('.java')
 CASES = {'androidUriAndMediaItemRouteContract', 'actualFactoryUsesSameIsoRouteWithoutOpeningMedia'}
+# The original TV sources are immutable staging inputs. Relocate only these
+# two consumers on the owned host copy, after all other reviewed overlays.
+HOST_IMPORTS = {
+    'app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java': (
+        '968e64bc90344a0053b2b1783ac5d42d5ac06489', '591539b00eec1f5a5eaf58b51e0ad14552ed3857'),
+    'app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java': (
+        '6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa', '8438623589ce64f6eca9589d9f5947c274d1a2c8'),
+}
+OLD_IMPORT = b'import androidx.media3.exoplayer.iso.IsoDiscPreparation;'
+NEW_IMPORT = b'import androidx.media3.exoplayer.source.iso.IsoDiscPreparation;'
+HOST_CLASS = PACKAGE + 'IsoDiscPreparation.class'
 
 
 def require(ok, why):
@@ -69,7 +80,7 @@ def plan(src):
             and len(q['files']) == 1, 'plan identity')
     row = q['files'][0]
     require(row['path'] == TARGET and row['base'] == 'ae361cb342674a1d0baf7ee54384829dadb435a1'
-            and row['result'] == 'cf5d21b7a6f946b02066b5012a354434085c438f'
+            and row['result'] == '9bd89da5464d19285b8d9c2e370c37f95a064a88'
             and len(row['edits']) == 3, 'exact factory projection')
     return q['files']
 
@@ -82,11 +93,61 @@ def apply_playback_host(src, root):
     playback_project(src)['apply_host'](src, root)
 
 
+def host_references(root):
+    # The original class name is not an alias for the relocated product class.
+    # Find all relevant references, including fully qualified uses and rules.
+    found = {}
+    for folder in ('app/src', 'catvod/src'):
+        directory = root / folder
+        require(directory.is_dir() and directory.resolve() == directory, 'host source root ' + folder)
+        for path in directory.rglob('*'):
+            if path.is_file() and path.suffix in ('.java', '.kt', '.xml', '.pro', '.gradle', '.kts'):
+                require(path.resolve() == path, 'linked host source')
+                count = path.read_bytes().count(b'IsoDiscPreparation')
+                if count:
+                    found[path.relative_to(root).as_posix()] = count
+    rules = root / 'app/proguard-rules.pro'
+    if rules.is_file():
+        require(b'IsoDiscPreparation' not in rules.read_bytes(), 'unreviewed rule reference')
+    require(found == {path: 3 for path in HOST_IMPORTS}, 'unexpected host ISO references ' + repr(found))
+
+
+def host_import_writes(src):
+    host_references(src)
+    writes = {}
+    for path, (base, result) in HOST_IMPORTS.items():
+        raw = fixed(src, path, base).read_bytes()
+        require(raw.count(OLD_IMPORT) == 1 and NEW_IMPORT not in raw, 'original ISO import ' + path)
+        revised = raw.replace(OLD_IMPORT, NEW_IMPORT, 1)
+        require(blob(revised) == result, 'exact relocated host import ' + path)
+        writes[path] = revised
+    return writes
+
+
+def apply_host_imports(src, root):
+    require(root != src and root.resolve() == root, 'host relocation requires owned copy')
+    writes = host_import_writes(src)
+    host_references(root)
+    for path, (base, _) in HOST_IMPORTS.items():
+        fixed(root, path, base)
+    for path, raw in writes.items():
+        (root / path).write_bytes(raw)
+        fixed(root, path, HOST_IMPORTS[path][1])
+    host_references(root)
+    print('PASS_ISO_DISC_PREPARATION_HOST_IMPORT_PROJECTION', len(writes),
+          'EXACT_SOURCE_NOT_APP_JAVAC', flush=True)
+
+
+def local_route(src):
+    runpy.run_path(str(files(src)['local-contract.py']))['run'](src / BASE)
+
+
 def preflight(src):
     playback_project(src)['preflight'](src)
     files(src)
     rows = plan(src)
     fixed(src, 'migration/adopt-libass-route.py', ROUTE)
+    host_import_writes(src)
     host = 'app/src/main/java/com/fongmi/android/tv/player/'
     engine = fixed(src, host + 'exo/ExoPlayerEngine.java',
         '968e64bc90344a0053b2b1783ac5d42d5ac06489').read_text(encoding='utf-8')

@@ -124,7 +124,7 @@ def run(src):
                        '-Xlint:all,-options', '-Werror', '-d', classes, *inputs, candidate, contract]
             subprocess.run(list(map(str, command)), env=clean, check=True, timeout=60)
             return subprocess.run([str(home / 'bin/java'), '-ea', '-cp', str(classes),
-                                   'androidx.media3.exoplayer.iso.IsoDiscPreparationContract'],
+                                   'androidx.media3.exoplayer.source.iso.IsoDiscPreparationContract'],
                                   env=clean, text=True, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, timeout=60)
         result = execute('positive', original)

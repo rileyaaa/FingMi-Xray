@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "base": "15fcfbf4b1c84716fc0863f7af49a6295c828aac",
+  "run": 46362835140,
+  "trigger": "1042b42f1a44e11c15164696128a182ad1952035",
+  "candidate": {
+    "job": 141661657103,
+    "result": "failure",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46362835140/job/141661657103"
+  },
+  "receipt": {
+    "job": 141663332867,
+    "result": "success",
+    "commit": "15fcfbf4b1c84716fc0863f7af49a6295c828aac",
+    "verified_direct_parent": true
+  },
+  "artifacts": 0,
+  "actual": {
+    "production_aar": "original 937 classes; URI 937; owner 942",
+    "uri_delta": "PASS_SCOPED_ISO_REAL_URI_AAR_EXACT_DELTA",
+    "comparisons": [
+      {
+        "aar_payload_changes": 0,
+        "after_sha256": "ef9974d96aaf2753f741692fadbd42766b4fb1fddc142538e6a8780d6e9bdd6c",
+        "before_sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+        "class_jar_nonclass_changes": 1,
+        "label": "owner-incremental"
+      },
+      {
+        "aar_payload_changes": 0,
+        "after_sha256": "ef9974d96aaf2753f741692fadbd42766b4fb1fddc142538e6a8780d6e9bdd6c",
+        "before_sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+        "class_jar_nonclass_changes": 1,
+        "label": "owner-clean"
+      }
+    ],
+    "payload_members": [
+      {
+        "label": "owner-incremental",
+        "level": "classes.jar",
+        "name": "androidx/media3/exoplayer/iso/",
+        "new": {
+          "attributes": 1106051072,
+          "bytes": 0,
+          "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "compressed_bytes": 0,
+          "crc32": "00000000",
+          "directory": true,
+          "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "flags": 0,
+          "method": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "time": [
+            1981,
+            1,
+            1,
+            1,
+            1,
+            2
+          ]
+        },
+        "old": null
+      },
+      {
+        "label": "owner-clean",
+        "level": "classes.jar",
+        "name": "androidx/media3/exoplayer/iso/",
+        "new": {
+          "attributes": 1106051072,
+          "bytes": 0,
+          "comment_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "compressed_bytes": 0,
+          "crc32": "00000000",
+          "directory": true,
+          "extra_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "flags": 0,
+          "method": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "time": [
+            1981,
+            1,
+            1,
+            1,
+            1,
+            2
+          ]
+        },
+        "old": null
+      }
+    ],
+    "exact_independent_javac": [
+      {
+        "classes": {
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "92a50616f4662dbed64a8386bde92a4dbd7c25e644df677a9469040f7e007bba",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "64edd0e1c5fc36f397c6a0997eebced315c723a29c05694d001e373c50958326",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "8fe11aa4cb0f1918954ecc7083cc78cb7b0114768f2c0f1e044d1dc19a7c4410",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "a6adcbca3920082b45f5e53226fe71663aed61fb5e17801a47af9f847b788b16",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "9b4c963002418c9d6d107f1e24c485e8d88943db0af8e08a156d1c34d4a62835",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "90b6b2b23c60c1320b920dc50a14758bf0066d7485800039ceb3991102fbb7f4"
+        },
+        "label": "iso-library-original-replay"
+      },
+      {
+        "classes": {
+          "androidx/media3/exoplayer/iso/IsoDiscPreparation.class": "0345dd124b864dd49685a8f5df1005175ff7ccfe2deec922ec641dc31fe3b687",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "090bd1b600242f4761af938d44802bc96d7585eedd2828a3db7afda05df34135",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "159ac943a4b041543c26aa13e7d8b1671908deabbcaf400b87713a690591acce",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "2042ea97be0e5b8b54d45eed76adce893d49c52d477d43b073c98e4a549f840e",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Child.class": "5ccafe3f5bab2da795e0ed20eb82d808e5c609f2cc81b5dd8ab3fb7bb55e7001",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Uid.class": "41f92fc5cecdf9cca620f274b446b2c367d603e9d42617f08233614550fb01d2",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership.class": "f0be8e57aec9640602b35d836d46d01a0040cadb8ab3be3672c5af1a585eacfc",
+          "androidx/media3/exoplayer/source/iso/IsoEditionTimeline.class": "b3028438a484672d7acdfa7eff7f2cbb25e59de6dd528972ac081f7c1d0370e0",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "ad7fe182621bdf09e4afde045fbc5690811d4f8464f0f0bcd1f29fc8ab828dcf",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "8ea9017f3441dff60d594e1ab332904451ccfac420cf853cfb60655ec93731ba",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "fc51df22e9b7cf43b0cdb9b3aebf2241fbebe2acc0d096d43e67002a5fcbc09f"
+        },
+        "label": "iso-library-projected-replay"
+      },
+      {
+        "classes": {
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "92a50616f4662dbed64a8386bde92a4dbd7c25e644df677a9469040f7e007bba",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "64edd0e1c5fc36f397c6a0997eebced315c723a29c05694d001e373c50958326",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "8fe11aa4cb0f1918954ecc7083cc78cb7b0114768f2c0f1e044d1dc19a7c4410",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "a6adcbca3920082b45f5e53226fe71663aed61fb5e17801a47af9f847b788b16",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "9b4c963002418c9d6d107f1e24c485e8d88943db0af8e08a156d1c34d4a62835",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "90b6b2b23c60c1320b920dc50a14758bf0066d7485800039ceb3991102fbb7f4"
+        },
+        "label": "iso-library-clean-original-replay"
+      },
+      {
+        "classes": {
+          "androidx/media3/exoplayer/iso/IsoDiscPreparation.class": "0345dd124b864dd49685a8f5df1005175ff7ccfe2deec922ec641dc31fe3b687",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "090bd1b600242f4761af938d44802bc96d7585eedd2828a3db7afda05df34135",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "159ac943a4b041543c26aa13e7d8b1671908deabbcaf400b87713a690591acce",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "2042ea97be0e5b8b54d45eed76adce893d49c52d477d43b073c98e4a549f840e",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Child.class": "5ccafe3f5bab2da795e0ed20eb82d808e5c609f2cc81b5dd8ab3fb7bb55e7001",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Uid.class": "41f92fc5cecdf9cca620f274b446b2c367d603e9d42617f08233614550fb01d2",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership.class": "f0be8e57aec9640602b35d836d46d01a0040cadb8ab3be3672c5af1a585eacfc",
+          "androidx/media3/exoplayer/source/iso/IsoEditionTimeline.class": "b3028438a484672d7acdfa7eff7f2cbb25e59de6dd528972ac081f7c1d0370e0",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "ad7fe182621bdf09e4afde045fbc5690811d4f8464f0f0bcd1f29fc8ab828dcf",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "8ea9017f3441dff60d594e1ab332904451ccfac420cf853cfb60655ec93731ba",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "fc51df22e9b7cf43b0cdb9b3aebf2241fbebe2acc0d096d43e67002a5fcbc09f"
+        },
+        "label": "iso-library-clean-projected-replay"
+      }
+    ],
+    "same_task_input_evidence": "24 classpath, 2 bootstrap; before/after bytes equal in both owner builds",
+    "clean_control": "1 1 PERSISTENT_DELTA",
+    "failure": "non-class or native payload delta",
+    "owner_contract_17": "NOT_RUN"
+  },
+  "cause": "New reconstructed helper used an absent Java package; classes.jar includes its generated zero-byte directory entry. Incremental and clean identical bytes. Not stale cache; all other AAR payload unchanged. Do not ignore or remove directory entries.",
+  "source": {
+    "media_repo": "FongMi/media",
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "media_tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+    "media_license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "tv_repo": "FongMi/TV",
+    "tv_commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "tv_gpl_license_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "helper_old": "f9c2c17535941c3399c9c5dcd225036b9e5a5327",
+    "helper_new": "ac036d0026df065ab343161fd1cda8c9fc70f94a",
+    "scoped_factory": {
+      "base": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+      "old": "ed4a5b4e3a0092324c2464a42c0d5c625178dda5",
+      "new": "b01057ae799f865125b7ec780663dc9fe202d057"
+    },
+    "full_factory": {
+      "base": "ae361cb342674a1d0baf7ee54384829dadb435a1",
+      "old": "cf5d21b7a6f946b02066b5012a354434085c438f",
+      "new": "9bd89da5464d19285b8d9c2e370c37f95a064a88"
+    },
+    "host": [
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+        "base": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+        "new": "591539b00eec1f5a5eaf58b51e0ad14552ed3857"
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "base": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+        "new": "8438623589ce64f6eca9589d9f5947c274d1a2c8"
+      }
+    ]
+  },
+  "change": {
+    "package": "androidx.media3.exoplayer.source.iso",
+    "behavior": "only helper/test package and fixed factory/host imports; exact methods unchanged; old class FQCN intentionally absent, not a binary compatible alias; original TV staging untouched. Full inventory operates on a checked actual source copy only when actual relocated class is available. Exact host copy applied after other overlays only if ISO gate passes. Scope reuses existing baseline directory and retains strict equality, original/projection replay, 17-case owner contract. No repeated clean, no AAR rewriting, no global comparator change.",
+    "local_test_blob": "8f730b4460a9e90f7bb0db5744e56307c48de444",
+    "local_test_command": "python3 migration/iso-disc-preparation/test-package-layout.py",
+    "local_result": [
+      "PASS strict member equality with existing package; old package creates sole directory",
+      "PASS route parity 121",
+      "PASS public method descriptor parity",
+      "PASS stale import rejected"
+    ],
+    "local_boundary": "JDK21 real Java source and JAR, test-only Android/MediaItem/FileTypes and existing-package fixture; not AGP, no Android, no native. Fixed upstream and prior source recipe replays verified separately. Real scoped and full integration NOT_RUN."
+  },
+  "remaining": {
+    "sdk28": "prior actual HTTP429 46354641253, no new GET",
+    "native_motion": "independent native-media scope possible but NOT_RUN",
+    "not_run": [
+      "new actual scoped AAR",
+      "new actual AAR owner JVM17",
+      "full actual host compile",
+      "Android JUnit",
+      "native MPV Motion dual ABI",
+      "Exo interactive ISO VM",
+      "Exo Motion",
+      "APK",
+      "GPU frames",
+      "signing",
+      "installation/update/device"
+    ],
+    "historical_host_diagnostics": 56,
+    "deduction": 0
+  }
+}
