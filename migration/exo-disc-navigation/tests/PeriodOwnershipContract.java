@@ -170,6 +170,63 @@ public final class PeriodOwnershipContract {
         reject(()->owner.rebuildTransport(token,(o,e)->{}), "DISC_OWNER_CLOSED");
       }
     }
+    // A seek can retire the loader while BaseDataSource is notifying its
+    // initializing listeners. Normal cancellation preserves the pending VM;
+    // an actual listener failure (RuntimeException or Error) must abort it.
+    for (boolean periodFirst : new boolean[] {false, true}) {
+      for (Throwable expected : new Throwable[] {null,
+          new IllegalStateException("injected transfer-initializing failure"),
+          new AssertionError("injected transfer-initializing error")}) {
+        try (HdmvNavigationOwner owner = new HdmvNavigationOwner(disc)) {
+          HdmvNavigationDataSource old = owner.initialTransport((o,e)->{});
+          CountDownLatch entered = new CountDownLatch(1), resume = new CountDownLatch(1);
+          AtomicReference<Throwable> actual = new AtomicReference<>(), cleanup = new AtomicReference<>();
+          int[] callbacks = {0,0};
+          old.addTransferListener(new TransferListener() {
+            public void onTransferInitializing(DataSource s, DataSpec d, boolean network) {
+              entered.countDown();
+              try { if (!resume.await(5, TimeUnit.SECONDS)) throw new AssertionError("controller blocked"); }
+              catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+              if (expected instanceof RuntimeException) throw (RuntimeException) expected;
+              if (expected instanceof Error) throw (Error) expected;
+            }
+            public void onTransferStart(DataSource s, DataSpec d, boolean network) { callbacks[0]++; }
+            public void onBytesTransferred(DataSource s, DataSpec d, boolean network, int bytes) {
+              throw new AssertionError("unexpected bytes");
+            }
+            public void onTransferEnd(DataSource s, DataSpec d, boolean network) { callbacks[1]++; }
+          });
+          Thread loader = new Thread(()->{
+            try { old.open(spec); actual.set(new AssertionError("open accepted")); }
+            catch (Throwable e) { actual.set(e); }
+            finally { try { old.close(); } catch (Throwable e) { cleanup.set(e); } }
+          });
+          loader.start();
+          HdmvNavigationOwner.Transition token;
+          try {
+            check(entered.await(5, TimeUnit.SECONDS), "initialization in flight");
+            token = owner.requestSeek(old, 0);
+            if (periodFirst) old.periodReleased();
+            check(!owner.isClosed() && !owner.isRebuildReady(token), "initializing loader not released");
+          } finally { resume.countDown(); }
+          loader.join(5000);
+          check(!loader.isAlive() && cleanup.get()==null, "initializing loader cleanup");
+          old.periodReleased();
+          check(callbacks[0]==0 && callbacks[1]==0, "no false start or end callbacks");
+          if (expected == null) {
+            check(actual.get() instanceof InterruptedIOException
+                && "DISC_SOURCE_RETIRED".equals(actual.get().getMessage()), "normal initializing cancellation");
+            check(!owner.isClosed() && owner.isRebuildReady(token)
+                && owner.getPendingTransition()==token, "normal initialization handoff preserved");
+          } else {
+            check(actual.get()==expected, "original initializing failure preserved");
+            check(owner.isClosed() && !owner.isRebuildReady(token)
+                && owner.getPendingTransition()==null, "failed initialization cannot authorize rebuild");
+            reject(()->owner.rebuildTransport(token,(o,e)->{}), "DISC_OWNER_CLOSED");
+          }
+        }
+      }
+    }
     // Repeated real VM allocate/release cycles exceed native registry capacity.
     for(int i=0;i<24;i++){
       try(HdmvNavigationOwner owner=new HdmvNavigationOwner(disc)){

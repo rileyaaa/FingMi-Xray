@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "base": "04ab136c68de6fed1ab92a3666d5af381644cb5c",
+  "scope": "Actual targeted existing Linux JNI/Java contracts; not the complete run_local.py suite, not Android",
+  "environment": {
+    "os": "Linux x86-64",
+    "javac": "21.0.12.1",
+    "gcc": "14.2.0 (Debian 14.2.0-19)",
+    "python": "3.13.5",
+    "libbluray_package": "1:1.3.4-1+b2",
+    "locale": "C.UTF-8",
+    "checked_seek_symbol": "ABSENT",
+    "network": "No dependency downloads, no Maven probes, no Actions"
+  },
+  "base_inputs": {
+    "native/disc_jni.cpp": "0f45dc81d1c7bcd0951fa68640513cef8a84d721",
+    "native/ig_plane.h": "3f3563435135619261e583fec5220ffecef2602e",
+    "java/HdmvNavigationDataSource.java": "effc798f057a19e7b45be393f2706dfe35a4c518",
+    "java/HdmvNavigationOwner.java": "0ad5795190bfe7ddf1b63dfa7f2c3e8b982d8d0b",
+    "java/HdmvNavigationSession.java": "a71ff0d1648700b0b0a449bb873702f7a8c1cf38",
+    "java/HdmvMenuFrame.java": "1a1c8474000fb963022c81802eac3a367bd927e8",
+    "java/M2tsPacketReader.java": "3b318084274b692bcbd112ac23b9a05f428af03a",
+    "licenses/Apache-2.0.txt": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "licenses/GPL-3.0.txt": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "licenses/LGPL-2.1.txt": "f6683e74e0f0130f246dbf7054f4cacc88ca84b0",
+    "tests/author_disc.py": "f9ed183bbd594db6ced2c72bc8ce20c6929ef687",
+    "tests/include/libbluray/bluray.h": "2cef6e8eb439d91ad494ad7073dda62a5ffc51ec",
+    "tests/include/libbluray/keys.h": "73bbfd65ca9f34384c9246719b9273b934cb4d13",
+    "tests/include/libbluray/overlay.h": "c9aebc9973d7be1c8c7ffd459d199e782c74dcd5",
+    "tests/PeriodOwnershipContract.java": "f05e22702a992b6926cf29777c97ac598328b6fc",
+    "tests/DataSourceContract.java": "3bbeaf2ab2b8104aa8ffbfb2c7402037e3887c71",
+    "tests/TransportCancellationContract.java": "c4f7f06e468cb83f46273eb6c01f5d7d58383eac",
+    "tests/api-fixtures/android/net/Uri.java": "a588a70457edee364e919a64fd04d5b5c6ee8d9e",
+    "tests/api-fixtures/androidx/annotation/Nullable.java": "231024321590272e22f44e0f332800ba8a776961",
+    "tests/api-fixtures/androidx/media3/common/C.java": "c0ebb79aa7e427288701221bb23290e54404681f",
+    "tests/api-fixtures/androidx/media3/common/util/UnstableApi.java": "a96a9fa76fdb66bc8cb283f8d9e63be96457ea10",
+    "tests/api-fixtures/androidx/media3/common/util/Util.java": "54104ddd1af8586b975b9a6080458eef59999f66",
+    "tests/api-fixtures/androidx/media3/datasource/BaseDataSource.java": "e5d7fd4e779e1f6729012ef8b1ffd56ac41f9224",
+    "tests/api-fixtures/androidx/media3/datasource/DataSource.java": "e27d7b49502a1d56e06c362e3c756fc82dbcb5ed",
+    "tests/api-fixtures/androidx/media3/datasource/DataSpec.java": "e06bfeb9f2526d0c3bf165cb2ff6199ddf1629da",
+    "tests/api-fixtures/androidx/media3/datasource/TransferListener.java": "daa29c494f5ce95ad759474fe47e91a3e2b84af1",
+    "tests/api-fixtures/com/google/common/base/Preconditions.java": "ba182e82c2d5d396bfedb34c445c2f1a2f8d732c"
+  },
+  "fixture": {
+    "author_blob": "f9ed183bbd594db6ced2c72bc8ce20c6929ef687",
+    "index_bdmv": {
+      "bytes": 120,
+      "sha256": "0759f2b47c6701c00439e5c1201d682598919e9c10705646bf96ad16afa537ab"
+    },
+    "MovieObject_bdmv": {
+      "bytes": 66,
+      "sha256": "dd22a98fccd0f713170809f0962bde9a6dfa63ace8058697d1d15617468a6064"
+    },
+    "no_playlist_or_av": true
+  },
+  "native": {
+    "actual_compile_exit": 0,
+    "linked": "libbluray.so.2",
+    "sha256_both_lanes": "75da5b98d37d8cef2225e0e87dc9375988ed7f21d9b3d5d897e6877b1483f4ed",
+    "host_android_conditional_object": "U bd_seek_time_checked; not Android linking"
+  },
+  "execution": {
+    "description": "Materialized exact named blobs via connector responses, checked all 27 before and after; local licenses matched exact hashes. Both rounds used existing three main classes and exact compile/runtime flags; independent compiled mutants correspond to the named existing run_local.py cases. No entire-suite marker was emitted.",
+    "native_flags": "c++ -std=c++17 -Wall -Wextra -Werror -O2 -fPIC -shared -pthread -Wl,-z,max-page-size=16384 -Wl,--no-undefined [JDK JNI and existing ABI fixture includes] disc_jni.cpp -Wl,-l:libbluray.so.2",
+    "javac_flags": "javac --release 11 -Xlint:all -Werror -d [owned classes] [five production Java files, three existing contracts, ten exact API fixtures]",
+    "java_flags": "java -Xcheck:jni -Djava.library.path=[actual built JNI directory] -cp [independent classes] androidx.media3.exoplayer.source.iso.[contract] [authored UTF-8 local NOP BDMV]"
+  },
+  "base_result": {
+    "assertions": 103,
+    "contracts": [
+      {
+        "name": "DataSourceContract",
+        "count": 19,
+        "exit": 0,
+        "stdout": "PASS_DISC_DATASOURCE checks=19 ACTUAL_JNI_WITH_ANDROID_API_FIXTURES_NOT_ANDROID_RUNTIME",
+        "stderr_sha256": "c1176fab738daa474a9a8b7ff742fa7d2e873171d43604d27bfc9555988eeba8",
+        "stderr_bytes": 51
+      },
+      {
+        "name": "TransportCancellationContract",
+        "count": 7,
+        "exit": 0,
+        "stdout": "PASS_HDMV_CROSS_THREAD_CANCELLATION checks=7 ACTUAL_LINUX_JNI_NOT_ANDROID",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 0
+      },
+      {
+        "name": "PeriodOwnershipContract",
+        "count": 77,
+        "exit": 0,
+        "stdout": "CHECKED_SEEK_NEGATIVE DISC_CHECKED_SEEK_API_UNAVAILABLE\nPASS_HDMV_PERIOD_OWNERSHIP checks=77 REAL_NOP_TITLE_HANDOFF_CHECKED_SEEK_NEGATIVE_NOT_ANDROID",
+        "stderr_sha256": "6ff46be0bfe4ab8a2b093f9045db2d6b058d804744605e8e045788993372a504",
+        "stderr_bytes": 114
+      }
+    ],
+    "mutants": [
+      {
+        "name": "erase-demux-reset-barrier",
+        "source_blob": "2be72ca0304e692ad85259cd09207712b5bb5a69",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: discontinuity barrier",
+        "stderr_sha256": "b37269cf0ed76ec32ac748e192a13455af45648e410a8b0eb8c1ee8106388f2e"
+      },
+      {
+        "name": "loader-close-only",
+        "source_blob": "ebd6a4fa7ef0d8377d1f5c89a773dbc86edf0164",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: loader end alone insufficient",
+        "stderr_sha256": "f1c44f803169ca3662b1d2ca87064528086ca83ea556ad4106c327a73fec218d"
+      },
+      {
+        "name": "deliver-stale-event",
+        "source_blob": "ce0a6d590e6d595e3f5a17723da7fe6bf289b611",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: late actual old generation events dropped at consumption",
+        "stderr_sha256": "b0e87223191f727f0ea764d28f3bd0cfeef41812f46239bdbee310229224a312"
+      },
+      {
+        "name": "close-retained-vm",
+        "source_blob": "8e105390b12e695e8db2d3633195be73ec2fad91",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.io.InterruptedIOException: DISC_OWNER_CLOSED",
+        "stderr_sha256": "95e150f40f4517d2a331816b61add3e9109e10ef3c49a57feccda7cb3325f0b9"
+      },
+      {
+        "name": "remove-title-handoff",
+        "source_blob": "b54a1116041e5ede36c1e2e5ff7a5d50d060a8e1",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.io.IOException: DISC_NAVIGATION_READ_FAILED",
+        "stderr_sha256": "d134d9f242fc6624d7cfc2b4cf04500743af72853f6aaa579d3507436fe55b5b"
+      },
+      {
+        "name": "ack-failed-transfer-end",
+        "source_blob": "53fedfa7f8ea9eee6e4a7f155c1157d757ebdf78",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: failed transfer-end cannot authorize rebuild",
+        "stderr_sha256": "b4a013d55b1883ba3efdaa8aa8bf8f8b0c240aa9d8dd7c6ea8ddfd24113ccb3f"
+      }
+    ],
+    "raw_local_log_sha256": "bb82aec51fe68d8a9c42aa1ac986ee1185fcedde5fbda01244beb622637d7bb3"
+  },
+  "new_reproduction": {
+    "description": "Independent real-JNI listener fault during open initialization, with requestSeek while the listener is held by a latch. Actual baseline failed after both release acknowledgements.",
+    "exit": 1,
+    "stdout": "INIT_FAULT periodFirst=false type=IllegalStateException ownerClosed=false ready=true start=0 end=0",
+    "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: failed initialization cannot authorize rebuild",
+    "stderr_sha256": "4389f6e51258082b4925579aaf51373c7044c7dde736e63d93ade03dd9ef4389",
+    "invalid_attempts": "Two independent reproduction launches with non-UTF-8 shell locale rejected the local path (DISC_CANONICAL_LOCAL_INPUT_REQUIRED); corrected to the targeted harness's C.UTF-8 before using the actual failure above. Neither invalid attempt counts as evidence of the bug."
+  },
+  "fixed_result": {
+    "changed_inputs": {
+      "java/HdmvNavigationDataSource.java": "1d37ec2377cb1b985fc6f3683706883e0969d152",
+      "tests/PeriodOwnershipContract.java": "19367f4da967c9bcd20d6615eec872728e46b6bd"
+    },
+    "assertions": 143,
+    "contracts": [
+      {
+        "name": "DataSourceContract",
+        "count": 19,
+        "exit": 0,
+        "stdout": "PASS_DISC_DATASOURCE checks=19 ACTUAL_JNI_WITH_ANDROID_API_FIXTURES_NOT_ANDROID_RUNTIME",
+        "stderr_sha256": "c1176fab738daa474a9a8b7ff742fa7d2e873171d43604d27bfc9555988eeba8",
+        "stderr_bytes": 51
+      },
+      {
+        "name": "TransportCancellationContract",
+        "count": 7,
+        "exit": 0,
+        "stdout": "PASS_HDMV_CROSS_THREAD_CANCELLATION checks=7 ACTUAL_LINUX_JNI_NOT_ANDROID",
+        "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_bytes": 0
+      },
+      {
+        "name": "PeriodOwnershipContract",
+        "count": 117,
+        "exit": 0,
+        "stdout": "CHECKED_SEEK_NEGATIVE DISC_CHECKED_SEEK_API_UNAVAILABLE\nPASS_HDMV_PERIOD_OWNERSHIP checks=117 REAL_NOP_TITLE_HANDOFF_CHECKED_SEEK_NEGATIVE_NOT_ANDROID",
+        "stderr_sha256": "6ff46be0bfe4ab8a2b093f9045db2d6b058d804744605e8e045788993372a504",
+        "stderr_bytes": 114
+      }
+    ],
+    "new_cases": "Both ack orders x normal cancellation / RuntimeException / Error (40 assertions); normal cancellation retains a ready exact token, thrown listener failures close the owner and reject it; no false start/end callbacks.",
+    "mutants": [
+      {
+        "name": "erase-demux-reset-barrier",
+        "source_blob": "2be72ca0304e692ad85259cd09207712b5bb5a69",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: discontinuity barrier",
+        "stderr_sha256": "b37269cf0ed76ec32ac748e192a13455af45648e410a8b0eb8c1ee8106388f2e"
+      },
+      {
+        "name": "loader-close-only",
+        "source_blob": "ebd6a4fa7ef0d8377d1f5c89a773dbc86edf0164",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: loader end alone insufficient",
+        "stderr_sha256": "f1c44f803169ca3662b1d2ca87064528086ca83ea556ad4106c327a73fec218d"
+      },
+      {
+        "name": "deliver-stale-event",
+        "source_blob": "ce0a6d590e6d595e3f5a17723da7fe6bf289b611",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: late actual old generation events dropped at consumption",
+        "stderr_sha256": "b0e87223191f727f0ea764d28f3bd0cfeef41812f46239bdbee310229224a312"
+      },
+      {
+        "name": "close-retained-vm",
+        "source_blob": "b2489c786771bc29fb761a9bfc75caaccc090fd3",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.io.InterruptedIOException: DISC_OWNER_CLOSED",
+        "stderr_sha256": "95e150f40f4517d2a331816b61add3e9109e10ef3c49a57feccda7cb3325f0b9"
+      },
+      {
+        "name": "remove-title-handoff",
+        "source_blob": "b54a1116041e5ede36c1e2e5ff7a5d50d060a8e1",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.io.IOException: DISC_NAVIGATION_READ_FAILED",
+        "stderr_sha256": "b1a5dc39811db135629c10f5f97415fe67d731ac564c08ab58f2d3a8d7bc9fb8"
+      },
+      {
+        "name": "ack-failed-transfer-end",
+        "source_blob": "f87521417dd4d0e14bbb64bbf8bbccdfa70f53c6",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: failed transfer-end cannot authorize rebuild",
+        "stderr_sha256": "b4a013d55b1883ba3efdaa8aa8bf8f8b0c240aa9d8dd7c6ea8ddfd24113ccb3f"
+      },
+      {
+        "name": "ignore-initializing-failure",
+        "source_blob": "1d58ae6c48d7599ccefe1cce6add3cea3beb96d8",
+        "javac_exit": 0,
+        "exit": 1,
+        "stderr_first_exception": "Exception in thread \"main\" java.lang.AssertionError: failed initialization cannot authorize rebuild",
+        "stderr_sha256": "d181fb44df71c3075fea385b59f43b58c6cd31c34d75da1d386f48c45716bf6f"
+      }
+    ],
+    "raw_local_log_sha256": "23e4ab237fb99100b25224b221adbd8a2e54073181be82b6bd1b0ffe8b15dea8"
+  },
+  "entry_update": {
+    "run_local_blob": "60bc9c036e24e3bc508a9beb07b171f008916d21",
+    "full_runner_mutants": 10,
+    "full_runner_status": "NOT_RUN; seven targeted Java mutants executed, three other existing mutants not rerun"
+  },
+  "not_run": [
+    "HdmvPeriodMediaSource actual Media3/Android compile",
+    "Other original local suite classes, inventory and AAR policy selftests not rerun",
+    "Android SDK/NDK r30/Gradle 9.7.1+9.1.0/AGP 9.5.1 fixed project not available here",
+    "Actual Media3 daemon/reserved host budget",
+    "Leanback/Mobile actual host Javac",
+    "Android dual ABI native/AAR/APK/ELF/16 KiB, signature and device/certificate checks",
+    "Positive playlist seek, UDF ISO/AV/IG presentation, controller/player integration"
+  ],
+  "unchanged": {
+    "yaml": "3932b253d1c75d2eb842b53b174433e54a683018",
+    "trigger": "12fb1e7a58d25355f5bad8d527428c48379ee840",
+    "previous_run": 46464796459,
+    "historical_host_diagnostics": 44,
+    "probe_earliest_taipei": "2026-12-01T03:00:00+08:00"
+  }
+}

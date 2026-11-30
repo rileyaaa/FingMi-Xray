@@ -139,7 +139,10 @@ def main():
              'PeriodOwnershipContract','DISC_NAVIGATION_READ_FAILED'),
             ('ack-failed-transfer-end','HdmvNavigationDataSource.java',
              'try { owner.failed(this, failure); }', 'try { owner.loaderClosed(this); }',
-             'PeriodOwnershipContract','failed transfer-end cannot authorize rebuild')]
+             'PeriodOwnershipContract','failed transfer-end cannot authorize rebuild'),
+            ('ignore-initializing-failure','HdmvNavigationDataSource.java',
+             'try { transferInitializing(spec); }\n    catch (RuntimeException | Error failure) {\n      failTransferCallback(failure);\n      throw failure;\n    }',
+             'transferInitializing(spec);','PeriodOwnershipContract','failed initialization cannot authorize rebuild')]
         for name,file,before,after,main_class,expected in java_mutations:
             folder=work/name;classes(folder,(file,before,after))
             result=execute(baseline,folder,main_class)
@@ -147,7 +150,7 @@ def main():
             records.append({'case':name,'status':'EXPECTED_REJECTION','diagnostic':expected})
             print('PASS_MUTATION_REJECTED',name)
         report = {
-            'schema':1,'base':'61b1fa2a167add0d012ef6971d708db364b1a17c',
+            'schema':1,'base':'04ab136c68de6fed1ab92a3666d5af381644cb5c',
             'status':'LOCAL_COMPONENT_ONLY_NOT_ADOPTED', 'records':records,
             'toolchain':{'java':run([java/'bin/javac','-version']).strip(),
                          'cxx':run(['c++','--version']).splitlines()[0]},
@@ -159,6 +162,6 @@ def main():
                           'HdmvPeriodMediaSource actual Media3 wrapper not compiled locally; requires target Android/AGP. No stand-in wrapper.',
                           'No repository write or Actions trigger.']}
         print('LOCAL_COMPONENT_EVIDENCE '+json.dumps(report,sort_keys=True), flush=True)
-        print('PASS_OFFLINE_COMPONENT previous_checks=138 PERIOD_AND_CLOCK_SEPARATE mutation_rejections=9 NOT_ANDROID_NOT_HOST_INTEGRATION')
+        print('PASS_OFFLINE_COMPONENT previous_checks=138 PERIOD_AND_CLOCK_SEPARATE mutation_rejections=10 NOT_ANDROID_NOT_HOST_INTEGRATION')
 
 if __name__=='__main__': main()

@@ -57,7 +57,11 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
   @Override public synchronized long open(DataSpec spec) throws IOException {
     if (!consumed.compareAndSet(false, true)) throw new IOException("DISC_SOURCE_ONE_SHOT");
     if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
-    transferInitializing(spec);
+    try { transferInitializing(spec); }
+    catch (RuntimeException | Error failure) {
+      failTransferCallback(failure);
+      throw failure;
+    }
     if (!Uri.fromFile(authorizedSource.getAbsoluteFile()).equals(spec.uri))
       throw new IOException("DISC_SOURCE_URI_MISMATCH");
     if (spec.position != 0) throw new IOException("DISC_BYTE_SEEK_REQUIRES_NAVIGATION_HANDOFF");
@@ -227,15 +231,20 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
       // BaseDataSource.transferEnded() invokes listeners before clearing
       // its transfer state. A throwing listener is not a successful release.
       // Never let a pending transition reuse the VM after this failure.
-      if (owner != null) {
-        try { owner.failed(this, failure); }
-        catch (RuntimeException | Error cleanup) {
-          if (cleanup != failure) failure.addSuppressed(cleanup);
-        }
-      }
+      failTransferCallback(failure);
       throw failure;
     }
     if (owner != null) owner.loaderClosed(this);
+  }
+
+  /** Listener failures must never authorize reuse of a pending navigation VM. */
+  private void failTransferCallback(Throwable failure) {
+    if (owner != null) {
+      try { owner.failed(this, failure); }
+      catch (RuntimeException | Error cleanup) {
+        if (cleanup != failure) failure.addSuppressed(cleanup);
+      }
+    }
   }
 
   /**

@@ -16,7 +16,7 @@ BASE = 'migration/exo-disc-navigation/'
 SOURCES = {
     'native/disc_jni.cpp': '0f45dc81d1c7bcd0951fa68640513cef8a84d721',
     'java/HdmvNavigationSession.java': 'a71ff0d1648700b0b0a449bb873702f7a8c1cf38',
-    'java/HdmvNavigationDataSource.java': 'effc798f057a19e7b45be393f2706dfe35a4c518',
+    'java/HdmvNavigationDataSource.java': '1d37ec2377cb1b985fc6f3683706883e0969d152',
     'java/M2tsPacketReader.java': '3b318084274b692bcbd112ac23b9a05f428af03a',
     'native/ig_plane.h': '3f3563435135619261e583fec5220ffecef2602e',
     'java/HdmvMenuFrame.java': '1a1c8474000fb963022c81802eac3a367bd927e8',
