@@ -117,6 +117,26 @@ public final class HdmvNavigationSession implements Closeable {
     return accepted;
   }
 
+  void invalidateMenuFrame() { latestMenuFrame.set(null); }
+
+  void discardPresentation() throws IOException {
+    synchronized (menuLock) {
+      long id = current();
+      invalidateMenuFrame();
+      discardPresentation0(id);
+      if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+    }
+  }
+
+  /** Native checked playlist-time seek; never substitute a raw byte seek. */
+  boolean seekPlaylistTimeUs(long timeUs) throws IOException {
+    long id = current();
+    invalidateMenuFrame();
+    boolean accepted = seek0(id, to90k(timeUs));
+    if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+    return accepted;
+  }
+
   boolean isCurrentMenuFrame(HdmvMenuFrame frame) { return !isClosed() && latestMenuFrame.get() == frame; }
 
   private static long requirePts(long pts) {
@@ -162,5 +182,7 @@ public final class HdmvNavigationSession implements Closeable {
   private static native int[] menuFrame0(long handle, long pts90k) throws IOException;
   private static native void clock0(long handle, long pts90k) throws IOException;
   private static native boolean pointer0(long handle, long pts90k, int x, int y, boolean click) throws IOException;
+  private static native void discardPresentation0(long handle) throws IOException;
+  private static native boolean seek0(long handle, long playlistTicks90k) throws IOException;
   private static native void close0(long handle);
 }

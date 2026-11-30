@@ -933,3 +933,8 @@ FongMi/media 固定 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 的 ffvideo_placebo
 本机 GCC C++17/JDK 21/Linux libbluray 1.3.4：原 96 项 + IG 合成 callback 17 + 实际 NOP JNI/合成像素 14 + Canvas 记录式 API fixture 11 = 138 项；4 个既有独立编译变异拒绝、link/AAR policy 2 正 13 负、8 个固定源码/许可 pin。8 个实际 Linux JNI exports、8 个 Java native descriptors、10 个 Java class 清单一致。原生 NOP 光盘为自制未加密且无 playlist/按钮/IG；真实原生时钟及指针负例不等于实景菜单。Canvas fixture 非 Android Canvas。证据：`migration/exo-disc-navigation/local-ig-test-output.txt` 及 `docs/evidence/hdmv-ig-plane-local.json`。同步实际双 ABI native/AAR/APK 严格门的源码/8 methods/10 classes/overlay.h pin，Android/NDK/AGP/ARM/AAR/APK/device 尚未运行。
 
 原 44 独立 Javac 诊断仍为 21 DiscMenu、3 ISO、16 Motion（含 ExtensionRendererMode 继承缺失）、4 保护接口（CmgConfiguration、MpvDrmSupport、LocalClearKeyLicense 两处），扣减 0；Motion SDK link-only / renderer source UNADOPTED，未计入产品接线。未触发 AC，不动 main、冻结 YAML、发布、签名或 .ac-trigger。
+
+
+### HDMV checked seek 与 Media3 period 来源
+
+不新增依赖；使用现有锁定 libbluray 1.4.1 checked-seek patch 1c2b51cc29b6d3b4d60d7cdbeee72eb9aec80478、原生同次静态库及固定 Media3 的 ProgressiveMediaSource/TsExtractor/TimestampAdjuster。Android 需要强链接真实 checked API，旧 Linux 库缺符号明确失败；目标 Android 16 classes / 10 JNI methods 严格采用候选。源与许可见 SOURCE-NOTICE。实际 Android 双 ABI 与完整分发验收未运行。

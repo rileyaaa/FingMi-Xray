@@ -14,6 +14,13 @@
 #include <unordered_map>
 #include <vector>
 
+// The target libbluray 1.4.1 has the pinned checked-seek patch. On older
+// Linux system libraries the optional symbol is absent: report that exact
+// limitation; never replace it with the ambiguous legacy seek result.
+#ifndef __ANDROID__
+extern "C" int bd_seek_time_checked(BLURAY*, uint64_t) __attribute__((weak));
+#endif
+
 namespace {
 struct Session {
     explicit Session(BLURAY* value) : bd(value) {}
@@ -156,6 +163,39 @@ Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_action0(
     // Command acceptance is not proof of menu display or an opened-menu result.
     if (session->closed.load()) { fail(env, "DISC_SESSION_CLOSED"); return JNI_FALSE; }
     return result >= 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_discardPresentation0(
+    JNIEnv* env, jclass, jlong id) {
+    auto session = acquire(env, id);
+    if (!session) return;
+    std::lock_guard<std::mutex> serial(session->serial);
+    if (session->closed.load()) { fail(env, "DISC_SESSION_CLOSED"); return; }
+    session->ig.discardPending();
+    if (session->ig.failed()) fail(env, "DISC_IG_OVERLAY_FAILED");
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_seek0(
+    JNIEnv* env, jclass, jlong id, jlong ticks) {
+    auto session = acquire(env, id);
+    if (!session) return JNI_FALSE;
+    std::lock_guard<std::mutex> serial(session->serial);
+    if (session->closed.load() || ticks < 0) {
+        fail(env, "DISC_INVALID_SEEK_OWNER"); return JNI_FALSE;
+    }
+#ifndef __ANDROID__
+    if (!bd_seek_time_checked) {
+        fail(env, "DISC_CHECKED_SEEK_API_UNAVAILABLE"); return JNI_FALSE;
+    }
+#endif
+    session->ig.discardPending();
+    bool accepted = bd_seek_time_checked(session->bd, static_cast<uint64_t>(ticks)) == 1;
+    if (session->closed.load() || session->ig.failed()) {
+        fail(env, "DISC_SEEK_SESSION_FAILED"); return JNI_FALSE;
+    }
+    return accepted ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL

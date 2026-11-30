@@ -45,6 +45,9 @@ void bd_close(BLURAY *);
 const BLURAY_DISC_INFO *bd_get_disc_info(BLURAY *);
 int bd_play(BLURAY *);
 int bd_read_ext(BLURAY *,unsigned char *,int,BD_EVENT *);
+/* Target fixed libbluray-1.4.1-checked-seek.patch declaration. The local
+ * system 1.3.4 does not export it; JNI's non-Android branch fails closed. */
+int bd_seek_time_checked(BLURAY *,uint64_t);
 struct bd_overlay_s;
 typedef void (*bd_overlay_proc_f)(void *, const struct bd_overlay_s * const);
 void bd_register_overlay_proc(BLURAY *, void *, bd_overlay_proc_f);

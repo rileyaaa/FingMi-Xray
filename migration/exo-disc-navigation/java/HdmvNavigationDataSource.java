@@ -24,6 +24,8 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
         throws IOException;
   }
 
+  @Nullable private final HdmvNavigationOwner owner;
+  private final Object standaloneControl = new Object();
   private final File authorizedSource;
   private final EventSink sink;
   private final M2tsPacketReader packets = new M2tsPacketReader();
@@ -34,20 +36,26 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
   @Nullable private volatile HdmvNavigationSession session;
   @Nullable private Uri uri;
   @Nullable private IOException terminalError;
-  private boolean consumed;
+  private boolean dataDelivered;
+  private final AtomicBoolean consumed = new AtomicBoolean();
+  private boolean closing;
   private boolean started;
   private int offset, count;
   private long remaining;
 
   public HdmvNavigationDataSource(File authorizedSource, EventSink sink) {
+    this(null, authorizedSource, sink);
+  }
+
+  HdmvNavigationDataSource(@Nullable HdmvNavigationOwner owner, File authorizedSource, EventSink sink) {
     super(false);
+    this.owner = owner;
     this.authorizedSource = Objects.requireNonNull(authorizedSource, "authorizedSource");
     this.sink = Objects.requireNonNull(sink, "sink");
   }
 
-  @Override public long open(DataSpec spec) throws IOException {
-    if (consumed) throw new IOException("DISC_SOURCE_ONE_SHOT");
-    consumed = true;
+  @Override public synchronized long open(DataSpec spec) throws IOException {
+    if (!consumed.compareAndSet(false, true)) throw new IOException("DISC_SOURCE_ONE_SHOT");
     if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
     transferInitializing(spec);
     if (!Uri.fromFile(authorizedSource.getAbsoluteFile()).equals(spec.uri))
@@ -56,23 +64,27 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
     remaining = spec.length;
     if (remaining < 0 && remaining != C.LENGTH_UNSET)
       throw new IOException("DISC_INVALID_REQUEST_LENGTH");
-    HdmvNavigationSession opened = new HdmvNavigationSession(authorizedSource);
+    if (owner != null && remaining != C.LENGTH_UNSET)
+      throw new IOException("DISC_PERIOD_REQUIRES_UNBOUNDED_STREAM");
+    HdmvNavigationSession opened = owner == null ? new HdmvNavigationSession(authorizedSource)
+        : owner.sessionFor(this);
     session = opened;
     if (cancelled.get()) {
-      opened.close();
+      if (owner == null) opened.close();
       throw new InterruptedIOException("DISC_SOURCE_RETIRED");
     }
     uri = spec.uri;
     started = true;
     try { transferStarted(spec); }
     catch (RuntimeException | Error e) {
-      opened.close();
+      fail(opened, e);
       throw e;
     }
+    requireLive(opened);
     return remaining;
   }
 
-  @Override public int read(byte[] output, int outOffset, int length) throws IOException {
+  @Override public synchronized int read(byte[] output, int outOffset, int length) throws IOException {
     if (outOffset < 0 || length < 0 || outOffset > output.length || length > output.length - outOffset)
       throw new IndexOutOfBoundsException();
     if (length == 0) return 0;
@@ -84,13 +96,15 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
     int requested = remaining == C.LENGTH_UNSET ? length : (int) Math.min(length, remaining);
     try {
       while (true) {
-        if (active.isClosed()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+        requireLive(active);
         int bytes = packets.drain(output, outOffset, requested);
         if (bytes > 0) {
           if (remaining != C.LENGTH_UNSET) remaining -= bytes;
           if (cancelled.get() || active.isClosed())
             throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+          dataDelivered = true;
           bytesTransferred(bytes);
+          requireLive(active);
           return bytes;
         }
         if (offset < count) {
@@ -100,9 +114,14 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
         HdmvNavigationSession.ReadResult result = active.read(input);
         offset = 0;
         count = result.bytes;
+        requireLive(active);
+        if (owner != null && owner.observe(this, result, dataDelivered) != null) {
+          packets.reset();
+          throw new DiscontinuityException(result.event, result.parameter);
+        }
         if (result.event != 0) sink.onEvent(this, result);
-        if (active.isClosed()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
-        if (result.requiresDemuxReset()) {
+        requireLive(active);
+        if (owner == null && result.requiresDemuxReset()) {
           packets.reset();
           throw new DiscontinuityException(result.event, result.parameter);
         }
@@ -111,44 +130,74 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
       }
     } catch (IOException e) {
       terminalError = e;
-      active.close();
+      fail(active, e);
       throw e;
     } catch (RuntimeException | Error e) {
-      active.close();
+      fail(active, e);
       throw e;
     }
   }
 
   public boolean send(HdmvNavigationSession.Action action, long presentationTimeUs) throws IOException {
-    HdmvNavigationSession active = session;
-    if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
-    if (active == null) throw new IOException("DISC_SOURCE_NOT_OPEN");
-    return active.send(action, presentationTimeUs);
+    synchronized (controlLock()) {
+      HdmvNavigationSession active = controlSession();
+      boolean accepted = active.send(action, presentationTimeUs);
+      requireLive(active);
+      return accepted;
+    }
   }
 
-  /** These controls are valid only for the current open VM, never a replacement source. */
-  public void updateSourceClock(long pts90k) throws IOException { controlSession().updateSourceClock(pts90k); }
+  /** These controls are valid only for the current open VM and demux generation. */
+  public void updateSourceClock(long pts90k) throws IOException {
+    synchronized (controlLock()) { controlSession().updateSourceClock(pts90k); }
+  }
   @Nullable public HdmvMenuFrame pollMenuFrame(long pts90k) throws IOException {
-    HdmvMenuFrame frame = controlSession().pollMenuFrame(pts90k);
-    if (frame != null && !ownsMenuFrame(frame)) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
-    return frame;
+    synchronized (controlLock()) {
+      HdmvMenuFrame frame = controlSession().pollMenuFrame(pts90k);
+      if (frame != null && !ownsMenuFrame(frame)) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+      return frame;
+    }
   }
   public boolean sendAtSourcePts(HdmvNavigationSession.Action action, long pts90k) throws IOException {
-    return controlSession().sendAtSourcePts(action, pts90k);
+    synchronized (controlLock()) {
+      HdmvNavigationSession active = controlSession();
+      boolean accepted = active.sendAtSourcePts(action, pts90k);
+      requireLive(active);
+      return accepted;
+    }
   }
   public boolean sendPointer(long pts90k, int x, int y, boolean click) throws IOException {
-    return controlSession().sendPointer(pts90k, x, y, click);
+    synchronized (controlLock()) {
+      HdmvNavigationSession active = controlSession();
+      boolean accepted = active.sendPointer(pts90k, x, y, click);
+      requireLive(active);
+      return accepted;
+    }
   }
   public boolean ownsMenuFrame(HdmvMenuFrame frame) {
     HdmvNavigationSession active = session;
-    return !cancelled.get() && active != null && frame != null && frame.belongsTo(active);
+    return !cancelled.get() && active != null && frame != null && frame.belongsTo(active)
+        && (owner == null || owner.isCurrentTransport(this));
   }
+  private Object controlLock() { return owner == null ? standaloneControl : owner; }
   private HdmvNavigationSession controlSession() throws IOException {
     HdmvNavigationSession active = session;
     if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
     if (active == null) throw new IOException("DISC_SOURCE_NOT_OPEN");
+    requireLive(active);
     return active;
   }
+  private void requireLive(HdmvNavigationSession active) throws IOException {
+    if (cancelled.get() || active.isClosed() || (owner != null && !owner.isCurrentTransport(this)))
+      throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+  }
+  private void fail(HdmvNavigationSession active, Throwable failure) {
+    if (owner == null) active.close();
+    else owner.failed(this, failure);
+  }
+
+  boolean isCancelled() { return cancelled.get(); }
+  void retireFromOwner() { cancelled.set(true); }
 
   @Nullable @Override public Uri getUri() { return uri; }
 
@@ -156,19 +205,38 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
   public void cancel() {
     cancelled.set(true);
     HdmvNavigationSession old = session;
-    if (old != null) old.close();
+    if (owner == null && old != null) old.close();
   }
 
   /** Loader-thread close (also permits reentrant close from EventSink). */
-  @Override public void close() {
+  @Override public synchronized void close() {
+    if (closing) return;
+    closing = true;
+    consumed.set(true);
     cancel();
     session = null;
     uri = null;
     offset = count = 0;
     packets.reset();
-    if (started) {
-      started = false;
-      transferEnded();
+    try {
+      if (started) {
+        started = false;
+        transferEnded();
+      }
+    } finally {
+      if (owner != null) owner.loaderClosed(this);
+    }
+  }
+
+  /**
+   * Called after MediaSource.releasePeriod. Never waits on an active loader
+   * or runs its transfer callbacks. The CAS also covers never-opened periods.
+   */
+  public void periodReleased() {
+    cancel();
+    if (owner != null) {
+      if (consumed.compareAndSet(false, true)) owner.loaderClosed(this);
+      owner.periodReleased(this);
     }
   }
 

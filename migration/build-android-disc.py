@@ -14,13 +14,16 @@ from zipfile import ZipFile
 
 BASE = 'migration/exo-disc-navigation/'
 SOURCES = {
-    'native/disc_jni.cpp': '108202aafefd512cd0b55f0ccd69b418b3f59f75',
-    'java/HdmvNavigationSession.java': '73420bb7e564bbf99680072afcdb72a352b274ad',
-    'java/HdmvNavigationDataSource.java': '3f09d706d7160861cebd33d2b424876b74c488a6',
+    'native/disc_jni.cpp': '0f45dc81d1c7bcd0951fa68640513cef8a84d721',
+    'java/HdmvNavigationSession.java': 'a71ff0d1648700b0b0a449bb873702f7a8c1cf38',
+    'java/HdmvNavigationDataSource.java': '23b22bc58ce9e9d0b02e7a5960efc79468a4379f',
     'java/M2tsPacketReader.java': '3b318084274b692bcbd112ac23b9a05f428af03a',
-    'native/ig_plane.h': '3e6fc6758999e28dd475d7ba234d0fba536d58c9',
+    'native/ig_plane.h': '3f3563435135619261e583fec5220ffecef2602e',
     'java/HdmvMenuFrame.java': '1a1c8474000fb963022c81802eac3a367bd927e8',
     'java/HdmvMenuCanvas.java': '06fbb232803116efc342696e62af89610d1af614',
+    'java/HdmvNavigationOwner.java': '0ad5795190bfe7ddf1b63dfa7f2c3e8b982d8d0b',
+    'java/HdmvPeriodMediaSource.java': '9bcbf112c73d1d4ac42354a221ca87d8bc5925d5',
+    'java/HdmvSourceClock.java': '1702f47013deec6c5de8d1139e3332750777f9b5',
     'licenses/GPL-3.0.txt': 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7',
 }
 RUNTIME = '46707ac2725283b7eb78762b9c77db3e4adc84d6'
@@ -31,13 +34,16 @@ PACKAGE = 'androidx.media3.exoplayer.source.iso.'
 CLASS_PATH = PACKAGE.replace('.', '/')
 METHODS = {'version0': '()Ljava/lang/String;', 'open0': '([B)J',
            'read0': '(J[BI[I)I', 'action0': '(JIJ)Z', 'close0': '(J)V',
-           'menuFrame0': '(JJ)[I', 'clock0': '(JJ)V', 'pointer0': '(JJIIZ)Z'}
+           'menuFrame0': '(JJ)[I', 'clock0': '(JJ)V', 'pointer0': '(JJIIZ)Z',
+           'discardPresentation0': '(J)V', 'seek0': '(JJ)Z'}
 EXPORTS = {'Java_' + PACKAGE.replace('.', '_') + 'HdmvNavigationSession_' + n for n in METHODS}
 CLASSES = {CLASS_PATH + n + '.class' for n in (
     'HdmvNavigationSession', 'HdmvNavigationSession$Action', 'HdmvNavigationSession$ReadResult',
     'HdmvNavigationDataSource', 'HdmvNavigationDataSource$EventSink',
     'HdmvNavigationDataSource$DiscontinuityException', 'M2tsPacketReader',
-    'HdmvMenuFrame', 'HdmvMenuFrame$Matrix', 'HdmvMenuCanvas')}
+    'HdmvMenuFrame', 'HdmvMenuFrame$Matrix', 'HdmvMenuCanvas',
+    'HdmvNavigationOwner', 'HdmvNavigationOwner$Transition', 'HdmvNavigationOwner$EventListener',
+    'HdmvPeriodMediaSource', 'HdmvPeriodMediaSource$NoReplayPolicy', 'HdmvSourceClock')}
 ARCHIVES = {'bluray': 'libbluray', 'udfread': 'libbluray/libudfread', 'freetype': 'freetype2',
             'harfbuzz': 'harfbuzz', 'bz2': 'bzip2', 'lzma': 'xz', 'zstd': 'zstd',
             'iconv': 'libiconv', 'charset': 'libiconv'}

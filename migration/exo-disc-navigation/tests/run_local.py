@@ -4,6 +4,8 @@
 import hashlib
 import json
 import os
+import re
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -42,9 +44,10 @@ def main():
                  '-I'+str(ROOT/'tests/include'), '-I'+str(ROOT/'native'), source, '-Wl,-l:libbluray.so.2',
                  '-o', folder/'libfingmi_disc.so'])
         def classes(folder, change=None):
-            sources = list((ROOT/'java').glob('*.java')) + list((ROOT/'tests/api-fixtures').rglob('*.java'))
+            # Real Media3 source wrapper requires Android/AGP; never replace it with API stubs.
+            sources = [p for p in (ROOT/'java').glob('*.java') if p.name != 'HdmvPeriodMediaSource.java'] + list((ROOT/'tests/api-fixtures').rglob('*.java'))
             sources += [ROOT/'tests/SessionContract.java', ROOT/'tests/DataSourceContract.java',
-                        ROOT/'tests/TransportCancellationContract.java', ROOT/'tests/MenuFrameContract.java', ROOT/'tests/MenuCanvasContract.java']
+                        ROOT/'tests/TransportCancellationContract.java', ROOT/'tests/MenuFrameContract.java', ROOT/'tests/MenuCanvasContract.java', ROOT/'tests/PeriodOwnershipContract.java', ROOT/'tests/SourceClockContract.java']
             if change:
                 name, before, after = change
                 base = ROOT/'java'/name
@@ -61,10 +64,38 @@ def main():
                 'androidx.media3.exoplayer.source.iso.'+name, str(disc)],
                 capture_output=True, text=True, timeout=30)
         baseline = work/'baseline'; native(baseline); classes(baseline)
+        # Compile the Android conditional branch as a HOST object only. This
+        # verifies the production checked-seek reference is strong, not an
+        # Android ABI/link result. The actual target uses the patched SDK.
+        target_shape=work/'target-conditional.o'
+        run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-D__ANDROID__', '-c',
+             '-I'+str(java/'include'), '-I'+str(java/'include/linux'),
+             '-I'+str(ROOT/'tests/include'), '-I'+str(ROOT/'native'),
+             ROOT/'native/disc_jni.cpp','-o',target_shape])
+        assert any(line.strip()=='U bd_seek_time_checked' for line in run(['nm','-u',target_shape]).splitlines())
+        print('PASS_CHECKED_SEEK_STRONG_TARGET_REFERENCE HOST_OBJECT_NOT_ANDROID_LINK')
+        helper=runpy.run_path(str(ROOT.parent/'build-android-disc.py'))
+        for name, expected in helper['SOURCES'].items():
+            data=(ROOT/name).read_bytes()
+            assert hashlib.sha1(b'blob %d\0'%len(data)+data).hexdigest()==expected, name
+        package=helper['CLASS_PATH']
+        expected_local=helper['CLASSES']-{package+'HdmvPeriodMediaSource.class',package+'HdmvPeriodMediaSource$NoReplayPolicy.class'}
+        actual={p.relative_to(baseline/'classes').as_posix() for p in (baseline/'classes'/package).glob('*.class')
+                if not p.stem.split('$')[0].endswith('Contract')}
+        assert actual==expected_local, (actual-expected_local,expected_local-actual)
+        javap=run([java/'bin/javap','-p','-s','-classpath',baseline/'classes',helper['PACKAGE']+'HdmvNavigationSession'])
+        methods=dict(re.findall(r'\bnative\s+[^\n;]+?\s+(\w+)\([^\n]*\)[^\n;]*;\s+descriptor:\s*(\S+)',javap))
+        assert methods==helper['METHODS'],methods
+        exports={line.split()[-1] for line in run(['nm','-D','--defined-only',baseline/'libfingmi_disc.so']).splitlines()
+                 if line.split()[-1].startswith('Java_')}
+        assert exports==helper['EXPORTS'],exports
+        print('PASS_LOCAL_PERIOD_INVENTORY',len(actual),len(methods),len(exports),len(helper['SOURCES']),
+              'WRAPPER_2_CLASSES_NOT_COMPILED_ANDROID')
+        helper['selftest']()
         run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-O2', '-I'+str(ROOT/'tests/include'),
              '-I'+str(ROOT/'native'),ROOT/'tests/IgPlaneContract.cpp','-o',work/'ig-contract'])
         print(run([work/'ig-contract']).strip())
-        for name in ('SessionContract','DataSourceContract','TransportCancellationContract','MenuFrameContract','MenuCanvasContract'):
+        for name in ('SessionContract','DataSourceContract','TransportCancellationContract','MenuFrameContract','MenuCanvasContract','PeriodOwnershipContract','SourceClockContract'):
             result = execute(baseline, baseline, name)
             assert result.returncode == 0, result.stdout+result.stderr
             records.append({'case':name,'status':'PASS','stdout':result.stdout.strip(),
@@ -92,7 +123,20 @@ def main():
              'accepted: DISC_M2TS_SYNC_LOST'),
             ('erase-demux-reset-barrier','HdmvNavigationSession.java',
              'return event == EVENT_PLAYLIST_STOP || event == EVENT_DISCONTINUITY || event == EVENT_SEEK;',
-             'return false;', 'DataSourceContract', 'discontinuity barrier')]
+             'return false;', 'DataSourceContract', 'discontinuity barrier'),
+            ('loader-close-only','HdmvNavigationOwner.java',
+             'if (!loaderClosed || !periodReleased) return;', 'if (!loaderClosed) return;',
+             'PeriodOwnershipContract','loader end alone insufficient'),
+            ('deliver-stale-event','HdmvNavigationOwner.java',
+             'if (isCurrentTransport(source)) listener.onEvent(source, event);', 'listener.onEvent(source,event);',
+             'PeriodOwnershipContract','late actual old generation events dropped'),
+            ('close-retained-vm','HdmvNavigationDataSource.java',
+             'if (owner == null && old != null) old.close();', 'if (old != null) old.close();',
+             'PeriodOwnershipContract','DISC_OWNER_CLOSED'),
+            ('remove-title-handoff','HdmvNavigationOwner.java',
+             'if (titleChange || (dataDelivered && (playlistChange || reset)))',
+             'if (dataDelivered && (playlistChange || reset))',
+             'PeriodOwnershipContract','DISC_NAVIGATION_READ_FAILED')]
         for name,file,before,after,main_class,expected in java_mutations:
             folder=work/name;classes(folder,(file,before,after))
             result=execute(baseline,folder,main_class)
@@ -100,7 +144,7 @@ def main():
             records.append({'case':name,'status':'EXPECTED_REJECTION','diagnostic':expected})
             print('PASS_MUTATION_REJECTED',name)
         report = {
-            'schema':1,'base':'3bcf09e96ed20db997a3dfded226e3464b6ab82d',
+            'schema':1,'base':'61b1fa2a167add0d012ef6971d708db364b1a17c',
             'status':'LOCAL_COMPONENT_ONLY_NOT_ADOPTED', 'records':records,
             'toolchain':{'java':run([java/'bin/javac','-version']).strip(),
                          'cxx':run(['c++','--version']).splitlines()[0]},
@@ -109,8 +153,9 @@ def main():
                           'Fixed upstream BaseDataSource compiled; Android/Media3 dependencies are explicitly test-only API fixtures.',
                           'Authored HDMV folder has a legal NOP object and no media playlist. Real title events and the genuine read failure are tested.',
                           'IG callback primitives and converted pixels are synthetic; NOP JNI has no rendered menu. No UDF ISO, AV, APK, ARM ABI or device playback tested.',
+                          'HdmvPeriodMediaSource actual Media3 wrapper not compiled locally; requires target Android/AGP. No stand-in wrapper.',
                           'No repository write or Actions trigger.']}
         print('LOCAL_COMPONENT_EVIDENCE '+json.dumps(report,sort_keys=True), flush=True)
-        print('PASS_OFFLINE_COMPONENT previous_checks=96 IG_AND_MENU_SEPARATE mutation_rejections=4 NOT_ANDROID_NOT_HOST_INTEGRATION')
+        print('PASS_OFFLINE_COMPONENT previous_checks=138 PERIOD_AND_CLOCK_SEPARATE mutation_rejections=8 NOT_ANDROID_NOT_HOST_INTEGRATION')
 
 if __name__=='__main__': main()

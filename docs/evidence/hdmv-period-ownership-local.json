@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "base": "61b1fa2a167add0d012ef6971d708db364b1a17c",
+  "scope": "real Linux VM title handoff and owner lifecycle, Media3 wrapper source not compiled or routed",
+  "local": {
+    "assertions": 256,
+    "prior": 138,
+    "ownership": 69,
+    "clock": 49,
+    "mutants_rejected": 8,
+    "link_aar_policy_positive": 2,
+    "link_aar_policy_negative": 13,
+    "source_pins": 11,
+    "jni_exports": 10,
+    "java_native_descriptors": 10,
+    "actual_classes": 14,
+    "uncompiled_wrapper_classes": 2,
+    "log": "migration/exo-disc-navigation/local-period-test-output.txt",
+    "log_blob": "5cba2e214feda86815386b26144714e4dc829762",
+    "library": "Linux libbluray 1.3.4",
+    "title_handoff": "real First Play 65535, accepted bd_menu_call, actual Top Menu 0, no replay of title events after owner rebuild, NOP no-playlist read fails",
+    "seek": "DISC_CHECKED_SEEK_API_UNAVAILABLE; target conditional host object strong reference, not NDK/link",
+    "release_cycles": 24,
+    "limits": [
+      "authored unencrypted NOP BDMV lacks AV and interactive button/IG; no positive seek",
+      "synthetic reset ambiguity and PTS quantization checks",
+      "fixed BaseDataSource with prior test-only API fixtures, real Media3 wrapper excluded from local compile"
+    ]
+  },
+  "product": {
+    "helper": "47695113f8046a934a16ac64362a2b2bab2b5a22",
+    "owner": "0ad5795190bfe7ddf1b63dfa7f2c3e8b982d8d0b",
+    "period": "9bcbf112c73d1d4ac42354a221ca87d8bc5925d5",
+    "clock": "1702f47013deec6c5de8d1139e3332750777f9b5",
+    "jni": "0f45dc81d1c7bcd0951fa68640513cef8a84d721",
+    "target_classes": 16,
+    "target_jni": 10,
+    "full_candidate": "d7da375054abcc71608938e1a49a8d0108a005a0",
+    "producer": "c11de70a1e56ae562d2ae26dc0302c9d0fb7a399",
+    "consumers": "522fa00cc7cc9417d0a196f7ba479bac8defe607"
+  },
+  "not_run": [
+    "actual Media3 wrapper Javac/Android NDK/AGP",
+    "real Exo period timeline replacement and renderer stream identity",
+    "fixed-TV controller, DiscMenuState and PlayerView display",
+    "positive AV playlist seek and authored interactive ISO/UDF/BD-J/DVD",
+    "dual ABI ELF/AAR/APK/device"
+  ],
+  "historical_javac": {
+    "run": 46415391176,
+    "job": 141836652667,
+    "unique": 44,
+    "deducted": 0
+  },
+  "motion": "unchanged and separate",
+  "actions": "NOT_TRIGGERED"
+}

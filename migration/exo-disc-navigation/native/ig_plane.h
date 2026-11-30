@@ -62,6 +62,8 @@ public:
         return distance < (UINT64_C(1) << 32) ? &f : nullptr;
     }
     void consume() { pending_.pop_front(); }
+    // Called before checked seek, not after new-position callbacks have run.
+    void discardPending() { pending_.clear(); }
 private:
     int x_=0, y_=0, w_=0, h_=0;
     bool failed_=false;
