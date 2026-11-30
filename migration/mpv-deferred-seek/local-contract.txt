@@ -1,0 +1,9 @@
+PASS_DEFERRED_SEEK_REJECT dispatch deferred native dispatch
+PASS_DEFERRED_SEEK_REJECT clock masked UI not native clock
+PASS_DEFERRED_SEEK_REJECT end no premature ended before file loaded
+PASS_DEFERRED_SEEK all checks=36
+PASS_DEFERRED_SEEK_REJECT dispatch deferred native dispatch
+PASS_DEFERRED_SEEK_REJECT clock raw coordinate preserved
+PASS_DEFERRED_SEEK_REJECT end no premature ended before file loaded
+PASS_DEFERRED_SEEK_REJECT reset failure clears pending
+PASS_DEFERRED_SEEK_MUTANTS 4

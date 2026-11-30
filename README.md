@@ -199,3 +199,6 @@
 
 ### 5.9.0 MPV 诊断日志会话（源码候选）
 补齐固定 TV `LogSession` 实际调用的 `setVerboseLoggingEnabled(boolean)`，沿既有 native msg-level/terminal-default 通路；未主动设置保留原配置，显式开启 all=v、关闭 all=info，保留普通诊断。初始化和已接受 FILE_LOADED 使用最新请求，释放后不再写入。不新增日志服务、上传、JNI 或依赖。本地精确新增方法/接线片段 JVM 26 项及 8 独立负控通过，真 AAR/native/设备未验。新强制门 `HOST_MPV_LOG_MODE_ADOPTION`；[证据](docs/evidence/mpv-log-mode-local.json)。固定依赖恢复仍未证实，不触发全量 AC。
+
+### 5.9.0 MPV 加载期间的 seek 恢复（源码候选）
+修复同一文件未完成加载时的 pending seek 被 FILE_LOADED 的相同位置优化吞掉、原始时钟被乐观位置污染、提前 ENDED 三个实质问题。复用原 mapper、命令和已接受事件边界，不改普通已加载 seek、宿主 timeshift、ISO/DRM、依赖或架构。七个完整固定 Java 源本地前后对照：原版三处复现失败，新版 36 项与 4 个独立负控通过。真 AAR/JNI/设备未验，新强制门 `HOST_MPV_DEFERRED_SEEK_ADOPTION`；[证据](docs/evidence/mpv-deferred-seek-local.json)。无新依赖恢复依据，不触发 AC。

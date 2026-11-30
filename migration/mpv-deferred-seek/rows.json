@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "rows": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/seek/MpvSeekController.java",
+      "base": "a168233aafaf9491a386d73ded3dc7ac72f27cfb",
+      "result": "47a82027dfc235098b010c223b24e072538b355f",
+      "edits": [
+        [
+          "  public ListenableFuture<?> seekToPositionMs(long positionMs, @Player.Command int seekCommand) {\n    boolean isEndPosition",
+          "  public ListenableFuture<?> seekToPositionMs(long positionMs, @Player.Command int seekCommand) {\n    return seekToPositionMs(positionMs, seekCommand, false);\n  }\n\n  /** Consume only on the accepted FILE_LOADED boundary, after the duration can change. */\n  public void applyPendingSeekAfterLoad() {\n    if (!playbackState.isCurrentFileLoaded()) return;\n    long pending = playbackState.consumePendingSeekMs();\n    if (pending != C.TIME_UNSET) {\n      long target = positionResolver.resolvePositionMs(C.INDEX_UNSET, C.INDEX_UNSET, pending);\n      seekToPositionMs(target, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, true);\n    }\n  }\n\n  private ListenableFuture<?> seekToPositionMs(\n      long positionMs, @Player.Command int seekCommand, boolean deferred) {\n    boolean isEndPosition"
+        ],
+        [
+          "    if (isNoOpSeek(positionMs)) {",
+          "    // The displayed position already includes a deferred request. It does not\n    // prove MPV executed that seek, even when the two positions are equal.\n    if (!deferred && isNoOpSeek(positionMs)) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/seek/MpvEndedSeekHandler.java",
+      "base": "02bbf56cfde10377a91007a441f970ec5725e05e",
+      "result": "8eab2100722320f3ecf8660d87d8221736593823",
+      "edits": [
+        [
+          "    if (isEndPosition) {\n      playbackState.setPositionMs(playbackState.getDurationMs());",
+          "    // An in-flight load has not reached its native seek/stop boundary yet.\n    // Cache readiness can precede FILE_LOADED; retain even an end-position seek.\n    if (!playbackState.isCurrentFileLoaded() && playbackState.hasActiveFile(host.isInitialized())) {\n      playbackState.deferSeekWhileLoading(positionMs);\n      return;\n    }\n    if (isEndPosition) {\n      playbackState.setPositionMs(playbackState.getDurationMs());"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackState.java",
+      "base": "863189f35a0297b4931e39c3d883776c9c089101",
+      "result": "750c531f457a2995888acbf730b052127793f157",
+      "edits": [
+        [
+          "  private long pendingSeekMs;",
+          "  private long pendingSeekMs;\n  private long deferredSeekClockMs = C.TIME_UNSET;"
+        ],
+        [
+          "    this.sourceStartPositionMs = normalizePositionMs(sourceStartPositionMs);",
+          "    if (deferredSeekClockMs != C.TIME_UNSET) clearPendingSeek();\n    this.sourceStartPositionMs = normalizePositionMs(sourceStartPositionMs);"
+        ],
+        [
+          "    pendingSeekMs = startPositionMs > 0 ? startPositionMs : C.TIME_UNSET;\n    resetCurrentMedia(startPositionMs, sourceStartPositionMs, sourceEndPositionMs);",
+          "    resetCurrentMedia(startPositionMs, sourceStartPositionMs, sourceEndPositionMs);\n    pendingSeekMs = startPositionMs > 0 ? startPositionMs : C.TIME_UNSET;"
+        ],
+        [
+          "    long updatedPositionMs =\n        nativePositionMapper.map(positionMs, getMediaPositionMs(sourcePositionMs));",
+          "    if (deferredSeekClockMs != C.TIME_UNSET) {\n      // Advance the original load clock without using the optimistic seek target\n      // as its anchor. Preserve the existing live/native timestamp translation.\n      deferredSeekClockMs = nativePositionMapper.map(\n          deferredSeekClockMs, getMediaPositionMs(sourcePositionMs));\n      return false;\n    }\n    long updatedPositionMs =\n        nativePositionMapper.map(positionMs, getMediaPositionMs(sourcePositionMs));"
+        ],
+        [
+          "    currentFileLoaded = false;\n    pendingSeekMs = C.TIME_UNSET;\n  }\n\n  public void fail() {",
+          "    currentFileLoaded = false;\n    clearPendingSeek();\n  }\n\n  public void fail() {\n    if (deferredSeekClockMs != C.TIME_UNSET) clearPendingSeek();"
+        ],
+        [
+          "    long result = pendingSeekMs;\n    pendingSeekMs = C.TIME_UNSET;\n    return result;",
+          "    long result = pendingSeekMs;\n    clearPendingSeek();\n    return result;"
+        ],
+        [
+          "  public void clearPendingSeek() {\n    pendingSeekMs = C.TIME_UNSET;\n  }\n\n  public void setPendingSeekMs(long positionMs) {\n    pendingSeekMs = positionMs == C.TIME_UNSET ? C.TIME_UNSET : normalizePositionMs(positionMs);\n  }",
+          "  public void clearPendingSeek() {\n    pendingSeekMs = C.TIME_UNSET;\n    deferredSeekClockMs = C.TIME_UNSET;\n  }\n\n  public void setPendingSeekMs(long positionMs) {\n    clearPendingSeek();\n    pendingSeekMs = positionMs == C.TIME_UNSET ? C.TIME_UNSET : normalizePositionMs(positionMs);\n  }\n\n  /** Keep the latest UI seek request separate from the still-loading source clock. */\n  public void deferSeekWhileLoading(long positionMs) {\n    if (deferredSeekClockMs == C.TIME_UNSET) deferredSeekClockMs = this.positionMs;\n    pendingSeekMs = normalizePositionMs(positionMs);\n    this.positionMs = pendingSeekMs;\n    updateBufferedPosition(Math.max(bufferedPositionMs, this.positionMs));\n  }"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackEventHandler.java",
+      "base": "85972ceb90549db35f0600219b3792188257b577",
+      "result": "b8086b4744b04ebb6f3df684e3dc41f12eb672bf",
+      "edits": [
+        [
+          "    long pendingSeekMs = playbackState.consumePendingSeekMs();\n    if (pendingSeekMs != C.TIME_UNSET) {\n      seekController.seekToPositionMs(pendingSeekMs, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);\n    }",
+          "    seekController.applyPendingSeekAfterLoad();"
+        ]
+      ]
+    }
+  ]
+}

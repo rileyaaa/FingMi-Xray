@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "base": "da6999bef39efd21163be8b3e28fa801461d9378",
+  "status": "EXACT_SEVEN_SOURCE_LOCAL_JVM_PASS_REAL_AAR_NOT_RUN",
+  "sources": {
+    "tv": {
+      "repo": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "manager_original": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+      "manager_recovery_projection": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+      "engine": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "contract": "PlayerManager.seekTo/replay calls ordinary Player.seekTo/default position except existing active timeshift path; MpvPlayerEngine.setMediaItem passes original item/startPositionMs; no host edit"
+    },
+    "media": {
+      "repo": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "license": "Apache-2.0",
+      "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "player_projected": "ec2bde9f16cb567f70132c914920a2edf4780221",
+      "media_loader_chain": [
+        "12d67d6d3fd3bb12161450dfc176de5465c0a312",
+        "898777b864def102b1b00899211ec87443338a12",
+        "067fb324cd8812a9b53b50152a6461950576d8bf"
+      ],
+      "dispatcher_chain": [
+        "bbf8ce63239fa91a88656e633ba2ada63968953a",
+        "b2db839d185a3a62c2786f28ae8e2dc16a97462f",
+        "f54d51d8a7091ec1014ee08ca3b1add2d86dbb30"
+      ],
+      "event_handler_chain": [
+        "a8d60cd8e59b24d761b172a301c5d155ae6d2eb3",
+        "f98ccc7a76d85575d06c4484d26fbeeddfe9d00e",
+        "85972ceb90549db35f0600219b3792188257b577"
+      ],
+      "untouched": {
+        "core/MpvNativePositionMapper.java": "2ad4cf2c9299ce37078f4a43e800a59d4ecab9a7",
+        "seek/MpvCommandedSeekState.java": "777f5b5ab655ebc01a0381327cd48c63ba306a73",
+        "seek/MpvSeekPositionResolver.java": "59d4ee5c8966d3b76241fa35603ce13972cd1442"
+      }
+    },
+    "mpv": {
+      "repo": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "command_c": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+      "contract": "mp_property_time_pos checks playback_initialized; M_PROPERTY_SET queues MPSEEK_ABSOLUTE with MPSEEK_DEFAULT; actual get_playback_time for reads; Java dispatcher uses original setPropertyDouble(PROP_TIME_POS, positionMs / 1000.0, callback). Acceptance is not decoder seek completion."
+    }
+  },
+  "projections": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/seek/MpvSeekController.java",
+      "base": "a168233aafaf9491a386d73ded3dc7ac72f27cfb",
+      "result": "47a82027dfc235098b010c223b24e072538b355f",
+      "anchors": 2
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/seek/MpvEndedSeekHandler.java",
+      "base": "02bbf56cfde10377a91007a441f970ec5725e05e",
+      "result": "8eab2100722320f3ecf8660d87d8221736593823",
+      "anchors": 1
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackState.java",
+      "base": "863189f35a0297b4931e39c3d883776c9c089101",
+      "result": "750c531f457a2995888acbf730b052127793f157",
+      "anchors": 7
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackEventHandler.java",
+      "base": "85972ceb90549db35f0600219b3792188257b577",
+      "result": "b8086b4744b04ebb6f3df684e3dc41f12eb672bf",
+      "anchors": 1
+    }
+  ],
+  "files": {
+    "migration/mpv-deferred-seek/rows.json": "9d017b9714c62e550d01fc8fb3177a4e675a4b2f",
+    "migration/mpv-deferred-seek/verify-local.py": "8c7fdf0879e02afc817b4030286903d8c76b141c",
+    "migration/mpv-deferred-seek/local-contract.txt": "026775e64c68a1eff1e2dfb954ed453ee9db5590",
+    "migration/adopt-mpv-deferred-seek.py": "26a0a706fa062dd991ff616e7c11d7a1b30ba7b0",
+    "migration/build-full-candidate.py": "24b64a6d2417602323209fdec2b4a02efaf41fe3",
+    "migration/build-native-producer.py": "3486162df70e2cbdd18c5c4c24002ae153d2b88d",
+    "migration/build-native-consumers.py": "31b3b885da8a3468933d2bc49059a45b632cd22b"
+  },
+  "regression": {
+    "before": [
+      "Optimistic pending seek position equals displayed position at FILE_LOADED, so isNoOpSeek suppresses actual native command",
+      "Old load time-pos samples can re-anchor mapper at optimistic target",
+      "Explicit end seek during load can set ENDED early, before FILE_LOADED overwrites state"
+    ],
+    "fix": [
+      "Consume pending on accepted FILE_LOADED only and bypass equal-position no-op for this specific deferred path",
+      "Keep pre-mask clock separate while original load continues; map native observations using existing mapper rather than requested target",
+      "Keep end seek deferred even if cache ready is observed before FILE_LOADED; apply original EOF/stop logic after load",
+      "Clear deferred state on consume, stop, fail and media reset; preserve initial load start clearing and original request-generation callback guard",
+      "Preserve normal loaded equal-position no-op, queued seek semantics, native and host ABI and existing subtitle/log hooks"
+    ]
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8",
+    "actual_complete_java_sources": 7,
+    "positive_checks": 36,
+    "original_negative_cases": 3,
+    "independent_mutants_rejected": 4,
+    "command": "python3 migration/mpv-deferred-seek/verify-local.py <flat-dir-containing-seven-exact-prepatch-java-sources> migration/mpv-deferred-seek/rows.json",
+    "source_and_marker_hashes": {
+      "rows_sha256": "bb2b2f078629b02ab410809ff9405790adae92318a1bf811e7e508a794bc0c22",
+      "script_sha256": "73de68c3e57fdf29a9ec357c8352392940b36603a9bc295845fdf03560d307de",
+      "log_sha256": "b74f95eb883f7ee678c4641ca6f9565ca7b4031eb8355b493d3c621621732d63"
+    },
+    "markers": [
+      "PASS_DEFERRED_SEEK_REJECT dispatch deferred native dispatch",
+      "PASS_DEFERRED_SEEK_REJECT clock masked UI not native clock",
+      "PASS_DEFERRED_SEEK_REJECT end no premature ended before file loaded",
+      "PASS_DEFERRED_SEEK all checks=36",
+      "PASS_DEFERRED_SEEK_REJECT dispatch deferred native dispatch",
+      "PASS_DEFERRED_SEEK_REJECT clock raw coordinate preserved",
+      "PASS_DEFERRED_SEEK_REJECT end no premature ended before file loaded",
+      "PASS_DEFERRED_SEEK_REJECT reset failure clears pending",
+      "PASS_DEFERRED_SEEK_MUTANTS 4"
+    ],
+    "coverage": [
+      "deferred 40000ms actually dispatched once",
+      "preload clock samples cannot poison seek target",
+      "clipping and latest zero target",
+      "synthetic nonzero live clock offset",
+      "cache-ready before accepted loaded/end and duration learned before seek",
+      "same MediaItem replacement with explicit stop/reset and stale command failure callback",
+      "load failure/reset and initial start not dispatched twice",
+      "ordinary no-op, queued seek coalescing, paused restart and rejection not stuck"
+    ],
+    "excluded_mutant": "Removing deferred duration re-resolution alone still passes original EOF guard in the tested finite-media case. Excluded from independent mutant count; no claim of independently demonstrated clamp effect.",
+    "boundary": "Complete original/projected Java controller, ended handler, playback state, event handler, mapper, commanded state and resolver compiled; synthetic host, MediaItem/Tracks, native property/dispatcher, property event handler, Guava future and other Android/Media3 boundary doubles. Test reuses same MediaItem object and manually invokes accepted events; not real URI/playlist entry identity or native event arrival ordering. No test of native actual readback after seek rejection."
+  },
+  "real_gate": {
+    "name": "HOST_MPV_DEFERRED_SEEK_ADOPTION",
+    "prerequisite": "HOST_MPV_LOG_MODE_ADOPTION",
+    "status": "NOT_RUN",
+    "requirement": "same-run actual lib-mpvplayer assembly, four source families independently replayed against actual Javac config, exact class/nonclass delta, original seven-source fixture sequence, actual applyPendingSeekAfterLoad ()V descriptor and accepted FILE_LOADED bytecode call, unchanged 17 other AARs; fail retains previous exact AAR only for diagnostic compile and cannot approve APK"
+  },
+  "limits": [
+    "Real Android/MPV/JNI, actual FILE_LOADED vs PLAYBACK_RESTART/SEEK ordering and native time-pos acceptance/readback not run. Existing owner guard retained; this patch does not add per-property native entry provenance or solve premature restart events after accepted FILE_LOADED.",
+    "Existing seek failure recovery behavior retained; no proof actual failed seek restores measured position.",
+    "No navigation/ISO/DRM changes, no new native API, Maven, architecture or permissions. No new fixed dependency recovery investigation or Actions run in this batch."
+  ],
+  "historical_javac_deduction": 0
+}
