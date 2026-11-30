@@ -383,6 +383,119 @@ def zip_delta(left, right):
             'representation_changed':bool(layout['count'] or order)}
 
 
+def zip_record_witness(source):
+    """Account for classic single-disk ZIP records not covered by member hashes.
+
+    The existing size/member bounds do not require ZIP64. Do not infer an
+    equivalence for an unreviewed record format: the caller may still accept
+    the original exact container bytes, never a different unsupported ZIP.
+    """
+    with (source.open('rb') if isinstance(source,Path) else BytesIO(source)) as stream:
+        with ZipFile(stream) as z:
+            infos=z.infolist()
+            require(0<len(infos)<=20000 and len({i.filename for i in infos})==len(infos),
+                    'ZIP record inventory')
+            stream.seek(0,2)
+            end=stream.tell()
+            def read_at(offset,size):
+                require(0<=offset<=end and 0<=size<=end-offset, 'ZIP record range')
+                stream.seek(offset)
+                data=stream.read(size)
+                require(len(data)==size,'ZIP record truncated')
+                return data
+            def region(start,stop):
+                require(0<=start<=stop<=end,'ZIP opaque record range')
+                stream.seek(start)
+                digest=hashlib.sha256()
+                remaining=stop-start
+                while remaining:
+                    data=stream.read(min(remaining,65536))
+                    require(data,'ZIP opaque record truncated')
+                    digest.update(data)
+                    remaining-=len(data)
+                return {'bytes':stop-start,'sha256':digest.hexdigest()}
+            # Require the real EOCD at EOF, not a permissive reader's last
+            # recognizable signature followed by unaccounted trailer bytes.
+            eocd=end-22-len(z.comment)
+            sig,disk,c_disk,count,total,csize,coffset,clen=struct.unpack(
+                '<4s4H2IH',read_at(eocd,22))
+            require(sig==b'PK\x05\x06' and disk==c_disk==0 and count==total==len(infos)
+                    and csize!=0xffffffff and coffset!=0xffffffff and clen==len(z.comment)
+                    and read_at(eocd+22,clen)==z.comment,'unreviewed ZIP EOCD/ZIP64/trailer')
+            central=eocd-csize
+            base=central-coffset
+            require(0<=base<=central and central==z.start_dir,'ZIP central directory placement')
+            stable={}
+            # Read each central record's raw fixed metadata and variable fields.
+            # Only the already-accounted DOS time, CRC/sizes and offset may vary.
+            pos=central
+            central_names={}
+            for i in infos:
+                n=i.filename
+                head=read_at(pos,46)
+                sig,made,needed,flags,method,tm,dt,crc,cs,us,nlen,xlen,mlen,diskno,ia,ea,offset=struct.unpack(
+                    '<4s6H3I5H2I',head)
+                stop=pos+46+nlen+xlen+mlen
+                require(sig==b'PK\x01\x02' and diskno==0 and stop<=eocd
+                        and flags==i.flag_bits and method==i.compress_type
+                        and (crc,cs,us)==(i.CRC,i.compress_size,i.file_size)
+                        and base+offset==i.header_offset and offset!=0xffffffff,
+                        'ZIP central record identity '+n)
+                raw_name=read_at(pos+46,nlen)
+                require(read_at(pos+46+nlen,xlen)==i.extra
+                        and read_at(pos+46+nlen+xlen,mlen)==i.comment,
+                        'ZIP central extra/comment identity '+n)
+                central_names[n]=raw_name
+                stable[n]={'central_fixed_sha256':hashlib.sha256(head[:12]+head[28:42]).hexdigest(),
+                           'central_name_sha256':hashlib.sha256(raw_name).hexdigest()}
+                pos=stop
+            stable['/central-tail']=region(pos,eocd)
+            ordered=sorted(infos,key=lambda i:i.header_offset)
+            stable['/prefix']=region(0,ordered[0].header_offset)
+            for index,i in enumerate(ordered):
+                n=i.filename
+                start=i.header_offset
+                stop=ordered[index+1].header_offset if index+1<len(ordered) else central
+                head=read_at(start,30)
+                sig,ver,flags,method,tm,dt,crc,cs,us,nlen,xlen=struct.unpack('<4s5H3I2H',head)
+                data_start=start+30+nlen+xlen
+                data_end=data_start+i.compress_size
+                require(sig==b'PK\x03\x04' and flags==i.flag_bits and method==i.compress_type
+                        and start>=base and data_start<=data_end<=stop<=central
+                        and read_at(start+30,nlen)==central_names[n], 'ZIP local record identity '+n)
+                require(cs!=0xffffffff and us!=0xffffffff,'unreviewed local ZIP64 '+n)
+                descriptor='none'
+                if flags&8:
+                    require(crc in (0,i.CRC) and cs in (0,i.compress_size)
+                            and us in (0,i.file_size),'ZIP local descriptor placeholders '+n)
+                    value=struct.pack('<III',i.CRC,i.compress_size,i.file_size)
+                    options=[('unsigned32',value),('signed32',b'PK\x07\x08'+value)]
+                    matched=[(kind,len(raw)) for kind,raw in options
+                             if len(raw)<=stop-data_end and read_at(data_end,len(raw))==raw]
+                    require(len(matched)==1,'ZIP data descriptor identity '+n)
+                    descriptor,advance=matched[0]
+                    data_end+=advance
+                else:
+                    require((crc,cs,us)==(i.CRC,i.compress_size,i.file_size),
+                            'ZIP local CRC/size identity '+n)
+                # No opaque bytes are silently treated as timestamp/order or
+                # compression drift. Preserve all padding/gaps exactly.
+                stable[n].update(descriptor=descriptor,opaque_gap=region(data_end,stop))
+            return stable
+
+
+def zip_record_delta(left,right,identical):
+    if identical:
+        return {'identical':True,'ok':True,'unreviewed_delta':{'count':0,'examples':{}}}
+    try:
+        before=zip_record_witness(left)
+        after=zip_record_witness(right)
+    except (RuntimeError,ValueError,struct.error,OverflowError) as failure:
+        return {'identical':False,'ok':False,'unreviewed_record':str(failure)[:512]}
+    change=member_diff(before,after)
+    return {'identical':False,'ok':not change['count'],'unreviewed_delta':change}
+
+
 def compare_rebuild(module, frozen, output, expected, ops):
     fixed_reference(frozen,output,expected)
     before,after=ops['archive'](frozen),ops['archive'](output)
@@ -394,11 +507,14 @@ def compare_rebuild(module, frozen, output, expected, ops):
     old_jar=hashlib.sha256(before[0]).hexdigest()
     new_jar=hashlib.sha256(after[0]).hexdigest()
     payload_equal=before[1]==after[1]
+    outer['record_coverage']=zip_record_delta(frozen,output,actual==expected)
+    inner['record_coverage']=zip_record_delta(before[0],after[0],old_jar==new_jar)
     # A rebuilt ZIP is a separate witness, not a replacement expected SHA.
     # The only permitted nonidentity is a demonstrated container layout or
     # compressed representation change with every decoded member identical
     # and all non-layout metadata (including comments/extra) unchanged.
     acceptable=(payload_equal and outer['stable_equal'] and inner['stable_equal']
+                and outer['record_coverage']['ok'] and inner['record_coverage']['ok']
                 and (actual==expected or outer['representation_changed'])
                 and (old_jar==new_jar or inner['representation_changed']))
     classification=('BYTE_IDENTICAL' if acceptable and actual==expected else
@@ -465,6 +581,68 @@ def rebuild_selftest(ops):
             except RuntimeError: continue
             raise RuntimeError('embedded package witness: reference negative control accepted')
     print('PASS_EMBEDDED_TRANSCRIPT_IMMUTABLE_REBUILD_SELFTEST',len(positive),len(negative)+2,flush=True)
+    record_selftest(ops)
+
+
+def record_selftest(ops):
+    import contextlib
+    import io
+    import tempfile
+    from zipfile import ZIP_DEFLATED
+    class Stream:
+        # A real unseekable ZIP writer produces bit-3 data descriptors.
+        def __init__(self): self.buffer=BytesIO()
+        def write(self,data): return self.buffer.write(data)
+        def flush(self): pass
+    def pack(rows,year=2024,streaming=False):
+        out=Stream() if streaming else BytesIO()
+        with ZipFile(out,'w') as z:
+            for n,raw in rows:
+                info=ZipInfo(n,date_time=(year,1,1,0,0,0))
+                info.compress_type=ZIP_DEFLATED
+                info.create_system=3
+                info.external_attr=0o100644<<16
+                z.writestr(info,raw)
+        return (out.buffer if streaming else out).getvalue()
+    def crc_change(raw,descriptor):
+        with ZipFile(BytesIO(raw)) as z:
+            i=z.getinfo('AndroidManifest.xml')
+            require(bool(i.flag_bits&8)==descriptor,'fixture descriptor form')
+        offset=i.header_offset+14
+        if descriptor:
+            *_,nlen,xlen=struct.unpack_from('<4s5H3I2H',raw,i.header_offset)
+            offset=i.header_offset+30+nlen+xlen+i.compress_size
+            require(raw[offset:offset+4]==b'PK\x07\x08','fixture signed descriptor')
+            offset+=4
+        changed=bytearray(raw)
+        struct.pack_into('<I',changed,offset,i.CRC^1)
+        return bytes(changed)
+    jar=pack([('fixture/Owner.class',b'class')])
+    rows=[('classes.jar',jar),('AndroidManifest.xml',b'manifest'),
+          ('jni/arm64-v8a/libfixture.so',b'native')]
+    original=pack(rows)
+    streamed=pack(rows,streaming=True)
+    changed=pack(rows,2025)
+    changed_stream=pack(list(reversed(rows)),2025,True)
+    cases=[(original,original,True),
+           (original,changed,True),
+           (streamed,changed_stream,True),
+           (original,crc_change(original,False),False),
+           (original,b'unreviewed-fixture'+original,False),
+           (original,changed+b'unreviewed-fixture',False),
+           (streamed,crc_change(changed_stream,True),False),
+           (original,pack([('classes.jar',b'unreviewed-fixture'+jar),*rows[1:]],2025),False)]
+    with tempfile.TemporaryDirectory(prefix='embedded-zip-record-') as temp:
+        folder=Path(temp).resolve()
+        frozen,output=folder/'original.aar',folder/'output.aar'
+        for before,after,expected in cases:
+            frozen.write_bytes(before)
+            output.write_bytes(after)
+            sha=file_sha(frozen)
+            with contextlib.redirect_stdout(io.StringIO()):
+                _,accepted=compare_rebuild('synthetic-record-fixture',frozen,output,sha,ops)
+            require(accepted==expected and file_sha(frozen)==sha,'ZIP record witness fixture verdict')
+    print('PASS_EMBEDDED_TRANSCRIPT_ZIP_RECORD_SELFTEST',3,5,flush=True)
 
 
 def verify_bundle(folder,module,root,output,initial_sha):

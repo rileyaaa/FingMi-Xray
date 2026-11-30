@@ -30,7 +30,7 @@ SOURCES = {
 }
 PORT = '8a4f3a3a7a52b443360f12df4455f6f7491f07ab'
 PROOF = '88d9a7378ef3b3e5a5f068fa94132267c60d5e58'
-PACKAGE_PROOF = '3032d11b34164cb1d9f6f2b9c5179dddf96228bc'
+PACKAGE_PROOF = 'b81865f1ffddeb67bdb58d51aef88b28cb300086'
 OLD_OWNERS = {'lib-common': {COMMON + 'SubtitleContent'},
               'lib-exoplayer': {EXO + 'ExoPlayerImpl', TEXT + 'TextRenderer', TEXT + 'SubtitleTranscriptSession'}}
 NEW_OWNERS = {'lib-common': OLD_OWNERS['lib-common'],
