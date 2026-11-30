@@ -16,6 +16,8 @@ FILES = {
     'verify-local.py': 'b0c0144eba19917b3262e8dca6ef4229abaff828',
 }
 DISC = '06c887a3635fa4decdec6827dd4315f59c6c7c81'
+# Exact output of source-only configure followed by same-run native packaging.
+MPV_GRADLE_BLOB = '6b27a04b12047faa83fff19ab1346c18f834706f'
 LICENSE = 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7'
 MPV = 'libraries/mpvplayer/src/main/java/'
 EXO = 'libraries/exoplayer/src/main/java/'
@@ -91,8 +93,11 @@ def adopt(src,root,work,aars,env,deadline,producer,position,prior):
     root = root.resolve(strict=True)
     u['fixed'](root/'LICENSE','d645695673349e3947e8e5ae42332d0ac3164cd7')
     u['fixed'](root/'LICENSE-TV-GPL-3.0.md',LICENSE)
-    gradle = u['fixed'](root/'libraries/mpvplayer/build.gradle.kts','1d06b37e3125d4fc52806cc5c30cb7b001845311')
-    require(b'implementation(project(":lib-exoplayer"))' in gradle,'existing exoplayer dependency')
+    gradle_path = root/'libraries/mpvplayer/build.gradle.kts'
+    gradle = u['fixed'](gradle_path, MPV_GRADLE_BLOB)
+    require(gradle.count(b'implementation(project(":lib-exoplayer"))')==1,
+            'existing exoplayer dependency')
+    print('PASS_MPV_SUBTITLE_SESSION_PACKAGING_INPUT',u['blob'](gradle),flush=True)
     scratch = work/'mpv-subtitle-session-evidence'
     scratch.mkdir()
     changes,originals = {},{}
@@ -182,4 +187,5 @@ def adopt(src,root,work,aars,env,deadline,producer,position,prior):
         reviewed[name] = sha(aar)
         print('PASS_MPV_SUBTITLE_SESSION_REAL_AAR_EXACT_DELTA',name,len(added),len(changed),flush=True)
     require(all(p.read_bytes()==data for p,data in changes.items()),'source drift')
+    u['fixed'](gradle_path, MPV_GRADLE_BLOB)
     return {'shas':reviewed,'added':ADDED}

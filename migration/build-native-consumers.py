@@ -365,6 +365,12 @@ android.packaging.jniLibs.keepDebugSymbols.add("**/*.so")
 ''' + text[end:]
     ffgradle.write_text(text)
     mpvgradle = mpv / 'build.gradle.kts'
+    require(mpvgradle.is_file() and not mpvgradle.is_symlink() and
+            mpvgradle.resolve() == root.resolve() / 'libraries/mpvplayer/build.gradle.kts',
+            'MPV Gradle packaging input path drift')
+    configured_blob = blob(mpvgradle.read_bytes())
+    require(configured_blob == 'e0a0db72a1414ecd081d8a85963d15008515a7f6',
+            'MPV configured Gradle input drift: ' + configured_blob)
     text = mpvgradle.read_text()
     text = replace_once(text, '  namespace = "androidx.media3.mpvplayer"',
                         '  namespace = "androidx.media3.mpvplayer"\n  ndkVersion = "30.0.16248370"')
@@ -376,6 +382,10 @@ for (abi in listOf("armeabi-v7a", "arm64-v8a")) {
 }
 android.packaging.jniLibs.keepDebugSymbols.add("**/*.so")
 ''')
+    packaged_blob = blob(mpvgradle.read_bytes())
+    require(packaged_blob == '6b27a04b12047faa83fff19ab1346c18f834706f',
+            'MPV Gradle native packaging projection drift: ' + packaged_blob)
+    print('PASS_MPV_GRADLE_PACKAGING_PROJECTION', configured_blob, packaged_blob, flush=True)
     notice = ff / 'src/main/resources/META-INF/NOTICE.libplacebo'
     require(blob(notice.read_bytes()) == 'ed22849feb9c7ad56fcd1a9a5b8134a7a4c37359', 'old libplacebo notice drift')
     notice.write_text('Third-party component: libplacebo; LGPL v2.1 or later.\n'
@@ -746,7 +756,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_ass={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='a532e0cdbe4fb4f74b25fbe33c74eecffee29a40',
+        require(producer['blob'](script.read_bytes())=='5e7253126121fc6da427d435c48a9f12f6dd6dd4',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](

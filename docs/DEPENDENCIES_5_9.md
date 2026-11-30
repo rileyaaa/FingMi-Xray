@@ -902,3 +902,8 @@ Ordinary Cue/ISO Disc Preparation/Exo Decoder 已真实采用，不能等同整�
 ### #46408065978：真实 NO-SOURCE slot 与独立 MPV JVM 合同
 
 Libass View、Backend Image、MPV geometry/disc stream/dynamic 实际采用通过。Layout 实际 AAR及三 class delta 通过至后置合同；同任务完整23/2输入仅一已证 NO-SOURCE Kotlin path缺席，非缺少 Kotlin 二进制。保留原 Gradle/独立重编完整输入、固定依赖、所有警告与 -Werror；独立 JVM 合同只使用原证据核验后的真实 class providers，精确移除该缺席 slot，合同前后重验原 capture、实体 SHA、AAR/原 classes.jar，不造 placeholder、不换依赖。其它真实缺失/漂移继续失败。四个后继 MPV adoption 原 gate 保留。Motion 双 ABI link 仍过原范围，不等于 Exo renderer/GPU；互动 ISO 后端未闭合，内容保护仅记缺件。完整 full/SDK JUnit/双 ABI APK/设备仍未验。详见 [实际证据](evidence/mpv-subtitle-layout-46408065978.json)。
+
+
+### #46415391176：MPV 包装配置的真实依赖身份
+
+固定 FongMi/media 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d（Apache-2.0）原 Gradle 1464 B / abf50d475ba2908baf28b145f19c8277d1d8a10b。selected_source -> build-media-java.configure 去掉隔离源闭包未取的7条测试依赖（不改生产依赖），1161 B / e0a0db72a1414ecd081d8a85963d15008515a7f6；随后 prepare_native 加原 NDK 30.0.16248370、双 ABI 三个原生文件检查、keepDebugSymbols，1479 B / 6b27a04b12047faa83fff19ab1346c18f834706f。之前 session-local 证据及本页旧记录的 1d06b37e3125d4fc52806cc5c30cb7b001845311（1782 B）为漏掉 configure 的精确重放；保留旧记录作为历史错误而不再采用。真实失败日志没有输出当时的文件实际哈希，不把独立复算当同跑实测。现产出端和消费者都守唯一完整投影，保留原 lib-exoplayer implementation、原实体/ABI/ELF/16KiB/native/AAR 门，不放宽、不新取二进制或坐标，不更改许可、SDK、Xray或DRM。Motion SDK 实际双 ABI link14/ABI，GPU/Exo renderer及互动导航仍缺实际证据；保护接口只记录。见 [同跑与投影证据](evidence/mpv-subtitle-session-46415391176.json)。

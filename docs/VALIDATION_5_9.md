@@ -434,3 +434,14 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 - 四个未执行 adoption（MPV subtitle session/log mode/deferred seek/disc menu state）检查现有脚本，不重复该 strict JVM 合同 classpath 入口，保留原 gate 与源；不拼历史 AAR。Motion SDK 双 ABI 实际 link14/ABI SHA 仍同，真实 renderer/GPU 及互动 ISO 后端尚缺，内容保护仅记接口缺件。44诊断为 Disc menu 21 / Motion 16 / 互动 ISO 3 / 内容保护4，不能预扣。原 full 文件仅更新一 helper pin，64 gates/最终 APK 前置不变，原 SDK28/36 JUnit、Node/完整双 ABI APK、安装覆盖及真机仍需实测。冻结 YAML/main/签名/发布不动。
 
 证据：[真实 Layout 失败及 classpath 修复](evidence/mpv-subtitle-layout-46408065978.json)（blob c3adaa614d8d88895cada6bc9e14c4b4b0ab875f）。
+
+
+### #46415391176：Layout 真过，Subtitle Session 包装契约修订（11/30）
+
+- candidate 141836652667 failure / receipt 141855822807 success；回执 abae16efa53843bd17b56923929bb2c1936a68bf 的唯一直接父、正文 Trigger 均为 bc58aa2464c73fd28662162e4251fe707d58290e，源码 aecc990f20be330ce0fef0953f3c051ad5a5d771。38 PASS / 2 FAIL / 24 NOT_RUN（21 full-only、3后继）。12:39:41.9784547Z Layout 实际 AAR strict delta/80合同通过、源负例7过；12:39:42.4480886Z 首败是 session adopter line94 的 Gradle blob drift。Log Mode、Deferred Seek、Disc Menu State 未跑。实际两宿主 Javac 168 visible / 44 unique / 无截断，仍无 APK；不扣未实际执行的诊断。
+- 精确重放固定原 Gradle 1464 B / abf50d475ba2908baf28b145f19c8277d1d8a10b -> configure 移除7个单行测试依赖 1161 B / e0a0db72a1414ecd081d8a85963d15008515a7f6 -> 原 native 包装（NDK、双 ABI、三个 .so 文件和 keepDebugSymbols）1479 B / 6b27a04b12047faa83fff19ab1346c18f834706f。反向遗漏 configure 精确得到旧 1782 B / 1d06b37e3125d4fc52806cc5c30cb7b001845311。未获取上轮实际失败文件；新唯一预期来自已固定原件与生产脚本的字节级重放。没有接受旧或未知 blob。
+- 本次修复产出端前/后 fixed path/blob 与 PASS_MPV_GRADLE_PACKAGING_PROJECTION；Session 采用精确新 blob、实际 dependency 唯一、PASS_MPV_SUBTITLE_SESSION_PACKAGING_INPUT、真实装配后再次固定。现有 AAR/raw replay、class/nonclass/native/descriptor/rollback、full gate与APK前置均保留。full pin 5e7253126121fc6da427d435c48a9f12f6dd6dd4 已同步两个 ordinary caller，冻结 YAML 不改。
+- 独立 JS 复算1正/12负（上游、仅configure、旧错序、NDK、两个 ABI、native存在检查、keepDebugSymbols、exoplayer、测试依赖回留、尾部字节），不声称 Python、Gradle 或实际 Android 新验证。检查后续 Player/EventHandler/Hosts/Loader/Dispatcher/MPVLib/FileEventOwner/Client/EventAdapter/PlayerView/MpvOptions 的已固定 base/result 接续和 common value 原件，未发现另一处需修改的同类身份；不等于所有 Java 投影重放或真实 gate。后续继续原 scope=host-javac 真实链，再回到 full；不重复单独已绿 Layout，不重新请求 SDK28/36。
+- Motion SDK 实际 arm64-v8a、armeabi-v7a 各14 API真实链接，未执行 GPU/播放；互动 ISO、Exo Motion 与内容保护缺件按既有边界保留。full Android JUnit、Node、四 split APK、ABI/ELF/16KiB、签名、安装更新和设备功能仍需原验证。
+
+证据：[真实 run 与精确包装投影](evidence/mpv-subtitle-session-46415391176.json)。

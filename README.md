@@ -357,3 +357,12 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 ### 独立真实宿主 Javac 编排（d9e990f6 后）
 
 新增普通入口 scope=host-javac，仅诊断真实完整固定 TV/手机宿主编译，不取 SDK28/36 Robolectric runtime、不构建 Node 或 runtime/host APK；保留同跑 retained Xray、实际双 ABI native producer/consumer、18 AAR 与全部生产 adoption。原 full 的 64 gate、原动作及 63 个 APK 前置保持；新 scope 43 个执行门、21 个明确 NOT_RUN（其中 PCM/ISO 两组合门保留非 Robolectric 部分），仅将 MPV disc-stream 的诊断依赖指向同跑 ISO/subtitle 结构 AAR，而 full 仍要求原 JUnit 门。临时 Media3 Gradle daemon 仅在本 scope 的同跑私有 Gradle home / 固定 media root 复用，宿主前停止；在原 2820s 内留 240s 给宿主诊断，不增加 CI 时限。完整 input chain 未闭合或预算不足只能给部分 AAR 诊断且 scope 失败。真 host 两任务强制实际编译、前后 AAR 身份一致；不接受缓存/UP-TO-DATE。局部调度合同与14负例通过，实际 runner 速度、组合 AAR、host Javac 未验。最终仍需原 full 与签名/双 ABI 安装覆盖及设备验证；不重跑已关闭的 ContentType 单项。
+
+
+### #46415391176：MPV Subtitle Session 的完整包装投影身份（11/30）
+
+真实 candidate 141836652667 failure、receipt 141855822807 success；回执 abae16ef 的唯一父与正文 Trigger 均为 bc58aa24。38 PASS / 2 FAIL / 24 NOT_RUN。Layout 真实 AAR delta、actual contract 80 与原7 mutants 已过；首败 Subtitle Session Gradle blob，三个后继门未跑；Leanback/Mobile 两真实 release Javac 168 visible / 44 unique，未产 APK。
+
+固定 Media3 原 Gradle abf50d475ba2908baf28b145f19c8277d1d8a10b（1464 B），真实 configure 移除7条测试依赖 -> e0a0db72a1414ecd081d8a85963d15008515a7f6（1161 B），prepare_native 原样追加固定 NDK、双 ABI native 存在检查与 keepDebugSymbols -> 6b27a04b12047faa83fff19ab1346c18f834706f（1479 B）。仅跳过 configure 直接原生投影，精确重现旧错误 1d06b37e3125d4fc52806cc5c30cb7b001845311（1782 B）。上轮未记录失败文件实际 blob；新预期由固定源与原生产逻辑独立复算，非实际 runner 新通过。产出端加前后 exact blob guard 与 marker，Session 只接受1479 B身份、保留原 lib-exoplayer 依赖并在装配后重验。原 AAR/Javac/native/回滚门、full 64 gates 与冻结 YAML 不变；同步 full 及两调用端 exact pins。下游已核对的 source base/result 接续不做猜测修订。独立 JS 字节重放1正/12负，不等于 Python/Android 执行。Motion SDK 双 ABI 实链14 API/ABI，非 GPU；互动 ISO、Exo Motion、内容保护缺接口与44诊断仍需实际复核。full、SDK JUnit、Node、APK、安装覆盖与真机未验。
+
+证据：[实际 run 与精确投影](docs/evidence/mpv-subtitle-session-46415391176.json)。

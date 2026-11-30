@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "run": 46415391176,
+  "candidate_job": 141836652667,
+  "receipt_job": 141855822807,
+  "trigger": "bc58aa2464c73fd28662162e4251fe707d58290e",
+  "receipt": "abae16efa53843bd17b56923929bb2c1936a68bf",
+  "source": "aecc990f20be330ce0fef0953f3c051ad5a5d771",
+  "actual": {
+    "candidate": "failure",
+    "receipt": "success",
+    "gates": {
+      "pass": 38,
+      "failed": 2,
+      "not_run": 24
+    },
+    "first_failure": "2026-11-30T12:39:42.4480886Z RuntimeError: MPV disc stream: blob drift .../media/libraries/mpvplayer/build.gradle.kts",
+    "layout": "PASS_MPV_SUBTITLE_LAYOUT_REAL_AAR_EXACT_DELTA 12:39:41.9784547Z; actual AAR contract 80, local mutants 7",
+    "not_run": [
+      "HOST_MPV_LOG_MODE_ADOPTION",
+      "HOST_MPV_DEFERRED_SEEK_ADOPTION",
+      "HOST_MPV_DISC_MENU_STATE_ADOPTION"
+    ],
+    "host_javac": {
+      "visible": 168,
+      "unique": 44,
+      "emitted": 44,
+      "reported_counts": [
+        42,
+        42,
+        42,
+        42
+      ],
+      "tasks": [
+        ":app:compileLeanbackReleaseJavaWithJavac",
+        ":app:compileMobileReleaseJavaWithJavac"
+      ],
+      "bounded_or_truncated": false,
+      "apk": "NOT_RUN"
+    },
+    "motion_link": {
+      "abi": [
+        "arm64-v8a",
+        "armeabi-v7a"
+      ],
+      "defined_api_per_abi": 14,
+      "runtime": "NOT_RUN"
+    }
+  },
+  "projection": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "path": "libraries/mpvplayer/build.gradle.kts",
+    "license": "Apache-2.0",
+    "source_manifest": "migration/native-media-source.json",
+    "source_manifest_blob": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "original": {
+      "bytes": 1464,
+      "blob": "abf50d475ba2908baf28b145f19c8277d1d8a10b"
+    },
+    "configure": {
+      "producer": "migration/build-media-java.py:configure",
+      "removed_test_dependency_lines": [
+        "testImplementation(libs.junit)",
+        "testImplementation(libs.mockito.mpvplayer)",
+        "testImplementation(libs.truth)",
+        "testImplementation(libs.robolectric)",
+        "androidTestImplementation(libs.androidx.test.runner)",
+        "androidTestImplementation(libs.androidx.test.ext.junit)",
+        "androidTestImplementation(libs.truth)"
+      ],
+      "bytes": 1161,
+      "blob": "e0a0db72a1414ecd081d8a85963d15008515a7f6"
+    },
+    "prepare_native": {
+      "producer": "migration/build-native-consumers.py:prepare_native",
+      "ndk": "30.0.16248370",
+      "abis": [
+        "armeabi-v7a",
+        "arm64-v8a"
+      ],
+      "required_native": [
+        "libmpv.so",
+        "libplayer.so",
+        "libc++_shared.so"
+      ],
+      "keep_debug_symbols": "**/*.so",
+      "bytes": 1479,
+      "blob": "6b27a04b12047faa83fff19ab1346c18f834706f"
+    },
+    "reproduced_stale": {
+      "operation": "prepare_native applied without configure",
+      "bytes": 1782,
+      "blob": "1d06b37e3125d4fc52806cc5c30cb7b001845311"
+    },
+    "actual_failed_runner_file_blob": "NOT_CAPTURED_IN_PREVIOUS_LOG; exact expected bytes independently replayed from fixed source and actual scripts"
+  },
+  "local": {
+    "method": "Connector-read UTF-8 source, independent ordered text projection and Git SHA-1 calculation in JS; no Android/Python execution",
+    "positive": 1,
+    "negative": 12,
+    "negative_blobs": {
+      "original": "abf50d475ba2908baf28b145f19c8277d1d8a10b",
+      "configured": "e0a0db72a1414ecd081d8a85963d15008515a7f6",
+      "old_projection": "1d06b37e3125d4fc52806cc5c30cb7b001845311",
+      "missing_ndk": "b3258cc359e12a00c5ce31b3e90dd33ff293d11e",
+      "changed_ndk": "8fed4f084892f686cb0456b2621cc9120065c20e",
+      "missing_armv7": "e08c6d20e07bc80ed7d049de501810e5c2aa51e2",
+      "missing_arm64": "adf57b8ce9bc6de73f12c23098015034d8238776",
+      "missing_native_guard": "a61ec1ad78e3a5a7b7ebdca43e1fc7aa72f8303b",
+      "missing_keep_symbols": "73a1aec82d344fc4245b061f57cd65b5c3b413cb",
+      "missing_exoplayer": "391b2e765a4dadcd5cdf21d63ccba357f2080964",
+      "retained_test": "410e7a267fb62fa2bdd183a963250ea6b475da39",
+      "trailing_byte": "39b0d7e43477fa08ebaa0cad282d95dc07865381"
+    },
+    "stage_identity_review": "Checked late projection manifest base/result handoffs: Player, PlaybackEventHandler, PlayerHosts, MediaLoader, CommandDispatcher, MPVLib, FileEventOwner, Client, EventAdapter, PlayerView, MpvOptions and common values; not a byte replay or execution of all late Java plans."
+  },
+  "changes": {
+    "migration/adopt-mpv-subtitle-session.py": {
+      "previous": "3c82016805c6dee2907a5cf31efe4f42b611019d",
+      "candidate": "0fb36e0c5aa7f329f8138bc1c08c259631985294"
+    },
+    "migration/build-full-candidate.py": {
+      "previous": "a532e0cdbe4fb4f74b25fbe33c74eecffee29a40",
+      "candidate": "5e7253126121fc6da427d435c48a9f12f6dd6dd4"
+    },
+    "migration/build-native-consumers.py": {
+      "previous": "b3908ff15a75dc0b69b0e2af522c555b385ad436",
+      "candidate": "1b2b2287a8549b4bf67c4ba05529110fefa13154"
+    },
+    "migration/build-native-producer.py": {
+      "previous": "fc698fb320e96d0727062d529690685999af8a99",
+      "candidate": "b6e23e43bef5ae3d7f2b05dd4f21bf6386b6fb16"
+    }
+  },
+  "limits": [
+    "Same native/AAR/host gate inventory; no dependency, coordinate, artifact, ABI, license, source provenance or signing change.",
+    "New producer and consumer checks not yet executed by a runner.",
+    "Motion SDK link is not renderer or GPU support; interactive ISO, remaining host APIs, Android JUnit, full APK, install/update, device regression unresolved. Content-protection missing interfaces only recorded. No new DRM work."
+  ]
+}
