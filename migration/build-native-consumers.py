@@ -594,10 +594,52 @@ AbiApkPackaging.ABI_FLAVORS.each { flavor, abi ->
     }
 }
 """, encoding='utf-8')
+    recovery = env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1'
+    if recovery:
+        # The fixed upstream buildSrc explicitly supports an optional
+        # test.gradle. Only this disposable copy adds a before-compile check
+        # of the artifact selected by its actual compileClasspath.
+        (host / 'buildSrc/test.gradle').write_text("""
+tasks.named('compileGroovy') {
+    doFirst {
+        def selected = configurations.compileClasspath.incoming.artifacts.artifacts.findAll { a ->
+            def id = a.id.componentIdentifier
+            id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier &&
+                id.group == 'org.apache.commons' && id.module == 'commons-compress'
+        }
+        if (selected.size() != 1) throw new GradleException('Fixed buildSrc commons-compress absent or ambiguous')
+        def a = selected.iterator().next()
+        def f = a.file.canonicalFile
+        if (a.id.componentIdentifier.version != '1.28.0' || f.name != 'commons-compress-1.28.0.jar')
+            throw new GradleException('Fixed buildSrc commons-compress version drift')
+        def sha1 = java.security.MessageDigest.getInstance('SHA-1').digest(f.bytes).encodeHex().toString()
+        def sha256 = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+        def expected = new File(System.getenv('GRADLE_USER_HOME'), 'caches/modules-2/files-2.1/org.apache.commons/commons-compress/1.28.0/' + sha1.replaceFirst('^0+', '') + '/commons-compress-1.28.0.jar').canonicalFile
+        if (f != expected || sha256 != 'e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca')
+            throw new GradleException('Fixed buildSrc commons-compress artifact identity drift')
+        println('PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS ' + f.length() + ' ' + sha256)
+    }
+}
+""", encoding='utf-8')
     logs = work / 'host-logs'
     logs.mkdir()
     producer['run_step']('tv-host-buildsrc-preflight',
         host_gradle_command(env) + ['help'], host, env, logs, deadline, 240)
+    if recovery:
+        entry = runpy.run_path(str(src / 'migration/build-libraries.py'))
+        entry['verify_recovered_coordinate'](src, env, 'org.apache.commons:commons-compress:1.28.0')
+        label = 'PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS '
+        original = (logs / 'tv-host-buildsrc-preflight.log').read_text(encoding='utf-8')
+        rows = [line for line in original.splitlines() if line.startswith(label)]
+        require(len(rows) == 1, 'actual buildSrc commons-compress compile evidence absent')
+        offline = dict(env, FINGMI_GRADLE_OFFLINE='1')
+        producer['run_step']('tv-host-buildsrc-offline-replay',
+            host_gradle_command(offline) + ['--rerun-tasks', 'help'], host, offline, logs, deadline, 240)
+        replay = (logs / 'tv-host-buildsrc-offline-replay.log').read_text(encoding='utf-8')
+        require([line for line in replay.splitlines() if line.startswith(label)] == rows,
+                'actual buildSrc commons-compress offline replay identity drift')
+        print(rows[0], flush=True)
+        print('PASS_ACTUAL_BUILDSRC_COMMONS_COMPRESS_OFFLINE_REPLAY', flush=True)
     print('PASS_REAL_TV_BUILDSRC_PREFLIGHT_NO_MEDIA_NO_APK', flush=True)
 
 

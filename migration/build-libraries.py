@@ -109,10 +109,39 @@ def throttle_maven(env):
     if not path.is_file() or path.is_symlink() or path.stat().st_size >= 16 * 1024 * 1024:
         env['FINGMI_GRADLE_OFFLINE'] = '1'
         print('GRADLE_OFFLINE_AFTER_LOG_LIMIT', flush=True)
-    elif re.search(rb"Could not (?:GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. Received status code 429|(?m:^GRADLE_OFFLINE_AFTER_RATE_LIMIT$)",
+    elif re.search(rb"Received status code 429\b|HTTP (?:status )?429\b|(?m:^GRADLE_OFFLINE_AFTER_RATE_LIMIT$)",
                    path.read_bytes()):
         env['FINGMI_GRADLE_OFFLINE'] = '1'
         print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
+
+
+def verify_recovered_coordinate(src, env, coordinate):
+    # Reuse only the pinned cache-byte verifier, not its HTTP probe.
+    helper = src / 'migration/probe-fixed-dependencies.py'
+    require(helper.is_file() and helper.resolve() == helper and
+            git_blob(helper.read_bytes()) == 'cd7f3e59249073bba178cafb77a564b47c1790d9',
+            'fixed dependency identity verifier drift')
+    verifier = runpy.run_path(str(helper))
+    row, = (row for row in verifier['ROWS'] if row[0] == coordinate)
+    require(row[2] is not None and row[3] is not None, 'independent dependency pin absent')
+    cache = Path(env['GRADLE_USER_HOME']) / 'caches/modules-2/files-2.1'
+    require(verifier['cache_file'](cache, row, 'pom') and
+            verifier['cache_file'](cache, row, 'jar'), 'fixed recovered dependency identity mismatch ' + coordinate)
+    if coordinate == 'org.apache.commons:commons-compress:1.28.0':
+        group, artifact, version = coordinate.split(':')
+        jars = list((cache / group / artifact / version).glob('*/commons-compress-1.28.0.jar'))
+        require(len(jars) == 1 and verifier['file_hash'](jars[0], 'sha512') ==
+                'f1f140f4f40ab3cf3265919db9dbb95a631a29aa784e305f291de4e68876bb711d9217d62d7937cddddd393982decdf71a608b4b3ab7f4e6375cf28af2893d7f',
+                'commons-compress independent SHA512 mismatch')
+    print('PASS_RECOVERED_FIXED_POM_JAR_IDENTITY', coordinate, flush=True)
+
+
+def stop_full_after_limit(env):
+    throttle_maven(env)
+    if env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1' and env.get('FINGMI_GRADLE_OFFLINE') == '1':
+        print('FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN', flush=True)
+        print('BUILD FAILED', flush=True)
+        raise SystemExit(1)
 
 
 def digest(path):
@@ -491,6 +520,19 @@ def main():
         print('SCOPE_DEPENDENCY_PROBE_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
         return
     env = dict(os.environ)
+    if scope == 'full':
+        # Both frozen workflow phases share the same runner-local scratch root.
+        # Never seed cache contents or assume a preceding run can supply them.
+        home = dst.parent / 'full-gradle-home'
+        if mode == 'recovery':
+            home.mkdir(mode=0o700)
+        require(home.is_dir() and home.resolve() == home, 'full owned Gradle home absent/drift')
+        env['GRADLE_USER_HOME'] = str(home)
+        env['FINGMI_FULL_DEPENDENCY_RECOVERY'] = '1'
+        print('FULL_OWNED_GRADLE_HOME', mode, flush=True)
+        if mode == 'node':
+            stop_full_after_limit(env)
+            verify_recovered_coordinate(src, env, 'org.nanohttpd:nanohttpd:2.3.1')
     java = Path(env['JAVA_HOME_21_X64'])
     env['JAVA_HOME'] = str(java)
     env['PATH'] = str(java / 'bin') + os.pathsep + env['PATH']
@@ -618,6 +660,15 @@ def main():
     if mode == 'node':
         throttle_maven(env)
         node_profile, ndk_version, cmake_version = select_node_toolchain(sdk, env)
+    if scope == 'full':
+        for path, sha in (
+                ('gradlew', '4f906e0c811fc9e230eb44819f509cd0627f2600'),
+                ('gradle/wrapper/gradle-wrapper.jar', 'e708b1c023ec8b20f512888fe07c5bd3ff77bb8f'),
+                ('gradle/wrapper/gradle-wrapper.properties', 'b5720b64300eaa3fe50d7f0548e9da82ce067a24')):
+            source = src / path
+            require(source.is_file() and source.resolve() == source and
+                    git_blob(source.read_bytes()) == sha, 'fixed TV wrapper input drift ' + path)
+        print('FULL_FIXED_WRAPPER_DISTRIBUTION_SHA256', GRADLE_SHA, flush=True)
     dst.mkdir()
     for path in ('gradle', *modules):
         shutil.copytree(src / path, dst / path)
@@ -674,6 +725,11 @@ def main():
             env=env, check=True, timeout=360)))
         recovery_rc = independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))
         failures.append(recovery_rc)
+        if scope == 'full':
+            stop_full_after_limit(env)
+            if recovery_rc == 0:
+                failures.append(independent_gate('FULL_ACTUAL_AGP_OFFLINE_REPLAY', lambda:
+                    run(dst, 'help', env=dict(env, FINGMI_GRADLE_OFFLINE='1'))))
         # Install the already approved exact Node/AGP SDK packages once if
         # absent, before the independent unsigned packaging targets; the
         # frozen node step verifies and reuses them later.
@@ -686,9 +742,17 @@ def main():
         deps['selftest']()
         owned = dst.parent / 'fixed-gradle-deps'
         owned.mkdir()
-        failures.append(independent_gate('NODE_DEPENDENCY_PREPARATION', lambda:
-            deps['prepare_node'](src, dst, env, owned)))
+        if scope == 'full':
+            stop_full_after_limit(env)
+        def node_preparation():
+            deps['prepare_node'](src, dst, env, owned)
+            if scope == 'full':
+                verify_recovered_coordinate(src, env, 'org.nanohttpd:nanohttpd:2.3.1')
+        node_prep = independent_gate('NODE_DEPENDENCY_PREPARATION', node_preparation)
+        failures.append(node_prep)
         throttle_maven(env)
+        if scope == 'full':
+            stop_full_after_limit(env)
         retained = dst / 'full-inputs/libXray.aar'
         retained_ready = False
         with tempfile.TemporaryDirectory(prefix='fingmi-golden-', dir=dst.parent) as tmp:
@@ -711,6 +775,8 @@ def main():
             else:
                 print('XRAY_NOT_RUN_GOLDEN_ASSET_GATE_FAILED', flush=True)
         throttle_maven(env)
+        if scope == 'full':
+            stop_full_after_limit(env)
         env.pop('FINGMI_ROBOLECTRIC_SDK_DIR',None)
         cache_only = scope == 'full-sdk-cache-only'
         if cache_only:
@@ -723,7 +789,12 @@ def main():
             print('MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',flush=True)
         throttle_maven(env)
         try:
-            if media_prep and not cache_only:
+            if scope == 'full':
+                stop_full_after_limit(env)
+            if scope == 'full' and (node_prep or recovery_rc):
+                print('FULL_CANDIDATE_NOT_RUN_AGP_OR_FIXED_NODE_DEPENDENCIES_UNAVAILABLE', flush=True)
+                print('BUILD FAILED', flush=True)
+            elif media_prep and not cache_only:
                 print('FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE', flush=True)
                 print('BUILD FAILED', flush=True)
             else:

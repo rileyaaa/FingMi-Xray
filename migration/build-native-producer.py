@@ -84,13 +84,18 @@ def run_step(label, command, cwd, env, logs, deadline, timeout=900):
         print(tail, flush=True)
     # Keep the same-run Gradle offline guard after a genuine Central rate
     # limit; inspect the actual failing log, not unrelated native stdout.
-    if rc and log.stat().st_size < 8 * 1024 * 1024 and command[:2] == ['bash', 'gradlew']:
+    if (rc or env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1') and log.stat().st_size < 8 * 1024 * 1024 and command[:2] == ['bash', 'gradlew']:
         raw = log.read_text(encoding='utf-8', errors='replace')
         rate = re.search(r"Could not (?:GET|HEAD) 'https://repo\.maven\.apache\.org/maven2/[^'\r\n]+'\. Received status code 429(?: from server: Too Many Requests)?", raw)
+        if not rate and env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1':
+            rate = re.search(r'Received status code 429\b|HTTP (?:status )?429\b', raw, re.I)
         if rate:
             env['FINGMI_GRADLE_OFFLINE'] = '1'
             print(rate.group(), flush=True)
             print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
+            if env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1':
+                print('FULL_RECOVERY_NETWORK_STOP_REMAINING_ONLINE_GATES_NOT_RUN', flush=True)
+                raise SystemExit(1)
     print('NATIVE_STEP_EXIT', label, rc, round(time.monotonic() - started, 1), flush=True)
     require(rc == 0, 'native step failed: ' + label)
 
