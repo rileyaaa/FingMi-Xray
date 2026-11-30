@@ -8,6 +8,7 @@ import java.io.InterruptedIOException;
 import java.util.Objects;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** A genuine local libbluray HDMV session. It neither decodes nor renders video. */
 public final class HdmvNavigationSession implements Closeable {
@@ -19,6 +20,8 @@ public final class HdmvNavigationSession implements Closeable {
   private final AtomicLong handle;
   private final Object readLock = new Object();
   private final Object activity = new Object();
+  private final Object menuLock = new Object();
+  private final AtomicReference<HdmvMenuFrame> latestMenuFrame = new AtomicReference<>();
   private final File source;
   private final int[] nativeEvent = new int[2];
 
@@ -56,10 +59,14 @@ public final class HdmvNavigationSession implements Closeable {
 
   /** True means native command acceptance only. UO restrictions remain upstream's. */
   public boolean send(Action action, long presentationTimeUs) throws IOException {
+    return sendAtSourcePts(action, presentationTimeUs == -1 ? -1 : to90k(presentationTimeUs));
+  }
+
+  /** Command uses the actual source MPEG PTS, not player position. */
+  public boolean sendAtSourcePts(Action action, long pts90k) throws IOException {
     Objects.requireNonNull(action, "action");
     long id = current();
-    long pts = presentationTimeUs == -1 ? -1 : to90k(presentationTimeUs);
-    boolean accepted = action0(id, action.ordinal(), pts);
+    boolean accepted = action0(id, action.ordinal(), pts90k == -1 ? -1 : requirePts(pts90k));
     if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
     synchronized (activity) { activity.notifyAll(); }
     return accepted;
@@ -78,6 +85,45 @@ public final class HdmvNavigationSession implements Closeable {
     }
   }
 
+  /** Source MPEG PTS (90 kHz), never normalized player/playlist position. */
+  public void updateSourceClock(long pts90k) throws IOException {
+    long id = current();
+    clock0(id, requirePts(pts90k));
+    if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+  }
+
+  /** Complete IG frame due on that source clock; null means no new frame. */
+  public HdmvMenuFrame pollMenuFrame(long pts90k) throws IOException {
+    synchronized (menuLock) {
+      long id = current();
+      int[] frame = menuFrame0(id, pts90k == -1 ? -1 : requirePts(pts90k));
+      if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+      if (frame == null) return null;
+      HdmvMenuFrame next = new HdmvMenuFrame(this, frame);
+      latestMenuFrame.set(next);
+      if (handle.get() != id) {
+        latestMenuFrame.compareAndSet(next, null);
+        throw new InterruptedIOException("DISC_SESSION_RETIRED");
+      }
+      return next;
+    }
+  }
+
+  /** Coordinates in the actual disc graphics space, not window coordinates. */
+  public boolean sendPointer(long pts90k, int x, int y, boolean click) throws IOException {
+    long id = current();
+    boolean accepted = pointer0(id, requirePts(pts90k), x, y, click);
+    if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+    return accepted;
+  }
+
+  boolean isCurrentMenuFrame(HdmvMenuFrame frame) { return !isClosed() && latestMenuFrame.get() == frame; }
+
+  private static long requirePts(long pts) {
+    if (pts < 0 || pts >= (1L << 33)) throw new IllegalArgumentException("invalid MPEG source PTS");
+    return pts;
+  }
+
   private long current() throws IOException {
     long id = handle.get();
     if (id <= 0) throw new InterruptedIOException("DISC_SESSION_CLOSED");
@@ -92,6 +138,7 @@ public final class HdmvNavigationSession implements Closeable {
 
   @Override public void close() {
     long id = handle.getAndSet(0);
+    latestMenuFrame.set(null);
     synchronized (activity) { activity.notifyAll(); }
     if (id != 0) close0(id);
   }
@@ -112,5 +159,8 @@ public final class HdmvNavigationSession implements Closeable {
   private static native long open0(byte[] path) throws IOException;
   private static native int read0(long handle, byte[] target, int length, int[] event) throws IOException;
   private static native boolean action0(long handle, int action, long pts90k) throws IOException;
+  private static native int[] menuFrame0(long handle, long pts90k) throws IOException;
+  private static native void clock0(long handle, long pts90k) throws IOException;
+  private static native boolean pointer0(long handle, long pts90k, int x, int y, boolean click) throws IOException;
   private static native void close0(long handle);
 }

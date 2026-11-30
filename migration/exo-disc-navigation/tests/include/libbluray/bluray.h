@@ -45,6 +45,11 @@ void bd_close(BLURAY *);
 const BLURAY_DISC_INFO *bd_get_disc_info(BLURAY *);
 int bd_play(BLURAY *);
 int bd_read_ext(BLURAY *,unsigned char *,int,BD_EVENT *);
+struct bd_overlay_s;
+typedef void (*bd_overlay_proc_f)(void *, const struct bd_overlay_s * const);
+void bd_register_overlay_proc(BLURAY *, void *, bd_overlay_proc_f);
+void bd_set_scr(BLURAY *,int64_t);
+int bd_mouse_select(BLURAY *,int64_t,uint16_t,uint16_t);
 int bd_menu_call(BLURAY *,int64_t);
 int bd_user_input(BLURAY *,int64_t,uint32_t);
 #ifdef __cplusplus

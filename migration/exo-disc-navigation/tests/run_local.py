@@ -39,12 +39,12 @@ def main():
             run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-O2', '-fPIC', '-shared',
                  '-pthread', '-Wl,-z,max-page-size=16384', '-Wl,--no-undefined',
                  '-I'+str(java/'include'), '-I'+str(java/'include/linux'),
-                 '-I'+str(ROOT/'tests/include'), source, '-Wl,-l:libbluray.so.2',
+                 '-I'+str(ROOT/'tests/include'), '-I'+str(ROOT/'native'), source, '-Wl,-l:libbluray.so.2',
                  '-o', folder/'libfingmi_disc.so'])
         def classes(folder, change=None):
             sources = list((ROOT/'java').glob('*.java')) + list((ROOT/'tests/api-fixtures').rglob('*.java'))
             sources += [ROOT/'tests/SessionContract.java', ROOT/'tests/DataSourceContract.java',
-                        ROOT/'tests/TransportCancellationContract.java']
+                        ROOT/'tests/TransportCancellationContract.java', ROOT/'tests/MenuFrameContract.java', ROOT/'tests/MenuCanvasContract.java']
             if change:
                 name, before, after = change
                 base = ROOT/'java'/name
@@ -61,7 +61,10 @@ def main():
                 'androidx.media3.exoplayer.source.iso.'+name, str(disc)],
                 capture_output=True, text=True, timeout=30)
         baseline = work/'baseline'; native(baseline); classes(baseline)
-        for name in ('SessionContract','DataSourceContract','TransportCancellationContract'):
+        run(['c++','-std=c++17','-Wall','-Wextra','-Werror','-O2', '-I'+str(ROOT/'tests/include'),
+             '-I'+str(ROOT/'native'),ROOT/'tests/IgPlaneContract.cpp','-o',work/'ig-contract'])
+        print(run([work/'ig-contract']).strip())
+        for name in ('SessionContract','DataSourceContract','TransportCancellationContract','MenuFrameContract','MenuCanvasContract'):
             result = execute(baseline, baseline, name)
             assert result.returncode == 0, result.stdout+result.stderr
             records.append({'case':name,'status':'PASS','stdout':result.stdout.strip(),
@@ -97,7 +100,7 @@ def main():
             records.append({'case':name,'status':'EXPECTED_REJECTION','diagnostic':expected})
             print('PASS_MUTATION_REJECTED',name)
         report = {
-            'schema':1,'base':'4e1ef72cfeb87abd70a5376abfc2601f40fd48f0',
+            'schema':1,'base':'3bcf09e96ed20db997a3dfded226e3464b6ab82d',
             'status':'LOCAL_COMPONENT_ONLY_NOT_ADOPTED', 'records':records,
             'toolchain':{'java':run([java/'bin/javac','-version']).strip(),
                          'cxx':run(['c++','--version']).splitlines()[0]},
@@ -105,9 +108,9 @@ def main():
                           'Local compilation uses a documented public ABI header excerpt, not the complete pinned SDK header.',
                           'Fixed upstream BaseDataSource compiled; Android/Media3 dependencies are explicitly test-only API fixtures.',
                           'Authored HDMV folder has a legal NOP object and no media playlist. Real title events and the genuine read failure are tested.',
-                          'No UDF ISO image, menu overlay, AV decode, APK, ARM ABI or device playback tested.',
+                          'IG callback primitives and converted pixels are synthetic; NOP JNI has no rendered menu. No UDF ISO, AV, APK, ARM ABI or device playback tested.',
                           'No repository write or Actions trigger.']}
         print('LOCAL_COMPONENT_EVIDENCE '+json.dumps(report,sort_keys=True), flush=True)
-        print('PASS_OFFLINE_COMPONENT checks=96 mutation_rejections=4 NOT_ANDROID_NOT_HOST_INTEGRATION')
+        print('PASS_OFFLINE_COMPONENT previous_checks=96 IG_AND_MENU_SEPARATE mutation_rejections=4 NOT_ANDROID_NOT_HOST_INTEGRATION')
 
 if __name__=='__main__': main()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Public libbluray navigation API only. No keys, decryption or UO overrides.
 #include <jni.h>
+#include "ig_plane.h"
 #include <libbluray/bluray.h>
 #include <libbluray/keys.h>
 #include <atomic>
@@ -16,7 +17,13 @@
 namespace {
 struct Session {
     explicit Session(BLURAY* value) : bd(value) {}
-    ~Session() { if (bd) bd_close(bd); }
+    ~Session() {
+        if (bd) { bd_register_overlay_proc(bd, nullptr, nullptr); bd_close(bd); }
+    }
+    static void overlay(void* owner, const BD_OVERLAY* const event) {
+        static_cast<Session*>(owner)->ig.event(event);
+    }
+    fingmi::IgPlane ig;
     BLURAY* bd;
     std::mutex serial;
     std::atomic<bool> closed{false};
@@ -76,11 +83,15 @@ Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_open0(JNIEnv* en
             (info->top_menu && info->top_menu->bdj)) {
             fail(env, "DISC_BDJ_RUNTIME_NOT_BOUND"); return 0;
         }
-        if (info->no_menu_support || !info->first_play_supported || !bd_play(bd.get())) {
+        if (info->no_menu_support || !info->first_play_supported) {
             fail(env, "DISC_HDMV_FIRST_PLAY_UNAVAILABLE"); return 0;
         }
         auto session = std::make_shared<Session>(bd.get());
         bd.release();
+        bd_register_overlay_proc(session->bd, session.get(), Session::overlay);
+        if (!bd_play(session->bd) || session->ig.failed()) {
+            fail(env, "DISC_HDMV_FIRST_PLAY_UNAVAILABLE"); return 0;
+        }
         std::lock_guard<std::mutex> guard(registry_mutex);
         if (sessions.size() >= kMaxSessions || next_id == std::numeric_limits<jlong>::max()) {
             fail(env, "DISC_SESSION_CAPACITY"); return 0;
@@ -115,6 +126,7 @@ Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_read0(
             fail(env, actual.event == BD_EVENT_ENCRYPTED ? "DISC_PROTECTED_INPUT_NOT_SUPPORTED" : "DISC_NAVIGATION_READ_FAILED");
             return -1;
         }
+        if (session->ig.failed()) { fail(env, "DISC_IG_OVERLAY_FAILED"); return -1; }
         const jint values[2] = {static_cast<jint>(actual.event), static_cast<jint>(actual.param)};
         env->SetIntArrayRegion(event, 0, 2, values);
         if (count > 0) env->SetByteArrayRegion(output, 0, count, reinterpret_cast<const jbyte*>(data));
@@ -140,6 +152,7 @@ Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_action0(
         case 6: result = bd_user_input(session->bd, pts90k, BD_VK_ENTER); break;
         default: fail(env, "DISC_INVALID_ACTION"); return JNI_FALSE;
     }
+    if (session->ig.failed()) { fail(env, "DISC_IG_OVERLAY_FAILED"); return JNI_FALSE; }
     // Command acceptance is not proof of menu display or an opened-menu result.
     if (session->closed.load()) { fail(env, "DISC_SESSION_CLOSED"); return JNI_FALSE; }
     return result >= 0 ? JNI_TRUE : JNI_FALSE;
@@ -158,4 +171,55 @@ Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_close0(JNIEnv*, 
     }
     // In-flight readers own a shared reference. bd_close runs after their return,
     // never concurrently with bd_read_ext and never under the registry mutex.
+}
+
+// Poll only a complete, due IG frame. It is not a display acknowledgement.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_menuFrame0(
+    JNIEnv* env, jclass, jlong id, jlong pts) {
+    auto s = acquire(env, id);
+    if (!s) return nullptr;
+    std::lock_guard<std::mutex> serial(s->serial);
+    if (s->closed.load() || pts < -1 || pts > fingmi::IgPlane::kPtsMask || s->ig.failed()) {
+        fail(env, "DISC_IG_FRAME_UNAVAILABLE"); return nullptr;
+    }
+    const auto* frame = s->ig.ready(pts);
+    if (!frame) return nullptr;
+    auto output = env->NewIntArray(static_cast<jsize>(frame->data.size()));
+    if (!output) return nullptr;
+    static_assert(sizeof(jint) == sizeof(int32_t), "JNI pixel representation");
+    env->SetIntArrayRegion(output, 0, static_cast<jsize>(frame->data.size()), frame->data.data());
+    if (!env->ExceptionCheck()) s->ig.consume();
+    return output;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_clock0(
+    JNIEnv* env, jclass, jlong id, jlong pts) {
+    auto s = acquire(env, id);
+    if (!s) return;
+    std::lock_guard<std::mutex> serial(s->serial);
+    if (s->closed.load() || pts < 0 || pts > fingmi::IgPlane::kPtsMask) {
+        fail(env, "DISC_INVALID_SOURCE_CLOCK"); return;
+    }
+    bd_set_scr(s->bd, pts);
+    if (s->ig.failed()) fail(env, "DISC_IG_OVERLAY_FAILED");
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_androidx_media3_exoplayer_source_iso_HdmvNavigationSession_pointer0(
+    JNIEnv* env, jclass, jlong id, jlong pts, jint x, jint y, jboolean click) {
+    auto s = acquire(env, id);
+    if (!s) return JNI_FALSE;
+    std::lock_guard<std::mutex> serial(s->serial);
+    if (s->closed.load() || pts < 0 || pts > fingmi::IgPlane::kPtsMask ||
+        x < 0 || x > UINT16_MAX || y < 0 || y > UINT16_MAX) {
+        fail(env, "DISC_INVALID_POINTER"); return JNI_FALSE;
+    }
+    const int selected = bd_mouse_select(s->bd, pts, static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+    // An outside-button click is never turned into an Enter key.
+    const bool accepted = selected >= 0 && (!click || (selected == 1 &&
+        bd_user_input(s->bd, pts, BD_VK_MOUSE_ACTIVATE) >= 0));
+    if (s->ig.failed()) { fail(env, "DISC_IG_OVERLAY_FAILED"); return JNI_FALSE; }
+    return accepted ? JNI_TRUE : JNI_FALSE;
 }

@@ -74,3 +74,8 @@ or runtime ZIP is not evidence of a correctly signed/validated product module.
 The `licenses` directory contains complete standard license texts from the local
 system license collection. They are not claimed to be byte-identical to each
 upstream COPYING file. Original source attribution is retained above and in files.
+
+
+### HDMV IG and source-clock extension
+
+New GPL-3.0-only project sources use the existing LGPL-2.1-or-later public libbluray API. Fixed reference: NoMercy-CI-Mirrors/libbluray@7d94f2660af5bfc16015291a03539329135c18f1; `src/libbluray/decoders/overlay.h` blob 394bf80ee09e5f4a25ed9652e50bc3cd2f141d48, `graphics_controller.c` c837da3ab8ace0472e822de34daa691250b7b29b, `pg_decode.c` 5ccc1fa6c8b372da15586778e82d5afd7a12129a, `src/libbluray/bluray.c` d52dadfdc12e9a8d58ef1ae2b9e38164b8c34568. Existing FongMi/mpv@f964d1495355d5c6626df3de1d3eeb90ddee2aba `stream/stream_bluray.c` blob 7656f9fd733cc40bcfd92abff6c508f4a7052ad0 is a semantics reference only; no MPV substitution. Local public header excerpt and Android graphics fixtures are test-only. No new dependency or binary. Production verifies the actual installed overlay.h against the fixed source.

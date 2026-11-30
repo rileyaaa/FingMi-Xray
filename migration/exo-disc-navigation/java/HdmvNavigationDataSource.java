@@ -126,6 +126,30 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
     return active.send(action, presentationTimeUs);
   }
 
+  /** These controls are valid only for the current open VM, never a replacement source. */
+  public void updateSourceClock(long pts90k) throws IOException { controlSession().updateSourceClock(pts90k); }
+  @Nullable public HdmvMenuFrame pollMenuFrame(long pts90k) throws IOException {
+    HdmvMenuFrame frame = controlSession().pollMenuFrame(pts90k);
+    if (frame != null && !ownsMenuFrame(frame)) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+    return frame;
+  }
+  public boolean sendAtSourcePts(HdmvNavigationSession.Action action, long pts90k) throws IOException {
+    return controlSession().sendAtSourcePts(action, pts90k);
+  }
+  public boolean sendPointer(long pts90k, int x, int y, boolean click) throws IOException {
+    return controlSession().sendPointer(pts90k, x, y, click);
+  }
+  public boolean ownsMenuFrame(HdmvMenuFrame frame) {
+    HdmvNavigationSession active = session;
+    return !cancelled.get() && active != null && frame != null && frame.belongsTo(active);
+  }
+  private HdmvNavigationSession controlSession() throws IOException {
+    HdmvNavigationSession active = session;
+    if (cancelled.get()) throw new InterruptedIOException("DISC_SOURCE_RETIRED");
+    if (active == null) throw new IOException("DISC_SOURCE_NOT_OPEN");
+    return active;
+  }
+
   @Nullable @Override public Uri getUri() { return uri; }
 
   /** Retire from the controlling thread, without touching loader-owned buffers/listeners. */

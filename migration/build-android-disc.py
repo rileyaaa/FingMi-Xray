@@ -14,10 +14,13 @@ from zipfile import ZipFile
 
 BASE = 'migration/exo-disc-navigation/'
 SOURCES = {
-    'native/disc_jni.cpp': '11d3fbee39279459c30f76f92984170365939d7d',
-    'java/HdmvNavigationSession.java': '4140e0a3bb8b54e5b2abd48f7c7e3986b40aca3c',
-    'java/HdmvNavigationDataSource.java': '73292426e57936e6d1d9a7cced72594219b23b10',
+    'native/disc_jni.cpp': '108202aafefd512cd0b55f0ccd69b418b3f59f75',
+    'java/HdmvNavigationSession.java': '73420bb7e564bbf99680072afcdb72a352b274ad',
+    'java/HdmvNavigationDataSource.java': '3f09d706d7160861cebd33d2b424876b74c488a6',
     'java/M2tsPacketReader.java': '3b318084274b692bcbd112ac23b9a05f428af03a',
+    'native/ig_plane.h': '3e6fc6758999e28dd475d7ba234d0fba536d58c9',
+    'java/HdmvMenuFrame.java': '1a1c8474000fb963022c81802eac3a367bd927e8',
+    'java/HdmvMenuCanvas.java': '06fbb232803116efc342696e62af89610d1af614',
     'licenses/GPL-3.0.txt': 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7',
 }
 RUNTIME = '46707ac2725283b7eb78762b9c77db3e4adc84d6'
@@ -27,12 +30,14 @@ LIB = 'libfingmi_disc.so'
 PACKAGE = 'androidx.media3.exoplayer.source.iso.'
 CLASS_PATH = PACKAGE.replace('.', '/')
 METHODS = {'version0': '()Ljava/lang/String;', 'open0': '([B)J',
-           'read0': '(J[BI[I)I', 'action0': '(JIJ)Z', 'close0': '(J)V'}
+           'read0': '(J[BI[I)I', 'action0': '(JIJ)Z', 'close0': '(J)V',
+           'menuFrame0': '(JJ)[I', 'clock0': '(JJ)V', 'pointer0': '(JJIIZ)Z'}
 EXPORTS = {'Java_' + PACKAGE.replace('.', '_') + 'HdmvNavigationSession_' + n for n in METHODS}
 CLASSES = {CLASS_PATH + n + '.class' for n in (
     'HdmvNavigationSession', 'HdmvNavigationSession$Action', 'HdmvNavigationSession$ReadResult',
     'HdmvNavigationDataSource', 'HdmvNavigationDataSource$EventSink',
-    'HdmvNavigationDataSource$DiscontinuityException', 'M2tsPacketReader')}
+    'HdmvNavigationDataSource$DiscontinuityException', 'M2tsPacketReader',
+    'HdmvMenuFrame', 'HdmvMenuFrame$Matrix', 'HdmvMenuCanvas')}
 ARCHIVES = {'bluray': 'libbluray', 'udfread': 'libbluray/libudfread', 'freetype': 'freetype2',
             'harfbuzz': 'harfbuzz', 'bz2': 'bzip2', 'lzma': 'xz', 'zstd': 'zstd',
             'iconv': 'libiconv', 'charset': 'libiconv'}
@@ -209,9 +214,9 @@ def build(src, work, states, native, notices, env, deadline, producer, readelf):
                         'buildscripts/scripts/libbluray.sh', 'buildscripts/include/patch-libbluray.sh'):
                     fixed(scripts, row['path'].removeprefix('buildscripts/'), row['blob'])
             headers = {}
-            for name in ('bluray.h', 'keys.h'):
+            for name in ('bluray.h', 'keys.h', 'overlay.h'):
                 installed = prefix/'include/libbluray'/name
-                source = scripts/'deps/libbluray/src/libbluray'/name
+                source = scripts/'deps/libbluray/src/libbluray'/('decoders/overlay.h' if name == 'overlay.h' else name)
                 require(installed.is_file() and installed.resolve() == installed and installed.read_bytes() == source.read_bytes(),
                         'installed libbluray header differs from patched same-run source '+name)
                 headers[name] = digest(installed)
@@ -275,10 +280,13 @@ def build(src, work, states, native, notices, env, deadline, producer, readelf):
                     'C++ provider bytes changed during link')
             require(all(digest(path) == records[n]['sha256'] for n, path in archives.items()), 'link input drift')
             require(all(digest(prefix/'include/libbluray'/n) == h for n,h in headers.items()), 'header drift')
-            fixed(src, BASE+'native/disc_jni.cpp', SOURCES['native/disc_jni.cpp'])
+            for name, oid in SOURCES.items():
+                if name.startswith('native/'):
+                    fixed(src, BASE+name, oid)
             receipt = {'abi': abi, 'ndk': '30.0.16248370', 'api': 24, 'libbluray': '1.4.1',
                        'archive_source_sha256': bluray['hash'], 'udf_commit': udf['commit'], 'headers': headers,
                        'archives': records, 'object_sha256': digest(obj), 'jni_source_blob': SOURCES['native/disc_jni.cpp'],
+                       'ig_plane_source_blob': SOURCES['native/ig_plane.h'],
                        'exports': sorted(definitions), 'needed': sorted(needed), 'imports': len(imports),
                        'optional_weak_absent': sorted(weak), 'providers': {n: digest(p) for n,p in provider_paths.items()},
                        'sha256': digest(so), 'bytes': so.stat().st_size,

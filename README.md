@@ -385,3 +385,14 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 ### HDMV 同源 Android 产品产出接线（未执行）
 
 普通 full 构建新增实际双 ABI HDMV JNI/link、Exoplayer AAR 后置采用及四 APK 精确 native 门；非 CI 实测，未启用互动 ISO route。详见 [验收记录](docs/VALIDATION_5_9.md)。
+
+
+### 2026-11-30：HDMV 交互图层、输入与源时钟子块（独立产品源码，未路由）
+
+基线 `3bcf09e96ed20db997a3dfded226e3464b6ab82d`。在已有 JNI/Exoplayer transport 上扩展实际 libbluray IG callback（首次 play 前注册，关闭前注销）、RLE 跨行/EOL、透明索引 255、清除/擦除/FLUSH、33-bit 90 kHz 源 PTS wrap、有界 4 帧队列及显式异常。保留 PG/普通字幕路径。通过 bd_set_scr、bd_mouse_select、bd_user_input 提供源 PTS 输入；只在有效按钮上发送鼠标激活。Java 只接受当前会话最新不可变帧；Canvas 按调用方实际 viewport 和明确 SDR BT.601/709 绘制。1920×1080 像素预算，非 HDR/WCG 声明；绘制提交不等于物理显示或 OPENED。未变更内容保护、UO、签名或播放器选择。
+
+尚缺真实 Exo timeline/MediaPeriod 重建、保留 VM 的 seek/demux reset handoff（现有 DataSource reset 仍关闭 VM）、renderer 原始 PTS 映射、PlayerView/DiscMenuController/DiscMenuState 绑定。不能用 player.getCurrentPosition() 代替源 PTS；没有宣称实际菜单已播放。BD-J、DVD/UDF、真实有影音及交互按钮的自制未加密素材、Android 真机均未验。
+
+本机 GCC C++17/JDK 21/Linux libbluray 1.3.4：原 96 项 + IG 合成 callback 17 + 实际 NOP JNI/合成像素 14 + Canvas 记录式 API fixture 11 = 138 项；4 个既有独立编译变异拒绝、link/AAR policy 2 正 13 负、8 个固定源码/许可 pin。8 个实际 Linux JNI exports、8 个 Java native descriptors、10 个 Java class 清单一致。原生 NOP 光盘为自制未加密且无 playlist/按钮/IG；真实原生时钟及指针负例不等于实景菜单。Canvas fixture 非 Android Canvas。证据：`migration/exo-disc-navigation/local-ig-test-output.txt` 及 `docs/evidence/hdmv-ig-plane-local.json`。同步实际双 ABI native/AAR/APK 严格门的源码/8 methods/10 classes/overlay.h pin，Android/NDK/AGP/ARM/AAR/APK/device 尚未运行。
+
+原 44 独立 Javac 诊断仍为 21 DiscMenu、3 ISO、16 Motion（含 ExtensionRendererMode 继承缺失）、4 保护接口（CmgConfiguration、MpvDrmSupport、LocalClearKeyLicense 两处），扣减 0；Motion SDK link-only / renderer source UNADOPTED，未计入产品接线。未触发 AC，不动 main、冻结 YAML、发布、签名或 .ac-trigger。
