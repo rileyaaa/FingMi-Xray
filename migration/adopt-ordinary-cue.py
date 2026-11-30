@@ -30,6 +30,7 @@ ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
+RAW_PHASES = 'd33a6a2f64759ae15975e240984e44fed491125a'
 OLD_OWNERS = {EXO + n for n in ('text/TextRenderer', 'ExoPlayerImpl', 'ExoPlayerImplInternal',
                                'text/SecondaryTextOutput', 'libass/LibassSubtitleController')}
 NEW_OWNERS = {TEXT + n.removesuffix('.java') for n in PRODUCT}
@@ -179,6 +180,42 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
         '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
     proof['intermediate_family'](root, aar, before[1][0], OLD_OWNERS, 'ordinary-cue-before')
+    phases = runpy.run_path(str(fixed(src, 'migration/exo-decoder/verify-agp-phases.py',
+                                     RAW_PHASES)))
+    # Keep the original strict raw/AAR equality for the cue owners. Include
+    # the unchanged MediaCodecRenderer family only as a real packaging
+    # witness, so the already verified typedef-stage validator is reused
+    # unchanged. It is not part of the cue projection or replay targets.
+    owners = OLD_OWNERS | NEW_OWNERS
+    witness = {phases['OUTER'].removesuffix('.class')}
+    require(witness.isdisjoint(owners), 'packaging witness overlaps cue targets')
+    command = font['command'](env)
+    if '--offline' not in command:
+        command.append('--offline')
+    step = producer['run_step']
+    baseline = scratch / 'baseline'
+    baseline.mkdir()
+    script, captures, phase, trace = phases['install'](root, baseline, proof,
+                                                       OLD_OWNERS | witness)
+    step('ordinary-cue-same-stage-baseline', command + ['--no-build-cache',
+        '--init-script', script, '--init-script', phase,
+        ':lib-exoplayer:compileReleaseJavaWithJavac', '--rerun',
+        ':lib-exoplayer:syncReleaseLibJars', '--rerun', ':lib-exoplayer:assembleRelease'],
+        root, env, work / 'logs', deadline, 600)
+    require(prior['shas'] == {n: sha(p) for n, p in aars.items()},
+            'ordinary cue same-stage baseline AAR drift')
+    proof['intermediate_family'](root, aar, before[1][0], OLD_OWNERS,
+                                 'ordinary-cue-same-stage-before')
+    raw, packed = phases['snapshot'](root, aar, proof, ops, OLD_OWNERS | witness,
+                                     'ordinary-cue-baseline')
+    old_phase = phases['validate'](trace, raw, packed)
+    old_config = proof['load_capture'](captures, 'lib-exoplayer', root,
+                                       Path(env['ANDROID_HOME']))
+    require(all(str(p) in old_config['sources'] for p in writes),
+            'actual ordinary cue baseline Javac sources')
+    old_siblings, old_raw_jar = phases['raw_sibling_archive'](
+        root, aar, old_config, old_phase, before[1][0], 'ordinary-cue-baseline')
+    old_family = {n: old_siblings[n] for n in proof['family'](old_siblings, OLD_OWNERS)}
     original = scratch / 'original'
     original.mkdir()
     originals = []
@@ -186,6 +223,10 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         old = original / p.name
         old.write_bytes(p.read_bytes())
         originals.append(old)
+    replay_old = phases['replay'](proof, 'ordinary-cue-replay-old', old_config,
+        originals, old_raw_jar, owners, scratch, env, step, work / 'logs', deadline,
+        root, old_family)
+    for p, raw in writes.items():
         p.write_bytes(raw)
     additions = []
     for name in PRODUCT:
@@ -194,25 +235,33 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         with dest.open('xb') as out:
             out.write(source[name].read_bytes())
         additions.append(dest)
-    command = font['command'](env)
-    if '--offline' not in command:
-        command.append('--offline')
-    script, captures = proof['capture_script'](root, scratch, modules=('lib-exoplayer',))
-    step = producer['run_step']
-    step('ordinary-cue-real-exoplayer-assemble', command + ['--no-build-cache', '--init-script', script,
+    projected = scratch / 'projected'
+    projected.mkdir()
+    script, captures, phase, trace = phases['install'](root, projected, proof,
+                                                       owners | witness)
+    step('ordinary-cue-real-exoplayer-assemble', command + ['--no-build-cache',
+         '--init-script', script, '--init-script', phase,
          ':lib-exoplayer:assembleRelease'], root, env, work / 'logs', deadline, 600)
     after = ops['archive'](aar)
-    owners = OLD_OWNERS | NEW_OWNERS
     proof['intermediate_family'](root, aar, after[1][0], owners, 'ordinary-cue-after')
     config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
     require(all(str(p) in config['sources'] for p in (*writes, *additions)), 'actual Javac inputs')
     def family_bytes(jar):
         classes = proof['class_bytes'](jar)
         return {n: classes[n] for n in proof['family'](classes, owners)}
-    replay_old = proof['source_replay']('ordinary-cue-replay-old', config, originals,
-        before[0], owners, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
-    replay_new = proof['source_replay']('ordinary-cue-replay-new', config, [*writes, *additions],
-        before[0], owners, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
+    raw, packed = phases['snapshot'](root, aar, proof, ops, owners | witness,
+                                     'ordinary-cue-projected')
+    new_phase = phases['validate'](trace, raw, packed)
+    require(old_phase['recipeSha256'] == new_phase['recipeSha256'] and
+            old_phase['transformerClassSha256'] == new_phase['transformerClassSha256'],
+            'ordinary cue recipe or transformer drift')
+    new_siblings, new_raw_jar = phases['raw_sibling_archive'](
+        root, aar, config, new_phase, after[1][0], 'ordinary-cue-projected')
+    phases['unchanged_siblings'](proof, old_siblings, new_siblings, owners)
+    new_family = {n: new_siblings[n] for n in proof['family'](new_siblings, owners)}
+    replay_new = phases['replay'](proof, 'ordinary-cue-replay-new', config,
+        [*writes, *additions], new_raw_jar, owners, scratch, env, step,
+        work / 'logs', deadline, root, new_family)
     require(replay_old == family_bytes(before[0]) and replay_new == family_bytes(after[0]),
             'exact independent Exo class family byte witness')
     require(set(replay_new) == set(replay_old) | ADDED and ADDED.isdisjoint(replay_old),

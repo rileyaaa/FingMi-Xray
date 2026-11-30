@@ -548,7 +548,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '4ad3bbee6dbadd9ceeef3c55c6834e0de61ae310',
+                and git_blob(helper.read_bytes()) == '6585e37a5d0c3cb3b869abd27008b5114124f71f',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -565,7 +565,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '60261a2b778c194d269337a837ecf643334a5877',
+                and git_blob(helper.read_bytes()) == '5308d4411f3c2752467629f6f8cf0c406e4a0b13',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -632,7 +632,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='b53fdeb81472c669b81a3055bcd2ce7e87571eb7',
+                git_blob(helper.read_bytes())=='b2723980bc5557913e51f984b5369989a53b055e',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
