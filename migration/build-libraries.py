@@ -453,7 +453,7 @@ def validation_scope(src):
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
                       'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android',
-                      'dependency-probe'), 'unknown validation scope')
+                      'dependency-probe', 'iso-library'), 'unknown validation scope')
     return scope
 
 
@@ -542,6 +542,23 @@ def main():
     sdk = Path(env['ANDROID_HOME'])
     jar = sdk / 'platforms/android-37.0/android.jar'
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
+    if scope == 'iso-library':
+        if mode == 'node':
+            print('SCOPED_ISO_LIBRARY_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
+            return
+        helper = src / 'migration/verify-iso-library.py'
+        require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
+                and git_blob(helper.read_bytes()) == '0c0a0f8acf2779702903b1a1d9916b102da3ecbb',
+                'scoped ISO library helper identity drift')
+        throttle_maven(env)
+        rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
+            [sys.executable, str(helper), str(src), str(dst.parent)],
+            env=env, check=True, timeout=1900))
+        if rc:
+            print('BUILD FAILED', flush=True)
+            raise SystemExit(rc)
+        print('SCOPED_ISO_LIBRARY_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+        return
     if scope in ('host-ui', 'host-android'):
         if mode == 'node':
             print('SCOPE_HOST_UI_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)

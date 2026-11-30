@@ -298,3 +298,12 @@ TV 的实际 `MpvUtil` 入口复用已存在的 MPV pre-init/app-owned option �
 本地實編 Java 42/42、C 1025/1025；Java 六個與 C 四個變異全部拒絕。實際 AAR、雙 ABI libmpv、宿主 javac、APK、GPU 幀、真機均 NOT_RUN；新增實際 AAR class-family 與 native binary command/property 門未執行。原驗收門不降級。詳見 [本地證據](evidence/mpv-motion-control-local.json)（根 README 路徑為 docs/evidence/）。
 
 依賴沿用已核實的 46354641253 SDK28 HTTP 429、0 實體 bytes；SDK36 在上次全量缺失且本探針未覆核；NanoHTTPD 2.3.1 曾恢復但無跨 runner 持久實體。無已批准鏡像、不重新 GET、不觸發 AC。46344503765 的 56 條去重 host 診斷不作預扣；Exo ISO 導航 VM/controller、Exo Motion factory/controller、BD-J 真實 runtime 與完整宿主編譯仍未閉合。
+
+
+### 普通 ISO 独立真实库验证入口（基线 bba86f19）
+
+新增普通脚本固定 `iso-library` scope，沿冻结 YAML 的原 .ac-trigger/父提交校验入口运行；原 full/native-media/其他 scope 与验收门不变。选固定 Media3 manifest 中九个非原生生产模块，1159 文件 / 11719892 bytes；先实际原始 AAR，后既有 IsoUri 严格增量，再实际 factory 路由与 IsoMediaSource edition owner 增量；捕获真实 JavaCompile，独立重编精确类族，禁止无关 AAR/类/非 class payload 漂移。以新 AAR classes.jar 运行纯 Java owner 17 项，不重编产品类。固定原 factory 的三个 ISO-only edits 精确重放；full 的 Libass-aware factory 不变。
+
+本地新测试确用固定产品 owner 源编成 JAR，17/17；不是 AGP AAR。定向真实 AAR、Android runtime、full host、双 ABI APK、真机在此提交均未运行；定向 AC 结果以后续原 job/receipt 为准。本 scope 只作独立生产库编译/类证据，不启动 SDK28/36 instrumented runtime 获取，也不替代原 JUnit、native、host、APK 门。既有 `native-media` scope 同样不直接依赖 SDK28，但不会进入所有后续 Java adoption。
+
+Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg renderer 只有实际 Surface 单帧队列和 libplacebo 单帧输出，不能以 MPV SDK link 或空 controller 冒充。可追溯替代为同源 MPV Motion SDK 与既有普通 disc VM 实现的真实接口，须接入 Exo 自己的 frame/clock/owner 与 navigation handoff，保留许可与 ABI 约束。本轮不处理 DRM，不扣历史 56 条宿主诊断。SDK28 延续最后实际 429，无重复探针。详细源身份与边界见 `docs/evidence/iso-library-scope-local.json`。

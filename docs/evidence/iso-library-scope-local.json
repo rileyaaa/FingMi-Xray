@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "base": "bba86f1906b6812a1aecd9aa56f89b929c9fa776",
+  "scope": "Independent ordinary ISO production-library verification; no interactive VM, native Motion, Android runtime, full host or APK approval",
+  "source": {
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "manifest": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "source_count": 1159,
+    "source_bytes": 11719892,
+    "modules": 9,
+    "excluded_modules": [
+      "decoder_ffmpeg",
+      "mpvplayer"
+    ],
+    "factory": {
+      "original": "5f4f23d57f52713fe6692033e80a1bb782bc668b",
+      "scoped": "ed4a5b4e3a0092324c2464a42c0d5c625178dda5",
+      "full": "cf5d21b7a6f946b02066b5012a354434085c438f",
+      "scope": "same three ISO-only edits; full Libass-aware factory remains separate"
+    },
+    "iso": {
+      "original": "e126d2897a460eb5ad92bdd6696430993cddb8f9",
+      "uri": "668bcc477ef51a5a5cf746ff277f52b02c7a9446",
+      "owner": "858082f61d0fc8497fceee3bdbcf5841dc7a953a"
+    },
+    "host": {
+      "engine": "968e64bc90344a0053b2b1783ac5d42d5ac06489",
+      "manager": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa"
+    },
+    "helper": "0c0a0f8acf2779702903b1a1d9916b102da3ecbb",
+    "entry": "416871d1f1a2cc94ba286aeb79270988b7755026",
+    "contract": "23f1229a6f6d8687f116d7c030d9a2d651ebf9bf"
+  },
+  "local": {
+    "compiler": "JDK 21.0.12.1 --release 8 -Xlint:all,-options -Werror",
+    "production_owner": "215f3661867716648b02c14fb3c0d55ccf3d9b3c",
+    "output": "PASS_ISO_EDITION_OWNER_AAR_JVM 17",
+    "actual_input": "locally compiled JAR of exact pure Java product owner, NOT an AGP AAR",
+    "test_compiler_output": "only androidx/media3/exoplayer/source/iso/IsoEditionAarContract.class",
+    "scoped_helper_execution": "NOT_RUN"
+  },
+  "independent_gate": {
+    "marker": "iso-library",
+    "original": "9 real production assembleRelease AARs; original historical identities where pinned",
+    "uri": "existing exact IsoUri projection, two actual AARs; strict delta",
+    "owner": "same ISO owner row plus actual factory route; actual JavaCompile classpath capture; independent exact family replay; no unrelated AAR/class/payload drift",
+    "contract": "run 17 checks against actual produced classes.jar only",
+    "full_gate": "unchanged; not executed by this scope",
+    "tests_not_run": [
+      "Robolectric SDK28 and SDK36",
+      "Danmaku JUnit",
+      "full host compile",
+      "dual ABI native and APK",
+      "device"
+    ],
+    "actions": "planned distinct scoped push; see actual CI run/receipt, no result at this commit"
+  },
+  "remaining": {
+    "iso": {
+      "source": "fixed Java IsoMediaSource, DvdSourceHelper, BdmvSourceHelper, UdfFileSystem support title/edition data paths, not interactive VM",
+      "required": "IsoNavigationPlayerController.getPlayer/prepareMediaSource/isStarted/close plus DiscMenuController owner; navigation VM, still/transition/event/pointer state and real player handoff",
+      "alternative": "existing fixed MPV discnav and authorized native libbluray/DVD navigation interfaces are traceable native design references, not an Exo replacement; reuse only with a genuine Exo backend and ordinary unencrypted fixtures; BD-J runtime separately missing"
+    },
+    "motion": {
+      "host": [
+        "ExoUtil.ExoRenderersFactory extends FfmpegMotionRenderersFactory",
+        "ExoPlayerSession constructs FfmpegMotionInterpolationController",
+        "MotionSettingPanel consumes FormatSupport, OutputState, target/future/listeners"
+      ],
+      "consumer": {
+        "renderer": "017aeb038ae25325307d9817279cbbe16852dd38",
+        "placebo": "2b48276d22ff481ad19c9e0a9b0d6960a8eac42d",
+        "cmake": "086fe3a78b1c6f7dcb70faf133e8fa22e4b83479"
+      },
+      "gap": "actual renderOutputBufferToSurfaceIfReady queues decoder.renderToSurface; accepted releases output buffer; current Placebo Render is single pl_render_image with EGL ownership, no interpolation scheduling or controller; linking archive alone cannot satisfy this contract",
+      "alternative": {
+        "repository": "FongMi/mpv",
+        "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+        "header": "496976cec08a30dd64aaaac89b69441d1b000dd7",
+        "core": "b078f6c6c200c42dabc5a6c4af7b179bb9f3e402",
+        "clock": "8b41b4e039e6207911cad6ca57da86995b38e88c",
+        "producer": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+        "license": "d35234e4098a1401c1b730aeede8d091d458815e",
+        "require": "same-run exact SDK, real surface thread frame ownership and output cadence, reset on seek/format/surface/release, applied receipt from actual renderer, both ABI and device; no fake controller"
+      }
+    },
+    "sdk28": "last actual 46354641253 HTTP429, 0 bytes, no new GET",
+    "sdk36": "missing in last full; not rechecked",
+    "historical_host_diagnostics": 56,
+    "historical_deduction": 0
+  }
+}
