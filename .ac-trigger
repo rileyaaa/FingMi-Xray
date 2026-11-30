@@ -1,4 +1,4 @@
-utc=2026-11-30T00:44:00Z
-target=52b8a76e566ac976ffcc40915d52806ffc702f78
-purpose=one bounded fixed public POM and normal cold cache probe; no dependency jars or full build
-scope=dependency-probe
+utc=2026-11-30T01:09:52Z
+target=8a35af19a24f735668b6c96189a43dd689603fad
+purpose=normal full same-run fixed Gradle dependency recovery and original gates
+scope=full
