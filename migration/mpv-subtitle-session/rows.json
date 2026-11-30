@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "rows": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvPropertyAccessor.java",
+      "base": "b5e528cedb0eacb1b9174a1db8ec15a8c5c4990d",
+      "result": "2e1f5c0b7d33bdf9c35e3850adf9ebcf71ffe2c2",
+      "edits": [
+        [
+          "  private boolean isInitialized() {",
+          "  /** Read a native playing entry, not the requested playlist position or URI. */\n  public long playingEntry() {\n    Integer index = getInt(\"playlist-playing-pos\");\n    if (index == null || index < 0) return 0;\n    String base = \"playlist/\" + index + \"/\";\n    String id = getString(base + \"id\");\n    if (id == null || !Boolean.TRUE.equals(getBoolean(base + \"playing\"))\n        || !index.equals(getInt(\"playlist-playing-pos\")) || !id.equals(getString(base + \"id\"))) return 0;\n    try {\n      long entry = Long.parseLong(id);\n      return entry > 0 ? entry : 0;\n    } catch (NumberFormatException invalid) { return 0; }\n  }\n\n  /** Application looper only: cross-check the accepted native load owner. */\n  public long ownedPlayingEntry() {\n    long entry = playingEntry();\n    return entry > 0 && client.isLoadedEntry(entry) ? entry : 0;\n  }\n\n  /** Preserve native per-file restore semantics; never write a stale entry. */\n  public boolean setOwnedSecondary(long entry, String value) {\n    return entry > 0 && ownedPlayingEntry() == entry\n        && client.command(new String[]{\"set\", \"file-local-options/secondary-sid\", value});\n  }\n\n  private boolean isInitialized() {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackReader.java",
+      "base": "27c130f7be52c6f9e9a9c5633913ac9293958a69",
+      "result": "18455ea68783c446a5c1eecf913b184133407ad8",
+      "edits": [
+        [
+          "    return MpvTrackMapper.read(this);",
+          "    long entry = properties.playingEntry();\n    Tracks result = MpvTrackMapper.read(this, entry);\n    return entry == properties.playingEntry() ? result : Tracks.EMPTY;"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackMapper.java",
+      "base": "5c6da1e96d7cb43935602d9e5b36667a9bde7393",
+      "result": "d766fb31235db1369ce3a108ab828247ea3293f9",
+      "edits": [
+        [
+          "  static Tracks read(Reader reader) {",
+          "  static Tracks read(Reader reader) {\n    return read(reader, 0);\n  }\n\n  static Tracks read(Reader reader, long entry) {"
+        ],
+        [
+          "      MpvTrack track =\n          new MpvTrack(id, buildFormat(reader, i, id, type), isTrackSelected(reader, i, id, type));",
+          "      String groupId = null;\n      if (type == C.TRACK_TYPE_TEXT && entry > 0) {\n        String base = \"track-list/\" + i + \"/\";\n        String external = Boolean.TRUE.equals(reader.getBoolean(base + \"external\"))\n            ? reader.getString(base + \"external-filename\") : null;\n        groupId = MpvSubtitleSession.nativeGroupId(entry, id, external);\n      }\n      MpvTrack track = new MpvTrack(id, buildFormat(reader, i, id, type),\n          isTrackSelected(reader, i, id, type), groupId);\n      if (entry > 0 && (!id.equals(reader.getInt(MpvTrackProperties.id(i)))\n          || !typeName.equals(reader.getString(MpvTrackProperties.type(i))))) return Tracks.EMPTY;"
+        ],
+        [
+          "      addTrackGroup(groups, idPrefix + \"-\" + track.id(), track);",
+          "      addTrackGroup(groups, track.groupId == null ? idPrefix + \"-\" + track.id() : track.groupId, track);"
+        ],
+        [
+          "    private final boolean selected;\n\n    MpvTrack(int id, Format format, boolean selected) {\n      this.id = id;\n      this.format = format;\n      this.selected = selected;\n    }",
+          "    private final boolean selected;\n    @Nullable private final String groupId;\n\n    MpvTrack(int id, Format format, boolean selected) {\n      this(id, format, selected, null);\n    }\n\n    MpvTrack(int id, Format format, boolean selected, @Nullable String groupId) {\n      this.id = id;\n      this.format = format;\n      this.selected = selected;\n      this.groupId = groupId;\n    }"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackSelectionApplier.java",
+      "base": "fdda5042e8ea4e10796c32f2a69a83d874a74f5c",
+      "result": "b2866b2237554a3e1262192e75da296a3e6c58ff",
+      "edits": [
+        [
+          "  private static int getExplicitTrackSelection(",
+          "  static int getExplicitTrackSelection("
+        ]
+      ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TranscriptLoads.java",
+      "base": "54b1c52bbac29a2da01144051d5dc6177b017da9",
+      "result": "a6c8308cff020089ccd10e295de4caf8b79fb573",
+      "edits": [
+        [
+          "final class TranscriptLoads implements AutoCloseable",
+          "public final class TranscriptLoads implements AutoCloseable"
+        ],
+        [
+          "  synchronized void activate",
+          "  public synchronized void activate"
+        ],
+        [
+          "  synchronized void setEnabled",
+          "  public synchronized void setEnabled"
+        ],
+        [
+          "  synchronized SubtitleContent get",
+          "  public synchronized SubtitleContent get"
+        ],
+        [
+          "  synchronized boolean canRetry",
+          "  public synchronized boolean canRetry"
+        ],
+        [
+          "  synchronized void retry",
+          "  public synchronized void retry"
+        ],
+        [
+          "  synchronized void retain",
+          "  public synchronized void retain"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackController.java",
+      "base": "acae03238f3632bfc6e94d54c66e62482ca77869",
+      "result": "14d262553dd271565b23023efd1ac24058a622f5",
+      "edits": [
+        [
+          "import androidx.media3.common.C;",
+          "import androidx.annotation.Nullable;\nimport androidx.media3.common.C;\nimport androidx.media3.common.Format;\nimport androidx.media3.common.MediaItem;\nimport androidx.media3.common.TrackSelectionOverride;\nimport androidx.media3.common.text.SubtitleContent;\nimport androidx.media3.common.text.SubtitleOffsets;\nimport androidx.media3.common.text.SubtitleSelectionState;\nimport androidx.media3.mpvplayer.MpvSubtitleContentLoader;"
+        ],
+        [
+          "  private final MpvTrackSelectionApplier trackSelectionApplier;",
+          "  private final MpvTrackSelectionApplier trackSelectionApplier;\n  private final MpvSubtitleSession subtitles;"
+        ],
+        [
+          "    this.trackSelectionApplier = new MpvTrackSelectionApplier(properties);",
+          "    this.trackSelectionApplier = new MpvTrackSelectionApplier(properties);\n    this.subtitles = new MpvSubtitleSession(properties);"
+        ],
+        [
+          "    TrackSelectionParameters previousParameters = this.parameters;\n    this.parameters = parameters;",
+          "    TrackSelectionParameters previousParameters = this.parameters;\n    if (currentFileLoaded && host.isInitialized() && !tracks.getGroups().isEmpty()) {\n      parameters = subtitles.preparePrimaryChange(previousParameters, parameters, tracks);\n    }\n    this.parameters = parameters;"
+        ],
+        [
+          "      trackSelectionApplier.applyChanged(previousParameters, parameters, tracks);",
+          "      trackSelectionApplier.applyChanged(previousParameters, parameters, tracks);\n      subtitles.afterPrimaryChange();"
+        ],
+        [
+          "  public boolean updateTracks(Tracks tracks) {\n    if (this.tracks.equals(tracks)) {",
+          "  public boolean updateTracks(Tracks tracks) {\n    tracks = subtitles.decorate(tracks, this.tracks);\n    if (this.tracks.equals(tracks)) {\n      subtitles.onTracksUpdated(this.tracks);"
+        ],
+        [
+          "    this.tracks = tracks;\n    if (currentFileLoaded) {\n      applyPendingParameters();\n    }",
+          "    this.tracks = tracks;\n    if (currentFileLoaded) {\n      applyPendingParameters();\n    }\n    subtitles.onTracksUpdated(tracks);"
+        ],
+        [
+          "    currentFileLoaded = true;\n    applyPendingParameters();",
+          "    currentFileLoaded = true;\n    subtitles.onLoaded(parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT));\n    applyPendingParameters();"
+        ],
+        [
+          "  public void clear() {\n    currentFileLoaded = false;",
+          "  public void beginSubtitleSource(MediaItem item) { subtitles.begin(item); }\n\n  public void onSubtitleStartFile() {\n    subtitles.suspend();\n    currentFileLoaded = false;\n    tracks = Tracks.EMPTY;\n    parametersPending = trackSelectionApplier.requiresNewFileApplication(parameters);\n  }\n\n  public void endSubtitleSource() { subtitles.end(); }\n\n  public void closeSubtitleSession() { subtitles.close(); }\n\n  public void addSubtitleSource(MediaItem.SubtitleConfiguration config) { subtitles.add(config); }\n\n  public void setSubtitleContentLoader(@Nullable MpvSubtitleContentLoader loader) { subtitles.setLoader(loader); }\n\n  public void setSubtitleContentEnabled(boolean enabled) { subtitles.setEnabled(enabled); }\n\n  public SubtitleSelectionState getSubtitleSelectionState() { return subtitles.state(tracks); }\n\n  public void setSecondaryTextTrackSelectionOverride(@Nullable TrackSelectionOverride selection) {\n    subtitles.select(tracks, selection);\n  }\n\n  public void setSecondaryTextTrackAutoSelectionEnabled(boolean enabled) { subtitles.setAuto(enabled); }\n\n  public void resetSecondaryTextTrackSelection() { subtitles.resetMode(); }\n\n  public SubtitleContent getSubtitleContentForSelection(TrackSelectionOverride selection, SubtitleOffsets offsets) {\n    return subtitles.content(tracks, selection, offsets);\n  }\n\n  public boolean canRetrySubtitleContent(Format format) { return subtitles.canRetry(tracks, format); }\n\n  public void retrySubtitleContent(Format format) { subtitles.retry(tracks, format); }\n\n  public void clear() {\n    subtitles.end();\n    currentFileLoaded = false;"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPropertyEventHandler.java",
+      "base": "d2eabf99d9bc64ec3790436157e0e62c060399a8",
+      "result": "6ccb0b005537b0516d99fab273d5e1605fbfa5bb",
+      "edits": [
+        [
+          "  void refreshForFileLoaded(Tracks tracks) {",
+          "  void onSubtitleStartFile() { trackController.onSubtitleStartFile(); }\n\n  void onSubtitleEndFile() { trackController.endSubtitleSource(); }\n\n  void refreshForFileLoaded(Tracks tracks) {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackEventHandler.java",
+      "base": "f98ccc7a76d85575d06c4484d26fbeeddfe9d00e",
+      "result": "85972ceb90549db35f0600219b3792188257b577",
+      "edits": [
+        [
+          "  public void onStartFile() {\n    endFileGuard.clear();",
+          "  public void onStartFile() {\n    propertyEventHandler.onSubtitleStartFile();\n    endFileGuard.clear();"
+        ],
+        [
+          "  private boolean finishCurrentEndFile() {\n    boolean loadFailed",
+          "  private boolean finishCurrentEndFile() {\n    propertyEventHandler.onSubtitleEndFile();\n    boolean loadFailed"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "base": "be9500c2c9e50805f994fa9c78bb3abb34a2f59b",
+      "result": "0904d22a7d9e064e3068d434919f34564016e72d",
+      "edits": [
+        [
+          "import androidx.media3.common.TrackSelectionParameters;",
+          "import androidx.media3.common.TrackSelectionParameters;\nimport androidx.media3.common.TrackSelectionOverride;\nimport androidx.media3.common.text.SubtitleContent;\nimport androidx.media3.common.text.SubtitleSelectionState;"
+        ],
+        [
+          "    return !playerInfo.isReleased() && subtitleController.addSubtitle(checkNotNull(subtitle), true);\n  }",
+          "    boolean accepted = !playerInfo.isReleased() && subtitleController.addSubtitle(checkNotNull(subtitle), true);\n    if (accepted) trackController.addSubtitleSource(subtitle);\n    return accepted;\n  }\n\n  public SubtitleSelectionState getSubtitleSelectionState() {\n    verifyApplicationThread();\n    return playerInfo.isReleased() ? SubtitleSelectionState.EMPTY : trackController.getSubtitleSelectionState();\n  }\n\n  public void setSecondaryTextTrackSelectionOverride(@Nullable TrackSelectionOverride selection) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) trackController.setSecondaryTextTrackSelectionOverride(selection);\n  }\n\n  public void setSecondaryTextTrackAutoSelectionEnabled(boolean enabled) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) trackController.setSecondaryTextTrackAutoSelectionEnabled(enabled);\n  }\n\n  public void resetSecondaryTextTrackSelection() {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) trackController.resetSecondaryTextTrackSelection();\n  }\n\n  public void setSubtitleContentLoader(@Nullable MpvSubtitleContentLoader loader) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) trackController.setSubtitleContentLoader(loader);\n  }\n\n  public void setSubtitleContentEnabled(boolean enabled) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) trackController.setSubtitleContentEnabled(enabled);\n  }\n\n  public SubtitleContent getSubtitleContentForSelection(TrackSelectionOverride selection) {\n    verifyApplicationThread();\n    return playerInfo.isReleased() ? SubtitleContent.UNSUPPORTED\n        : trackController.getSubtitleContentForSelection(selection, getSubtitleOffsets());\n  }\n\n  public boolean canRetrySubtitleContent(Format format) {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && trackController.canRetrySubtitleContent(format);\n  }\n\n  public void retrySubtitleContent(Format format) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) trackController.retrySubtitleContent(format);\n  }"
+        ],
+        [
+          "          mediaLoader.cancelFileEvents();\n          audioOutputListener = null;",
+          "          trackController.closeSubtitleSession();\n          mediaLoader.cancelFileEvents();\n          audioOutputListener = null;"
+        ],
+        [
+          "    mediaLoader.load(item, startPositionMs);\n  }",
+          "    mediaLoader.load(item, startPositionMs);\n    if (!playerInfo.isReleased() && !playerInfo.hasPlayerError()) trackController.beginSubtitleSource(item);\n  }"
+        ],
+        [
+          "  boolean stopActiveFile() {\n    boolean hadOwnedFile",
+          "  boolean stopActiveFile() {\n    trackController.endSubtitleSource();\n    boolean hadOwnedFile"
+        ],
+        [
+          "  ListenableFuture<?> fail(PlaybackException error) {\n    mediaLoader.cancelFileEvents();",
+          "  ListenableFuture<?> fail(PlaybackException error) {\n    trackController.endSubtitleSource();\n    mediaLoader.cancelFileEvents();"
+        ]
+      ]
+    }
+  ]
+}

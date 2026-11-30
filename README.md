@@ -193,3 +193,6 @@
 ### MPV 字幕外观原消费与完整构建入口修复（4e5b3fae 后）
 
 固定 TV MpvUtil 的六个缺失外观方法已接入原 MPV option writer：主副垂直位移、图像字幕亮度、副字幕位置/ASS override、默认非强制样式。旧 secondary-sid 只由原选轨 API 写入；本地两完整固定源码 80 项合同（含 26 拒绝）及七个变异负控、原版缺方法编译负控通过。真实 Android AAR/设备、字体文件/face 与真实选轨/内容 loader 尚未闭合。修复 producer/consumer 两处 stale full helper blob pin，保原严格守门；新 HOST_MPV_SUBTITLE_LAYOUT_ADOPTION 待真运行。历史130逐条对应记录、固定依赖阻塞及证据见 [记录](docs/evidence/mpv-subtitle-layout-local.json)。无新 AC。
+
+### 5.9.0 MPV 主副字幕与内容面板（源码候选）
+固定 TV 的九个 MPV 消费入口已精确投影，复用现有 `SubtitleFileContent` / `TranscriptLoads`，不新增网络或原生依赖。主副轨以实际 native slot、当前 entry 和源代际核对，副轨使用 file-local option；面板仅加载与宿主批准 URI 精确对应的外部字幕，其他内容退回 unsupported，原生播放不替换。本地真实 Java 组合合同 39 项通过（含拒绝路径，另完整复跑三次）；Android/native/mapper 读取及实际 AAR 未运行。新强制门 `HOST_MPV_SUBTITLE_SESSION_ADOPTION`；详见 [本地证据](docs/evidence/mpv-subtitle-session-local.json)。固定依赖仍未恢复，不触发全量 AC。

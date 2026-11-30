@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "base": "482158efcaa8cde72a0f8bef6ba36bed2abb169a",
+  "status": "LOCAL_CONTRACT_PASS_REAL_AAR_AND_ANDROID_NOT_RUN",
+  "sources": {
+    "tv": {
+      "repository": "FongMi/TV",
+      "commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+      "MpvPlayerEngine": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "MpvUtil": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "SubtitleFileContent_original": "17e3f025e4bf1304bc61b9b3ddf69f99a8ef2cf9",
+      "SubtitleFileContent_projected": "6c1f7cc8de7fae9f5e7156ae8a55905573b8a6ad",
+      "PlaybackContentPanel": "eecf356bc57ddc7fe6d5193f23c33220011fcee7",
+      "PlayerManager": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+      "TrackUtil": "97d732542b4fe33f62dde7f77e2389434c2cc4ef"
+    },
+    "media": {
+      "repository": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "license": "Apache-2.0",
+      "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "mpv_gradle_original": "abf50d475ba2908baf28b145f19c8277d1d8a10b",
+      "mpv_gradle_projected": "1d06b37e3125d4fc52806cc5c30cb7b001845311",
+      "dependency": "existing implementation(project(\":lib-exoplayer\")); no new Maven dependency"
+    },
+    "mpv": {
+      "repository": "FongMi/mpv",
+      "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+      "command_c": "9eab98a5df85789f0b4934b13fe315c38b1ece36",
+      "loadfile_c": "79f6c166f4ef7693af11ebd715d5bb8ea49bde4a",
+      "options_c": "5d2c3bfc821ecb9776858e0b358774c95e88a",
+      "m_config_frontend_c": "53d51f904779e731f09984052b53720c17bb57f3",
+      "input_rst": "617d1dc7bf2019cbce8f8b86830a11b21fc11647",
+      "path_c": "8be6303b3b74e4cba01637136c46419f35fa0e95",
+      "path_utils_c": "7a176044c86911b3db8760e30e8515cc4aa372e1",
+      "contract": "sid/secondary-sid, current-tracks/sub and sub2 main-selection, int64 playing playlist entry, file-local-options/secondary-sid backup/restore, duplicate track rejection"
+    },
+    "android": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "request_cpp": "56d0d1cef76b582f472e21557cfee8a3d600c60b",
+      "property_cpp": "f39455b1152d0854a0d72c9aa95c8d4d7d36e0d6",
+      "contract": "existing JNI property reads and single in-flight FIFO request queue; no native source modification"
+    }
+  },
+  "projections": [
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvPropertyAccessor.java",
+      "base": "b5e528cedb0eacb1b9174a1db8ec15a8c5c4990d",
+      "result": "2e1f5c0b7d33bdf9c35e3850adf9ebcf71ffe2c2"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackReader.java",
+      "base": "27c130f7be52c6f9e9a9c5633913ac9293958a69",
+      "result": "18455ea68783c446a5c1eecf913b184133407ad8"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackMapper.java",
+      "base": "5c6da1e96d7cb43935602d9e5b36667a9bde7393",
+      "result": "d766fb31235db1369ce3a108ab828247ea3293f9"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackSelectionApplier.java",
+      "base": "fdda5042e8ea4e10796c32f2a69a83d874a74f5c",
+      "result": "b2866b2237554a3e1262192e75da296a3e6c58ff"
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/text/TranscriptLoads.java",
+      "base": "54b1c52bbac29a2da01144051d5dc6177b017da9",
+      "result": "a6c8308cff020089ccd10e295de4caf8b79fb573"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/trackselection/MpvTrackController.java",
+      "base": "acae03238f3632bfc6e94d54c66e62482ca77869",
+      "result": "14d262553dd271565b23023efd1ac24058a622f5"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPropertyEventHandler.java",
+      "base": "d2eabf99d9bc64ec3790436157e0e62c060399a8",
+      "result": "6ccb0b005537b0516d99fab273d5e1605fbfa5bb"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvPlaybackEventHandler.java",
+      "base": "f98ccc7a76d85575d06c4484d26fbeeddfe9d00e",
+      "result": "85972ceb90549db35f0600219b3792188257b577"
+    },
+    {
+      "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+      "base": "be9500c2c9e50805f994fa9c78bb3abb34a2f59b",
+      "result": "0904d22a7d9e064e3068d434919f34564016e72d"
+    }
+  ],
+  "files": {
+    "migration/mpv-subtitle-session/MpvSubtitleSession.java": "db825ef907759777423a7164e91d2b7ce2bbae79",
+    "migration/mpv-subtitle-session/verify-local.py": "b0c0144eba19917b3262e8dca6ef4229abaff828",
+    "migration/mpv-subtitle-session/rows.json": "5c0207c746667935b3ac90896a014d2a8121517f",
+    "migration/adopt-mpv-subtitle-session.py": "19888866807a83b30001c91e9f9734e875af7a0b",
+    "migration/build-full-candidate.py": "bce2c4ba9fec533a08bc713a0876481df10880dc",
+    "migration/build-native-producer.py": "884dd517c21b9c2d6699d73fb09b477356a236e3",
+    "migration/build-native-consumers.py": "104c15babd24b66f3cff58b10d91e1658caadb40"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 11",
+    "exact_java_inputs": 10,
+    "checks_per_run": 39,
+    "initial_pass": 1,
+    "additional_repetitions": 3,
+    "output": "PASS mpv-subtitle-session checks=39 (synthetic native properties/commands/track snapshots; actual controller/accessor/worker)",
+    "coverage": [
+      "int64 owner and not-playing rejection",
+      "actual main/secondary readback distinct from selected boolean and requested selection",
+      "manual/auto/default, rejected duplicate and command queue failure",
+      "clear secondary before selecting it as primary; promotion on primary empty override",
+      "slot mismatch and unknown owner rejection",
+      "approved external files, host added URI, unapproved and ambiguous URI fallback, embedded unsupported",
+      "per-slot offset and raw result cache",
+      "same URI new MediaItem, stale selection and retry Format rejection",
+      "delayed loader ignores interruption and returns after replacement; stale publication rejected",
+      "retry, panel disable/reopen, accepted start and end invalidation"
+    ],
+    "boundary": "Actual projected session, track controller, property accessor, selection applier, reused TranscriptLoads, common values and loader interfaces. Test-only Android/Media3 API doubles, native property/command doubles and injected track snapshots; mapper/reader bodies, MpvPlayer and accepted native event handler hooks not executed by this local fixture. No separate mutation-run claim."
+  },
+  "real_gate": {
+    "name": "HOST_MPV_SUBTITLE_SESSION_ADOPTION",
+    "status": "NOT_RUN",
+    "requires": "existing subtitle layout, transcript, embedded transcript and owner gates",
+    "modules": [
+      "lib-exoplayer",
+      "lib-mpvplayer"
+    ],
+    "expected_new_class": "androidx/media3/mpvplayer/trackselection/MpvSubtitleSession.class",
+    "method_descriptors": 9,
+    "rollback": "only exact previous same-run AARs for diagnostic compile on failure; no APK approval"
+  },
+  "limitations": [
+    "Native file-local writes are owner-checked before queue submission; active state uses fresh readback, not acceptance. Existing FIFO covers host-ordered loads, but autonomous native redirects/scripts and execution-time command atomicity have not been device-tested.",
+    "Exact host-approved URI string must match actual native external-filename; native normalization mismatch, unknown external files, multiple native text streams in one source, and embedded subtitles fall back to unsupported content panel, without replacing native playback.",
+    "No new decoder, downloader, JNI interface, native artifact, font/TTC face implementation or subtitle parser.",
+    "Actual fixed Android AAR, JNI/native semantics on both ABIs, TV UI playback, APK, installation and update remain unverified.",
+    "Historical 130 diagnostic inventory unchanged. Latest full 46293583044 completed/failure; no trusted fixed dependency recovery, no new Actions."
+  ]
+}
