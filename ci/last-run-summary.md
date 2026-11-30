@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46401343991/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46408065978/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: be77956cda84497d914aff2a88648819e7645804
+- Trigger SHA: ed729d5c1395298f1c77cc1569b8823eb81c95a8
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 141788321892
-- UTC: 2026-11-30T11:04:25+00:00
+- Job ID: 141811464203
+- UTC: 2026-11-30T12:00:27+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
