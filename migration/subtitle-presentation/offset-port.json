@@ -58,6 +58,17 @@
           "    this.toIndex = toIndex;\n      this.newFromIndex = newFromIndex;\n      this.shuffleOrder = shuffleOrder;\n    }\n  }\n  public void setSubtitleOffsets(androidx.media3.common.text.SubtitleOffsets offsets) {\n    handler.obtainMessage(MSG_SET_TEXT_OFFSET, SubtitleOffsetDispatch.checked(offsets)).sendToTarget();\n  }\n}\n"
         ]
       ]
+    },
+    {
+      "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/SimpleExoPlayer.java",
+      "base": "dad14faf34a56db1b28f1f590897fb454ef19603",
+      "result": "d443178110b36c3d3164662685a0a515ce1bcd14",
+      "edits": [
+        [
+          "    constructorFinished.blockUninterruptible();\n  }\n}\n",
+          "    constructorFinished.blockUninterruptible();\n  }\n\n  @Override\n  public void setSubtitleOffsets(androidx.media3.common.text.SubtitleOffsets offsets) {\n    blockUntilConstructorFinished();\n    player.setSubtitleOffsets(offsets);\n  }\n\n  @Override\n  public androidx.media3.common.text.SubtitleOffsets getSubtitleOffsets() {\n    blockUntilConstructorFinished();\n    return player.getSubtitleOffsets();\n  }\n}\n"
+        ]
+      ]
     }
   ]
 }

@@ -30,7 +30,7 @@ PRODUCT = ('SubtitleViewEpoch.java', 'LibassSubtitleLayer.java', 'LibassPlayerVi
 APPEARANCE = '42da597a0a9413b21b116c0d21a16fc44aa15e7b'
 PLAN = 'bc27c866a1fc647919619d1a216cdfa0bf3bfd77'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
-PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
+PRESENTATION = 'c2a88a04c045229804539fde63c49f731ca0ffc1'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 OLD_OWNERS = {UI + n for n in ('PlayerView', 'SubtitleView', 'CanvasSubtitleOutput',
@@ -242,7 +242,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open('xb') as out:
             out.write(files(src)[name].read_bytes())
-    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', '8119746863711b5dbe36447be79a0866d81a1712')))
+    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', '858e545b43dba470762693751cb711ec52ad8f93')))
     prior_video = runpy.run_path(str(fixed(src, 'migration/adopt-host-video-transform.py',
                                          '3aa65f37ed12e361f2afd3b4109e506f1ab99c62')))
     cases = {TEST: CASES, prior_ui['UI_TEST_CLASS']: prior_ui['UI_CASES'],

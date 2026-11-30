@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "path": "migration/libass-position/media3ass.c",
+  "base": "9d08969998060394622f785f8dddb9206f2bec87",
+  "result": "1abed9d1725001876b78459fd70fa98054eb55fb",
+  "edits": [
+    [
+      "    ASS_Track *track;\n} Media3AssContext;",
+      "    ASS_Track *track;\n    bool republish_after_flush;\n} Media3AssContext;"
+    ],
+    [
+      "    if (context)\n        ass_flush_events(context->track);",
+      "    if (context) {\n        ass_flush_events(context->track);\n        context->republish_after_flush = true;\n    }"
+    ],
+    [
+      "    ASS_Image *images = ass_render_frame(context->renderer, context->track, time_ms, &changed);\n    if (!changed)",
+      "    ASS_Image *images = ass_render_frame(context->renderer, context->track, time_ms, &changed);\n    // The Java snapshot was discarded on flush. Libass can reuse the same\n    // raster with changed == 0, even after rendering an empty frame. Keep\n    // the obligation across empty frames; do not force every render.\n    if (!changed && context->republish_after_flush && images)\n        changed = 1;\n    if (!changed)"
+    ],
+    [
+      "    (*env)->DeleteLocalRef(env, image_array);\n    return frame;",
+      "    (*env)->DeleteLocalRef(env, image_array);\n    if (frame && !(*env)->ExceptionCheck(env) && image_count > 0)\n        context->republish_after_flush = false;\n    return frame;"
+    ]
+  ]
+}

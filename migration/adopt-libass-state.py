@@ -21,7 +21,7 @@ SOURCES = {
     'LibassExtractorsFactory.java': '013ee2f5a85a59293524166eb3605d56a54a6cdf',
 }
 TEST = 'LibassMediaStateContract.java'
-TEST_BLOB = '373e794d564081a86579d9ec2ee6164df7fa14d8'
+TEST_BLOB = '4d02a48a4b42c7d5af2e6cbffe52e88a186b84bd'
 PLAN = 'matroska-ass-port.json'
 PLAN_BLOB = '1c6e2e56950f720124effb53edf3f2bc39e8af79'
 PROOF = 'verify-class-delta.py'
@@ -318,6 +318,7 @@ def adopt(src, root, work, aars, env, deadline, media, producer, position, nativ
     match = re.findall(r'(?m)^LIBASS_MEDIA_STATE_REAL_RASTER embedded=([1-9][0-9]*) secondary=([1-9][0-9]*) external=([1-9][0-9]*) next=([1-9][0-9]*)$', raw)
     markers = re.findall(r'(?m)^PASS_LIBASS_MEDIA_STATE_CONTRACT ([1-9][0-9]+)$', raw)
     require(len(match) == 1 and markers == ['40']
+            and raw.splitlines().count('PASS_LIBASS_SEEK_REPUBLISH_REAL_JNI 10') == 1
             and 'WARNING in native method' not in raw and 'FATAL ERROR in native method' not in raw
             and position['sha'](native['so']) == native['sha']
             and position['sha'](native['library']) == position['LIBASS_SHA']

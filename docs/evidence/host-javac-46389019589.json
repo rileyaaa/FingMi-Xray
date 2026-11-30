@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "run": 46389019589,
+  "candidate_job": 141746498327,
+  "receipt_job": 141760983630,
+  "candidate": "failure",
+  "receipt_result": "success",
+  "trigger": "2aa88b12deff61f970880b5c8c47cfa600838376",
+  "receipt": "b51e9c7ee64d43af8906dfc1b50764ad8cb77fa4",
+  "receipt_direct_parent_and_text_trigger": "MATCH",
+  "scope": "host-javac",
+  "actual": {
+    "host_javac": {
+      "seconds": 41.1,
+      "visible": 216,
+      "unique": 56,
+      "truncated": false,
+      "actual_tasks": [
+        "compileLeanbackReleaseJavaWithJavac",
+        "compileMobileReleaseJavaWithJavac"
+      ],
+      "result": "FAILED_PARTIAL_REVIEWED_AARS_NOT_FULL",
+      "not_timeout": true
+    },
+    "production_pass": [
+      "ContentType strict AAR",
+      "embedded transcript combined AAR",
+      "Libass route AAR"
+    ],
+    "first_independent_failure": {
+      "utc": "09:43:13Z",
+      "gate": "HOST_LIBASS_ROUTE_REAL_JNI",
+      "assertion": "new packet after seek",
+      "contract": "LibassRouteNativeContract.java:111"
+    },
+    "second_independent_failure": {
+      "utc": "09:43:16Z",
+      "gate": "HOST_SUBTITLE_PRESENTATION_ADOPTION",
+      "javac": "SimpleExoPlayer does not override abstract method getSubtitleOffsets() in ExoPlayer"
+    },
+    "later_adoptions_not_run": 13
+  },
+  "diagnostic_partition": {
+    "stage_missing": {
+      "total": 33,
+      "disc_menu_controller_state": 21,
+      "decoder_manager_mode": 8,
+      "libass_view": 2,
+      "iso_disc_preparation": 2
+    },
+    "genuine_unadopted": {
+      "total": 19,
+      "motion_family_including_inherited_annotation": 16,
+      "interactive_iso": 3
+    },
+    "protection_interface_inventory_only": {
+      "total": 4,
+      "interfaces": [
+        "CmgConfiguration",
+        "MpvDrmSupport",
+        "LocalClearKeyLicense"
+      ]
+    },
+    "method_signature_mismatch": "No independent host mismatch established by missing-class diagnostics; actual SimpleExoPlayer interface mismatch is upstream of host. Other mismatches may emerge after adoption."
+  },
+  "motion_sdk_actual_link_only": {
+    "arm64_v8a": {
+      "archive_sha256": "3c94a90d01c3c19c912ee1894de8cc9e91310c7ebfc95a5c77c28422852578e8",
+      "linked_sha256": "d9d87c01814afe08029335e2d6a8f6c3e0801b71827a4ebd8d8c014a0d4d8b34",
+      "symbols": 14
+    },
+    "armeabi_v7a": {
+      "archive_sha256": "2786aa170b2604caca09dd9bb6efc53409f0f6e49a2b9d5b2ffcb6cf82ced641",
+      "linked_sha256": "03689a290e08fb1c5a68e09ecaeee54a6e749642136d109d0c30747579ff9c7a",
+      "symbols": 14
+    },
+    "host_renderer_and_gpu": "NOT_PROVEN"
+  },
+  "local": {
+    "libass": {
+      "version": "0.17.3 (local system, not fixed runner 0.17.1)",
+      "sha256": "583776d5983289468cf71d56b192a4f61f98e871322c9d8cbd0c127f96d82a0c",
+      "original_raster_nonzero_pixels": 3116,
+      "raster_sha256": "cf0bd2587daff38d525c2d3fc68dcaed9b079d5efc0427ee8a3347f31a3245de",
+      "after_flush_no_images_changed": 2,
+      "after_same_text_raster_nonzero_pixels": 3116,
+      "after_same_text_changed": 0,
+      "immediate_readd_changed": 0,
+      "isolated_compiled_publication_policy_checks": 14,
+      "product_jni": "NOT_RUN"
+    },
+    "wrapper": {
+      "fixed_media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "source_blob": "dad14faf34a56db1b28f1f590897fb454ef19603",
+      "source_bytes": 42458,
+      "projected_blob": "d443178110b36c3d3164662685a0a515ce1bcd14",
+      "projected_bytes": 42810,
+      "local_javap_fixture": "2 delegation methods verified; null getter mutant rejected",
+      "actual_media_aar": "NOT_RUN"
+    }
+  },
+  "repairs": {
+    "source_files": {
+      "migration/libass-position/media3ass.c": "1abed9d1725001876b78459fd70fa98054eb55fb",
+      "migration/libass-position/seek-republish.json": "3ce2481c682d561faca65d1f2d81331300501c30",
+      "migration/libass-state/LibassMediaStateContract.java": "4d02a48a4b42c7d5af2e6cbffe52e88a186b84bd",
+      "migration/subtitle-presentation/offset-port.json": "63347b1e39ed2edeb8b1e067d42a79f37f0b07e5",
+      "migration/subtitle-presentation/SubtitleOffsetDispatchTest.java": "da6227073c01750723ceb061882035d140cdb998",
+      "migration/adopt-libass-state.py": "80fa5a709a3bd1494a609612a1c9ebe46588267b",
+      "migration/adopt-libass-position.py": "92ef52755b4e601d3a208130e3623c935599537f",
+      "migration/build-android-libass.py": "2c6e81c0b308185a6caed2afa1658f6b8786f2ef",
+      "migration/adopt-subtitle-presentation.py": "c2a88a04c045229804539fde63c49f731ca0ffc1",
+      "migration/adopt-exo-decoder.py": "5900e7bb0d21ab873a73343a43932feb89606c69",
+      "migration/adopt-host-ui.py": "858e545b43dba470762693751cb711ec52ad8f93",
+      "migration/adopt-ordinary-cue.py": "d0978a89e08a8b8d0290f9652114ad4b0fa6d62c",
+      "migration/adopt-libass-view.py": "f48d941f60d8ae827d3d77f7d4f253826156677b",
+      "migration/build-full-candidate.py": "ee0d98a1740da2dd8728a4e0e3f276eafd3b0d98",
+      "migration/build-native-producer.py": "79be147cdd175d9cbe97c598691fe2fb50bd79c5",
+      "migration/build-native-consumers.py": "e103fc58312d3f4fb95fbda327215fdde77db202",
+      "migration/verify-iso-library.py": "299de98459d24e8faab38b7bf8475a0919a1f176",
+      "migration/verify-exo-decoder-library.py": "8aaa6aa93603b6f8792bb8fdb85654296c76c04b",
+      "migration/verify-content-type-library.py": "8e744dfae8a0ade5aade016b5225301ee7793c9e",
+      "migration/verify-java-media-effects.py": "31c03e29efac75a9e5630652f84d8e2c20e529de",
+      "migration/build-libraries.py": "da765b021f3a2c0f87565a3a59b603e848299bb8"
+    },
+    "native": "Same native context tracks pending publication after flush until successful nonempty JNI frame; original registration and bounds unchanged. Reverse projection recovers exact historical source; historical binary identity remains separate.",
+    "wrapper": "Two methods delegate through existing constructor barrier to actual player; strict class delta adds only SimpleExoPlayer.class; real AAR javap and Android wrapper JUnit added.",
+    "new_actual_jni_checks": 10,
+    "existing_route_checks": 27,
+    "existing_state_checks": 40,
+    "existing_position_checks": 50
+  },
+  "remaining": "New fixed runner JNI and actual AAR/host compilation not yet run. Exact author-compatible Motion host renderer and actual interactive navigation backend still absent; content protection untouched. Full/dual ABI unsigned APK, Android JUnit, installation/update/device not established. No SDK28 recovery claim."
+}

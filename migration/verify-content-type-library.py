@@ -13,12 +13,12 @@ import tempfile
 import time
 
 PINS = {
-    'migration/verify-iso-library.py': '4ab7677eb862410df47d6a8ea963b70da404324d',
+    'migration/verify-iso-library.py': '299de98459d24e8faab38b7bf8475a0919a1f176',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': 'ea93c361f504cf671313e6ceba33b24ca57cb721',
+    'migration/build-native-producer.py': '79be147cdd175d9cbe97c598691fe2fb50bd79c5',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
     'migration/adopt-content-type.py': '809e240ae134f8f5f3e8674ca704a420e2e58727',
-    'migration/adopt-libass-position.py': '70bdcc9d4fa53ad26a61c2e47cb9fe2142a168ed',
+    'migration/adopt-libass-position.py': '92ef52755b4e601d3a208130e3623c935599537f',
     'migration/exo-decoder/verify-agp-phases.py': 'd33a6a2f64759ae15975e240984e44fed491125a',
     'migration/libass-state/single-exo-proof.py': '55488fccd248290f06bf74e7ec96c6d039160959',
     'migration/embedded-transcript/verify-package.py': 'b81865f1ffddeb67bdb58d51aef88b28cb300086',

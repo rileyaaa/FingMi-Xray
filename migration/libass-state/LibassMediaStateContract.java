@@ -80,6 +80,51 @@ public final class LibassMediaStateContract {
     return i == b.images.size();
   }
 
+
+  private static void verifySeekRepublish(LibassConfiguration settings) {
+    int before = checks;
+    try (LibassMediaState state = new LibassMediaState(settings)) {
+      state.setFrameSize(W, H, W, H);
+      state.setActiveTracks("7", LibassMediaState.externalKey("external-fixture"));
+      state.addTrack(7, bytes(header()));
+      sample(state, 7, 0, "Identical subtitle after seek");
+      external(state);
+      LibassFrame original = state.renderFrame(0, T), ext = state.renderFrame(1, T);
+      check(original.changed && pixels(original) > 0 && ext.changed && pixels(ext) > 0,
+          "seek fixture both real rasters");
+      check(!state.renderFrame(0, T).changed && !state.renderFrame(1, T).changed,
+          "seek fixture unchanged");
+      state.flushEmbeddedEvents();
+      LibassFrame clear = state.renderFrame(0, T);
+      check(clear.changed && clear.images.isEmpty() && !state.renderFrame(1, T).changed,
+          "seek clears only embedded");
+      check(state.renderFrame(0, T).images.isEmpty() && !state.renderFrame(1, T).changed,
+          "empty render does not consume republish obligation");
+      sample(state, 7, 1, "Identical subtitle after seek");
+      LibassFrame restored = state.renderFrame(0, T);
+      check(restored.changed && sameRaster(original, restored, 0),
+          "identical cached raster after intervening empty render");
+      check(!state.renderFrame(0, T).changed && !state.renderFrame(1, T).changed,
+          "identical publication settles");
+      state.flushEmbeddedEvents();
+      sample(state, 7, 2, "Identical subtitle after seek");
+      LibassFrame immediate = state.renderFrame(0, T);
+      check(immediate.changed && sameRaster(original, immediate, 0),
+          "identical cached raster without intervening empty render");
+      check(!state.renderFrame(0, T).changed && !state.renderFrame(1, T).changed,
+          "immediate publication settles");
+      state.flushEmbeddedEvents();
+      state.flushEmbeddedEvents();
+      sample(state, 7, 0, "Different payload");
+      LibassFrame different = state.renderFrame(0, T);
+      check(different.changed && pixels(different) > 0 && !sameRaster(original, different, 0),
+          "consecutive flush preserves new raster");
+      check(!state.renderFrame(0, T).changed && !state.renderFrame(1, T).changed,
+          "different publication settles and external untouched");
+    }
+    System.out.println("PASS_LIBASS_SEEK_REPUBLISH_REAL_JNI " + (checks - before));
+  }
+
   public static void main(String[] args) throws Exception {
     Path jar = Path.of(args[0]).toRealPath();
     for (Class<?> type : List.of(LibassMediaState.class, LibassTrack.class, LibassFrame.class,
@@ -168,5 +213,6 @@ public final class LibassMediaStateContract {
           + " secondary=" + pixels(second) + " external=" + pixels(ext) + " next=" + pixels(nextFrame));
     }
     System.out.println("PASS_LIBASS_MEDIA_STATE_CONTRACT " + checks);
+    verifySeekRepublish(settings);
   }
 }

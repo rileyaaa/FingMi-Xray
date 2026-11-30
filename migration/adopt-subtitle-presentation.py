@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import shutil
@@ -21,18 +22,19 @@ SOURCES = {
     'OffsetContract.java': 'e79ba69e5fa90a14a3f774c95bb6f97a6bacd399',
     'LibassFramePresenter.java': 'a8078a9eb197952d031a6a569a21fb358f0359fa',
     'FrameContract.java': 'da8c29a58e0bc367ce944d0e981bbbdd1d37eee4',
-    'SubtitleOffsetDispatchTest.java': 'daeb2f5aeec99b0ece99899de24d444aa5ddb265',
+    'SubtitleOffsetDispatchTest.java': 'da6227073c01750723ceb061882035d140cdb998',
 }
-PLAN = '990777766d3ff05ca1a4abb49b5b3a7a84675a0a'
+PLAN = '63347b1e39ed2edeb8b1e067d42a79f37f0b07e5'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 RENDER = 'c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 ADDED = {EXO + 'SubtitleOffsetDispatch.class', EXO + 'SubtitleOffsetDispatch$Sink.class',
          ASS + 'LibassFramePresenter.class', ASS + 'LibassFramePresenter$Raster.class'}
-REPLACED = {EXO + n + '.class' for n in ('ExoPlayer', 'ExoPlayerImpl', 'ExoPlayerImplInternal')}
+REPLACED = {EXO + n + '.class' for n in ('ExoPlayer', 'ExoPlayerImpl', 'ExoPlayerImplInternal', 'SimpleExoPlayer')}
 TEST = EXO.replace('/', '.') + 'SubtitleOffsetDispatchTest'
-CASES = {'actualExoMessageAndLegacyBroadcast', 'physicalPrewarmingRendererKeepsLogicalOffset'}
+CASES = {'actualExoMessageAndLegacyBroadcast', 'physicalPrewarmingRendererKeepsLogicalOffset',
+         'legacyWrapperDelegatesBothOffsets'}
 MARKERS = {'androidx.media3.exoplayer.OffsetContract': 'PASS_DUAL_SUBTITLE_OFFSET_CONTRACT 22',
            'androidx.media3.exoplayer.libass.FrameContract': 'PASS_LIBASS_FRAME_PRESENTATION_CONTRACT 28'}
 
@@ -59,7 +61,7 @@ def files(src):
 def plan(src):
     q = json.loads(fixed(src, BASE + 'offset-port.json', PLAN).read_bytes())
     require(q['schema'] == 1 and q['upstream'] == '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
-            and len(q['patches']) == 3 and {row['path'] for row in q['patches']} ==
+            and len(q['patches']) == 4 and {row['path'] for row in q['patches']} ==
             {JAVA + n.removesuffix('.class') + '.java' for n in REPLACED}, 'patch scope')
     return q['patches']
 
@@ -123,6 +125,47 @@ def local(src):
         run_local(src, Path(temp).resolve(), Path(javac).resolve().parent.parent, os.environ, step)
 
 
+def verify_legacy_wrapper(jar, scratch, env, producer):
+    # Verify the actual packed class delegates, not merely the interface or a
+    # synthetic wrapper. App thread/lifecycle behavior is exercised by JUnit.
+    raw = producer['output']([Path(env['JAVA_HOME']) / 'bin/javap', '-classpath', jar,
+        '-p', '-c', 'androidx.media3.exoplayer.SimpleExoPlayer'], scratch, env)
+    lines = raw.splitlines()
+    offsets = 'androidx.media3.common.text.SubtitleOffsets'
+    descriptor = offsets.replace('.', '/')
+    methods = (
+        ('public void setSubtitleOffsets(' + offsets + ');',
+         ['aload_0', 'barrier', 'aload_0', 'getfield', 'aload_1', 'invokevirtual', 'return'],
+         'setSubtitleOffsets:(L' + descriptor + ';)V'),
+        ('public ' + offsets + ' getSubtitleOffsets();',
+         ['aload_0', 'barrier', 'aload_0', 'getfield', 'invokevirtual', 'areturn'],
+         'getSubtitleOffsets:()L' + descriptor + ';'),
+    )
+    for declaration, expected, target in methods:
+        require(lines.count('  ' + declaration) == 1, 'actual wrapper method ' + declaration)
+        i = lines.index('  ' + declaration)
+        require(lines[i + 1].strip() == 'Code:', 'wrapper bytecode absent')
+        instructions = []
+        for line in lines[i + 2:]:
+            match = re.fullmatch(r'\s+[0-9]+:\s+(\S+)(?:\s+(.*))?', line)
+            if not match:
+                break
+            opcode, operand = match.groups()
+            operand = operand or ''
+            if opcode in ('invokespecial', 'invokevirtual') and operand.endswith(
+                    '// Method blockUntilConstructorFinished:()V'):
+                opcode = 'barrier'
+            elif opcode == 'getfield':
+                require(operand.endswith('// Field player:Landroidx/media3/exoplayer/ExoPlayerImpl;'),
+                        'wrapper delegate field')
+            elif opcode == 'invokevirtual':
+                require(operand.endswith('// Method androidx/media3/exoplayer/ExoPlayerImpl.' + target),
+                        'wrapper delegate target')
+            instructions.append(opcode)
+        require(instructions == expected, 'actual wrapper delegate order ' + declaration)
+    print('PASS_SUBTITLE_OFFSETS_REAL_AAR_WRAPPER_DELEGATES', 2, 'NOT_ANDROID_EXECUTION', flush=True)
+
+
 def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     preflight(src)
     source = files(src)
@@ -158,6 +201,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     scratch.mkdir()
     exo = scratch / 'exo.jar'
     exo.write_bytes(after[0])
+    verify_legacy_wrapper(exo, scratch, env, producer)
     common = scratch / 'common.jar'
     common.write_bytes(ops['archive'](aars['lib-common'])[0])
     shas = {n: sha(p) for n, p in aars.items()}

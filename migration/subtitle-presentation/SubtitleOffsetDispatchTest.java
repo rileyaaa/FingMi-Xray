@@ -62,6 +62,32 @@ public final class SubtitleOffsetDispatchTest {
     }
   }
 
+
+  @Test @SuppressWarnings("deprecation")
+  public void legacyWrapperDelegatesBothOffsets() throws Exception {
+    TextRenderer primary = new TextRenderer(new SecondaryTextOutput(), null);
+    TextRenderer secondary = new TextRenderer(new SecondaryTextOutput(), null);
+    RenderersFactory factory = (handler, video, audio, text, metadata) ->
+        new Renderer[] {primary, secondary};
+    SimpleExoPlayer player = new SimpleExoPlayer.Builder(
+        RuntimeEnvironment.getApplication(), factory).build();
+    try {
+      assertEquals(SubtitleOffsets.ZERO, player.getSubtitleOffsets());
+      SubtitleOffsets offsets = new SubtitleOffsets(-37, 81);
+      player.setSubtitleOffsets(offsets);
+      awaitPlayback(player);
+      assertEquals(offsets, player.getSubtitleOffsets());
+      assertEquals(-37000, primary.getTextOffsetUs());
+      assertEquals(81000, secondary.getTextOffsetUs());
+      player.setTextOffsetMs(-37);
+      awaitPlayback(player);
+      assertEquals(new SubtitleOffsets(-37, -37), player.getSubtitleOffsets());
+      assertEquals(-37000, secondary.getTextOffsetUs());
+    } finally {
+      player.release();
+    }
+  }
+
   @Test public void physicalPrewarmingRendererKeepsLogicalOffset() throws Exception {
     TextRenderer first = new TextRenderer(new SecondaryTextOutput(), null);
     TextRenderer warm = new TextRenderer(new SecondaryTextOutput(), null);

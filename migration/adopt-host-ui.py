@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 
 BASE = 'migration/host-ui/'
 FONT = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
-POSITION = '70bdcc9d4fa53ad26a61c2e47cb9fe2142a168ed'
+POSITION = '92ef52755b4e601d3a208130e3623c935599537f'
 SESSION = 'a75c3d2513bfc77c718e5e76eb7df860588d83b3'
 VIDEO = '3aa65f37ed12e361f2afd3b4109e506f1ab99c62'
 TRACK = '0186e99b12aeb2fdb40c42acd1c7e09e8ae793e9'

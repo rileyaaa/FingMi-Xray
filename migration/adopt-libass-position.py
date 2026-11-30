@@ -23,7 +23,7 @@ import urllib.request
 FONT_HELPER = 'migration/adopt-libass-font.py'
 FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
 STATE_HELPER = 'migration/adopt-libass-state.py'
-STATE_HELPER_BLOB = '3c326d4e039d35c928d6ac141657584dc92b10a1'
+STATE_HELPER_BLOB = '80fa5a709a3bd1494a609612a1c9ebe46588267b'
 SELECTION_HELPER = 'migration/adopt-secondary-text.py'
 SELECTION_HELPER_BLOB = 'e1151a10ecc1a04dcdf9bb0c4bf55cdee861aa29'
 BASE = 'migration/libass-position/'
@@ -39,7 +39,9 @@ SOURCES = {
 TEST = 'LibassPositionContract.java'
 TEST_BLOB = 'fdd249db15b0c1b202279b7c8069f2066a06dd8e'
 JNI = 'media3ass.c'
-JNI_BLOB = '9d08969998060394622f785f8dddb9206f2bec87'
+JNI_BLOB = '1abed9d1725001876b78459fd70fa98054eb55fb'
+HISTORICAL_JNI_BLOB = '9d08969998060394622f785f8dddb9206f2bec87'
+JNI_REPUBLISH_PLAN = '3ce2481c682d561faca65d1f2d81331300501c30'
 ADDED = {PACKAGE + name.removesuffix('.java') + '.class' for name in SOURCES}
 ADDED.add(PACKAGE + 'LibassConfiguration$Builder.class')
 AUTHOR_REF = '9dae39e9689ee305c83f94bd11cf3bcecb9d6171'
@@ -83,6 +85,21 @@ def state_helper(src):
 def selection_helper(src):
     return runpy.run_path(str(fixed(src, SELECTION_HELPER, SELECTION_HELPER_BLOB)))
 
+def historical_jni_source(src):
+    # Preserve the exact old binary control for the existing scoped state path;
+    # the changed source must not be compared to a historical binary as if equal.
+    plan = json.loads(fixed(src, BASE + 'seek-republish.json', JNI_REPUBLISH_PLAN).read_bytes())
+    require(plan['schema'] == 1 and plan['path'] == BASE + JNI
+            and plan['base'] == HISTORICAL_JNI_BLOB and plan['result'] == JNI_BLOB
+            and len(plan['edits']) == 4, 'seek publication projection identity')
+    raw = fixed(src, BASE + JNI, JNI_BLOB).read_bytes().decode('utf-8')
+    for old, new in reversed(plan['edits']):
+        require(raw.count(new) == 1, 'historical seek projection anchor')
+        raw = raw.replace(new, old, 1)
+    require(blob(raw.encode('utf-8')) == HISTORICAL_JNI_BLOB, 'historical JNI exact source replay')
+    return raw.encode('utf-8')
+
+
 def preflight(src, verify_prior=True):
     if verify_prior:
         evidence_selftest()
@@ -91,6 +108,7 @@ def preflight(src, verify_prior=True):
     font = font_helper(src)
     for name, oid in {**SOURCES, TEST: TEST_BLOB, JNI: JNI_BLOB}.items():
         fixed(src, BASE + name, oid)
+    historical_jni_source(src)
     fixed(src, font['PORT'], font['PORT_BLOB'])
     fixed(src, font['OPS'], font['OPS_BLOB'])
     fixed(src, font['RUNNER_LIBASS'], font['RUNNER_LIBASS_BLOB'])
@@ -226,22 +244,33 @@ def native_contract(src, work, jar, env, deadline, media, step, font, verify_pos
              'HOME': str(folder), 'XDG_CACHE_HOME': str(folder / 'xdg')}
     if native['dirs']:
         clean['LD_LIBRARY_PATH'] = os.pathsep.join(map(str, native['dirs']))
+    compile_command = [cc, '-std=c11', '-O2', '-fPIC', '-shared', '-Wall', '-Wextra', '-Werror',
+                       '-Wl,-z,defs', '-Wl,-soname,libmedia3ass.so',
+                       '-I', folder, '-I', java_home / 'include', '-I', java_home / 'include/linux',
+                       *('-Wl,-rpath-link,' + str(d) for d in native['dirs'])]
+    if not verify_position:
+        # The prior scoped state lane used an exact historical binary check.
+        # Keep it on the original source, then run all original assertions
+        # against the changed same-run JNI; never accept the old library as new.
+        previous = folder / 'historical-jni'
+        previous.mkdir()
+        old_source = previous / JNI
+        old_source.write_bytes(historical_jni_source(src))
+        old_so = previous / so.name
+        step('libass-position-historical-jni-compile',
+             compile_command + [old_source, library, '-o', old_so],
+             folder, clean, work / 'logs', deadline, 90)
+        package['verify_linkage'](old_so, native, clean)
+        require(sha(old_so) == '1458057e7e452c503e65e751bdb4e4cf4f2b10c09694cee02c6faf63d8ad2524',
+                'previously accepted exact Linux JNI binary drift')
+        print('PASS_LIBASS_POSITION_PRIOR_JNI_IDENTITY_ONLY_46269969788', sha(old_so),
+              'HISTORICAL_SOURCE_CONTROL_NOT_CURRENT_JNI', flush=True)
     step('libass-position-jni-compile',
-         [cc, '-std=c11', '-O2', '-fPIC', '-shared', '-Wall', '-Wextra', '-Werror',
-          '-Wl,-z,defs', '-Wl,-soname,libmedia3ass.so',
-          '-I', folder, '-I', java_home / 'include', '-I', java_home / 'include/linux',
-          *('-Wl,-rpath-link,' + str(d) for d in native['dirs']),
-          fixed(src, BASE + JNI, JNI_BLOB), library, '-o', so],
+         compile_command + [fixed(src, BASE + JNI, JNI_BLOB), library, '-o', so],
          folder, clean, work / 'logs', deadline, 90)
     package['verify_linkage'](so, native, clean)
     print('LIBASS_POSITION_JNI_IDENTITY', so.stat().st_size, sha(so), LIBASS_SHA,
           'LINUX_X64_NOT_ANDROID', flush=True)
-    if not verify_position:
-        require(sha(so) == '1458057e7e452c503e65e751bdb4e4cf4f2b10c09694cee02c6faf63d8ad2524',
-                'previously accepted exact Linux JNI binary drift')
-        print('PASS_LIBASS_POSITION_PRIOR_JNI_IDENTITY_ONLY_46269969788', sha(so),
-              'PREVIOUS_50_ASSERTIONS_NOT_RERUN_IN_SCOPED_STATE', flush=True)
-        return {'so': so, 'sha': sha(so), 'env': clean, 'font': font_file, 'library': library}
     classes = folder / 'classes'
     classes.mkdir()
     step('libass-position-contract-javac',

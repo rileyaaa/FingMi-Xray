@@ -16,7 +16,7 @@ import tempfile
 from zipfile import ZipFile
 
 JNI = 'migration/libass-position/media3ass.c'
-JNI_BLOB = '9d08969998060394622f785f8dddb9206f2bec87'
+JNI_BLOB = '1abed9d1725001876b78459fd70fa98054eb55fb'
 LIBASS_COMMIT = 'a6613d2554daff9e1b5ddf2dbfb3fc31b61b9448'
 PATCH_BLOB = '274dd89668537313da66d2fba8ef9449f5a37456'
 RUNTIME = '46707ac2725283b7eb78762b9c77db3e4adc84d6'

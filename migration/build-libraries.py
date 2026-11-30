@@ -562,7 +562,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '611a2f9bbc3dcbf8bbd366a8c03db967351e9e41',
+                and git_blob(helper.read_bytes()) == '8e744dfae8a0ade5aade016b5225301ee7793c9e',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -579,7 +579,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'eb38a1b2d8a4d385b59fb653be9b4f3dcdb51466',
+                and git_blob(helper.read_bytes()) == '8aaa6aa93603b6f8792bb8fdb85654296c76c04b',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -596,7 +596,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '4ab7677eb862410df47d6a8ea963b70da404324d',
+                and git_blob(helper.read_bytes()) == '299de98459d24e8faab38b7bf8475a0919a1f176',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -613,7 +613,7 @@ def main():
             return
         helper=src/'migration/adopt-host-ui.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='8119746863711b5dbe36447be79a0866d81a1712',
+                git_blob(helper.read_bytes())=='858e545b43dba470762693751cb711ec52ad8f93',
                 'scoped host UI helper identity drift')
         throttle_maven(env)
         command = [sys.executable, str(helper), str(src), str(dst.parent)]
@@ -633,7 +633,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='70bdcc9d4fa53ad26a61c2e47cb9fe2142a168ed',
+                git_blob(helper.read_bytes())=='92ef52755b4e601d3a208130e3623c935599537f',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
@@ -663,7 +663,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='8ba63df2c3d94e7c421cff59437e69bb3be8d0d3',
+                git_blob(helper.read_bytes())=='31c03e29efac75a9e5630652f84d8e2c20e529de',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

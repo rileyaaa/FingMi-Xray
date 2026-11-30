@@ -84,7 +84,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
         # Full adoption follows subtitle-presentation and ordinary-cue.
         # The independent lane instead starts at the original upstream base.
         fixed(src, 'migration/subtitle-presentation/offset-port.json',
-              '990777766d3ff05ca1a4abb49b5b3a7a84675a0a')
+              '63347b1e39ed2edeb8b1e067d42a79f37f0b07e5')
         fixed(src, 'migration/ordinary-cue/port.json',
               '954a690aac35d5fad401fa7a9331b7d5eeaa853d')
         rows = [dict(row, base='055734b76d55b8bf1effeaed1fba028318de6d08',

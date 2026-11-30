@@ -41,6 +41,7 @@ typedef struct Media3AssContext {
     ASS_Library *library;
     ASS_Renderer *renderer;
     ASS_Track *track;
+    bool republish_after_flush;
 } Media3AssContext;
 
 static jclass frame_class;
@@ -247,8 +248,10 @@ static void native_flush_events(JNIEnv *env, jclass clazz, jlong handle)
 {
     (void)clazz;
     Media3AssContext *context = get_context(env, handle);
-    if (context)
+    if (context) {
         ass_flush_events(context->track);
+        context->republish_after_flush = true;
+    }
 }
 
 static void native_set_frame_size(JNIEnv *env, jclass clazz, jlong handle,
@@ -318,6 +321,11 @@ static jobject native_render_frame(JNIEnv *env, jclass clazz, jlong handle, jlon
         return NULL;
     int changed = 0;
     ASS_Image *images = ass_render_frame(context->renderer, context->track, time_ms, &changed);
+    // The Java snapshot was discarded on flush. Libass can reuse the same
+    // raster with changed == 0, even after rendering an empty frame. Keep
+    // the obligation across empty frames; do not force every render.
+    if (!changed && context->republish_after_flush && images)
+        changed = 1;
     if (!changed)
         return (*env)->NewObject(env, frame_class, frame_constructor, changed, NULL);
 
@@ -362,6 +370,8 @@ static jobject native_render_frame(JNIEnv *env, jclass clazz, jlong handle, jlon
     }
     jobject frame = (*env)->NewObject(env, frame_class, frame_constructor, changed, image_array);
     (*env)->DeleteLocalRef(env, image_array);
+    if (frame && !(*env)->ExceptionCheck(env) && image_count > 0)
+        context->republish_after_flush = false;
     return frame;
 }
 
