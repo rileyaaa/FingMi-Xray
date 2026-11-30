@@ -1,0 +1,36 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+    "base": "20bf7320f821f867828b4874b12363eb80856b2b",
+    "result": "1cbd2912436279d06aa81e5e537e13f5e45252c4",
+    "edits": [
+      [
+        "import androidx.media3.common.VideoGeometry;",
+        "import androidx.media3.common.VideoGeometry;\nimport androidx.media3.common.DiscMenuController;\nimport androidx.media3.common.DiscMenuState;"
+      ],
+      [
+        "public final class MpvPlayer extends SimpleBasePlayer implements VideoGeometry.Output {",
+        "public final class MpvPlayer extends SimpleBasePlayer implements VideoGeometry.Output, DiscMenuController {"
+      ],
+      [
+        "  public void setOsdSurfaceView(SurfaceView surfaceView) {",
+        "  @Override\n  public boolean open(String action, DiscMenuController.OpenCallback callback) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased() || !nativeLifecycle.isInitialized()) return false;\n    boolean queued = commandDispatcher.openDiscMenu(action, callback, handler, this::invalidatePlayerState);\n    invalidatePlayerState();\n    return queued;\n  }\n\n  @Override\n  public boolean sendAction(String action) {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        && commandDispatcher.sendDiscMenuAction(action);\n  }\n\n  @Override\n  public boolean isActive() {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        && commandDispatcher.getDiscMenuState().phase == DiscMenuState.PHASE_ACTIVE;\n  }\n\n  @Override\n  public boolean isNavigationPlayback() {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        && commandDispatcher.isDiscMenuNavigationPlayback();\n  }\n\n  @Override\n  public boolean supportsPointer() {\n    // The fixed DVD/HDMV backends accept pointer commands; native geometry\n    // and the current VM state are checked again before each dispatch.\n    return isActive();\n  }\n\n  @Override\n  public boolean sendPointer(boolean click, double x, double y) {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        && commandDispatcher.sendDiscMenuPointer(click, x, y);\n  }\n\n  public void setOsdSurfaceView(SurfaceView surfaceView) {"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+    "base": "4129b48d79192f3f0ab442421555258fca139222",
+    "result": "dcd06c29bb3d4172d7708562d5d18ddc19f5e418",
+    "edits": [
+      [
+        "import android.text.TextUtils;",
+        "import android.text.TextUtils;\nimport android.os.Handler;\nimport androidx.media3.common.DiscMenuController;"
+      ],
+      [
+        "  public androidx.media3.common.DiscMenuState getDiscMenuState() {",
+        "  public boolean openDiscMenu(String action, DiscMenuController.OpenCallback callback,\n      Handler handler, Runnable changed) {\n    return client.openDiscMenu(action, callback, handler, changed);\n  }\n\n  public boolean sendDiscMenuAction(String action) {\n    return client.sendDiscMenuAction(action);\n  }\n\n  public boolean sendDiscMenuPointer(boolean click, double x, double y) {\n    return client.sendDiscMenuPointer(click, x, y);\n  }\n\n  public boolean isDiscMenuNavigationPlayback() {\n    return client.isDiscMenuNavigationPlayback();\n  }\n\n  public androidx.media3.common.DiscMenuState getDiscMenuState() {"
+      ]
+    ]
+  }
+]

@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "base": "0e21748a75c673eb7cff75001df791b51be6f934",
+  "scope": "source/local contracts; ordinary unencrypted DVD/HDMV ISO navigation only; no Android build or disc execution",
+  "dependency": {
+    "last_run": 46354641253,
+    "last_http": 429,
+    "status": "NOT_RECHECKED",
+    "full": "NOT_RUN",
+    "new_ac": "NOT_TRIGGERED"
+  },
+  "upstream": {
+    "TV": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba"
+  },
+  "source": {
+    "files": {
+      "native-rows.json": "00bed26190ddceed33a5997aaf305f822bf1aad1",
+      "client-row.json": "387bb19859f758c32a5db0531d4f2a815ef3bcd2",
+      "player-rows.json": "005b8430783c1f06d8f2a73450d0b1229597ee59",
+      "ui-row.json": "6a26b4b9f2dbbb905e0af8804d53dbbc7fc39f74",
+      "DiscMenuController.java": "6f1b8ad71835d613272f19b3c019e60e86d6d928",
+      "MpvDiscMenuCommands.java": "cbe810112b76b3fd885c7ce638fc0ae07ebefe52",
+      "MpvDiscMenuState.java": "e3ca4ab7a0fc4fedb7b457c8a11f68ad34938365",
+      "DiscMenuCommandsContract.java": "bf073ddcc99aa45ce0387707d42e30a3ea472e33",
+      "disc-menu-command.h": "9e56a30bc0de0594c30611730519c1e21bb7df17",
+      "DiscMenuCommandNativeContract.c": "f943db4a4d3faa61c2bc5c0cf70b32e699ad7241",
+      "project.py": "a5d1bde884b7e76fb5bc8caf852b9cc1e8a2a5ec"
+    },
+    "scripts": {
+      "migration/adopt-mpv-disc-menu-state.py": "909e39e455110a2d2b1102f9a94f8d2882a94c3f",
+      "migration/build-full-candidate.py": "c619c4cf2cba1e4cc57f31d8d35dd9ce919f3327",
+      "migration/build-native-producer.py": "2181e8873692470a572adedcef237bc0bf13f94c",
+      "migration/build-native-consumers.py": "69b9771af9a0f1d2b61cf83a0cc6226c4ff192bc"
+    },
+    "owner": "ca148ee3456ae13fe6ce3a3369b5446d70f65582",
+    "prior_readonly_state": "6cd698aa365d722865755cd2c865374141462fe5",
+    "native_command": "8e11144b46cfc68fd0a40f4e79d65424b52c6d99",
+    "native_discnav": "a7eee0b95832e3f23a23adb448e00a9dae9c86ed",
+    "client": "f57b383a8665e1b38945915302560f8cc2c640dd",
+    "dispatcher": "dcd06c29bb3d4172d7708562d5d18ddc19f5e418",
+    "player": "1cbd2912436279d06aa81e5e537e13f5e45252c4",
+    "player_view": "a3509104294d93edb88f4820bf48424c7cb81516",
+    "projection": "all fixed prior rows replayed with Git blob and single-anchor checks; final combined adoption runner not executed"
+  },
+  "local": {
+    "jdk": "21.0.12.1",
+    "javac": "--release 8 -Xlint:all,-options -Werror",
+    "cc": "GCC 14.2.0 -std=c11 -Wall -Wextra -Werror",
+    "stdout": [
+      "PASS_DISC_MENU_OWNER_STATE 113 NOT_ANDROID_OR_NATIVE_RUNTIME",
+      "PASS_DISC_MENU_COMMAND_OWNER 63 NOT_ANDROID_OR_NATIVE_RUNTIME",
+      "PASS_DISC_MENU_COMMAND_NATIVE 79 NOT_LIBMPV_RUNTIME"
+    ],
+    "java_mutants": [
+      [
+        "queue-is-open",
+        "queue is not opened"
+      ],
+      [
+        "ack-is-open",
+        "ack without active is not opened"
+      ],
+      [
+        "early-active",
+        "active before ack is not opened"
+      ],
+      [
+        "late-ticket",
+        "old entry reply and timeout no read or delivery"
+      ],
+      [
+        "reentrant-receipt",
+        "publication changed owner suppresses receipt"
+      ]
+    ],
+    "native_mutants": [
+      "entry",
+      "active",
+      "bounds"
+    ],
+    "note": "Each final mutant compiled and assertion rejected. Initial native bounds mutant survived because later normalized source guard also rejected out-of-range full-frame points; added cropped-source negative, final 79 baseline and all three native mutants reject. Tests use exact production Java helper and previous owner, isolated MPVLib event constants and queue/timer/VM-read fixtures; C header actual pure guard/map helpers, no stream VM, Android, JNI or VO runtime. Android integration scripts/source rows not compiled by AGP."
+  },
+  "semantics": {
+    "open": "10 s app-looper timer; only real native command success plus current entry native ACTIVE yields OPENED; cannot identify a specific requested menu page while active; native failure UNAVAILABLE, timeout TIMED_OUT, no synthetic RUNTIME_MISSING",
+    "legacy_discnav": "original action contract retained; pointer math factored and VO snapshot requested on VO thread",
+    "host": "fixed MpvPlayerEngine already returns MpvPlayer; controller and PlayerView consumers now projected; previous activity owner and direct listener retained"
+  },
+  "remaining": {
+    "Exo_IsoNavigationPlayerController": "OPEN no fake MPV/Exo adapter",
+    "BDJ": "OPEN",
+    "Motion": "OPEN",
+    "actual_native_dual_abi": "NOT_RUN",
+    "actual_AAR": "NOT_RUN",
+    "Android_javac": "NOT_RUN",
+    "APK": "NOT_RUN",
+    "device_unencrypted_ISO_menu": "NOT_RUN",
+    "historical_javac_deduction": 0
+  }
+}

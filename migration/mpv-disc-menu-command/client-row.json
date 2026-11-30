@@ -1,0 +1,51 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+  "base": "83f4c6b43dc6a1dbfcb18c28b74636e76fa81942",
+  "result": "f57b383a8665e1b38945915302560f8cc2c640dd",
+  "edits": [
+    [
+      "import android.content.Context;",
+      "import android.content.Context;\nimport android.os.Handler;"
+    ],
+    [
+      "import androidx.media3.common.DiscMenuState;",
+      "import androidx.media3.common.DiscMenuState;\nimport androidx.media3.common.DiscMenuController;"
+    ],
+    [
+      "  private final MpvDiscMenuState discMenuState = new MpvDiscMenuState(fileEvents);",
+      "  private final MpvDiscMenuState discMenuState = new MpvDiscMenuState(fileEvents);\n  private final MpvDiscMenuCommands discMenuCommands = new MpvDiscMenuCommands(fileEvents,\n      discMenuState, () -> getPropertyString(DISC_MENU_PROPERTY));"
+    ],
+    [
+      "  public boolean cancelFileEvents() {\n    discMenuState.clear();",
+      "  public boolean cancelFileEvents() {\n    discMenuCommands.cancel();\n    pendingRequests.values().removeIf(request -> request.menuLoad != 0);\n    discMenuState.clear();"
+    ],
+    [
+      "    List<MpvFileEventOwner.Event> accepted = fileEvents.event(event);\n    cancelGpuOutputIfStale();",
+      "    List<MpvFileEventOwner.Event> accepted = fileEvents.event(event);\n    retireStaleMenuRequests();\n    cancelGpuOutputIfStale();"
+    ],
+    [
+      "  private void deliverFileEvents(long requestId, List<MpvFileEventOwner.Event> events) {\n    for",
+      "  private void deliverFileEvents(long requestId, List<MpvFileEventOwner.Event> events) {\n    retireStaleMenuRequests();\n    for"
+    ],
+    [
+      "        discMenuState.refresh(() -> getPropertyString(DISC_MENU_PROPERTY));\n      }\n      event.deliver();",
+      "        discMenuState.refresh(() -> getPropertyString(DISC_MENU_PROPERTY));\n        discMenuCommands.onStateChanged();\n      }\n      event.deliver();"
+    ],
+    [
+      "  void setDiscMenuTracking(boolean enabled) {\n    discMenuTracking = enabled;\n    if (!enabled) discMenuState.clear();\n  }\n\n  boolean onDiscMenuProperty(String value) {\n    return discMenuTracking && discMenuState.onProperty(value,\n        () -> getPropertyString(DISC_MENU_PROPERTY));\n  }\n\n  public DiscMenuState getDiscMenuState() {\n    return discMenuState.get();\n  }",
+      "  void setDiscMenuTracking(boolean enabled) {\n    discMenuTracking = enabled;\n    if (!enabled) {\n      discMenuCommands.cancel();\n      pendingRequests.values().removeIf(request -> request.menuLoad != 0);\n      discMenuState.clear();\n    }\n  }\n\n  boolean onDiscMenuProperty(String value) {\n    if (!discMenuTracking || !discMenuState.ownsNotification(value)) return false;\n    DiscMenuState before = getDiscMenuState();\n    discMenuState.onProperty(value, () -> getPropertyString(DISC_MENU_PROPERTY));\n    discMenuCommands.onStateChanged();\n    return !before.equals(getDiscMenuState());\n  }\n\n  public DiscMenuState getDiscMenuState() {\n    return discMenuCommands.get();\n  }\n\n  public boolean isDiscMenuNavigationPlayback() {\n    return discMenuTracking && discMenuState.isNavigationPlayback();\n  }\n\n  public boolean openDiscMenu(String action, DiscMenuController.OpenCallback callback,\n      Handler handler, Runnable changed) {\n    return discMenuTracking && discMenuCommands.open(action, callback, this::submitDiscMenuCommand,\n        MpvDiscMenuCommands.timer(handler::postDelayed, handler::removeCallbacks), changed);\n  }\n\n  public boolean sendDiscMenuAction(String action) {\n    return discMenuTracking && discMenuCommands.sendAction(action, this::submitDiscMenuCommand);\n  }\n\n  public boolean sendDiscMenuPointer(boolean click, double x, double y) {\n    return discMenuTracking && discMenuCommands.sendPointer(click, x, y, this::submitDiscMenuCommand);\n  }\n\n  private boolean submitDiscMenuCommand(String[] command, @Nullable Consumer<Boolean> reply) {\n    long entry = fileEvents.loadedEntryId();\n    long load = fileEvents.currentRequest();\n    if (!discMenuTracking || entry <= 0 || load <= 0 || command.length != 5\n        || !Long.toString(entry).equals(command[4])) return false;\n    return submitCommand(allocateRequestId(), \"command:discnav-for-entry\", command,\n        reply == null ? null : reply::accept, load, entry);\n  }\n\n  private boolean ownsMenuRequest(PendingRequest request) {\n    return request.menuLoad == 0 || (fileEvents.isCurrentRequest(request.menuLoad)\n        && fileEvents.isLoadedEntry(request.menuEntry));\n  }\n\n  private void retireStaleMenuRequests() {\n    discMenuCommands.cancelIfStale();\n    pendingRequests.values().removeIf(request -> !ownsMenuRequest(request));\n  }"
+    ],
+    [
+      "    PendingRequest request = pendingRequests.remove(requestId);\n    if (request == null) {",
+      "    PendingRequest request = pendingRequests.remove(requestId);\n    if (request == null || !ownsMenuRequest(request)) {"
+    ],
+    [
+      "  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback) {\n    pendingRequests.put(requestId, new PendingRequest(action, callback));",
+      "  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback) {\n    return submitCommand(requestId, action, command, callback, 0, 0);\n  }\n\n  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback, long menuLoad, long menuEntry) {\n    pendingRequests.put(requestId, new PendingRequest(action, callback, menuLoad, menuEntry));"
+    ],
+    [
+      "    private final @Nullable ResultCallback callback;\n\n    private PendingRequest(String action, @Nullable ResultCallback callback) {\n      this.action = action;\n      this.callback = callback;",
+      "    private final @Nullable ResultCallback callback;\n    private final long menuLoad, menuEntry;\n\n    private PendingRequest(String action, @Nullable ResultCallback callback, long menuLoad, long menuEntry) {\n      this.action = action;\n      this.callback = callback;\n      this.menuLoad = menuLoad;\n      this.menuEntry = menuEntry;"
+    ]
+  ]
+}

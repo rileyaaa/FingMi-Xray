@@ -30,6 +30,11 @@ P = 'androidx/media3/mpvplayer/'
 OWNER = MPV + P + 'nativebridge/MpvFileEventOwner.java'
 PROOF = '88d9a7378ef3b3e5a5f068fa94132267c60d5e58'
 ADDED = {'androidx/media3/common/DiscMenuState.class', P + 'nativebridge/MpvDiscMenuState.class'}
+ADDED |= {'androidx/media3/common/DiscMenuController' + suffix + '.class'
+          for suffix in ('', '$OpenCallback', '$OpenResult')}
+ADDED |= {P + 'nativebridge/MpvDiscMenuCommands' + suffix + '.class'
+          for suffix in ('', '$Open', '$Queue', '$Timer', '$TimerAdapter')}
+COMMAND_PROJECT = 'a5d1bde884b7e76fb5bc8caf852b9cc1e8a2a5ec'
 
 
 def require(ok, why):
@@ -48,7 +53,14 @@ def fixed(path, oid):
     return raw
 
 
+def command_project(src):
+    path = src / 'migration/mpv-disc-menu-command/project.py'
+    fixed(path, COMMAND_PROJECT)
+    return runpy.run_path(str(path))
+
+
 def preflight(src):
+    command_project(src)['preflight'](src)
     data = {name: fixed(src / (DIR + name), oid) for name, oid in FILES.items()}
     host = src / 'app/src/main/java/com/fongmi/android/tv'
     manager = fixed(host / 'player/PlayerManager.java', '6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa')
@@ -67,10 +79,14 @@ def project(root, rows, additions):
         target = root / row['path']
         require(target.is_relative_to(root) and target not in changes, 'projection scope')
         raw = fixed(target, row['base'])
-        for a, b in row['edits']:
+        checkpoints = dict(row.get('checkpoints', []))
+        require(all(0 < i < len(row['edits']) for i in checkpoints), 'projection checkpoint scope')
+        for index, (a, b) in enumerate(row['edits'], 1):
             a, b = a.encode(), b.encode()
             require(a and raw.count(a) == 1, 'anchor ' + row['path'])
             raw = raw.replace(a, b, 1)
+            if index in checkpoints:
+                require(blob(raw) == checkpoints[index], 'prior state checkpoint ' + row['path'])
         require(blob(raw) == row['result'], 'projected identity ' + row['path'])
         changes[target] = raw
     for path, raw in additions.items():
@@ -89,6 +105,11 @@ def apply_native(src, root):
     for p, raw in changes.items():
         p.write_bytes(raw)
     print('DISC_MENU_NATIVE_SOURCE_PROJECTED', len(changes), flush=True)
+    commands = command_project(src)['native_changes'](src, root, project)
+    for p, raw in commands.items():
+        p.write_bytes(raw)
+    changes.update(commands)
+    print('DISC_MENU_COMMAND_NATIVE_SOURCE_PROJECTED', len(commands), flush=True)
     return changes
 
 
@@ -178,6 +199,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     fixed(root / 'LICENSE', 'd645695673349e3947e8e5ae42332d0ac3164cd7')
     fixed(root / 'LICENSE-TV-GPL-3.0.md', 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7')
     contract(src, root, env)
+    menu_commands = command_project(src)
+    menu_commands['contract'](src, root, env)
     scratch = work / 'mpv-disc-menu-state-evidence'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -187,16 +210,14 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     if '--offline' not in command:
         command.append('--offline')
     step = producer['run_step']
-    specs = (
-        ('lib-common', COMMON, json.loads(data['common-rows.json']),
-         {COMMON + 'androidx/media3/common/DiscMenuState.java': data['DiscMenuState.java']}),
-        ('lib-mpvplayer', MPV, json.loads(data['bridge-rows.json']) +
-         [json.loads(data['player-row.json']), json.loads(data['dispatcher-row.json'])],
-         {MPV + P + 'nativebridge/MpvDiscMenuState.java': data['MpvDiscMenuState.java']}),
-    )
+    specs = menu_commands['specs'](src, data)
+    require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
+            and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
+            'menu state and command module inventory')
     all_changes = {}
-    for name, prefix, rows, additions in specs:
-        require(len(rows) == 4 and len(additions) == 1, 'module source inventory')
+    for name, prefix, rows, additions, added in specs:
+        require((len(rows), len(additions)) == {'lib-common': (4, 2),
+                'lib-mpvplayer': (4, 2), 'lib-ui': (1, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()
@@ -209,8 +230,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             old_sources.append(saved)
         owners = {p.relative_to(root / prefix).as_posix().removesuffix('.java') for p in changes}
         oldowners = {row['path'][len(prefix):-5] for row in rows}
-        added = {p[len(prefix):-5] + '.class' for p in additions}
-        require(added <= ADDED and len(owners) == 5, 'class scope')
+        require({p[len(prefix):-5] + '.class' for p in additions} <= added
+                and added <= ADDED and len(owners) == len(rows) + len(additions), 'class scope')
         aar = aars[name]
         before = ops['archive'](aar)
         require({o + '.class' for o in oldowners} <= set(before[1][0])
@@ -242,6 +263,6 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
                 'unrelated AAR drift ' + name)
         reviewed[name] = sha(aar)
         all_changes.update(changes)
-        print('PASS_DISC_MENU_STATE_ACTUAL_AAR', name, len(added), len(changed), flush=True)
+        print('PASS_DISC_MENU_STATE_AND_COMMAND_ACTUAL_AAR', name, len(added), len(changed), flush=True)
     require(all(p.read_bytes() == raw for p, raw in all_changes.items()), 'source drift after build')
     return {'shas': reviewed, 'added': ADDED}

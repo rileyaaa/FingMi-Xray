@@ -1,0 +1,31 @@
+{
+  "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerView.java",
+  "base": "9a7d5cd11513d48bd04611a7992274bb9c745666",
+  "result": "a3509104294d93edb88f4820bf48424c7cb81516",
+  "edits": [
+    [
+      "import android.graphics.Canvas;",
+      "import android.graphics.Canvas;\nimport android.graphics.Matrix;"
+    ],
+    [
+      "import android.view.ViewGroup;",
+      "import android.view.ViewGroup;\nimport android.view.ViewParent;"
+    ],
+    [
+      "import androidx.media3.common.C;",
+      "import androidx.media3.common.C;\nimport androidx.media3.common.DiscMenuController;"
+    ],
+    [
+      "  @Nullable private View surfaceView;",
+      "  @Nullable private View surfaceView;\n  @Nullable private DiscMenuController discMenuController;\n  @Nullable private Player discMenuOwner;"
+    ],
+    [
+      "    @Nullable Player oldPlayer = this.player;\n    if (debugView != null) {",
+      "    @Nullable Player oldPlayer = this.player;\n    setDiscMenuController(null);\n    if (debugView != null) {"
+    ],
+    [
+      "  public View getVideoSurfaceView() {\n    return surfaceView;\n  }",
+      "  public View getVideoSurfaceView() {\n    return surfaceView;\n  }\n\n  @UnstableApi\n  public void setDiscMenuController(@Nullable DiscMenuController controller) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    discMenuController = player == null ? null : controller;\n    discMenuOwner = discMenuController == null ? null : player;\n  }\n\n  /** The Activity supplies a screen-space MotionEvent, not a PlayerView-local event. */\n  @UnstableApi\n  public boolean dispatchDiscMenuTouchEvent(MotionEvent event) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    DiscMenuController menu = discMenuController;\n    View surface = surfaceView;\n    if (menu == null || player == null || discMenuOwner != player || surface == null\n        || !surface.isAttachedToWindow() || !menu.isActive() || !menu.supportsPointer()\n        || event.getPointerCount() != 1 || surface.getWidth() <= 0 || surface.getHeight() <= 0) return false;\n    int action = event.getActionMasked();\n    if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_MOVE\n        && action != MotionEvent.ACTION_UP) return false;\n\n    // Transform a screen displacement back into actual surface coordinates.\n    // The screen origin already includes parent positions, scrolling and translations.\n    Matrix localToScreen = new Matrix();\n    View current = surface;\n    while (true) {\n      localToScreen.postConcat(current.getMatrix());\n      ViewParent parent = current.getParent();\n      if (!(parent instanceof View)) break;\n      current = (View) parent;\n    }\n    Matrix screenToLocal = new Matrix();\n    if (!localToScreen.isAffine() || !localToScreen.invert(screenToLocal)) return false;\n    int[] origin = new int[2];\n    surface.getLocationOnScreen(origin);\n    float[] point = {event.getRawX() - origin[0], event.getRawY() - origin[1]};\n    screenToLocal.mapVectors(point);\n    double x = point[0] / surface.getWidth(), y = point[1] / surface.getHeight();\n    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return false;\n    return menu.sendPointer(action == MotionEvent.ACTION_UP, x, y);\n  }"
+    ]
+  ]
+}

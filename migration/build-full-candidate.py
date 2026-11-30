@@ -49,7 +49,7 @@ MPV_SUBTITLE_LAYOUT = '31d0d12593dd632cbf44e064b6d89745b17d0616'
 MPV_SUBTITLE_SESSION = '3c82016805c6dee2907a5cf31efe4f42b611019d'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
-MPV_DISC_MENU_STATE = '52892f0003bd921c9d2c870569f83022c9082145'
+MPV_DISC_MENU_STATE = '909e39e455110a2d2b1102f9a94f8d2882a94c3f'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '911b4ac2f104cd9cb9ca3bd3d9b71de20e47ddca'
@@ -1916,7 +1916,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         require(prior and prior['shas']=={n:digest(p) for n,p in aars.items()},
                 'same-run reviewed AAR bytes changed before menu state adoption')
         before = audit(src, seen, {'androidx.media3.ui.R'})
-        names = ('lib-common', 'lib-mpvplayer')
+        names = ('lib-common', 'lib-mpvplayer', 'lib-ui')
         backups = {n: work / ('menu-state-prior-' + n + '.aar') for n in names}
         for name, backup in backups.items():
             require(not backup.exists(), 'menu state rollback collision')
@@ -1925,7 +1925,7 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
         try:
             candidate = mpv_disc_menu_state(src)['adopt'](
                 src, root, work, aars, env, deadline, producer, libass_position(src), prior)
-            resolved = {'androidx.media3.common.DiscMenuState'}
+            resolved = {'androidx.media3.common.DiscMenuState', 'androidx.media3.common.DiscMenuController'}
             require(resolved <= set(before) and seen.isdisjoint(candidate['added'])
                     and audit(src, seen | candidate['added'], {'androidx.media3.ui.R'})
                         == {k:v for k,v in before.items() if k not in resolved},
@@ -1944,8 +1944,8 @@ def continue_full(src, work, root, aars, seen, expected, env, deadline, media, p
                 backup.unlink()
         mpv_disc_menu_state_result.update(candidate)
         seen.update(candidate['added'])
-        print('PASS_FULL_HOST_MPV_DISC_MENU_STATE_IMPORT_DELTA', len(before), len(before)-1,
-              'NOT_DEVICE_MENU_OR_COMMAND_CONTROLLER', flush=True)
+        print('PASS_FULL_HOST_MPV_DISC_MENU_STATE_COMMAND_IMPORT_DELTA', len(before), len(before)-2,
+              'NOT_DEVICE_MENU_OR_EXO_NAVIGATION', flush=True)
 
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do

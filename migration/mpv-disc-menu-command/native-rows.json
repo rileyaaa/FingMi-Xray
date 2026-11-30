@@ -1,0 +1,85 @@
+[
+  {
+    "path": "player/command.c",
+    "base": "636246cd5013f0759c2187d83ca152bc6f690184",
+    "result": "8e11144b46cfc68fd0a40f4e79d65424b52c6d99",
+    "edits": [
+      [
+        "#include \"player/disc-menu-owner.h\"",
+        "#include \"player/disc-menu-owner.h\"\n#include \"player/disc-menu-command.h\""
+      ],
+      [
+        "static void cmd_discnav(void *p)\n{\n    struct mp_cmd_ctx *cmd = p;\n    struct MPContext *mpctx = cmd->mpctx;\n    int action = cmd->args[0].v.i;",
+        "static void cmd_discnav_impl(void *p, bool owned)\n{\n    struct mp_cmd_ctx *cmd = p;\n    struct MPContext *mpctx = cmd->mpctx;\n    int action = cmd->args[0].v.i;\n    int64_t entry = owned ? cmd->args[3].v.i64 : 0;\n    if (owned && !disc_menu_entry_matches(entry, mpctx->playing ? mpctx->playing->id : 0)) {\n        cmd->success = false;\n        return;\n    }"
+      ],
+      [
+        "    struct stream_nav_state pre = {0};\n    stream_control(s, STREAM_CTRL_GET_NAV_STATE, &pre);",
+        "    struct stream_nav_state pre = {0};\n    bool have = stream_control(s, STREAM_CTRL_GET_NAV_STATE, &pre) >= 1;\n    bool opening = action == STREAM_NAV_MENU_ROOT || action == STREAM_NAV_MENU_TITLE ||\n                   action == STREAM_NAV_MENU_POPUP;\n    if (owned && !disc_menu_can_submit(have, pre.failed, opening,\n                                       pre.menu_supported, pre.menu_active)) {\n        cmd->success = false;\n        return;\n    }"
+      ],
+      [
+        "        if (nx >= 0 && ny >= 0) {\n            if (pre.src_w <= 0",
+        "        if (owned) {\n            if (!disc_nav_view_pos_to_src(mpctx, nx, ny, pre.src_w, pre.src_h, &nc.x, &nc.y)) {\n                cmd->success = false;\n                return;\n            }\n        } else if (nx >= 0 && ny >= 0) {\n            if (pre.src_w <= 0"
+      ],
+      [
+        "    if (stream_control(s, STREAM_CTRL_NAV_CMD, &nc) < 1) {",
+        "    // Revalidate the core entry and actual stream at the point of VM dispatch.\n    if (owned && (!disc_menu_entry_matches(entry, mpctx->playing ? mpctx->playing->id : 0) ||\n                  disc_nav_get_stream(mpctx) != s)) {\n        cmd->success = false;\n        return;\n    }\n    if (stream_control(s, STREAM_CTRL_NAV_CMD, &nc) < 1) {"
+      ],
+      [
+        "static void cmd_flush_status_line(void *p)",
+        "static void cmd_discnav(void *p)\n{\n    cmd_discnav_impl(p, false);\n}\n\nstatic void cmd_discnav_for_entry(void *p)\n{\n    cmd_discnav_impl(p, true);\n}\n\nstatic void cmd_flush_status_line(void *p)"
+      ],
+      [
+        "    { \"flush-status-line\", cmd_flush_status_line, { {\"clear\", OPT_BOOL(v.b)} } },",
+        "    { \"discnav-for-entry\", cmd_discnav_for_entry,\n        { {\"action\", OPT_CHOICE(v.i,\n            {\"up\",          STREAM_NAV_UP},\n            {\"down\",        STREAM_NAV_DOWN},\n            {\"left\",        STREAM_NAV_LEFT},\n            {\"right\",       STREAM_NAV_RIGHT},\n            {\"select\",      STREAM_NAV_SELECT},\n            {\"menu\",        STREAM_NAV_MENU_ROOT},\n            {\"title-menu\",  STREAM_NAV_MENU_TITLE},\n            {\"popup\",       STREAM_NAV_MENU_POPUP},\n            {\"prev\",        STREAM_NAV_PREV_MENU},\n            {\"mouse-move\",  STREAM_NAV_MOUSE_MOVE},\n            {\"mouse-click\", STREAM_NAV_MOUSE_CLICK})},\n          {\"x\", OPT_DOUBLE(v.d)}, {\"y\", OPT_DOUBLE(v.d)},\n          {\"playlist-entry-id\", OPT_INT64(v.i64)} },\n    },\n\n    { \"flush-status-line\", cmd_flush_status_line, { {\"clear\", OPT_BOOL(v.b)} } },"
+      ]
+    ]
+  },
+  {
+    "path": "player/discnav.c",
+    "base": "395e8ccfc8988a0d5e7563c96c9b28856d739175",
+    "result": "a7eee0b95832e3f23a23adb448e00a9dae9c86ed",
+    "edits": [
+      [
+        "#include \"player/disc-menu-owner.h\"",
+        "#include \"player/disc-menu-owner.h\"\n#include \"player/disc-menu-command.h\""
+      ],
+      [
+        "bool disc_nav_mouse_pos_to_src(struct MPContext *mpctx, int src_w, int src_h,\n                               int *out_x, int *out_y)\n{\n    struct vo *vo = mpctx->video_out;\n    if (!vo || !vo->config_ok || src_w <= 0 || src_h <= 0)\n        return false;\n    int wx, wy, hover;\n    mp_input_get_mouse_pos(mpctx->input, &wx, &wy, &hover);\n    struct mp_rect src, dst;\n    struct mp_osd_res osd; // mandatory out param; ignored\n    vo_get_src_dst_rects(vo, &src, &dst, &osd);\n    int dw = dst.x1 - dst.x0;\n    int dh = dst.y1 - dst.y0;\n    if (dw <= 0 || dh <= 0)\n        return false;\n    double fx = (wx - dst.x0) / (double)dw;\n    double fy = (wy - dst.y0) / (double)dh;\n    if (fx < 0 || fx > 1 || fy < 0 || fy > 1)\n        return false;\n    // src is the part of the frame on screen, in the frame as the VO shows\n    // it, rotated and flipped. Take the point through it and undo the VO's\n    // transform, the button coordinates span the frame as decoded.\n    struct mp_image_params par = vo_get_current_params(vo);\n    int rotate = 0;\n    if ((vo->driver->caps & VO_CAP_ROTATE90) && par.rotate % 90 == 0)\n        rotate = par.rotate % 360;\n    int fw = par.w, fh = par.h;\n    if (rotate % 180 == 90)\n        MPSWAP(int, fw, fh);\n    if (fw <= 0 || fh <= 0)\n        return false;\n    double vx = (src.x0 + fx * (src.x1 - src.x0)) / fw;\n    double vy = (src.y0 + fy * (src.y1 - src.y0)) / fh;\n    if (vx < 0 || vx > 1 || vy < 0 || vy > 1)\n        return false;\n    if (rotate % 180 == 90)\n        MPSWAP(double, vx, vy);\n    if (rotate == 90 || rotate == 180)\n        vy = 1 - vy;\n    if (rotate == 180 || rotate == 270)\n        vx = 1 - vx;\n    if ((vo->driver->caps & VO_CAP_VFLIP) && par.vflip)\n        vy = 1 - vy;\n    *out_x = MPMIN((int)(vx * src_w), src_w - 1);\n    *out_y = MPMIN((int)(vy * src_h), src_h - 1);\n    return true;\n}\n",
+        "static bool disc_nav_position_to_src(struct MPContext *mpctx, double wx, double wy,\n                                     bool normalized, int src_w, int src_h,\n                                     int *out_x, int *out_y)\n{\n    struct vo *vo = mpctx->video_out;\n    if (!vo || src_w <= 0 || src_h <= 0)\n        return false;\n    struct mp_rect src, dst;\n    struct mp_osd_res osd;\n    struct mp_image_params par;\n    if (!vo_get_disc_menu_geometry(vo, &src, &dst, &osd, &par))\n        return false;\n    if (normalized) {\n        if (!(wx >= 0 && wx <= 1 && wy >= 0 && wy <= 1) || osd.w <= 0 || osd.h <= 0)\n            return false;\n        wx *= osd.w;\n        wy *= osd.h;\n    }\n    int rotate = 0;\n    if ((vo->driver->caps & VO_CAP_ROTATE90) && par.rotate % 90 == 0)\n        rotate = par.rotate % 360;\n    bool flip = (vo->driver->caps & VO_CAP_VFLIP) && par.vflip;\n    return disc_menu_map_point(wx, wy, dst.x0, dst.y0, dst.x1, dst.y1,\n                               src.x0, src.y0, src.x1, src.y1, par.w, par.h,\n                               rotate, flip, src_w, src_h, out_x, out_y);\n}\n\nbool disc_nav_mouse_pos_to_src(struct MPContext *mpctx, int src_w, int src_h,\n                               int *out_x, int *out_y)\n{\n    int wx, wy, hover;\n    mp_input_get_mouse_pos(mpctx->input, &wx, &wy, &hover);\n    return disc_nav_position_to_src(mpctx, wx, wy, false, src_w, src_h, out_x, out_y);\n}\n\nbool disc_nav_view_pos_to_src(struct MPContext *mpctx, double nx, double ny,\n                              int src_w, int src_h, int *out_x, int *out_y)\n{\n    return disc_nav_position_to_src(mpctx, nx, ny, true, src_w, src_h, out_x, out_y);\n}\n"
+      ]
+    ]
+  },
+  {
+    "path": "player/core.h",
+    "base": "90483361a857c1bcbca66c4b244ec24bf4855ff3",
+    "result": "e1d05f80c9a01ec0100343712ee357a1d84f6eaa",
+    "edits": [
+      [
+        "bool disc_nav_mouse_pos_to_src(struct MPContext *mpctx, int src_w, int src_h,\n                               int *out_x, int *out_y);",
+        "bool disc_nav_mouse_pos_to_src(struct MPContext *mpctx, int src_w, int src_h,\n                               int *out_x, int *out_y);\nbool disc_nav_view_pos_to_src(struct MPContext *mpctx, double nx, double ny,\n                              int src_w, int src_h, int *out_x, int *out_y);"
+      ]
+    ]
+  },
+  {
+    "path": "video/out/vo.h",
+    "base": "8bf395050893147acf778d5935b1dafbada9141e",
+    "result": "50a7f82fc34bc8ea4089b39f14c903e08734a9ac",
+    "edits": [
+      [
+        "void vo_get_src_dst_rects(struct vo *vo, struct mp_rect *out_src,\n                          struct mp_rect *out_dst, struct mp_osd_res *out_osd);",
+        "void vo_get_src_dst_rects(struct vo *vo, struct mp_rect *out_src,\n                          struct mp_rect *out_dst, struct mp_osd_res *out_osd);\nbool vo_get_disc_menu_geometry(struct vo *vo, struct mp_rect *src, struct mp_rect *dst,\n                               struct mp_osd_res *osd, struct mp_image_params *params);"
+      ]
+    ]
+  },
+  {
+    "path": "video/out/vo.c",
+    "base": "93754acae3b1388ddc30205008ad2d313cc49c96",
+    "result": "966f16fbed9eb47cff103dd18703e0e0cc01e9da",
+    "edits": [
+      [
+        "// flip_page[_timed] will be called offset_us nanoseconds too early.",
+        "// Disc input is handled by the core, but src/dst geometry belongs to the VO thread.\nstruct disc_menu_geometry_args {\n    struct vo *vo;\n    struct mp_rect *src, *dst;\n    struct mp_osd_res *osd;\n    struct mp_image_params *params;\n    bool valid;\n};\n\nstatic void run_disc_menu_geometry(void *ptr)\n{\n    struct disc_menu_geometry_args *a = ptr;\n    if (!a->vo->config_ok || !a->vo->params)\n        return;\n    vo_get_src_dst_rects(a->vo, a->src, a->dst, a->osd);\n    *a->params = vo_get_current_params(a->vo);\n    a->valid = true;\n}\n\nbool vo_get_disc_menu_geometry(struct vo *vo, struct mp_rect *src, struct mp_rect *dst,\n                               struct mp_osd_res *osd, struct mp_image_params *params)\n{\n    struct disc_menu_geometry_args args = {vo, src, dst, osd, params, false};\n    mp_dispatch_run(vo->in->dispatch, run_disc_menu_geometry, &args);\n    return args.valid;\n}\n\n// flip_page[_timed] will be called offset_us nanoseconds too early."
+      ]
+    ]
+  }
+]
