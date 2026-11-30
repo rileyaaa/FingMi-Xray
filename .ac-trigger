@@ -1,4 +1,4 @@
-utc=2026-11-30T07:06:01Z
-target=6babf5a8d2412045ebe52c5a170ff739f4a1651f
-purpose=real Exo compiler and AGP packaging phase proof plus fixed SDK Gradle recovery
+utc=2026-11-30T07:23:35Z
+target=c7b34e0f9ff8bba02f9424ec92c5d209b156c162
+purpose=real Exo same-task raw sibling replay exact AGP AAR adoption and Android JUnit
 scope=exo-decoder-library
