@@ -103,7 +103,7 @@ jobs:
           source "$FINGMI_CI_LOG_DIR/log-phase.sh"
           run_logged_phase node python3 "$FINGMI_WORK/fork/migration/build-libraries.py" "$FINGMI_WORK/candidate" "$FINGMI_WORK/node-build" node
 
-      - name: Capture only allowlisted build log labels
+      - name: Capture only allowlisted build log diagnostics
         id: capture
         if: always()
         shell: bash
@@ -113,7 +113,133 @@ jobs:
           import json
           import os
           import re
+          import stat
           from pathlib import Path
+
+          NAME = r'[A-Za-z_][A-Za-z0-9_]{0,47}'
+          QUAL = NAME + r'(?:[.$]' + NAME + r'){0,12}'
+          SOURCE = (r'app/src/(?:main|leanback|mobile)/java/com/fongmi/android/tv/'
+                    r'(?:' + NAME + r'/){0,12}' + NAME + r'\.java')
+          CONTEXT = r'(?:symbol|location): (?:class|interface|enum|package|variable|method) ' + QUAL
+          TASK = r'(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){1,8}'
+          COORD = r'(?:[A-Za-z][A-Za-z0-9_.-]{0,95}):[A-Za-z][A-Za-z0-9_.-]{0,63}:[0-9][A-Za-z0-9_.-]{0,39}'
+          UBUNTU = r'https://(?:archive|security)\.ubuntu\.com/ubuntu'
+          SUITE = r'noble(?:-security|-updates|-backports)?'
+          SELECT = 'Could not wait for server fd - select (11: Resource temporarily unavailable)'
+          EXCEPTION = r'(?:RuntimeError|ValueError|AssertionError|FileNotFoundError|TimeoutError|(?:[a-z][a-z0-9_]*\.){0,8}(?:[A-Za-z][A-Za-z0-9_]{0,47})?Exception|subprocess\.CalledProcessError|subprocess\.TimeoutExpired)'
+          GATE = r'[A-Z][A-Z0-9_]{1,95}'
+          BODY = re.compile(r'(?:' + '|'.join([
+              r'exit=[0-9]{1,3} source=CHILD_STDOUT_STDERR', r'END omitted=[0-9]{1,9}',
+              r'FAILURE: Build failed with an exception\.', r'\* What went wrong:', r'BUILD FAILED(?: in [0-9hms ]{1,24})?',
+              r'Execution failed for task \'' + TASK + r'\'\.',
+              r'Could not resolve all (?:files|dependencies) for configuration \'' + TASK + r'\'\.',
+              r'Could not (?:resolve|find) ' + COORD + r'\.?',
+              r'Could not (?:GET|HEAD) \[Maven Central URL withheld\]\. Received status code 429 from server: Too Many Requests',
+              r'Err:[0-9]{1,3} ' + UBUNTU + ' ' + SUITE + r' InRelease', re.escape(SELECT),
+              r'[WE]: Failed to fetch ' + UBUNTU + r'/dists/' + SUITE + r'/InRelease ' + re.escape(SELECT),
+              SOURCE + r':[1-9][0-9]{0,5}: error: (?:cannot find symbol|package ' + QUAL + r' does not exist|method does not override or implement a method from a supertype|\[message withheld\])(?: \| ' + CONTEXT + r'){0,2}',
+              r'RuntimeError: native step failed: [a-z0-9][a-z0-9-]{0,95}',
+              r'RuntimeError: MPV disc stream: blob drift libraries/mpvplayer/build\.gradle\.kts',
+              r'RuntimeError: full candidate: scoped ISO/SDR independent source gates unclosed',
+              r'RuntimeError: full candidate: HOST_JAVAC_SCOPE_GATES_FAILED \[gate list omitted\]',
+              r'(?:Caused by: )?' + EXCEPTION + r': \[message withheld\]',
+              r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_(?:FAILED|PASS|PASSED) ' + GATE,
+              r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_NOT_RUN (?:HOST_ACTUAL_COMPILE|HOST_UNSIGNED_CANDIDATE) ' + GATE,
+          ]) + r')')
+          SENSITIVE = re.compile(r'github_pat_|gh[pousr]_|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[A-Za-z0-9_]{12}|(?:password|passwd|credential|secret|bearer|token)[_=-]|[A-Za-z0-9]{48,}', re.I)
+
+
+          def valid_body(body):
+              return (isinstance(body, str) and 0 < len(body) <= 768 and body.isascii()
+                      and BODY.fullmatch(body) is not None and SENSITIVE.search(body) is None)
+
+          # Additional consumer restrictions, independently executed in both jobs.
+          EXTRA_SENSITIVE = re.compile(
+              r'(?<![A-Za-z0-9])(?:sk|xox[baprs]|npm|glpat|gldt)[_-]|'
+              r'(?:api[_-]?key|private[_-]?key|access[_-]?key|authorization|auth|password|passwd|credential|secret|bearer|token)(?:[_=:\-]| +[=:])', re.I)
+
+
+          def detail_ok(line, phase):
+              prefix = 'CI_DIAG ' + phase + ' '
+              if not line.startswith(prefix) or not all(32 <= ord(c) <= 126 for c in line):
+                  return False
+              body = line[len(prefix):]
+              return (not body.startswith(('exit=', 'END omitted=')) and valid_body(body)
+                      and EXTRA_SENSITIVE.search(body) is None)
+
+
+          def bullet_bytes(lines):
+              return sum(len(('- ' + line + '\n').encode('utf-8')) for line in lines)
+
+
+          def tail_fits(lines):
+              return (1 <= len(lines) <= 80 and bullet_bytes(lines) <= 8192 and
+                      len(('tail=' + json.dumps(lines, separators=(',', ':')) + '\n').encode('utf-8')) <= 8192)
+
+
+          def report_frame(lines, phase):
+              if not 2 <= len(lines) <= 40 or bullet_bytes(lines) > 4096:
+                  return None
+              prefix = 'CI_DIAG ' + phase + ' '
+              first = re.fullmatch(prefix + r'exit=([1-9][0-9]{0,2}) source=CHILD_STDOUT_STDERR', lines[0])
+              last = re.fullmatch(prefix + r'END omitted=([0-9]{1,9})', lines[-1])
+              if first and last and int(first[1]) <= 255:
+                  return int(last[1])
+              return None
+
+
+          def report_ok(lines, phase):
+              rows = lines[1:-1]
+              return (report_frame(lines, phase) is not None and len(set(rows)) == len(rows)
+                      and all(detail_ok(row, phase) for row in rows))
+
+
+          def read_report(fd, phase):
+              try:
+                  name = 'ci-diagnostics-' + phase + '.txt'
+                  with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                                         dir_fd=fd), 'rb') as stream:
+                      info = os.fstat(stream.fileno())
+                      if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 4096:
+                          return None
+                      raw = stream.read(4097)
+                  if len(raw) > 4096 or not raw.endswith(b'\n'):
+                      return None
+                  lines = raw[:-1].decode('ascii').split('\n')
+              except (OSError, ValueError):
+                  return None
+              omitted = report_frame(lines, phase)
+              if omitted is None or not all(line.startswith('CI_DIAG ' + phase + ' ') for line in lines):
+                  return None
+              rows = []
+              for row in lines[1:-1]:
+                  if detail_ok(row, phase) and row not in rows:
+                      rows.append(row)
+                  else:
+                      omitted += 1
+              return lines[0], rows, omitted
+
+
+          def merge_reports(tail, reports):
+              selected = {phase: [] for phase in reports}
+
+              def group(phase):
+                  first, rows, omitted = reports[phase]
+                  count = min(omitted + len(rows) - len(selected[phase]), 999999999)
+                  return [first, *selected[phase], f'CI_DIAG {phase} END omitted={count}']
+
+              def combined():
+                  return tail + [row for phase in reports for row in group(phase)]
+
+              if not tail_fits(combined()):
+                  return tail
+              for i in range(max((len(report[1]) for report in reports.values()), default=0)):
+                  for phase, (_, rows, _) in reports.items():
+                      if i < len(rows):
+                          selected[phase].append(rows[i])
+                          if not report_ok(group(phase), phase) or not tail_fits(combined()):
+                              selected[phase].pop()
+              return combined()
 
           rules = [
               (r'PASS_PRIOR_CANDIDATE_IDENTITY [0-9a-f]{40}', 'PASS_PRIOR_CANDIDATE_IDENTITY'),
@@ -192,7 +318,21 @@ jobs:
                               tail.extend(phase + ': ' + label for label in labels[-4:])
                           print('CI_AC_RUN_LOG_CAPTURED', size, len(seen), len(tail), flush=True)
                   path.unlink()
-              for name in ('append-log.py', 'log-phase.sh'):
+              reports = {}
+              try:
+                  fd = os.open(logdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                  try:
+                      for phase in ('recovery', 'node'):
+                          report = read_report(fd, phase)
+                          if report is not None:
+                              reports[phase] = report
+                  finally:
+                      os.close(fd)
+              except OSError:
+                  pass
+              tail = merge_reports(tail, reports)
+              for name in ('append-log.py', 'log-phase.sh',
+                           'ci-diagnostics-recovery.txt', 'ci-diagnostics-node.txt'):
                   helper = logdir / name
                   if helper.is_file() and not helper.is_symlink():
                       helper.unlink()
@@ -200,6 +340,8 @@ jobs:
                   logdir.rmdir()
               except OSError:
                   pass
+          if not tail_fits(tail):
+              tail = ['[candidate logs unavailable; omitted]']
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write('tail=' + json.dumps(tail, separators=(',', ':')) + '\n')
           PY
@@ -267,8 +409,85 @@ jobs:
           if (job['status'], job['conclusion']) != ('completed', result):
               raise SystemExit('Candidate conclusion mismatch')
 
-          # Only the read-only candidate emits bounded fixed labels. Revalidate
-          # before persisting; never fetch or write arbitrary raw job output.
+          # Independently revalidate fixed labels and the CI_DIAG grammar.
+          # Never execute candidate code or fetch/write arbitrary raw job output.
+          NAME = r'[A-Za-z_][A-Za-z0-9_]{0,47}'
+          QUAL = NAME + r'(?:[.$]' + NAME + r'){0,12}'
+          SOURCE = (r'app/src/(?:main|leanback|mobile)/java/com/fongmi/android/tv/'
+                    r'(?:' + NAME + r'/){0,12}' + NAME + r'\.java')
+          CONTEXT = r'(?:symbol|location): (?:class|interface|enum|package|variable|method) ' + QUAL
+          TASK = r'(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){1,8}'
+          COORD = r'(?:[A-Za-z][A-Za-z0-9_.-]{0,95}):[A-Za-z][A-Za-z0-9_.-]{0,63}:[0-9][A-Za-z0-9_.-]{0,39}'
+          UBUNTU = r'https://(?:archive|security)\.ubuntu\.com/ubuntu'
+          SUITE = r'noble(?:-security|-updates|-backports)?'
+          SELECT = 'Could not wait for server fd - select (11: Resource temporarily unavailable)'
+          EXCEPTION = r'(?:RuntimeError|ValueError|AssertionError|FileNotFoundError|TimeoutError|(?:[a-z][a-z0-9_]*\.){0,8}(?:[A-Za-z][A-Za-z0-9_]{0,47})?Exception|subprocess\.CalledProcessError|subprocess\.TimeoutExpired)'
+          GATE = r'[A-Z][A-Z0-9_]{1,95}'
+          BODY = re.compile(r'(?:' + '|'.join([
+              r'exit=[0-9]{1,3} source=CHILD_STDOUT_STDERR', r'END omitted=[0-9]{1,9}',
+              r'FAILURE: Build failed with an exception\.', r'\* What went wrong:', r'BUILD FAILED(?: in [0-9hms ]{1,24})?',
+              r'Execution failed for task \'' + TASK + r'\'\.',
+              r'Could not resolve all (?:files|dependencies) for configuration \'' + TASK + r'\'\.',
+              r'Could not (?:resolve|find) ' + COORD + r'\.?',
+              r'Could not (?:GET|HEAD) \[Maven Central URL withheld\]\. Received status code 429 from server: Too Many Requests',
+              r'Err:[0-9]{1,3} ' + UBUNTU + ' ' + SUITE + r' InRelease', re.escape(SELECT),
+              r'[WE]: Failed to fetch ' + UBUNTU + r'/dists/' + SUITE + r'/InRelease ' + re.escape(SELECT),
+              SOURCE + r':[1-9][0-9]{0,5}: error: (?:cannot find symbol|package ' + QUAL + r' does not exist|method does not override or implement a method from a supertype|\[message withheld\])(?: \| ' + CONTEXT + r'){0,2}',
+              r'RuntimeError: native step failed: [a-z0-9][a-z0-9-]{0,95}',
+              r'RuntimeError: MPV disc stream: blob drift libraries/mpvplayer/build\.gradle\.kts',
+              r'RuntimeError: full candidate: scoped ISO/SDR independent source gates unclosed',
+              r'RuntimeError: full candidate: HOST_JAVAC_SCOPE_GATES_FAILED \[gate list omitted\]',
+              r'(?:Caused by: )?' + EXCEPTION + r': \[message withheld\]',
+              r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_(?:FAILED|PASS|PASSED) ' + GATE,
+              r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_NOT_RUN (?:HOST_ACTUAL_COMPILE|HOST_UNSIGNED_CANDIDATE) ' + GATE,
+          ]) + r')')
+          SENSITIVE = re.compile(r'github_pat_|gh[pousr]_|(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[A-Za-z0-9_]{12}|(?:password|passwd|credential|secret|bearer|token)[_=-]|[A-Za-z0-9]{48,}', re.I)
+
+
+          def valid_body(body):
+              return (isinstance(body, str) and 0 < len(body) <= 768 and body.isascii()
+                      and BODY.fullmatch(body) is not None and SENSITIVE.search(body) is None)
+
+          # Additional consumer restrictions, independently executed in both jobs.
+          EXTRA_SENSITIVE = re.compile(
+              r'(?<![A-Za-z0-9])(?:sk|xox[baprs]|npm|glpat|gldt)[_-]|'
+              r'(?:api[_-]?key|private[_-]?key|access[_-]?key|authorization|auth|password|passwd|credential|secret|bearer|token)(?:[_=:\-]| +[=:])', re.I)
+
+
+          def detail_ok(line, phase):
+              prefix = 'CI_DIAG ' + phase + ' '
+              if not line.startswith(prefix) or not all(32 <= ord(c) <= 126 for c in line):
+                  return False
+              body = line[len(prefix):]
+              return (not body.startswith(('exit=', 'END omitted=')) and valid_body(body)
+                      and EXTRA_SENSITIVE.search(body) is None)
+
+
+          def bullet_bytes(lines):
+              return sum(len(('- ' + line + '\n').encode('utf-8')) for line in lines)
+
+
+          def tail_fits(lines):
+              return (1 <= len(lines) <= 80 and bullet_bytes(lines) <= 8192 and
+                      len(('tail=' + json.dumps(lines, separators=(',', ':')) + '\n').encode('utf-8')) <= 8192)
+
+
+          def report_frame(lines, phase):
+              if not 2 <= len(lines) <= 40 or bullet_bytes(lines) > 4096:
+                  return None
+              prefix = 'CI_DIAG ' + phase + ' '
+              first = re.fullmatch(prefix + r'exit=([1-9][0-9]{0,2}) source=CHILD_STDOUT_STDERR', lines[0])
+              last = re.fullmatch(prefix + r'END omitted=([0-9]{1,9})', lines[-1])
+              if first and last and int(first[1]) <= 255:
+                  return int(last[1])
+              return None
+
+
+          def report_ok(lines, phase):
+              rows = lines[1:-1]
+              return (report_frame(lines, phase) is not None and len(set(rows)) == len(rows)
+                      and all(detail_ok(row, phase) for row in rows))
+
           labels = {
               "PASS_PRIOR_CANDIDATE_IDENTITY",
               "PASS_LOCAL_TV_PORTED_TREE",
@@ -303,12 +522,31 @@ jobs:
           valid = {phase + ': ' + label for phase in ('stage', 'recovery', 'node')
                    for label in labels} | {'[candidate logs unavailable; omitted]',
                                          '[log exceeds inspection limit; omitted]'}
+          def receipt_tail_ok(tail):
+              if (not isinstance(tail, list) or not 1 <= len(tail) <= 80 or
+                      not all(isinstance(line, str) and line.isascii() for line in tail) or
+                      not tail_fits(tail)):
+                  return False
+              pos = 0
+              while pos < len(tail) and tail[pos] in valid:
+                  pos += 1
+              if not 1 <= pos <= 12:
+                  return False
+              for phase in ('recovery', 'node'):
+                  start = pos
+                  prefix = 'CI_DIAG ' + phase + ' '
+                  while pos < len(tail) and tail[pos].startswith(prefix):
+                      pos += 1
+                  if pos > start and not report_ok(tail[start:pos], phase):
+                      return False
+              return pos == len(tail)
+
           try:
-              tail = json.loads(os.environ.get('CANDIDATE_TAIL', ''))
-          except (ValueError, TypeError):
+              raw_tail = os.environ.get('CANDIDATE_TAIL', '')
+              tail = json.loads(raw_tail) if len(raw_tail.encode('utf-8')) <= 8192 else []
+          except (ValueError, TypeError, RecursionError):
               tail = []
-          if (not isinstance(tail, list) or not 1 <= len(tail) <= 12 or
-                  not all(isinstance(line, str) and line in valid for line in tail)):
+          if not receipt_tail_ok(tail):
               tail = ['[candidate log tail missing or invalid; omitted]']
           utc = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
           summary = '\n'.join([
@@ -321,7 +559,7 @@ jobs:
               f'- Job ID: {job["id"]}',
               f'- UTC: {utc}', '',
               '- Log source: runner-local ac-run.log (16 MiB cap; no raw upload)', '',
-              '## Redacted candidate log tail (allowlisted labels only)', '',
+              '## Redacted candidate log tail (allowlisted labels and structured diagnostics)', '',
               *['- ' + line for line in tail], '',
               'Scope: candidate library build only; no APK, signing, release or distribution approval.', '',
           ])
