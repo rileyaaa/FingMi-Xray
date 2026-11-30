@@ -1,0 +1,556 @@
+{
+  "schema": 1,
+  "scope": "iso-library",
+  "run": 46364525489,
+  "trigger": "322188b047b2ac6d380e39df8c216bd710c9063a",
+  "source_commit": "342c00fb370fba70a05d68215a9431dcc81bef70",
+  "receipt": {
+    "commit": "050109d8fc0f560b8e3df133c6ae11ec52d284cd",
+    "job": 141668658278,
+    "status": "success",
+    "direct_parent_and_trigger_match": true
+  },
+  "candidate": {
+    "job": 141667007372,
+    "status": "success",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46364525489/job/141667007372"
+  },
+  "artifacts": 0,
+  "source": {
+    "media_repository": "FongMi/media",
+    "media_commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "media_tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+    "media_license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "manifest": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "files": 1159,
+    "bytes": 11719892,
+    "modules": 9,
+    "tv_repository": "FongMi/TV",
+    "tv_commit": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "tv_license_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "helper": "f7f3bbc79979dc32fa7e8ec7c4d0593776934720",
+    "strict_delta": "c822938157278258e33a7e84fde16676d9083d5b",
+    "compile_sdk36_jar_sha256": "d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a"
+  },
+  "actual": {
+    "aar_inventory": [
+      {
+        "utc": "2026-11-30T06:14:24.3732636Z",
+        "stage": "original",
+        "module": "lib-common",
+        "bytes": 665440,
+        "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "classes": 390
+      },
+      {
+        "utc": "2026-11-30T06:14:24.3734264Z",
+        "stage": "original",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T06:14:24.3834081Z",
+        "stage": "original",
+        "module": "lib-datasource",
+        "bytes": 182361,
+        "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b",
+        "classes": 112
+      },
+      {
+        "utc": "2026-11-30T06:14:24.3847658Z",
+        "stage": "original",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T06:14:24.3911421Z",
+        "stage": "original",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T06:14:24.3954130Z",
+        "stage": "original",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T06:14:24.3975354Z",
+        "stage": "original",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T06:14:24.4517451Z",
+        "stage": "original",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T06:14:24.5522700Z",
+        "stage": "original",
+        "module": "lib-exoplayer",
+        "bytes": 1792164,
+        "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388",
+        "classes": 937
+      },
+      {
+        "utc": "2026-11-30T06:14:45.7996612Z",
+        "stage": "uri",
+        "module": "lib-common",
+        "bytes": 665440,
+        "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "classes": 390
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8008233Z",
+        "stage": "uri",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8105408Z",
+        "stage": "uri",
+        "module": "lib-datasource",
+        "bytes": 183455,
+        "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7",
+        "classes": 113
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8116634Z",
+        "stage": "uri",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8176579Z",
+        "stage": "uri",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8216904Z",
+        "stage": "uri",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8235083Z",
+        "stage": "uri",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T06:14:45.8750765Z",
+        "stage": "uri",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T06:14:45.9654646Z",
+        "stage": "uri",
+        "module": "lib-exoplayer",
+        "bytes": 1791924,
+        "sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+        "classes": 937
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8546349Z",
+        "stage": "owner",
+        "module": "lib-common",
+        "bytes": 665440,
+        "sha256": "f835fd9dca0dd562e56430dc0861b468888dbb85301cff314753f1dcdd1fc186",
+        "classes": 390
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8557352Z",
+        "stage": "owner",
+        "module": "lib-database",
+        "bytes": 7197,
+        "sha256": "520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740",
+        "classes": 7
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8656602Z",
+        "stage": "owner",
+        "module": "lib-datasource",
+        "bytes": 183455,
+        "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7",
+        "classes": 113
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8667741Z",
+        "stage": "owner",
+        "module": "lib-datasource-okhttp",
+        "bytes": 9879,
+        "sha256": "67875d86e6339b75baf39c359b22da12ce1fce24f9d15b2144583c568bef742c",
+        "classes": 4
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8728714Z",
+        "stage": "owner",
+        "module": "lib-ui-danmaku",
+        "bytes": 117003,
+        "sha256": "4f3c659509fe1f47082fe948551981d4a872613a9a8b43c67450b708adcfd942",
+        "classes": 58
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8769369Z",
+        "stage": "owner",
+        "module": "lib-container",
+        "bytes": 67910,
+        "sha256": "980e5bbb08359fa8103aa2c082b71ef739e161c8d6e018ead6fc78b703f61d23",
+        "classes": 43
+      },
+      {
+        "utc": "2026-11-30T06:15:13.8788461Z",
+        "stage": "owner",
+        "module": "lib-decoder",
+        "bytes": 19842,
+        "sha256": "3aba35e2bb7cbb930fbdaa22bc1c8d42b45ce5002d7a6a0901af9bfacbd44a6c",
+        "classes": 19
+      },
+      {
+        "utc": "2026-11-30T06:15:13.9303934Z",
+        "stage": "owner",
+        "module": "lib-extractor",
+        "bytes": 1099488,
+        "sha256": "9f5d306cabf3118ae26417c02870200dd245da853f980cdc8d51b27db34accd9",
+        "classes": 569
+      },
+      {
+        "utc": "2026-11-30T06:15:14.0242965Z",
+        "stage": "owner",
+        "module": "lib-exoplayer",
+        "bytes": 1797495,
+        "sha256": "fd3fb7bbbc659ce96116c60307738c5800ab049f9f63c530a1d2571a614a9e14",
+        "classes": 942
+      }
+    ],
+    "uri_exact_delta": "PASS_SCOPED_ISO_REAL_URI_AAR_EXACT_DELTA",
+    "existing_package": "androidx/media3/exoplayer/source/iso/",
+    "payload": {
+      "aar_payload_changes": 0,
+      "after_sha256": "fd3fb7bbbc659ce96116c60307738c5800ab049f9f63c530a1d2571a614a9e14",
+      "before_sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a",
+      "class_jar_nonclass_changes": 0,
+      "label": "owner-relocated"
+    },
+    "added_classes": [
+      "androidx/media3/exoplayer/source/iso/IsoDiscPreparation.class",
+      "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Child.class",
+      "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Uid.class",
+      "androidx/media3/exoplayer/source/iso/IsoEditionOwnership.class",
+      "androidx/media3/exoplayer/source/iso/IsoEditionTimeline.class"
+    ],
+    "changed_classes": [
+      "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class",
+      "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class",
+      "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class",
+      "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class",
+      "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class",
+      "androidx/media3/exoplayer/source/iso/IsoMediaSource.class"
+    ],
+    "owner_aar_sha256": "fd3fb7bbbc659ce96116c60307738c5800ab049f9f63c530a1d2571a614a9e14",
+    "independent_javac": [
+      {
+        "classes": {
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "92a50616f4662dbed64a8386bde92a4dbd7c25e644df677a9469040f7e007bba",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "64edd0e1c5fc36f397c6a0997eebced315c723a29c05694d001e373c50958326",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "8fe11aa4cb0f1918954ecc7083cc78cb7b0114768f2c0f1e044d1dc19a7c4410",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "a6adcbca3920082b45f5e53226fe71663aed61fb5e17801a47af9f847b788b16",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "9b4c963002418c9d6d107f1e24c485e8d88943db0af8e08a156d1c34d4a62835",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "90b6b2b23c60c1320b920dc50a14758bf0066d7485800039ceb3991102fbb7f4"
+        },
+        "label": "iso-library-original-replay"
+      },
+      {
+        "classes": {
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "090bd1b600242f4761af938d44802bc96d7585eedd2828a3db7afda05df34135",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "159ac943a4b041543c26aa13e7d8b1671908deabbcaf400b87713a690591acce",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "a3a7d9a711f35186ebac0dce8cd5312266e4696b4e433f4e01cabea6fbd577da",
+          "androidx/media3/exoplayer/source/iso/IsoDiscPreparation.class": "62d3a7247548a7d92f5663586e1a30bd8f58bf03de79140d9ad2b393cbc02672",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Child.class": "5ccafe3f5bab2da795e0ed20eb82d808e5c609f2cc81b5dd8ab3fb7bb55e7001",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Uid.class": "41f92fc5cecdf9cca620f274b446b2c367d603e9d42617f08233614550fb01d2",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership.class": "f0be8e57aec9640602b35d836d46d01a0040cadb8ab3be3672c5af1a585eacfc",
+          "androidx/media3/exoplayer/source/iso/IsoEditionTimeline.class": "b3028438a484672d7acdfa7eff7f2cbb25e59de6dd528972ac081f7c1d0370e0",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "ad7fe182621bdf09e4afde045fbc5690811d4f8464f0f0bcd1f29fc8ab828dcf",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "8ea9017f3441dff60d594e1ab332904451ccfac420cf853cfb60655ec93731ba",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "fc51df22e9b7cf43b0cdb9b3aebf2241fbebe2acc0d096d43e67002a5fcbc09f"
+        },
+        "label": "iso-library-projected-replay"
+      }
+    ],
+    "agp_intermediate_family": [
+      {
+        "classes": {
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "92a50616f4662dbed64a8386bde92a4dbd7c25e644df677a9469040f7e007bba",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "64edd0e1c5fc36f397c6a0997eebced315c723a29c05694d001e373c50958326",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "8fe11aa4cb0f1918954ecc7083cc78cb7b0114768f2c0f1e044d1dc19a7c4410",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "a6adcbca3920082b45f5e53226fe71663aed61fb5e17801a47af9f847b788b16",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "9b4c963002418c9d6d107f1e24c485e8d88943db0af8e08a156d1c34d4a62835",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "90b6b2b23c60c1320b920dc50a14758bf0066d7485800039ceb3991102fbb7f4"
+        },
+        "directory": "libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes",
+        "label": "iso-library-before"
+      },
+      {
+        "classes": {
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": "112bf5024e88333e81436c5d0a16d9f7dc78affdda27e5b900de2682f672b4e9",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": "090bd1b600242f4761af938d44802bc96d7585eedd2828a3db7afda05df34135",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": "159ac943a4b041543c26aa13e7d8b1671908deabbcaf400b87713a690591acce",
+          "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": "a3a7d9a711f35186ebac0dce8cd5312266e4696b4e433f4e01cabea6fbd577da",
+          "androidx/media3/exoplayer/source/iso/IsoDiscPreparation.class": "62d3a7247548a7d92f5663586e1a30bd8f58bf03de79140d9ad2b393cbc02672",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Child.class": "5ccafe3f5bab2da795e0ed20eb82d808e5c609f2cc81b5dd8ab3fb7bb55e7001",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership$Uid.class": "41f92fc5cecdf9cca620f274b446b2c367d603e9d42617f08233614550fb01d2",
+          "androidx/media3/exoplayer/source/iso/IsoEditionOwnership.class": "f0be8e57aec9640602b35d836d46d01a0040cadb8ab3be3672c5af1a585eacfc",
+          "androidx/media3/exoplayer/source/iso/IsoEditionTimeline.class": "b3028438a484672d7acdfa7eff7f2cbb25e59de6dd528972ac081f7c1d0370e0",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$1.class": "1150a6e8bf837b6911afb2f492f9bbc4461de75e8039c72b4cb86a3c8879fa2e",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$Factory.class": "ad7fe182621bdf09e4afde045fbc5690811d4f8464f0f0bcd1f29fc8ab828dcf",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource$ParseCallback.class": "8ea9017f3441dff60d594e1ab332904451ccfac420cf853cfb60655ec93731ba",
+          "androidx/media3/exoplayer/source/iso/IsoMediaSource.class": "fc51df22e9b7cf43b0cdb9b3aebf2241fbebe2acc0d096d43e67002a5fcbc09f"
+        },
+        "directory": "libraries/exoplayer/buildout/intermediates/javac/release/compileReleaseJavaWithJavac/classes",
+        "label": "iso-library"
+      }
+    ],
+    "actual_same_task_classpath": 24,
+    "actual_bootstrap_entries": 2,
+    "before_after_input_bytes_equal": true,
+    "route_fixture": {
+      "positive": 50,
+      "mutants": 6,
+      "actual_android_runtime": false
+    },
+    "owner_actual_aar_jvm": {
+      "checks": 17,
+      "marker": "PASS_ISO_EDITION_OWNER_AAR_JVM 17"
+    },
+    "terminal": "PASS_SCOPED_ISO_LIBRARY_ONLY_NO_ANDROID_RUNTIME_NAVIGATION_FULL_HOST_OR_APK",
+    "scope_exit": 0,
+    "repeat_clean": false
+  },
+  "next_native_scope": {
+    "status": "PLANNED_NOT_RUN_AT_DOCUMENT_COMMIT",
+    "reason": "First independent native-media run for bba86f19 Motion native source candidate; do not repeat completed ISO lane or SDK28 probe.",
+    "entry": "migration/build-libraries.py",
+    "entry_blob": "f5c81a26f21c3b75114ca1ce0a3a7d681850cd40",
+    "producer_blob": "fd739fc3c3393d1541f000ba2d9a36d02ebeb645",
+    "consumers_blob": "8254e436f0b9e8e26a39da202980cb3f6bf93f81",
+    "dependency_manifest": "785f1fd46ac29203dba8fea21c98cfa45d2ccc9d",
+    "source_manifest": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "producer": {
+      "repository": "FongMi/mpv-android",
+      "commit": "1bf892e3271e73d8649f2d209027f1fb17515d15",
+      "license": {
+        "path": "LICENSE",
+        "blob": "81d2ff31ab3e434d6f67fa5ac1e15e345f175db6",
+        "bytes": 1099,
+        "mode": "100644"
+      }
+    },
+    "toolchain": {
+      "ndk": "30.0.16248370",
+      "api": 24,
+      "meson": {
+        "name": "meson",
+        "kind": "git",
+        "repository": "mesonbuild/meson",
+        "commit": "70598bb7825f0f804fb31ec2795de5e79e7692a0",
+        "tree": "12297c9f42b7b9232616c432b1fed98948d8a7f0",
+        "licenses": [
+          {
+            "path": "COPYING",
+            "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+          }
+        ],
+        "submodules": []
+      },
+      "cmake": "3.31.5"
+    },
+    "selected_dependencies": [
+      {
+        "name": "libplacebo",
+        "kind": "git",
+        "repository": "FongMi/libplacebo",
+        "commit": "dc98e2fceb82233b3bb75e9c6249e581c57f3f2d",
+        "tree": "9062af39bd52427409f04418ead256aaa6bfae03",
+        "licenses": [
+          {
+            "path": "LICENSE",
+            "blob": "20fb9c7da21cb5a29e10f614a03661a935181652"
+          }
+        ],
+        "submodules": [
+          {
+            "path": "3rdparty/Vulkan-Headers",
+            "repository": "KhronosGroup/Vulkan-Headers",
+            "commit": "74d8a6cb930c68ef617b202c3ff3c59d919e086b",
+            "tree": "2601bf086adb8bcecd6b2a254338d1062027d526",
+            "licenses": [
+              {
+                "path": "LICENSE.md",
+                "blob": "d6a0648b652ade1defb1eb481643d2f8d14828b5"
+              },
+              {
+                "path": "LICENSES/Apache-2.0.txt",
+                "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+              },
+              {
+                "path": "LICENSES/MIT.txt",
+                "blob": "8495fe9e901b430947d54980af7c77c0bb8a6221"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/fast_float",
+            "repository": "fastfloat/fast_float",
+            "commit": "97b54ca9e75f5303507699d27c6b4f4efe4641a1",
+            "tree": "ddba8c52570b3fb36fbf13fe8864f46f128567af",
+            "licenses": [
+              {
+                "path": "LICENSE-APACHE",
+                "blob": "26f4398f24999c3908a11653e3b5ba6f9d681123"
+              },
+              {
+                "path": "LICENSE-BOOST",
+                "blob": "127a5bc39ba030c7cb99cc0aedc4f280ffe27310"
+              },
+              {
+                "path": "LICENSE-MIT",
+                "blob": "2fb2a37ad7fda521092c8b7b16911176c3f8a81b"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/glad",
+            "repository": "Dav1dde/glad",
+            "commit": "73db193f853e2ee079bf3ca8a64aa2eaf6459043",
+            "tree": "ee6498929fd8531f2943c18abd274dc76b0f8857",
+            "licenses": [
+              {
+                "path": "LICENSE",
+                "blob": "4965a6bffc963db608b12cbb91906d029abc3fc6"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/jinja",
+            "repository": "pallets/jinja",
+            "commit": "15206881c006c79667fe5154fe80c01c65410679",
+            "tree": "e200557b4756d9367d7a08930480efe5ad867bc5",
+            "licenses": [
+              {
+                "path": "LICENSE.txt",
+                "blob": "c37cae49ec77ad6ebb25568c1605f1fee5313cfb"
+              }
+            ]
+          },
+          {
+            "path": "3rdparty/markupsafe",
+            "repository": "pallets/markupsafe",
+            "commit": "297fc8e356e6836a62087949245d09a28e9f1b13",
+            "tree": "f6cc9d32027d928d7306c3d15e4f9e1653d6de62",
+            "licenses": [
+              {
+                "path": "LICENSE.txt",
+                "blob": "9d227a0cc43c3268d15722b763bd94ad298645a1"
+              }
+            ]
+          },
+          {
+            "path": "demos/3rdparty/nuklear",
+            "commit": "242f35efa067a46c595645eeda7b1771ea1f83b1",
+            "omitted": "upstream -Ddemos=false; no source acquisition"
+          }
+        ]
+      },
+      {
+        "name": "mpv",
+        "kind": "git",
+        "repository": "FongMi/mpv",
+        "commit": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+        "tree": "b345d7f7388bf86cfb1201a2db4f0b784c54eb84",
+        "licenses": [
+          {
+            "path": "Copyright",
+            "blob": "61d3a038e75a28fdf40ec229b2c38f98d8ee8c16"
+          },
+          {
+            "path": "LICENSE.GPL",
+            "blob": "9efa6fbc962836e243e20f7f23db062e2c077d28"
+          },
+          {
+            "path": "LICENSE.LGPL",
+            "blob": "d35234e4098a1401c1b730aeede8d091d458815e"
+          }
+        ],
+        "submodules": []
+      }
+    ],
+    "motion_project": "9dd306354a936b19c723df62c10a1f5276798f0a",
+    "native_motion_rows": "dcfd20e4494cb02e458c731824a60ccc5ee24233",
+    "adopter": "e2be831c07dbc71eeca51e373447025ce33786ef",
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a"
+    ],
+    "required_actual": [
+      "PASS_MOTION_NATIVE_BUILT for each ABI, owner command/property in actual libmpv.so",
+      "PASS_FFMPEG_NATIVE_JNI for each ABI, actual libplayer JNI exports and dependency on same-run libmpv",
+      "ELF identity, 16KiB alignment, DT_NEEDED and same-run C++ runtime verification",
+      "Same-run native AAR payload/class closure and existing bridge checks"
+    ],
+    "optional": "Motion SDK static consumer link diagnostic may be NOT_RUN/NOT_READY; not a required gate for native-media and cannot approve Exo renderer.",
+    "not_covered": [
+      "full Motion Java adoption and PASS_MOTION_ACTUAL_AAR_CLASS_PROOF",
+      "Android device JNI execution",
+      "GPU frames",
+      "Exo interactive ISO navigation or Motion backend",
+      "full host APK and signed install/upgrade",
+      "SDK28/36 instrumented host JUnit",
+      "Node phase in this scope"
+    ],
+    "sdk28": "Last independent actual 46354641253 HTTP429, no new instrumented SDK fetch requested by this scope.",
+    "no_artifact_upload": true
+  },
+  "remaining": {
+    "full_host": "NOT_RUN",
+    "android_junit": "NOT_RUN",
+    "motion_dual_abi": "NOT_RUN until actual next run",
+    "gpu_frames": "NOT_RUN",
+    "apk_signing_install_update_device": "NOT_RUN",
+    "historical_unique_diagnostics": 56,
+    "deduction": 0
+  }
+}
