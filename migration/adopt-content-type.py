@@ -16,7 +16,7 @@ PACKAGE = 'androidx/media3/exoplayer/source/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
 SOURCES = {
     'ContentTypeProbe.java': '2092fb1bb6f3ae96cc9daf05db22e97230f49c37',
-    'ContentTypeResolvingMediaSource.java': '2fd573211fe35305af322be97c40f62ce6d3c1f2',
+    'ContentTypeResolvingMediaSource.java': '1171f515cbd489b0169cf0c58810ce931d99e1b9',
 }
 CONTRACT = 'ContentTypeProbeContract.java'
 CONTRACT_BLOB = '18f181ec9b65f6476a97a8d9ffbf29b63e4361d4'
@@ -30,7 +30,7 @@ CASES = {'knownFormatsAndLocalSourcesDoNotProbe',
 MARKER = 'PASS_CONTENT_TYPE_PROBE_LOCAL 43 BOUNDED_IO_NOT_ANDROID_SOURCE'
 ADDED = {PACKAGE + n + '.class' for n in ('ContentTypeProbe', 'ContentTypeResolvingMediaSource',
     'ContentTypeResolvingMediaSource$Factory', 'ContentTypeResolvingMediaSource$Probe',
-    'ContentTypeResolvingMediaSource$1')}
+    'ContentTypeResolvingMediaSource$ItemIdentityTimeline')}
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 MEDIA = {

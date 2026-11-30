@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "path": "migration/content-type/ContentTypeResolvingMediaSource.java",
+  "original_blob": "2fd573211fe35305af322be97c40f62ce6d3c1f2",
+  "fixed_blob": "1171f515cbd489b0169cf0c58810ce931d99e1b9",
+  "old": "    refreshSourceInfo(new ForwardingTimeline(timeline) {\n      @Override public Window getWindow(int index, Window window, long projectionUs) {\n        Window result = super.getWindow(index, window, projectionUs);\n        if (timeline.getWindowCount() == 1 || childItem.equals(result.mediaItem)) result.mediaItem = item;\n        return result;\n      }\n    });",
+  "new": "    refreshSourceInfo(new ItemIdentityTimeline(timeline, childItem));\n  }\n\n  // An explicit constructor keeps the generated class identical when Javac\n  // sees ForwardingTimeline as source or as a previously compiled class.\n  private final class ItemIdentityTimeline extends ForwardingTimeline {\n    private final MediaItem childItem;\n\n    ItemIdentityTimeline(Timeline timeline, MediaItem childItem) {\n      super(timeline);\n      this.childItem = childItem;\n    }\n\n    @Override public Window getWindow(int index, Window window, long projectionUs) {\n      Window result = super.getWindow(index, window, projectionUs);\n      if (timeline.getWindowCount() == 1 || childItem.equals(result.mediaItem)) result.mediaItem = item;\n      return result;\n    }"
+}

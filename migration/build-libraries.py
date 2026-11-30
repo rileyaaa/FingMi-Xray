@@ -453,7 +453,8 @@ def validation_scope(src):
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
                       'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android',
-                      'dependency-probe', 'iso-library', 'exo-decoder-library'), 'unknown validation scope')
+                      'dependency-probe', 'iso-library', 'exo-decoder-library', 'content-type-library'),
+            'unknown validation scope')
     return scope
 
 
@@ -542,13 +543,30 @@ def main():
     sdk = Path(env['ANDROID_HOME'])
     jar = sdk / 'platforms/android-37.0/android.jar'
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
+    if scope == 'content-type-library':
+        if mode == 'node':
+            print('SCOPED_CONTENT_TYPE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
+            return
+        helper = src / 'migration/verify-content-type-library.py'
+        require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
+                and git_blob(helper.read_bytes()) == '783e4cccdaf3ef7c89766f3a628955e6e3f31a2d',
+                'scoped ContentType helper identity drift')
+        throttle_maven(env)
+        rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
+            [sys.executable, str(helper), str(src), str(dst.parent)],
+            env=env, check=True, timeout=1700))
+        if rc:
+            print('BUILD FAILED', flush=True)
+            raise SystemExit(rc)
+        print('SCOPED_CONTENT_TYPE_LIBRARY_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+        return
     if scope == 'exo-decoder-library':
         if mode == 'node':
             print('SCOPED_EXO_DECODER_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '6585e37a5d0c3cb3b869abd27008b5114124f71f',
+                and git_blob(helper.read_bytes()) == '7fd10336a4f9bbdb39fe544290abb35f1679a5c0',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -565,7 +583,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '5308d4411f3c2752467629f6f8cf0c406e4a0b13',
+                and git_blob(helper.read_bytes()) == '40189f5136a860ace2cfded20529d1512611929b',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -632,7 +650,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='b2723980bc5557913e51f984b5369989a53b055e',
+                git_blob(helper.read_bytes())=='588beb42b61266e8d39d0c26c91c66d5ad6e6b57',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

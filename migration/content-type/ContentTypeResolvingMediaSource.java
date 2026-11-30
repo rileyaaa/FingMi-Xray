@@ -119,13 +119,24 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
     // generation. Preserve the original item (request metadata, subtitle owner,
     // auth and URI) in all externally published windows; never change UIDs.
     MediaItem childItem = source.getMediaItem();
-    refreshSourceInfo(new ForwardingTimeline(timeline) {
-      @Override public Window getWindow(int index, Window window, long projectionUs) {
-        Window result = super.getWindow(index, window, projectionUs);
-        if (timeline.getWindowCount() == 1 || childItem.equals(result.mediaItem)) result.mediaItem = item;
-        return result;
-      }
-    });
+    refreshSourceInfo(new ItemIdentityTimeline(timeline, childItem));
+  }
+
+  // An explicit constructor keeps the generated class identical when Javac
+  // sees ForwardingTimeline as source or as a previously compiled class.
+  private final class ItemIdentityTimeline extends ForwardingTimeline {
+    private final MediaItem childItem;
+
+    ItemIdentityTimeline(Timeline timeline, MediaItem childItem) {
+      super(timeline);
+      this.childItem = childItem;
+    }
+
+    @Override public Window getWindow(int index, Window window, long projectionUs) {
+      Window result = super.getWindow(index, window, projectionUs);
+      if (timeline.getWindowCount() == 1 || childItem.equals(result.mediaItem)) result.mediaItem = item;
+      return result;
+    }
   }
 
   @Override public void maybeThrowSourceInfoRefreshError() throws IOException {

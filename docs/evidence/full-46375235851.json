@@ -1,0 +1,2095 @@
+{
+  "schema": 1,
+  "run": 46375235851,
+  "scope": "full",
+  "trigger": "ebe7aeae3dd002ada4fa4fc184c1d2530698e356",
+  "source_commit": "b17b18484a2557aa2a9b40208898fcb7db5ba2cd",
+  "receipt": {
+    "commit": "b017ad048d2374b3aefd92207364d254e48b7709",
+    "job": 141725744052,
+    "conclusion": "success",
+    "parent_and_trigger_verified": true
+  },
+  "candidate": {
+    "job": 141701097022,
+    "conclusion": "failure",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46375235851/job/141701097022"
+  },
+  "artifacts": 0,
+  "actual": {
+    "gates": {
+      "PASS": [
+        {
+          "utc": "2026-11-30T08:10:06.7442274Z",
+          "gate": "MPV_UNSIGNED_APK"
+        },
+        {
+          "utc": "2026-11-30T08:11:28.3396908Z",
+          "gate": "PUBLIC_MEDIA_EXTENSION"
+        },
+        {
+          "utc": "2026-11-30T08:11:53.1767590Z",
+          "gate": "AUDIO_SOURCE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:12:12.0424656Z",
+          "gate": "AUDIO_EFFECTS_AAR_REPRODUCTION"
+        },
+        {
+          "utc": "2026-11-30T08:13:01.9991735Z",
+          "gate": "AUDIO_EFFECTS_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:15:06.1122608Z",
+          "gate": "ISO_URI_SDR_AAR_REPRODUCTION"
+        },
+        {
+          "utc": "2026-11-30T08:15:35.3149490Z",
+          "gate": "ISO_URI_SDR_SOURCE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:15:57.2722923Z",
+          "gate": "AUDIO_EQUALIZER_SOURCE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:16:18.1428357Z",
+          "gate": "ISO_SUBTITLE_AAR_REPRODUCTION"
+        },
+        {
+          "utc": "2026-11-30T08:17:02.6218050Z",
+          "gate": "ISO_SUBTITLE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:17:35.0998417Z",
+          "gate": "LIBASS_FONT_CONFIG_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:19:14.4608109Z",
+          "gate": "LIBASS_POSITION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:19:36.2909043Z",
+          "gate": "LIBASS_SESSION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:20:42.7668922Z",
+          "gate": "SECONDARY_TEXT_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:21:07.7794663Z",
+          "gate": "LIBASS_SESSION_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:21:31.4619972Z",
+          "gate": "HOST_UI_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:22:58.3224288Z",
+          "gate": "HOST_UI_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:23:17.7992396Z",
+          "gate": "HOST_TRACK_SELECTION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:23:39.0265339Z",
+          "gate": "HOST_TRACK_SELECTION_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:24:06.6609753Z",
+          "gate": "HOST_VIDEO_TRANSFORM_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:24:37.5102231Z",
+          "gate": "HOST_VIDEO_TRANSFORM_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:24:58.8628002Z",
+          "gate": "HOST_VOD_SOURCE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:25:25.9398579Z",
+          "gate": "HOST_VOD_SOURCE_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:25:48.6650128Z",
+          "gate": "HOST_ANDROID_LIBASS_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:26:12.4914278Z",
+          "gate": "HOST_MPV_CONFIG_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:26:42.9153052Z",
+          "gate": "HOST_MPV_DECODER_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:27:11.8430657Z",
+          "gate": "HOST_MPV_OFFSET_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:27:51.0185379Z",
+          "gate": "HOST_MPV_OWNER_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:28:25.2647898Z",
+          "gate": "HOST_MPV_GPU_OUTPUT_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:28:55.1875395Z",
+          "gate": "HOST_MPV_SURFACE_TARGET_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:29:26.7253310Z",
+          "gate": "HOST_MPV_SURFACE_ATTACHMENT_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:29:58.9640713Z",
+          "gate": "HOST_MPV_OWNED_FRAME_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:30:28.1577659Z",
+          "gate": "HOST_SUBTITLE_CONTENT_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:30:55.2126777Z",
+          "gate": "HOST_SUBTITLE_CONTENT_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:31:17.7037070Z",
+          "gate": "HOST_SUBTITLE_TRANSCRIPT_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:31:43.4865296Z",
+          "gate": "HOST_SUBTITLE_TRANSCRIPT_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:32:06.7299579Z",
+          "gate": "HOST_CONTENT_TYPE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:32:32.7520666Z",
+          "gate": "HOST_CONTENT_TYPE_ANDROID_JUNIT"
+        }
+      ],
+      "FAILED": [
+        {
+          "utc": "2026-11-30T08:33:05.2701034Z",
+          "gate": "HOST_EMBEDDED_TRANSCRIPT_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:16.7262119Z",
+          "gate": "HOST_ACTUAL_COMPILE"
+        }
+      ],
+      "NOT_RUN": [
+        {
+          "utc": "2026-11-30T08:33:05.2701898Z",
+          "gate": "HOST_EMBEDDED_TRANSCRIPT_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2702858Z",
+          "gate": "HOST_LIBASS_ROUTE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2703905Z",
+          "gate": "HOST_LIBASS_ROUTE_REAL_JNI"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2704833Z",
+          "gate": "HOST_LIBASS_ROUTE_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2705822Z",
+          "gate": "HOST_SUBTITLE_PRESENTATION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2706841Z",
+          "gate": "HOST_SUBTITLE_OFFSET_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2707793Z",
+          "gate": "HOST_ORDINARY_CUE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2708733Z",
+          "gate": "HOST_ORDINARY_CUE_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2709649Z",
+          "gate": "HOST_LIBASS_VIEW_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2711014Z",
+          "gate": "HOST_LIBASS_VIEW_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2712075Z",
+          "gate": "HOST_BACKEND_IMAGE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2713050Z",
+          "gate": "HOST_ISO_DISC_PREPARATION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2714158Z",
+          "gate": "HOST_ISO_DISC_PREPARATION_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2715157Z",
+          "gate": "HOST_EXO_DECODER_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2716061Z",
+          "gate": "HOST_EXO_DECODER_ANDROID_JUNIT"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2716998Z",
+          "gate": "HOST_MPV_GEOMETRY_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2717877Z",
+          "gate": "HOST_MPV_DISC_STREAM_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2718892Z",
+          "gate": "HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2719906Z",
+          "gate": "HOST_MPV_SUBTITLE_LAYOUT_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2720917Z",
+          "gate": "HOST_MPV_SUBTITLE_SESSION_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2721848Z",
+          "gate": "HOST_MPV_LOG_MODE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2722757Z",
+          "gate": "HOST_MPV_DEFERRED_SEEK_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:05.2723838Z",
+          "gate": "HOST_MPV_DISC_MENU_STATE_ADOPTION"
+        },
+        {
+          "utc": "2026-11-30T08:33:16.7262560Z",
+          "gate": "HOST_UNSIGNED_CANDIDATE"
+        }
+      ]
+    },
+    "comparison": [
+      {
+        "classes_jar_zip": {
+          "archive_comment_changed": false,
+          "layout_delta": {
+            "count": 0,
+            "examples": {}
+          },
+          "layout_fields": {},
+          "order_changed": false,
+          "record_coverage": {
+            "identical": true,
+            "ok": true,
+            "unreviewed_delta": {
+              "count": 0,
+              "examples": {}
+            }
+          },
+          "representation_changed": false,
+          "stable_delta": {
+            "count": 0,
+            "examples": {}
+          },
+          "stable_equal": true
+        },
+        "classification": "BYTE_IDENTICAL",
+        "member_delta": {
+          "aar_payload": {
+            "count": 0,
+            "examples": {}
+          },
+          "class": {
+            "count": 0,
+            "examples": {}
+          },
+          "jar_nonclass": {
+            "count": 0,
+            "examples": {}
+          }
+        },
+        "module": "lib-common",
+        "outer_zip": {
+          "archive_comment_changed": false,
+          "layout_delta": {
+            "count": 0,
+            "examples": {}
+          },
+          "layout_fields": {},
+          "order_changed": false,
+          "record_coverage": {
+            "identical": true,
+            "ok": true,
+            "unreviewed_delta": {
+              "count": 0,
+              "examples": {}
+            }
+          },
+          "representation_changed": false,
+          "stable_delta": {
+            "count": 0,
+            "examples": {}
+          },
+          "stable_equal": true
+        },
+        "prior_classes_jar_sha256": "c8f7872a14fe3112d755619ab84391937c08ccf206328b87ae753307d2f049bb",
+        "prior_sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+        "rebuilt_classes_jar_sha256": "c8f7872a14fe3112d755619ab84391937c08ccf206328b87ae753307d2f049bb",
+        "rebuilt_sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666"
+      },
+      {
+        "classes_jar_zip": {
+          "archive_comment_changed": false,
+          "layout_delta": {
+            "count": 495,
+            "examples": {
+              "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$1.class": {
+                "after": {
+                  "compressed_sha256": "0ea44550c691efd7a7ee284820653773d719b8c06efbf2684825d7a337a241d5",
+                  "compressed_size": 807,
+                  "crc": 1755646979,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1900,
+                  "header_offset": 978552,
+                  "local_compressed_size": 807,
+                  "local_crc": 1755646979,
+                  "local_date": 545,
+                  "local_file_size": 1900,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "84c220276c9fab422ff6efbf5fd87fd59303f8bcc809b94ee8c70bf06c575271",
+                  "compressed_size": 813,
+                  "crc": 2901914378,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1907,
+                  "header_offset": 978552,
+                  "local_compressed_size": 813,
+                  "local_crc": 2901914378,
+                  "local_date": 545,
+                  "local_file_size": 1907,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$Factory.class": {
+                "after": {
+                  "compressed_sha256": "e91d249869ad650e0a32564d627db221b765221a312afe75642847cd3f9a46a5",
+                  "compressed_size": 1956,
+                  "crc": 1333108388,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 6652,
+                  "header_offset": 979461,
+                  "local_compressed_size": 1956,
+                  "local_crc": 1333108388,
+                  "local_date": 545,
+                  "local_file_size": 6652,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "e91d249869ad650e0a32564d627db221b765221a312afe75642847cd3f9a46a5",
+                  "compressed_size": 1956,
+                  "crc": 1333108388,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 6652,
+                  "header_offset": 979467,
+                  "local_compressed_size": 1956,
+                  "local_crc": 1333108388,
+                  "local_date": 545,
+                  "local_file_size": 6652,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$Probe.class": {
+                "after": {
+                  "compressed_sha256": "21d6f81e08551e974b38b0ccab85dbc868d19116e17d0917b7543767b6113dba",
+                  "compressed_size": 1427,
+                  "crc": 3974069515,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 3354,
+                  "header_offset": 981525,
+                  "local_compressed_size": 1427,
+                  "local_crc": 3974069515,
+                  "local_date": 545,
+                  "local_file_size": 3354,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "21d6f81e08551e974b38b0ccab85dbc868d19116e17d0917b7543767b6113dba",
+                  "compressed_size": 1427,
+                  "crc": 3974069515,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 3354,
+                  "header_offset": 981531,
+                  "local_compressed_size": 1427,
+                  "local_crc": 3974069515,
+                  "local_date": 545,
+                  "local_file_size": 3354,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource.class": {
+                "after": {
+                  "compressed_sha256": "b34d8d4c0052b34c3a5825de7b57a5bb0775cb0786058625b929a519df6622f8",
+                  "compressed_size": 2771,
+                  "crc": 378016957,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 8011,
+                  "header_offset": 983058,
+                  "local_compressed_size": 2771,
+                  "local_crc": 378016957,
+                  "local_date": 545,
+                  "local_file_size": 8011,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "b34d8d4c0052b34c3a5825de7b57a5bb0775cb0786058625b929a519df6622f8",
+                  "compressed_size": 2771,
+                  "crc": 378016957,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 8011,
+                  "header_offset": 983064,
+                  "local_compressed_size": 2771,
+                  "local_crc": 378016957,
+                  "local_date": 545,
+                  "local_file_size": 8011,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultCompositeSequenceableLoaderFactory.class": {
+                "after": {
+                  "compressed_sha256": "3214d00446129143ce18f56200fa5086a36292fd850a8cf30cbe95cd217bc1c8",
+                  "compressed_size": 683,
+                  "crc": 2100450459,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1989,
+                  "header_offset": 985929,
+                  "local_compressed_size": 683,
+                  "local_crc": 2100450459,
+                  "local_date": 545,
+                  "local_file_size": 1989,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "3214d00446129143ce18f56200fa5086a36292fd850a8cf30cbe95cd217bc1c8",
+                  "compressed_size": 683,
+                  "crc": 2100450459,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1989,
+                  "header_offset": 985935,
+                  "local_compressed_size": 683,
+                  "local_crc": 2100450459,
+                  "local_date": 545,
+                  "local_file_size": 1989,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$AdsLoaderProvider.class": {
+                "after": {
+                  "compressed_sha256": "05990d4740d43ec5dfb3d854d364739892f9120ba15329c6b0d1298d00b1dfa5",
+                  "compressed_size": 302,
+                  "crc": 3239681531,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 601,
+                  "header_offset": 986722,
+                  "local_compressed_size": 302,
+                  "local_crc": 3239681531,
+                  "local_date": 545,
+                  "local_file_size": 601,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "05990d4740d43ec5dfb3d854d364739892f9120ba15329c6b0d1298d00b1dfa5",
+                  "compressed_size": 302,
+                  "crc": 3239681531,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 601,
+                  "header_offset": 986728,
+                  "local_compressed_size": 302,
+                  "local_crc": 3239681531,
+                  "local_date": 545,
+                  "local_file_size": 601,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$DelegateFactoryLoader.class": {
+                "after": {
+                  "compressed_sha256": "d730658554ca1e4d186ca3b9927507361a12cdcd51190c6774ca43ce156919c9",
+                  "compressed_size": 4264,
+                  "crc": 1656021202,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 12610,
+                  "header_offset": 987136,
+                  "local_compressed_size": 4264,
+                  "local_crc": 1656021202,
+                  "local_date": 545,
+                  "local_file_size": 12610,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "d730658554ca1e4d186ca3b9927507361a12cdcd51190c6774ca43ce156919c9",
+                  "compressed_size": 4264,
+                  "crc": 1656021202,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 12610,
+                  "header_offset": 987142,
+                  "local_compressed_size": 4264,
+                  "local_crc": 1656021202,
+                  "local_date": 545,
+                  "local_file_size": 12610,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultMediaSourceFactory$UnknownSubtitlesExtractor.class": {
+                "after": {
+                  "compressed_sha256": "6568ac03e7658cc58871e8b7f703c4df56b051f948893c1432fe767f97c83729",
+                  "compressed_size": 1196,
+                  "crc": 528867310,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 2774,
+                  "header_offset": 991516,
+                  "local_compressed_size": 1196,
+                  "local_crc": 528867310,
+                  "local_date": 545,
+                  "local_file_size": 2774,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "6568ac03e7658cc58871e8b7f703c4df56b051f948893c1432fe767f97c83729",
+                  "compressed_size": 1196,
+                  "crc": 528867310,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 2774,
+                  "header_offset": 991522,
+                  "local_compressed_size": 1196,
+                  "local_crc": 528867310,
+                  "local_date": 545,
+                  "local_file_size": 2774,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultMediaSourceFactory.class": {
+                "after": {
+                  "compressed_sha256": "e90f1f4705749e0b914bbe368e0b1b73a84ffe93e89fa7c64cfbd12855dcdc2e",
+                  "compressed_size": 8153,
+                  "crc": 720173097,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 26069,
+                  "header_offset": 992832,
+                  "local_compressed_size": 8153,
+                  "local_crc": 720173097,
+                  "local_date": 545,
+                  "local_file_size": 26069,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "e90f1f4705749e0b914bbe368e0b1b73a84ffe93e89fa7c64cfbd12855dcdc2e",
+                  "compressed_size": 8153,
+                  "crc": 720173097,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 26069,
+                  "header_offset": 992838,
+                  "local_compressed_size": 8153,
+                  "local_crc": 720173097,
+                  "local_date": 545,
+                  "local_file_size": 26069,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultPositionMediaSource$PositionTimeline.class": {
+                "after": {
+                  "compressed_sha256": "f80137337e5f8dc8bad6281b546d4e05b0a95a86aa882b274cd8bc767ff79622",
+                  "compressed_size": 697,
+                  "crc": 1253055135,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1423,
+                  "header_offset": 1001079,
+                  "local_compressed_size": 697,
+                  "local_crc": 1253055135,
+                  "local_date": 545,
+                  "local_file_size": 1423,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "f80137337e5f8dc8bad6281b546d4e05b0a95a86aa882b274cd8bc767ff79622",
+                  "compressed_size": 697,
+                  "crc": 1253055135,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1423,
+                  "header_offset": 1001085,
+                  "local_compressed_size": 697,
+                  "local_crc": 1253055135,
+                  "local_date": 545,
+                  "local_file_size": 1423,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/DefaultPositionMediaSource.class": {
+                "after": {
+                  "compressed_sha256": "482d4fab7e652b7f68acef6f7213cd3558e66814be31db5fdd03ba079cb476b9",
+                  "compressed_size": 882,
+                  "crc": 3766864003,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1865,
+                  "header_offset": 1001888,
+                  "local_compressed_size": 882,
+                  "local_crc": 3766864003,
+                  "local_date": 545,
+                  "local_file_size": 1865,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "482d4fab7e652b7f68acef6f7213cd3558e66814be31db5fdd03ba079cb476b9",
+                  "compressed_size": 882,
+                  "crc": 3766864003,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1865,
+                  "header_offset": 1001894,
+                  "local_compressed_size": 882,
+                  "local_crc": 3766864003,
+                  "local_date": 545,
+                  "local_file_size": 1865,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/EmptySampleStream.class": {
+                "after": {
+                  "compressed_sha256": "92361c279bb4526dd9eb2b196d03f5cc0321a7b47ef43d0738ef4944b72b6131",
+                  "compressed_size": 573,
+                  "crc": 325192794,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1169,
+                  "header_offset": 1002865,
+                  "local_compressed_size": 573,
+                  "local_crc": 325192794,
+                  "local_date": 545,
+                  "local_file_size": 1169,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "92361c279bb4526dd9eb2b196d03f5cc0321a7b47ef43d0738ef4944b72b6131",
+                  "compressed_size": 573,
+                  "crc": 325192794,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1169,
+                  "header_offset": 1002871,
+                  "local_compressed_size": 573,
+                  "local_crc": 325192794,
+                  "local_date": 545,
+                  "local_file_size": 1169,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/EndTrimMediaSource$OwnedPeriod.class": {
+                "after": {
+                  "compressed_sha256": "d6c34be913a808dbf477d57c0891087e62eee7622f2d83d81db279dcff7bdfdf",
+                  "compressed_size": 396,
+                  "crc": 3009663197,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 756,
+                  "header_offset": 1003524,
+                  "local_compressed_size": 396,
+                  "local_crc": 3009663197,
+                  "local_date": 545,
+                  "local_file_size": 756,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "d6c34be913a808dbf477d57c0891087e62eee7622f2d83d81db279dcff7bdfdf",
+                  "compressed_size": 396,
+                  "crc": 3009663197,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 756,
+                  "header_offset": 1003530,
+                  "local_compressed_size": 396,
+                  "local_crc": 3009663197,
+                  "local_date": 545,
+                  "local_file_size": 756,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/EndTrimMediaSource$Snapshot.class": {
+                "after": {
+                  "compressed_sha256": "36a941395bdd3ace990ae5bc46f7f9bd93535875b32d8222a9aa336828f02dcb",
+                  "compressed_size": 350,
+                  "crc": 266564363,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 578,
+                  "header_offset": 1004019,
+                  "local_compressed_size": 350,
+                  "local_crc": 266564363,
+                  "local_date": 545,
+                  "local_file_size": 578,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "36a941395bdd3ace990ae5bc46f7f9bd93535875b32d8222a9aa336828f02dcb",
+                  "compressed_size": 350,
+                  "crc": 266564363,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 578,
+                  "header_offset": 1004025,
+                  "local_compressed_size": 350,
+                  "local_crc": 266564363,
+                  "local_date": 545,
+                  "local_file_size": 578,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/EndTrimMediaSource$TailTimeline.class": {
+                "after": {
+                  "compressed_sha256": "2860a315dc231fd1085e356c076a4d93cc5202ae2841ed5c3119cf6a57d30ad0",
+                  "compressed_size": 776,
+                  "crc": 50217608,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1694,
+                  "header_offset": 1004465,
+                  "local_compressed_size": 776,
+                  "local_crc": 50217608,
+                  "local_date": 545,
+                  "local_file_size": 1694,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "2860a315dc231fd1085e356c076a4d93cc5202ae2841ed5c3119cf6a57d30ad0",
+                  "compressed_size": 776,
+                  "crc": 50217608,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1694,
+                  "header_offset": 1004471,
+                  "local_compressed_size": 776,
+                  "local_crc": 50217608,
+                  "local_date": 545,
+                  "local_file_size": 1694,
+                  "local_time": 2081
+                }
+              },
+              "androidx/media3/exoplayer/source/EndTrimMediaSource$Trim.class": {
+                "after": {
+                  "compressed_sha256": "41d4b3429fd7182888cac7ae657b5b62b3e2342de7f008902f3c4ce1eaec6c01",
+                  "compressed_size": 626,
+                  "crc": 978792042,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1088,
+                  "header_offset": 1005341,
+                  "local_compressed_size": 626,
+                  "local_crc": 978792042,
+                  "local_date": 545,
+                  "local_file_size": 1088,
+                  "local_time": 2081
+                },
+                "before": {
+                  "compressed_sha256": "41d4b3429fd7182888cac7ae657b5b62b3e2342de7f008902f3c4ce1eaec6c01",
+                  "compressed_size": 626,
+                  "crc": 978792042,
+                  "date_time": [
+                    1981,
+                    1,
+                    1,
+                    1,
+                    1,
+                    2
+                  ],
+                  "file_size": 1088,
+                  "header_offset": 1005347,
+                  "local_compressed_size": 626,
+                  "local_crc": 978792042,
+                  "local_date": 545,
+                  "local_file_size": 1088,
+                  "local_time": 2081
+                }
+              }
+            }
+          },
+          "layout_fields": {
+            "compressed_sha256": 1,
+            "compressed_size": 1,
+            "crc": 1,
+            "file_size": 1,
+            "header_offset": 494,
+            "local_compressed_size": 1,
+            "local_crc": 1,
+            "local_file_size": 1
+          },
+          "order_changed": false,
+          "record_coverage": {
+            "identical": false,
+            "ok": true,
+            "unreviewed_delta": {
+              "count": 0,
+              "examples": {}
+            }
+          },
+          "representation_changed": true,
+          "stable_delta": {
+            "count": 0,
+            "examples": {}
+          },
+          "stable_equal": true
+        },
+        "classification": "MEMBER_OR_UNREVIEWED_CONTAINER_DRIFT",
+        "member_delta": {
+          "aar_payload": {
+            "count": 0,
+            "examples": {}
+          },
+          "class": {
+            "count": 1,
+            "examples": {
+              "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$1.class": {
+                "after": "ff02dba7212709710d89b40d6ee990e5dac537533141f02c31fd388bd6bc7628",
+                "before": "26df7dbe52690b30f565bff82e9118e10eec07ae04ccc66284599bb67f8d431e"
+              }
+            }
+          },
+          "jar_nonclass": {
+            "count": 0,
+            "examples": {}
+          }
+        },
+        "module": "lib-exoplayer",
+        "outer_zip": {
+          "archive_comment_changed": false,
+          "layout_delta": {
+            "count": 176,
+            "examples": {
+              "META-INF/com/android/build/gradle/aar-metadata.properties": {
+                "after": {
+                  "compressed_sha256": "81176e94fa5de8932186194ba10782c28441d143615d8562f99c9e3b7fe81aa6",
+                  "compressed_size": 113,
+                  "crc": 2856816784,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 157,
+                  "header_offset": 1873000,
+                  "local_compressed_size": 113,
+                  "local_crc": 2856816784,
+                  "local_date": 65,
+                  "local_file_size": 157,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "81176e94fa5de8932186194ba10782c28441d143615d8562f99c9e3b7fe81aa6",
+                  "compressed_size": 113,
+                  "crc": 2856816784,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 157,
+                  "header_offset": 1873010,
+                  "local_compressed_size": 113,
+                  "local_crc": 2856816784,
+                  "local_date": 65,
+                  "local_file_size": 157,
+                  "local_time": 0
+                }
+              },
+              "annotations.zip": {
+                "after": {
+                  "compressed_sha256": "9881776ea2802cb76da137eb66b42502176d7bc35318e2e4c44fe57ad50b3e17",
+                  "compressed_size": 17542,
+                  "crc": 514236390,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 20574,
+                  "header_offset": 1821326,
+                  "local_compressed_size": 17542,
+                  "local_crc": 514236390,
+                  "local_date": 65,
+                  "local_file_size": 20574,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9881776ea2802cb76da137eb66b42502176d7bc35318e2e4c44fe57ad50b3e17",
+                  "compressed_size": 17542,
+                  "crc": 514236390,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 20574,
+                  "header_offset": 1821336,
+                  "local_compressed_size": 17542,
+                  "local_crc": 514236390,
+                  "local_date": 65,
+                  "local_file_size": 20574,
+                  "local_time": 0
+                }
+              },
+              "classes.jar": {
+                "after": {
+                  "compressed_sha256": "1c43d1e13423d643ac0165db5191bc752da43a831c93b4ab831272712ae28101",
+                  "compressed_size": 1820529,
+                  "crc": 3760433888,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 1976441,
+                  "header_offset": 756,
+                  "local_compressed_size": 1820529,
+                  "local_crc": 3760433888,
+                  "local_date": 65,
+                  "local_file_size": 1976441,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "efcb04c3d3efde27c314f062cee034afa7995c2a7729996f6b909f03153d681d",
+                  "compressed_size": 1820539,
+                  "crc": 618573514,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 1976447,
+                  "header_offset": 756,
+                  "local_compressed_size": 1820539,
+                  "local_crc": 618573514,
+                  "local_date": 65,
+                  "local_file_size": 1976447,
+                  "local_time": 0
+                }
+              },
+              "jni/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1873200,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1873210,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "jni/arm64-v8a/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1873236,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1873246,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "jni/arm64-v8a/libmedia3ass.so": {
+                "after": {
+                  "compressed_sha256": "86f5bbdaa4fc3b2b6d0d3a68cee42b44ea54bea4c1456a5436202ab33b7d39b2",
+                  "compressed_size": 1783926,
+                  "crc": 315901427,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 4674384,
+                  "header_offset": 1873282,
+                  "local_compressed_size": 1783926,
+                  "local_crc": 315901427,
+                  "local_date": 65,
+                  "local_file_size": 4674384,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "86f5bbdaa4fc3b2b6d0d3a68cee42b44ea54bea4c1456a5436202ab33b7d39b2",
+                  "compressed_size": 1783926,
+                  "crc": 315901427,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 4674384,
+                  "header_offset": 1873292,
+                  "local_compressed_size": 1783926,
+                  "local_crc": 315901427,
+                  "local_date": 65,
+                  "local_file_size": 4674384,
+                  "local_time": 0
+                }
+              },
+              "jni/armeabi-v7a/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 3657267,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 3657277,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "jni/armeabi-v7a/libmedia3ass.so": {
+                "after": {
+                  "compressed_sha256": "faa0a319c9df70c177a035ba4589ed10014b27a58d2dc42aa24e78ce6ee8debf",
+                  "compressed_size": 1766477,
+                  "crc": 2317254328,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 4316876,
+                  "header_offset": 3657315,
+                  "local_compressed_size": 1766477,
+                  "local_crc": 2317254328,
+                  "local_date": 65,
+                  "local_file_size": 4316876,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "faa0a319c9df70c177a035ba4589ed10014b27a58d2dc42aa24e78ce6ee8debf",
+                  "compressed_size": 1766477,
+                  "crc": 2317254328,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 4316876,
+                  "header_offset": 3657325,
+                  "local_compressed_size": 1766477,
+                  "local_crc": 2317254328,
+                  "local_date": 65,
+                  "local_file_size": 4316876,
+                  "local_time": 0
+                }
+              },
+              "proguard.txt": {
+                "after": {
+                  "compressed_sha256": "575315a9dfa6925d2fee34ffe7d0a2fa6b038cd8a424a218dc1a10dba424aeac",
+                  "compressed_size": 996,
+                  "crc": 32803623,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 6211,
+                  "header_offset": 1838913,
+                  "local_compressed_size": 996,
+                  "local_crc": 32803623,
+                  "local_date": 65,
+                  "local_file_size": 6211,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "575315a9dfa6925d2fee34ffe7d0a2fa6b038cd8a424a218dc1a10dba424aeac",
+                  "compressed_size": 996,
+                  "crc": 32803623,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 6211,
+                  "header_offset": 1838923,
+                  "local_compressed_size": 996,
+                  "local_crc": 32803623,
+                  "local_date": 65,
+                  "local_file_size": 6211,
+                  "local_time": 0
+                }
+              },
+              "res/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1839951,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1839961,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "res/values-af/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1840299,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1840309,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "res/values-af/values-af.xml": {
+                "after": {
+                  "compressed_sha256": "9b908a355c9db6d38268fe50669ded0c7722974845842aecb3f3fd692d45cfac",
+                  "compressed_size": 246,
+                  "crc": 2725369249,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 715,
+                  "header_offset": 1840345,
+                  "local_compressed_size": 246,
+                  "local_crc": 2725369249,
+                  "local_date": 65,
+                  "local_file_size": 715,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b908a355c9db6d38268fe50669ded0c7722974845842aecb3f3fd692d45cfac",
+                  "compressed_size": 246,
+                  "crc": 2725369249,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 715,
+                  "header_offset": 1840355,
+                  "local_compressed_size": 246,
+                  "local_crc": 2725369249,
+                  "local_date": 65,
+                  "local_file_size": 715,
+                  "local_time": 0
+                }
+              },
+              "res/values-am/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1840648,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1840658,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "res/values-am/values-am.xml": {
+                "after": {
+                  "compressed_sha256": "73a78efc206754f4978361ba6e4d51db30ed4611eec79737b44ce16b488dc249",
+                  "compressed_size": 336,
+                  "crc": 826043294,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 870,
+                  "header_offset": 1840694,
+                  "local_compressed_size": 336,
+                  "local_crc": 826043294,
+                  "local_date": 65,
+                  "local_file_size": 870,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "73a78efc206754f4978361ba6e4d51db30ed4611eec79737b44ce16b488dc249",
+                  "compressed_size": 336,
+                  "crc": 826043294,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 870,
+                  "header_offset": 1840704,
+                  "local_compressed_size": 336,
+                  "local_crc": 826043294,
+                  "local_date": 65,
+                  "local_file_size": 870,
+                  "local_time": 0
+                }
+              },
+              "res/values-ar/": {
+                "after": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1841087,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+                  "compressed_size": 2,
+                  "crc": 0,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 0,
+                  "header_offset": 1841097,
+                  "local_compressed_size": 2,
+                  "local_crc": 0,
+                  "local_date": 65,
+                  "local_file_size": 0,
+                  "local_time": 0
+                }
+              },
+              "res/values-ar/values-ar.xml": {
+                "after": {
+                  "compressed_sha256": "7ac129dd04ced38585fb79314968b8db1f2c33efc37d5f4b109a714164ee9057",
+                  "compressed_size": 341,
+                  "crc": 2519962918,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 928,
+                  "header_offset": 1841133,
+                  "local_compressed_size": 341,
+                  "local_crc": 2519962918,
+                  "local_date": 65,
+                  "local_file_size": 928,
+                  "local_time": 0
+                },
+                "before": {
+                  "compressed_sha256": "7ac129dd04ced38585fb79314968b8db1f2c33efc37d5f4b109a714164ee9057",
+                  "compressed_size": 341,
+                  "crc": 2519962918,
+                  "date_time": [
+                    1980,
+                    2,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "file_size": 928,
+                  "header_offset": 1841143,
+                  "local_compressed_size": 341,
+                  "local_crc": 2519962918,
+                  "local_date": 65,
+                  "local_file_size": 928,
+                  "local_time": 0
+                }
+              }
+            }
+          },
+          "layout_fields": {
+            "compressed_sha256": 1,
+            "compressed_size": 1,
+            "crc": 1,
+            "file_size": 1,
+            "header_offset": 175,
+            "local_compressed_size": 1,
+            "local_crc": 1,
+            "local_file_size": 1
+          },
+          "order_changed": false,
+          "record_coverage": {
+            "identical": false,
+            "ok": true,
+            "unreviewed_delta": {
+              "count": 0,
+              "examples": {}
+            }
+          },
+          "representation_changed": true,
+          "stable_delta": {
+            "count": 0,
+            "examples": {}
+          },
+          "stable_equal": true
+        },
+        "prior_classes_jar_sha256": "c3a58ca0730a85f153de2499a0b4d429a581386244f1c343cfb44d1dec440199",
+        "prior_sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+        "rebuilt_classes_jar_sha256": "c97b1817100d24308205bdb4d7f1a690215e1920c90ea7b135b0af1dd70f0036",
+        "rebuilt_sha256": "026d461dc84b85ae36c2c8ed2dc3c0ad611fef0dabcced005c764da02fcb4330"
+      }
+    ],
+    "packaging_prior": [
+      {
+        "changed": {},
+        "label": "lib-common-prior",
+        "packaged_only": [],
+        "raw_only": []
+      },
+      {
+        "changed": {
+          "androidx/media3/exoplayer/text/TextRenderer.class": {
+            "packaged_sha256": "2f8769a27e6882c1ea8cedb13d4cc3fc662da8a596d780e416fca560e62e24de",
+            "raw_sha256": "c1a080f409b6aff652d33fdce7dd48c5ca5b350e578eba95f2ba2bf241d638e1"
+          }
+        },
+        "label": "lib-exoplayer-prior",
+        "packaged_only": [],
+        "raw_only": [
+          "androidx/media3/exoplayer/text/TextRenderer$ReplacementState.class"
+        ]
+      }
+    ],
+    "bundle_stages": [
+      {
+        "module": "lib-common",
+        "output": "libraries/common/buildout/outputs/aar/lib-common-release.aar",
+        "stages": [
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "configured"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "javac-before"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "javac-after"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "extract-after"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "sync-before"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "sync-after"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "bundle-before"
+          },
+          {
+            "bytes": 698720,
+            "present": true,
+            "sha256": "4ed9d96794d2f2ec21275234793154c4e23d79fc47cf3658f053643ef9e31666",
+            "stage": "bundle-after"
+          }
+        ],
+        "task": ":lib-common:bundleReleaseAar"
+      },
+      {
+        "module": "lib-exoplayer",
+        "output": "libraries/exoplayer/buildout/outputs/aar/lib-exoplayer-release.aar",
+        "stages": [
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "configured"
+          },
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "javac-before"
+          },
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "javac-after"
+          },
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "extract-after"
+          },
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "sync-before"
+          },
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "sync-after"
+          },
+          {
+            "bytes": 5435813,
+            "present": true,
+            "sha256": "932524cbce65df175efcf7724a5abd99b1cd0875ed5705719dc72f12487472cd",
+            "stage": "bundle-before"
+          },
+          {
+            "bytes": 5435803,
+            "present": true,
+            "sha256": "026d461dc84b85ae36c2c8ed2dc3c0ad611fef0dabcced005c764da02fcb4330",
+            "stage": "bundle-after"
+          }
+        ],
+        "task": ":lib-exoplayer:bundleReleaseAar"
+      }
+    ],
+    "host_diagnostic": {
+      "status": "FAILED_COMMAND_EXIT_124_NO_HOST_JAVAC_TASK",
+      "summary": [
+        {
+          "visible": 0,
+          "unique": 0,
+          "emitted": 0,
+          "javac_reported_counts": [],
+          "tasks_seen": [],
+          "bounded_or_truncated": false,
+          "complete_api_closure_not_inferred": true
+        }
+      ],
+      "lines": [
+        "2026-11-30T08:33:06.7053124Z NATIVE_STEP_BEGIN full-host-actual-compile",
+        "2026-11-30T08:33:16.7225477Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.",
+        "2026-11-30T08:33:16.7227200Z Daemon will be stopped at the end of the build ",
+        "2026-11-30T08:33:16.7234645Z > Task :buildSrc:compileJava NO-SOURCE",
+        "2026-11-30T08:33:16.7235329Z > Task :buildSrc:compileGroovy",
+        "2026-11-30T08:33:16.7237068Z > Task :buildSrc:processResources NO-SOURCE",
+        "2026-11-30T08:33:16.7238359Z > Task :buildSrc:classes",
+        "2026-11-30T08:33:16.7238974Z > Task :buildSrc:jar",
+        "2026-11-30T08:33:16.7240228Z ",
+        "2026-11-30T08:33:16.7240560Z NATIVE_STEP_EXIT full-host-actual-compile 124 10.0",
+        "2026-11-30T08:33:16.7241930Z HOST_JAVAC_SUMMARY {\"visible\": 0, \"unique\": 0, \"emitted\": 0, \"javac_reported_counts\": [], \"tasks_seen\": [], \"bounded_or_truncated\": false, \"complete_api_closure_not_inferred\": true}",
+        "2026-11-30T08:33:16.7244915Z Traceback (most recent call last):",
+        "2026-11-30T08:33:16.7247639Z     action()",
+        "2026-11-30T08:33:16.7252789Z     host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, deadline, producer,",
+        "2026-11-30T08:33:16.7258362Z     producer['run_step']('full-host-actual-compile',",
+        "2026-11-30T08:33:16.7260386Z     require(rc == 0, 'native step failed: ' + label)",
+        "2026-11-30T08:33:16.7261463Z     raise RuntimeError(reason)",
+        "2026-11-30T08:33:16.7261770Z RuntimeError: native step failed: full-host-actual-compile",
+        "2026-11-30T08:33:16.7262119Z FULL_CANDIDATE_GATE_FAILED HOST_ACTUAL_COMPILE"
+      ],
+      "native_deadline_seconds": 2820,
+      "native_outer_timeout_seconds": 3000,
+      "workflow_timeout_minutes": 60,
+      "not_primary_failure": true
+    },
+    "node": [
+      "2026-11-30T07:40:52.9940516Z NODE_EXACT_SDK_PACKAGE ndk;28.2.13676358 1d901b6452ef3f759a7d7a09b0c3ea5d745a60a8ae9a5be06db24b893ebf8a9a",
+      "2026-11-30T07:40:52.9941726Z NODE_EXACT_SDK_PACKAGE cmake;3.22.1 b240392c351d915ec94692aeb2076e0b486e935737997954b0454e2214b22aa9",
+      "2026-11-30T07:40:53.0183290Z NODE_TOOLCHAIN_PROFILE exact 28.2.13676358 3.22.1",
+      "2026-11-30T08:33:40.5605685Z NODE_EXACT_SDK_PACKAGE ndk;28.2.13676358 1d901b6452ef3f759a7d7a09b0c3ea5d745a60a8ae9a5be06db24b893ebf8a9a",
+      "2026-11-30T08:33:40.5613195Z NODE_EXACT_SDK_PACKAGE cmake;3.22.1 b240392c351d915ec94692aeb2076e0b486e935737997954b0454e2214b22aa9",
+      "2026-11-30T08:33:40.7153453Z NODE_TOOLCHAIN_PROFILE exact 28.2.13676358 3.22.1",
+      "2026-11-30T08:33:51.8624582Z PASS_ACTUAL_NODE_NANOHTTPD_OFFLINE 51211 de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+      "2026-11-30T08:34:03.7861151Z PASS_NODE_BRIDGE_AAR arm64-v8a 1050816 5e98260d5e2c3211bca77aeef3e82b18fe22d7fc88101d742affd6aa531f3c51",
+      "2026-11-30T08:34:04.0670653Z PASS_NODE_BRIDGE_AAR armeabi-v7a 664392 6760e44b4a01ea67fa223b6a18e32e354fe8db2bba062fb7885673a932d5b8e9",
+      "2026-11-30T08:34:04.0671278Z NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD",
+      "2026-11-30T08:34:04.0693166Z NODE_EXACT_TOOLCHAIN_VERIFIED"
+    ],
+    "dependencies": [
+      "2026-11-30T07:41:08.2880054Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1",
+      "2026-11-30T07:46:15.6249955Z PASS_FIXED_ROBOLECTRIC_SPLIT_SDK_RUNTIME_JOINT_OFFLINE 2 45",
+      "2026-11-30T07:46:15.6255764Z PASS_ACTUAL_MEDIA3_TEST_CONFIGURATION_PREPARED_OFFLINE 80",
+      "2026-11-30T07:46:40.3075972Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.apache.commons:commons-compress:1.28.0",
+      "2026-11-30T08:19:58.1014984Z PASS_FIXED_HOST_TEST_CLOSURES_PREPARED lib-exoplayer",
+      "2026-11-30T08:20:17.4597404Z PASS_FIXED_ACTUAL_JACOCO_AGENT lib-exoplayer org.jacoco:org.jacoco.agent:0.8.13 276299 9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d 6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7 coverage_enabled=True",
+      "2026-11-30T08:21:52.9411406Z PASS_FIXED_HOST_TEST_CLOSURES_PREPARED lib-ui",
+      "2026-11-30T08:22:12.5536521Z PASS_FIXED_ACTUAL_JACOCO_AGENT lib-ui org.jacoco:org.jacoco.agent:0.8.13 276299 9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d 6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7 coverage_enabled=True",
+      "2026-11-30T08:33:40.3435977Z PASS_RECOVERED_FIXED_POM_JAR_IDENTITY org.nanohttpd:nanohttpd:2.3.1"
+    ],
+    "content_type": [
+      "2026-11-30T07:46:17.2492968Z PASS_CONTENT_TYPE_FIXED_TV_SOURCE_CONTRACT_NOT_HOST_JAVAC",
+      "2026-11-30T08:31:43.6234835Z PASS_CONTENT_TYPE_FIXED_TV_SOURCE_CONTRACT_NOT_HOST_JAVAC",
+      "2026-11-30T08:31:44.0069571Z NATIVE_STEP_BEGIN content-type-real-exoplayer-assemble",
+      "2026-11-30T08:32:05.3380492Z NATIVE_STEP_EXIT content-type-real-exoplayer-assemble 0 21.3",
+      "2026-11-30T08:32:05.7260629Z NATIVE_STEP_BEGIN content-type-contract-javac",
+      "2026-11-30T08:32:06.4940585Z NATIVE_STEP_EXIT content-type-contract-javac 0 0.8",
+      "2026-11-30T08:32:06.4945320Z NATIVE_STEP_BEGIN content-type-contract-jvm",
+      "2026-11-30T08:32:06.6089038Z PASS_CONTENT_TYPE_PROBE_LOCAL 43 BOUNDED_IO_NOT_ANDROID_SOURCE",
+      "2026-11-30T08:32:06.6089476Z NATIVE_STEP_EXIT content-type-contract-jvm 0 0.1",
+      "2026-11-30T08:32:06.6972195Z PASS_CONTENT_TYPE_REAL_AAR_STRICT_DELTA 5 43 NOT_REAL_PLAYBACK_OR_HOST_JAVAC",
+      "2026-11-30T08:32:08.4962201Z NATIVE_STEP_BEGIN content-type-real-android-junit",
+      "2026-11-30T08:32:30.9741338Z NATIVE_STEP_EXIT content-type-real-android-junit 0 22.5",
+      "2026-11-30T08:32:30.9890022Z ACTUAL_SELECTED_JUNIT_XML lib-exoplayer androidx.media3.exoplayer.source.ContentTypeResolvingMediaSourceTest {\"errors\": \"0\", \"failures\": \"0\", \"skipped\": \"0\", \"tests\": \"5\"}",
+      "2026-11-30T08:32:30.9891205Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.source.ContentTypeResolvingMediaSourceTest unknownOrFailedProbeKeepsOriginalSourceAndCloses pass",
+      "2026-11-30T08:32:30.9892612Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.source.ContentTypeResolvingMediaSourceTest explicitAliasAndHeaderOnlyRouting pass",
+      "2026-11-30T08:32:30.9893867Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.source.ContentTypeResolvingMediaSourceTest canceledProbeCannotAttachChildAfterReprepare pass",
+      "2026-11-30T08:32:30.9895009Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.source.ContentTypeResolvingMediaSourceTest knownFormatsAndLocalSourcesDoNotProbe pass",
+      "2026-11-30T08:32:30.9896071Z ACTUAL_SELECTED_JUNIT_CASE androidx.media3.exoplayer.source.ContentTypeResolvingMediaSourceTest ambiguousSourceRoutesRealManifestAndPreservesIdentityAndPeriod pass",
+      "2026-11-30T08:32:32.7519275Z PASS_CONTENT_TYPE_REAL_ANDROID_JUNIT 5 REAL_LOADER_SOURCE_LIFECYCLE_SYNTHETIC_CHILD_NO_NETWORK_OR_DEVICE",
+      "2026-11-30T08:32:33.4669425Z NATIVE_STEP_BEGIN embedded-transcript-original-actual-assemble",
+      "2026-11-30T08:33:04.4114703Z NATIVE_STEP_EXIT embedded-transcript-original-actual-assemble 0 30.9",
+      "2026-11-30T08:33:05.2668574Z EMBEDDED_TRANSCRIPT_ADOPTION_ROLLBACK_PRIOR_AAR_DIAGNOSTIC_ONLY_NO_APK"
+    ],
+    "stage": [
+      "2026-11-30T07:38:41.1752312Z PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE",
+      "2026-11-30T07:42:16.9585356Z PASS_RETAINED_XRAY_FULL_CANDIDATE_INPUT 95015581 2048c84f07606589c2079c0e26feb50474ae148a8547758aa8b5400775ec2450",
+      "2026-11-30T07:46:59.2701466Z PASS_DUAL_ABI_CXX_RUNTIME_EARLY_LINK_NO_MEDIA_NO_APK",
+      "2026-11-30T07:54:26.8689337Z PASS_DUAL_ABI_UNIFIED_FFMPEG_PRODUCER",
+      "2026-11-30T08:00:24.1346902Z PASS_DUAL_ABI_FFMPEG_JNI_NO_MPV_AAR_NO_APK",
+      "2026-11-30T08:03:50.4723964Z PASS_MOTION_NATIVE_BUILT arm64-v8a 8e47be57bf9d142bb3932cc9ff329a3dcbe253876bbed84f2fed42d1f22682f8 NOT_DEVICE_RENDERER_EXECUTION",
+      "2026-11-30T08:07:06.3992116Z PASS_MOTION_NATIVE_BUILT armeabi-v7a 6695cf1b4b83bf3f9616a63dd064fa62c78ae44977daf60ea8a10da74bc9911e NOT_DEVICE_RENDERER_EXECUTION",
+      "2026-11-30T08:07:08.9094533Z PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER 62ad750329c5e0d4856f4b57008f5a888d9ca2042ef156e513a04dfd4156aa04",
+      "2026-11-30T08:07:09.2992532Z MOTION_SDK_CONSUMER_LINK_SUMMARY 2 of 2 NO_HOST_MOTION_API_OR_PLAYBACK_APPROVAL",
+      "2026-11-30T08:07:09.2993159Z HOST_MOTION_INTERPOLATION_UNADOPTED SDK_PROBE_ONLY",
+      "2026-11-30T08:09:40.6614226Z PASS_DUAL_ABI_TV_MPV_RUNTIME_PAYLOAD_NO_APK_NO_SIGNING",
+      "2026-11-30T08:10:06.7441937Z PASS_DUAL_ABI_UNSIGNED_MPV_RUNTIME_VALIDATION_APK",
+      "2026-11-30T08:33:16.7263011Z HOST_UNSIGNED_APK_NOT_RUN_MANDATORY_GATES_UNCLOSED",
+      "2026-11-30T08:33:40.1103926Z NATIVE_MEDIA_TERMINAL COMMAND_EXIT 1"
+    ],
+    "sdks": [
+      "2026-11-30T07:44:48.2252250Z PASS_FIXED_SDK_STANDALONE_OFFLINE fingmiSdk28Warm org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7",
+      "2026-11-30T07:45:16.3942394Z PASS_FIXED_SDK_STANDALONE_OFFLINE fingmiSdk36Warm org.robolectric:android-all-instrumented:16-robolectric-13921718-i7"
+    ]
+  },
+  "root_cause": {
+    "actual_changed_class": "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$1.class",
+    "actual_member_hashes": {
+      "after": "ff02dba7212709710d89b40d6ee990e5dac537533141f02c31fd388bd6bc7628",
+      "before": "26df7dbe52690b30f565bff82e9118e10eec07ae04ccc66284599bb67f8d431e"
+    },
+    "actual_sizes": [
+      1907,
+      1900
+    ],
+    "actual_layout_deltas": [
+      495,
+      176
+    ],
+    "classification": "single decoded class drift, not ZIP-only and not TextRenderer typedef",
+    "old_raw_changed_class_not_captured": true,
+    "source": {
+      "wrapper_blob": "2fd573211fe35305af322be97c40f62ce6d3c1f2",
+      "forwarding_timeline_repo": "FongMi/media",
+      "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+      "forwarding_timeline_blob": "becf42395e9a2297782ced303aca0de81c435a3b"
+    },
+    "local": {
+      "jdk": "OpenJDK 21.0.12.1+1-1-deb13u1-Debian",
+      "fixture_blob": "635616ff7ddc584bcc7f7740d7a4d2d8f09a95a5",
+      "original_binary_parent": {
+        "bytes": 1167,
+        "sha256": "0db582000800e029144a0558da15a748eb74d458220c4776195709dc1abdc820",
+        "constructor_local": "arg0"
+      },
+      "original_source_parent": {
+        "bytes": 1160,
+        "sha256": "0cc47ba23ef6e7b243db0014efed0f7462794d93bf197337a6451f6d977de1fa",
+        "constructor_local": "timeline"
+      },
+      "only_anonymous_diff": true,
+      "disassembly_equal": true,
+      "fixed_exact_both_modes": {
+        "outer": {
+          "bytes": 923,
+          "sha256": "5470507b008837b2107d1c040b62b8bfc5101059476a66b32e96ac63b7e983d5"
+        },
+        "nested": {
+          "bytes": 1104,
+          "sha256": "e12b7c082b4de5e5abcd8579f52e79435c7bcf7c1505dfb4ce892fd58d2967d8"
+        }
+      },
+      "scope": "actual local javac synthetic same shape, not original Media3/AGP; historical hash pair unconfirmed"
+    }
+  },
+  "fix": {
+    "wrapper_blob": "1171f515cbd489b0169cf0c58810ce931d99e1b9",
+    "adopter_blob": "809e240ae134f8f5f3e8674ca704a420e2e58727",
+    "reverse_witness": "a4a5a82efe917408f50fc4463f7e113e94cf5569",
+    "scope_blob": "783e4cccdaf3ef7c89766f3a628955e6e3f31a2d",
+    "scope": "content-type-library",
+    "status": "NOT_RUN_REAL_AGP_OR_ANDROID",
+    "gate": "same-task original and fixed source/binary replay, compare historical pair, strict production class/AAR rebuild, original 5 JUnit; no native/Node/full APK",
+    "unchanged_embedded_package": "b81865f1ffddeb67bdb58d51aef88b28cb300086",
+    "unchanged_embedded_adopter": "c5b1cb476db233df2cb7405b2d52a71cdf95a004",
+    "unchanged_class_delta": "c822938157278258e33a7e84fde16676d9083d5b"
+  },
+  "historical_host_diagnostic_deduction": 0
+}
