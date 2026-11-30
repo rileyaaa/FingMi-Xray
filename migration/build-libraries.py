@@ -512,9 +512,12 @@ def main():
         if mode == 'node':
             print('SCOPE_DEPENDENCY_PROBE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
             return
-        helper = src / 'migration/probe-sdk28-jar.py'
+        # Metadata/cache triage for the currently observed AGP and NanoHTTPD
+        # failure. Reuse the previously reviewed bounded POM probe; do not
+        # transfer a large SDK28 JAR merely to test a different coordinate.
+        helper = src / 'migration/probe-fixed-dependencies.py'
         require(helper.is_file() and helper.resolve() == helper and
-                git_blob(helper.read_bytes()) == 'f22bebc3fc274e0f5da3cb14f12dd880ddef28a6',
+                git_blob(helper.read_bytes()) == 'cd7f3e59249073bba178cafb77a564b47c1790d9',
                 'fixed dependency probe helper drift')
         result = independent_gate('SCOPED_DEPENDENCY_PROBE', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)], check=True, timeout=180))

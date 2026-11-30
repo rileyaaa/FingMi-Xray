@@ -16,13 +16,13 @@ BASE = 'migration/exo-disc-navigation/'
 SOURCES = {
     'native/disc_jni.cpp': '0f45dc81d1c7bcd0951fa68640513cef8a84d721',
     'java/HdmvNavigationSession.java': 'a71ff0d1648700b0b0a449bb873702f7a8c1cf38',
-    'java/HdmvNavigationDataSource.java': '23b22bc58ce9e9d0b02e7a5960efc79468a4379f',
+    'java/HdmvNavigationDataSource.java': 'effc798f057a19e7b45be393f2706dfe35a4c518',
     'java/M2tsPacketReader.java': '3b318084274b692bcbd112ac23b9a05f428af03a',
     'native/ig_plane.h': '3f3563435135619261e583fec5220ffecef2602e',
     'java/HdmvMenuFrame.java': '1a1c8474000fb963022c81802eac3a367bd927e8',
     'java/HdmvMenuCanvas.java': '06fbb232803116efc342696e62af89610d1af614',
     'java/HdmvNavigationOwner.java': '0ad5795190bfe7ddf1b63dfa7f2c3e8b982d8d0b',
-    'java/HdmvPeriodMediaSource.java': '9bcbf112c73d1d4ac42354a221ca87d8bc5925d5',
+    'java/HdmvPeriodMediaSource.java': 'cc323f0299d87c1c6bf6a4cf6575a412a303c1cc',
     'java/HdmvSourceClock.java': '1702f47013deec6c5de8d1139e3332750777f9b5',
     'licenses/GPL-3.0.txt': 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7',
 }

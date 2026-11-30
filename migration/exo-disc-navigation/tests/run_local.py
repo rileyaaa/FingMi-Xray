@@ -136,7 +136,10 @@ def main():
             ('remove-title-handoff','HdmvNavigationOwner.java',
              'if (titleChange || (dataDelivered && (playlistChange || reset)))',
              'if (dataDelivered && (playlistChange || reset))',
-             'PeriodOwnershipContract','DISC_NAVIGATION_READ_FAILED')]
+             'PeriodOwnershipContract','DISC_NAVIGATION_READ_FAILED'),
+            ('ack-failed-transfer-end','HdmvNavigationDataSource.java',
+             'try { owner.failed(this, failure); }', 'try { owner.loaderClosed(this); }',
+             'PeriodOwnershipContract','failed transfer-end cannot authorize rebuild')]
         for name,file,before,after,main_class,expected in java_mutations:
             folder=work/name;classes(folder,(file,before,after))
             result=execute(baseline,folder,main_class)
@@ -156,6 +159,6 @@ def main():
                           'HdmvPeriodMediaSource actual Media3 wrapper not compiled locally; requires target Android/AGP. No stand-in wrapper.',
                           'No repository write or Actions trigger.']}
         print('LOCAL_COMPONENT_EVIDENCE '+json.dumps(report,sort_keys=True), flush=True)
-        print('PASS_OFFLINE_COMPONENT previous_checks=138 PERIOD_AND_CLOCK_SEPARATE mutation_rejections=8 NOT_ANDROID_NOT_HOST_INTEGRATION')
+        print('PASS_OFFLINE_COMPONENT previous_checks=138 PERIOD_AND_CLOCK_SEPARATE mutation_rejections=9 NOT_ANDROID_NOT_HOST_INTEGRATION')
 
 if __name__=='__main__': main()

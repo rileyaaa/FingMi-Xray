@@ -3,6 +3,8 @@ package androidx.media3.exoplayer.source.iso;
 
 import android.net.Uri;
 import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.TransferListener;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -133,6 +135,40 @@ public final class PeriodOwnershipContract {
           "DISC_AMBIGUOUS_RESET_PAYLOAD");
       check(owner.getPendingTransition()==null,"ambiguous bytes cannot authorize rebuild");
       source.periodReleased();
+    }
+    // A failed real BaseDataSource transfer-end callback cannot satisfy
+    // either release order. The native VM is real; the listener failure is
+    // injected, and no positive playlist seek or Android playback is claimed.
+    for (boolean periodFirst : new boolean[] {false, true}) {
+      try (HdmvNavigationOwner owner = new HdmvNavigationOwner(disc)) {
+        HdmvNavigationDataSource old = owner.initialTransport((o,e)->{});
+        RuntimeException expected = new IllegalStateException("injected transfer-end failure");
+        int[] ends = {0};
+        old.addTransferListener(new TransferListener() {
+          public void onTransferInitializing(DataSource s, DataSpec d, boolean network) {}
+          public void onTransferStart(DataSource s, DataSpec d, boolean network) {}
+          public void onBytesTransferred(DataSource s, DataSpec d, boolean network, int bytes) {}
+          public void onTransferEnd(DataSource s, DataSpec d, boolean network) {
+            ends[0]++;
+            throw expected;
+          }
+        });
+        old.open(spec);
+        HdmvNavigationOwner.Transition token = owner.requestSeek(old, 0);
+        if (periodFirst) old.periodReleased();
+        try {
+          old.close();
+          throw new AssertionError("transfer-end failure swallowed");
+        } catch (RuntimeException actual) {
+          check(actual == expected, "original transfer-end failure preserved");
+        }
+        check(owner.isClosed() && !owner.isRebuildReady(token)
+            && owner.getPendingTransition() == null, "failed transfer-end cannot authorize rebuild");
+        old.periodReleased();
+        old.close();
+        check(ends[0] == 1, "failed transfer-end is not retried");
+        reject(()->owner.rebuildTransport(token,(o,e)->{}), "DISC_OWNER_CLOSED");
+      }
     }
     // Repeated real VM allocate/release cycles exceed native registry capacity.
     for(int i=0;i<24;i++){

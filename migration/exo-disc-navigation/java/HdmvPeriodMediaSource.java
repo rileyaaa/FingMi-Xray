@@ -73,7 +73,7 @@ public final class HdmvPeriodMediaSource extends WrappingMediaSource {
           .setLoadErrorHandlingPolicy(new NoReplayPolicy()).createMediaSource(item);
       return new HdmvPeriodMediaSource(child, owner, transport, timestamps);
     } catch (RuntimeException | Error failure) {
-      transport.periodReleased();
+      abort(owner, failure);
       throw failure;
     }
   }
@@ -115,8 +115,8 @@ public final class HdmvPeriodMediaSource extends WrappingMediaSource {
       period = super.createPeriod(id, allocator, startPositionUs);
       return period;
     } catch (RuntimeException | Error failure) {
-      transport.periodReleased();
       released = true;
+      abort(owner, failure);
       throw failure;
     }
   }
@@ -127,7 +127,7 @@ public final class HdmvPeriodMediaSource extends WrappingMediaSource {
     try {
       super.releasePeriod(mediaPeriod);
     } catch (RuntimeException | Error failure) {
-      owner.close();
+      abort(owner, failure);
       throw failure;
     }
     released = true;
@@ -137,9 +137,20 @@ public final class HdmvPeriodMediaSource extends WrappingMediaSource {
 
   @Override protected void releaseSourceInternal() {
     try { super.releaseSourceInternal(); }
-    finally {
-      if (!issued) { released = true; transport.periodReleased(); }
-      else if (!released) owner.close();
+    catch (RuntimeException | Error failure) {
+      // In particular, do not acknowledge an unopened period when the
+      // child source's release failed and a seek token is pending.
+      abort(owner, failure);
+      throw failure;
+    }
+    if (!issued) { released = true; transport.periodReleased(); }
+    else if (!released) owner.close();
+  }
+
+  private static void abort(HdmvNavigationOwner owner, Throwable failure) {
+    try { owner.close(); }
+    catch (RuntimeException | Error cleanup) {
+      if (cleanup != failure) failure.addSuppressed(cleanup);
     }
   }
 

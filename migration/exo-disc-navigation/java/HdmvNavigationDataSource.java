@@ -223,9 +223,19 @@ public final class HdmvNavigationDataSource extends BaseDataSource {
         started = false;
         transferEnded();
       }
-    } finally {
-      if (owner != null) owner.loaderClosed(this);
+    } catch (RuntimeException | Error failure) {
+      // BaseDataSource.transferEnded() invokes listeners before clearing
+      // its transfer state. A throwing listener is not a successful release.
+      // Never let a pending transition reuse the VM after this failure.
+      if (owner != null) {
+        try { owner.failed(this, failure); }
+        catch (RuntimeException | Error cleanup) {
+          if (cleanup != failure) failure.addSuppressed(cleanup);
+        }
+      }
+      throw failure;
     }
+    if (owner != null) owner.loaderClosed(this);
   }
 
   /**
