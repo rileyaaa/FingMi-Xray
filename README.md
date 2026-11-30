@@ -202,3 +202,7 @@
 
 ### 5.9.0 MPV 加载期间的 seek 恢复（源码候选）
 修复同一文件未完成加载时的 pending seek 被 FILE_LOADED 的相同位置优化吞掉、原始时钟被乐观位置污染、提前 ENDED 三个实质问题。复用原 mapper、命令和已接受事件边界，不改普通已加载 seek、宿主 timeshift、ISO/DRM、依赖或架构。七个完整固定 Java 源本地前后对照：原版三处复现失败，新版 36 项与 4 个独立负控通过。真 AAR/JNI/设备未验，新强制门 `HOST_MPV_DEFERRED_SEEK_ADOPTION`；[证据](docs/evidence/mpv-deferred-seek-local.json)。无新依赖恢复依据，不触发 AC。
+
+
+### 单次固定依赖可达性与冷缓存诊断
+新增普通 `dependency-probe` scope，经原 recovery 入口一次执行，node 明确 NOT_RUN；在 SDK/构建准备前分流。仅原 Google Maven 两个 AGP 9.5.1 POM 与 Maven Central NanoHTTPD、Robolectric SDK28/36、commons-compress 固定 POM（128 KiB 上限、8 秒请求、180 秒整段门、遇 429 全部后续网络请求停、不重试或换源），检查已有正常 Gradle 缓存的 POM/JAR、canonical SHA1 与既有独立摘要；未知 pin 只记观察。原仓库顺序和固定 catalog 的真实 Gradle 9.7.1 插件 DSL 仅离线解析，若 runner 无现成固定 Gradle 则 NOT_RUN，不为探针 bootstrap wrapper 或下载 JAR。原始 job 输出为详细证据，冻结回执仍为原白名单；本 scope 不证明完整依赖恢复、构建、Android、APK 或设备，不减原 mandatory gate。初次执行结果待真实跑次；仅在匹配回执/明确无回写后记录。main、冻结 YAML、签名与发布不动。

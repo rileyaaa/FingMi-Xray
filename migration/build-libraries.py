@@ -423,7 +423,8 @@ def validation_scope(src):
     require(parents == [fields['target']], 'marker target is not the trigger commit parent')
     scope = fields.get('scope', 'full')
     require(scope in ('full', 'full-sdk-cache-only', 'native-media', 'host-source', 'audio-effects',
-                      'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android'), 'unknown validation scope')
+                      'java-media-effects', 'libass-font', 'libass-position', 'host-ui', 'host-android',
+                      'dependency-probe'), 'unknown validation scope')
     return scope
 
 
@@ -472,6 +473,23 @@ def main():
     src, dst = [Path(p).resolve() for p in sys.argv[1:3]]
     mode = sys.argv[3]
     require(mode in ('recovery', 'node') and not dst.exists(), 'invalid project target')
+    scope = validation_scope(src)
+    print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
+    if scope == 'dependency-probe':
+        if mode == 'node':
+            print('SCOPE_DEPENDENCY_PROBE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
+            return
+        helper = src / 'migration/probe-fixed-dependencies.py'
+        require(helper.is_file() and helper.resolve() == helper and
+                git_blob(helper.read_bytes()) == 'cd7f3e59249073bba178cafb77a564b47c1790d9',
+                'fixed dependency probe helper drift')
+        result = independent_gate('SCOPED_DEPENDENCY_PROBE', lambda: subprocess.run(
+            [sys.executable, str(helper), str(src), str(dst.parent)], check=True, timeout=180))
+        if result:
+            print('BUILD FAILED', flush=True)
+            raise SystemExit(result)
+        print('SCOPE_DEPENDENCY_PROBE_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+        return
     env = dict(os.environ)
     java = Path(env['JAVA_HOME_21_X64'])
     env['JAVA_HOME'] = str(java)
@@ -482,8 +500,6 @@ def main():
     sdk = Path(env['ANDROID_HOME'])
     jar = sdk / 'platforms/android-37.0/android.jar'
     require(jar.is_file() and digest(jar) == SDK_SHA, 'fixed SDK37 jar absent/drift')
-    scope = validation_scope(src)
-    print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
     if scope in ('host-ui', 'host-android'):
         if mode == 'node':
             print('SCOPE_HOST_UI_NODE_NOT_RUN_PRIOR_REAL_PASS_FULL_VALIDATION_REQUIRED',flush=True)
