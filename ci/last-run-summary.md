@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46362835140/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46364525489/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 1042b42f1a44e11c15164696128a182ad1952035
+- Trigger SHA: 322188b047b2ac6d380e39df8c216bd710c9063a
 - Event: push
-- Job Status: candidate = failure
-- Job ID: 141661657103
-- UTC: 2026-11-30T06:00:49+00:00
+- Job Status: candidate = success
+- Job ID: 141667007372
+- UTC: 2026-11-30T06:15:28+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -18,7 +18,6 @@
 - recovery: BUILD SUCCESSFUL
 - recovery: BUILD SUCCESSFUL
 - recovery: BUILD SUCCESSFUL
-- recovery: BUILD FAILED
 - node: [no allowlisted lines in final 250 lines]
 
 Scope: candidate library build only; no APK, signing, release or distribution approval.
