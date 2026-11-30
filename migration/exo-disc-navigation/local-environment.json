@@ -1,0 +1,14 @@
+{
+  "tested_runtime_path": "/usr/lib/x86_64-linux-gnu/libbluray.so.2.4.3",
+  "tested_runtime_sha256": "ea49fc3c7e5cc55a4cae8564b9e1c34154bc49e45dcf8ec32d3d2bb592b80bb3",
+  "package": "libbluray2 1:1.3.4-1+b2",
+  "architecture": "Linux x86_64",
+  "android_abi": "NOT_TESTED",
+  "target_libbluray_1_4_1": "NOT_BUILT",
+  "native_product_files": {
+    "native/disc_jni.cpp": "5cfcacd996f5963dcbffa0eb5d407a5d6c42da06db4b6b8eaf9d0cd5d81d6e80",
+    "java/HdmvNavigationDataSource.java": "fa78125415c2e5528a3f683dedc1ae76aad7fd1779b3fd2aeb667b0bb22353a4",
+    "java/HdmvNavigationSession.java": "6ab93cf7f8ec34feed035aab47c5967d4260ce76ff53a0393911dc2fc3926af2",
+    "java/M2tsPacketReader.java": "bc4e073fe5bfb51130d612d7d5d84a64ca7872becaf5bb2cc794298891b339fc"
+  }
+}

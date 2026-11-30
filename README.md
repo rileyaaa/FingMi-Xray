@@ -375,3 +375,8 @@ Exo 互动 ISO navigation/BD-J 与 Motion backend 仍缺：固定 FFmpeg rendere
 - 新增 `migration/exo-motion/` 的真实 Motion SDK 双帧捕获、插值和 libplacebo 绘制源候选及固定原始文件的精确投影；已有 EGL 适配器按 epoch/尺寸/时间间隔重置，只在 SDR 非旋转路线请求插值，原帧回退，提交计数不等于显示帧数。当前未接入生产构建：必须先闭合同跑次静态库来源/链接、GLES 前视与真实呈现时钟、Java 控制及真实能力回执，之后才跑正常全量。不能把该部分计入 16 条 Motion Javac 修复。
 - 普通 build-libraries 失败时输出 `CI_DIAG` 有界摘要（两阶段合计 ≤8 KiB/80 行），保留实际识别出的错误/异常、公共相对 Java 路径、官方 apt 状态，未知消息与绝对前缀不复制。只读正在缓冲的日志快照，可能缺尾；保留原退出码。冻结 YAML 的 capture 每阶段只接收最后 250 行中的最多四个固定标签，receipt 再验证最多十二个精确白名单标签，正文不能由普通脚本传入。将来若授权修改，需同时扩展 capture 的结构化限额/脱敏和 receipt 验证；当前不伪造、不修改。
 - 以上新增源码仅经固定输入 blob 与唯一编辑锚点复核；未执行 Python/C++/Gradle。未触发 Actions，不改 .ac-trigger，待合法产品修复批次齐备才全量验收。
+
+
+### 2026-11-30：HDMV 独立源码落库
+
+新增 [真实 HDMV JNI/Exo 传输组件](migration/exo-disc-navigation/README.md)，本机复跑 89 项断言、4 个变异拒绝通过；未接生产，未执行 Android/宿主 Javac，44 条历史诊断不扣减，所有原门禁保留。参见 [验收边界](docs/VALIDATION_5_9.md)。

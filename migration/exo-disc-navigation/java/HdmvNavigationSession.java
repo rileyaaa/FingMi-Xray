@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package androidx.media3.exoplayer.source.iso;
+
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.util.Objects;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** A genuine local libbluray HDMV session. It neither decodes nor renders video. */
+public final class HdmvNavigationSession implements Closeable {
+  public enum Action { MENU, POPUP, UP, DOWN, LEFT, RIGHT, SELECT }
+  public static final int READ_LIMIT = 6144;
+  private static final int EVENT_PLAYLIST_STOP = 22;
+  private static final int EVENT_DISCONTINUITY = 23;
+  private static final int EVENT_SEEK = 24;
+  private final AtomicLong handle;
+  private final Object readLock = new Object();
+  private final Object activity = new Object();
+  private final File source;
+  private final int[] nativeEvent = new int[2];
+
+  static { System.loadLibrary("fingmi_disc"); }
+
+  public HdmvNavigationSession(File source) throws IOException {
+    Objects.requireNonNull(source, "source");
+    File absolute = source.getAbsoluteFile();
+    File canonical = source.getCanonicalFile();
+    if (!absolute.equals(canonical) || (!canonical.isFile() && !canonical.isDirectory())) {
+      throw new IOException("DISC_CANONICAL_LOCAL_INPUT_REQUIRED");
+    }
+    this.source = canonical;
+    this.handle = new AtomicLong();
+    long id = open0(canonical.getPath().getBytes(StandardCharsets.UTF_8));
+    if (id <= 0) throw new IOException("DISC_OPEN_FAILED");
+    this.handle.set(id);
+  }
+
+  public File getSource() { return source; }
+  public static String getBackendVersion() { return version0(); }
+  public boolean isClosed() { return handle.get() == 0; }
+
+  /** Exactly one event from the same native read, not a menu-success inference. */
+  public ReadResult read(byte[] target) throws IOException {
+    Objects.requireNonNull(target, "target");
+    if (target.length < READ_LIMIT) throw new IllegalArgumentException("read buffer must be >=6144");
+    synchronized (readLock) {
+      long id = current();
+      int count = read0(id, target, READ_LIMIT, nativeEvent);
+      if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+      return new ReadResult(count, nativeEvent[0], nativeEvent[1]);
+    }
+  }
+
+  /** True means native command acceptance only. UO restrictions remain upstream's. */
+  public boolean send(Action action, long presentationTimeUs) throws IOException {
+    Objects.requireNonNull(action, "action");
+    long id = current();
+    long pts = presentationTimeUs == -1 ? -1 : to90k(presentationTimeUs);
+    boolean accepted = action0(id, action.ordinal(), pts);
+    if (handle.get() != id) throw new InterruptedIOException("DISC_SESSION_RETIRED");
+    synchronized (activity) { activity.notifyAll(); }
+    return accepted;
+  }
+
+  /** Interruptible wait after a zero-byte read. Never spin on BD_EVENT_IDLE. */
+  public void awaitActivity() throws IOException {
+    synchronized (activity) {
+      current();
+      try { activity.wait(20); }
+      catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new InterruptedIOException("DISC_READ_INTERRUPTED");
+      }
+      current();
+    }
+  }
+
+  private long current() throws IOException {
+    long id = handle.get();
+    if (id <= 0) throw new InterruptedIOException("DISC_SESSION_CLOSED");
+    return id;
+  }
+
+  private static long to90k(long us) {
+    if (us < 0) throw new IllegalArgumentException("negative playback time");
+    // Overflow-safe integer conversion; floor once, not once per millisecond.
+    return (us / 100) * 9 + (us % 100) * 9 / 100;
+  }
+
+  @Override public void close() {
+    long id = handle.getAndSet(0);
+    synchronized (activity) { activity.notifyAll(); }
+    if (id != 0) close0(id);
+  }
+
+  public static final class ReadResult {
+    public final int bytes;
+    public final int event;
+    public final int parameter;
+    ReadResult(int bytes, int event, int parameter) {
+      this.bytes = bytes; this.event = event; this.parameter = parameter;
+    }
+    public boolean requiresDemuxReset() {
+      return event == EVENT_PLAYLIST_STOP || event == EVENT_DISCONTINUITY || event == EVENT_SEEK;
+    }
+  }
+
+  private static native String version0();
+  private static native long open0(byte[] path) throws IOException;
+  private static native int read0(long handle, byte[] target, int length, int[] event) throws IOException;
+  private static native boolean action0(long handle, int action, long pts90k) throws IOException;
+  private static native void close0(long handle);
+}

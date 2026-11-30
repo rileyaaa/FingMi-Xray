@@ -912,3 +912,8 @@ Libass View、Backend Image、MPV geometry/disc stream/dynamic 实际采用通�
 ### Exo Motion 真实消费端候选（尚未进入生产构建）
 
 FongMi/media 固定 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d 的 ffvideo_placebo.h / .cc 原始 Git blob 分别为 3e745e751a0aead45859ea4cb1aecf676efd464d / 2b48276d22ff481ad19c9e0a9b0d6960a8eac42d，精确编辑结果 c046e3fa2cf6de49f7ee78fb8b7d48cc6ce5495a / 757d4d68e6842081264a5a3bbaff0cb2a0877a4e。新编写的 ffvideo_motion.h（c00c1733581642215e91be65616d5df14aff68c0）按 LGPL-2.1-or-later 提供；使用 FongMi/mpv 固定 f964d1495355d5c6626df3de1d3eeb90ddee2aba 的 motion.h（496976cec08a30dd64aaaac89b69441d1b000dd7）/motion.c（b078f6c6c200c42dabc5a6c4af7b179bb9f3e402），同源 libplacebo、既有 Android NDK/API 与 renderer SDK 生产链不改。以前真实 link-only 验收不等于本消费端链接。最终必须验证同次 libmpv-motion.a、libplacebo.a、libshaderc.a 的来源与 ABI/ELF/16 KiB，并保存对应许可证、源代码及静态链接所需的 relink 合规材料；未引入旧 AAR、未授权二进制或保护替代方案。当前早期 FFmpeg JNI 在 MPV Motion archive 之前编译，不能直接假设静态库已存在；需真实调整消费顺序并保持独立门禁、同跑次一致性后才启用投影。无可验证的 Exo ISO/BD-J 实现，不以普通播放伪称互动导航。
+
+
+### HDMV 独立导航组件来源（未采用）
+
+新增源码 GPL-3.0-only；使用既有固定 libbluray 1.4.1 LGPL-2.1-or-later API（原锁 SHA-256 76b5dc40097f28dca4ebb009c98ed51321b2927453f75cc72cf74acd09b9f449），本机仅实链 Linux 1.3.4。固定 Apache-2.0 BaseDataSource 与其他测试专用 API fixtures 仅供离线合同；未导入旧 AAR、二进制或新依赖坐标。来源/许可见 [SOURCE-NOTICE](../migration/exo-disc-navigation/SOURCE-NOTICE.md)。BD-J 原作者公开源可见，未取得已验证宿主兼容实体，不改签名校验；未做生产原生链接、ABI、ELF、16KiB 或 relink 合规验收。
