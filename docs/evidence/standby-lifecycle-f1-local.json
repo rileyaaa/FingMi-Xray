@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "base": "5c067bfa6ef83eb22638d90f605da80965abbbaa",
+  "scope": "offline F1 recovery, playback foreground/background lifecycle source review and existing JVM tests; no dependency request, real media, test device, CI or product edits",
+  "references": {
+    "main": "f03faa5d6e5abb1be87f66eab7e406094790457f",
+    "upstream": "FongMi/TV@d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "reviewed_old_dev": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+    "old_f1_document": {
+      "path": "docs/DEVELOPMENT.md",
+      "blob": "6b8f2c60ee885c2a04b67be73cea82b7dd2c5864",
+      "lines": "1447-1455"
+    },
+    "main_development": {
+      "blob": "0369195caa3c392dd215026fb0e1e8cef79b76",
+      "boundary": "Historical main source/JVM/assemble evidence, TV OEM standby/real device not accepted."
+    },
+    "plan": "84313f28efc294ef2661c9d1bd0f146e10babc33",
+    "stage_script": "2542740cbe6b4620629f6cb6e0344d3068fca270",
+    "actual_stage": {
+      "run": 46493123776,
+      "job": 142110750094,
+      "trigger": "9ec834020d7ac1c9de07363fd6fd7aa585504441",
+      "line": 171,
+      "raw": "2026-11-30T19:15:06.0684245Z PASS_LOCAL_TV_PORTED_TREE {\"base\": \"9ec834020d7ac1c9de07363fd6fd7aa585504441\", \"host_ports\": 51, \"ported_files\": 1997, \"ported_tree\": \"7e678258b61e0a6273402875b004f1959c0420b5\", \"ports\": 65, \"prior_tree\": \"def641acd8193136b268b141e3e237de5ac09339\", \"raw_files\": 1988, \"raw_tree\": \"fdc20d390333e0d6ac21ee99cb49dff98c7c9eb2\", \"recovery_ports\": 14, \"upstream\": \"d3a0b84b24cf6628d72a4dbc2be453875b005536\"}",
+      "boundary": "Actual previous runner source assembly, not this turn new Android build; it failed before Android dependency gates."
+    }
+  },
+  "source_review": {
+    "projection_method": "Read fixed full sources using authorized GitHub connector; independently calculate Git SHA1 blob header + UTF-8 bytes, verify upstream base, unique sequential edit anchors, complete resulting blob; all 10 compared actual stage PORT_SOURCE rows match. No full tree checkout/build this turn.",
+    "projected": [
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
+        "base": "4b8a2c24a794a57a56d6ac411315de89bed7c7d5",
+        "result": "2f4be2da401ee81e91f792fc534a4f7bb67ca8e8",
+        "actual_stage_match": true
+      },
+      {
+        "path": "tv-recovery/src/main/java/com/fingmi/tvrecovery/TvNetworkLifecycle.java",
+        "base": "3591fb17bb0b69a583760644331f1fbd1606deda",
+        "result": "97a04e5cad533cd5d2b94a4a64c5fdaf500ada1a",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/main/java/com/fingmi/integration/recovery/FongMiNetworkRecovery.java",
+        "base": null,
+        "result": "6b4495c6fdc7fab013cc2f38ab37a7937dfc6a72",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/leanback/java/com/fingmi/integration/recovery/TvDlnaLifecycle.java",
+        "base": null,
+        "result": "a0bc77a9ef7eed0453f924b98616c78ec6e2b20c",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/mobile/java/com/fingmi/integration/recovery/TvDlnaLifecycle.java",
+        "base": null,
+        "result": "b57a1c05233294233c9295ee014d674dd4e22248",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java",
+        "base": "f7cb9dbbcaefafd41b4a2f23767d46d8fe6c9863",
+        "result": "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/service/PlaybackService.java",
+        "base": "3a8504dabe6f2906f431a43ca7c19bfa22387723",
+        "result": "f996af637298e95ef4dc19b36a392b1e0aa71a61",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java",
+        "base": "3ed88dcf1bb9e06b86b09e07bff1065768ba996b",
+        "result": "c7a3a03290da7f28bf65cdb6ef7aae9bcbabe850",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java",
+        "base": "b4f84d51ef41c0e630795f8f25858fa2c067cab0",
+        "result": "66b48af56219dbf8d1ace9eed7e765afe29f15ba",
+        "actual_stage_match": true
+      },
+      {
+        "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java",
+        "base": "23900c3a0398d1a6aaafefa7a3f54e38b8d6066c",
+        "result": "6ac3d00e5e5bc34a5304757e19dc6b75baec6d5c",
+        "actual_stage_match": true
+      }
+    ],
+    "home": "F1 same recoverability predicate actionReady && recoveryResumed && !isFinishing() && !isDestroyed(); set true onResume, false before onPause/onDestroy; config ready after consumeAction, resume/focus check; close before normal teardown. Adapter shares predicate for initial check/commit; coordinator defers while hidden, resets stability samples, checks latest generation, rejects duplicate/closed callbacks. Main older home checks ownerAlive; retained F1 extends that known behavior; no need to revert it.",
+    "lifecycle": "Candidate base equals main 3591fb17, actual two edits add startRendererIfNeeded guarded by startedActivities/backgroundPending. Leanback API37 ACCESS_LOCAL_NETWORK denied prevents start, grant permits retry; pre37 original behavior. Mobile bridge matches main b57a1c05, intentionally no TV MediaRenderer; mobile Home no F1 adapter in main nor fixed TV, not a missing port.",
+    "playback": {
+      "common": "Staged main PlaybackActivity c7a3a032 contains upstream isPlaybackCurrent/isNativePlaybackCurrent, binding owner, pendingResume matches exact Player/media item, playWhenReady guard, pause/stop/finish/redirect and PiP/config-change checks; clears pending resume on destruction. Actual compile_host_candidate copies complete app/src including both flavors, then applies fixed overlays. Three relevant conditional/unconditional PlaybackActivity source projections recomputed exact: host-ui -> d6dad3fed2b3e5623e0d4aab3051a4a45ff399da -> disc-menu-host 04288ce684e995463e0c6db46dc6a8d19ab89af1 -> mpv-disc-menu-state 6aaa2cbbd4ebc0a98857c6c1d527b718e07d51e8. onStart/onResume/onPause, resumePlayback, pausePlayback, shouldPausePlayback, releasePlaybackService identical through these overlays; onStop/onDestroy menu ownership and direct listener cleanup change, no pause/resume condition changed. Other current compile-time host overlays inspected: ISO motion settings/util, Exo ISO imports, libass route ExoUtil/ExoPlayerSession and subtitle appearance; not playback lifecycle methods. These source projections are not real host compile.",
+      "service": "PlaybackService binding claim/replacement/release and tryShutdown remain in reviewed actual source; teardown releases player/session and upstream Home resources. No new deterministic behavior failure observed in static review.",
+      "leanback": "Live/Video onStop compute preservePlayback only for non-finishing background-enabled native current owner with PlaySpec (Live also nonnull key); stop Xray while passing preserve flag, retain super lifecycle, VOD saveHistory. Live suspend pending unfinished requests, resume onStart/onResume after claim, onReclaim does not replace awaiting request, onDestroy reset/close. XrayPlaybackSession 22457acd9be3b67335a69d39456267df30948f84 and XrayLiveAutoPlayback b3b5c6e1279e4495dcf37b30447e5f522428daa7 identical to main; core not kept for unfinished requests, preserve flag passed to resource detach, not a guarantee uninterrupted real playback.",
+      "mobile": [
+        {
+          "path": "HomeActivity.java",
+          "main": "098db46839c7fd487fb41a15440ecc4de55c47fd",
+          "tv": "10c378cbfd52a0f111cf4530b8c0003901a79d50"
+        },
+        {
+          "path": "LiveActivity.java",
+          "main": "89b22dfd22f5095f33dd96a011fef6d5a9a65db1",
+          "tv": "9312fb636abb39b78f448f2628cee192a6edeab0"
+        },
+        {
+          "path": "VideoActivity.java",
+          "main": "664eedd610d5c2443b785b8b494e23c983f67b54",
+          "tv": "6671a2b14ad8c4bc7efa2fe907c8b7ef77b2e526"
+        }
+      ],
+      "mobile_scope": "All three fixed TV source blobs independently recomputed, no port rows/overlays of these activities. Main and upstream mobile manifest lack DLNARendererService. Retain native mobile audio-only/stop lifecycle, VOD history, upstream seek cleanup and owner-aware destroy. Common lifecycle applies both flavors. Not adding TV recovery to Mobile; not claiming mobile Android or PiP behavior validated."
+    }
+  },
+  "local_tests": {
+    "environment": "Linux x86_64, OpenJDK/javac 21.0.12.1, Python 3.13.5, javac --release 17; no Gradle, Android or network requests.",
+    "input_method": "Copy only fixed text returned by authorized connector into owned local scratch, validate all actual Git blobs; lifecycle projected from exact base with two unique plan edits, adapter and bridges exact plan additions. No new fixture or code committed.",
+    "current_entry": {
+      "path": "tests/test-tv-network-recovery-reentry.py",
+      "blob": "88a58dec587f2e3e60e73695352b4d09c0c5e5d1",
+      "harness": "3ee6e1eef72cb752e4fe74886b5248be2d362285",
+      "source": "657dd853d5cb93e317b3ab5d81c988c55dfc09b2",
+      "execution": "Initial whole invocation hit tool timeout before buffered output; not counted. Then run exact existing runpy.run_path entry run() baseline and same MUTATIONS/unique anchors/run()/assertion criteria in three groups 1-6,7-12,13-18; no change to source or harness, no replacement test. Each mutant actually javac/Java; exit1 and AssertionError.",
+      "baseline": {
+        "exit": 0,
+        "seconds": 1.845,
+        "stdout": "PASS: 153 owner teardown/TV network recovery lifecycle assertions with actual Java Coordinator"
+      },
+      "mutations": [
+        {
+          "index": 1,
+          "label": "ignore initial generation close",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: retired initial generation queried Home"
+        },
+        {
+          "index": 2,
+          "label": "continue after owner close during unschedule",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: closed recovery still ran progress after unschedule"
+        },
+        {
+          "index": 3,
+          "label": "continue after progress closed owner",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: closed recovery still ran cancel after progress"
+        },
+        {
+          "index": 4,
+          "label": "continue after request cancellation closed owner",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: closed recovery still ran reset after cancel"
+        },
+        {
+          "index": 5,
+          "label": "continue after resetting DNS closed owner",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: closed recovery still ran spider after reset"
+        },
+        {
+          "index": 6,
+          "label": "orphan immediate stability poll on close",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: scheduled runnable resurrected after nested close"
+        },
+        {
+          "index": 7,
+          "label": "read network state after generation callback retired owner",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: generation callback retired owner but Home was queried"
+        },
+        {
+          "index": 8,
+          "label": "schedule after network readiness callback retired owner",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: closed recovery still invoked schedule after networkReady callback"
+        },
+        {
+          "index": 9,
+          "label": "orphan delayed stability poll on close",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: scheduled runnable resurrected after nested close"
+        },
+        {
+          "index": 10,
+          "label": "read Home state after commit generation callback retired owner",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: generation callback retired owner but Home was queried"
+        },
+        {
+          "index": 11,
+          "label": "accept duplicate spider completion",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: hidden duplicate callback or check restarted recovery"
+        },
+        {
+          "index": 12,
+          "label": "repeat unschedule on duplicate close",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: close reentered external unschedule twice"
+        },
+        {
+          "index": 13,
+          "label": "start recovery while Home is hidden",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: hidden entry started recovery"
+        },
+        {
+          "index": 14,
+          "label": "poll hidden Home",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: resume/focus scheduled two deferred polls"
+        },
+        {
+          "index": 15,
+          "label": "commit hidden Home",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: hidden Home committed/refreshed during final readiness callback"
+        },
+        {
+          "index": 16,
+          "label": "resume deferred poll while Home is hidden",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: hidden duplicate callback or check restarted recovery"
+        },
+        {
+          "index": 17,
+          "label": "reuse pre-pause stability sample",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: deferred stability reused pre-pause sample"
+        },
+        {
+          "index": 18,
+          "label": "commit stale generation after readiness callback",
+          "exit": 1,
+          "stderr_first": "Exception in thread \"main\" java.lang.AssertionError: superseded generation committed during final readiness callback"
+        }
+      ],
+      "batches": [
+        {
+          "range": "1-6",
+          "seconds": 11.171,
+          "log_sha256": "e727e684beb81ca245c6229e072a5ef02632ab3eecfb3dc1c0ed66411c4be929"
+        },
+        {
+          "range": "7-12",
+          "seconds": 11.751,
+          "log_sha256": "e56b44d053b6c788142f9910c012023d5e3204e2956100fcd697e6295b348ec6"
+        },
+        {
+          "range": "13-18",
+          "seconds": 11.764,
+          "log_sha256": "45a96ac6fc4f989264c043a0a3486ffa11190821c41cf21396b299efb49cbd87"
+        }
+      ],
+      "result": "153 assertions / 18 rejected mutations; old harness not 143 HDMV. Deterministic Hooks, no actual Android lifecycle."
+    },
+    "historical_existing_host_entry": {
+      "ref": "572fb8ecbb8ecd3382c358ebd02691ba633bfadb",
+      "path": "tests/test-upstream-host-recovery.py",
+      "blob": "074a4594e100eb4929c39f6e28ce63a50e624c88",
+      "compiled_source_blobs": [
+        "97a04e5cad533cd5d2b94a4a64c5fdaf500ada1a",
+        "657dd853d5cb93e317b3ab5d81c988c55dfc09b2",
+        "6b4495c6fdc7fab013cc2f38ab37a7937dfc6a72",
+        "a0bc77a9ef7eed0453f924b98616c78ec6e2b20c"
+      ],
+      "command": "python3 -u tests/test-upstream-host-recovery.py --candidate <owned scratch>",
+      "exit": 0,
+      "stdout": [
+        "PASS 28 actual candidate recovery/renderer lifecycle assertions",
+        "PASS 5 negative controls rejected; Android and network boundaries are doubles"
+      ],
+      "wall_seconds": 11.53,
+      "log_sha256": "f057afd99720be44db6a6fefbcb2bb390e382ecdf4344c45feb4a1b56a7c7bfd",
+      "boundary": "Exactly old test script (read-only ref), compiles actual four candidate Java files. Actual Home Activity/Player/Android/DNS/Spider/DLNA service not compiled or executed; external dependencies represented only by the old deterministic test boundaries. Mobile bridge byte identity checked, not separately executed."
+    },
+    "historical_latest_runner": "46493123776 retained JVM tests and current metadata/VOD source tests passed previously; not re-executed or counted as this local lifecycle test. Existing session-races entry tests controllers rather than actual PlaybackActivity, no claim of device preservation. No JUnit Gradle execution."
+  },
+  "decision": {
+    "status": "F1_SOURCE_AND_JVM_REGRESSION_PASS_DEVICE_ACCEPTANCE_PENDING",
+    "defect": "No demonstrated new missing F1 migration or reproducible behavior regression in reviewed source and existing JVM scenarios; no production code or regression fixture changed.",
+    "device_required": [
+      "Leanback Home normal cold start and configuration recreate without generation/reset; Home -> VOD/Live -> back, background enabled/disabled, short/long standby and second wake during slow Spider clear; single latest-generation recovery, no hidden Home refresh, no duplicate clear; no config/Intent replay or stale completion.",
+      "Leanback Native Exo and MPV ordinary unprotected local media; compare actual player/media owner, position, playWhenReady, manually paused state, tracks, and no duplicate playback for home/background/return; Xray stopped and detach behavior with approved synthetic configuration only, pending automatic live resolve/start, rebind and finish. Check real recovery of transport rather than treating preserve flag as guarantee.",
+      "Leanback API 37 local-network permission denial/grant/revocation, DLNA renderer count, real SCREEN lifecycle/OEM Fast Start and network regain; record 6-second fallback and actual resource behavior. Mobile PiP/audio-only, rotation, background setting, save/restore history, handoff and destroy; no TV renderer expected. Use authorized devices and non-user fixture only in later separately approved test.",
+      "Actual both-flavor Gradle/JUnit/Android host and dual ABI device APK still blocked; Core/real playback/installation/signing/16KiB remain NOT_RUN. No historical44 deduction."
+    ],
+    "dependency_status": "5c067bfa suspension unchanged; no new full/probe or dependency request. No HDMV or local TLS rerun. No .ac-trigger, frozen YAML, main, release/signing/credentials/content protection modifications."
+  }
+}
