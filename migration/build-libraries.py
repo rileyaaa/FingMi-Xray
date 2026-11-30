@@ -903,16 +903,17 @@ def main():
 
 
 if __name__ == '__main__':
-    try:
+    runner = None
+    if len(sys.argv) == 4 and sys.argv[3] in ('recovery', 'node'):
+        try:
+            helper = Path(__file__).with_name('ci-diagnostics.py')
+            if not helper.is_symlink() and git_blob(helper.read_bytes()) == '8325d8cb504f209a17abe1787cf462fd4d2c05a3':
+                runner = runpy.run_path(str(helper))['run_build']
+        except Exception:
+            # Diagnostic setup must not prevent the original build.
+            runner = None
+    if runner is None:
         main()
-    except (Exception, SystemExit) as error:
-        # Preserve the original failure/exit code even if diagnostics fail.
-        if not (isinstance(error, SystemExit) and error.code in (None, 0)):
-            try:
-                if len(sys.argv) == 4:
-                    helper = Path(__file__).with_name('ci-diagnostics.py')
-                    if not helper.is_symlink() and git_blob(helper.read_bytes()) == '6972329bb790653261f076a176c2056551fadbf3':
-                        runpy.run_path(str(helper))['emit'](sys.argv[3], Path(sys.argv[1]), error)
-            except Exception:
-                pass
-        raise
+    else:
+        # A started child is never retried; preserve its actual exit status.
+        raise SystemExit(runner(Path(__file__).resolve(), sys.argv[1:]))

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "base": "04ef1c162b468bee626b00d9f7ebb628eddb657a",
+  "workflow_blob": "b1d1150202c02063651cc66632a24cb046186082",
+  "helper_blob": "8325d8cb504f209a17abe1787cf462fd4d2c05a3",
+  "test_blob": "f41ee3a9fe390f9e8e2cdae785fa5241b218f8b0",
+  "entry_blob": "675aad085ded61f2efb2d68ea9ae95554bea6045",
+  "offline": {
+    "tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "scope": "isolated local Python and actual local Javac; historical log shape fixtures, not a Gradle run",
+    "elapsed_seconds": 8.979
+  },
+  "actions": "NOT_TRIGGERED",
+  "receipt": "FROZEN_LABELS_ONLY",
+  "source": "actual child combined stdout/stderr; original stream unchanged; <=4096 bytes/40 lines per report including Markdown bullet overhead"
+}
