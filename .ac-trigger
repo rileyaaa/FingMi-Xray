@@ -1,4 +1,4 @@
-utc=2026-11-30T19:04:00Z
-target=45d5709678e7d6b0ce4b278fce1f2019ef2e3069
-purpose=single bounded fixed Google and Central POM and existing cache diagnostic after cooldown; no full build or SDK JAR download
-scope=dependency-probe
+utc=2026-11-30T19:14:41Z
+target=bf4d75f44600a7d7a6feaf20a5909ee378c2fb8b
+purpose=validate fixed full dependency recovery, subtitle AAR adoption, actual host Gradle and Javac, ARM64 and ARMv7 unsigned APK packaging and ELF 16 KiB gates under measured runner budget
+scope=full
