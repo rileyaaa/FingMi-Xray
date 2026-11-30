@@ -20,6 +20,7 @@ PINS = {
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
     'migration/adopt-iso-disc-preparation.py': 'ef1a208c85e4fca6d2e1cbedfbc73efb6a7ab773',
     'migration/libass-state/verify-class-delta.py': '88d9a7378ef3b3e5a5f068fa94132267c60d5e58',
+    'migration/iso-library/payload-audit.py': 'd428a71713bb42b0260fac4a416be1bdbcd6045c',
     'migration/iso-library/IsoEditionAarContract.java': '23f1229a6f6d8687f116d7c030d9a2d651ebf9bf',
     'LICENSE.md': 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7',
 }
@@ -131,6 +132,7 @@ def main(src, scratch, env):
     ports = helper(src, 'migration/adopt-media-source-ports.py')
     ops = helper(src, 'migration/adopt-audio-source-port.py')
     adopter = helper(src, 'migration/adopt-iso-disc-preparation.py')
+    payload = helper(src, 'migration/iso-library/payload-audit.py')
     full_rows = adopter['preflight'](src)
     require(len(full_rows) == 1 and full_rows[0]['path'] == FACTORY, 'fixed host factory route')
     factory = dict(full_rows[0], base=FACTORY_BASE, result=FACTORY_RESULT)
@@ -207,6 +209,7 @@ def main(src, scratch, env):
         proof_file.write_bytes(proof_bytes.replace(a, b))
         proof = runpy.run_path(str(proof_file))
         exo = uri['lib-exoplayer']
+        uri_bytes = payload['snapshot'](exo[0], exo[1])
         proof['intermediate_family'](root, exo[0], exo[2][1][0], OLD, 'iso-library-before')
         for p, raw in writes.items():
             p.write_bytes(raw)
@@ -217,27 +220,69 @@ def main(src, scratch, env):
         final = inventory(root, selection, ops, 'owner')
         unchanged(uri, final, {'lib-exoplayer'})
         new = final['lib-exoplayer']
-        config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
-        require(all(str(p) in config['sources'] for p in writes), 'actual JavaCompile input inventory')
         owners = {p.relative_to(root / JAVA).as_posix().removesuffix('.java') for p in writes}
         require(owners == adopter['OWNERS'], 'exact owner family')
-        def family(arc):
-            classes = proof['class_bytes'](arc[0])
-            return {n: classes[n] for n in proof['family'](classes, owners)}
-        old_family, new_family = family(exo[2]), family(new[2])
-        for label, paths, actual in (
-            ('iso-library-original-replay', saved, old_family),
-            ('iso-library-projected-replay', list(writes), new_family)):
-            replay = proof['source_replay'](label, config, paths, exo[2][0], owners,
-                work, offline, step, logs, deadline, root, 'lib-exoplayer')
-            require(replay == actual, 'independent source replay ' + label)
         added = adopter['ADDED']
-        require(set(new_family) == set(old_family) | added and added.isdisjoint(old_family),
-                'exact owner class additions')
-        changed = {n for n in old_family if old_family[n] != new_family[n]}
-        require({n + '.class' for n in OLD} <= changed, 'missing factory/source byte change')
+
+        def compare_payload(label, artifact):
+            count = payload['report'](label, uri_bytes, payload['snapshot'](artifact[0], artifact[1]))
+            require(bool(count) == (exo[2][1][1:] != artifact[2][1][1:]),
+                    'byte evidence and strict archive inventory disagree')
+            return count
+
+        def exact_replay(artifact, captured, folder, label):
+            config = proof['load_capture'](captured, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
+            require(all(str(p) in config['sources'] for p in writes), 'actual JavaCompile input inventory')
+            def family(arc):
+                classes = proof['class_bytes'](arc[0])
+                return {n: classes[n] for n in proof['family'](classes, owners)}
+            old_family, new_family = family(exo[2]), family(artifact[2])
+            for suffix, paths, actual in (
+                ('original-replay', saved, old_family),
+                ('projected-replay', list(writes), new_family)):
+                replay = proof['source_replay'](label + '-' + suffix, config, paths, exo[2][0], owners,
+                    folder, offline, step, logs, deadline, root, 'lib-exoplayer')
+                require(replay == actual, 'independent source replay ' + suffix)
+            require(set(new_family) == set(old_family) | added and added.isdisjoint(old_family),
+                    'exact owner class additions')
+            changed = {n for n in old_family if old_family[n] != new_family[n]}
+            require({n + '.class' for n in OLD} <= changed, 'missing factory/source byte change')
+            old_classes, new_classes = exo[2][1][0], artifact[2][1][0]
+            require(set(old_classes).isdisjoint(added)
+                    and set(new_classes) == set(old_classes) | added
+                    and {n for n in old_classes if old_classes[n] != new_classes[n]} == changed,
+                    'unexpected class delta before payload comparison')
+            proof['intermediate_family'](root, artifact[0], new_classes, owners, label)
+            return changed
+
+        mismatch = compare_payload('owner-incremental', new)
+        changed = exact_replay(new, captures, work, 'iso-library')
+        if mismatch:
+            # A single controlled same-source clean build distinguishes stale
+            # incremental outputs from persistent generated/payload changes.
+            # Never strip/rewrite the AAR, relax the delta, or accept nested ZIP
+            # layout equivalence as byte equality.
+            incremental_classes = new[2][1][0]
+            clean_work = work / 'clean-owner'
+            clean_work.mkdir()
+            step('iso-library-owner-clean', ports['command'](offline) +
+                ['--no-build-cache', ':lib-exoplayer:clean'], root, offline, logs, deadline, 120)
+            require(not new[0].exists() and all(p.read_bytes() == raw for p, raw in writes.items()),
+                    'clean did not remove output or changed source')
+            clean_script, clean_captures = proof['capture_script'](root, clean_work, modules=('lib-exoplayer',))
+            step('iso-library-owner-clean-assemble', ports['command'](offline) +
+                ['--no-build-cache', '--init-script', clean_script, ':lib-exoplayer:assembleRelease'],
+                root, offline, logs, deadline, 480)
+            final = inventory(root, selection, ops, 'owner-clean')
+            unchanged(uri, final, {'lib-exoplayer'})
+            new = final['lib-exoplayer']
+            clean_mismatch = compare_payload('owner-clean', new)
+            require(new[2][1][0] == incremental_classes, 'clean build changed class bytes')
+            require(exact_replay(new, clean_captures, clean_work, 'iso-library-clean') == changed,
+                    'clean build changed exact replay delta')
+            print('SCOPED_ISO_PAYLOAD_CLEAN_CONTROL', mismatch, clean_mismatch,
+                  'PERSISTENT_DELTA' if clean_mismatch else 'STRICT_BYTES_RESTORED', flush=True)
         ops['delta'](exo[2][1], new[2][1], added, changed)
-        proof['intermediate_family'](root, new[0], new[2][1][0], owners, 'iso-library-after')
         require(all(p.read_bytes() == raw for p, raw in writes.items()), 'source drift')
         print('PASS_SCOPED_ISO_REAL_OWNER_AAR_EXACT_REPLAY', json.dumps(sorted(added)),
               json.dumps(sorted(changed)), new[1], flush=True)

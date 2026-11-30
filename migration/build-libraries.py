@@ -548,7 +548,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '0c0a0f8acf2779702903b1a1d9916b102da3ecbb',
+                and git_blob(helper.read_bytes()) == 'fa2f0a29541aff20cf2e567cd19260ae1feb30f9',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(

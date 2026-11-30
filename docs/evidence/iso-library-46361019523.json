@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "base": "e1c9d6071a1d889661e98adf8e0098266ba9e6e7",
+  "run": 46361019523,
+  "trigger": "56c879b70bdd6266874bfb34cb35c7de4ffa8531",
+  "candidate": {
+    "job": 141655958254,
+    "result": "failure",
+    "raw_log": "https://github.com/rileyaaa/FingMi-Xray/actions/runs/46361019523/job/141655958254"
+  },
+  "receipt": {
+    "job": 141657511887,
+    "result": "success",
+    "commit": "e1c9d6071a1d889661e98adf8e0098266ba9e6e7",
+    "verified_direct_parent": true
+  },
+  "artifacts": 0,
+  "source": {
+    "repository": "FongMi/media",
+    "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "tree": "b7a4d78a2168bd5065034d37a242b7e51785ea4e",
+    "manifest": "81a7f4e07dfae4d373e865c1dcf7d20d51d76385",
+    "license_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "tv": "d3a0b84b24cf6628d72a4dbc2be453875b005536",
+    "tv_gpl_license_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+    "source_count": 1159,
+    "source_bytes": 11719892,
+    "java_modules": 9,
+    "compile_sdk36_jar_sha256": "d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a"
+  },
+  "actual": {
+    "original_exoplayer": {
+      "bytes": 1792164,
+      "classes": 937,
+      "sha256": "6527da13a137bb02beda0b06fd913d44a2ec48faea69e301ebf2edef5183e388"
+    },
+    "uri_exoplayer": {
+      "bytes": 1791924,
+      "classes": 937,
+      "sha256": "a0ecc650c36b91598b1a2f534b4c90ec47a361218ecd88d9ed6fd72e3b77366a"
+    },
+    "owner_exoplayer": {
+      "bytes": 1797530,
+      "classes": 942,
+      "sha256": "ef9974d96aaf2753f741692fadbd42766b4fb1fddc142538e6a8780d6e9bdd6c"
+    },
+    "uri_datasource": {
+      "bytes": 183455,
+      "classes": 113,
+      "sha256": "2efb3c0d8db212efeb069aba77624ac8e0a301129bff17795da1d8d5ce190ba7"
+    },
+    "original_datasource": {
+      "bytes": 182361,
+      "classes": 112,
+      "sha256": "01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b"
+    },
+    "gradle_assemble_exit": [
+      0,
+      0,
+      0
+    ],
+    "exact_uri_delta": "PASS_SCOPED_ISO_REAL_URI_AAR_EXACT_DELTA",
+    "same_task_javac": "24 classpath/2 bootstrap, before-after bytes equal; Kotlin NO-SOURCE exception exact",
+    "independent_javac_original_exit": 0,
+    "independent_javac_projected_exit": 0,
+    "class_inventory_and_exact_delta": "passed before payload assertion",
+    "failure_utc": "2026-11-30T05:43:39.7726666Z",
+    "failure": "verify-iso-library.py:239 -> adopt-audio-source-port.py:109 RuntimeError: audio adoption: non-class or native payload delta",
+    "specific_entry": "UNKNOWN; prior run logs only whole AAR hashes; artifact 0; scratch discarded",
+    "owner_contract": "NOT_RUN"
+  },
+  "change": {
+    "old_scoped_script": "0c0a0f8acf2779702903b1a1d9916b102da3ecbb",
+    "scoped_script": "fa2f0a29541aff20cf2e567cd19260ae1feb30f9",
+    "entry": "ba813abf224d711a90f101674fddb1637baf8877",
+    "diagnostic_helper": "d428a71713bb42b0260fac4a416be1bdbcd6045c",
+    "local_test": "5ff8aaa436d0840bc79f0b91ab2545cde409ef4a",
+    "strict_delta": "adopt-audio-source-port.py c822938157278258e33a7e84fde16676d9083d5b unchanged",
+    "behavior": "Snapshot actual URI AAR bytes bound to SHA; compare every non-class jar entry and outer payload entry by bytes; emit changed names, bytes, digests, ZIP metadata, nested ZIP member byte deltas. Only when mismatch and exact class replay/identity passed, one offline module clean and same-source actual assembly/capture/replay, require same class bytes and unchanged other AARs; original strict delta remains required. No strip, rewriting, allowlist or payload equivalence acceptance.",
+    "local_test_result": "PASS 7 payload cases, 1 valid snapshot, 2 snapshot negatives",
+    "scope_integration": "NOT_RUN at commit"
+  },
+  "remaining": {
+    "sdk28": "46354641253 HTTP 429, not this failure; no new instrumented SDK request",
+    "native_motion": "native-media actual build gate checks owner command/property in both ELF, not Java adoption or GPU frames; independent next scope only after receipt",
+    "not_run": [
+      "owner AAR JVM17",
+      "SDK28/36 instrumented JUnit",
+      "native MPV Motion dual ABI",
+      "interactive Exo ISO VM",
+      "Exo Motion backend",
+      "full host javac",
+      "dual ABI APK",
+      "signature",
+      "install/update",
+      "device playback/EPG/danmaku/standby"
+    ],
+    "historical_host_diagnostics": 56,
+    "deduction": 0
+  }
+}
