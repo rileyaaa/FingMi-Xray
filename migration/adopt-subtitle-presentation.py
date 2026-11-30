@@ -27,6 +27,7 @@ SOURCES = {
 PLAN = '63347b1e39ed2edeb8b1e067d42a79f37f0b07e5'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 RENDER = 'c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2'
+CUE_PHASES = '9a20ebd48352c7ffbaf054cdbe9fd7ba4d25415a'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 ADDED = {EXO + 'SubtitleOffsetDispatch.class', EXO + 'SubtitleOffsetDispatch$Sink.class',
@@ -71,6 +72,7 @@ def preflight(src):
     plan(src)
     fixed(src, 'migration/adopt-libass-route.py', ROUTE)
     fixed(src, 'migration/libass-route/render-port.json', RENDER)
+    fixed(src, 'migration/ordinary-cue/verify-phases.py', CUE_PHASES)
     fixed(src, 'migration/iso-subtitle/SubtitleOffsets.java', 'd6b899ae5b2b7f09e1d22074d38d464a24514845')
 
 
@@ -192,8 +194,13 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     command = font['command'](env)
     if '--offline' not in command:
         command.append('--offline')
-    producer['run_step']('subtitle-presentation-real-aar-assemble', command + [':lib-exoplayer:assembleRelease'],
-                         root, env, work / 'logs', deadline, 600)
+    # Capture the real assembly already needed by this gate. Ordinary cue
+    # must consume these exact bytes and cumulative compiler outputs, not
+    # independently rebuild a second baseline AAR.
+    cue = runpy.run_path(str(fixed(src, 'migration/ordinary-cue/verify-phases.py', CUE_PHASES)))
+    cue_phase = cue['assemble'](src, root, work, aar, env, deadline, producer, command,
+        work / 'ordinary-cue-presentation-phase', cue['OLD_OWNERS'],
+        'subtitle-presentation-real-aar-assemble', sha)
     after = ops['archive'](aar)
     ops['delta'](before, after[1], ADDED, REPLACED)
     require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}, 'other AAR drift')
@@ -211,7 +218,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     run_local(src, scratch, env['JAVA_HOME'], env, step, jars=(exo, common))
     require(shas == {n: sha(p) for n, p in aars.items()}, 'AAR drift during contracts')
     print('PASS_SUBTITLE_PRESENTATION_REAL_AAR_STRICT_DELTA', len(ADDED), len(REPLACED), flush=True)
-    return {'added': ADDED, 'shas': shas}
+    require(cue_phase['aar_sha256'] == shas['lib-exoplayer'], 'ordinary cue handoff AAR drift')
+    return {'added': ADDED, 'shas': shas, 'ordinary_cue_phase': cue_phase}
 
 
 def verify(src, root, work, aars, env, deadline, producer, position, state):

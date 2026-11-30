@@ -890,3 +890,7 @@ scope=host-javac 复用 full 的实际固定 TV wrapper、SDK37、Recovery/Catvo
 ### #46389019589 宿主定向后的源修复
 
 本次真实 host Javac 失败不是 SDK28 或 Maven429。双 ABI Motion SDK link 通过，但缺兼容真实宿主 renderer/互动导航后端；内容保护接口仅列缺失。修复 Libass flush 后同 raster 重发及固定 SimpleExoPlayer offset 委派；保持已固定 Linux libass0.17.1、原 Android producer/依赖、许可证、原 JNI ABI 及资源限制，不新增坐标/二进制输入。历史源与旧 binary 复现单独保留，新增 JNI regression 必须消费新同跑次产物。本地 libass0.17.3 实验不能签收固定 JNI。原 full/Android JUnit/Node/APK 门不变，SDK28 未恢复、未重新请求。参见 [实际诊断](evidence/host-javac-46389019589.json)。
+
+### #46395623999：同源媒体依赖与 Ordinary Cue 真实包装交接
+
+本次 Motion 双 ABI 实际 link 14 API/ABI 与 #46389019589 同 archive SHA；非 GPU/Android 播放和宿主 Motion 接口证据。已有 MPV 前段八项 adoption、PCM 与 ISO/SDR 非 Robolectric support 真实通过；晚期 12 门依赖累计 AAR，不能拼装历史定向产物。Ordinary Cue 原失败在旧 raw/packed 直接等值守门，不是 Maven、JDK 或缺依赖；修复仅捕获现有实际编译及原有 AGP typedef/AAR writer，使用固定 helper 和同跑次物理产物，保留 exact raw/pack、AAR 容器身份及所有非类检查。不更换 SDK、工具链、源、许可或坐标，不新增镜像、不请求固定 Robolectric JAR、不改 DRM/授权。详见 [真实日志与修复证据](evidence/ordinary-cue-46395623999.json)。

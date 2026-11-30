@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "run": 46395623999,
+  "candidate_job": 141768791614,
+  "receipt_job": 141783633106,
+  "candidate": "failure",
+  "receipt_result": "success",
+  "trigger": "cc3932e7c41c5f64bf8acaf586ac1cb13754b3ff",
+  "receipt": "1b0590c8973ecf66a3c7b463af9c5407f41804c5",
+  "receipt_parent_and_trigger": "MATCH",
+  "scope": "host-javac",
+  "actual": {
+    "gate_counts": {
+      "pass": 29,
+      "failed": 2,
+      "not_run": 33,
+      "full_deferred": 21,
+      "blocked_late_adoptions": 12
+    },
+    "libass_seek_republish": {
+      "utc": "10:22:53.4681674Z",
+      "assertions": 10,
+      "result": "PASS_ACTUAL_AAR_LINUX_JNI"
+    },
+    "libass_route": {
+      "utc": "10:25:21.6962082Z",
+      "assertions": 27,
+      "result": "PASS_ACTUAL_AAR_LINUX_JNI"
+    },
+    "wrapper": {
+      "utc": "10:25:26.1583936Z",
+      "methods": 2,
+      "result": "PASS_ACTUAL_AAR_JAVAP_NOT_ANDROID_EXECUTION"
+    },
+    "subtitle_presentation": {
+      "utc": "10:25:26.9804718Z",
+      "added": 4,
+      "changed": 4,
+      "result": "PASS"
+    },
+    "first_failure": {
+      "utc": "10:25:27.5844901Z",
+      "gate": "HOST_ORDINARY_CUE_ADOPTION",
+      "exception": "ordinary-cue-before actual Javac intermediate / AAR class mismatch",
+      "site": "adopt-ordinary-cue.py:182 -> single-exo-proof.py:153",
+      "before_projection": true,
+      "before_baseline_gradle_task": true,
+      "exact_failed_snapshot_names_and_hashes": "NOT_EMITTED"
+    },
+    "host": {
+      "utc": "10:26:11.3129769Z",
+      "visible": 216,
+      "unique": 56,
+      "truncated": false,
+      "tasks": [
+        "compileLeanbackReleaseJavaWithJavac",
+        "compileMobileReleaseJavaWithJavac"
+      ],
+      "result": "FAIL_PARTIAL_AARS"
+    }
+  },
+  "earlier_same_run_packaging": {
+    "utc": "10:25:13.4001873Z",
+    "stage": "embedded projected before libass route and presentation",
+    "raw_only": "androidx/media3/exoplayer/text/TextRenderer$ReplacementState.class",
+    "raw_typedef_sha256": "bc26c04a2802d57b84fb829d6dc0718154d2f1299f533376dbc7bf93e6a45121",
+    "outer": "androidx/media3/exoplayer/text/TextRenderer.class",
+    "raw_sha256": "d397dbe02dd9ed05961971a5511d95265f4382f744edd11685484848733b1449",
+    "aar_sha256_of_class": "b344ee3f86ab0e0a44eab8545a632f34c9af6f3c03edf7e7620ef3ea722a3d23",
+    "real_transformer_jar": "lint-typedef-remover-32.0.1.jar",
+    "transformer_jar_sha256": "0710eba41387b5d9fbdaaf061e52cb9a56e40cdda5a01db37d1497fee019aa78",
+    "result": "PASS_REAL_JAVAC_TO_AGP_TO_AAR_19_18",
+    "limitation": "Earlier actual pair, not the missing ordinary-cue boundary snapshot. Most likely same exact owner/typedef mechanism; capture fresh boundary hashes before declaring proof."
+  },
+  "source_replay": {
+    "upstream": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "owner": "TextRenderer.java",
+    "stages": [
+      {
+        "blob": "148a71982cb641a64cd3da4d6371326668b0f0a7"
+      },
+      {
+        "plan": "8a4f3a3a7a52b443360f12df4455f6f7491f07ab",
+        "edits": 4,
+        "blob": "ee3cc4ffaf514374cd12e6294e5e4c1fc48a0d79"
+      },
+      {
+        "plan": "c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2",
+        "edits": 1,
+        "blob": "98dd087266a5a72a95ae22ea7041ec701a75919f"
+      },
+      {
+        "plan": "954a690aac35d5fad401fa7a9331b7d5eeaa853d",
+        "edits": 13,
+        "blob": "d67a15e95d1c936ccae2652d281ff5a47c653587"
+      }
+    ],
+    "all_blobs_recomputed": true,
+    "source_retention_annotation_unchanged": true,
+    "result": "SOURCE_BYTES_ONLY"
+  },
+  "fix": {
+    "files": {
+      "migration/ordinary-cue/verify-phases.py": "9a20ebd48352c7ffbaf054cdbe9fd7ba4d25415a",
+      "migration/adopt-subtitle-presentation.py": "80507f3069069b662b173ac5d9891e231ec2d88e",
+      "migration/adopt-ordinary-cue.py": "14eb0d75fa2bb6925ae0b0135176699cce133903",
+      "migration/adopt-libass-view.py": "13ea10beb312b95a8e6034949ff24509bb1a559b",
+      "migration/build-full-candidate.py": "cff705b973220066a282596a99225bd2fea93611",
+      "migration/build-native-producer.py": "047481ffde13d898711d61c02bf5f694a1165e28",
+      "migration/build-native-consumers.py": "3568209615113bc6676cd7860146b50756d5c13e",
+      "migration/verify-iso-library.py": "7c3b62ced584571aa93a17102e502e4ee39d7fcd",
+      "migration/verify-exo-decoder-library.py": "1f4f0f639b368993e53fbf78c923684895609418",
+      "migration/verify-content-type-library.py": "d886505d31bd397c496fed90d18d0531d42e92e6",
+      "migration/verify-java-media-effects.py": "b73947261c3fd126ed9ddb003568d473b3b492b8",
+      "migration/build-libraries.py": "9b872a8924bbae1c46b2d89a5dbd01147a98cd1f"
+    },
+    "actual_phase_helpers": {
+      "single_exo_proof": "55488fccd248290f06bf74e7ec96c6d039160959",
+      "decoder_full_raw_phases": "d33a6a2f64759ae15975e240984e44fed491125a",
+      "embedded_real_package_bundle": "b81865f1ffddeb67bdb58d51aef88b28cb300086"
+    },
+    "baseline": "Capture existing subtitle-presentation assembly (real forced Javac/extract/sync/bundle), consume same exact prior AAR SHA and owner source state. No second baseline build, no AAR overwrite or ZIP normalization.",
+    "projected": "Real task capture and same actual raw replay plus installed AGP transformer; exact whole raw and packed maps, recipe and transformer identity, exact AAR classes.jar SHA and task writer, strict target additions/changes and unrelated raw siblings/nonclass/native bytes.",
+    "new_source": "No product Java or native source changed; no new dependencies. Full graph byte-identical except three helper pins.",
+    "local_test": {
+      "exact_helper_git_blob": "9a20ebd48352c7ffbaf054cdbe9fd7ba4d25415a",
+      "python_compile": "PASS",
+      "synthetic_guard_positive": 3,
+      "synthetic_guard_negative": 14,
+      "scope": "Local temporary files / synthetic guard fixtures; no Gradle or AGP. Actual new handoff NOT_RUN."
+    }
+  },
+  "independent_media": {
+    "actual_motion_link": {
+      "arm64_archive_sha256": "3c94a90d01c3c19c912ee1894de8cc9e91310c7ebfc95a5c77c28422852578e8",
+      "armv7_archive_sha256": "2786aa170b2604caca09dd9bb6efc53409f0f6e49a2b9d5b2ffcb6cf82ced641",
+      "api_each": 14,
+      "result": "PASS_LINK_ONLY_SAME_ARCHIVE_HASHES_AS_46389019589",
+      "runtime": "NOT_RUN"
+    },
+    "mpv_early": "config, decoder, offset, owner, GPU output, surface target, surface attachment, owned frame gates PASS",
+    "audio_iso_support": "PASS_NON_ROBOLECTRIC_ONLY",
+    "prior_scoped_iso": 46364525489,
+    "prior_scoped_decoder": 46373398281,
+    "late_chain": "12 adoptions not run; their accumulated-AAR predecessor guards kept; do not combine incompatible prior binaries",
+    "remaining": "Actual compatible Exo Motion renderer/controller and interactive ISO backend still unavailable; protection interfaces inventory only; no new claims."
+  },
+  "full": "NOT_RUN: SDK28/36 warm and JUnit deferred, Node/APK not established by this scope, both real host Javac failed. No changes to frozen YAML/main/signing/release/DRM."
+}
