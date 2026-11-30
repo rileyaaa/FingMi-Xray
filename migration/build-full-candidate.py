@@ -59,7 +59,7 @@ SUBTITLE_PRESENTATION = 'a6c2d60ffa7c0ab43f72920bb3fee89dae63dab1'
 ORDINARY_CUE = '4b374862377a64519766803b5b1123d554f6cd3b'
 LIBASS_VIEW = '314a0b09410a593b7b346f5f9ef3e001784ba5c5'
 BACKEND_IMAGE = '731ba492d7143723840e868a8258c4de28aa6671'
-ISO_DISC_PREPARATION = '37d4ad32db6fd4f4f6099b896cf011895c5c6880'
+ISO_DISC_PREPARATION = 'ef1a208c85e4fca6d2e1cbedfbc73efb6a7ab773'
 EXO_DECODER = '3e48270022015c42c260844a3be72c0cd82bd028'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
@@ -542,6 +542,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     for path in ('app/src', 'app/schemas', 'app/libs'):
         shutil.copytree(src / path, root / path)
     host_ui(src)['apply_host'](src, root, libass_position(src))
+    iso_disc_preparation(src)['apply_playback_host'](src, root)
     menu_host = runpy.run_path(str(fixed(src, 'migration/disc-menu-host/project.py', 'ff2038b7c769f4aca885137e78800da5ddafd48f')))
     menu_host['apply'](root)
     menu_host['contract'](env['JAVA_HOME'])

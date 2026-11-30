@@ -27,9 +27,17 @@ PLAN = '02043cf10c09f7dd2fca4e3caef02ff23f300a9c'
 ROUTE = '16b27924f8eee288881832541f97552da7387df8'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
-OLD = {EXO + 'source/DefaultMediaSourceFactory'}
-OWNERS = OLD | {PACKAGE + 'IsoDiscPreparation'}
-ADDED = {PACKAGE + 'IsoDiscPreparation.class'}
+ISO_SOURCE = JAVA + EXO + 'source/iso/IsoMediaSource.java'
+ISO_BASE = '668bcc477ef51a5a5cf746ff277f52b02c7a9446'
+ISO_RESULT = '858082f61d0fc8497fceee3bdbcf5841dc7a953a'
+PLAYBACK_PROJECT = '651dd5c652815327d467aac977c3f6443845a128'
+OLD = {EXO + 'source/DefaultMediaSourceFactory', EXO + 'source/iso/IsoMediaSource'}
+OWNERS = OLD | {PACKAGE + 'IsoDiscPreparation', EXO + 'source/iso/IsoEditionOwnership',
+                EXO + 'source/iso/IsoEditionTimeline'}
+ADDED = {PACKAGE + 'IsoDiscPreparation.class'} | {
+    EXO + 'source/iso/' + name + '.class'
+    for name in ('IsoEditionOwnership', 'IsoEditionOwnership$Child',
+                 'IsoEditionOwnership$Uid', 'IsoEditionTimeline')}
 TEST_CLASS = PACKAGE.replace('/', '.') + TEST.removesuffix('.java')
 CASES = {'androidUriAndMediaItemRouteContract', 'actualFactoryUsesSameIsoRouteWithoutOpeningMedia'}
 
@@ -66,7 +74,16 @@ def plan(src):
     return q['files']
 
 
+def playback_project(src):
+    return runpy.run_path(str(fixed(src, 'migration/iso-motion-playback/project.py', PLAYBACK_PROJECT)))
+
+
+def apply_playback_host(src, root):
+    playback_project(src)['apply_host'](src, root)
+
+
 def preflight(src):
+    playback_project(src)['preflight'](src)
     files(src)
     rows = plan(src)
     fixed(src, 'migration/adopt-libass-route.py', ROUTE)
@@ -96,29 +113,40 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         'MediaItem.java': '8404c1cc968d432bb070c4a95e5f7cd570dcbdb7',
     }.items():
         fixed(root, 'libraries/common/src/main/java/androidx/media3/common/' + name, oid)
-    fixed(root, JAVA + EXO + 'source/iso/IsoMediaSource.java', '668bcc477ef51a5a5cf746ff277f52b02c7a9446')
+    fixed(root, ISO_SOURCE, ISO_BASE)
+    playback = playback_project(src)
+    playback['contract'](src, env['JAVA_HOME'])
+    iso_row, additions = playback['exo_inputs'](src)
     route = runpy.run_path(str(fixed(src, 'migration/adopt-libass-route.py', ROUTE)))
-    writes = route['project'](root, rows)
-    require(set(writes) == {root / TARGET}, 'only existing factory may change')
+    writes = route['project'](root, [*rows, iso_row])
+    require(set(writes) == {root / TARGET, root / ISO_SOURCE}, 'exact factory and ISO source scope')
+    additions[JAVA + PACKAGE + SOURCE] = source[SOURCE].read_bytes()
+    require(len(additions) == 3, 'exact ISO source addition scope')
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
     proof = position['state_helper'](src)['class_proof'](src, position)
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
-    require(ADDED.isdisjoint(before[1][0]) and next(iter(OLD)) + '.class' in before[1][0], 'class baseline')
+    require(ADDED.isdisjoint(before[1][0]) and {n + '.class' for n in OLD} <= set(before[1][0]), 'class baseline')
     others = {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}
     scratch = work / 'iso-disc-preparation-evidence'
     scratch.mkdir()
     proof['intermediate_family'](root, aar, before[1][0], OLD, 'iso-disc-preparation-before')
-    saved = scratch / 'DefaultMediaSourceFactory.java'
-    target = root / TARGET
-    saved.write_bytes(target.read_bytes())
-    addition = root / (JAVA + PACKAGE + SOURCE)
-    addition.parent.mkdir(parents=True, exist_ok=True)
-    require(addition.parent.resolve() == addition.parent and not addition.exists(), 'new source collision')
-    target.write_bytes(writes[target])
-    with addition.open('xb') as stream:
-        stream.write(source[SOURCE].read_bytes())
+    saved = []
+    for target in writes:
+        p = scratch / 'original' / target.relative_to(root)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(target.read_bytes())
+        saved.append(p)
+    new_sources = dict(writes)
+    for name, raw in additions.items():
+        addition = root / name
+        addition.parent.mkdir(parents=True, exist_ok=True)
+        require(addition.parent.resolve() == addition.parent and not addition.exists()
+                and not addition.is_symlink(), 'new source collision')
+        new_sources[addition] = raw
+    for p, raw in new_sources.items():
+        p.write_bytes(raw)
     command = font['command'](env)
     if '--offline' not in command:
         command.append('--offline')
@@ -128,25 +156,27 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         ':lib-exoplayer:assembleRelease'], root, env, work / 'logs', deadline, 600)
     after = ops['archive'](aar)
     config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
-    require(all(str(p) in config['sources'] for p in (target, addition)), 'actual exoplayer Javac inputs')
+    require(all(str(p) in config['sources'] for p in new_sources), 'actual exoplayer Javac inputs')
     def family(jar):
         classes = proof['class_bytes'](jar)
         return {n: classes[n] for n in proof['family'](classes, OWNERS)}
-    replay_old = proof['source_replay']('iso-disc-preparation-original', config, [saved], before[0],
+    replay_old = proof['source_replay']('iso-disc-preparation-original', config, saved, before[0],
         OWNERS, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
-    replay_new = proof['source_replay']('iso-disc-preparation-projected', config, [target, addition], before[0],
+    replay_new = proof['source_replay']('iso-disc-preparation-projected', config, list(new_sources), before[0],
         OWNERS, scratch, env, step, work / 'logs', deadline, root, 'lib-exoplayer')
     require(replay_old == family(before[0]) and replay_new == family(after[0]), 'exact class family replay')
     require(set(replay_new) == set(replay_old) | ADDED and ADDED.isdisjoint(replay_old), 'class inventory')
     changed = {n for n in replay_old if replay_old[n] != replay_new[n]}
-    require(next(iter(OLD)) + '.class' in changed, 'actual factory byte change')
+    require({n + '.class' for n in OLD} <= changed, 'actual factory and ISO source byte changes')
     ops['delta'](before[1], after[1], ADDED, changed)
     proof['intermediate_family'](root, aar, after[1][0], OWNERS, 'iso-disc-preparation-after')
     require(others == {n: sha(p) for n, p in aars.items() if n != 'lib-exoplayer'}, 'other AAR drift')
     fixed(root, TARGET, rows[0]['result'])
     fixed(root, JAVA + PACKAGE + SOURCE, SOURCES[SOURCE])
+    fixed(root, ISO_SOURCE, ISO_RESULT)
+    require(all(p.read_bytes() == raw for p, raw in new_sources.items()), 'ISO ownership source drift')
     shas = {n: sha(p) for n, p in aars.items()}
-    print('PASS_ISO_DISC_PREPARATION_REAL_AAR_EXACT_REPLAY', json.dumps(sorted(changed)),
+    print('PASS_ISO_DISC_PREPARATION_AND_OWNERSHIP_REAL_AAR_EXACT_REPLAY', json.dumps(sorted(changed)),
           'NOT_ANDROID_TEST_OR_DISC_NAVIGATION', flush=True)
     return {'shas': shas, 'added': ADDED}
 

@@ -1,0 +1,67 @@
+{
+  "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/iso/IsoMediaSource.java",
+  "base": "668bcc477ef51a5a5cf746ff277f52b02c7a9446",
+  "result": "858082f61d0fc8497fceee3bdbcf5841dc7a953a",
+  "edits": [
+    [
+      "import java.util.IdentityHashMap;\n",
+      ""
+    ],
+    [
+      "public final class IsoMediaSource extends CompositeMediaSource<Integer>",
+      "public final class IsoMediaSource\n    extends CompositeMediaSource<IsoEditionOwnership.Child<MediaSource>>"
+    ],
+    [
+      "  private final Map<Integer, MediaSource> editionSources;\n  private final Map<Integer, Timeline> editionTimelines;\n  private final Map<MediaPeriod, Integer> periodEditionIndices;",
+      "  private final IsoEditionOwnership<MediaSource, MediaPeriod> editionOwners;\n  private final Map<Integer, Timeline> editionTimelines;"
+    ],
+    [
+      "    this.editionSources = new HashMap<>();\n    this.editionTimelines = new HashMap<>();\n    this.periodEditionIndices = new IdentityHashMap<>();",
+      "    this.editionOwners = new IsoEditionOwnership<>();\n    this.editionTimelines = new HashMap<>();"
+    ],
+    [
+      "    loader = new Loader(\"IsoMediaSource\");",
+      "    Loader owner = new Loader(\"IsoMediaSource\");\n    loader = owner;"
+    ],
+    [
+      "    loader.startLoading(\n        loadable,\n        new ParseCallback(),",
+      "    owner.startLoading(\n        loadable,\n        new ParseCallback(owner),"
+    ],
+    [
+      "  protected void onChildSourceInfoRefreshed(\n      Integer editionIndex, @NonNull MediaSource mediaSource, @NonNull Timeline newTimeline) {\n    editionTimelines.put(editionIndex, newTimeline);\n    if (editionIndex == selectedEditionIndex) {\n      refreshSourceInfo(newTimeline);\n    }\n  }",
+      "  protected void onChildSourceInfoRefreshed(\n      IsoEditionOwnership.Child<MediaSource> child,\n      @NonNull MediaSource mediaSource, @NonNull Timeline newTimeline) {\n    if (!editionOwners.owns(child) || child.source != mediaSource) return;\n    Timeline owned = new IsoEditionTimeline(child, newTimeline);\n    editionTimelines.put(child.edition, owned);\n    if (child.edition == selectedEditionIndex) {\n      refreshSourceInfo(owned);\n    }\n  }\n\n  @Nullable\n  @Override\n  protected MediaPeriodId getMediaPeriodIdForChildMediaPeriodId(\n      IsoEditionOwnership.Child<MediaSource> child, MediaPeriodId id) {\n    return editionOwners.owns(child) ? id.copyWithPeriodUid(child.wrap(id.periodUid)) : null;\n  }"
+    ],
+    [
+      "    MediaSource source = checkNotNull(editionSources.get(selectedEditionIndex));\n    MediaPeriod period = source.createPeriod(id, allocator, startPositionUs);\n    periodEditionIndices.put(period, selectedEditionIndex);\n    return period;",
+      "    // The published timeline, not the current UI selection, owns this request.\n    IsoEditionOwnership.Child<MediaSource> child = checkNotNull(editionOwners.resolve(id.periodUid));\n    Object uid = checkNotNull(child.unwrap(id.periodUid));\n    MediaPeriod period = child.source.createPeriod(id.copyWithPeriodUid(uid), allocator, startPositionUs);\n    editionOwners.remember(period, child);\n    return period;"
+    ],
+    [
+      "    Integer editionIndex = periodEditionIndices.remove(mediaPeriod);\n    MediaSource source =\n        editionIndex != null\n            ? editionSources.get(editionIndex)\n            : editionSources.get(selectedEditionIndex);\n    checkNotNull(source).releasePeriod(mediaPeriod);",
+      "    // An unknown period must not be released against a different selected edition.\n    checkNotNull(editionOwners.forget(mediaPeriod)).source.releasePeriod(mediaPeriod);"
+    ],
+    [
+      "    super.releaseSourceInternal();\n    if (loader != null) {\n      loader.release();\n      loader = null;\n    }",
+      "    Loader oldLoader = loader;\n    loader = null;\n    if (oldLoader != null) oldLoader.release();\n    // Retire child identities before releasing the child sources.\n    editionOwners.clear();\n    super.releaseSourceInternal();"
+    ],
+    [
+      "    editionSources.clear();\n    editionTimelines.clear();\n    periodEditionIndices.clear();",
+      "    editionTimelines.clear();\n    selectedEditionIndex = requestedEditionIndex;"
+    ],
+    [
+      "    MediaSource source = editionSources.get(resolvedEditionIndex);\n    if (source != null) {\n      return;\n    }\n    source = parsed.buildSource(resolvedEditionIndex, loadErrorHandlingPolicy);\n    editionSources.put(resolvedEditionIndex, source);\n    prepareChildSource(resolvedEditionIndex, source);",
+      "    if (editionOwners.child(resolvedEditionIndex) != null) {\n      return;\n    }\n    MediaSource source = parsed.buildSource(resolvedEditionIndex, loadErrorHandlingPolicy);\n    IsoEditionOwnership.Child<MediaSource> child = editionOwners.add(resolvedEditionIndex, source);\n    prepareChildSource(child, source);"
+    ],
+    [
+      "  private final class ParseCallback implements Loader.Callback<IsoParseLoadable> {",
+      "  private final class ParseCallback implements Loader.Callback<IsoParseLoadable> {\n    private final Loader owner;\n    private ParseCallback(Loader owner) { this.owner = owner; }"
+    ],
+    [
+      "      if (parsed == null) {\n        return;\n      }\n      parsedMedia = parsed;",
+      "      if (parsed == null) {\n        return;\n      }\n      if (loader != owner) {\n        parsed.close();\n        return;\n      }\n      parsedMedia = parsed;"
+    ],
+    [
+      "        int errorCount) {\n      LoadEventInfo loadEventInfo =",
+      "        int errorCount) {\n      if (loader != owner) {\n        loadable.releaseResult();\n        loadErrorHandlingPolicy.onLoadTaskConcluded(loadable.loadTaskId);\n        return Loader.DONT_RETRY_FATAL;\n      }\n      LoadEventInfo loadEventInfo ="
+    ]
+  ]
+}

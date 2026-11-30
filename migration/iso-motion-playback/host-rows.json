@@ -1,0 +1,87 @@
+[
+  {
+    "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java",
+    "base": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+    "result": "2c2f697b49a3ee934224d7bf6db10bbfb4b88f91",
+    "edits": [
+      [
+        "        config.addAndroidDefaults(options.build()).setMotionInterpolationFps(videoOptions.motionFps()).setAllowMotionInterpolationOutputChange(videoOptions.vulkanSupported());",
+        "        config.addAndroidDefaults(options.build());\n        MotionStartupOptions.apply(videoOptions.motionFps(), config::addPreInitStringOption, config::addAppOwnedStringOption);\n        config.setAllowMotionInterpolationOutputChange(videoOptions.vulkanSupported());"
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/VideoSettingPanel.java",
+    "base": "26108b6b106f3503d908c15b27443a40b101cb14",
+    "result": "df5a75c0bdcf340fc6800ffa46451d39691c3226",
+    "edits": [
+      [
+        "        this.motionPanel = new MotionSettingPanel(binding.motion, eventSource, player.getExoMotionController());",
+        "        this.motionPanel = new MotionSettingPanel(binding.motion, eventSource, player.getExoMotionController(), player::getVideoSettingEventSource);"
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
+    "base": "7a5aedc4c79e205330861afb4d93d3a9b4fee43a",
+    "result": "ce67b08796cc5edbe5cc5016f076ae2e880d6d89",
+    "edits": [
+      [
+        "import com.fongmi.android.tv.R;",
+        "import com.fongmi.android.tv.App;\nimport com.fongmi.android.tv.R;"
+      ],
+      [
+        "import com.google.common.util.concurrent.MoreExecutors;\n",
+        ""
+      ],
+      [
+        "import java.util.concurrent.CancellationException;",
+        "import java.util.concurrent.CancellationException;\nimport java.util.function.Supplier;"
+      ],
+      [
+        "    private final Runnable motionListener = this::updateMotion;",
+        "    private final Supplier<Player> currentSource;\n    private final MotionUpdateOwner receiptOwner = new MotionUpdateOwner();\n    private final Player.Listener playbackListener = new Player.Listener() {\n        @Override\n        public void onEvents(Player source, Player.Events events) {\n            if (released || source != eventSource || source != currentSource.get()) return;\n            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)\n                    || (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && source.getPlaybackState() == Player.STATE_IDLE)) {\n                receiptOwner.invalidate();\n                pendingFps = null;\n                updateMotion();\n            }\n        }\n    };\n    private final Runnable motionListener = this::updateMotion;"
+      ],
+      [
+        "    MotionSettingPanel(ViewMotionSettingBinding binding, @Nullable Player eventSource, @Nullable FfmpegMotionInterpolationController exo) {",
+        "    MotionSettingPanel(ViewMotionSettingBinding binding, @Nullable Player eventSource, @Nullable FfmpegMotionInterpolationController exo, Supplier<Player> currentSource) {"
+      ],
+      [
+        "        this.eventSource = eventSource;\n        this.mpv",
+        "        this.eventSource = eventSource;\n        this.currentSource = currentSource;\n        this.mpv"
+      ],
+      [
+        "        bindOptions();\n        if (mpv != null)",
+        "        bindOptions();\n        eventSource.addListener(playbackListener);\n        if (mpv != null)"
+      ],
+      [
+        "        released = true;\n        for (Chip option",
+        "        released = true;\n        receiptOwner.release();\n        pendingFps = null;\n        if (eventSource != null) eventSource.removeListener(playbackListener);\n        for (Chip option"
+      ],
+      [
+        "        pendingFps = fps;\n        updateMotion();\n        ListenableFuture<Void> update = mpv != null ? mpv.setMotionInterpolationFps(fps) : exo.setTargetFps(fps);\n        Futures.addCallback(update, Task.callback(result -> onApplied(index), this::onFailed), MoreExecutors.directExecutor());",
+        "        MotionUpdateOwner.Ticket ticket = receiptOwner.begin(eventSource, eventSource.getCurrentMediaItem());\n        if (ticket == null) return;\n        pendingFps = fps;\n        updateMotion();\n        try {\n            ListenableFuture<Void> update = mpv != null ? mpv.setMotionInterpolationFps(fps) : exo.setTargetFps(fps);\n            Futures.addCallback(update, Task.callback(result -> onApplied(ticket, index), error -> onFailed(ticket, error)), App::post);\n        } catch (RuntimeException error) {\n            onFailed(ticket, error);\n        }"
+      ],
+      [
+        "    private void onApplied(int index) {\n        pendingFps = null;",
+        "    private void onApplied(MotionUpdateOwner.Ticket ticket, int index) {\n        if (!finishUpdate(ticket)) return;"
+      ],
+      [
+        "    private void onFailed(Throwable error) {\n        pendingFps = null;",
+        "    private void onFailed(MotionUpdateOwner.Ticket ticket, Throwable error) {\n        if (!finishUpdate(ticket)) return;"
+      ],
+      [
+        "    void updateMotion() {",
+        "    private boolean finishUpdate(MotionUpdateOwner.Ticket ticket) {\n        boolean current = !released && eventSource != null && eventSource == currentSource.get();\n        boolean accepted = receiptOwner.finish(ticket, current ? eventSource : null,\n                current ? eventSource.getCurrentMediaItem() : null);\n        if (!receiptOwner.pending()) pendingFps = null;\n        if (!accepted && current) updateMotion();\n        return accepted;\n    }\n\n    void updateMotion() {"
+      ],
+      [
+        "        return mpv != null || exo != null;",
+        "        return eventSource != null && eventSource == currentSource.get() && (mpv != null || exo != null);"
+      ],
+      [
+        "        if (released || isUpdatePending()) return false;",
+        "        if (released || !hasController() || isUpdatePending()) return false;"
+      ]
+    ]
+  }
+]

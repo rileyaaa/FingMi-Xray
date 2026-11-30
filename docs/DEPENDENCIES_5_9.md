@@ -785,3 +785,12 @@ consumer-rows.json 保持固定原 MpvEventAdapter 3fc334d0，上一投影246cb2
 固定上游命令 `discnav` 保留；新增仅供现有 TV 导航消费者的 `discnav-for-entry`，core 在取 VM 状态前及真正 `STREAM_CTRL_NAV_CMD` 前核对 playing entry/stream，原生失败或非菜单状态拒绝。方向/确认/返回和 root/title/popup 复用既有 VM，不改保护、源、许可或 BD-J。触控用已有 Activity 手势归属与 PlayerView 当前绑定，逆 View/父矩阵取得实际 Surface viewport 点，再走 native VO 线程同一几何快照、原 source/dest/rotate/vflip 映射及边界，非全屏坐标猜测。原 `discnav` 鼠标映射共用数学路径，实际 VO/设备未验。
 `MpvPlayer` 实现固定 TV 已使用的 `DiscMenuController`，原 `MpvPlayerEngine` 返回实际 player 不换引擎。保留只读 owner 状态链；新增 opening 请求态、真实 native command receipt + 同 entry ACTIVE 才 OPENED，10s timeout；同 entry 重复开、换片/redirect/stop/release、发布重入会退休旧请求/定时器，旧 entry 回复不更新当前 lastResult。已处于 ACTIVE 时只能证明 VM 接受该动作且当前菜单仍 active，不能证明具体菜单页面或已实际渲染。失败 UNAVAILABLE/TIMED_OUT；不凭空报 BD-J RUNTIME_MISSING。Exo 的独立 IsoNavigationPlayerController、BD-J 与 Motion 仍未闭合。
 本地 JDK21 实编修改后只读状态113及命令63合同，5个独立变异正确拒绝；C11 79项（entry/VM许可/裁切旋转翻转）和3个变异正确拒绝。先前 bounds 变异被第二层边界挡住而未检出，补了裁切源可落合法域的黑边负例后通过。固定原始与各层投影精确重放，实际 Android/VO/VM 未运行。保留原 full 状态 adoption 门并合并 Common、MPV、UI 三个真实 AAR 的精确编译/差异/回滚要求，双 ABI core 注册检查新增命令名；同步现有 full 两入口 pin，不另起 workflow。尚未实际跑这些新门，不扣历史56诊断、不宣称 APK 或真机通过。SDK28 上次46354641253 HTTP429 保留，本轮不 GET、不触发 AC。证据 docs/evidence/iso-menu-command-local.json。
+
+
+### ISO edition 播放归属与 Motion 播放入口（本地源级候选）
+
+基于 `1d6a0dff`，固定 `IsoMediaSource` 的普通 title/edition 路径不等于互动导航 VM。本轮修正其真实 period 路由：每次 preparation 的 child identity 与原始 UID 共同构成对外 UID；创建、事件映射和释放依据实际所属 child，不再以当前选中 edition 作为兜底。旧 child/loader 回调不能覆盖新 preparation，原 IsoUri 解析及普通播放路径保留。并未补齐 `IsoNavigationPlayerController`，也未以 MPV 冒充 Exo 后端。
+
+TV 的实际 `MpvUtil` 入口复用已存在的 MPV pre-init/app-owned option 写入接口：60/120 写入 `motion-interpolation`、`video-sync=display-resample`、`display-fps-override=0`，使用真实检测刷新率而非目标插帧率；0 不覆盖用户自定义配置。Motion 设置面板按 player、MediaItem identity 和播放事件归属处理异步回执，切片/idle/释放后不再接受旧回执写入设置。此处只闭合初始选项和 UI 回执归属；MPV 动态更新/状态监听（含 `setAllowMotionInterpolationOutputChange`）和 Exo Motion factory/controller 仍需真实实现，未增加空接口。
+
+本地 JDK 实编合同：ISO owner 21、Motion startup 32、Motion receipt 12，九个独立变异均拒绝。Timeline 等为最小边界 fixture，不是 Android/光盘 VM/renderer 真测。新增 ISO 类族纳入原 `HOST_ISO_DISC_PREPARATION_ADOPTION` 精确 AAR 重编与回滚门；原 full 入口 pin 同步。实际 AGP、双 ABI APK 与设备均 NOT_RUN；历史 56 条宿主诊断不扣减。SDK28 延续 46354641253 的 HTTP 429 实证，本轮未再 GET、未触发 AC。详见 `docs/evidence/iso-motion-playback-local.json`。

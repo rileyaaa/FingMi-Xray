@@ -1,0 +1,66 @@
+{
+  "scope": "Partial source integration: Exo title/edition ownership and TV MPV Motion startup/receipt ownership; not interactive Exo ISO navigation or runtime Motion implementation",
+  "base": "1d6a0dffbfa6089736818c86f7cb7f2a58e50d38",
+  "upstream": {
+    "media": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "mpv": "f964d1495355d5c6626df3de1d3eeb90ddee2aba",
+    "iso_original": "e126d2897a460eb5ad92bdd6696430993cddb8f9",
+    "iso_prior": "668bcc477ef51a5a5cf746ff277f52b02c7a9446",
+    "iso_projected": "858082f61d0fc8497fceee3bdbcf5841dc7a953a",
+    "forwarding_timeline": "becf42395e9a2297782ced303aca0de81c435a3b",
+    "mpv_motion_option": "210521fb02aff77b412de250cf7e8c192803d850",
+    "mpv_sync_options": "5d2c3bfc821ecb9776858e0ea0b358774c95e88a",
+    "mpv_options_manual": "57d4c01d8dd4591721e4eef15e6efec72e51b34d",
+    "host_mpv_util": [
+      "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "2c2f697b49a3ee934224d7bf6db10bbfb4b88f91"
+    ],
+    "host_motion_panel": [
+      "7a5aedc4c79e205330861afb4d93d3a9b4fee43a",
+      "ce67b08796cc5edbe5cc5016f076ae2e880d6d89"
+    ],
+    "host_video_panel": [
+      "26108b6b106f3503d908c15b27443a40b101cb14",
+      "df5a75c0bdcf340fc6800ffa46451d39691c3226"
+    ]
+  },
+  "local": {
+    "compiler": "JDK 21.0.12.1; javac --release 8 -encoding UTF-8 -Xlint:all,-options -Werror",
+    "outputs": [
+      "PASS_ISO_EDITION_OWNER 21 NOT_ANDROID_OR_DISC_VM",
+      "PASS_MOTION_STARTUP_OPTIONS 32 NOT_NATIVE_RENDERER",
+      "PASS_MOTION_UPDATE_OWNER 12 NOT_ANDROID_PLAYBACK",
+      "PASS_ISO_MOTION_NEGATIVE uid-collision different editions equal raw UID",
+      "PASS_ISO_MOTION_NEGATIVE stale-preparation old preparation UID rejected",
+      "PASS_ISO_MOTION_NEGATIVE period-equality period owner",
+      "PASS_ISO_MOTION_NEGATIVE wrong-timeline foreign timeline rejected",
+      "PASS_ISO_MOTION_NEGATIVE disabled-overwrite disabled preserves preinit",
+      "PASS_ISO_MOTION_NEGATIVE fake-refresh do not fake display refresh",
+      "PASS_ISO_MOTION_NEGATIVE wrong-player wrong player rejected",
+      "PASS_ISO_MOTION_NEGATIVE equal-item same URI different item rejected",
+      "PASS_ISO_MOTION_NEGATIVE late-ticket same item playback event invalidates old receipt"
+    ],
+    "scope": "Real new four helper sources compiled; minimal Timeline/ForwardingTimeline/C fixtures and synthetic child/period and option writers; no Android or whole source/host build",
+    "project_python_syntax": "PASS",
+    "full_projection_and_agp": "NOT_RUN"
+  },
+  "policy": {
+    "enabled": "60/120 fps: motion-interpolation, video-sync=display-resample, display-fps-override=0 at pre-init and app-owned stages; detected refresh, no fabricated effective FPS",
+    "disabled": "0 leaves user-provided MPV configuration untouched; not a guarantee that a manually configured renderer is off",
+    "receipt": "Panel only: bound player and MediaItem identity plus transition/idle/release invalidation; does not prove native command ownership"
+  },
+  "remaining": [
+    "Exo IsoNavigationPlayerController genuine interactive VM backend absent from fixed source; ordinary title/edition route is not a VM",
+    "MPV runtime Motion command/state/listeners including setAllowMotionInterpolationOutputChange remain unresolved; no no-op substitute",
+    "Exo FfmpegMotionRenderersFactory and FfmpegMotionInterpolationController remain unresolved; same-source native SDK link evidence not renderer execution"
+  ],
+  "gates": {
+    "full_source_projection": "NOT_RUN",
+    "android_javac_aar": "NOT_RUN",
+    "dual_abi_apk": "NOT_RUN",
+    "device": "NOT_RUN",
+    "sdk28": "NOT_RECHECKED; prior actual HTTP 429 in 46354641253",
+    "actions": "NOT_TRIGGERED",
+    "historical_host_diagnostics": "56 unchanged; no deduction"
+  }
+}
