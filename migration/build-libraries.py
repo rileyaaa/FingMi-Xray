@@ -586,7 +586,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == 'a43c9257244cead37039215af724a0370435685c',
+                    git_blob(helper.read_bytes()) == '83897188e2f536e6268970eeb4470510471cd151',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -650,7 +650,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'c015263fc065c7e22a073b1f8e0245781670abed',
+                and git_blob(helper.read_bytes()) == 'ce40f55a7e22bdfcba75a2be50d79d15c301ab9a',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -667,7 +667,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '31c09723ee1ff1358a0f27e8a6e3be9d780cd8d0',
+                and git_blob(helper.read_bytes()) == '35a1bedeb760273a89251799b2978090fe54e24d',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -684,7 +684,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'bec1883c86f93a1aca7f4ecbf1a52357d22e0098',
+                and git_blob(helper.read_bytes()) == '8f6532192e17b26074d1ea52adcc6566e17452f5',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -701,7 +701,7 @@ def main():
             return
         helper=src/'migration/adopt-host-ui.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='858e545b43dba470762693751cb711ec52ad8f93',
+                git_blob(helper.read_bytes())=='0230abad50a00203561f29ce8cacc7e30c024461',
                 'scoped host UI helper identity drift')
         throttle_maven(env)
         command = [sys.executable, str(helper), str(src), str(dst.parent)]
@@ -721,7 +721,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='92ef52755b4e601d3a208130e3623c935599537f',
+                git_blob(helper.read_bytes())=='5491bbfceb742d997cb97b09c4051e62e7aa9c9a',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
@@ -736,7 +736,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-font.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='53683c41f96e1e3d50061616ab8f3049ff8ae3c2',
+                git_blob(helper.read_bytes())=='8fb5fee92496de92417684907f11eba110c51c57',
                 'scoped libass font helper identity drift')
         result=independent_gate('SCOPED_LIBASS_FONT_CONFIG',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
@@ -751,7 +751,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='a37bd450a8063d025a79d150297f77a4eb30b708',
+                git_blob(helper.read_bytes())=='3005395964405556df7538c5c2a1efe8026bf462',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

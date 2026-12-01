@@ -21,11 +21,11 @@ import time
 import urllib.request
 
 FONT_HELPER = 'migration/adopt-libass-font.py'
-FONT_HELPER_BLOB = '53683c41f96e1e3d50061616ab8f3049ff8ae3c2'
+FONT_HELPER_BLOB = '8fb5fee92496de92417684907f11eba110c51c57'
 STATE_HELPER = 'migration/adopt-libass-state.py'
 STATE_HELPER_BLOB = '80fa5a709a3bd1494a609612a1c9ebe46588267b'
 SELECTION_HELPER = 'migration/adopt-secondary-text.py'
-SELECTION_HELPER_BLOB = 'e1151a10ecc1a04dcdf9bb0c4bf55cdee861aa29'
+SELECTION_HELPER_BLOB = '679dc9ae7ebe7c3c527caef6fa47d755e1e45415'
 BASE = 'migration/libass-position/'
 PACKAGE = 'androidx/media3/exoplayer/libass/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE

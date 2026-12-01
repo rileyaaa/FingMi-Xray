@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -76,6 +77,15 @@ def record(path,allowed=None):
 def run(command,timeout,env=None):
     subprocess.run(command,check=True,timeout=timeout,env=env)
 
+def update_signed_indexes(args, lists, env=None):
+    helper = Path(__file__).resolve().parent.parent / 'runner-apt-update.py'
+    require(helper.is_file() and helper.resolve() == helper, 'signed update helper path')
+    data = helper.read_bytes()
+    require(hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+            == 'f6061e8466f2b42e80c2c399073fab099c3870d8', 'signed update helper identity')
+    runpy.run_path(str(helper))['update_signed_indexes'](args, lists, env)
+
+
 def prepare():
     release=dict(line.split('=',1) for line in Path('/etc/os-release').read_text().splitlines()
                  if '=' in line)
@@ -117,12 +127,17 @@ def prepare():
                   '-o','APT::Get::AllowUnauthenticated=false',
                   '-o','Acquire::AllowInsecureRepositories=false',
                   '-o','Acquire::AllowDowngradeToInsecureRepositories=false',
+                  '-o','Dir::Cache::pkgcache=','-o','Dir::Cache::srcpkgcache=',
+                  '-o','Acquire::AllowWeakRepositories=false',
+                  '-o','APT::Update::Error-Mode=any',
+                  '-o','Acquire::Check-Valid-Until=true','-o','Acquire::Check-Date=true',
+                  '-o','Acquire::https::Verify-Peer=true','-o','Acquire::https::Verify-Host=true',
                   '-o','Acquire::Retries=0','-o','Acquire::https::Timeout=25']
             # apt verifies signed Release and package hashes. Never bypass
             # signatures, run broad upgrades, remove packages, or use a mirror
             # selected from input. The package solver chooses matching Noble versions.
             try:
-                run(args+['update'],150)
+                update_signed_indexes(args, owned/'lists')
                 run(args+['-s','--no-install-recommends','--no-remove','install',*PACKAGES],45)
                 run(args+['-y','--no-install-recommends','--no-remove','install',*PACKAGES],180)
             finally:

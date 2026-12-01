@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 
 EGL_HELPER = 'migration/media-effects/prepare-runner-egl.py'
-EGL_BLOB = '96d272319daf7efaedd77e0149ce5d87ef655356'
+EGL_BLOB = 'fa957ef612e4e9de3985608e9184ca768b091080'
 KEY = Path('/usr/share/keyrings/ubuntu-archive-keyring.gpg')
 LIB = Path('/usr/lib/x86_64-linux-gnu')
 PACKAGES = {'libass9', 'libfontconfig1', 'libfreetype6', 'libfribidi0',
@@ -102,7 +102,7 @@ def signed_metadata(cache, package, version):
     return {'package': package, 'version': version, 'architecture': 'amd64',
             'sha256': sha, 'bytes': size, 'filename': filename}
 
-def provision(work, record):
+def provision(work, record, update_signed_indexes):
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and
             os.environ.get('RUNNER_OS') == 'Linux' and
             os.environ.get('GITHUB_REPOSITORY') == 'rileyaaa/FingMi-Xray' and
@@ -143,7 +143,7 @@ def provision(work, record):
         cache = ['/usr/bin/apt-cache', *options]
         print('LIBASS_OFFICIAL_UBUNTU_SIGNED_INDEX noble amd64', flush=True)
         try:
-            run(['/usr/bin/sudo', '-n', *apt, 'update'], 150)
+            update_signed_indexes(['/usr/bin/sudo', '-n', *apt], owned / 'lists', CLEAN)
             releases = sorted((owned / 'lists').glob('*_InRelease'))
             require({p.name for p in releases} == {
                 'archive.ubuntu.com_ubuntu_dists_noble_InRelease',
@@ -238,7 +238,8 @@ def prepare(src, work):
     path = src / EGL_HELPER
     require(path.is_file() and path.resolve() == path and blob(path.read_bytes()) == EGL_BLOB,
             'fixed official runner package provenance helper drift')
-    record = runpy.run_path(str(path))['record']
+    egl = runpy.run_path(str(path))
+    record = egl['record']
     release = dict(line.split('=', 1) for line in Path('/etc/os-release').read_text().splitlines()
                    if '=' in line)
     require(release.get('ID', '').strip('"') == 'ubuntu' and
@@ -250,7 +251,7 @@ def prepare(src, work):
         dirs, extracted = [], {}
         print('LIBASS_TRUSTED_INSTALLED_PACKAGE', flush=True)
     else:
-        library, dirs, extracted = provision(work, record)
+        library, dirs, extracted = provision(work, record, egl['update_signed_indexes'])
     cc = Path('/usr/bin/cc').resolve(strict=True)
     require(cc.is_file() and cc.parent == Path('/usr/bin'), 'runner C compiler absent')
     record(cc, {'gcc-12', 'gcc-13', 'gcc-14', 'gcc-15',

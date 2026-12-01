@@ -13,12 +13,12 @@ import time
 import traceback
 
 PINS = {
-    'migration/verify-iso-library.py': 'bec1883c86f93a1aca7f4ecbf1a52357d22e0098',
+    'migration/verify-iso-library.py': '8f6532192e17b26074d1ea52adcc6566e17452f5',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
     'migration/build-native-producer.py': 'fc698fb320e96d0727062d529690685999af8a99',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
     'migration/adopt-exo-decoder.py': 'fd19645d7ea391a6d889c56d74894bb4ebfa96aa',
-    'migration/adopt-libass-position.py': '92ef52755b4e601d3a208130e3623c935599537f',
+    'migration/adopt-libass-position.py': '5491bbfceb742d997cb97b09c4051e62e7aa9c9a',
     'migration/prepare-gradle-deps.py': '651d634ac0565d781fa525f06d802d52b453c6c1',
     'migration/probe-fixed-dependencies.py': 'cd7f3e59249073bba178cafb77a564b47c1790d9',
     'migration/prepare-host-test-closure.py': '98212fc17f8eed08779a88886bc06f2dc51906b6',
