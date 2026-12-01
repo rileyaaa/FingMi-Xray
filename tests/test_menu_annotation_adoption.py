@@ -52,21 +52,32 @@ def archive(rows):
     return stream.getvalue()
 
 
+CONSUMERS = (
+    'androidx.media3.common.Player.Event',
+    'androidx.media3.common.Player.Events boolean contains(int) 0',
+    'androidx.media3.common.Player.Events boolean containsAny(int...) 0',
+    'androidx.media3.common.Player.Events int get(int)',
+)
+
+
 def annotations():
     check(len(NAMES) == 33, 'source Event inventory')
     value = '{' + ', '.join(A['PREFIX'] + n for n in NAMES) + '}'
     items = '\n'.join('  <item name="' + n + '">\n'
                       '    <annotation name="androidx.annotation.IntDef">\n'
                       '      <val name="value" val="' + value + '" />\n'
-                      '    </annotation>\n  </item>' for n in sorted(A['ITEMS']))
+                      '    </annotation>\n  </item>' for n in sorted(CONSUMERS))
     old = ('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n' + items +
            '\n  <item name="androidx.media3.common.Player int getPlaybackState()">\n'
            '    <annotation name="androidx.annotation.IntDef">\n'
            '      <val name="value" val="{1, 2, 3, 4}" />\n'
            '    </annotation>\n  </item>\n</root>\n').encode()
-    expected, consumers = A['project_xml'](old, NAMES)
-    check(len(consumers) == 3 and expected.count(A['FIELD'].encode()) == 3,
-          'three exact Event expansions')
+    new_value = value[:-1] + ', androidx.media3.common.Player.EVENT_DISC_MENU_STATE_CHANGED}'
+    expected = old.replace(value.encode('ascii'), new_value.encode('ascii'))
+    projected, consumers = A['project_xml'](old, NAMES)
+    check(projected == expected and consumers == sorted(CONSUMERS)
+          and expected.count(b'EVENT_DISC_MENU_STATE_CHANGED') == 4,
+          'four exact Event expansions and independent byte projection')
     unrelated = ('androidx/media3/common/text/annotations.xml', b'<root />\n')
     before = archive([(A['XML'], old), unrelated])
     after = archive([(A['XML'], expected), unrelated])
@@ -101,7 +112,7 @@ def annotations():
     ]
     for label, action in extra:
         rejected(action, label)
-    print('PASS_MENU_ANNOTATION_FIXTURES 3', len(cases) + len(extra),
+    print('PASS_MENU_ANNOTATION_FIXTURES 4', len(cases) + len(extra),
           'NO_ACTUAL_AGP_AAR', flush=True)
 
 

@@ -49,20 +49,27 @@ def reject(old, new):
     raise AssertionError('strict gate accepted an unexpected change')
 
 
-original = xml(sorted(A['ITEMS']))
+CONSUMERS = (
+    'androidx.media3.common.Player.Event',
+    'androidx.media3.common.Player.Events boolean contains(int) 0',
+    'androidx.media3.common.Player.Events boolean containsAny(int...) 0',
+    'androidx.media3.common.Player.Events int get(int)',
+)
+
+original = xml(sorted(CONSUMERS))
 expanded = original.replace(old_value.encode(), new_value.encode())
 old, new = archive(original), archive(expanded)
 row = capture(old, new)
 assert row['diagnostic_only'] and row['lexical_projection_equal']
-assert row['before_anchor_count'] == row['after_anchor_count'] == 3
-assert len(row['before_consumers']) == len(row['after_consumers']) == 3
+assert row['before_anchor_count'] == row['after_anchor_count'] == 4
+assert len(row['before_consumers']) == len(row['after_consumers']) == 4
 assert [v['name'] for v in row['changed_members']] == [A['XML']]
-assert A['verify_nested'](old, new, names) == sorted(A['ITEMS'])
-print('PASS known-consumers unchanged gate')
+assert A['verify_nested'](old, new, names) == sorted(CONSUMERS)
+print('PASS four exact consumers')
 
 # Synthetic unexpected AGP spelling, not claimed as an observed runner identity.
 unknown = A['PREFIX'] + 'Events boolean other(int) 0'
-unknown_xml = xml([unknown, *sorted(A['ITEMS'])[1:]])
+unknown_xml = xml([unknown, *sorted(CONSUMERS)[1:]])
 old, new = archive(unknown_xml), archive(unknown_xml.replace(old_value.encode(), new_value.encode()))
 row = capture(old, new)
 assert any(x['item'] == unknown for x in row['before_consumers'])
@@ -70,7 +77,7 @@ assert row['lexical_projection_equal']
 reject(old, new)
 print('PASS unexpected-consumer visible but rejected')
 
-wrong = xml(sorted(A['ITEMS']), 'android.annotation.IntDef')
+wrong = xml(sorted(CONSUMERS), 'android.annotation.IntDef')
 old, new = archive(wrong), archive(wrong.replace(old_value.encode(), new_value.encode()))
 assert capture(old, new)['before_consumers'][0]['annotation'] == 'android.annotation.IntDef'
 reject(old, new)
@@ -101,4 +108,18 @@ else:
     raise AssertionError('DTD evidence parsed')
 reject(old, new)
 print('PASS DTD rejected')
-print('PASS_MENU_ANNOTATION_EVIDENCE_FIXTURES 7 NO_ACTUAL_AGP_AAR')
+# The source-bound gate requires every observed identity, even when both ZIPs
+# agree on an incomplete or differently named set of consumers.
+for missing in CONSUMERS:
+    subset = xml([n for n in CONSUMERS if n != missing])
+    reject(archive(subset), archive(subset.replace(old_value.encode(), new_value.encode())))
+    print('PASS missing exact consumer rejected', missing)
+for label, mutant in (
+    ('array alias', original.replace(b'containsAny(int...)', b'containsAny(int[])')),
+    ('wrong value identity', original.replace(b'<val name="value"', b'<val name="other"', 1)),
+    ('extra consumer', xml([*CONSUMERS, unknown])),
+):
+    assert mutant != original
+    reject(archive(mutant), archive(mutant.replace(old_value.encode(), new_value.encode())))
+    print('PASS', label, 'rejected')
+print('PASS_MENU_ANNOTATION_EVIDENCE_FIXTURES 14 NO_ACTUAL_AGP_AAR')

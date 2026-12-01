@@ -25,6 +25,7 @@ FIELD = 'EVENT_DISC_MENU_STATE_CHANGED'
 PREFIX = 'androidx.media3.common.Player.'
 LIMIT = 2 * 1024 * 1024
 ITEMS = frozenset({
+    PREFIX + 'Event',
     PREFIX + 'Events boolean contains(int) 0',
     PREFIX + 'Events boolean containsAny(int...) 0',
     PREFIX + 'Events int get(int)',
@@ -118,14 +119,14 @@ def project_xml(raw, names):
                         and not list(value), 'XML annotation value')
                 if value.attrib.get('val') != old_value:
                     continue
-                key = item.attrib['name'].replace('int[]', 'int...')
+                key = item.attrib['name']
                 require(annotation.attrib['name'] == 'androidx.annotation.IntDef'
                         and value.attrib['name'] == 'value'
                         and key in ITEMS and key not in targets,
                         'unexpected Event annotation consumer')
                 targets.append(key)
     require(set(targets) == ITEMS and len(targets) == len(ITEMS),
-            'all three Player.Events annotations required')
+            'Player.Event and all three Player.Events annotations required')
     before = ('<val name="value" val="' + old_value + '"').encode('ascii')
     after = ('<val name="value" val="' + new_value + '"').encode('ascii')
     require(raw.count(before) == len(targets), 'XML lexical projection scope')
