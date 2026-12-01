@@ -271,7 +271,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     # Retest embedded and both earlier ordinary subtitle suites on the final AAR.
     cases = {TEST: CASES}
     previous = {
-        'embedded-transcript': 'f2e09e1bb3176bfff565b2d7c043f3396a4567fe',
+        'embedded-transcript': 'c5b1cb476db233df2cb7405b2d52a71cdf95a004',
         'subtitle-content': '7dbaa859223165a0be72d3928b22a6557a035a3e',
         'subtitle-transcript': 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76',
     }

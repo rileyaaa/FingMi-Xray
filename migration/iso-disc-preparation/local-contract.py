@@ -49,6 +49,17 @@ public final class MimeTypes {
   public static final String BASE_TYPE_APPLICATION = "application";
   public static final String VIDEO_ISO = BASE_TYPE_VIDEO + "/x-iso";
   public static final String APPLICATION_EXTERNALLY_LOADED_IMAGE = BASE_TYPE_APPLICATION + "/x-image-uri";
+  // Model only the ASCII-case behavior needed by this route fixture.
+  // Fixed MediaItem@8404c1cc calls MimeTypes@af883407.normalizeMimeType.
+  // MIME parameters are not stripped; unrelated MIME aliases are out of scope.
+  public static String normalizeMimeType(String value) {
+    if (value == null) return null;
+    char[] chars = value.toCharArray();
+    for (int i = 0; i < chars.length; i++) {
+      if (chars[i] >= 'A' && chars[i] <= 'Z') chars[i] += 'a' - 'A';
+    }
+    return new String(chars);
+  }
 }
 ''',
     'androidx/media3/common/MediaItem.java': '''package androidx.media3.common;
@@ -59,7 +70,7 @@ public final class MediaItem {
   public static final class LocalConfiguration {
     public final Uri uri;
     public final String mimeType;
-    LocalConfiguration(Uri uri, String mimeType) { this.uri = uri; this.mimeType = mimeType; }
+    LocalConfiguration(Uri uri, String mimeType) { this.uri = uri; this.mimeType = MimeTypes.normalizeMimeType(mimeType); }
   }
   public static final class Builder {
     private Uri uri;
@@ -78,7 +89,7 @@ MUTANTS = (
     ('mime-only', 'FileTypes.inferFileTypeFromUri(config.uri) == FileTypes.ISO', 'false', 'route file:///disc.iso'),
     ('ignore-image-precedence', '|| MimeTypes.APPLICATION_EXTERNALLY_LOADED_IMAGE.equals(config.mimeType)', '|| false', 'route https://host/disc.iso application/x-image-uri'),
     ('ignore-ssai-precedence', 'C.SSAI_SCHEME.equals(config.uri.getScheme())', 'false', 'route ssai://host/disc.iso'),
-    ('normalize-explicit-mime', 'MimeTypes.VIDEO_ISO.equals(config.mimeType)', 'MimeTypes.VIDEO_ISO.equalsIgnoreCase(config.mimeType)', 'route https://host/stream VIDEO/X-ISO'),
+    ('mime-prefix', 'MimeTypes.VIDEO_ISO.equals(config.mimeType)', '(config.mimeType != null && config.mimeType.startsWith(MimeTypes.VIDEO_ISO))', 'route https://host/stream video/x-iso; charset=utf-8'),
     ('missing-local-config', 'if (config == null) return false;', 'if (config == null) return true;', 'missing local configuration'),
 )
 

@@ -20,7 +20,7 @@ SOURCES = {
     'SubtitleViewEpoch.java': 'f8a2fee11ffef320bc9cdd48574552ab3452806f',
     'SubtitleViewEpochContract.java': '518f1bb10b84c7212863a03afacb6615b0363c9c',
     'LibassSubtitleLayer.java': 'a3ddbec7a88bd310fccaa84cef40f0dc5ad7657e',
-    'LibassPlayerViewController.java': '32281cfbb6b95172b67e2fa5c4281a6c0c1b6206',
+    'LibassPlayerViewController.java': '811436e03ed23b83e69b27bfa49a9f8d08355940',
     'SubtitleAppearance.java': '0345b020970076fc6ed1118387c2ef9b9f35f377',
     'LibassViewFrameFixture.java': 'dc90b66346691567d14357d2845c746c7a280942',
     'LibassPlayerViewControllerTest.java': 'b11759bc9baea793d5e344ffa472bc4975a4978a',
@@ -31,8 +31,8 @@ APPEARANCE = '42da597a0a9413b21b116c0d21a16fc44aa15e7b'
 PLAN = 'bc27c866a1fc647919619d1a216cdfa0bf3bfd77'
 VIEW_PACKAGE = '6d8b408fb854fc0e59d172a35c553afeaa909d8b'
 ACTUAL_PACKAGE = 'b81865f1ffddeb67bdb58d51aef88b28cb300086'
-ROUTE = '16b27924f8eee288881832541f97552da7387df8'
-PRESENTATION = '80507f3069069b662b173ac5d9891e231ec2d88e'
+ROUTE = '7fb20ce3800f034238928a23bd3bce4523e56bb4'
+PRESENTATION = '2717aa9f5eddb0e8ef52c238cd54db8afbc978b2'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 OLD_OWNERS = {UI + n for n in ('PlayerView', 'SubtitleView', 'CanvasSubtitleOutput',

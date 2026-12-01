@@ -586,7 +586,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '62ed2925c53ff43587c680d918e1891bb6f7fc41',
+                    git_blob(helper.read_bytes()) == '61f77c883e103927ed6044111ed6c4b0ccaf890d',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -650,7 +650,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'c8d02b9080fca7e492e68a23633c540c8b58c1f9',
+                and git_blob(helper.read_bytes()) == 'c015263fc065c7e22a073b1f8e0245781670abed',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -667,7 +667,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '40592f32acc14a6fc1cc5e81c28b89d6fb6987d2',
+                and git_blob(helper.read_bytes()) == '31c09723ee1ff1358a0f27e8a6e3be9d780cd8d0',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -684,7 +684,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '244cdf4baef3637d9c83dfecb30ce8a22b7e752f',
+                and git_blob(helper.read_bytes()) == 'bec1883c86f93a1aca7f4ecbf1a52357d22e0098',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(

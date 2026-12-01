@@ -132,6 +132,19 @@ def adopt(src,root,work,aars,env,deadline,producer,position,prior):
     require((work/'logs'/(label+'.log')).read_text(encoding='utf-8').splitlines().count(MARKER)==1,
             'local contract marker')
     proof = u['class_proof'](src,scratch)
+    # This adopter has two real stages: exoplayer/TranscriptLoads, then MPV.
+    # Keep the shared proof immutable. Add only the required single-exoplayer
+    # capture to its existing local projection; replay/delta rules are unchanged.
+    require(tuple(MODULES) == ('lib-exoplayer', 'lib-mpvplayer'), 'capture stage inventory')
+    proof_path = scratch/'verify-disc-javac.py'
+    require(proof_path.is_file() and proof_path.resolve() == proof_path,
+            'local compiler proof path')
+    raw = proof_path.read_bytes()
+    old = b"modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',), ('lib-datasource',), ('lib-mpvplayer',))"
+    new = b"modules in (('lib-extractor', 'lib-exoplayer'), ('lib-ui',), ('lib-datasource',), ('lib-mpvplayer',), ('lib-exoplayer',))"
+    require(raw.count(old) == 1, 'single-exoplayer capture projection anchor')
+    proof_path.write_bytes(raw.replace(old, new, 1))
+    proof = runpy.run_path(str(proof_path))
     font = position['font_helper'](src)
     ops = font['helper'](src,font['OPS'],font['OPS_BLOB'])
     reviewed = dict(prior['shas'])

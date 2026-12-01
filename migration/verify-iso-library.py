@@ -18,7 +18,7 @@ PINS = {
     'migration/build-native-producer.py': 'fc698fb320e96d0727062d529690685999af8a99',
     'migration/adopt-media-source-ports.py': 'dedbaaf88aafc2cbcc871a47b5c7bedd1c4d8561',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
-    'migration/adopt-iso-disc-preparation.py': '6373730f19021be31ca219ad50f0714581fea4cd',
+    'migration/adopt-iso-disc-preparation.py': '0506ffa0d7b3214137075d0ef282a41d121f47fe',
     'migration/libass-state/verify-class-delta.py': '88d9a7378ef3b3e5a5f068fa94132267c60d5e58',
     'migration/iso-library/payload-audit.py': 'd428a71713bb42b0260fac4a416be1bdbcd6045c',
     'migration/iso-library/IsoEditionAarContract.java': '23f1229a6f6d8687f116d7c030d9a2d651ebf9bf',

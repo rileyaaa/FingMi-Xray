@@ -18,13 +18,13 @@ CONTRACT = 'IsoDiscPreparationContract.java'
 TEST = 'IsoDiscPreparationTest.java'
 SOURCES = {
     SOURCE: 'ac036d0026df065ab343161fd1cda8c9fc70f94a',
-    CONTRACT: '7bcfc36d7d8cceedafbbe9a39198dd41606f855b',
-    TEST: '21a2101c8b9d23b9438a8f24e165a8c51906c5b9',
+    CONTRACT: '40b879f6ec2efd4a23ccc993c293bb0d8710882e',
+    TEST: '88aa9a4950a68b58a1ce01fe4f185692d46c66a1',
     'FixedFileTypes.java': '559978ad7b533c2a1ecdddd935daa9006f89e38d',
-    'local-contract.py': 'b12b724674bfe6258edbb1389fe5e4659e558084',
+    'local-contract.py': 'f2f369ede3301f06d19ef4e7557d7f77ae41bddc',
 }
 PLAN = 'd7efbd81a9e3b7756e504e729da0e083c09395d1'
-ROUTE = '16b27924f8eee288881832541f97552da7387df8'
+ROUTE = '7fb20ce3800f034238928a23bd3bce4523e56bb4'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 ISO_SOURCE = JAVA + EXO + 'source/iso/IsoMediaSource.java'

@@ -46,7 +46,8 @@ public final class IsoDiscPreparationContract {
       {"https://host/disc.iso/", null, "true"},
       {"https://host/", null, "false"},
       {"https://host/", iso, "true"},
-      {"https://host/stream", "VIDEO/X-ISO", "false"},
+      // Fixed MediaItem.LocalConfiguration normalizes ASCII MIME case before routing.
+      {"https://host/stream", "VIDEO/X-ISO", "true"},
       {"https://host/stream", "video/x-iso; charset=utf-8", "false"},
       {"https://host/track.dsf", null, "false"},
       {"https://host/stream.m3u8", null, "false"},

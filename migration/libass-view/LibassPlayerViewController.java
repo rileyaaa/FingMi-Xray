@@ -367,7 +367,10 @@ public final class LibassPlayerViewController implements Player.Listener, AutoCl
     }
     if (w != lastWidth || h != lastHeight || video.width != lastStorageWidth || video.height != lastStorageHeight) {
       layer.clearNative();
-      source.clear();
+      // Binding/reset already cleared the source before forgetting geometry.
+      // Do not discard a new-generation frame when establishing its first size.
+      // A real resize of an established output still invalidates cached frames.
+      if (lastWidth != 0) source.clear();
       lastWidth = w; lastHeight = h;
       lastStorageWidth = video.width; lastStorageHeight = video.height;
     }

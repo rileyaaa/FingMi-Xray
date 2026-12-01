@@ -31,6 +31,14 @@ public final class IsoDiscPreparationTest {
     MediaItem other = new MediaItem.Builder().setUri("https://host/clip.mp4?name=disc.iso").build();
     assertTrue(factory.createMediaSource(extension) instanceof IsoMediaSource);
     assertTrue(factory.createMediaSource(mime) instanceof IsoMediaSource);
+    MediaItem upperMime = new MediaItem.Builder().setUri("https://host/resource")
+        .setMimeType("VIDEO/X-ISO").build();
+    MediaItem parameterizedMime = new MediaItem.Builder().setUri("https://host/resource")
+        .setMimeType("video/x-iso; charset=utf-8").build();
+    assertEquals(MimeTypes.VIDEO_ISO, upperMime.localConfiguration.mimeType);
+    assertTrue(IsoDiscPreparation.isIso(upperMime));
+    assertTrue(factory.createMediaSource(upperMime) instanceof IsoMediaSource);
+    assertFalse(IsoDiscPreparation.isIso(parameterizedMime));
     assertFalse(factory.createMediaSource(other) instanceof IsoMediaSource);
   }
 }
