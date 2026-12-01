@@ -1,4 +1,4 @@
-utc=2026-12-01T10:44:22Z
-target=ab04315c53be8e6c3a696d6174d1f12ae73e114a
-purpose=verify repaired ordinary subtitle and clear ISO routing, exact AAR adoption, actual Leanback Mobile host Javac and unsigned ARM64 ARMv7 packaging gates
-scope=full
+utc=2026-12-01T12:00:00Z
+target=ee4b5577ad7e806b0267f931a6228974bd84927a
+purpose=identify exact MPV disc menu AAR member delta at unchanged strict adoption gate and run real Leanback Mobile host Javac
+scope=host-javac
