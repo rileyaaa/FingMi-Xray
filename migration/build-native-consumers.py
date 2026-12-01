@@ -842,7 +842,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_disc={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='32d4383030282168ab4f5a7391ba7e5fabc1e632',
+        require(producer['blob'](script.read_bytes())=='de6f9030393103c7fb5b92fab2c07a728f02cac2',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](

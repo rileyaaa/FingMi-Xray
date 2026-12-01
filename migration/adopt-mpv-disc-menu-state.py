@@ -253,6 +253,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
                 and added <= ADDED and len(owners) == len(rows) + len(additions), 'class scope')
         aar = aars[name]
         before = ops['archive'](aar)
+        before_aar_sha = sha(aar)
         require({o + '.class' for o in oldowners} <= set(before[1][0])
                 and added.isdisjoint(before[1][0]), 'class baseline')
         proof['intermediate_family'](root, aar, before[1][0], oldowners, name + '-menu-before')
@@ -262,6 +263,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         step('disc-menu-real-' + name, command + ['--no-build-cache', '--init-script', script,
              ':' + name + ':assembleRelease'], root, env, work / 'logs', deadline, 600)
         after = ops['archive'](aar)
+        after_aar_sha = sha(aar)
         config = proof['load_capture'](captures, name, root, Path(env['ANDROID_HOME']))
         require(all(str(p) in config['sources'] for p in changes), 'actual JavaCompile sources')
         def family(jar):
@@ -276,6 +278,16 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         require(set(new) == set(old) | added, 'class inventory')
         changed = {n for n in old if old[n] != new[n]}
         require({o + '.class' for o in oldowners} <= changed, 'required owner change')
+        # Identify the two actual AAR snapshots and producing task; this does not
+        # attribute a changed member to an unobserved internal Gradle task.
+        print('DISC_MENU_AAR_DELTA_STAGE', json.dumps({
+            'module': name + '-menu', 'before_stage': 'same-run-reviewed-prior',
+            'after_stage': 'disc-menu-real-' + name,
+            'producer_task': ':' + name + ':assembleRelease',
+            'before_aar_sha256': before_aar_sha, 'after_aar_sha256': after_aar_sha,
+        }, sort_keys=True), flush=True)
+        # Reuse the existing bounded member report before the unchanged payload gate.
+        proof['report'](name + '-menu', before, after, added, changed)
         ops['delta'](before[1], after[1], added, changed)
         proof['intermediate_family'](root, aar, after[1][0], owners, name + '-menu-after')
         require(all(sha(p) == reviewed[n] for n, p in aars.items() if n != name),
