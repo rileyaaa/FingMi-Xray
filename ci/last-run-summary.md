@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46642117974/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46665403877/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 8aea899436d5dd024dccb40461fab66d26604a41
+- Trigger SHA: d282d9a9840edf99c811d2763ccb57e1de636f14
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 142623681979
-- UTC: 2026-12-01T12:47:02+00:00
+- Job ID: 142705844345
+- UTC: 2026-12-01T14:59:47+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -15,36 +15,44 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
+- recovery: BUILD SUCCESSFUL
+- recovery: BUILD SUCCESSFUL
 - recovery: BUILD FAILED
-- recovery: BUILD FAILED
-- node: [no allowlisted lines in final 250 lines]
+- node: PASS_NODE_BRIDGE_AAR arm64-v8a
+- node: PASS_NODE_BRIDGE_AAR armeabi-v7a
+- node: NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD
+- node: NODE_EXACT_TOOLCHAIN_VERIFIED
 - CI_DIAG recovery exit=1 source=CHILD_STDOUT_STDERR
-- CI_DIAG recovery HOST_JAVAC_SCOPE_GATE_FAILED HOST_ACTUAL_COMPILE
-- CI_DIAG recovery HOST_JAVAC_SCOPE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE FULL_VALIDATION_REQUIRED
-- CI_DIAG recovery HOST_JAVAC_SCOPE_GATE_FAILED HOST_MPV_DISC_MENU_STATE_ADOPTION
-- CI_DIAG recovery BUILD FAILED in 1m 1s
+- CI_DIAG recovery FULL_CANDIDATE_GATE_NOT_RUN HOST_ACTUAL_COMPILE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE
+- CI_DIAG recovery FULL_CANDIDATE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE
+- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED ISO_URI_SDR_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED LIBASS_FONT_CONFIG_ADOPTION
 - CI_DIAG recovery BUILD FAILED
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:31: error: cannot find symbol | symbol: class DiscMenuController | location: package androidx.media3.common
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:32: error: cannot find symbol | symbol: class DiscMenuState | location: package androidx.media3.common
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:132: error: cannot find symbol | symbol: class DiscMenuController | location: class PlaybackActivity
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:137: error: cannot find symbol | symbol: class DiscMenuState | location: class PlaybackActivity
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:212: error: cannot find symbol | symbol: class DiscMenuController | location: class PlaybackActivity
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:221: error: cannot find symbol | symbol: class DiscMenuController | location: class PlaybackActivity
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:471: error: cannot find symbol | symbol: class DiscMenuState | location: class PlaybackActivity
-- CI_DIAG recovery app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java:23: error: cannot find symbol | symbol: class DiscMenuState | location: package androidx.media3.common
-- CI_DIAG recovery app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java:1521: error: cannot find symbol | symbol: class DiscMenuState | location: class VideoActivity
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/model/ModuleViewModel.java:20: error: package androidx.media3.exoplayer.iso does not exist
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java:26: error: package androidx.media3.exoplayer.iso does not exist
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/ui/activity/PlaybackActivity.java:221: error: package DiscMenuController does not exist
-- CI_DIAG recovery * What went wrong:
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java:12: error: cannot find symbol | symbol: class DiscMenuController | location: package androidx.media3.common
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java:13: error: cannot find symbol | symbol: class DiscMenuState | location: package androidx.media3.common
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java:6: error: cannot find symbol | symbol: class DiscMenuController | location: package androidx.media3.common
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java:190: error: cannot find symbol | symbol: class DiscMenuController | location: class PlayerManager
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java:27: error: cannot find symbol | symbol: class DiscMenuController | location: interface PlayerEngine
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java:7: error: cannot find symbol | symbol: class CmgConfiguration | location: package androidx.media3.exoplayer.hls
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngineFactory.java:8: error: cannot find symbol | symbol: class MpvDrmSupport | location: package androidx.media3.mpvplayer.media
+- CI_DIAG recovery Err:1 https://security.ubuntu.com/ubuntu noble-security InRelease
+- CI_DIAG recovery Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery Err:2 https://archive.ubuntu.com/ubuntu noble InRelease
+- CI_DIAG recovery Err:3 https://archive.ubuntu.com/ubuntu noble-updates InRelease
+- CI_DIAG recovery W: Failed to fetch https://archive.ubuntu.com/ubuntu/dists/noble/InRelease Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery W: Failed to fetch https://archive.ubuntu.com/ubuntu/dists/noble-updates/InRelease Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery W: Failed to fetch https://security.ubuntu.com/ubuntu/dists/noble-security/InRelease Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery RuntimeError: native step failed: media-ports-real-sdr-gl
+- CI_DIAG recovery Err:1 https://archive.ubuntu.com/ubuntu noble InRelease
+- CI_DIAG recovery Err:2 https://archive.ubuntu.com/ubuntu noble-updates InRelease
+- CI_DIAG recovery Err:3 https://security.ubuntu.com/ubuntu noble-security InRelease
+- CI_DIAG recovery E: Failed to fetch https://archive.ubuntu.com/ubuntu/dists/noble/InRelease Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery E: Failed to fetch https://archive.ubuntu.com/ubuntu/dists/noble-updates/InRelease Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery E: Failed to fetch https://security.ubuntu.com/ubuntu/dists/noble-security/InRelease Could not wait for server fd - select (11: Resource temporarily unavailable)
+- CI_DIAG recovery subprocess.CalledProcessError: [message withheld]
 - CI_DIAG recovery RuntimeError: [message withheld]
-- CI_DIAG recovery END omitted=80
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_AAR_REPRODUCTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_AAR_REPRODUCTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_EQUALIZER_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_AAR_REPRODUCTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_ADOPTION
+- CI_DIAG recovery END omitted=3
 
 Scope: candidate library build only; no APK, signing, release or distribution approval.
