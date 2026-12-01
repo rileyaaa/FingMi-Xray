@@ -11,6 +11,8 @@ import tempfile
 
 DIR = 'migration/mpv-disc-menu-state/'
 FILES = {
+    'annotations.py': 'b90a88bc0dba0ecb3f44906d733857d64604e17a',
+    'host-binding.py': 'd2bad9149d44c5497b0b77d26c05cb292e5d9e46',
     'native-rows.json': '424730f41c7ded5b8036b007268cd93438f69359',
     'common-rows.json': '3c3e1f83763771731f21b189511855431dfeaf40',
     'bridge-rows.json': '8bf9acc21056ab06acefaeef3780099a5f5f88ea',
@@ -135,6 +137,7 @@ def apply_host(src, root):
     for p, raw in changes.items():
         p.write_bytes(raw)
     print('DISC_MENU_DIRECT_HOST_LISTENER_PROJECTED', flush=True)
+    runpy.run_path(str(src / (DIR + 'host-binding.py')))['apply'](root)
     motion_project(src)['apply_host'](src, root, project)
 
 
@@ -223,6 +226,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     scratch = work / 'mpv-disc-menu-state-evidence'
     scratch.mkdir()
     proof = class_proof(src, scratch)
+    annotations = runpy.run_path(str(src / (DIR + 'annotations.py')))
     font = position['font_helper'](src)
     ops = font['helper'](src, font['OPS'], font['OPS_BLOB'])
     command = font['command'](env)
@@ -254,6 +258,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         aar = aars[name]
         before = ops['archive'](aar)
         before_aar_sha = sha(aar)
+        old_annotations = annotations['read_member'](aar) if name == 'lib-common' else None
         require({o + '.class' for o in oldowners} <= set(before[1][0])
                 and added.isdisjoint(before[1][0]), 'class baseline')
         proof['intermediate_family'](root, aar, before[1][0], oldowners, name + '-menu-before')
@@ -288,7 +293,14 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         }, sort_keys=True), flush=True)
         # Reuse the existing bounded member report before the unchanged payload gate.
         proof['report'](name + '-menu', before, after, added, changed)
-        ops['delta'](before[1], after[1], added, changed)
+        expected_before = before[1]
+        if name == 'lib-common':
+            player_path = COMMON + 'androidx/media3/common/Player.java'
+            expected_before = annotations['review'](
+                before[1], after[1], old_annotations, annotations['read_member'](aar),
+                (folder / 'original' / player_path).read_bytes(),
+                (root / player_path).read_bytes())
+        ops['delta'](expected_before, after[1], added, changed)
         proof['intermediate_family'](root, aar, after[1][0], owners, name + '-menu-after')
         require(all(sha(p) == reviewed[n] for n, p in aars.items() if n != name),
                 'unrelated AAR drift ' + name)
