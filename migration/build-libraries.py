@@ -520,7 +520,7 @@ def native_media(src, dst, env, full=False, retained=None, host_javac=False, rec
                 'full native budget context drift')
         policy = src / 'migration/host-javac-scope.py'
         require(policy.is_file() and policy.resolve() == policy and
-                git_blob(policy.read_bytes()) == 'c60899843abf08c0e1db7ffc5e3980b38c6c141c', 'full native budget policy identity')
+                git_blob(policy.read_bytes()) == '96fe7636261368d21249508598ff31a5cad82820', 'full native budget policy identity')
         now = time.monotonic()
         timeout, deadline = runpy.run_path(str(policy))['full_native_window'](recovery_started, now)
         env['FINGMI_FULL_NATIVE_DEADLINE'] = repr(deadline)
@@ -603,7 +603,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '273b2681c59ac654e2ee258e891ebde05c97577a', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == '698fa3e97affddb2cd9c93209f4444200e8d965d', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:

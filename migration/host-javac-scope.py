@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Independent host Javac scope; never grants full-candidate credit."""
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -83,6 +84,64 @@ def compile_tasks_executed(log):
         require(found == [task], 'actual task execution not established ' + flavor)
 
 
+REPOSITORY_POLICY_BLOB = 'feb5861c870f35a37844ea6c1643a9219a0d455f'
+
+
+def repository_policy_bytes(path, *, installed=False):
+    """Read a regular, single-link owned file without following its final link."""
+    try:
+        require(path.is_absolute() and path.resolve() == path, 'repository policy file location')
+        before = path.lstat()
+        require(stat.S_ISREG(before.st_mode) and before.st_uid == os.getuid()
+                and before.st_nlink == 1 and 0 < before.st_size <= 16384
+                and not (stat.S_IMODE(before.st_mode) & 0o022)
+                and (not installed or stat.S_IMODE(before.st_mode) == 0o600),
+                'repository policy file identity')
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+            opened = os.fstat(stream.fileno())
+            require((opened.st_dev, opened.st_ino, opened.st_mode, opened.st_nlink,
+                     opened.st_uid, opened.st_size) ==
+                    (before.st_dev, before.st_ino, before.st_mode, before.st_nlink,
+                     before.st_uid, before.st_size), 'repository policy file changed')
+            data = stream.read(16385)
+        require(len(data) == before.st_size, 'repository policy file changed')
+        return data
+    except OSError as exc:
+        raise RuntimeError('host-javac scope: repository policy file unavailable') from exc
+
+
+def verify_repository_init(home, env):
+    # Retain the no-init contract unless the ordinary installer explicitly
+    # identified this very run's private home. No user-global exception.
+    require(all(not os.path.lexists(home / name) for name in ('init.gradle', 'init.gradle.kts')),
+            'unexpected user init scripts')
+    folder = home / 'init.d'
+    marker = env.get('FINGMI_REPOSITORY_POLICY_HOME')
+    if marker is None:
+        require(not os.path.lexists(folder), 'unexpected user init scripts')
+        return
+    require(marker == str(home), 'repository policy home marker drift')
+    # The frozen entry passes its candidate tree to the native continuation.
+    # Bind the source to that same run, not an arbitrary caller-supplied path.
+    source = Path(__file__).with_name('gradle-repositories.init.gradle')
+    require(source == home.parent / 'candidate/migration/gradle-repositories.init.gradle',
+            'repository policy source outside owned candidate')
+    try:
+        info = folder.lstat()
+        require(stat.S_ISDIR(info.st_mode) and folder.resolve() == folder
+                and info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700,
+                'repository policy directory identity')
+        target = folder / 'fingmi-repositories.init.gradle'
+        require(list(folder.iterdir()) == [target], 'unexpected user init scripts')
+    except OSError as exc:
+        raise RuntimeError('host-javac scope: repository policy directory unavailable') from exc
+    original = repository_policy_bytes(source)
+    require(hashlib.sha1(b'blob %d\0' % len(original) + original).hexdigest() == REPOSITORY_POLICY_BLOB,
+            'repository policy source identity')
+    require(repository_policy_bytes(target, installed=True) == original,
+            'repository policy installed identity')
+
+
 class OwnedMediaGradle:
     """Reuse only this run's normal owned Media3 daemon, not build outputs."""
     def __init__(self, work, root, env, producer, deadline, *, full=False):
@@ -110,8 +169,9 @@ class OwnedMediaGradle:
                 env.get('GRADLE_USER_HOME') == str(self.home) and self.home.is_dir() and
                 self.home.resolve() == self.home and self.home.stat().st_uid == os.getuid() and
                 stat.S_IMODE(self.home.stat().st_mode) == 0o700, 'owned Gradle home required')
-        require(not (self.home / 'init.gradle').exists() and not (self.home / 'init.gradle.kts').exists()
-                and not (self.home / 'init.d').exists(), 'unexpected user init scripts')
+        require(env.get('FINGMI_REPOSITORY_POLICY_HOME') ==
+                self.env.get('FINGMI_REPOSITORY_POLICY_HOME'), 'repository policy context changed')
+        verify_repository_init(self.home, env)
 
     def step(self, label, command, cwd, env, logs, deadline, timeout=900):
         command = list(command)

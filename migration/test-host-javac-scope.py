@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-HELPER = 'c60899843abf08c0e1db7ffc5e3980b38c6c141c'
+HELPER = '96fe7636261368d21249508598ff31a5cad82820'
 
 
 def require(ok, why):
@@ -102,6 +102,149 @@ def budget_regressions(folder, policy):
     else:
         raise AssertionError('real child escaped remaining APK audit deadline')
     print('PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE', flush=True)
+
+
+def repository_init_regressions(folder, scratch):
+    # Use the existing installer and exact policy bytes. Only run_step is a
+    # recording boundary: these tests never execute Gradle or a real daemon.
+    install = runpy.run_path(str(folder / 'build-libraries.py'))['install_repository_policy']
+    source = folder / 'host-javac-scope.py'
+    raw_policy = (folder / 'gradle-repositories.init.gradle').read_bytes()
+    negatives = 0
+    def reject(fn):
+        nonlocal negatives
+        try:
+            fn()
+        except RuntimeError as exc:
+            require(str(exc).startswith('host-javac scope:'), 'unrelated init rejection')
+            negatives += 1
+        else:
+            raise AssertionError('unexpected owned init acceptance')
+    with tempfile.TemporaryDirectory(prefix='owned-init-contract-', dir=scratch) as td:
+        root = Path(td).resolve()
+        candidate = root / 'candidate'
+        migration = candidate / 'migration'
+        migration.mkdir(parents=True)
+        (migration / source.name).write_bytes(source.read_bytes())
+        origin = migration / 'gradle-repositories.init.gradle'
+        origin.write_bytes(raw_policy)
+        origin.chmod(0o644)
+        scope = runpy.run_path(str(migration / source.name))
+        home = root / 'full-gradle-home'
+        home.mkdir(mode=0o700)
+        work = root / 'fingmi-native-media-test'
+        media = work / 'media'
+        props = media / 'gradle/wrapper/gradle-wrapper.properties'
+        props.parent.mkdir(parents=True)
+        props.write_text('distributionUrl=https://services.gradle.org/distributions/gradle-9.1.0-all.zip\n'
+                         'distributionSha256Sum=' + scope['WRAPPER_SHA256'] + '\n')
+        (work / 'logs').mkdir()
+        env = {'FINGMI_FULL_DEPENDENCY_RECOVERY': '1', 'GRADLE_USER_HOME': str(home),
+               'JAVA_HOME': '/jdk21'}
+        install(candidate, home, env, True)
+        install(candidate, home, env, False)
+        calls = []
+        def step(*args):
+            calls.append(args)
+        def owned(full=False, context=None):
+            return scope['OwnedMediaGradle'](work, media, env if context is None else context,
+                                            {'run_step': step}, 1000, full=full)
+        target = home / 'init.d/fingmi-repositories.init.gradle'
+        cmd = ['bash', 'gradlew', '--no-daemon', '--no-configuration-cache', '--max-workers=2',
+               '-Dorg.gradle.java.home=/jdk21', '--offline', '--no-build-cache', ':lib-exoplayer:assembleRelease']
+        for full in (False, True):
+            calls.clear()
+            with owned(full) as runner:
+                runner.step('owned-init', cmd, media, env, work / 'logs', 700, 90)
+                require(calls[-1][1] == ['--daemon' if c == '--no-daemon' else c for c in cmd],
+                        'init policy changed command or offline mode')
+            require(len(calls) == 2 and calls[-1][1] == ['bash', 'gradlew', '--stop', '--offline']
+                    and calls[-1][3]['FINGMI_REPOSITORY_POLICY_HOME'] == str(home),
+                    'policy lost during owned stop')
+        calls.clear()
+        runner = owned(True)
+        for name in ('init.gradle', 'init.gradle.kts'):
+            path = home / name
+            path.write_text('// unreviewed\n')
+            reject(owned)
+            path.unlink()
+            path.symlink_to(root / 'absent')
+            reject(owned)
+            path.unlink()
+        reject(lambda: owned(context={k: v for k, v in env.items() if k != 'FINGMI_REPOSITORY_POLICY_HOME'}))
+        reject(lambda: owned(context=dict(env, FINGMI_REPOSITORY_POLICY_HOME=str(root))))
+        extra = target.parent / 'other.gradle.kts'
+        extra.write_text('// extra\n')
+        reject(owned)
+        extra.unlink()
+        extra.mkdir()
+        reject(owned)
+        extra.rmdir()
+        target.write_bytes(raw_policy + b'// drift\n')
+        reject(owned)
+        origin.write_bytes(target.read_bytes())
+        reject(owned)
+        origin.write_bytes(raw_policy)
+        target.write_bytes(raw_policy)
+        saved = root / 'saved-policy'
+        target.rename(saved)
+        reject(owned)
+        target.symlink_to(saved)
+        reject(owned)
+        target.unlink()
+        target.symlink_to(root / 'absent')
+        reject(owned)
+        target.unlink()
+        import os
+        os.link(saved, target)
+        reject(owned)
+        target.unlink()
+        saved.rename(target)
+        alias = root / 'saved-init-directory'
+        target.parent.rename(alias)
+        target.parent.symlink_to(alias, target_is_directory=True)
+        reject(owned)
+        target.parent.unlink()
+        alias.rename(target.parent)
+        for path, mode, restore in ((home, 0o755, 0o700), (target.parent, 0o755, 0o700),
+                                    (target, 0o644, 0o600), (origin, 0o666, 0o644)):
+            path.chmod(mode)
+            reject(owned)
+            path.chmod(restore)
+        origin.rename(saved)
+        reject(owned)
+        origin.symlink_to(saved)
+        reject(owned)
+        origin.unlink()
+        saved.rename(origin)
+        target.rename(saved)
+        renamed = target.parent / 'renamed.init.gradle'
+        saved.rename(renamed)
+        reject(owned)
+        renamed.rename(target)
+        target.write_bytes(raw_policy + b'// drift after construction\n')
+        reject(lambda: runner.step('changed-init', cmd, media, env, work / 'logs', 700))
+        require(not calls, 'changed policy reached producer')
+        target.write_bytes(raw_policy)
+        changed_env = {k: v for k, v in env.items() if k != 'FINGMI_REPOSITORY_POLICY_HOME'}
+        target.rename(saved)
+        target.parent.rmdir()
+        reject(lambda: runner.step('dropped-policy', cmd, media, changed_env, work / 'logs', 700))
+        target.parent.mkdir(mode=0o700)
+        saved.rename(target)
+        # Source origin is bound to the same candidate, even with correct bytes.
+        foreign = runpy.run_path(str(source))
+        reject(lambda: foreign['OwnedMediaGradle'](work, media, env, {'run_step': step}, 1000))
+        runner.step('unchanged-init', cmd, media, env, work / 'logs', 700)
+        target.write_bytes(raw_policy + b'// drift before stop\n')
+        before = len(calls)
+        reject(runner._stop_daemons)
+        require(len(calls) == before, 'unsafe init executed on stop')
+        target.write_bytes(raw_policy)
+        runner.stop()
+        require(calls[-1][1] == ['bash', 'gradlew', '--stop', '--offline'], 'valid stop failed')
+    require(negatives == 26, 'owned init negative inventory ' + str(negatives))
+    print('PASS_OWNED_REPOSITORY_INIT_CONTRACT', negatives, 'NEGATIVES_NO_GRADLE', flush=True)
 
 
 def verify(scratch, *, graph=True):
@@ -224,3 +367,4 @@ def verify(scratch, *, graph=True):
     require(negatives == 14, 'negative inventory')
     print('PASS_HOST_JAVAC_SCOPE_LOCAL_POLICY_AND_COMMAND_CONTRACT', negatives,
           'NEGATIVES_SYNTHETIC_NO_GRADLE_ANDROID', flush=True)
+    repository_init_regressions(folder, scratch)
