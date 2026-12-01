@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "base": "05373ae6ecaf3a7a06f53a31cf7d561aff58d650",
+  "branch": "dev/fingmi-5.9-clean",
+  "scope": "Authorized Google Central mirror in owned ordinary Gradle entry; retained probe-trust Java regression; Node/Xray verifier hardening. No AC or product/device acceptance.",
+  "receipt_lock": {
+    "run": 46493123776,
+    "candidate": 142110750094,
+    "candidate_result": "failure",
+    "receipt": 142111666827,
+    "receipt_result": "success",
+    "receipt_commit": "08fe7e9efcc3db062ff5316300653f7266caa0c2",
+    "direct_parent_and_body_trigger": "9ec834020d7ac1c9de07363fd6fd7aa585504441",
+    "state": "UNLOCKED"
+  },
+  "raw_log_review": [
+    {
+      "run": 46450953707,
+      "job": 141961042662,
+      "wrapper": "2026-11-30T15:30:36.8904002Z Welcome to Gradle 9.7.1!",
+      "agp": "2026-11-30T15:31:48.3150304Z RECOVERY_CATVOD_EXIT 0; 15:31:57.5953905Z FULL_ACTUAL_AGP_OFFLINE_REPLAY_EXIT 0",
+      "nano": "15:32:21.2449581Z cache MISS, 15:32:26.7359051Z prepare PASS, 15:32:31.6266565Z offline PASS; 16:25:24.5081108Z actual Node offline 51211 bytes de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+      "later": "SDK28/36 and runtime joint graph, real Commons buildSrc passed. 16:24:56.5767457Z subtitle-content AAR step exit124 at shared remaining 27 seconds; host Javac not started. Not evidence of next-run cache."
+    },
+    {
+      "run": 46464796459,
+      "job": 142010433053,
+      "wrapper": "16:42:20.6195430Z Welcome to Gradle 9.7.1!",
+      "agp": "16:42:29.1319756Z com.android.library 9.5.1 UnknownPluginException; marker com.android.library:com.android.library.gradle.plugin:9.5.1; lower-level Google HTTP unknown",
+      "nano": "16:42:52.8946575Z cache MISS; 16:42:59.7855410Z original Central org.nanohttpd:nanohttpd:2.3.1 POM GET429; 16:42:59.7880997Z prepare RATE_LIMIT",
+      "later": "Global stop; Node not compiled. No post429 offline replay or native/host gate."
+    },
+    {
+      "run": 46493123776,
+      "job": 142110750094,
+      "wrapper": "19:15:44.1671677Z Welcome to Gradle 9.7.1!",
+      "agp": "19:15:52.8691620Z same marker resolution failure; implementation JAR request/failure not established",
+      "nano": "19:16:15.1378846Z cache MISS; 19:16:22.0301820Z original Central POM GET429; 19:16:22.0330680Z prepare RATE_LIMIT",
+      "later": "Both ordinary steps exit1; zero full inner gates; not124 and no new Javac/16KiB diagnostics."
+    }
+  ],
+  "repository_policy": {
+    "script": "migration/gradle-repositories.init.gradle",
+    "blob": "8669a79359e1d2624eee397d45936962c8920e12",
+    "entry_blob": "cacdd187cd582401b5706bc020fb3f1e6e73a6fa",
+    "original_entry_blob": "8c3f6406a9cf6583bba2d6d2326d2f7d6a5bb31d",
+    "google": "https://dl.google.com/dl/android/maven2/",
+    "authorized_mirror": "https://maven-central.storage-download.googleapis.com/maven2/",
+    "source_documentation": [
+      "https://docs.cloud.google.com/docs/buildpacks/java",
+      "https://storage-download.googleapis.com/maven-central/index.html",
+      "https://docs.gradle.org/current/userguide/init_scripts.html"
+    ],
+    "fixed_gradle_source": {
+      "commit": "92f0512e7f06d84621afba191f75e265363890cf",
+      "ArtifactRepositoryContainer": "a261087555efc67f47c0466967a9df172bf69cd9",
+      "DefaultArtifactRepositoryContainer": "a3a366f1fd456d9c3cfee146eb05e3f070710766",
+      "facts": "Ordered repository container; repository configureAction executes before insertion. beforeSettings runs before settings plugin resolution."
+    },
+    "implementation": "Fresh owned full-gradle-home/init.d, private modes, exact source and installed-byte checks, second-phase verification. Google and mirror first in pluginManagement/dependencyResolutionManagement; rewrite only exact original Central repository objects, including project/buildscript contexts. Never user-global home, cache seeding, retry/fallback-after429, TLS bypass or credentials.",
+    "detached_preparation": "prepare-gradle-deps.py keeps original blob 651d634ac0565d781fa525f06d802d52b453c6c1. Its actual attempt() Popen uses inherited env, so independent Node runtimeWarm and Media3 dependency projects load the same owned init.d. buildSrc and host share this home. No change to its offline/online/replay or independent pin logic.",
+    "retained_original_check": "verify_central_pluginapi still reads original Central checksum sidecars under its unchanged guard; it may still block. This batch neither skips that check nor treats mirror checksum as an independent source.",
+    "not_proven": "No fixed Gradle/Groovy installed locally. Actual script evaluation, repository selection, mirror JAR availability, fixed hashes and complete online/offline graphs NOT_RUN. Text/API contract and installer tests are not Gradle resolution. Other scoped entries not using owned full home retain their previous repository policy."
+  },
+  "security_regression": {
+    "test": "tests/test-xray-probe-trust-boundary.py",
+    "blob": "777adb1c1116f0bf0faf6a667004d78f672b9043",
+    "actual_sources": {
+      "core/LibXrayBridge.java": "75a2826596251f8034b87fe6dc2448675891501b",
+      "security/XrayShareLinkSecurity.java": "2ee1c193c72c7f6cf7bc39150eb69dea9cd9bf32"
+    },
+    "command": "python3 -u tests/test-xray-probe-trust-boundary.py",
+    "exit": 0,
+    "assertions": 95,
+    "mutants_rejected": 6,
+    "stdout_sha256": "d2c01c9430b1b7f1225bca1882b8e27ca1fd98b213cfd98ea3972f1bf8494368",
+    "stdout": "PASS_PROBE_TRUST_ACTUAL_JAVA 95 NO_NATIVE_JSON_KEYSTORE_OR_NETWORK\nPASS_PROBE_TRUST_MUTANT_REJECTED premature TOFU commit\nPASS_PROBE_TRUST_MUTANT_REJECTED accept changed certificate\nPASS_PROBE_TRUST_MUTANT_REJECTED overwrite competing trust\nPASS_PROBE_TRUST_MUTANT_REJECTED wrong HY2 native method\nPASS_PROBE_TRUST_MUTANT_REJECTED wrong TLS timeout\nPASS_PROBE_TRUST_MUTANT_REJECTED unvalidated bridge fingerprint\nPASS_PROBE_TRUST_NEGATIVES 6 NO_CORE_OR_ANDROID\n",
+    "coverage": "TLS/HY2 API2 dispatch and payload, loopback/IPv6/SNI, TLS fingerprint/ALPN/timeout, HY2 ports, normal validation unchanged, explicit pin/name paths, delayed TOFU commit, stored pin, cert change and competing first-trust rejection, invalid replies/native failure and persistence failure.",
+    "boundary": "Actual Java compiled with javac --release17. Native invoke, JSON value-container token transport, normalizer and pin map are explicit boundaries; no JSON wire conformance, Core/JNI, QUIC, AndroidKeyStore or actual network. Only pre-normalized synthetic input. No test target contacted. New regression wired after unchanged four retained JVM tests in ordinary recovery; not reclassifying old four tests as newly run."
+  },
+  "native_guards": {
+    "test": "tests/test-repository-native-guards.py",
+    "blob": "f6c1d3383eb76b4433a232e5c8ada5b99b4632e9",
+    "command": "python3 -u tests/test-repository-native-guards.py --elf-fixtures",
+    "exit": 0,
+    "checks": 56,
+    "stdout_sha256": "0795163744065286da589f78fb7bc04001bb98f533e729198ff3b01d48b2bc22",
+    "stdout": "ELF_FIXTURE arm64-v8a 16384 2232 5f337b4ad651878d6d0e4366b3c887cf4d3ad80aa2978e30b42bb6ea2fe9313d ACCEPT\nELF_FIXTURE arm64-v8a 4096 2232 4e6a8520d84ab554d4c7b490ded9579db41bd8365717bcb293ad57f65f556643 REJECT\nELF_FIXTURE armeabi-v7a 16384 1532 027f55fde010ef6a355a28769abad1ffe6cbe5fcd72ac838c4cce5bd0e0be2bb ACCEPT\nELF_FIXTURE armeabi-v7a 4096 1532 af2de18218dc2b47a71bdeb3b9a1102e15a8a228b15cf6894bd4f2b5877facbc REJECT\nPASS_REPOSITORY_NATIVE_GUARDS 56 NO_GRADLE_RESOLUTION_NO_PRODUCT_NATIVE\n",
+    "demonstrated_old_gaps": [
+      "Filtered Node native member set ignored third or misplaced .so; new guard inspects all .so members.",
+      "LOAD alignment>=16KiB alone admitted non-power-of-two p_align; old 16KiB congruence also admitted mismatch against actual64KiB alignment. New guards reject both and malformed/filesz>memsz/endian/ABI cases."
+    ],
+    "actual_fixture_method": "Installed Clang17/lld17 --target aarch64-linux-android24 or armv7a-linux-androideabi24, -fPIC -nostdlib -shared -Wl,-z,max-page-size=16384 or4096. Real readelf parses four ELF files; no SO is executed or adopted as product.",
+    "host_packaging": "Reviewed unchanged build-full-candidate.py e48e47e29408b098158ed0285f0c6c2f5a26f38c lines630-692; four flavor/ABI APKs, exact same-run native AAR bytes/strip replay and zipalign-P16/unsigned gates remain. New guards are consumed by real Node and retained Xray AAR inspection paths; no new APK output or host acceptance."
+  },
+  "playback_review": {
+    "current_auto_policy": "b3b5c6e1279e4495dcf37b30447e5f522428daa7",
+    "current_service": "d9589d2a12ddaacedc3e5b40979742cb357ca441",
+    "finding": "No new reproduced host behavior bug. Retain awaiting live request suspend/resume, native current-owner/spec checks and F1 reviewed assembly. Service source still validates/runs Core, checks running and current generation, then runIfCurrent(commitTrust); no early prepare persistence introduced. Actual Service/Activity/player not run by new test. Previous standby-lifecycle evidence is historical, not added to this batch's pass counts.",
+    "historical_javac_deduction": 0
+  },
+  "environment": {
+    "os": "Linux x86_64",
+    "python": "3.13.5",
+    "javac": "21.0.12.1",
+    "clang": "17.0.0 swiftlang/llvm-project 10999b6d034fe318f3d56c83bddb6572593a8bb0",
+    "lld": "17.0.0 same fixed installed build",
+    "readelf": "GNU Binutils for Debian 2.44"
+  },
+  "change_review": {
+    "entry_python_syntax": "PASS",
+    "unchanged_original_functions_ast": 24,
+    "modified_original_functions": ["check_node", "check_retained_xray_aar", "retained_jvm_regressions", "main"],
+    "new_functions": ["install_repository_policy", "verify_elf_abi", "verify_elf_16k", "verify_node_native_inventory"],
+    "original_version_hashes_budget_unchanged": true
+  },
+  "not_run": [
+    "Gradle/Groovy repository policy evaluation and actual mirror resolution",
+    "AGP marker/implementation/transitive classpath and new same-run offline closure",
+    "SDK/runtime/buildSrc original independent checksum and complete replay",
+    "Native Core v26.7.28 TLS/HY2 preprobe and complete protocol/authentication",
+    "AndroidKeyStore, Binder, actual import/save/restart/rotation",
+    "New subtitle AAR, full host Javac, production dual ABI APK/ELF/ZIP16KiB",
+    "Android device playback, signed installation and overwrite update"
+  ],
+  "no_actions": true,
+  "no_dependency_downloads": true,
+  "no_external_test_targets": true,
+  "unchanged_frozen_workflow": "3932b253d1c75d2eb842b53b174433e54a683018",
+  "unchanged_marker": "f75c2a04466444d87bbae3308de9f2134032685b",
+  "status": "IMPLEMENTED_OFFLINE_TESTED_ACTUAL_GRADLE_CORE_ANDROID_PENDING"
+}

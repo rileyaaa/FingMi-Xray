@@ -95,6 +95,32 @@ def select_node_toolchain(sdk, env):
     return 'exact', NDK_VERSION, CMAKE_VERSION
 
 
+def install_repository_policy(src, home, env, create):
+    # Only the freshly owned full/host-javac home; never ~/.gradle or a cache
+    # restored from a different run. Both ordinary phases and detached Gradle
+    # projects inherit the same init policy through GRADLE_USER_HOME.
+    require(home.is_dir() and home.resolve() == home and home.name == 'full-gradle-home',
+            'repository policy home drift')
+    source = src / 'migration/gradle-repositories.init.gradle'
+    require(source.is_file() and source.resolve() == source and
+            git_blob(source.read_bytes()) == '8669a79359e1d2624eee397d45936962c8920e12', 'repository policy source drift')
+    folder = home / 'init.d'
+    target = folder / 'fingmi-repositories.init.gradle'
+    if create:
+        require(not folder.exists() and not folder.is_symlink(), 'repository policy init collision')
+        folder.mkdir(mode=0o700)
+        with target.open('xb') as stream:
+            stream.write(source.read_bytes())
+        target.chmod(0o600)
+    require(folder.is_dir() and folder.resolve() == folder and
+            {p.name for p in folder.iterdir()} == {target.name} and
+            target.is_file() and target.resolve() == target and
+            target.stat().st_nlink == 1 and target.read_bytes() == source.read_bytes(),
+            'repository policy installed identity drift')
+    env['FINGMI_REPOSITORY_POLICY_HOME'] = str(home)
+    print('PASS_OWNED_REPOSITORY_POLICY_INSTALLED_NO_RESOLUTION', flush=True)
+
+
 def dependency_helper(src):
     path = src / 'migration/prepare-gradle-deps.py'
     require(path.is_file() and path.resolve() == path and
@@ -174,6 +200,39 @@ def tests(project, module, expected=None):
     print('PASS_ANDROID_LIBRARY_JUNIT', module, total, flush=True)
 
 
+def verify_elf_abi(header, abi, why):
+    require(abi in NODE_SHA, why + ': unknown ABI')
+    cls, machine = ('ELF64', 'AArch64') if abi == 'arm64-v8a' else ('ELF32', 'ARM')
+    require(re.search(r'^\s*Class:\s+' + cls + r'\s*$', header, re.M)
+            and re.search(r'^\s*Machine:\s+' + machine + r'\s*$', header, re.M)
+            and re.search(r'^\s*Data:\s+2.s complement, little endian\s*$', header, re.M)
+            and re.search(r'^\s*Type:\s+DYN\b', header, re.M), why)
+
+
+def verify_elf_16k(loads, why):
+    require(bool(loads), why + ': no LOAD segments')
+    for fields in loads:
+        try:
+            require(len(fields) >= 8 and fields[0] == 'LOAD', why + ': malformed LOAD')
+            offset, address = int(fields[1], 16), int(fields[2], 16)
+            file_size, memory_size = int(fields[4], 16), int(fields[5], 16)
+            alignment = int(fields[-1], 16)
+        except (ValueError, IndexError) as exc:
+            raise RuntimeError(why + ': malformed LOAD numbers') from exc
+        require(alignment >= 16384 and alignment & (alignment - 1) == 0
+                and offset >= 0 and address >= 0 and 0 <= file_size <= memory_size
+                and offset % alignment == address % alignment, why)
+
+
+def verify_node_native_inventory(names):
+    expected = {f'jni/{abi}/{lib}' for abi in NODE_SHA
+                for lib in ('libnode.so', 'libnodebridge.so')}
+    # Inspect ALL native members, not only the two expected basenames. The
+    # previous filtered set silently ignored a third library or misplaced SO.
+    require({p for p in names if p.endswith('.so')} == expected,
+            'missing/extra Node ABI entries')
+
+
 def check_node(project):
     archive = project / 'nodejs/build/outputs/aar/nodejs-debug.aar'
     require(archive.is_file(), 'missing real nodejs-debug.aar')
@@ -181,11 +240,7 @@ def check_node(project):
     with zipfile.ZipFile(archive) as z:
         names = z.namelist()
         require(len(names) == len(set(names)) and z.testzip() is None, 'bad Node AAR archive')
-        expected = {f'jni/{abi}/{lib}' for abi in NODE_SHA
-                    for lib in ('libnode.so', 'libnodebridge.so')}
-        found = {p for p in names if p.startswith('jni/') and p.endswith('.so')
-                 and p.rsplit('/', 1)[-1] in ('libnode.so', 'libnodebridge.so')}
-        require(found == expected, 'missing/extra Node ABI entries')
+        verify_node_native_inventory(names)
         for abi, sha in NODE_SHA.items():
             original = z.read(f'jni/{abi}/libnode.so')
             actual = hashlib.sha256(original).hexdigest()
@@ -194,10 +249,7 @@ def check_node(project):
             bridge = project / ('inspect-' + abi + '-libnodebridge.so')
             bridge.write_bytes(z.read(f'jni/{abi}/libnodebridge.so'))
             header = subprocess.check_output(['readelf', '-hW', str(bridge)], text=True)
-            cls, machine = ('ELF64', 'AArch64') if abi == 'arm64-v8a' else ('ELF32', 'ARM')
-            require(re.search(r'^\s*Class:\s+' + cls + r'\s*$', header, re.M)
-                    and re.search(r'^\s*Machine:\s+' + machine + r'\s*$', header, re.M)
-                    and re.search(r'^\s*Type:\s+DYN\b', header, re.M), 'bridge ELF ABI: ' + abi)
+            verify_elf_abi(header, abi, 'bridge ELF ABI: ' + abi)
             dynamic = subprocess.check_output(['readelf', '-dW', str(bridge)], text=True)
             require('Shared library: [libnode.so]' in dynamic, 'bridge not linked to real Node')
             sym = subprocess.check_output(['readelf', '--dyn-syms', '-W', str(bridge)], text=True)
@@ -208,9 +260,7 @@ def check_node(project):
             loads = [line.split() for line in subprocess.check_output(
                      ['readelf', '-lW', str(bridge)], text=True).splitlines()
                      if line.lstrip().startswith('LOAD ')]
-            require(loads and all(int(c[-1], 16) >= 16384 and
-                    int(c[1], 16) % 16384 == int(c[2], 16) % 16384 for c in loads),
-                    'bridge project 16KiB gate: ' + abi)
+            verify_elf_16k(loads, 'bridge project 16KiB gate: ' + abi)
             print('PASS_NODE_BRIDGE_AAR', abi, bridge.stat().st_size, digest(bridge), flush=True)
     print('NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD', flush=True)
 
@@ -317,16 +367,11 @@ def check_retained_xray_aar(archive, work, env):
             native_file.write_bytes(z.read(f'jni/{abi}/libgojni.so'))
             require(digest(native_file) == sha, 'restored Xray JNI hash drift: ' + abi)
             header = subprocess.check_output(['readelf', '-hW', str(native_file)], text=True)
-            cls, machine = ('ELF64', 'AArch64') if abi == 'arm64-v8a' else ('ELF32', 'ARM')
-            require(re.search(r'^\s*Class:\s+' + cls + r'\s*$', header, re.M)
-                    and re.search(r'^\s*Machine:\s+' + machine + r'\s*$', header, re.M)
-                    and re.search(r'^\s*Type:\s+DYN\b', header, re.M), 'Xray ELF ABI: ' + abi)
+            verify_elf_abi(header, abi, 'Xray ELF ABI: ' + abi)
             loads = [line.split() for line in subprocess.check_output(
                      ['readelf', '-lW', str(native_file)], text=True).splitlines()
                      if line.lstrip().startswith('LOAD ')]
-            require(loads and all(int(c[-1], 16) >= 16384 and
-                    int(c[1], 16) % 16384 == int(c[2], 16) % 16384 for c in loads),
-                    'Xray project 16KiB gate: ' + abi)
+            verify_elf_16k(loads, 'Xray project 16KiB gate: ' + abi)
             go = subprocess.check_output(['go', 'version', '-m', str(native_file)], env=env, text=True)
             require(f'dep\tgithub.com/xtls/xray-core\t{XRAY_CORE}' in go
                     and 'libXray-final' in go, 'retained custom Xray core identity: ' + abi)
@@ -515,6 +560,13 @@ def retained_jvm_regressions(src, env):
             subprocess.run([sys.executable, str(path)], cwd=src, env=env, check=True, timeout=180)))
     require(not any(failures), 'retained JVM regression failure')
     print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
+    # Actual retained bridge/security Java; the fixture deliberately does not
+    # claim Core/JNI, AndroidKeyStore, real JSON parsing or network handshakes.
+    probe = src / 'tests/test-xray-probe-trust-boundary.py'
+    require(probe.is_file() and probe.resolve() == probe and
+            git_blob(probe.read_bytes()) == '777adb1c1116f0bf0faf6a667004d78f672b9043',
+            'retained probe trust regression identity')
+    subprocess.run([sys.executable, str(probe)], cwd=src, env=env, check=True, timeout=180)
 
 
 def main():
@@ -563,6 +615,7 @@ def main():
         require(home.is_dir() and home.resolve() == home, 'full owned Gradle home absent/drift')
         env['GRADLE_USER_HOME'] = str(home)
         env['FINGMI_FULL_DEPENDENCY_RECOVERY'] = '1'
+        install_repository_policy(src, home, env, create=(mode == 'recovery'))
         print('FULL_OWNED_GRADLE_HOME', mode, flush=True)
         if mode == 'node':
             stop_full_after_limit(env)

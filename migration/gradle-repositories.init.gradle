@@ -1,0 +1,68 @@
+// Run-local repository policy. No plugins, dependencies, downloads or credentials.
+// Applies to the TV wrapper, Media3, buildSrc and prepare-gradle-deps.py projects.
+import org.gradle.api.GradleException
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+final String googleMaven = 'https://dl.google.com/dl/android/maven2/'
+final String central = 'https://repo.maven.apache.org/maven2/'
+final String centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+final String ownedHome = System.getenv('FINGMI_REPOSITORY_POLICY_HOME')
+if (!ownedHome || gradle.gradleUserHomeDir.canonicalFile != new File(ownedHome).canonicalFile
+        || gradle.gradleUserHomeDir.name != 'full-gradle-home'
+        || !(gradle.gradleVersion in ['9.7.1', '9.1.0'])) {
+    throw new GradleException('FingMi repository policy: unexpected owned home or Gradle version')
+}
+final def ownedRoot = gradle.gradleUserHomeDir.canonicalFile.parentFile.toPath()
+def requireOwned = { File directory ->
+    if (!directory.canonicalFile.toPath().startsWith(ownedRoot)) {
+        throw new GradleException('FingMi repository policy: project outside owned build root')
+    }
+}
+def normalize = { URI uri -> uri == null ? '' : uri.toString().replaceAll('/+$', '') }
+// Rewrite only this exact original Central URL, never arbitrary hosts. This is
+// normal Gradle resolution from the start, NOT failover/retry after HTTP 429.
+def useMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).all { repository ->
+        if (normalize(repository.url) == normalize(new URI(central))) {
+            repository.setUrl(centralMirror)
+            println('FINGMI_REPOSITORY_CENTRAL_MIRROR configured')
+        }
+    }
+}
+def addFirstSources = { repositories ->
+    // beforeSettings executes before the settings plugins block. The reviewed
+    // settings files append repositories; they do not clear this container.
+    repositories.google { name = 'FingMiGoogleFirst' }
+    repositories.maven {
+        name = 'FingMiGoogleCentralMirror'
+        url = centralMirror
+        mavenContent { releasesOnly() }
+    }
+    useMirror(repositories)
+}
+def requireFirstSources = { repositories ->
+    def values = repositories.findAll { it instanceof MavenArtifactRepository }
+    if (values.size() < 2 || normalize(values[0].url) != normalize(new URI(googleMaven))
+            || normalize(values[1].url) != normalize(new URI(centralMirror))
+            || values.any { normalize(it.url) == normalize(new URI(central)) }) {
+        throw new GradleException('FingMi repository policy: Google/Mirror order changed')
+    }
+}
+gradle.beforeSettings { settings ->
+    requireOwned(settings.settingsDir)
+    addFirstSources(settings.pluginManagement.repositories)
+    addFirstSources(settings.dependencyResolutionManagement.repositories)
+}
+gradle.settingsEvaluated { settings ->
+    requireFirstSources(settings.pluginManagement.repositories)
+    requireFirstSources(settings.dependencyResolutionManagement.repositories)
+    println('FINGMI_REPOSITORY_POLICY google-first central-mirror settings-and-plugins')
+}
+gradle.beforeProject { project ->
+    requireOwned(project.projectDir)
+    // Do not add project repositories: FAIL_ON_PROJECT_REPOS remains intact.
+    // Standalone Node/runtimeWarm and buildSrc declare project mavenCentral();
+    // its configured repository object is redirected by this callback.
+    useMirror(project.repositories)
+    useMirror(project.buildscript.repositories)
+}
