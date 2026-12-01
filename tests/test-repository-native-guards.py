@@ -38,6 +38,35 @@ def rejected(action, why):
         raise AssertionError('unexpected acceptance: ' + why)
 
 
+def plugin_portal_contract(policy):
+    # Source-shape regression only: this does not execute Groovy or resolve a
+    # plugin. The implicit-portal bug must also be retested by real Gradle.
+    before = policy.partition('gradle.beforeSettings { settings ->\n')[2].partition(
+        'gradle.settingsEvaluated { settings ->\n')[0]
+    after = policy.partition('gradle.settingsEvaluated { settings ->\n')[2].partition(
+        'gradle.beforeProject { project ->\n')[0]
+    portal = "    settings.pluginManagement.repositories.gradlePluginPortal {\n" \
+             "        name = 'FingMiGradlePluginPortal'\n    }\n"
+    required = (
+        "final String pluginPortal = 'https://plugins.gradle.org/m2/'" in policy,
+        policy.count('.gradlePluginPortal') == 1,
+        portal in before,
+        'addFirstSources(settings.pluginManagement.repositories)' in before,
+        before.find('addFirstSources(settings.pluginManagement.repositories)')
+            < before.find(portal),
+        'requirePluginPortal(settings.pluginManagement.repositories)' in before,
+        'requirePluginPortal(settings.pluginManagement.repositories)' in after,
+        'values.size() < 3' in policy,
+        'normalize(values[2].url) != normalize(new URI(pluginPortal))' in policy,
+        'addFirstSources(settings.dependencyResolutionManagement.repositories)' in before,
+        'requireFirstSources(settings.dependencyResolutionManagement.repositories)' in after,
+        'includeGroup' not in policy and 'includeModule' not in policy
+            and 'exclusiveContent' not in policy and 'useModule(' not in policy,
+    )
+    if not all(required):
+        raise RuntimeError('official plugin portal source contract')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--elf-fixtures', action='store_true')
@@ -71,6 +100,30 @@ def main():
           and source.count("verify_elf_abi(header, abi,") == 3,
           'both Node and retained Xray must consume actual guards')
     check('runpy.run_path(str(path))' in source, 'fixed dependency helper changed')
+    plugin_portal_contract(policy)
+    check(True, 'official portal restored before settings plugin resolution')
+    # This shared hook also runs for included builds/buildSrc with no explicit
+    # pluginManagement. Keep implementations eligible, not just marker POMs.
+    portal_line = 'settings.pluginManagement.repositories.gradlePluginPortal'
+    for old, new in (
+            (portal_line, 'settings.pluginManagement.repositories.maven'),
+            (portal_line, 'settings.dependencyResolutionManagement.repositories.gradlePluginPortal'),
+            ("https://plugins.gradle.org/m2/", "https://untrusted.invalid/m2/"),
+            ('gradle.beforeSettings { settings ->', 'gradle.projectsLoaded { settings ->'),
+            ("name = 'FingMiGradlePluginPortal'", "name = 'FingMiGradlePluginPortal'; content { includeGroup('org.gradle.kotlin.kotlin-dsl') }"),
+            ('values.size() < 3', 'values.size() < 2'),
+    ):
+        check(policy.count(old) == 1, 'portal negative anchor drift')
+        rejected(lambda o=old, n=new: plugin_portal_contract(policy.replace(o, n, 1)),
+                 'official plugin portal source contract')
+    portal_guard = '    requirePluginPortal(settings.pluginManagement.repositories)\n'
+    check(policy.count(portal_guard) == 2, 'portal must be checked before/after settings')
+    for which in (0, 1):
+        chunks = policy.split(portal_guard)
+        mutated = (chunks[0] + chunks[1] + portal_guard + chunks[2] if which == 0
+                   else chunks[0] + portal_guard + chunks[1] + chunks[2])
+        rejected(lambda m=mutated: plugin_portal_contract(m), 'official plugin portal source contract')
+    print('PASS_PLUGIN_PORTAL_SOURCE_CONTRACT 8 NEGATIVES_NO_GRADLE')
     with tempfile.TemporaryDirectory(prefix='fingmi-repo-guards-') as tmp:
         root = Path(tmp).resolve()
         src = root / 'src'

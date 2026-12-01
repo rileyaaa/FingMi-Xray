@@ -103,7 +103,7 @@ def install_repository_policy(src, home, env, create):
             'repository policy home drift')
     source = src / 'migration/gradle-repositories.init.gradle'
     require(source.is_file() and source.resolve() == source and
-            git_blob(source.read_bytes()) == '8669a79359e1d2624eee397d45936962c8920e12', 'repository policy source drift')
+            git_blob(source.read_bytes()) == 'feb5861c870f35a37844ea6c1643a9219a0d455f', 'repository policy source drift')
     folder = home / 'init.d'
     target = folder / 'fingmi-repositories.init.gradle'
     if create:

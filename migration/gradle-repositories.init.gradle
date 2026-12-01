@@ -6,6 +6,7 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 final String googleMaven = 'https://dl.google.com/dl/android/maven2/'
 final String central = 'https://repo.maven.apache.org/maven2/'
 final String centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+final String pluginPortal = 'https://plugins.gradle.org/m2/'
 final String ownedHome = System.getenv('FINGMI_REPOSITORY_POLICY_HOME')
 if (!ownedHome || gradle.gradleUserHomeDir.canonicalFile != new File(ownedHome).canonicalFile
         || gradle.gradleUserHomeDir.name != 'full-gradle-home'
@@ -48,15 +49,29 @@ def requireFirstSources = { repositories ->
         throw new GradleException('FingMi repository policy: Google/Mirror order changed')
     }
 }
+def requirePluginPortal = { repositories ->
+    def values = repositories.findAll { it instanceof MavenArtifactRepository }
+    if (values.size() < 3 || normalize(values[2].url) != normalize(new URI(pluginPortal))) {
+        throw new GradleException('FingMi repository policy: official Plugin Portal missing or reordered')
+    }
+}
 gradle.beforeSettings { settings ->
     requireOwned(settings.settingsDir)
     addFirstSources(settings.pluginManagement.repositories)
+    // Populating this container disables Gradle's implicit Plugin Portal.
+    // Restore it for every build, including Media3's included build logic and
+    // buildSrc; do not restrict it to markers (implementations need it too).
+    settings.pluginManagement.repositories.gradlePluginPortal {
+        name = 'FingMiGradlePluginPortal'
+    }
+    requirePluginPortal(settings.pluginManagement.repositories)
     addFirstSources(settings.dependencyResolutionManagement.repositories)
 }
 gradle.settingsEvaluated { settings ->
     requireFirstSources(settings.pluginManagement.repositories)
+    requirePluginPortal(settings.pluginManagement.repositories)
     requireFirstSources(settings.dependencyResolutionManagement.repositories)
-    println('FINGMI_REPOSITORY_POLICY google-first central-mirror settings-and-plugins')
+    println('FINGMI_REPOSITORY_POLICY google-first central-mirror settings-and-plugins official-plugin-portal')
 }
 gradle.beforeProject { project ->
     requireOwned(project.projectDir)

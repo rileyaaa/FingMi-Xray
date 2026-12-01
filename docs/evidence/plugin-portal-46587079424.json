@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "base": "347a04a3628444ddd72bee54fbe6eed7e997c726",
+  "branch": "dev/fingmi-5.9-clean",
+  "receipt": {
+    "run": 46587079424,
+    "trigger": "e21bbe5286ae032854ee2dc5c869a75a58649403",
+    "candidate": 142435483041,
+    "candidate_status": "completed/failure",
+    "receipt_job": 142437295245,
+    "receipt_status": "completed/success",
+    "direct_parent_and_body_match": true,
+    "latest_run_count": 74,
+    "unlocked_before_edit": true
+  },
+  "actual_run": {
+    "passed": [
+      "06:01:51.1680759Z RECOVERY_CATVOD_EXIT 0",
+      "06:01:58.9220434Z FULL_ACTUAL_AGP_OFFLINE_REPLAY_EXIT 0",
+      "06:02:26.7042927Z FIXED_DEPENDENCY_RESULT node-nanohttpd-prepare 0 PASS",
+      "06:02:30.9423697Z FIXED_DEPENDENCY_RESULT node-nanohttpd-offline-verify 0 PASS",
+      "06:04:10.7263029Z PASS_ACTUAL_NODE_NANOHTTPD_OFFLINE 51211 de864c47818157141a24c9acb36df0c47d7bf15b7ff48c90610f3eb4e5df0e58",
+      "06:04:19.7989243Z PASS_NODE_BRIDGE_AAR arm64-v8a 1050816 81c480aa5655d3f31c56879c69efa3e52f8cb70806dd4f5a01eae82d597ccbf9",
+      "06:04:20.0285340Z PASS_NODE_BRIDGE_AAR armeabi-v7a 664392 0fe3f42a0fa3e20c40a1f33476b6c7819731b86fc970873704845463bd413438"
+    ],
+    "failure": [
+      "06:04:00.8344864Z build-logic-settings/build.gradle.kts line 14",
+      "06:04:00.8346110Z org.gradle.kotlin.kotlin-dsl version 6.2.0 not found",
+      "06:04:00.8348136Z marker org.gradle.kotlin.kotlin-dsl:org.gradle.kotlin.kotlin-dsl.gradle.plugin:6.2.0 unresolved",
+      "06:04:00.8349139Z searched FingMiGoogleFirst",
+      "06:04:00.8349650Z searched FingMiGoogleCentralMirror",
+      "06:04:00.8353298Z FIXED_DEPENDENCY_RESULT fingmiSdk28Warm-prepare 1 OTHER_FAILURE"
+    ],
+    "classification": "Shared repository-policy regression before SDK resolution; not renewed NanoHTTPD 429, timeout124, host Javac or APK alignment. Node AAR is library evidence, not an installable product."
+  },
+  "root_cause": {
+    "gradle_file": "platforms/extensibility/plugin-use/src/main/java/org/gradle/plugin/use/internal/DefaultPluginArtifactRepositories.java",
+    "gradle_refs": [
+      "v9.1.0",
+      "92f0512e7f06d84621afba191f75e265363890cf"
+    ],
+    "gradle_blob": "986a39ca79764bf3ca7a65b4aa1699921cf74898",
+    "mechanism": "Default Plugin Portal is added only when the copied shared plugin repository handler is empty. beforeSettings prepopulated two repositories, suppressing this fallback. applyRepositoriesTo copies plugin repositories to the plugin classpath: restoring the official repository must not be marker-only.",
+    "media_ref": "FongMi/media@3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+    "media_files": {
+      "settings.gradle.kts": "fc62b6a79272334d94ad3512f2f776b0c17cceaf",
+      "build-logic-settings/settings.gradle.kts": "80bcdc98fc6f80240bc8210cfecee4d97f2b9f8c",
+      "build-logic-settings/build.gradle.kts": "e9ad9b8743b603f7c7b3b9d95b8c9265085d93f4",
+      "build-logic/settings.gradle.kts": "6191afc0971a6fb8c89432ecf50d6f97e3a9e3d6",
+      "build-logic/build.gradle.kts": "1ea60326a58a92ba047e651bb44513253a8e9558"
+    },
+    "included_builds": "Root declares Portal but both included builds omit pluginManagement; each uses kotlin-dsl. Root project repositories do not restore included-build plugin repositories.",
+    "official_plugin_page": "https://plugins.gradle.org/plugin/org.gradle.kotlin.kotlin-dsl/6.2.0"
+  },
+  "fix": {
+    "files": {
+      "migration/build-libraries.py": "b09fbd3967dc8b2ce26cbc0632efb1b7308624c4",
+      "migration/gradle-repositories.init.gradle": "feb5861c870f35a37844ea6c1643a9219a0d455f",
+      "tests/test-repository-native-guards.py": "e3709b1d0a0cfa3f72f3c4fae0959167788b37e4"
+    },
+    "policy": "Before settings plugin resolution: Google Maven, authorized Google Central mirror, official https://plugins.gradle.org/m2/ via gradlePluginPortal(). Assert official third URL both immediately and after settings. No marker-only content filters or useModule mapping. Shared hook covers included builds and buildSrc.",
+    "ordinary_dependencies": "dependencyResolutionManagement remains Google then mirror; exact Central-to-mirror rewriting for project/buildscript unchanged. No Portal injection into normal dependency repositories, no repository-mode relaxation.",
+    "entry": "Only update the exact init script blob in install_repository_policy. All other 31 function ASTs, dependency pins, distributions, native guards, diagnostics and deadlines unchanged.",
+    "dependency_helper_unchanged": "651d634ac0565d781fa525f06d802d52b453c6c1",
+    "trust": "No checksum invented from downloads; no version change, cache seeding, insecure transport, credentials or post429 fallback. Original entity pins, source/license and real offline replay remain mandatory."
+  },
+  "local_validation": {
+    "environment": {
+      "python": "Python 3.13.5",
+      "gradle": null,
+      "groovy": null,
+      "gradle_cache_exists": false
+    },
+    "baseline_command": "python3 -u base/tests/test-repository-native-guards.py",
+    "baseline_exit": 0,
+    "baseline_stdout": "PASS_REPOSITORY_NATIVE_GUARDS 51 NO_GRADLE_RESOLUTION_NO_PRODUCT_NATIVE\n",
+    "patched_command": "python3 -u tests/test-repository-native-guards.py",
+    "patched_exit": 0,
+    "patched_stdout": "PASS_PLUGIN_PORTAL_SOURCE_CONTRACT 8 NEGATIVES_NO_GRADLE\nPASS_REPOSITORY_NATIVE_GUARDS 67 NO_GRADLE_RESOLUTION_NO_PRODUCT_NATIVE\n",
+    "old_policy_rejection": "EXPECTED_OLD_POLICY_REJECTION official plugin portal source contract\n",
+    "log_sha256": {
+      "baseline.log": "d6f9be6e6a277e87b7eec9a73cecdcf752fa50d2451e17c9ee916f508ac0e8a1",
+      "old-policy-rejection.log": "c7e1ffbbb9a2b7af97809e30fdf38a25bb675e9d1b59f77c4f5c13634df77c96",
+      "patched.log": "286924e816e99221919a00f43c8269d828b0b73852bfee90601911888f15bd7b"
+    },
+    "boundary": "Existing Python installer/native guards executed; 67 checks include 8 Portal source-contract negatives. No Groovy interpreter, fake Gradle resolver, JVM/playback/certificate test, ELF fixture compilation or Android run. Python syntax passed. Source checks are NOT plugin resolution.",
+    "actual_fixed_gradle": "NOT_RUN: no gradle/groovy executable or local wrapper distribution cache. No download/bootstrap attempted."
+  },
+  "next_concentrated_run": [
+    "Confirm official-plugin-portal policy on Media3 build-logic-settings/build-logic and buildSrc, kotlin-dsl 6.2.0 marker AND implementation classpath resolution.",
+    "Require actual SDK28/SDK36 entity pins, standalone/joint offline graph, runtime and real buildSrc checks; keep original pluginapi checksum guard.",
+    "Retain passed NanoHTTPD real consumer/offline identity and dual-ABI Node checks. Then original subtitle AAR/host Javac/four unsigned APK/ABI/ELF/16KiB gates. Do not treat help/POM/source-contract success as full closure."
+  ],
+  "not_run": [
+    "Fixed Gradle evaluation of changed policy or new plugin artifact resolution",
+    "SDK/runtime/buildSrc closure after repair",
+    "New host Gradle/Javac, production APK, device/signing/update"
+  ],
+  "no_trigger_or_frozen_changes": true,
+  "historical_javac_deduction": 0,
+  "status": "PLUGIN_PORTAL_POLICY_FIXED_OFFLINE_GUARDS_PASS_ACTUAL_GRADLE_PENDING"
+}
