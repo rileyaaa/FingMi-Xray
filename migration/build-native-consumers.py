@@ -144,7 +144,38 @@ def port_mpv_java(root, media):
           flush=True)
 
 
-def port_ffmpeg_cmake(src, root, media):
+def apply_exo_motion(src, root, media, *, java=False):
+    """Exact reviewed production source projection on both disposable input trees."""
+    require, blob = media['require'], media['git_blob']
+    plan_path = src / 'migration/exo-motion/product-port.json'
+    require(plan_path.is_file() and not plan_path.is_symlink() and
+            blob(plan_path.read_bytes()) == 'fb91c75f2c38e907439c258323b7bd7dc22e5263', 'Exo Motion port identity drift')
+    plan = json.loads(plan_path.read_bytes())
+    require(plan['repository'] == 'FongMi/media' and plan['commit'] == media['REF'] and
+            plan['schema'] == 1, 'Exo Motion fixed source provenance')
+    for row in plan['files']:
+        if not java and '/src/main/java/' in row['path']:
+            continue
+        target = root / row['path']
+        require(target.is_file() and target.resolve() == target and
+                target.stat().st_size == row['base_bytes'], 'Exo Motion source input drift')
+        media['patch_exact'](target, row)
+        require(target.stat().st_size == row['result_bytes'], 'Exo Motion result size drift')
+    for row in plan['new_files']:
+        if not java and '/src/main/java/' in row['path']:
+            continue
+        source, target = src / row['source'], root / row['path']
+        require(source.is_file() and source.resolve() == source and
+                not target.exists() and target.parent.is_dir(), 'Exo Motion new source collision')
+        data = source.read_bytes()
+        require(len(data) == row['bytes'] and blob(data) == row['blob'], 'Exo Motion source identity')
+        with target.open('xb') as output:
+            output.write(data)
+    print('EXO_MOTION_PRODUCTION_SOURCE_PORT', 'JNI_AND_JAVA' if java else 'JNI_ONLY',
+          'fb91c75f2c38e907439c258323b7bd7dc22e5263', flush=True)
+
+
+def port_ffmpeg_cmake(src, root, media, *, motion=False):
     blob, require = media['git_blob'], media['require']
     plan_path = src / 'migration/ffmpeg-consumer-port.json'
     require(blob(plan_path.read_bytes()) == 'f49f6e2a091ff571380ef09ff2e21212a82b7e4b',
@@ -173,6 +204,22 @@ find_library(android_log_lib log)'''.lstrip())
         '                    PRIVATE "-Wl,--exclude-libs,libshaderc.a"\n'
         '                    PRIVATE "-Wl,-z,max-page-size=16384"\n'
         '                    PRIVATE "-Wl,--no-undefined"\n')
+    if motion:
+        text = replace_once(text, 'find_library(android_log_lib log)', '''
+set(motion_archive "${renderer_sdk}/lib/libmpv-motion.a")
+if(NOT EXISTS "${motion_archive}" OR NOT EXISTS "${libplacebo_include}/mpv-motion/motion.h")
+    message(FATAL_ERROR "Missing verified same-run Motion SDK for ${ANDROID_ABI}")
+endif()
+add_library(mpv_motion STATIC IMPORTED)
+set_target_properties(mpv_motion PROPERTIES IMPORTED_LOCATION "${motion_archive}")
+find_library(android_log_lib log)'''.lstrip())
+        text = replace_once(text, '                      PRIVATE libplacebo\n',
+                            '                      PRIVATE mpv_motion\n                      PRIVATE libplacebo\n')
+        text = replace_once(text, '                    PRIVATE "-Wl,--exclude-libs,libplacebo.a"\n',
+                            '                    PRIVATE "-Wl,--exclude-libs,libmpv-motion.a"\n'
+                            '                    PRIVATE "-Wl,--exclude-libs,libplacebo.a"\n')
+    if motion:
+        require(blob(text.encode()) == '08f69b2155096e355987cae687977c18a13739dd', 'exact final Motion CMake projection drift')
     path.write_text(text)
     print('FFMPEG_RENDERER_CONSUMER_PORT', port['result'], blob(path.read_bytes()), flush=True)
 
@@ -184,9 +231,10 @@ def tree_digests(root, digest):
     return {p.relative_to(root).as_posix(): digest(p) for p in root.rglob('*') if p.is_file()}
 
 
-def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline):
-    """True JNI build from the 13 reviewed native source files, before MPV.
-    No substitute motion SDK or AAR. Outputs live only in this runner scratch.
+def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline, *, renderer=None):
+    """Build the actual ordinary diagnostic JNI or the final verified Motion JNI.
+    Only the complete renderer-export lane may become the paired AAR input.
+    Outputs live only in this runner scratch.
     """
     media = runpy.run_path(str(src / 'migration/build-media-java.py'))
     producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
@@ -196,7 +244,7 @@ def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline):
     plan = json.loads(manifest)
     require(plan['repository'] == 'FongMi/media' and plan['commit'] == media['REF'],
             'FFmpeg JNI source provenance drift')
-    root = work / 'early-ffmpeg-jni'
+    root = work / ('final-motion-ffmpeg-jni' if renderer is not None else 'early-ffmpeg-jni')
     root.mkdir()
     main = 'libraries/decoder_ffmpeg/src/main/'
     rows = [r for r in plan['files'] if r['path'].startswith(main + 'jni/')]
@@ -212,7 +260,9 @@ def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline):
             media['retrieve'](root, row)
         producer['copy_licenses'](root, {'licenses': [{'path': 'LICENSE', 'blob': plan['license_blob']}]},
                                   notices, 'media3-native-jni')
-        port_ffmpeg_cmake(src, root, media)
+        port_ffmpeg_cmake(src, root, media, motion=renderer is not None)
+        if renderer is not None:
+            apply_exo_motion(src, root, media)
     except Exception:
         import traceback
         traceback.print_exc()
@@ -240,10 +290,17 @@ def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline):
             shutil.copytree(prefix / 'include/libplacebo', sdk / 'include/libplacebo')
             for name in ('libplacebo.a', 'libshaderc.a'):
                 shutil.copyfile(prefix / 'lib' / name, sdk / 'lib' / name)
+            if renderer is not None:
+                shutil.copytree(renderer / abi / 'include/mpv-motion', sdk / 'include/mpv-motion')
+                shutil.copyfile(renderer / abi / 'lib/libmpv-motion.a', sdk / 'lib/libmpv-motion.a')
+                require(digest(sdk / 'lib/libmpv-motion.a') == digest(prefix / 'lib/libmpv-motion.a')
+                        and digest(sdk / 'include/mpv-motion/motion.h') ==
+                            digest(prefix / 'include/mpv-motion/motion.h'),
+                        'final JNI Motion archive/header identity drift')
             directory = ff / 'jniLibs' / abi
             directory.mkdir(parents=True)
             shutil.copyfile(prefix / 'lib/libffmpeg.so', directory / 'libffmpeg.so')
-            build = work / ('ffmpeg-jni-' + abi)
+            build = work / (('motion-ffmpeg-jni-' if renderer is not None else 'ffmpeg-jni-') + abi)
             step(abi + '-ffmpeg-jni-configure',
                  [cmake, '-S', ff / 'jni', '-B', build, '-G', 'Ninja',
                   '-DCMAKE_TOOLCHAIN_FILE=' + str(ndk / 'build/cmake/android.toolchain.cmake'),
@@ -255,6 +312,18 @@ def build_early_ffmpeg_jni(src, work, states, notices, readelf, env, deadline):
             built = list(build.rglob('libffmpegJNI.so'))
             require(len(built) == 1, 'missing/ambiguous actual CMake JNI output')
             verify(built[0], abi, env, readelf, True)
+            if renderer is not None:
+                raw = producer['output']([readelf, '-sW', built[0]], root, env, deadline=deadline)
+                names = {line.split()[-1] for line in raw.splitlines()
+                         if re.match(r'\s*\d+:', line) and len(line.split()) >= 8
+                         and line.split()[3] == 'FUNC' and line.split()[6] != 'UND'}
+                require({'mp_motion_supported', 'mp_motion_create', 'mp_motion_destroy',
+                         'mp_motion_capture_supported', 'mp_motion_capture_frame',
+                         'mp_motion_frame_destroy', 'mp_motion_render_frames',
+                         'Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_ffmpegRenderMotionFrame',
+                         'Java_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_ffmpegGetMotionState'} <= names,
+                        'final Motion JNI actual SDK and JNI definitions absent: ' + abi)
+                print('PASS_FINAL_EXO_MOTION_JNI_LINK', abi, digest(built[0]), 'NOT_DEVICE', flush=True)
             shutil.copyfile(built[0], directory / 'libffmpegJNI.so')
             print('PASS_FFMPEG_NATIVE_JNI', abi, built[0].stat().st_size, digest(built[0]), flush=True)
         except Exception:
@@ -277,7 +346,8 @@ def prepare_native(src, root, states, native, renderer, notices, env, work, dead
     readelf = Path(env['ANDROID_HOME']) / 'ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf'
     ff = root / 'libraries/decoder_ffmpeg'
     mpv = root / 'libraries/mpvplayer'
-    port_ffmpeg_cmake(src, root, media)
+    port_ffmpeg_cmake(src, root, media, motion=True)
+    apply_exo_motion(src, root, media, java=True)
     port_mpv_java(root, media)
     helper = src / 'migration/mpv-load-identity/project.py'
     require(helper.is_file() and not helper.is_symlink() and
@@ -305,7 +375,7 @@ def prepare_native(src, root, states, native, renderer, notices, env, work, dead
             'same-run JNI source identity drift before AAR')
     for abi in ABIS:
         _, _, prefix = states[abi]
-        # Use precisely the earlier compiled sources/headers and native bytes.
+        # Use precisely the final compiled sources/headers and native bytes.
         # The complete author motion/renderer export must match the two
         # libraries and all libplacebo headers used by the early JNI build.
         includes = ff / 'src/main/ffmpeg' / abi / 'include'
@@ -322,8 +392,10 @@ def prepare_native(src, root, states, native, renderer, notices, env, work, dead
         require(tree_digests(early_sdk / 'include/libplacebo', digest) ==
                 tree_digests(sdk / 'include/libplacebo', digest) and
                 all(digest(early_sdk / 'lib' / name) == digest(sdk / 'lib' / name)
-                    for name in ('libplacebo.a', 'libshaderc.a')),
-                'complete renderer differs from earlier JNI inputs')
+                    for name in ('libplacebo.a', 'libshaderc.a', 'libmpv-motion.a')) and
+                tree_digests(early_sdk / 'include/mpv-motion', digest) ==
+                tree_digests(sdk / 'include/mpv-motion', digest),
+                'complete renderer differs from final Motion JNI inputs')
         early_native = early / 'jniLibs' / abi
         require(digest(early_native / 'libffmpeg.so') == digest(native / abi / 'libffmpeg.so'),
                 'unified FFmpeg core identity drift')
@@ -340,6 +412,8 @@ def prepare_native(src, root, states, native, renderer, notices, env, work, dead
         verify(ff / 'src/main/jniLibs' / abi / 'libffmpegJNI.so', abi, env, readelf, True)
         prop[abi + '.renderer.libplacebo.sha256'] = digest(sdk / 'lib/libplacebo.a')
         prop[abi + '.renderer.shaderc.sha256'] = digest(sdk / 'lib/libshaderc.a')
+        prop[abi + '.renderer.motion.sha256'] = digest(sdk / 'lib/libmpv-motion.a')
+        prop[abi + '.renderer.motion-header.sha256'] = digest(sdk / 'include/mpv-motion/motion.h')
         prop[abi + '.ffmpeg.headers.sha256'] = digest(includes / 'libavcodec/avcodec.h')
         print('PASS_FFMPEG_JNI_SAME_RUN_AAR_INPUT', abi, expected[('decoder_ffmpeg', abi, 'libffmpegJNI.so')], flush=True)
     properties = ff / 'src/main/resources/META-INF/androidx.media3.decoder.ffmpeg/native-dependencies.properties'
@@ -394,12 +468,23 @@ android.packaging.jniLibs.keepDebugSymbols.add("**/*.so")
         'Exact corresponding source and relink material must accompany distribution.\n'
         'This runner-local candidate is not approved for distribution.\n')
     shutil.copyfile(renderer / 'LICENSE', ff / 'src/main/resources/META-INF/LICENSE.libplacebo')
+    motion_notice = ff / 'src/main/resources/META-INF/NOTICE.mpv-motion'
+    motion_license = ff / 'src/main/resources/META-INF/LICENSE.mpv-motion'
+    require(not motion_notice.exists() and not motion_license.exists(), 'Motion notice collision')
+    motion_notice.write_text('Third-party component: mpv Motion SDK; LGPL v2.1 or later.\n'
+        'Statically linked from FongMi/mpv@f964d1495355d5c6626df3de1d3eeb90ddee2aba.\n'
+        'Source: https://github.com/FongMi/mpv/tree/f964d1495355d5c6626df3de1d3eeb90ddee2aba/video/out/gpu_next\n'
+        'Exact corresponding source and relink material must accompany distribution.\n'
+        'This runner-local candidate is not approved for distribution.\n')
+    shutil.copyfile(renderer / 'LICENSE.mpv-motion', motion_license)
     for module in (ff, mpv):
         target = module / ('src/main/resources/META-INF/fingmi-native-sources-' + module.name)
         shutil.copytree(notices, target)
         shutil.copyfile(src / 'migration/native-media-dependencies.json', target / 'native-media-dependencies.json')
         shutil.copyfile(src / 'migration/ffmpeg-source-projection.json', target / 'ffmpeg-source-projection.json')
         shutil.copyfile(renderer / 'provenance.properties', target / 'renderer-provenance.properties')
+        if module == ff:
+            shutil.copyfile(src / 'migration/exo-motion/product-port.json', target / 'exo-motion-product-port.json')
     return expected
 
 
@@ -811,6 +896,17 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
             require(classes and not seen.intersection(classes) and z.testzip() is None,
                     'AAR class closure/duplicate: ' + name)
             seen.update(classes)
+            if module == 'decoder_ffmpeg':
+                prefix = 'androidx/media3/decoder/ffmpeg/'
+                require({prefix + n + '.class' for n in (
+                    'FfmpegMotionRenderersFactory', 'FfmpegMotionInterpolationController',
+                    'FfmpegMotionInterpolationController$FormatSupport',
+                    'FfmpegMotionInterpolationController$OutputState',
+                    'FfmpegMotionControl', 'FfmpegMotionControl$Owner',
+                    'FfmpegMotionControl$Request', 'FfmpegMotionControl$Snapshot',
+                    'FfmpegVideoRenderer', 'FfmpegVideoDecoder')} <= classes,
+                    'actual Motion consumer AAR class closure missing')
+                print('PASS_EXO_MOTION_ACTUAL_AAR_CLASSES_AND_SAME_RUN_NATIVE', 'NOT_DEVICE', flush=True)
             if module == 'mpvplayer':
                 require('is/xyz/mpv/MPVLib.class' in classes and 'is/xyz/mpv/MPVLib$Stream.class' in classes,
                         'MPV Java bridge classes absent')

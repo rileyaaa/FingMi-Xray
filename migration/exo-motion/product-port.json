@@ -1,0 +1,259 @@
+{
+  "schema": 1,
+  "repository": "FongMi/media",
+  "commit": "3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d",
+  "scope": "Existing selected FFmpeg SDR output only; no decoder-policy override",
+  "files": [
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_placebo.h",
+      "base": "3e745e751a0aead45859ea4cb1aecf676efd464d",
+      "base_bytes": 1443,
+      "result": "6f7173020008f0e821ee22f60faaaeb6bd66fcce",
+      "result_bytes": 2292,
+      "edits": [
+        [
+          "#include <memory>\n",
+          "#include <memory>\n#include <stddef.h>\n#include <stdint.h>\n"
+        ],
+        [
+          "// Thin libplacebo OpenGL adapter.",
+          "\nenum class PlaceboMotionStatus {\n  kNotRequested, kInvalid, kUnsupported, kSdkError, kPrimed, kNoSamples,\n  kSubmitFailed, kSubmitted,\n};\nstruct PlaceboMotionRequest {\n  uint64_t epoch = 0;\n  int64_t source_time_ns = 0;\n  int64_t presentation_time_ns = 0;\n  int target_fps = 0;\n  int max_dimension = 480;\n  int64_t (*monotonic_time_ns)(void *) = nullptr;\n  // Positive = EGL submission, zero = expired, negative = actual failure.\n  int (*submit)(void *, int64_t) = nullptr;\n  void *opaque = nullptr;\n};\nstruct PlaceboMotionResult {\n  PlaceboMotionStatus status = PlaceboMotionStatus::kNotRequested;\n  size_t submitted = 0;  // EGL submissions, not physically displayed frames\n};\n\n// Thin libplacebo OpenGL adapter."
+        ],
+        [
+          "              bool apply_dolby_vision_mapping);",
+          "              bool apply_dolby_vision_mapping,\n              const PlaceboMotionRequest *motion_request = nullptr,\n              PlaceboMotionResult *motion_result = nullptr);"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_placebo.cc",
+      "base": "2b48276d22ff481ad19c9e0a9b0d6960a8eac42d",
+      "base_bytes": 12009,
+      "result": "757d4d68e6842081264a5a3bbaff0cb2a0877a4e",
+      "result_bytes": 13659,
+      "edits": [
+        [
+          "#include \"ffvideo_placebo.h\"\n",
+          "#include \"ffvideo_placebo.h\"\n#include \"ffvideo_motion.h\"\n"
+        ],
+        [
+          "              bool apply_dolby_vision_mapping) {\n    if (!renderer_",
+          "              bool apply_dolby_vision_mapping,\n              const PlaceboMotionRequest *motion_request,\n              PlaceboMotionResult *motion_result) {\n    if (motion_result) *motion_result = {};\n    if (motion_request && !motion_result) return false;\n    if (!renderer_"
+        ],
+        [
+          "    if (!pl_render_image(renderer_, &source, &target, &pl_render_fast_params)) {",
+          "    if (motion_reset_pending_) {\n      motion_.Reset();\n      motion_reset_pending_ = false;\n    }\n    // Initial integration is intentionally SDR/non-rotated only. Ordinary\n    // HDR/DV rendering and existing decoder protection checks are unchanged.\n    if (motion_request && output_color_mode == PlaceboOutputColorMode::kSdr &&\n        rotation_degrees == 0 && !apply_dolby_vision_mapping) {\n      if (!motion_.Process(opengl_->gpu, renderer_, source, target, frame->width,\n                           frame->height, *motion_request, motion_result))\n        return false;\n    } else {\n      motion_.Reset();\n      if (motion_request)\n        motion_result->status = PlaceboMotionStatus::kUnsupported;\n    }\n    if (!pl_render_image(renderer_, &source, &target, &pl_render_fast_params)) {"
+        ],
+        [
+          "  void Flush() {\n    if (renderer_) {",
+          "  void Flush() {\n    // The original flush is not guaranteed to have the presentation context.\n    // Defer SDK GPU destruction to the next valid render when necessary.\n    motion_reset_pending_ = true;\n    if (opengl_ && eglGetCurrentContext() == static_cast<EGLContext>(egl_context_)) {\n      motion_.Reset();\n      motion_reset_pending_ = false;\n    }\n    if (renderer_) {"
+        ],
+        [
+          "  void ResetSurface() {\n    if (opengl_",
+          "  void ResetSurface() {\n    motion_.Reset();\n    motion_reset_pending_ = false;\n    if (opengl_"
+        ],
+        [
+          "  void Abandon() {\n    log_ = nullptr;",
+          "  void Abandon() {\n    motion_.Abandon();\n    motion_reset_pending_ = false;\n    log_ = nullptr;"
+        ],
+        [
+          "  pl_renderer renderer_ = nullptr;\n",
+          "  pl_renderer renderer_ = nullptr;\n  ffvideo::MotionFramePair motion_;\n  bool motion_reset_pending_ = false;\n"
+        ],
+        [
+          "                                  bool apply_dolby_vision_mapping) {\n  return impl_->Render(frame, planes, texture_set_index, target_width,\n                       target_height, rotation_degrees, output_color_mode,\n                       apply_dolby_vision_mapping);",
+          "                                  bool apply_dolby_vision_mapping,\n                                  const PlaceboMotionRequest *motion_request,\n                                  PlaceboMotionResult *motion_result) {\n  return impl_->Render(frame, planes, texture_set_index, target_width,\n                       target_height, rotation_degrees, output_color_mode,\n                       apply_dolby_vision_mapping, motion_request, motion_result);"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_surface.h",
+      "base": "fc137ce0bea1746993ee4729473682c1111a110a",
+      "base_bytes": 1671,
+      "result": "761459a27b6b467f37b34b394b66521a1d205e90",
+      "result_bytes": 2270,
+      "edits": [
+        [
+          "enum class VideoRenderResult {",
+          "namespace ffvideo {\nstruct MotionFrameConfig {\n  uint64_t epoch = 0, request = 0;\n  int64_t source_time_ns = 0;\n  int target_fps = 0, max_dimension = 480;\n};\nstruct MotionFrameState {\n  uint64_t epoch = 0, request = 0;\n  int target_fps = 0, status = 0;\n  std::size_t submitted = 0;\n};\n}  // namespace ffvideo\n\nenum class VideoRenderResult {"
+        ],
+        [
+          "  void Flush();",
+          "  VideoRenderResult RenderMotion(JNIEnv *env, jobject surface, AVFrame *frame,\n      int width, int height, int64_t release_ns, int rotation,\n      DolbyVisionMappingPolicy policy, const ffvideo::MotionFrameConfig &motion);\n  ffvideo::MotionFrameState GetMotionState();\n  void Flush();"
+        ],
+        [
+          "#include <cstdint>",
+          "#include <cstdint>\n#include <cstddef>"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo.cc",
+      "base": "f974e722f8f8f7ea94421b2419f2260430d2fa6d",
+      "base_bytes": 25221,
+      "result": "e597d6d6a3e25bfec7025a914389ceaccb4c1efe",
+      "result_bytes": 27233,
+      "edits": [
+        [
+          "extern \"C\" JNIEXPORT jint JNICALL\nJava_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_ffmpegSendPacket(",
+          "extern \"C\" JNIEXPORT jint JNICALL\nJava_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_ffmpegRenderMotionFrame(\n    JNIEnv *env, jobject, jlong context, jobject surface, jlong frame,\n    jint width, jint height, jlong release_ns, jint rotation, jlong source_ns,\n    jlong epoch, jlong request, jint fps, jint max_dimension) {\n  if (!context || !frame || width <= 0 || height <= 0 || epoch <= 0 ||\n      request < 0 || (fps != 60 && fps != 120) || max_dimension < 8 || max_dimension > 4096)\n    return VIDEO_DECODER_ERROR_OTHER;\n  auto *jni = reinterpret_cast<JniContext *>(context);\n  if (!jni->surfaceRenderer) return VIDEO_DECODER_ERROR_OTHER;\n  ffvideo::MotionFrameConfig motion;\n  motion.epoch = static_cast<uint64_t>(epoch);\n  motion.request = static_cast<uint64_t>(request);\n  motion.source_time_ns = source_ns;\n  motion.target_fps = fps;\n  motion.max_dimension = max_dimension;\n  switch (jni->surfaceRenderer->RenderMotion(env, surface, reinterpret_cast<AVFrame *>(frame),\n      width, height, release_ns, rotation, getDolbyVisionMappingPolicy(jni->dolbyVisionOutputMode), motion)) {\n    case VideoRenderResult::kSuccess: return VIDEO_DECODER_SUCCESS;\n    case VideoRenderResult::kTryAgain: return VIDEO_DECODER_TRY_AGAIN;\n    case VideoRenderResult::kError: return VIDEO_DECODER_ERROR_OTHER;\n  }\n  return VIDEO_DECODER_ERROR_OTHER;\n}\n\nextern \"C\" JNIEXPORT jlongArray JNICALL\nJava_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_ffmpegGetMotionState(\n    JNIEnv *env, jobject, jlong context) {\n  if (!context) return nullptr;\n  auto *jni = reinterpret_cast<JniContext *>(context);\n  if (!jni->surfaceRenderer) return nullptr;\n  const auto state = jni->surfaceRenderer->GetMotionState();\n  const jlong values[] = {static_cast<jlong>(state.epoch), static_cast<jlong>(state.request),\n                         state.target_fps, state.status, static_cast<jlong>(state.submitted)};\n  jlongArray result = env->NewLongArray(5);\n  if (result) env->SetLongArrayRegion(result, 0, 5, values);\n  return result;\n}\n\nextern \"C\" JNIEXPORT jint JNICALL\nJava_androidx_media3_decoder_ffmpeg_FfmpegVideoDecoder_ffmpegSendPacket("
+        ]
+      ]
+    },
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_gles.cc",
+      "base": "0fb8655dd609d6be3f8084ff208f8f7083d1fa62",
+      "base_bytes": 100677,
+      "result": "8d7d16817dcc65c36344e9a93ffb10312dafbeff",
+      "result_bytes": 105933,
+      "edits": [
+        [
+          "#include <unistd.h>",
+          "#include <unistd.h>\n#include <time.h>"
+        ],
+        [
+          "      DolbyVisionMappingPolicy dolby_vision_mapping_policy) {\n    YuvFormat format = {};",
+          "      DolbyVisionMappingPolicy dolby_vision_mapping_policy,\n      const ffvideo::MotionFrameConfig &motion = {}) {\n    YuvFormat format = {};"
+        ],
+        [
+          "    queued_frame.release_time_ns = release_time_ns;",
+          "    queued_frame.release_time_ns = release_time_ns;\n    queued_frame.motion = motion;"
+        ],
+        [
+          "  void Flush() {\n    std::unique_lock<std::mutex> lock(mutex_);",
+          "  ffvideo::MotionFrameState GetMotionState() {\n    std::lock_guard<std::mutex> lock(mutex_);\n    return motion_state_;\n  }\n\n  static int64_t MotionNow(void *) {\n    struct timespec ts = {};\n    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return -1;\n    return static_cast<int64_t>(ts.tv_sec) * 1000000000LL + ts.tv_nsec;\n  }\n\n  static int SubmitMotion(void *opaque, int64_t deadline) {\n    auto *self = static_cast<Impl *>(opaque);\n    int64_t now = MotionNow(nullptr);\n    if (now < 0 || eglGetCurrentContext() != self->egl_context_ ||\n        eglGetCurrentSurface(EGL_DRAW) != self->egl_surface_ ||\n        !self->presentation_time_android_) return -1;\n    if (deadline <= now) return 0;\n    if (self->presentation_time_android_(self->egl_display_, self->egl_surface_, deadline) != EGL_TRUE ||\n        eglSwapBuffers(self->egl_display_, self->egl_surface_) != EGL_TRUE) {\n      LOGE(\"FFmpeg Motion presentation failed (0x%x).\", eglGetError());\n      return -1;\n    }\n    return 1;\n  }\n\n  void PublishMotion(const ffvideo::MotionFrameConfig &config, int status, size_t submitted) {\n    std::lock_guard<std::mutex> lock(mutex_);\n    motion_state_ = {config.epoch, config.request, config.target_fps, status, submitted};\n  }\n\n  void Flush() {\n    std::unique_lock<std::mutex> lock(mutex_);"
+        ],
+        [
+          "             applied_flush_generation_ >= flush_generation;\n    });",
+          "             applied_flush_generation_ >= flush_generation;\n    });\n    motion_state_ = {};"
+        ],
+        [
+          "        release_time_ns = other.release_time_ns;",
+          "        release_time_ns = other.release_time_ns;\n        motion = other.motion;"
+        ],
+        [
+          "    int64_t release_time_ns = 0;\n    int rotation_degrees = 0;",
+          "    int64_t release_time_ns = 0;\n    ffvideo::MotionFrameConfig motion;\n    int rotation_degrees = 0;"
+        ],
+        [
+          "                   GLsync *direct_upload_fence) {",
+          "                   GLsync *direct_upload_fence,\n                   const ffvideo::MotionFrameConfig *motion = nullptr) {"
+        ],
+        [
+          "    ColorTransform color_transform = {};",
+          "    const bool ordinary_placebo = use_placebo;\n    const bool motion_requested = motion && motion->epoch && motion->target_fps;\n    const bool motion_enabled = motion_requested &&\n        source_color_mode == SurfaceColorMode::kSdr &&\n        output_color_mode == SurfaceColorMode::kSdr &&\n        rotation_degrees == 0 && !apply_dolby_vision_mapping &&\n        presentation_time_android_ != nullptr;\n    if (!motion_enabled && motion_active_) placebo_renderer_.Flush();\n    motion_active_ = motion_enabled;\n    if (motion_enabled) use_placebo = true;\n    PlaceboMotionRequest motion_request;\n    PlaceboMotionResult motion_result;\n    if (motion_requested) motion_result.status = PlaceboMotionStatus::kUnsupported;\n    if (motion_enabled) {\n      motion_request.epoch = motion->epoch;\n      motion_request.source_time_ns = motion->source_time_ns;\n      motion_request.presentation_time_ns = release_time_ns;\n      motion_request.target_fps = motion->target_fps;\n      motion_request.max_dimension = motion->max_dimension;\n      motion_request.monotonic_time_ns = &Impl::MotionNow;\n      motion_request.submit = &Impl::SubmitMotion;\n      motion_request.opaque = this;\n    }\n    ColorTransform color_transform = {};"
+        ],
+        [
+          "      if (!placebo_renderer_.Initialize(egl_display_, egl_context_) ||\n          !placebo_renderer_.Render(frame, planes, texture_set_index_, width,\n                                    height, rotation_degrees,\n                                    placebo_output_mode,\n                                    apply_dolby_vision_mapping)) {\n        return false;\n      }",
+          "      const bool initialized = placebo_renderer_.Initialize(egl_display_, egl_context_);\n      const bool drawn = initialized && placebo_renderer_.Render(frame, planes, texture_set_index_,\n          width, height, rotation_degrees, placebo_output_mode, apply_dolby_vision_mapping,\n          motion_enabled ? &motion_request : nullptr, motion_enabled ? &motion_result : nullptr);\n      // A failed actual EGL submission may have lost the context. Keep the\n      // established renderer's fatal path; do not pretend it was an off receipt.\n      if (!drawn && motion_result.status == PlaceboMotionStatus::kSubmitFailed) {\n        PublishMotion(*motion, 4, motion_result.submitted);\n        return false;\n      }\n      const bool motion_rejected = motion_enabled &&\n          (motion_result.status == PlaceboMotionStatus::kUnsupported ||\n           motion_result.status == PlaceboMotionStatus::kSdkError ||\n           motion_result.status == PlaceboMotionStatus::kInvalid);\n      if (motion_enabled && !ordinary_placebo && motion_result.submitted == 0 &&\n          (!drawn || motion_rejected) && eglGetCurrentContext() == egl_context_ &&\n          eglGetCurrentSurface(EGL_DRAW) == egl_surface_) {\n        // Restore the pre-existing SDR fast route without touching other modes.\n        const int status = motion_result.status == PlaceboMotionStatus::kUnsupported ? 3 : 4;\n        placebo_renderer_.Flush();\n        motion_active_ = false;\n        const bool ordinary = RenderFrame(frame, release_time_ns, rotation_degrees,\n            apply_dolby_vision_mapping, direct_upload_fence);\n        PublishMotion(*motion, status, 0);\n        return ordinary;\n      }\n      if (!drawn) return false;"
+        ],
+        [
+          "                      &direct_upload_fence);",
+          "                      &direct_upload_fence,\n                      queued_frame.motion.target_fps ? &queued_frame.motion : nullptr);"
+        ],
+        [
+          "      if (flush_generation) {\n",
+          "      if (flush_generation) {\n        motion_active_ = false;\n"
+        ],
+        [
+          "  void DestroyEglSurface() {\n",
+          "  void DestroyEglSurface() {\n    motion_active_ = false;\n"
+        ],
+        [
+          "  PlaceboVideoRenderer placebo_renderer_;",
+          "  PlaceboVideoRenderer placebo_renderer_;\n  ffvideo::MotionFrameState motion_state_;  // guarded by mutex_\n  bool motion_active_ = false;  // presentation thread only"
+        ],
+        [
+          "void VideoSurfaceRenderer::Flush() { impl_->Flush(); }",
+          "VideoRenderResult VideoSurfaceRenderer::RenderMotion(JNIEnv *env, jobject surface, AVFrame *frame,\n    int width, int height, int64_t release_ns, int rotation,\n    DolbyVisionMappingPolicy policy, const ffvideo::MotionFrameConfig &motion) {\n  return impl_->Render(env, surface, frame, width, height, release_ns, rotation, policy, motion);\n}\n\nffvideo::MotionFrameState VideoSurfaceRenderer::GetMotionState() {\n  return impl_->GetMotionState();\n}\n\nvoid VideoSurfaceRenderer::Flush() { impl_->Flush(); }"
+        ],
+        [
+          "        presentation_time_android_ = nullptr;\n      }\n      if (eglSwapBuffers(egl_display_, egl_surface_) != EGL_TRUE) {",
+          "        presentation_time_android_ = nullptr;\n        if (motion_enabled) motion_result.status = PlaceboMotionStatus::kSdkError;\n      }\n      if (eglSwapBuffers(egl_display_, egl_surface_) != EGL_TRUE) {"
+        ],
+        [
+          "      glFlush();\n    }\n    return true;\n  }\n\n  void PollPendingDirectFrames()",
+          "      glFlush();\n    }\n    if (motion_requested) {\n      int status = 4;\n      switch (motion_result.status) {\n        case PlaceboMotionStatus::kPrimed:\n        case PlaceboMotionStatus::kNoSamples: status = 1; break;\n        case PlaceboMotionStatus::kSubmitted: status = motion_result.submitted ? 2 : 1; break;\n        case PlaceboMotionStatus::kUnsupported: status = 3; break;\n        default: break;\n      }\n      PublishMotion(*motion, status, motion_result.submitted);\n    }\n    return true;\n  }\n\n  void PollPendingDirectFrames()"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegVideoDecoder.java",
+      "base": "572e497551668602ccb71938ae1f23c27042d76f",
+      "base_bytes": 20353,
+      "result": "23b5f75e32b24877d73af043492594140cbad5a3",
+      "result_bytes": 22276,
+      "edits": [
+        [
+          "  void detachOutputSurface() {",
+          "  boolean renderMotionToSurface(VideoDecoderOutputBuffer outputBuffer, Surface surface,\n      long sourceTimeUs, long releaseTimeNs, int rotationDegrees, long epoch, long request,\n      int fps, int maxDimension) throws FfmpegDecoderException {\n    if (sourceTimeUs <= Long.MIN_VALUE / 1000 || sourceTimeUs > Long.MAX_VALUE / 1000) {\n      return renderToSurface(outputBuffer, surface, releaseTimeNs, rotationDegrees);\n    }\n    synchronized (renderLock) {\n      long context;\n      synchronized (lock) {\n        if (nativeContext == 0 || outputBuffer.mode != C.VIDEO_OUTPUT_MODE_SURFACE_YUV) {\n          throw new FfmpegDecoderException(\"Invalid output mode or released decoder.\");\n        }\n        context = nativeContext;\n      }\n      int result = ffmpegRenderMotionFrame(context, surface, outputBuffer.decoderPrivate,\n          outputBuffer.width, outputBuffer.height, releaseTimeNs, rotationDegrees,\n          sourceTimeUs * 1000, epoch, request, fps, maxDimension);\n      if (result == RESULT_TRY_AGAIN) return false;\n      if (result != RESULT_SUCCESS) throw new FfmpegDecoderException(\"Motion render error: \" + result);\n      outputBuffer.decoderPrivate = 0;\n      return true;\n    }\n  }\n\n  @Nullable long[] motionState() {\n    synchronized (renderLock) {\n      long context;\n      synchronized (lock) { context = nativeContext; }\n      return context == 0 ? null : ffmpegGetMotionState(context);\n    }\n  }\n\n  void flushMotionSurface() {\n    synchronized (renderLock) {\n      long context;\n      synchronized (lock) { context = nativeContext; }\n      if (context != 0) ffmpegFlushSurface(context);\n    }\n  }\n\n  private native int ffmpegRenderMotionFrame(long context, Surface surface, long frame,\n      int width, int height, long releaseTimeNs, int rotationDegrees, long sourceTimeNs,\n      long epoch, long request, int targetFps, int maxDimension);\n  private native long[] ffmpegGetMotionState(long context);\n\n  void detachOutputSurface() {"
+        ]
+      ]
+    },
+    {
+      "path": "libraries/decoder_ffmpeg/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegVideoRenderer.java",
+      "base": "017aeb038ae25325307d9817279cbbe16852dd38",
+      "base_bytes": 13929,
+      "result": "3ec42b3b12b4df220e2c5e6871ad8cc9250fece4",
+      "result_bytes": 17569,
+      "edits": [
+        [
+          "  private static boolean isCommonVideoCodec(String mimeType) {",
+          "  @Nullable private FfmpegMotionControl motion;\n  @Nullable private androidx.media3.exoplayer.source.MediaSource.MediaPeriodId motionPeriod;\n  private long motionOffsetUs = C.TIME_UNSET;\n  private boolean motionAmbiguous;\n  private float motionPlaybackSpeed = 1f;\n\n  void configureMotion(int fps, int dimension, boolean runtime) {\n    if (motion != null) throw new IllegalStateException(\"Motion already configured\");\n    motion = new FfmpegMotionControl(fps, dimension, runtime);\n  }\n  @Nullable FfmpegMotionControl motionControl() { return motion; }\n  void updateMotion(FfmpegMotionControl.Request r) { if (motion != null) motion.update(r, decoder); }\n  void confirmMotion(FfmpegMotionControl.Request r) { if (motion != null) motion.confirm(r, decoder); }\n  void cancelMotion(FfmpegMotionControl.Request r) { if (motion != null) motion.cancel(r, decoder); }\n  void closeMotion(FfmpegMotionControl.Owner o) { if (motion != null) motion.close(o, decoder); }\n\n  @Override public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {\n    super.render(positionUs, elapsedRealtimeUs);\n    if (motion != null) motion.poll(decoder);\n  }\n\n  @Override protected void onStarted() {\n    super.onStarted();\n    if (motion != null) motion.start();\n  }\n  @Override protected void onStopped() {\n    if (motion != null) motion.stop(decoder);\n    super.onStopped();\n  }\n  @Override public void setPlaybackSpeed(float speed, float targetSpeed) {\n    super.setPlaybackSpeed(speed, targetSpeed);\n    if (motion != null && speed != motionPlaybackSpeed) motion.reset(decoder, true);\n    motionPlaybackSpeed = speed;\n  }\n\n  @Override protected void onStreamChanged(Format[] formats, long startPositionUs, long offsetUs,\n      androidx.media3.exoplayer.source.MediaSource.MediaPeriodId period) throws ExoPlaybackException {\n    super.onStreamChanged(formats, startPositionUs, offsetUs, period);\n    if (motion != null) {\n      // The base renderer computes presentationTimeUs from its actual OUTPUT stream offset.\n      // A reused input offset is ambiguous across buffered streams: wait for a real reset.\n      motionAmbiguous = motionPeriod != null && motionOffsetUs == offsetUs;\n      motionPeriod = period;\n      motionOffsetUs = offsetUs;\n      motion.reset(decoder, true);\n    }\n  }\n\n  @Nullable private androidx.media3.common.MediaItem motionItem(long bufferTimeUs, long presentationTimeUs) {\n    if (motionPeriod == null || motionAmbiguous || bufferTimeUs - presentationTimeUs != motionOffsetUs)\n      return null;\n    androidx.media3.common.Timeline timeline = getTimeline();\n    int period = timeline.getIndexOfPeriod(motionPeriod.periodUid);\n    if (period == C.INDEX_UNSET) return null;\n    int window = timeline.getPeriod(period, new androidx.media3.common.Timeline.Period()).windowIndex;\n    return timeline.getWindow(window, new androidx.media3.common.Timeline.Window()).mediaItem;\n  }\n\n  @Override protected void onDisabled() {\n    if (motion != null) motion.reset(decoder, false);\n    motionPeriod = null;\n    motionOffsetUs = C.TIME_UNSET;\n    motionAmbiguous = false;\n    super.onDisabled();\n  }\n\n  private static boolean isCommonVideoCodec(String mimeType) {"
+        ],
+        [
+          "    lastOutputSurface = newOutputSurface;",
+          "    lastOutputSurface = newOutputSurface;\n    if (motion != null && previousOutputSurface != newOutputSurface) motion.surface(newOutputSurface, decoder);"
+        ],
+        [
+          "          decoder.renderToSurface(\n              outputBuffer, surface, releaseTimeNs, outputFormat.rotationDegrees);",
+          "          motion == null ? decoder.renderToSurface(\n              outputBuffer, surface, releaseTimeNs, outputFormat.rotationDegrees)\n              : motion.render(decoder, outputBuffer, surface,\n                  motionItem(outputBuffer.timeUs, presentationTimeUs),\n                  presentationTimeUs, releaseTimeNs, outputFormat);"
+        ],
+        [
+          "    recoveryController.onDecoderFlushed();",
+          "    if (motion != null) motion.reset(decoder, false);\n    recoveryController.onDecoderFlushed();"
+        ],
+        [
+          "    recoveryController.reset();\n    super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame);",
+          "    recoveryController.reset();\n    motionAmbiguous = false;\n    if (motion != null) motion.reset(decoder, false);\n    super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame);"
+        ],
+        [
+          "      decoder = null;\n      recoveryController.reset();",
+          "      decoder = null;\n      if (motion != null) motion.reset(null, false);\n      recoveryController.reset();"
+        ]
+      ]
+    }
+  ],
+  "new_files": [
+    {
+      "source": "migration/exo-motion/ffvideo_motion.h",
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_motion.h",
+      "blob": "305227ee053060b8faddcbef73b4beb87e56715f",
+      "bytes": 6275
+    },
+    {
+      "source": "migration/exo-motion/ffvideo_motion_clock.h",
+      "path": "libraries/decoder_ffmpeg/src/main/jni/ffvideo_motion_clock.h",
+      "blob": "9aa80854a2ea000f4bb90b9de7be34b6729a002f",
+      "bytes": 3587
+    },
+    {
+      "source": "migration/exo-motion/FfmpegMotionRenderersFactory.java",
+      "path": "libraries/decoder_ffmpeg/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory.java",
+      "blob": "594888de5f3005db5e8bef8675341607c48fb443",
+      "bytes": 1914
+    },
+    {
+      "source": "migration/exo-motion/FfmpegMotionInterpolationController.java",
+      "path": "libraries/decoder_ffmpeg/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController.java",
+      "blob": "a1d3316208f118a9007338d43d7677748d6003cc",
+      "bytes": 9467
+    },
+    {
+      "source": "migration/exo-motion/FfmpegMotionControl.java",
+      "path": "libraries/decoder_ffmpeg/src/main/java/androidx/media3/decoder/ffmpeg/FfmpegMotionControl.java",
+      "blob": "f1dbc212d4e2f164bb2d5e128651dd57bdc4875b",
+      "bytes": 9410
+    }
+  ]
+}

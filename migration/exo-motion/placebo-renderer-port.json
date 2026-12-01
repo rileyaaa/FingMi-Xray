@@ -41,5 +41,5 @@
       "                                  bool apply_dolby_vision_mapping,\n                                  const PlaceboMotionRequest *motion_request,\n                                  PlaceboMotionResult *motion_result) {\n  return impl_->Render(frame, planes, texture_set_index, target_width,\n                       target_height, rotation_degrees, output_color_mode,\n                       apply_dolby_vision_mapping, motion_request, motion_result);"
     ]
   ],
-  "scope": "real SDK pair-capture/render source candidate; not yet staged into production build; EGL scheduling, Java/controller, exact native consumer and device proof required"
+  "scope": "Actual same-run FFmpeg Motion consumer port; Android/device not yet run"
 }

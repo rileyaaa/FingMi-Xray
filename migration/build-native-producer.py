@@ -814,14 +814,17 @@ def build_producer(src, work, plan, deadline):
             print('NATIVE_RENDERER_INPUT_EXIT', abi, 0, flush=True)
     require(not renderer_failed, 'renderer input compilation failed: ' + ','.join(renderer_failed))
     consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
-    early_jni = consumer['build_early_ffmpeg_jni'](src, work, states, notices, readelf, env, deadline)
     if failed:
+        # Preserve the existing independent ordinary JNI evidence on a blocked
+        # MPV input; it can never become the final paired AAR consumer.
+        consumer['build_early_ffmpeg_jni'](src, work, states, notices, readelf, env, deadline)
         report_preflight_failures(failed, failed)
         print('MPV_SOURCE_PREFLIGHT_REJECTED', ','.join(failed), flush=True)
         raise RuntimeError('MPV dependency preflight rejected: ' + ','.join(failed))
     native_out = work / 'native'
     native_out.mkdir()
     runtime_failures = []
+    runtime_inputs = {}
     gpu_project = src / 'migration/mpv-gpu-output/project.py'
     require(gpu_project.is_file() and gpu_project.resolve() == gpu_project
             and blob(gpu_project.read_bytes()) == '60a9a7ef894c2f65dd86eadf8255d18a1fe9fbca',
@@ -987,23 +990,7 @@ def build_producer(src, work, plan, deadline):
             if path.name == 'libplayer.so':
                 require('libmpv.so' in needed, 'libplayer does not depend on actual libmpv')
         print('PASS_MPV_NATIVE_PLAYER_WITHOUT_RUNTIME', abi, flush=True)
-        try:
-            require(early_jni is not None, 'independent FFmpeg JNI missing for C++ ABI check')
-            jni = early_jni / 'libraries/decoder_ffmpeg/src/main/jniLibs' / abi / 'libffmpegJNI.so'
-            chosen = runtime['bind_runtime'](ndk, abi, out / abi / 'libc++_shared.so',
-                                             prepared_runtime[abi], work,
-                                             [*sorted(dest.glob('*.so')), jni],
-                                             env, producer, deadline)
-            shutil.copyfile(chosen, dest / 'libc++_shared.so')
-            require(digest(chosen) == digest(dest / 'libc++_shared.so'), 'runtime copy drift')
-            verify_elf(dest / 'libc++_shared.so', abi, env, readelf)
-        except Exception:
-            (dest / 'libc++_shared.so').unlink(missing_ok=True)
-            runtime_failures.append(abi)
-            traceback.print_exc()
-            print('CXX_RUNTIME_REJECTED', abi, 'ACTUAL_CONSUMER_OR_IDENTITY_GATE', flush=True)
-        else:
-            print('PASS_MPV_NATIVE_PLAYER_PAIR', abi, flush=True)
+        runtime_inputs[abi] = out / abi / 'libc++_shared.so'
     # Use the actual upstream renderer export and its motion provenance checks.
     export_root = work / 'export'
     shutil.copytree(seed / 'recipe', export_root, symlinks=True)
@@ -1022,31 +1009,46 @@ def build_producer(src, work, plan, deadline):
     require((renderer / 'provenance.properties').is_file() and (renderer / 'files.sha256').is_file(),
             'renderer SDK export absent')
     print('PASS_DUAL_ABI_NATIVE_MPV_RENDERER_PRODUCER', digest(renderer / 'files.sha256'), flush=True)
-    # The Motion SDK export is real, but the fixed Media3 consumer is absent.
-    # Exercise the same-run static SDK independently; do not add a renderer,
-    # alter the early JNI lane, or let this diagnostic approve host motion.
-    # Bound this optional work without borrowing the original build deadline.
-    probe_deadline = min(deadline - 180, time.monotonic() + 90)
-    if probe_deadline - time.monotonic() < 30:
-        print('MOTION_SDK_CONSUMER_LINK_NOT_RUN', 'INSUFFICIENT_REMAINING_BUDGET', flush=True)
-    else:
+    # Mandatory same-run SDK provenance and actual consumer, before binding
+    # the single shared C++ runtime. A historical or independent probe is not
+    # a final Motion JNI.
+    helper = src / 'migration/motion-sdk/motion-sdk-contract.py'
+    require(helper.is_file() and not helper.is_symlink() and
+            blob(helper.read_bytes()) == '1340e10ab1c29c4e903e4eec3bdda54c861f477b',
+            'motion SDK helper identity drift')
+    motion_sdk = runpy.run_path(str(helper))
+    motion_sdk['verify_export'](seed / 'deps/mpv', renderer, states)
+    copy_licenses(seed / 'deps/mpv', {'licenses': [{'path': 'LICENSE.LGPL',
+                  'blob': 'd35234e4098a1401c1b730aeede8d091d458815e'}]}, notices, 'exo-mpv-motion')
+    for abi in states:
+        motion_sdk['verify_archive'](renderer / abi / 'lib/libmpv-motion.a', abi, readelf, env=env)
+    early_jni = consumer['build_early_ffmpeg_jni'](
+        src, work, states, notices, readelf, env, deadline, renderer=renderer)
+    require(early_jni is not None, 'final Motion FFmpeg JNI failed; no paired AAR allowed')
+    for abi in states:
+        dest = native_out / abi
         try:
-            helper = src / 'migration/motion-sdk/motion-sdk-contract.py'
-            require(helper.is_file() and not helper.is_symlink() and
-                    blob(helper.read_bytes()) == '1340e10ab1c29c4e903e4eec3bdda54c861f477b',
-                    'motion SDK diagnostic helper identity drift')
-            runpy.run_path(str(helper))['probe'](
-                src, seed / 'deps/mpv', renderer, states, ndk, work, env,
-                probe_deadline, readelf, run_step)
-        except Exception as exc:
-            print('MOTION_SDK_CONSUMER_LINK_NOT_READY', 'PROVENANCE_OR_PROBE',
-                  type(exc).__name__, str(exc), flush=True)
-    print('HOST_MOTION_INTERPOLATION_UNADOPTED', 'SDK_PROBE_ONLY', flush=True)
+            require(early_jni is not None, 'final Motion FFmpeg JNI missing for C++ ABI check')
+            jni = early_jni / 'libraries/decoder_ffmpeg/src/main/jniLibs' / abi / 'libffmpegJNI.so'
+            chosen = runtime['bind_runtime'](ndk, abi, runtime_inputs[abi],
+                                             prepared_runtime[abi], work,
+                                             [*sorted(dest.glob('*.so')), jni],
+                                             env, producer, deadline)
+            shutil.copyfile(chosen, dest / 'libc++_shared.so')
+            require(digest(chosen) == digest(dest / 'libc++_shared.so'), 'runtime copy drift')
+            verify_elf(dest / 'libc++_shared.so', abi, env, readelf)
+        except Exception:
+            (dest / 'libc++_shared.so').unlink(missing_ok=True)
+            runtime_failures.append(abi)
+            traceback.print_exc()
+            print('CXX_RUNTIME_REJECTED', abi, 'ACTUAL_CONSUMER_OR_IDENTITY_GATE', flush=True)
+        else:
+            print('PASS_MPV_NATIVE_PLAYER_PAIR', abi, flush=True)
     for abi in runtime_failures:
         print('CXX_RUNTIME_TERMINAL_DETAIL', abi, 'ACTUAL_CONSUMER_OR_IDENTITY_GATE',
               'REJECTED', flush=True)
     require(not runtime_failures, 'native C++ runtime gate rejected; paired AAR prohibited: ' + ','.join(runtime_failures))
-    require(early_jni is not None, 'independent FFmpeg JNI failed; no paired AAR allowed')
+    require(early_jni is not None, 'final Motion FFmpeg JNI failed; no paired AAR allowed')
     return states, native_out, renderer, notices, readelf, env, early_jni
 
 
