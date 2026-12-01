@@ -581,6 +581,21 @@ def main():
         if mode == 'node':
             print('SCOPE_DEPENDENCY_PROBE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
             return
+        # The existing scoped marker is already validated against the real
+        # trigger parent. A fixed purpose selects only this public archive.
+        if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
+            helper = src / 'migration/native-source-transport.py'
+            require(helper.is_file() and helper.resolve() == helper and
+                    git_blob(helper.read_bytes()) == '62ed2925c53ff43587c680d918e1891bb6f7fc41',
+                    'fixed mbedtls diagnostic helper drift')
+            result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
+                [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
+                check=True, timeout=270))
+            if result:
+                print('BUILD FAILED', flush=True)
+                raise SystemExit(result)
+            print('SCOPE_DEPENDENCY_PROBE_ONLY_FULL_VALIDATION_REQUIRED_NO_APK_NO_UPLOAD', flush=True)
+            return
         # Metadata/cache triage for the currently observed AGP and NanoHTTPD
         # failure. Reuse the previously reviewed bounded POM probe; do not
         # transfer a large SDK28 JAR merely to test a different coordinate.

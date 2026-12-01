@@ -32,15 +32,19 @@ def curl_failure(returncode, stderr):
                 returncode, 'COMMAND_EXIT')
 
 
-def download_archive(url, archive, limit, env):
-    stage = 'ARCHIVE_DOWNLOAD'
+def archive_command(url, archive, limit, *, write_out='%{http_code} %{num_redirects}\n'):
+    # Shared exact public GET contract. Only diagnostic write-out differs.
     # --disable must be first: do not load a runner's curlrc. All source URLs
     # and redirects stay HTTPS-only, with the original TLS verification.
-    command = ['curl', '--disable', '--fail', '--silent', '--show-error', '--location',
-               '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '20',
-               '--max-time', '240', '--max-filesize', str(limit),
-               '--write-out', '%{http_code} %{num_redirects}\n',
-               '--output', str(archive), url]
+    return ['curl', '--disable', '--fail', '--silent', '--show-error', '--location',
+            '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '20',
+            '--max-time', '240', '--max-filesize', str(limit),
+            '--write-out', write_out, '--output', str(archive), url]
+
+
+def download_archive(url, archive, limit, env):
+    stage = 'ARCHIVE_DOWNLOAD'
+    command = archive_command(url, archive, limit)
     if not url.startswith('https://'):
         raise SourceCommandFailure(stage, 'NON_HTTPS_SOURCE_REJECTED')
     try:
@@ -115,5 +119,137 @@ def selftest():
     print('PASS_NATIVE_SOURCE_TRANSPORT_SELFTEST', len(cases) + 2, flush=True)
 
 
+
+# This is only the scoped, one-shot runner diagnostic; production GETs above
+# keep their original output grammar. Never print raw URLs, headers or stderr.
+def probe_mbedtls(src, parent):
+    import hashlib
+    import json
+    from pathlib import Path
+    import runpy
+    import tempfile
+    from urllib.parse import urlsplit
+
+    src, parent = Path(src).resolve(), Path(parent).resolve()
+    producer_path = src / 'migration/build-native-producer.py'
+    data = producer_path.read_bytes()
+    if (not producer_path.is_file() or producer_path.is_symlink() or
+            hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest() !=
+            '836c5235de3a88428f408e92096f3396004919b7'):
+        raise RuntimeError('fixed producer identity drift')
+    producer = runpy.run_path(str(producer_path))
+    plan = producer['read_plan'](src)
+    rows = [row for row in plan['dependencies'] if row['name'] == 'mbedtls']
+    expected_url = ('https://github.com/Mbed-TLS/mbedtls/releases/download/'
+                    'mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2')
+    expected_hash = 'a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6'
+    if (len(rows) != 1 or rows[0]['kind'] != 'archive' or
+            rows[0]['url'] != expected_url or rows[0]['bytes'] != 5473689 or
+            rows[0]['hash_algorithm'] != 'sha256' or rows[0]['hash'] != expected_hash):
+        raise RuntimeError('fixed mbedtls archive identity drift')
+    row = rows[0]
+    env = producer['clean_env']()
+    # Captured in memory only. All fields below are reduced to a fixed
+    # vocabulary or numeric values before logging. Never use a signed URL
+    # as a second request or persist the downloaded archive.
+    write_out = ('%{http_code} %{num_redirects} %{http_connect} %{ssl_verify_result}\n'
+                 '%{url_effective}\n%header{server}\n%header{via}\n'
+                 '%header{x-github-request-id}\n%header{x-ms-error-code}\n'
+                 '%header{retry-after}\n')
+    result = dict(asset_id=464469768, source='GITHUB_OFFICIAL_RELEASE',
+                  attempts=1, http=None, redirects=None, http_connect=None,
+                  tls_verify_result=None, final_host='UNKNOWN',
+                  endpoint_owner='UNKNOWN', server_hint='UNKNOWN',
+                  via_present=None, github_request_id_present=None,
+                  azure_error='UNKNOWN', retry_after_present=None,
+                  exit=None, reason='NOT_RUN', bytes=None, sha256=None,
+                  identity_match=False, full_build='NOT_RUN')
+    with tempfile.TemporaryDirectory(prefix='fingmi-mbedtls-probe-', dir=parent) as tmp:
+        archive = Path(tmp) / 'mbedtls.tar.bz2'
+        cmd = archive_command(row['url'], archive, row['bytes'], write_out=write_out)
+        try:
+            response = subprocess.run(cmd, env=env, check=False, timeout=250,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      text=True, encoding='utf-8', errors='replace')
+        except subprocess.TimeoutExpired:
+            result['reason'] = 'TIMEOUT'
+        except OSError:
+            result['reason'] = 'LAUNCH_FAILED'
+        else:
+            result['exit'] = response.returncode
+            result['reason'] = (curl_failure(response.returncode, response.stderr)
+                                if response.returncode else 'RESPONSE_METADATA_REJECTED')
+            fields = response.stdout.split('\n')
+            meta = re.fullmatch(r'([0-9]{3}) ([0-9]{1,3}) ([0-9]{3}) ([0-9]{1,10})',
+                                fields[0])
+            if meta and len(fields) == 8 and fields[-1] == '':
+                http, redirects, connect, tls = map(int, meta.groups())
+                result.update(http=http, redirects=redirects, http_connect=connect,
+                              tls_verify_result=tls)
+                # Endpoint owner is a hostname attribution, not proof of
+                # which origin or intermediary generated the HTTP response.
+                hosts = {'github.com': 'GITHUB_RELEASE_FRONTEND',
+                         'release-assets.githubusercontent.com': 'GITHUB_RELEASE_ASSETS',
+                         'objects.githubusercontent.com': 'GITHUB_OBJECTS',
+                         'github-releases.githubusercontent.com': 'GITHUB_RELEASES'}
+                try:
+                    parsed = urlsplit(fields[1])
+                    host = parsed.hostname
+                    if parsed.scheme == 'https' and parsed.username is None and parsed.password is None:
+                        result['final_host'] = host if host in hosts else 'OTHER_REDACTED'
+                        result['endpoint_owner'] = hosts.get(host, 'UNATTRIBUTED')
+                except ValueError:
+                    pass
+                server = fields[2].strip().lower()
+                if server == 'github.com':
+                    result['server_hint'] = 'GITHUB'
+                elif server.startswith('windows-azure-blob/'):
+                    result['server_hint'] = 'AZURE_BLOB'
+                elif server in ('envoy', 'nginx', 'varnish', 'cloudflare'):
+                    result['server_hint'] = server.upper()
+                elif server:
+                    result['server_hint'] = 'OTHER_REDACTED'
+                result['via_present'] = bool(fields[3].strip())
+                result['github_request_id_present'] = bool(fields[4].strip())
+                code = fields[5].strip()
+                azure_codes = {'AuthenticationFailed', 'AuthorizationFailure',
+                               'AuthorizationPermissionMismatch', 'PublicAccessNotPermitted',
+                               'BlobNotFound', 'ResourceNotFound', 'ServerBusy',
+                               'OperationTimedOut', 'InternalError'}
+                result['azure_error'] = code if code in azure_codes else (
+                    'OTHER_REDACTED' if code else 'ABSENT')
+                result['retry_after_present'] = bool(fields[6].strip())
+                if connect in (401, 403, 407, 429, 451) or http in (401, 403, 407, 429, 451):
+                    result['reason'] = 'HTTP_RESTRICTION_OR_RATE_LIMIT'
+                elif code in ('AuthenticationFailed', 'AuthorizationFailure',
+                              'AuthorizationPermissionMismatch', 'PublicAccessNotPermitted'):
+                    result['reason'] = 'RESPONSE_ACCESS_ERROR_HINT'
+                elif http == 618:
+                    result['reason'] = 'HTTP_618_UNCLASSIFIED'
+                elif response.returncode == 0 and http == 200 and tls == 0:
+                    if not archive.is_file() or archive.is_symlink():
+                        result['reason'] = 'ARCHIVE_ABSENT'
+                    else:
+                        size = archive.stat().st_size
+                        result['bytes'] = size
+                        if size == row['bytes']:
+                            result['sha256'] = producer['digest'](archive, 'sha256')
+                            result['identity_match'] = result['sha256'] == expected_hash
+                        result['reason'] = ('EXACT_RELEASE_MATCH' if result['identity_match']
+                                            else 'ARCHIVE_SIZE_OR_SHA256_MISMATCH')
+    print('MBEDTLS_ARCHIVE_PROBE_RESULT', json.dumps(result, sort_keys=True), flush=True)
+    return 0 if result['identity_match'] else 1
+
 if __name__ == '__main__':
-    selftest()
+    import sys
+    if len(sys.argv) == 4 and sys.argv[1] == '--probe-mbedtls':
+        try:
+            sys.exit(probe_mbedtls(sys.argv[2], sys.argv[3]))
+        except Exception as exc:
+            # Do not print exception values that could contain a URL or header.
+            print('MBEDTLS_ARCHIVE_PROBE_SETUP_FAILED', type(exc).__name__, flush=True)
+            sys.exit(1)
+    elif len(sys.argv) == 1:
+        selftest()
+    else:
+        sys.exit('invalid native source transport invocation')
