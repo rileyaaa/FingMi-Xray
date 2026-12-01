@@ -875,7 +875,7 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned geometry input drift before menu state')
         menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
         require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
-                and blob(menu_helper.read_bytes()) == '211a93ce485ab3a44e840ee97b120dd64a140d5c',
+                and blob(menu_helper.read_bytes()) == '87f86b9fdc2620b15e300a12c616fa43c1adb727',
                 'fixed MPV menu state projection helper drift')
         menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
         expected_core_sources = dict(geometry_core_sources)
@@ -1067,7 +1067,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'ae131053e290ab2a697a22eee1b6ffcbc9283c59',
+        require(blob(full_script.read_bytes()) == 'e1082b5778ba425a8dab4445a1e5f8aa6e2470f9',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

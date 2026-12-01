@@ -11,7 +11,7 @@ import tempfile
 
 DIR = 'migration/mpv-disc-menu-state/'
 FILES = {
-    'annotations.py': 'b90a88bc0dba0ecb3f44906d733857d64604e17a',
+    'annotations.py': '9a748fbe049a24ce6a8e1c342bc7b8ef592042a3',
     'host-binding.py': 'd2bad9149d44c5497b0b77d26c05cb292e5d9e46',
     'native-rows.json': '424730f41c7ded5b8036b007268cd93438f69359',
     'common-rows.json': '3c3e1f83763771731f21b189511855431dfeaf40',

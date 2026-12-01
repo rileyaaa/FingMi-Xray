@@ -132,6 +132,62 @@ def project_xml(raw, names):
     return raw.replace(before, after), sorted(targets)
 
 
+def report_nested(before, after, names):
+    """Read-only, bounded evidence for the exact source-bound ZIP pair.
+
+    Never supplies expected payload or authorizes a consumer. The existing
+    project_xml/verify_nested gate still makes the acceptance decision.
+    """
+    old, new = members(before), members(after)
+    old_value = '{' + ', '.join(PREFIX + name for name in names) + '}'
+    new_value = old_value[:-1] + ', ' + PREFIX + FIELD + '}'
+
+    def safe_name(value):
+        if (len(value) <= 512 and re.fullmatch(r'[A-Za-z0-9_.$, ()\[\]<>?&/@+-]+', value)):
+            return value
+        return {'sha256': digest(value.encode('utf-8')), 'length': len(value)}
+
+    def identity(data):
+        return None if data is None else {'bytes': len(data), 'sha256': digest(data)}
+
+    def consumers(raw):
+        require(0 < len(raw) <= LIMIT and b'<!' not in raw, 'evidence XML size/declaration')
+        root = ET.fromstring(raw)
+        require(root.tag == 'root', 'evidence XML root')
+        rows = []
+        for item in root:
+            for annotation in item:
+                for value in annotation:
+                    content = value.attrib.get('val')
+                    if content not in (old_value, new_value):
+                        continue
+                    require(len(rows) < 32, 'evidence Event consumer count')
+                    rows.append({'item': safe_name(item.attrib.get('name', '')),
+                                 'annotation': safe_name(annotation.attrib.get('name', '')),
+                                 'value_name': safe_name(value.attrib.get('name', '')),
+                                 'event_values': 'before' if content == old_value else 'after',
+                                 'value_sha256': digest(content.encode('ascii'))})
+        return rows
+
+    changed = [name for name in sorted(old.keys() | new.keys())
+               if old.get(name) != new.get(name)]
+    require(len(changed) <= 16, 'evidence member change count')
+    old_xml, new_xml = old[XML], new[XML]
+    before_anchor = ('<val name="value" val="' + old_value + '"').encode('ascii')
+    after_anchor = ('<val name="value" val="' + new_value + '"').encode('ascii')
+    print('DISC_MENU_ANNOTATION_NESTED_EVIDENCE', json.dumps({
+        'before_zip': digest(before), 'after_zip': digest(after),
+        'before_members': len(old), 'after_members': len(new),
+        'changed_members': [{'name': safe_name(name), 'before': identity(old.get(name)),
+                             'after': identity(new.get(name))} for name in changed],
+        'before_consumers': consumers(old_xml), 'after_consumers': consumers(new_xml),
+        'before_anchor_count': old_xml.count(before_anchor),
+        'after_anchor_count': new_xml.count(after_anchor),
+        'lexical_projection_equal': old_xml.replace(before_anchor, after_anchor) == new_xml,
+        'diagnostic_only': True,
+    }, sort_keys=True, ensure_ascii=True), flush=True)
+
+
 def verify_nested(before, after, names):
     old, new = members(before), members(after)
     require(set(old) == set(new), 'annotation package inventory changed')
@@ -153,6 +209,12 @@ def review(before_state, after_state, old_zip, new_zip, old_source, new_source):
             'observed annotation ZIP identity')
     require(before_state[2].get(MEMBER) == BEFORE and after_state[2].get(MEMBER) == AFTER,
             'AAR snapshot/annotation binding')
+    # Record the actual nested identities before the unchanged strict gate.
+    # Reporting cannot grant acceptance and a reporting error is not a pass.
+    try:
+        report_nested(old_zip, new_zip, old_names)
+    except (RuntimeError, ValueError, ET.ParseError) as exc:
+        print('DISC_MENU_ANNOTATION_NESTED_EVIDENCE_UNAVAILABLE', type(exc).__name__, flush=True)
     targets = verify_nested(old_zip, new_zip, old_names)
     # Do not mutate either observation, remove payload entries, or substitute
     # the candidate inventory. The expected value is independently fixed above.
