@@ -1,4 +1,4 @@
-utc=2026-12-01T05:59:00Z
-target=d8a65a5e2c7511fc108ed68384aaa933bc2fb374
-purpose=validate fixed AGP 9.5.1 Google Maven and Central mirror resolution and offline replay, actual host Gradle Javac, leanback/mobile ARM64/ARMv7 unsigned APK ABI ELF and 16 KiB gates
+utc=2026-12-01T06:27:58Z
+target=0e4188bc2e99840c4b4b5c31d0a107b9378950e9
+purpose=validate official Plugin Portal Kotlin DSL 6.2.0 marker and implementation, fixed SDK Media3 offline closure, subtitle AAR, host Gradle Javac, four unsigned dual ABI APKs and ELF 16 KiB gates
 scope=full
