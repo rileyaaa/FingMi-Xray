@@ -1,4 +1,4 @@
-utc=2026-12-01T14:14:00Z
-target=f415d1008bc1e21a2866baec00ad6b362fa42046
-purpose=full unsigned ordinary media validation of reviewed menu adoption and both host flavors
+utc=2026-12-01T15:14:35Z
+target=891d3c2a6d2e513cb05d44c54a757394c8a0008a
+purpose=full unsigned ordinary media validation after bounded signed APT index recovery
 scope=full
