@@ -1,4 +1,4 @@
-utc=2026-12-01T08:57:44Z
-target=678d8817d73367d5ca4d40942376f35ad6fb264a
-purpose=mbedtls-3.6.7 official release single runner archive identity probe
-scope=dependency-probe
+utc=2026-12-01T08:58:26Z
+target=e0b1f15b6f2513d443ea24a2116a450a41d5b88e
+purpose=validate actual Leanback Mobile host Javac and four unsigned ARM64 ARMv7 APK gates after exact mbedtls archive recovery
+scope=full
