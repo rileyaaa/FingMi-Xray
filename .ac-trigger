@@ -1,4 +1,4 @@
-utc=2026-11-30T19:14:41Z
-target=bf4d75f44600a7d7a6feaf20a5909ee378c2fb8b
-purpose=validate fixed full dependency recovery, subtitle AAR adoption, actual host Gradle and Javac, ARM64 and ARMv7 unsigned APK packaging and ELF 16 KiB gates under measured runner budget
+utc=2026-12-01T05:59:00Z
+target=d8a65a5e2c7511fc108ed68384aaa933bc2fb374
+purpose=validate fixed AGP 9.5.1 Google Maven and Central mirror resolution and offline replay, actual host Gradle Javac, leanback/mobile ARM64/ARMv7 unsigned APK ABI ELF and 16 KiB gates
 scope=full
