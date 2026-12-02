@@ -39,6 +39,20 @@ def fixed(path, oid):
     return raw
 
 
+def native_lock(src):
+    lock = json.loads(fixed(src / 'migration/native-media-dependencies.json',
+                            'cecb71386b1f7a8cc3d64fed99771ce805c3736a'))
+    require(lock['producer']['repository'] == 'FongMi/mpv-android'
+            and lock['producer']['commit'] == '1bf892e3271e73d8649f2d209027f1fb17515d15'
+            and any(r['path'] == 'app/src/main/jni/property.cpp'
+                    and r['blob'] == 'f39455b1152d0854a0d72c9aa95c8d4d7d36e0d6'
+                    for r in lock['producer']['recipes'])
+            and any(r['name'] == 'mpv' and r['repository'] == 'FongMi/mpv'
+                    and r['commit'] == 'f964d1495355d5c6626df3de1d3eeb90ddee2aba'
+                    for r in lock['dependencies']), 'native serializer source lock')
+    return lock
+
+
 def preflight(src):
     data = {n: fixed(src / (DIR + n), oid) for n, oid in FILES.items()}
     util = fixed(src / (HOST + 'mpv/MpvUtil.java'), '23a5812369a20c978b4cd7015af31c0cbb6a16f1')
@@ -67,16 +81,7 @@ def preflight(src):
     ):
         raw = fixed(src / ('app/src/main/assets/mpv/' + name), oid)
         require(b'mp.set_property_native(status, {' in raw, 'fixed Lua node-map producer')
-    lock = json.loads(fixed(src / 'migration/native-media-dependencies.json',
-                            '785f1fd46ac29203dba8fea21c98cfa45d2ccc9d'))
-    require(lock['producer']['repository'] == 'FongMi/mpv-android'
-            and lock['producer']['commit'] == '1bf892e3271e73d8649f2d209027f1fb17515d15'
-            and any(r['path'] == 'app/src/main/jni/property.cpp'
-                    and r['blob'] == 'f39455b1152d0854a0d72c9aa95c8d4d7d36e0d6'
-                    for r in lock['producer']['recipes'])
-            and any(r['name'] == 'mpv' and r['repository'] == 'FongMi/mpv'
-                    and r['commit'] == 'f964d1495355d5c6626df3de1d3eeb90ddee2aba'
-                    for r in lock['dependencies']), 'native serializer source lock')
+    native_lock(src)
     return data
 
 

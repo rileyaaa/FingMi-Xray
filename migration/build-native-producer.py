@@ -942,7 +942,7 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned geometry input drift before menu state')
         menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
         require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
-                and blob(menu_helper.read_bytes()) == '3fc85b59fe61c948e763a7f6c95aa87b7f4bf00a',
+                and blob(menu_helper.read_bytes()) == '11e8bd91f00aa7fa5a4cc614c0ec3dc752c64584',
                 'fixed MPV menu state projection helper drift')
         menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
         expected_core_sources = dict(geometry_core_sources)
@@ -1135,6 +1135,53 @@ def build_producer(src, work, plan, deadline):
     return states, native_out, renderer, notices, readelf, env, early_jni
 
 
+def manifest_identity_contract(src, font, plan):
+    # Both real consumers read the same staged manifest. Negative cases use
+    # owned temporary copies, never modify the candidate or loosen either pin.
+    relative = Path('migration/native-media-dependencies.json')
+    raw = (src / relative).read_bytes()
+    require(font['native_lock'](src) == read_plan(src) == plan,
+            'candidate manifest consumer disagreement')
+    old = raw
+    for field in (b'fallback_url', b'bytes', b'sha256', b'sha256_proof'):
+        rows = json.loads(raw)['dependencies']
+        iconv = next(row for row in rows if row['name'] == 'libiconv')
+        line = ('      ' + json.dumps(field.decode()) + ': ' +
+                json.dumps(iconv[field.decode()]) + ',\n').encode()
+        require(old.count(line) == 1, 'libiconv prior manifest reconstruction')
+        old = old.replace(line, b'', 1)
+    require(blob(old) == '785f1fd46ac29203dba8fea21c98cfa45d2ccc9d',
+            'manifest approved delta drift')
+    # The byte-exact predecessor proves only the four approved additions.
+    # Other valid JSON with identical dependency counts must still be rejected.
+    bad_hash = json.loads(raw)
+    next(row for row in bad_hash['dependencies'] if row['name'] == 'libiconv')['hash'] = '0' * 128
+    bad_recipe = json.loads(raw)
+    bad_recipe['producer']['recipes'][0]['blob'] = '0' * 40
+    bad_mirror = json.loads(raw)
+    next(row for row in bad_mirror['dependencies'] if row['name'] == 'libiconv')['fallback_url'] += '.other'
+    mutations = [('prior', old), *[(label, (json.dumps(value, indent=2) + '\n').encode())
+                 for label, value in (('hash', bad_hash), ('recipe', bad_recipe), ('mirror', bad_mirror))]]
+    with tempfile.TemporaryDirectory(prefix='native-manifest-identity-') as tmp:
+        root = Path(tmp).resolve()
+        target = root / relative
+        target.parent.mkdir()
+        for label, value in mutations:
+            require(value != raw and blob(value) != DEPENDENCIES_BLOB, 'empty manifest mutation')
+            target.write_bytes(value)
+            for check, expected in ((read_plan, 'native dependency manifest drift'),
+                                    (font['native_lock'], 'MPV font and script data: identity ' + str(target))):
+                try:
+                    check(root)
+                except RuntimeError as exc:
+                    require(str(exc) == expected, 'wrong manifest rejection ' + label)
+                else:
+                    raise RuntimeError('manifest identity accepted unauthorized ' + label)
+            print('PASS_NATIVE_MANIFEST_REJECTED', label, 'BOTH_CONSUMERS', flush=True)
+    print('PASS_NATIVE_MANIFEST_IDENTITY_CONTRACT 1 positive 4 negative BOTH_CONSUMERS',
+          DEPENDENCIES_BLOB, flush=True)
+
+
 def main():
     require(len(sys.argv) in (3, 5) and
             (len(sys.argv) == 3 or sys.argv[3] in ('--full-candidate', '--host-javac')),
@@ -1150,9 +1197,12 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '89400293bbc34970694feef560fe9ddb687c2830',
+        require(blob(full_script.read_bytes()) == 'de7d0753083c2d0b920db4c8b73417714c9db7c6',
                 'full candidate script identity drift')
-        runpy.run_path(str(full_script))['preflight'](src)
+        full_entry = runpy.run_path(str(full_script))
+        font = full_entry['mpv_disc_menu_state'](src)['font_script_data_project'](src)
+        manifest_identity_contract(src, font, plan)
+        full_entry['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
     libiconv_transport()['selftest'](SOURCE_TRANSPORT)
     deadline = time.monotonic() + 2820

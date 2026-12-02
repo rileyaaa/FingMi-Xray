@@ -58,7 +58,7 @@ ADDED |= {P + 'nativebridge/MpvScriptRequests' + suffix + '.class'
 AUDIO_COMPLETION_PROJECT = '0e2eff2a38efb40dcbc3a3ea0cc14fc2687736f3'
 ADDED |= {P + 'nativebridge/MpvAudioFilterCompletion' + suffix + '.class'
           for suffix in ('', '$Owner', '$Graph', '$Queue', '$Listener', '$Transaction')}
-FONT_SCRIPT_DATA_PROJECT = '72ed3c71c5366bd104738690bdd0143e55eb8a6d'
+FONT_SCRIPT_DATA_PROJECT = '5591b368772e65b292b4255dd93672a262041d36'
 ADDED |= {P + 'options/MpvFontPreferences.class', P + 'nativebridge/MpvScriptData.class'}
 DOVI_ADDED = {P + 'nativebridge/MpvClient$DolbyVisionChange.class'}
 ADDED |= DOVI_ADDED
