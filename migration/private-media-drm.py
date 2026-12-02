@@ -81,7 +81,7 @@ import com.github.catvod.utils.Auth;
                     && drm.licenseUri == null && !drm.forceDefaultLicenseUri && drm.licenseRequestHeaders.isEmpty()
                     && drm.getKeySetId() == null;
         }
-        if (drm != null && drm.licenseUri != null && !Set.of("http", "https").contains(drm.licenseUri.getScheme())) return false;
+        if (drm != null && drm.licenseUri != null && !("http".equals(drm.licenseUri.getScheme()) || "https".equals(drm.licenseUri.getScheme()))) return false;
         return drm == null || StandardDrmPolicy.permits(standardScheme(drm.scheme),
                 drm.licenseUri == null ? null : drm.licenseUri.toString(), drm.forceDefaultLicenseUri);
     }
@@ -127,7 +127,9 @@ import com.github.catvod.utils.Auth;
         if (spec == null || spec.getUrl() == null || spec.getUrl().isEmpty()) return "Missing media source";
         if (!supportsDrm(spec.getDrm())) return "Unsupported DRM license configuration";
         try {
-            String reason = unsupportedSource(spec.getUri(), spec.getFormat(), spec.getDrm() != null);
+            String reason = unsupportedSource(Uri.parse(spec.getUrl()), spec.getFormat(), spec.getDrm() != null);
+            if (reason != null) return reason;
+            reason = unsupportedSource(spec.getUri(), spec.getFormat(), spec.getDrm() != null);
             if (reason != null) return reason;
             for (ConcatenatingUrl.Segment segment : ConcatenatingUrl.parse(spec.getUri().toString())) {
                 reason = unsupportedSource(Uri.parse(segment.url()), spec.getFormat(), spec.getDrm() != null);
@@ -188,7 +190,7 @@ import androidx.media3.exoplayer.drm.LocalMediaDrmCallback;
             DefaultDrmSessionManagerProvider drm = new DefaultDrmSessionManagerProvider();""")
         elif name.endswith("/ExoPlayerEngine.java"):
             edit("        if (!MediaItemFactory.supportsDrm(spec.getDrm())) return false;", "        if (MediaItemFactory.unsupportedReason(spec) != null) return false;")
-            edit("        if (IsoDiscPreparation.isIso(item)) return false;\n")
+            edit("        if (IsoDiscPreparation.isIso(item)) return false;\n        this.spec = spec;", "        this.spec = spec;")
             edit("endingSource = new EndTrimMediaSource(source, this.spec.getEnding());", "endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, this.spec.getEnding());")
             edit("!MediaItemFactory.supportsDrm(spec.getDrm())", "MediaItemFactory.unsupportedReason(spec) != null")
         elif name.endswith("/PlayerManager.java"):

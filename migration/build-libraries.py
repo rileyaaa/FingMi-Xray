@@ -586,7 +586,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '2bafa7676c41ec213ab2bc1e1da237cef5174a25',
+                    git_blob(helper.read_bytes()) == '601bc8f7fcbd2dccc676363d28944e4b48e4ed2d',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -618,7 +618,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '8d38872d80896c09738daa9234f0ae3fda6f2451', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == '00ca7834bb1995157c7a07bb78f8940b7c0bd8b5', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:

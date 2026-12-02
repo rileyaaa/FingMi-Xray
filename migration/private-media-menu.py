@@ -53,8 +53,8 @@ def transform(path, text, motion=None):
         # Fixed input hash protects the surrounding original ownership/recovery code.
         removed = [l for l in text.splitlines(keepends=True) if re.fullmatch(r"\s*(?:discMenuHeldKeys\.clear\(\);|(?:getPlayerView\(\)|playerView)\.setDiscMenuController\(.*\);|onDiscMenuStateChanged\(current\.getDiscMenuState\(\)\);)\s*", l)]
         require(len(removed) == 13, "shared menu statement inventory")
-        for line in set(removed):
-            edit(line, count=removed.count(line))
+        # Compare full physical lines: a shorter indentation is a substring of a deeper one.
+        text = ''.join(line for line in text.splitlines(keepends=True) if line not in set(removed))
         edit("            if (current.getPlaybackState() == Player.STATE_ENDED && isIsoPlaybackOngoing()) current.setPlayWhenReady(true);\n            else player().play();", "            player().play();")
         edit(" || (player.getPlaybackState() == Player.STATE_ENDED && isIsoPlaybackOngoing())")
         edit(", Player.EVENT_DISC_MENU_STATE_CHANGED")

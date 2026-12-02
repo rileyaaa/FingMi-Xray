@@ -11,3 +11,5 @@ Previous run 46794286712 / candidate 143164377769: failure, zero artifacts; rece
 
 ## Verification boundary
 Existing contract tests remain. Added synthetic policy and unsigned export positives/negatives and updated scheduler regression. Actual Android build, actual local DRM playback, actual R8 output, four-package audit and upload are unverified until the corresponding Actions stage passes. Explicit supported markers are not a claim to recognize undisclosed private protocols; protected sources must not be treated as decrypted clear media. Standard DRM availability is device-dependent. Unsigned candidates are not signed distributable releases.
+
+Connector-side fixed-source text replay found two ambiguous anchors before the run: shared Activity full-line indentation and Exo ISO start versus preload. The revised projections remove only physical matching lines and the start-only ISO rejection. Text replay is not Android compilation.

@@ -320,7 +320,7 @@ def verify(scratch, *, graph=True):
             if args[0] == 'failed-media':
                 raise RuntimeError('original media failure')
         with m['OwnedMediaGradle'](work, media, env, {'run_step': full_step}, 1000, full=True) as runner:
-            require(runner.reserve_seconds == 300, 'full host reserve')
+            require(runner.reserve_seconds == 600, 'full host reserve')
             runner.step('full-media', cmd, media, env, work / 'logs', 700, 90)
             require(calls[-1][1] == ['--daemon' if a == '--no-daemon' else a for a in cmd],
                     'full only daemon flag changes')

@@ -574,8 +574,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     if iso_route_ready:
         iso_disc_preparation(src)['apply_host_imports'](src, root)
     runpy.run_path(str(fixed(src, 'migration/adopt-private-media-boundary.py', '3571d22aa02899367aac1505a92413fd4c4c2730')))['apply'](src, root, iso_route_ready, env)
-    menu_rows = runpy.run_path(str(fixed(src, 'migration/private-media-menu.py', 'e0c688460f3ceb8f7688b9db640ad105e03a200c')))['apply'](src, root, menu_state_ready)
-    runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', 'fd84d481c35edf10e83f7bdc3d4bbbecb9238ddd')))['apply'](src, root, menu_rows, env)
+    menu_rows = runpy.run_path(str(fixed(src, 'migration/private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711')))['apply'](src, root, menu_state_ready)
+    runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', 'd9168cfa783c172b440b87997521a952ea663bbd')))['apply'](src, root, menu_rows, env)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -943,7 +943,7 @@ def preflight(src):
     mpv_log_mode(src)['preflight'](src)
     mpv_deferred_seek(src)['preflight'](src)
     mpv_disc_menu_state(src)['preflight'](src)
-    for name, sha in (('private-media-menu.py', 'e0c688460f3ceb8f7688b9db640ad105e03a200c'), ('private-media-drm.py', 'fd84d481c35edf10e83f7bdc3d4bbbecb9238ddd'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
+    for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', 'd9168cfa783c172b440b87997521a952ea663bbd'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
         fixed(src, 'migration/' + name, sha)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
