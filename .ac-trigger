@@ -1,4 +1,4 @@
-utc=2026-12-02T18:05:51Z
-target=4d4eb6eb3f5227c79f7cb9af5f3bc3708c81049a
-purpose=full matched-source AVIF dual ABI 16 KiB rebuild, nullable proxy and cursor retirement regressions, bounded CI tail, and all four unsigned Release APK qualification
+utc=2026-12-02T19:10:21Z
+target=22379249adbbb7cc19e86ae932f249a1e5438f2e
+purpose=full matched-source AVIF dual ABI rebuild and four unsigned R8 APK acceptance after bounded libiconv recovery and receipt reconciliation
 scope=full
