@@ -29,13 +29,29 @@ HDMV = 'HOST_EXO_HDMV_TRANSPORT_ADOPTION'
 HDMV_INPUTS = ('HOST_EXO_DECODER_ADOPTION', 'HOST_ANDROID_LIBASS_ADOPTION')
 DECODER_JUNIT = 'HOST_EXO_DECODER_ANDROID_JUNIT'
 RESERVE_SECONDS = 240
-FULL_RESERVE_SECONDS = 600  # within the native deadline; host preparation, compile, APK and audit share it
+# 46971549193 / 46984134275: host projection, AVIF and actual Javac
+# took 161.4 / 166.4s; task guard 6.0 / 6.4s; successful assemble
+# took 344.176s and the later 346s window timed out. Preserve the
+# existing audit allowance, and reserve 510s for actual assemble (+48%).
+HOST_COMPILE_ALLOWANCE_SECONDS = 210
+HOST_GUARD_ALLOWANCE_SECONDS = 30
+HOST_ASSEMBLY_HANDOFF_SECONDS = 5
+HOST_ASSEMBLY_MIN_SECONDS = 510
+HOST_ASSEMBLY_CAP_SECONDS = 600
+HOST_APK_AUDIT_SECONDS = 120
+HOST_PACKAGE_RESERVE_SECONDS = (HOST_GUARD_ALLOWANCE_SECONDS + HOST_ASSEMBLY_HANDOFF_SECONDS
+                                + HOST_ASSEMBLY_MIN_SECONDS + HOST_APK_AUDIT_SECONDS)
+FULL_RESERVE_SECONDS = HOST_COMPILE_ALLOWANCE_SECONDS + HOST_PACKAGE_RESERVE_SECONDS
 CANDIDATE_JOB_SECONDS = 4500
 STAGE_ALLOWANCE_SECONDS = 60
 NODE_TAIL_ALLOWANCE_SECONDS = 90
 NATIVE_CLEANUP_ALLOWANCE_SECONDS = 60
-NATIVE_LIMIT_SECONDS = 3420
-NATIVE_OUTER_LIMIT_SECONDS = 3600
+# Preparation was 499.5 / 529.8s. Even unusually fast preparation
+# cannot grant more than this bounded outer lane (450s planning envelope).
+# For normal/slower runs the actual preparation clips it further.
+NATIVE_OUTER_LIMIT_SECONDS = (CANDIDATE_JOB_SECONDS - STAGE_ALLOWANCE_SECONDS
+                              - NODE_TAIL_ALLOWANCE_SECONDS - 450)
+NATIVE_LIMIT_SECONDS = NATIVE_OUTER_LIMIT_SECONDS - NATIVE_CLEANUP_ALLOWANCE_SECONDS
 WRAPPER_SHA256 = 'b84e04fa845fecba48551f425957641074fcc00a88a84d2aae5808743b35fc85'
 
 
@@ -54,6 +70,41 @@ def full_native_window(recovery_started, now):
     if deadline - now <= FULL_RESERVE_SECONDS:
         raise RuntimeError('native build deadline before full-native-admission')
     return outer, deadline
+
+
+def require_phase_window(label, deadline, now, minimum):
+    require(math.isfinite(deadline) and math.isfinite(now), 'invalid host monotonic clock')
+    remaining = math.floor(deadline - now)
+    print('FULL_HOST_PHASE_ADMISSION', label, 'remaining_s', remaining,
+          'minimum_s', minimum, flush=True)
+    if remaining < minimum:
+        print('FULL_HOST_PHASE_BUDGET_REJECTED', label, 'remaining_s', remaining,
+              'minimum_s', minimum, flush=True)
+        raise RuntimeError('native build deadline before ' + label)
+    return remaining
+
+
+def host_compile_window(deadline, now):
+    """Full qualified host only: no projection/Javac may borrow package time."""
+    require_phase_window('full-host-actual-compile', deadline, now, FULL_RESERVE_SECONDS)
+    return deadline - HOST_PACKAGE_RESERVE_SECONDS
+
+
+def host_package_windows(deadline, now):
+    """Reserve actual assemble and audit before starting the negative graph."""
+    require_phase_window('unsigned-task-guard-negative-graph', deadline, now,
+                         HOST_PACKAGE_RESERVE_SECONDS)
+    assembly_deadline = deadline - HOST_APK_AUDIT_SECONDS
+    guard_deadline = assembly_deadline - HOST_ASSEMBLY_MIN_SECONDS - HOST_ASSEMBLY_HANDOFF_SECONDS
+    return guard_deadline, assembly_deadline
+
+
+def host_assembly_window(deadline, now):
+    """Check again after guard execution; launch wrapper enforces the same floor."""
+    assembly_deadline = deadline - HOST_APK_AUDIT_SECONDS
+    require_phase_window('full-host-unsigned-apks', assembly_deadline, now,
+                         HOST_ASSEMBLY_MIN_SECONDS)
+    return assembly_deadline
 
 
 def plan(labels, prerequisites):
@@ -182,7 +233,7 @@ class OwnedMediaGradle:
                 self.env.get('FINGMI_REPOSITORY_POLICY_HOME'), 'repository policy context changed')
         verify_repository_init(self.home, env)
 
-    def step(self, label, command, cwd, env, logs, deadline, timeout=900):
+    def step(self, label, command, cwd, env, logs, deadline, timeout=900, *, minimum_timeout=0):
         command = list(command)
         reused = False
         if cwd == self.root and command[:2] == ['bash', 'gradlew']:
@@ -196,6 +247,9 @@ class OwnedMediaGradle:
                 self.used = reused = True
                 print(self.prefix + '_OWNED_MEDIA_DAEMON', label, flush=True)
         try:
+            if minimum_timeout:
+                return self.producer['run_step'](label, command, cwd, env, logs, deadline, timeout,
+                                                 minimum_timeout=minimum_timeout)
             return self.producer['run_step'](label, command, cwd, env, logs, deadline, timeout)
         except (Exception, SystemExit):
             if reused:

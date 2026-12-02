@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-HELPER = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
+HELPER = 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725'
 
 
 def require(ok, why):
@@ -146,16 +146,83 @@ def step_receipt_regressions(folder):
                     and record['elapsed_s'] >= 0, 'receipt redaction and elapsed')
             require(record['timeout_s'] == (0 if expected is None else timeout),
                     'receipt effective timeout')
+        # At the real launch boundary, insufficient time must not create a
+        # log or run the child even if an earlier admission had passed.
+        out = io.StringIO()
+        marker = work / 'launched'
+        command = [sys.executable, '-c',
+                   'from pathlib import Path; Path(__import__("sys").argv[1]).touch()',
+                   str(marker)]
+        with contextlib.redirect_stdout(out):
+            try:
+                step('fixture-short-minimum', command, work, dict(os.environ), work,
+                     time.monotonic() + 2, 5, minimum_timeout=3)
+            except RuntimeError as exc:
+                require(str(exc) == 'native build deadline before fixture-short-minimum',
+                        'insufficient launch diagnostic')
+            else:
+                raise AssertionError('short minimum launched')
+        records = [json.loads(line.split(' ', 1)[1])
+                   for line in out.getvalue().splitlines() if line.startswith('NATIVE_STEP_RECEIPT ')]
+        require(len(records) == 1 and records[0]['status'] == 'NOT_STARTED_INSUFFICIENT_BUDGET'
+                and records[0]['exit'] is None and records[0]['timeout_s'] == 0
+                and not marker.exists() and not (work / 'fixture-short-minimum.log').exists(),
+                'short launch did not fail before process creation')
+        step('fixture-adequate-minimum', command, work, dict(os.environ), work,
+             time.monotonic() + 10, 5, minimum_timeout=3)
+        require(marker.is_file(), 'adequate minimum did not run')
+    print('PASS_NATIVE_STEP_MINIMUM_ADMISSION_REAL_CHILDREN_NO_GRADLE', flush=True)
     print('PASS_NATIVE_STEP_RECEIPTS_LOCAL_CHILDREN_NO_GRADLE', flush=True)
 
 
 def budget_regressions(folder, policy):
     window = policy['full_native_window']
-    require(window(100, 585) == (3600, 4005), 'observed 485s preparation')
-    require(window(100, 670) == (3600, 4090), 'full 3420s admission')
-    require(window(100, 800) == (3600, 4220), 'slower preparation clips native only')
-    require(window(100, 100) == (3600, 3520), 'full upper bounds')
+    require(window(100, 585) == (3865, 4390), 'observed 485s preparation')
+    require(window(100, 670) == (3780, 4390), 'full admission clipped by job')
+    require(window(100, 800) == (3650, 4390), 'slower preparation clips native only')
+    require(window(100, 100) == (3900, 3940), 'fast preparation bounded by cap')
     require(window(100, 1000) == (3450, 4390), 'late preparation clips native only')
+    for prep, observed_old_host in ((499.5, 848), (529.8, 638)):
+        outer, end = window(100, 100 + prep)
+        inner = end - (100 + prep)
+        require(abs(outer - (4350 - prep)) < 1e-6
+                and abs(inner - (4290 - prep)) < 1e-6,
+                'observed preparation admission')
+        require(60 + prep + outer + 90 <= 4500 and inner + 60 <= outer,
+                'job and cleanup envelope')
+        # Counterfactual only: same earlier work, new absolute deadline.
+        # Must allow the observed host duration and all downstream floors.
+        host_remaining = observed_old_host + inner - 3420
+        require(host_remaining >= policy['FULL_RESERVE_SECONDS'],
+                'observed host replay does not fit reserve')
+    require(policy['HOST_APK_AUDIT_SECONDS'] == 120
+            and policy['HOST_ASSEMBLY_CAP_SECONDS'] == 600
+            and policy['HOST_ASSEMBLY_MIN_SECONDS'] == 510
+            and policy['HOST_PACKAGE_RESERVE_SECONDS'] == 665
+            and policy['FULL_RESERVE_SECONDS'] == 875,
+            'explicit phase budget composition')
+    compile_window = policy['host_compile_window']
+    package_windows = policy['host_package_windows']
+    assembly_window = policy['host_assembly_window']
+    require(compile_window(2000, 1125) == 1335, 'exact host admission')
+    require(package_windows(2000, 1335) == (1365, 1880), 'exact guard and assembly')
+    require(assembly_window(2000, 1370) == 1880, 'exact assembly floor')
+    require(1880 - 1365 == 515 and 2000 - 1880 == 120,
+            'guard handoff and audit reserve')
+    # One second short, and the actual failed run's 346s package window.
+    for fn, args, label in (
+            (compile_window, (2000, 1126), 'full-host-actual-compile'),
+            (package_windows, (2000, 1336), 'unsigned-task-guard-negative-graph'),
+            (assembly_window, (2000, 1371), 'full-host-unsigned-apks'),
+            (assembly_window, (2000, 1534), 'full-host-unsigned-apks')):
+        try:
+            fn(*args)
+        except RuntimeError as exc:
+            require(str(exc) == 'native build deadline before ' + label,
+                    'precise insufficient budget diagnostic')
+        else:
+            raise AssertionError('insufficient phase window accepted ' + label)
+    print('PASS_FULL_HOST_HARD_PHASE_RESERVES_OBSERVED_WINDOWS_2_AND_NEGATIVES_4', flush=True)
     for started, now in ((100, 3900), (100, 99), (float('nan'), 100), (100, float('inf'))):
         try:
             window(started, now)
@@ -415,7 +482,7 @@ def verify(scratch, *, graph=True):
             if args[0] == 'failed-media':
                 raise RuntimeError('original media failure')
         with m['OwnedMediaGradle'](work, media, env, {'run_step': full_step}, 1000, full=True) as runner:
-            require(runner.reserve_seconds == 600, 'full host reserve')
+            require(runner.reserve_seconds == 875, 'full host reserve')
             runner.step('full-media', cmd, media, env, work / 'logs', 700, 90)
             require(calls[-1][1] == ['--daemon' if a == '--no-daemon' else a for a in cmd],
                     'full only daemon flag changes')
@@ -432,6 +499,15 @@ def verify(scratch, *, graph=True):
             runner.stop()
         require([x[0] for x in calls] == ['full-media', 'failed-media',
                 'full-candidate-owned-media-daemon-stop', 'independent-media'], 'no retry or duplicate teardown')
+        received = []
+        def minimum_step(*args, **kwargs):
+            received.append((args, kwargs))
+        with m['OwnedMediaGradle'](work, media, env, {'run_step': minimum_step}, 2000, full=True) as runner:
+            runner.step('full-host-unsigned-apks', cmd, work, env, work / 'logs',
+                        1880, 600, minimum_timeout=510)
+        require(len(received) == 1 and received[0][0][1] == cmd
+                and received[0][0][5:7] == (1880, 600)
+                and received[0][1] == {'minimum_timeout': 510}, 'host launch floor forwarded')
         calls.clear()
         def failed_stop(*args):
             calls.append(args)

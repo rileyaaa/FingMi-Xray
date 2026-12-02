@@ -20,7 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
-HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
+HOST_JAVAC_POLICY = 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725'
 UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
 HOST_ELF_AUDIT = '665067589efdc51638f9bbb1eae624ada40f1a12'
 HOST_NATIVE_INPUTS = 'b7727f1bee641e3c7e64dc8e5a490f0f1ddeec02'
@@ -772,6 +772,9 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     # executed or failed. A genuine javac diagnostic is not APK approval.
     require(root.is_dir() and env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),
             'HOST_UNSIGNED_APK_PREREQUISITES_UNCLOSED')
+    src = Path(env['FINGMI_WORK']) / 'candidate'
+    budget = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
+    guard_deadline, assembly_deadline = budget['host_package_windows'](deadline, time.monotonic())
     # Desktop JNI is not a production Android native input. Require the actual
     # same-run dual-ABI producer identity and its exact AAR member before APK.
     with ZipFile(aars['lib-exoplayer']) as archive:
@@ -786,22 +789,26 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     cmd=gradle_command(root,env)
     # Assembly must not consume the entire native window before the four
     # required APK identity, ELF, alignment and byte-replay audits.
-    assembly_deadline = deadline - 120
     print('HOST_APK_ASSEMBLY_BUDGET_SECONDS', max(0, int(assembly_deadline - time.monotonic())),
-          'AUDIT_RESERVE', 120, flush=True)
+          'AUDIT_RESERVE', budget['HOST_APK_AUDIT_SECONDS'],
+          'GUARD_DEADLINE_REMAIN', max(0, int(guard_deadline - time.monotonic())),
+          'ASSEMBLY_MIN', budget['HOST_ASSEMBLY_MIN_SECONDS'], flush=True)
     require(not list((root / 'app/build/outputs/apk').rglob('*.apk')), 'HOST_APK_OUTPUT_NOT_FRESH')
-    verify_unsigned_task_guard(root, work, env, assembly_deadline, producer)
+    verify_unsigned_task_guard(root, work, env, guard_deadline, producer)
+    producer['budget_timeout'](guard_deadline, 90, 'unsigned-task-guard-negative-graph', completed=True)
+    assembly_deadline = budget['host_assembly_window'](deadline, time.monotonic())
     graph_log = work / 'logs/full-host-unsigned-apks.log'
     try:
         producer['run_step']('full-host-unsigned-apks',
             cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
-            root, env, work / 'logs', assembly_deadline, 600)
+            root, env, work / 'logs', assembly_deadline, budget['HOST_ASSEMBLY_CAP_SECONDS'],
+            minimum_timeout=budget['HOST_ASSEMBLY_MIN_SECONDS'])
     except Exception:
         report_unsigned_host_graph(graph_log, required=False)
         raise
     report_unsigned_host_graph(graph_log, required=True)
+    producer['budget_timeout'](assembly_deadline, 120, 'full-host-unsigned-apks', completed=True)
     apks = list((root / 'app/build/outputs/apk').rglob('*.apk'))
-    src = Path(env['FINGMI_WORK']) / 'candidate'
     audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))
     inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
     release = runpy.run_path(str(fixed(src, 'migration/unsigned-release-export.py', '0b011bc35ae6e4fd77775a79b48447f9f5c7e30c')))
@@ -2222,6 +2229,10 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         if failures:
             print('HOST_ACTUAL_COMPILE_DIAGNOSTIC_ONLY_UNCLOSED_GATES',
                   ','.join(failures), 'NO_HOST_APK_APPROVAL', flush=True)
+        compile_deadline = host_deadline
+        if not host_javac and not failures:
+            budget = runpy.run_path(str(fixed(src, 'migration/host-javac-scope.py', HOST_JAVAC_POLICY)))
+            compile_deadline = budget['host_compile_window'](host_deadline, time.monotonic())
         if scoped_gradle is not None:
             scoped_gradle.stop()
         if host_javac:
@@ -2230,7 +2241,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                   'PARTIAL_REVIEWED_AARS_DIAGNOSTIC_ONLY', flush=True)
             if not complete and not failures:
                 failures.append('HOST_JAVAC_SCOPE_INCOMPLETE_STRUCTURAL_CHAIN')
-        host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, host_deadline, producer,
+        host_state['root']=compile_host_candidate(src, work, host, aars, retained, env, compile_deadline, producer,
                                                    native_route_ready=bool(libass_route_state),
                                                    native_view_ready=bool(libass_view_state),
                                                     menu_state_ready=bool(mpv_disc_menu_state_result),
@@ -2239,6 +2250,8 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                                                     startup_api=mpv_disc_menu_state_result.get('startup_api'),
                                                     qualify_native_inputs=not failures and not host_javac,
                                                     readelf=readelf)
+        if not host_javac and not failures:
+            producer['budget_timeout'](compile_deadline, 120, 'full-host-actual-compile', completed=True)
 
     def scoped_support(label):
         # Preserve non-Robolectric work from the two combined validation gates.

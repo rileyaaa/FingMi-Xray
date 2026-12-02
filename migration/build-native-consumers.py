@@ -842,7 +842,7 @@ def host_contract(src, work, root, aars, expected, env, deadline, media, produce
 
 
 def build_consumers(src, work, states, native, renderer, notices, readelf, env, deadline, early_jni,
-                    full=False, retained=None, host_javac=False):
+                    full=False, retained=None, host_javac=False, host_deadline=None):
     media = runpy.run_path(str(src / 'migration/build-media-java.py'))
     producer = runpy.run_path(str(src / 'migration/build-native-producer.py'))
     require, digest = producer['require'], producer['digest']
@@ -851,9 +851,16 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_disc={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='eba171e89008c6ae97d44826d6f0255a009c5fae',
+        require(producer['blob'](script.read_bytes())=='c1b3d89d4b0c3935a41bbe5a5e578117a85c7178',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
+        if host_deadline is not None:
+            budget = runpy.run_path(str(full_build['fixed'](
+                src, 'migration/host-javac-scope.py', full_build['HOST_JAVAC_POLICY'])))
+            require(not host_javac and env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1'
+                    and deadline == host_deadline - budget['FULL_RESERVE_SECONDS'],
+                    'full native prehost/host deadline drift')
+            producer['budget_timeout'](deadline, 120, 'full-native-prehost')
         native_ass=full_build['prepare_android_libass'](
             src,work,states,native,notices,env,deadline,producer,readelf)
         native_disc=full_build['prepare_android_hdmv'](
@@ -930,6 +937,9 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     host_contract(src, work, root, aars, expected, env, deadline, media, producer)
     if full:
         require(full_build is not None, 'full helper not prepared')
-        full_build['continue_full'](src, work, root, aars, seen, expected, env, deadline,
+        if host_deadline is not None:
+            producer['budget_timeout'](deadline, 120, 'full-native-prehost', completed=True)
+        full_build['continue_full'](src, work, root, aars, seen, expected, env,
+                                   host_deadline if host_deadline is not None else deadline,
                                    media, producer, readelf, retained, audit_host_media_imports,native_ass,native_disc,
                                    host_javac=host_javac)

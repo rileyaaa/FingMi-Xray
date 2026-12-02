@@ -128,13 +128,20 @@ def step_receipt(label, argv, remaining, effective, started, rc, status):
     }, sort_keys=True, separators=(',', ':')), flush=True)
 
 
-def run_step(label, command, cwd, env, logs, deadline, timeout=900):
+def run_step(label, command, cwd, env, logs, deadline, timeout=900, *, minimum_timeout=0):
     started = time.monotonic()
     remaining = int(deadline - started)
     if remaining <= 0:
         step_receipt(label, command, remaining, 0, started, None, 'NOT_STARTED_DEADLINE')
         raise RuntimeError('native build deadline before ' + label)
     effective = min(timeout, remaining)
+    require(type(minimum_timeout) is int and 0 <= minimum_timeout <= timeout,
+            'invalid native step minimum timeout')
+    if effective < minimum_timeout:
+        print('NATIVE_STEP_ADMISSION_REJECTED', label, 'available_s', effective,
+              'minimum_s', minimum_timeout, flush=True)
+        step_receipt(label, command, remaining, 0, started, None, 'NOT_STARTED_INSUFFICIENT_BUDGET')
+        raise RuntimeError('native build deadline before ' + label)
     status = 'EXITED'
     log = logs / (label + '.log')
     print('NATIVE_STEP_BUDGET', label, remaining, effective, flush=True)
@@ -1197,7 +1204,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'eba171e89008c6ae97d44826d6f0255a009c5fae',
+        require(blob(full_script.read_bytes()) == 'c1b3d89d4b0c3935a41bbe5a5e578117a85c7178',
                 'full candidate script identity drift')
         full_entry = runpy.run_path(str(full_script))
         font = full_entry['mpv_disc_menu_state'](src)['font_script_data_project'](src)
@@ -1206,14 +1213,26 @@ def main():
     SOURCE_TRANSPORT['selftest']()
     libiconv_transport()['selftest'](SOURCE_TRANSPORT)
     deadline = time.monotonic() + 2820
+    host_deadline = None
     cap = os.environ.get('FINGMI_FULL_NATIVE_DEADLINE')
     if cap is not None:
         require(full and not host_javac and os.environ.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1',
                 'full native admission context drift')
         limit = float(cap)
         require(math.isfinite(limit) and limit > time.monotonic(), 'full native admission deadline expired')
-        deadline = min(time.monotonic() + 3420, limit)
+        budget = runpy.run_path(str(full_entry['fixed'](
+            src, 'migration/host-javac-scope.py', full_entry['HOST_JAVAC_POLICY'])))
+        deadline = min(time.monotonic() + budget['NATIVE_LIMIT_SECONDS'], limit)
+        budget['require_phase_window']('full-native-admission', deadline, time.monotonic(),
+                                       budget['FULL_RESERVE_SECONDS'] + 1)
         print('FULL_NATIVE_EFFECTIVE_SECONDS', round(deadline - time.monotonic(), 1), flush=True)
+        # Keep the exact same absolute host deadline from native admission
+        # through every earlier producer/consumer operation. The continuation
+        # also uses this cutoff; it must not subtract the reserve twice.
+        host_deadline = deadline
+        deadline = host_deadline - budget['FULL_RESERVE_SECONDS']
+        print('FULL_NATIVE_PREHOST_BUDGET_SECONDS', max(0, int(deadline - time.monotonic())),
+              'HOST_RESERVE', budget['FULL_RESERVE_SECONDS'], flush=True)
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
         work = Path(tmp)
         consumer = runpy.run_path(str(src / 'migration/build-native-consumers.py'))
@@ -1229,7 +1248,7 @@ def main():
         print('NATIVE_PHASE_BUDGET', 'consumers', max(0, int(deadline-time.monotonic())), flush=True)
         consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env,
                                     deadline, early_jni, full=full, retained=retained,
-                                    host_javac=host_javac)
+                                    host_javac=host_javac, host_deadline=host_deadline)
     print('PASS_HOST_JAVAC_SCOPE_NO_APK_FULL_VALIDATION_REQUIRED' if host_javac else
           'PASS_FULL_CANDIDATE_UNSIGNED_VALIDATION' if full else
           'PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)

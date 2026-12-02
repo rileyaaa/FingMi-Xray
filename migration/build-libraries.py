@@ -528,7 +528,7 @@ def native_media(src, dst, env, full=False, retained=None, host_javac=False, rec
                 'full native budget context drift')
         policy = src / 'migration/host-javac-scope.py'
         require(policy.is_file() and policy.resolve() == policy and
-                git_blob(policy.read_bytes()) == '8d3740e42eab4deca878f97f9b9d7f3c657d2f81', 'full native budget policy identity')
+                git_blob(policy.read_bytes()) == 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725', 'full native budget policy identity')
         now = time.monotonic()
         timeout, deadline = runpy.run_path(str(policy))['full_native_window'](recovery_started, now)
         env['FINGMI_FULL_NATIVE_DEADLINE'] = repr(deadline)
@@ -599,7 +599,7 @@ def main():
     if scope == 'full' and mode == 'recovery':
         budget_policy = src / 'migration/host-javac-scope.py'
         require(budget_policy.is_file() and budget_policy.resolve() == budget_policy and
-                git_blob(budget_policy.read_bytes()) == '8d3740e42eab4deca878f97f9b9d7f3c657d2f81',
+                git_blob(budget_policy.read_bytes()) == 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725',
                 'full opening budget policy identity')
         full_budget = runpy.run_path(str(budget_policy))
         print('FULL_BUDGET_OPEN', 'job_seconds', full_budget['CANDIDATE_JOB_SECONDS'],
@@ -608,7 +608,13 @@ def main():
               'native_limit', full_budget['NATIVE_LIMIT_SECONDS'],
               'native_outer_limit', full_budget['NATIVE_OUTER_LIMIT_SECONDS'],
               'native_cleanup', full_budget['NATIVE_CLEANUP_ALLOWANCE_SECONDS'],
-              'host_reserve', full_budget['FULL_RESERVE_SECONDS'], flush=True)
+              'host_reserve', full_budget['FULL_RESERVE_SECONDS'],
+              'compile_allowance', full_budget['HOST_COMPILE_ALLOWANCE_SECONDS'],
+              'guard_allowance', full_budget['HOST_GUARD_ALLOWANCE_SECONDS'],
+              'assembly_handoff', full_budget['HOST_ASSEMBLY_HANDOFF_SECONDS'],
+              'assembly_min', full_budget['HOST_ASSEMBLY_MIN_SECONDS'],
+              'assembly_cap', full_budget['HOST_ASSEMBLY_CAP_SECONDS'],
+              'audit_reserve', full_budget['HOST_APK_AUDIT_SECONDS'], flush=True)
 
     def budget_remaining(label):
         if full_budget is not None:
@@ -623,7 +629,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '6af8fd091a31cb1444fb89fda068038343b682a7',
+                    git_blob(helper.read_bytes()) == '3fe3fcd7daeb1affa9cf7048d3c3e83ff81f6d94',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -655,7 +661,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '94acb61c883d03b63afd51c4c2b17bc90a402fdf', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == '0052986450b634c5f9feca8b7e7673043f7ad4d2', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:
