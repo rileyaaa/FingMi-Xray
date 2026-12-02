@@ -51,7 +51,7 @@ MPV_SUBTITLE_LAYOUT = '13087e2e366834c151fe0df80fff69bd43c323c8'
 MPV_SUBTITLE_SESSION = 'e4d553e6faa816b90eb144b9f0f1210e6d1b21d2'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
-MPV_DISC_MENU_STATE = '0d919d23236c622aecdd5b3d774b9eccb49e42d4'
+MPV_DISC_MENU_STATE = 'c075a889b21c75f08298bdb87f1422d1dffb3a47'
 SUBTITLE_CONTENT = '14df03fe96a9e284cb21d3005c4ecdee3b80db42'
 SUBTITLE_TRANSCRIPT = '527500bb140742cc1570eac593b426ed7daf65b1'
 CONTENT_TYPE = 'f19181ba7967fb42f6a069d91da51c537d8d327c'
@@ -546,7 +546,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False, host_javac=False):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False, host_javac=False, startup_api=None):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -596,6 +596,20 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
         path = root / 'app/libs' / (name + '-release.aar')
         require(name in aars and path.is_file() and digest(path) == digest(aars[name]), 'HOST_REQUIRED_AAR_ABSENT ' + name)
         print('PASS_HOST_REQUIRED_AAR', path.name, digest(path), flush=True)
+    # A real adopted MPV provider must supply the exact public startup members
+    # to the shared app/libs input of both actual flavor Javac tasks. A rollback
+    # may still be compiled diagnostically, but cannot claim this receipt.
+    if menu_state_ready:
+        helper = mpv_disc_menu_state(src)
+        path = root / 'app/libs/lib-mpvplayer-release.aar'
+        require(startup_api is not None and startup_api ==
+                helper['startup_aar_inventory'](aars['lib-mpvplayer']) ==
+                helper['startup_aar_inventory'](path), 'HOST_MPV_STARTUP_API_INPUT_DRIFT')
+        print('PASS_HOST_MPV_STARTUP_API_AAR_INPUT', digest(path),
+              json.dumps(startup_api, sort_keys=True), 'Leanback Mobile', flush=True)
+    else:
+        require(startup_api is None, 'unexpected startup API receipt on diagnostic route')
+        print('HOST_MPV_STARTUP_API_NOT_VERIFIED_DIAGNOSTIC_ONLY', flush=True)
     xray_aar = root / 'libxray/libs/libXray.aar'
     require(not xray_aar.exists(), 'HOST_RETAINED_XRAY_COLLISION')
     xray_aar.parent.mkdir(exist_ok=True)
@@ -2122,7 +2136,8 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                                                    native_view_ready=bool(libass_view_state),
                                                     menu_state_ready=bool(mpv_disc_menu_state_result),
                                                     iso_route_ready=bool(iso_disc_preparation_state),
-                                                    host_javac=host_javac)
+                                                    host_javac=host_javac,
+                                                    startup_api=mpv_disc_menu_state_result.get('startup_api'))
 
     def scoped_support(label):
         # Preserve non-Robolectric work from the two combined validation gates.

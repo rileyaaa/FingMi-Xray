@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Project and verify the actual native-entry disc menu state path."""
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -9,9 +10,11 @@ import re
 import runpy
 import subprocess
 import tempfile
+from zipfile import ZipFile
 
 DIR = 'migration/mpv-disc-menu-state/'
 FILES = {
+    'module-source-inventory.json': '333af08259b68ae6975c350bb855bd9b12155259',
     'ordinary-api-rows.json': '20b03f6b9de980de7b2dddf0c33d0bdd39531a02',
     'dovi-java-rows.json': '56de1127c8e985d3a900d4225bf12f2756332c27',
     'dovi-native-row.json': '7ba7aded421ca3ed08d8d0cf813be0ccf6047aaa',
@@ -268,6 +271,83 @@ def contract(src, root, env):
                 print(result.stdout.strip(), flush=True)
 
 
+def module_source_inventory(specs):
+    result = {}
+    for name, prefix, rows, additions, added in specs:
+        paths = [r['path'] for r in rows]
+        require(name not in result and len(paths) == len(set(paths))
+                and set(paths).isdisjoint(additions)
+                and all(p.startswith(prefix) and p.endswith('.java')
+                        for p in [*paths, *additions]), 'duplicate or foreign module source')
+        result[name] = {
+            'prefix': prefix,
+            'rows': {r['path'][len(prefix):]: [r['base'], r['result']] for r in rows},
+            'additions': {p[len(prefix):]: blob(raw) for p, raw in additions.items()},
+        }
+    return result
+
+
+def check_source_inventory(actual, expected):
+    require(actual == expected, 'module source inventory')
+
+
+def source_inventory_regressions(actual, expected):
+    check_source_inventory(actual, expected)
+    lifecycle = P + 'nativebridge/MpvNativeLifecycle.java'
+    registration = P + 'media/MpvStreamRegistration.java'
+    for group, key, mutation in (
+            ('rows', lifecycle, None),
+            ('rows', lifecycle, ['0' * 40, actual['lib-mpvplayer']['rows'][lifecycle][1]]),
+            ('rows', lifecycle, [actual['lib-mpvplayer']['rows'][lifecycle][0], '0' * 40]),
+            ('additions', registration, None),
+            ('additions', registration, '0' * 40),
+            ('rows', P + 'Unexpected.java', ['0' * 40, '1' * 40])):
+        changed = json.loads(json.dumps(actual))
+        target = changed['lib-mpvplayer'][group]
+        if mutation is None:
+            del target[key]
+        else:
+            target[key] = mutation
+        try:
+            check_source_inventory(changed, expected)
+        except RuntimeError as exc:
+            require(str(exc) == 'disc menu state: module source inventory', 'inventory negative reason')
+        else:
+            raise AssertionError('module source inventory accepted drift ' + key)
+    print('PASS_MPV_MODULE_SOURCE_INVENTORY_CONTROLS', 6,
+          'NEGATIVES_NOT_ANDROID_COMPILE', flush=True)
+
+
+def require_startup_members(names):
+    require(all(names.count(n) == 1 for n in STARTUP_IO_ADDED),
+            'startup API exact class members')
+
+
+def startup_aar_inventory(aar):
+    with ZipFile(aar) as archive:
+        require(archive.namelist().count('classes.jar') == 1, 'startup API classes.jar identity')
+        jar = archive.read('classes.jar')
+    with ZipFile(BytesIO(jar)) as archive:
+        require_startup_members(archive.namelist())
+        return {n: hashlib.sha256(archive.read(n)).hexdigest()
+                for n in sorted(STARTUP_IO_ADDED)}
+
+
+def startup_member_regressions(names):
+    require_startup_members(names)
+    for name in sorted(STARTUP_IO_ADDED):
+        for changed in ([n for n in names if n != name], [*names, name]):
+            try:
+                require_startup_members(changed)
+            except RuntimeError as exc:
+                require(str(exc) == 'disc menu state: startup API exact class members',
+                        'startup member negative reason')
+            else:
+                raise AssertionError('missing or duplicate startup member accepted ' + name)
+    print('PASS_MPV_STARTUP_API_MEMBER_CONTROLS', 2 * len(STARTUP_IO_ADDED),
+          'NEGATIVES_NO_AAR_MODIFICATION', flush=True)
+
+
 def class_proof(src, folder):
     raw = fixed(src / 'migration/libass-state/verify-class-delta.py', PROOF)
     edits = (
@@ -369,11 +449,19 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     specs = startup_io_project(src)['extend_specs'](src, root, specs, project)
     require(set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'startup and ordinary stream exact class inventory')
+    # Bind every row and addition to the reviewed source manifest before any
+    # module is changed or compiled. The new lifecycle owner is exact, not a
+    # broader row-count allowance. Complete replay still checks all checkpoints.
+    inventory = module_source_inventory(specs)
+    expected_inventory = json.loads(data['module-source-inventory.json'])
+    print('MPV_DISC_MENU_STATE_SOURCE_INVENTORY', json.dumps(inventory, sort_keys=True), flush=True)
+    source_inventory_regressions(inventory, expected_inventory)
+    prepared = {name: project(root, rows, additions)
+                for name, prefix, rows, additions, added in specs}
     all_changes = {}
+    startup_api = None
     for name, prefix, rows, additions, added in specs:
-        require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (12, 11), 'lib-ui': (2, 0)}[name], 'module source inventory')
-        changes = project(root, rows, additions)
+        changes = prepared[name]
         folder = scratch / name
         folder.mkdir()
         old_sources = []
@@ -454,8 +542,22 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
             require(re.search(r'boolean setStartupScripts\(java\.util\.List<java\.io\.File>\);\s*descriptor: \(Ljava/util/List;\)Z', api)
                     and re.search(r'setDataSourceFactory\(androidx\.media3\.datasource\.DataSource\$Factory\);\s*descriptor: \(Landroidx/media3/datasource/DataSource\$Factory;\)Landroidx/media3/mpvplayer/MpvPlayerConfig\$Builder;', builder),
                     'actual startup and ordinary DataSource host API descriptor')
+            # The public nested type is consumed by the real TV MpvUtil, not
+            # a package/import-only check. Inspect the same AAR classes.jar.
+            startup_api = startup_aar_inventory(aar)
+            with ZipFile(BytesIO(after[0])) as archive:
+                startup_member_regressions(archive.namelist())
+            cancellation = producer['output']([Path(env['JAVA_HOME']) / 'bin/javap',
+                '-classpath', jar, '-public', '-s',
+                'androidx.media3.mpvplayer.media.MpvStreamRegistration$CancellableSource'], folder, env)
+            require('public interface androidx.media3.mpvplayer.media.MpvStreamRegistration$CancellableSource extends androidx.media3.datasource.DataSource' in cancellation
+                    and re.search(r'public abstract void cancelRequest\(\);\s*descriptor: \(\)V', cancellation)
+                    and re.search(r'void setStartupTeardownCallback\(java\.lang\.Runnable\);\s*descriptor: \(Ljava/lang/Runnable;\)V', api)
+                    and re.search(r'void setMediaDataSourceFactory\(androidx\.media3\.common\.MediaItem, androidx\.media3\.datasource\.DataSource\$Factory\);\s*descriptor: \(Landroidx/media3/common/MediaItem;Landroidx/media3/datasource/DataSource\$Factory;\)V', api),
+                    'actual startup cancellation and host lifecycle API descriptors')
             print('PASS_MPV_STARTUP_IO_ACTUAL_AAR_SIGNATURES', sha(aar),
-                  'NOT_DEVICE_EXECUTION', flush=True)
+                  json.dumps(startup_api, sort_keys=True), 'NOT_DEVICE_EXECUTION', flush=True)
     require(all(p.read_bytes() == raw for p, raw in all_changes.items()), 'source drift after build')
     print('PASS_MOTION_ACTUAL_AAR_CLASS_PROOF', 'NOT_DEVICE_RENDERER_EXECUTION', flush=True)
-    return {'shas': reviewed, 'added': ADDED}
+    require(startup_api is not None, 'startup API receipt absent')
+    return {'shas': reviewed, 'added': ADDED, 'startup_api': startup_api}

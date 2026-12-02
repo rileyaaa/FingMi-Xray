@@ -1,0 +1,111 @@
+{
+  "lib-common": {
+    "prefix": "libraries/common/src/main/java/",
+    "rows": {
+      "androidx/media3/common/Player.java": [
+        "68cef5bf4661a43a1b3a710294d674c56c98b61a",
+        "7279c0929b484ddbdba277c96563d989e3f050f6"
+      ],
+      "androidx/media3/common/SimpleBasePlayer.java": [
+        "7c71099cd39895584bf30a6dbc83d614a621b4c0",
+        "dbc5a6a757540d5f3c834e80bacf78653ef5c1e1"
+      ],
+      "androidx/media3/common/ForwardingPlayer.java": [
+        "154fc7869b6e370883647aa40e0be04bf15f5a3c",
+        "cbd83f79ddbd3c0c922834e349201a603ffb18ae"
+      ],
+      "androidx/media3/common/ForwardingSimpleBasePlayer.java": [
+        "d42116baecc60e49890de9f426f1b4e67f7ba0e0",
+        "68ecbc524b5efeefab2cf6d4dcb369d060030d6e"
+      ]
+    },
+    "additions": {
+      "androidx/media3/common/DiscMenuState.java": "64693c93c048983b9c7fde2b5936756286a49bba",
+      "androidx/media3/common/DiscMenuController.java": "6f1b8ad71835d613272f19b3c019e60e86d6d928"
+    }
+  },
+  "lib-mpvplayer": {
+    "prefix": "libraries/mpvplayer/src/main/java/",
+    "rows": {
+      "androidx/media3/mpvplayer/nativebridge/MpvClient.java": [
+        "300fd2868a5741adacc51b67054e64cc8a2f9ccc",
+        "6367aded715644ff03dd0373eb8e2e937616cc8c"
+      ],
+      "androidx/media3/mpvplayer/nativebridge/MpvEventAdapter.java": [
+        "d23f20c7efa123bdbfd76537084eb90e961ac532",
+        "f5bd15c534bcbacd65e88244cb17175b41073d3a"
+      ],
+      "androidx/media3/mpvplayer/MpvPlayer.java": [
+        "ec2bde9f16cb567f70132c914920a2edf4780221",
+        "1c0984882bc06718ecf424e1ecadb907ac5edb73"
+      ],
+      "androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java": [
+        "c8c6441217a7df9bc9a34db038757e68433e8d4a",
+        "df87e9b1419e2524b2f96ac797254241a371243a"
+      ],
+      "androidx/media3/mpvplayer/options/MpvOptions.java": [
+        "215e249db88bcfc519f9495df930d1e75209a758",
+        "f46351c4aac6fe2e150eabee89f1185907943ede"
+      ],
+      "androidx/media3/mpvplayer/MpvPlayerConfig.java": [
+        "3cb8359f28475fb098305ab58b7121000627f59e",
+        "b5efdc8689d9e6400d021985cb2bda075906aa0c"
+      ],
+      "androidx/media3/mpvplayer/core/MpvEffectController.java": [
+        "b66bf75c2703a5027c7de6cff237eadebd75c58a",
+        "2942a487f943e830193a83abcaebb09c69a6bc9f"
+      ],
+      "androidx/media3/mpvplayer/MpvSubtitleOptions.java": [
+        "e7f5186d4a6ac079911c6c17edc508f3f9b5abe4",
+        "47e438c6430f87385b9fe42dfd9ad49bfabf1922"
+      ],
+      "androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.java": [
+        "149d01a466debad4e41b770f4826bb275c8065b5",
+        "435e7d16213afbe6d0a676bc199a97aff1757f2d"
+      ],
+      "androidx/media3/mpvplayer/MpvLibrary.java": [
+        "e2b5248a997c2825f6f0ce8df47622d1260a92bb",
+        "238962c411d9b2150acd836d11d304b88429e0a8"
+      ],
+      "androidx/media3/mpvplayer/media/MpvMediaLoader.java": [
+        "067fb324cd8812a9b53b50152a6461950576d8bf",
+        "cf1fac47a87c37bd7930b28269e15352c006070c"
+      ],
+      "androidx/media3/mpvplayer/media/MpvDiscStream.java": [
+        "f4a681bf2a2e02ea74cd5a1af52305b8bab4640b",
+        "e1dfb522d421cebf9ad3768ef3feada5e10eccf5"
+      ],
+      "androidx/media3/mpvplayer/nativebridge/MpvNativeLifecycle.java": [
+        "599a1ee73885c15d4186502b4f4b2bc4238607cf",
+        "94a5109c664e0e4e21b645ea6533e663abb15077"
+      ]
+    },
+    "additions": {
+      "androidx/media3/mpvplayer/nativebridge/MpvDiscMenuState.java": "e3ca4ab7a0fc4fedb7b457c8a11f68ad34938365",
+      "androidx/media3/mpvplayer/nativebridge/MpvDiscMenuCommands.java": "cbe810112b76b3fd885c7ce638fc0ae07ebefe52",
+      "androidx/media3/mpvplayer/nativebridge/MpvMotionControl.java": "b42f9b2db3509ce51ea65be0f11a60143d98ca8e",
+      "androidx/media3/mpvplayer/nativebridge/MpvLogDelivery.java": "c37e6690c8b40f8f0c561eade87e882920973c28",
+      "androidx/media3/mpvplayer/nativebridge/MpvScriptBinding.java": "1e0566fc9bd634f1c17e73fac9d7f3cb2f27de40",
+      "androidx/media3/mpvplayer/nativebridge/MpvScriptRequests.java": "8228d130af3ebed7574983e0aa14b581b4f28bd1",
+      "androidx/media3/mpvplayer/nativebridge/MpvAudioFilterCompletion.java": "7a364cc61bd74349af192b28d8945d78cca7e0f1",
+      "androidx/media3/mpvplayer/options/MpvFontPreferences.java": "1ce7199cd3f21b30af8d9acbe25a7082e25befe1",
+      "androidx/media3/mpvplayer/nativebridge/MpvScriptData.java": "0e07621ffdfc325fad3c60400237c2e771fbe359",
+      "androidx/media3/mpvplayer/media/MpvStreamRegistration.java": "51f80c01f8e9f6692e1186ad2c6a6b47a9e1bf86",
+      "androidx/media3/mpvplayer/media/MpvProgressiveStream.java": "48e26f1b2604f49ef0308fd889f9c772fa8f13f7"
+    }
+  },
+  "lib-ui": {
+    "prefix": "libraries/ui/src/main/java/",
+    "rows": {
+      "androidx/media3/ui/PlayerView.java": [
+        "9a7d5cd11513d48bd04611a7992274bb9c745666",
+        "a3509104294d93edb88f4820bf48424c7cb81516"
+      ],
+      "androidx/media3/ui/PlayerSeekView.java": [
+        "df60bf96f2541944882192ade91346f002368b49",
+        "a7022f8bdf0718fb163fffd9ac912f249ed02170"
+      ]
+    },
+    "additions": {}
+  }
+}
