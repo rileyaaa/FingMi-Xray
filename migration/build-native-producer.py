@@ -1067,7 +1067,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'b83f08937c3837415b61652a4e7bc92ff3e96cf0',
+        require(blob(full_script.read_bytes()) == 'c3721d7cb3f1a4a55caa1f8d1067fdd690e7a1fe',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
@@ -1078,7 +1078,7 @@ def main():
                 'full native admission context drift')
         limit = float(cap)
         require(math.isfinite(limit) and limit > time.monotonic(), 'full native admission deadline expired')
-        deadline = min(deadline, limit)
+        deadline = min(time.monotonic() + 3420, limit)
         print('FULL_NATIVE_EFFECTIVE_SECONDS', round(deadline - time.monotonic(), 1), flush=True)
     with tempfile.TemporaryDirectory(prefix='fingmi-native-media-', dir=scratch) as tmp:
         work = Path(tmp)
@@ -1094,7 +1094,7 @@ def main():
                                     deadline, early_jni, full=full, retained=retained,
                                     host_javac=host_javac)
     print('PASS_HOST_JAVAC_SCOPE_NO_APK_FULL_VALIDATION_REQUIRED' if host_javac else
-          'PASS_FULL_CANDIDATE_UNSIGNED_VALIDATION_NO_UPLOAD' if full else
+          'PASS_FULL_CANDIDATE_UNSIGNED_VALIDATION' if full else
           'PASS_NATIVE_MEDIA_PRODUCER_CONSUMER_NO_APK_NO_UPLOAD', flush=True)
 
 

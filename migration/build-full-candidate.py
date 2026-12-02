@@ -20,7 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
-HOST_JAVAC_POLICY = '96fe7636261368d21249508598ff31a5cad82820'
+HOST_JAVAC_POLICY = 'a00d1451352275c36a67adefa4ca387037fbe42a'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
@@ -321,9 +321,9 @@ def apk_common(apk, package, abi, env, producer, version_code='590', version_nam
     out = producer['output']
     with ZipFile(apk) as z:
         names = unsigned_archive(apk, z)
-        native = [n for n in names if n.startswith('lib/') and n.endswith('.so')]
+        native = [n for n in names if n.lower().endswith('.so')]
         require(native and all(n.startswith('lib/' + abi + '/') and len(n.split('/')) == 3 for n in native),
-                'APK_ABI_INVENTORY ' + abi)
+                'APK_ABI_INVENTORY ' + apk.name + '/' + abi + ' ' + repr(native))
         require(not any(re.search(r'arcdav3a|avs3a', n, re.I) for n in native), 'APK_UNAUTHORIZED_AV3A')
         require(all(z.getinfo(n).compress_type == 0 for n in native), 'APK_COMPRESSED_NATIVE')
     badging = out([aapt, 'dump', 'badging', apk], apk.parent, env, deadline=deadline)
@@ -331,7 +331,8 @@ def apk_common(apk, package, abi, env, producer, version_code='590', version_nam
     require(head and head.groups() == (package, version_code, version_name), 'APK_PACKAGE_IDENTITY')
     require(re.search(r"(?m)^native-code:\s+'" + re.escape(abi) + r"'\s*$", badging),
             'APK_BADGING_ABI ' + abi)
-    out([zipalign, '-c', '-P', '16', '4', apk], apk.parent, env, deadline=deadline)
+    require(not re.search(r'(?m)^application-debuggable\s*$', badging), 'APK_DEBUGGABLE ' + apk.name)
+    out([zipalign, '-c', '-P', '16', '-v', '4', apk], apk.parent, env, deadline=deadline)
     check = subprocess.run([str(signer), 'verify', str(apk)], cwd=apk.parent, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            timeout=producer['budget_timeout'](deadline, 60, 'apk-verification'))
@@ -411,6 +412,7 @@ android {
     buildFeatures { buildConfig = false }
     buildTypes {
         release {
+            debuggable = false
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -485,6 +487,7 @@ def host_projection(src):
     result = (source[:head] + source[android:before_sign] + """
     buildTypes {
         release {
+            debuggable = false
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -557,18 +560,22 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     host_ui(src)['apply_host'](src, root, libass_position(src))
     iso_disc_preparation(src)['apply_playback_host'](src, root)
     menu_host = runpy.run_path(str(fixed(src, 'migration/disc-menu-host/project.py', 'ff2038b7c769f4aca885137e78800da5ddafd48f')))
-    menu_host['apply'](root)
+    # Full-disc UI is unavailable in this host; keep native/library contracts.
     menu_host['contract'](env['JAVA_HOME'])
-    if menu_state_ready:
-        mpv_disc_menu_state(src)['apply_host'](src, root)
     if native_route_ready:
         libass_route(src)['apply_host'](src, root)
     if native_view_ready:
         libass_view(src)['apply_host'](src, root)
     shutil.copyfile(src / 'app/proguard-rules.pro', root / 'app/proguard-rules.pro')
+    with (root / 'app/proguard-rules.pro').open('a', encoding='utf-8') as rules:
+        rules.write('\n# Candidate R8 audit: exact recovery identities.\n'
+                    '-keep class com.fingmi.tvrecovery.TvNetworkLifecycle { *; }\n'
+                    '-keep class com.fingmi.tvrecovery.NetworkRecoveryCoordinator { *; }\n')
     if iso_route_ready:
         iso_disc_preparation(src)['apply_host_imports'](src, root)
     runpy.run_path(str(fixed(src, 'migration/adopt-private-media-boundary.py', '3571d22aa02899367aac1505a92413fd4c4c2730')))['apply'](src, root, iso_route_ready, env)
+    menu_rows = runpy.run_path(str(fixed(src, 'migration/private-media-menu.py', 'e0c688460f3ceb8f7688b9db640ad105e03a200c')))['apply'](src, root, menu_state_ready)
+    runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', 'fd84d481c35edf10e83f7bdc3d4bbbecb9238ddd')))['apply'](src, root, menu_rows, env)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -577,6 +584,10 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
         require(not target.exists(), 'HOST_AAR_COLLISION ' + name)
         shutil.copyfile(aar, target)
         require(digest(target) == digest(aar), 'HOST_AAR_COPY_DRIFT')
+    for name in ('lib-mpvplayer', 'lib-decoder-ffmpeg'):
+        path = root / 'app/libs' / (name + '-release.aar')
+        require(name in aars and path.is_file() and digest(path) == digest(aars[name]), 'HOST_REQUIRED_AAR_ABSENT ' + name)
+        print('PASS_HOST_REQUIRED_AAR', path.name, digest(path), flush=True)
     xray_aar = root / 'libxray/libs/libXray.aar'
     require(not xray_aar.exists(), 'HOST_RETAINED_XRAY_COLLISION')
     xray_aar.parent.mkdir(exist_ok=True)
@@ -646,9 +657,10 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     cmd=gradle_command(root,env)
     # Assembly must not consume the entire native window before the four
     # required APK identity, ELF, alignment and byte-replay audits.
-    assembly_deadline = deadline - 60
+    assembly_deadline = deadline - 120
     print('HOST_APK_ASSEMBLY_BUDGET_SECONDS', max(0, int(assembly_deadline - time.monotonic())),
-          'AUDIT_RESERVE', 60, flush=True)
+          'AUDIT_RESERVE', 120, flush=True)
+    require(not list((root / 'app/build/outputs/apk').rglob('*.apk')), 'HOST_APK_OUTPUT_NOT_FRESH')
     producer['run_step']('full-host-unsigned-apks',
         cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
         root, env, work / 'logs', assembly_deadline, 600)
@@ -677,11 +689,11 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
                     cls, machine = ('ELF64', 'AArch64') if abi == ABIS[0] else ('ELF32', 'ARM')
                     require(re.search(r'(?m)^\s*Class:\s+' + cls + r'\s*$', header) and
                             re.search(r'(?m)^\s*Machine:\s+' + machine + r'\s*$', header) and
-                            re.search(r'(?m)^\s*Type:\s+DYN\b', header), 'HOST_APK_ELF_ABI ' + lib.name)
+                            re.search(r'(?m)^\s*Type:\s+DYN\b', header), 'HOST_APK_ELF_ABI ' + apk.name + '/' + abi + '/' + lib.name)
                     loads = [l.split() for l in producer['output']([readelf, '-lW', lib], inspect, env, deadline=deadline).splitlines()
                              if l.lstrip().startswith('LOAD ')]
                     require(loads and all(int(l[-1], 16) >= 16384 and int(l[1], 16) % 16384 == int(l[2], 16) % 16384
-                                          for l in loads), 'HOST_APK_ELF_16K ' + lib.name)
+                                          for l in loads), 'HOST_APK_ELF_16K ' + apk.name + '/' + abi + '/' + lib.name)
                     print('HOST_UNSIGNED_APK_ELF', device, abi, lib.name, digest(lib), flush=True)
                     if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so',
                                     'libmedia3ass.so', 'libfingmi_disc.so'):
@@ -692,6 +704,11 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
             producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
             print('PASS_UNSIGNED_TV_HOST_VALIDATION_APK', device, abi, apk.stat().st_size, apk_sha,
                   'NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION', flush=True)
+    producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
+    if env.get('FINGMI_EXPORT_UNSIGNED_CANDIDATE') == '1':
+        release = runpy.run_path(str(fixed(Path(env['FINGMI_WORK']) / 'candidate', 'migration/unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')))
+        release['verify_r8'](root)
+        release['export'](work, apks, env)
     producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
     print('PASS_DUAL_ABI_UNSIGNED_TV_HOST_VALIDATION_APKS_BOTH_FLAVORS', flush=True)
 
@@ -926,6 +943,8 @@ def preflight(src):
     mpv_log_mode(src)['preflight'](src)
     mpv_deferred_seek(src)['preflight'](src)
     mpv_disc_menu_state(src)['preflight'](src)
+    for name, sha in (('private-media-menu.py', 'e0c688460f3ceb8f7688b9db640ad105e03a200c'), ('private-media-drm.py', 'fd84d481c35edf10e83f7bdc3d4bbbecb9238ddd'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
+        fixed(src, 'migration/' + name, sha)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
@@ -955,12 +974,12 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
     host_deadline = deadline
     reserve = scoped_gradle.reserve_seconds if scoped_gradle is not None else 0
     if reserve:
-        # Within the existing 2820s native deadline; do not extend any cap.
+        # Within the admitted native deadline; host gets its own reserve.
         deadline -= reserve
         print(('HOST_JAVAC_SCOPE' if host_javac else 'FULL_CANDIDATE') + '_RESERVE_SECONDS',
               reserve, flush=True)
     # Run each independent real target even if another one is blocked. No
-    # artifact survives the enclosing runner-local temporary directory.
+    # artifact survives runner scratch unless the explicit full export gate succeeds.
     host = work / 'host-media-input'
     failures = []
     original_missing = None

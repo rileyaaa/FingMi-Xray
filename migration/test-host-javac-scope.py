@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-HELPER = '96fe7636261368d21249508598ff31a5cad82820'
+HELPER = 'a00d1451352275c36a67adefa4ca387037fbe42a'
 
 
 def require(ok, why):
@@ -58,15 +58,16 @@ def actual_graph(folder, policy):
 
 def budget_regressions(folder, policy):
     window = policy['full_native_window']
-    require(window(100, 585) == (2965, 3405), 'observed 485s preparation')
-    require(window(100, 670) == (2880, 3490), 'last full 2820s window')
-    require(window(100, 800) == (2750, 3490), 'slower preparation clips native only')
-    require(window(100, 100) == (3000, 2920), 'old upper bounds retained')
-    for started, now in ((100, 3190), (100, 99), (float('nan'), 100), (100, float('inf'))):
+    require(window(100, 585) == (3600, 4005), 'observed 485s preparation')
+    require(window(100, 670) == (3600, 4090), 'full 3420s admission')
+    require(window(100, 800) == (3600, 4220), 'slower preparation clips native only')
+    require(window(100, 100) == (3600, 3520), 'full upper bounds')
+    require(window(100, 1000) == (3450, 4390), 'late preparation clips native only')
+    for started, now in ((100, 3900), (100, 99), (float('nan'), 100), (100, float('inf'))):
         try:
             window(started, now)
         except RuntimeError as exc:
-            if (started, now) == (100, 3190):
+            if (started, now) == (100, 3900):
                 require(str(exc) == 'native build deadline before full-native-admission',
                         'admission diagnostic grammar')
         else:

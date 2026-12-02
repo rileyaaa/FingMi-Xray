@@ -520,7 +520,7 @@ def native_media(src, dst, env, full=False, retained=None, host_javac=False, rec
                 'full native budget context drift')
         policy = src / 'migration/host-javac-scope.py'
         require(policy.is_file() and policy.resolve() == policy and
-                git_blob(policy.read_bytes()) == '96fe7636261368d21249508598ff31a5cad82820', 'full native budget policy identity')
+                git_blob(policy.read_bytes()) == 'a00d1451352275c36a67adefa4ca387037fbe42a', 'full native budget policy identity')
         now = time.monotonic()
         timeout, deadline = runpy.run_path(str(policy))['full_native_window'](recovery_started, now)
         env['FINGMI_FULL_NATIVE_DEADLINE'] = repr(deadline)
@@ -586,7 +586,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '3aedc0db15bc7aa47ce0466e5db0e8a1de8c3658',
+                    git_blob(helper.read_bytes()) == '2bafa7676c41ec213ab2bc1e1da237cef5174a25',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -618,7 +618,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '698fa3e97affddb2cd9c93209f4444200e8d965d', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == '8d38872d80896c09738daa9234f0ae3fda6f2451', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:
