@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 75
     outputs:
       log_tail: ${{ steps.capture.outputs.tail }}
+      unsigned_manifest: ${{ steps.unsigned_export.outputs.manifest }}
+      unsigned_artifact_id: ${{ steps.unsigned_upload.outputs.artifact-id }}
     steps:
       - name: Materialize fixed Git candidate and reviewed port
         id: stage
@@ -115,10 +117,12 @@ jobs:
           set -euo pipefail
           if grep -qx "scope=full" "$FINGMI_WORK/fork/.ac-trigger"; then
             python3 "$FINGMI_WORK/fork/migration/unsigned-release-export.py" "$FINGMI_WORK/unsigned-candidate-apks" "$GITHUB_SHA"
+            python3 -c 'import json,sys; print("manifest="+json.dumps(json.load(open(sys.argv[1])),separators=(",",":")))' "$FINGMI_WORK/unsigned-candidate-apks/manifest.json" >> "$GITHUB_OUTPUT"
             printf 'ready=true\n' >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload verified unsigned host Release APK batch
+        id: unsigned_upload
         if: success() && steps.unsigned_export.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -163,6 +167,12 @@ jobs:
               r'Err:[0-9]{1,3} ' + UBUNTU + ' ' + SUITE + r' InRelease', re.escape(SELECT),
               r'[WE]: Failed to fetch ' + UBUNTU + r'/dists/' + SUITE + r'/InRelease ' + re.escape(SELECT),
               SOURCE + r':[1-9][0-9]{0,5}: error: (?:cannot find symbol|package ' + QUAL + r' does not exist|method does not override or implement a method from a supertype|\[message withheld\])(?: \| ' + CONTEXT + r'){0,2}',
+              r'FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP org\.robolectric:pluginapi:4\.16 (?:sha1|sha256) [1-5][0-9]{2}',
+              r'FIXED_DEPENDENCY_CHECKSUM_PIN_FALLBACK org\.robolectric:pluginapi:4\.16 (?:sha1|sha256) 404',
+              r'FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE',
+              r'MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',
+              r'FIXED_DEPENDENCY_RESULT robolectric-runtime-only-(?:cache|prepare|retry|offline-verify) [0-9]{1,3} (?:PASS|CACHE_MISS|RATE_LIMIT|TRANSIENT_CENTRAL|OTHER_FAILURE|VARIANT_MISMATCH|TIMEOUT)',
+              r'ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT [0-9]{1,3}',
               r'RuntimeError: native step failed: [a-z0-9][a-z0-9-]{0,95}',
               r'RuntimeError: MPV disc stream: blob drift libraries/mpvplayer/build\.gradle\.kts',
               r'RuntimeError: full candidate: scoped ISO/SDR independent source gates unclosed',
@@ -386,9 +396,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_RESULT: ${{ needs.candidate.result }}
           CANDIDATE_TAIL: ${{ needs.candidate.outputs.log_tail }}
+          CANDIDATE_MANIFEST: ${{ needs.candidate.outputs.unsigned_manifest }}
+          CANDIDATE_ARTIFACT_ID: ${{ needs.candidate.outputs.unsigned_artifact_id }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
+          import base64
           import datetime as dt
           import json
           import os
@@ -458,6 +471,12 @@ jobs:
               r'Err:[0-9]{1,3} ' + UBUNTU + ' ' + SUITE + r' InRelease', re.escape(SELECT),
               r'[WE]: Failed to fetch ' + UBUNTU + r'/dists/' + SUITE + r'/InRelease ' + re.escape(SELECT),
               SOURCE + r':[1-9][0-9]{0,5}: error: (?:cannot find symbol|package ' + QUAL + r' does not exist|method does not override or implement a method from a supertype|\[message withheld\])(?: \| ' + CONTEXT + r'){0,2}',
+              r'FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP org\.robolectric:pluginapi:4\.16 (?:sha1|sha256) [1-5][0-9]{2}',
+              r'FIXED_DEPENDENCY_CHECKSUM_PIN_FALLBACK org\.robolectric:pluginapi:4\.16 (?:sha1|sha256) 404',
+              r'FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE',
+              r'MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',
+              r'FIXED_DEPENDENCY_RESULT robolectric-runtime-only-(?:cache|prepare|retry|offline-verify) [0-9]{1,3} (?:PASS|CACHE_MISS|RATE_LIMIT|TRANSIENT_CENTRAL|OTHER_FAILURE|VARIANT_MISMATCH|TIMEOUT)',
+              r'ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT [0-9]{1,3}',
               r'RuntimeError: native step failed: [a-z0-9][a-z0-9-]{0,95}',
               r'RuntimeError: MPV disc stream: blob drift libraries/mpvplayer/build\.gradle\.kts',
               r'RuntimeError: full candidate: scoped ISO/SDR independent source gates unclosed',
@@ -573,6 +592,57 @@ jobs:
               tail = []
           if not receipt_tail_ok(tail):
               tail = ['[candidate log tail missing or invalid; omitted]']
+
+          # Bind this receipt to the immutable trigger and this attempt's upload.
+          marker = api(f'contents/.ac-trigger?ref={sha}')
+          if marker.get('encoding') != 'base64' or marker.get('size', 0) > 4096:
+              raise SystemExit('Invalid trigger marker')
+          marker_text = base64.b64decode(marker['content']).decode('utf-8')
+          full_scope = 'scope=full' in marker_text.splitlines()
+          export_rows = []
+          scope_text = 'Scope: candidate library build only; no APK, signing, release or distribution approval.'
+          if full_scope:
+              scope_text = 'Scope: full unsigned host candidate; no signing, release or distribution approval.'
+              names = sorted(f'{flavor}-{abi}.apk' for flavor in ('leanback', 'mobile')
+                             for abi in ('arm64_v8a', 'armeabi_v7a'))
+              steps = {step['name']: step.get('conclusion') for step in job.get('steps', [])}
+              export_ok = steps.get('Validate complete unsigned Release export for this full run') == 'success'
+              upload_ok = steps.get('Upload verified unsigned host Release APK batch') == 'success'
+              status = 'NOT_RUN' if not export_ok and steps.get('Validate complete unsigned Release export for this full run') in (None, 'skipped') else 'NOT_VERIFIED'
+              if result == 'success' and export_ok and upload_ok:
+                  raw = os.environ.get('CANDIDATE_MANIFEST', '')
+                  aid = os.environ.get('CANDIDATE_ARTIFACT_ID', '')
+                  try:
+                      if len(raw.encode('utf-8')) > 4096 or not re.fullmatch(r'[1-9][0-9]{0,19}', aid):
+                          raise ValueError('invalid export output')
+                      manifest = json.loads(raw)
+                      files = manifest['files']
+                      if (set(manifest) != {'trigger', 'files'} or manifest['trigger'] != sha
+                              or set(files) != set(names)):
+                          raise ValueError('manifest identity')
+                      for name in names:
+                          row = files[name]
+                          if (set(row) != {'sha256', 'bytes', 'status'}
+                                  or not re.fullmatch(r'[0-9a-f]{64}', row['sha256'])
+                                  or type(row['bytes']) is not int or row['bytes'] <= 0
+                                  or row['status'] != 'PASS_UNSIGNED'):
+                              raise ValueError('manifest member')
+                  except (ValueError, KeyError, TypeError, RecursionError):
+                      files = None
+                  if files is not None:
+                      expected = f'unsigned-host-release-{rid}-{attempt}'
+                      artifact = api(f'actions/artifacts/{aid}')
+                      if (str(artifact.get('id')) == aid and artifact.get('name') == expected
+                              and artifact.get('expired') is False and artifact.get('size_in_bytes', 0) > 0
+                              and str((artifact.get('workflow_run') or {}).get('id')) == rid):
+                          status = 'PASS_UNSIGNED'
+                          export_rows.append(f'- Artifact: {expected} (ID {aid})')
+                          export_rows.extend(f'- {name}: PASS_UNSIGNED | SHA-256 {files[name]["sha256"]} | {files[name]["bytes"]} bytes'
+                                             for name in names)
+              if status != 'PASS_UNSIGNED':
+                  export_rows.extend(f'- {name}: {status}' for name in names)
+              export_rows = ['## Unsigned host APK export', '', f'- Status: {status}', *export_rows, '']
+
           utc = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
           summary = '\n'.join([
               '# Latest CI receipt', '',
@@ -586,7 +656,7 @@ jobs:
               '- Log source: runner-local ac-run.log (16 MiB cap; no raw upload)', '',
               '## Redacted candidate log tail (allowlisted labels and structured diagnostics)', '',
               *['- ' + line for line in tail], '',
-              'Scope: candidate library build only; no APK, signing, release or distribution approval.', '',
+              *export_rows, scope_text, '',
           ])
 
           # Do not run repository code or checkout any branch with write access.

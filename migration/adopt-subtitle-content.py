@@ -38,8 +38,8 @@ CASES = {'realSubripTimingAndUnicode', 'realWebvttAndSsaParsers',
          'sourceMimeBeatsTranscodedTrackAndOpaqueUri', 'unsupportedDoesNotOpenAndOversizeCloses',
          'openFailureClosesAndInterruptedDoesNotOpen'}
 MARKER = 'PASS_SUBTITLE_CONTENT_LOCAL 20 VALUE_AND_BOUNDED_IO_NOT_ANDROID_PARSER'
-DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
-AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
+DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
+AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
 MEDIA = {
     'common/src/main/java/androidx/media3/common/C.java': '4750bd5c042b0093155ae1793f703ac7401f0e52',
     'common/src/main/java/androidx/media3/common/Format.java': '741805e55f7c317431cb13d2b7f2ae425fe95e08',

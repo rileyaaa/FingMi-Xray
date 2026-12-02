@@ -26,10 +26,10 @@ TEST = 'androidx.media3.exoplayer.text.OrdinaryCueRendererTest'
 TEST_BLOB = 'e6f43e8f0950ca148cadb30810c54e9dfa9eec77'
 CASES = {'sameUriPeriodReplacementRejectsQueuedRendererOutput', 'samePeriodTrackChangeRetainsOtherSlot'}
 PLAN = '954a690aac35d5fad401fa7a9331b7d5eeaa853d'
-ROUTE = '7fb20ce3800f034238928a23bd3bce4523e56bb4'
-PRESENTATION = '2717aa9f5eddb0e8ef52c238cd54db8afbc978b2'
-DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
-AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
+ROUTE = '64bea3a6760841a8f477599558d1ebb2a4705e9b'
+PRESENTATION = 'a9124c08470577bbbc2a65cfff1168616932f0ba'
+DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
+AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
 CUE_PHASES = '9a20ebd48352c7ffbaf054cdbe9fd7ba4d25415a'
 OLD_OWNERS = {EXO + n for n in ('text/TextRenderer', 'ExoPlayerImpl', 'ExoPlayerImplInternal',
                                'text/SecondaryTextOutput', 'libass/LibassSubtitleController')}

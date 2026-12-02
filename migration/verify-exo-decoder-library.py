@@ -13,16 +13,16 @@ import time
 import traceback
 
 PINS = {
-    'migration/verify-iso-library.py': '8f6532192e17b26074d1ea52adcc6566e17452f5',
+    'migration/verify-iso-library.py': '4f64ff989cdff06bd28e5b2eab2f51ba8834f5e4',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': '1ab4ce8556452986b4053328954d2cecbe84b1c0',
+    'migration/build-native-producer.py': 'bfd5dbd94fa8b6629282578cd1895ba6c4d9464c',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
-    'migration/adopt-exo-decoder.py': '8683353902c945b69c807c61f60a1671ef5332fe',
-    'migration/adopt-libass-position.py': '5491bbfceb742d997cb97b09c4051e62e7aa9c9a',
-    'migration/prepare-gradle-deps.py': '651d634ac0565d781fa525f06d802d52b453c6c1',
+    'migration/adopt-exo-decoder.py': 'ef0ba1c84f9939834ae9a1f78980390f8ecef32f',
+    'migration/adopt-libass-position.py': 'b3b16abc5db62635e71db586f5d6d082eb309f9e',
+    'migration/prepare-gradle-deps.py': 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51',
     'migration/probe-fixed-dependencies.py': 'cd7f3e59249073bba178cafb77a564b47c1790d9',
     'migration/prepare-host-test-closure.py': '98212fc17f8eed08779a88886bc06f2dc51906b6',
-    'migration/prepare-jacoco-agent.py': 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436',
+    'migration/prepare-jacoco-agent.py': 'c744c3e056edc99b0f676e46895cc0b9f65c30ce',
     'migration/mpv-decoder/DecoderMode.java': '3422b3d57144be00e2d592ebbe99d046d861198f',
 }
 SDK_BYTES = (106130412, 213431622)

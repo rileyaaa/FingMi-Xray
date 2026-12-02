@@ -124,7 +124,7 @@ def install_repository_policy(src, home, env, create):
 def dependency_helper(src):
     path = src / 'migration/prepare-gradle-deps.py'
     require(path.is_file() and path.resolve() == path and
-            git_blob(path.read_bytes()) == '651d634ac0565d781fa525f06d802d52b453c6c1', 'fixed dependency helper drift')
+            git_blob(path.read_bytes()) == 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51', 'fixed dependency helper drift')
     return runpy.run_path(str(path))
 
 
@@ -582,6 +582,25 @@ def main():
     require(mode in ('recovery', 'node') and not dst.exists(), 'invalid project target')
     scope = validation_scope(src)
     print('CANDIDATE_VALIDATION_SCOPE', scope, mode, flush=True)
+    full_budget = None
+    if scope == 'full' and mode == 'recovery':
+        budget_policy = src / 'migration/host-javac-scope.py'
+        require(budget_policy.is_file() and budget_policy.resolve() == budget_policy and
+                git_blob(budget_policy.read_bytes()) == 'a00d1451352275c36a67adefa4ca387037fbe42a',
+                'full opening budget policy identity')
+        full_budget = runpy.run_path(str(budget_policy))
+        print('FULL_BUDGET_OPEN', 'job_seconds', full_budget['CANDIDATE_JOB_SECONDS'],
+              'stage_allowance', full_budget['STAGE_ALLOWANCE_SECONDS'],
+              'node_tail', full_budget['NODE_TAIL_ALLOWANCE_SECONDS'],
+              'native_limit', full_budget['NATIVE_LIMIT_SECONDS'],
+              'native_outer_limit', full_budget['NATIVE_OUTER_LIMIT_SECONDS'],
+              'native_cleanup', full_budget['NATIVE_CLEANUP_ALLOWANCE_SECONDS'],
+              'host_reserve', full_budget['FULL_RESERVE_SECONDS'], flush=True)
+
+    def budget_remaining(label):
+        if full_budget is not None:
+            remaining = full_budget['CANDIDATE_JOB_SECONDS'] - full_budget['STAGE_ALLOWANCE_SECONDS'] - full_budget['NODE_TAIL_ALLOWANCE_SECONDS'] - (time.monotonic() - recovery_started)
+            print('FULL_BUDGET_REMAIN', label, max(0, int(remaining)), flush=True)
     if scope == 'dependency-probe':
         if mode == 'node':
             print('SCOPE_DEPENDENCY_PROBE_NODE_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
@@ -591,7 +610,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '575d812e7445a3544a41b979d606ff91951a52fb',
+                    git_blob(helper.read_bytes()) == 'cbb699168fbc1075e92a75a4c5d8d67cd0d34dd7',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -655,7 +674,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'ce40f55a7e22bdfcba75a2be50d79d15c301ab9a',
+                and git_blob(helper.read_bytes()) == '75c5d5ce1deb58368021e5d5092be22b488f495d',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -672,7 +691,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '8bb7cba2319298e6ef44563c46386947bece3f4d',
+                and git_blob(helper.read_bytes()) == '834bbfc6fdf1228bd649252afcbb180537cf1068',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -689,7 +708,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '8f6532192e17b26074d1ea52adcc6566e17452f5',
+                and git_blob(helper.read_bytes()) == '4f64ff989cdff06bd28e5b2eab2f51ba8834f5e4',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -706,7 +725,7 @@ def main():
             return
         helper=src/'migration/adopt-host-ui.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='0230abad50a00203561f29ce8cacc7e30c024461',
+                git_blob(helper.read_bytes())=='121880d0b560172f1cf4bc3f53cac0a3e749beeb',
                 'scoped host UI helper identity drift')
         throttle_maven(env)
         command = [sys.executable, str(helper), str(src), str(dst.parent)]
@@ -726,7 +745,7 @@ def main():
             return
         helper=src/'migration/adopt-libass-position.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='5491bbfceb742d997cb97b09c4051e62e7aa9c9a',
+                git_blob(helper.read_bytes())=='b3b16abc5db62635e71db586f5d6d082eb309f9e',
                 'scoped libass position helper identity drift')
         result=independent_gate('SCOPED_LIBASS_POSITION',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1600))
@@ -756,7 +775,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='3005395964405556df7538c5c2a1efe8026bf462',
+                git_blob(helper.read_bytes())=='9c5828e6cf1597464a4e185a558668ac3cdb1422',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))
@@ -787,7 +806,7 @@ def main():
             raise SystemExit(prep_rc)
         helper = src / 'migration/verify-audio-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes()) == '469020958d28b76e7e59b36c44a65456e531d132',
+                git_blob(helper.read_bytes()) == '149adce4d7f5a24fcaa4ecaebd6a9bc1a34cbae6',
                 'audio effects helper identity drift')
         result = independent_gate('AUDIO_EFFECTS_SOURCE_AND_PCM', lambda: subprocess.run(
             [sys.executable, str(helper), str(src), str(dst.parent)],
@@ -881,6 +900,7 @@ def main():
         failures.append(independent_gate('CURRENT_PORT_HOST_JVM', lambda: subprocess.run(
             [sys.executable, str(src / 'migration/verify-ported-host.py'), str(src), str(dst.parent)],
             env=env, check=True, timeout=360)))
+        budget_remaining('recovery-catvod')
         recovery_rc = independent_gate('RECOVERY_CATVOD', lambda: validate_recovery(dst, env))
         failures.append(recovery_rc)
         if owned_full:
@@ -894,6 +914,7 @@ def main():
         if host_javac:
             print('HOST_JAVAC_SCOPE_NODE_TOOLCHAIN_NOT_RUN', flush=True)
         else:
+            budget_remaining('exact-sdk')
             failures.append(independent_gate('FULL_EXACT_SDK_TOOLCHAIN', lambda:
                 select_node_toolchain(sdk, env)))
         throttle_maven(env)
@@ -913,6 +934,7 @@ def main():
         if host_javac:
             print('HOST_JAVAC_SCOPE_NODE_DEPENDENCY_NOT_RUN', flush=True)
         else:
+            budget_remaining('node-dependencies')
             node_prep = independent_gate('NODE_DEPENDENCY_PREPARATION', node_preparation)
             failures.append(node_prep)
         throttle_maven(env)
@@ -922,6 +944,7 @@ def main():
         retained_ready = False
         with tempfile.TemporaryDirectory(prefix='fingmi-golden-', dir=dst.parent) as tmp:
             golden = Path(tmp)
+            budget_remaining('golden-assets')
             golden_rc = independent_gate('GOLDEN_ASSETS', lambda: fetch_golden(golden, env))
             failures.append(golden_rc)
             if golden_rc == 0:
@@ -930,6 +953,7 @@ def main():
                 # evidence; no redundant official APK audit/download.
                 print('OFFICIAL_MPV_REJECTED_NOT_ADOPTED_USE_SAME_RUN_SOURCE', flush=True)
                 if recovery_rc == 0:
+                    budget_remaining('retained-xray')
                     print('RETAINED_XRAY_LIBRARY_BEGIN', flush=True)
                     xray_rc = independent_gate('RETAINED_XRAY_LIBRARY', lambda:
                         validate_retained_xray(src, dst, env, jar, golden, retained))
@@ -950,6 +974,7 @@ def main():
         if host_javac:
             print('HOST_JAVAC_SCOPE_FIXED_ROBOLECTRIC_SDK_NOT_RUN_FULL_VALIDATION_REQUIRED', flush=True)
         else:
+            budget_remaining('robolectric-dependencies')
             media_prep = independent_gate('ROBOLECTRIC_DEPENDENCY_PREPARATION', lambda:
                 deps['prepare_robolectric'](src, env, owned, cache_only=cache_only))
             failures.append(media_prep)
@@ -969,6 +994,7 @@ def main():
             else:
                 if media_prep:
                     print('FULL_INDEPENDENT_MEDIA_BUILD_CONTINUES_MANDATORY_JUNIT_UNCLOSED_NO_HOST_APK',flush=True)
+                budget_remaining('native-admission')
                 failures.append(independent_gate('FULL_CANDIDATE_PRODUCER_CONSUMER', lambda:
                     native_media(src, dst, env, full=True, retained=retained if retained_ready else None,
                                  host_javac=host_javac,
@@ -1001,7 +1027,7 @@ if __name__ == '__main__':
     if len(sys.argv) == 4 and sys.argv[3] in ('recovery', 'node'):
         try:
             helper = Path(__file__).with_name('ci-diagnostics.py')
-            if not helper.is_symlink() and git_blob(helper.read_bytes()) == '4f2844accb8b2bd7a03bf09f6805a86120d91271':
+            if not helper.is_symlink() and git_blob(helper.read_bytes()) == '64fdfb1570403141ddfdd62a4f276da0a62343df':
                 runner = runpy.run_path(str(helper))['run_build']
         except Exception:
             # Diagnostic setup must not prevent the original build.

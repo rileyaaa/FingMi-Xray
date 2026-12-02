@@ -34,6 +34,12 @@ BODY = re.compile(r'(?:' + '|'.join([
     r'Err:[0-9]{1,3} ' + UBUNTU + ' ' + SUITE + r' InRelease', re.escape(SELECT),
     r'[WE]: Failed to fetch ' + UBUNTU + r'/dists/' + SUITE + r'/InRelease ' + re.escape(SELECT),
     SOURCE + r':[1-9][0-9]{0,5}: error: (?:cannot find symbol|package ' + QUAL + r' does not exist|method does not override or implement a method from a supertype|\[message withheld\])(?: \| ' + CONTEXT + r'){0,2}',
+    r'FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP org\.robolectric:pluginapi:4\.16 (?:sha1|sha256) [1-5][0-9]{2}',
+    r'FIXED_DEPENDENCY_CHECKSUM_PIN_FALLBACK org\.robolectric:pluginapi:4\.16 (?:sha1|sha256) 404',
+    r'FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE',
+    r'MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',
+    r'FIXED_DEPENDENCY_RESULT robolectric-runtime-only-(?:cache|prepare|retry|offline-verify) [0-9]{1,3} (?:PASS|CACHE_MISS|RATE_LIMIT|TRANSIENT_CENTRAL|OTHER_FAILURE|VARIANT_MISMATCH|TIMEOUT)',
+    r'ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT [0-9]{1,3}',
     r'RuntimeError: native step failed: [a-z0-9][a-z0-9-]{0,95}',
     r'RuntimeError: MPV disc stream: blob drift libraries/mpvplayer/build\.gradle\.kts',
     r'RuntimeError: full candidate: scoped ISO/SDR independent source gates unclosed',
@@ -151,7 +157,12 @@ class Collector:
         if re.fullmatch(r'RuntimeError: full candidate: HOST_JAVAC_SCOPE_GATES_FAILED ' + GATE + r'(?:,' + GATE + r')*', line):
             line = 'RuntimeError: full candidate: HOST_JAVAC_SCOPE_GATES_FAILED [gate list omitted]'
         if valid_body(line) and not line.startswith(('exit=', 'END omitted=')) and not re.match(SOURCE + ':', line):
-            if re.fullmatch(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_(?:FAILED|PASS|PASSED|NOT_RUN) (?:HOST_ACTUAL_COMPILE|HOST_UNSIGNED_CANDIDATE)(?: ' + GATE + ')?', line):
+            if line.startswith(('FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE',
+                                'MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',
+                                'FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP ',
+                                'ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT ')):
+                priority = -3
+            elif re.fullmatch(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_(?:FAILED|PASS|PASSED|NOT_RUN) (?:HOST_ACTUAL_COMPILE|HOST_UNSIGNED_CANDIDATE)(?: ' + GATE + ')?', line):
                 priority = -2
             elif line.startswith(('FAILURE:', 'BUILD FAILED')) or re.match(r'(?:HOST_JAVAC_SCOPE|FULL_CANDIDATE)_GATE_FAILED ', line):
                 priority = -1

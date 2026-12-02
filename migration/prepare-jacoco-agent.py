@@ -22,7 +22,7 @@ NAME = 'org.jacoco.agent-0.8.13.jar'
 # 4cff12461aa17f543526cb037777e891d0e684dd
 SHA = '9db3c9d5d74fa870b261b64a3082412e1bd6e22e9fa98f4737b1bff8af9cc64d'
 POM_SHA = '6aeb947fdf3ccf5425c9dab8d683d6bbe30f0928c45a702e62558c6e55e644b7'
-DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
+DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
 CLOSURE = '98212fc17f8eed08779a88886bc06f2dc51906b6'
 MODULES = {'lib-exoplayer': 'exoplayer', 'lib-ui': 'ui'}
 SCRIPT_NAME = 'fingmi-fixed-jacoco-agent.gradle'

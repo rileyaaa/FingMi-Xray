@@ -93,6 +93,22 @@ class Tests(unittest.TestCase):
         self.assertFalse(D['valid_body']('BUILD FAILED\nINJECT'))
         self.assertFalse(D['valid_body']('Execution failed for task \':app:token_secret\'.'))
 
+    def test_fixed_dependency_blocker(self):
+        report = self.collector([
+            'FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS',
+            'FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS',
+            'FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP org.robolectric:pluginapi:4.16 sha1 404',
+            'FIXED_DEPENDENCY_CHECKSUM_PIN_FALLBACK org.robolectric:pluginapi:4.16 sha1 404',
+            'MANDATORY_ROBOLECTRIC_TEST_DEPENDENCY_GATE_UNCLOSED',
+            'FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE',
+            'FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP org.robolectric:pluginapi:4.16 sha1 404 token=PRIVATE',
+            *('FULL_CANDIDATE_GATE_PASS TEST_GATE_' + str(i) for i in range(100)),
+        ])
+        lines = self.check_report(report)
+        self.assertIn('CI_DIAG recovery FULL_CANDIDATE_NOT_RUN_FIXED_TEST_DEPENDENCIES_UNAVAILABLE', lines[:6])
+        self.assertIn('CI_DIAG recovery FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP org.robolectric:pluginapi:4.16 sha1 404', lines[:6])
+        self.assertNotIn('PRIVATE', report)
+
     def test_caps(self):
         report = self.collector([JAVA + f':{i}: error: cannot find symbol' for i in range(1, 600)])
         self.check_report(report)

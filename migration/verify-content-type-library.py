@@ -24,8 +24,8 @@ PINS = {
     'migration/embedded-transcript/verify-package.py': 'b81865f1ffddeb67bdb58d51aef88b28cb300086',
     'migration/content-type/timeline-replay-port.json': 'a4a5a82efe917408f50fc4463f7e113e94cf5569',
     'migration/content-type/ContentTypeResolvingMediaSource.java': '1171f515cbd489b0169cf0c58810ce931d99e1b9',
-    'migration/prepare-gradle-deps.py': '651d634ac0565d781fa525f06d802d52b453c6c1',
-    'migration/prepare-jacoco-agent.py': 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436',
+    'migration/prepare-gradle-deps.py': 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51',
+    'migration/prepare-jacoco-agent.py': 'c744c3e056edc99b0f676e46895cc0b9f65c30ce',
 }
 PKG = 'androidx/media3/exoplayer/source/'
 JAVA = 'libraries/exoplayer/src/main/java/' + PKG

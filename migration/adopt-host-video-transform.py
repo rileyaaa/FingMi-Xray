@@ -24,13 +24,13 @@ PLAYER_FAMILY = {PLAYER_CLASS} | {PLAYER_OWNER + '$' + name + '.class' for name 
 PLAYER_NESTED_CHANGED = {PLAYER_OWNER + '$' + name + '.class' for name in (
     'ComponentListener', 'Api34', 'SurfaceSyncGroupCompatV34')}
 PLAYER_MARKER = PLAYER_OWNER + '$1.class'
-JACOCO = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
+JACOCO = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
 TEST = 'PlayerViewVideoTransformTest.java'
 TEST_BLOB = '0929acf75f2723e33bbd1222b05503e0456bca90'
 TEST_CLASS = 'androidx.media3.ui.danmaku.PlayerViewVideoTransformTest'
 CASES = {'videoOnlyScalePanAndUntransformedBounds', 'aspectOverrideFitFillAndResetKeepTransform',
          'renderReplacementAndLayoutKeepNormalizedPan', 'animationFinishCancellationAndValueBoundaries'}
-DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
+DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
 
 
 def require(ok, why):

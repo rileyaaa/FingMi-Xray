@@ -23,17 +23,17 @@ from zipfile import ZipFile
 HOST_JAVAC_POLICY = 'a00d1451352275c36a67adefa4ca387037fbe42a'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
-AUDIO_EFFECTS = '469020958d28b76e7e59b36c44a65456e531d132'
-MEDIA_PORTS = '2290619557e792a03ff92d02db5d63da33afacbe'
+AUDIO_EFFECTS = '149adce4d7f5a24fcaa4ecaebd6a9bc1a34cbae6'
+MEDIA_PORTS = 'b5388217eaccd1c8480f9910f02609eaa2f54f86'
 EQUALIZER = 'f8e80bc60293a3cb66c3a33b35753e4ff20b920e'
-ISO_SUBTITLE = 'c9e0d45e1f9d65e2d033e0a8b01bb23978885611'
+ISO_SUBTITLE = '9328e783c26d1aa0b8afe8f81688ba6b6acb0a95'
 LIBASS_FONT = '8fb5fee92496de92417684907f11eba110c51c57'
-LIBASS_POSITION = '5491bbfceb742d997cb97b09c4051e62e7aa9c9a'
-LIBASS_SESSION = 'a75c3d2513bfc77c718e5e76eb7df860588d83b3'
-HOST_UI = '0230abad50a00203561f29ce8cacc7e30c024461'
-HOST_TRACK = '0186e99b12aeb2fdb40c42acd1c7e09e8ae793e9'
-HOST_VIDEO = '3aa65f37ed12e361f2afd3b4109e506f1ab99c62'
-HOST_VOD = '4d47ba8e4080bcaf654521ebbf129c8ea619bc34'
+LIBASS_POSITION = 'b3b16abc5db62635e71db586f5d6d082eb309f9e'
+LIBASS_SESSION = '38effcf30b86807318ce8b9a6ff95aea724a4697'
+HOST_UI = '121880d0b560172f1cf4bc3f53cac0a3e749beeb'
+HOST_TRACK = 'beaf6755c92c78807fef1f0e3864a98b3d7c86e5'
+HOST_VIDEO = '5fa9ef0a4cd99d108ebb21d5b95cf810e148ac8f'
+HOST_VOD = '331630b2fb029662729a2da6cc4c0bab330ec667'
 ANDROID_LIBASS = '2c6e81c0b308185a6caed2afa1658f6b8786f2ef'
 ANDROID_HDMV = 'a2c694452b0b37612ad3e1660684ff4b82df6549'
 MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
@@ -52,17 +52,17 @@ MPV_SUBTITLE_SESSION = 'e4d553e6faa816b90eb144b9f0f1210e6d1b21d2'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
 MPV_DISC_MENU_STATE = 'd4886f5dcd3c65e805614c6e7f9e974cce44cbf1'
-SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
-SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
-CONTENT_TYPE = '809e240ae134f8f5f3e8674ca704a420e2e58727'
-EMBEDDED_TRANSCRIPT = 'c5b1cb476db233df2cb7405b2d52a71cdf95a004'
-LIBASS_ROUTE = '7fb20ce3800f034238928a23bd3bce4523e56bb4'
-SUBTITLE_PRESENTATION = '2717aa9f5eddb0e8ef52c238cd54db8afbc978b2'
-ORDINARY_CUE = '02ce66df26c6ca86acb61ce5caad5cc7a15c3bb3'
-LIBASS_VIEW = '915392d12d82f0702af6382d1a22f89b4d16cad0'
-BACKEND_IMAGE = '530ae2e876c11265a0ce4db5934473d7b84e42b5'
-ISO_DISC_PREPARATION = '0506ffa0d7b3214137075d0ef282a41d121f47fe'
-EXO_DECODER = '8683353902c945b69c807c61f60a1671ef5332fe'
+SUBTITLE_CONTENT = 'b449b09283ed34f7ca2c9d22c4126109e5cdecb9'
+SUBTITLE_TRANSCRIPT = '895294163261ce54b5963829bfb5b77fc2f9f4c1'
+CONTENT_TYPE = 'f834c62fe94483e553593045d722db77c20bc4b7'
+EMBEDDED_TRANSCRIPT = '7b6990a0836f69f9bcc7cd21029dbba1d90e0328'
+LIBASS_ROUTE = '64bea3a6760841a8f477599558d1ebb2a4705e9b'
+SUBTITLE_PRESENTATION = 'a9124c08470577bbbc2a65cfff1168616932f0ba'
+ORDINARY_CUE = '1e01cc2ac3ef68994f5467305840c556d5638cfc'
+LIBASS_VIEW = 'bc706e0bb9bad555eaf5d7180b78cc0446e8f8ae'
+BACKEND_IMAGE = 'f1d8d02b8992d01600626a770a85e0376f37e990'
+ISO_DISC_PREPARATION = '6c1e3a4dc93b325a32fa85dc6bd521b5ebc29040'
+EXO_DECODER = 'ef0ba1c84f9939834ae9a1f78980390f8ecef32f'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -583,6 +583,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '6210f6d039773eae40e847ba44330d2551b482aa')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '5a65bb0d3d6f4e57705fd0a9ae05c723075b1164')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -907,6 +908,7 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '5a65bb0d3d6f4e57705fd0a9ae05c723075b1164')))['preflight'](src)
     android_hdmv(src)['preflight'](src)
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -2335,6 +2337,8 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
             failures.append(label)
             continue
         try:
+            active_deadline = host_deadline if label in ('HOST_ACTUAL_COMPILE', 'HOST_UNSIGNED_CANDIDATE') else deadline
+            print('FULL_GATE_BUDGET', label, max(0, int(active_deadline - time.monotonic())), flush=True)
             action()
             if label == 'PUBLIC_MEDIA_EXTENSION':
                 original_missing = audit(src, seen, {'androidx.media3.ui.R'})

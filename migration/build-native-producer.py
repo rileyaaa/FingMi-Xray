@@ -129,6 +129,7 @@ def run_step(label, command, cwd, env, logs, deadline, timeout=900):
     effective = min(timeout, remaining)
     status = 'EXITED'
     log = logs / (label + '.log')
+    print('NATIVE_STEP_BUDGET', label, remaining, effective, flush=True)
     print('NATIVE_STEP_BEGIN', label, flush=True)
     try:
         with log.open('xb') as stream:
@@ -1138,7 +1139,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '4544e045cf2d6cb97d76ba72bcaa75127f02a731',
+        require(blob(full_script.read_bytes()) == '39b6108bfa71aea7b165186882de10713af7a5a1',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
@@ -1157,10 +1158,13 @@ def main():
         # Check real staged host identity and compile fixed build logic before
         # repeating the costly media graph. Actual pair/payload checks later
         # still consume only this scratch lifetime's newly built AARs.
+        print('NATIVE_PHASE_BUDGET', 'host-contract', max(0, int(deadline-time.monotonic())), flush=True)
         consumer['prepare_host_contract'](src, work, clean_env(), deadline, globals())
+        print('NATIVE_PHASE_BUDGET', 'producer', max(0, int(deadline-time.monotonic())), flush=True)
         states, native, renderer, notices, readelf, env, early_jni = build_producer(src, work, plan, deadline)
         # Same scratch lifetime and exact producer outputs: no artifact transport,
         # pre-existing AAR or unrelated old renderer binaries.
+        print('NATIVE_PHASE_BUDGET', 'consumers', max(0, int(deadline-time.monotonic())), flush=True)
         consumer['build_consumers'](src, work, states, native, renderer, notices, readelf, env,
                                     deadline, early_jni, full=full, retained=retained,
                                     host_javac=host_javac)

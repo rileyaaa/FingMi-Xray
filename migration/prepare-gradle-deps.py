@@ -183,6 +183,19 @@ def cache_identity_selftest():
     print('PASS_GRADLE_CANONICAL_CACHE_AND_INDEPENDENT_PIN_SELFTEST',9,flush=True)
 
 
+def pluginapi_sidecar_absent(exc,url):
+    return exc.code==404 and exc.geturl()==url
+
+
+def pluginapi_identity_matches(published,missing,actual_sha1,actual_sha256,resolved_sha256,cache_dir):
+    return (actual_sha256==resolved_sha256==PUBLISHED_SHA256[PLUGINAPI] and
+            cache_dir==gradle_sha1_directory(actual_sha1) and
+            set(published).isdisjoint(missing) and
+            set(published).union(missing)=={'sha1','sha256'} and
+            all(value=={'sha1':actual_sha1,'sha256':actual_sha256}[algorithm]
+                for algorithm,value in published.items()))
+
+
 def verify_central_pluginapi(rows,env):
     # Only in the permitted online preparation lane; independent source pin
     # is required even offline. Do not download another jar, trust a local
@@ -198,6 +211,7 @@ def verify_central_pluginapi(rows,env):
             raise RuntimeError('pluginapi checksum redirect rejected')
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     published={}
+    missing=[]
     for algorithm,length in (('sha1',40),('sha256',64)):
         require(not limited(env),'rate limit before original pluginapi checksum read')
         url=base+'.'+algorithm
@@ -211,23 +225,36 @@ def verify_central_pluginapi(rows,env):
             if exc.code==429:
                 env['FINGMI_GRADLE_OFFLINE']='1'
                 print('GRADLE_OFFLINE_AFTER_RATE_LIMIT',flush=True)
+            if pluginapi_sidecar_absent(exc,url):
+                missing.append(algorithm)
+                continue
             raise
         require(0<len(raw)<=256,'published checksum response size')
         value=raw.decode('ascii').strip()
         match=re.fullmatch(r'([0-9a-fA-F]{'+str(length)+r'})(?:[ \t]+\*?'+re.escape(name)+r')?',value)
         require(match is not None,'published checksum response shape '+algorithm)
         published[algorithm]=match.group(1).lower()
+    # A missing optional release sidecar is not a different artifact.
+    # The exact JAR is independently pinned in JetBrains/kotlin
+    # b38aa842d54804e9a1c608ccf826f4b3f91a34e4,
+    # gradle/verification-metadata.xml (blob 8599fabafa924c3f3e534f122fdb28325c89e991).
+    # Rehash the resolved JAR; no locally generated checksum is a source pin.
+    require(path.is_file() and not path.is_symlink() and
+            path.name==name and path.stat().st_size==size and size>0,
+            'pluginapi original release file identity failed')
     actual_sha1=digest(path,'sha1')
+    actual_sha256=digest(path,'sha256')
     print('FIXED_PLUGINAPI_ORIGINAL_RELEASE_COMPARISON',json.dumps({
         'coordinate':PLUGINAPI,'filename':name,'bytes':size,
-        'official_sha1':published['sha1'],'official_sha256':published['sha256'],
+        'official_sha1':published.get('sha1'),'official_sha256':published.get('sha256'),
         'independent_sha256':PUBLISHED_SHA256[PLUGINAPI],
-        'actual_sha1':actual_sha1,'actual_sha256':sha256,
+        'actual_sha1':actual_sha1,'actual_sha256':actual_sha256,
         'actual_cache_directory':path.parent.name},sort_keys=True),flush=True)
-    require(published['sha1']==actual_sha1 and
-            published['sha256']==sha256==PUBLISHED_SHA256[PLUGINAPI] and
-            path.parent.name==gradle_sha1_directory(actual_sha1),
+    require(pluginapi_identity_matches(published,missing,actual_sha1,actual_sha256,
+                                       sha256,path.parent.name),
             'pluginapi original release/checksum/cache comparison failed')
+    for algorithm in missing:
+        print('FIXED_DEPENDENCY_CHECKSUM_PIN_FALLBACK',PLUGINAPI,algorithm,404,flush=True)
     print('PASS_PLUGINAPI_ORIGINAL_RELEASE_AND_INDEPENDENT_PIN',flush=True)
 
 
@@ -277,6 +304,27 @@ def selftest():
              ("Could not GET 'https://untrusted.invalid/x'. Received status code 502",'OTHER_FAILURE'))
     require(all(classify(raw) == expected for raw, expected in cases), 'retry classifier selftest')
     print('PASS_FIXED_DEPENDENCY_RETRY_CLASSIFIER',len(cases),flush=True)
+    url='https://repo.maven.apache.org/maven2/org/robolectric/pluginapi/4.16/pluginapi-4.16.jar.sha1'
+    for code,where,expected in ((404,url,True),(404,url+'.other',False),(429,url,False),
+                                (403,url,False),(500,url,False)):
+        require(pluginapi_sidecar_absent(urllib.error.HTTPError(where,code,'fixture',{},None),url)
+                ==expected,'checksum sidecar status selftest')
+    s1='0b3d7f28e7910dd93aa857624bea3aa25610eca9'
+    s256=PUBLISHED_SHA256[PLUGINAPI]
+    cache=gradle_sha1_directory(s1)
+    for published,missing,actual,resolved,directory,expected in (
+            ({'sha1':s1,'sha256':s256},[],s256,s256,cache,True),
+            ({'sha256':s256},['sha1'],s256,s256,cache,True),
+            ({},['sha1','sha256'],s256,s256,cache,True),
+            ({'sha1':'1'*40},['sha256'],s256,s256,cache,False),
+            ({'sha256':'1'*64},['sha1'],s256,s256,cache,False),
+            ({},['sha1','sha256'],'1'*64,s256,cache,False),
+            ({},['sha1','sha256'],s256,'1'*64,cache,False),
+            ({},['sha1','sha256'],s256,s256,'1'*40,False),
+            ({},['sha1'],s256,s256,cache,False)):
+        require(pluginapi_identity_matches(published,missing,s1,actual,resolved,directory)
+                ==expected,'checksum pin fallback selftest')
+    print('PASS_PLUGINAPI_CHECKSUM_POLICY_SELFTEST 14',flush=True)
 
 def attempt(root, env, label, offline, deadline, task='prepareFixedDependencies'):
     timeout=min(240,int(deadline-time.monotonic()))
