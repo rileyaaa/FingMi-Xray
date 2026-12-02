@@ -158,3 +158,39 @@ futures and pending Dolby Vision getter remain unresolved. Existing
 ordinary media and access boundaries unchanged. Five of 28 historical
 diagnostic sites now have source candidates (four prior plus per-period
 selector); no new Android Javac count asserted.
+
+
+### 39 ordinary MPV native log listener (source candidate; full withheld)
+
+Base `2812f3176b59853db14f89235ff9e580c92b02cd`. Fixed TV `MpvScriptSession.java` at
+`99046f37515aa5d159ed93f59f40497fad2d7491` registers the error listener at
+construction and clears it at release. The fixed Media3 MPV client already
+has the actual MPVLib.LogObserver and records diagnostic failures. The new
+provider preserves this diagnostic path, uses a distinct observer per native
+session, forwards raw prefix/level/text via the player's application Handler,
+and drops previously queued events when the registration or session changes.
+The callback is not a script command reply; no client ID is synthesized.
+The original motion/menu source checkpoints and exact independent real AAR
+class-family replay remain required. Four explicitly inventoried new classes
+are added in the same MPV adoption build, not another full build or a relaxed
+payload gate.
+
+Local JDK 21.0.12.1, javac --release 8, -Xlint:all,-options -Werror:
+`PASS_MPV_LOG_DELIVERY 12 LOCAL_JVM_NOT_ANDROID_NATIVE`; three independently
+compiled negative mutations rejected (inverted level, removed registration
+guard, removed session guard). Production helper blob `c37e6690c8b40f8f0c561eade87e882920973c28`,
+test blob `176a5d658e9c52ccec2036f23b50bbdb8d343c73`. Actual final projected Player, dispatcher,
+and client compile, Android log events, and same-run AAR replay remain NOT RUN.
+The runner must check exact predecessor blobs and anchors; local helper
+evidence is not host Javac or native execution. No new Android diagnostic count.
+
+Remaining blocks include Exo runtime renderer/passthrough/Dolby Vision and
+preload-pause semantics; MPV actual audio-filter completion/ownership,
+runtime output policy, full font file/face profile, user-script startup/load
+client-ID/unload/data/bindings and native general DataSource/cache/IO.
+The fixed core only proves sub-font/sub-fonts-dir/osd-fonts-dir, not the
+selected file/face ABI; the existing disc DataSource is not an equivalent
+ordinary source provider. Do not treat queue acceptance, default options,
+or a font family string as completion or equivalent functionality.
+Keep HDMV exact 16-class inventory and all original full/ABI/APK/device
+gates. No trigger/workflow/signature/security policy change.

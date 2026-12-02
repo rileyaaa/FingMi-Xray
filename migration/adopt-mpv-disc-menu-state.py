@@ -42,6 +42,9 @@ MOTION_PROJECT = '9dd306354a936b19c723df62c10a1f5276798f0a'
 ADDED |= {P + 'nativebridge/MpvMotionControl' + suffix + '.class'
           for suffix in ('', '$Settings', '$State', '$Ticket')}
 ADDED.add(P + 'nativebridge/MpvClient$MotionChange.class')
+LOG_PROVIDER_PROJECT = '9b100c14adcdf85fc31bf383af3fb522a278f0b9'
+ADDED |= {P + 'nativebridge/MpvLogDelivery' + suffix + '.class'
+          for suffix in ('', '$Listener', '$Registration', '$State')}
 
 
 def require(ok, why):
@@ -72,7 +75,14 @@ def motion_project(src):
     return runpy.run_path(str(path))
 
 
+def log_provider_project(src):
+    path = src / 'migration/mpv-log-provider/project.py'
+    fixed(path, LOG_PROVIDER_PROJECT)
+    return runpy.run_path(str(path))
+
+
 def preflight(src):
+    log_provider_project(src)['preflight'](src)
     command_project(src)['preflight'](src)
     motion_project(src)['preflight'](src)
     data = {name: fixed(src / (DIR + name), oid) for name, oid in FILES.items()}
@@ -224,6 +234,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     menu_commands['contract'](src, root, env)
     motion = motion_project(src)
     motion['contract'](src, root, env)
+    log_provider = log_provider_project(src)
+    log_provider['contract'](src, env)
     scratch = work / 'mpv-disc-menu-state-evidence'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -235,6 +247,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         command.append('--offline')
     step = producer['run_step']
     specs = motion['specs'](src, menu_commands['specs'](src, data))
+    specs = log_provider['specs'](src, root, specs, project)
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
             and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'menu state and command module inventory')
@@ -250,7 +263,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (7, 3), 'lib-ui': (2, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (7, 4), 'lib-ui': (2, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()

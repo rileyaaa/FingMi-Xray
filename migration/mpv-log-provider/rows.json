@@ -1,0 +1,44 @@
+[
+  {
+    "path": "nativebridge/MpvClient.java",
+    "base": "cd489281d0bc000e9263e8b8ca3fe906878e02c9",
+    "edits": [
+      [
+        "  private static final int MPV_LOG_LEVEL_WARN = 30;",
+        "  private static final int MPV_LOG_LEVEL_WARN = 30;\n  private final MpvLogDelivery logDelivery = new MpvLogDelivery();\n  @Nullable private MPVLib.LogObserver registeredLogObserver;"
+      ],
+      [
+        "  public void addLogObserver() {\n    MPVLib.addLogObserver(this);\n  }\n\n  public void removeLogObserver() {\n    MPVLib.removeLogObserver(this);\n  }",
+        "  public void addLogObserver() {\n    if (registeredLogObserver != null) {\n      return;\n    }\n    Object session = logDelivery.start();\n    MPVLib.LogObserver observer = (prefix, level, text) -> {\n      if (logDelivery.isCurrent(session)) {\n        logMessage(prefix, level, text);\n        logDelivery.emit(session, prefix == null ? \"\" : prefix, level, text == null ? \"\" : text);\n      }\n    };\n    registeredLogObserver = observer;\n    MPVLib.addLogObserver(observer);\n  }\n\n  public void removeLogObserver() {\n    logDelivery.stop();\n    if (registeredLogObserver != null) {\n      MPVLib.removeLogObserver(registeredLogObserver);\n      registeredLogObserver = null;\n    }\n  }\n\n  public void setLogListener(int maxLevel, java.util.concurrent.Executor executor,\n      @Nullable MpvLogDelivery.Listener listener) {\n    if (listener == null) {\n      logDelivery.clear();\n    } else {\n      logDelivery.set(maxLevel, executor, listener);\n    }\n  }"
+      ]
+    ]
+  },
+  {
+    "path": "nativebridge/MpvCommandDispatcher.java",
+    "base": "ecc8986fa0adf94a91bc86caeb8e53f09603fe32",
+    "edits": [
+      [
+        "  public boolean toggleGeneralStats() {",
+        "  public void setLogListener(int maxLevel, java.util.concurrent.Executor executor,\n      @androidx.annotation.Nullable MpvLogDelivery.Listener listener) {\n    client.setLogListener(maxLevel, executor, listener);\n  }\n\n  public boolean toggleGeneralStats() {"
+      ]
+    ]
+  },
+  {
+    "path": "MpvPlayer.java",
+    "base": "be58055537ae669b40641222a5e8466b516bd1b6",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;",
+        "import androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;\nimport androidx.media3.mpvplayer.nativebridge.MpvLogDelivery;"
+      ],
+      [
+        "  public void setAudioOutputListener(@Nullable AudioOutputListener listener) {",
+        "  /** Registers an application-looper listener for actual native log events. */\n  public void setLogListener(int maxLevel, @Nullable MpvLogDelivery.Listener listener) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) {\n      commandDispatcher.setLogListener(maxLevel, handler::post, listener);\n    }\n  }\n\n  public void setAudioOutputListener(@Nullable AudioOutputListener listener) {"
+      ],
+      [
+        "          audioOutputListener = null;",
+        "          audioOutputListener = null;\n          commandDispatcher.setLogListener(0, handler::post, null);"
+      ]
+    ]
+  }
+]
