@@ -15,7 +15,7 @@ import com.fingmi.xray.util.XrayErrorSanitizer;
 import org.json.JSONObject;
 
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -24,12 +24,14 @@ public final class XrayService extends Service {
 
     private static final long NO_SESSION = Long.MIN_VALUE;
 
-    private final ExecutorService executor =
-            Executors.newSingleThreadExecutor(new XrayThreadFactory());
+    private final ScheduledExecutorService executor =
+            Executors.newSingleThreadScheduledExecutor(new XrayThreadFactory());
     private final XrayGenerationGate sessionGate = new XrayGenerationGate();
     private final XrayGenerationGate operationGate = new XrayGenerationGate();
 
     private volatile long activeSessionId = NO_SESSION;
+    // Only the serial Core executor reads or updates the retained callback.
+    private IXrayCallback activeSessionCallback;
 
     private LibXrayBridge bridge;
     private XrayConfigFactory configFactory;
@@ -50,14 +52,22 @@ public final class XrayService extends Service {
 
         @Override
         public void start(long operationId, String shareLink, boolean udp, boolean tlsFragment, IXrayCallback callback) {
-            sessionGate.begin(operationId);
+            if (!sessionGate.begin(operationId)) {
+                send(callback, operationId, XrayOperation.START, false, 0, -1L, "Xray startup superseded by newer request");
+                return;
+            }
             operationGate.begin(operationId);
             executor.execute(() -> startInternal(operationId, shareLink, udp, tlsFragment, callback));
         }
 
         @Override
-        public void stop(long operationId, IXrayCallback callback) {
-            sessionGate.begin(operationId);
+        public void stop(long operationId, long ownerId, IXrayCallback callback) {
+            if (!sessionGate.beginStop(ownerId, operationId)) {
+                // A late Activity may produce a numerically newer STOP for a
+                // START already replaced by another controller. No Core work.
+                send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
+                return;
+            }
             operationGate.begin(operationId);
             executor.execute(() -> stopInternal(operationId, callback));
         }
@@ -82,6 +92,7 @@ public final class XrayService extends Service {
         XrayShareLinkSecurity shareLinkSecurity =
                 new XrayShareLinkSecurity(bridge, certificatePins);
         configFactory = new XrayConfigFactory(bridge, shareLinkSecurity);
+        executor.scheduleWithFixedDelay(this::checkCoreHealth, 2L, 2L, TimeUnit.SECONDS);
     }
 
     @Override
@@ -190,7 +201,16 @@ public final class XrayService extends Service {
         if (!ensureSessionCurrent(operationId, callback)) return;
 
         try {
-            stopCore();
+            long priorId = activeSessionId;
+            IXrayCallback priorCallback = activeSessionCallback;
+            try {
+                stopCore();
+            } finally {
+                if (priorId != NO_SESSION && priorId != operationId) {
+                    send(priorCallback, priorId, XrayOperation.CORE_LOST, false, 0, -1L,
+                            "Xray session replaced");
+                }
+            }
             if (!ensureSessionCurrent(operationId, callback)) return;
 
             Exception bindError = null;
@@ -232,6 +252,7 @@ public final class XrayService extends Service {
                     }
 
                     if (send(callback, operationId, XrayOperation.START, true, port, -1L, "")) {
+                        activeSessionCallback = callback;
                         return;
                     }
 
@@ -361,19 +382,39 @@ public final class XrayService extends Service {
         }
     }
 
+    private void checkCoreHealth() {
+        long ownerId = activeSessionId;
+        IXrayCallback ownerCallback = activeSessionCallback;
+        if (ownerId == NO_SESSION || !sessionGate.isCurrent(ownerId)) return;
+        String message;
+        try {
+            if (bridge.isRunning()) return;
+            message = "Xray core stopped";
+        } catch (Exception | LinkageError error) {
+            message = "Xray core state unavailable: " + XrayErrorSanitizer.sanitize(error);
+        }
+        if (!sessionGate.isCurrent(ownerId)) return;
+        // The same serial executor owns start/stop/probe. No probe can stop a
+        // subsequently executed replacement Core.
+        boolean cleaned = stopCoreQuietly();
+        send(ownerCallback, ownerId, XrayOperation.CORE_LOST, false, 0, -1L, message);
+        if (!cleaned) cancelInternal(XrayOperation.START, ownerId);
+    }
+
     private void cancelInternal(int operation, long operationId) {
-        boolean cancelled;
-        if (operation == XrayOperation.START || operation == XrayOperation.STOP) {
-            cancelled = sessionGate.cancel(operationId);
-        } else if (operation == XrayOperation.VALIDATE
+        if (operation == XrayOperation.VALIDATE
                 || operation == XrayOperation.TEST
                 || operation == XrayOperation.RESET_SECURITY) {
-            cancelled = operationGate.cancel(operationId);
-        } else {
+            // Invalidate only the settings operation/trust commit. A Binder
+            // settings timeout must never kill the separate playback owner.
+            operationGate.cancel(operationId);
             return;
         }
-
-        if (cancelled) {
+        if (operation != XrayOperation.START && operation != XrayOperation.STOP) return;
+        synchronized (sessionGate) {
+            if (!sessionGate.cancel(operationId)) return;
+            // A newer START cannot be admitted between ownership validation
+            // and terminal process reset. Settings never enter this path.
             sessionGate.invalidateAll();
             operationGate.invalidateAll();
             killPrivateProcess();
@@ -428,6 +469,7 @@ public final class XrayService extends Service {
             if (last != null) throw last;
         } finally {
             activeSessionId = NO_SESSION;
+            activeSessionCallback = null;
         }
     }
 

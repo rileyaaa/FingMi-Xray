@@ -47,6 +47,7 @@ PREFIX = '1.3.0.841110fd-fingmi16k-'
 ORIGIN = 'FINGMI_SOURCE_REBUILD_NOT_MAVEN_OFFICIAL'
 JNI_SOURCE = 'android_jni/avifandroidjni/src/main/jni'
 JNI_CMAKE_BLOB = 'da944b3638200b4884d2282bf882b3db4e05aec2'
+ROOT_CMAKE_BLOB = '558761e6bc597c8878012e0ea9667bd98a0349b6'
 
 
 def require(ok, reason):
@@ -82,7 +83,7 @@ def licenses(sdk):
     return {p.name: digest(p) for p in files}
 
 
-def link_command(lines, abi, export_map):
+def link_command(lines, abi, export_map, cwd, archives):
     matches = []
     for line in lines.splitlines():
         clean = re.sub(r'^\[\d+/\d+\]\s*', '', line.strip())
@@ -98,29 +99,71 @@ def link_command(lines, abi, export_map):
             'final avif_android linker max-page-size missing or overridden ' + abi)
     require(any(x.startswith('-Wl,--version-script=') and x.split('=', 1)[1] == str(export_map) for x in args),
             'official JNI version export map not passed to link ' + abi)
-    require(all(any(Path(x).name == archive for x in args)
-                for archive in ('libavif.a', 'libdav1d.a', 'libyuv.a')), 'wrong AVIF static dependency link ' + abi)
+    # The pinned upstream avif target is libavif_internal.a; the separate
+    # merged installation archive libavif.a is not the JNI target input.
+    names = {'libavif.a', 'libavif_internal.a', 'libdav1d.a', 'libyuv.a'}
+    expected = set(archives.values())
+    candidates = [x for x in args if Path(x).name in names]
+    require(len(candidates) == len(expected) and
+            {(cwd / x).resolve() for x in candidates} == expected and
+            all(Path(x).name == (cwd / x).resolve().name for x in candidates) and
+            not any(re.search(r'(?:^|,)-l(?:avif(?:_internal)?|dav1d|yuv)(?:$|,)', x) for x in args),
+            'wrong AVIF static dependency link ' + abi + ': ' + repr(candidates))
     require(any(x.startswith('--target=') and ('aarch64' if abi == 'arm64-v8a' else 'armv7') in x for x in args),
             'wrong AVIF compiler target ' + abi)
     return command, page_sizes
 
 
+def archive_identity(path, owner, abi, toolbin, output):
+    require(path.is_file() and path.resolve() == path and path.is_relative_to(owner),
+            'ABI-owned static archive absent ' + abi + ' ' + path.name)
+    with path.open('rb') as stream:
+        magic = stream.read(8)
+    require(magic in (b'!<arch>\n', b'!<thin>\n'), 'not a static archive ' + path.name)
+    members = output([toolbin / 'llvm-ar', 't', path.name], path.parent).splitlines()
+    header = output([toolbin / 'llvm-readelf', '-h', path.name], path.parent)
+    elf_class, machine = ('ELF64', 'AArch64') if abi == 'arm64-v8a' else ('ELF32', 'ARM')
+    require(members and re.findall(r'(?m)^\s*Class:\s*(\S+)\s*$', header) == [elf_class] * len(members)
+            and re.findall(r'(?m)^\s*Machine:\s*(.*?)\s*$', header) == [machine] * len(members)
+            and len(re.findall(r'(?m)^\s*Type:\s*REL\b', header)) == len(members),
+            'static archive member ABI mismatch ' + abi + ' ' + path.name)
+    thin = []
+    if magic == b'!<thin>\n':
+        for name in members:
+            raw = path.parent / name
+            member = raw.resolve()
+            require(member.is_relative_to(owner) and member.is_file() and not raw.is_symlink(),
+                    'thin archive member outside ABI-owned build ' + abi)
+            thin.append((str(member.relative_to(owner)), digest(member)))
+    return {'sha256': digest(path), 'members': len(members), 'class': elf_class,
+            'machine': machine, 'thin_members': thin}
+
+
 def selftest():
     # Command parsing only, not an executed NDK link.
     path = Path('/owned/exports.map')
-    row = 'clang++ --target=armv7-none-linux-androideabi21 -shared -Wl,-z,max-page-size=4096 -Wl,-z,max-page-size=16384 -Wl,--version-script=/owned/exports.map -o libavif_android.so build/libavif.a deps/libdav1d.a deps/libyuv.a'
-    assert link_command(row, 'armeabi-v7a', path)[1] == ['4096', '16384']
-    assert link_command('[1/1] ' + row.replace('armv7-none-linux-androideabi21', 'aarch64-none-linux-android21'), 'arm64-v8a', path)[1][-1] == '16384'
+    cwd = Path('/owned/jni-armv7')
+    archives = {'avif': cwd / 'build/libavif_internal.a',
+                'dav1d': Path('/owned/dav-armv7/src/libdav1d.a'),
+                'yuv': Path('/owned/yuv-armv7/libyuv.a')}
+    row = 'clang++ --target=armv7-none-linux-androideabi21 -shared -Wl,-z,max-page-size=4096 -Wl,-z,max-page-size=16384 -Wl,--version-script=/owned/exports.map -o libavif_android.so build/libavif_internal.a ../dav-armv7/src/libdav1d.a ../yuv-armv7/libyuv.a'
+    assert link_command(row, 'armeabi-v7a', path, cwd, archives)[1] == ['4096', '16384']
+    absolute = row.replace('build/libavif_internal.a', str(archives['avif'])).replace('../dav-armv7/src/libdav1d.a', str(archives['dav1d'])).replace('../yuv-armv7/libyuv.a', str(archives['yuv']))
+    assert link_command('[1/1] ' + absolute, 'armeabi-v7a', path, cwd, archives)[1][-1] == '16384'
     for bad in (row + ' -Wl,-z,max-page-size=4096', row.replace('16384', '4096'),
                 row.replace('libdav1d.a', 'libdav1d.so'), row.replace('armv7-none-linux-androideabi21', 'aarch64-none-linux-android21'),
-                row.replace('-Wl,--version-script=/owned/exports.map', ''), row + '\n' + row):
+                row.replace('-Wl,--version-script=/owned/exports.map', ''), row + '\n' + row,
+                row.replace('libavif_internal.a', 'libavif.a'),
+                row.replace('../dav-armv7/', '../dav-arm64/'),
+                row.replace('../yuv-armv7/', '../other/'),
+                row + ' ../other/libavif_internal.a', row + ' -ldav1d'):
         try:
-            link_command(bad, 'armeabi-v7a', path)
+            link_command(bad, 'armeabi-v7a', path, cwd, archives)
         except RuntimeError:
             pass
         else:
             raise AssertionError('accepted invalid AVIF link command fixture')
-    print('PASS_AVIF_REBUILD_LINK_COMMAND_FIXTURES 2 positive 6 negative NO_ANDROID_NO_LINK', flush=True)
+    print('PASS_AVIF_REBUILD_LINK_COMMAND_FIXTURES 2 positive 11 negative NO_ANDROID_NO_LINK', flush=True)
 
 
 def build(official, folder, exports, env, producer, deadline):
@@ -200,6 +243,7 @@ def build(official, folder, exports, env, producer, deadline):
     jni = base / JNI_SOURCE
     src_cmake = jni / 'CMakeLists.txt'
     raw = src_cmake.read_bytes()
+    require(blob((base / 'CMakeLists.txt').read_bytes()) == ROOT_CMAKE_BLOB, 'matched upstream root CMake target identity')
     require(blob(raw) == JNI_CMAKE_BLOB and raw.count(b'target_link_options(avif_android PRIVATE "-Wl,-z,max-page-size=16384")') == 1,
             'matched upstream JNI linker target drift')
     # Native linkage only: preserve the real official default symbol-version ABI.
@@ -244,25 +288,45 @@ def build(official, folder, exports, env, producer, deadline):
                                       '-DAVIF_BUILD_TESTS=OFF', '-DAVIF_BUILD_APPS=OFF', '-DAVIF_BUILD_EXAMPLES=OFF',
                                       '-DAVIF_CODEC_AOM=OFF', '-DAVIF_CODEC_RAV1E=OFF', '-DAVIF_CODEC_SVT=OFF',
                                       '-DAVIF_CODEC_AVM=OFF', '-DAVIF_LIBSHARPYUV=OFF'], jni, 90)
-        planned, sizes = link_command(output([ninja, '-C', out, '-t', 'commands', 'avif_android'], out), abi, export_map)
+        archives = {'avif': out / 'build/libavif_internal.a',
+                    'dav1d': dav_archive, 'yuv': yuv_archive}
+        owners = {'avif': out, 'dav1d': dav_build, 'yuv': yuv_build}
+        plan_log = output([ninja, '-C', out, '-t', 'commands', 'avif_android'], out)
+        # Preserve the actual final command even if its gate fails.
+        for line in plan_log.splitlines():
+            if '-shared' in line and SO in line:
+                print('HOST_AVIF_REBUILD_LINK_PLAN_RAW', abi,
+                      line.replace(str(folder), '<owned>').replace(str(ndk), '<ndk>'), flush=True)
+        planned, sizes = link_command(plan_log, abi, export_map, out, archives)
+        step(abi + '-avif-static', [cmake, '--build', out, '--target', 'avif',
+                                  '--parallel', str(jobs)], out, 240)
+        archive_inputs = {k: archive_identity(p, owners[k], abi, toolbin, output)
+                          for k, p in archives.items()}
+        print('HOST_AVIF_REBUILD_STATIC_INPUTS', abi,
+              json.dumps({k: {**v, 'thin_members': len(v['thin_members'])}
+                          for k, v in archive_inputs.items()}, sort_keys=True), flush=True)
         print('HOST_AVIF_REBUILD_LINK_PLAN', abi, json.dumps({'max_page_sizes': sizes, 'target': SO,
               'command': planned.replace(str(folder), '<owned>').replace(str(ndk), '<ndk>')}), flush=True)
         step(abi + '-jni-link', [cmake, '--build', out, '--target', 'avif_android', '--parallel', str(jobs), '--verbose'], out, 240)
         link_log = logs / ('avif-rebuild-' + abi + '-jni-link.log')
         require(link_log.stat().st_size <= 16 * 1024 * 1024, 'native verbose link log too large ' + abi)
-        actual, effective_sizes = link_command(link_log.read_text(encoding='utf-8', errors='replace'), abi, export_map)
+        actual, effective_sizes = link_command(link_log.read_text(encoding='utf-8', errors='replace'), abi, export_map, out, archives)
         require(actual == planned and sizes == effective_sizes, 'actual target link differs from verified plan ' + abi)
+        require({k: archive_identity(p, owners[k], abi, toolbin, output) for k, p in archives.items()}
+                == archive_inputs, 'static archive content changed during actual link ' + abi)
         so = out / SO
         require(so.is_file() and so.resolve() == so, 'real rebuilt native output absent ' + abi)
         native[abi] = so.read_bytes()
         evidence[abi] = {'sha256': digest(so), 'bytes': len(native[abi]),
                          'dav1d_sha256': digest(dav_archive), 'libyuv_sha256': digest(yuv_archive),
+                         'static_archives': archive_inputs,
                          'page_sizes': effective_sizes,
                          'link_command_sha256': hashlib.sha256(actual.replace(str(folder), '<owned>').replace(str(ndk), '<ndk>').encode()).hexdigest()}
         print('HOST_AVIF_REBUILD_ACTUAL_LINK', abi, json.dumps(evidence[abi], sort_keys=True),
               actual.replace(str(folder), '<owned>').replace(str(ndk), '<ndk>'), flush=True)
     provenance = {'origin': ORIGIN, 'official_aar_sha256': OFFICIAL_SHA, 'sources': SOURCES,
                   'toolchain': tools, 'source_date_epoch': env['SOURCE_DATE_EPOCH'],
+                  'root_cmake_original_blob': ROOT_CMAKE_BLOB,
                   'jni_cmake_original_blob': JNI_CMAKE_BLOB, 'jni_cmake_rebuild_blob': blob(src_cmake.read_bytes()),
                   'export_map_sha256': digest(export_map), 'native': evidence,
                   'notices': {k: hashlib.sha256(v).hexdigest() for k, v in notices.items()},

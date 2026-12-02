@@ -24,7 +24,7 @@ HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
 HOST_ELF_AUDIT = '63220cbb8298ad93aec5a6150afa8ab2d07c89af'
 HOST_NATIVE_INPUTS = 'b7727f1bee641e3c7e64dc8e5a490f0f1ddeec02'
-HOST_AVIF_REBUILD = '235b778b80ad50a93d5f5898f7c24118b6689f0a'
+HOST_AVIF_REBUILD = 'aaa1ec043383257d5c8f0aeb3cb141f87d90468b'
 HOST_NATIVE_GRADLE = 'b1b8963a9b5a8e9f6b0a53573f30f27fcea0a309'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
@@ -584,7 +584,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'a5263d25505258c789e59105fc9524356460ad10')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '8db2cd612145f12e4191f858ceff1e56077cad06')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -1007,7 +1007,7 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
-    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'a5263d25505258c789e59105fc9524356460ad10')))
+    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '8db2cd612145f12e4191f858ceff1e56077cad06')))
     foreground['preflight'](src)
     foreground['deferred_proxy_contract']()
     android_hdmv(src)['preflight'](src)

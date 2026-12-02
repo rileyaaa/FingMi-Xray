@@ -554,10 +554,10 @@ def retained_jvm_regressions(src, env):
     # Same actual tests as the fixed-source preflight; JVM/test doubles are
     # not device or Android Binder evidence.
     scripts = {
-        'test-tv-network-recovery-reentry.py': '88a58dec587f2e3e60e73695352b4d09c0c5e5d1',
+        'test-tv-network-recovery-reentry.py': 'fecc20a2be97dd3c467e66b97a0344f1b765681f',
         'test-xray-normalizer-parity.py': '6bc818b0fa49219671a25fa076c4b1b6e4ca8f97',
         'test-xray-error-sanitizer.py': 'd6ca9faff308936688d34ead80abd35a809c5d93',
-        'test-xray-session-races.py': '4825fb9e83cf80a00a6d6673cb3554928592aafb',
+        'test-xray-session-races.py': '820e46f96b25f0261b1e24c44b77a1e599b8a6ff',
     }
     failures = []
     for name, sha in scripts.items():

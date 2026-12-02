@@ -1,35 +1,47 @@
 package com.fingmi.xray.service;
 
-import java.util.concurrent.atomic.AtomicLong;
-
+/** Monotonic admission and cancellation are separate from permanent shutdown. */
 final class XrayGenerationGate {
 
     interface ThrowingAction {
         void run() throws Exception;
     }
 
-    private final AtomicLong current = new AtomicLong(Long.MIN_VALUE);
+    private long current = Long.MIN_VALUE;
+    private boolean cancelled;
+    private boolean closed;
 
-    synchronized void begin(long operationId) {
-        current.accumulateAndGet(operationId, Math::max);
+    synchronized boolean begin(long operationId) {
+        if (closed || operationId <= current) return false;
+        current = operationId;
+        cancelled = false;
+        return true;
     }
 
-    boolean isCurrent(long operationId) {
-        return current.get() == operationId;
+    /** STOP can retire only the START that its controller actually owns. */
+    synchronized boolean beginStop(long ownerId, long operationId) {
+        return isCurrent(ownerId) && begin(operationId);
+    }
+
+    synchronized boolean isCurrent(long operationId) {
+        return !closed && !cancelled && current != Long.MIN_VALUE && current == operationId;
     }
 
     synchronized boolean cancel(long operationId) {
-        return current.compareAndSet(operationId, Long.MAX_VALUE);
+        if (!isCurrent(operationId)) return false;
+        cancelled = true;
+        return true;
     }
 
     synchronized void invalidateAll() {
-        current.set(Long.MAX_VALUE);
+        closed = true;
+        cancelled = true;
     }
 
     synchronized boolean runIfCurrent(long operationId, ThrowingAction action)
             throws Exception {
-        if (current.get() != operationId) return false;
+        if (!isCurrent(operationId)) return false;
         action.run();
-        return current.get() == operationId;
+        return isCurrent(operationId);
     }
 }

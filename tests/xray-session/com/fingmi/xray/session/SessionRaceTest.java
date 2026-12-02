@@ -390,9 +390,52 @@ public final class SessionRaceTest {
                 "replacement playback did not capture updated options");
     }
 
+    static void coreLossRetiresOnlyCurrentOwner() {
+        List<Integer> states = new ArrayList<>();
+        fresh((state, port, message) -> states.add(state));
+        running();
+        var first = transport().latest();
+        controller.stop();
+        var stop = transport().latest();
+        check(stop.sessionOwnerId == first.operationId, "STOP lost START owner identity");
+        reply(stop, true);
+        running();
+        var next = transport().latest();
+        controller.onResult(new XrayResult(first.operationId, XrayOperation.CORE_LOST, false, 0, -1, "stale"));
+        check(controller.isRunning(), "old native loss retired replacement");
+        controller.onResult(new XrayResult(next.operationId, XrayOperation.CORE_LOST, false, 0, -1, "core stopped"));
+        check(!controller.isRunning() && controller.getSocksPort() == 0, "native loss kept proxy running");
+        check(states.get(states.size()-2) == XraySessionListener.ERROR &&
+                states.get(states.size()-1) == XraySessionListener.IDLE, "core loss did not retire through ERROR/IDLE");
+        int n = states.size();
+        controller.onResult(new XrayResult(next.operationId, XrayOperation.CORE_LOST, false, 0, -1, "duplicate"));
+        check(states.size() == n, "duplicate core loss changed idle owner");
+    }
+
+    static void coreLossReentrantRetry() {
+        boolean[] retry = {true};
+        fresh((state, port, message) -> {
+            if (state == XraySessionListener.ERROR && retry[0]) {
+                retry[0] = false;
+                controller.start();
+            }
+        });
+        running();
+        var first = transport().latest();
+        controller.onResult(new XrayResult(first.operationId, XrayOperation.CORE_LOST, false, 0, -1, "core stopped"));
+        var next = transport().latest();
+        check(next.operationId != first.operationId && controller.getState() == XraySessionListener.STARTING,
+                "native loss discarded reentrant replacement");
+        check(transport().disconnects == 0, "old native loss disconnected retry");
+        reply(next, true);
+        check(controller.isRunning(), "retry after native loss failed");
+    }
+
     public static void main(String[] args) {
         Map<String,Runnable> tests=new LinkedHashMap<>();
         tests.put("saved fragment snapshot",SessionRaceTest::playbackSnapshotsSavedFragmentOptions);
+        tests.put("native Core loss owner",SessionRaceTest::coreLossRetiresOnlyCurrentOwner);
+        tests.put("native Core loss reentry",SessionRaceTest::coreLossReentrantRetry);
         tests.put("old STOP failure",SessionRaceTest::oldStopFailureTerminatesReplacementStart);
         tests.put("old STOP timeout",SessionRaceTest::oldStopTimeoutTerminatesReplacementStart);
         tests.put("running replacement cleanup",SessionRaceTest::runningReplacementClearsOldCleanupTimeout);

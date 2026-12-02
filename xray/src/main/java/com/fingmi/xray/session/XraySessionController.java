@@ -123,6 +123,7 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
         startupOperationId = NO_OPERATION;
         main.removeCallbacks(startupTimeout);
 
+        long ownerId = currentOperationId;
         long operationId = XrayOperationIds.next();
         currentOperationId = operationId;
         state = XraySessionListener.IDLE;
@@ -136,8 +137,7 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
         serviceClient.execute(new XrayServiceClient.Request(
                 operationId,
                 XrayOperation.STOP,
-                "",
-                false,
+                ownerId,
                 () -> scheduleCleanupTimeout(operationId)));
         notifyState(XraySessionListener.IDLE, 0, "");
     }
@@ -210,6 +210,15 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
         }
 
         if (disposed || result.operationId != currentOperationId) return;
+
+        if (result.operation == XrayOperation.CORE_LOST) {
+            if (state != XraySessionListener.RUNNING || result.success) return;
+            fail(result.message);
+            // The existing ERROR listener retires proxy resources while
+            // preserving the playback snapshot. Never disconnect its retry.
+            if (currentOperationId == result.operationId) serviceClient.disconnect();
+            return;
+        }
 
         if (result.operation == XrayOperation.START) {
             // A terminal START reply is accepted exactly once, and never

@@ -8,6 +8,7 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         void cancelRequests();
         void resetApiAndDns();
         void clearSpiders(Runnable after);
+        default void clearSpiders(Runnable after, Runnable failed, boolean retry) { clearSpiders(after); }
         boolean networkReady();
         void schedule(Runnable action, long delayMillis);
         void unschedule(Runnable action);
@@ -23,6 +24,8 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
     private int stableChecks;
     private boolean recovering;
     private boolean awaitingSpiderCompletion;
+    private boolean retrySpider;
+    private long spiderAttempt;
     private boolean waitingForHome;
     private boolean closed;
 
@@ -64,9 +67,15 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         if (closed) return;
         hooks.resetApiAndDns();
         if (closed) return;
+        retrySpider = false;
+        startSpiderClear(next, false);
+    }
+
+    private void startSpiderClear(long next, boolean retry) {
         awaitingSpiderCompletion = true;
+        long attempt = ++spiderAttempt;
         hooks.clearSpiders(() -> {
-            if (closed || !recovering || pendingGeneration != next || !awaitingSpiderCompletion) return;
+            if (closed || !recovering || pendingGeneration != next || attempt != spiderAttempt || !awaitingSpiderCompletion) return;
             awaitingSpiderCompletion = false;
             // Released HomeActivity always posts the stability check after
             // spider cleanup. A changed generation is handled by that poll,
@@ -74,7 +83,14 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
             hooks.schedule(poll, 0);
             // schedule() may synchronously retire Home before posting.
             if (closed) hooks.unschedule(poll);
-        });
+        }, () -> {
+            if (closed || !recovering || pendingGeneration != next || attempt != spiderAttempt
+                    || !awaitingSpiderCompletion) return;
+            awaitingSpiderCompletion = false;
+            retrySpider = true;
+            hooks.schedule(poll, 2_000L);
+            if (closed) hooks.unschedule(poll);
+        }, retry);
     }
 
     private boolean deferForHome() {
@@ -95,12 +111,23 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
             check();
             return;
         }
+        if (retrySpider) {
+            retrySpider = false;
+            startSpiderClear(pendingGeneration, true);
+            return;
+        }
         boolean ready = hooks.networkReady();
         if (closed || !recovering) return;
         stableChecks = ready ? stableChecks + 1 : 0;
         if (stableChecks < 2 && checks < 12) {
             checks++;
             hooks.schedule(poll, 500L);
+            if (closed) hooks.unschedule(poll);
+            return;
+        }
+        // Slow networks never consume a generation merely because the fast poll expired.
+        if (stableChecks < 2) {
+            hooks.schedule(poll, 2_000L);
             if (closed) hooks.unschedule(poll);
             return;
         }

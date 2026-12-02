@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SOURCE = ROOT / 'tv-recovery/src/main/java/com/fingmi/tvrecovery/NetworkRecoveryCoordinator.java'
 HARNESS = HERE / 'tv-recovery/RecoveryReentryHarness.java'
+DEFAULT_NETWORK = SOURCE.with_name('DefaultNetworkChange.java')
 
 MUTATIONS = (
     ('ignore initial generation close',
@@ -49,8 +50,11 @@ MUTATIONS = (
      '        long commitGeneration = hooks.generation();\n        if (closed) return;',
      '        long commitGeneration = hooks.generation();'),
     ('accept duplicate spider completion',
-     '            if (closed || !recovering || pendingGeneration != next || !awaitingSpiderCompletion) return;',
-     '            if (closed || !recovering || pendingGeneration != next) return;'),
+     '            if (closed || !recovering || pendingGeneration != next || attempt != spiderAttempt || !awaitingSpiderCompletion) return;',
+     '            if (closed || !recovering || pendingGeneration != next || attempt != spiderAttempt) return;'),
+    ('consume unstable generation after fast poll',
+     '        if (stableChecks < 2) {\n            hooks.schedule(poll, 2_000L);\n            if (closed) hooks.unschedule(poll);\n            return;\n        }',
+     ''),
     ('repeat unschedule on duplicate close',
      '    @Override public void close() {\n        if (closed) return;',
      '    @Override public void close() {'),
@@ -88,7 +92,7 @@ def run(candidate: str | None = None) -> subprocess.CompletedProcess[str]:
         classes = root / 'classes'
         classes.mkdir()
         compiled = subprocess.run(
-            ['javac', '--release', '17', '-Xlint:all', '-d', str(classes), str(actual), str(HARNESS)],
+            ['javac', '--release', '17', '-Xlint:all', '-d', str(classes), str(actual), str(DEFAULT_NETWORK), str(HARNESS)],
             capture_output=True, text=True)
         if compiled.returncode:
             raise AssertionError('TV network recovery JDK compile failed:\n' + compiled.stderr)

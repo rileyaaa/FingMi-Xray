@@ -24,6 +24,7 @@ final class XrayServiceClient {
 
     static final class Request {
         final long operationId;
+        final long sessionOwnerId;
         final int operation;
         final String shareLink;
         final boolean udp;
@@ -46,7 +47,17 @@ final class XrayServiceClient {
                 boolean udp,
                 boolean tlsFragment,
                 Runnable onDispatched) {
+            this(operationId, operation, shareLink, udp, tlsFragment, Long.MIN_VALUE, onDispatched);
+        }
+
+        Request(long operationId, int operation, long ownerId, Runnable onDispatched) {
+            this(operationId, operation, "", false, false, ownerId, onDispatched);
+        }
+
+        private Request(long operationId, int operation, String shareLink, boolean udp,
+                        boolean tlsFragment, long sessionOwnerId, Runnable onDispatched) {
             this.operationId = operationId;
+            this.sessionOwnerId = sessionOwnerId;
             this.operation = operation;
             this.shareLink = shareLink == null ? "" : shareLink;
             this.udp = udp;
@@ -155,7 +166,7 @@ final class XrayServiceClient {
                 case XrayOperation.START ->
                         service.start(request.operationId, request.shareLink, request.udp, request.tlsFragment, callback);
                 case XrayOperation.STOP ->
-                        service.stop(request.operationId, callback);
+                        service.stop(request.operationId, request.sessionOwnerId, callback);
                 case XrayOperation.RESET_SECURITY ->
                         service.resetSecurity(request.operationId, callback);
                 default -> throw new IllegalArgumentException("Unknown Xray operation");

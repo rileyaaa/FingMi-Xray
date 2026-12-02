@@ -16,7 +16,7 @@ public final class RecoveryReentryHarness {
         boolean closeDuring;
         int closeAtOccurrence=1;
         String closeAt="";
-        Runnable spiderDone, scheduled;
+        Runnable spiderDone, spiderFailed, scheduled;
         NetworkRecoveryCoordinator recovery;
         final List<String> events=new ArrayList<>();
         void event(String step) {
@@ -30,6 +30,9 @@ public final class RecoveryReentryHarness {
         public void cancelRequests() { event("cancel"); }
         public void resetApiAndDns() { event("reset"); }
         public void clearSpiders(Runnable after) { event("spider"); spiderDone=after; }
+        public void clearSpiders(Runnable after, Runnable failed, boolean retry) {
+            clearSpiders(after); spiderFailed=failed; if(retry) event("retrySpider");
+        }
         public boolean canRecoverHome() { event("home"); return homeRecoverable; }
         public boolean networkReady() {
             event("ready");
@@ -164,10 +167,36 @@ public final class RecoveryReentryHarness {
     static void boundedNetworkPoll() {
         Hooks f=new Hooks();f.setup();f.recovery.check();f.finishSpider();
         for(int i=0;i<13;i++) f.tick();
-        ok(f.recovery.appliedGeneration()==1,"network recovery never applied bounded fallback");
-        ok(f.events.stream().filter("refresh"::equals).count()==1,
-                "fallback refresh count wrong");
-        ok(!f.recovery.recovering(),"fallback left coordinator recovering");
+        ok(f.recovery.appliedGeneration()==0 && f.recovery.recovering(),"slow network consumed generation");
+        ok(count(f,"refresh")==0 && f.events.get(f.events.size()-1).equals("schedule:2000"),"slow network did not back off");
+        f.networkReady=true;f.tick();ok(count(f,"refresh")==0,"only one stable sample");
+        f.tick();ok(f.recovery.appliedGeneration()==1&&count(f,"refresh")==1,"late stable network lost generation");
+        ok(count(f,"spider")==1,"slow network replayed spider cleanup");
+        f.recovery.close();
+    }
+    static void foregroundNetworkChanges() {
+        DefaultNetworkChange gate = new DefaultNetworkChange();
+        ok(!gate.observe("wifi", true), "initial sample advanced generation");
+        ok(!gate.observe(new String("wifi"), true), "same default network advanced generation");
+        ok(gate.observe("mobile", true), "foreground handoff ignored");
+        ok(gate.observe(null, true), "foreground network loss ignored");
+        ok(!gate.observe(null, true), "duplicate loss advanced generation");
+        ok(gate.observe("wifi", true), "foreground network return ignored");
+        ok(!gate.observe("mobile", false), "background switch advanced generation");
+        ok(!gate.observe("mobile", true), "wake double counted network change");
+        ok(gate.observe("wifi2", true), "next foreground switch ignored");
+    }
+    static void failedSpiderCannotCommit() {
+        Hooks f=new Hooks();f.setup();f.networkReady=true;f.recovery.check();
+        Runnable oldDone=f.spiderDone,oldFailed=f.spiderFailed;
+        oldFailed.run();oldDone.run();
+        ok(f.recovery.appliedGeneration()==0&&count(f,"refresh")==0,"failed clear consumed generation");
+        ok(f.events.get(f.events.size()-1).equals("schedule:2000"),"failed clear did not back off");
+        f.tick();ok(count(f,"retrySpider")==1,"failed targets not retried");
+        oldDone.run();oldFailed.run();
+        ok(f.scheduled==null,"stale attempt callback escaped");
+        f.finishSpider();f.tick();f.tick();
+        ok(f.recovery.appliedGeneration()==1&&count(f,"refresh")==1,"successful retry did not recover");
         f.recovery.close();
     }
     static void closeDuringCheck(String phase,String forbidden){
@@ -247,6 +276,8 @@ public final class RecoveryReentryHarness {
         normal();
         generationSupersedesStaleSpider();
         boundedNetworkPoll();
+        failedSpiderCannotCommit();
+        foregroundNetworkChanges();
         duplicateSpiderCompletionKeepsStabilityDelay();
         doubleClose();
         closeDuringCheck("generation","progress");
