@@ -1,4 +1,4 @@
-utc=2026-12-02T17:03:17Z
-target=8971711221940c2b7a2c1045508b5f47d2f33bd6
-purpose=qualify pinned official AVIF ELF and defined dynamic JNI symbols in both ABIs then audit all four unsigned Release APKs
+utc=2026-12-02T18:05:51Z
+target=4d4eb6eb3f5227c79f7cb9af5f3bc3708c81049a
+purpose=full matched-source AVIF dual ABI 16 KiB rebuild, nullable proxy and cursor retirement regressions, bounded CI tail, and all four unsigned Release APK qualification
 scope=full
