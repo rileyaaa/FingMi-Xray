@@ -1,4 +1,4 @@
-utc=2026-12-02T11:15:26Z
-target=603c8ee4d1999d3b87587ee9f70508ff3bc9390e
-purpose=verify HDMV same-stage identity and foreground MPV ownership recovery through four unsigned R8 Release APKs
+utc=2026-12-02T11:25:23Z
+target=7c46f954e1a7cd40af824eb0d0a4439c20816552
+purpose=verify corrected HDMV structural scheduler and full Android unsigned R8 Release candidate
 scope=full
