@@ -24,13 +24,13 @@ PINS={
  'migration/full-media-source.json':'fd8ee5881e666523a4d310e8d681a99d1c03f804',
  'migration/media-java-source.json':'60ab9031f281f04d805323e8f396603d3b02e3bb',
  'migration/verify-audio-source-port.py':'33de3bf4d85802aeeb15539c2cc3402016e39e6c',
- 'migration/verify-audio-effects.py':'58d63c1982c8398ddeb9193d1118bcfb4bf54a75',
+ 'migration/verify-audio-effects.py':'e901bdc95295c353831af73c9d9b29f63dd5f323',
  'migration/adopt-audio-source-port.py':'c822938157278258e33a7e84fde16676d9083d5b',
- 'migration/adopt-media-source-ports.py':'b8bffefe62af3978209522fa5b765e617d349015',
+ 'migration/adopt-media-source-ports.py':'ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b',
  'migration/adopt-audio-equalizer.py':'f8e80bc60293a3cb66c3a33b35753e4ff20b920e',
- 'migration/build-native-producer.py':'a673b0fe9d316b83ecb5ed1d65161aee30c877a9',
- 'migration/adopt-iso-subtitle.py':'a0f9fed81c41e3dcc6ca50dcf27324b8299cde21',
- 'migration/prepare-gradle-deps.py':'b086f2486a2d0cd7ecbdfc61189c5544626eedfb',
+ 'migration/build-native-producer.py':'09fcec78648a05b08028b94c27e9b06ebd3b6f89',
+ 'migration/adopt-iso-subtitle.py':'725b73d97f87ad1c9af84bff864f7ef70ae96219',
+ 'migration/prepare-gradle-deps.py':'02a03f5239703db8b409c385840d5252410f7052',
 }
 BASE={
  'lib-datasource':'01ca3ee28ec995eb143c740f3672413b5b3ec429be71565388bf7e265420c15b',

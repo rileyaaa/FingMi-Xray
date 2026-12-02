@@ -19,7 +19,7 @@ CASES = {
     'explicitListOrderAndImmediateRepeatedReverse', 'normalCycleIncludesOffBothDirections',
     'autoRestoresPolicyAndSelectionReenablesAudio', 'unavailableCommandsOrNoPlayableTrackDoNotWrite',
 }
-DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+DEPS = '02a03f5239703db8b409c385840d5252410f7052'
 
 
 def require(ok, why):

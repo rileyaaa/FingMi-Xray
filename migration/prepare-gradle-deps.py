@@ -4,7 +4,7 @@
 No mirrors, cache metadata fabrication, dependency substitutions or credentials.
 Gradle resolves the original Maven coordinates with its own repository metadata.
 After unresolved 429, online resolution stops for the entire candidate.
-Only the fixed pluginapi sidecars may retry once after a valid Retry-After.
+Pluginapi release identity is verified locally from the independently pinned JAR.
 """
 import concurrent.futures
 import hashlib
@@ -18,8 +18,6 @@ import signal
 import subprocess
 import tempfile
 import time
-import urllib.error
-import urllib.request
 
 NODE = 'org.nanohttpd:nanohttpd:2.3.1'
 ROBO = 'org.robolectric:robolectric:4.16'
@@ -101,14 +99,28 @@ def published_digest(coord):
     return pin
 
 
+def pluginapi_local_hashes(path,size,pin):
+    # Read the actual resolved JAR once; SHA-1 is only a cache layout key.
+    # The independent release SHA-256, not a sidecar or local SHA-1, is trust.
+    data=path.read_bytes()
+    sha256=hashlib.sha256(data).hexdigest()
+    require(size>0 and len(data)==size and sha256==pin,
+            'independent published artifact identity mismatch '+PLUGINAPI)
+    return hashlib.sha1(data).hexdigest(),sha256
+
+
 def verify_cache_file(path,cache,coordinate,versions,pin,context=None,report=True):
     group,artifact,version=coordinate.split(':')
     require(path.is_file() and path.resolve()==path and path.is_relative_to(cache),
             'resolved artifact is not in normal Gradle cache '+coordinate)
     parts=path.relative_to(cache).parts
     size=path.stat().st_size
-    sha1=digest(path,'sha1')
-    sha256=digest(path)
+    if coordinate==PLUGINAPI:
+        require(pin==PUBLISHED_SHA256[PLUGINAPI],'pluginapi independent pin drift')
+        sha1,sha256=pluginapi_local_hashes(path,size,pin)
+    else:
+        sha1=digest(path,'sha1')
+        sha256=digest(path)
     canonical=gradle_sha1_directory(sha1)
     layout=(len(parts)==5 and parts[:2]==(group,artifact)
             and parts[2] in versions and parts[3]==canonical)
@@ -184,80 +196,27 @@ def cache_identity_selftest():
     print('PASS_GRADLE_CANONICAL_CACHE_AND_INDEPENDENT_PIN_SELFTEST',9,flush=True)
 
 
-def pluginapi_sidecar_absent(exc,url):
-    return exc.code==404 and exc.geturl()==url
-
-
-def pluginapi_identity_matches(published,missing,actual_sha1,actual_sha256,resolved_sha256,cache_dir):
-    return (actual_sha256==resolved_sha256==PUBLISHED_SHA256[PLUGINAPI] and
-            cache_dir==gradle_sha1_directory(actual_sha1) and
-            set(published).isdisjoint(missing) and
-            set(published).union(missing)=={'sha1','sha256'} and
-            all(value=={'sha1':actual_sha1,'sha256':actual_sha256}[algorithm]
-                for algorithm,value in published.items()))
-
-
-def pluginapi_retry_helper():
-    src=Path(__file__).resolve().parent.parent
-    return runpy.run_path(str(fixed(src,'migration/pluginapi-checksum-retry.py',
-                                   'a6f694a7d83604ea70931d71c5d32c0d162e87a2')))
-
-
-def verify_central_pluginapi(rows,env,deadline):
-    # Only in the permitted online preparation lane; independent source pin
-    # is required even offline. Do not download another jar, trust a local
-    # checksum sidecar, accept redirects, or switch repositories.
-    require(not limited(env),'rate limit before original pluginapi checksum read')
-    name='pluginapi-4.16.jar'
-    key=(PLUGINAPI,name)
-    require(key in rows,'pluginapi original artifact missing')
-    size,sha256,path=rows[key]
-    retry=pluginapi_retry_helper()
-    retry_available=True
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self,*args,**kwargs):
-            raise RuntimeError('pluginapi checksum redirect rejected')
-    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
-    published={}
-    missing=[]
-    for algorithm,length in (('sha1',40),('sha256',64)):
-        require(not limited(env),'rate limit before original pluginapi checksum read')
-        try:
-            raw,retry_available=retry['read_sidecar'](
-                opener,algorithm,env,deadline,retry_available,limited)
-        except urllib.error.HTTPError as exc:
-            print('FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP',PLUGINAPI,algorithm,exc.code,flush=True)
-            raise
-        if raw is None:
-            missing.append(algorithm)
-            continue
-        require(0<len(raw)<=256,'published checksum response size')
-        value=raw.decode('ascii').strip()
-        match=re.fullmatch(r'([0-9a-fA-F]{'+str(length)+r'})(?:[ \t]+\*?'+re.escape(name)+r')?',value)
-        require(match is not None,'published checksum response shape '+algorithm)
-        published[algorithm]=match.group(1).lower()
-    # A missing optional release sidecar is not a different artifact.
-    # The exact JAR is independently pinned in JetBrains/kotlin
-    # b38aa842d54804e9a1c608ccf826f4b3f91a34e4,
-    # gradle/verification-metadata.xml (blob 8599fabafa924c3f3e534f122fdb28325c89e991).
-    # Rehash the resolved JAR; no locally generated checksum is a source pin.
-    require(path.is_file() and not path.is_symlink() and
-            path.name==name and path.stat().st_size==size and size>0,
-            'pluginapi original release file identity failed')
-    actual_sha1=digest(path,'sha1')
-    actual_sha256=digest(path,'sha256')
-    print('FIXED_PLUGINAPI_ORIGINAL_RELEASE_COMPARISON',json.dumps({
-        'coordinate':PLUGINAPI,'filename':name,'bytes':size,
-        'official_sha1':published.get('sha1'),'official_sha256':published.get('sha256'),
-        'independent_sha256':PUBLISHED_SHA256[PLUGINAPI],
-        'actual_sha1':actual_sha1,'actual_sha256':actual_sha256,
-        'actual_cache_directory':path.parent.name},sort_keys=True),flush=True)
-    require(pluginapi_identity_matches(published,missing,actual_sha1,actual_sha256,
-                                       sha256,path.parent.name),
-            'pluginapi original release/checksum/cache comparison failed')
-    for algorithm in missing:
-        print('FIXED_DEPENDENCY_CHECKSUM_PIN_FALLBACK',PLUGINAPI,algorithm,404,flush=True)
-    print('PASS_PLUGINAPI_ORIGINAL_RELEASE_AND_INDEPENDENT_PIN',flush=True)
+def pluginapi_local_hash_selftest():
+    data=next(b for i in range(10000)
+              if hashlib.sha1(b:=('pluginapi-local-fixture-'+str(i)).encode()).hexdigest().startswith('00'))
+    s1=hashlib.sha1(data).hexdigest()
+    s256=hashlib.sha256(data).hexdigest()
+    with tempfile.TemporaryDirectory(prefix='pluginapi-local-identity-') as tmp:
+        path=Path(tmp)/'pluginapi-4.16.jar'
+        path.write_bytes(data)
+        require(pluginapi_local_hashes(path,len(data),s256)==(s1,s256) and
+                gradle_sha1_directory(s1)==s1.lstrip('0'), 'pluginapi local positive selftest')
+        for content,size,pin in ((data,len(data),'1'*64),(data,len(data)+1,s256),
+                                 (data+b'changed',len(data)+7,s256)):
+            path.write_bytes(content)
+            try:
+                pluginapi_local_hashes(path,size,pin)
+            except RuntimeError as exc:
+                require('independent published artifact identity mismatch' in str(exc),
+                        'pluginapi local negative reason drift')
+            else:
+                raise RuntimeError('pluginapi local hash accepted invalid fixture')
+    print('PASS_PLUGINAPI_LOCAL_HASH_SELFTEST 4 NO_SIDECAR_NETWORK',flush=True)
 
 
 def limited(env):
@@ -290,10 +249,7 @@ def classify(log):
     return 'OTHER_FAILURE'
 
 def selftest():
-    pluginapi_retry_helper()
-    src=Path(__file__).resolve().parent.parent
-    runpy.run_path(str(fixed(src,'migration/test-pluginapi-checksum-retry.py',
-                             'e08032b9dd0fb2716bd556c1e861ed90753e457f')))
+    pluginapi_local_hash_selftest()
     origin = "Could not GET 'https://repo.maven.apache.org/maven2/org/example/lib/1/lib-1.jar'. Received status code "
     cases = ((origin+'429 from server: Too Many Requests','RATE_LIMIT'),
              (origin+'502 from server: Bad Gateway','TRANSIENT_CENTRAL'),
@@ -310,27 +266,6 @@ def selftest():
              ("Could not GET 'https://untrusted.invalid/x'. Received status code 502",'OTHER_FAILURE'))
     require(all(classify(raw) == expected for raw, expected in cases), 'retry classifier selftest')
     print('PASS_FIXED_DEPENDENCY_RETRY_CLASSIFIER',len(cases),flush=True)
-    url='https://repo.maven.apache.org/maven2/org/robolectric/pluginapi/4.16/pluginapi-4.16.jar.sha1'
-    for code,where,expected in ((404,url,True),(404,url+'.other',False),(429,url,False),
-                                (403,url,False),(500,url,False)):
-        require(pluginapi_sidecar_absent(urllib.error.HTTPError(where,code,'fixture',{},None),url)
-                ==expected,'checksum sidecar status selftest')
-    s1='0b3d7f28e7910dd93aa857624bea3aa25610eca9'
-    s256=PUBLISHED_SHA256[PLUGINAPI]
-    cache=gradle_sha1_directory(s1)
-    for published,missing,actual,resolved,directory,expected in (
-            ({'sha1':s1,'sha256':s256},[],s256,s256,cache,True),
-            ({'sha256':s256},['sha1'],s256,s256,cache,True),
-            ({},['sha1','sha256'],s256,s256,cache,True),
-            ({'sha1':'1'*40},['sha256'],s256,s256,cache,False),
-            ({'sha256':'1'*64},['sha1'],s256,s256,cache,False),
-            ({},['sha1','sha256'],'1'*64,s256,cache,False),
-            ({},['sha1','sha256'],s256,'1'*64,cache,False),
-            ({},['sha1','sha256'],s256,s256,'1'*40,False),
-            ({},['sha1'],s256,s256,cache,False)):
-        require(pluginapi_identity_matches(published,missing,s1,actual,resolved,directory)
-                ==expected,'checksum pin fallback selftest')
-    print('PASS_PLUGINAPI_CHECKSUM_POLICY_SELFTEST 14',flush=True)
 
 def attempt(root, env, label, offline, deadline, task='prepareFixedDependencies'):
     timeout=min(240,int(deadline-time.monotonic()))
@@ -431,6 +366,7 @@ def scoped_dependency_closure(rows,expected,report=True):
             raise RuntimeError('fixed Gradle dependencies: SDK in actual test classpath '+scope)
     fixed_dependency_closure(actual,runtime_expected,'actual-test-compile-and-runtime',report=report)
     fixed_dependency_closure(by_scope[ACTUAL_RUNTIME],runtime_expected,ACTUAL_RUNTIME,report=report)
+    fixed_dependency_closure(by_scope[ACTUAL_COMPILE],(PLUGINAPI,),ACTUAL_COMPILE,report=report)
     if include_sdks:
         for scope,coord in zip(SDK_CONFIGS,SDKS):
             fixed_dependency_closure(by_scope[scope],(coord,),scope,exact=True,report=report)
@@ -463,6 +399,8 @@ def scoped_closure_selftest():
         (good+[row(ACTUAL_COMPILE,'junit:junit:4.12')],'actual-test-compile-and-runtime'),
         ([x for x in good if x!=row(ACTUAL_RUNTIME,NATIVE)]+[row(ACTUAL_COMPILE,NATIVE)],ACTUAL_RUNTIME),
         (good+[row(ACTUAL_RUNTIME,PLUGINAPI)],ACTUAL_RUNTIME),
+        ([x for x in good if x!=row(ACTUAL_COMPILE,PLUGINAPI)],ACTUAL_COMPILE),
+        (good+[row(ACTUAL_COMPILE,PLUGINAPI)],ACTUAL_COMPILE),
         ([x for x in good if x!=sdk_rows[1]]+[row(SDK_CONFIGS[1],SDKS[1],'wrong.jar')],SDK_CONFIGS[1]),
         ([x for x in good if x!=row(ACTUAL_RUNTIME,JUNIT)]+[row(ACTUAL_RUNTIME,'junit:junit:4.12')],
          'actual-test-compile-and-runtime'),
@@ -596,8 +534,8 @@ def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False
         rc,reason=attempt(root,env,label+'-retry',False,deadline,task)
     require(rc==0,label+' preparation failed: '+reason)
     online=read()
-    if actual:
-        verify_central_pluginapi(online[0],env,deadline)
+    # actual_inventory has already rehashed each real classpath artifact locally.
+    # Keep the genuine Gradle offline replay; no auxiliary checksum request.
     rc,reason=attempt(root,env,label+'-offline-verify',True,deadline,task)
     require(rc==0,label+' offline replay failed: '+reason)
     offline=read()
@@ -931,6 +869,7 @@ def prepare_robolectric(src,env,owned,cache_only=False):
     # instrumented SDK JAR from the network. If missing, the mandatory test
     # gate remains red, but independent media work can proceed.
     cache_identity_selftest()
+    pluginapi_local_hash_selftest()
     scoped_closure_selftest()
     sdk_lane_selftest()
     cached=cached_sdk_inputs(env,allow_missing=not cache_only)

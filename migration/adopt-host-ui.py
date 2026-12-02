@@ -14,15 +14,15 @@ import xml.etree.ElementTree as ET
 
 BASE = 'migration/host-ui/'
 FONT = '8fb5fee92496de92417684907f11eba110c51c57'
-POSITION = 'd566eb07cd7b1a1efc33a3baa30a052ec9e9393d'
-SESSION = 'b31a890de948a1cf1c21f2fd288e958fa27343fe'
-VIDEO = 'f72cb5b1b313605a3cc54ed7107e8df52b685449'
-TRACK = '7ecb793775374fa0d0b53b3102cdf00fdb98948d'
-MEDIA_PORTS = 'b8bffefe62af3978209522fa5b765e617d349015'
+POSITION = '8d762c3161a03ecd037b8a47ad53d521de1e4ff6'
+SESSION = '9cb0b09d32101abd62c53249a1f77a8caaff5033'
+VIDEO = 'ab2db647f289a02f4285342192b2407811cea709'
+TRACK = '565a0b33abb180cf4cbfb3179d4f9c56ddcd7756'
+MEDIA_PORTS = 'ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b'
 PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 EXTRA = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 HOST_PLAN = '86beb3d76cc264295c9eb6ed050e57ad3eea781f'
-DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+DEPS = '02a03f5239703db8b409c385840d5252410f7052'
 SOURCES = {
     'SubtitleFontFile.java': ('common', 'androidx/media3/common/text/', '493dd04ae5d2b51feae60c75489b5173f33213aa'),
     'LibassFontFile.java': ('exoplayer', 'androidx/media3/exoplayer/libass/', 'da8c1f22b93c15a54cc7bc420dcddcf8ba927030'),
@@ -284,7 +284,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state, prep
                 and text.count('testImplementation(libs.robolectric)') == 1,
                 'prepared actual UI model drift')
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        '7d33c31b19ea5c614c8e97c1a1089ed292ca118b')))
+        'd4499618eaf90a5b4c7e58e58481254cb51e8f20')))
     agent['prepare'](src, root, env, deadline, position, 'lib-ui')
     for name, oid, clazz in ((UI_TEST, UI_TEST_BLOB, UI_TEST_CLASS),
                              (FIXTURE_TEST, FIXTURE_TEST_BLOB, FIXTURE_TEST_CLASS)):
@@ -450,7 +450,7 @@ def scoped_android_ownership(src, root, work, modules, env, deadline, media, pos
     model = selection['configure_runtime'](root)
     configure_runtime(root)
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        '7d33c31b19ea5c614c8e97c1a1089ed292ca118b')))
+        'd4499618eaf90a5b4c7e58e58481254cb51e8f20')))
     closure_ready = check('HOST_ANDROID_TEST_INPUT_CLOSURE', lambda: agent['prepare_host_test_closure'](
         src, root, env, deadline, position, ('lib-exoplayer', 'lib-ui')))
     if closure_ready:

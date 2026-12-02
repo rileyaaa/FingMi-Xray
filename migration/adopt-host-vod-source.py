@@ -39,8 +39,8 @@ MEDIA_BASE = {
     'SinglePeriodTimeline.java': '18ef814fbb75608797f0854d864e691dc5e152b9',
     'MaskingMediaSource.java': 'cf3fc6719c68c27442b9ebe2a4bf61edb443c814',
 }
-DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
-AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
+DEPS = '02a03f5239703db8b409c385840d5252410f7052'
+AGENT = 'd4499618eaf90a5b4c7e58e58481254cb51e8f20'
 
 
 def require(ok, why):

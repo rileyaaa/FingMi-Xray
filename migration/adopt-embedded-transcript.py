@@ -48,10 +48,10 @@ TEST_CLASS = TEXT.replace('/', '.') + 'EmbeddedSubtitleCaptureTest'
 CASES = {'actualRendererUsesSelectedFormatAndPeriodClock', 'canceledDuringConsumingReadNeverPublishes',
          'sameUidDifferentWindowSequenceRejected', 'exactSelectedFormatsRejectAmbiguity'}
 MARKER = 'PASS_EMBEDDED_TRANSCRIPT_LOCAL 47 PERIOD_MAPPING_AND_TICKET_NOT_ANDROID_RENDERER'
-DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
-AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
-PREVIOUS = {'subtitle-content': ('9d839893cb2daed73d24a6678310d4b6bd284a3c', 'run_contract'),
-            'subtitle-transcript': ('396937ecbe599ed64f7c67d038856b65f8f2fbab', 'contract')}
+DEPS = '02a03f5239703db8b409c385840d5252410f7052'
+AGENT = 'd4499618eaf90a5b4c7e58e58481254cb51e8f20'
+PREVIOUS = {'subtitle-content': ('14df03fe96a9e284cb21d3005c4ecdee3b80db42', 'run_contract'),
+            'subtitle-transcript': ('527500bb140742cc1570eac593b426ed7daf65b1', 'contract')}
 MEDIA = {
     'exoplayer/src/main/java/' + EXO + 'BaseRenderer.java': 'fb63a3f3790f85cf70fe3fdd80952489a438f534',
     'exoplayer/src/main/java/' + EXO + 'RendererHolder.java': '7bf617d2789b0cc5c71ff9bfd23f2abf461262f3',

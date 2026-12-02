@@ -31,8 +31,8 @@ MARKER = 'PASS_CONTENT_TYPE_PROBE_LOCAL 43 BOUNDED_IO_NOT_ANDROID_SOURCE'
 ADDED = {PACKAGE + n + '.class' for n in ('ContentTypeProbe', 'ContentTypeResolvingMediaSource',
     'ContentTypeResolvingMediaSource$Factory', 'ContentTypeResolvingMediaSource$Probe',
     'ContentTypeResolvingMediaSource$ItemIdentityTimeline')}
-DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
-AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
+DEPS = '02a03f5239703db8b409c385840d5252410f7052'
+AGENT = 'd4499618eaf90a5b4c7e58e58481254cb51e8f20'
 MEDIA = {
     'common/src/main/java/androidx/media3/common/FileTypes.java': 'f32a90de4d042624c14dcc6d3b4bcb6f4da7b4eb',
     'common/src/main/java/androidx/media3/common/util/Util.java': '9b1b7fdf44415afe6651f511344ecd41f1d516f3',

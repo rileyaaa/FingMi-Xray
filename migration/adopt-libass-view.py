@@ -31,10 +31,10 @@ APPEARANCE = '42da597a0a9413b21b116c0d21a16fc44aa15e7b'
 PLAN = 'bc27c866a1fc647919619d1a216cdfa0bf3bfd77'
 VIEW_PACKAGE = '6d8b408fb854fc0e59d172a35c553afeaa909d8b'
 ACTUAL_PACKAGE = 'b81865f1ffddeb67bdb58d51aef88b28cb300086'
-ROUTE = 'e18b3ab72d6e81c01bbc874a9c3e31a7780cb295'
-PRESENTATION = '68b069e76166f4c65453df455a0312030d3cfa61'
-DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
-AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
+ROUTE = 'd7db4243c57c7a319755707ce659ae38e688c762'
+PRESENTATION = 'cd3b45ad6d46e3fe38abef4b4af739a299d3596a'
+DEPS = '02a03f5239703db8b409c385840d5252410f7052'
+AGENT = 'd4499618eaf90a5b4c7e58e58481254cb51e8f20'
 OLD_OWNERS = {UI + n for n in ('PlayerView', 'SubtitleView', 'CanvasSubtitleOutput',
                                'SubtitlePainter', 'WebViewSubtitleOutput')}
 NEW_OWNERS = {ASS + n.removesuffix('.java') for n in PRODUCT}
@@ -282,9 +282,9 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open('xb') as out:
             out.write(files(src)[name].read_bytes())
-    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', 'a071227ec61ed7896fd559edc0e48d279b9c6bbe')))
+    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', '65a4be1e9909701dc13691bf87eb180d47bfb1b9')))
     prior_video = runpy.run_path(str(fixed(src, 'migration/adopt-host-video-transform.py',
-                                         'f72cb5b1b313605a3cc54ed7107e8df52b685449')))
+                                         'ab2db647f289a02f4285342192b2407811cea709')))
     cases = {TEST: CASES, prior_ui['UI_TEST_CLASS']: prior_ui['UI_CASES'],
              prior_video['TEST_CLASS']: prior_video['CASES']}
     for clazz, oid in ((prior_ui['UI_TEST_CLASS'], prior_ui['UI_TEST_BLOB']),
