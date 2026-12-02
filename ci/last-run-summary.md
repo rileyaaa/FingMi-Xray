@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46922796538/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46931170921/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 5036d42b8c89d7b97f63829e3f8697a6a199e316
+- Trigger SHA: 1f3fbc4847bf42cfcdb3ee8a1c1d1f3e4cde1b7d
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 143608848778
-- UTC: 2026-12-02T16:55:25+00:00
+- Job ID: 143639870326
+- UTC: 2026-12-02T17:47:45+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -61,7 +61,7 @@
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_DECODER_ADOPTION
-- CI_DIAG recovery END omitted=47
+- CI_DIAG recovery END omitted=51
 
 ## Unsigned host APK export
 
