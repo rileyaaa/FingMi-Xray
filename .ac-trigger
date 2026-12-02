@@ -1,4 +1,4 @@
-utc=2026-12-02T08:02:04Z
-target=f82f751010c8b1ee1d288eaa20d950c11132e90c
-purpose=full 5.9.0 candidate startup ownership and ordinary DataSource closure with four unsigned R8 Release APK audits
+utc=2026-12-02T08:34:07Z
+target=8c5ee900bbf249e53a8d25c03ce431e65a838713
+purpose=verify fixed dependency checksum fallback, full receipt budget and foreground recovery
 scope=full
