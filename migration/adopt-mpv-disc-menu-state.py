@@ -59,6 +59,11 @@ FONT_SCRIPT_DATA_PROJECT = '72ed3c71c5366bd104738690bdd0143e55eb8a6d'
 ADDED |= {P + 'options/MpvFontPreferences.class', P + 'nativebridge/MpvScriptData.class'}
 DOVI_ADDED = {P + 'nativebridge/MpvClient$DolbyVisionChange.class'}
 ADDED |= DOVI_ADDED
+STARTUP_IO_PROJECT = 'cd3786b296a15332d39e8ae340609dc11a49e927'
+STARTUP_IO_ADDED = {P + 'media/MpvStreamRegistration.class',
+                    P + 'media/MpvProgressiveStream.class',
+                    P + 'media/MpvProgressiveStream$Cursor.class'}
+ADDED |= STARTUP_IO_ADDED
 
 
 def require(ok, why):
@@ -113,7 +118,14 @@ def font_script_data_project(src):
     return runpy.run_path(str(path))
 
 
+def startup_io_project(src):
+    path = src / 'migration/mpv-startup-io/project.py'
+    fixed(path, STARTUP_IO_PROJECT)
+    return runpy.run_path(str(path))
+
+
 def preflight(src):
+    startup_io_project(src)['preflight'](src)
     font_script_data_project(src)['preflight'](src)
     audio_completion_project(src)['preflight'](src)
     script_owner_project(src)['preflight'](src)
@@ -183,6 +195,9 @@ def apply_native(src, root):
         p.write_bytes(raw)
     changes.update(dovi)
     print('DOVI_NATIVE_SOURCE_PROJECTED', len(dovi), flush=True)
+    startup = startup_io_project(src)['project_native'](src, root, 'native')
+    changes.update(startup)
+    print('MPV_STARTUP_IO_NATIVE_SOURCE_PROJECTED', len(startup), flush=True)
     return changes
 
 
@@ -339,7 +354,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         updated.append((name, prefix, rows, additions, added))
     specs = updated
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
-            and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
+            and set().union(*(added for _, _, _, _, added in specs)) == ADDED - STARTUP_IO_ADDED,
             'menu state and command module inventory')
     # Exact public ordinary interfaces, compiled/replayed by the same existing
     # real AAR proof. No new classes or unrelated payload changes permitted.
@@ -350,10 +365,13 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         'ordinary API source inventory')
     specs = [(name, prefix, rows + [r for r in ordinary if r['path'].startswith(prefix)],
               additions, added) for name, prefix, rows, additions, added in specs]
+    specs = startup_io_project(src)['extend_specs'](src, root, specs, project)
+    require(set().union(*(added for _, _, _, _, added in specs)) == ADDED,
+            'startup and ordinary stream exact class inventory')
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (10, 9), 'lib-ui': (2, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (12, 11), 'lib-ui': (2, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()
@@ -430,6 +448,13 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
                     'actual DV host API descriptor')
             print('PASS_MPV_DOVI_ACTUAL_AAR_SIGNATURES', sha(aar),
                   'NOT_DEVICE_OUTPUT_EXECUTION', flush=True)
+            builder = producer['output']([Path(env['JAVA_HOME']) / 'bin/javap', '-classpath', jar,
+                                      '-s', '-p', 'androidx.media3.mpvplayer.MpvPlayerConfig$Builder'], folder, env)
+            require(re.search(r'boolean setStartupScripts\(java\.util\.List<java\.io\.File>\);\s*descriptor: \(Ljava/util/List;\)Z', api)
+                    and re.search(r'setDataSourceFactory\(androidx\.media3\.datasource\.DataSource\$Factory\);\s*descriptor: \(Landroidx/media3/datasource/DataSource\$Factory;\)Landroidx/media3/mpvplayer/MpvPlayerConfig\$Builder;', builder),
+                    'actual startup and ordinary DataSource host API descriptor')
+            print('PASS_MPV_STARTUP_IO_ACTUAL_AAR_SIGNATURES', sha(aar),
+                  'NOT_DEVICE_EXECUTION', flush=True)
     require(all(p.read_bytes() == raw for p, raw in all_changes.items()), 'source drift after build')
     print('PASS_MOTION_ACTUAL_AAR_CLASS_PROOF', 'NOT_DEVICE_RENDERER_EXECUTION', flush=True)
     return {'shas': reviewed, 'added': ADDED}

@@ -930,7 +930,7 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned geometry input drift before menu state')
         menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
         require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
-                and blob(menu_helper.read_bytes()) == '3f8304aa6dd16a072f3f44ec9cf532e2e3216b45',
+                and blob(menu_helper.read_bytes()) == 'd4886f5dcd3c65e805614c6e7f9e974cce44cbf1',
                 'fixed MPV menu state projection helper drift')
         menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
         expected_core_sources = dict(geometry_core_sources)
@@ -943,6 +943,11 @@ def build_producer(src, work, plan, deadline):
         require(all(p.read_bytes() == data for p, data in expected_core_sources.items()),
                 'MPV owned geometry and menu state core input drift')
         core_binary = library.read_bytes()
+        require(all(name + b'\0' in core_binary for name in (
+            b'android-startup-scripts', b'android-startup-scripts-json', b'startup_receipt')),
+                'MPV actual startup ownership protocol absent: ' + abi)
+        print('PASS_MPV_STARTUP_NATIVE_BUILT_CORE', abi, digest(library),
+              'NOT_DEVICE_EXECUTION', flush=True)
         require(b'android-set-dovi-output-for-entry\0' in core_binary and
                 b'dovi_update_receipt\0' in core_binary,
                 'MPV owned Dolby Vision command/receipt absent from actual built core')
@@ -1009,6 +1014,8 @@ def build_producer(src, work, plan, deadline):
                      [sys.executable, src / 'migration/mpv-owned-geometry/local-contract.py', 'native', root],
                      root, clean, logs, deadline, 180)
             geometry['verify_markers']((logs / 'mpv-owned-geometry-native-contract.log').read_text(encoding='utf-8'), 'native')
+        geometry_native_sources.update(
+            runpy.run_path(str(menu_helper))['startup_io_project'](src)['project_native'](src, root, 'jni'))
         native_env = dict(env, ANDROID_NDK_ROOT=str(ndk),
                           PREFIX32=str(prefix) if arch == 'armv7l' else '',
                           PREFIX64=str(prefix) if arch == 'arm64' else '', PREFIX_X86='', PREFIX_X64='')
@@ -1023,6 +1030,10 @@ def build_producer(src, work, plan, deadline):
                 'author native player package shape drift')
         require(all(p.read_bytes() == data for p, data in geometry_native_sources.items()),
                 'MPV owned geometry native input drift')
+        require(b'media3http\0' in (out / abi / 'libplayer.so').read_bytes(),
+                'MPV actual ordinary stream registration absent: ' + abi)
+        print('PASS_MPV_ORDINARY_STREAM_NATIVE_BUILT', abi, digest(out / abi / 'libplayer.so'),
+              'NOT_DEVICE_EXECUTION', flush=True)
         attachment_symbols = output([readelf, '--dyn-syms', '--wide', out / abi / 'libplayer.so'], root, env)
         require(re.search(r'\bJava_is_xyz_mpv_MPVLib_enqueueVideoSurface\b', attachment_symbols),
                 'actual MPV attachment JNI symbol absent: ' + abi)
@@ -1127,7 +1138,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '33b3294b8554eaf3e29dee40198fd3a799145a0b',
+        require(blob(full_script.read_bytes()) == '4544e045cf2d6cb97d76ba72bcaa75127f02a731',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

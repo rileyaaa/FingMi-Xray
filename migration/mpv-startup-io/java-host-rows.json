@@ -1,0 +1,192 @@
+{
+  "java": {
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerConfig.java": {
+      "base": "5cfff5e1f8d45fca28bab0dc9634ccf5d5b77467",
+      "edits": [
+        [
+          "import androidx.media3.common.DolbyVisionOutputPolicy;",
+          "import androidx.media3.common.DolbyVisionOutputPolicy;\nimport androidx.media3.datasource.DataSource;"
+        ],
+        [
+          "  private final String defaultUserAgent;",
+          "  @Nullable private final DataSource.Factory dataSourceFactory;\n  private final String defaultUserAgent;"
+        ],
+        [
+          "    this.defaultUserAgent = nullToEmpty(builder.defaultUserAgent);",
+          "    this.dataSourceFactory = builder.dataSourceFactory;\n    this.defaultUserAgent = nullToEmpty(builder.defaultUserAgent);"
+        ],
+        [
+          "  public String getDefaultUserAgent() {",
+          "  public @Nullable DataSource.Factory getDataSourceFactory() {\n    return dataSourceFactory;\n  }\n\n  @RestrictTo(LIBRARY_GROUP)\n  public String getDefaultUserAgent() {"
+        ],
+        [
+          "    @Nullable private String defaultUserAgent;",
+          "    @Nullable private DataSource.Factory dataSourceFactory;\n    @Nullable private String defaultUserAgent;"
+        ],
+        [
+          "    public MpvPlayerConfig build() {",
+          "    @CanIgnoreReturnValue\n    public Builder setDataSourceFactory(DataSource.Factory factory) {\n      checkState(!buildCalled);\n      dataSourceFactory = checkNotNull(factory);\n      return this;\n    }\n\n    public MpvPlayerConfig build() {"
+        ]
+      ]
+    },
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java": {
+      "base": "5804ee3aaceeda4b89b93cadea4ac585d9315f89",
+      "edits": [
+        [
+          "    this.mediaLoader = components.mediaLoader;",
+          "    this.mediaLoader = components.mediaLoader;\n    this.mediaLoader.setDataSourceFactory(config.getDataSourceFactory());"
+        ],
+        [
+          "  /** Supplies the original host DataSource factory for subsequent remote ISO loads. */",
+          "  /** Bind authenticated ordinary input to its exact MediaItem. */\n  public void setMediaDataSourceFactory(MediaItem item, @Nullable DataSource.Factory factory) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) mediaLoader.setMediaDataSourceFactory(item, factory);\n  }\n\n  public boolean setStartupScripts(List<java.io.File> scripts) {\n    return setStartupScripts(scripts, ignored -> {});\n  }\n\n  /** Native ownership completion; script readiness remains Lua status. */\n  public boolean setStartupScripts(List<java.io.File> scripts,\n      java.util.function.Consumer<Boolean> completion) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased() || scripts == null || scripts.size() > 64 || completion == null)\n      return false;\n    org.json.JSONArray paths = new org.json.JSONArray();\n    java.util.HashSet<String> unique = new java.util.HashSet<>();\n    try {\n      for (java.io.File file : scripts) {\n        if (file == null || !file.isAbsolute() || !file.isFile()) return false;\n        String path = file.getCanonicalPath();\n        if (!path.endsWith(\".lua\") || path.indexOf('\\0') >= 0 || !unique.add(path)) return false;\n        paths.put(path);\n      }\n    } catch (java.io.IOException | RuntimeException e) {\n      return false;\n    }\n    String json = paths.toString();\n    if (json.length() > 262144) return false;\n    return commandDispatcher.setStartupScripts(json, handler, completion,\n        nativeLifecycle.isInitialized());\n  }\n\n  /** Supplies the original host DataSource factory for subsequent remote ISO loads. */"
+        ]
+      ]
+    },
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java": {
+      "base": "c170587e7ad48d9e08edc2e0904db7088e8bde21",
+      "edits": [
+        [
+          "import androidx.media3.mpvplayer.media.MpvDiscStream;",
+          "import androidx.media3.mpvplayer.media.MpvStreamRegistration;"
+        ],
+        [
+          "  @Nullable private MpvDiscStream discStream;",
+          "  @Nullable private MpvStreamRegistration discStream;\n  private String startupScriptsJson = \"[]\";\n  @Nullable private android.os.Handler startupHandler;\n  @Nullable private Consumer<Boolean> startupCompletion;\n  private long startupRevision, startupSentRevision, startupCommandId, startupDeadline;\n  private boolean startupReplace;\n  private final Runnable startupTick = this::pollStartupScripts;\n"
+        ],
+        [
+          "@Nullable MpvDiscStream stream)",
+          "@Nullable MpvStreamRegistration stream)"
+        ],
+        [
+          "    MpvDiscStream old = discStream;",
+          "    MpvStreamRegistration old = discStream;"
+        ],
+        [
+          "  public boolean init() {\n    return run(\"init\", MPVLib::init);\n  }",
+          "  public boolean init() {\n    if (!runResult(\"setOptionString:android-startup-scripts-json\",\n        () -> MPVLib.setOptionString(\"android-startup-scripts-json\", startupScriptsJson))) {\n      finishStartupScripts(false);\n      return false;\n    }\n    boolean ok = run(\"init\", MPVLib::init);\n    // mp_load_scripts has acquired initial client IDs. Query after the\n    // lifecycle installs its event observer on the application looper.\n    if (ok && startupCompletion != null && startupHandler != null) {\n      startupReplace = false;\n      startupCommandId = 0;\n      startupDeadline = android.os.SystemClock.uptimeMillis() + 10000;\n      startupHandler.post(startupTick);\n    } else if (!ok) finishStartupScripts(false);\n    return ok;\n  }"
+        ],
+        [
+          "    boolean accepted = runResult(\"destroy\", MPVLib::destroy);",
+          "    cancelStartupScripts();\n    boolean accepted = runResult(\"destroy\", MPVLib::destroy);"
+        ],
+        [
+          "  public void clearPendingRequests() {\n    scriptRequests.end();",
+          "  public void clearPendingRequests() {\n    cancelStartupScripts();\n    scriptRequests.end();"
+        ],
+        [
+          "  public void cancelScriptSession() {\n    scriptRequests.end();",
+          "  public void cancelScriptSession() {\n    cancelStartupScripts();\n    scriptRequests.end();"
+        ],
+        [
+          "  public void onCommandReply(long requestId, int error, long result) {",
+          "  public void onCommandReply(long requestId, int error, long result) {\n    if (onStartupScriptReply(requestId, error, result)) return;"
+        ],
+        [
+          "  public @Nullable Object getScriptSessionToken() {",
+          "  /** Accept desired state, not a claim that Lua has executed. */\n  public boolean setStartupScripts(String json, android.os.Handler handler,\n      Consumer<Boolean> completion, boolean initialized) {\n    if (startupHandler != null) startupHandler.removeCallbacks(startupTick);\n    startupHandler = handler;\n    startupScriptsJson = json;\n    startupCompletion = completion;\n    ++startupRevision;\n    if (initialized) {\n      startupReplace = true;\n      startupDeadline = android.os.SystemClock.uptimeMillis() + 10000;\n      startupHandler.post(startupTick);\n    }\n    return true;\n  }\n\n  private void cancelStartupScripts() {\n    if (startupHandler != null) startupHandler.removeCallbacks(startupTick);\n    startupCommandId = 0;\n    startupCompletion = null;\n    ++startupRevision;\n  }\n\n  private void finishStartupScripts(boolean success) {\n    Consumer<Boolean> completion = startupCompletion;\n    if (startupHandler != null) startupHandler.removeCallbacks(startupTick);\n    startupCompletion = null;\n    startupCommandId = 0;\n    if (completion != null) completion.accept(success);\n  }\n\n  private void pollStartupScripts() {\n    if (startupCompletion == null || startupHandler == null) return;\n    if (scriptRequests.sessionToken() == null\n        || android.os.SystemClock.uptimeMillis() >= startupDeadline) {\n      finishStartupScripts(false);\n      return;\n    }\n    if (startupCommandId == 0) {\n      startupCommandId = allocateRequestId();\n      startupSentRevision = startupRevision;\n      try {\n        int status = longResultQueue.enqueue(startupCommandId, \"startup_receipt\",\n            new String[] {\"android-startup-scripts\", startupReplace ? \"replace\" : \"status\",\n                startupScriptsJson});\n        if (status < MPV_ERROR_SUCCESS) {\n          finishStartupScripts(false);\n          return;\n        }\n      } catch (RuntimeException e) {\n        finishStartupScripts(false);\n        return;\n      }\n    }\n    startupHandler.postDelayed(startupTick, 100);\n  }\n\n  private boolean onStartupScriptReply(long id, int error, long result) {\n    if (id != startupCommandId || id == 0) return false;\n    startupCommandId = 0;\n    if (startupHandler != null) startupHandler.removeCallbacks(startupTick);\n    if (startupCompletion == null || scriptRequests.sessionToken() == null) return true;\n    if (startupSentRevision != startupRevision) {\n      // The latest request retires any clients the superseded generation acquired.\n      startupHandler.post(startupTick);\n    } else if (error < MPV_ERROR_SUCCESS || (result != 1 && result != 2)) {\n      finishStartupScripts(false);\n    } else if (result == 1) {\n      // The native reply says old clients actually still exist.\n      startupHandler.postDelayed(startupTick, 100);\n    } else {\n      finishStartupScripts(true);\n    }\n    return true;\n  }\n\n  public @Nullable Object getScriptSessionToken() {"
+        ]
+      ]
+    },
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java": {
+      "base": "73c2ccabef3334ebaa10f5e621cdd15c90d0d97f",
+      "edits": [
+        [
+          "import androidx.media3.mpvplayer.media.MpvDiscStream;",
+          "import androidx.media3.mpvplayer.media.MpvStreamRegistration;"
+        ],
+        [
+          "@Nullable MpvDiscStream discStream)",
+          "@Nullable MpvStreamRegistration discStream)"
+        ],
+        [
+          "  public @androidx.annotation.Nullable Object getScriptSessionToken() {",
+          "  public boolean setStartupScripts(String json, android.os.Handler handler,\n      java.util.function.Consumer<Boolean> completion, boolean initialized) {\n    return client.setStartupScripts(json, handler, completion, initialized);\n  }\n\n  public @androidx.annotation.Nullable Object getScriptSessionToken() {"
+        ]
+      ]
+    },
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/media/MpvMediaLoader.java": {
+      "base": "067fb324cd8812a9b53b50152a6461950576d8bf",
+      "edits": [
+        [
+          "  @Nullable private DataSource.Factory discDataSourceFactory;",
+          "  @Nullable private DataSource.Factory discDataSourceFactory;\n  @Nullable private DataSource.Factory dataSourceFactory;\n  @Nullable private MediaItem mediaFactoryOwner;\n  @Nullable private DataSource.Factory mediaFactoryOverride;"
+        ],
+        [
+          "  public void setDiscDataSourceFactory(@Nullable DataSource.Factory factory) {",
+          "  public void setDataSourceFactory(@Nullable DataSource.Factory factory) {\n    dataSourceFactory = factory;\n  }\n\n  public void setMediaDataSourceFactory(MediaItem item, @Nullable DataSource.Factory factory) {\n    mediaFactoryOwner = factory == null ? null : item;\n    mediaFactoryOverride = factory;\n  }\n\n  public void setDiscDataSourceFactory(@Nullable DataSource.Factory factory) {"
+        ],
+        [
+          "    MpvDiscStream discStream = null;",
+          "    MpvStreamRegistration discStream = null;"
+        ],
+        [
+          "    Uri loadUri = discStream == null ? uri : discStream.uri();",
+          "    if (discStream == null && item.localConfiguration != null\n        && item.localConfiguration.drmConfiguration == null\n        && !MpvMediaItems.isIsoMimeType(item)) {\n      DataSource.Factory ordinary = item == mediaFactoryOwner ? mediaFactoryOverride\n          : item.localConfiguration.tag == null ? dataSourceFactory : null;\n      if (ordinary != null) discStream = MpvProgressiveStream.register(ordinary, uri, item);\n    }\n    Uri loadUri = discStream == null ? uri : discStream.uri();"
+        ]
+      ]
+    },
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/media/MpvDiscStream.java": {
+      "base": "f4a681bf2a2e02ea74cd5a1af52305b8bab4640b",
+      "edits": [
+        [
+          "public final class MpvDiscStream implements AutoCloseable {",
+          "public final class MpvDiscStream implements MpvStreamRegistration {"
+        ],
+        [
+          "  Uri uri() {",
+          "  @Override public Uri uri() {"
+        ]
+      ]
+    }
+  },
+  "hosts": {
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScripts.java": {
+      "base": "8da0852b9c2bc610cad7d6a9a2645452439d4713",
+      "edits": [
+        [
+          "        return writeRunner(item, \"script-startup.lua\", item.startup(), generation);",
+          "        File directory = Path.cache(\"mpv-startup-runs/\" + generation + \"/\" + item.id);\n        return writeRunner(item, \"script-startup.lua\", new File(directory, item.fileName), generation);"
+        ]
+      ]
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScriptSession.java": {
+      "base": "643ba60c2091c7c4a7b9bb7020fe89d64b8ae4ed",
+      "edits": [
+        [
+          "    private long startupGeneration;",
+          "    private String startupGeneration = \"\";\n    private final Map<String, List<File>> stagedStartupFiles = new HashMap<>();"
+        ],
+        [
+          "        handler.removeCallbacksAndMessages(null);",
+          "        startupGeneration = \"\";\n        // Native teardown owns active clients. Do not delete an in-use wrapper.\n        stagedStartupFiles.clear();\n        handler.removeCallbacksAndMessages(null);"
+        ],
+        [
+          "        String generation = Long.toString(++startupGeneration);",
+          "        String generation = java.util.UUID.randomUUID().toString();\n        startupGeneration = generation;"
+        ],
+        [
+          "        if (!player.setStartupScripts(scripts)) {\n            for (MpvScripts.Item item : startupScripts.values()) updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));\n            Notify.show(R.string.mpv_script_unavailable);\n        }\n    }\n",
+          "        stagedStartupFiles.put(generation, List.copyOf(scripts));\n        if (!player.setStartupScripts(scripts, success -> onStartupApplied(generation, success))) {\n            onStartupApplied(generation, false);\n        }\n    }\n\n    private void onStartupApplied(String generation, boolean success) {\n        if (!generation.equals(startupGeneration)) return;\n        if (!success) {\n            for (MpvScripts.Item item : startupScripts.values()) updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));\n            Notify.show(R.string.mpv_script_unavailable);\n            return;\n        }\n        // Every preceding client has actually exited. Only remove our generated\n        // retired wrappers; the user source directory is never touched.\n        for (String old : new ArrayList<>(stagedStartupFiles.keySet())) {\n            if (generation.equals(old)) continue;\n            for (File file : stagedStartupFiles.remove(old)) {\n                try {\n                    if (!file.getCanonicalFile().equals(file.getAbsoluteFile())) continue;\n                    if (file.delete()) {\n                        File parent = file.getParentFile();\n                        if (parent != null && parent.delete() && parent.getParentFile() != null)\n                            parent.getParentFile().delete();\n                    }\n                } catch (IOException ignored) {}\n            }\n        }\n    }\n"
+        ],
+        [
+          "data.optString(\"generation\").equals(Long.toString(startupGeneration))",
+          "data.optString(\"generation\").equals(startupGeneration)"
+        ]
+      ]
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayerEngine.java": {
+      "base": "cdd833c714e878850c2a192d1fe426c3f0b5a532",
+      "edits": [
+        [
+          "        player.setMediaItem(item, startPositionMs);",
+          "        player.setMediaDataSourceFactory(item, spec.getAuth() == null ? null : ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));\n        player.setMediaItem(item, startPositionMs);"
+        ]
+      ]
+    }
+  },
+  "addedClasses": [
+    "androidx/media3/mpvplayer/media/MpvStreamRegistration.class",
+    "androidx/media3/mpvplayer/media/MpvProgressiveStream.class",
+    "androidx/media3/mpvplayer/media/MpvProgressiveStream$Cursor.class"
+  ]
+}
