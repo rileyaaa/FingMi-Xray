@@ -1,4 +1,4 @@
-utc=2026-12-02T09:24:26Z
-target=1888025ffd3a50c52abea0285b1245d0bbddc40b
-purpose=verify exact Exo AGP typedef family and composed fixed host preload projection
+utc=2026-12-02T10:13:13Z
+target=d15d4f16a61251c221fac0c2bea2c2db5d34b071
+purpose=verify independently pinned pluginapi local identity and real offline replay with full Android host candidate
 scope=full
