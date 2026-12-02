@@ -1,12 +1,14 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46935642534/attempts/2
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46949393769/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: a3b0bb41e133e30d441c9badefca63156827cdc7
+- Trigger SHA: 5e1fe75f1ad2e3be3eab0e734a5d37fafa9305ee
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 143695647707
-- UTC: 2026-12-02T19:01:14+00:00
+- Job ID: 143706205888
+- Candidate execution attempt: 1
+- Candidate execution job ID: 143706205888
+- UTC: 2026-12-02T19:22:21+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -15,6 +17,7 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
+- recovery: BUILD SUCCESSFUL
 - recovery: BUILD FAILED
 - node: PASS_NODE_BRIDGE_AAR arm64-v8a
 - node: PASS_NODE_BRIDGE_AAR armeabi-v7a
