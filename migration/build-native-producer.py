@@ -20,7 +20,8 @@ import tempfile
 import time
 import traceback
 
-DEPENDENCIES_BLOB = '785f1fd46ac29203dba8fea21c98cfa45d2ccc9d'
+DEPENDENCIES_BLOB = 'cecb71386b1f7a8cc3d64fed99771ce805c3736a'
+LIBICONV_TRANSPORT_BLOB = 'bc45d6776cad061993b9567145bb3de5e09c3e60'
 SOURCE_TRANSPORT = runpy.run_path(str(Path(__file__).with_name('native-source-transport.py')))
 SourceCommandFailure = SOURCE_TRANSPORT['SourceCommandFailure']
 ABIS = (('arm64-v8a', 'arm64'), ('armeabi-v7a', 'armv7l'))
@@ -40,6 +41,13 @@ def blob(data):
 def digest(path, algorithm='sha256'):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, algorithm).hexdigest()
+
+
+def libiconv_transport():
+    path = Path(__file__).resolve().with_name('libiconv-transport.py')
+    require(path.is_file() and not path.is_symlink() and path.resolve() == path and
+            blob(path.read_bytes()) == LIBICONV_TRANSPORT_BLOB, 'fixed libiconv transport identity drift')
+    return runpy.run_path(str(path))
 
 
 def clean_env():
@@ -314,14 +322,14 @@ def verify_embedded(root, row, notices):
               'exact_inventory=' + str(sub['exact_inventory']), flush=True)
 
 
-def preflight_group(names, deps, seed, env, notices, downloads):
+def preflight_group(names, deps, seed, env, notices, downloads, *, deadline=None):
     # Collect independent source/notice failures for the entire known graph.
     # Each failed dependency remains rejected; later stages require the exact
     # successful subset and do not substitute source or binaries.
     failed = {}
     for name in names:
         try:
-            acquire(deps[name], seed / name, env, notices, downloads)
+            acquire(deps[name], seed / name, env, notices, downloads, deadline=deadline)
         except Exception as exc:
             detail = '-'
             if isinstance(exc, SourceCommandFailure):
@@ -365,14 +373,17 @@ def report_preflight_failures(failed, selected):
             print('NATIVE_PREFLIGHT_TERMINAL_DETAIL', name, reason, detail, flush=True)
 
 
-def archive_fixed(row, root, env, notices, downloads):
+def archive_fixed(row, root, env, notices, downloads, *, deadline=None):
     require(row['url'].startswith('https://') and row['hash_algorithm'] in ('sha256', 'sha512')
             and re.fullmatch(r'[0-9a-f]{64}' if row['hash_algorithm'] == 'sha256' else r'[0-9a-f]{128}',
                              row['hash']), 'invalid pinned source archive')
     archive = downloads / (row['name'] + '.tar')
     require(not archive.exists() and not root.exists(), 'archive destination already exists')
     limit = row.get('bytes', 128 * 1024 * 1024)
-    status, redirects = SOURCE_TRANSPORT['download_archive'](row['url'], archive, limit, env)
+    if row['name'] == 'libiconv':
+        status, redirects = libiconv_transport()['fetch'](row, archive, env, SOURCE_TRANSPORT, deadline)
+    else:
+        status, redirects = SOURCE_TRANSPORT['download_archive'](row['url'], archive, limit, env)
     print('NATIVE_ARCHIVE_HTTP_RESULT', row['name'], status, redirects, flush=True)
     require(archive.stat().st_size <= limit and
             ('bytes' not in row or archive.stat().st_size == row['bytes']) and
@@ -402,11 +413,11 @@ def archive_fixed(row, root, env, notices, downloads):
     archive.unlink()
 
 
-def acquire(row, root, env, notices, downloads):
+def acquire(row, root, env, notices, downloads, *, deadline=None):
     if row['kind'] == 'git':
         clone_fixed(row, root, env, notices, row['name'])
     elif row['kind'] == 'archive':
-        archive_fixed(row, root, env, notices, downloads)
+        archive_fixed(row, root, env, notices, downloads, deadline=deadline)
     else:
         raise RuntimeError('unknown native input kind')
 
@@ -832,7 +843,7 @@ def build_producer(src, work, plan, deadline):
     # Keep the already-proven FFmpeg lane independent of a rejected MPV source.
     ordered = [*core, *(n for n in plan['mpv_order'] if n != 'shaderc')]
     require(len(ordered) == len(set(ordered)) == 25, 'native preflight scope drift')
-    failed = preflight_group(ordered, deps, seed / 'deps', env, notices, work / 'downloads')
+    failed = preflight_group(ordered, deps, seed / 'deps', env, notices, work / 'downloads', deadline=deadline)
     core_failures = sorted(set(core).intersection(failed))
     if core_failures:
         report_preflight_failures(failed, core_failures)
@@ -1143,6 +1154,7 @@ def main():
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()
+    libiconv_transport()['selftest'](SOURCE_TRANSPORT)
     deadline = time.monotonic() + 2820
     cap = os.environ.get('FINGMI_FULL_NATIVE_DEADLINE')
     if cap is not None:

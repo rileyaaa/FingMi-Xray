@@ -532,6 +532,7 @@ jobs:
           import os
           import re
           import subprocess
+          import time
 
           repo = 'rileyaaa/FingMi-Xray'
           branch = 'dev/fingmi-5.9-clean'
@@ -542,35 +543,231 @@ jobs:
           result = os.environ['CANDIDATE_RESULT']
           prefix = f'repos/{repo}/'
 
-          def api(path, method='GET', body=None):
+          def api(path, method='GET', body=None, *, timeout=45):
               args = ['gh', 'api', '--method', method, prefix + path]
               if body is not None:
                   args += ['--input', '-']
               try:
                   p = subprocess.run(args, input=None if body is None else
                                      json.dumps(body).encode(), capture_output=True,
-                                     timeout=45)
+                                     timeout=timeout)
               except subprocess.TimeoutExpired:
                   raise SystemExit('Receipt API timeout') from None
               if p.returncode != 0:
                   raise SystemExit('Receipt API request failed; raw response withheld')
-              return json.loads(p.stdout)
+              try:
+                  return json.loads(p.stdout)
+              except ValueError:
+                  raise SystemExit('Receipt API invalid JSON; raw response withheld') from None
 
-          if not (re.fullmatch(r'[0-9a-f]{40}', sha) and rid.isdecimal()
-                  and attempt.isdecimal() and event in ('push', 'workflow_dispatch')
+          if not (re.fullmatch(r'[0-9a-f]{40}', sha) and re.fullmatch(r'[1-9][0-9]{0,19}', rid)
+                  and re.fullmatch(r'[1-9][0-9]{0,5}', attempt) and event in ('push', 'workflow_dispatch')
                   and result in ('success', 'failure', 'cancelled', 'skipped')):
               raise SystemExit('Invalid receipt context')
-          run = api(f'actions/runs/{rid}/attempts/{attempt}')
-          if (str(run['id']), str(run['run_attempt']), run['head_branch'],
-              run['head_sha'], run['event']) != (rid, attempt, branch, sha, event):
-              raise SystemExit('Run identity mismatch')
-          jobs = api(f'actions/runs/{rid}/attempts/{attempt}/jobs?per_page=100')
-          candidates = [j for j in jobs['jobs'] if j['name'] == 'candidate']
-          if len(candidates) != 1:
-              raise SystemExit('Candidate job identity mismatch')
-          job = candidates[0]
-          if (job['status'], job['conclusion']) != ('completed', result):
-              raise SystemExit('Candidate conclusion mismatch')
+          # Only bounded official API reads precede the existing receipt write.
+          # Never use a candidate-supplied job ID or raw response as a receipt.
+          JOB_STATES = {'queued', 'in_progress', 'completed', 'waiting', 'requested', 'pending'}
+          JOB_CONCLUSIONS = {None, 'success', 'failure', 'cancelled', 'skipped', 'neutral',
+                             'timed_out', 'action_required', 'stale', 'startup_failure'}
+
+
+          def receipt_require(ok, reason):
+              if not ok:
+                  raise SystemExit(reason)
+
+
+          def execution_time(value):
+              try:
+                  parsed = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+                  if parsed.tzinfo is not None and parsed.utcoffset() == dt.timedelta(0):
+                      return parsed
+              except (AttributeError, TypeError, ValueError, OverflowError):
+                  pass
+              raise SystemExit('Candidate execution time unavailable')
+
+
+          def execution_signature(job):
+              steps = job.get('steps')
+              receipt_require(isinstance(steps, list) and all(isinstance(s, dict) for s in steps),
+                              'Candidate execution steps unavailable')
+              # Compare the original execution, excluding the API's attempt-local job ID.
+              return (job.get('started_at'), job.get('completed_at'), job['conclusion'],
+                      tuple(tuple(s.get(k) for k in ('number', 'name', 'status', 'conclusion',
+                                                    'started_at', 'completed_at')) for s in steps))
+
+
+          def verified_candidate(api, rid, attempt, branch, sha, event, result, *,
+                                 clock=time.monotonic, sleep=time.sleep):
+              deadline = clock() + 60
+
+              def read(path):
+                  remaining = deadline - clock()
+                  receipt_require(remaining > 0, 'Candidate reconciliation deadline expired')
+                  response = api(path, timeout=min(10, remaining))
+                  receipt_require(clock() < deadline, 'Candidate reconciliation deadline expired')
+                  return response
+
+              def check_run(number):
+                  run = read(f'actions/runs/{rid}/attempts/{number}')
+                  receipt_require(isinstance(run, dict) and
+                                  (str(run.get('id')), str(run.get('run_attempt')), run.get('head_branch'),
+                                   run.get('head_sha'), run.get('event')) == (rid, number, branch, sha, event),
+                                  'Run identity mismatch')
+                  return run
+
+              def read_job(number):
+                  jobs = read(f'actions/runs/{rid}/attempts/{number}/jobs?per_page=100')
+                  receipt_require(isinstance(jobs, dict) and isinstance(jobs.get('jobs'), list) and
+                                  type(jobs.get('total_count')) is int and jobs['total_count'] == len(jobs['jobs']) <= 100 and
+                                  all(isinstance(j, dict) for j in jobs['jobs']), 'Candidate jobs response incomplete')
+                  candidates = [j for j in jobs['jobs'] if j.get('name') == 'candidate']
+                  receipt_require(len(candidates) == 1, 'Candidate job identity mismatch')
+                  job = candidates[0]
+                  receipt_require(type(job.get('id')) is int and job['id'] > 0 and
+                                  (str(job.get('run_id')), str(job.get('run_attempt')), job.get('head_sha')) ==
+                                  (rid, number, sha), 'Candidate job identity mismatch')
+                  status, conclusion = job.get('status'), job.get('conclusion')
+                  receipt_require(isinstance(status, str) and status in JOB_STATES and
+                                  'conclusion' in job and (conclusion is None or isinstance(conclusion, str)) and
+                                  conclusion in JOB_CONCLUSIONS, 'Candidate status vocabulary rejected')
+                  print('CI_RECEIPT_CANDIDATE_OBSERVED', rid, number, job['id'], status,
+                        conclusion if conclusion is not None else 'NULL', 'expected=' + result, flush=True)
+                  return job
+
+              check_run(attempt)
+              observed_id = None
+              for delay in (0, 2, 4, 8, 16):
+                  if delay:
+                      receipt_require(deadline - clock() > delay, 'Candidate reconciliation deadline expired')
+                      sleep(delay)
+                  job = read_job(attempt)
+                  receipt_require(observed_id is None or observed_id == job['id'], 'Candidate job changed during reconciliation')
+                  observed_id = job['id']
+                  if (job['status'], job['conclusion']) == ('completed', result):
+                      break
+              else:
+                  raise SystemExit('Candidate conclusion mismatch after bounded reconciliation')
+
+              # GitHub can copy a prior job into a new attempt with a new API ID. Walk
+              # backwards only while the exact execution times and all steps coincide.
+              # A genuinely rerun candidate keeps its own attempt, including artifacts.
+              original_attempt, original = attempt, job
+              while int(original_attempt) > 1:
+                  previous_attempt = str(int(original_attempt) - 1)
+                  prior_run = check_run(previous_attempt)
+                  receipt_require(prior_run.get('status') == 'completed', 'Prior run attempt not terminal')
+                  prior = read_job(previous_attempt)
+                  receipt_require(prior['status'] == 'completed' and prior['conclusion'] is not None,
+                                  'Prior candidate not terminal')
+                  started = execution_time(original.get('started_at'))
+                  ended = execution_time(original.get('completed_at'))
+                  prior_started = execution_time(prior.get('started_at'))
+                  prior_ended = execution_time(prior.get('completed_at'))
+                  receipt_require(ended >= started and prior_ended >= prior_started, 'Candidate execution chronology invalid')
+                  if started != prior_started:
+                      receipt_require(started >= prior_ended, 'Candidate execution chronology mismatch')
+                      break
+                  receipt_require(execution_signature(original) == execution_signature(prior),
+                                  'Carried candidate execution mismatch')
+                  original_attempt, original = previous_attempt, prior
+              print('CI_RECEIPT_CANDIDATE_BOUND', rid, attempt, job['id'], original_attempt, original['id'], result, flush=True)
+              return job, original_attempt, original['id']
+
+
+          def verified_artifact(artifact, aid, rid, execution_attempt, branch, sha):
+              if not isinstance(artifact, dict) or not isinstance(artifact.get('workflow_run'), dict):
+                  return False
+              run = artifact['workflow_run']
+              return (str(artifact.get('id')) == aid and
+                      artifact.get('name') == f'unsigned-host-release-{rid}-{execution_attempt}' and
+                      artifact.get('expired') is False and type(artifact.get('size_in_bytes')) is int and
+                      artifact['size_in_bytes'] > 0 and
+                      (str(run.get('id')), run.get('head_branch'), run.get('head_sha')) == (rid, branch, sha))
+
+
+          def selftest_candidate_reconciliation():
+              import contextlib
+              import copy
+              from io import StringIO
+
+              rid, branch, sha, event = '42', 'dev/fixture', 'a' * 40, 'push'
+              old = {'id': 101, 'name': 'candidate', 'run_id': 42, 'run_attempt': 1, 'head_sha': sha,
+                     'status': 'completed', 'conclusion': 'failure', 'started_at': '2026-12-02T18:06:32Z',
+                     'completed_at': '2026-12-02T18:25:54Z', 'steps': [{'number': 1, 'name': 'fixture',
+                         'status': 'completed', 'conclusion': 'failure', 'started_at': '2026-12-02T18:06:32Z',
+                         'completed_at': '2026-12-02T18:25:54Z'}]}
+              carried = dict(old, id=201, run_attempt=2)
+              rerun = dict(carried, conclusion='success', started_at='2026-12-02T19:00:00Z',
+                           completed_at='2026-12-02T19:10:00Z', steps=[dict(old['steps'][0], conclusion='success',
+                               started_at='2026-12-02T19:00:00Z', completed_at='2026-12-02T19:10:00Z')])
+
+              def execute(responses, accepted, *, attempt='1', result='failure', prior=old, origin=None,
+                          reason=None, cost=1, bad_run=False):
+                  now, calls, delays = [0], [], []
+                  pending = iter(responses)
+                  def api(path, *, timeout):
+                      assert 0 < timeout <= min(10, 60 - now[0])
+                      assert path.startswith('actions/runs/42/attempts/')
+                      calls.append(path)
+                      now[0] += cost
+                      number = path.split('/')[4]
+                      if '/jobs?' not in path:
+                          return {'id': 42, 'run_attempt': int(number), 'head_branch': 'other' if bad_run else branch,
+                                  'head_sha': sha, 'event': event, 'status': 'completed'}
+                      row = next(pending) if number == attempt else prior
+                      rows = row if isinstance(row, list) else [row]
+                      return {'total_count': len(rows), 'jobs': rows}
+                  def sleep(seconds):
+                      delays.append(seconds)
+                      now[0] += seconds
+                  output = StringIO()
+                  with contextlib.redirect_stdout(output):
+                      try:
+                          bound = verified_candidate(api, rid, attempt, branch, sha, event, result,
+                                                     clock=lambda: now[0], sleep=sleep)
+                      except SystemExit as exc:
+                          assert not accepted and str(exc) == reason, (reason, str(exc))
+                      else:
+                          assert accepted and (bound[1], bound[2]) == origin
+                  assert 'secret value' not in output.getvalue()
+                  assert len([p for p in calls if '/jobs?' in p and f'/attempts/{attempt}/' in p]) <= 5
+                  return calls, delays
+
+              execute([old], True, origin=('1', 101))
+              calls, delays = execute([dict(old, status='in_progress', conclusion=None), old], True, origin=('1', 101))
+              assert delays == [2]
+              execute([dict(old, conclusion='success'), old], True, origin=('1', 101))
+              execute([carried], True, attempt='2', origin=('1', 101))
+              execute([rerun], True, attempt='2', result='success', origin=('2', 201))
+              execute([[old, old]], False, reason='Candidate job identity mismatch')
+              execute([[]], False, reason='Candidate job identity mismatch')
+              for row in (dict(old, head_sha='b' * 40), dict(old, run_id=43), dict(old, run_attempt=2)):
+                  execute([row], False, reason='Candidate job identity mismatch')
+              execute([dict(old, status='in_progress', conclusion=None), dict(old, id=102)], False,
+                      reason='Candidate job changed during reconciliation')
+              execute([dict(old, status='in_progress', conclusion=None)] * 5, False,
+                      reason='Candidate conclusion mismatch after bounded reconciliation')
+              execute([dict(old, status='in_progress', conclusion=None)] * 5, False, cost=10,
+                      reason='Candidate reconciliation deadline expired')
+              execute([dict(old, status='secret value')], False, reason='Candidate status vocabulary rejected')
+              execute([old], False, bad_run=True, reason='Run identity mismatch')
+              execute([dict(carried, completed_at='2026-12-02T18:26:00Z')], False, attempt='2',
+                      reason='Carried candidate execution mismatch')
+              execute([dict(carried, started_at='2026-12-02T18:07:00Z')], False, attempt='2',
+                      reason='Candidate execution chronology mismatch')
+              artifact = {'id': 51, 'name': 'unsigned-host-release-42-1', 'expired': False, 'size_in_bytes': 100,
+                          'workflow_run': {'id': 42, 'head_branch': branch, 'head_sha': sha}}
+              assert verified_artifact(artifact, '51', rid, '1', branch, sha)
+              for changed in (dict(artifact, expired=True), dict(artifact, name='unsigned-host-release-42-2'),
+                              dict(artifact, id=52), dict(artifact, workflow_run={'id': 43, 'head_branch': branch, 'head_sha': sha}),
+                              dict(artifact, workflow_run={'id': 42, 'head_branch': 'other', 'head_sha': sha}),
+                              dict(artifact, workflow_run={'id': 42, 'head_branch': branch, 'head_sha': 'b' * 40})):
+                  assert not verified_artifact(changed, '51', rid, '1', branch, sha)
+              print('PASS_RECEIPT_CANDIDATE_RECONCILIATION_FIXTURES 5 positive 12 negative; ARTIFACT 1 positive 6 negative NO_API_WRITES', flush=True)
+
+          selftest_candidate_reconciliation()
+          job, candidate_execution_attempt, candidate_execution_job_id = verified_candidate(
+              api, rid, attempt, branch, sha, event, result)
 
           # Independently revalidate fixed labels and the CI_DIAG grammar.
           # Never execute candidate code or fetch/write arbitrary raw job output.
@@ -761,16 +958,13 @@ jobs:
                   except (ValueError, KeyError, TypeError, RecursionError):
                       files = None
                   if files is not None:
-                      expected = f'unsigned-host-release-{rid}-{attempt}'
+                      expected = f'unsigned-host-release-{rid}-{candidate_execution_attempt}'
                       try:
                           artifact = api(f'actions/artifacts/{aid}')
-                          verified_artifact = (str(artifact.get('id')) == aid and artifact.get('name') == expected
-                              and artifact.get('expired') is False and type(artifact.get('size_in_bytes')) is int
-                              and artifact['size_in_bytes'] > 0
-                              and str((artifact.get('workflow_run') or {}).get('id')) == rid)
+                          artifact_ok = verified_artifact(artifact, aid, rid, candidate_execution_attempt, branch, sha)
                       except (SystemExit, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-                          verified_artifact = False
-                      if verified_artifact:
+                          artifact_ok = False
+                      if artifact_ok:
                           status = 'PASS_UNSIGNED'
                           export_rows.append(f'- Artifact: {expected} (ID {aid})')
                           export_rows.extend(f'- {name}: PASS_UNSIGNED | SHA-256 {files[name]["sha256"]} | {files[name]["bytes"]} bytes'
@@ -790,6 +984,8 @@ jobs:
               f'- Job Status: candidate = {result}',
               *(['- Validation verdict: failure (unsigned export NOT_VERIFIED)'] if receipt_failed else []),
               f'- Job ID: {job["id"]}',
+              f'- Candidate execution attempt: {candidate_execution_attempt}',
+              f'- Candidate execution job ID: {candidate_execution_job_id}',
               f'- UTC: {utc}', '',
               '- Log source: runner-local ac-run.log (16 MiB cap; no raw upload)', '',
               '## Redacted candidate log tail (allowlisted labels and structured diagnostics)', '',

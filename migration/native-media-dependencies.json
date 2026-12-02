@@ -987,6 +987,10 @@
       "name": "libiconv",
       "kind": "archive",
       "url": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz",
+      "fallback_url": "https://www.mirrorservice.org/sites/ftp.gnu.org/gnu/libiconv/libiconv-1.19.tar.gz",
+      "bytes": 5921103,
+      "sha256": "88dd96a8c0464eca144fc791ae60cd31cd8ee78321e67397e25fc095c4a19aa6",
+      "sha256_proof": "buildroot/buildroot commit 5e5b7c4907f4c07be3723391990a0358557d447a package/libiconv/libiconv.hash blob 6129debaaeeb902a6a38a06651dfc4e7c3444ff9 (locally calculated after PGP signature verification by upstream packager)",
       "hash_algorithm": "sha512",
       "hash": "1e8150f9bca907579330cd9c44ebbee46a260271fbe8f50d5ee24a39ef29c8d254505e85c3409324f7440596da711a8bd49e89f848a6be0cb3238a58c24aaecd",
       "licenses": [
