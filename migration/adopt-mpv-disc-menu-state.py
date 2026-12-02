@@ -49,6 +49,9 @@ ADDED.add(P + 'nativebridge/MpvScriptBinding.class')
 SCRIPT_OWNER_PROJECT = 'c135a5768aee19b9c6511ad624fc5f9f8bf71076'
 ADDED |= {P + 'nativebridge/MpvScriptRequests' + suffix + '.class'
           for suffix in ('', '$LoadCallback', '$LoadQueue', '$CommandQueue')}
+AUDIO_COMPLETION_PROJECT = '0e2eff2a38efb40dcbc3a3ea0cc14fc2687736f3'
+ADDED |= {P + 'nativebridge/MpvAudioFilterCompletion' + suffix + '.class'
+          for suffix in ('', '$Owner', '$Graph', '$Queue', '$Listener', '$Transaction')}
 
 
 def require(ok, why):
@@ -91,7 +94,14 @@ def script_owner_project(src):
     return runpy.run_path(str(path))
 
 
+def audio_completion_project(src):
+    path = src / 'migration/mpv-audio-completion/project.py'
+    fixed(path, AUDIO_COMPLETION_PROJECT)
+    return runpy.run_path(str(path))
+
+
 def preflight(src):
+    audio_completion_project(src)['preflight'](src)
     script_owner_project(src)['preflight'](src)
     log_provider_project(src)['preflight'](src)
     command_project(src)['preflight'](src)
@@ -253,6 +263,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     log_provider['contract'](src, env)
     script_owner = script_owner_project(src)
     script_owner['contract'](src, env)
+    audio_completion = audio_completion_project(src)
+    audio_completion['contract'](src, env)
     scratch = work / 'mpv-disc-menu-state-evidence'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -266,6 +278,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     specs = motion['specs'](src, menu_commands['specs'](src, data))
     specs = log_provider['specs'](src, root, specs, project)
     specs = script_owner['specs'](src, root, specs, project)
+    specs = audio_completion['specs'](src, root, specs, project)
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
             and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'menu state and command module inventory')
@@ -281,7 +294,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (7, 6), 'lib-ui': (2, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (8, 7), 'lib-ui': (2, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()

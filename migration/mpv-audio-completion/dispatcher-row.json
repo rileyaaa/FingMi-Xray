@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+  "base": "4129a7384521e51f90e8bea10d8295a74c52e3d9",
+  "edits": [
+    [
+      "  public boolean addAudioFilter(String audioFilter) {",
+      "  public @androidx.annotation.Nullable MpvAudioFilterCompletion.Owner getAudioFilterOwner() {\n    return client.getAudioFilterOwner();\n  }\n\n  public void setAudioFilterFileReadyListener(@androidx.annotation.Nullable Runnable listener) {\n    client.setAudioFilterFileReadyListener(listener);\n  }\n\n  public boolean submitAudioFilterCommand(MpvAudioFilterCompletion.Owner owner, String[] command,\n      java.util.function.Consumer<Boolean> callback) {\n    return client.submitAudioFilterCommand(owner, command, callback);\n  }\n\n  public boolean addAudioFilter(String audioFilter) {"
+    ]
+  ],
+  "result": "3fba0458bfbc5148abfd51773f10223ee4896ab9"
+}

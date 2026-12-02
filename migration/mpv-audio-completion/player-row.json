@@ -1,0 +1,19 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+  "base": "609f40752cc30dbde6d739dd1f421e535223e8b6",
+  "edits": [
+    [
+      "import androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;",
+      "import androidx.media3.mpvplayer.nativebridge.MpvAudioFilterCompletion;\nimport androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;"
+    ],
+    [
+      "  @CanIgnoreReturnValue\n  public boolean setAudioFilter(MpvAudioFilter audioFilter) {",
+      "  /** Reports the actual completed command sequence, not queue acceptance or PCM proof. */\n  public void setAudioFilterListener(@Nullable MpvAudioFilterCompletion.Listener listener) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) {\n      effectController.setAudioFilterListener(listener);\n    }\n  }\n\n  @CanIgnoreReturnValue\n  public boolean setAudioFilter(MpvAudioFilter audioFilter) {"
+    ],
+    [
+      "          commandDispatcher.cancelScriptSession();",
+      "          effectController.releaseAudioFilter();\n          commandDispatcher.cancelScriptSession();"
+    ]
+  ],
+  "result": "13c46dfb9cc0a525add08a8e7ad009ad0152447f"
+}

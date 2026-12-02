@@ -308,3 +308,102 @@ and ordinary DataSource/cache gaps remain. HDMV exact 16-class repair still
 awaits actual Android acceptance. No new diagnostic count, APK or full
 admission. No trigger, workflow, protected branch, release, signing or
 trust-policy change.
+
+
+### 39d ordinary MPV audio-effect completion, owner-aware native command receipts
+
+Base `50265554e28f86912c32d9d499c6f58019f4c990`. Previous run 46802824671 candidate
+143193326199 terminal failure and receipt 143214512786 terminal success.
+No new Android run or trigger. The fixed TV MpvPlayerEffect.java blob
+01501ce3797fde9c3a4b68d3b119862f74c65e09 registers
+setAudioFilterListener(this::onAudioFilterApplied), treats setAudioFilter
+false as admission failure, and uses onAudioFilterApplied(boolean) to
+update audioEffectFailed. Fixed Media3 MpvEffectController.java blob
+b66bf75c2703a5027c7de6cff237eadebd75c58a previously assigned
+appliedAudioFilter at load-option creation and after mere queue admission.
+MpvAudioFilter.java upstream 96c7f38d8dfd9bec27de5fc8c905af08d11dc806,
+MpvAudioFilterCommand.java 228fdcb08af60928837f861616bb9aad4b29fe53,
+existing dynamic-normalization candidate retained. No fake listener
+success or change to normal effects, ordinary playback or access controls.
+
+Fixed FongMi/mpv@f964d1495355d5c6626df3de1d3eeb90ddee2aba:
+player/command.c blob 9eab98a5df85789f0b4934b13fe315c38b1ece36
+L5578-5602 set_filters checks reinit and preserves old option settings
+on failure; L7400-7431 cmd_filter and cmd_filter_command expose actual
+command success, with false when no output chain. options/m_option.c
+blob 70818c6a78276a7f45047bd17f2278676e948800 L3664-3676
+OP_ADD/OP_APPEND replaces the same label in place, rather than appending
+a duplicate; L3480-3505 label removal is scoped, absent label warns.
+Use the existing reserved media3_audio_effect label. Do not clear the
+whole native af chain or invent another JNI command.
+
+MpvAudioFilterCompletion implements one in-flight step at a time.
+The real dispatcher uses existing MpvClient.allocateRequestId,
+submitCommand and commandQueue; existing onCommandReply records the
+actual error and delivers success only from the matched current pending
+request. Audio ownership contains the actual native context token,
+load request and typed loaded playlist entry. The request table drops
+invalidated audio entries on file cancellation; disc-menu tracking alone
+does not cancel audio entries. Typed FILE_LOADED delivery rechecks the
+current load and entry after host callbacks before reconciling effects.
+The TV listener is registered on the application looper and cleared at
+player release. The existing per-file af-add remains for configured
+non-passthrough initial filters, but it does not commit applied state;
+a real loaded-file reconciliation and command receipt are required.
+
+Retain changed af-command arguments for a confirmed matching graph and
+compatible command identities. The state becomes confirmed only after
+the last matching success. First or later queue failure and native
+command error clear the confirmed graph; a later request rebuilds only
+the owned label with af add, or af remove for EMPTY. If a newer target
+supersedes a partial sequence, stop submitting old steps and reconcile
+the newest target from unknown state. Superseded receipts do not emit
+obsolete success or failure. Unknown output defers further steps.
+Explicit release/reset/new owner prevents stale receipts and rejects
+reuse of numeric IDs in another native context. Failed current target
+is not retried in a tight loop by the coordinator; a later request can
+retry. Passthrough's existing format-dependent policy is retained.
+
+Local actual JDK 21.0.12.1, javac --release 8 -Xlint:all,-options -Werror,
+java, production helper blob 7a364cc61bd74349af192b28d8945d78cca7e0f1,
+contract blob e91556dad3d8010e1176575d022c41838165ffcf.
+Executed the exact committed contract function with those two checked
+source files: PASS_MPV_AUDIO_FILTER_COMPLETION 99
+LOCAL_JVM_NOT_NATIVE_AUDIO and PASS_MPV_AUDIO_FILTER_JAVA8_CLASS_INVENTORY 6.
+Eight individually compiled mutations rejected: enqueue-success,
+partial-success, keep-confirmed, missing-owner, missing-session,
+duplicate-step, superseded, release. Covers both complete two-step
+success and later failure, replacement during pending steps, first and
+second queue rejection, duplicate/foreign/stale replies, new owner,
+native context with reused IDs, redirect, output unknown and release.
+Queue and replies are controlled test inputs, not libmpv executions.
+Production helper Java 8 class inventory is exactly six.
+
+Independent connector reconstruction of all prior row checkpoints
+through 50265554 and new exact anchors/results:
+MpvClient ac2bc660966ef1d6d0ff9dc010c62c015b5f290c,
+MpvCommandDispatcher 3fba0458bfbc5148abfd51773f10223ee4896ab9,
+MpvPlayer 13c46dfb9cc0a525add08a8e7ad009ad0152447f,
+MpvEffectController 2942a487f943e830193a83abcaebb09c69a6bc9f.
+Source row preflight retains exact fixed TV listener, adds the effect
+owner to the existing independent class-family replay and exactly six
+new production classes to the same MPV adoption. No new Gradle stage
+or expanded AAR payload allowance. The real consumer Android Javac,
+same-run AAR proof and native audio chain/device tests are NOT RUN.
+
+The completion signal means the matched native command sequence
+succeeded, not decoded PCM, audible quality, or persistence across a
+native audio-chain rebuild. The ordinary af command does not itself
+carry an entry guard: the new application owner gate rejects stale
+callbacks/next steps, but does not prove native execution isolation
+during autonomous native transitions. Existing command queue ordering
+is preserved. Lost replies outside known lifecycle invalidation and
+device-side filter persistence are not established. Dynamic
+setAudioPassthroughEnabled/setDolbyVisionOutputPolicy/getPendingDolbyVisionOutputPolicy
+remain separate; font file/face and default directories, ordinary
+DataSource, structured node getScriptData/getInputBindings and startup
+lifecycle still require actual same-source providers, not stubs.
+Exo runtime renderer/passthrough/Dolby Vision, preload pause and exact
+HDMV actual AAR remain unresolved. No historical diagnostic deduction,
+new APK, full admission, trigger, workflow, protected branch, formal
+signing, publication or trust/access policy changes.

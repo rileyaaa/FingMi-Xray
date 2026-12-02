@@ -1,0 +1,43 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+  "base": "e2383ac87b50d6f9972f2ebb991b726bd46295b4",
+  "edits": [
+    [
+      "  private final MpvScriptRequests scriptRequests = new MpvScriptRequests();",
+      "  private final MpvScriptRequests scriptRequests = new MpvScriptRequests();\n  @Nullable private Runnable audioFilterFileReadyListener;"
+    ],
+    [
+      "  public boolean cancelFileEvents() {\n    discMenuCommands.cancel();\n    pendingRequests.values().removeIf(request -> request.menuLoad != 0);",
+      "  public boolean cancelFileEvents() {\n    discMenuCommands.cancel();\n    pendingRequests.values().removeIf(request -> request.menuLoad != 0 || request.audioOwner != null);"
+    ],
+    [
+      "      event.deliver();\n    }\n    if (fileEvents.isCurrentRequest(requestId)",
+      "      event.deliver();\n      // A typed loaded event is the first point at which per-file options can\n      // be reconciled. Do not claim those submitted options are already applied.\n      if (event.kind == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED\n          && fileEvents.isCurrentRequest(requestId)\n          && fileEvents.isLoadedEntry(event.entryId) && audioFilterFileReadyListener != null) {\n        audioFilterFileReadyListener.run();\n      }\n    }\n    if (fileEvents.isCurrentRequest(requestId)"
+    ],
+    [
+      "  private boolean ownsMenuRequest(PendingRequest request) {\n    return request.menuLoad == 0 || (fileEvents.isCurrentRequest(request.menuLoad)\n        && fileEvents.isLoadedEntry(request.menuEntry));\n  }",
+      "  private boolean ownsPendingRequest(PendingRequest request) {\n    return (request.menuLoad == 0 || (fileEvents.isCurrentRequest(request.menuLoad)\n        && fileEvents.isLoadedEntry(request.menuEntry)))\n        && (request.audioOwner == null || request.audioOwner.equals(getAudioFilterOwner()));\n  }"
+    ],
+    [
+      "pendingRequests.values().removeIf(request -> !ownsMenuRequest(request));",
+      "pendingRequests.values().removeIf(request -> !ownsPendingRequest(request));"
+    ],
+    [
+      "if (request == null || !ownsMenuRequest(request)) {",
+      "if (request == null || !ownsPendingRequest(request)) {"
+    ],
+    [
+      "  public void cancelScriptSession() {\n    scriptRequests.end();\n  }",
+      "  public @Nullable MpvAudioFilterCompletion.Owner getAudioFilterOwner() {\n    Object session = scriptRequests.sessionToken();\n    long request = fileEvents.currentRequest(), entry = fileEvents.loadedEntryId();\n    if (session == null || request <= 0 || entry <= 0\n        || !fileEvents.isCurrentRequest(request) || !fileEvents.isLoadedEntry(entry)) return null;\n    return new MpvAudioFilterCompletion.Owner(session, request, entry);\n  }\n\n  public void setAudioFilterFileReadyListener(@Nullable Runnable listener) {\n    audioFilterFileReadyListener = listener;\n  }\n\n  public boolean submitAudioFilterCommand(MpvAudioFilterCompletion.Owner owner,\n      String[] command, Consumer<Boolean> callback) {\n    if (owner == null || !owner.equals(getAudioFilterOwner())) return false;\n    return submitCommand(allocateRequestId(), \"command:\" + command[0], command,\n        callback::accept, 0, 0, owner);\n  }\n\n  public void cancelScriptSession() {\n    scriptRequests.end();\n    pendingRequests.values().removeIf(request -> request.audioOwner != null);\n  }"
+    ],
+    [
+      "  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback, long menuLoad, long menuEntry) {\n    pendingRequests.put(requestId, new PendingRequest(action, callback, menuLoad, menuEntry));",
+      "  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback, long menuLoad, long menuEntry) {\n    return submitCommand(requestId, action, command, callback, menuLoad, menuEntry, null);\n  }\n\n  private boolean submitCommand(long requestId,\n      String action, String[] command, @Nullable ResultCallback callback, long menuLoad, long menuEntry,\n      @Nullable MpvAudioFilterCompletion.Owner audioOwner) {\n    pendingRequests.put(requestId, new PendingRequest(action, callback, menuLoad, menuEntry, audioOwner));"
+    ],
+    [
+      "    private final long menuLoad, menuEntry;\n\n    private PendingRequest(String action, @Nullable ResultCallback callback, long menuLoad, long menuEntry) {\n      this.action = action;\n      this.callback = callback;\n      this.menuLoad = menuLoad;\n      this.menuEntry = menuEntry;",
+      "    private final long menuLoad, menuEntry;\n    private final @Nullable MpvAudioFilterCompletion.Owner audioOwner;\n\n    private PendingRequest(String action, @Nullable ResultCallback callback, long menuLoad, long menuEntry,\n        @Nullable MpvAudioFilterCompletion.Owner audioOwner) {\n      this.action = action;\n      this.callback = callback;\n      this.menuLoad = menuLoad;\n      this.menuEntry = menuEntry;\n      this.audioOwner = audioOwner;"
+    ]
+  ],
+  "result": "ac2bc660966ef1d6d0ff9dc010c62c015b5f290c"
+}

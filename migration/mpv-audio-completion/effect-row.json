@@ -1,0 +1,39 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/core/MpvEffectController.java",
+  "base": "b66bf75c2703a5027c7de6cff237eadebd75c58a",
+  "edits": [
+    [
+      "import androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;",
+      "import androidx.media3.mpvplayer.nativebridge.MpvAudioFilterCompletion;\nimport androidx.media3.mpvplayer.nativebridge.MpvCommandDispatcher;"
+    ],
+    [
+      "import com.google.common.collect.ImmutableList;",
+      "import java.util.ArrayList;\nimport java.util.Arrays;\nimport java.util.List;"
+    ],
+    [
+      "  @Nullable private MpvAudioFilter appliedAudioFilter;",
+      "  private final MpvAudioFilterCompletion audioCompletion;"
+    ],
+    [
+      "    this.audioPassthroughEnabled = audioPassthroughEnabled;",
+      "    this.audioPassthroughEnabled = audioPassthroughEnabled;\n    audioCompletion = new MpvAudioFilterCompletion(MpvAudioFilter.LABEL,\n        commandDispatcher::getAudioFilterOwner, commandDispatcher::submitAudioFilterCommand);\n    commandDispatcher.setAudioFilterFileReadyListener(this::onAudioOutputChanged);"
+    ],
+    [
+      "  public boolean setAudioFilter(MpvAudioFilter audioFilter) {\n    this.audioFilter = checkNotNull(audioFilter);\n    if (!activeFileSupplier.get()) {\n      return true;\n    }\n    @Nullable MpvAudioFilter targetAudioFilter = getTargetAudioFilter();\n    return targetAudioFilter == null\n        || targetAudioFilter.equals(appliedAudioFilter)\n        || applyAudioFilter(targetAudioFilter);\n  }",
+      "  public boolean setAudioFilter(MpvAudioFilter audioFilter) {\n    this.audioFilter = checkNotNull(audioFilter);\n    return reconcileAudioFilter();\n  }\n\n  public void setAudioFilterListener(@Nullable MpvAudioFilterCompletion.Listener listener) {\n    audioCompletion.setListener(listener);\n  }\n\n  public void releaseAudioFilter() {\n    audioCompletion.release();\n    commandDispatcher.setAudioFilterFileReadyListener(null);\n  }"
+    ],
+    [
+      "    if (audioFilter != null) {\n      if (!audioPassthroughEnabled && !audioFilter.getFilter().isEmpty()) {\n        options.add(OPT_AUDIO_FILTER_ADD, audioFilter.getLabeledFilter());\n      }\n      appliedAudioFilter = audioPassthroughEnabled ? MpvAudioFilter.EMPTY : audioFilter;\n    }",
+      "    audioCompletion.reset();\n    if (audioFilter != null && !audioPassthroughEnabled && !audioFilter.getFilter().isEmpty()) {\n      options.add(OPT_AUDIO_FILTER_ADD, audioFilter.getLabeledFilter());\n    }"
+    ],
+    [
+      "  public void onAudioOutputChanged() {\n    if (!activeFileSupplier.get() || audioFilter == null) {\n      return;\n    }\n    @Nullable MpvAudioFilter targetAudioFilter = getTargetAudioFilter();\n    if (targetAudioFilter != null && !targetAudioFilter.equals(appliedAudioFilter)) {\n      applyAudioFilter(targetAudioFilter);\n    }\n  }\n\n  public void onNativeSessionEnded() {\n    appliedAudioFilter = null;",
+      "  public void onAudioOutputChanged() {\n    reconcileAudioFilter();\n  }\n\n  public void onNativeSessionEnded() {\n    audioCompletion.reset();"
+    ],
+    [
+      "  private boolean applyAudioFilter(MpvAudioFilter audioFilter) {\n    if (audioFilter.getFilter().isEmpty()) {\n      return removeAppliedAudioFilter();\n    }\n    return hasSameGraph(audioFilter)\n        ? updateAudioFilter(audioFilter)\n        : replaceAudioFilter(audioFilter);\n  }\n\n  private boolean hasSameGraph(MpvAudioFilter audioFilter) {\n    return appliedAudioFilter != null\n        && audioFilter.getGraphKey().equals(appliedAudioFilter.getGraphKey());\n  }\n\n  private boolean updateAudioFilter(MpvAudioFilter audioFilter) {\n    if (!commandDispatcher.sendAudioFilterCommands(\n        getChangedAudioFilterCommands(audioFilter, checkNotNull(appliedAudioFilter)))) {\n      return false;\n    }\n    appliedAudioFilter = audioFilter;\n    return true;\n  }\n\n  private boolean replaceAudioFilter(MpvAudioFilter audioFilter) {\n    if (!removeAppliedAudioFilter()) {\n      return false;\n    }\n    if (!commandDispatcher.addAudioFilter(audioFilter.getLabeledFilter())) {\n      return false;\n    }\n    appliedAudioFilter = audioFilter;\n    return true;\n  }\n\n  private boolean removeAppliedAudioFilter() {\n    if (appliedAudioFilter != null\n        && !appliedAudioFilter.getFilter().isEmpty()\n        && !commandDispatcher.removeAudioFilter(MpvAudioFilter.LABEL)) {\n      return false;\n    }\n    appliedAudioFilter = MpvAudioFilter.EMPTY;\n    return true;\n  }\n\n  private static ImmutableList<MpvAudioFilterCommand> getChangedAudioFilterCommands(\n      MpvAudioFilter audioFilter, MpvAudioFilter appliedAudioFilter) {\n    ImmutableList.Builder<MpvAudioFilterCommand> commands = ImmutableList.builder();\n    for (MpvAudioFilterCommand command : audioFilter.getCommands()) {\n      if (!appliedAudioFilter.getCommands().contains(command)) {\n        commands.add(command);\n      }\n    }\n    return commands.build();\n  }\n",
+      "  private boolean reconcileAudioFilter() {\n    @Nullable MpvAudioFilter target = activeFileSupplier.get() ? getTargetAudioFilter() : null;\n    if (target == null) {\n      audioCompletion.defer();\n      return true;\n    }\n    List<List<String>> commands = new ArrayList<>();\n    for (MpvAudioFilterCommand command : target.getCommands()) {\n      commands.add(Arrays.asList(\"af-command\", command.getLabel(), command.getCommand(),\n          command.getArgument(), command.getTarget()));\n    }\n    return audioCompletion.request(new MpvAudioFilterCompletion.Graph(\n        target.getLabeledFilter(), target.getGraphKey(), commands));\n  }\n"
+    ]
+  ],
+  "result": "2942a487f943e830193a83abcaebb09c69a6bc9f"
+}
