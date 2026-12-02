@@ -1,4 +1,4 @@
-utc=2026-12-02T03:28:30Z
-target=698fc1d590aba7986d4896fa6680c463aa2893db
-purpose=full candidate validation of ordinary host media routing, native adoption, unsigned R8 Release APK audit and conditional export
+utc=2026-12-02T08:02:04Z
+target=f82f751010c8b1ee1d288eaa20d950c11132e90c
+purpose=full 5.9.0 candidate startup ownership and ordinary DataSource closure with four unsigned R8 Release APK audits
 scope=full
