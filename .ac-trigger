@@ -1,4 +1,4 @@
-utc=2026-12-01T16:11:40Z
-target=407dea87080ebf696858fbf713bb00f5d3ee34ca
-purpose=full unsigned ordinary media validation after libass fixed input repair and strict menu evidence
+utc=2026-12-02T02:20:23Z
+target=d70eeb9bae47fdace71d2bf9c62bf8207c966fdb
+purpose=full candidate validation of menu fix and private media boundary with explicit unresolved CMG classifier
 scope=full
