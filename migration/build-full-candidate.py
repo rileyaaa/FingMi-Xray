@@ -23,7 +23,7 @@ from zipfile import ZipFile
 HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
 HOST_ELF_AUDIT = '63220cbb8298ad93aec5a6150afa8ab2d07c89af'
-HOST_NATIVE_INPUTS = '3933ebc76db2af7cbd7a48742444df4e6a368e57'
+HOST_NATIVE_INPUTS = '90edc2488d13d3a36ce5aa07cbbcf4642c67a660'
 HOST_NATIVE_GRADLE = 'b1b8963a9b5a8e9f6b0a53573f30f27fcea0a309'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
@@ -1059,6 +1059,7 @@ def preflight(src):
     fixed(src, 'migration/no-signing.init.gradle', UNSIGNED_TASK_GUARD)
     native_inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
     native_inputs['selftest_runtime_inventory']()
+    native_inputs['selftest_jni_symbols']()
     fixed(src, 'migration/host-native-inputs.gradle', HOST_NATIVE_GRADLE)
     fixed(src, 'migration/avif-upstream/LICENSE', '350eb9d15ce1553438b09b8cd14c803e86da316b')
     elf_audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))

@@ -21,6 +21,14 @@ ORIGIN = 'https://repo.maven.apache.org/maven2/'
 DECODER = 'org.aomedia.avif.android.AvifDecoder'
 GLIDE_DECODER = 'com.bumptech.glide.integration.avif.AvifByteBufferBitmapDecoder'
 RECEIPT = 'fingmi-host-native-inputs.json'
+# Verified independently against the official Central AAR/POM and Gradle cache
+# in run 46922796538, candidate 143608848778, L12236-37.
+PINNED_AVIF_ORIGIN = {
+    OLD: (2075107, 'd46e1e215388a6ccd9cd2e333929ba3f03671e5e72a7ab1f1f0a2a35c8bd66a5',
+          '2f098a4c17f4540f50e302e8203fac3f69f5b4d63adc86841244a0a7e9f62ccc'),
+    NEW: (1958849, 'd2e3e0ac5ca2512b12527027b3bf815c54afdb3a2261855ed0f1ca8d06ab0c97',
+          '9909b13b535c17869462ef113b2d8b942c1974b0f5203c68e894ccd13b8dec39'),
+}
 
 
 def require(ok, reason):
@@ -325,6 +333,8 @@ def verify_origin(path, coordinate, env, deadline, producer):
     sha = hashlib.sha256(data).hexdigest()
     require(digest(path) == sha and path.stat().st_size == len(data), 'official origin AAR bytes differ ' + coordinate)
     pom = central(coordinate, 'pom', env, deadline, producer)
+    require((len(data), sha, hashlib.sha256(pom).hexdigest()) == PINNED_AVIF_ORIGIN[coordinate],
+            'official AVIF AAR/POM pinned origin drift ' + coordinate)
     xml = ET.fromstring(pom)
     ns = {'p': 'http://maven.apache.org/POM/4.0.0'}
     def value(key):
@@ -336,6 +346,123 @@ def verify_origin(path, coordinate, env, deadline, producer):
     print('PASS_HOST_AVIF_OFFICIAL_ORIGIN', coordinate, len(data), sha,
           hashlib.sha256(pom).hexdigest(), 'BSD-2-Clause', flush=True)
     return sha
+
+
+JNI_NAME = r'(?:Java_org_aomedia_avif_android_AvifDecoder_[A-Za-z0-9_]+|JNI_OnLoad)'
+JNI_DISPLAY = re.compile(r'(' + JNI_NAME + r')(?:(@{1,2})([A-Za-z0-9_.+\-]+))?(?:\s+\(([0-9]+)\))?')
+DYN_ROW = re.compile(r'\s*(\d+):\s+([0-9a-fA-F]+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.+)')
+
+
+def jni_symbol_evidence(symbols, nm_symbols):
+    """Accept only defined, externally visible dynamic functions; compare both tools."""
+    readelf_rows, nm_rows, errors = [], [], []
+    exports, nm_exports = [], []
+    for line in symbols.splitlines():
+        if not re.search(JNI_NAME, line):
+            continue
+        row = {'raw': line.strip()}
+        readelf_rows.append(row)
+        match = DYN_ROW.fullmatch(line)
+        name = JNI_DISPLAY.fullmatch(match[8].strip()) if match else None
+        if not match or not name:
+            row['accepted'] = False
+            errors.append('READELF_JNI_ROW_FORMAT')
+            continue
+        _, value, size, kind, binding, visibility, section, _ = match.groups()
+        base, marker, version, version_index = name.groups()
+        accepted = (kind == 'FUNC' and binding in ('GLOBAL', 'WEAK') and
+                    visibility in ('DEFAULT', 'PROTECTED') and section.isdecimal() and
+                    int(section) > 0 and marker != '@' and
+                    (marker == '@@' or version_index in (None, '1')))
+        row.update(name=base, version_marker=marker, version=version, version_index=version_index,
+                   value=value, size=int(size), type=kind, binding=binding, visibility=visibility,
+                   section=section, accepted=accepted)
+        if accepted:
+            exports.append(base)
+    for line in nm_symbols.splitlines():
+        if not re.search(JNI_NAME, line):
+            continue
+        row = {'raw': line.strip()}
+        nm_rows.append(row)
+        fields = line.split()
+        name = JNI_DISPLAY.fullmatch(fields[0]) if fields else None
+        if not name or len(fields) not in (3, 4) or not all(re.fullmatch(r'[0-9a-fA-F]+', x) for x in fields[2:]):
+            row['accepted'] = False
+            errors.append('NM_JNI_ROW_FORMAT')
+            continue
+        base, marker, version, version_index = name.groups()
+        accepted = fields[1] in ('T', 'W') and marker != '@'
+        row.update(name=base, version_marker=marker, version=version, type=fields[1], accepted=accepted)
+        if accepted:
+            nm_exports.append(base)
+    if len(exports) != len(set(exports)) or len(nm_exports) != len(set(nm_exports)):
+        errors.append('DUPLICATE_JNI_EXPORT')
+    if set(exports) != set(nm_exports):
+        errors.append('READELF_NM_JNI_DISAGREEMENT')
+    if not any(s.startswith('Java_') for s in exports):
+        errors.append('AVIF_JAVA_JNI_EXPORTS_ABSENT')
+    legacy = sorted({line.split()[-1] for line in symbols.splitlines() if ' UND ' not in line and
+                     re.search(r'\b(?:Java_org_aomedia_avif_android_AvifDecoder_\w+|JNI_OnLoad)$', line)})
+    return {'readelf_rows': readelf_rows, 'nm_rows': nm_rows, 'exports': sorted(set(exports)),
+            'nm_exports': sorted(set(nm_exports)), 'legacy_exports': legacy, 'errors': sorted(set(errors)),
+            'readelf_line_count': len(symbols.splitlines()), 'nm_line_count': len(nm_symbols.splitlines())}
+
+
+def selftest_jni_symbols():
+    j = 'Java_org_aomedia_avif_android_AvifDecoder_getInfo'
+    def row(name, kind='FUNC', binding='GLOBAL', visibility='DEFAULT', section='7'):
+        return f'  12: 0000000000010200 32 {kind} {binding} {visibility} {section} {name}'
+    def nm(name, kind='T'):
+        return f'{name} {kind} 10200 20'
+    good = jni_symbol_evidence(row(j), nm(j))
+    assert good['exports'] == [j] and not good['errors']
+    versioned = jni_symbol_evidence(row(j + '@@LIBAVIF_1.0 (2)'), nm(j + '@@LIBAVIF_1.0'))
+    assert versioned['exports'] == [j] and not versioned['errors'] and not versioned['legacy_exports']
+    weak = jni_symbol_evidence(row(j, binding='WEAK', visibility='PROTECTED'), nm(j, 'W'))
+    assert weak['exports'] == [j] and not weak['errors']
+    for bad in (row(j, section='UND'), row(j, section='ABS'), row(j, binding='LOCAL'),
+                row(j, visibility='HIDDEN'), row(j, kind='OBJECT'), row(j + '@LIBAVIF_1.0 (2)'),
+                row(j + ' (2)'), 'malformed ' + j):
+        evidence = jni_symbol_evidence(bad, '')
+        assert not evidence['exports'] and evidence['errors'], evidence
+    assert jni_symbol_evidence(row(j), '')['errors']
+    assert jni_symbol_evidence(row('JNI_OnLoad'), nm('JNI_OnLoad'))['errors']
+    assert jni_symbol_evidence(row(j) + '\n' + row(j), nm(j))['errors']
+    print('PASS_HOST_AVIF_JNI_SYMBOL_FIXTURES 3 positive 11 negative NO_ANDROID_NO_AAR', flush=True)
+
+
+def inspect_native(aar, folder, abi, raw, audit, producer, env, deadline, readelf):
+    target = folder / (abi + '-' + AVIF_SO)
+    target.write_bytes(raw)
+    result = audit['elf'](raw, abi)
+    print('HOST_AVIF_ACTUAL_AAR_ELF', aar.name, abi, json.dumps(result, sort_keys=True), flush=True)
+    errors = []
+    # The pinned NDK's normal LLVM tools, no substitute toolchain. Collect
+    # command failures independently so a failed symbol parse never hides
+    # the other ABI or the candidate AAR's actual ELF evidence.
+    def output(label, command):
+        try:
+            return producer['output'](command, folder, env, deadline=deadline)
+        except (OSError, subprocess.SubprocessError) as exc:
+            errors.append(label + '_' + type(exc).__name__)
+            return ''
+
+    symbols = output('READELF_DYNSYM', [readelf, '--dyn-syms', '--wide', target])
+    nm = output('LLVM_NM_DYNSYM', [Path(readelf).with_name('llvm-nm'), '-D', '--defined-only',
+                                  '--format=posix', target])
+    dynamic = output('READELF_DYNAMIC', [readelf, '-dW', target])
+    evidence = jni_symbol_evidence(symbols, nm)
+    errors.extend(evidence['errors'])
+    soname = re.findall(r'\(SONAME\).*\[([^\]]+)\]', dynamic)
+    needed = sorted(re.findall(r'\(NEEDED\).*\[([^\]]+)\]', dynamic))
+    if soname != [AVIF_SO]:
+        errors.append('AVIF_SONAME')
+    if not needed:
+        errors.append('AVIF_NEEDED_ABSENT')
+    evidence.update(errors=sorted(set(errors)), soname=soname, needed=needed,
+                    native_sha256=result.get('sha256'))
+    print('HOST_AVIF_ACTUAL_AAR_JNI', aar.name, abi, json.dumps(evidence, sort_keys=True), flush=True)
+    return {'elf': result, 'exports': evidence['exports'], 'needed': needed, 'errors': evidence['errors']}
 
 
 def jar_and_native(aar, folder, audit, producer, env, deadline, readelf):
@@ -355,26 +482,15 @@ def jar_and_native(aar, folder, audit, producer, env, deadline, readelf):
             declared = {n for n in entries if n.endswith('.class')}
             require({DECODER.replace('.', '/') + '.class', DECODER.replace('.', '/') + '$Info.class'} <= declared,
                     'AVIF decoder API missing')
+        native = {}
+        for abi in ABIS:
+            native[abi] = inspect_native(aar, folder, abi, z.read('jni/' + abi + '/' + AVIF_SO),
+                                         audit, producer, env, deadline, readelf)
         api = {}
         for name in sorted(declared):
             cls = name[:-6].replace('/', '.')
             api[cls] = producer['output']([Path(env['JAVA_HOME']) / 'bin/javap', '-p', '-s', '-classpath', jar, cls],
                                           folder, env, deadline=deadline)
-        native = {}
-        for abi in ABIS:
-            target = folder / (abi + '-' + AVIF_SO)
-            target.write_bytes(z.read('jni/' + abi + '/' + AVIF_SO))
-            result = audit['elf'](target.read_bytes(), abi)
-            symbols = producer['output']([readelf, '--dyn-syms', '--wide', target], folder, env, deadline=deadline)
-            exports = {line.split()[-1] for line in symbols.splitlines() if ' UND ' not in line and
-                       re.search(r'\b(?:Java_org_aomedia_avif_android_AvifDecoder_\w+|JNI_OnLoad)$', line)}
-            dynamic = producer['output']([readelf, '-dW', target], folder, env, deadline=deadline)
-            require(re.search(r'\(SONAME\).*\[libavif_android\.so\]', dynamic), 'AVIF SONAME')
-            needed = sorted(re.findall(r'\(NEEDED\).*\[([^\]]+)\]', dynamic))
-            require(exports and any(s.startswith('Java_') for s in exports), 'AVIF JNI exports absent')
-            print('HOST_AVIF_ACTUAL_AAR_ELF', aar.name, abi, json.dumps(result, sort_keys=True), flush=True)
-            print('HOST_AVIF_ACTUAL_AAR_JNI', aar.name, abi, json.dumps(sorted(exports)), json.dumps(needed), flush=True)
-            native[abi] = {'elf': result, 'exports': sorted(exports), 'needed': needed}
     return api, native
 
 
@@ -382,8 +498,26 @@ def qualify(old, new, glide, folder, audit, env, deadline, producer, readelf):
     folder.mkdir()
     old_sha = verify_origin(old, OLD, env, deadline, producer)
     new_sha = verify_origin(new, NEW, env, deadline, producer)
-    old_api, old_native = jar_and_native(old, folder / 'old', audit, producer, env, deadline, readelf)
-    new_api, new_native = jar_and_native(new, folder / 'new', audit, producer, env, deadline, readelf)
+    inspected = {}
+    failures = []
+    for label, aar in (('old', old), ('new', new)):
+        try:
+            inspected[label] = jar_and_native(aar, folder / label, audit, producer, env, deadline, readelf)
+        except (RuntimeError, OSError, subprocess.SubprocessError, BadZipFile) as exc:
+            failures.append(label + ':' + type(exc).__name__)
+            print('HOST_AVIF_AAR_INSPECTION_FAILED', aar.name, type(exc).__name__, flush=True)
+    # Only after collecting both AARs' available four-ABI evidence evaluate
+    # compatibility. Do not classify a baseline ELF error as a candidate error.
+    require(not failures and set(inspected) == {'old', 'new'}, 'AVIF AAR inspection incomplete ' + ','.join(failures))
+    old_api, old_native = inspected['old']
+    new_api, new_native = inspected['new']
+    native_errors = [label + ':' + abi + ':' + error
+                     for label, results in (('old', old_native), ('new', new_native))
+                     for abi in ABIS for error in results[abi]['errors']]
+    native_errors.extend('new:' + abi + ':' + error
+                         for abi in ABIS for error in new_native[abi]['elf']['errors'])
+    print('HOST_AVIF_AAR_EVIDENCE_SUMMARY', json.dumps(native_errors), flush=True)
+    require(not native_errors, 'AVIF native qualification failed ' + ','.join(native_errors))
     require(old_api == new_api, 'AVIF actual classes/API/native descriptors changed')
     with ZipFile(glide) as z:
         require(z.namelist().count('classes.jar') == 1 and z.testzip() is None, 'Glide AAR ZIP')
