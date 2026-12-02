@@ -26,11 +26,11 @@ TEST = 'androidx.media3.exoplayer.text.OrdinaryCueRendererTest'
 TEST_BLOB = 'e6f43e8f0950ca148cadb30810c54e9dfa9eec77'
 CASES = {'sameUriPeriodReplacementRejectsQueuedRendererOutput', 'samePeriodTrackChangeRetainsOtherSlot'}
 PLAN = '954a690aac35d5fad401fa7a9331b7d5eeaa853d'
-ROUTE = '64bea3a6760841a8f477599558d1ebb2a4705e9b'
-PRESENTATION = 'a9124c08470577bbbc2a65cfff1168616932f0ba'
-DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
-AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
-CUE_PHASES = '9a20ebd48352c7ffbaf054cdbe9fd7ba4d25415a'
+ROUTE = 'e18b3ab72d6e81c01bbc874a9c3e31a7780cb295'
+PRESENTATION = '68b069e76166f4c65453df455a0312030d3cfa61'
+DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
+CUE_PHASES = 'da705696f8b1f18d959ef92e37e64171e141d61c'
 OLD_OWNERS = {EXO + n for n in ('text/TextRenderer', 'ExoPlayerImpl', 'ExoPlayerImplInternal',
                                'text/SecondaryTextOutput', 'libass/LibassSubtitleController')}
 NEW_OWNERS = {TEXT + n.removesuffix('.java') for n in PRODUCT}

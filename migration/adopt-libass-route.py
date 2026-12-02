@@ -55,8 +55,8 @@ REPLACED = {PACKAGE + n + '.class' for n in ('LibassExtractorsFactory', 'LibassE
             'LibassMediaState', 'LibassFrame', 'LibassImage')} | {EXO + n + '.class' for n in (
             'source/BundledExtractorsAdapter', 'source/ProgressiveMediaPeriod', 'source/MergingMediaPeriod',
             'source/TimeOffsetMediaPeriod', 'source/DefaultMediaSourceFactory', 'text/TextRenderer', 'ExoPlayerImpl')}
-DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
-AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
+DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
 TEST = PACKAGE.replace('/', '.') + 'LibassPlaybackSessionTest'
 CASES = {'actualMergedFormatsUseExactChildGroups', 'selectedExtractorInstancesOwnIndependentNativeStates',
          'ordinaryAndDisabledParserPathsArePreserved', 'activatedSelectionBelongsToExactGeneration'}
@@ -271,9 +271,9 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     # Retest embedded and both earlier ordinary subtitle suites on the final AAR.
     cases = {TEST: CASES}
     previous = {
-        'embedded-transcript': '7b6990a0836f69f9bcc7cd21029dbba1d90e0328',
-        'subtitle-content': 'b449b09283ed34f7ca2c9d22c4126109e5cdecb9',
-        'subtitle-transcript': '895294163261ce54b5963829bfb5b77fc2f9f4c1',
+        'embedded-transcript': '813d77c7cd7dab5d24f989b1d2d20d1a0f9b0009',
+        'subtitle-content': '9d839893cb2daed73d24a6678310d4b6bd284a3c',
+        'subtitle-transcript': '396937ecbe599ed64f7c67d038856b65f8f2fbab',
     }
     for name, oid in previous.items():
         helper = runpy.run_path(str(fixed(src, 'migration/adopt-' + name + '.py', oid)))

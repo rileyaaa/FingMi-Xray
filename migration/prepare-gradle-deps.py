@@ -3,7 +3,8 @@
 
 No mirrors, cache metadata fabrication, dependency substitutions or credentials.
 Gradle resolves the original Maven coordinates with its own repository metadata.
-After 429, online resolution stops for the entire candidate.
+After unresolved 429, online resolution stops for the entire candidate.
+Only the fixed pluginapi sidecars may retry once after a valid Retry-After.
 """
 import concurrent.futures
 import hashlib
@@ -196,7 +197,13 @@ def pluginapi_identity_matches(published,missing,actual_sha1,actual_sha256,resol
                 for algorithm,value in published.items()))
 
 
-def verify_central_pluginapi(rows,env):
+def pluginapi_retry_helper():
+    src=Path(__file__).resolve().parent.parent
+    return runpy.run_path(str(fixed(src,'migration/pluginapi-checksum-retry.py',
+                                   'a6f694a7d83604ea70931d71c5d32c0d162e87a2')))
+
+
+def verify_central_pluginapi(rows,env,deadline):
     # Only in the permitted online preparation lane; independent source pin
     # is required even offline. Do not download another jar, trust a local
     # checksum sidecar, accept redirects, or switch repositories.
@@ -205,7 +212,8 @@ def verify_central_pluginapi(rows,env):
     key=(PLUGINAPI,name)
     require(key in rows,'pluginapi original artifact missing')
     size,sha256,path=rows[key]
-    base='https://repo.maven.apache.org/maven2/org/robolectric/pluginapi/4.16/'+name
+    retry=pluginapi_retry_helper()
+    retry_available=True
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs):
             raise RuntimeError('pluginapi checksum redirect rejected')
@@ -214,21 +222,15 @@ def verify_central_pluginapi(rows,env):
     missing=[]
     for algorithm,length in (('sha1',40),('sha256',64)):
         require(not limited(env),'rate limit before original pluginapi checksum read')
-        url=base+'.'+algorithm
         try:
-            with opener.open(urllib.request.Request(url,headers={
-                    'User-Agent':'FingMi-fixed-release-identity'}),timeout=15) as response:
-                require(response.geturl()==url and response.status==200,'published checksum endpoint drift')
-                raw=response.read(257)
+            raw,retry_available=retry['read_sidecar'](
+                opener,algorithm,env,deadline,retry_available,limited)
         except urllib.error.HTTPError as exc:
             print('FIXED_DEPENDENCY_PUBLISHED_CHECKSUM_HTTP',PLUGINAPI,algorithm,exc.code,flush=True)
-            if exc.code==429:
-                env['FINGMI_GRADLE_OFFLINE']='1'
-                print('GRADLE_OFFLINE_AFTER_RATE_LIMIT',flush=True)
-            if pluginapi_sidecar_absent(exc,url):
-                missing.append(algorithm)
-                continue
             raise
+        if raw is None:
+            missing.append(algorithm)
+            continue
         require(0<len(raw)<=256,'published checksum response size')
         value=raw.decode('ascii').strip()
         match=re.fullmatch(r'([0-9a-fA-F]{'+str(length)+r'})(?:[ \t]+\*?'+re.escape(name)+r')?',value)
@@ -288,6 +290,10 @@ def classify(log):
     return 'OTHER_FAILURE'
 
 def selftest():
+    pluginapi_retry_helper()
+    src=Path(__file__).resolve().parent.parent
+    runpy.run_path(str(fixed(src,'migration/test-pluginapi-checksum-retry.py',
+                             'e08032b9dd0fb2716bd556c1e861ed90753e457f')))
     origin = "Could not GET 'https://repo.maven.apache.org/maven2/org/example/lib/1/lib-1.jar'. Received status code "
     cases = ((origin+'429 from server: Too Many Requests','RATE_LIMIT'),
              (origin+'502 from server: Bad Gateway','TRANSIENT_CENTRAL'),
@@ -591,7 +597,7 @@ def resolve(root,env,label,expected,task='prepareFixedDependencies',actual=False
     require(rc==0,label+' preparation failed: '+reason)
     online=read()
     if actual:
-        verify_central_pluginapi(online[0],env)
+        verify_central_pluginapi(online[0],env,deadline)
     rc,reason=attempt(root,env,label+'-offline-verify',True,deadline,task)
     require(rc==0,label+' offline replay failed: '+reason)
     offline=read()

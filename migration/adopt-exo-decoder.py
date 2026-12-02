@@ -26,9 +26,9 @@ SOURCES = {**NEW, CONTRACT: '358819159aa1f9bef400780885313fb0f8e1bcd3',
            'local-contract.py': '46b339d2ed7c8aa9facdf948a45171e7f8073f4f',
            'local-contract.txt': '33f07b4a1f1986943b9749d1b9b720f7f5b360f1'}
 PLAN = '8bf9f77b7b4439529ed068beba4c86a0745cc6f9'
-ROUTE = '64bea3a6760841a8f477599558d1ebb2a4705e9b'
-DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
-AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
+ROUTE = 'e18b3ab72d6e81c01bbc874a9c3e31a7780cb295'
+DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
 ROWS = {
     'trackselection/DefaultTrackSelector.java': ('0807e203dce4f8f44add1a79eb8c45715c9d73d4', 'adfeb7d95a77c10162b42595b9084e7ae96ce444', 1),
     'trackselection/DecodeTrackSelector.java': ('181c7b300aa8c02969ae880ab8bcec4e95c97a91', 'da22373a70ef46a94ea1c4a11116f836358499ed', 4),
@@ -73,9 +73,9 @@ def preload_project(src):
 
 def preflight(src):
     files(src)
-    fixed(src, BASE + 'verify-agp-phases.py', '806b82152afb79f4b7c84ffc922c789a11ed0144')
+    fixed(src, BASE + 'verify-agp-phases.py', 'd02fcd3d4fc1da14f274762b41451e642955cb6f')
     runpy.run_path(str(fixed(src, BASE + 'test-agp-phase-evidence.py',
-                             '6976d0d25ae7f8b72ad2aaf761bfafc3ec1f6e6b')))
+                             'c953092b3a64f0dbec820892c741fc80d7301160')))
     q = json.loads(fixed(src, BASE + 'port.json', PLAN).read_bytes())
     require(q['schema'] == 1 and q['repository'] == 'FongMi/media'
             and q['commit'] == '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
@@ -135,7 +135,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
         '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
     phases = runpy.run_path(str(fixed(src, 'migration/exo-decoder/verify-agp-phases.py',
-        '806b82152afb79f4b7c84ffc922c789a11ed0144')))
+        'd02fcd3d4fc1da14f274762b41451e642955cb6f')))
     # Log the previous ambiguous comparison without treating it as a pass.
     previous_raw, previous_packed = phases['snapshot'](root, aar, proof, ops, OLD, 'pre-adoption')
     command = font['command'](env)
@@ -160,7 +160,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     old_raw, old_packed = phases['snapshot'](root, aar, proof, ops, OLD, 'baseline')
     phases['report']('previous-to-same-stage-raw', previous_raw, old_raw)
     phases['equal']('previous-to-same-stage-packed', previous_packed, old_packed)
-    old_phase = phases['validate'](trace, old_raw, old_packed)
+    old_phase = phases['validate_decoder'](trace, old_raw, old_packed)
     old_config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
     require(all(str(p) in old_config['sources'] for p in writes), 'actual baseline Javac inputs')
     # AAR packaging strips source-retention typedefs from siblings as well
@@ -204,7 +204,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     require(all(str(p) in config['sources'] for p in [*writes, *additions]), 'actual exoplayer Javac inputs')
 
     new_raw, new_packed = phases['snapshot'](root, aar, proof, ops, OWNERS, 'projected')
-    new_phase = phases['validate'](trace, new_raw, new_packed)
+    new_phase = phases['validate_decoder'](trace, new_raw, new_packed)
     require(old_phase['recipeSha256'] == new_phase['recipeSha256'] and
             old_phase['transformerClassSha256'] == new_phase['transformerClassSha256'],
             'actual packaging recipe or transformer drift')

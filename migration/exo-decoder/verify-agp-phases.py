@@ -19,6 +19,17 @@ TYPEDEF_OWNERS = {
 }
 TYPEDEFS = set().union(*TYPEDEF_OWNERS.values())
 OUTERS = set(TYPEDEF_OWNERS)
+# Actual ordinary-cue baseline/projected witness (run 46842536483 L8570/L8775).
+RENDERER_WITNESS = TYPEDEF_OWNERS[OUTER] | {OUTER} | {
+    OUTER.removesuffix('.class') + '$' + n + '.class' for n in (
+        '1', 'Api31', 'DecoderInitializationException',
+        'MediaCodecRendererCodecAdapterListener', 'OutputStreamInfo')}
+# The scoped content-type caller uses the same renderer delta policy and
+# also captures these exact five production classes, all byte-identical.
+CONTENT_TYPE_WITNESS = {EXO + 'source/' + n + '.class' for n in (
+    'ContentTypeProbe', 'ContentTypeResolvingMediaSource',
+    'ContentTypeResolvingMediaSource$Factory', 'ContentTypeResolvingMediaSource$Probe',
+    'ContentTypeResolvingMediaSource$ItemIdentityTimeline')}
 QUEUE_SOURCE = 'libraries/exoplayer/src/main/java/' + EXO + 'MediaPeriodQueue.java'
 QUEUE_BLOB = 'b694ff810f595327247ae2de01af5c094d76c4b7'
 QUEUE = EXO + 'MediaPeriodQueue.class'
@@ -208,7 +219,7 @@ gradle.projectsEvaluated {
     return script, inputs, phase, trace
 
 
-def validate(trace, raw, packed):
+def _validate(trace, raw, packed, typedefs, outers, policy):
     require(trace.is_file() and trace.resolve() == trace, 'actual phase trace missing')
     result = json.loads(trace.read_bytes())
     require(result.get('javacTask') == ':lib-exoplayer:compileReleaseJavaWithJavac'
@@ -231,16 +242,31 @@ def validate(trace, raw, packed):
     # The actual recipe and transformer must reproduce this exact family.
     # No wildcard exceptions, no unrelated owner drift.
     print('EXO_DECODER_EXACT_PACKAGING_DELTA', json.dumps(dict(
-        added=sorted(added), removed=sorted(removed), changed=sorted(changed)),
+        policy=policy, added=sorted(added), removed=sorted(removed), changed=sorted(changed)),
         sort_keys=True), flush=True)
-    require(TYPEDEFS | OUTERS <= set(raw), 'fixed typedef compiler family missing')
+    require(typedefs | outers <= set(raw), 'fixed typedef compiler family missing')
     declared = {row[2:] + '.class' for row in result['recipe'] if row.startswith('D ')}
     require(declared & set(raw) == removed, 'actual typedef recipe removal differs from raw/packed delta')
-    require(not added and removed == TYPEDEFS and changed == OUTERS,
+    require(not added and removed == typedefs and changed == outers,
             'unreviewed packaging delta')
     print('PASS_EXO_DECODER_EXACT_PACKAGING_STAGE', len(raw), len(packed), sorted(removed),
-          sorted(changed), flush=True)
+          sorted(changed), policy, flush=True)
     return result
+
+
+def validate_decoder(trace, raw, packed):
+    return _validate(trace, raw, packed, TYPEDEFS, OUTERS, 'decoder-family')
+
+
+def validate_renderer_witness(trace, raw, packed):
+    require(set(raw) == RENDERER_WITNESS, 'fixed ordinary-cue renderer witness inventory')
+    return _validate(trace, raw, packed, TYPEDEF_OWNERS[OUTER], {OUTER}, 'ordinary-cue-renderer')
+
+
+def validate_content_type_witness(trace, raw, packed):
+    require(set(raw) == RENDERER_WITNESS | CONTENT_TYPE_WITNESS,
+            'fixed content-type renderer and source witness inventory')
+    return _validate(trace, raw, packed, TYPEDEF_OWNERS[OUTER], {OUTER}, 'content-type-renderer')
 
 
 def all_equal(label, left, right):

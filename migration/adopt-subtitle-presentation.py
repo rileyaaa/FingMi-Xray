@@ -25,11 +25,11 @@ SOURCES = {
     'SubtitleOffsetDispatchTest.java': 'da6227073c01750723ceb061882035d140cdb998',
 }
 PLAN = '63347b1e39ed2edeb8b1e067d42a79f37f0b07e5'
-ROUTE = '64bea3a6760841a8f477599558d1ebb2a4705e9b'
+ROUTE = 'e18b3ab72d6e81c01bbc874a9c3e31a7780cb295'
 RENDER = 'c89f5b9ecb90b6f96926ac20322c2aaf826fc8c2'
-CUE_PHASES = '9a20ebd48352c7ffbaf054cdbe9fd7ba4d25415a'
-DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
-AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
+CUE_PHASES = 'da705696f8b1f18d959ef92e37e64171e141d61c'
+DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
 ADDED = {EXO + 'SubtitleOffsetDispatch.class', EXO + 'SubtitleOffsetDispatch$Sink.class',
          ASS + 'LibassFramePresenter.class', ASS + 'LibassFramePresenter$Raster.class'}
 REPLACED = {EXO + n + '.class' for n in ('ExoPlayer', 'ExoPlayerImpl', 'ExoPlayerImplInternal', 'SimpleExoPlayer')}

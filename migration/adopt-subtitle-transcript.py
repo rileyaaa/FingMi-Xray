@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 BASE = 'migration/subtitle-transcript/'
 PACKAGE = 'androidx/media3/exoplayer/text/'
 TARGET = 'libraries/exoplayer/src/main/java/' + PACKAGE
-CONTENT = 'b449b09283ed34f7ca2c9d22c4126109e5cdecb9'
+CONTENT = '9d839893cb2daed73d24a6678310d4b6bd284a3c'
 SOURCES = {
     'ExternalSubtitleId.java': '613cecc94ea96e79c46afbda48d78f6b19d152fe',
     'TranscriptLoads.java': '54b1c52bbac29a2da01144051d5dc6177b017da9',
@@ -36,8 +36,8 @@ PURE_CLASSES = {PACKAGE + n + '.class' for n in ('ExternalSubtitleId', 'Transcri
                 'TranscriptLoads$1', 'TranscriptLoads$Slot', 'TranscriptOwners', 'TranscriptOwners$Factory')}
 ADDED = PURE_CLASSES | {PACKAGE + n + '.class' for n in ('SubtitleTranscript',
                 'SubtitleTranscriptParserFactory', 'SubtitleTranscriptSession', 'SubtitleTranscriptSession$1')}
-DEPS = 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51'
-AGENT = 'c744c3e056edc99b0f676e46895cc0b9f65c30ce'
+DEPS = 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb'
+AGENT = '7d33c31b19ea5c614c8e97c1a1089ed292ca118b'
 MEDIA = {
     'common/src/main/java/androidx/media3/common/Player.java': '68cef5bf4661a43a1b3a710294d674c56c98b61a',
     'common/src/main/java/androidx/media3/common/SimpleBasePlayer.java': '7c71099cd39895584bf30a6dbc83d614a621b4c0',

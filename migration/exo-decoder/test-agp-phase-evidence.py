@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Local hash-gate controls only; no AGP, Android or real AAR evidence."""
+"""Local caller hash-gate controls only; no AGP, Android or real AAR evidence."""
 import contextlib
-import copy
 import io
 import json
 from pathlib import Path
@@ -11,11 +10,18 @@ import tempfile
 helper = runpy.run_path(str(Path(__file__).with_name('verify-agp-phases.py')))
 outer = helper['OUTER']
 selector = helper['SELECTOR_OUTER']
+renderer = helper['RENDERER_WITNESS']
+content = helper['CONTENT_TYPE_WITNESS']
 typedefs = helper['TYPEDEFS']
+renderer_typedefs = helper['TYPEDEF_OWNERS'][outer]
 other = helper['EXO'] + 'ExoPlayerImplInternal.class'
-raw = {n: helper['sha'](n.encode()) for n in typedefs | {outer, selector, other}}
-packed = {outer: helper['sha'](b'packaged renderer'),
-          selector: helper['sha'](b'packaged selector'), other: raw[other]}
+
+
+def inventory(names, removed, changed):
+    before = {n: helper['sha'](n.encode()) for n in names}
+    after = {n: helper['sha'](('packaged ' + n).encode()) if n in changed else v
+             for n, v in before.items() if n not in removed}
+    return before, after
 
 
 def manifest(before, after, recipe):
@@ -29,46 +35,51 @@ def manifest(before, after, recipe):
 
 
 recipe = ['D ' + n.removesuffix('.class') for n in sorted(typedefs)]
-base = manifest(raw, packed, recipe)
-
+counts = [0, 0]
 with tempfile.TemporaryDirectory() as tmp:
     trace = Path(tmp).resolve() / 'phase.json'
 
-    def check(data, before, after, expected):
+    def check(policy, data, before, after, expected):
         trace.write_text(json.dumps(data))
         with contextlib.redirect_stdout(io.StringIO()):
             try:
-                helper['validate'](trace, before, after)
+                helper[policy](trace, before, after)
             except RuntimeError:
                 if expected:
                     raise
             else:
                 if not expected:
-                    raise AssertionError('invalid phase evidence accepted')
+                    raise AssertionError('invalid phase evidence accepted: ' + policy)
+        counts[0 if expected else 1] += 1
 
-    check(base, raw, packed, True)
-    check(manifest(raw, raw, []), raw, raw, False)
-    selector_typedef = next(iter(helper['TYPEDEF_OWNERS'][selector]))
-    wrong = {**packed, selector_typedef: raw[selector_typedef], selector: raw[selector]}
-    check(manifest(raw, wrong, [line for line in recipe if selector_typedef.removesuffix('.class') not in line]),
-          raw, wrong, False)
-    wrong = {**packed, selector: raw[selector]}
-    check(manifest(raw, wrong, recipe), raw, wrong, False)
-    wrong = {**packed, outer: raw[outer]}
-    check(manifest(raw, wrong, recipe), raw, wrong, False)
-    for key in ('javac', 'packInput', 'packInputAfter', 'transformed', 'packOutput'):
-        data = copy.deepcopy(base)
-        data[key] = {**data[key], other: '0' * 64}
-        check(data, raw, packed, False)
-    check(manifest(raw, packed, recipe[1:]), raw, packed, False)
-    for invalid in ({outer: packed[outer]}, {**packed, other: '1' * 64},
-                    {**packed, 'unexpected.class': '2' * 64}):
-        check(manifest(raw, invalid, recipe), raw, invalid, False)
-    data = dict(base, agp='9.0.2')
-    check(data, raw, packed, False)
-    data = dict(base, recipeTask=':other:extractReleaseAnnotations')
-    check(data, raw, packed, False)
-    missing = {n: v for n, v in raw.items() if n != sorted(typedefs)[0]}
-    check(manifest(missing, packed, recipe), missing, packed, False)
+    for policy, names, removed, changed, sibling in (
+            ('validate_decoder', renderer | typedefs | {selector, other}, typedefs, {outer, selector}, other),
+            ('validate_renderer_witness', renderer, renderer_typedefs, {outer}, next(iter(renderer - renderer_typedefs - {outer}))),
+            ('validate_content_type_witness', renderer | content, renderer_typedefs, {outer}, next(iter(content)))):
+        raw, packed = inventory(names, removed, changed)
+        base = manifest(raw, packed, recipe)
+        check(policy, base, raw, packed, True)
+        check(policy, manifest(raw, raw, []), raw, raw, False)
+        for key in ('javac', 'packInput', 'packInputAfter', 'transformed', 'packOutput'):
+            data = dict(base, **{key: {**base[key], sibling: '0' * 64}})
+            check(policy, data, raw, packed, False)
+        missing = next(iter(removed)).removesuffix('.class')
+        check(policy, manifest(raw, packed, [r for r in recipe if r != 'D ' + missing]), raw, packed, False)
+        for invalid in ({**packed, sibling: '1' * 64}, {**packed, 'unexpected.class': '2' * 64},
+                        {**packed, outer: raw[outer]}, {**packed, next(iter(removed)): raw[next(iter(removed))]}):
+            check(policy, manifest(raw, invalid, recipe), raw, invalid, False)
+        check(policy, dict(base, agp='9.0.2'), raw, packed, False)
+        check(policy, dict(base, recipeTask=':other:extractReleaseAnnotations'), raw, packed, False)
+        missing_raw = {n: v for n, v in raw.items() if n != next(iter(removed))}
+        check(policy, manifest(missing_raw, packed, recipe), missing_raw, packed, False)
+        if policy == 'validate_decoder':
+            wrong = {**packed, selector: raw[selector]}
+            check(policy, manifest(raw, wrong, recipe), raw, wrong, False)
+            check('validate_renderer_witness', base, raw, packed, False)
+        else:
+            check('validate_decoder', base, raw, packed, False)
+            # Not an unrestricted renderer-plus-arbitrary-siblings policy.
+            extra_raw, extra_packed = {**raw, other: '3' * 64}, {**packed, other: '3' * 64}
+            check(policy, manifest(extra_raw, extra_packed, recipe), extra_raw, extra_packed, False)
 
-print('PASS_EXO_DECODER_PHASE_HASH_CONTROLS 1 positive 16 negative; SYNTHETIC_HASH_GATE_ONLY_NOT_AGP')
+print('PASS_EXO_DECODER_PHASE_CALLER_CONTROLS', *counts, 'SYNTHETIC_HASH_GATE_ONLY_NOT_AGP')

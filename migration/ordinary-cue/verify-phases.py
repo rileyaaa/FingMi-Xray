@@ -3,7 +3,7 @@
 """Bind ordinary cue to the actual cumulative Exo compiler and AAR writer.
 
 Capture the existing presentation assembly, then consume that exact AAR and
-raw compiler tree. The unchanged decoder phase proof covers all raw/packed
+raw compiler tree. The shared phase proof covers all raw/packed
 classes; the unchanged embedded proof independently accounts for the actual
 TextRenderer SOURCE typedef. Neither is a normalized comparison.
 """
@@ -19,7 +19,7 @@ OLD_OWNERS = {EXO + n for n in ('text/TextRenderer', 'ExoPlayerImpl',
               'libass/LibassSubtitleController')}
 NEW_OWNERS = {EXO + 'text/' + n for n in ('OrdinaryCueDispatch', 'OwnedTextOutput')}
 PROOF = '55488fccd248290f06bf74e7ec96c6d039160959'
-PHASES = 'd33a6a2f64759ae15975e240984e44fed491125a'
+PHASES = 'd02fcd3d4fc1da14f274762b41451e642955cb6f'
 PACKAGE = 'b81865f1ffddeb67bdb58d51aef88b28cb300086'
 
 
@@ -100,7 +100,7 @@ def collect(root, aar, env, ops, state, owners, proof, phases, package, label, s
     witness = {phases['OUTER'].removesuffix('.class')}
     witness_raw, witness_packed = phases['snapshot'](
         root, aar, proof, ops, witness, label + '-packaging-witness')
-    phase = phases['validate'](state['trace'], witness_raw, witness_packed)
+    phase = phases['validate_renderer_witness'](state['trace'], witness_raw, witness_packed)
     config = proof['load_capture'](state['captures'], MODULE, root, Path(env['ANDROID_HOME']))
     require(set(state['sources']) <= set(config['sources']), 'actual Javac owner membership')
     siblings, raw_jar = phases['raw_sibling_archive'](

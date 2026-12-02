@@ -13,19 +13,19 @@ import tempfile
 import time
 
 PINS = {
-    'migration/verify-iso-library.py': '8f6532192e17b26074d1ea52adcc6566e17452f5',
+    'migration/verify-iso-library.py': 'a38f29b26da104b2d292332c5c9e3943fd9b5674',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': 'fc698fb320e96d0727062d529690685999af8a99',
+    'migration/build-native-producer.py': 'a673b0fe9d316b83ecb5ed1d65161aee30c877a9',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
-    'migration/adopt-content-type.py': '809e240ae134f8f5f3e8674ca704a420e2e58727',
-    'migration/adopt-libass-position.py': '5491bbfceb742d997cb97b09c4051e62e7aa9c9a',
-    'migration/exo-decoder/verify-agp-phases.py': 'd33a6a2f64759ae15975e240984e44fed491125a',
+    'migration/adopt-content-type.py': '1e264ebee3351109be47ac753e0d0000cfe1be24',
+    'migration/adopt-libass-position.py': 'd566eb07cd7b1a1efc33a3baa30a052ec9e9393d',
+    'migration/exo-decoder/verify-agp-phases.py': 'd02fcd3d4fc1da14f274762b41451e642955cb6f',
     'migration/libass-state/single-exo-proof.py': '55488fccd248290f06bf74e7ec96c6d039160959',
     'migration/embedded-transcript/verify-package.py': 'b81865f1ffddeb67bdb58d51aef88b28cb300086',
     'migration/content-type/timeline-replay-port.json': 'a4a5a82efe917408f50fc4463f7e113e94cf5569',
     'migration/content-type/ContentTypeResolvingMediaSource.java': '1171f515cbd489b0169cf0c58810ce931d99e1b9',
-    'migration/prepare-gradle-deps.py': 'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51',
-    'migration/prepare-jacoco-agent.py': 'c744c3e056edc99b0f676e46895cc0b9f65c30ce',
+    'migration/prepare-gradle-deps.py': 'b086f2486a2d0cd7ecbdfc61189c5544626eedfb',
+    'migration/prepare-jacoco-agent.py': '7d33c31b19ea5c614c8e97c1a1089ed292ca118b',
 }
 PKG = 'androidx/media3/exoplayer/source/'
 JAVA = 'libraries/exoplayer/src/main/java/' + PKG
@@ -210,7 +210,7 @@ def main(src, parent, env):
         raw, packed = phases['snapshot'](root, aar, proof, ops, witnesses, 'content-type-rerun')
         phases['equal']('content-type-original-to-rerun-raw', prior_raw, raw)
         phases['equal']('content-type-original-to-rerun-pack', prior_pack, packed)
-        result = phases['validate'](trace, raw, packed)
+        result = phases['validate_content_type_witness'](trace, raw, packed)
         config = proof['load_capture'](inputs, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
         manifest, raw_jar = phases['raw_sibling_archive'](
             root, aar, config, result, rebuilt[1][0], 'content-type-rerun')

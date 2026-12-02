@@ -145,9 +145,9 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
     require(state['shas'] == {name: position['sha'](path) for name, path in aars.items()},
             'session AAR drift before Android ownership tests')
     deps = runpy.run_path(str(position['fixed'](src, 'migration/prepare-gradle-deps.py',
-        'b754e018473bfc1e6457ae5e6e1c2607a9aa1f51')))
+        'b086f2486a2d0cd7ecbdfc61189c5544626eedfb')))
     agent = runpy.run_path(str(position['fixed'](src, 'migration/prepare-jacoco-agent.py',
-        'c744c3e056edc99b0f676e46895cc0b9f65c30ce')))
+        '7d33c31b19ea5c614c8e97c1a1089ed292ca118b')))
     agent['verify'](src, root, env, position, 'lib-exoplayer')
     test_env = deps['offline_test_environment'](env)
     module = root / 'libraries/exoplayer'
