@@ -386,7 +386,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, nativ
     module = root/'libraries/exoplayer'
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
-    compiled_before = compiler_inventory(module, aar, 'before')
+    compiled_before = compiler_inventory(module, aar, 'pre-witness')
     aar_before_sha = digest(aar)
     other = {n:digest(p) for n,p in aars.items() if n != 'lib-exoplayer'}
     with ZipFile(aar) as z:
@@ -437,18 +437,67 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, nativ
     originals = {p:p.read_bytes() for p in (rules, gradle)}
     created = []
     try:
+        scratch = work/'hdmv-agp-phase'
+        scratch.mkdir()
+        proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
+            '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
+        phases = runpy.run_path(str(fixed(src, 'migration/exo-decoder/verify-agp-phases.py',
+            'd02fcd3d4fc1da14f274762b41451e642955cb6f')))
+        owners = {'androidx/media3/exoplayer/PlaylistTimeline',
+                  'androidx/media3/exoplayer/source/ProgressiveMediaSource'}
+        command = font['command'](env)
+        if '--offline' not in command: command.append('--offline')
+
+        def observe(label):
+            stage = scratch/label
+            stage.mkdir()
+            script, captures, phase, trace = phases['install'](root, stage, proof, owners)
+            producer['run_step']('hdmv-agp-'+label, command+['--no-build-cache',
+                '--init-script', script, '--init-script', phase,
+                ':lib-exoplayer:compileReleaseJavaWithJavac', '--rerun',
+                ':lib-exoplayer:syncReleaseLibJars', '--rerun', ':lib-exoplayer:assembleRelease'],
+                root, env, work/'logs', deadline, 600)
+            observed = json.loads(trace.read_text(encoding='utf-8'))
+            require(observed['agp'] == '9.0.1'
+                    and observed['javacTask'] == ':lib-exoplayer:compileReleaseJavaWithJavac'
+                    and observed['packTask'] == ':lib-exoplayer:syncReleaseLibJars'
+                    and observed['recipeTask'] == ':lib-exoplayer:extractReleaseAnnotations'
+                    and observed['transformerClass'] == 'com.android.tools.lint.typedefs.TypedefRemover',
+                    'HDMV actual AGP phase ownership')
+            packed = ops['archive'](aar)
+            config = proof['load_capture'](captures, 'lib-exoplayer', root, Path(env['ANDROID_HOME']))
+            raw, _ = phases['raw_sibling_archive'](root, aar, config, observed, packed[1][0], label)
+            return raw, packed, observed
+
+        old_raw, baseline, old_phase = observe('baseline')
+        # Compare the disputed families at the actual compiler and pack stages.
+        names = {name for name in before[1][0]
+                 if any(name == owner+'.class' or name.startswith(owner+'$') for owner in owners)}
+        for name in sorted(names):
+            print('HDMV_BASELINE_PHASE_WITNESS', json.dumps({
+                'member': name, 'reviewed': before[1][0][name],
+                'previous_raw': compiled_before.get(name, []), 'same_stage_raw': old_raw.get(name),
+                'same_stage_transformed': old_phase['transformedAll'].get(name),
+                'same_stage_packed': baseline[1][0].get(name),
+            }, sort_keys=True), flush=True)
+        require(prior['shas'] == {n:digest(p) for n,p in aars.items()},
+                'HDMV same-stage reviewed baseline AAR byte drift')
+        compiled_before = compiler_inventory(module, aar, 'before')
         for p, raw in writes.items():
             p.parent.mkdir(parents=True, exist_ok=True)
             with p.open('xb') as f: f.write(raw)
             created.append(p)
         rules.write_bytes(originals[rules]+RULES.encode())
         gradle.write_bytes(originals[gradle]+('\nandroid.packaging.jniLibs.keepDebugSymbols.add("**/'+LIB+'")\n').encode())
-        command = font['command'](env)
-        if '--offline' not in command: command.append('--offline')
-        producer['run_step']('hdmv-real-exoplayer-aar', command+[':lib-exoplayer:assembleRelease'],
-                             root, env, work/'logs', deadline, 600)
+        new_raw, after, new_phase = observe('projected')
         require([p for p in module.rglob('lib-exoplayer-release.aar') if 'outputs' in p.parts] == [aar], 'actual AAR output identity')
-        after = ops['archive'](aar)
+        require(old_phase['recipeSha256'] == new_phase['recipeSha256']
+                and old_phase['transformerClassSha256'] == new_phase['transformerClassSha256'],
+                'HDMV actual recipe/transformer drift')
+        require(CLASSES.isdisjoint(old_raw) and set(new_raw) == set(old_raw) | CLASSES,
+                'HDMV raw compiler inventory is not the exact 16-class addition')
+        phases['all_equal']('hdmv-raw-exact-additions', old_raw,
+                           {n:v for n,v in new_raw.items() if n not in CLASSES})
         print('HDMV_ACTUAL_AAR_IDENTITIES', aar_before_sha, digest(aar),
               sha(before[0]), sha(after[0]), flush=True)
         class_delta_receipt(before[1], after[1], module, compiled_before,

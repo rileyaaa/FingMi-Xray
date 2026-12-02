@@ -15,7 +15,7 @@ PINS = {
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
     'migration/native-media-source.json': '81a7f4e07dfae4d373e865c1dcf7d20d51d76385',
     'migration/media-java-source.json': '60ab9031f281f04d805323e8f396603d3b02e3bb',
-    'migration/build-native-producer.py': '09fcec78648a05b08028b94c27e9b06ebd3b6f89',
+    'migration/build-native-producer.py': '9f61e542a348022aad306f2368bd10c0a0f80247',
     'migration/adopt-media-source-ports.py': 'ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
     'migration/adopt-iso-disc-preparation.py': '1fa7e484a3d7998b5ab61c3eac80444880a20194',

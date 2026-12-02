@@ -59,10 +59,11 @@ FONT_SCRIPT_DATA_PROJECT = '72ed3c71c5366bd104738690bdd0143e55eb8a6d'
 ADDED |= {P + 'options/MpvFontPreferences.class', P + 'nativebridge/MpvScriptData.class'}
 DOVI_ADDED = {P + 'nativebridge/MpvClient$DolbyVisionChange.class'}
 ADDED |= DOVI_ADDED
-STARTUP_IO_PROJECT = 'cd3786b296a15332d39e8ae340609dc11a49e927'
+STARTUP_IO_PROJECT = '8ce6616aacc7263a50c86338b1aab9a63a92858d'
 STARTUP_IO_ADDED = {P + 'media/MpvStreamRegistration.class',
                     P + 'media/MpvProgressiveStream.class',
-                    P + 'media/MpvProgressiveStream$Cursor.class'}
+                    P + 'media/MpvProgressiveStream$Cursor.class',
+                    P + 'media/MpvStreamRegistration$CancellableSource.class'}
 ADDED |= STARTUP_IO_ADDED
 
 

@@ -600,6 +600,7 @@ jobs:
           marker_text = base64.b64decode(marker['content']).decode('utf-8')
           full_scope = 'scope=full' in marker_text.splitlines()
           export_rows = []
+          receipt_failed = False
           scope_text = 'Scope: candidate library build only; no APK, signing, release or distribution approval.'
           if full_scope:
               scope_text = 'Scope: full unsigned host candidate; no signing, release or distribution approval.'
@@ -608,7 +609,7 @@ jobs:
               steps = {step['name']: step.get('conclusion') for step in job.get('steps', [])}
               export_ok = steps.get('Validate complete unsigned Release export for this full run') == 'success'
               upload_ok = steps.get('Upload verified unsigned host Release APK batch') == 'success'
-              status = 'NOT_RUN' if not export_ok and steps.get('Validate complete unsigned Release export for this full run') in (None, 'skipped') else 'NOT_VERIFIED'
+              status = 'NOT_RUN' if result != 'success' and steps.get('Validate complete unsigned Release export for this full run') in (None, 'skipped') else 'NOT_VERIFIED'
               if result == 'success' and export_ok and upload_ok:
                   raw = os.environ.get('CANDIDATE_MANIFEST', '')
                   aid = os.environ.get('CANDIDATE_ARTIFACT_ID', '')
@@ -631,14 +632,20 @@ jobs:
                       files = None
                   if files is not None:
                       expected = f'unsigned-host-release-{rid}-{attempt}'
-                      artifact = api(f'actions/artifacts/{aid}')
-                      if (str(artifact.get('id')) == aid and artifact.get('name') == expected
-                              and artifact.get('expired') is False and artifact.get('size_in_bytes', 0) > 0
-                              and str((artifact.get('workflow_run') or {}).get('id')) == rid):
+                      try:
+                          artifact = api(f'actions/artifacts/{aid}')
+                          verified_artifact = (str(artifact.get('id')) == aid and artifact.get('name') == expected
+                              and artifact.get('expired') is False and type(artifact.get('size_in_bytes')) is int
+                              and artifact['size_in_bytes'] > 0
+                              and str((artifact.get('workflow_run') or {}).get('id')) == rid)
+                      except (SystemExit, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+                          verified_artifact = False
+                      if verified_artifact:
                           status = 'PASS_UNSIGNED'
                           export_rows.append(f'- Artifact: {expected} (ID {aid})')
                           export_rows.extend(f'- {name}: PASS_UNSIGNED | SHA-256 {files[name]["sha256"]} | {files[name]["bytes"]} bytes'
                                              for name in names)
+              receipt_failed = result == 'success' and status != 'PASS_UNSIGNED'
               if status != 'PASS_UNSIGNED':
                   export_rows.extend(f'- {name}: {status}' for name in names)
               export_rows = ['## Unsigned host APK export', '', f'- Status: {status}', *export_rows, '']
@@ -651,6 +658,7 @@ jobs:
               f'- Trigger SHA: {sha}',
               f'- Event: {event}',
               f'- Job Status: candidate = {result}',
+              *(['- Validation verdict: failure (unsigned export NOT_VERIFIED)'] if receipt_failed else []),
               f'- Job ID: {job["id"]}',
               f'- UTC: {utc}', '',
               '- Log source: runner-local ac-run.log (16 MiB cap; no raw upload)', '',
@@ -677,4 +685,6 @@ jobs:
           })['sha']
           api('git/refs/' + ref, 'PATCH', {'sha': commit, 'force': False})
           print('CI_RECEIPT_WRITTEN', commit)
+          if receipt_failed:
+              raise SystemExit('Full unsigned export NOT_VERIFIED; failure receipt written')
           PY

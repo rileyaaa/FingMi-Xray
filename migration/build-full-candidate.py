@@ -35,7 +35,7 @@ HOST_TRACK = '565a0b33abb180cf4cbfb3179d4f9c56ddcd7756'
 HOST_VIDEO = 'ab2db647f289a02f4285342192b2407811cea709'
 HOST_VOD = '4f600809f945895a1bc66568b3b4cc9a82a8d199'
 ANDROID_LIBASS = '2c6e81c0b308185a6caed2afa1658f6b8786f2ef'
-ANDROID_HDMV = 'a2c694452b0b37612ad3e1660684ff4b82df6549'
+ANDROID_HDMV = '2b466c6d546c3b2a71e62ff101a7b3ce4fd5a752'
 MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
 MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 MPV_OFFSET = '5ff6db85504b4ee33d63e6d014c31a59f670f37f'
@@ -51,7 +51,7 @@ MPV_SUBTITLE_LAYOUT = '13087e2e366834c151fe0df80fff69bd43c323c8'
 MPV_SUBTITLE_SESSION = 'e4d553e6faa816b90eb144b9f0f1210e6d1b21d2'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
-MPV_DISC_MENU_STATE = 'd4886f5dcd3c65e805614c6e7f9e974cce44cbf1'
+MPV_DISC_MENU_STATE = '0d919d23236c622aecdd5b3d774b9eccb49e42d4'
 SUBTITLE_CONTENT = '14df03fe96a9e284cb21d3005c4ecdee3b80db42'
 SUBTITLE_TRANSCRIPT = '527500bb140742cc1570eac593b426ed7daf65b1'
 CONTENT_TYPE = 'f19181ba7967fb42f6a069d91da51c537d8d327c'
@@ -583,7 +583,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '5a65bb0d3d6f4e57705fd0a9ae05c723075b1164')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e78b6a8ac869b04650ac24487c6d16c7ebfd9848')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -908,7 +908,7 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '5a65bb0d3d6f4e57705fd0a9ae05c723075b1164')))['preflight'](src)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e78b6a8ac869b04650ac24487c6d16c7ebfd9848')))['preflight'](src)
     android_hdmv(src)['preflight'](src)
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -1837,7 +1837,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
               'EXPLICIT_IMPORTS_ONLY_NOT_CODEC_RUNTIME_OR_APP_COMPILE',flush=True)
 
     def adopt_mpv_geometry():
-        prior = exo_decoder_state
+        prior = hdmv_state or exo_decoder_state
         require(prior and prior['shas']=={n:digest(p) for n,p in aars.items()},
                 'same-run reviewed AAR bytes changed before MPV geometry adoption')
         before = audit(src, seen, {'androidx.media3.ui.R'})
@@ -2085,7 +2085,8 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
               'NOT_DEVICE_MENU_OR_EXO_NAVIGATION', flush=True)
 
     def adopt_hdmv_transport():
-        prior = mpv_disc_menu_state_result
+        # Use the independently witnessed Exo stage before later MPV builds.
+        prior = exo_decoder_state
         helper = android_hdmv(src)
         require(prior and seen.isdisjoint(helper['CLASSES']) and
                 all(('exoplayer', abi, helper['LIB']) not in expected for abi in ABIS),
@@ -2102,7 +2103,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
     def compile_host():
         # The copied app also consumes the exact live-danmaku overlay; do
         # not compile against an unreviewed or partially adopted AAR set.
-        reviewed = hdmv_state or mpv_disc_menu_state_result or mpv_deferred_seek_state or mpv_log_mode_state or mpv_subtitle_session_state or mpv_subtitle_layout_state or mpv_dynamic_state or mpv_disc_state or mpv_geometry_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
+        reviewed = mpv_disc_menu_state_result or mpv_deferred_seek_state or mpv_log_mode_state or mpv_subtitle_session_state or mpv_subtitle_layout_state or mpv_dynamic_state or mpv_disc_state or mpv_geometry_state or hdmv_state or exo_decoder_state or iso_disc_preparation_state or backend_image_state or libass_view_state or ordinary_cue_state or subtitle_presentation_state or libass_route_state or embedded_transcript_state or content_type_state or subtitle_transcript_state or subtitle_content_state or mpv_owned_frame_state or mpv_surface_attachment_state or mpv_surface_target_state or mpv_gpu_output_state or mpv_owner_state or mpv_offset_state or mpv_decoder_state or mpv_config_state or ass_state or vod_state or video_state
         require(reviewed and reviewed['shas']=={name:digest(path) for name,path in aars.items()},
                 'same-run structurally reviewed AAR bytes changed before host compile')
         if failures:
@@ -2218,6 +2219,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         ('HOST_EXO_DECODER_ADOPTION', adopt_exo_decoder),
         ('HOST_EXO_DECODER_ANDROID_JUNIT', lambda: exo_decoder(src)['verify'](
             src, root, work, aars, env, deadline, producer, libass_position(src), exo_decoder_state)),
+        ('HOST_EXO_HDMV_TRANSPORT_ADOPTION', adopt_hdmv_transport),
         ('HOST_MPV_GEOMETRY_ADOPTION', adopt_mpv_geometry),
         ('HOST_MPV_DISC_STREAM_ADOPTION', adopt_mpv_disc_stream),
         ('HOST_MPV_DYNAMIC_NORMALIZATION_ADOPTION', adopt_mpv_dynamic),
@@ -2226,7 +2228,6 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
         ('HOST_MPV_LOG_MODE_ADOPTION', adopt_mpv_log_mode),
         ('HOST_MPV_DEFERRED_SEEK_ADOPTION', adopt_mpv_deferred_seek),
         ('HOST_MPV_DISC_MENU_STATE_ADOPTION', adopt_mpv_disc_menu_state),
-        ('HOST_EXO_HDMV_TRANSPORT_ADOPTION', adopt_hdmv_transport),
         ('HOST_ACTUAL_COMPILE', compile_host),
         ('HOST_UNSIGNED_CANDIDATE', lambda: package_host_candidate(host_state['root'], work, aars,
             retained, expected, env, host_deadline, producer, readelf)),
@@ -2299,7 +2300,7 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
             'HOST_MPV_LOG_MODE_ADOPTION': ('HOST_MPV_SUBTITLE_SESSION_ADOPTION',),
             'HOST_MPV_DEFERRED_SEEK_ADOPTION': ('HOST_MPV_LOG_MODE_ADOPTION',),
             'HOST_MPV_DISC_MENU_STATE_ADOPTION': ('HOST_MPV_DEFERRED_SEEK_ADOPTION',),
-            'HOST_EXO_HDMV_TRANSPORT_ADOPTION': ('HOST_MPV_DISC_MENU_STATE_ADOPTION','HOST_ANDROID_LIBASS_ADOPTION'),
+            'HOST_EXO_HDMV_TRANSPORT_ADOPTION': ('HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',

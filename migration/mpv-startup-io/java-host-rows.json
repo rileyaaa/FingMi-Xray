@@ -38,7 +38,7 @@
         ],
         [
           "  /** Supplies the original host DataSource factory for subsequent remote ISO loads. */",
-          "  /** Bind authenticated ordinary input to its exact MediaItem. */\n  public void setMediaDataSourceFactory(MediaItem item, @Nullable DataSource.Factory factory) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) mediaLoader.setMediaDataSourceFactory(item, factory);\n  }\n\n  public boolean setStartupScripts(List<java.io.File> scripts) {\n    return setStartupScripts(scripts, ignored -> {});\n  }\n\n  /** Native ownership completion; script readiness remains Lua status. */\n  public boolean setStartupScripts(List<java.io.File> scripts,\n      java.util.function.Consumer<Boolean> completion) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased() || scripts == null || scripts.size() > 64 || completion == null)\n      return false;\n    org.json.JSONArray paths = new org.json.JSONArray();\n    java.util.HashSet<String> unique = new java.util.HashSet<>();\n    try {\n      for (java.io.File file : scripts) {\n        if (file == null || !file.isAbsolute() || !file.isFile()) return false;\n        String path = file.getCanonicalPath();\n        if (!path.endsWith(\".lua\") || path.indexOf('\\0') >= 0 || !unique.add(path)) return false;\n        paths.put(path);\n      }\n    } catch (java.io.IOException | RuntimeException e) {\n      return false;\n    }\n    String json = paths.toString();\n    if (json.length() > 262144) return false;\n    return commandDispatcher.setStartupScripts(json, handler, completion,\n        nativeLifecycle.isInitialized());\n  }\n\n  /** Supplies the original host DataSource factory for subsequent remote ISO loads. */"
+          "  /** Completion means the released native owner has actually ended, not destroy accepted. */\n  public void setStartupTeardownCallback(Runnable completion) {\n    verifyApplicationThread();\n    nativeLifecycle.setStartupTeardownCallback(completion);\n  }\n\n  /** Bind authenticated ordinary input to its exact MediaItem. */\n  public void setMediaDataSourceFactory(MediaItem item, @Nullable DataSource.Factory factory) {\n    verifyApplicationThread();\n    if (!playerInfo.isReleased()) mediaLoader.setMediaDataSourceFactory(item, factory);\n  }\n\n  public boolean setStartupScripts(List<java.io.File> scripts) {\n    return setStartupScripts(scripts, ignored -> {});\n  }\n\n  /** Native ownership completion; script readiness remains Lua status. */\n  public boolean setStartupScripts(List<java.io.File> scripts,\n      java.util.function.Consumer<Boolean> completion) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased() || scripts == null || scripts.size() > 64 || completion == null)\n      return false;\n    org.json.JSONArray paths = new org.json.JSONArray();\n    java.util.HashSet<String> unique = new java.util.HashSet<>();\n    try {\n      for (java.io.File file : scripts) {\n        if (file == null || !file.isAbsolute() || !file.isFile()) return false;\n        String path = file.getCanonicalPath();\n        if (!path.endsWith(\".lua\") || path.indexOf('\\0') >= 0 || !unique.add(path)) return false;\n        paths.put(path);\n      }\n    } catch (java.io.IOException | RuntimeException e) {\n      return false;\n    }\n    String json = paths.toString();\n    if (json.length() > 262144) return false;\n    return commandDispatcher.setStartupScripts(json, handler, completion,\n        nativeLifecycle.isInitialized());\n  }\n\n  /** Supplies the original host DataSource factory for subsequent remote ISO loads. */"
         ]
       ]
     },
@@ -137,6 +137,23 @@
           "  @Override public Uri uri() {"
         ]
       ]
+    },
+    "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvNativeLifecycle.java": {
+      "base": "599a1ee73885c15d4186502b4f4b2bc4238607cf",
+      "edits": [
+        [
+          "  private boolean waitingForSession;",
+          "  private boolean waitingForSession;\n  private Runnable startupTeardownCallback;\n\n  public void setStartupTeardownCallback(Runnable completion) {\n    startupTeardownCallback = completion;\n    if (released && !isCreated()) finishStartupTeardown();\n  }\n\n  private void finishStartupTeardown() {\n    Runnable completion = startupTeardownCallback;\n    startupTeardownCallback = null;\n    if (completion != null) completion.run();\n  }"
+        ],
+        [
+          "    if (!isCreated() || shutdownRequested) {\n      return;\n    }",
+          "    if (!isCreated()) {\n      finishStartupTeardown();\n      return;\n    }\n    if (shutdownRequested) return;"
+        ],
+        [
+          "    host.onNativeSessionEnded();\n    MpvNativeSessionRegistry.release(sessionOwner);",
+          "    host.onNativeSessionEnded();\n    MpvNativeSessionRegistry.release(sessionOwner);\n    if (released) finishStartupTeardown();"
+        ]
+      ]
     }
   },
   "hosts": {
@@ -154,19 +171,19 @@
       "edits": [
         [
           "    private long startupGeneration;",
-          "    private String startupGeneration = \"\";\n    private final Map<String, List<File>> stagedStartupFiles = new HashMap<>();"
+          "    private String startupGeneration = \"\";\n    private final Map<String, File> stagedStartupFiles = new HashMap<>();\n    private static final java.util.Set<File> retiredStartupDirs = new java.util.HashSet<>();"
         ],
         [
           "        handler.removeCallbacksAndMessages(null);",
-          "        startupGeneration = \"\";\n        // Native teardown owns active clients. Do not delete an in-use wrapper.\n        stagedStartupFiles.clear();\n        handler.removeCallbacksAndMessages(null);"
+          "        startupGeneration = \"\";\n        // Do not infer native teardown from a Java release request.\n        player.setStartupTeardownCallback(() -> retireStartupFiles(null));\n        handler.removeCallbacksAndMessages(null);"
         ],
         [
           "        String generation = Long.toString(++startupGeneration);",
-          "        String generation = java.util.UUID.randomUUID().toString();\n        startupGeneration = generation;"
+          "        String generation = java.util.UUID.randomUUID().toString();\n        startupGeneration = generation;\n        retryRetiredStartupDirs();\n        File root = com.github.catvod.utils.Path.cache(\"mpv-startup-runs\").getAbsoluteFile();\n        stagedStartupFiles.put(generation, new File(root, generation));"
         ],
         [
           "        if (!player.setStartupScripts(scripts)) {\n            for (MpvScripts.Item item : startupScripts.values()) updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));\n            Notify.show(R.string.mpv_script_unavailable);\n        }\n    }\n",
-          "        stagedStartupFiles.put(generation, List.copyOf(scripts));\n        if (!player.setStartupScripts(scripts, success -> onStartupApplied(generation, success))) {\n            onStartupApplied(generation, false);\n        }\n    }\n\n    private void onStartupApplied(String generation, boolean success) {\n        if (!generation.equals(startupGeneration)) return;\n        if (!success) {\n            for (MpvScripts.Item item : startupScripts.values()) updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));\n            Notify.show(R.string.mpv_script_unavailable);\n            return;\n        }\n        // Every preceding client has actually exited. Only remove our generated\n        // retired wrappers; the user source directory is never touched.\n        for (String old : new ArrayList<>(stagedStartupFiles.keySet())) {\n            if (generation.equals(old)) continue;\n            for (File file : stagedStartupFiles.remove(old)) {\n                try {\n                    if (!file.getCanonicalFile().equals(file.getAbsoluteFile())) continue;\n                    if (file.delete()) {\n                        File parent = file.getParentFile();\n                        if (parent != null && parent.delete() && parent.getParentFile() != null)\n                            parent.getParentFile().delete();\n                    }\n                } catch (IOException ignored) {}\n            }\n        }\n    }\n"
+          "        if (!player.setStartupScripts(scripts, success -> onStartupApplied(generation, success))) {\n            onStartupApplied(generation, false);\n        }\n    }\n\n    private void onStartupApplied(String generation, boolean success) {\n        if (!generation.equals(startupGeneration)) return;\n        if (!success) {\n            for (MpvScripts.Item item : startupScripts.values()) updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));\n            Notify.show(R.string.mpv_script_unavailable);\n            return;\n        }\n        retireStartupFiles(generation);\n    }\n\n    private void retireStartupFiles(String keep) {\n        synchronized (retiredStartupDirs) {\n            for (String old : new ArrayList<>(stagedStartupFiles.keySet())) {\n                if (old.equals(keep)) continue;\n                retiredStartupDirs.add(stagedStartupFiles.remove(old));\n            }\n        }\n        retryRetiredStartupDirs();\n    }\n\n    private static void retryRetiredStartupDirs() {\n        synchronized (retiredStartupDirs) {\n            retiredStartupDirs.removeIf(dir -> {\n                try {\n                    File root = com.github.catvod.utils.Path.cache(\"mpv-startup-runs\").getAbsoluteFile();\n                    if (!root.equals(root.getCanonicalFile()) || !root.equals(dir.getParentFile())\n                            || !java.util.UUID.fromString(dir.getName()).toString().equals(dir.getName())) return false;\n                    return deleteOwnedStartupTree(dir, 3);\n                } catch (IOException | RuntimeException e) { return false; }\n            });\n        }\n    }\n\n    private static boolean deleteOwnedStartupTree(File file, int depth) throws IOException {\n        if (depth < 0 || !file.getAbsoluteFile().equals(file.getCanonicalFile())) return false;\n        if (!file.exists()) return true;\n        if (file.isDirectory()) {\n            File[] children = file.listFiles();\n            if (children == null) return false;\n            for (File child : children) if (!deleteOwnedStartupTree(child, depth - 1)) return false;\n        }\n        return file.delete() || !file.exists();\n    }\n"
         ],
         [
           "data.optString(\"generation\").equals(Long.toString(startupGeneration))",
@@ -179,7 +196,16 @@
       "edits": [
         [
           "        player.setMediaItem(item, startPositionMs);",
-          "        player.setMediaDataSourceFactory(item, spec.getAuth() == null ? null : ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));\n        player.setMediaItem(item, startPositionMs);"
+          "        player.setMediaDataSourceFactory(item, spec.getAuth() == null ? null : MpvUtil.createOrdinaryDataSourceFactory(spec.getHeaders(), spec.getAuth()));\n        player.setMediaItem(item, startPositionMs);"
+        ]
+      ]
+    },
+    "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java": {
+      "base": "23a5812369a20c978b4cd7015af31c0cbb6a16f1",
+      "edits": [
+        [
+          "    private static DataSource.Factory createDataSourceFactory() {\n        Cache cache = ExoMediaSourceFactory.getCache();\n        CacheDataSource.Factory factory = new CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(new OkHttpDataSource.Factory(OkHttp.player())).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);\n        return ProgressiveIsoCache.withDiskCache(factory, cache);\n    }",
+          "    private static DataSource.Factory createDataSourceFactory() {\n        return createOrdinaryDataSourceFactory(java.util.Collections.emptyMap(), null);\n    }\n\n    static DataSource.Factory createOrdinaryDataSourceFactory(java.util.Map<String, String> headers,\n            com.github.catvod.utils.Auth.Context auth) {\n        okhttp3.OkHttpClient client = OkHttp.player().newBuilder()\n                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)\n                .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build();\n        okhttp3.Call.Factory calls = OkHttp.player(client, auth);\n        Cache cache = ExoMediaSourceFactory.getCache();\n        java.util.Map<String, String> requestHeaders = headers == null ? java.util.Collections.emptyMap() : new java.util.LinkedHashMap<>(headers);\n        return () -> new OrdinarySource(calls, cache, requestHeaders);\n    }\n\n    private static final class OrdinarySource\n            implements androidx.media3.mpvplayer.media.MpvStreamRegistration.CancellableSource {\n        private final DataSource delegate;\n        private okhttp3.Call activeCall;\n        private boolean cancelled;\n\n        OrdinarySource(okhttp3.Call.Factory calls, Cache cache, java.util.Map<String, String> headers) {\n            OkHttpDataSource.Factory http = new OkHttpDataSource.Factory(request -> {\n                okhttp3.Call call = calls.newCall(request);\n                synchronized (this) {\n                    activeCall = call;\n                    if (cancelled) call.cancel();\n                }\n                return call;\n            });\n            http.setDefaultRequestProperties(headers);\n            CacheDataSource.Factory factory = new CacheDataSource.Factory().setCache(cache)\n                    .setUpstreamDataSourceFactory(http).setCacheWriteDataSinkFactory(null)\n                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);\n            delegate = ProgressiveIsoCache.withDiskCache(factory, cache).createDataSource();\n        }\n\n        @Override public void cancelRequest() {\n            okhttp3.Call call;\n            synchronized (this) {\n                cancelled = true;\n                call = activeCall;\n            }\n            if (call != null) call.cancel();\n        }\n        @Override public void addTransferListener(androidx.media3.datasource.TransferListener listener) {\n            delegate.addTransferListener(listener);\n        }\n        @Override public long open(androidx.media3.datasource.DataSpec spec) throws java.io.IOException {\n            return delegate.open(spec);\n        }\n        @Override public int read(byte[] buffer, int offset, int length) throws java.io.IOException {\n            return delegate.read(buffer, offset, length);\n        }\n        @Override public android.net.Uri getUri() { return delegate.getUri(); }\n        @Override public java.util.Map<String, java.util.List<String>> getResponseHeaders() {\n            return delegate.getResponseHeaders();\n        }\n        @Override public void close() throws java.io.IOException {\n            try { delegate.close(); }\n            finally {\n                synchronized (this) { activeCall = null; }\n            }\n        }\n    }"
         ]
       ]
     }
@@ -187,6 +213,7 @@
   "addedClasses": [
     "androidx/media3/mpvplayer/media/MpvStreamRegistration.class",
     "androidx/media3/mpvplayer/media/MpvProgressiveStream.class",
-    "androidx/media3/mpvplayer/media/MpvProgressiveStream$Cursor.class"
+    "androidx/media3/mpvplayer/media/MpvProgressiveStream$Cursor.class",
+    "androidx/media3/mpvplayer/media/MpvStreamRegistration$CancellableSource.class"
   ]
 }

@@ -8,14 +8,15 @@ PREFIX = 'libraries/mpvplayer/src/main/java/'
 PACKAGE = 'androidx/media3/mpvplayer/media/'
 HOST = 'app/src/main/java/com/fongmi/android/tv/player/mpv/'
 FILES = {
-    'native-rows.json': 'e6231746155eeeff8faf00f6e3a6f0ca8949a1e4',
-    'java-host-rows.json': '632b145a8e63a631d6fd45aca6fa6f1bc3c22b3f',
-    'MpvStreamRegistration.java': '93b6639ac0bb6d26c2d8f678496bd05f9cf07e8c',
-    'MpvProgressiveStream.java': '1101b4d1b000f40e5e15310496b1ea17ca77461b',
+    'native-rows.json': '863907f76ce101719e316b4e1e29e7502d8f8677',
+    'java-host-rows.json': '015f6942cff28c4a080f3d0a1ec54bb4f5300478',
+    'MpvStreamRegistration.java': '51f80c01f8e9f6692e1186ad2c6a6b47a9e1bf86',
+    'MpvProgressiveStream.java': '48e26f1b2604f49ef0308fd889f9c772fa8f13f7',
 }
 ADDED = {PACKAGE + 'MpvStreamRegistration.class',
          PACKAGE + 'MpvProgressiveStream.class',
-         PACKAGE + 'MpvProgressiveStream$Cursor.class'}
+         PACKAGE + 'MpvProgressiveStream$Cursor.class',
+         PACKAGE + 'MpvStreamRegistration$CancellableSource.class'}
 
 
 def require(ok, reason):
@@ -49,11 +50,12 @@ def inputs(src):
             'native scope')
     require(set(hostjava['java']) == {PREFIX + 'androidx/media3/mpvplayer/' + p for p in (
         'MpvPlayerConfig.java', 'MpvPlayer.java', 'nativebridge/MpvClient.java',
+        'nativebridge/MpvNativeLifecycle.java',
         'nativebridge/MpvCommandDispatcher.java', 'media/MpvMediaLoader.java',
         'media/MpvDiscStream.java')} and set(hostjava['addedClasses']) == ADDED,
         'Java scope')
     require(set(hostjava['hosts']) == {HOST + p for p in (
-        'MpvScripts.java', 'MpvScriptSession.java', 'MpvPlayerEngine.java')}, 'host scope')
+        'MpvScripts.java', 'MpvScriptSession.java', 'MpvPlayerEngine.java', 'MpvUtil.java')}, 'host scope')
     return data, native, hostjava
 
 
@@ -118,7 +120,7 @@ def extend_specs(src, root, specs, project):
                         [len(old['edits']), old['result']]]
                     old['edits'] = old['edits'] + row['edits']
                 else:
-                    require(path.endswith(('/MpvMediaLoader.java', '/MpvDiscStream.java')),
+                    require(path.endswith(('/MpvMediaLoader.java', '/MpvDiscStream.java', '/MpvNativeLifecycle.java')),
                             'unexpected fresh owner ' + path)
                     raw = fixed(root / path, row['base'])
                     old = dict(row, path=path)

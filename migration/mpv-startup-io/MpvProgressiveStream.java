@@ -113,35 +113,70 @@ final class MpvProgressiveStream implements MpvStreamRegistration {
     return null;
   }
 
-  @Override public synchronized void close() {
-    if (retired) return;
-    retired = true;
+  @Override public void close() {
+    Cursor[] pending;
+    synchronized (this) {
+      if (retired) return;
+      retired = true;
+      pending = cursors.toArray(new Cursor[0]);
+      cursors.clear();
+    }
+    // Cancel before unregistering: a native callback may still be in I/O.
+    for (Cursor cursor : pending) cursor.cancel();
     MPVLib.unregisterStream(key);
-    // Native owns close; generic DataSource has no concurrent cancel contract.
-    for (Cursor cursor : cursors) cursor.cancel();
-    cursors.clear();
   }
 
   private synchronized void remove(Cursor cursor) { cursors.remove(cursor); }
 
   private final class Cursor implements MPVLib.Stream {
     private volatile boolean cancelled;
-    private boolean closed;
+    private volatile boolean closed;
+    private boolean busy;
+    @Nullable private DataSource activeRequest;
     @Nullable private DataSource data;
-    private long length = C.LENGTH_UNSET;
+    private volatile long length = C.LENGTH_UNSET;
     private long position;
     private final byte[] buffer = new byte[MAX_READ];
 
     Cursor() {} // Avoid a synthetic private-constructor bridge on Java 8.
 
-    synchronized boolean start() { return openAt(0); }
+    private synchronized boolean beginIo() {
+      if (cancelled || closed || busy) return false;
+      busy = true;
+      return true;
+    }
+
+    private void endIo() {
+      DataSource retiredData = null;
+      synchronized (this) {
+        activeRequest = null;
+        if (cancelled || closed) {
+          retiredData = data;
+          data = null;
+        }
+        busy = false;
+      }
+      closeSource(retiredData);
+    }
+
+    private synchronized boolean publishRequest(DataSource request) {
+      if (cancelled || closed) return false;
+      activeRequest = request;
+      return true;
+    }
+
+    boolean start() {
+      if (!beginIo()) return false;
+      try { return openAt(0); }
+      finally { endIo(); }
+    }
 
     private boolean openAt(long offset) {
       if (cancelled || closed || offset < 0) return false;
-      closeData();
       DataSource candidate = null;
       try {
         candidate = factory.createDataSource();
+        if (!publishRequest(candidate)) return false;
         long remaining = candidate.open(new DataSpec.Builder().setUri(source)
             .setPosition(offset).setHttpRequestHeaders(headers).build());
         // Never turn a mislabeled playlist into a private child-URL resolver.
@@ -161,32 +196,44 @@ final class MpvProgressiveStream implements MpvStreamRegistration {
         long total = remaining == C.LENGTH_UNSET ? C.LENGTH_UNSET : offset + remaining;
         if (length != C.LENGTH_UNSET && total != C.LENGTH_UNSET && total != length)
           return false;
+        DataSource old = data;
         if (total != C.LENGTH_UNSET) length = total;
         data = candidate;
         candidate = null;
         position = offset;
-        return true;
+        closeSource(old);
+        return !cancelled;
       } catch (IOException | RuntimeException e) {
         return false;
       } finally {
-        if (candidate != null) try { candidate.close(); } catch (IOException | RuntimeException ignored) {}
+        closeSource(candidate);
       }
+    }
+
+    private void closeSource(@Nullable DataSource source) {
+      if (source != null) try { source.close(); } catch (IOException | RuntimeException ignored) {}
     }
 
     private void closeData() {
       DataSource old = data;
       data = null;
-      if (old != null) try { old.close(); } catch (IOException | RuntimeException ignored) {}
+      closeSource(old);
     }
 
-    @Override public synchronized int read(ByteBuffer target) {
-      if (cancelled || closed || target.isReadOnly()) return -1;
+    @Override public int read(ByteBuffer target) {
+      if (target.isReadOnly() || !beginIo()) return -1;
+      try { return readOwned(target); }
+      finally { endIo(); }
+    }
+
+    private int readOwned(ByteBuffer target) {
       if (!target.hasRemaining() || (length != C.LENGTH_UNSET && position == length)) return 0;
       if (data == null && !openAt(position)) return -1;
       try {
         int wanted = Math.min(target.remaining(), buffer.length);
         if (length != C.LENGTH_UNSET) wanted = (int) Math.min(wanted, length - position);
         if (wanted <= 0) return -1;
+        if (!publishRequest(data)) return -1;
         int count = data.read(buffer, 0, wanted);
         if (cancelled) return -1;
         if (count == C.RESULT_END_OF_INPUT) {
@@ -212,25 +259,54 @@ final class MpvProgressiveStream implements MpvStreamRegistration {
       }
     }
 
-    @Override public synchronized long seek(long offset) {
-      if (cancelled || closed || offset < 0) return -1;
-      if (offset == position) return offset;
-      if (length == C.LENGTH_UNSET || offset > length) return -1;
-      if (offset == length) {
-        closeData();
-        position = offset;
-        return offset;
-      }
-      return openAt(offset) ? offset : -1;
+    @Override public long seek(long offset) {
+      if (offset < 0 || !beginIo()) return -1;
+      try {
+        if (offset == position) return offset;
+        if (length != C.LENGTH_UNSET && offset > length) return -1;
+        if (length != C.LENGTH_UNSET && offset == length) {
+          closeData();
+          position = offset;
+          return offset;
+        }
+        return openAt(offset) ? offset : -1;
+      } finally { endIo(); }
     }
 
-    @Override public synchronized long size() { return cancelled || closed ? -1 : length; }
-    @Override public void cancel() { cancelled = true; }
-    @Override public synchronized void close() {
-      if (closed) return;
-      closed = true;
-      cancel();
-      closeData();
+    @Override public long size() { return cancelled || closed ? -1 : length; }
+
+    private void cancelRequest(@Nullable DataSource request) {
+      if (request instanceof MpvStreamRegistration.CancellableSource) {
+        try { ((MpvStreamRegistration.CancellableSource) request).cancelRequest(); }
+        catch (RuntimeException ignored) {}
+      }
+    }
+
+    @Override public void cancel() {
+      DataSource request;
+      synchronized (this) {
+        cancelled = true;
+        request = activeRequest;
+      }
+      cancelRequest(request);
+    }
+
+    @Override public void close() {
+      DataSource request;
+      DataSource retiredData = null;
+      synchronized (this) {
+        if (closed) return;
+        closed = true;
+        cancelled = true;
+        request = activeRequest;
+        // An active I/O operation releases its own DataSource in endIo().
+        if (!busy) {
+          retiredData = data;
+          data = null;
+        }
+      }
+      cancelRequest(request);
+      closeSource(retiredData);
       remove(this);
     }
   }
