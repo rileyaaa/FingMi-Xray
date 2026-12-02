@@ -1,4 +1,4 @@
-utc=2026-12-02T08:34:07Z
-target=8c5ee900bbf249e53a8d25c03ce431e65a838713
-purpose=verify fixed dependency checksum fallback, full receipt budget and foreground recovery
+utc=2026-12-02T09:24:26Z
+target=1888025ffd3a50c52abea0285b1245d0bbddc40b
+purpose=verify exact Exo AGP typedef family and composed fixed host preload projection
 scope=full
