@@ -23,7 +23,8 @@ from zipfile import ZipFile
 HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
 HOST_ELF_AUDIT = '63220cbb8298ad93aec5a6150afa8ab2d07c89af'
-HOST_NATIVE_INPUTS = '90edc2488d13d3a36ce5aa07cbbcf4642c67a660'
+HOST_NATIVE_INPUTS = 'b7727f1bee641e3c7e64dc8e5a490f0f1ddeec02'
+HOST_AVIF_REBUILD = '235b778b80ad50a93d5f5898f7c24118b6689f0a'
 HOST_NATIVE_GRADLE = 'b1b8963a9b5a8e9f6b0a53573f30f27fcea0a309'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
@@ -55,7 +56,7 @@ MPV_SUBTITLE_LAYOUT = '13087e2e366834c151fe0df80fff69bd43c323c8'
 MPV_SUBTITLE_SESSION = 'e4d553e6faa816b90eb144b9f0f1210e6d1b21d2'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
-MPV_DISC_MENU_STATE = 'c075a889b21c75f08298bdb87f1422d1dffb3a47'
+MPV_DISC_MENU_STATE = '3fc85b59fe61c948e763a7f6c95aa87b7f4bf00a'
 SUBTITLE_CONTENT = '14df03fe96a9e284cb21d3005c4ecdee3b80db42'
 SUBTITLE_TRANSCRIPT = '527500bb140742cc1570eac593b426ed7daf65b1'
 CONTENT_TYPE = 'f19181ba7967fb42f6a069d91da51c537d8d327c'
@@ -583,7 +584,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e78b6a8ac869b04650ac24487c6d16c7ebfd9848')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'a5263d25505258c789e59105fc9524356460ad10')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -633,8 +634,9 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
         require(not host_javac and readelf is not None, 'host native input qualification context')
         audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))
         inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
+        rebuild = runpy.run_path(str(fixed(src, 'migration/avif-rebuild.py', HOST_AVIF_REBUILD)))
         inputs['prepare'](root, work, env, deadline, producer, gradle_command, audit, readelf,
-                          fixed(src, 'migration/host-native-inputs.gradle', HOST_NATIVE_GRADLE))
+                          fixed(src, 'migration/host-native-inputs.gradle', HOST_NATIVE_GRADLE), rebuild)
     cmd = gradle_command(root, env)
     label = 'full-host-actual-compile'
     input_shas = {name: digest(path) for name, path in aars.items()}
@@ -1005,7 +1007,9 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e78b6a8ac869b04650ac24487c6d16c7ebfd9848')))['preflight'](src)
+    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'a5263d25505258c789e59105fc9524356460ad10')))
+    foreground['preflight'](src)
+    foreground['deferred_proxy_contract']()
     android_hdmv(src)['preflight'](src)
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -1049,6 +1053,7 @@ def preflight(src):
     mpv_log_mode(src)['preflight'](src)
     mpv_deferred_seek(src)['preflight'](src)
     mpv_disc_menu_state(src)['preflight'](src)
+    mpv_disc_menu_state(src)['startup_io_project'](src)['cursor_contract'](src)
     for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
         fixed(src, 'migration/' + name, sha)
     fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')
@@ -1060,6 +1065,7 @@ def preflight(src):
     native_inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
     native_inputs['selftest_runtime_inventory']()
     native_inputs['selftest_jni_symbols']()
+    runpy.run_path(str(fixed(src, 'migration/avif-rebuild.py', HOST_AVIF_REBUILD)))['selftest']()
     fixed(src, 'migration/host-native-inputs.gradle', HOST_NATIVE_GRADLE)
     fixed(src, 'migration/avif-upstream/LICENSE', '350eb9d15ce1553438b09b8cd14c803e86da316b')
     elf_audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))

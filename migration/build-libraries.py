@@ -133,11 +133,19 @@ def throttle_maven(env):
     if not logdir:
         return
     path = Path(logdir) / 'ac-run.log'
-    if not path.is_file() or path.is_symlink() or path.stat().st_size >= 16 * 1024 * 1024:
+    counter = path.with_name('ac-run.count')
+    try:
+        count = int(counter.read_text(encoding='ascii')) if counter.is_file() and not counter.is_symlink() else -1
+    except (OSError, ValueError):
+        count = -1
+    # The bounded rolling log cannot erase either original stop condition.
+    if (not path.is_file() or path.is_symlink() or path.stat().st_size >= 16 * 1024 * 1024
+            or count < 0 or count >= 16 * 1024 * 1024 or path.with_name('ac-run.limit').exists()):
         env['FINGMI_GRADLE_OFFLINE'] = '1'
         print('GRADLE_OFFLINE_AFTER_LOG_LIMIT', flush=True)
-    elif re.search(rb"Received status code 429\b|HTTP (?:status )?429\b|(?m:^GRADLE_OFFLINE_AFTER_RATE_LIMIT$)",
-                   path.read_bytes()):
+    elif (path.with_name('ac-run.rate').exists() or
+          re.search(rb"Received status code 429\b|HTTP (?:status )?429\b|(?m:^GRADLE_OFFLINE_AFTER_RATE_LIMIT$)",
+                    path.read_bytes())):
         env['FINGMI_GRADLE_OFFLINE'] = '1'
         print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
 
@@ -610,7 +618,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '2bf17ae7be8ee75c3bfd7fd172c72cfb4dacb4cb',
+                    git_blob(helper.read_bytes()) == 'aeb6d4bbb06b8cf020c2d853b84509b538e016e5',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -674,7 +682,7 @@ def main():
             return
         helper = src / 'migration/verify-content-type-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '985032c93a0612e12eedb057e5f40fd6421fdaea',
+                and git_blob(helper.read_bytes()) == '49cf002cefeed2a64f55ac4b053b83c0b4c06fef',
                 'scoped ContentType helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_CONTENT_TYPE_LIBRARY', lambda: subprocess.run(
@@ -691,7 +699,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == 'e8c9406d372a32f12072f95943959ecd053d13c3',
+                and git_blob(helper.read_bytes()) == 'ee87980f73e533cfc7f367a779d2061b776337ff',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(
@@ -708,7 +716,7 @@ def main():
             return
         helper = src / 'migration/verify-iso-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '1c4b8883210fb4057948c35a4994b29f667d7883',
+                and git_blob(helper.read_bytes()) == 'ec1e7449eb4f34a8555e515b3c2acbe56d3a2d8a',
                 'scoped ISO library helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_ISO_LIBRARY', lambda: subprocess.run(
@@ -775,7 +783,7 @@ def main():
             return
         helper=src/'migration/verify-java-media-effects.py'
         require(helper.is_file() and not helper.is_symlink() and
-                git_blob(helper.read_bytes())=='1ea17b9a3d5fa56e922b816bafbeb98ed53b571e',
+                git_blob(helper.read_bytes())=='222822cdf0858689af7d0dc66d17be1e1bc395a3',
                 'scoped Java media effects helper identity drift')
         result=independent_gate('SCOPED_JAVA_MEDIA_EFFECTS',lambda:subprocess.run(
             [sys.executable,str(helper),str(src),str(dst.parent)],env=env,check=True,timeout=1900))

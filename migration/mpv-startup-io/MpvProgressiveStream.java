@@ -121,8 +121,9 @@ final class MpvProgressiveStream implements MpvStreamRegistration {
       pending = cursors.toArray(new Cursor[0]);
       cursors.clear();
     }
-    // Cancel before unregistering: a native callback may still be in I/O.
-    for (Cursor cursor : pending) cursor.cancel();
+    // Retire idle data now; active I/O owns its final close in endIo().
+    // A later native close is harmless and must not be needed to free data.
+    for (Cursor cursor : pending) cursor.close();
     MPVLib.unregisterStream(key);
   }
 

@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 DIR = 'migration/mpv-disc-menu-state/'
 FILES = {
-    'module-source-inventory.json': '333af08259b68ae6975c350bb855bd9b12155259',
+    'module-source-inventory.json': '2d0b15da225ed6fc829f5a1b781102bde043bebc',
     'ordinary-api-rows.json': '20b03f6b9de980de7b2dddf0c33d0bdd39531a02',
     'dovi-java-rows.json': '56de1127c8e985d3a900d4225bf12f2756332c27',
     'dovi-native-row.json': '7ba7aded421ca3ed08d8d0cf813be0ccf6047aaa',
@@ -62,7 +62,7 @@ FONT_SCRIPT_DATA_PROJECT = '72ed3c71c5366bd104738690bdd0143e55eb8a6d'
 ADDED |= {P + 'options/MpvFontPreferences.class', P + 'nativebridge/MpvScriptData.class'}
 DOVI_ADDED = {P + 'nativebridge/MpvClient$DolbyVisionChange.class'}
 ADDED |= DOVI_ADDED
-STARTUP_IO_PROJECT = '8ce6616aacc7263a50c86338b1aab9a63a92858d'
+STARTUP_IO_PROJECT = '591e98c49adc31df74980271947198764c12e2a6'
 STARTUP_IO_ADDED = {P + 'media/MpvStreamRegistration.class',
                     P + 'media/MpvProgressiveStream.class',
                     P + 'media/MpvProgressiveStream$Cursor.class',

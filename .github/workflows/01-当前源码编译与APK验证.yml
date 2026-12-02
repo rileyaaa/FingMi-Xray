@@ -32,20 +32,114 @@ jobs:
           printf 'FINGMI_CI_LOG_DIR=%s\n' "$logdir" >> "$GITHUB_ENV"
           : > "$logdir/ac-run.log"
           cat > "$logdir/append-log.py" <<'LOG_SINK'
+          import io
+          import re
           import sys
+          import tempfile
           from pathlib import Path
 
-          limit = 16 * 1024 * 1024
-          path = Path(sys.argv[1])
-          with path.open('ab') as out:
-              remaining = max(0, limit - out.tell())
-              while chunk := sys.stdin.buffer.read1(65536):
-                  if remaining:
-                      data = chunk[:remaining]
-                      out.write(data)
-                      remaining -= len(data)
-                  sys.stdout.buffer.write(chunk)
-                  sys.stdout.buffer.flush()
+          LIMIT = 16 * 1024 * 1024
+          CAPS = {'stage': 1024 * 1024, 'recovery': 14 * 1024 * 1024, 'node': 1024 * 1024}
+          RATE = re.compile(rb"Received status code 429\b|HTTP (?:status )?429\b|(?m:^GRADLE_OFFLINE_AFTER_RATE_LIMIT$)")
+
+          def append_phase(path, phase, source, echo, caps=CAPS, limit=LIMIT):
+              count_path = path.with_name('ac-run.count')
+              previous = int(count_path.read_text(encoding='ascii')) if count_path.exists() else 0
+              if previous < 0 or (phase != 'stage' and not count_path.is_file()):
+                  raise RuntimeError('log counter invalid')
+              header = ('FINGMI_CI_PHASE ' + phase + '\n').encode('ascii')
+              marker = ('FINGMI_CI_TRUNCATED ' + phase + '\n').encode('ascii')
+              room = caps[phase] - len(header) - len(marker) - 1
+              if room <= 0:
+                  raise RuntimeError('log phase budget')
+              total, overlap, clipped, partial = previous + len(header), b'', False, False
+              def record():
+                  if total >= limit:
+                      path.with_name('ac-run.limit').touch()
+                  scratch = count_path.with_suffix('.count.tmp')
+                  scratch.write_text(str(total), encoding='ascii')
+                  scratch.replace(count_path)
+
+              with path.open('r+b') as out:
+                  out.seek(0, 2)
+                  start = out.tell()
+                  out.write(header)
+                  out.flush()
+                  record()
+                  echo.write(header)
+                  echo.flush()
+                  payload = start + len(header)
+                  while chunk := source.read1(65536):
+                      total += len(chunk)
+                      # Sticky controls cover discarded bytes and a match across reads.
+                      if RATE.search(overlap + chunk):
+                          path.with_name('ac-run.rate').touch()
+                      overlap = (overlap + chunk)[-128:]
+                      record()
+                      data = chunk
+                      if partial:
+                          index = data.find(b'\n')
+                          if index < 0:
+                              echo.write(chunk)
+                              echo.flush()
+                              continue
+                          data = data[index + 1:]
+                          partial = False
+                      end = out.tell()
+                      if end - payload + len(data) > room:
+                          out.seek(payload)
+                          old = out.read(end - payload)
+                          combined = old + data
+                          cut = max(0, len(combined) - room // 2)
+                          tail = combined[cut:]
+                          if cut and combined[cut - 1:cut] != b'\n':
+                              boundary = tail.find(b'\n')
+                              partial = boundary < 0
+                              tail = b'' if partial else tail[boundary + 1:]
+                          out.seek(start)
+                          out.write(header + marker)
+                          payload = out.tell()
+                          out.write(tail)
+                          out.truncate()
+                          clipped = True
+                      else:
+                          out.write(data)
+                      out.flush()
+                      echo.write(chunk)
+                      echo.flush()
+                  # Canonical next phase boundary even when child omitted its final LF.
+                  if out.tell() > payload:
+                      out.seek(-1, 1)
+                      final = out.read(1)
+                      if final != b'\n':
+                          out.write(b'\n')
+                  out.flush()
+                  if out.tell() - start > caps[phase] or out.tell() > limit:
+                      raise RuntimeError('bounded log exceeded')
+              if clipped:
+                  echo.write(marker)
+                  echo.flush()
+
+          def selftest():
+              with tempfile.TemporaryDirectory(prefix='bounded-ci-tail-') as temp:
+                  p = Path(temp) / 'ac-run.log'
+                  p.touch()
+                  caps = {'stage': 256, 'recovery': 1024, 'node': 256}
+                  append_phase(p, 'stage', io.BytesIO(b'stage ok\n'), io.BytesIO(), caps, 1536)
+                  data = b'x' * (65536 - 12) + b'HTTP status 429\n' + b'early\n' * 500 + b'HOST_UNSIGNED_APK_AUDIT_SUMMARY late\n'
+                  append_phase(p, 'recovery', io.BytesIO(data), io.BytesIO(), caps, 1536)
+                  append_phase(p, 'node', io.BytesIO(b'node end\n'), io.BytesIO(), caps, 1536)
+                  raw = p.read_bytes()
+                  assert len(raw) <= 1536 and b'FINGMI_CI_PHASE stage\n' in raw
+                  assert b'FINGMI_CI_TRUNCATED recovery\n' in raw and b'HOST_UNSIGNED_APK_AUDIT_SUMMARY late\n' in raw
+                  assert raw.endswith(b'node end\n') and p.with_name('ac-run.rate').is_file()
+                  assert p.with_name('ac-run.limit').is_file() and int(p.with_name('ac-run.count').read_text()) > 65536
+              print('PASS_CI_BOUNDED_TAIL_AND_STICKY_LIMIT_FIXTURES', flush=True)
+
+          if sys.argv[1:] == ['--selftest']:
+              selftest()
+          else:
+              append_phase(Path(sys.argv[1]), sys.argv[2], sys.stdin.buffer, sys.stdout.buffer)
           LOG_SINK
           cat > "$logdir/log-phase.sh" <<'LOG_PHASE'
           run_logged_phase() {
@@ -55,16 +149,15 @@ jobs:
             set +e
             (
               set -euo pipefail
-              if [[ "$phase" != stage ]]; then printf '\n'; fi
-              printf 'FINGMI_CI_PHASE %s\n' "$phase"
               "$@"
-            ) 2>&1 | python3 "$FINGMI_CI_LOG_DIR/append-log.py" "$FINGMI_CI_LOG_DIR/ac-run.log"
+            ) 2>&1 | python3 "$FINGMI_CI_LOG_DIR/append-log.py" "$FINGMI_CI_LOG_DIR/ac-run.log" "$phase"
             status=("${PIPESTATUS[@]}")
             set -e
             if (( status[0] != 0 )); then return "${status[0]}"; fi
             return "${status[1]}"
           }
           LOG_PHASE
+          python3 "$logdir/append-log.py" --selftest
           source "$logdir/log-phase.sh"
           run_logged_phase stage bash -euo pipefail <<'BUILD_STAGE'
           work=$(mktemp -d "$RUNNER_TEMP/fingmi-build.XXXXXXXX")
@@ -315,12 +408,14 @@ jobs:
               path = logdir / 'ac-run.log'
               if path.is_file() and not path.is_symlink():
                   size = path.stat().st_size
-                  if size >= 16 * 1024 * 1024:
+                  if size > 16 * 1024 * 1024:
                       tail = ['[log exceeds inspection limit; omitted]']
                   else:
                       from collections import deque
                       sections = {phase: deque(maxlen=250) for phase in phases}
                       phase = None
+                      clipped = set()
+                      audits = {}
                       seen = []
                       valid_order = True
                       for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
@@ -336,8 +431,34 @@ jobs:
                           elif phase is None:
                               valid_order = False
                               break
+                          elif line == 'FINGMI_CI_TRUNCATED ' + phase:
+                              clipped.add(phase)
                           else:
                               sections[phase].append(line)
+                              # Only finite, independently revalidated labels leave the runner.
+                              if line.startswith('HOST_UNSIGNED_APK_AUDIT_SUMMARY ') and len(line) <= 65536:
+                                  try:
+                                      audit = json.loads(line.split(' ', 1)[1])
+                                      packages = audit['packages']
+                                      expected = {f'{d}-{a}.apk' for d in ('leanback', 'mobile')
+                                                  for a in ('arm64_v8a', 'armeabi_v7a')}
+                                      if set(packages) != expected or audit['r8'] not in ('PASS', 'FAIL'):
+                                          raise ValueError('audit frame')
+                                      errors = [e for row in packages.values() for e in row['errors']]
+                                      if not all(isinstance(e, str) for e in errors):
+                                          raise ValueError('audit errors')
+                                      a = any('PT_LOAD_ALIGN[' in e for e in errors)
+                                      c = any('PT_LOAD_CONGRUENCE[' in e for e in errors)
+                                      other = any(not ('PT_LOAD_ALIGN[' in e or 'PT_LOAD_CONGRUENCE[' in e)
+                                                  for e in errors)
+                                      native = ('MULTIPLE_FAIL' if sum((a, c, other)) > 1 else
+                                                'ALIGN_FAIL' if a else 'CONGRUENCE_FAIL' if c else
+                                                'OTHER_FAIL' if other else
+                                                'PASS' if all(type(row['elf_rows']) is int and row['elf_rows'] > 0
+                                                              for row in packages.values()) else 'NOT_VERIFIED')
+                                      audits[phase] = 'HOST_UNSIGNED_APK_AUDIT R8=' + audit['r8'] + ' NATIVE=' + native
+                                  except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+                                      pass
                       if valid_order and seen:
                           tail = []
                           for phase in phases:
@@ -350,7 +471,10 @@ jobs:
                               if not labels:
                                   labels = ['[no allowlisted lines in final 250 lines]' if phase in seen
                                             else '[phase log unavailable; omitted]']
-                              tail.extend(phase + ': ' + label for label in labels[-4:])
+                              special = (['[truncated; bounded tail retained]'] if phase in clipped else [])
+                              if phase in audits:
+                                  special.append(audits[phase])
+                              tail.extend(phase + ': ' + label for label in special + labels[-(4 - len(special)):])
                           print('CI_AC_RUN_LOG_CAPTURED', size, len(seen), len(tail), flush=True)
                   path.unlink()
               reports = {}
@@ -367,7 +491,8 @@ jobs:
                   pass
               tail = merge_reports(tail, reports)
               for name in ('append-log.py', 'log-phase.sh',
-                           'ci-diagnostics-recovery.txt', 'ci-diagnostics-node.txt'):
+                           'ci-diagnostics-recovery.txt', 'ci-diagnostics-node.txt',
+                           'ac-run.count', 'ac-run.count.tmp', 'ac-run.rate', 'ac-run.limit'):
                   helper = logdir / name
                   if helper.is_file() and not helper.is_symlink():
                       helper.unlink()
@@ -562,7 +687,12 @@ jobs:
               "GRADLE_OFFLINE_AFTER_RATE_LIMIT",
               "GRADLE_OFFLINE_AFTER_LOG_LIMIT",
               "[phase log unavailable; omitted]",
+              "[truncated; bounded tail retained]",
           }
+          labels.update('HOST_UNSIGNED_APK_AUDIT R8=' + r8 + ' NATIVE=' + native
+                        for r8 in ('PASS', 'FAIL')
+                        for native in ('PASS', 'ALIGN_FAIL', 'CONGRUENCE_FAIL',
+                                       'OTHER_FAIL', 'MULTIPLE_FAIL', 'NOT_VERIFIED'))
           valid = {phase + ': ' + label for phase in ('stage', 'recovery', 'node')
                    for label in labels} | {'[candidate logs unavailable; omitted]',
                                          '[log exceeds inspection limit; omitted]'}

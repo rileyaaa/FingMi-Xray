@@ -13,9 +13,9 @@ import tempfile
 import time
 
 PINS = {
-    'migration/verify-iso-library.py': '1c4b8883210fb4057948c35a4994b29f667d7883',
+    'migration/verify-iso-library.py': 'ec1e7449eb4f34a8555e515b3c2acbe56d3a2d8a',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': '0aeb56dd1fe77ce22d861b88c0bfba81a3d3aedd',
+    'migration/build-native-producer.py': '86f682cc31d42557d4ddeda00890f9829565648b',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
     'migration/adopt-content-type.py': 'f19181ba7967fb42f6a069d91da51c537d8d327c',
     'migration/adopt-libass-position.py': '8d762c3161a03ecd037b8a47ad53d521de1e4ff6',

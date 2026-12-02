@@ -11,7 +11,7 @@ FILES = {
     'native-rows.json': '863907f76ce101719e316b4e1e29e7502d8f8677',
     'java-host-rows.json': '015f6942cff28c4a080f3d0a1ec54bb4f5300478',
     'MpvStreamRegistration.java': '51f80c01f8e9f6692e1186ad2c6a6b47a9e1bf86',
-    'MpvProgressiveStream.java': '48e26f1b2604f49ef0308fd889f9c772fa8f13f7',
+    'MpvProgressiveStream.java': '9122b208ca6ec306ecb0eeeeb9212b1a14145b15',
 }
 ADDED = {PACKAGE + 'MpvStreamRegistration.class',
          PACKAGE + 'MpvProgressiveStream.class',
@@ -165,3 +165,144 @@ def apply_host(src, root):
         require(p.read_bytes() == raw, 'late host readback')
         print('MPV_STARTUP_IO_HOST_SOURCE', str(p.relative_to(root)), blob(raw), flush=True)
     print('PASS_MPV_STARTUP_IO_HOST_PROJECTION', flush=True)
+
+
+def cursor_contract(src):
+    """Compile actual cursor owner, with a native stub that deliberately never closes."""
+    import os
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    stubs = {
+        'android/net/Uri.java': '''package android.net;
+public class Uri {
+ private final java.net.URI u;
+ private Uri(String s) { u=java.net.URI.create(s); }
+ public static Uri parse(String s) { return new Uri(s); }
+ public String getScheme(){return u.getScheme();}
+ public boolean isHierarchical(){return !u.isOpaque();}
+ public String getHost(){return u.getHost();}
+ public String getUserInfo(){return u.getUserInfo();}
+ public String getLastPathSegment(){String p=u.getPath();return p.substring(p.lastIndexOf('/')+1);}
+}''',
+        'android/os/Bundle.java': '''package android.os;
+public class Bundle {
+ public java.util.Set<String> keySet(){return java.util.Collections.emptySet();}
+ public String getString(String k){return null;}
+}''',
+        'androidx/annotation/Nullable.java': 'package androidx.annotation; public @interface Nullable {}',
+        'androidx/media3/common/C.java': '''package androidx.media3.common;
+public class C { public static final int CONTENT_TYPE_OTHER=4, LENGTH_UNSET=-1, RESULT_END_OF_INPUT=-1; }''',
+        'androidx/media3/common/MediaItem.java': '''package androidx.media3.common;
+public class MediaItem {
+ public final LocalConfiguration localConfiguration=new LocalConfiguration();
+ public final RequestMetadata requestMetadata=new RequestMetadata();
+ public static class LocalConfiguration { public Object drmConfiguration; public String mimeType; }
+ public static class RequestMetadata { public android.os.Bundle extras; }
+}''',
+        'androidx/media3/common/util/Util.java': '''package androidx.media3.common.util;
+public class Util { public static int inferContentTypeForUriAndMimeType(android.net.Uri u,String m){return 4;} }''',
+        'androidx/media3/datasource/DataSpec.java': '''package androidx.media3.datasource;
+public class DataSpec {
+ public static class Builder {
+  public Builder setUri(android.net.Uri u){return this;}
+  public Builder setPosition(long p){return this;}
+  public Builder setHttpRequestHeaders(java.util.Map<String,String> h){return this;}
+  public DataSpec build(){return new DataSpec();}
+ }
+}''',
+        'androidx/media3/datasource/DataSource.java': '''package androidx.media3.datasource;
+public interface DataSource {
+ interface Factory { DataSource createDataSource(); }
+ long open(DataSpec s) throws java.io.IOException;
+ int read(byte[] b,int o,int n) throws java.io.IOException;
+ void close() throws java.io.IOException;
+ java.util.Map<String,java.util.List<String>> getResponseHeaders();
+}''',
+        'is/xyz/mpv/MPVLib.java': '''package is.xyz.mpv;
+public class MPVLib {
+ public interface Stream {
+  int read(java.nio.ByteBuffer b); long seek(long o); long size(); void cancel(); void close();
+ }
+ public static java.util.function.Supplier<Stream> callback;
+ public static int unregisters;
+ public static void registerStream(String k,java.util.function.Supplier<Stream> c){callback=c;}
+ public static void unregisterStream(String k){unregisters++;}
+}''',
+        PACKAGE + 'CursorContract.java': '''package androidx.media3.mpvplayer.media;
+import android.net.Uri;
+import androidx.media3.common.MediaItem;
+import androidx.media3.datasource.DataSpec;
+import is.xyz.mpv.MPVLib;
+import java.nio.ByteBuffer;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+public class CursorContract {
+ static void require(boolean b,String why){if(!b)throw new AssertionError(why);}
+ static class Source implements MpvStreamRegistration.CancellableSource {
+  final AtomicInteger closes=new AtomicInteger(), cancels=new AtomicInteger();
+  final CountDownLatch entered=new CountDownLatch(1), leave=new CountDownLatch(1);
+  final boolean block;
+  Source(boolean block){this.block=block;}
+  public long open(DataSpec s){return 64;}
+  public java.util.Map<String,java.util.List<String>> getResponseHeaders(){return java.util.Collections.emptyMap();}
+  public int read(byte[] b,int o,int n) throws java.io.IOException {
+   entered.countDown();
+   try {if(block&&!leave.await(5,TimeUnit.SECONDS))throw new java.io.IOException("read timeout");}
+   catch(InterruptedException e){throw new java.io.IOException(e);}
+   require(closes.get()==0,"close during read");
+   b[o]=7;return 1;
+  }
+  public void cancelRequest(){cancels.incrementAndGet();}
+  public void close(){closes.incrementAndGet();}
+ }
+ static MpvProgressiveStream register(Source source) {
+  MpvProgressiveStream registration=MpvProgressiveStream.register(()->source,Uri.parse("https://example.invalid/a.mp4"),new MediaItem());
+  require(registration!=null,"registration");return registration;
+ }
+ public static void main(String[] args)throws Exception {
+  Source idle=new Source(false);
+  MpvProgressiveStream r=register(idle);MPVLib.Stream c=MPVLib.callback.get();
+  require(c!=null&&c.size()==64,"idle open");
+  r.close();
+  require(idle.closes.get()==1&&MPVLib.unregisters==1,"idle retirement must close before delayed native callback");
+  require(MPVLib.callback.get()==null&&c.read(ByteBuffer.allocate(1))==-1,"retired entry");
+  c.close();r.close();
+  require(idle.closes.get()==1&&MPVLib.unregisters==1,"idle duplicate close");
+  Source active=new Source(true);
+  MpvProgressiveStream a=register(active);MPVLib.Stream live=MPVLib.callback.get();
+  require(live!=null,"active open");
+  AtomicInteger read=new AtomicInteger(99);
+  Thread thread=new Thread(()->read.set(live.read(ByteBuffer.allocate(1))));
+  thread.start();
+  require(active.entered.await(5,TimeUnit.SECONDS),"read not entered");
+  try{
+   a.close();live.close();a.close();
+   require(active.cancels.get()==1&&active.closes.get()==0&&MPVLib.unregisters==2,"cancel without closing busy source");
+  }finally{active.leave.countDown();thread.join(5000);}
+  require(!thread.isAlive()&&read.get()==-1&&active.closes.get()==1,"read owner final close");
+  live.close();
+  require(active.closes.get()==1,"active duplicate close");
+  System.out.println("PASS_MPV_CURSOR_RETIREMENT_IDLE_AND_BUSY_NATIVE_STUB");
+ }
+}''',
+    }
+    data, _, _ = inputs(src)
+    with tempfile.TemporaryDirectory(prefix='mpv-cursor-contract-') as td:
+        root = Path(td)
+        for name, body in stubs.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding='utf-8')
+        for name in ('MpvProgressiveStream.java', 'MpvStreamRegistration.java'):
+            (root / PACKAGE / name).write_bytes(data[name])
+        java = Path(os.environ['JAVA_HOME']) / 'bin' if os.environ.get('JAVA_HOME') else None
+        javac = str(java / 'javac') if java else 'javac'
+        runtime = str(java / 'java') if java else 'java'
+        classes = root / 'classes'
+        classes.mkdir()
+        subprocess.run([javac, '--release', '8', '-d', str(classes),
+                        *map(str, sorted(root.rglob('*.java')))], check=True, timeout=60)
+        subprocess.run([runtime, '-cp', str(classes),
+                        'androidx.media3.mpvplayer.media.CursorContract'], check=True, timeout=30)
