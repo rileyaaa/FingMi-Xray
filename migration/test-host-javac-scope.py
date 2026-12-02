@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-HELPER = 'a00d1451352275c36a67adefa4ca387037fbe42a'
+HELPER = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 
 
 def require(ok, why):
@@ -50,10 +50,48 @@ def actual_graph(folder, policy):
                     entries.append(ast.literal_eval(node))
             prerequisites[name] = tuple(entries)
     scoped = policy['plan'](labels, prerequisites)
+    hdmv_graph_regressions(policy, labels, prerequisites, scoped)
     require(len(scoped) == 44 and len(prerequisites[policy['PACKAGE']]) == 64,
             'actual gate graph mismatch')
     print('PASS_HOST_JAVAC_SCOPE_ACTUAL_SOURCE_GRAPH_AND_PYTHON_SYNTAX', len(labels), len(scoped),
           len(policy['DEFERRED']), 'NO_GRADLE_EXECUTION', flush=True)
+
+
+def hdmv_graph_regressions(policy, labels, prerequisites, scoped):
+    # Exercise the actual graph shared by full and host-javac, not just a
+    # synthetic graph. The scope projection cannot turn a deferred test green.
+    hdmv, inputs, junit, package = (policy[k] for k in
+        ('HDMV', 'HDMV_INPUTS', 'DECODER_JUNIT', 'PACKAGE'))
+    original = dict(prerequisites)
+    require(prerequisites[hdmv] == scoped[hdmv] == inputs
+            and all(p in scoped for p in inputs)
+            and junit in policy['DEFERRED'] and junit not in scoped
+            and hdmv not in policy['DEFERRED'] and package not in scoped
+            and {hdmv, junit, *inputs} <= set(prerequisites[package]),
+            'HDMV actual graph evidence and full-package boundary')
+    # The exact original failure, missing AAR prerequisites, unrelated input,
+    # and altered selector-test dependency must all be rejected.
+    negatives = (
+        (hdmv, (inputs[0], junit, inputs[1]), 'HDMV structural dependency edge drift'),
+        (hdmv, (inputs[1],), 'HDMV structural dependency edge drift'),
+        (hdmv, (inputs[0],), 'HDMV structural dependency edge drift'),
+        (hdmv, (inputs[0], 'HOST_MPV_DECODER_ADOPTION'), 'HDMV structural dependency edge drift'),
+        (junit, (inputs[1],), 'Exo decoder JUnit dependency edge drift'),
+        (package, tuple(p for p in prerequisites[package] if p != junit), 'full package prerequisites drift'),
+        (package, tuple(p for p in prerequisites[package] if p != hdmv), 'full package prerequisites drift'),
+    )
+    for label, edges, reason in negatives:
+        changed = dict(prerequisites, **{label: edges})
+        try:
+            policy['plan'](labels, changed)
+        except RuntimeError as exc:
+            require(str(exc) == 'host-javac scope: ' + reason, 'unrelated HDMV graph rejection')
+        else:
+            raise AssertionError('HDMV graph mutation accepted: ' + label)
+    require(prerequisites == original and policy['plan'](labels, prerequisites) == scoped,
+            'HDMV scope projection mutated the full graph')
+    print('PASS_HDMV_SAME_RUN_AAR_DEPENDENCY_GRAPH', len(negatives),
+          'NEGATIVES_FULL_JUNIT_AND_HDMV_MANDATORY_NO_GRADLE', flush=True)
 
 
 def step_receipt_regressions(folder):
@@ -315,9 +353,10 @@ def verify(scratch, *, graph=True):
     step_receipt_regressions(folder)
     deferred, host, package, disc = (m[k] for k in ('DEFERRED', 'HOST', 'PACKAGE', 'DISC'))
     old, new = m['DISC_ORIGINAL'], m['DISC_SCOPED']
-    labels = (new[0], new[1], *sorted(deferred - {package}),
-              *('RETAINED_' + str(i) for i in range(40)), disc, host, package)
-    pr = {disc: old, package: labels[:-1]}
+    hdmv, inputs, junit = (m[k] for k in ('HDMV', 'HDMV_INPUTS', 'DECODER_JUNIT'))
+    labels = (new[0], new[1], *inputs, *sorted(deferred - {package}),
+              *('RETAINED_' + str(i) for i in range(37)), hdmv, disc, host, package)
+    pr = {disc: old, hdmv: inputs, junit: (inputs[0],), package: labels[:-1]}
     require(len(m['plan'](labels, pr)) == 44 and m['plan'](labels, pr)[disc] == new
             and pr[disc] == old and len(pr[package]) == 64, 'synthetic graph isolation')
     negatives = 0

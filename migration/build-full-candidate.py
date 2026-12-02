@@ -20,7 +20,7 @@ import concurrent.futures
 from io import BytesIO
 from zipfile import ZipFile
 
-HOST_JAVAC_POLICY = 'a00d1451352275c36a67adefa4ca387037fbe42a'
+HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = 'e901bdc95295c353831af73c9d9b29f63dd5f323'
@@ -2300,7 +2300,10 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
             'HOST_MPV_LOG_MODE_ADOPTION': ('HOST_MPV_SUBTITLE_SESSION_ADOPTION',),
             'HOST_MPV_DEFERRED_SEEK_ADOPTION': ('HOST_MPV_LOG_MODE_ADOPTION',),
             'HOST_MPV_DISC_MENU_STATE_ADOPTION': ('HOST_MPV_DEFERRED_SEEK_ADOPTION',),
-            'HOST_EXO_HDMV_TRANSPORT_ADOPTION': ('HOST_EXO_DECODER_ADOPTION','HOST_EXO_DECODER_ANDROID_JUNIT','HOST_ANDROID_LIBASS_ADOPTION'),
+            # HDMV consumes the same-run decoder and Android Libass AARs plus
+            # native_disc (validated by adopt); selector JUnit is an independent
+            # mandatory full-package gate, not an AAR production prerequisite.
+            'HOST_EXO_HDMV_TRANSPORT_ADOPTION': ('HOST_EXO_DECODER_ADOPTION','HOST_ANDROID_LIBASS_ADOPTION'),
             'HOST_ACTUAL_COMPILE': (*structural,'AUDIO_EQUALIZER_SOURCE_ADOPTION','ISO_SUBTITLE_AAR_REPRODUCTION','LIBASS_FONT_CONFIG_ADOPTION','LIBASS_POSITION_ADOPTION','LIBASS_SESSION_ADOPTION','HOST_UI_ADOPTION','HOST_TRACK_SELECTION_ADOPTION','HOST_VIDEO_TRANSFORM_ADOPTION'),
             'HOST_UNSIGNED_CANDIDATE': (*structural, 'MPV_UNSIGNED_APK', 'AUDIO_EFFECTS_ADOPTION',
                                         'ISO_URI_SDR_SOURCE_ADOPTION', 'AUDIO_EQUALIZER_SOURCE_ADOPTION',

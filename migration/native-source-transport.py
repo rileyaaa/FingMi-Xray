@@ -135,7 +135,7 @@ def probe_mbedtls(src, parent):
     data = producer_path.read_bytes()
     if (not producer_path.is_file() or producer_path.is_symlink() or
             hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest() !=
-            '9f61e542a348022aad306f2368bd10c0a0f80247'):
+            'd615bd22f7962a568da9fd28241fb3b42e3252b8'):
         raise RuntimeError('fixed producer identity drift')
     producer = runpy.run_path(str(producer_path))
     plan = producer['read_plan'](src)

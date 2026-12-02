@@ -25,6 +25,9 @@ PACKAGE = 'HOST_UNSIGNED_CANDIDATE'
 DISC = 'HOST_MPV_DISC_STREAM_ADOPTION'
 DISC_ORIGINAL = ('HOST_MPV_GEOMETRY_ADOPTION', 'ISO_SUBTITLE_ADOPTION')
 DISC_SCOPED = ('HOST_MPV_GEOMETRY_ADOPTION', 'ISO_SUBTITLE_AAR_REPRODUCTION')
+HDMV = 'HOST_EXO_HDMV_TRANSPORT_ADOPTION'
+HDMV_INPUTS = ('HOST_EXO_DECODER_ADOPTION', 'HOST_ANDROID_LIBASS_ADOPTION')
+DECODER_JUNIT = 'HOST_EXO_DECODER_ANDROID_JUNIT'
 RESERVE_SECONDS = 240
 FULL_RESERVE_SECONDS = 600  # within the native deadline; host preparation, compile, APK and audit share it
 CANDIDATE_JOB_SECONDS = 4500
@@ -61,6 +64,12 @@ def plan(labels, prerequisites):
     require(set(prerequisites) <= set(labels) and DEFERRED <= set(labels), 'unknown gate')
     require(set(prerequisites[PACKAGE]) == set(labels) - {PACKAGE}, 'full package prerequisites drift')
     require(prerequisites[DISC] == DISC_ORIGINAL, 'ISO dependency edge drift')
+    # HDMV consumes the real reviewed AARs, not the selector test receipt.
+    # Both the adoption and selector JUnit remain mandatory for full packaging.
+    require(HDMV in labels and HDMV not in DEFERRED and DECODER_JUNIT in DEFERRED
+            and prerequisites.get(HDMV) == HDMV_INPUTS, 'HDMV structural dependency edge drift')
+    require(prerequisites.get(DECODER_JUNIT) == (HDMV_INPUTS[0],),
+            'Exo decoder JUnit dependency edge drift')
     scoped = {}
     visited = set()
     for label in labels:
