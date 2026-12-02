@@ -1,4 +1,4 @@
-utc=2026-12-02T14:39:30Z
-target=4db2807b3b3ddd75d2c481bc321ee976eda7e292
-purpose=qualify official AVIF AAR before exact adoption and audit every SO in all four unsigned Release APKs
+utc=2026-12-02T16:08:11Z
+target=ff7690a0b6dce49f1a8658ce88a966f1a5d5fdd1
+purpose=verify actual runtime artifact identities then qualify official AVIF and audit all four unsigned Release APKs
 scope=full
