@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46881951121/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46893788227/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: b1eddc9d9aea30fcd13b6aab6f0f43a052b73237
+- Trigger SHA: 8d020861944714e951317ffbf4518890f9adb264
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 143463040286
-- UTC: 2026-12-02T13:17:53+00:00
+- Job ID: 143504618660
+- UTC: 2026-12-02T14:24:20+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -15,9 +15,9 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
-- recovery: BUILD SUCCESSFUL
 - recovery: Gradle build failed
 - recovery: BUILD FAILED
+- recovery: BUILD SUCCESSFUL
 - recovery: BUILD FAILED
 - node: PASS_NODE_BRIDGE_AAR arm64-v8a
 - node: PASS_NODE_BRIDGE_AAR armeabi-v7a
@@ -28,13 +28,12 @@
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ACTUAL_COMPILE
 - CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_UNSIGNED_CANDIDATE
 - CI_DIAG recovery FAILURE: Build failed with an exception.
-- CI_DIAG recovery BUILD FAILED in 11s
+- CI_DIAG recovery BUILD FAILED in 3s
 - CI_DIAG recovery BUILD FAILED
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS
 - CI_DIAG recovery * What went wrong:
-- CI_DIAG recovery RuntimeError: native step failed: full-host-unsigned-apks
 - CI_DIAG recovery RuntimeError: [message withheld]
 - CI_DIAG recovery subprocess.CalledProcessError: [message withheld]
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK
@@ -62,6 +61,7 @@
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ANDROID_JUNIT
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_DECODER_ADOPTION
 - CI_DIAG recovery END omitted=47
 
 ## Unsigned host APK export
