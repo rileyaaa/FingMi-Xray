@@ -930,7 +930,7 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned geometry input drift before menu state')
         menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
         require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
-                and blob(menu_helper.read_bytes()) == 'b4db9cdbdb6315a42291625764c911857f993f5c',
+                and blob(menu_helper.read_bytes()) == '3f8304aa6dd16a072f3f44ec9cf532e2e3216b45',
                 'fixed MPV menu state projection helper drift')
         menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
         expected_core_sources = dict(geometry_core_sources)
@@ -943,6 +943,11 @@ def build_producer(src, work, plan, deadline):
         require(all(p.read_bytes() == data for p, data in expected_core_sources.items()),
                 'MPV owned geometry and menu state core input drift')
         core_binary = library.read_bytes()
+        require(b'android-set-dovi-output-for-entry\0' in core_binary and
+                b'dovi_update_receipt\0' in core_binary,
+                'MPV owned Dolby Vision command/receipt absent from actual built core')
+        print('PASS_MPV_DOVI_NATIVE_BUILT', abi, digest(library),
+              'NOT_DEVICE_OUTPUT_EXECUTION', flush=True)
         require(b'disc-menu-owner-state\0' in core_binary,
                 'MPV owned menu property absent from actual built core')
         require(b'discnav-for-entry\0' in core_binary,
@@ -1122,7 +1127,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '04fa7154e5617a6d5d236c16a1a9b4f3f26f2d47',
+        require(blob(full_script.read_bytes()) == '35b2d107b02b976b7be2f98e9481388944b78876',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

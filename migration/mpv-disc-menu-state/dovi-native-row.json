@@ -1,0 +1,23 @@
+{
+  "path": "player/command.c",
+  "base": "1a4ffab0f1112a86aca2e7dfceb8e2dcb6af9518",
+  "edits": [
+    [
+      "    { \"android-set-motion-for-entry\", cmd_android_set_motion_for_entry,",
+      "    { \"android-set-dovi-output-for-entry\", cmd_android_set_dovi_output_for_entry,\n        { {\"mode\", OPT_STRING(v.s)}, {\"playlist-entry-id\", OPT_INT64(v.i64)} } },\n    { \"android-set-motion-for-entry\", cmd_android_set_motion_for_entry,"
+    ],
+    [
+      "static void cmd_android_set_motion_for_entry(void *p)",
+      "static void cmd_android_set_dovi_output_for_entry(void *p);\n\nstatic void cmd_android_set_motion_for_entry(void *p)"
+    ],
+    [
+      "void mp_option_run_callback(struct MPContext *mpctx, struct mp_option_callback *callback)\n{",
+      "#if HAVE_ANDROID\n// Preserve the actual update_video_output() result for the owning Android\n// caller. The normal option callback deliberately remains unchanged.\n// A successful command with receipt=1 means policy applied, no video-chain\n// reinitialization. receipt=2 means the real video chain was reinitialized.\n// Neither receipt is a rendered-frame or HDMI-format assertion.\nstatic void cmd_android_set_dovi_output_for_entry(void *p)\n{\n    struct mp_cmd_ctx *cmd = p;\n    struct MPContext *mpctx = cmd->mpctx;\n    const char *mode = cmd->args[0].v.s;\n    int64_t entry = cmd->args[1].v.i64;\n    cmd->success = false;\n    handle_option_callbacks(mpctx);\n    if (entry <= 0 || mpctx->stop_play || !mpctx->playback_initialized ||\n        !mpctx->playing || mpctx->playing->id != entry ||\n        (strcmp(mode, \"configured\") && strcmp(mode, \"direct\")))\n        return;\n\n    struct m_config_option *co =\n        m_config_get_co(mpctx->mconfig, bstr0(\"android-dolby-vision-output\"));\n    if (!co || co->data != &mpctx->opts->vo->android_dolby_vision_output)\n        return;\n    union m_option_value old = {0}, target = {0};\n    m_option_copy(co->opt, &old, co->data);\n    m_option_copy(co->opt, &target, co->data);\n    if (m_option_parse(mpctx->log, co->opt, bstr0(co->name),\n                       bstr0(mode), &target) < 0)\n        goto done;\n\n    bool reloaded = false;\n    if (!m_option_equal(co->opt, co->data, &target)) {\n        bool had_chain = mpctx->vo_chain != NULL;\n        // Use the same self-notifying option update as the existing atomic\n        // GPU-output command, then run the actual VO update exactly once.\n        m_option_copy(co->opt, co->data, &target);\n        m_config_notify_change_opt_ptr(mpctx->mconfig, co->data);\n        reloaded = update_video_output(mpctx, co->data, false);\n        if (had_chain && !mpctx->vo_chain) {\n            // Do not report success when the existing video chain was lost.\n            // Restore the previous option and use the existing recovery path.\n            m_option_copy(co->opt, co->data, &old);\n            m_config_notify_change_opt_ptr(mpctx->mconfig, co->data);\n            update_video_output(mpctx, co->data, false);\n            goto done;\n        }\n    }\n    struct mpv_node *res = &cmd->result;\n    node_init(res, MPV_FORMAT_NODE_MAP, NULL);\n    node_map_add_int64(res, \"dovi_update_receipt\", reloaded ? 2 : 1);\n    cmd->success = true;\n\ndone:\n    m_option_free(co->opt, &target);\n    m_option_free(co->opt, &old);\n}\n#endif\n\nvoid mp_option_run_callback(struct MPContext *mpctx, struct mp_option_callback *callback)\n{"
+    ],
+    [
+      "        (strcmp(mode, \"configured\") && strcmp(mode, \"direct\")))\n        return;",
+      "        !mode || (strcmp(mode, \"configured\") && strcmp(mode, \"direct\")))\n        return;"
+    ]
+  ],
+  "result": "bbe324ad634312498f99dddc02434b0ef1b3a9cf"
+}

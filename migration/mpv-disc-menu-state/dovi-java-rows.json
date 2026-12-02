@@ -1,0 +1,118 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvOptions.java",
+    "base": "0d37e0adbb98582d994339dcb38a8a072182c061",
+    "edits": [
+      [
+        "  private final boolean autoDolbyVisionDisplayDetection;",
+        "  private boolean autoDolbyVisionDisplayDetection;\n  @Nullable private Display directVideoDisplay;"
+      ],
+      [
+        "  private boolean shouldUseDirectDolbyVisionOutput() {\n    @Nullable String hardwareDecode = getHardwareDecodeValue();\n    if (!Boolean.TRUE.equals(nativeDolbyVisionOutputAllowed)",
+        "  private boolean shouldUseDirectDolbyVisionOutput() {\n    return shouldUseDirectDolbyVisionOutput(Boolean.TRUE.equals(nativeDolbyVisionOutputAllowed));\n  }\n\n  private boolean shouldUseDirectDolbyVisionOutput(boolean allowed) {\n    @Nullable String hardwareDecode = getHardwareDecodeValue();\n    if (!allowed"
+      ],
+      [
+        "  private @Nullable String getDolbyVisionOutputMode() {",
+        "  /** Resolve a requested policy against the current real display, decoder and both surfaces. */\n  public String resolveDolbyVisionOutputMode(Context context, @DolbyVisionOutputPolicy.Mode int policy) {\n    return shouldUseDirectDolbyVisionOutput(isPolicyAllowed(context, policy))\n        ? DOLBY_VISION_OUTPUT_DIRECT : DOLBY_VISION_OUTPUT_CONFIGURED;\n  }\n\n  private boolean isPolicyAllowed(Context context, @DolbyVisionOutputPolicy.Mode int policy) {\n    return directVideoDisplay != null\n        ? DolbyVisionOutputPolicy.isNativeOutputAllowedOnDisplay(directVideoDisplay, policy)\n        : DolbyVisionOutputPolicy.isNativeOutputAllowed(context, policy);\n  }\n\n  /** Commit the preference only after the owning native command returns its receipt. */\n  public void commitDolbyVisionOutputPolicy(Context context, @DolbyVisionOutputPolicy.Mode int policy) {\n    autoDolbyVisionDisplayDetection = policy == DolbyVisionOutputPolicy.AUTO;\n    nativeDolbyVisionOutputAllowed = isPolicyAllowed(context, policy);\n  }\n\n  public @Nullable String getDolbyVisionOutputMode() {"
+      ],
+      [
+        "  public boolean setDirectVideoDisplay(@Nullable Display display) {\n    if (!autoDolbyVisionDisplayDetection || display == null) {",
+        "  public boolean setDirectVideoDisplay(@Nullable Display display) {\n    if (display != null) directVideoDisplay = display;\n    if (!autoDolbyVisionDisplayDetection || display == null) {"
+      ],
+      [
+        "    autoDolbyVisionDisplayDetection = policy == DolbyVisionOutputPolicy.AUTO;\n    nativeDolbyVisionOutputAllowed = isPolicyAllowed(context, policy);",
+        "    boolean allowed = isPolicyAllowed(context, policy);\n    autoDolbyVisionDisplayDetection = policy == DolbyVisionOutputPolicy.AUTO;\n    nativeDolbyVisionOutputAllowed = allowed;"
+      ]
+    ],
+    "result": "f46351c4aac6fe2e150eabee89f1185907943ede"
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+    "base": "ac2bc660966ef1d6d0ff9dc010c62c015b5f290c",
+    "edits": [
+      [
+        "import java.util.function.Consumer;",
+        "import java.util.function.Consumer;\nimport java.util.function.Supplier;"
+      ],
+      [
+        "  @Nullable private GpuOutputChange gpuOutputChange;",
+        "  @Nullable private GpuOutputChange gpuOutputChange;\n  @Nullable private DolbyVisionChange dolbyVisionChange;"
+      ],
+      [
+        "    cancelGpuOutputIfStale();\n    cancelMotionChange();",
+        "    cancelGpuOutputIfStale();\n    cancelDolbyVisionIfStale();\n    cancelMotionChange();"
+      ],
+      [
+        "    cancelGpuOutputIfStale();\n    retireStaleMotion();",
+        "    cancelGpuOutputIfStale();\n    cancelDolbyVisionIfStale();\n    retireStaleMotion();"
+      ],
+      [
+        "  public void onCommandReply(long requestId, int error, long result) {\n    if (scriptRequests.reply",
+        "  public void onCommandReply(long requestId, int error, long result) {\n    if (onDolbyVisionReply(requestId, error, result)) return;\n    if (scriptRequests.reply"
+      ],
+      [
+        "    if (gpuOutputChange != null || motionChange != null || !canSetGpuOutput(current)) {",
+        "    if (gpuOutputChange != null || motionChange != null || dolbyVisionChange != null || !canSetGpuOutput(current)) {"
+      ],
+      [
+        "    if (motionChange != null || gpuOutputChange != null || current == null",
+        "    if (motionChange != null || gpuOutputChange != null || dolbyVisionChange != null || current == null"
+      ],
+      [
+        "  /** The actual initialized GPU output must match the app-owned pair. */",
+        "  public @Nullable Integer getPendingDolbyVisionOutputPolicy() {\n    return dolbyVisionChange == null ? null : dolbyVisionChange.policy;\n  }\n\n  /** The receipt reports actual video-chain reinitialization, not command acceptance. */\n  public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(int policy,\n      Supplier<String> target, Supplier<String> previous, Runnable commit) {\n    if (dolbyVisionChange != null || gpuOutputChange != null || motionChange != null)\n      return Futures.immediateFailedFuture(new IllegalStateException(\"Another video output change is pending\"));\n    long load = fileEvents.currentRequest();\n    long entry = fileEvents.loadedEntryId();\n    if (entry <= 0 || !fileEvents.isCurrentRequest(load) || !fileEvents.isLoadedEntry(entry))\n      return Futures.immediateFailedFuture(new IllegalStateException(\"No owned loaded file\"));\n    String initial = getPropertyString(\"android-dolby-vision-output\");\n    if (!isDolbyVisionMode(initial))\n      return Futures.immediateFailedFuture(new IllegalStateException(\"Native Dolby Vision option unavailable\"));\n    DolbyVisionChange change = new DolbyVisionChange(load, entry, policy, initial, target, previous, commit);\n    dolbyVisionChange = change;\n    submitDolbyVision(change, target.get());\n    return change.result;\n  }\n\n  private static boolean isDolbyVisionMode(@Nullable String mode) {\n    return \"direct\".equals(mode) || \"configured\".equals(mode);\n  }\n\n  private boolean ownsDolbyVision(DolbyVisionChange change) {\n    return dolbyVisionChange == change && fileEvents.isCurrentRequest(change.load)\n        && fileEvents.isLoadedEntry(change.entry);\n  }\n\n  private void cancelDolbyVisionIfStale() {\n    DolbyVisionChange change = dolbyVisionChange;\n    if (change != null && !ownsDolbyVision(change)) {\n      dolbyVisionChange = null;\n      change.result.cancel(false);\n    }\n  }\n\n  private void submitDolbyVision(DolbyVisionChange change, String mode) {\n    if (!ownsDolbyVision(change)) {\n      cancelDolbyVisionIfStale();\n      return;\n    }\n    if (!isDolbyVisionMode(mode)) {\n      failDolbyVision(change, \"Invalid Dolby Vision output mode\");\n      return;\n    }\n    change.commandId = allocateRequestId();\n    change.mode = mode;\n    try {\n      int status = longResultQueue.enqueue(change.commandId, \"dovi_update_receipt\",\n          new String[] {\"android-set-dovi-output-for-entry\", mode, Long.toString(change.entry)});\n      if (status >= MPV_ERROR_SUCCESS) return;\n      fail(\"command:android-set-dovi-output-for-entry\", status);\n    } catch (RuntimeException e) {\n      fail(\"command:android-set-dovi-output-for-entry\", e);\n    }\n    failDolbyVision(change, \"Native Dolby Vision command rejected\");\n  }\n\n  private boolean onDolbyVisionReply(long id, int error, long receipt) {\n    DolbyVisionChange change = dolbyVisionChange;\n    if (change == null || change.commandId != id) return false;\n    if (!ownsDolbyVision(change)) {\n      cancelDolbyVisionIfStale();\n      return true;\n    }\n    boolean verified = error >= MPV_ERROR_SUCCESS && (receipt == 1 || receipt == 2)\n        && change.mode.equals(getPropertyString(\"android-dolby-vision-output\"));\n    if (change.rollingBack) {\n      dolbyVisionChange = null;\n      if (!verified) {\n        fail(\"command:android-set-dovi-output-for-entry\", MPV_ERROR_COMMAND);\n      }\n      change.result.setException(new IllegalStateException(verified\n          ? change.failure : change.failure + \"; previous output policy not confirmed\"));\n      return true;\n    }\n    if (!verified || change.result.isCancelled()) {\n      failDolbyVision(change, \"Native Dolby Vision update not confirmed\");\n      return true;\n    }\n    lastResult.recordResult(error);\n    change.reloaded |= receipt == 2;\n    String desired = change.target.get();\n    if (!change.mode.equals(desired)) {\n      // A display, decoder or surface change while the command was pending is\n      // reconciled using another real entry-bound receipt. No synthetic reload.\n      if (++change.reconciliations > 3) {\n        failDolbyVision(change, \"Video output guard changed repeatedly\");\n      } else {\n        submitDolbyVision(change, desired);\n      }\n      return true;\n    }\n    change.commit.run();\n    dolbyVisionChange = null;\n    change.result.set(change.reloaded);\n    return true;\n  }\n\n  private void failDolbyVision(DolbyVisionChange change, String message) {\n    if (!ownsDolbyVision(change)) {\n      cancelDolbyVisionIfStale();\n      return;\n    }\n    if (change.rollingBack) {\n      dolbyVisionChange = null;\n      change.result.setException(new IllegalStateException(change.failure + \"; rollback rejected\"));\n      return;\n    }\n    change.failure = message;\n    change.rollingBack = true;\n    String previous = change.previous.get();\n    submitDolbyVision(change, isDolbyVisionMode(previous) ? previous : change.initial);\n  }\n\n  private static final class DolbyVisionChange {\n    final long load, entry;\n    final int policy;\n    final String initial;\n    final Supplier<String> target, previous;\n    final Runnable commit;\n    final SettableFuture<Boolean> result = SettableFuture.create();\n    long commandId;\n    String mode = \"\";\n    String failure = \"\";\n    boolean reloaded, rollingBack;\n    int reconciliations;\n\n    DolbyVisionChange(long load, long entry, int policy, String initial,\n        Supplier<String> target, Supplier<String> previous, Runnable commit) {\n      this.load = load;\n      this.entry = entry;\n      this.policy = policy;\n      this.initial = initial;\n      this.target = target;\n      this.previous = previous;\n      this.commit = commit;\n    }\n  }\n\n  /** The actual initialized GPU output must match the app-owned pair. */"
+      ],
+      [
+        "    submitDolbyVision(change, target.get());\n    return change.result;",
+        "    try {\n      submitDolbyVision(change, target.get());\n    } catch (RuntimeException e) {\n      failDolbyVision(change, \"Unable to resolve Dolby Vision policy\");\n    }\n    return change.result;"
+      ],
+      [
+        "    String desired = change.target.get();",
+        "    String desired;\n    try {\n      desired = change.target.get();\n    } catch (RuntimeException e) {\n      failDolbyVision(change, \"Unable to reconcile Dolby Vision policy\");\n      return true;\n    }"
+      ],
+      [
+        "    change.commit.run();\n    dolbyVisionChange = null;\n    change.result.set(change.reloaded);",
+        "    try {\n      change.commit.run();\n    } catch (RuntimeException e) {\n      failDolbyVision(change, \"Unable to commit Dolby Vision policy\");\n      return true;\n    }\n    dolbyVisionChange = null;\n    change.result.set(change.reloaded);"
+      ],
+      [
+        "    String previous = change.previous.get();\n    submitDolbyVision(change, isDolbyVisionMode(previous) ? previous : change.initial);",
+        "    @Nullable String previous = null;\n    try {\n      previous = change.previous.get();\n    } catch (RuntimeException e) {\n      // The native option read at admission is still the rollback baseline.\n    }\n    submitDolbyVision(change, isDolbyVisionMode(previous) ? previous : change.initial);"
+      ]
+    ],
+    "result": "c170587e7ad48d9e08edc2e0904db7088e8bde21"
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+    "base": "712936b2745035363ece080241daf4339d58a680",
+    "edits": [
+      [
+        "  public ListenableFuture<Void> setGpuOutput(@Nullable MpvGpuOutput current,",
+        "  public @Nullable Integer getPendingDolbyVisionOutputPolicy() {\n    return client.getPendingDolbyVisionOutputPolicy();\n  }\n\n  public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(int policy,\n      java.util.function.Supplier<String> target, java.util.function.Supplier<String> previous,\n      Runnable commit) {\n    return client.setDolbyVisionOutputPolicy(policy, target, previous, commit);\n  }\n\n  public ListenableFuture<Void> setGpuOutput(@Nullable MpvGpuOutput current,"
+      ]
+    ],
+    "result": "73c2ccabef3334ebaa10f5e621cdd15c90d0d97f"
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+    "base": "1448d36721042a480740b5ccd2533e3cc4d09078",
+    "edits": [
+      [
+        "import androidx.media3.common.C;",
+        "import androidx.media3.common.C;\nimport androidx.media3.common.DolbyVisionOutputPolicy;"
+      ],
+      [
+        "  /** Runtime Android GPU choices; direct MediaCodec output is not switchable here. */",
+        "  public @Nullable Integer getPendingDolbyVisionOutputPolicy() {\n    verifyApplicationThread();\n    return playerInfo.isReleased() ? null : commandDispatcher.getPendingDolbyVisionOutputPolicy();\n  }\n\n  /** Returns whether the owned native transaction actually rebuilt the video chain. */\n  public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {\n    verifyApplicationThread();\n    if (playerInfo.isReleased()) return Futures.immediateCancelledFuture();\n    if (policy != DolbyVisionOutputPolicy.AUTO\n        && policy != DolbyVisionOutputPolicy.ASSUME_SUPPORTED\n        && policy != DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED)\n      return Futures.immediateFailedFuture(new IllegalArgumentException(\"Unknown Dolby Vision policy\"));\n    if (!nativeLifecycle.isInitialized()) {\n      options.commitDolbyVisionOutputPolicy(applicationContext, policy);\n      // No native chain exists; this is a real preference update for next initialization.\n      return Futures.immediateFuture(false);\n    }\n    return commandDispatcher.setDolbyVisionOutputPolicy(policy,\n        () -> options.resolveDolbyVisionOutputMode(applicationContext, policy),\n        options::getDolbyVisionOutputMode,\n        () -> options.commitDolbyVisionOutputPolicy(applicationContext, policy));\n  }\n\n  /** Runtime Android GPU choices; direct MediaCodec output is not switchable here. */"
+      ],
+      [
+        "    return canSetVideoOutput() && !commandDispatcher.isGpuOutputPending()\n        && !commandDispatcher.isMotionPending();",
+        "    return canSetVideoOutput() && !commandDispatcher.isGpuOutputPending()\n        && !commandDispatcher.isMotionPending()\n        && commandDispatcher.getPendingDolbyVisionOutputPolicy() == null;"
+      ],
+      [
+        "  private void applyRuntimeDolbyVisionOutputMode() {\n    if (nativeLifecycle.isInitialized()) {",
+        "  private void applyRuntimeDolbyVisionOutputMode() {\n    if (nativeLifecycle.isInitialized() && commandDispatcher.getPendingDolbyVisionOutputPolicy() == null) {"
+      ]
+    ],
+    "result": "5804ee3aaceeda4b89b93cadea4ac585d9315f89"
+  }
+]

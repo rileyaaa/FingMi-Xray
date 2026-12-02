@@ -698,3 +698,11 @@ exit, font-file/face, MPV general DataSource and dynamic output,
 Exo renderer/Dolby Vision/passthrough and actual HDMV 16-class
 gate remain open. No full admission, no changes to frozen
 workflow, main, signing/release, certificate/TOFU/pin or Portable.
+
+
+## 39g - real Android diagnostic reconciliation / MPV Dolby Vision candidate (2026-12-02)
+
+- Starting HEAD 506c1ec19c61d61c02be0d2207f2ca468083d722, latest actual run 46802824671 (candidate job 143193326199 failed, receipt job 143214512786 succeeded). Original trigger 1edfa93db1d2796e73d25cdd156ad8a069b8599d; no new trigger.
+- Exact 28-row evidence map, fixed upstream sources and all remaining providers: [ANDROID_JAVAC_46802824671.md](ANDROID_JAVAC_46802824671.md) (blob c896a80734d0caf5c0b3e1aa693a1d7fc7675dfb). 18 source-candidate records (including two new DV calls), nine open, one partial font record with a latent file/face call. This is not a reduction of the 28 actual diagnostics.
+- MPV DV production projection uses existing native video-chain update return, owner entry guard, real long-result receipt, and app policy/surface reconciliation. Five exact source replays succeeded. No new Android build. Added only the declared MPV nested class, native dual-ABI command/key check and actual AAR javap signature check. Existing class-family/delta checks remain strict.
+- HDMV remains unresolved at last real exact-class-delta gate; no broadened 16-class allowlist or altered existing payload. Actual old/new runner AAR/compiler evidence is unavailable here. Remaining Exo runtime/factory, MPV audio-spdif, startup, ordinary I/O and exact font file/face not admitted. Full not triggered; no signing, CI workflow or release changes.

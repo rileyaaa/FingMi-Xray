@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import tempfile
@@ -12,6 +13,8 @@ import tempfile
 DIR = 'migration/mpv-disc-menu-state/'
 FILES = {
     'ordinary-api-rows.json': '20b03f6b9de980de7b2dddf0c33d0bdd39531a02',
+    'dovi-java-rows.json': '56de1127c8e985d3a900d4225bf12f2756332c27',
+    'dovi-native-row.json': '7ba7aded421ca3ed08d8d0cf813be0ccf6047aaa',
     'annotations.py': 'f53ad2e11ef7966bca72208c089660ce1fa30db3',
     'host-binding.py': 'd2bad9149d44c5497b0b77d26c05cb292e5d9e46',
     'native-rows.json': '424730f41c7ded5b8036b007268cd93438f69359',
@@ -54,6 +57,8 @@ ADDED |= {P + 'nativebridge/MpvAudioFilterCompletion' + suffix + '.class'
           for suffix in ('', '$Owner', '$Graph', '$Queue', '$Listener', '$Transaction')}
 FONT_SCRIPT_DATA_PROJECT = '72ed3c71c5366bd104738690bdd0143e55eb8a6d'
 ADDED |= {P + 'options/MpvFontPreferences.class', P + 'nativebridge/MpvScriptData.class'}
+DOVI_ADDED = {P + 'nativebridge/MpvClient$DolbyVisionChange.class'}
+ADDED |= DOVI_ADDED
 
 
 def require(ok, why):
@@ -169,6 +174,15 @@ def apply_native(src, root):
         p.write_bytes(raw)
     changes.update(motion)
     print('MOTION_NATIVE_SOURCE_PROJECTED', len(motion), flush=True)
+    row = json.loads(data['dovi-native-row.json'])
+    require((row['path'], row['base'], row['result'], len(row['edits'])) ==
+            ('player/command.c', '1a4ffab0f1112a86aca2e7dfceb8e2dcb6af9518',
+             'bbe324ad634312498f99dddc02434b0ef1b3a9cf', 4), 'DV native inventory')
+    dovi = project(root, [row], {})
+    for p, raw in dovi.items():
+        p.write_bytes(raw)
+    changes.update(dovi)
+    print('DOVI_NATIVE_SOURCE_PROJECTED', len(dovi), flush=True)
     return changes
 
 
@@ -291,6 +305,39 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     specs = script_owner['specs'](src, root, specs, project)
     specs = audio_completion['specs'](src, root, specs, project)
     specs = font_script_data['specs'](src, root, specs, project)
+    # Extend only four previously owned MPV classes; preserve every prior source
+    # checkpoint and the independently replayed AAR family inventory.
+    dovi_rows = json.loads(data['dovi-java-rows.json'])
+    require({(r['path'], r['base'], r['result'], len(r['edits'])) for r in dovi_rows} == {
+        (MPV + P + 'options/MpvOptions.java', '0d37e0adbb98582d994339dcb38a8a072182c061',
+         'f46351c4aac6fe2e150eabee89f1185907943ede', 5),
+        (MPV + P + 'nativebridge/MpvClient.java', 'ac2bc660966ef1d6d0ff9dc010c62c015b5f290c',
+         'c170587e7ad48d9e08edc2e0904db7088e8bde21', 12),
+        (MPV + P + 'nativebridge/MpvCommandDispatcher.java', '712936b2745035363ece080241daf4339d58a680',
+         '73c2ccabef3334ebaa10f5e621cdd15c90d0d97f', 1),
+        (MPV + P + 'MpvPlayer.java', '1448d36721042a480740b5ccd2533e3cc4d09078',
+         '5804ee3aaceeda4b89b93cadea4ac585d9315f89', 4),
+    } and len(dovi_rows) == 4, 'DV source inventory')
+    updated = []
+    for name, prefix, rows, additions, added in specs:
+        if name == 'lib-mpvplayer':
+            merged = {r['path']: dict(r) for r in rows}
+            require(len(merged) == len(rows), 'DV predecessor inventory')
+            for row in dovi_rows:
+                require(row['path'] in merged, 'DV predecessor absent')
+                old = merged[row['path']]
+                require(old['result'] == row['base'], 'DV predecessor identity')
+                old['checkpoints'] = list(old.get('checkpoints', [])) + [
+                    [len(old['edits']), old['result']]]
+                old['edits'] = old['edits'] + row['edits']
+                old['result'] = row['result']
+                require(blob(project(root, [old], {})[root / row['path']]) ==
+                        row['result'], 'DV complete source replay')
+            rows = list(merged.values())
+            require(DOVI_ADDED.isdisjoint(added), 'DV class collision')
+            added = added | DOVI_ADDED
+        updated.append((name, prefix, rows, additions, added))
+    specs = updated
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
             and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'menu state and command module inventory')
@@ -373,6 +420,16 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
         reviewed[name] = sha(aar)
         all_changes.update(changes)
         print('PASS_DISC_MENU_STATE_AND_COMMAND_ACTUAL_AAR', name, len(added), len(changed), flush=True)
+        if name == 'lib-mpvplayer':
+            jar = folder / 'actual-dovi-classes.jar'
+            jar.write_bytes(after[0])
+            api = producer['output']([Path(env['JAVA_HOME']) / 'bin/javap', '-classpath', jar,
+                                      '-s', '-p', 'androidx.media3.mpvplayer.MpvPlayer'], folder, env)
+            require(re.search(r'ListenableFuture<java\.lang\.Boolean> setDolbyVisionOutputPolicy\(int\);\s*descriptor: \(I\)Lcom/google/common/util/concurrent/ListenableFuture;', api)
+                    and re.search(r'java\.lang\.Integer getPendingDolbyVisionOutputPolicy\(\);\s*descriptor: \(\)Ljava/lang/Integer;', api),
+                    'actual DV host API descriptor')
+            print('PASS_MPV_DOVI_ACTUAL_AAR_SIGNATURES', sha(aar),
+                  'NOT_DEVICE_OUTPUT_EXECUTION', flush=True)
     require(all(p.read_bytes() == raw for p, raw in all_changes.items()), 'source drift after build')
     print('PASS_MOTION_ACTUAL_AAR_CLASS_PROOF', 'NOT_DEVICE_RENDERER_EXECUTION', flush=True)
     return {'shas': reviewed, 'added': ADDED}
