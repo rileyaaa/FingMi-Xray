@@ -1,0 +1,11 @@
+{
+  "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/preload/PreloadManagerListener.java",
+  "base": "6996e6e718ddbe91129ad3952484587ddbccbe6b",
+  "result": "47d1bf8c5ba76ba7392b1b34aab53511258eb92b",
+  "edits": [
+    [
+      "  /** Called when an {@linkplain PreloadException error} occurs. */",
+      "  /**\n   * Called when a prepared, track-selected source cannot currently continue preloading.\n   * The source remains available for playback and may resume loading. This is not completion.\n   */\n  default void onPreloadPaused(MediaItem mediaItem) {}\n\n  /** Called when an {@linkplain PreloadException error} occurs. */"
+    ]
+  ]
+}

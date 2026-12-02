@@ -36,9 +36,14 @@ ROWS = {
     'mediacodec/MediaCodecRenderer.java': ('cd731fd2d0f0b3c68ab82b8ce248fdd006cc7496', '086427f65ad5317a0694b40bb9e7097ca9ceab05', 6),
     'ExoPlayerImplInternal.java': ('b0413c4b2ff1b161826838172ed50c2c18a98cc5', 'f3b7a78fb0c7d3a01989a386658b02850fce81c6', 1),
 }
-OLD = {EXO + name.removesuffix('.java') for name in ROWS}
-OWNERS = OLD | {EXO + name.removesuffix('.java') for name in NEW}
-ADDED = {EXO + n + '.class' for n in ('DecoderMode', 'DecoderManager', 'DecoderManager$ManagedCodecSelector')}
+PRELOAD_PROJECT = '79989162d953c5140dca5b30eaed80c5ed2b1549'
+PRELOAD_PACKAGE = EXO + 'source/preload/'
+PRELOAD_OLD = {PRELOAD_PACKAGE + n for n in (
+    'BasePreloadManager', 'DefaultPreloadManager', 'PreloadMediaSource', 'PreloadManagerListener')}
+PRELOAD_NEW = PRELOAD_PACKAGE + 'PreloadAttempt'
+OLD = {EXO + name.removesuffix('.java') for name in ROWS} | PRELOAD_OLD
+OWNERS = OLD | {EXO + name.removesuffix('.java') for name in NEW} | {PRELOAD_NEW}
+ADDED = {EXO + n + '.class' for n in ('DecoderMode', 'DecoderManager', 'DecoderManager$ManagedCodecSelector')} | {PRELOAD_NEW + '.class'}
 TEST_CLASS = PACKAGE.replace('/', '.') + TEST.removesuffix('.java')
 CASES = {'actualMedia3DecoderPolicyAndSelectorHooks'}
 
@@ -62,6 +67,10 @@ def files(src):
     return {name: fixed(src, BASE + name, oid) for name, oid in SOURCES.items()}
 
 
+def preload_project(src):
+    return runpy.run_path(str(fixed(src, 'migration/exo-preload-attempt/project.py', PRELOAD_PROJECT)))
+
+
 def preflight(src):
     files(src)
     q = json.loads(fixed(src, BASE + 'port.json', PLAN).read_bytes())
@@ -82,7 +91,11 @@ def preflight(src):
             and 'parameters.buildUpon().setOverrideForType(override).build()' in session,
             'fixed TV decoder and episode-selection consumers')
     print('PASS_EXO_DECODER_FIXED_TV_CONSUMERS_NOT_JAVAC', flush=True)
-    return q['files']
+    preload_rows = preload_project(src)['preflight'](src)
+    require({r['path'] for r in preload_rows} == {JAVA + owner + '.java' for owner in PRELOAD_OLD}
+            and {r['path'] for r in preload_rows}.isdisjoint(r['path'] for r in q['files']),
+            'exact preload owner inventory')
+    return q['files'] + preload_rows
 
 
 def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, scoped_base=False):
@@ -99,6 +112,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
                 if row['path'] == JAVA + EXO + 'ExoPlayerImplInternal.java' else row
                 for row in rows]
     source = files(src)
+    preload = preload_project(src)
+    preload_source = preload['production_source'](src)
     common = fixed(root, COMMON, COMMON_BLOB)
     sha = position['sha']
     require(prior['shas'] == {n: sha(p) for n, p in aars.items()}, 'same-run previous AAR drift')
@@ -126,6 +141,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     step = producer['run_step']
     step('exo-period-selection-local-contract', [sys.executable, source['verify-period-selection.py']],
          scratch, env, work / 'logs', deadline, 60)
+    preload['contract'](src, scratch, work, env, deadline, producer)
     baseline = scratch / 'baseline'
     baseline.mkdir()
     script, captures, phase, trace = phases['install'](root, baseline, proof, OLD)
@@ -168,6 +184,12 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
         with p.open('xb') as stream:
             stream.write(source[name].read_bytes())
         additions.append(p)
+    p = root / (JAVA + PRELOAD_NEW + '.java')
+    require(p.parent.resolve() == p.parent and not p.exists() and not p.is_symlink(),
+            'new preload source collision')
+    with p.open('xb') as stream:
+        stream.write(preload_source.read_bytes())
+    additions.append(p)
     projected = scratch / 'projected'
     projected.mkdir()
     script, captures, phase, trace = phases['install'](root, projected, proof, OWNERS)
@@ -204,6 +226,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
         fixed(root, row['path'], row['result'])
     for name, oid in NEW.items():
         fixed(root, JAVA + EXO + name, oid)
+    fixed(root, JAVA + PRELOAD_NEW + '.java', preload['FILES'][preload['NEW']])
     fixed(root, COMMON, COMMON_BLOB)
     print('PASS_EXO_DECODER_REAL_AAR_EXACT_REPLAY', json.dumps(sorted(changed)),
           'NOT_CODEC_RUNTIME_OR_HOST_JAVAC', flush=True)

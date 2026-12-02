@@ -1,0 +1,31 @@
+{
+  "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerSession.java",
+  "base": "1361170eb1591ddccdca79251fd6cd6d0b17da9c",
+  "result": "1c7ecf26b9c931f71a476ff9e7020d4f9e654b30",
+  "edits": [
+    [
+      "    private PreloadRequest preloadRequest;",
+      "    private PreloadRequest preloadRequest;\n    @Nullable private PreloadRequest readyPreloadRequest;"
+    ],
+    [
+      "        PreloadRequest request = preloadRequest;\n        libassPlaybackSession.setPreloadMediaItem(null);",
+      "        PreloadRequest request = preloadRequest;\n        preloadRequest = null;\n        readyPreloadRequest = null;\n        libassPlaybackSession.setPreloadMediaItem(null);"
+    ],
+    [
+      "        if (request == null) return;\n        preloadRequest = null;\n        preloadManager.remove(request.mediaItem());",
+      "        if (request == null) return;\n        preloadManager.remove(request.mediaItem());"
+    ],
+    [
+      "        preloadRequest = null;\n        motionController.release();",
+      "        preloadRequest = null;\n        readyPreloadRequest = null;\n        motionController.release();"
+    ],
+    [
+      "            if (request == null || !mediaItem.equals(request.mediaItem())) return;\n            Log.d(TAG, \"Preload ready\");",
+      "            if (request == null || mediaItem != request.mediaItem() || readyPreloadRequest == request) return;\n            readyPreloadRequest = request;\n            Log.d(TAG, \"Preload ready\");"
+    ],
+    [
+      "if (request != null && mediaItem.equals(request.mediaItem())) return preloadManager.getMediaSource(request.mediaItem());",
+      "if (request != null && mediaItem == request.mediaItem()) return preloadManager.getMediaSource(request.mediaItem());"
+    ]
+  ]
+}

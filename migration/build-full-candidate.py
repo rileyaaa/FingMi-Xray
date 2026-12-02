@@ -62,7 +62,7 @@ ORDINARY_CUE = '02ce66df26c6ca86acb61ce5caad5cc7a15c3bb3'
 LIBASS_VIEW = '915392d12d82f0702af6382d1a22f89b4d16cad0'
 BACKEND_IMAGE = '530ae2e876c11265a0ce4db5934473d7b84e42b5'
 ISO_DISC_PREPARATION = '0506ffa0d7b3214137075d0ef282a41d121f47fe'
-EXO_DECODER = '3ed896c4da5442f7795e82b0e5e315d376f8efeb'
+EXO_DECODER = '8683353902c945b69c807c61f60a1671ef5332fe'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -578,6 +578,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/adopt-private-media-boundary.py', '3571d22aa02899367aac1505a92413fd4c4c2730')))['apply'](src, root, iso_route_ready, env)
     menu_rows = runpy.run_path(str(fixed(src, 'migration/private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711')))['apply'](src, root, menu_state_ready)
     runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00')))['apply'](src, root, menu_rows, env)
+    # Retire the ordinary preload request on stop and preserve only exact owned source handoff.
+    exo_decoder(src)['preload_project'](src)['apply_host'](src, root)
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),

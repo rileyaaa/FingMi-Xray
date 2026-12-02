@@ -1,0 +1,24 @@
+[
+  {
+    "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+    "base": "88b7437708476cfd5fea8d93c09e7978991e7ecc",
+    "result": "b180a316fbb5fe5596a8994760952210cdd2dcb7",
+    "edits": [
+      [
+        "    public void stop() {\n        clearPreloadQueue();\n        preload.stop();",
+        "    public void stop() {\n        clearPreload();\n        session.clearPreloadAudioPreference();\n        preload.stop();"
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java",
+    "base": "4d6f1fa5e1b828a9c03e9781c7a876782efcdc14",
+    "result": "6fa42a2bc214b0783cc8ec5fe853fa281d4fdcb5",
+    "edits": [
+      [
+        "    public void stop() {\n        clearPreloadQueue();\n        preload.stop();",
+        "    public void stop() {\n        clearPreload();\n        session.clearPreloadAudioPreference();\n        preload.stop();"
+      ]
+    ]
+  }
+]

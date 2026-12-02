@@ -1,0 +1,51 @@
+{
+  "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/preload/BasePreloadManager.java",
+  "base": "e6382bf2cef1bf5a54f2d0237010a0e3b43edc8a",
+  "result": "aa87ac9d906ae56892ef9333001ed718d9f3ca9b",
+  "edits": [
+    [
+      "import java.util.List;",
+      "import java.util.List;\nimport java.util.function.Consumer;"
+    ],
+    [
+      "  private PreloadStatusT targetPreloadStatusOfCurrentPreloadingSource;",
+      "  private PreloadStatusT targetPreloadStatusOfCurrentPreloadingSource;\n\n  @GuardedBy(\"lock\")\n  @Nullable private PreloadAttempt currentAttempt;"
+    ],
+    [
+      "  private void resetSourceHolderPriorityList() {\n    sourceHolderPriorityList.clear();",
+      "  private void resetSourceHolderPriorityList() {\n    retireCurrentAttempt();\n    sourceHolderPriorityList.clear();"
+    ],
+    [
+      "  private void maybeAdvanceToNextMediaSourceHolder() {\n    synchronized (lock) {\n      do {",
+      "  private void maybeAdvanceToNextMediaSourceHolder() {\n    synchronized (lock) {\n      retireCurrentAttempt();\n      do {"
+    ],
+    [
+      "      preloadMediaSourceHolderInternal(\n          preloadingHolder, targetPreloadStatusOfCurrentPreloadingSource);",
+      "      currentAttempt = new PreloadAttempt(preloadingHolder.getMediaSource());\n      preloadMediaSourceHolderInternal(\n          preloadingHolder, targetPreloadStatusOfCurrentPreloadingSource);"
+    ],
+    [
+      "  @Nullable\n  protected final PreloadStatusT getTargetPreloadStatusIfCurrentlyPreloading(\n      MediaSource mediaSource) {",
+      "  @GuardedBy(\"lock\")\n  private void retireCurrentAttempt() {\n    if (currentAttempt != null) currentAttempt.retire();\n    currentAttempt = null;\n    targetPreloadStatusOfCurrentPreloadingSource = null;\n  }\n\n  @Nullable\n  final PreloadAttempt getCurrentPreloadAttempt(MediaSource source) {\n    synchronized (lock) {\n      MediaSourceHolder holder = getCurrentlyPreloadingMediaSourceHolder();\n      return holder != null && !holder.isReleased() && holder.getMediaSource() == source\n          && currentAttempt != null && currentAttempt.isCurrent(source) ? currentAttempt : null;\n    }\n  }\n\n  /** The pressure-eviction decision belongs to the current source attempt, not an old callback. */\n  final boolean clearLowerPriorityPreload(PreloadAttempt attempt, MediaSource source,\n      Consumer<MediaSourceHolder> clear) {\n    synchronized (lock) {\n      if (getCurrentPreloadAttempt(source) != attempt || !attempt.canWork(source)) return false;\n      while (indexForSourceHolderToPreload < indexForSourceHolderToClear) {\n        MediaSourceHolder holder = sourceHolderPriorityList.get(indexForSourceHolderToClear--);\n        if (!holder.isReleased()) {\n          clear.accept(holder);\n          return true;\n        }\n      }\n      return false;\n    }\n  }\n\n  @Nullable\n  protected final PreloadStatusT getTargetPreloadStatusIfCurrentlyPreloading(\n      MediaSource mediaSource) {"
+    ],
+    [
+      "      if (currentMediaHolder == null || mediaSource != currentMediaHolder.getMediaSource()) {",
+      "      if (currentMediaHolder == null || currentMediaHolder.isReleased()\n          || mediaSource != currentMediaHolder.getMediaSource()) {"
+    ],
+    [
+      "  /** Called when the given {@link MediaSource} completes preloading. */\n  protected final void onCompleted(\n      MediaSource mediaSource, Predicate<PreloadStatusT> shouldNotifyListenerAndAdvancePredicate) {\n    applicationHandler.post(\n        () -> {\n          PreloadStatusT targetPreloadStatus =\n              getTargetPreloadStatusIfCurrentlyPreloading(mediaSource);\n          if (targetPreloadStatus == null) {\n            return;\n          }\n\n          MediaSourceHolder mediaSourceHolder = checkNotNull(mediaSourceHolderMap.get(mediaSource));\n          if (shouldNotifyListenerAndAdvancePredicate.apply(targetPreloadStatus)) {\n            listeners.sendEvent(listener -> listener.onCompleted(mediaSourceHolder.mediaItem));\n            maybeAdvanceToNextMediaSourceHolder();\n          }\n        });\n  }\n\n",
+      "  /** Called when the given {@link MediaSource} completes preloading. */\n  protected final void onCompleted(\n      MediaSource mediaSource, Predicate<PreloadStatusT> predicate) {\n    onCompleted(mediaSource, getCurrentPreloadAttempt(mediaSource), predicate);\n  }\n\n  final void onCompleted(MediaSource source, @Nullable PreloadAttempt attempt,\n      Predicate<PreloadStatusT> predicate) {\n    postSourceTerminal(source, attempt, predicate,\n        holder -> listeners.sendEvent(listener -> listener.onCompleted(holder.mediaItem)), false);\n  }\n\n  /** A handoff opportunity under buffer pressure; not completion or queue advancement. */\n  final void onPreloadPaused(MediaSource source, @Nullable PreloadAttempt attempt, Object event) {\n    applicationHandler.post(() -> {\n      MediaSourceHolder holder;\n      synchronized (lock) {\n        if (attempt == null || getCurrentPreloadAttempt(source) != attempt\n            || !attempt.claimPause(source, event)) return;\n        holder = checkNotNull(getCurrentlyPreloadingMediaSourceHolder());\n      }\n      listeners.sendEvent(listener -> listener.onPreloadPaused(holder.mediaItem));\n    });\n  }\n\n  private void postSourceTerminal(MediaSource source, @Nullable PreloadAttempt attempt,\n      Predicate<PreloadStatusT> predicate, Consumer<MediaSourceHolder> notify, boolean immediate) {\n    Runnable deliver = () -> {\n      MediaSourceHolder holder;\n      synchronized (lock) {\n        if (attempt == null || getCurrentPreloadAttempt(source) != attempt) return;\n        PreloadStatusT status = targetPreloadStatusOfCurrentPreloadingSource;\n        if (status == null || !predicate.apply(status) || !attempt.claimTerminal(source)) return;\n        holder = checkNotNull(getCurrentlyPreloadingMediaSourceHolder());\n      }\n      notify.accept(holder);\n      // The app listener may synchronously remove the holder or invalidate the same source.\n      synchronized (lock) {\n        if (getCurrentPreloadAttempt(source) == attempt) maybeAdvanceToNextMediaSourceHolder();\n      }\n    };\n    if (immediate) postOrRun(applicationHandler, deliver);\n    else applicationHandler.post(deliver);\n  }\n\n"
+    ],
+    [
+      "  /** Called when an error occurs. */\n  protected final void onError(\n      PreloadException error,\n      MediaSource mediaSource,\n      Predicate<PreloadStatusT> shouldNotifyListenerAndAdvancePredicate) {\n    applicationHandler.post(\n        () -> {\n          PreloadStatusT targetPreloadStatus =\n              getTargetPreloadStatusIfCurrentlyPreloading(mediaSource);\n          if (targetPreloadStatus == null) {\n            return;\n          }\n\n          if (shouldNotifyListenerAndAdvancePredicate.apply(targetPreloadStatus)) {\n            listeners.sendEvent(listener -> listener.onError(error));\n            maybeAdvanceToNextMediaSourceHolder();\n          }\n        });\n  }\n\n",
+      "  /** Called when an error occurs. */\n  protected final void onError(\n      PreloadException error, MediaSource mediaSource, Predicate<PreloadStatusT> predicate) {\n    onError(error, mediaSource, getCurrentPreloadAttempt(mediaSource), predicate);\n  }\n\n  final void onError(PreloadException error, MediaSource source, @Nullable PreloadAttempt attempt,\n      Predicate<PreloadStatusT> predicate) {\n    postSourceTerminal(source, attempt, predicate,\n        holder -> listeners.sendEvent(listener -> listener.onError(error)), false);\n  }\n\n"
+    ],
+    [
+      "  /** Called when the given {@link MediaSource} has been skipped before completing preloading. */\n  protected final void onSkipped(\n      MediaSource mediaSource, Predicate<PreloadStatusT> shouldAdvancePredicate) {\n    postOrRun(\n        applicationHandler,\n        () -> {\n          PreloadStatusT targetPreloadStatus =\n              getTargetPreloadStatusIfCurrentlyPreloading(mediaSource);\n          if (targetPreloadStatus == null) {\n            return;\n          }\n\n          if (shouldAdvancePredicate.apply(targetPreloadStatus)) {\n            maybeAdvanceToNextMediaSourceHolder();\n          }\n        });\n  }\n\n",
+      "  /** Called when the given {@link MediaSource} has been skipped before completing preloading. */\n  protected final void onSkipped(MediaSource mediaSource, Predicate<PreloadStatusT> predicate) {\n    onSkipped(mediaSource, getCurrentPreloadAttempt(mediaSource), predicate);\n  }\n\n  final void onSkipped(MediaSource source, @Nullable PreloadAttempt attempt,\n      Predicate<PreloadStatusT> predicate) {\n    postSourceTerminal(source, attempt, predicate, holder -> {}, true);\n  }\n\n"
+    ],
+    [
+      "    private boolean released;",
+      "    private volatile boolean released;"
+    ]
+  ]
+}

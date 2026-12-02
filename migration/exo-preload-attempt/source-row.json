@@ -1,0 +1,127 @@
+{
+  "path": "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/preload/PreloadMediaSource.java",
+  "base": "20cedc7349d7709692bb1e6ff52d99357dfc4ff9",
+  "result": "947736916d0bf8669077ec6efee23187dd235f7d",
+  "edits": [
+    [
+      "    /**\n     * Called from {@link PreloadMediaSource} when an error occurs.",
+      "    /**\n     * Called once for a prepared, track-selected preload interval that cannot currently load.\n     * The source retains its buffered data and may retry or be taken over by playback.\n     */\n    default void onPreloadPaused(PreloadMediaSource mediaSource, Object event) {}\n\n    /**\n     * Called from {@link PreloadMediaSource} when an error occurs."
+    ],
+    [
+      "  private boolean preloadCalled;",
+      "  @Nullable private volatile PreloadAttempt requestedAttempt;\n  @Nullable private PreloadAttempt activeAttempt;\n  private volatile boolean releaseRequested;\n  private boolean preloadCalled;"
+    ],
+    [
+      "  public void preload(long startPositionUs) {\n    preloadHandler.post(\n        () -> {\n          onSourcePreparedNotified = false;",
+      "  public void preload(long startPositionUs) {\n    preload(startPositionUs, new PreloadAttempt(this));\n  }\n\n  synchronized void preload(long startPositionUs, PreloadAttempt attempt) {\n    if (releaseRequested || requestedAttempt == attempt || !attempt.canWork(this)) return;\n    if (requestedAttempt != null) requestedAttempt.retire();\n    requestedAttempt = attempt;\n    preloadHandler.post(\n        () -> {\n          if (releaseRequested || requestedAttempt != attempt || !attempt.canWork(this)) return;\n          activeAttempt = attempt;\n          onSourcePreparedNotified = false;"
+    ],
+    [
+      "            checkForPreloadError();",
+      "            checkForPreloadError(attempt);"
+    ],
+    [
+      "  public void clear() {\n    postOrRun(\n        preloadHandler,\n        () -> {\n          if (preloadingMediaPeriodAndKey != null) {",
+      "  public void clear() {\n    @Nullable PreloadAttempt retired;\n    synchronized (this) {\n      retired = requestedAttempt;\n      if (retired != null) retired.retire();\n    }\n    postOrRun(\n        preloadHandler,\n        () -> {\n          if (activeAttempt != null && activeAttempt != retired\n              && activeAttempt.canWork(this)) return;\n          if (preloadingMediaPeriodAndKey != null) {"
+    ],
+    [
+      "    refreshSourceInfo(newTimeline);\n    preloadHandler.post(\n        () -> {\n          if (isUsedByPlayer() || onSourcePreparedNotified) {",
+      "    refreshSourceInfo(newTimeline);\n    @Nullable PreloadAttempt attempt = activeAttempt;\n    preloadHandler.post(\n        () -> {\n          if (!isAttemptActive(attempt) || onSourcePreparedNotified) {"
+    ],
+    [
+      "              new PreloadMediaPeriodCallback(periodPosition.second),",
+      "              new PreloadMediaPeriodCallback(checkNotNull(attempt), periodPosition.second),"
+    ],
+    [
+      "  public void releasePreloadMediaSource() {\n    releaseHandler.post(",
+      "  public synchronized void releasePreloadMediaSource() {\n    if (releaseRequested) return;\n    releaseRequested = true;\n    if (requestedAttempt != null) requestedAttempt.retire();\n    releaseHandler.post("
+    ],
+    [
+      "          releasePreloadMediaSourceCalled = true;\n          preloadCalled = false;",
+      "          releasePreloadMediaSourceCalled = true;\n          activeAttempt = null;\n          preloadCalled = false;"
+    ],
+    [
+      "  private void checkForPreloadError() {\n    try {",
+      "  private void checkForPreloadError(PreloadAttempt attempt) {\n    if (!isAttemptActive(attempt)) return;\n    try {"
+    ],
+    [
+      "      preloadHandler.postDelayed(this::checkForPreloadError, CHECK_FOR_PRELOAD_ERROR_INTERVAL_MS);",
+      "      preloadHandler.postDelayed(() -> checkForPreloadError(attempt), CHECK_FOR_PRELOAD_ERROR_INTERVAL_MS);"
+    ],
+    [
+      "  private void stopPreloading() {\n    preloadHandler.removeCallbacksAndMessages(null);\n  }",
+      "  @Nullable\n  PreloadAttempt getActivePreloadAttempt() {\n    return activeAttempt;\n  }\n\n  private boolean isAttemptActive(@Nullable PreloadAttempt attempt) {\n    return !releaseRequested && attempt != null && attempt == activeAttempt\n        && attempt == requestedAttempt && attempt.canWork(this) && !isUsedByPlayer();\n  }\n\n  private void stopPreloading() {\n    // Each queued callback has its own attempt guard. Do not remove a newer preload request.\n    if (activeAttempt != null) activeAttempt.stopWork();\n  }"
+    ],
+    [
+      "    private final long periodStartPositionUs;\n    private boolean prepared;",
+      "    private final PreloadAttempt attempt;\n    private final long periodStartPositionUs;\n    private boolean prepared;\n    private boolean tracksSelected;"
+    ],
+    [
+      "    public PreloadMediaPeriodCallback(long periodStartPositionUs) {\n      this.periodStartPositionUs = periodStartPositionUs;",
+      "    public PreloadMediaPeriodCallback(PreloadAttempt attempt, long periodStartPositionUs) {\n      this.attempt = attempt;\n      this.periodStartPositionUs = periodStartPositionUs;"
+    ],
+    [
+      "    public void onPrepared(MediaPeriod mediaPeriod) {\n      prepared = true;\n      preloadHandler.post(\n          () -> {\n            if (preloadingMediaPeriodAndKey == null || isUsedByPlayer()) {\n              return;\n            }\n            PreloadMediaPeriod preloadMediaPeriod = (PreloadMediaPeriod) mediaPeriod;",
+      "    public void onPrepared(MediaPeriod mediaPeriod) {\n      preloadHandler.post(\n          () -> {\n            if (!ownsPeriod(mediaPeriod) || prepared) {\n              return;\n            }\n            prepared = true;\n            PreloadMediaPeriod preloadMediaPeriod = (PreloadMediaPeriod) mediaPeriod;"
+    ],
+    [
+      "                trackGroups,\n                trackSelectorResult.selections);\n            continueLoadingRetryCountBeforeCallingPreloadControlAgain",
+      "                trackGroups,\n                trackSelectorResult.selections);\n            tracksSelected = true;\n            continueLoadingRetryCountBeforeCallingPreloadControlAgain"
+    ],
+    [
+      "            if (preloadingMediaPeriodAndKey == null || isUsedByPlayer()) {\n              return;\n            }\n            PreloadMediaPeriod preloadMediaPeriod = (PreloadMediaPeriod) mediaPeriod;",
+      "            if (!ownsPeriod(mediaPeriod)) {\n              return;\n            }\n            PreloadMediaPeriod preloadMediaPeriod = (PreloadMediaPeriod) mediaPeriod;"
+    ],
+    [
+      "    private void maybeContinueLoading(MediaPeriod mediaPeriod, MediaPeriodId mediaPeriodId) {\n      if (preloadingMediaPeriodAndKey == null || preloadingMediaPeriodAndKey.first != mediaPeriod) {",
+      "    private boolean ownsPeriod(MediaPeriod mediaPeriod) {\n      return isAttemptActive(attempt) && preloadingMediaPeriodAndKey != null\n          && preloadingMediaPeriodAndKey.first == mediaPeriod;\n    }\n\n    private void maybeContinueLoading(MediaPeriod mediaPeriod, MediaPeriodId mediaPeriodId) {\n      if (!ownsPeriod(mediaPeriod)) {"
+    ],
+    [
+      "      if (loadControl.shouldContinueLoading(parameters)) {\n        continueLoadingRetryCountBeforeCallingPreloadControlAgain",
+      "      if (loadControl.shouldContinueLoading(parameters)) {\n        attempt.resume(PreloadMediaSource.this);\n        continueLoadingRetryCountBeforeCallingPreloadControlAgain"
+    ],
+    [
+      "        // some allocations become available by any other means.\n        continueLoadingRetryCountBeforeCallingPreloadControlAgain = C.LENGTH_UNSET;",
+      "        // some allocations become available by any other means.\n        if (tracksSelected && !mediaPeriod.isLoading() && ownsPeriod(mediaPeriod)) {\n          Object event = attempt.pause(PreloadMediaSource.this);\n          if (event != null) preloadControl.onPreloadPaused(PreloadMediaSource.this, event);\n        }\n        continueLoadingRetryCountBeforeCallingPreloadControlAgain = C.LENGTH_UNSET;"
+    ],
+    [
+      "      maybeContinueLoadingRunnable = () -> maybeContinueLoading(mediaPeriod, mediaPeriodId);",
+      "      if (!ownsPeriod(mediaPeriod)) return;\n      maybeContinueLoadingRunnable = () -> maybeContinueLoading(mediaPeriod, mediaPeriodId);"
+    ],
+    [
+      "    private void onLoadToTheEndOfSource() {\n      if (!onLoadToTheEndOfSourceNotified) {",
+      "    private void onLoadToTheEndOfSource() {\n      if (!isAttemptActive(attempt)) return;\n      if (!onLoadToTheEndOfSourceNotified) {"
+    ],
+    [
+      "@Nullable private PreloadAttempt activeAttempt;",
+      "@Nullable private volatile PreloadAttempt activeAttempt;"
+    ],
+    [
+      "    @Nullable PreloadAttempt retired;\n    synchronized (this) {\n      retired = requestedAttempt;",
+      "    @Nullable PreloadAttempt retired;\n    @Nullable PreloadAttempt activeAtRequest;\n    synchronized (this) {\n      activeAtRequest = activeAttempt;\n      retired = requestedAttempt;"
+    ],
+    [
+      "          if (activeAttempt != null && activeAttempt != retired\n              && activeAttempt.canWork(this)) return;",
+      "          if (activeAttempt != null && activeAttempt != retired\n              && activeAttempt != activeAtRequest) return;"
+    ],
+    [
+      "            loadControl.onPrepared(PlayerId.PRELOAD);\n            prepareSourceInternal",
+      "            loadControl.onPrepared(PlayerId.PRELOAD);\n            if (!isAttemptActive(attempt)) return;\n            prepareSourceInternal"
+    ],
+    [
+      "          if (!preloadControl.onSourcePrepared(this)) {",
+      "          if (!preloadControl.onSourcePrepared(this) || !isAttemptActive(attempt)) {"
+    ],
+    [
+      "            preloadMediaPeriod.selectTracksForPreloading(\n                trackSelectorResult.selections, periodStartPositionUs);\n            if (!preloadControl.onTracksSelected(PreloadMediaSource.this)) {",
+      "            if (!ownsPeriod(mediaPeriod)) return;\n            preloadMediaPeriod.selectTracksForPreloading(\n                trackSelectorResult.selections, periodStartPositionUs);\n            if (!preloadControl.onTracksSelected(PreloadMediaSource.this) || !ownsPeriod(mediaPeriod)) {"
+    ],
+    [
+      "      if (loadControl.shouldContinueLoading(parameters)) {\n        attempt.resume",
+      "      if (loadControl.shouldContinueLoading(parameters)) {\n        if (!ownsPeriod(mediaPeriod)) return;\n        attempt.resume"
+    ],
+    [
+      "      LoadControl.Parameters parameters =\n          createLoadControlParameters(",
+      "      // A finished period is complete, not pressure-paused, even on a delayed retry.\n      if (tracksSelected && mediaPeriod.getBufferedPositionUs() == C.TIME_END_OF_SOURCE) {\n        onLoadToTheEndOfSource();\n        return;\n      }\n      LoadControl.Parameters parameters =\n          createLoadControlParameters("
+    ]
+  ]
+}

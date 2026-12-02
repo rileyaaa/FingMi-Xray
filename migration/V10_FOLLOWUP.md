@@ -551,3 +551,150 @@ policy and audio passthrough, ordinary DataSource IO/cache, Exo
 runtime renderer/Dolby Vision/passthrough/preload-pause semantics,
 actual HDMV 16-class Android AAR. No full admission, no changes
 to workflow, security, signing or release controls.
+
+
+### 39f ordinary Exo preload pressure pause, resume and owned attempt
+
+Base `e1212cd9880e8dabcc18ce9d300a19185213b4f0`. Remote run 46802824671 candidate 143193326199
+terminal failure, receipt 143214512786 terminal success. No new trigger.
+No new Android build or diagnostic subtraction.
+
+Fixed FongMi/media 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d:
+BasePreloadManager.java e6382bf2cef1bf5a54f2d0237010a0e3b43edc8a
+maintains the priority-list lifecycle, dispatches terminal events on the
+application handler, and advances after completion/error/skipped.
+DefaultPreloadManager.java 91634a58db6757fed410ddfc6c6fd2a5865477e7
+L842-928 delegates source/track/range state, and onLoadingUnableToContinue
+clears a lower-priority source or returns false. PreloadMediaSource.java
+20cedc7349d7709692bb1e6ff52d99357dfc4ff9 L299-480 owns preparation,
+same-period reuse, release, and the preload error poll; L490-650 owns
+track selection and continueLoading/retry, including the 100 ms
+pressure retry after LoadControl declines. DefaultLoadControl.java
+218fec437b72470d35431e8ede5c18e11b47ae5a L764-773 explicitly limits
+PlayerId.PRELOAD by allocated buffer bytes. ProgressiveMediaPeriod.java
+6c73c4a3544c068e41cb2c484fa2e4b315778dc6 L543-546 and L1344-1348
+distinguishes the open loading condition from the pending loader.
+PreloadManagerListener.java 6996e6e718ddbe91129ad3952484587ddbccbe6b
+has no pause event at the fixed base.
+
+Actual staged TV ExoPlayerSession.java 1361170eb1591ddccdca79251fd6cd6d0b17da9c
+L186-195 creates one preload request; L197-203 invalidates for audio
+preference changes; L212-232 obtains and removes its source; L275-301
+calls onPreloadReady on both completion and onPreloadPaused.
+ExoPlayerEngine.java 968e64bc90344a0053b2b1783ac5d42d5ac06489
+L293-303 already guards attach by the exact request MediaItem instance,
+idle/ended, and attachment state; L425-429 only cleared the queue on stop.
+This pause is a prepared/track-selected source handoff opportunity,
+not completion of the requested 10 seconds, a promise of a positive
+buffer duration, or application playback pause.
+
+Added package-private PreloadAttempt (Apache-2.0):
+321ecf5a597bdecdc04f8450681197c85ebc2e52. Actual source identity
+and independent token per priority-list attempt; synchronized current,
+work, terminal and pressure-epoch state. After lower-priority memory
+reclamation is unavailable, the real prepared, track-selected and
+not-loading period issues one pressure-pause event for the current
+epoch; it retains the same source/period and original retry mechanism.
+A genuine LoadControl allowance clears the epoch and continues actual
+loading, rather than rebuilding the source. A completed period on
+a delayed retry is terminal, not paused. This new terminal guard and
+volatile release flag close additional source-timing issues found
+while reviewing the prior pending projection.
+
+The source callback owns both its attempt and its actual period.
+Invalidation retires the previous attempt before starting a new
+one even for the same source; release requests retire synchronously,
+clear checks the actual active attempt, and delayed callbacks do not
+restart retired work or remove a newer preload request. Completion,
+error, skip, and pause on the application handler require the same
+current attempt and source; terminal claims are deduplicated, and
+advancement rechecks ownership after reentrant listener notification.
+Pressure eviction is also checked against that attempt under the
+manager lock. Legacy MediaItem pre-cache completion/error callbacks
+are not redesigned here; no claim about separate disk caching races.
+
+TV keeps the existing ready attach and consume paths, with one ready
+notification per actual request; source handoff requires the same
+request MediaItem, not a newly constructed equal item on explicit
+replacement. stop now calls clearPreload (queue and session manager)
+and clears the old audio preference. A previously consumed preloaded
+item is still handed off through the existing consumePreload path.
+Do not revive a pending request after stop. Existing standard media,
+HLS, ClearKey, Xray, ISO boundary, public seek, and standby paths
+are unchanged except this ordinary preload ownership.
+
+Reproduced original local failed negative with old test
+fab1f4e676373c69bc702f51b37acb01f914b603 and runner
+506cc93748dfa56c28e012513974a43872fe9fec: baseline 37 and
+first four mutants passed; stale-pause (resume no-op) failed first
+at "new pressure epoch", not its expected "resumed stale pause".
+The original trace had already claimed that pause, so pauseDelivered
+masked the missing resume cleanup. Do not change the production
+token for that test artifact or accept arbitrary assertion failures.
+
+Preserved all original 37 checks. New contract
+f87a5f5c25a19e6fd3bffefd4927d72e50e66c3c and verify-local.py
+e27acc783e02830f59446c3234a0568dfe4fe82d run exact OpenJDK
+21.0.12.1 --release 8 -Xlint:all,-options -Werror.
+Production compiled separately before test classes, exact one
+PreloadAttempt.class and class major 52 for baseline and mutants.
+Executed baseline and isolated traces:
+PASS_EXO_PRELOAD_ATTEMPT 52 LOCAL_JVM_NOT_ANDROID_LOADING
+PASS_EXO_PRELOAD_JAVA8_CLASS_INVENTORY 1
+PASS_EXO_PRELOAD_TRACE resume 4
+PASS_EXO_PRELOAD_TRACE attempt 6
+PASS_EXO_PRELOAD_TRACE epoch 5
+Eleven independently compiled negative runs, exact first assertion
+and exit 1:
+equal-source: identity not equals
+duplicate-pressure: retry not duplicate pause
+duplicate-delivery: duplicate pause delivery
+ignore-resume-owner: foreign resume ignored
+stale-pause: resumed stale pause
+same-source-retired-pause: retired attempt late pause rejected
+same-source-late-pause: same source old attempt event rejected
+stale-epoch: old epoch rejected
+stopped-work: stopped no work
+duplicate-terminal: duplicate terminal
+retire-missing: retired owner
+Same-source old-attempt and old-epoch tests run separately even
+when testing the same removed event-identity guard. Both verify
+an unclaimed old event cannot consume the current event; the
+unmodified positive path accepts the new event exactly once.
+Actual token and controlled callback queues, not an Android
+Looper/LoadControl/MediaPeriod integration run.
+
+Independent connector exact source replay, unique anchors and blobs:
+BasePreloadManager aa87ac9d906ae56892ef9333001ed718d9f3ca9b (11);
+DefaultPreloadManager fe80b10fd4fd980d6c8b2fbf82eeec2924e8ca08 (2);
+PreloadMediaSource 947736916d0bf8669077ec6efee23187dd235f7d (30);
+PreloadManagerListener 47d1bf8c5ba76ba7392b1b34aab53511258eb92b (1);
+TV ExoPlayerSession 1c7ecf26b9c931f71a476ff9e7020d4f9e654b30 (6);
+TV ExoPlayerEngine late ordinary variants
+88b7437708476cfd5fea8d93c09e7978991e7ecc ->
+b180a316fbb5fe5596a8994760952210cdd2dcb7 and
+4d6f1fa5e1b828a9c03e9781c7a876782efcdc14 ->
+6fa42a2bc214b0783cc8ec5fe853fa281d4fdcb5 (one stop edit each).
+The variants were replayed after the exact existing private-media
+and standard-DRM/seek overlays. Fixed manifests are unchanged.
+
+Integrate four original source owners and exactly one new production
+class into existing Exo decoder AAR adoption and independent scoped
+entry, with original exact same-stage raw/packaged replay, typedef
+recipe, no unrelated resource/native/class changes, import delta,
+rollback, and real Android JUnit gates retained. Run local contract
+through the existing producer step and require all 16 exact markers.
+Host-only changes replay on the owned host copy after the standard
+DRM projection. Full and scoped entry pins synchronized, including
+the stale scoped producer pin. No CI or transport policy changes.
+
+Actual integrated Exo/TV Javac, raw/packed AAR, real Android
+LoadControl/Looper/MediaPeriod/codec, physical preload buffer handoff,
+and APK gates NOT RUN. A loader operation already in progress
+cannot be recalled by an attempt token; native period release and
+player takeover retain their original execution path. No claim
+of zero in-flight IO after retirement. The separate startup
+exit, font-file/face, MPV general DataSource and dynamic output,
+Exo renderer/Dolby Vision/passthrough and actual HDMV 16-class
+gate remain open. No full admission, no changes to frozen
+workflow, main, signing/release, certificate/TOFU/pin or Portable.
