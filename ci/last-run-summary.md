@@ -1,12 +1,12 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46871059191/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46881951121/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 047285f2ced639e398e285717924906eb8fcadc5
+- Trigger SHA: b1eddc9d9aea30fcd13b6aab6f0f43a052b73237
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 143425036019
-- UTC: 2026-12-02T12:21:01+00:00
+- Job ID: 143463040286
+- UTC: 2026-12-02T13:17:53+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -15,6 +15,8 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
+- recovery: BUILD SUCCESSFUL
+- recovery: Gradle build failed
 - recovery: BUILD FAILED
 - recovery: BUILD FAILED
 - node: PASS_NODE_BRIDGE_AAR arm64-v8a
@@ -23,17 +25,16 @@
 - node: NODE_EXACT_TOOLCHAIN_VERIFIED
 - CI_DIAG recovery exit=1 source=CHILD_STDOUT_STDERR
 - CI_DIAG recovery ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT 0
-- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_ACTUAL_COMPILE
-- CI_DIAG recovery FULL_CANDIDATE_GATE_NOT_RUN HOST_UNSIGNED_CANDIDATE SAME_RUN_MEDIA_SOURCE_ADOPTION_INCOMPLETE
-- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_MPV_DISC_MENU_STATE_ADOPTION
-- CI_DIAG recovery BUILD FAILED in 59s
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ACTUAL_COMPILE
+- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_UNSIGNED_CANDIDATE
+- CI_DIAG recovery FAILURE: Build failed with an exception.
+- CI_DIAG recovery BUILD FAILED in 11s
 - CI_DIAG recovery BUILD FAILED
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS
-- CI_DIAG recovery app/src/main/java/com/fongmi/android/tv/player/mpv/MpvUtil.java:159: error: package androidx.media3.mpvplayer.media.MpvStreamRegistration does not exist
 - CI_DIAG recovery * What went wrong:
-- CI_DIAG recovery RuntimeError: native step failed: full-host-actual-compile
+- CI_DIAG recovery RuntimeError: native step failed: full-host-unsigned-apks
 - CI_DIAG recovery RuntimeError: [message withheld]
 - CI_DIAG recovery subprocess.CalledProcessError: [message withheld]
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK
@@ -60,7 +61,8 @@
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ANDROID_JUNIT
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION
-- CI_DIAG recovery END omitted=45
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION
+- CI_DIAG recovery END omitted=47
 
 ## Unsigned host APK export
 
