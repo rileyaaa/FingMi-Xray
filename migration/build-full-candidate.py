@@ -581,6 +581,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     # Retire the ordinary preload request on stop and preserve only exact owned source handoff.
     exo_decoder(src)['preload_project'](src)['apply_host'](src, root)
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '6210f6d039773eae40e847ba44330d2551b482aa')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -951,6 +952,7 @@ def preflight(src):
     for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
         fixed(src, 'migration/' + name, sha)
     fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')
+    runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '6210f6d039773eae40e847ba44330d2551b482aa')))['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
