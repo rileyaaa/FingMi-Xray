@@ -1,14 +1,14 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46971549193/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46984134275/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 44b3a74664c28e105187a2513de4804881726312
+- Trigger SHA: c20ccd2e6b89b85b3de92ed6c37794fa22671e4c
 - Event: push
-- Job Status: candidate = success
-- Job ID: 143787313350
+- Job Status: candidate = failure
+- Job ID: 143833071666
 - Candidate execution attempt: 1
-- Candidate execution job ID: 143787313350
-- UTC: 2026-12-02T22:12:24+00:00
+- Candidate execution job ID: 143833071666
+- UTC: 2026-12-02T23:26:23+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -17,22 +17,58 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
-- recovery: HOST_UNSIGNED_APK_AUDIT R8=PASS NATIVE=PASS
-- recovery: Gradle build failed
 - recovery: BUILD FAILED
-- recovery: BUILD SUCCESSFUL
 - node: PASS_NODE_BRIDGE_AAR arm64-v8a
 - node: PASS_NODE_BRIDGE_AAR armeabi-v7a
 - node: NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD
 - node: NODE_EXACT_TOOLCHAIN_VERIFIED
+- CI_DIAG recovery exit=1 source=CHILD_STDOUT_STDERR
+- CI_DIAG recovery ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT 0
+- CI_DIAG recovery RuntimeError: native step failed: full-host-unsigned-apks-exit-124
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ACTUAL_COMPILE
+- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_UNSIGNED_CANDIDATE
+- CI_DIAG recovery FAILURE: Build failed with an exception.
+- CI_DIAG recovery BUILD FAILED in 6s
+- CI_DIAG recovery BUILD FAILED
+- CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS
+- CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS
+- CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS
+- CI_DIAG recovery * What went wrong:
+- CI_DIAG recovery RuntimeError: native step failed: full-host-unsigned-apks
+- CI_DIAG recovery RuntimeError: [message withheld]
+- CI_DIAG recovery subprocess.CalledProcessError: [message withheld]
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_AAR_REPRODUCTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_EFFECTS_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_AAR_REPRODUCTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_URI_SDR_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_EQUALIZER_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_AAR_REPRODUCTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS ISO_SUBTITLE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS LIBASS_FONT_CONFIG_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS LIBASS_POSITION_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS SECONDARY_TEXT_ANDROID_JUNIT
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS LIBASS_SESSION_ANDROID_JUNIT
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_UI_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_UI_ANDROID_JUNIT
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_TRACK_SELECTION_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_TRACK_SELECTION_ANDROID_JUNIT
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VIDEO_TRANSFORM_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VIDEO_TRANSFORM_ANDROID_JUNIT
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ANDROID_JUNIT
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION
+- CI_DIAG recovery END omitted=55
 
 ## Unsigned host APK export
 
-- Status: PASS_UNSIGNED
-- Artifact: unsigned-host-release-46971549193-1 (ID 15659113323)
-- leanback-arm64_v8a.apk: PASS_UNSIGNED | SHA-256 1b78ac17fd8ccf14c9f8b163f62a94bb1e34722827a91c7f85baeb3e180f01d6 | 92582157 bytes
-- leanback-armeabi_v7a.apk: PASS_UNSIGNED | SHA-256 2a4589dddd46632c62b57737473e7c5236f88b0ba10afd37e74fa606ff55f970 | 83857367 bytes
-- mobile-arm64_v8a.apk: PASS_UNSIGNED | SHA-256 a48f98290eca398f8428c58a6ee482fa37243799c75c5699f18c3becfba32757 | 92461656 bytes
-- mobile-armeabi_v7a.apk: PASS_UNSIGNED | SHA-256 e023c336c2a53022117a40f01e3f0eb082eefe862b591ef77214752868da8f18 | 83736866 bytes
+- Status: NOT_RUN
+- leanback-arm64_v8a.apk: NOT_RUN
+- leanback-armeabi_v7a.apk: NOT_RUN
+- mobile-arm64_v8a.apk: NOT_RUN
+- mobile-armeabi_v7a.apk: NOT_RUN
 
 Scope: full unsigned host candidate; no signing, release or distribution approval.
