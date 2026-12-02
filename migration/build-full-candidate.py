@@ -568,6 +568,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     shutil.copyfile(src / 'app/proguard-rules.pro', root / 'app/proguard-rules.pro')
     if iso_route_ready:
         iso_disc_preparation(src)['apply_host_imports'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/adopt-private-media-boundary.py', '3571d22aa02899367aac1505a92413fd4c4c2730')))['apply'](src, root, iso_route_ready, env)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
