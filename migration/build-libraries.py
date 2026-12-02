@@ -591,7 +591,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '0e1b559a981a64281677a00e71e34ebeb7b72f2d',
+                    git_blob(helper.read_bytes()) == 'ca4706124aa95bfab4e6c1f7cb28fabb8ffae815',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -672,7 +672,7 @@ def main():
             return
         helper = src / 'migration/verify-exo-decoder-library.py'
         require(helper.is_file() and helper.resolve() == helper and not helper.is_symlink()
-                and git_blob(helper.read_bytes()) == '35a1bedeb760273a89251799b2978090fe54e24d',
+                and git_blob(helper.read_bytes()) == '192ab4eeabe1be1e8e11f3f4594fc2970634dbca',
                 'scoped Exo decoder helper identity drift')
         throttle_maven(env)
         rc = independent_gate('SCOPED_EXO_DECODER_LIBRARY', lambda: subprocess.run(

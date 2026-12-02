@@ -71,3 +71,90 @@ Keep existing full admission, two Release/R8 hosts, four clean named APKs,
 manifest debuggable=false, SHA-256, actual same-run AAR, ZIP 16 KiB and SO
 PT_LOAD/ABI/ELF/R8 entrypoint checks, upload only after validation.
 No change to workflows, trigger, signing, publication, certificates, TOFU or pin.
+
+
+## Source follow-up on 2204af86 (local JDK evidence, not Android)
+
+The old run 46802824671 remains the last actual Android result. No new full
+trigger is authorized while ordinary interfaces and the real HDMV AAR delta
+are unresolved. The previous artifact count was zero; no before/after
+classes.jar, AAR or actual Javac directory survived. The existing native-media
+scope does not call prepare_android_hdmv (full-only branch in
+build-native-consumers.py); host-source is a source check and host-javac
+requires the full structural adoption chain. No independent actual HDMV AAR
+scope exists in the checked workflow/scopes. Do not use an old failing SHA
+or run full solely to collect this diagnostic.
+
+Local toolchain OpenJDK 21.0.12.1, Python. Direct normal git ls-remote failed
+with "Could not resolve host: github.com"; fixed source was read using the
+repository connector, not an alternate dependency or private AAR.
+
+* Exact remote/local SHA-1 checked excerpts of the original producer and
+  test-host-javac-scope.py: budget_regressions() and step_receipt_regressions()
+  both executed and passed. Markers:
+  PASS_FULL_NATIVE_ADMISSION_AND_APK_AUDIT_BUDGET_LOCAL_NO_GRADLE,
+  PASS_NATIVE_STEP_RECEIPTS_LOCAL_CHILDREN_NO_GRADLE. No change to the budget.
+* javac --release 17 and java com.fingmi.xray.session.StopAfterErrorTest:
+  original 2204af86 production Session/Controller and fixed host methods,
+  16 full source blobs checked, 23 assertions passed. Three actual JVM
+  mutations rejected: old host early-return, missing explicit detach,
+  late/duplicate READY. This is a local isolated replay with owned doubles,
+  not full checkout verify(), SessionRace/SettingsLifecycle suite, Android,
+  Binder or wake-up evidence.
+* Fixed Media3 commonConfig.kt sets Java 8 source/target. Actual
+  HdmvNavigationOwner.java and HdmvPeriodMediaSource.java compiled using
+  javac --release 8 with test-only dependency signatures; javap -v confirmed
+  ACC_SYNTHETIC on HdmvNavigationOwner$1.class and HdmvPeriodMediaSource$1.class.
+  Original Java 8 produced seven family members, original Java 17 five.
+  Two static nested factories retain the private constructors and identity
+  gates; projected Java 8 produces exactly the five named family members.
+  The executable regression is
+  python3 migration/exo-disc-navigation/tests/verify_compiler_inventory.py
+  (blob a8a8423111630c8e74d158e10a147547e08552c0, actually executed locally,
+  exact original and projected source blobs verified). No native code
+  executed. This demonstrates a real synthetic class source, not the lost
+  runner's complete delta. Existing exact 16 class gate, native/resource
+  checks and rollback remain unchanged.
+* HDMV compiler evidence now derives the real Javac directory from the
+  actual AAR parent (buildout/intermediates/javac/release/
+  compileReleaseJavaWithJavac/classes), not the incorrect build directory.
+  Receipts distinguish old/expected collisions, missing expected additions,
+  unexpected additions, removed and changed classes; absent compiler output
+  is explicit. Added unchanged old collision, removed old and unexpected
+  new class negatives to the existing packaging selftest.
+* Exo per-period audio selection: fixed DefaultTrackSelector.java
+  0807e203dce4f8f44add1a79eb8c45715c9d73d4 -> adfeb7d95a77c10162b42595b9084e7ae96ce444.
+  Host EpisodeTrackSelector.resolveParametersForSelection already uses
+  requestMetadata identity and a real track restoration override. Provider
+  now resolves once before selection and uses that immutable local parameter
+  snapshot at all thirteen original reads. No mutation of playerParameters.
+  Default path remains identity; null rejected. Fixed port manifest adds
+  this owner to the existing exact original/projected JavaCompile family
+  replay, sibling and AAR checks. The independent method replay
+  python3 migration/exo-decoder/verify-period-selection.py passed with
+  Java 8 test-only types: default, matched and unmatched periods,
+  repeated periods, renderer disables, tunneling, offload, audio constraint
+  and null. Two actual JVM negative mutations failed for period parameter
+  identity and parameter consumer count. Test blob
+  a058d87ebb45cf7641f2a9ee1be7b90624b4410e was executed with the identical
+  old/new method excerpts (3321/3966 characters, FNV32 780c2bcf/3536dcae).
+  No real Media3 compile, playback or codec test claimed.
+
+Remaining provider gaps are not solved by adding signatures or turning off
+ordinary features. Fixed Media3 3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d:
+ExoPlayerSession dynamic Dolby Vision/passthrough setters need true
+ExoPlayer and DefaultPreloadManager owners; DefaultRenderersFactory has
+initial Dolby Vision configuration, not the host's dynamic protocol or
+setEnableSurfaceControlFrameRetention/setAudioPassthroughEnabled.
+PreloadManagerListener has only onCompleted/onError, not onPreloadPaused;
+do not fabricate readiness. MPV MpvEffectController/MpvCommandDispatcher
+boolean filter results represent submission, not completed native command
+success. MpvClient/MPVLib exposes request ID/error and log observation,
+not the required script client-ID ownership/complete script lifecycle.
+MpvPlayerConfig.Builder and MpvSubtitleOptions lack the host data-source,
+default-font directories and external-font-file protocol; simply dropping
+these calls would lose cache/transport/font behavior. Dynamic MPV output
+futures and pending Dolby Vision getter remain unresolved. Existing
+ordinary media and access boundaries unchanged. Five of 28 historical
+diagnostic sites now have source candidates (four prior plus per-period
+selector); no new Android Javac count asserted.

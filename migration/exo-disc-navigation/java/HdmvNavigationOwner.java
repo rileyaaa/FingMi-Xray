@@ -139,7 +139,7 @@ public final class HdmvNavigationOwner implements Closeable {
 
   private Transition transition(HdmvNavigationDataSource source, int event, int parameter,
       long playlistTimeUs) {
-    pending = new Transition(event, parameter, playlistTimeUs);
+    pending = Transition.create(event, parameter, playlistTimeUs);
     session.invalidateMenuFrame();
     source.retireFromOwner();
     return pending;
@@ -196,6 +196,9 @@ public final class HdmvNavigationOwner implements Closeable {
     public final long playlistTimeUs;
     private Transition(int event, int parameter, long playlistTimeUs) {
       this.event = event; this.parameter = parameter; this.playlistTimeUs = playlistTimeUs;
+    }
+    static Transition create(int event, int parameter, long playlistTimeUs) {
+      return new Transition(event, parameter, playlistTimeUs);
     }
     public boolean isSeek() { return event == -1; }
   }

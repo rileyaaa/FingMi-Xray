@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import sys
 import xml.etree.ElementTree as ET
 
 BASE = 'migration/exo-decoder/'
@@ -21,13 +22,15 @@ CONTRACT = 'DecoderContract.java'
 TEST = 'DecoderManagerTest.java'
 SOURCES = {**NEW, CONTRACT: '358819159aa1f9bef400780885313fb0f8e1bcd3',
            TEST: '5d7d9e13a5b5a95a7b356f25351e52d615093f5a',
+           'verify-period-selection.py': 'a058d87ebb45cf7641f2a9ee1be7b90624b4410e',
            'local-contract.py': '46b339d2ed7c8aa9facdf948a45171e7f8073f4f',
            'local-contract.txt': '33f07b4a1f1986943b9749d1b9b720f7f5b360f1'}
-PLAN = '2d60f0f07875a4630fe2e9ef259d1f8083e193a8'
+PLAN = '8bf9f77b7b4439529ed068beba4c86a0745cc6f9'
 ROUTE = '7fb20ce3800f034238928a23bd3bce4523e56bb4'
 DEPS = '651d634ac0565d781fa525f06d802d52b453c6c1'
 AGENT = 'b9ef646f38ceaccd61a1345c1aae0388c6ebb436'
 ROWS = {
+    'trackselection/DefaultTrackSelector.java': ('0807e203dce4f8f44add1a79eb8c45715c9d73d4', 'adfeb7d95a77c10162b42595b9084e7ae96ce444', 1),
     'trackselection/DecodeTrackSelector.java': ('181c7b300aa8c02969ae880ab8bcec4e95c97a91', 'da22373a70ef46a94ea1c4a11116f836358499ed', 4),
     'DefaultRenderersFactory.java': ('180705bee56a3d8b3ba0c983f20626ce034287d4', '3f164cfc40bebbd068ccf80c05bac9026cfab7fc', 5),
     'mediacodec/MediaCodecRenderer.java': ('cd731fd2d0f0b3c68ab82b8ce248fdd006cc7496', '086427f65ad5317a0694b40bb9e7097ca9ceab05', 6),
@@ -73,7 +76,11 @@ def preflight(src):
     require(all(s in session for s in ('new DecoderManager(', 'decoderManager.registerTrackSelector(',
             'decoderManager.attach(', 'decoderManager.selectAudioDecoder(', 'decoderManager.selectVideoDecoder(',
             'decoderManager.getAudioMode()', 'decoderManager.getVideoMode()', 'decoderManager.detach()'))
-            and 'setDecoderManager(decoderManager)' in util, 'fixed TV decoder consumers')
+            and 'setDecoderManager(decoderManager)' in util
+            and 'protected Parameters resolveParametersForSelection(' in session
+            and 'preference.matches(getMediaItem(periodId, timeline))' in session
+            and 'parameters.buildUpon().setOverrideForType(override).build()' in session,
+            'fixed TV decoder and episode-selection consumers')
     print('PASS_EXO_DECODER_FIXED_TV_CONSUMERS_NOT_JAVAC', flush=True)
     return q['files']
 
@@ -117,6 +124,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     if '--offline' not in command:
         command.append('--offline')
     step = producer['run_step']
+    step('exo-period-selection-local-contract', [sys.executable, source['verify-period-selection.py']],
+         scratch, env, work / 'logs', deadline, 60)
     baseline = scratch / 'baseline'
     baseline.mkdir()
     script, captures, phase, trace = phases['install'](root, baseline, proof, OLD)

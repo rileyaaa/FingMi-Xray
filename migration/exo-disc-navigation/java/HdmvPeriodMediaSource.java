@@ -70,7 +70,7 @@ public final class HdmvPeriodMediaSource extends WrappingMediaSource {
             new DefaultTsPayloadReaderFactory(0), TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES)
       };
       ProgressiveMediaSource child = new ProgressiveMediaSource.Factory(() -> transport, extractors)
-          .setLoadErrorHandlingPolicy(new NoReplayPolicy()).createMediaSource(item);
+          .setLoadErrorHandlingPolicy(NoReplayPolicy.create()).createMediaSource(item);
       return new HdmvPeriodMediaSource(child, owner, transport, timestamps);
     } catch (RuntimeException | Error failure) {
       abort(owner, failure);
@@ -160,6 +160,7 @@ public final class HdmvPeriodMediaSource extends WrappingMediaSource {
   }
 
   private static final class NoReplayPolicy extends DefaultLoadErrorHandlingPolicy {
+    static NoReplayPolicy create() { return new NoReplayPolicy(); }
     // A retry of ProgressiveMediaPeriod would reopen the same one-shot loader
     // at a TS byte offset. Only the owner may authorize a new generation.
     @Override public long getRetryDelayMsFor(LoadErrorInfo info) { return C.TIME_UNSET; }

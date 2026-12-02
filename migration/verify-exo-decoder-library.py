@@ -15,9 +15,9 @@ import traceback
 PINS = {
     'migration/verify-iso-library.py': '8f6532192e17b26074d1ea52adcc6566e17452f5',
     'migration/build-media-java.py': 'acd1a17a7bf85c05d530950366e7ba16ffef3e54',
-    'migration/build-native-producer.py': 'fc698fb320e96d0727062d529690685999af8a99',
+    'migration/build-native-producer.py': 'eb49bc5517cd3fde25f0415bb45407e2cea49b74',
     'migration/adopt-audio-source-port.py': 'c822938157278258e33a7e84fde16676d9083d5b',
-    'migration/adopt-exo-decoder.py': 'fd19645d7ea391a6d889c56d74894bb4ebfa96aa',
+    'migration/adopt-exo-decoder.py': '3ed896c4da5442f7795e82b0e5e315d376f8efeb',
     'migration/adopt-libass-position.py': '5491bbfceb742d997cb97b09c4051e62e7aa9c9a',
     'migration/prepare-gradle-deps.py': '651d634ac0565d781fa525f06d802d52b453c6c1',
     'migration/probe-fixed-dependencies.py': 'cd7f3e59249073bba178cafb77a564b47c1790d9',

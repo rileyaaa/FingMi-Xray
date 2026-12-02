@@ -21,11 +21,12 @@ SOURCES = {
     'native/ig_plane.h': '3f3563435135619261e583fec5220ffecef2602e',
     'java/HdmvMenuFrame.java': '1a1c8474000fb963022c81802eac3a367bd927e8',
     'java/HdmvMenuCanvas.java': '06fbb232803116efc342696e62af89610d1af614',
-    'java/HdmvNavigationOwner.java': '0ad5795190bfe7ddf1b63dfa7f2c3e8b982d8d0b',
-    'java/HdmvPeriodMediaSource.java': 'cc323f0299d87c1c6bf6a4cf6575a412a303c1cc',
+    'java/HdmvNavigationOwner.java': '0c2ff257ff227b20b2cf3f9f969a3a3ae2108f95',
+    'java/HdmvPeriodMediaSource.java': '96e375e5f023a58b96dd4550e587be43bca5a032',
     'java/HdmvSourceClock.java': '1702f47013deec6c5de8d1139e3332750777f9b5',
     'licenses/GPL-3.0.txt': 'f288702d2fa16d3cdf0035b15a9fcbc552cd88e7',
 }
+COMPILER_TEST = 'a8a8423111630c8e74d158e10a147547e08552c0'
 RUNTIME = '46707ac2725283b7eb78762b9c77db3e4adc84d6'
 PROVIDERS = '2c6e81c0b308185a6caed2afa1658f6b8786f2ef'
 ABIS = ('arm64-v8a', 'armeabi-v7a')
@@ -77,6 +78,7 @@ def fixed(root, name, oid):
 def preflight(src):
     for name, oid in SOURCES.items():
         fixed(src, BASE + name, oid)
+    fixed(src, BASE + 'tests/verify_compiler_inventory.py', COMPILER_TEST)
     fixed(src, 'migration/prepare-cxx-runtime.py', RUNTIME)
     fixed(src, 'migration/build-android-libass.py', PROVIDERS)
 
@@ -125,22 +127,22 @@ def verify_added_members(old, new, additions, label):
     require(extra <= dirs and all(new[n] == sha(b'') for n in extra), label + ' unexpected member')
 
 
-def compiler_inventory(module):
+def compiler_inventory(module, aar, label):
     """Actual Release Javac output, never infer an AAR class from its source name."""
     result = {}
-    base = module / 'build/intermediates/javac'
-    if not base.is_dir() or base.is_symlink():
+    # Same actual buildout/Javac location used by the existing AGP phase proof.
+    base = aar.parent.parent.parent / 'intermediates/javac/release/compileReleaseJavaWithJavac/classes'
+    require(base.is_relative_to(module), 'foreign Javac output directory')
+    if not base.is_dir() or base.resolve() != base:
+        print('HDMV_COMPILER_INVENTORY_UNAVAILABLE', label, flush=True)
         return result
     for p in base.rglob('*.class'):
         if p.is_symlink() or p.resolve() != p:
             continue
-        parts = p.relative_to(base).parts
-        if 'compileReleaseJavaWithJavac' not in parts or 'classes' not in parts:
-            continue
-        i = parts.index('classes')
-        name = '/'.join(parts[i+1:])
+        name = p.relative_to(base).as_posix()
         if re.fullmatch(r'(?:[A-Za-z0-9_$]+/)*[A-Za-z0-9_$]+\.class', name):
             result.setdefault(name, []).append(sha(p.read_bytes()))
+    print('HDMV_COMPILER_INVENTORY', label, len(result), flush=True)
     return {n: sorted(hashes) for n, hashes in result.items()}
 
 
@@ -149,12 +151,16 @@ def class_delta_receipt(before, after, module, compiled_before, compiled_after):
     added = set(new) - set(old)
     removed = set(old) - set(new)
     changed = {n for n in set(old) & set(new) if old[n] != new[n]}
-    issues = (added | removed | changed | (CLASSES - set(new)))
+    collisions = set(old) & CLASSES
+    missing = CLASSES - added
+    unexpected = added - CLASSES
+    issues = added | removed | changed | missing | collisions
     print('HDMV_ACTUAL_CLASS_DELTA_COUNTS', json.dumps({
         'old': len(old), 'new': len(new), 'added': len(added),
         'removed': len(removed), 'changed': len(changed),
-        'expected_added_missing': sorted(CLASSES - added),
-        'unexpected_added': len(added - CLASSES), 'omitted': max(0, len(issues)-128),
+        'expected_collisions': sorted(collisions),
+        'expected_added_missing': sorted(missing),
+        'unexpected_added': len(unexpected), 'omitted': max(0, len(issues)-128),
     }, sort_keys=True), flush=True)
     for name in sorted(issues)[:128]:
         require(re.fullmatch(r'(?:[A-Za-z0-9_$]+/)*[A-Za-z0-9_$]+\.class', name),
@@ -166,11 +172,15 @@ def class_delta_receipt(before, after, module, compiled_before, compiled_after):
         print('HDMV_ACTUAL_CLASS_DELTA', json.dumps({
             'member': name, 'before': old.get(name), 'after': new.get(name),
             'expected_new': name in CLASSES, 'source_blob': source_sha,
+            'collision': name in collisions, 'missing_expected_add': name in missing,
+            'unexpected_add': name in unexpected, 'removed': name in removed,
+            'changed': name in changed,
             'javac_before': compiled_before.get(name, []),
             'javac_after': compiled_after.get(name, []),
         }, sort_keys=True), flush=True)
     # Evidence only: no delta is approved by this receipt.
-    return {'added': added, 'removed': removed, 'changed': changed}
+    return {'added': added, 'removed': removed, 'changed': changed,
+            'collisions': collisions, 'missing': missing, 'unexpected': unexpected}
 
 
 def verify_aar_delta(before, after, native, resources, old_rules, new_rules):
@@ -214,7 +224,14 @@ def selftest():
         negatives = [lambda: link_inputs(p, '-I/usr/include', lf), lambda: link_inputs(p, cf, lf+' -L/usr/lib'),
                      lambda: link_inputs(p, cf, lf+' -lunknown'), lambda: link_inputs(p, cf, lf+' -Wl,-rpath,/tmp'),
                      lambda: link_inputs(p, cf, lf.replace('-ludfread', ''))]
-        for idx, key, value in ((0, 'existing.class', 'changed'), (0, next(iter(CLASSES)), None),
+        collision = sorted(CLASSES)[0]
+        def old_collision():
+            mutant = tuple(dict(m) for m in old)
+            mutant[0][collision] = new[0][collision]
+            verify_aar_delta(mutant, new, native, res, old_rules, new_rules)
+        negatives.append(old_collision)
+        for idx, key, value in ((0, 'existing.class', 'changed'), (0, 'existing.class', None),
+                                (0, CLASS_PATH+'Unexpected.class', 'extra'), (0, collision, None),
                                 (1, 'unexpected', 'extra'), (2, 'jni/arm64-v8a/libmedia3ass.so', 'changed'),
                                 (2, 'jni/arm64-v8a/'+LIB, 'foreign'), (2, 'jni/arm64-v8a/extra.so', 'extra'),
                                 (2, 'jni/armeabi-v7a/', 'nonempty'), (2, 'proguard.txt', 'changed')):
@@ -234,6 +251,9 @@ def selftest():
 def build(src, work, states, native, notices, env, deadline, producer, readelf):
     preflight(src)
     selftest()
+    producer['run_step']('hdmv-javac-inventory',
+        [shutil.which('python3') or 'python3', src/BASE/'tests/verify_compiler_inventory.py'],
+        work, env, work/'logs', deadline, 60)
     require(set(states) == set(ABIS), 'dual ABI producer prefix absent')
     plan = producer['read_plan'](src)
     deps = {row['name']: row for row in plan['dependencies']}
@@ -366,7 +386,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, nativ
     module = root/'libraries/exoplayer'
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
-    compiled_before = compiler_inventory(module)
+    compiled_before = compiler_inventory(module, aar, 'before')
     aar_before_sha = digest(aar)
     other = {n:digest(p) for n,p in aars.items() if n != 'lib-exoplayer'}
     with ZipFile(aar) as z:
@@ -432,7 +452,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, nativ
         print('HDMV_ACTUAL_AAR_IDENTITIES', aar_before_sha, digest(aar),
               sha(before[0]), sha(after[0]), flush=True)
         class_delta_receipt(before[1], after[1], module, compiled_before,
-                            compiler_inventory(module))
+                            compiler_inventory(module, aar, 'after'))
         with ZipFile(aar) as z:
             verify_aar_delta(before[1], after[1], native_members, resource_members, old_rules, z.read('proguard.txt'))
         require(other == {n:digest(p) for n,p in aars.items() if n != 'lib-exoplayer'}, 'unrelated AAR drift')
