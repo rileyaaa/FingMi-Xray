@@ -1,4 +1,4 @@
-utc=2026-12-02T10:13:13Z
-target=d15d4f16a61251c221fac0c2bea2c2db5d34b071
-purpose=verify independently pinned pluginapi local identity and real offline replay with full Android host candidate
+utc=2026-12-02T11:15:26Z
+target=603c8ee4d1999d3b87587ee9f70508ff3bc9390e
+purpose=verify HDMV same-stage identity and foreground MPV ownership recovery through four unsigned R8 Release APKs
 scope=full
