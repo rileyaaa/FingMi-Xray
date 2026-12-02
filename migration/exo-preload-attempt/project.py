@@ -31,6 +31,13 @@ ROWS = {
 }
 SESSION = ('1361170eb1591ddccdca79251fd6cd6d0b17da9c',
            '1c7ecf26b9c931f71a476ff9e7020d4f9e654b30', 6)
+# Exact composition of the independently pinned Libass host route and preload
+# ownership patches. The route removes the old libass preload setter; the
+# transcript setter remains an exact unique anchor for retiring the request.
+ROUTE_PLAN = 'migration/libass-route/host-port.json'
+ROUTE_PLAN_BLOB = 'c5061a821aa69c9df68813dd8068e368ccfdf15c'
+ROUTE_SESSION = ('3cbabea603aa9cf59710ec0200729aadb05eb9a5',
+                 'b19ef34f50a2e4dc7a0eb51fe1cd7f8923c08848', 6)
 ENGINE = {
     '88b7437708476cfd5fea8d93c09e7978991e7ecc': 'b180a316fbb5fe5596a8994760952210cdd2dcb7',
     '4d6f1fa5e1b828a9c03e9781c7a876782efcdc14': '6fa42a2bc214b0783cc8ec5fe853fa281d4fdcb5',
@@ -78,6 +85,37 @@ def project(raw, row):
     return data
 
 
+def session_variants(src, session):
+    original = fixed(src / session['path'], SESSION[0])
+    plan = json.loads(fixed(src / ROUTE_PLAN, ROUTE_PLAN_BLOB))
+    require(plan['repository'] == 'FongMi/TV'
+            and plan['commit'] == 'd3a0b84b24cf6628d72a4dbc2be453875b005536',
+            'fixed Libass host route provenance')
+    candidates = [row for row in plan['patches'] if row['path'] == session['path']]
+    require(len(candidates) == 1, 'fixed Libass session row')
+    route = candidates[0]
+    old_line = '        libassPlaybackSession.setPreloadMediaItem(null);'
+    new_line = '        subtitleTranscriptSession.setPreloadMediaItem(null);'
+    require((route['base'], route['result'], route['edits']) ==
+            (SESSION[0], ROUTE_SESSION[0], [
+                ['        libassPlaybackSession.setPreloadMediaItem(mediaItem);\n', ''],
+                [old_line + '\n', '']]), 'exact Libass session route')
+    routed = project(original, route)
+    direct = project(original, session)
+    require(sum(part.count(old_line) for edit in session['edits'] for part in edit) == 2,
+            'exact overlapping preload anchor')
+    late = dict(session, base=ROUTE_SESSION[0], result=ROUTE_SESSION[1],
+                edits=[[part.replace(old_line, new_line) for part in edit]
+                       for edit in session['edits']])
+    require(len(late['edits']) == ROUTE_SESSION[2], 'routed preload edit inventory')
+    composed = project(routed, late)
+    # Prove order-independence of just these two reviewed edits. Do not add
+    # back the removed Libass calls or accept a third unknown predecessor.
+    reverse = dict(route, base=SESSION[1], result=ROUTE_SESSION[1])
+    require(project(direct, reverse) == composed, 'non-composable Libass/preload projection')
+    return [session, late]
+
+
 def preflight(src):
     data = {name: fixed(src / (BASE + name), oid) for name, oid in FILES.items()}
     rows = [json.loads(data[name]) for name in ('base-row.json', 'source-row.json',
@@ -101,7 +139,7 @@ def preflight(src):
     require(b'public void onPreloadPaused(@NonNull MediaItem mediaItem)' in original
             and b'onPreloadReady(mediaItem);' in original
             and b'preloadManager.invalidate();' in original, 'fixed TV pause consumer')
-    project(original, session)
+    session_variants(src, session)
     engine = json.loads(data['engine-rows.json'])
     require(len(engine) == len(ENGINE) and all(r['path'] == HOST + 'ExoPlayerEngine.java'
             and len(r['edits']) == 1 for r in engine)
@@ -153,7 +191,13 @@ def apply_host(src, root):
     selected = [r for r in variants if r['base'] == blob(raw)]
     require(len(selected) == 1, 'fixed late engine predecessor')
     changes = {}
-    for row in [session, selected[0]]:
+    session_path = root / session['path']
+    require(session_path.is_file() and session_path.resolve() == session_path,
+            'session path')
+    session_raw = session_path.read_bytes()
+    sessions = [row for row in session_variants(src, session) if row['base'] == blob(session_raw)]
+    require(len(sessions) == 1, 'fixed late session predecessor')
+    for row in [sessions[0], selected[0]]:
         p = root / row['path']
         require(p not in changes, 'duplicate host projection')
         changes[p] = project(fixed(p, row['base']), row)

@@ -62,7 +62,7 @@ ORDINARY_CUE = '1e01cc2ac3ef68994f5467305840c556d5638cfc'
 LIBASS_VIEW = 'bc706e0bb9bad555eaf5d7180b78cc0446e8f8ae'
 BACKEND_IMAGE = 'f1d8d02b8992d01600626a770a85e0376f37e990'
 ISO_DISC_PREPARATION = '6c1e3a4dc93b325a32fa85dc6bd521b5ebc29040'
-EXO_DECODER = 'ef0ba1c84f9939834ae9a1f78980390f8ecef32f'
+EXO_DECODER = '0a0e14f3cd7da099327352441e19527ae6e405d3'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
 MEDIA_TREE = 'b7a4d78a2168bd5065034d37a242b7e51785ea4e'
@@ -581,7 +581,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     # Retire the ordinary preload request on stop and preserve only exact owned source handoff.
     exo_decoder(src)['preload_project'](src)['apply_host'](src, root)
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '6210f6d039773eae40e847ba44330d2551b482aa')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
     runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '5a65bb0d3d6f4e57705fd0a9ae05c723075b1164')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
@@ -955,7 +955,7 @@ def preflight(src):
     for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
         fixed(src, 'migration/' + name, sha)
     fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')
-    runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '6210f6d039773eae40e847ba44330d2551b482aa')))['preflight'](src)
+    runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)

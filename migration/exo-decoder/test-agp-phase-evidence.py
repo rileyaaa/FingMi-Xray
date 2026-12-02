@@ -10,10 +10,12 @@ import tempfile
 
 helper = runpy.run_path(str(Path(__file__).with_name('verify-agp-phases.py')))
 outer = helper['OUTER']
+selector = helper['SELECTOR_OUTER']
 typedefs = helper['TYPEDEFS']
 other = helper['EXO'] + 'ExoPlayerImplInternal.class'
-raw = {n: helper['sha'](n.encode()) for n in typedefs | {outer, other}}
-packed = {outer: helper['sha'](b'packaged outer'), other: raw[other]}
+raw = {n: helper['sha'](n.encode()) for n in typedefs | {outer, selector, other}}
+packed = {outer: helper['sha'](b'packaged renderer'),
+          selector: helper['sha'](b'packaged selector'), other: raw[other]}
 
 
 def manifest(before, after, recipe):
@@ -45,7 +47,15 @@ with tempfile.TemporaryDirectory() as tmp:
                     raise AssertionError('invalid phase evidence accepted')
 
     check(base, raw, packed, True)
-    check(manifest(raw, raw, []), raw, raw, True)
+    check(manifest(raw, raw, []), raw, raw, False)
+    selector_typedef = next(iter(helper['TYPEDEF_OWNERS'][selector]))
+    wrong = {**packed, selector_typedef: raw[selector_typedef], selector: raw[selector]}
+    check(manifest(raw, wrong, [line for line in recipe if selector_typedef.removesuffix('.class') not in line]),
+          raw, wrong, False)
+    wrong = {**packed, selector: raw[selector]}
+    check(manifest(raw, wrong, recipe), raw, wrong, False)
+    wrong = {**packed, outer: raw[outer]}
+    check(manifest(raw, wrong, recipe), raw, wrong, False)
     for key in ('javac', 'packInput', 'packInputAfter', 'transformed', 'packOutput'):
         data = copy.deepcopy(base)
         data[key] = {**data[key], other: '0' * 64}
@@ -61,4 +71,4 @@ with tempfile.TemporaryDirectory() as tmp:
     missing = {n: v for n, v in raw.items() if n != sorted(typedefs)[0]}
     check(manifest(missing, packed, recipe), missing, packed, False)
 
-print('PASS_EXO_DECODER_PHASE_HASH_CONTROLS 2 positive 12 negative; SYNTHETIC_HASH_GATE_ONLY_NOT_AGP')
+print('PASS_EXO_DECODER_PHASE_HASH_CONTROLS 1 positive 16 negative; SYNTHETIC_HASH_GATE_ONLY_NOT_AGP')

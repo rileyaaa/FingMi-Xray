@@ -36,7 +36,7 @@ ROWS = {
     'mediacodec/MediaCodecRenderer.java': ('cd731fd2d0f0b3c68ab82b8ce248fdd006cc7496', '086427f65ad5317a0694b40bb9e7097ca9ceab05', 6),
     'ExoPlayerImplInternal.java': ('b0413c4b2ff1b161826838172ed50c2c18a98cc5', 'f3b7a78fb0c7d3a01989a386658b02850fce81c6', 1),
 }
-PRELOAD_PROJECT = '79989162d953c5140dca5b30eaed80c5ed2b1549'
+PRELOAD_PROJECT = 'b6de601912f730e7cfc1c310c46cbd70a887fd16'
 PRELOAD_PACKAGE = EXO + 'source/preload/'
 PRELOAD_OLD = {PRELOAD_PACKAGE + n for n in (
     'BasePreloadManager', 'DefaultPreloadManager', 'PreloadMediaSource', 'PreloadManagerListener')}
@@ -73,6 +73,9 @@ def preload_project(src):
 
 def preflight(src):
     files(src)
+    fixed(src, BASE + 'verify-agp-phases.py', '806b82152afb79f4b7c84ffc922c789a11ed0144')
+    runpy.run_path(str(fixed(src, BASE + 'test-agp-phase-evidence.py',
+                             '6976d0d25ae7f8b72ad2aaf761bfafc3ec1f6e6b')))
     q = json.loads(fixed(src, BASE + 'port.json', PLAN).read_bytes())
     require(q['schema'] == 1 and q['repository'] == 'FongMi/media'
             and q['commit'] == '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
@@ -132,7 +135,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, *, sc
     proof = runpy.run_path(str(fixed(src, 'migration/libass-state/single-exo-proof.py',
         '55488fccd248290f06bf74e7ec96c6d039160959')))['load'](src, scratch)
     phases = runpy.run_path(str(fixed(src, 'migration/exo-decoder/verify-agp-phases.py',
-        'd33a6a2f64759ae15975e240984e44fed491125a')))
+        '806b82152afb79f4b7c84ffc922c789a11ed0144')))
     # Log the previous ambiguous comparison without treating it as a pass.
     previous_raw, previous_packed = phases['snapshot'](root, aar, proof, ops, OLD, 'pre-adoption')
     command = font['command'](env)

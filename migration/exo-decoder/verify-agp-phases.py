@@ -7,9 +7,18 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 EXO = 'androidx/media3/exoplayer/'
-TYPEDEFS = {EXO + 'mediacodec/MediaCodecRenderer$' + n + '.class' for n in (
-    'ReconfigurationState', 'DrainState', 'DrainAction', 'AdaptationWorkaroundMode')}
 OUTER = EXO + 'mediacodec/MediaCodecRenderer.class'
+SELECTOR_OUTER = EXO + 'trackselection/DefaultTrackSelector.class'
+# Fixed Media3 SOURCE-retention @IntDef families: the actual AGP 9.0.1
+# transformation in run 46842536483 removed these five classes and rewrote
+# precisely the two enclosing classes.
+TYPEDEF_OWNERS = {
+    OUTER: {EXO + 'mediacodec/MediaCodecRenderer$' + n + '.class' for n in (
+        'ReconfigurationState', 'DrainState', 'DrainAction', 'AdaptationWorkaroundMode')},
+    SELECTOR_OUTER: {EXO + 'trackselection/DefaultTrackSelector$SelectionEligibility.class'},
+}
+TYPEDEFS = set().union(*TYPEDEF_OWNERS.values())
+OUTERS = set(TYPEDEF_OWNERS)
 QUEUE_SOURCE = 'libraries/exoplayer/src/main/java/' + EXO + 'MediaPeriodQueue.java'
 QUEUE_BLOB = 'b694ff810f595327247ae2de01af5c094d76c4b7'
 QUEUE = EXO + 'MediaPeriodQueue.class'
@@ -219,14 +228,16 @@ def validate(trace, raw, packed):
     ):
         equal(label, a, b)
     removed, added, changed = report('raw-to-real-transform', raw, packed)
-    # Only known source-retention typedefs and their enclosing class can
-    # differ. The exact transformed bytes must already equal the real AAR.
-    # This is a stage identity proof, not an omission from AAR comparison.
-    require(not added and removed <= TYPEDEFS and changed <= {OUTER}
-            and bool(removed) == bool(changed), 'unreviewed packaging delta')
+    # The actual recipe and transformer must reproduce this exact family.
+    # No wildcard exceptions, no unrelated owner drift.
+    print('EXO_DECODER_EXACT_PACKAGING_DELTA', json.dumps(dict(
+        added=sorted(added), removed=sorted(removed), changed=sorted(changed)),
+        sort_keys=True), flush=True)
+    require(TYPEDEFS | OUTERS <= set(raw), 'fixed typedef compiler family missing')
     declared = {row[2:] + '.class' for row in result['recipe'] if row.startswith('D ')}
     require(declared & set(raw) == removed, 'actual typedef recipe removal differs from raw/packed delta')
-    require(TYPEDEFS <= set(raw), 'fixed private typedef compiler family missing')
+    require(not added and removed == TYPEDEFS and changed == OUTERS,
+            'unreviewed packaging delta')
     print('PASS_EXO_DECODER_EXACT_PACKAGING_STAGE', len(raw), len(packed), sorted(removed),
           sorted(changed), flush=True)
     return result
