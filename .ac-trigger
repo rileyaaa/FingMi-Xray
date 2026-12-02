@@ -1,4 +1,4 @@
-utc=2026-12-02T13:38:34Z
-target=279a30c2acf33b0beeb48f5b0327d66c525e3464
-purpose=verify exact local AGP consumer-rule guard and both R8 Release variants through four audited unsigned APKs
+utc=2026-12-02T14:39:30Z
+target=4db2807b3b3ddd75d2c481bc321ee976eda7e292
+purpose=qualify official AVIF AAR before exact adoption and audit every SO in all four unsigned Release APKs
 scope=full
