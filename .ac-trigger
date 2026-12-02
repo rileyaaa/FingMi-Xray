@@ -1,4 +1,4 @@
-utc=2026-12-02T19:43:45Z
-target=37e147f4ec971ede2bc8375f6d11f128a9c8f388
-purpose=full matched-source AVIF and four unsigned Release APK acceptance after complete native manifest pin closure
+utc=2026-12-02T21:10:57Z
+target=e3e1e14dfb4b8f50001a1f348f126afda63ad148
+purpose=full matched-source AVIF canonical archives and Xray/network lifecycle qualification with four unsigned Release APKs
 scope=full
