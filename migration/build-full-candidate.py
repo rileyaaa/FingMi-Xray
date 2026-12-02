@@ -21,6 +21,7 @@ from io import BytesIO
 from zipfile import ZipFile
 
 HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
+UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = 'e901bdc95295c353831af73c9d9b29f63dd5f323'
@@ -211,7 +212,7 @@ def extend_media(src, root, work, aars, seen, env, deadline, media, producer):
     print('PASS_FULL_PUBLIC_MEDIA_AAR_EXTENSION', len(added), len(aars), flush=True)
 
 
-def gradle_base(src, root, host, env):
+def gradle_base(src, root, host, env, *, host_consumer_rules=False):
     root.mkdir()
     for path in ('gradlew', 'gradle/wrapper/gradle-wrapper.jar',
                  'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml'):
@@ -231,16 +232,12 @@ def gradle_base(src, root, host, env):
              'org.gradle.java.installations.paths=' + env['JAVA_HOME'] + '\n')
     (root / 'gradle.properties').write_text(props, encoding='utf-8')
     (root / 'local.properties').write_text('sdk.dir=' + env['ANDROID_HOME'] + '\n', encoding='utf-8')
-    # No user signing inputs, no debug variants, no release/export/publish task.
-    (root / 'no-signing.init.gradle').write_text("""
-gradle.taskGraph.whenReady { graph ->
-    def forbidden = graph.allTasks.find { task ->
-        task.name ==~ /(?i)(sign(?:Arm64|Arm32|Leanback|Mobile|Release|Debug)|validateSigning|publish|export|install|uninstall).*/ ||
-            task.name ==~ /(?i).*(assemble|package|bundle).*debug.*/
-    }
-    if (forbidden != null) throw new GradleException("Forbidden validation task: " + forbidden.path)
-}
-""", encoding='utf-8')
+    # Exact fixed policy, enabled only for the owned full host assembly graph.
+    # Never evaluate product signing/export/publish or relax the MPV policy.
+    policy = fixed(src, 'migration/no-signing.init.gradle', UNSIGNED_TASK_GUARD)
+    prefix = 'def allowHostConsumerRules = ' + ('true' if host_consumer_rules else 'false') + '\n'
+    (root / 'no-signing.init.gradle').write_text(
+        prefix + policy.read_text(encoding='utf-8'), encoding='utf-8')
 
 
 def gradle_command(root, env):
@@ -550,7 +547,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
-    gradle_base(src, root, host, env)
+    gradle_base(src, root, host, env, host_consumer_rules=True)
     # The complete actual main/leanback/mobile sources and resources, not a
     # curated subset, and the original catvod/xray/recovery dependencies.
     for path in ('catvod', 'tv-recovery', 'libxray', 'xray'):
@@ -660,6 +657,105 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
     return root
 
 
+def verify_unsigned_task_guard(root, work, env, deadline, producer):
+    # Exercise the *same* generated init script and fixed Gradle distribution
+    # against a separate, offline, no-action graph. No Android/signing inputs,
+    # repository credentials, or actual signing/publishing/install operations.
+    fixture = work / 'unsigned-task-guard-fixture'
+    fixture.mkdir()
+    (fixture / 'settings.gradle').write_text(
+        "rootProject.name = 'unsigned-task-guard-fixture'\n"
+        "include ':app', ':catvod', ':other'\n", encoding='utf-8')
+    for name in ('app', 'catvod', 'other'):
+        (fixture / name).mkdir()
+    (fixture / 'app/build.gradle').write_text("""
+plugins {
+    id 'signing'
+    id 'maven-publish'
+}
+tasks.register('fixtureSignature', org.gradle.plugins.signing.Sign)
+tasks.register('fixturePublication', org.gradle.api.publish.maven.tasks.PublishToMavenRepository)
+tasks.register('signLeanbackRelease', org.gradle.plugins.signing.Sign)
+tasks.register('publishReleasePublicationToMavenRepository',
+               org.gradle.api.publish.maven.tasks.PublishToMavenRepository)
+['minifyLeanbackReleaseWithR8', 'minifyMobileReleaseWithR8',
+ 'installLeanbackRelease', 'uninstallMobileRelease', 'uploadArchives',
+ 'exportLeanbackReleaseApks'].each { name -> tasks.register(name) }
+tasks.register('assembleLeanbackRelease') {
+    dependsOn('minifyLeanbackReleaseWithR8', 'fixtureSignature', 'fixturePublication',
+              'signLeanbackRelease', 'publishReleasePublicationToMavenRepository',
+              'installLeanbackRelease', 'uninstallMobileRelease', 'uploadArchives',
+              'exportLeanbackReleaseApks', ':catvod:exportReleaseConsumerProguardFiles',
+              ':catvod:exportReleaseConsumerProguardFilesExtra',
+              ':other:exportReleaseConsumerProguardFiles')
+}
+tasks.register('assembleMobileRelease') { dependsOn('minifyMobileReleaseWithR8') }
+""", encoding='utf-8')
+    (fixture / 'catvod/build.gradle').write_text(
+        "tasks.register('exportReleaseConsumerProguardFiles')\n"
+        "tasks.register('exportReleaseConsumerProguardFilesExtra')\n", encoding='utf-8')
+    (fixture / 'other/build.gradle').write_text(
+        "tasks.register('exportReleaseConsumerProguardFiles')\n", encoding='utf-8')
+    cmd = gradle_command(root, env)
+    if '--offline' not in cmd:
+        cmd.append('--offline')
+    label = 'unsigned-task-guard-negative-graph'
+    try:
+        producer['run_step'](label,
+            cmd + ['--dry-run', '-p', str(fixture),
+                   ':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
+            root, env, work / 'logs', deadline, 90)
+    except RuntimeError as exc:
+        require(str(exc) == 'native step failed: ' + label, 'UNSIGNED_TASK_GUARD_FIXTURE_EXECUTION')
+    else:
+        raise RuntimeError('full candidate: UNSIGNED_TASK_GUARD_NEGATIVE_GRAPH_ACCEPTED')
+    log = (work / 'logs' / (label + '.log')).read_text(encoding='utf-8', errors='replace')
+    expected = {':app:' + name for name in (
+        'fixtureSignature', 'fixturePublication', 'signLeanbackRelease',
+        'publishReleasePublicationToMavenRepository', 'installLeanbackRelease',
+        'uninstallMobileRelease', 'uploadArchives', 'exportLeanbackReleaseApks')}
+    expected.update({':catvod:exportReleaseConsumerProguardFiles',
+                     ':catvod:exportReleaseConsumerProguardFilesExtra',
+                     ':other:exportReleaseConsumerProguardFiles'})
+    rejected = re.findall(r'(?m)^FORBIDDEN_VALIDATION_TASK (:[A-Za-z0-9:_-]+) [A-Za-z0-9_.$]+\s*$', log)
+    require(len(rejected) == len(expected) and set(rejected) == expected and
+            'Forbidden validation task:' in log and
+            'PASS_HOST_UNSIGNED_TASK_GRAPH_BOTH_RELEASE_R8_NO_SIGNING' not in log and
+            'PASS_UNSIGNED_TASK_POLICY_FIXTURES ' in log, 'UNSIGNED_TASK_GUARD_NEGATIVE_GRAPH_IDENTITY')
+    print('PASS_UNSIGNED_TASK_GUARD_NEGATIVE_GRAPH', len(expected),
+          'REAL_GRADLE_SIGN_PUBLISH_TYPES_INSTALL_NAME_FIXTURES_NO_ACTIONS', flush=True)
+
+
+def report_unsigned_host_graph(log, *, required):
+    # run_step prints a bounded tail, so explicitly retain the safe task paths
+    # from the real host graph even when the later build fails.
+    if not log.is_file() or log.is_symlink() or log.stat().st_size > 8 * 1024 * 1024:
+        require(not required, 'HOST_UNSIGNED_TASK_GRAPH_LOG_ABSENT_OR_OVERSIZE')
+        return
+    data = log.read_text(encoding='utf-8', errors='replace')
+    headers = re.findall(r'(?m)^HOST_UNSIGNED_TASK_GRAPH_BEGIN ([0-9]+)$', data)
+    paths = re.findall(r'(?m)^HOST_UNSIGNED_TASK_GRAPH (:[A-Za-z0-9:_-]+)$', data)
+    local = re.findall(r'(?m)^HOST_UNSIGNED_LOCAL_CONSUMER_RULE_TASK (:[A-Za-z0-9:_-]+) ([A-Za-z0-9_.$]+)$', data)
+    blocked = re.findall(r'(?m)^FORBIDDEN_VALIDATION_TASK (:[A-Za-z0-9:_-]+) ([A-Za-z0-9_.$]+)$', data)
+    complete = (len(headers) == 1 and int(headers[0]) == len(paths) and
+                len(paths) == len(set(paths)) and 0 < len(paths) <= 2000)
+    if complete:
+        print('HOST_UNSIGNED_REAL_GRAPH', len(paths), json.dumps(paths), flush=True)
+        for path, cls in local:
+            print('HOST_UNSIGNED_REAL_LOCAL_RULE', path, cls, flush=True)
+        for path, cls in blocked:
+            print('HOST_UNSIGNED_REAL_FORBIDDEN_TASK', path, cls, flush=True)
+    if required:
+        require(complete and not blocked and
+                {':app:assembleLeanbackRelease', ':app:assembleMobileRelease',
+                 ':app:minifyLeanbackReleaseWithR8', ':app:minifyMobileReleaseWithR8'}.issubset(paths)
+                and ':catvod:exportReleaseConsumerProguardFiles' in {p for p, _ in local}
+                and 'PASS_HOST_UNSIGNED_TASK_GRAPH_BOTH_RELEASE_R8_NO_SIGNING' in data and
+                'PASS_UNSIGNED_TASK_POLICY_FIXTURES ' in data,
+                'HOST_UNSIGNED_TASK_GRAPH_REQUIRED_RECEIPT')
+        print('PASS_HOST_UNSIGNED_REAL_GRAPH_RECEIPT', len(paths), len(local), flush=True)
+
+
 def package_host_candidate(root, work, aars, retained, expected, env, deadline, producer, readelf):
     # This separate gate is unreachable if mandatory media tests were not
     # executed or failed. A genuine javac diagnostic is not APK approval.
@@ -683,9 +779,16 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     print('HOST_APK_ASSEMBLY_BUDGET_SECONDS', max(0, int(assembly_deadline - time.monotonic())),
           'AUDIT_RESERVE', 120, flush=True)
     require(not list((root / 'app/build/outputs/apk').rglob('*.apk')), 'HOST_APK_OUTPUT_NOT_FRESH')
-    producer['run_step']('full-host-unsigned-apks',
-        cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
-        root, env, work / 'logs', assembly_deadline, 600)
+    verify_unsigned_task_guard(root, work, env, assembly_deadline, producer)
+    graph_log = work / 'logs/full-host-unsigned-apks.log'
+    try:
+        producer['run_step']('full-host-unsigned-apks',
+            cmd + [':app:assembleLeanbackRelease', ':app:assembleMobileRelease'],
+            root, env, work / 'logs', assembly_deadline, 600)
+    except Exception:
+        report_unsigned_host_graph(graph_log, required=False)
+        raise
+    report_unsigned_host_graph(graph_log, required=True)
     apks = list((root / 'app/build/outputs/apk').rglob('*.apk'))
     require(len(apks) == 4, 'HOST_UNSIGNED_APK_COUNT')
     for device in ('leanback', 'mobile'):
@@ -973,6 +1076,7 @@ def preflight(src):
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
+    fixed(src, 'migration/no-signing.init.gradle', UNSIGNED_TASK_GUARD)
     selftest_unsigned_archive()
     print('PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK', flush=True)
 

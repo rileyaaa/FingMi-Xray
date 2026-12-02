@@ -1,0 +1,123 @@
+// The caller prepends the explicit owned-host mode. The MPV validation project
+// and host Javac remain under the original deny policy.
+def releaseRuleName = 'exportReleaseConsumerProguardFiles'
+def libraryProjects = [':catvod', ':xray', ':tv-recovery'].asImmutable()
+def isRulePath = { String path, String name, String projectPath ->
+    name == releaseRuleName && libraryProjects.contains(projectPath) &&
+        path == projectPath + ':' + releaseRuleName
+}
+def forbiddenName = { String name ->
+    name ==~ /(?i)(sign(?!ing)|validateSigning|publish|export|install|uninstall|upload).*/ ||
+        name ==~ /(?i).*(assemble|package|bundle).*debug.*/
+}
+// Also reject actual Gradle signing/publishing task types if renamed.
+def prohibitedTypes = [
+    'org.gradle.plugins.signing.Sign',
+    'org.gradle.api.publish.maven.tasks.AbstractPublishToMaven',
+    'org.gradle.api.publish.ivy.tasks.PublishToIvyRepository',
+    'org.gradle.api.tasks.Upload'
+].asImmutable()
+def forbiddenType = { Class type ->
+    for (Class current = type; current != null; current = current.superclass) {
+        if (prohibitedTypes.contains(current.name)) return true
+    }
+    return false
+}
+def forbiddenTask = { String path, String name, String projectPath,
+                      boolean hostAssembly, boolean verifiedLocalRule, boolean dangerousType ->
+    dangerousType || (forbiddenName(name) &&
+        !(hostAssembly && isRulePath(path, name, projectPath) && verifiedLocalRule))
+}
+// Use the actual Android library plugin's class loader, not a task name or a
+// simple/decorated class-name suffix. The upstream task has one local
+// CONSUMER_PROGUARD_DIR artifact; it copies/checks keep rules, not APKs.
+def verifiedLocalConsumerRule = { task ->
+    def plugin = task.project.plugins.findPlugin('com.android.library')
+    if (plugin == null) return false
+    def expected = plugin.getClass().getClassLoader().loadClass(
+        'com.android.build.gradle.internal.tasks.ExportConsumerProguardFilesTask')
+    if (!expected.isInstance(task)) return false
+    File rootDir = gradle.rootProject.projectDir.canonicalFile
+    File projectDir = task.project.projectDir.canonicalFile
+    File moduleDir = new File(rootDir, task.project.name).canonicalFile
+    if (projectDir != moduleDir || moduleDir.parentFile != rootDir) return false
+    File buildDir = task.project.layout.buildDirectory.get().asFile.canonicalFile
+    if (buildDir != new File(moduleDir, 'build').canonicalFile ||
+        buildDir.parentFile != moduleDir) return false
+    File output = task.outputDir.get().asFile.canonicalFile
+    def insideBuild = { File file ->
+        file != buildDir && file.toPath().startsWith(buildDir.toPath())
+    }
+    def declared = task.outputs.files.files.collect { it.canonicalFile }
+    return insideBuild(output) && declared.contains(output) && declared.every(insideBuild)
+}
+// Run the same decision closure in the real Gradle VM, without constructing
+// signing keys, publishing repositories, install actions or fake APKs.
+def selftest = {
+    int cases = 0
+    def check = { boolean expected, String path, String name, String projectPath,
+                  boolean assembly, boolean localRule, boolean dangerous ->
+        if (forbiddenTask(path, name, projectPath, assembly, localRule, dangerous) != expected)
+            throw new GradleException('Unsigned task guard fixture failed: ' + path)
+        cases++
+    }
+    ['assembleLeanbackRelease', 'assembleMobileRelease', 'minifyLeanbackReleaseWithR8',
+     'minifyMobileReleaseWithR8', 'packageLeanbackRelease', 'packageMobileRelease',
+     'compileLeanbackReleaseJavaWithJavac', 'compileMobileReleaseJavaWithJavac'].each { name ->
+        check(false, ':app:' + name, name, ':app', true, false, false)
+    }
+    check(false, ':catvod:mergeReleaseConsumerProguardFiles',
+        'mergeReleaseConsumerProguardFiles', ':catvod', true, false, false)
+    libraryProjects.each { projectPath ->
+        String path = projectPath + ':' + releaseRuleName
+        check(false, path, releaseRuleName, projectPath, true, true, false)
+        check(true, path, releaseRuleName, projectPath, true, false, false)
+        check(true, path, releaseRuleName, projectPath, false, true, false)
+        check(true, path, releaseRuleName, projectPath, true, true, true)
+    }
+    ['signLeanbackRelease', 'signMobileRelease', 'signArm64Release', 'signMavenPublication',
+     'sign', 'validateSigningLeanbackRelease', 'publishReleasePublicationToMavenRepository',
+     'publishToMavenLocal', 'installLeanbackRelease', 'uninstallMobileRelease',
+     'uploadArchives', 'exportLeanbackReleaseApks', 'exportMobileReleaseApks',
+     'assembleMobileDebug', 'packageLeanbackDebug', 'bundleMobileDebug'].each { name ->
+        check(true, ':app:' + name, name, ':app', true, true, false)
+    }
+    [':app', ':libxray', ':other', ':catvod:other'].each { projectPath ->
+        check(true, projectPath + ':' + releaseRuleName, releaseRuleName,
+            projectPath, true, true, false)
+    }
+    ['exportDebugConsumerProguardFiles', 'exportReleaseConsumerProguardFilesExtra',
+     'ExportReleaseConsumerProguardFiles', 'exportReleaseApks'].each { name ->
+        check(true, ':catvod:' + name, name, ':catvod', true, true, false)
+    }
+    check(true, ':other:' + releaseRuleName, releaseRuleName, ':catvod', true, true, false)
+    check(true, ':app:renamed', 'renamed', ':app', true, false, true)
+    println('PASS_UNSIGNED_TASK_POLICY_FIXTURES ' + cases + ' DECISION_ONLY_NO_TASK_ACTIONS')
+}
+gradle.taskGraph.whenReady { graph ->
+    selftest()
+    def requested = [':app:assembleLeanbackRelease', ':app:assembleMobileRelease']
+    boolean hostAssembly = allowHostConsumerRules && gradle.startParameter.taskNames == requested
+    if (hostAssembly) {
+        def paths = graph.allTasks.collect { it.path }
+        println('HOST_UNSIGNED_TASK_GRAPH_BEGIN ' + paths.size())
+        paths.each { println('HOST_UNSIGNED_TASK_GRAPH ' + it) }
+        if (!paths.containsAll(requested + [':app:minifyLeanbackReleaseWithR8',
+                                            ':app:minifyMobileReleaseWithR8']))
+            throw new GradleException('Unsigned host graph lacks both Release assemble/R8 tasks')
+    }
+    def rejected = []
+    graph.allTasks.each { task ->
+        boolean candidate = hostAssembly && isRulePath(task.path, task.name, task.project.path)
+        boolean localRule = candidate && verifiedLocalConsumerRule(task)
+        if (forbiddenTask(task.path, task.name, task.project.path, hostAssembly,
+                          localRule, forbiddenType(task.getClass()))) {
+            rejected.add(task.path)
+            println('FORBIDDEN_VALIDATION_TASK ' + task.path + ' ' + task.getClass().name)
+        } else if (localRule) {
+            println('HOST_UNSIGNED_LOCAL_CONSUMER_RULE_TASK ' + task.path + ' ' + task.getClass().name)
+        }
+    }
+    if (!rejected.isEmpty()) throw new GradleException('Forbidden validation task: ' + rejected.join(', '))
+    if (hostAssembly) println('PASS_HOST_UNSIGNED_TASK_GRAPH_BOTH_RELEASE_R8_NO_SIGNING')
+}
