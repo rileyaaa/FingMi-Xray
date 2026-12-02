@@ -1,4 +1,4 @@
-utc=2026-12-02T11:25:23Z
-target=7c46f954e1a7cd40af824eb0d0a4439c20816552
-purpose=verify corrected HDMV structural scheduler and full Android unsigned R8 Release candidate
+utc=2026-12-02T12:31:19Z
+target=fb559c48c7794e2c78c3863b7e0ebe09054c1a86
+purpose=verify exact MPV module inventory and actual startup API host AAR adoption through four unsigned R8 Release APKs
 scope=full
