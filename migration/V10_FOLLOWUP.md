@@ -194,3 +194,42 @@ ordinary source provider. Do not treat queue acceptance, default options,
 or a font family string as completion or equivalent functionality.
 Keep HDMV exact 16-class inventory and all original full/ABI/APK/device
 gates. No trigger/workflow/signature/security policy change.
+
+
+### 39b existing script-binding submission and independent exact log replay
+
+Independently reconstructed the fixed upstream Java inputs through every
+previous source-row SHA-1 checkpoint, including the just-committed log
+projection. Actual projected blobs (not AAR classes):
+`MpvClient.java` `2e0d092aff89867e64fb0925604551a8e602bb64`,
+`MpvCommandDispatcher.java` `24f44564eb5477d43096b9238725e6445eacb04e`,
+`MpvPlayer.java` `98a3e097e1893e4a6e50a6ab5f936cf31c138c24`.
+These are now required checkpoints, not runtime-derived acceptance of prior
+source drift.
+
+Fixed TV `MpvScripts.java` blob `8da0852b9c2bc610cad7d6a9a2645452439d4713`
+generates `tv_<id>/run`; fixed `MpvScriptSession` separately checks runner
+generation and the monotonically increased completed value. Implement
+`runScriptBinding(String)` using the same fixed CMD_SCRIPT_BINDING and
+MpvClient.command path already used by toggleGeneralStats. Reject released
+or uninitialized players and invalid binding syntax; propagate actual queue
+acceptance or rejection, not script completion. No client ID, fake native
+acknowledgement, or constant success. The raw argument is not split.
+
+Local JDK 21 / --release 8:
+`PASS_MPV_SCRIPT_BINDING 15 LOCAL_QUEUE_CONTRACT_NOT_NATIVE_EXECUTION`;
+three compiled mutants (wrong command, ignored enqueue rejection, invalid
+control characters) rejected. New helper blob `1e0566fc9bd634f1c17e73fac9d7f3cb2f27de40`,
+test blob `fca67cda8c4e93012ff47e3e6f41ce4ea67e37e2`; five total precisely scoped new log/binding
+classes in the existing same-run MPV AAR gate. Android/JNI/host compile NOT
+RUN. These tests are a real production helper with a controlled queue, not
+a native run.
+
+The fixed three Lua assets (script-button `971b1457a43216c338392ae6d72db32d8800951d`,
+script-startup `dd355b152ad225178f6a991d78212b3baa11dc6c`, command-button
+`62c571ceb3568f171c83b68ee4375e9ceaf02d27`) use mp.set_property_native for
+status maps, not JSON strings. getScriptData and getInputBindings still
+require an actual node-to-JSON provider; do not return a made-up string,
+empty map, or use queue acceptance as completed. setStartupScripts,
+loadScript(String, callback(boolean,long)), unloadScript(long) still
+require real dynamic script ownership/client-ID ABI. Full remains withheld.

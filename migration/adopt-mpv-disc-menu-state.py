@@ -42,9 +42,10 @@ MOTION_PROJECT = '9dd306354a936b19c723df62c10a1f5276798f0a'
 ADDED |= {P + 'nativebridge/MpvMotionControl' + suffix + '.class'
           for suffix in ('', '$Settings', '$State', '$Ticket')}
 ADDED.add(P + 'nativebridge/MpvClient$MotionChange.class')
-LOG_PROVIDER_PROJECT = '9b100c14adcdf85fc31bf383af3fb522a278f0b9'
+LOG_PROVIDER_PROJECT = '912c3c29e705ba616c0fb2351cc4f4f109da78c0'
 ADDED |= {P + 'nativebridge/MpvLogDelivery' + suffix + '.class'
           for suffix in ('', '$Listener', '$Registration', '$State')}
+ADDED.add(P + 'nativebridge/MpvScriptBinding.class')
 
 
 def require(ok, why):
@@ -263,7 +264,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (7, 4), 'lib-ui': (2, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (7, 5), 'lib-ui': (2, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()

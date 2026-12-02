@@ -11,6 +11,10 @@
         "  public void addLogObserver() {\n    MPVLib.addLogObserver(this);\n  }\n\n  public void removeLogObserver() {\n    MPVLib.removeLogObserver(this);\n  }",
         "  public void addLogObserver() {\n    if (registeredLogObserver != null) {\n      return;\n    }\n    Object session = logDelivery.start();\n    MPVLib.LogObserver observer = (prefix, level, text) -> {\n      if (logDelivery.isCurrent(session)) {\n        logMessage(prefix, level, text);\n        logDelivery.emit(session, prefix == null ? \"\" : prefix, level, text == null ? \"\" : text);\n      }\n    };\n    registeredLogObserver = observer;\n    MPVLib.addLogObserver(observer);\n  }\n\n  public void removeLogObserver() {\n    logDelivery.stop();\n    if (registeredLogObserver != null) {\n      MPVLib.removeLogObserver(registeredLogObserver);\n      registeredLogObserver = null;\n    }\n  }\n\n  public void setLogListener(int maxLevel, java.util.concurrent.Executor executor,\n      @Nullable MpvLogDelivery.Listener listener) {\n    if (listener == null) {\n      logDelivery.clear();\n    } else {\n      logDelivery.set(maxLevel, executor, listener);\n    }\n  }"
       ]
+    ],
+    "log_checkpoint": [
+      2,
+      "2e0d092aff89867e64fb0925604551a8e602bb64"
     ]
   },
   {
@@ -20,7 +24,15 @@
       [
         "  public boolean toggleGeneralStats() {",
         "  public void setLogListener(int maxLevel, java.util.concurrent.Executor executor,\n      @androidx.annotation.Nullable MpvLogDelivery.Listener listener) {\n    client.setLogListener(maxLevel, executor, listener);\n  }\n\n  public boolean toggleGeneralStats() {"
+      ],
+      [
+        "  public boolean toggleGeneralStats() {",
+        "  /** Returns only whether the actual native command was accepted into the queue. */\n  public boolean runScriptBinding(String binding) {\n    return MpvScriptBinding.submit(CMD_SCRIPT_BINDING, binding, client::command);\n  }\n\n  public boolean toggleGeneralStats() {"
       ]
+    ],
+    "log_checkpoint": [
+      1,
+      "24f44564eb5477d43096b9238725e6445eacb04e"
     ]
   },
   {
@@ -38,7 +50,15 @@
       [
         "          audioOutputListener = null;",
         "          audioOutputListener = null;\n          commandDispatcher.setLogListener(0, handler::post, null);"
+      ],
+      [
+        "  public void setAudioOutputListener(@Nullable AudioOutputListener listener) {",
+        "  /** Script execution completion is observed separately by the owning TV script session. */\n  public boolean runScriptBinding(String binding) {\n    verifyApplicationThread();\n    return !playerInfo.isReleased()\n        && nativeLifecycle.isInitialized()\n        && commandDispatcher.runScriptBinding(binding);\n  }\n\n  public void setAudioOutputListener(@Nullable AudioOutputListener listener) {"
       ]
+    ],
+    "log_checkpoint": [
+      3,
+      "98a3e097e1893e4a6e50a6ab5f936cf31c138c24"
     ]
   }
 ]
