@@ -1,4 +1,4 @@
-utc=2026-12-02T22:21:21Z
-target=6b60f7f64293f31d226672b59706db8d290e28e9
-purpose=full audit round 1 Core owner Spider retry APK digest binding and scoped pin qualification
+utc=2026-12-02T23:34:29Z
+target=791e418dd7083c2d14d78e4a2c3179049a2080fa
+purpose=full audit round 1 bounded host assembly admission and retained 120 second APK audit
 scope=full
