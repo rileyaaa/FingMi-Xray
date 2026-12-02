@@ -34,6 +34,8 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
     private XrayHttpClient resources;
     private boolean preserveOnStart = true;
     private boolean preserveOnStop;
+    // The player may still own a suspended snapshot after the failed proxy is closed.
+    private boolean errorDetached;
     private boolean closed;
     private long stateCallbackGeneration;
 
@@ -102,6 +104,21 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
     public void stop(boolean preservePlayback) {
         assertMain();
         preserveOnStop = preservePlayback;
+        // Only this explicit non-preserving stop (including end/close) may
+        // discard an error-suspended snapshot with no remaining proxy.
+        // The automatic ERROR -> IDLE and retry promotion paths must not.
+        if (!preservePlayback && resources == null && errorDetached) {
+            long generation = ++stateCallbackGeneration;
+            errorDetached = false;
+            try {
+                listener.onProxyChanged(null, false);
+            } catch (Exception | LinkageError failure) {
+                // Do not publish another ERROR or resurrect a stopped snapshot.
+                // Keep the retirement pending if the listener itself failed.
+                if (!closed && generation == stateCallbackGeneration) errorDetached = true;
+            }
+            if (closed || generation != stateCallbackGeneration) return;
+        }
         if (service.isRunning() || service.getState() == STARTING) service.stop();
         else {
             long generation = stateCallbackGeneration;
@@ -161,6 +178,8 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
             try {
                 resources = new XrayHttpClient(socksPort, baseClient);
                 listener.onProxyChanged(resources, preserveOnStart);
+                if (!closed && eventGeneration == stateCallbackGeneration
+                        && service.getState() == RUNNING) errorDetached = false;
             } catch (Exception | LinkageError error) {
                 // A callback may also retry and then throw. Its stale error
                 // must not roll back the newly installed proxy or stop its Core.
@@ -187,6 +206,7 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
         if (resources == null) return null;
         XrayHttpClient old = resources;
         resources = null;
+        errorDetached = false;
         Throwable failure = null;
         try {
             listener.onProxyChanged(null, preservePlayback);
@@ -202,6 +222,7 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
         if (resources == null) return null;
         XrayHttpClient old = resources;
         resources = null;
+        errorDetached = true;
         Throwable failure = null;
         try {
             listener.onProxyError();
@@ -215,6 +236,7 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
 
     private void retryProxyRollback(Throwable failure) {
         if (failure == null) return;
+        errorDetached = true;
         try {
             // Resource cleanup already closed the old client in finally. Retry
             // only the player-side detach in case the first callback failed
@@ -228,6 +250,7 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
         long failedEventGeneration = stateCallbackGeneration;
         XrayHttpClient failed = resources;
         resources = null;
+        errorDetached = true;
         try {
             // Retry player detachment even when the failure came from clearing
             // the previous proxy and resources is already null. In that case

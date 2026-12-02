@@ -56,6 +56,61 @@ def actual_graph(folder, policy):
           len(policy['DEFERRED']), 'NO_GRADLE_EXECUTION', flush=True)
 
 
+def step_receipt_regressions(folder):
+    # Execute the real wrapper with bounded local children, never Gradle.
+    import contextlib
+    import io
+    import json
+    import os
+    import re
+    import signal
+    source = folder / 'build-native-producer.py'
+    wanted = {'require', 'redacted_step_argv', 'step_receipt', 'run_step'}
+    nodes = [node for node in ast.parse(source.read_bytes()).body
+             if isinstance(node, ast.FunctionDef) and node.name in wanted]
+    require(len(nodes) == len(wanted), 'native receipt functions')
+    ns = dict(subprocess=subprocess, time=time, Path=Path, json=json,
+              os=os, re=re, signal=signal)
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), ns)
+    redact, step = ns['redacted_step_argv'], ns['run_step']
+    secret = 'synthetic-sensitive-argument'
+    argv = ['bash', 'gradlew', ':lib-common:assembleRelease', '-Pkey=' + secret,
+            '/fixture/' + secret, 'https://example.invalid/' + secret]
+    require(redact(argv) == argv[:3] + ['<redacted>'] * 3,
+            'receipt argv allowlist')
+    require(len(redact(argv * 20)) == 64, 'receipt argv bound')
+    with tempfile.TemporaryDirectory(prefix='native-receipts-') as tmp:
+        work = Path(tmp)
+        for label, code, timeout, expected, status in (
+                ('fixture-ok', 'pass', 5, 0, 'EXITED'),
+                ('fixture-nonzero', 'raise SystemExit(7)', 5, 7, 'EXITED'),
+                ('fixture-timeout', 'import time; time.sleep(4)', 0.1, 124, 'TIMEOUT'),
+                ('fixture-expired', 'pass', 5, None, 'NOT_STARTED_DEADLINE')):
+            out = io.StringIO()
+            failed = False
+            with contextlib.redirect_stdout(out):
+                try:
+                    step(label, [sys.executable, '-c', code, secret], work,
+                         dict(os.environ, RECEIPT_FIXTURE_SECRET=secret), work,
+                         time.monotonic() + (-1 if expected is None else 10), timeout)
+                except RuntimeError:
+                    failed = True
+            require(failed == (expected != 0), 'receipt preserves failure')
+            records = [json.loads(line.split(' ', 1)[1])
+                       for line in out.getvalue().splitlines()
+                       if line.startswith('NATIVE_STEP_RECEIPT ')]
+            require(len(records) == 1, 'one actual receipt')
+            record = records[0]
+            require(record['step'] == label and record['exit'] == expected
+                    and record['status'] == status, 'actual receipt status')
+            require(record['argv'][-2:] == ['<redacted>', '<redacted>']
+                    and secret not in json.dumps(record)
+                    and record['elapsed_s'] >= 0, 'receipt redaction and elapsed')
+            require(record['timeout_s'] == (0 if expected is None else timeout),
+                    'receipt effective timeout')
+    print('PASS_NATIVE_STEP_RECEIPTS_LOCAL_CHILDREN_NO_GRADLE', flush=True)
+
+
 def budget_regressions(folder, policy):
     window = policy['full_native_window']
     require(window(100, 585) == (3600, 4005), 'observed 485s preparation')
@@ -257,6 +312,7 @@ def verify(scratch, *, graph=True):
     if graph:
         actual_graph(folder, m)
     budget_regressions(folder, m)
+    step_receipt_regressions(folder)
     deferred, host, package, disc = (m[k] for k in ('DEFERRED', 'HOST', 'PACKAGE', 'DISC'))
     old, new = m['DISC_ORIGINAL'], m['DISC_SCOPED']
     labels = (new[0], new[1], *sorted(deferred - {package}),

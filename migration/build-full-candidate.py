@@ -35,7 +35,7 @@ HOST_TRACK = '0186e99b12aeb2fdb40c42acd1c7e09e8ae793e9'
 HOST_VIDEO = '3aa65f37ed12e361f2afd3b4109e506f1ab99c62'
 HOST_VOD = '4d47ba8e4080bcaf654521ebbf129c8ea619bc34'
 ANDROID_LIBASS = '2c6e81c0b308185a6caed2afa1658f6b8786f2ef'
-ANDROID_HDMV = 'ebd57ad284909bf35e7f0b60d4a24821da281cce'
+ANDROID_HDMV = 'c0c50595b7ed0381b2d5c3392774e5c957abf21d'
 MPV_CONFIG = '66419bf4252d0b3ffaf95df24899ba909f623f43'
 MPV_DECODER = '756f2030ba0441b80446eaa1e9eb2793d840f50e'
 MPV_OFFSET = '5ff6db85504b4ee33d63e6d014c31a59f670f37f'
@@ -51,7 +51,7 @@ MPV_SUBTITLE_LAYOUT = '13087e2e366834c151fe0df80fff69bd43c323c8'
 MPV_SUBTITLE_SESSION = 'e4d553e6faa816b90eb144b9f0f1210e6d1b21d2'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
-MPV_DISC_MENU_STATE = '60efdd1ed3393d015300ebfe2c3374d7b8942c97'
+MPV_DISC_MENU_STATE = '1719bccc9af66c0bd22131344531dfae04d6263d'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '809e240ae134f8f5f3e8674ca704a420e2e58727'
@@ -575,7 +575,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
         iso_disc_preparation(src)['apply_host_imports'](src, root)
     runpy.run_path(str(fixed(src, 'migration/adopt-private-media-boundary.py', '3571d22aa02899367aac1505a92413fd4c4c2730')))['apply'](src, root, iso_route_ready, env)
     menu_rows = runpy.run_path(str(fixed(src, 'migration/private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711')))['apply'](src, root, menu_state_ready)
-    runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', 'd9168cfa783c172b440b87997521a952ea663bbd')))['apply'](src, root, menu_rows, env)
+    runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00')))['apply'](src, root, menu_rows, env)
+    runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -943,8 +944,9 @@ def preflight(src):
     mpv_log_mode(src)['preflight'](src)
     mpv_deferred_seek(src)['preflight'](src)
     mpv_disc_menu_state(src)['preflight'](src)
-    for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', 'd9168cfa783c172b440b87997521a952ea663bbd'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
+    for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
         fixed(src, 'migration/' + name, sha)
+    fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)

@@ -560,6 +560,11 @@ def retained_jvm_regressions(src, env):
             subprocess.run([sys.executable, str(path)], cwd=src, env=env, check=True, timeout=180)))
     require(not any(failures), 'retained JVM regression failure')
     print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
+    stop = src / 'tests/test-xray-stop-after-error.py'
+    require(stop.is_file() and stop.resolve() == stop and
+            git_blob(stop.read_bytes()) == '548726963015589336871c70dd46bdf665f8bb37',
+            'explicit stop regression identity')
+    subprocess.run([sys.executable, str(stop)], cwd=src, env=env, check=True, timeout=180)
     # Actual retained bridge/security Java; the fixture deliberately does not
     # claim Core/JNI, AndroidKeyStore, real JSON parsing or network handshakes.
     probe = src / 'tests/test-xray-probe-trust-boundary.py'
@@ -586,7 +591,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '601bc8f7fcbd2dccc676363d28944e4b48e4ed2d',
+                    git_blob(helper.read_bytes()) == '0e1b559a981a64281677a00e71e34ebeb7b72f2d',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -618,7 +623,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '00ca7834bb1995157c7a07bb78f8940b7c0bd8b5', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == '20db2e3e385b5bd8a7350aa7e78ed2c929f28c95', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:

@@ -11,6 +11,7 @@ import tempfile
 
 DIR = 'migration/mpv-disc-menu-state/'
 FILES = {
+    'ordinary-api-rows.json': '20b03f6b9de980de7b2dddf0c33d0bdd39531a02',
     'annotations.py': 'f53ad2e11ef7966bca72208c089660ce1fa30db3',
     'host-binding.py': 'd2bad9149d44c5497b0b77d26c05cb292e5d9e46',
     'native-rows.json': '424730f41c7ded5b8036b007268cd93438f69359',
@@ -237,10 +238,19 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
             and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'menu state and command module inventory')
+    # Exact public ordinary interfaces, compiled/replayed by the same existing
+    # real AAR proof. No new classes or unrelated payload changes permitted.
+    ordinary = json.loads(data['ordinary-api-rows.json'])
+    require({r['path'] for r in ordinary} == {
+        MPV + P + 'MpvLibrary.java',
+        'libraries/ui/src/main/java/androidx/media3/ui/PlayerSeekView.java'},
+        'ordinary API source inventory')
+    specs = [(name, prefix, rows + [r for r in ordinary if r['path'].startswith(prefix)],
+              additions, added) for name, prefix, rows, additions, added in specs]
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (6, 3), 'lib-ui': (1, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (7, 3), 'lib-ui': (2, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()

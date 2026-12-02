@@ -1,0 +1,56 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvLibrary.java",
+    "base": "e2b5248a997c2825f6f0ce8df47622d1260a92bb",
+    "result": "238962c411d9b2150acd836d11d304b88429e0a8",
+    "edits": [
+      [
+        "import androidx.media3.common.util.LibraryLoader;\n",
+        "import androidx.media3.common.util.LibraryLoader;\nimport java.util.Objects;\nimport java.util.function.BooleanSupplier;\n"
+      ],
+      [
+        "  static {\n    MediaLibraryInfo.registerModule",
+        "  private static BooleanSupplier externalLoader;\n  private static boolean attempted;\n\n  static {\n    MediaLibraryInfo.registerModule"
+      ],
+      [
+        "  public static void setLibraries(String... libraries) {\n    LOADER.setLibraries(libraries);\n  }",
+        "  public static synchronized void setLibraries(String... libraries) {\n    if (attempted || externalLoader != null) throw new IllegalStateException(\"MPV library loader already selected\");\n    LOADER.setLibraries(libraries);\n  }\n\n  /** Selects the host's verified runtime module loader before the first load attempt. */\n  public static synchronized void setLibraryLoader(BooleanSupplier loader) {\n    if (attempted || externalLoader != null) throw new IllegalStateException(\"MPV library loader already selected\");\n    externalLoader = Objects.requireNonNull(loader);\n  }"
+      ],
+      [
+        "  public static boolean isAvailable() {\n    return LOADER.isAvailable();\n  }",
+        "  public static boolean isAvailable() {\n    BooleanSupplier loader;\n    synchronized (MpvLibrary.class) {\n      attempted = true;\n      loader = externalLoader;\n    }\n    // The host module owns validation, load ordering, retry and restart policy.\n    // Never fall back to a different native library after its rejection.\n    return loader == null ? LOADER.isAvailable() : loader.getAsBoolean();\n  }"
+      ]
+    ]
+  },
+  {
+    "path": "libraries/ui/src/main/java/androidx/media3/ui/PlayerSeekView.java",
+    "base": "df60bf96f2541944882192ade91346f002368b49",
+    "result": "a7022f8bdf0718fb163fffd9ac912f249ed02170",
+    "edits": [
+      [
+        "import java.util.Locale;\n",
+        "import java.util.Locale;\nimport java.util.function.LongSupplier;\n"
+      ],
+      [
+        "  private long currentDuration;\n",
+        "  private long currentDuration;\n  private long timelineDurationMs;\n  private int timelineAdGroupCount;\n  @Nullable private LongSupplier durationSupplier;\n"
+      ],
+      [
+        "  /** Returns the bound {@link TimeBar}. */",
+        "  /** Supplies the current host-owned duration (for example, an end-trimmed title). */\n  public void setDurationSupplier(@Nullable LongSupplier supplier) {\n    checkState(Looper.myLooper() == Looper.getMainLooper());\n    durationSupplier = supplier;\n    updateTimeline();\n  }\n\n  private long displayedDurationMs() {\n    if (durationSupplier == null) return timelineDurationMs;\n    long supplied = durationSupplier.getAsLong();\n    return supplied < 0 ? timelineDurationMs : supplied;\n  }\n\n  /** Returns the bound {@link TimeBar}. */"
+      ],
+      [
+        "    updateDuration(Util.usToMs(durationUs), adGroupCount);\n    updateProgress();",
+        "    timelineDurationMs = Util.usToMs(durationUs);\n    timelineAdGroupCount = adGroupCount;\n    updateDuration(displayedDurationMs(), timelineAdGroupCount);\n    updateProgress();"
+      ],
+      [
+        "    long position = 0;\n    long bufferedPosition = 0;\n",
+        "    long suppliedDuration = displayedDurationMs();\n    if (suppliedDuration != currentDuration) updateDuration(suppliedDuration, timelineAdGroupCount);\n    long position = 0;\n    long bufferedPosition = 0;\n"
+      ],
+      [
+        "    timeBar.setDuration(currentDuration = 0);\n",
+        "    timelineDurationMs = 0;\n    timelineAdGroupCount = 0;\n    timeBar.setDuration(currentDuration = 0);\n"
+      ]
+    ]
+  }
+]

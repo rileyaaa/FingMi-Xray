@@ -212,6 +212,9 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
         if (disposed || result.operationId != currentOperationId) return;
 
         if (result.operation == XrayOperation.START) {
+            // A terminal START reply is accepted exactly once, and never
+            // revives an IDLE session after connection failure/explicit stop.
+            if (state != XraySessionListener.STARTING) return;
             cleanupOperationId = NO_OPERATION;
             main.removeCallbacks(cleanupTimeout);
             startupOperationId = NO_OPERATION;

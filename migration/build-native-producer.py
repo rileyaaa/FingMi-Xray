@@ -72,10 +72,62 @@ def output(command, cwd, env, timeout=120, *, deadline=None):
     return result
 
 
+def redacted_step_argv(command):
+    """Bounded, fail-closed argv disclosure. No paths, arbitrary values or env."""
+    safe = {'bash', 'gradlew', 'python3', 'python', 'java', 'javac', 'cmake',
+            'ninja', 'make', 'git', 'clang', 'clang++', 'llvm-readelf',
+            '--daemon', '--no-daemon', '--offline', '--stop',
+            '--no-configuration-cache', '--console=plain', '--max-workers=2',
+            '--continue', '--no-build-cache', '--rerun-tasks', '-c', '-o',
+            '-shared', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror',
+            '-fPIC', '-fvisibility=hidden', '-hW', '-lW', '-dW',
+            '-p', '-s', '-classpath', '--release', '-d',
+            'assembleRelease', 'assembleArm64Release', 'assembleArm32Release'}
+    modules = ('app', 'lib-common', 'lib-exoplayer', 'lib-extractor', 'lib-ui',
+               'lib-mpvplayer', 'lib-decoder-ffmpeg', 'lib-datasource',
+               'lib-exoplayer-hls', 'lib-exoplayer-dash', 'lib-exoplayer-rtsp',
+               'lib-exoplayer-smoothstreaming', 'lib-session', 'lib-effect',
+               'lib-decoder', 'lib-container', 'lib-database')
+    tasks = ('assembleRelease', 'testReleaseUnitTest', 'compileReleaseJavaWithJavac',
+             'compileLeanbackReleaseJavaWithJavac', 'compileMobileReleaseJavaWithJavac',
+             'assembleLeanbackRelease', 'assembleMobileRelease',
+             'bundleLibCompileToJarRelease', 'bundleReleaseAar')
+    safe.update(':' + module + ':' + task for module in modules for task in tasks)
+    out = []
+    for index, value in enumerate(command[:64]):
+        arg = str(value)
+        # Only exact fixed tokens are emitted; absolute paths, URLs, -D values,
+        # shell bodies, secrets and even unrecognized switches are redacted.
+        if arg in safe:
+            out.append(arg)
+        elif index == 0 and Path(arg).name in {'java', 'javac', 'python3', 'python',
+                                                'cmake', 'ninja', 'llvm-readelf'}:
+            out.append('<tool>/' + Path(arg).name)
+        else:
+            out.append('<redacted>')
+    return out
+
+
+def step_receipt(label, argv, remaining, effective, started, rc, status):
+    # Trusted step labels have a fixed internal grammar; reject arbitrary text.
+    safe_label = label if re.fullmatch(r'[a-z0-9][a-z0-9-]{0,95}', label) else '<redacted-label>'
+    print('NATIVE_STEP_RECEIPT', json.dumps({
+        'step': safe_label, 'argv': redacted_step_argv(argv),
+        'argc': len(argv), 'omitted': max(0, len(argv) - 64),
+        'remaining_s': remaining, 'timeout_s': effective,
+        'elapsed_s': round(time.monotonic() - started, 3),
+        'exit': rc, 'status': status,
+    }, sort_keys=True, separators=(',', ':')), flush=True)
+
+
 def run_step(label, command, cwd, env, logs, deadline, timeout=900):
-    remaining = int(deadline - time.monotonic())
-    require(remaining > 0, 'native build deadline before ' + label)
     started = time.monotonic()
+    remaining = int(deadline - started)
+    if remaining <= 0:
+        step_receipt(label, command, remaining, 0, started, None, 'NOT_STARTED_DEADLINE')
+        raise RuntimeError('native build deadline before ' + label)
+    effective = min(timeout, remaining)
+    status = 'EXITED'
     log = logs / (label + '.log')
     print('NATIVE_STEP_BEGIN', label, flush=True)
     try:
@@ -83,13 +135,16 @@ def run_step(label, command, cwd, env, logs, deadline, timeout=900):
             result = subprocess.Popen([str(x) for x in command], cwd=cwd, env=env,
                                       stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
             try:
-                rc = result.wait(timeout=min(timeout, remaining))
+                rc = result.wait(timeout=effective)
             except subprocess.TimeoutExpired:
                 os.killpg(result.pid, signal.SIGKILL)
                 result.wait()
                 rc = 124
+                status = 'TIMEOUT'
     except OSError:
+        step_receipt(label, command, remaining, effective, started, None, 'LAUNCH_FAILED')
         raise
+    step_receipt(label, command, remaining, effective, started, rc, status)
     with log.open('rb') as stream:
         stream.seek(max(0, log.stat().st_size - (16000 if rc else 2400)))
         tail = stream.read().decode('utf-8', errors='replace')
@@ -875,7 +930,7 @@ def build_producer(src, work, plan, deadline):
                 'MPV owned geometry input drift before menu state')
         menu_helper = src / 'migration/adopt-mpv-disc-menu-state.py'
         require(menu_helper.is_file() and menu_helper.resolve() == menu_helper
-                and blob(menu_helper.read_bytes()) == '60efdd1ed3393d015300ebfe2c3374d7b8942c97',
+                and blob(menu_helper.read_bytes()) == '1719bccc9af66c0bd22131344531dfae04d6263d',
                 'fixed MPV menu state projection helper drift')
         menu_sources = runpy.run_path(str(menu_helper))['apply_native'](src, frame_core_root)
         expected_core_sources = dict(geometry_core_sources)
@@ -1067,7 +1122,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'ffb9dd03fb2b5dbcdd1298cd65fe8da0b31327bd',
+        require(blob(full_script.read_bytes()) == 'ed5792db9df114e934ee396f7c999b7901cf0c43',
                 'full candidate script identity drift')
         runpy.run_path(str(full_script))['preflight'](src)
     SOURCE_TRANSPORT['selftest']()

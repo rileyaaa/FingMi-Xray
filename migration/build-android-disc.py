@@ -125,6 +125,54 @@ def verify_added_members(old, new, additions, label):
     require(extra <= dirs and all(new[n] == sha(b'') for n in extra), label + ' unexpected member')
 
 
+def compiler_inventory(module):
+    """Actual Release Javac output, never infer an AAR class from its source name."""
+    result = {}
+    base = module / 'build/intermediates/javac'
+    if not base.is_dir() or base.is_symlink():
+        return result
+    for p in base.rglob('*.class'):
+        if p.is_symlink() or p.resolve() != p:
+            continue
+        parts = p.relative_to(base).parts
+        if 'compileReleaseJavaWithJavac' not in parts or 'classes' not in parts:
+            continue
+        i = parts.index('classes')
+        name = '/'.join(parts[i+1:])
+        if re.fullmatch(r'(?:[A-Za-z0-9_$]+/)*[A-Za-z0-9_$]+\.class', name):
+            result.setdefault(name, []).append(sha(p.read_bytes()))
+    return {n: sorted(hashes) for n, hashes in result.items()}
+
+
+def class_delta_receipt(before, after, module, compiled_before, compiled_after):
+    old, new = before[0], after[0]
+    added = set(new) - set(old)
+    removed = set(old) - set(new)
+    changed = {n for n in set(old) & set(new) if old[n] != new[n]}
+    issues = (added | removed | changed | (CLASSES - set(new)))
+    print('HDMV_ACTUAL_CLASS_DELTA_COUNTS', json.dumps({
+        'old': len(old), 'new': len(new), 'added': len(added),
+        'removed': len(removed), 'changed': len(changed),
+        'expected_added_missing': sorted(CLASSES - added),
+        'unexpected_added': len(added - CLASSES), 'omitted': max(0, len(issues)-128),
+    }, sort_keys=True), flush=True)
+    for name in sorted(issues)[:128]:
+        require(re.fullmatch(r'(?:[A-Za-z0-9_$]+/)*[A-Za-z0-9_$]+\.class', name),
+                'unsafe class inventory name')
+        family = name.removesuffix('.class').split('$', 1)[0]
+        source = module / 'src/main/java' / (family + '.java')
+        source_sha = (blob(source.read_bytes()) if source.is_file()
+                      and source.resolve() == source else None)
+        print('HDMV_ACTUAL_CLASS_DELTA', json.dumps({
+            'member': name, 'before': old.get(name), 'after': new.get(name),
+            'expected_new': name in CLASSES, 'source_blob': source_sha,
+            'javac_before': compiled_before.get(name, []),
+            'javac_after': compiled_after.get(name, []),
+        }, sort_keys=True), flush=True)
+    # Evidence only: no delta is approved by this receipt.
+    return {'added': added, 'removed': removed, 'changed': changed}
+
+
 def verify_aar_delta(before, after, native, resources, old_rules, new_rules):
     old_classes, old_meta, old_payload = before
     new_classes, new_meta, new_payload = after
@@ -318,6 +366,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, nativ
     module = root/'libraries/exoplayer'
     aar = aars['lib-exoplayer']
     before = ops['archive'](aar)
+    compiled_before = compiler_inventory(module)
+    aar_before_sha = digest(aar)
     other = {n:digest(p) for n,p in aars.items() if n != 'lib-exoplayer'}
     with ZipFile(aar) as z:
         old_rules = z.read('proguard.txt')
@@ -379,6 +429,10 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior, nativ
                              root, env, work/'logs', deadline, 600)
         require([p for p in module.rglob('lib-exoplayer-release.aar') if 'outputs' in p.parts] == [aar], 'actual AAR output identity')
         after = ops['archive'](aar)
+        print('HDMV_ACTUAL_AAR_IDENTITIES', aar_before_sha, digest(aar),
+              sha(before[0]), sha(after[0]), flush=True)
+        class_delta_receipt(before[1], after[1], module, compiled_before,
+                            compiler_inventory(module))
         with ZipFile(aar) as z:
             verify_aar_delta(before[1], after[1], native_members, resource_members, old_rules, z.read('proguard.txt'))
         require(other == {n:digest(p) for n,p in aars.items() if n != 'lib-exoplayer'}, 'unrelated AAR drift')

@@ -156,6 +156,8 @@ import com.github.catvod.utils.Auth;
             edit("return item.localConfiguration != null && item.localConfiguration.tag instanceof Auth.Context auth ? auth : null;",
                  "return com.fongmi.android.tv.player.media.MediaItemFactory.extractAuth(item);")
         elif name.endswith("/ExoMediaSourceFactory.java"):
+            # Public Matroska extractor retains ordinary Cues seeking by default.
+            edit(".setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES)", "")
             edit("import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider;\n", """import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider;
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager;
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
@@ -189,6 +191,8 @@ import androidx.media3.exoplayer.drm.LocalMediaDrmCallback;
         } else if (proxy != null) {
             DefaultDrmSessionManagerProvider drm = new DefaultDrmSessionManagerProvider();""")
         elif name.endswith("/ExoPlayerEngine.java"):
+            # Keep attached-item ownership and use the fixed public Player API.
+            edit("        player.seekToPreloadedMediaItem(index, session.getPreloadStartPositionMs());", "        if (!player.isCommandAvailable(androidx.media3.common.Player.COMMAND_SEEK_TO_MEDIA_ITEM)) return false;\n        player.seekTo(index, session.getPreloadStartPositionMs());")
             edit("        if (!MediaItemFactory.supportsDrm(spec.getDrm())) return false;", "        if (MediaItemFactory.unsupportedReason(spec) != null) return false;")
             edit("        if (IsoDiscPreparation.isIso(item)) return false;\n        this.spec = spec;", "        this.spec = spec;")
             edit("endingSource = new EndTrimMediaSource(source, this.spec.getEnding());", "endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, this.spec.getEnding());")
