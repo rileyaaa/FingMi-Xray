@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+  "base": "3fba0458bfbc5148abfd51773f10223ee4896ab9",
+  "edits": [
+    [
+      "  public boolean loadScript(String path, MpvScriptRequests.LoadCallback callback) {",
+      "  public @androidx.annotation.Nullable String getScriptData(String key) {\n    return MpvScriptData.readData(key, client::getScriptSessionToken, client::getPropertyString);\n  }\n\n  public @androidx.annotation.Nullable String getInputBindings() {\n    return MpvScriptData.readBindings(client::getScriptSessionToken, client::getPropertyString);\n  }\n\n  public boolean loadScript(String path, MpvScriptRequests.LoadCallback callback) {"
+    ]
+  ],
+  "result": "712936b2745035363ece080241daf4339d58a680"
+}

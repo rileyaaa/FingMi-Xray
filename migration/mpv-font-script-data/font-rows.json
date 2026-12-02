@@ -1,0 +1,75 @@
+[
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayerConfig.java",
+    "base": "df662bb06a00f8d49e5d65460725d0ce2b7ecc51",
+    "edits": [
+      [
+        "import androidx.media3.mpvplayer.options.MpvNetworkOptions;",
+        "import androidx.media3.mpvplayer.options.MpvFontPreferences;\nimport androidx.media3.mpvplayer.options.MpvNetworkOptions;"
+      ],
+      [
+        "  private final boolean motionOutputChangeAllowed;",
+        "  private final boolean motionOutputChangeAllowed;\n  @Nullable private final String defaultSubtitleFontsDirectory;\n  @Nullable private final String defaultOsdFontsDirectory;"
+      ],
+      [
+        "    this.motionOutputChangeAllowed = builder.motionOutputChangeAllowed;",
+        "    this.motionOutputChangeAllowed = builder.motionOutputChangeAllowed;\n    this.defaultSubtitleFontsDirectory = builder.defaultSubtitleFontsDirectory;\n    this.defaultOsdFontsDirectory = builder.defaultOsdFontsDirectory;"
+      ],
+      [
+        "  public void applyPreInit(MpvOptions.StringOptionWriter strings) {\n    applyStrings(preInitStringOptions, strings);",
+        "  public void applyPreInit(MpvOptions.StringOptionWriter strings) {\n    MpvFontPreferences.applyDefaultDirectories(\n        defaultSubtitleFontsDirectory, defaultOsdFontsDirectory, strings::set);\n    applyStrings(preInitStringOptions, strings);"
+      ],
+      [
+        "    private boolean motionOutputChangeAllowed;",
+        "    private boolean motionOutputChangeAllowed;\n    @Nullable private String defaultSubtitleFontsDirectory;\n    @Nullable private String defaultOsdFontsDirectory;"
+      ],
+      [
+        "    public MpvPlayerConfig build() {",
+        "    /** Defaults applied before explicit pre-init options and native configuration loading. */\n    @CanIgnoreReturnValue\n    public Builder setDefaultFontDirectories(@Nullable File subtitle, @Nullable File osd) {\n      checkState(!buildCalled);\n      String subtitlePath = MpvFontPreferences.directory(subtitle);\n      String osdPath = MpvFontPreferences.directory(osd);\n      defaultSubtitleFontsDirectory = subtitlePath;\n      defaultOsdFontsDirectory = osdPath;\n      return this;\n    }\n\n    public MpvPlayerConfig build() {"
+      ]
+    ],
+    "result": "5cfff5e1f8d45fca28bab0dc9634ccf5d5b77467"
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvSubtitleOptions.java",
+    "base": "e7f5186d4a6ac079911c6c17edc508f3f9b5abe4",
+    "edits": [
+      [
+        "import androidx.annotation.RestrictTo;",
+        "import androidx.annotation.Nullable;\nimport androidx.annotation.RestrictTo;\nimport androidx.media3.mpvplayer.options.MpvFontPreferences;"
+      ],
+      [
+        "  private final boolean secondaryAssStyleSet;",
+        "  private final boolean secondaryAssStyleSet;\n  @Nullable private final String fontFamily;"
+      ],
+      [
+        "    secondaryAssStyleSet = builder.secondaryAssStyleSet;",
+        "    secondaryAssStyleSet = builder.secondaryAssStyleSet;\n    fontFamily = builder.fontFamily;"
+      ],
+      [
+        "  /** Builder for {@link MpvSubtitleOptions}. */",
+        "  /** Explicit family, or null to leave the existing native family unchanged. */\n  @Nullable\n  public String getFontFamily() {\n    return fontFamily;\n  }\n\n  /** Builder for {@link MpvSubtitleOptions}. */"
+      ],
+      [
+        "    private boolean secondaryAssStyleSet;",
+        "    private boolean secondaryAssStyleSet;\n    @Nullable private String fontFamily;"
+      ],
+      [
+        "    public MpvSubtitleOptions build() {",
+        "    /** Selects a family by name; does not select a font file or collection face. */\n    @CanIgnoreReturnValue\n    public Builder setFontFamily(@Nullable String family) {\n      checkState(!buildCalled);\n      fontFamily = MpvFontPreferences.family(family);\n      return this;\n    }\n\n    public MpvSubtitleOptions build() {"
+      ]
+    ],
+    "result": "47e438c6430f87385b9fe42dfd9ad49bfabf1922"
+  },
+  {
+    "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/options/MpvSubtitleOptionDefaults.java",
+    "base": "149d01a466debad4e41b770f4826bb275c8065b5",
+    "edits": [
+      [
+        "    addSecondarySubtitleOptions(builder, options);\n    return builder;",
+        "    addSecondarySubtitleOptions(builder, options);\n    MpvFontPreferences.applyFamily(options.getFontFamily(), builder::addSubtitleStringOption);\n    return builder;"
+      ]
+    ],
+    "result": "435e7d16213afbe6d0a676bc199a97aff1757f2d"
+  }
+]

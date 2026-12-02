@@ -407,3 +407,147 @@ Exo runtime renderer/passthrough/Dolby Vision, preload pause and exact
 HDMV actual AAR remain unresolved. No historical diagnostic deduction,
 new APK, full admission, trigger, workflow, protected branch, formal
 signing, publication or trust/access policy changes.
+
+
+### 39e ordinary font preferences and actual native JSON script property reads
+
+Base `0af74dee3eb1cb8beb4f55e356ff73519c5855c5`. Previous run 46802824671 candidate
+143193326199 terminal failure and receipt 143214512786 terminal success.
+No new trigger, no new Android result, no deduction from historical
+diagnostics. Startup replacement/exit remains distinct from readback.
+
+Fixed TV d3a0b84b24cf6628d72a4dbc2be453875b005536:
+MpvUtil.java 23a5812369a20c978b4cd7015af31c0cbb6a16f1,
+ExternalFont.java 6d91178353fbf391290c7820992e401fa03d39e7 and
+AndroidFontConfig.java 8f682233617540e428c48fa4263a8ef409a145e4.
+The builder receives the actual Path.font() directory for subtitle
+and OSD defaults, and the independent font config enumerates both
+that directory and Path.mpv("fonts"). The selected family and
+SubtitleFontFile(file(), faceIndex) are distinct required consumers.
+
+Fixed mpv f964d1495355d5c6626df3de1d3eeb90ddee2aba:
+sub/osd.c blob 7994021cf83decd46416ede397813564c2f98b74 L45-76
+declares font and fonts-dir; sub/ass_mp.c blob
+b8e9e5aeabcc96544b001ac161465aa8717a475c L40-47, L78-105,
+L125-140 passes the actual family to ASS style/fonts and the
+directory to ass_set_fonts_dir. Without a directory it finds
+the config fonts directory. DOCS/man/options.rst
+57d4c01d8dd4591721e4eef15e6efec72e51b34d L3420-3427,
+L5146-5147 documents sub-fonts-dir and osd-fonts-dir.
+player/client.c 06323330b1962d0f68d26bb9a856dde80b0e18b5
+L1044-1075 sets option nodes with flags=0; player/main.c
+2fbb19d602ad57192bdfb8dca1ac7b8382108ca2 L340-370 reads
+config during initialization. Existing config-ignore-options stays
+unchanged; these Java defaults precede explicit pre-init options
+and native config reading, not a forced post-init overwrite.
+
+Implemented MpvPlayerConfig.Builder.setDefaultFontDirectories(File, File)
+as independent optional validated absolute directory strings captured
+in the immutable config, applied only through the existing pre-init
+writer before explicit options. No directory creation, no replacement
+of fonts.conf, no host setting removal. MpvSubtitleOptions.Builder
+setFontFamily(String) captures the actual selected name (null omits
+the managed option); MpvSubtitleOptionDefaults emits the real sub-font
+option through addSubtitleStringOption. Existing MpvSubtitleController
+0123a8ebc628e0c3005216ea39e9d68803b55840 owns runtime application,
+per-file options, saved native originals and removal/restore. The
+family implementation is not a claim of file or collection face
+selection. The fixed native ASS path uses subfont.ttf fallback and
+does not establish the host setFontFile(SubtitleFontFile) ABI; that
+call and its actual file/face semantics remain a blocker.
+
+Native structured read path independently established, not inferred
+from a byte getter. Fixed FongMi/mpv player/command.c
+9eab98a5df85789f0b4934b13fe315c38b1ece36 L140-142 defines udata_type
+as CONF_TYPE_NODE, L4566-4579 input-bindings returns a node, and
+L4637-4751 user-data traverses actual nested maps and returns copied
+nodes; missing keys return M_PROPERTY_UNKNOWN. input/input.c
+e15d4c60bde85358499bef22c2b9c4b8498bf8cc mp_input_get_bindings
+builds an array of maps with owner/cmd/priority/keys etc.
+player/client.c L1417-1440 MPV_FORMAT_STRING calls
+M_PROPERTY_GET_STRING; options/m_property.c
+95900ba2a5118f631a4d7abe3e9443683f1c66d7 GET_STRING reads the
+property and calls m_option_print. options/m_option.c
+70818c6a78276a7f45047bd17f2278676e948800 L3938-3946 and
+L4061-4072 print_node invokes the real json_write; the node type
+selects that print method. This is genuine native node-to-JSON,
+not an arbitrary conversion of the display/OSD string or a guessed
+string form of the structured property.
+
+Fixed FongMi/mpv-android 1bf892e3271e73d8649f2d209027f1fb17515d15
+app/src/main/jni/property.cpp f39455b1152d0854a0d72c9aa95c8d4d7d36e0d6
+is pinned unchanged in native-media-dependencies.json:
+getPropertyString uses MPV_FORMAT_STRING, calls utf8_to_jstring,
+frees the actual native value and returns NULL on property failure.
+jni_utils.cpp 51a1ebfbf69ec871300a281a009f805a925d8f47 handles
+UTF-8/UTF-16. The byte getter expressly accepts only
+MPV_FORMAT_BYTE_ARRAY and is NOT used. Existing real prior
+dual-ABI ABI-contract log run 46802824671 L2973-2974 and source
+lock retain this JNI export; add an exact getPropertyString
+(JNI String -> String) descriptor requirement to the existing
+same-run ABI gate. No new native protocol or JNI export.
+
+Implemented MpvPlayer.getScriptData and getInputBindings through
+the real MpvClient.getPropertyString and existing native context
+token; released/uninitialized player, missing token and token
+change during read return null. Only relative nested user-data
+keys are addressed; invalid keys do not read. Root shape checked
+(map/array), native JSON is returned unchanged; the TV's existing
+JSONObject/JSONArray parse and generation/completion validation
+remain responsible for fields/syntax. An actual empty native
+map/array may pass; missing/error is never synthesized as an empty
+result. Fixed MpvScriptSession 99046f37515aa5d159ed93f59f40497fad2d7491,
+MpvScripts 8da0852b9c2bc610cad7d6a9a2645452439d4713 and the three
+fixed Lua assets already publish native status maps and consume
+their JSON shape. No script status, execution completion or
+readiness is inferred from a read or load acknowledgement.
+
+Local actual OpenJDK 21.0.12.1 --release 8 -Xlint:all,-options
+-Werror, exact helpers and test:
+MpvFontPreferences.java 1ce7199cd3f21b30af8d9acbe25a7082e25befe1,
+MpvScriptData.java 0e07621ffdfc325fad3c60400237c2e771fbe359,
+FontScriptContract.java 05ceeec6da0a6294b45c1d734b453499b6caa9f1.
+Executed verify-local.py 4cff79960ee9832a2c565047d65d45994e1bc33c
+under C.UTF-8 (initial raw invocation in C locale failed on Chinese
+path; reran with intended locale, complete runner passes).
+PASS_MPV_FONT_SCRIPT_DATA 45 LOCAL_JVM_NOT_NATIVE_JSON_OR_RENDERING;
+PASS_MPV_FONT_SCRIPT_JAVA8_CLASS_INVENTORY 2.
+Eleven independently compiled mutants rejected: wrong-sub-dir,
+missing-osd, relative-path, wrong-font-option, force-default-family,
+wrong-node-path, wrong-root, invalid-key, fake-empty, stale-owner,
+scalar-as-map. Exact test helper class bytes compiled locally;
+native JSON fixtures are controlled inputs, not live libmpv or
+actual host compilation. No actual device font resolution claim.
+
+Independent connector reconstruction of fixed upstream sources and
+existing projected predecessors through 0af74dee:
+MpvPlayerConfig 5cfff5e1f8d45fca28bab0dc9634ccf5d5b77467,
+MpvSubtitleOptions 47e438c6430f87385b9fe42dfd9ad49bfabf1922,
+MpvSubtitleOptionDefaults 435e7d16213afbe6d0a676bc199a97aff1757f2d,
+MpvPlayer 1448d36721042a480740b5ccd2533e3cc4d09078,
+MpvCommandDispatcher 712936b2745035363ece080241daf4339d58a680.
+Integrate in the existing combined MPV AAR stage, exact two new
+production class names and two additional changed owners; same-run
+family replay, native/resource checks and rollback retained. Actual
+new consumer compile/AAR/JNI execution and native JSON/font rendering
+NOT RUN.
+
+Startup-specific blocker: fixed player/scripting.c
+386fe29b8b7455d0f7a630870a5b9f20f013ae60 L202-219,
+L261-264 and L287-298 loads scripts, returns actual ID for dynamic
+load, and mp_unload_script sends MPV_EVENT_SHUTDOWN but does not
+synchronize script exit. The pre-init scripts pathlist invokes
+mp_load_user_script and discards IDs; it is not a replaceable set
+of managed startup IDs. Fixed TV regenerates startup Lua files and
+requires replacement/reload. Existing long-result path alone does
+not expose a positive observation that the old client has exited;
+mp_client_id_exists is internal to the native core, not an existing
+Java/JNI property. Do not fake setStartupScripts or duplicate
+the automatic loads with pre-init scripts plus dynamic loads. Need
+an owned exit observation or explicit, proven replacement protocol
+and per-startup generation lifecycle before claiming full hot reload.
+Other unresolved: real font-file/face provider, dynamic MPV output
+policy and audio passthrough, ordinary DataSource IO/cache, Exo
+runtime renderer/Dolby Vision/passthrough/preload-pause semantics,
+actual HDMV 16-class Android AAR. No full admission, no changes
+to workflow, security, signing or release controls.

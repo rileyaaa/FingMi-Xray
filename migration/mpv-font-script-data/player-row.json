@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/MpvPlayer.java",
+  "base": "13c46dfb9cc0a525add08a8e7ad009ad0152447f",
+  "edits": [
+    [
+      "  /** Returns queue acceptance. Callback reports the real native client ID, not initialization. */",
+      "  /** Returns the native JSON map for the relative user-data key, or null if unavailable. */\n  public @Nullable String getScriptData(String key) {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        ? commandDispatcher.getScriptData(key) : null;\n  }\n\n  /** Returns native input-bindings JSON, without interpreting or executing its commands. */\n  public @Nullable String getInputBindings() {\n    verifyApplicationThread();\n    return !playerInfo.isReleased() && nativeLifecycle.isInitialized()\n        ? commandDispatcher.getInputBindings() : null;\n  }\n\n  /** Returns queue acceptance. Callback reports the real native client ID, not initialization. */"
+    ]
+  ],
+  "result": "1448d36721042a480740b5ccd2533e3cc4d09078"
+}

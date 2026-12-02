@@ -513,8 +513,11 @@ def validate_mpv_api(root, jar, native, env, readelf, producer):
     require(re.search(r'\benqueueCommandLongResult\([^;\n]*\);\s*descriptor: '
                       + re.escape('(JLjava/lang/String;[Ljava/lang/String;)I'), api),
             'MPV Java long-result request descriptor absent')
+    require(re.search(r'\bgetPropertyString\([^;\n]*\);\s*descriptor: '
+                      + re.escape('(Ljava/lang/String;)Ljava/lang/String;'), api),
+            'MPV Java native JSON string getter descriptor absent')
     methods = re.findall(r'\bnative\s+[^\n;]+?\b(\w+)\(', api)
-    require('enqueueCommandLongResult' in methods and 'enqueueCommand' in methods and len(methods) >= 18,
+    require('getPropertyString' in methods and 'enqueueCommandLongResult' in methods and 'enqueueCommand' in methods and len(methods) >= 18,
             'MPV Java native method list drift')
     for abi in ABIS:
         symbols = out([readelf, '--dyn-syms', '--wide', native / abi / 'libplayer.so'], root, env)
@@ -848,7 +851,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_disc={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='5ddf7f219fa4e50892ac5146d4092cd6eda5768b',
+        require(producer['blob'](script.read_bytes())=='680f2def9022b7d3b62337f260af58e140a1dc5a',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](
