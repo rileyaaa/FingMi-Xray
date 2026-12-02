@@ -1,4 +1,4 @@
-utc=2026-12-02T19:10:21Z
-target=22379249adbbb7cc19e86ae932f249a1e5438f2e
-purpose=full matched-source AVIF dual ABI rebuild and four unsigned R8 APK acceptance after bounded libiconv recovery and receipt reconciliation
+utc=2026-12-02T19:43:45Z
+target=37e147f4ec971ede2bc8375f6d11f128a9c8f388
+purpose=full matched-source AVIF and four unsigned Release APK acceptance after complete native manifest pin closure
 scope=full
