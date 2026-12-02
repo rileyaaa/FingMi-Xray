@@ -53,11 +53,60 @@ def exact_aar(row, coordinate, env):
     return p
 
 
+def logical_identity(row):
+    # Use structured Gradle identity, not a coordinate/filename approximation.
+    def nonempty(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def entries(values, fields, nullable=()):
+        require(isinstance(values, list), 'runtime variant identity list absent')
+        for value in values:
+            require(isinstance(value, dict) and set(value) == set(fields) and
+                    all(nonempty(value[k]) or (k in nullable and value[k] is None) for k in fields),
+                    'runtime variant identity field absent')
+        encoded = [json.dumps(value, sort_keys=True, separators=(',', ':')) for value in values]
+        require(len(encoded) == len(set(encoded)), 'runtime variant identity duplicate field')
+        return tuple(sorted(encoded))
+
+    variant = row.get('variant')
+    require(nonempty(row.get('artifact_id')) and isinstance(variant, dict) and
+            set(variant) == {'owner', 'display_name', 'attributes', 'capabilities'} and
+            nonempty(variant['owner']) and nonempty(variant['display_name']),
+            'runtime artifact/variant identity absent')
+    attrs = entries(variant['attributes'], ('name', 'type', 'value'))
+    require(len({a['name'] for a in variant['attributes']}) == len(attrs), 'runtime variant attribute name collision')
+    caps = entries(variant['capabilities'], ('group', 'name', 'version'), ('version',))
+    return (row['artifact_id'], variant['owner'], variant['display_name'], attrs, caps)
+
+
 def runtime_inventory(root, env, version, audit):
     data = json.loads((root / 'fingmi-host-native-runtime.json').read_text(encoding='utf-8'))
     require(set(data) == {'rows', 'edges'}, 'actual runtime inventory shape')
+    require(set(x['configuration'] for x in data['rows']) == set(SCOPES) and len(data['edges']) == 2,
+            'unexpected runtime scope')
+    cache = Path(env['GRADLE_USER_HOME']).resolve() / 'caches/modules-2/files-2.1'
     keys = {}
     selected = {}
+    # Every logical occurrence remains visible, while identical raw module bytes
+    # are audited once per physical cache path and SHA-256, across both scopes.
+    by_file = {}
+
+    def describe(record):
+        row, path, relative, sha = record
+        return {'artifact_id': row.get('artifact_id'), 'variant': row.get('variant'),
+                'cache_relative_path': relative, 'sha256': sha}
+
+    def collision(k, left, right, decision):
+        info = {'scope': k[0], 'coordinate': k[1], 'filename': k[2],
+                'left': describe(left), 'right': describe(right), 'decision': decision}
+        message = json.dumps(info, sort_keys=True)
+        # Gradle metadata is module/variant data; never print the raw file field
+        # or the runner's workspace/Gradle home even in an unexpected display name.
+        for prefix in (str(cache), str(cache.parents[2]), str(root.resolve()), str(Path.home())):
+            if prefix != '/':
+                message = message.replace(prefix, '<runner-path>')
+        print('HOST_RUNTIME_ARTIFACT_COLLISION', message, flush=True)
+
     for scope in SCOPES:
         edges = [x for x in data['edges'] if x['configuration'] == scope]
         require(edges == [{'configuration': scope, 'from': GLIDE, 'requested': OLD, 'selected': version}],
@@ -65,39 +114,182 @@ def runtime_inventory(root, env, version, audit):
         print('HOST_AVIF_ACTUAL_EDGE', scope, GLIDE, OLD, version, flush=True)
         rows = [x for x in data['rows'] if x['configuration'] == scope]
         require(rows, 'runtime artifact inventory absent ' + scope)
+        groups = {}
         for row in rows:
             p = artifact_path(row, env)
             k = (scope, row['coordinate'], p.name)
-            require(k not in keys, 'duplicate runtime artifact')
-            keys[k] = p
+            groups.setdefault(k, []).append((row, p, p.relative_to(cache).as_posix(), digest(p)))
+        chosen = {}
+        for k, records in groups.items():
+            first = records[0]
+            seen = {}
+            for index, record in enumerate(records):
+                row, p, relative, sha = record
+                try:
+                    identity = logical_identity(row)
+                except RuntimeError:
+                    other = first if index else (records[1] if len(records) > 1 else record)
+                    collision(k, other, record, 'REJECTED_INCOMPLETE_IDENTITY')
+                    raise
+                if (relative, sha) != first[2:]:
+                    collision(k, first, record, 'REJECTED_DIFFERENT_CACHE_ENTITY_OR_BYTES')
+                    require(False, 'runtime artifact cache entity/content collision')
+                if identity in seen:
+                    collision(k, seen[identity], record, 'EXACT_REPEAT')
+                    continue
+                if index:
+                    collision(k, first, record, 'DISTINCT_LOGICAL_SAME_FILE')
+                seen[identity] = record
+                keys[k + (identity,)] = (relative, sha)
+                chosen.setdefault(row['coordinate'], {})[(relative, sha)] = (row, p)
+                if p.suffix in ('.aar', '.jar'):
+                    physical = (relative, sha)
+                    if physical not in by_file:
+                        with ZipFile(p) as z:
+                            has_native = any(n.lower().endswith('.so') and
+                                             ('/arm64-v8a/' in n or '/armeabi-v7a/' in n)
+                                             for n in z.namelist())
+                        by_file[physical] = audit['native_inventory'](p, k[1]) if has_native else None
+                    info = by_file[physical]
+                    if info is not None:
+                        print('HOST_NATIVE_RUNTIME_PROVIDER', scope, k[1], k[2], sha, len(info[0]),
+                              json.dumps(info[1]), flush=True)
         selected[scope] = {}
         for coord in (version, GLIDE):
-            matches = [row for row in rows if row['coordinate'] == coord]
+            matches = chosen.get(coord, {})
             require(len(matches) == 1, 'actual AAR selection missing or ambiguous ' + coord)
-            selected[scope][coord] = exact_aar(matches[0], coord, env)
-        require(sum(row['coordinate'].startswith(OLD.rsplit(':', 1)[0] + ':') for row in rows) == 1,
+            (physical, (row, p)), = matches.items()
+            require(exact_aar(row, coord, env) == p and digest(p) == physical[1],
+                    'selected AAR cache bytes drift ' + coord)
+            selected[scope][coord] = p
+        require({coord for coord in chosen if coord.startswith(OLD.rsplit(':', 1)[0] + ':')} == {version},
                 'multiple AVIF versions')
-    require(set(x['configuration'] for x in data['rows']) == set(SCOPES) and len(data['edges']) == 2,
-            'unexpected runtime scope')
-    # All external resolved AARs/JARs, not just the first failing provider.
-    # Unpack ARM native members only; other ABIs are not in the owned APK split.
-    by_file = {}
-    for (scope, coord, name), path in keys.items():
-        if path.suffix not in ('.aar', '.jar'):
-            continue
-        with ZipFile(path) as z:
-            has_native = any(n.lower().endswith('.so') and ('/arm64-v8a/' in n or '/armeabi-v7a/' in n)
-                             for n in z.namelist())
-        if has_native:
-            if path not in by_file:
-                rows, errors = audit['native_inventory'](path, coord)
-                by_file[path] = {'rows': rows, 'errors': errors, 'sha256': digest(path)}
-            info = by_file[path]
-            print('HOST_NATIVE_RUNTIME_PROVIDER', scope, coord, name, info['sha256'], len(info['rows']),
-                  json.dumps(info['errors']), flush=True)
     for coord in (version, GLIDE):
         require(selected[SCOPES[0]][coord] == selected[SCOPES[1]][coord], 'flavor AAR identity mismatch ' + coord)
+        # Compare the exact physical digest observed independently in each scope.
+        require({value for k, value in keys.items() if k[:2] == (SCOPES[0], coord)} ==
+                {value for k, value in keys.items() if k[:2] == (SCOPES[1], coord)},
+                'flavor AAR content mismatch ' + coord)
     return keys, selected[SCOPES[0]]
+
+
+def selftest_runtime_inventory():
+    # Owned synthetic ZIP/cache/Gradle-metadata fixtures only. No Android, ELF,
+    # Maven origin, Gradle resolution or actual host claim is made here.
+    import copy
+    import contextlib
+    import tempfile
+    from io import StringIO
+
+    with tempfile.TemporaryDirectory(prefix='host-runtime-identity-') as tmp:
+        root = Path(tmp).resolve()
+        env = {'GRADLE_USER_HOME': str(root / 'gradle')}
+        cache = Path(env['GRADLE_USER_HOME']) / 'caches/modules-2/files-2.1'
+        calls = []
+
+        def make_artifact(coord, name, payload):
+            group, module, version = coord.split(':')
+            data = BytesIO()
+            with ZipFile(data, 'w') as z:
+                z.writestr('jni/arm64-v8a/libfixture.so', payload)
+            content = data.getvalue()
+            sha1 = hashlib.sha1(content).hexdigest().lstrip('0') or '0'
+            p = cache / group / module / version / sha1 / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(content)
+            return p
+
+        other = 'example.fixture:other:1'
+        paths = {c: make_artifact(c, c.split(':')[1] + '-' + c.split(':')[2] + '.aar', c)
+                 for c in (OLD, NEW, GLIDE, other)}
+
+        def row(scope, coord):
+            p = paths[coord]
+            return {'configuration': scope, 'coordinate': coord, 'file': str(p),
+                    'artifact_id': p.name + ' (' + coord + ')',
+                    'variant': {'owner': coord, 'display_name': 'runtime',
+                                'attributes': [{'name': 'usage', 'type': 'Usage', 'value': 'java-runtime'},
+                                               {'name': 'category', 'type': 'Category', 'value': 'library'}],
+                                'capabilities': [{'group': coord.split(':')[0], 'name': coord.split(':')[1],
+                                                  'version': coord.split(':')[2]}]}}
+
+        def inventory(version=OLD):
+            return {'rows': [row(s, c) for s in SCOPES for c in (version, GLIDE, other)],
+                    'edges': [{'configuration': s, 'from': GLIDE, 'requested': OLD, 'selected': version}
+                              for s in SCOPES]}
+
+        def native(path, label):
+            calls.append(path)
+            return ([{'fixture': True}], [])
+
+        def run(data, version=OLD, failure=None, decision=None):
+            calls.clear()
+            (root / 'fingmi-host-native-runtime.json').write_text(json.dumps(data), encoding='utf-8')
+            output = StringIO()
+            with contextlib.redirect_stdout(output):
+                try:
+                    result = runtime_inventory(root, env, version, {'native_inventory': native})
+                except RuntimeError as exc:
+                    require(failure is not None and failure in str(exc), 'fixture wrong rejection ' + str(exc))
+                    result = None
+                else:
+                    require(failure is None, 'fixture accepted ' + str(failure))
+            log = output.getvalue()
+            if decision:
+                require(decision in log and '"cache_relative_path"' in log and '"sha256"' in log and
+                        '"left"' in log and '"right"' in log and str(root) not in log, 'fixture collision diagnostic')
+            return result
+
+        data = inventory()
+        before, _ = run(data)
+        require(len(before) == 6 and len(calls) == len(set(calls)) == 3, 'fixture baseline/physical audit count')
+        duplicate = copy.deepcopy(data)
+        duplicate['rows'].append(copy.deepcopy(data['rows'][2]))
+        require(run(duplicate, decision='EXACT_REPEAT')[0] == before and len(calls) == 3, 'fixture exact duplicate')
+        variant = copy.deepcopy(duplicate)
+        v = copy.deepcopy(data['rows'][2])
+        v['variant']['attributes'][0]['value'] = 'different-usage'
+        variant['rows'].append(v)
+        distinct, _ = run(variant, decision='DISTINCT_LOGICAL_SAME_FILE')
+        require(len(distinct) == 7 and len(calls) == 3, 'fixture distinct variant retained')
+        reordered = copy.deepcopy(variant)
+        reordered['rows'].reverse()
+        for item in reordered['rows']:
+            item['variant']['attributes'].reverse()
+            item['variant']['capabilities'].reverse()
+        require(run(reordered)[0] == distinct and len(calls) == 3, 'fixture stable order')
+        after, _ = run(inventory(NEW), NEW)
+        def nonavif(rows):
+            return {k: value for k, value in rows.items() if not k[1].startswith(OLD.rsplit(':', 1)[0] + ':')}
+        require(nonavif(after) == nonavif(before), 'fixture exact AVIF-only change')
+        old_bytes = paths[other].read_bytes()
+        try:
+            changed = make_artifact(other, paths[other].name, 'different bytes')
+            paths[other].write_bytes(changed.read_bytes())
+            changed_graph, _ = run(data)
+            require(nonavif(changed_graph) != nonavif(before), 'fixture non-AVIF byte drift')
+        finally:
+            paths[other].write_bytes(old_bytes)
+
+        # Distinct physical cache paths are forbidden even for the same bytes.
+        alternate = paths[other].parent.parent / 'other-cache-entity' / paths[other].name
+        alternate.parent.mkdir()
+        alternate.write_bytes(old_bytes)
+        conflict = copy.deepcopy(duplicate)
+        conflict['rows'][-1]['file'] = str(alternate)
+        run(conflict, failure='cache entity/content collision', decision='REJECTED_DIFFERENT_CACHE_ENTITY_OR_BYTES')
+        alternate.write_bytes(changed.read_bytes())
+        run(conflict, failure='cache entity/content collision', decision='REJECTED_DIFFERENT_CACHE_ENTITY_OR_BYTES')
+        missing = copy.deepcopy(duplicate)
+        del missing['rows'][-1]['variant']
+        run(missing, failure='identity absent', decision='REJECTED_INCOMPLETE_IDENTITY')
+        badedge = inventory()
+        badedge['edges'][0]['selected'] = NEW
+        run(badedge, failure='dependency edge drift')
+        multiversion = inventory()
+        multiversion['rows'].append(row(SCOPES[0], NEW))
+        run(multiversion, failure='multiple AVIF versions')
+    print('PASS_HOST_RUNTIME_IDENTITY_FIXTURES 6 positive/change 5 negative NO_ANDROID_NO_APK', flush=True)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
