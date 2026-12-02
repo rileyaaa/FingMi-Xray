@@ -22,7 +22,7 @@ from zipfile import ZipFile
 
 HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
-HOST_ELF_AUDIT = '63220cbb8298ad93aec5a6150afa8ab2d07c89af'
+HOST_ELF_AUDIT = '665067589efdc51638f9bbb1eae624ada40f1a12'
 HOST_NATIVE_INPUTS = 'b7727f1bee641e3c7e64dc8e5a490f0f1ddeec02'
 HOST_AVIF_REBUILD = 'aaa1ec043383257d5c8f0aeb3cb141f87d90468b'
 HOST_NATIVE_GRADLE = 'b1b8963a9b5a8e9f6b0a53573f30f27fcea0a309'
@@ -584,7 +584,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '8db2cd612145f12e4191f858ceff1e56077cad06')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '066d080911061ab0bdef602c0d954354b9d51ff2')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -804,18 +804,18 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
     src = Path(env['FINGMI_WORK']) / 'candidate'
     audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))
     inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
-    release = runpy.run_path(str(fixed(src, 'migration/unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')))
+    release = runpy.run_path(str(fixed(src, 'migration/unsigned-release-export.py', '0b011bc35ae6e4fd77775a79b48447f9f5c7e30c')))
     receipt = root / inputs['RECEIPT']
     require(receipt.is_file() and receipt.resolve() == receipt, 'HOST_NATIVE_INPUT_QUALIFICATION_RECEIPT_ABSENT')
     state = json.loads(receipt.read_text(encoding='utf-8'))
     require(set(state) == {'qualified', 'candidate'} and state['qualified'] == bool(state['candidate']),
             'HOST_NATIVE_INPUT_QUALIFICATION_RECEIPT_DRIFT')
     # No export before every independent APK/native/byte check and R8 passes.
-    audit['audit_host_packages'](root, apks, aars, expected, retained, env, deadline, producer, readelf,
+    audited = audit['audit_host_packages'](root, apks, aars, expected, retained, env, deadline, producer, readelf,
                                 apk_common, verify_packaged_media_bytes, inputs['verify_packaged_avif'],
                                 state['candidate'], release['verify_r8'])
     if env.get('FINGMI_EXPORT_UNSIGNED_CANDIDATE') == '1':
-        release['export'](work, apks, env)
+        release['export'](work, apks, env, audited)
     producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
     print('PASS_DUAL_ABI_UNSIGNED_TV_HOST_VALIDATION_APKS_BOTH_FLAVORS', flush=True)
 
@@ -1007,9 +1007,10 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
-    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '8db2cd612145f12e4191f858ceff1e56077cad06')))
+    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '066d080911061ab0bdef602c0d954354b9d51ff2')))
     foreground['preflight'](src)
     foreground['deferred_proxy_contract']()
+    foreground['spider_retry_contract'](src)
     android_hdmv(src)['preflight'](src)
     extra_plan(src)
     audio_adoption(src)['preflight'](src)
@@ -1054,7 +1055,7 @@ def preflight(src):
     mpv_deferred_seek(src)['preflight'](src)
     mpv_disc_menu_state(src)['preflight'](src)
     mpv_disc_menu_state(src)['startup_io_project'](src)['cursor_contract'](src)
-    for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')):
+    for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', '0b011bc35ae6e4fd77775a79b48447f9f5c7e30c')):
         fixed(src, 'migration/' + name, sha)
     fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['preflight'](src)

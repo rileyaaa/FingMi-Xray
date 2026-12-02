@@ -201,16 +201,7 @@ public final class XrayService extends Service {
         if (!ensureSessionCurrent(operationId, callback)) return;
 
         try {
-            long priorId = activeSessionId;
-            IXrayCallback priorCallback = activeSessionCallback;
-            try {
-                stopCore();
-            } finally {
-                if (priorId != NO_SESSION && priorId != operationId) {
-                    send(priorCallback, priorId, XrayOperation.CORE_LOST, false, 0, -1L,
-                            "Xray session replaced");
-                }
-            }
+            stopCoreAndRetireOwner("Xray session replaced");
             if (!ensureSessionCurrent(operationId, callback)) return;
 
             Exception bindError = null;
@@ -310,7 +301,9 @@ public final class XrayService extends Service {
         }
 
         try {
-            stopCore();
+            // An admitted START may have been superseded before its serial task
+            // ran. Its STOP can therefore retire a different, still-active Core.
+            stopCoreAndRetireOwner("Xray session stopped");
             send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
         } catch (Exception error) {
             if (!sessionGate.isCurrent(operationId)) {
@@ -451,6 +444,19 @@ public final class XrayService extends Service {
     private void ensureNoLiveSession() throws Exception {
         if (activeSessionId != NO_SESSION || bridge.isRunning()) {
             throw new IllegalStateException("Xray live session is running");
+        }
+    }
+
+    /** Serial executor only. Notify the actual retired START, not the STOP issuer. */
+    private void stopCoreAndRetireOwner(String message) throws Exception {
+        long priorId = activeSessionId;
+        IXrayCallback priorCallback = activeSessionCallback;
+        try {
+            stopCore();
+        } finally {
+            if (priorId != NO_SESSION) {
+                send(priorCallback, priorId, XrayOperation.CORE_LOST, false, 0, -1L, message);
+            }
         }
     }
 

@@ -568,6 +568,11 @@ def retained_jvm_regressions(src, env):
             subprocess.run([sys.executable, str(path)], cwd=src, env=env, check=True, timeout=180)))
     require(not any(failures), 'retained JVM regression failure')
     print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
+    ownership = src / 'tests/test-xray-service-ownership.py'
+    require(ownership.is_file() and ownership.resolve() == ownership and
+            git_blob(ownership.read_bytes()) == '3a2b4d37e745824e2fd7893fc5897c111a2faff4',
+            'actual Xray Service ownership regression identity')
+    subprocess.run([sys.executable, str(ownership)], cwd=src, env=env, check=True, timeout=180)
     stop = src / 'tests/test-xray-stop-after-error.py'
     require(stop.is_file() and stop.resolve() == stop and
             git_blob(stop.read_bytes()) == '548726963015589336871c70dd46bdf665f8bb37',
@@ -618,7 +623,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == 'ff220db72b353b9a1307ff0023a28a87d18b3175',
+                    git_blob(helper.read_bytes()) == '6af8fd091a31cb1444fb89fda068038343b682a7',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],

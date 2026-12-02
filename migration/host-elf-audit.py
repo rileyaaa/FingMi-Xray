@@ -145,7 +145,7 @@ AVIF_SO = 'libavif_android.so'
 def audit_host_packages(root, apks, aars, expected, retained, env, deadline, producer, readelf,
                         common, verify_media, verify_avif, candidate, verify_r8):
     """No export call here. Finish independent checks before rejecting the batch."""
-    failures, packages = [], {}
+    failures, packages, before = [], {}, {}
     expected_names = {device + '-' + abi.replace('-', '_') + '.apk'
                       for device in ('leanback', 'mobile') for abi in ABIS}
     if len(apks) != 4 or {p.name for p in apks} != expected_names:
@@ -176,6 +176,13 @@ def audit_host_packages(root, apks, aars, expected, retained, env, deadline, pro
                 errors.append('HOST_UNSIGNED_APK_SPLIT_MISSING_OR_AMBIGUOUS')
                 continue
             apk = files[0]
+            def snapshot():
+                if not apk.is_file() or apk.is_symlink() or apk.resolve() != apk:
+                    raise RuntimeError('unsafe APK input')
+                return (hashlib.file_digest(apk.open('rb'), 'sha256').hexdigest(), apk.stat().st_size)
+            snapshot_ok, initial = check(errors, 'APK_INITIAL_IDENTITY', snapshot)
+            if snapshot_ok:
+                before[name] = initial
             def scan():
                 producer['budget_timeout'](deadline, 120, 'apk-verification')
                 return native_inventory(apk, name, abi)
@@ -230,6 +237,8 @@ def audit_host_packages(root, apks, aars, expected, retained, env, deadline, pro
         if good:
             state['sha256'] = sha
             state['bytes'] = apk.stat().st_size
+            if before.get(name) != (sha, state['bytes']):
+                errors.append('APK_CONTENT_CHANGED_DURING_AUDIT')
         state['status'] = 'FAIL' if errors else 'PASS' if candidate else 'DIAGNOSTIC_ONLY'
         if state['status'] == 'PASS':
             print('PASS_UNSIGNED_TV_HOST_VALIDATION_APK', device, abi, state['bytes'], sha,
@@ -246,6 +255,9 @@ def audit_host_packages(root, apks, aars, expected, retained, env, deadline, pro
     producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
     if failures or len(packages) != 4 or not all(p['status'] == 'PASS' for p in packages.values()):
         raise RuntimeError('HOST_UNSIGNED_APK_BATCH_REJECTED ' + str(len(failures)))
+    # Return the exact approved content identities, not merely a green label.
+    return {name: {'sha256': state['sha256'], 'bytes': state['bytes'], 'status': 'PASS_UNSIGNED'}
+            for name, state in packages.items()}
 
 
 def selftest_batch():

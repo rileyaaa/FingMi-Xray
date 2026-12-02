@@ -40,7 +40,7 @@ def verify_r8(root):
             require(rows and all(a == b for a, b in rows), "R8 JNI identity absent/drift " + flavor + " " + prefix)
         print("PASS_ACTUAL_RELEASE_R8_KEEP", flavor, sha(cfg), sha(mapping), flush=True)
 
-def export(work, apks, env):
+def export(work, apks, env, audited):
     if env.get("FINGMI_EXPORT_UNSIGNED_CANDIDATE") != "1":
         return
     parent = Path(env["FINGMI_WORK"])
@@ -48,6 +48,12 @@ def export(work, apks, env):
     require(parent.resolve() == parent and parent.parent == runner and parent.name.startswith("fingmi-build.")
             and work.resolve().parent == parent, "not the owned runner scratch")
     require(len(apks) == 4 and {p.name for p in apks} == NAMES, "four APK inventory")
+    require(isinstance(audited, dict) and set(audited) == NAMES, "audited inventory absent")
+    for name, row in audited.items():
+        require(isinstance(row, dict) and set(row) == {"sha256", "bytes", "status"}
+                and isinstance(row["sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", row["sha256"])
+                and type(row["bytes"]) is int and row["bytes"] > 0 and row["status"] == "PASS_UNSIGNED",
+                "invalid approved identity " + name)
     target = parent / "unsigned-candidate-apks"
     staging = parent / "unsigned-candidate-apks.pending"
     require(not os.path.lexists(target) and not os.path.lexists(staging), "export collision")
@@ -59,15 +65,19 @@ def export(work, apks, env):
                     "APK source ownership " + source.name)
             copy = staging / source.name
             shutil.copyfile(source, copy)
-            checksum = sha(source)
-            require(checksum == sha(copy), "export digest mismatch " + source.name)
-            files[source.name] = {"sha256": checksum, "bytes": copy.stat().st_size, "status": "PASS_UNSIGNED"}
+            approved = audited[source.name]
+            require(approved == {"sha256": sha(source), "bytes": source.stat().st_size, "status": "PASS_UNSIGNED"},
+                    "source differs from audited identity " + source.name)
+            require(approved == {"sha256": sha(copy), "bytes": copy.stat().st_size, "status": "PASS_UNSIGNED"},
+                    "copy differs from audited identity " + source.name)
+            files[source.name] = dict(approved)
         (staging / "manifest.json").write_text(json.dumps({"trigger": env["GITHUB_SHA"], "files": files}, indent=2) + "\n")
         verify(staging, env["GITHUB_SHA"])
         staging.rename(target)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
+    print("PASS_AUDITED_APK_IDENTITIES_BOUND_TO_EXPORT", flush=True)
     print("PASS_FOUR_UNSIGNED_RELEASE_APKS_EXPORTED", json.dumps(files, sort_keys=True), flush=True)
 
 def verify(folder, trigger):
