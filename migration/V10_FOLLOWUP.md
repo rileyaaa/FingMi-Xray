@@ -233,3 +233,78 @@ require an actual node-to-JSON provider; do not return a made-up string,
 empty map, or use queue acceptance as completed. setStartupScripts,
 loadScript(String, callback(boolean,long)), unloadScript(long) still
 require real dynamic script ownership/client-ID ABI. Full remains withheld.
+
+
+### 39c ordinary user-script client-ID request and session ownership
+
+Base `89014e3fb4ba9697d0a90462c94c1772716cc08a`. Actual Android run 46802824671,
+candidate job 143193326199 (terminal failure), old receipt job 143214512786
+(success): raw log L2895 gives the staged MPVLib Java bridge projection
+36da8033843061ffbcbf560ed77566ffdca4dd98 -> 56c62dffb0a3c0e5c7ecd0d0a138df14f87e7693,
+reference 58656ed251ddec0d07ac416149428cbb22524fc8. L2973/2974 report
+PASS_MPV_JAVA_NATIVE_ABI_CONTRACT for both ABIs, 18 methods including
+enqueueCommandLongResult and the (JIJ)V callback; L6747 records actual
+owner AAR replay, L10197 actual MPV menu adoption. This is prior staging
+evidence, not an AAR or JNI execution of the new script provider.
+
+Re-read fixed FongMi/mpv@f964d1495355d5c6626df3de1d3eeb90ddee2aba
+player/command.c blob 9eab98a5df85789f0b4934b13fe315c38b1ece36
+(cmd_load_script returns positive int64 client_id in node map; unload uses
+int64). player/scripting.c blob 386fe29b8b7455d0f7a630870a5b9f20f013ae60
+mp_unload_script sends MPV_EVENT_SHUTDOWN, not a thread join.
+FongMi/mpv-android@1bf892e3271e73d8649f2d209027f1fb17515d15
+request.cpp blob 56d0d1cef76b582f472e21557cfee8a3d600c60b validates the
+node map and exact int64 type, checks reply_userdata and event type,
+returns MPV_ERROR_COMMAND for missing/wrong result; jni_utils.cpp blob
+51a1ebfbf69ec871300a281a009f805a925d8f47 passes jlong/int/jlong.
+MPVLib.kt blob 58656ed251ddec0d07ac416149428cbb22524fc8 already exposes
+enqueueCommandLongResult. No new JNI export, native command or access change.
+
+MpvClient uses its existing allocateRequestId, longResultQueue with
+client_id and commandQueue with unload-script; three-argument reply is
+consumed by the matching script request before other owner paths. Rejected
+submission drops the pending entry. Positive load receipt grants the actual
+ID before notifying the runner; errors, missing/nonpositive results and
+duplicate IDs fail; matching unload receipt retires the ID, failed unload
+keeps it retryable. Ordinary media loads do not reset script ownership.
+Create/accepted destroy/native session completion/release clear the relevant
+ownership. The fixed TV host runner stores an opaque context token with the
+raw long ID, checks stale callbacks and polls, and passes the original
+token on unload. New native contexts may reuse numeric client IDs; a stale
+runner may not unload the new ID. The one-argument unload API is for
+immediate current-context use only. Same-session replaced runners still
+receive the real positive load reply so they can request unload. Neither
+receipt asserts script initialization or completed shutdown; native script
+thread/device behavior and lost-reply recovery are not proven.
+
+Independent connector reconstruction checked every prior projection
+checkpoint and all new anchors/results:
+MpvClient e2383ac87b50d6f9972f2ebb991b726bd46295b4,
+MpvCommandDispatcher 4129a7384521e51f90e8bea10d8295a74c52e3d9,
+MpvPlayer 609f40752cc30dbde6d739dd1f421e535223e8b6,
+TV MpvScriptSession 643ba60c2091c7c4a7b9bb7020fe89d64b8ae4ed.
+Source rows pin these identities. Host projection applies only on the
+reviewed MPV menu/provider adoption path. Four new classes exactly
+enumerated in the same existing AAR replay; unchanged class/native/resource
+proof stays mandatory. The native ABI gate additionally checks the exact
+(JLjava/lang/String;[Ljava/lang/String;)I descriptor; existing bridge JVM
+smoke now uses >32-bit request and result values and the legacy error reply.
+
+Actually executed OpenJDK 21.0.12.1 javac --release 8 -Xlint:all,-options
+-Werror and java on production MpvScriptRequests.java blob
+8228d130af3ebed7574983e0aa14b581b4f28bd1 and contract blob
+bdf68378fc6c8ba4eeb31c822fda5c1bf760e248: PASS_MPV_SCRIPT_REQUESTS 69
+LOCAL_JVM_QUEUE_NOT_NATIVE. Seven individually compiled mutations rejected:
+wrong key, narrowed client ID, missing result, lost session token,
+uncleared pending load, unload failure ownership loss, queue rejection.
+Compiled helper class inventory is exactly four. Controlled queue and
+synthetic receipt tests, not a full Android/JNI/script execution or host
+Javac run. The new integrated AAR and bridge smoke have not run.
+
+setStartupScripts, getScriptData, getInputBindings remain unresolved;
+native node serialization and startup script lifetime must be real.
+The prior remaining Exo/MPV dynamic settings, font/profile, audio completion
+and ordinary DataSource/cache gaps remain. HDMV exact 16-class repair still
+awaits actual Android acceptance. No new diagnostic count, APK or full
+admission. No trigger, workflow, protected branch, release, signing or
+trust-policy change.

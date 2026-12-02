@@ -51,7 +51,7 @@ MPV_SUBTITLE_LAYOUT = '13087e2e366834c151fe0df80fff69bd43c323c8'
 MPV_SUBTITLE_SESSION = 'e4d553e6faa816b90eb144b9f0f1210e6d1b21d2'
 MPV_LOG_MODE = '88786de9f855d9e13ccea453b0f73fbab05f49f0'
 MPV_DEFERRED_SEEK = '6dd7ee8fc23256fff17d4374e3e01d56215102de'
-MPV_DISC_MENU_STATE = 'c0af99bad63f54271f15a4f002d16caa0f63e99c'
+MPV_DISC_MENU_STATE = 'bfc6ba0f0876db47e97810d4a62b4bc4a0451fb7'
 SUBTITLE_CONTENT = '7dbaa859223165a0be72d3928b22a6557a035a3e'
 SUBTITLE_TRANSCRIPT = 'f655f8d15f2f270c463e0b3fc14506a9b9f09a76'
 CONTENT_TYPE = '809e240ae134f8f5f3e8674ca704a420e2e58727'
@@ -573,6 +573,8 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
                     '-keep class com.fingmi.tvrecovery.NetworkRecoveryCoordinator { *; }\n')
     if iso_route_ready:
         iso_disc_preparation(src)['apply_host_imports'](src, root)
+    if menu_state_ready:
+        mpv_disc_menu_state(src)['apply_script_owner_host'](src, root)
     runpy.run_path(str(fixed(src, 'migration/adopt-private-media-boundary.py', '3571d22aa02899367aac1505a92413fd4c4c2730')))['apply'](src, root, iso_route_ready, env)
     menu_rows = runpy.run_path(str(fixed(src, 'migration/private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711')))['apply'](src, root, menu_state_ready)
     runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00')))['apply'](src, root, menu_rows, env)

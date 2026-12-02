@@ -46,6 +46,9 @@ LOG_PROVIDER_PROJECT = '912c3c29e705ba616c0fb2351cc4f4f109da78c0'
 ADDED |= {P + 'nativebridge/MpvLogDelivery' + suffix + '.class'
           for suffix in ('', '$Listener', '$Registration', '$State')}
 ADDED.add(P + 'nativebridge/MpvScriptBinding.class')
+SCRIPT_OWNER_PROJECT = 'c135a5768aee19b9c6511ad624fc5f9f8bf71076'
+ADDED |= {P + 'nativebridge/MpvScriptRequests' + suffix + '.class'
+          for suffix in ('', '$LoadCallback', '$LoadQueue', '$CommandQueue')}
 
 
 def require(ok, why):
@@ -82,7 +85,14 @@ def log_provider_project(src):
     return runpy.run_path(str(path))
 
 
+def script_owner_project(src):
+    path = src / 'migration/mpv-script-owner/project.py'
+    fixed(path, SCRIPT_OWNER_PROJECT)
+    return runpy.run_path(str(path))
+
+
 def preflight(src):
+    script_owner_project(src)['preflight'](src)
     log_provider_project(src)['preflight'](src)
     command_project(src)['preflight'](src)
     motion_project(src)['preflight'](src)
@@ -151,6 +161,10 @@ def apply_host(src, root):
     print('DISC_MENU_DIRECT_HOST_LISTENER_PROJECTED', flush=True)
     runpy.run_path(str(src / (DIR + 'host-binding.py')))['apply'](root)
     motion_project(src)['apply_host'](src, root, project)
+
+
+def apply_script_owner_host(src, root):
+    script_owner_project(src)['apply_host'](src, root, project)
 
 
 def contract(src, root, env):
@@ -237,6 +251,8 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     motion['contract'](src, root, env)
     log_provider = log_provider_project(src)
     log_provider['contract'](src, env)
+    script_owner = script_owner_project(src)
+    script_owner['contract'](src, env)
     scratch = work / 'mpv-disc-menu-state-evidence'
     scratch.mkdir()
     proof = class_proof(src, scratch)
@@ -249,6 +265,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     step = producer['run_step']
     specs = motion['specs'](src, menu_commands['specs'](src, data))
     specs = log_provider['specs'](src, root, specs, project)
+    specs = script_owner['specs'](src, root, specs, project)
     require({name for name, _, _, _, _ in specs} == {'lib-common', 'lib-mpvplayer', 'lib-ui'}
             and set().union(*(added for _, _, _, _, added in specs)) == ADDED,
             'menu state and command module inventory')
@@ -264,7 +281,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position, prior):
     all_changes = {}
     for name, prefix, rows, additions, added in specs:
         require((len(rows), len(additions)) == {'lib-common': (4, 2),
-                'lib-mpvplayer': (7, 5), 'lib-ui': (2, 0)}[name], 'module source inventory')
+                'lib-mpvplayer': (7, 6), 'lib-ui': (2, 0)}[name], 'module source inventory')
         changes = project(root, rows, additions)
         folder = scratch / name
         folder.mkdir()

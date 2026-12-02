@@ -1,0 +1,31 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvClient.java",
+  "base": "2e0d092aff89867e64fb0925604551a8e602bb64",
+  "edits": [
+    [
+      "  private final MpvLogDelivery logDelivery = new MpvLogDelivery();",
+      "  private final MpvLogDelivery logDelivery = new MpvLogDelivery();\n  private final MpvScriptRequests scriptRequests = new MpvScriptRequests();"
+    ],
+    [
+      "    return run(\"create\", () -> MPVLib.create(context));",
+      "    scriptRequests.end();\n    boolean created = run(\"create\", () -> MPVLib.create(context));\n    if (created) scriptRequests.start();\n    return created;"
+    ],
+    [
+      "    return runResult(\"destroy\", MPVLib::destroy);",
+      "    boolean accepted = runResult(\"destroy\", MPVLib::destroy);\n    if (accepted) scriptRequests.end();\n    return accepted;"
+    ],
+    [
+      "  public void clearPendingRequests() {",
+      "  public void clearPendingRequests() {\n    scriptRequests.end();"
+    ],
+    [
+      "  public void onCommandReply(long requestId, int error, long result) {",
+      "  public void onCommandReply(long requestId, int error, long result) {\n    if (scriptRequests.reply(requestId, error, result, success -> {\n      if (success) lastResult.recordResult(error);\n      else fail(\"command:script\", error < MPV_ERROR_SUCCESS ? error : MPV_ERROR_COMMAND);\n    })) return;"
+    ],
+    [
+      "  public void setLogListener(int maxLevel, java.util.concurrent.Executor executor,",
+      "  public @Nullable Object getScriptSessionToken() {\n    return scriptRequests.sessionToken();\n  }\n\n  public void cancelScriptSession() {\n    scriptRequests.end();\n  }\n\n  public boolean loadScript(String path, MpvScriptRequests.LoadCallback callback) {\n    return scriptRequests.load(allocateRequestId(), path, callback,\n        (id, key, command) -> runResult(\"command:load-script\",\n            () -> longResultQueue.enqueue(id, key, command)));\n  }\n\n  public boolean unloadScript(Object owner, long clientId) {\n    return scriptRequests.unload(allocateRequestId(), owner, clientId,\n        (id, command) -> runResult(\"command:unload-script\",\n            () -> commandQueue.enqueue(id, command)));\n  }\n\n  public void setLogListener(int maxLevel, java.util.concurrent.Executor executor,"
+    ]
+  ],
+  "result": "e2383ac87b50d6f9972f2ebb991b726bd46295b4"
+}

@@ -510,6 +510,9 @@ def validate_mpv_api(root, jar, native, env, readelf, producer):
                                'size': '()J', 'cancel': '()V', 'close': '()V'}.items():
         require(re.search(r'\b' + method + r'\([^;\n]*\);\s*descriptor: ' + re.escape(descriptor), stream),
                 'MPV stream descriptor absent: ' + method)
+    require(re.search(r'\benqueueCommandLongResult\([^;\n]*\);\s*descriptor: '
+                      + re.escape('(JLjava/lang/String;[Ljava/lang/String;)I'), api),
+            'MPV Java long-result request descriptor absent')
     methods = re.findall(r'\bnative\s+[^\n;]+?\b(\w+)\(', api)
     require('enqueueCommandLongResult' in methods and 'enqueueCommand' in methods and len(methods) >= 18,
             'MPV Java native method list drift')
@@ -533,6 +536,8 @@ public class MpvBridgeCheck {
     static void check(boolean value) { if (!value) throw new AssertionError(); }
     public static void main(String[] args) {
         int[] hits = new int[2];
+        long requestId = (1L << 42) + 1;
+        long clientId = (1L << 40) + 17;
         MPVLib.EventObserver observer = new MPVLib.EventObserver() {
             public void eventProperty(String p) {}
             public void eventProperty(String p, long v) {}
@@ -542,7 +547,7 @@ public class MpvBridgeCheck {
             public void event(int id) {}
             public void eventEndFile(int reason, int error, String s) {}
             public void eventCommandReply(long id, int error) {
-                check(id == 17 && error == -12); hits[0]++;
+                check(id == requestId && error == (hits[0] == 0 ? 0 : -12)); hits[0]++;
             }
         };
         MPVLib.EventObserver resultObserver = new MPVLib.EventObserver() {
@@ -554,14 +559,15 @@ public class MpvBridgeCheck {
             public void event(int id) {}
             public void eventEndFile(int reason, int error, String s) {}
             public void eventCommandReply(long id, int error, long result) {
-                check(id == 17 && error == -12 && result == (hits[1] == 0 ? 55 : 0));
+                check(id == requestId && error == (hits[1] == 0 ? 0 : -12)
+                    && result == (hits[1] == 0 ? clientId : 0));
                 hits[1]++;
             }
         };
         MPVLib.addObserver(observer);
         MPVLib.addObserver(resultObserver);
-        MPVLib.eventCommandReply(17, -12, 55);
-        MPVLib.eventCommandReply(17, -12);
+        MPVLib.eventCommandReply(requestId, 0, clientId);
+        MPVLib.eventCommandReply(requestId, -12);
         MPVLib.removeObserver(observer);
         MPVLib.removeObserver(resultObserver);
         MPVLib.eventCommandReply(0, 0, 0);
@@ -842,7 +848,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_disc={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='bf463531416cae06beb1ccb036af30bde75c9fd6',
+        require(producer['blob'](script.read_bytes())=='65f2340b6eb377e793c30e28dd9c20e5c1ea41e7',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         native_ass=full_build['prepare_android_libass'](

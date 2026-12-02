@@ -1,0 +1,11 @@
+{
+  "path": "libraries/mpvplayer/src/main/java/androidx/media3/mpvplayer/nativebridge/MpvCommandDispatcher.java",
+  "base": "f181c97ee1c2841938691d9fcf1b5a243470e645",
+  "edits": [
+    [
+      "  /** Returns only whether the actual native command was accepted into the queue. */",
+      "  public @androidx.annotation.Nullable Object getScriptSessionToken() {\n    return client.getScriptSessionToken();\n  }\n\n  public void cancelScriptSession() {\n    client.cancelScriptSession();\n  }\n\n  public boolean loadScript(String path, MpvScriptRequests.LoadCallback callback) {\n    return client.loadScript(path, callback);\n  }\n\n  public boolean unloadScript(@androidx.annotation.Nullable Object owner, long clientId) {\n    return client.unloadScript(owner, clientId);\n  }\n\n  /** Returns only whether the actual native command was accepted into the queue. */"
+    ]
+  ],
+  "result": "4129a7384521e51f90e8bea10d8295a74c52e3d9"
+}

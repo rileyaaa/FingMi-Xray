@@ -1,0 +1,43 @@
+{
+  "path": "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvScriptSession.java",
+  "base": "99046f37515aa5d159ed93f59f40497fad2d7491",
+  "edits": [
+    [
+      "        Runner runner = runners.get(item.id);\n        if (runner == null) runner = createRunner(item);",
+      "        Runner runner = currentRunner(item.id);\n        if (runner == null) runner = createRunner(item);"
+    ],
+    [
+      "    private Runner createRunner(MpvScripts.Item item) {\n        Runner runner = new Runner(item, Long.toString(++actionGeneration));",
+      "    private Runner currentRunner(String id) {\n        Runner runner = runners.get(id);\n        if (runner != null && !runner.isCurrentSession()) {\n            runners.remove(id);\n            statuses.remove(id);\n            runner.release(false);\n            return null;\n        }\n        return runner;\n    }\n\n    private Runner createRunner(MpvScripts.Item item) {\n        Object owner = player.getScriptSessionToken();\n        if (owner == null) return null;\n        Runner runner = new Runner(item, Long.toString(++actionGeneration), owner);"
+    ],
+    [
+      "    Status status(String id) {",
+      "    Status status(String id) {\n        currentRunner(id);"
+    ],
+    [
+      "        private final String generation;",
+      "        private final String generation;\n        private final Object nativeSession;"
+    ],
+    [
+      "        private Runner(MpvScripts.Item item, String generation) {\n            this.item = item;\n            this.generation = generation;\n        }",
+      "        private Runner(MpvScripts.Item item, String generation, Object nativeSession) {\n            this.item = item;\n            this.generation = generation;\n            this.nativeSession = nativeSession;\n        }\n\n        private boolean isCurrentSession() {\n            return nativeSession == player.getScriptSessionToken();\n        }"
+    ],
+    [
+      "        private void onLoaded(boolean success, long clientId) {",
+      "        private void onLoaded(boolean success, long clientId) {\n            if (!isCurrentSession()) return;"
+    ],
+    [
+      "if (released || runners.get(item.id) != this) player.unloadScript(clientId);",
+      "if (released || runners.get(item.id) != this) player.unloadScript(nativeSession, clientId);"
+    ],
+    [
+      "if (unload && clientId > 0) player.unloadScript(clientId);",
+      "if (unload && clientId > 0) player.unloadScript(nativeSession, clientId);"
+    ],
+    [
+      "            if (released) return;\n            try {\n                poll();",
+      "            if (released) return;\n            if (!isCurrentSession()) {\n                if (runners.get(item.id) == this) {\n                    runners.remove(item.id);\n                    statuses.remove(item.id);\n                }\n                release(false);\n                return;\n            }\n            try {\n                poll();"
+    ]
+  ],
+  "result": "643ba60c2091c7c4a7b9bb7020fe89d64b8ae4ed"
+}
