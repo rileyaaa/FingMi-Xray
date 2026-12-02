@@ -22,6 +22,9 @@ from zipfile import ZipFile
 
 HOST_JAVAC_POLICY = '8d3740e42eab4deca878f97f9b9d7f3c657d2f81'
 UNSIGNED_TASK_GUARD = 'b5ef31ea2c2df03ea703973935f2cfa166e811b7'
+HOST_ELF_AUDIT = '63220cbb8298ad93aec5a6150afa8ab2d07c89af'
+HOST_NATIVE_INPUTS = 'b379fb94f753952b644c57b51d134fd3e1e9ebd6'
+HOST_NATIVE_GRADLE = 'e0167043b278f59df2d281645415e9d87bd17681'
 EXTRA_PLAN = 'fd8ee5881e666523a4d310e8d681a99d1c03f804'
 AUDIO_ADOPTION = 'c822938157278258e33a7e84fde16676d9083d5b'
 AUDIO_EFFECTS = 'e901bdc95295c353831af73c9d9b29f63dd5f323'
@@ -543,7 +546,7 @@ def report_host_javac(log):
         'complete_api_closure_not_inferred': True}), flush=True)
 
 
-def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False, host_javac=False, startup_api=None):
+def compile_host_candidate(src, work, host, aars, retained, env, deadline, producer, native_route_ready=False, native_view_ready=False, menu_state_ready=False, iso_route_ready=False, host_javac=False, startup_api=None, qualify_native_inputs=False, readelf=None):
     require(retained is not None and retained.is_file() and not retained.is_symlink(),
             'HOST_RETAINED_XRAY_INPUT_NOT_AVAILABLE')
     root = work / 'host-unsigned-validation'
@@ -626,6 +629,12 @@ tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
 """, encoding='utf-8')
     print('FULL_HOST_UNSIGNED_INPUTS', len(aars), digest(xray_aar),
           'COMPLETE_SOURCE_NO_PRODUCT_SIGNING', flush=True)
+    if qualify_native_inputs:
+        require(not host_javac and readelf is not None, 'host native input qualification context')
+        audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))
+        inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
+        inputs['prepare'](root, work, env, deadline, producer, gradle_command, audit, readelf,
+                          fixed(src, 'migration/host-native-inputs.gradle', HOST_NATIVE_GRADLE))
     cmd = gradle_command(root, env)
     label = 'full-host-actual-compile'
     input_shas = {name: digest(path) for name, path in aars.items()}
@@ -790,49 +799,20 @@ def package_host_candidate(root, work, aars, retained, expected, env, deadline, 
         raise
     report_unsigned_host_graph(graph_log, required=True)
     apks = list((root / 'app/build/outputs/apk').rglob('*.apk'))
-    require(len(apks) == 4, 'HOST_UNSIGNED_APK_COUNT')
-    for device in ('leanback', 'mobile'):
-        for abi in ABIS:
-            name = device + '-' + abi.replace('-', '_') + '.apk'
-            files = [p for p in apks if p.name == name]
-            require(len(files) == 1, 'HOST_UNSIGNED_APK_SPLIT ' + name)
-            apk = files[0]
-            native = apk_common(apk, 'com.fongmi.android.tv', abi, env, producer, deadline=deadline)
-            prefix = 'lib/' + abi + '/'
-            require(prefix + 'libc++_shared.so' in native and prefix + 'libffmpeg.so' in native
-                    and prefix + 'libffmpegJNI.so' in native and prefix + 'libgojni.so' in native
-                    and prefix + 'libmedia3ass.so' in native and prefix + 'libfingmi_disc.so' in native and
-                    not any(prefix + lib in native for lib in ('libmpv.so', 'libplayer.so', 'libnode.so')),
-                    'HOST_APK_MODULE_BOUNDARY ' + abi)
-            inspect = root / ('inspect-' + device + '-' + abi)
-            inspect.mkdir()
-            with ZipFile(apk) as z:
-                for n in native:
-                    lib = inspect / n.rsplit('/', 1)[-1]
-                    lib.write_bytes(z.read(n))
-                    header = producer['output']([readelf, '-hW', lib], inspect, env, deadline=deadline)
-                    cls, machine = ('ELF64', 'AArch64') if abi == ABIS[0] else ('ELF32', 'ARM')
-                    require(re.search(r'(?m)^\s*Class:\s+' + cls + r'\s*$', header) and
-                            re.search(r'(?m)^\s*Machine:\s+' + machine + r'\s*$', header) and
-                            re.search(r'(?m)^\s*Type:\s+DYN\b', header), 'HOST_APK_ELF_ABI ' + apk.name + '/' + abi + '/' + lib.name)
-                    loads = [l.split() for l in producer['output']([readelf, '-lW', lib], inspect, env, deadline=deadline).splitlines()
-                             if l.lstrip().startswith('LOAD ')]
-                    require(loads and all(int(l[-1], 16) >= 16384 and int(l[1], 16) % 16384 == int(l[2], 16) % 16384
-                                          for l in loads), 'HOST_APK_ELF_16K ' + apk.name + '/' + abi + '/' + lib.name)
-                    print('HOST_UNSIGNED_APK_ELF', device, abi, lib.name, digest(lib), flush=True)
-                    if lib.name in ('libc++_shared.so', 'libffmpeg.so', 'libffmpegJNI.so', 'libgojni.so',
-                                    'libmedia3ass.so', 'libfingmi_disc.so'):
-                        verify_packaged_media_bytes(lib, abi, aars, expected, env, producer, retained, deadline=deadline)
-                        if lib.name != 'libgojni.so':
-                            producer['verify_elf'](lib, abi, env, readelf, lib.name.endswith('JNI.so'), deadline=deadline)
-            apk_sha = digest(apk)
-            producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
-            print('PASS_UNSIGNED_TV_HOST_VALIDATION_APK', device, abi, apk.stat().st_size, apk_sha,
-                  'NO_SIGNER_NO_INSTALL_NO_DISTRIBUTION', flush=True)
-    producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
+    src = Path(env['FINGMI_WORK']) / 'candidate'
+    audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))
+    inputs = runpy.run_path(str(fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)))
+    release = runpy.run_path(str(fixed(src, 'migration/unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')))
+    receipt = root / inputs['RECEIPT']
+    require(receipt.is_file() and receipt.resolve() == receipt, 'HOST_NATIVE_INPUT_QUALIFICATION_RECEIPT_ABSENT')
+    state = json.loads(receipt.read_text(encoding='utf-8'))
+    require(set(state) == {'qualified', 'candidate'} and state['qualified'] == bool(state['candidate']),
+            'HOST_NATIVE_INPUT_QUALIFICATION_RECEIPT_DRIFT')
+    # No export before every independent APK/native/byte check and R8 passes.
+    audit['audit_host_packages'](root, apks, aars, expected, retained, env, deadline, producer, readelf,
+                                apk_common, verify_packaged_media_bytes, inputs['verify_packaged_avif'],
+                                state['candidate'], release['verify_r8'])
     if env.get('FINGMI_EXPORT_UNSIGNED_CANDIDATE') == '1':
-        release = runpy.run_path(str(fixed(Path(env['FINGMI_WORK']) / 'candidate', 'migration/unsigned-release-export.py', 'f3ebb21d839f9c35d12b63eb0ae926c50b0cae4d')))
-        release['verify_r8'](root)
         release['export'](work, apks, env)
     producer['budget_timeout'](deadline, 120, 'apk-verification', completed=True)
     print('PASS_DUAL_ABI_UNSIGNED_TV_HOST_VALIDATION_APKS_BOTH_FLAVORS', flush=True)
@@ -1077,6 +1057,12 @@ def preflight(src):
     for path, sha in FIXED_RUNTIME.items():
         fixed(src, path, sha)
     fixed(src, 'migration/no-signing.init.gradle', UNSIGNED_TASK_GUARD)
+    fixed(src, 'migration/host-native-inputs.py', HOST_NATIVE_INPUTS)
+    fixed(src, 'migration/host-native-inputs.gradle', HOST_NATIVE_GRADLE)
+    fixed(src, 'migration/avif-upstream/LICENSE', '350eb9d15ce1553438b09b8cd14c803e86da316b')
+    elf_audit = runpy.run_path(str(fixed(src, 'migration/host-elf-audit.py', HOST_ELF_AUDIT)))
+    elf_audit['selftest']()
+    elf_audit['selftest_batch']()
     selftest_unsigned_archive()
     print('PASS_FULL_CANDIDATE_STATIC_INPUT_PREFLIGHT_NO_APK', flush=True)
 
@@ -2241,7 +2227,9 @@ def _continue_full(src, work, root, aars, seen, expected, env, deadline, media, 
                                                     menu_state_ready=bool(mpv_disc_menu_state_result),
                                                     iso_route_ready=bool(iso_disc_preparation_state),
                                                     host_javac=host_javac,
-                                                    startup_api=mpv_disc_menu_state_result.get('startup_api'))
+                                                    startup_api=mpv_disc_menu_state_result.get('startup_api'),
+                                                    qualify_native_inputs=not failures and not host_javac,
+                                                    readelf=readelf)
 
     def scoped_support(label):
         # Preserve non-Robolectric work from the two combined validation gates.
