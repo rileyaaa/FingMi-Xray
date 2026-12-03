@@ -528,7 +528,7 @@ def native_media(src, dst, env, full=False, retained=None, host_javac=False, rec
                 'full native budget context drift')
         policy = src / 'migration/host-javac-scope.py'
         require(policy.is_file() and policy.resolve() == policy and
-                git_blob(policy.read_bytes()) == 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725', 'full native budget policy identity')
+                git_blob(policy.read_bytes()) == 'b0de3043c1b4235c6a8a9e8fdb70f18279b8fd28', 'full native budget policy identity')
         now = time.monotonic()
         timeout, deadline = runpy.run_path(str(policy))['full_native_window'](recovery_started, now)
         env['FINGMI_FULL_NATIVE_DEADLINE'] = repr(deadline)
@@ -556,7 +556,7 @@ def retained_jvm_regressions(src, env):
     scripts = {
         'test-tv-network-recovery-reentry.py': 'fecc20a2be97dd3c467e66b97a0344f1b765681f',
         'test-xray-normalizer-parity.py': '6bc818b0fa49219671a25fa076c4b1b6e4ca8f97',
-        'test-xray-error-sanitizer.py': 'd6ca9faff308936688d34ead80abd35a809c5d93',
+        'test-xray-error-sanitizer.py': '13daaa28e96123d859a95ce38ed20a1b165675d5',
         'test-xray-session-races.py': '820e46f96b25f0261b1e24c44b77a1e599b8a6ff',
     }
     failures = []
@@ -604,7 +604,7 @@ def main():
     if scope == 'full' and mode == 'recovery':
         budget_policy = src / 'migration/host-javac-scope.py'
         require(budget_policy.is_file() and budget_policy.resolve() == budget_policy and
-                git_blob(budget_policy.read_bytes()) == 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725',
+                git_blob(budget_policy.read_bytes()) == 'b0de3043c1b4235c6a8a9e8fdb70f18279b8fd28',
                 'full opening budget policy identity')
         full_budget = runpy.run_path(str(budget_policy))
         print('FULL_BUDGET_OPEN', 'job_seconds', full_budget['CANDIDATE_JOB_SECONDS'],
@@ -615,6 +615,7 @@ def main():
               'native_cleanup', full_budget['NATIVE_CLEANUP_ALLOWANCE_SECONDS'],
               'host_reserve', full_budget['FULL_RESERVE_SECONDS'],
               'compile_allowance', full_budget['HOST_COMPILE_ALLOWANCE_SECONDS'],
+              'avif_rebuild_allowance', full_budget['HOST_AVIF_REBUILD_ALLOWANCE_SECONDS'],
               'guard_allowance', full_budget['HOST_GUARD_ALLOWANCE_SECONDS'],
               'assembly_handoff', full_budget['HOST_ASSEMBLY_HANDOFF_SECONDS'],
               'assembly_min', full_budget['HOST_ASSEMBLY_MIN_SECONDS'],
@@ -666,7 +667,7 @@ def main():
     if owned_full:
         regression = src / 'migration/test-host-javac-scope.py'
         require(regression.is_file() and regression.resolve() == regression and
-                git_blob(regression.read_bytes()) == '0052986450b634c5f9feca8b7e7673043f7ad4d2', 'scoped scheduler regression identity')
+                git_blob(regression.read_bytes()) == 'c69b2c9d10a1561d60594a44775e45ef282c0fd8', 'scoped scheduler regression identity')
         runpy.run_path(str(regression))['verify'](dst.parent)
     env = dict(os.environ)
     if owned_full:
@@ -969,7 +970,7 @@ def main():
             def avif_preparation():
                 helper = src / 'migration/host-native-inputs.py'
                 require(helper.is_file() and helper.resolve() == helper and
-                        git_blob(helper.read_bytes()) == '380b4dca947363347acfea55c1567c97455d87a5',
+                        git_blob(helper.read_bytes()) == '24c87d7c8b85873a046676c043f7b7def5e0e1c7',
                         'AVIF fixed origin helper identity')
                 origin = runpy.run_path(str(helper))
                 origin['selftest_origin_cache']()

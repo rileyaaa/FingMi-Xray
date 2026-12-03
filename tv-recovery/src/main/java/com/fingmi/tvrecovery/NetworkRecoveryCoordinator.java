@@ -9,6 +9,11 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         void resetApiAndDns();
         void clearSpiders(Runnable after);
         default void clearSpiders(Runnable after, Runnable failed, boolean retry) { clearSpiders(after); }
+        // Deferred means old loaders are detached and unfinished retirement is
+        // independently owned, not that every old Spider has already closed.
+        default void clearSpiders(Runnable after, Runnable failed, Runnable deferred, boolean retry) {
+            clearSpiders(after, failed, retry);
+        }
         boolean networkReady();
         void schedule(Runnable action, long delayMillis);
         void unschedule(Runnable action);
@@ -26,6 +31,8 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
     private boolean awaitingSpiderCompletion;
     private boolean retrySpider;
     private long spiderAttempt;
+    private int spiderFailures;
+    private Runnable spiderWatchdog;
     private boolean waitingForHome;
     private boolean closed;
 
@@ -68,29 +75,58 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         hooks.resetApiAndDns();
         if (closed) return;
         retrySpider = false;
+        spiderFailures = 0;
         startSpiderClear(next, false);
     }
 
     private void startSpiderClear(long next, boolean retry) {
         awaitingSpiderCompletion = true;
         long attempt = ++spiderAttempt;
-        hooks.clearSpiders(() -> {
+        Runnable completed = () -> {
             if (closed || !recovering || pendingGeneration != next || attempt != spiderAttempt || !awaitingSpiderCompletion) return;
             awaitingSpiderCompletion = false;
+            cancelSpiderWatchdog();
+            if (closed) return;
+            spiderFailures = 0;
             // Released HomeActivity always posts the stability check after
             // spider cleanup. A changed generation is handled by that poll,
             // not inline inside the clear completion callback.
             hooks.schedule(poll, 0);
             // schedule() may synchronously retire Home before posting.
             if (closed) hooks.unschedule(poll);
-        }, () -> {
+        };
+        Runnable failed = () -> {
             if (closed || !recovering || pendingGeneration != next || attempt != spiderAttempt
                     || !awaitingSpiderCompletion) return;
             awaitingSpiderCompletion = false;
+            cancelSpiderWatchdog();
+            if (closed) return;
             retrySpider = true;
-            hooks.schedule(poll, 2_000L);
+            long delay = 2_000L << Math.min(spiderFailures, 2);
+            spiderFailures = Math.min(spiderFailures + 1, 2);
+            hooks.schedule(poll, delay);
             if (closed) hooks.unschedule(poll);
-        }, retry);
+        };
+        // No callback (including a queued old clear) may keep this attempt
+        // awaiting forever. A watchdog never asserts that detachment succeeded.
+        Runnable watchdog = failed;
+        spiderWatchdog = watchdog;
+        hooks.schedule(watchdog, 6_000L);
+        if (closed) {
+            hooks.unschedule(watchdog);
+            return;
+        }
+        try {
+            hooks.clearSpiders(completed, failed, completed, retry);
+        } catch (RuntimeException failure) {
+            failed.run();
+        }
+    }
+
+    private void cancelSpiderWatchdog() {
+        Runnable watchdog = spiderWatchdog;
+        spiderWatchdog = null;
+        if (watchdog != null) hooks.unschedule(watchdog);
     }
 
     private boolean deferForHome() {
@@ -157,6 +193,7 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         recovering = false;
         awaitingSpiderCompletion = false;
         waitingForHome = false;
+        cancelSpiderWatchdog();
         hooks.unschedule(poll);
     }
 }

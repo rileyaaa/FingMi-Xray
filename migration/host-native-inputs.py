@@ -1040,10 +1040,13 @@ def prepare(root, work, env, deadline, producer, command, audit, readelf, gradle
         candidate = qualify(original[OLD], new, original[GLIDE], root / 'avif-qualification', audit, env,
                             deadline, producer, readelf, rebuild, old_sha, new_sha)
     except (RuntimeError, OSError, urllib.error.URLError, subprocess.CalledProcessError, BadZipFile, ET.ParseError) as exc:
-        # Only later API/JNI/ELF/rebuild failure may retain the old baseline
-        # diagnostic; origin mismatches and rate-limit exits are fatal above.
+        # A full unsigned candidate must never compile/package the rejected
+        # baseline after a budget, source rebuild, API/JNI or ELF failure.
         print('HOST_AVIF_NOT_QUALIFIED', str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__,
-              'BASELINE_DIAGNOSTIC_NO_EXPORT', flush=True)
+              'FAIL_CLOSED_NO_BASELINE_NO_EXPORT', flush=True)
+        raise
+    require(candidate is not None and candidate['origin'] == 'FINGMI_SOURCE_REBUILD_NOT_MAVEN_OFFICIAL'
+            and set(candidate['native_sha256']) == set(ABIS), 'actual dual ABI AVIF rebuild required')
     require(prepared_origins(env) == origins, 'AVIF origin bytes changed during qualification')
     if candidate is not None:
         coord = candidate['coordinate']

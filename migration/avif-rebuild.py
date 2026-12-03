@@ -2,12 +2,14 @@
 """Build the matched upstream AVIF JNI source, never impersonating its Maven AAR."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
+import time
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
@@ -218,6 +220,36 @@ def selftest():
         else:
             raise AssertionError('accepted invalid actual linker trace fixture')
     print('PASS_AVIF_REBUILD_LINK_TRACE_FIXTURES 2 positive 8 negative NO_ANDROID_NO_LINK', flush=True)
+    require(rebuild_window(348, 0) == 150, 'observed slow full run AVIF window')
+    require(rebuild_window(210, 0) == 90, 'exact AVIF admission')
+    try:
+        rebuild_window(209, 0)
+    except RuntimeError as exc:
+        require('native build deadline before avif-rebuild-admission' in str(exc), 'AVIF rejection reason')
+    else:
+        raise AssertionError('AVIF borrowed downstream host reserve')
+    print('PASS_AVIF_REBUILD_BUDGET_FIXTURES 2 positive 1 negative NO_ANDROID_NO_LINK', flush=True)
+
+
+# The caller has already reserved 665 seconds for package/guard/audit.
+# Run 47011209463 rebuilt both ABIs in 37s (including SDK installation);
+# selected runtime + real Javac then took about 55s. Preserve 120s for
+# that handoff and compilation, and bound the separate rebuild to 150s.
+AVIF_REBUILD_MIN_SECONDS = 90
+AVIF_REBUILD_CAP_SECONDS = 150
+POST_AVIF_HOST_RESERVE_SECONDS = 120
+
+
+def rebuild_window(deadline, now):
+    require(math.isfinite(deadline) and math.isfinite(now), 'invalid rebuild clock')
+    end = min(deadline - POST_AVIF_HOST_RESERVE_SECONDS, now + AVIF_REBUILD_CAP_SECONDS)
+    remaining = math.floor(end - now)
+    print('HOST_AVIF_REBUILD_ADMISSION', 'available_s', remaining,
+          'minimum_s', AVIF_REBUILD_MIN_SECONDS, 'cap_s', AVIF_REBUILD_CAP_SECONDS,
+          'host_after_s', POST_AVIF_HOST_RESERVE_SECONDS,
+          'compile_window_s', math.floor(deadline - now), flush=True)
+    require(remaining >= AVIF_REBUILD_MIN_SECONDS, 'native build deadline before avif-rebuild-admission')
+    return end
 
 
 def build(official, folder, exports, env, producer, deadline):
@@ -227,9 +259,8 @@ def build(official, folder, exports, env, producer, deadline):
     folder.mkdir()
     logs = folder / 'logs'
     logs.mkdir()
-    # Preserve the real prior 42s host Javac and ~292s assembly/audit path,
-    # with headroom for Gradle selected runtime, signing guard and byte replay.
-    build_deadline = deadline - 480
+    build_started = time.monotonic()
+    build_deadline = rebuild_window(deadline, build_started)
     producer['budget_timeout'](build_deadline, 1, 'avif-rebuild-admission')
     env = dict(env)
     sdk = Path(env['ANDROID_HOME']).resolve()
@@ -424,6 +455,10 @@ def build(official, folder, exports, env, producer, deadline):
                    '<groupId>' + GROUP + '</groupId><artifactId>avif</artifactId><version>' + version + '</version>'
                    '<packaging>aar</packaging><name>FingMi source-rebuilt AVIF JNI (not official Maven artifact)</name>'
                    '<url>https://github.com/AOMediaCodec/libavif</url></project>\n', encoding='utf-8')
+    producer['budget_timeout'](build_deadline, 1, 'avif-rebuild-complete', completed=True)
+    require(set(native) == set(ABIS) == set(evidence), 'dual ABI rebuild incomplete')
+    print('PASS_HOST_AVIF_REAL_REBUILD_BUDGET', 'elapsed_s', round(time.monotonic() - build_started, 1),
+          'host_remaining_s', math.floor(deadline - time.monotonic()), 'ABIS', ','.join(ABIS), flush=True)
     print('HOST_AVIF_REBUILD_AAR', GROUP + ':avif:' + version, aar.stat().st_size, sha, digest(pom),
           json.dumps(provenance, sort_keys=True), flush=True)
     return {'origin': ORIGIN, 'coordinate': GROUP + ':avif:' + version, 'sha256': sha, 'aar': str(aar),

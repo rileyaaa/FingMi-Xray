@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-HELPER = 'a6d7a22f0a154a13a2d2c17e6703ee11df12b725'
+HELPER = 'b0de3043c1b4235c6a8a9e8fdb70f18279b8fd28'
 
 
 def require(ok, why):
@@ -199,19 +199,20 @@ def budget_regressions(folder, policy):
             and policy['HOST_ASSEMBLY_CAP_SECONDS'] == 600
             and policy['HOST_ASSEMBLY_MIN_SECONDS'] == 510
             and policy['HOST_PACKAGE_RESERVE_SECONDS'] == 665
-            and policy['FULL_RESERVE_SECONDS'] == 875,
+            and policy['HOST_AVIF_REBUILD_ALLOWANCE_SECONDS'] == 90
+            and policy['FULL_RESERVE_SECONDS'] == 965,
             'explicit phase budget composition')
     compile_window = policy['host_compile_window']
     package_windows = policy['host_package_windows']
     assembly_window = policy['host_assembly_window']
-    require(compile_window(2000, 1125) == 1335, 'exact host admission')
+    require(compile_window(2000, 1035) == 1335, 'exact host admission')
     require(package_windows(2000, 1335) == (1365, 1880), 'exact guard and assembly')
     require(assembly_window(2000, 1370) == 1880, 'exact assembly floor')
     require(1880 - 1365 == 515 and 2000 - 1880 == 120,
             'guard handoff and audit reserve')
     # One second short, and the actual failed run's 346s package window.
     for fn, args, label in (
-            (compile_window, (2000, 1126), 'full-host-actual-compile'),
+            (compile_window, (2000, 1036), 'full-host-actual-compile'),
             (package_windows, (2000, 1336), 'unsigned-task-guard-negative-graph'),
             (assembly_window, (2000, 1371), 'full-host-unsigned-apks'),
             (assembly_window, (2000, 1534), 'full-host-unsigned-apks')):
@@ -482,7 +483,7 @@ def verify(scratch, *, graph=True):
             if args[0] == 'failed-media':
                 raise RuntimeError('original media failure')
         with m['OwnedMediaGradle'](work, media, env, {'run_step': full_step}, 1000, full=True) as runner:
-            require(runner.reserve_seconds == 875, 'full host reserve')
+            require(runner.reserve_seconds == 965, 'full host reserve')
             runner.step('full-media', cmd, media, env, work / 'logs', 700, 90)
             require(calls[-1][1] == ['--daemon' if a == '--no-daemon' else a for a in cmd],
                     'full only daemon flag changes')
