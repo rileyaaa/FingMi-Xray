@@ -1,4 +1,4 @@
-utc=2026-12-03T09:33:27Z
-target=04288c49abeadb1a4714d0bdca285272b6f0c5a0
-purpose=AVIF-only baseline full unsigned acceptance after isolating foreground recovery batch
+utc=2026-12-03T10:39:42Z
+target=5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0
+purpose=final full unsigned acceptance of four restored fixes with strict recovery close regression
 scope=full
