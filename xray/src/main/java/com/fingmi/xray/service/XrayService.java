@@ -14,6 +14,8 @@ import com.fingmi.xray.util.XrayErrorSanitizer;
 
 import org.json.JSONObject;
 
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.Locale;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
@@ -32,6 +34,7 @@ public final class XrayService extends Service {
     private volatile long activeSessionId = NO_SESSION;
     // Only the serial Core executor reads or updates the retained callback.
     private IXrayCallback activeSessionCallback;
+    private int activeSocksPort;
 
     private LibXrayBridge bridge;
     private XrayConfigFactory configFactory;
@@ -52,24 +55,27 @@ public final class XrayService extends Service {
 
         @Override
         public void start(long operationId, String shareLink, boolean udp, boolean tlsFragment, IXrayCallback callback) {
-            if (!sessionGate.begin(operationId)) {
-                send(callback, operationId, XrayOperation.START, false, 0, -1L, "Xray startup superseded by newer request");
-                return;
+            synchronized (sessionGate) {
+                if (sessionGate.begin(operationId)) {
+                    operationGate.begin(operationId);
+                    executor.execute(() -> startInternal(operationId, shareLink, udp, tlsFragment, callback));
+                    return;
+                }
             }
-            operationGate.begin(operationId);
-            executor.execute(() -> startInternal(operationId, shareLink, udp, tlsFragment, callback));
+            send(callback, operationId, XrayOperation.START, false, 0, -1L, "Xray startup superseded by newer request");
         }
 
         @Override
         public void stop(long operationId, long ownerId, IXrayCallback callback) {
-            if (!sessionGate.beginStop(ownerId, operationId)) {
-                // A late Activity may produce a numerically newer STOP for a
-                // START already replaced by another controller. No Core work.
-                send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
-                return;
+            synchronized (sessionGate) {
+                if (sessionGate.beginStop(ownerId, operationId, activeSessionId)) {
+                    operationGate.begin(operationId);
+                    executor.execute(() -> stopInternal(operationId, ownerId, callback));
+                    return;
+                }
             }
-            operationGate.begin(operationId);
-            executor.execute(() -> stopInternal(operationId, callback));
+            // A stale START owner cannot advance a newer Core generation.
+            send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
         }
 
         @Override
@@ -220,6 +226,7 @@ public final class XrayService extends Service {
 
                     bridge.run(config);
                     activeSessionId = operationId;
+                    activeSocksPort = port;
 
                     if (!bridge.isRunning()) {
                         throw new IllegalStateException("Xray core did not enter running state");
@@ -294,15 +301,15 @@ public final class XrayService extends Service {
         }
     }
 
-    private void stopInternal(long operationId, IXrayCallback callback) {
-        if (!sessionGate.isCurrent(operationId)) {
+    private void stopInternal(long operationId, long expectedOwnerId, IXrayCallback callback) {
+        // The serial point is authoritative. A queued START may have been
+        // cancelled before it ever owned the native Core. Never stop A for B.
+        if (activeSessionId != expectedOwnerId) {
             send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
             return;
         }
 
         try {
-            // An admitted START may have been superseded before its serial task
-            // ran. Its STOP can therefore retire a different, still-active Core.
             stopCoreAndRetireOwner("Xray session stopped");
             send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
         } catch (Exception error) {
@@ -378,20 +385,50 @@ public final class XrayService extends Service {
     private void checkCoreHealth() {
         long ownerId = activeSessionId;
         IXrayCallback ownerCallback = activeSessionCallback;
-        if (ownerId == NO_SESSION || !sessionGate.isCurrent(ownerId)) return;
+        if (ownerId == NO_SESSION) return;
         String message;
         try {
-            if (bridge.isRunning()) return;
-            message = "Xray core stopped";
+            if (!bridge.isRunning()) {
+                message = "Xray core stopped";
+            } else if (!ownedSocksReady(activeSocksPort)) {
+                message = "Xray local SOCKS listener unavailable";
+            } else {
+                return;
+            }
         } catch (Exception | LinkageError error) {
             message = "Xray core state unavailable: " + XrayErrorSanitizer.sanitize(error);
         }
-        if (!sessionGate.isCurrent(ownerId)) return;
-        // The same serial executor owns start/stop/probe. No probe can stop a
-        // subsequently executed replacement Core.
+        if (activeSessionId != ownerId) return;
+        // Only the serial executor mutates the physical owner. A queued
+        // replacement does not disable health monitoring of the retained Core.
         boolean cleaned = stopCoreQuietly();
         send(ownerCallback, ownerId, XrayOperation.CORE_LOST, false, 0, -1L, message);
-        if (!cleaned) cancelInternal(XrayOperation.START, ownerId);
+        if (!cleaned) {
+            synchronized (sessionGate) {
+                // Failed cleanup of the lost physical Core requires process
+                // reset, unless a newer START is already queued to own it.
+                if (sessionGate.canResetAfterLoss(ownerId)) {
+                    sessionGate.invalidateAll();
+                    operationGate.invalidateAll();
+                    killPrivateProcess();
+                }
+            }
+        }
+    }
+
+    private static boolean ownedSocksReady(int port) {
+        if (port <= 0 || port > 65535) return false;
+        // Only the recorded loopback inbound; bounded SOCKS5 no-auth greeting.
+        // No CONNECT request, DNS lookup, remote traffic or TLS modification.
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress("127.0.0.1", port), 250);
+            socket.setSoTimeout(250);
+            socket.getOutputStream().write(new byte[] {5, 1, 0});
+            return socket.getInputStream().read() == 5
+                    && socket.getInputStream().read() == 0;
+        } catch (Exception error) {
+            return false;
+        }
     }
 
     private void cancelInternal(int operation, long operationId) {
@@ -405,9 +442,13 @@ public final class XrayService extends Service {
         }
         if (operation != XrayOperation.START && operation != XrayOperation.STOP) return;
         synchronized (sessionGate) {
+            long expectedOwner = operation == XrayOperation.START
+                    ? operationId : sessionGate.stopOwner(operationId);
             if (!sessionGate.cancel(operationId)) return;
-            // A newer START cannot be admitted between ownership validation
-            // and terminal process reset. Settings never enter this path.
+            // Cancelling a queued START/STOP cannot kill an unrelated live
+            // Core. New admission is excluded while authorizing process reset.
+            if (activeSessionId != NO_SESSION && activeSessionId != expectedOwner) return;
+            // Settings never enter this path.
             sessionGate.invalidateAll();
             operationGate.invalidateAll();
             killPrivateProcess();
@@ -476,6 +517,7 @@ public final class XrayService extends Service {
         } finally {
             activeSessionId = NO_SESSION;
             activeSessionCallback = null;
+            activeSocksPort = 0;
         }
     }
 

@@ -570,12 +570,17 @@ def retained_jvm_regressions(src, env):
     print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
     ownership = src / 'tests/test-xray-service-ownership.py'
     require(ownership.is_file() and ownership.resolve() == ownership and
-            git_blob(ownership.read_bytes()) == '3a2b4d37e745824e2fd7893fc5897c111a2faff4',
+            git_blob(ownership.read_bytes()) == 'dfdb11062d04e0c596b26efb338401d62a0d07ec',
             'actual Xray Service ownership regression identity')
     subprocess.run([sys.executable, str(ownership)], cwd=src, env=env, check=True, timeout=180)
+    pin_store = src / 'tests/test-xray-pin-store.py'
+    require(pin_store.is_file() and pin_store.resolve() == pin_store and
+            git_blob(pin_store.read_bytes()) == 'ee028e606f89757e48af7887f85d9c6ef03c1bb3',
+            'actual Xray pin store regression identity')
+    subprocess.run([sys.executable, str(pin_store)], cwd=src, env=env, check=True, timeout=180)
     stop = src / 'tests/test-xray-stop-after-error.py'
     require(stop.is_file() and stop.resolve() == stop and
-            git_blob(stop.read_bytes()) == '548726963015589336871c70dd46bdf665f8bb37',
+            git_blob(stop.read_bytes()) == 'ee7c41874a0890ca2a02e1239049d0a5bbcb3b64',
             'explicit stop regression identity')
     subprocess.run([sys.executable, str(stop)], cwd=src, env=env, check=True, timeout=180)
     # Actual retained bridge/security Java; the fixture deliberately does not
@@ -629,7 +634,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '6667c547357dbe6bb4120665d1a6d5f2ca6794ad',
+                    git_blob(helper.read_bytes()) == 'f181fe5b99d2aa0d910529edd2ea39edc08332d9',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],

@@ -30,28 +30,54 @@ public final class XrayCertificatePins {
     private static final String PIN_PREFIX = "hy2_pin_";
 
     private final SharedPreferences preferences;
+    private final SharedPreferences legacyPreferences;
 
     public XrayCertificatePins(Context context) {
         preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        migrateLegacyPins(
-                preferences,
-                context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE));
+        legacyPreferences = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE);
+        migrateLegacyPins(preferences, legacyPreferences);
     }
 
     public synchronized String get(String identity) throws Exception {
         String key = pinKey(identity);
-        String ciphertext = preferences.getString(key + "_ct", "");
-        String iv = preferences.getString(key + "_iv", "");
-        if (ciphertext.isEmpty() || iv.isEmpty()) return "";
-
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(
-                Cipher.DECRYPT_MODE,
-                getOrCreateKey(),
-                new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
-        return new String(
-                cipher.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP)),
-                StandardCharsets.US_ASCII);
+        try {
+            // One snapshot distinguishes true absence from partial, empty,
+            // wrong-type or unmigrated storage. Only absence is first TOFU.
+            Map<String, ?> values = preferences.getAll();
+            Map<String, ?> legacy = legacyPreferences.getAll();
+            String ctKey = key + "_ct";
+            String ivKey = key + "_iv";
+            if (legacy.containsKey(ctKey) || legacy.containsKey(ivKey)) {
+                throw new IllegalStateException("Unmigrated certificate pin");
+            }
+            boolean hasCiphertext = values.containsKey(ctKey);
+            boolean hasIv = values.containsKey(ivKey);
+            if (!hasCiphertext && !hasIv) return "";
+            Object ct = values.get(ctKey);
+            Object iv = values.get(ivKey);
+            if (!(ct instanceof String) || !(iv instanceof String)
+                    || ((String) ct).isEmpty() || ((String) iv).isEmpty()) {
+                throw new IllegalStateException("Incomplete certificate pin");
+            }
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    getExistingKey(),
+                    new GCMParameterSpec(128, Base64.decode((String) iv, Base64.NO_WRAP)));
+            String pin = new String(
+                    cipher.doFinal(Base64.decode((String) ct, Base64.NO_WRAP)),
+                    StandardCharsets.US_ASCII);
+            if (!pin.matches("[0-9a-fA-F]{64}")) {
+                throw new IllegalStateException("Invalid certificate fingerprint");
+            }
+            return pin;
+        } catch (Exception | LinkageError error) {
+            // Do not regenerate a missing decryption key or fall through to
+            // enrollment. Explicit RESET_SECURITY is the recovery boundary.
+            throw new IllegalStateException(
+                    "Stored certificate pin is damaged; explicitly reset Xray security before trusting again",
+                    error);
+        }
     }
 
     public synchronized void put(String identity, String sha256) throws Exception {
@@ -154,6 +180,16 @@ public final class XrayCertificatePins {
             result.append(String.format(Locale.ROOT, "%02x", value & 0xff));
         }
         return result.toString();
+    }
+
+    private static SecretKey getExistingKey() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        KeyStore.Entry entry = keyStore.getEntry(KEY_ALIAS, null);
+        if (!(entry instanceof KeyStore.SecretKeyEntry)) {
+            throw new IllegalStateException("Certificate pin decryption key absent");
+        }
+        return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
     }
 
     private static SecretKey getOrCreateKey() throws Exception {

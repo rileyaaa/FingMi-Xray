@@ -25,7 +25,8 @@ import org.json.JSONObject;
 public class LibXrayBridge {
  public static volatile boolean running;
  public static volatile int stops;
- public int getFreePort(){return 12345;}
+ public static volatile int port;
+ public int getFreePort(){return port;}
  public void validateConfig(JSONObject config){}
  public long testLatency(JSONObject config,String tag){return 1;}
  public void run(JSONObject config){running=true;}
@@ -52,6 +53,8 @@ public class XrayConfigFactory {
     "com/fingmi/xray/service/ServiceOwnershipContract.java": """package com.fingmi.xray.service;
 import com.fingmi.xray.core.LibXrayBridge;
 import java.util.*;
+import java.net.*;
+import java.io.*;
 import java.util.concurrent.*;
 
 public final class ServiceOwnershipContract {
@@ -67,12 +70,35 @@ public final class ServiceOwnershipContract {
  static void drain(ScheduledExecutorService executor)throws Exception{
   executor.submit(()->{}).get(5,TimeUnit.SECONDS);
  }
+ static final class LoopbackSocks implements AutoCloseable {
+  final ServerSocket server=new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+  final Thread worker;
+  volatile boolean reject;
+  LoopbackSocks()throws IOException {
+   worker=new Thread(()->{
+    while(!server.isClosed()){
+     try(Socket peer=server.accept()){
+      peer.setSoTimeout(500);
+      byte[] hello=peer.getInputStream().readNBytes(3);
+      if(Arrays.equals(hello,new byte[]{5,1,0}))peer.getOutputStream().write(new byte[]{5,(byte)(reject?255:0)});
+     }catch(IOException ignored){if(server.isClosed())return;}
+    }
+   });
+   worker.setDaemon(true);worker.start();
+  }
+  public void close()throws IOException{server.close();}
+ }
+ static void health(XrayService service,ScheduledExecutorService executor)throws Exception{
+  var check=XrayService.class.getDeclaredMethod("checkCoreHealth");check.setAccessible(true);
+  executor.submit(()->{try{check.invoke(service);}catch(ReflectiveOperationException e){throw new RuntimeException(e);}}).get(5,TimeUnit.SECONDS);
+ }
  public static void main(String[] args)throws Exception{
   XrayService service=new XrayService();
   service.onCreate();
   var field=XrayService.class.getDeclaredField("executor");field.setAccessible(true);
   var executor=(ScheduledExecutorService)field.get(service);
-  try{
+  try(LoopbackSocks socks=new LoopbackSocks()){
+   LibXrayBridge.port=socks.server.getLocalPort();
    var api=(IXrayService)service.onBind(null);
    Callback old=new Callback(), replacement=new Callback(), stop=new Callback(), settings=new Callback();
    api.start(10,"owned-fixture",false,false,old);drain(executor);
@@ -90,24 +116,51 @@ public final class ServiceOwnershipContract {
    try{api.start(20,"owned-fixture",false,false,replacement);api.stop(21,20,stop);}
    finally{release.countDown();}
    drain(executor);
-   check(!LibXrayBridge.running&&stop.count(21,XrayOperation.STOP,true)==1,"replacement STOP did not retire Core");
+   check(LibXrayBridge.running&&LibXrayBridge.stops==stops&&stop.count(21,XrayOperation.STOP,true)==1,"queued STOP retired unrelated physical owner");
    check(replacement.count(20,XrayOperation.START,false)==1,"superseded START result");
-   check(old.count(10,XrayOperation.CORE_LOST,false)==1,"retired physical owner not notified");
+   check(old.count(10,XrayOperation.CORE_LOST,false)==0,"queued STOP notified retained owner");
+   health(service,executor);
+   check(LibXrayBridge.running&&old.count(10,XrayOperation.CORE_LOST,false)==0,"healthy retained owner not preserved");
+   api.cancel(XrayOperation.STOP,21);drain(executor);
+   check(LibXrayBridge.running&&android.os.Process.kills==0,"cancelled queued STOP killed retained Core");
+   api.stop(22,10,stop);drain(executor);
+   check(!LibXrayBridge.running&&stop.count(22,XrayOperation.STOP,true)==1
+       &&old.count(10,XrayOperation.CORE_LOST,false)==1,"retained original START token could not stop Core");
    Callback current=new Callback();
    api.start(30,"owned-fixture",false,false,current);drain(executor);
    int before=LibXrayBridge.stops;
    api.stop(31,10,stop);drain(executor);
    check(LibXrayBridge.running&&LibXrayBridge.stops==before&&stop.count(31,XrayOperation.STOP,true)==1,"stale STOP touched replacement");
    check(current.count(30,XrayOperation.CORE_LOST,false)==0,"stale STOP retired current callback");
-   LibXrayBridge.running=false;
-   var health=XrayService.class.getDeclaredMethod("checkCoreHealth");health.setAccessible(true);
-   executor.submit(()->{try{health.invoke(service);}catch(ReflectiveOperationException e){throw new RuntimeException(e);}}).get(5,TimeUnit.SECONDS);
-   check(current.count(30,XrayOperation.CORE_LOST,false)==1,"live Binder native loss not notified");
-   executor.submit(()->{try{health.invoke(service);}catch(ReflectiveOperationException e){throw new RuntimeException(e);}}).get(5,TimeUnit.SECONDS);
-   check(current.count(30,XrayOperation.CORE_LOST,false)==1,"duplicate native loss");
+   // Old physical A STOP admitted after newer START, but before its serial
+   // execution, must not supersede that newer START.
+   CountDownLatch entered2=new CountDownLatch(1), release2=new CountDownLatch(1);
+   executor.execute(()->{entered2.countDown();try{release2.await(5,TimeUnit.SECONDS);}
+       catch(InterruptedException e){Thread.currentThread().interrupt();}});
+   check(entered2.await(5,TimeUnit.SECONDS),"second serial barrier");
+   Callback next=new Callback();
+   try{api.start(40,"owned-fixture",false,false,next);api.stop(41,30,stop);}
+   finally{release2.countDown();}
+   drain(executor);
+   check(next.count(40,XrayOperation.START,true)==1&&LibXrayBridge.running
+       &&next.count(40,XrayOperation.CORE_LOST,false)==0,"old STOP superseded queued replacement");
+   // Binder still responds but native Core has died.
+   LibXrayBridge.running=false;health(service,executor);
+   check(next.count(40,XrayOperation.CORE_LOST,false)==1,"live Binder native loss not notified");
+   health(service,executor);
+   check(next.count(40,XrayOperation.CORE_LOST,false)==1,"duplicate native loss");
+   Callback portOwner=new Callback();
+   api.start(50,"owned-fixture",false,false,portOwner);drain(executor);
+   health(service,executor);
+   check(LibXrayBridge.running&&portOwner.count(50,XrayOperation.CORE_LOST,false)==0,"healthy owned SOCKS retired");
+   // Actual socket is closed while the native bridge continues reporting true.
+   socks.close();health(service,executor);
+   check(!LibXrayBridge.running&&portOwner.count(50,XrayOperation.CORE_LOST,false)==1,"live Core lost SOCKS not retired");
+   health(service,executor);
+   check(portOwner.count(50,XrayOperation.CORE_LOST,false)==1,"duplicate SOCKS loss");
    check(android.os.Process.kills==0,"unrelated private process reset");
   }finally{executor.shutdownNow();}
-  System.out.println("PASS_XRAY_ACTUAL_SERVICE_OWNER_STOP_SETTINGS_HEALTH_JVM_DOUBLES");
+  System.out.println("PASS_XRAY_ACTUAL_SERVICE_OWNER_STOP_SETTINGS_HEALTH_JVM_DOUBLES LOCAL_SOCKS_REAL_SOCKET");
  }
 }""",
 }
@@ -153,12 +206,15 @@ def main():
         result = compile_and_run(source, tmp)
         assert result.returncode == 0 and "PASS_XRAY_ACTUAL_SERVICE_OWNER_STOP_SETTINGS_HEALTH_JVM_DOUBLES" in result.stdout, result.stdout + result.stderr
         print(result.stdout.strip(), flush=True)
-    anchor = 'stopCoreAndRetireOwner("Xray session stopped");'
-    assert source.count(anchor) == 1
-    with tempfile.TemporaryDirectory(prefix="xray-stale-owner-negative-") as tmp:
-        result = compile_and_run(source.replace(anchor, "stopCore();"), tmp)
-        assert result.returncode != 0 and "AssertionError: retired physical owner not notified" in result.stderr, result.stdout + result.stderr
-    print("PASS_XRAY_ACTUAL_SERVICE_OWNER_NEGATIVE 1 JVM_DOUBLES_NO_DEVICE", flush=True)
+    for anchor, replacement, expected in (
+            ("if (activeSessionId != expectedOwnerId) {", "if (false) {", "queued STOP retired unrelated physical owner"),
+            ("!ownedSocksReady(activeSocksPort)", "false", "live Core lost SOCKS not retired"),
+            ('stopCoreAndRetireOwner("Xray session stopped");', "stopCore();", "retained original START token could not stop Core")):
+        assert source.count(anchor) == 1
+        with tempfile.TemporaryDirectory(prefix="xray-owner-negative-") as tmp:
+            result = compile_and_run(source.replace(anchor, replacement), tmp)
+            assert result.returncode != 0 and "AssertionError: " + expected in result.stderr, result.stdout + result.stderr
+    print("PASS_XRAY_ACTUAL_SERVICE_OWNER_NEGATIVE 3 JVM_DOUBLES_NO_DEVICE", flush=True)
 
 
 if __name__ == "__main__":

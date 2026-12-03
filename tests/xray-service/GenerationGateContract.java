@@ -22,6 +22,17 @@ public final class GenerationGateContract {
         check(!playback.begin(30), "older START admitted");
         playback.invalidateAll();
         check(!playback.begin(33) && !playback.isCurrent(32), "terminal gate reopened");
+        XrayGenerationGate retained = new XrayGenerationGate();
+        check(retained.begin(100) && retained.begin(110), "pending replacement");
+        check(retained.beginStop(110, 111, 100), "queued replacement STOP");
+        check(retained.beginStop(100, 112, 100) && retained.stopOwner(112) == 100,
+                "retained physical owner original START token");
+        check(!retained.begin(111), "older START reopened after retained owner STOP");
+        XrayGenerationGate independent = new XrayGenerationGate();
+        check(independent.begin(200) && independent.begin(210), "new pending START");
+        check(independent.beginStop(200, 211, 200) && independent.isCurrent(210),
+                "old physical owner STOP superseded pending START");
+        check(!independent.begin(211) && independent.begin(212), "STOP high-water monotonicity");
         System.out.println("PASS_XRAY_GENERATION_OWNER_CONTRACT NO_BINDER_NO_NATIVE");
     }
 }

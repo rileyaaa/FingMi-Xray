@@ -29,6 +29,7 @@ package com.fingmi.xray.session;
 import android.content.Context;
 import android.os.Handler;
 import com.fingmi.xray.network.XrayHttpClient;
+import com.fingmi.xray.service.XrayOperation;
 import okhttp3.OkHttpClient;
 
 public final class StopAfterErrorTest {
@@ -130,6 +131,9 @@ public final class StopAfterErrorTest {
         void error(XrayServiceClient.Request request) {
             controller.onConnectionFailure(request.operationId, "synthetic connection failure");
         }
+        void coreLost(XrayServiceClient.Request request, String reason) {
+            controller.onResult(new XrayResult(request.operationId, XrayOperation.CORE_LOST, false, 0, -1L, reason));
+        }
     }
     static void explicitStop() throws Exception {
         Owner o = new Owner();
@@ -183,8 +187,25 @@ public final class StopAfterErrorTest {
         check(!o.host.hasXraySession() && o.host.starts == n, "retired retry READY ignored");
         o.session.close();
     }
+    static void binderAliveCoreLossClearsHostProxy() throws Exception {
+        for (String reason : new String[] {"Xray core stopped", "Xray local SOCKS listener unavailable"}) {
+            Owner o = new Owner();
+            var first = o.start(); o.ready(first);
+            check(o.host.hasXraySession() && o.session.resources() != null, "owned proxy before loss");
+            o.coreLost(first, reason);
+            check(!o.host.hasXraySession() && o.session.resources() == null
+                    && o.host.isXrayPlaybackSuspended(), "CORE_LOST did not retire actual host proxy");
+            long generation = o.host.xrayTransition;
+            o.coreLost(first, reason); o.ready(first);
+            check(!o.host.hasXraySession() && o.session.resources() == null
+                    && o.host.xrayTransition == generation, "duplicate/stale owner restored proxy");
+            o.session.stop(false);
+            check(!o.host.isXrayPlaybackSuspended(), "explicit STOP after CORE_LOST kept snapshot");
+            o.session.close();
+        }
+    }
     public static void main(String[] args) throws Exception {
-        explicitStop(); transientRetry(); stopDuringRetry();
+        explicitStop(); transientRetry(); stopDuringRetry(); binderAliveCoreLossClearsHostProxy();
         System.out.println("PASS_XRAY_EXPLICIT_STOP_ACTUAL_SESSION_AND_HOST_METHODS " + assertions
                 + " JVM_DOUBLES_NO_DEVICE");
     }

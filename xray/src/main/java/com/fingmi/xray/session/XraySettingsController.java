@@ -36,6 +36,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     private long activeOperationId = NO_OPERATION;
     private int activeOperation = -1;
     private long timeoutOperationId = NO_OPERATION;
+    private Runnable pendingLocalClear;
     private boolean closed;
 
     private final Runnable timeout = this::onTimeout;
@@ -123,30 +124,15 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         assertMainThread();
         ensureIdle();
 
-        // Released SettingXrayActivity claims the RESET_SECURITY generation
-        // before rebuilding its Binder client. It then clears local storage/UI
-        // before dispatching the remote security reset.
+        // Claim the operation before dispatch. Local configuration remains
+        // intact until the matching successful remote reset receipt.
         long operationId = XrayOperationIds.next();
         activeOperationId = operationId;
         activeOperation = XrayOperation.RESET_SECURITY;
-
+        pendingLocalClear = onLocalCleared;
         replaceClient();
         XrayServiceClient ownerClient = serviceClient;
-        boolean localClearedCallbackDelivered = false;
         try {
-            preferences.clear();
-            localClearedCallbackDelivered = notifyLocalCleared(onLocalCleared);
-
-            // Local-clear callbacks are re-entrant. cancel/abandon/close (or a
-            // replacement delete after one of them) can retire this operation
-            // before its remote RESET_SECURITY has even been dispatched.
-            if (closed
-                    || activeOperationId != operationId
-                    || activeOperation != XrayOperation.RESET_SECURITY
-                    || serviceClient != ownerClient) {
-                return operationId;
-            }
-
             ownerClient.execute(new XrayServiceClient.Request(
                     operationId,
                     XrayOperation.RESET_SECURITY,
@@ -155,16 +141,6 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
                     () -> scheduleTimeout(operationId)));
             return operationId;
         } catch (Exception | LinkageError error) {
-            // The released store removes SharedPreferences before deleting its
-            // AndroidKeyStore key. Key deletion can therefore fail after the
-            // saved node is already gone. Keep surfacing the storage failure,
-            // but make the UI reflect the state that actually committed.
-            if (!localClearedCallbackDelivered && !preferences.isConfigured()) {
-                notifyLocalCleared(onLocalCleared);
-            }
-            // The recovery UI callback is re-entrant too. If it retired this
-            // failed delete and created a newer settings operation, do not let
-            // the outer partial-delete cleanup destroy that newer owner.
             if (!closed
                     && activeOperationId == operationId
                     && activeOperation == XrayOperation.RESET_SECURITY
@@ -242,13 +218,10 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
 
         int operation = activeOperation;
         XrayServiceClient ownerClient = serviceClient;
-        clearTimeout();
-
-        // Invalidate local state before the synchronous Binder cancel. The
-        // released Activity surfaces the timeout before cancelling/unbinding.
+        // Invalidate local state and its pending clear before synchronous
+        // Binder cancellation. A late reset receipt cannot clear storage.
         XrayOperationIds.next();
-        activeOperationId = NO_OPERATION;
-        activeOperation = -1;
+        clearActive();
 
         notifyResult(
                 operationId,
@@ -271,20 +244,39 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     @Override
     public void onResult(XrayResult result) {
         assertMainThread();
-        if (closed || result.operationId != activeOperationId) return;
+        if (closed || result.operationId != activeOperationId
+                || result.operation != activeOperation) return;
 
         int operation = activeOperation;
         XrayServiceClient ownerClient = serviceClient;
-        clearTimeout();
-        activeOperationId = NO_OPERATION;
-        activeOperation = -1;
+        Runnable localClear = pendingLocalClear;
+        clearActive();
+        boolean success = result.success;
+        String message = XrayErrorSanitizer.sanitize(result.message);
+        if (operation == XrayOperation.RESET_SECURITY && success) {
+            try {
+                preferences.clear();
+                notifyLocalCleared(localClear);
+            } catch (Exception | LinkageError error) {
+                success = false;
+                message = XrayErrorSanitizer.sanitize(error);
+                // A successful remote reset authorized this local deletion.
+                // If local key deletion failed after preference removal,
+                // reflect the committed state, but surface the failure.
+                try {
+                    if (!preferences.isConfigured()) notifyLocalCleared(localClear);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // An unreadable store must not suppress the failure receipt.
+                }
+            }
+        }
 
         notifyResult(
                 result.operationId,
                 operation,
-                result.success,
+                success,
                 result.latencyMs,
-                XrayErrorSanitizer.sanitize(result.message));
+                message);
 
         if (!closed
                 && activeOperationId == NO_OPERATION
@@ -300,9 +292,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
 
         int operation = activeOperation;
         XrayServiceClient ownerClient = serviceClient;
-        clearTimeout();
-        activeOperationId = NO_OPERATION;
-        activeOperation = -1;
+        clearActive();
 
         notifyResult(
                 operationId,
@@ -323,7 +313,8 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         try {
             action.run();
         } catch (RuntimeException | LinkageError ignored) {
-            // UI cleanup failure must not prevent remote RESET_SECURITY.
+            // UI cleanup failure must not duplicate the committed deletion
+            // or prevent completion of the matching reset generation.
         }
         return true;
     }
@@ -358,6 +349,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         clearTimeout();
         activeOperationId = NO_OPERATION;
         activeOperation = -1;
+        pendingLocalClear = null;
     }
 
     private void ensureIdle() {
