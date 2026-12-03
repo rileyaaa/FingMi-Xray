@@ -629,7 +629,7 @@ def main():
         if b'purpose=mbedtls-3.6.7 official release single runner archive identity probe' in (src / '.ac-trigger').read_bytes().splitlines():
             helper = src / 'migration/native-source-transport.py'
             require(helper.is_file() and helper.resolve() == helper and
-                    git_blob(helper.read_bytes()) == '3fe3fcd7daeb1affa9cf7048d3c3e83ff81f6d94',
+                    git_blob(helper.read_bytes()) == '6667c547357dbe6bb4120665d1a6d5f2ca6794ad',
                     'fixed mbedtls diagnostic helper drift')
             result = independent_gate('SCOPED_MBEDTLS_ARCHIVE_PROBE', lambda: subprocess.run(
                 [sys.executable, str(helper), '--probe-mbedtls', str(src), str(dst.parent)],
@@ -958,6 +958,30 @@ def main():
             failures.append(node_prep)
         throttle_maven(env)
         if owned_full:
+            stop_full_after_limit(env)
+        if scope == 'full' and node_prep == 0 and recovery_rc == 0:
+            budget_remaining('avif-fixed-origins')
+            def avif_preparation():
+                helper = src / 'migration/host-native-inputs.py'
+                require(helper.is_file() and helper.resolve() == helper and
+                        git_blob(helper.read_bytes()) == '380b4dca947363347acfea55c1567c97455d87a5',
+                        'AVIF fixed origin helper identity')
+                origin = runpy.run_path(str(helper))
+                origin['selftest_origin_cache']()
+                # This early lane is charged to actual preparation, never to
+                # the reserved host packaging or audit windows.
+                deadline = min(time.monotonic() + origin['ORIGIN_PREPARATION_SECONDS'],
+                               recovery_started + full_budget['CANDIDATE_JOB_SECONDS']
+                               - full_budget['STAGE_ALLOWANCE_SECONDS']
+                               - full_budget['NODE_TAIL_ALLOWANCE_SECONDS']
+                               - full_budget['NATIVE_CLEANUP_ALLOWANCE_SECONDS']
+                               - full_budget['FULL_RESERVE_SECONDS'])
+                origin['prepare_origins'](src, dst, env, owned, deps, deadline)
+            avif_rc = independent_gate('AVIF_FIXED_ORIGIN_PREPARATION', avif_preparation)
+            if avif_rc:
+                print('FULL_CANDIDATE_NOT_RUN_AVIF_FIXED_ORIGINS_UNCLOSED', flush=True)
+                print('BUILD FAILED', flush=True)
+                raise SystemExit(avif_rc)
             stop_full_after_limit(env)
         retained = dst / 'full-inputs/libXray.aar'
         retained_ready = False

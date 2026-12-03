@@ -851,7 +851,7 @@ def build_consumers(src, work, states, native, renderer, notices, readelf, env, 
     native_disc={}
     if full:
         script=src/'migration/build-full-candidate.py'
-        require(producer['blob'](script.read_bytes())=='c1b3d89d4b0c3935a41bbe5a5e578117a85c7178',
+        require(producer['blob'](script.read_bytes())=='1b653498eef8007b6d7b1623fcb110ee68575746',
                 'full candidate script identity drift')
         full_build=runpy.run_path(str(script))
         if host_deadline is not None:

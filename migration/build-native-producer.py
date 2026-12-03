@@ -1204,12 +1204,17 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == 'c1b3d89d4b0c3935a41bbe5a5e578117a85c7178',
+        require(blob(full_script.read_bytes()) == '1b653498eef8007b6d7b1623fcb110ee68575746',
                 'full candidate script identity drift')
         full_entry = runpy.run_path(str(full_script))
         font = full_entry['mpv_disc_menu_state'](src)['font_script_data_project'](src)
         manifest_identity_contract(src, font, plan)
         full_entry['preflight'](src)
+        if not host_javac and os.environ.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1':
+            origins = runpy.run_path(str(full_entry['fixed'](
+                src, 'migration/host-native-inputs.py', full_entry['HOST_NATIVE_INPUTS'])))
+            origins['prepared_origins'](clean_env())
+            print('PASS_HOST_AVIF_ORIGIN_RECEIPT_RECHECK_BEFORE_NATIVE', flush=True)
     SOURCE_TRANSPORT['selftest']()
     libiconv_transport()['selftest'](SOURCE_TRANSPORT)
     deadline = time.monotonic() + 2820

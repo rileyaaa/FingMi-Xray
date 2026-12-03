@@ -1,11 +1,13 @@
 """Qualify an actual official AVIF AAR before adding the exact host constraint."""
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
+import time
 import urllib.error
-import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile, BadZipFile
@@ -18,7 +20,7 @@ GLIDE = 'com.github.bumptech.glide:avif-integration:5.0.9'
 SCOPES = ('leanbackReleaseRuntimeClasspath', 'mobileReleaseRuntimeClasspath')
 ABIS = ('arm64-v8a', 'armeabi-v7a')
 AVIF_SO = 'libavif_android.so'
-ORIGIN = 'https://repo.maven.apache.org/maven2/'
+ORIGIN_MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
 DECODER = 'org.aomedia.avif.android.AvifDecoder'
 GLIDE_DECODER = 'com.bumptech.glide.integration.avif.AvifByteBufferBitmapDecoder'
 RECEIPT = 'fingmi-host-native-inputs.json'
@@ -345,52 +347,429 @@ def selftest_runtime_inventory():
     print('PASS_HOST_RUNTIME_IDENTITY_FIXTURES 6 positive/change 5 negative NO_ANDROID_NO_APK', flush=True)
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+# The independent release pins above remain the trust anchor. Gradle's SHA-1
+# directory is a storage identity only, never a substitute for the release SHA.
+ORIGIN_KEYS = tuple((coordinate, suffix) for coordinate in (OLD, NEW)
+                    for suffix in ('aar', 'pom'))
+ORIGIN_RECEIPT = 'avif-origins.json'
+ORIGIN_PREPARATION_SECONDS = 90
+ORIGIN_WRAPPER_SHA256 = 'acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a'
 
 
-def central(coordinate, suffix, env, deadline, producer):
-    # Independent normal Central origin, not a fallback after rate limiting.
-    require(env.get('FINGMI_GRADLE_OFFLINE') != '1', 'official origin unavailable in offline mode')
-    group, module, version = coordinate.split(':')
-    url = ORIGIN + group.replace('.', '/') + f'/{module}/{version}/{module}-{version}.{suffix}'
-    request = urllib.request.Request(url, headers={'User-Agent': 'FingMi-fixed-AVIF-identity'})
-    limit = 8 * 1024 * 1024 if suffix == 'aar' else 64 * 1024
-    try:
-        with urllib.request.build_opener(NoRedirect()).open(request, timeout=producer['budget_timeout'](deadline, 20, 'avif-origin')) as response:
-            require(response.status == 200 and response.geturl() == url, 'official origin response')
-            data = response.read(limit + 1)
-    except urllib.error.HTTPError as exc:
-        print('HOST_AVIF_OFFICIAL_HTTP', coordinate, suffix, exc.code, flush=True)
-        if exc.code == 429:
-            env['FINGMI_GRADLE_OFFLINE'] = '1'
-            print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
-            raise SystemExit(1) from None
-        raise RuntimeError('host native inputs: official origin HTTP ' + str(exc.code)) from None
-    producer['budget_timeout'](deadline, 20, 'avif-origin', completed=True)
-    require(0 < len(data) <= limit, 'official origin size')
-    return data
+def origin_cache(env):
+    home = Path(env['GRADLE_USER_HOME'])
+    require(home.is_absolute() and home.resolve() == home and home.is_dir(),
+            'AVIF Gradle cache home identity')
+    if env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1':
+        parent = Path(env['FINGMI_WORK'])
+        require(parent.is_absolute() and parent.resolve() == parent
+                and home == parent / 'full-gradle-home'
+                and env.get('FINGMI_REPOSITORY_POLICY_HOME') == str(home)
+                and home.stat().st_uid == os.getuid()
+                and (home.stat().st_mode & 0o777) == 0o700,
+                'AVIF same-run Gradle home identity')
+    cache = home / 'caches/modules-2/files-2.1'
+    require(cache.resolve() == cache and (not cache.exists() or cache.is_dir()),
+            'AVIF Gradle cache path')
+    return cache
 
 
-def verify_origin(path, coordinate, env, deadline, producer):
-    data = central(coordinate, 'aar', env, deadline, producer)
-    sha = hashlib.sha256(data).hexdigest()
-    require(digest(path) == sha and path.stat().st_size == len(data), 'official origin AAR bytes differ ' + coordinate)
-    pom = central(coordinate, 'pom', env, deadline, producer)
-    require((len(data), sha, hashlib.sha256(pom).hexdigest()) == PINNED_AVIF_ORIGIN[coordinate],
-            'official AVIF AAR/POM pinned origin drift ' + coordinate)
-    xml = ET.fromstring(pom)
+def origin_key(coordinate, suffix):
+    require((coordinate, suffix) in ORIGIN_KEYS, 'AVIF unreviewed coordinate/artifact')
+    return coordinate + '@' + suffix
+
+
+def verify_origin_pom(data, coordinate):
+    xml = ET.fromstring(data)
     ns = {'p': 'http://maven.apache.org/POM/4.0.0'}
     def value(key):
         return xml.findtext('p:' + key, namespaces=ns)
     require(':'.join((value('groupId') or '', value('artifactId') or '', value('version') or '')) == coordinate and
             value('packaging') == 'aar' and value('url') == 'https://github.com/AOMediaCodec/libavif' and
             xml.findtext('p:licenses/p:license/p:name', namespaces=ns) == 'BSD 2-Clause License' and
-            not xml.findall('p:dependencies/p:dependency', ns), 'official AVIF POM identity/license/dependency drift')
-    print('PASS_HOST_AVIF_OFFICIAL_ORIGIN', coordinate, len(data), sha,
-          hashlib.sha256(pom).hexdigest(), 'BSD-2-Clause', flush=True)
-    return sha
+            not xml.findall('p:dependencies/p:dependency', ns),
+            'official AVIF POM identity/license/dependency drift')
+
+
+def pinned_origin_file(path, cache, coordinate, suffix, pins):
+    origin_key(coordinate, suffix)
+    require(path.is_file() and not path.is_symlink() and path.resolve() == path
+            and path.is_relative_to(cache), 'AVIF raw cache file identity')
+    group, module, version = coordinate.split(':')
+    size, aar_sha, pom_sha = pins[coordinate]
+    actual_size = path.stat().st_size
+    # Historical independent evidence pins both AAR sizes and all four
+    # SHA-256 values. POM size is bounded and recorded, not invented.
+    require((actual_size == size if suffix == 'aar' else 0 < actual_size <= 64 * 1024),
+            'AVIF pinned origin size drift ' + origin_key(coordinate, suffix))
+    with path.open('rb') as stream:
+        data = stream.read(actual_size + 1)
+    require(len(data) == actual_size, 'AVIF cache read size drift')
+    sha = hashlib.sha256(data).hexdigest()
+    sha1 = hashlib.sha1(data).hexdigest().lstrip('0') or '0'
+    require(path.relative_to(cache).parts ==
+            (group, module, version, sha1, f'{module}-{version}.{suffix}'),
+            'AVIF canonical Gradle cache identity ' + origin_key(coordinate, suffix))
+    require(sha == (aar_sha if suffix == 'aar' else pom_sha),
+            'AVIF pinned origin SHA256 drift ' + origin_key(coordinate, suffix))
+    if suffix == 'pom':
+        verify_origin_pom(data, coordinate)
+    return {'path': path.relative_to(cache).as_posix(), 'bytes': actual_size, 'sha256': sha}
+
+
+def origin_inventory(env, *, pins=PINNED_AVIF_ORIGIN):
+    cache = origin_cache(env)
+    rows = {}
+    for coordinate, suffix in ORIGIN_KEYS:
+        group, module, version = coordinate.split(':')
+        folder = cache / group / module / version
+        require(folder.resolve() == folder and (not folder.exists() or folder.is_dir()),
+                'AVIF cache coordinate folder identity')
+        paths = sorted(folder.glob(f'*/{module}-{version}.{suffix}'))
+        require(len(paths) <= 1, 'AVIF ambiguous cache entity ' + origin_key(coordinate, suffix))
+        if paths:
+            rows[origin_key(coordinate, suffix)] = pinned_origin_file(
+                paths[0], cache, coordinate, suffix, pins)
+    return rows
+
+
+def complete_origins(rows):
+    return set(rows) == {origin_key(*key) for key in ORIGIN_KEYS}
+
+
+def resolved_origins(root, env, *, pins=PINNED_AVIF_ORIGIN):
+    cache = origin_cache(env)
+    rows = origin_inventory(env, pins=pins)
+    require(complete_origins(rows), 'AVIF four fixed cache entities incomplete')
+    target = root / 'resolved.json'
+    require(target.is_file() and target.resolve() == target and target.stat().st_size <= 65536,
+            'AVIF Gradle resolution manifest identity')
+    actual = json.loads(target.read_text(encoding='utf-8'))
+    require(isinstance(actual, list) and len(actual) == 4, 'AVIF Gradle resolution inventory')
+    seen = set()
+    for row in actual:
+        require(isinstance(row, dict) and set(row) == {'coordinate', 'suffix', 'file'},
+                'AVIF Gradle resolution row')
+        key = origin_key(row['coordinate'], row['suffix'])
+        require(key not in seen and row['file'] == str(cache / rows[key]['path']),
+                'AVIF Gradle resolution/cache entity drift')
+        seen.add(key)
+    require(seen == set(rows), 'AVIF Gradle four-entity closure')
+    return rows
+
+
+def acquire_origins(scan, attempt, resolved, limited, env):
+    """One cache-first lane; at most one normal online Gradle preparation."""
+    initial = scan()
+    if complete_origins(initial):
+        print('PASS_HOST_AVIF_ORIGIN_CACHE_HIT_4_NO_NETWORK', flush=True)
+        return initial
+    require(not limited(env), 'AVIF fixed cache incomplete in offline mode')
+    rc, reason = attempt(False)
+    if reason == 'RATE_LIMIT' or env.get('FINGMI_GRADLE_OFFLINE') == '1':
+        # Respect the repository-wide stop latch. At most one read-only
+        # cache recheck; no mirror failover, online retry or clearing the latch.
+        env['FINGMI_GRADLE_OFFLINE'] = '1'
+        print('GRADLE_OFFLINE_AFTER_RATE_LIMIT', flush=True)
+        recovered = scan()
+        print('HOST_AVIF_429_CACHE_RECHECK', len(recovered), 'OF_4',
+              'COMPLETE' if complete_origins(recovered) else 'INCOMPLETE',
+              'NO_FURTHER_ONLINE_REQUEST', flush=True)
+        raise RuntimeError('host native inputs: AVIF origin rate limited; candidate stopped')
+    require(rc == 0 and reason == 'PASS', 'AVIF origin preparation rejected ' + reason)
+    online = resolved()
+    require(complete_origins(online), 'AVIF online four-entity closure')
+    rc, reason = attempt(True)
+    require(rc == 0 and reason == 'PASS' and env.get('FINGMI_GRADLE_OFFLINE') != '1',
+            'AVIF offline replay rejected ' + reason)
+    offline = resolved()
+    require(online == offline, 'AVIF offline replay identity drift')
+    print('PASS_HOST_AVIF_ORIGIN_NORMAL_MIRROR_AND_OFFLINE_REPLAY_4', flush=True)
+    return offline
+
+
+def origin_receipt_path(env):
+    parent = Path(env['FINGMI_WORK']) / 'fixed-gradle-deps'
+    require(parent.is_dir() and parent.resolve() == parent and parent.stat().st_uid == os.getuid(),
+            'AVIF owned receipt directory')
+    return parent / ORIGIN_RECEIPT
+
+
+def origin_receipt(env, rows):
+    require(complete_origins(rows) and re.fullmatch(r'[0-9a-f]{40}', env['GITHUB_SHA'])
+            and re.fullmatch(r'[1-9][0-9]*', env['GITHUB_RUN_ID'])
+            and re.fullmatch(r'[1-9][0-9]*', env['GITHUB_RUN_ATTEMPT']),
+            'AVIF source receipt run identity')
+    return {'trigger': env['GITHUB_SHA'], 'run': env['GITHUB_RUN_ID'],
+            'attempt': env['GITHUB_RUN_ATTEMPT'], 'files': rows}
+
+
+def prepared_origins(env):
+    rows = origin_inventory(env)
+    require(complete_origins(rows), 'AVIF four pinned origins absent')
+    if env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1':
+        path = origin_receipt_path(env)
+        require(path.is_file() and path.resolve() == path and path.stat().st_nlink == 1
+                and path.stat().st_uid == os.getuid() and path.stat().st_size <= 65536,
+                'AVIF prepared receipt identity')
+        require(json.loads(path.read_text(encoding='utf-8')) == origin_receipt(env, rows),
+                'AVIF prepared receipt/cache content drift')
+    return rows
+
+
+def prepare_origins(src, prepared, env, owned, deps, deadline):
+    # Same freshly owned Gradle home and existing reviewed init script as the
+    # real TV host. No direct Python HTTP, new repositories, or cache writes.
+    cache = origin_cache(env)
+    # Check the actual shared resolver classifier for this approved origin.
+    # Fixture strings never enter the runner's rate-limit log.
+    prefix = "Could not GET '" + ORIGIN_MIRROR + "fixture'. Received status code "
+    require(deps['classify'](prefix + '429') == 'RATE_LIMIT'
+            and all(deps['classify'](prefix + str(code)) == 'OTHER_FAILURE'
+                    for code in (401, 403, 451)), 'AVIF resolver refusal classification')
+    require(env.get('FINGMI_FULL_DEPENDENCY_RECOVERY') == '1'
+            and owned == Path(env['FINGMI_WORK']) / 'fixed-gradle-deps'
+            and owned.resolve() == owned and owned.is_dir(),
+            'AVIF owned preparation context')
+    init = cache.parents[2] / 'init.d/fingmi-repositories.init.gradle'
+    policy = src / 'migration/gradle-repositories.init.gradle'
+    def blob(data):
+        return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+    require(policy.is_file() and policy.resolve() == policy
+            and blob(policy.read_bytes()) == 'feb5861c870f35a37844ea6c1643a9219a0d455f'
+            and init.is_file() and init.resolve() == init
+            and init.read_bytes() == policy.read_bytes(),
+            'AVIF existing mirror policy identity')
+    path = origin_receipt_path(env)
+    require(not os.path.lexists(path), 'AVIF preparation receipt collision')
+    deadline = min(deadline, time.monotonic() + ORIGIN_PREPARATION_SECONDS)
+    require(deadline - time.monotonic() > 0, 'AVIF preparation deadline')
+    with tempfile.TemporaryDirectory(prefix='avif-origins-', dir=owned) as tmp:
+        root = Path(tmp)
+        for name in deps['WRAPPER']:
+            source = prepared / name
+            require(source.is_file() and source.resolve() == source, 'AVIF wrapper file identity')
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        props = (root / deps['WRAPPER'][2]).read_text(encoding='utf-8')
+        require('gradle-9.7.1-bin.zip' in props and
+                props.splitlines().count('distributionSha256Sum=' + ORIGIN_WRAPPER_SHA256) == 1,
+                'AVIF exact wrapper distribution identity')
+        (root / 'settings.gradle').write_text("rootProject.name = 'fingmi-avif-origins'\n", encoding='utf-8')
+        (root / 'gradle.properties').write_text(
+            'org.gradle.java.installations.auto-download=false\n'
+            'org.gradle.java.installations.auto-detect=false\n', encoding='utf-8')
+        (root / 'build.gradle').write_text('''
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+repositories { mavenCentral() }
+tasks.register('prepareFixedDependencies') {
+    doLast {
+        if (project.repositories.size() != 1 ||
+            project.repositories.iterator().next().url.toString().replaceAll('/+$', '') != ''' +
+            "'" + ORIGIN_MIRROR.rstrip('/') + "'" + ''') {
+            throw new GradleException('AVIF fixed normal Central mirror policy drift')
+        }
+        def rows = []
+        ''' + json.dumps([OLD, NEW]) + '''.each { coord ->
+            ['aar', 'pom'].each { suffix ->
+                def conf = configurations.detachedConfiguration(dependencies.create(coord + '@' + suffix))
+                conf.transitive = false
+                def artifacts = conf.incoming.artifacts.artifacts
+                if (artifacts.size() != 1) throw new GradleException('AVIF exact artifact inventory')
+                def artifact = artifacts.iterator().next()
+                def id = artifact.id.componentIdentifier
+                if (!(id instanceof ModuleComponentIdentifier)) throw new GradleException('AVIF module identity')
+                rows.add([coordinate: id.group + ':' + id.module + ':' + id.version,
+                          suffix: suffix, file: artifact.file.canonicalPath])
+            }
+        }
+        file('resolved.json').text = JsonOutput.toJson(rows)
+    }
+}
+''', encoding='utf-8')
+        def attempt(offline):
+            # A bounded normal prepare and one offline replay share 90s.
+            end = deadline if offline else min(deadline - 20, time.monotonic() + 60)
+            return deps['attempt'](root, env, 'avif-origins-' + ('offline' if offline else 'prepare'),
+                                   offline, end)
+        rows = acquire_origins(lambda: origin_inventory(env), attempt,
+                               lambda: resolved_origins(root, env), deps['limited'], env)
+    require(time.monotonic() < deadline, 'AVIF preparation completed after deadline')
+    with path.open('x', encoding='utf-8') as stream:
+        json.dump(origin_receipt(env, rows), stream, sort_keys=True)
+    require(prepared_origins(env) == rows, 'AVIF origin receipt readback drift')
+    print('PASS_HOST_AVIF_ORIGIN_PREPARED_BEFORE_NATIVE_4', json.dumps(rows, sort_keys=True), flush=True)
+
+
+def selftest_origin_cache():
+    import contextlib
+    import io
+    # Synthetic cache bytes/manifest and scripted resolver outcomes. Never
+    # contact Maven or pretend these fixtures are production AVIF artifacts.
+    def rejected(action, expected):
+        try:
+            action()
+        except RuntimeError as exc:
+            require(expected in str(exc), 'AVIF origin negative reason ' + str(exc))
+        else:
+            raise AssertionError('AVIF origin negative accepted ' + expected)
+
+    with tempfile.TemporaryDirectory(prefix='avif-origin-cache-contract-') as tmp:
+        root = Path(tmp).resolve()
+        home = root / 'gradle'
+        home.mkdir()
+        env = {'GRADLE_USER_HOME': str(home)}
+        cache = origin_cache(env)
+        pins, payloads, paths = {}, {}, {}
+        def put(coordinate, suffix, data):
+            g, m, v = coordinate.split(':')
+            path = cache / g / m / v / (hashlib.sha1(data).hexdigest().lstrip('0') or '0') / f'{m}-{v}.{suffix}'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            return path
+        for coordinate in (OLD, NEW):
+            group, module, version = coordinate.split(':')
+            aar = ('synthetic AAR ' + coordinate).encode()
+            pom = (f'<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                   f'<groupId>{group}</groupId><artifactId>{module}</artifactId><version>{version}</version>'
+                   '<packaging>aar</packaging><url>https://github.com/AOMediaCodec/libavif</url>'
+                   '<licenses><license><name>BSD 2-Clause License</name></license></licenses>'
+                   '</project>').encode()
+            pins[coordinate] = (len(aar), hashlib.sha256(aar).hexdigest(), hashlib.sha256(pom).hexdigest())
+            for suffix, data in (('aar', aar), ('pom', pom)):
+                key = origin_key(coordinate, suffix)
+                payloads[key] = data
+                paths[key] = put(coordinate, suffix, data)
+        scan = lambda: origin_inventory(env, pins=pins)
+        baseline = scan()
+        require(complete_origins(baseline), 'AVIF fixture origin closure')
+        manifest = [{'coordinate': coordinate, 'suffix': suffix,
+                     'file': str(paths[origin_key(coordinate, suffix)])}
+                    for coordinate, suffix in ORIGIN_KEYS]
+        target = root / 'resolved.json'
+        target.write_text(json.dumps(manifest), encoding='utf-8')
+        require(resolved_origins(root, env, pins=pins) == baseline, 'AVIF fixture actual resolution')
+        old_key = origin_key(OLD, 'aar')
+        old_path, old_data = paths[old_key], payloads[old_key]
+        old_path.unlink()
+        wrong = put(OLD, 'aar', bytes([old_data[0] ^ 1]) + old_data[1:])
+        rejected(scan, 'pinned origin SHA256 drift')
+        wrong.unlink()
+        old_path.write_bytes(old_data)
+        bad_dir = old_path.parent.parent / 'wrong-cache-sha'
+        bad_dir.mkdir()
+        duplicate = bad_dir / old_path.name
+        duplicate.write_bytes(old_data)
+        rejected(scan, 'ambiguous cache entity')
+        old_path.unlink()
+        rejected(scan, 'canonical Gradle cache identity')
+        duplicate.unlink()
+        old_path.symlink_to(root / 'missing-target')
+        rejected(scan, 'raw cache file identity')
+        old_path.unlink()
+        old_path.write_bytes(old_data)
+        old_path.unlink()
+        wrong = put(OLD, 'aar', old_data + b'x')
+        rejected(scan, 'pinned origin size drift')
+        wrong.unlink()
+        old_path.write_bytes(old_data)
+        pom_key = origin_key(NEW, 'pom')
+        pom_path, pom_data = paths[pom_key], payloads[pom_key]
+        pom_path.unlink()
+        require(len(scan()) == 3 and not complete_origins(scan()), 'AVIF missing POM not detected')
+        wrong_pom = pom_data.replace(NEW.split(':')[-1].encode(), b'wrong-version')
+        wrong = put(NEW, 'pom', wrong_pom)
+        rejected(scan, 'pinned origin SHA256 drift')
+        wrong_pin = dict(pins)
+        wrong_pin[NEW] = (*pins[NEW][:2], hashlib.sha256(wrong_pom).hexdigest())
+        rejected(lambda: origin_inventory(env, pins=wrong_pin), 'POM identity/license/dependency drift')
+        wrong.unlink()
+        pom_path.write_bytes(pom_data)
+        manifest[0]['file'] = str(paths[origin_key(NEW, 'aar')])
+        target.write_text(json.dumps(manifest), encoding='utf-8')
+        rejected(lambda: resolved_origins(root, env, pins=pins), 'resolution/cache entity drift')
+        require(scan() == baseline, 'AVIF fixture restored identity')
+
+    # Cache hit, normal mirror acquisition + offline replay, 429 handling
+    # with/without all four local files, explicit denial and pin mismatch.
+    # The fake resolver must never receive a second online request.
+    partial = dict(baseline)
+    partial.pop(origin_key(NEW, 'pom'))
+    def lane(scans, results, *, offline=False, expected=None, expected_calls=(), expected_scans=None,
+             resolved_rows=None):
+        calls, reads, checks = [], [], []
+        state = {'FINGMI_GRADLE_OFFLINE': '1'} if offline else {}
+        def read():
+            checks.append(1)
+            require(len(checks) <= len(scans), 'unexpected cache scan')
+            return scans[len(checks) - 1]
+        def attempt(mode):
+            calls.append(mode)
+            require(len(calls) <= len(results), 'unexpected resolver request')
+            return results[len(calls) - 1]
+        def resolved():
+            reads.append(1)
+            if resolved_rows is not None:
+                return resolved_rows[len(reads) - 1]
+            return baseline
+        action = lambda: acquire_origins(read, attempt, resolved,
+                                        lambda e: e.get('FINGMI_GRADLE_OFFLINE') == '1', state)
+        # Never let fixture rate-limit labels latch the actual CI transport.
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            if expected is None:
+                require(action() == baseline, 'AVIF fixture acquisition identity')
+            else:
+                rejected(action, expected)
+        if expected == 'origin rate limited':
+            require(output.getvalue().count('HOST_AVIF_429_CACHE_RECHECK ') == 1
+                    and output.getvalue().count('GRADLE_OFFLINE_AFTER_RATE_LIMIT') == 1,
+                    'AVIF fixture bounded rate-limit receipt')
+        require(tuple(calls) == expected_calls and
+                len(checks) == (len(scans) if expected_scans is None else expected_scans),
+                'AVIF fixture resolver or cache recheck count')
+        return state, reads
+    lane([baseline], [], offline=True)
+    lane([baseline], [])
+    lane([partial], [(0, 'PASS'), (0, 'PASS')], expected_calls=(False, True))
+    lane([partial], [], offline=True, expected='cache incomplete in offline mode')
+    for recovered in (partial, baseline):
+        state, reads = lane([partial, recovered], [(1, 'RATE_LIMIT')],
+                            expected='origin rate limited', expected_calls=(False,))
+        require(state.get('FINGMI_GRADLE_OFFLINE') == '1' and not reads,
+                'AVIF rate limit cleared or unproven resolution accepted')
+    for reason in ('OTHER_FAILURE', 'ACCESS_DENIED', 'TIMEOUT'):
+        lane([partial], [(1, reason)], expected='preparation rejected ' + reason,
+             expected_calls=(False,))
+    lane([partial], [(0, 'PASS'), (0, 'PASS')], expected='offline replay identity drift',
+         expected_calls=(False, True), resolved_rows=[baseline, partial])
+    def corrupt():
+        raise RuntimeError('host native inputs: AVIF pinned origin SHA256 drift')
+    requests = []
+    rejected(lambda: acquire_origins(corrupt, lambda mode: requests.append(mode),
+                                    lambda: baseline, lambda e: False, {}),
+             'pinned origin SHA256 drift')
+    require(not requests, 'AVIF corrupt cache triggered network')
+    print('PASS_HOST_AVIF_ORIGIN_CACHE_PIN_AND_RATE_LIMIT_CONTRACT '
+          'FOUR_ENTITIES CACHE_HIT MIRROR_OFFLINE_REPLAY 429_SINGLE_RECHECK '
+          'WRONG_HASH_SIZE_LAYOUT_POM_DENIAL NO_NETWORK_FIXTURES', flush=True)
+
+
+def verify_origin(path, coordinate, env, rows, deadline, producer):
+    producer['budget_timeout'](deadline, 20, 'avif-origin')
+    cache = origin_cache(env)
+    aar = rows[origin_key(coordinate, 'aar')]
+    pom = rows[origin_key(coordinate, 'pom')]
+    require(path == cache / aar['path']
+            and pinned_origin_file(path, cache, coordinate, 'aar', PINNED_AVIF_ORIGIN) == aar
+            and pinned_origin_file(cache / pom['path'], cache, coordinate, 'pom', PINNED_AVIF_ORIGIN) == pom,
+            'AVIF actual selected AAR/POM drift ' + coordinate)
+    producer['budget_timeout'](deadline, 20, 'avif-origin', completed=True)
+    print('PASS_HOST_AVIF_PINNED_ORIGIN_CACHE', coordinate, aar['bytes'], aar['sha256'],
+          pom['bytes'], pom['sha256'], 'BSD-2-Clause', flush=True)
+    return aar['sha256']
 
 
 JNI_NAME = r'(?:Java_org_aomedia_avif_android_AvifDecoder_[A-Za-z0-9_]+|JNI_OnLoad)'
@@ -571,10 +950,10 @@ def jar_and_native(aar, folder, audit, producer, env, deadline, readelf):
     return api, native
 
 
-def qualify(old, new, glide, folder, audit, env, deadline, producer, readelf, rebuild):
+def qualify(old, new, glide, folder, audit, env, deadline, producer, readelf, rebuild, old_sha, new_sha):
     folder.mkdir()
-    old_sha = verify_origin(old, OLD, env, deadline, producer)
-    new_sha = verify_origin(new, NEW, env, deadline, producer)
+    require(digest(old) == old_sha == PINNED_AVIF_ORIGIN[OLD][1]
+            and digest(new) == new_sha == PINNED_AVIF_ORIGIN[NEW][1], 'AVIF qualified source byte drift')
     inspected = {}
     failures = []
     for label, aar in (('old', old), ('new', new)):
@@ -634,6 +1013,7 @@ def qualify(old, new, glide, folder, audit, env, deadline, producer, readelf, re
 
 
 def prepare(root, work, env, deadline, producer, command, audit, readelf, gradle_script, rebuild):
+    origins = prepared_origins(env)
     target = root / 'app/fingmi-host-native-inputs.gradle'
     require(not target.exists(), 'runtime probe script collision')
     shutil.copyfile(gradle_script, target)
@@ -645,19 +1025,26 @@ def prepare(root, work, env, deadline, producer, command, audit, readelf, gradle
     before, original = runtime_inventory(root, env, OLD, audit)
     for path in sorted((root / 'app/libs').glob('*.aar')) + [root / 'libxray/libs/libXray.aar']:
         audit['native_inventory'](path, 'local-AAR:' + path.name)
+    # Both real Gradle selections still have to match the early, independent
+    # pins. A wrong/missing origin is fatal, not a baseline diagnostic.
+    old_sha = verify_origin(original[OLD], OLD, env, origins, deadline, producer)
+    producer['run_step']('host-native-avif-candidate', command(root, env) + [':app:fingmiResolveAvifCandidate'],
+                         root, env, work / 'logs', deadline, 90)
+    rows = json.loads((root / 'fingmi-avif-candidate.json').read_text(encoding='utf-8'))
+    require(isinstance(rows, list) and len(rows) == 1, 'candidate artifact selection')
+    new = exact_aar(rows[0], NEW, env)
+    new_sha = verify_origin(new, NEW, env, origins, deadline, producer)
+    require(prepared_origins(env) == origins, 'AVIF early/late origin identity drift')
     candidate = None
     try:
-        producer['run_step']('host-native-avif-candidate', command(root, env) + [':app:fingmiResolveAvifCandidate'],
-                             root, env, work / 'logs', deadline, 90)
-        rows = json.loads((root / 'fingmi-avif-candidate.json').read_text(encoding='utf-8'))
-        require(isinstance(rows, list) and len(rows) == 1, 'candidate artifact selection')
-        new = exact_aar(rows[0], NEW, env)
-        candidate = qualify(original[OLD], new, original[GLIDE], root / 'avif-qualification', audit, env, deadline, producer, readelf, rebuild)
+        candidate = qualify(original[OLD], new, original[GLIDE], root / 'avif-qualification', audit, env,
+                            deadline, producer, readelf, rebuild, old_sha, new_sha)
     except (RuntimeError, OSError, urllib.error.URLError, subprocess.CalledProcessError, BadZipFile, ET.ParseError) as exc:
-        # Diagnostic baseline is allowed to finish the four-APK inventory;
-        # it can never reach export. HTTP429/SystemExit is not caught.
+        # Only later API/JNI/ELF/rebuild failure may retain the old baseline
+        # diagnostic; origin mismatches and rate-limit exits are fatal above.
         print('HOST_AVIF_NOT_QUALIFIED', str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__,
               'BASELINE_DIAGNOSTIC_NO_EXPORT', flush=True)
+    require(prepared_origins(env) == origins, 'AVIF origin bytes changed during qualification')
     if candidate is not None:
         coord = candidate['coordinate']
         version = coord.rsplit(':', 1)[1]
