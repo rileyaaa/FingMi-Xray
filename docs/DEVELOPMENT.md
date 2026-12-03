@@ -1,6 +1,6 @@
 # FingMi-Xray 开发与维护
 
-本文面向维护当前 `main` 的开发者，说明**工程基线、模块接线、构建依赖、上游同步方式和验证规则**。当前开发、上游同步与后续验收基线统一为 `main`。
+本文说明 `main` 正式稳定线的**工程基线、模块接线、构建依赖和验证规则**。5.9.0 适配已在 `dev/fingmi-5.9-clean` 独立归档，本文中的构建入口和版本规则仅指 5.6.3 正式线；不合并两条线，也不以适配线的 unsigned APK 替代正式包。
 
 长期架构边界见 [PROJECT.md](PROJECT.md)。`v5.6.0-xray.5` 的恢复、native provenance 与 v7 Xray 黄金行为证据见 [RECOVERY.md](RECOVERY.md)。当前 `main` 负责架构与构建验证，v7 黄金参考负责约束 Xray 外部行为；两者不能混为旧 faithful 架构重建。
 
@@ -15,8 +15,8 @@
 - 上游目标 commit：`c616c0aa3613e87529791587a9f71b78c278c991`
 - 上一固定基线：`4afc4473e22a7ed3d98ee12233e0c2a490061000`（5.6.3）
 - 两者是直接父子 commit；新增 runtime 变化集中在 `catvod` 的 redirect-aware proxy selection/authentication。Release / APK 的更高版本号不改变本项目的公开源码上游基线。
-- app `versionCode`：`563001`
-- app `versionName`：`v5.6.3-xray.1`
+- app `versionCode`：`563002`
+- app `versionName`：`v5.6.3-xray.2`
 - Java：21
 - Gradle wrapper：9.7.1
 - Android Gradle Plugin：9.3.1
@@ -420,13 +420,20 @@ bash gradlew --no-daemon :app:assembleLeanbackDebug
 
 ## 8. 固定 FongMi/TV 5.6.3 维护基线
 
-`main` 冻结在 `v5.6.3-xray.2` 稳定代码基线，采用固定 FongMi/TV 5.6.3 源码（`c616c0aa3613e87529791587a9f71b78c278c991`）与对应公开 FongMi/media 固定提交。后续上游适配仅在 `dev/fongmi-upstream-adaptation` 独立进行，见 [AI_COLLABORATION.md](AI_COLLABORATION.md)。
+`main` 冻结在 `v5.6.3-xray.2` 稳定代码基线，采用固定 FongMi/TV 5.6.3 源码（`c616c0aa3613e87529791587a9f71b78c278c991`）与对应公开 FongMi/media 固定提交。5.9.0 适配已在 `dev/fingmi-5.9-clean` 独立完成构建验收并归档，固定源码 `5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0`、[Actions #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)；它不是正式 5.9 发布。旧开发分支仅作为历史来源保留，不合并。见 [AI_COLLABORATION.md](AI_COLLABORATION.md)。
 
 正式 `.2` 构建来源为 tag `v5.6.3-xray.2` 对应 commit `b4de568a614db061602e60821b1827405844c81b`；[Actions 45654771289](https://github.com/rileyaaa/FingMi-Xray/actions/runs/45654771289) 已完成源码回归、双 ABI 构建及固定原证书签名验证并正式发布。`versionCode=563002`，包名与 `.1` 相同。实际电视覆盖安装、播放与待机恢复尚未验收。冻结收尾只移除无构建用途的 `other/tools/` 历史仓库清理工具（原脚本含强制推送）及不被现有入口引用的 `other/image/` 旧图标，网站自己的 logo 和静态文档站仍保留；不修改 Gradle、应用、依赖、测试、签名和取证输入，不重写 Git 历史，不重新构建或发布。已发布 tag 保持原构建提交，不能把冻结后的清理提交当成 APK 构建来源。
 
 原有 `04-上游一键升级.yml` 和 `scripts/upstream/` 的升级生成、适配、实验测试均已退出日常维护。发布版本校验所需的不可变基线单独保留在 `scripts/build/source-baseline.json`。现行构建继续使用固定 18-AAR 播放器、Libass/native 校验、黄金 Xray 依赖恢复与三个手动工作流。
 
 本次从旧实验分支只挑选 Xray 会话/网络边界、远程封面生命周期以及 TV 恢复协调的修复和对应测试；不合并新版 Media3、Libass 或 FFmpeg 实验。离线 JVM/源码回归与 Android 双 ABI APK 构建是不同证据等级，不能互相替代。
+
+### 2026-12-04 双线归档（仅文档）
+
+- 正式线实际分支 `main`，目标名 `FingMi-Xray_5.6.3-xray.2`；5.9.0 实际分支 `dev/fingmi-5.9-clean`，目标名 `FingMi-Xray_5.9.0-adapted`。目标名称不表示已完成改名。原生 rename 及默认分支切换须保留 refs 历史并先处理分支门禁。
+- 正式线的 `03-已验证APK发布续传.yml` 中 `refs/heads/main`、`scripts/build/resume-verified-release.py` 中历史发布 run 的 `head_branch == main`，以及 `tests/test-resume-verified-release.py` 的分支 fixture 都需在改名时按新旧 run 的真实身份配套核对；不能简单放宽为任意 ref。`01`、`02` 的固定 SHA checkout 与正式发布校验保持不变。本次不修改工作流、发布脚本或测试。
+- 保留现有三个手动 workflow、`scripts/build/source-baseline.json`、所有正式发布和黄金行为取证脚本、`docs/apk-reference/`、`recovery/` 与 `tests/`。本次没有证实同时满足无引用、非重建/验收输入且历史可追溯的额外文件，因此不删除文件，不重新构建或发布；旧发布说明和恢复档案不改。
+- 归档前稳定线 `f03faa5d6e5abb1be87f66eab7e406094790457f`，正式包仍仅对应 `b4de568a614db061602e60821b1827405844c81b`，不是本次文档 HEAD。5.9.0 最终验收、历史分支及工件以其独立 README、锁文件和固定 CI 回执为准。
 
 ## 9. 验证清单
 

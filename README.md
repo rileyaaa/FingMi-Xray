@@ -1,34 +1,49 @@
-# FingMi-Xray
+# FingMi-Xray | 5.6.3-xray.2 正式稳定线
 
-FingMi-Xray 是基于 [FongMi/TV](https://github.com/FongMi/TV) 的 Android TV 二次开发项目，安装后的应用显示名称为 **FongMi-Xray**。
+FingMi-Xray 是基于 [FongMi/TV](https://github.com/FongMi/TV) 的 Android TV 二次开发项目，安装后的应用显示名称为 **FongMi-Xray**。项目只长期维护播放会话内的 Xray 代理与 Android TV 网络恢复，不提供影视资源或代理服务。
 
-项目主要面向一种很具体的播放场景：**影视接口、节目单和播放地址本身可以正常获取，但部分港澳台、海外或跨境媒体线路在当前网络环境下直连质量较差。**
+## 双线归档与下载
 
-FingMi-Xray 将 Xray 集成到播放器内部。遇到这类内容时，可以只为**当前正在播放的媒体会话**临时启用 Xray，而不需要给整台电视建立系统 VPN，也不要求路由器长期运行代理。
+两条产品线各自保留，不合并；下列目标名称是归档命名计划，实际分支名在原生 rename 完成前仍为现有名称。
 
-## 项目版本
+| 产品线 / 现有分支 | 目标名称 | 用途与验收 |
+| --- | --- | --- |
+| 正式稳定线 / `main` | `FingMi-Xray_5.6.3-xray.2` | FongMi/TV 5.6.3，正式版 `v5.6.3-xray.2`（563002），已签名双 ABI TV APK；[Release](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.3-xray.2) |
+| 5.9.0 适配线 / `dev/fingmi-5.9-clean` | `FingMi-Xray_5.9.0-adapted` | 独立 5.9.0 源码适配；[验收源码](https://github.com/rileyaaa/FingMi-Xray/tree/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)、[完整 CI #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)、[四份 unsigned APK 工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803)，并非正式 5.9 发布或覆盖升级包 |
 
-当前 `main` 冻结在已正式发布的 `v5.6.3-xray.2` 稳定代码基线，以 FongMi/TV 5.6.3（`c616c0aa3613e87529791587a9f71b78c278c991`）为公开上游基线。项目只长期维护 **Xray 播放代理**与 **Android TV 网络恢复**两项自有能力；后续上游适配在 `dev/fongmi-upstream-adaptation` 独立进行，不直接修改冻结的 `main`。历史 `v5.6.0-xray.5` armeabi-v7a 正式 APK 是源码丢失后的 Xray 恢复基线：它经过实际使用、相对稳定，适合在缺少源码时先还原行为，但并不代表完全没有未知 Bug。当前模块化重构已经完成；后续若在这两项自有能力中确认真实问题，可以基于证据修复并登记与黄金版的有意差异，其余 FongMi 功能保留 5.6.3 稳定基线，不再自动跟随公开上游。
+**本页仅维护正式稳定线。** 已发布版本由 tag 和原始构建证据确定，而不是由后续归档文档提交确定。
 
-GitHub Releases 保留 `v5.6.0-xray.5` 黄金参考、`v5.6.3-xray.1` 上一正式版和[当前正式版](https://github.com/rileyaaa/FingMi-Xray/releases/latest)；今后只上传 APK，不再生成或上传项目源码备份包。正式版包含独立 `:xray`、`:tv-recovery` 模块，以及 Hysteria2 备注查询、公网 IPv6 播放地址、播放页初始化/交接和冷入口待机恢复修复，使用固定正式签名。版本命名与递增规则见 [PROJECT.md](docs/PROJECT.md#版本命名与覆盖升级)，AI 发布要求见 [AI_COLLABORATION.md](docs/AI_COLLABORATION.md#11-ai-开发与发布的版本约束)，签名恢复与构建验收见 [DEVELOPMENT.md](docs/DEVELOPMENT.md#固定签名与-release-构建校验)。旧签名安装包首次切换需要卸载；后续保持同签名与包名、递增 versionCode，可覆盖安装。
+### 正式版 v5.6.3-xray.2
 
-当前正式版为 `v5.6.3-xray.2` / `563002`：新增电视直播分组/频道自动开启 Xray、通配符与手机扫码填写规则，连续命中时复用代理连接；完善播放切换、旁路请求清理及电视待机恢复。仍保留原有 TLS 分片和固定依赖。双 ABI 正式 APK 已通过构建及签名校验，与上一正式 `.1` 使用同一包名和证书，可覆盖升级；电视真机尚未验收。不支持降级覆盖更高 versionCode 的安装包。实际发布状态及摘要以 Releases 为准。
+- [固定正式 Release](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.3-xray.2)；构建源码 [`b4de568a614db061602e60821b1827405844c81b`](https://github.com/rileyaaa/FingMi-Xray/commit/b4de568a614db061602e60821b1827405844c81b)；[Actions #45654771289](https://github.com/rileyaaa/FingMi-Xray/actions/runs/45654771289) 成功。
+- 2026-11-25 发布的两个正式签名 APK，包名 `com.fongmi.android.tv`，versionCode `563002`。与上一正式版 .1 保持同包名和签名；在满足设备安装条件时可覆盖升级。不支持降级覆盖更高 versionCode 的安装包；遗失签名的旧安装首次迁移需另行处理。
+- 发布构建通过源码回归、双 ABI 构建、DEX/Manifest、原生库、固定证书签名及 16 KiB 对齐检查。电视真机覆盖安装、播放和待机恢复尚未实测。
+- 冻结后的维护锚点 [`f03faa5d6e5abb1be87f66eab7e406094790457f`](https://github.com/rileyaaa/FingMi-Xray/commit/f03faa5d6e5abb1be87f66eab7e406094790457f) 及本次文档整理不是新 APK 构建，不修改既有 tag、Release 或附件。
 
-主要版本与构建环境如下（**以仓库配置为准**）：
-
-| 项目 | 当前版本 / 基线 |
+| 下载 | SHA-256 |
 | --- | --- |
-| FongMi/TV 公开源码 | **5.6.3**（commit `c616c0aa3613e87529791587a9f71b78c278c991`） |
-| FongMi/media / Media3 fork | **1.11.0**（commit `3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d`） |
-| libXray AAR / Xray-core | **v26.7.28** |
-| Java / Gradle / Android Gradle Plugin | **21 / 9.7.1 / 9.3.1** |
-| compileSdk / targetSdk / minSdk | **37 / 37 / 24** |
+| [ARM64 TV APK](https://github.com/rileyaaa/FingMi-Xray/releases/download/v5.6.3-xray.2/FongMi-Xray-TV-v5.6.3-xray.2-arm64-v8a.apk) | `132499ac2abc137345db19c8afd6a5c3ecc1edc7b73e1f2d57d97accb8d5140f` |
+| [ARMv7 TV APK](https://github.com/rileyaaa/FingMi-Xray/releases/download/v5.6.3-xray.2/FongMi-Xray-TV-v5.6.3-xray.2-armeabi-v7a.apk) | `e8879fcdcde7102776a23c7e5e3637c10d5060783575d9f8730977cb49af117a` |
 
-其他 AndroidX、OkHttp、Glide、QuickJS、Chaquopy 等依赖版本由 [Gradle version catalog](gradle/libs.versions.toml) 管理；Gradle wrapper 以 [仓库配置](gradle/wrapper/gradle-wrapper.properties) 为准。CI 的 SDK/Build Tools 安装和完整构建步骤见 [DEVELOPMENT.md](docs/DEVELOPMENT.md#7-构建)，不在这里重复维护几十项依赖清单。
+历史正式版：[v5.6.0-xray.5 黄金参考](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.0-xray.5)、[v5.6.3-xray.1](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.3-xray.1)。黄金 v7 APK 是历史恢复与 Xray 行为对照，并非绝对无缺陷规范；原发布说明保留在 [ORIGINAL_README.md](docs/ORIGINAL_README.md)。
 
-当前从固定公开 FongMi/media 源码重建 **18 个播放器 AAR**；Libass compatibility 仍有单独登记的 native 构建债，不能据此把更高版本 Release/APK 当作公开上游源码。详细构建边界见 [DEVELOPMENT.md](docs/DEVELOPMENT.md#5-当前媒体兼容层)，历史二进制来源见 [RECOVERY.md](docs/RECOVERY.md)。
+### 来源与重建
 
-当前正式 APK 的双 ABI SHA-256、构建源码与设备验收范围见 [GitHub Release](https://github.com/rileyaaa/FingMi-Xray/releases/latest)。
+| 项目 | 固定版本 / 基线 |
+| --- | --- |
+| FongMi/TV 公开源码 | 5.6.3（`c616c0aa3613e87529791587a9f71b78c278c991`） |
+| FongMi/media / Media3 fork | 1.11.0（`3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d`） |
+| libXray / Xray-core | v26.7.28 |
+| Java / Gradle / AGP | 21 / 9.7.1 / 9.3.1 |
+| compileSdk / targetSdk / minSdk | 37 / 37 / 24 |
+
+固定源码身份见 [source-baseline.json](scripts/build/source-baseline.json)，其余依赖以 [version catalog](gradle/libs.versions.toml) 和 [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) 为准。18 个播放器 AAR 按固定公开媒体源码重建，Libass/native 兼容输入及黄金 Xray 恢复证据见 [DEVELOPMENT.md](docs/DEVELOPMENT.md) 与 [RECOVERY.md](docs/RECOVERY.md)。
+
+需要重建时，从正式 tag 的固定源码开始，按 [现有构建验证流程](.github/workflows/01-当前源码编译与APK验证.yml) 取得并校验固定依赖、准备 AAR、运行回归和双 ABI 构建。签名所需的授权及配置、命令和校验见 [开发文档构建章节](docs/DEVELOPMENT.md#7-构建)。三个现有 workflow 均为手动入口；正式发布及续发必须另行授权。本次仅归档，不触发 CI，不重签或重发历史版本。
+
+### 使用场景
+
+影视接口、节目单和播放地址能正常取得、但部分媒体线路直连质量较差时，可只为当前播放会话临时启用 Xray，不为整台电视建立系统 VPN。正式 .2 新增直播分组/频道自动开启规则与手机扫码填写、连续命中时复用连接，并修复播放切换、旁路请求及待机恢复边界。
 
 ## 核心设计
 
