@@ -382,23 +382,35 @@ public final class XrayService extends Service {
         }
     }
 
+    // Accessed only by the serial Core executor; keyed by the physical START owner.
+    private long socksProbeOwnerId = NO_SESSION;
+    private int consecutiveSocksProbeFailures;
+
     private void checkCoreHealth() {
         long ownerId = activeSessionId;
         IXrayCallback ownerCallback = activeSessionCallback;
+        if (socksProbeOwnerId != ownerId) {
+            socksProbeOwnerId = ownerId;
+            consecutiveSocksProbeFailures = 0;
+        }
         if (ownerId == NO_SESSION) return;
         String message;
         try {
             if (!bridge.isRunning()) {
                 message = "Xray core stopped";
             } else if (!ownedSocksReady(activeSocksPort)) {
+                if (++consecutiveSocksProbeFailures < 3) return;
                 message = "Xray local SOCKS listener unavailable";
             } else {
+                consecutiveSocksProbeFailures = 0;
                 return;
             }
         } catch (Exception | LinkageError error) {
             message = "Xray core state unavailable: " + XrayErrorSanitizer.sanitize(error);
         }
         if (activeSessionId != ownerId) return;
+        socksProbeOwnerId = NO_SESSION;
+        consecutiveSocksProbeFailures = 0;
         // Only the serial executor mutates the physical owner. A queued
         // replacement does not disable health monitoring of the retained Core.
         boolean cleaned = stopCoreQuietly();
