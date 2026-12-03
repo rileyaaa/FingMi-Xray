@@ -1,18 +1,43 @@
 # 5.9.0 实测顺序与证据边界
 
-本页为实际验证手册，不是已完成清单。当前基线：定向 #46290554231 真绿；完整宿主 APK、Android 原生 Libass、整包安装覆盖和设备功能未完成。仅 dev/fingmi-5.9-clean；不触碰 main、旧分支、冻结 workflow、签名、发布或凭据。
+## 最终固定验收（2026-12-03）
+
+本节是 5.9.0 适配线的最终构建验收索引；下文第 5 节起为历史阶段记录，早期未通过/NOT_RUN 只代表对应跑次，不覆盖本节。本文亦保留设备验收方法与尚未验证的边界。
+
+- Source [`5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0`](https://github.com/rileyaaa/FingMi-Xray/commit/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)；Trigger [`78d806caa1b80cd0e73996ab4c77034c2e21b36e`](https://github.com/rileyaaa/FingMi-Xray/commit/78d806caa1b80cd0e73996ab4c77034c2e21b36e)；固定回执 [`1694a767959881961d66d675f9b5581973b2544f`](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/ci/last-run-summary.md) 的唯一父为 Trigger。
+- [Run 47088437801 / attempt 1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)：candidate `144190661590`、receipt `144216613464` 均 success。最终 artifact [unsigned-host-release-47088437801-1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803)，ID `15713054803`，352639543 bytes，外层 ZIP SHA-256 `501928f873133c945665b4751ff1046a46755971335601ab66b683bbcf6e98a3`；API 记录 expires_at 为 `2026-12-10T11:26:01Z`，不是永久 Release。
+- 原始 candidate log L337–343：212 项真 Coordinator 断言、19/19 mutation 拒绝，4910 个合成 sanitizer case 无失败；L392 retained regressions exit 0；L1068–1070 Spider 真投影正反例、LinkProperties / renderer 21 项受控断言。
+- L13036 AVIF 双 ABI 源码真重编 30.0 秒；L13042 API/JNI/两 ELF qualification PASS，AAR SHA-256 `feccf06b628f92b421bee3355e5ef7c4da68116c51ba0a0fbea0206b50eb41e1`。L13132 两设备 flavor 实际 Javac；L13309–13346 四包均绑定该 AVIF 实体。L13349 audit `failures=[]`、R8 PASS、每包 9 个 ELF rows；L13351–13352 四份 unsigned 导出与双 ABI/双 flavor 全过，L13574–13576 工件上传。ABI、16 KiB APK ZIP 与 ELF 检查均保留。
+
+| unsigned APK | Bytes | SHA-256 |
+| --- | ---: | --- |
+| leanback-arm64_v8a.apk | 92582161 | `7c43b33517264d30649e6e9f15a3bdea5338ad44017961ee17c65e845467e6c3` |
+| leanback-armeabi_v7a.apk | 83857371 | `9c7d926231d17f8375d7cdfbc8a865a2db63a8ace945a849cae1add22a012d34` |
+| mobile-arm64_v8a.apk | 92461660 | `c5ef45b03a2eaa4716e4287f219359646599f6f85fcb0601741db291f8f14064` |
+| mobile-armeabi_v7a.apk | 83736870 | `9a9fb71a2698ba533926d6e6304446070bff74c27b0b3ea104addd77f7c8814e` |
+
+**边界**：没有签名、安装、覆盖升级、真机播放/DLNA/待机/GPU 运行或正式 5.9 发布结论；第三方及 retained Core 自定义替换源码/notice 分发义务仍按来源锁记录。不将旧保底工件 15709680795 或本次文档 HEAD 当作最终 APK 来源。
+
+### 双线归档与保留理由
+
+现有 `dev/fingmi-5.9-clean` 目标名为 `FingMi-Xray_5.9.0-adapted`，独立于正式稳定线 `main`（目标 `FingMi-Xray_5.6.3-xray.2`）。本轮不改工作流、签名或产品，不触发 CI；改名前须维护工作流 01 的 push branches、candidate/receipt ref 条件及 receipt 写入 branch，和 `migration/build-libraries.py` 的 push context guard；保持历史 run 的真实 ref、source/trigger 父子和所有固定 blob 约束。
+
+- `.ac-trigger` 与 `ci/last-run-summary.md` 保留：现用 scope、父提交校验、导出和匹配回执都依赖它们，并非可直接删除的临时门铃。
+- `probe-fixed-dependencies.py`、`ci-diagnostics.py`、各定向测试/fixtures 保留：现有普通入口消费或固定身份校验，或属于历史可复现负控；没有充分证据可删。
+- `docs/evidence/`、`UPSTREAM.lock.json`、所有 native/Gradle/port 来源、回归和 license 保留：有证据、重建与许可追溯用途。原轮次 README 已由 [固定历史 README](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/README.md) 代替，不复制到新的流水文档。未确认其他文件同时满足无引用、非验收/重建用途且已在历史保全，故本轮不删文件。
+- 历史 `edf53d02` archive 是适配线祖先，旧开发 `572fb8ec` 与两线分岔并有独有提交；本轮不删除任何分支，不以 create/delete 模拟 rename。
 
 ## 1. 现有 full 候选入口（唯一一次 .ac-trigger）
 
 固定源码/许可与 retained Xray 身份、恢复及 Node、原生依赖和同次 AAR 复现必须保持。普通提交读回后才单独触发 scope=full；自 Trigger 到直接子回执锁定分支。候选 failure 时检查原 job，不以 receipt success 替代。先确认两真实任务 :app:compileLeanbackReleaseJavaWithJavac、:app:compileMobileReleaseJavaWithJavac；失败以 HOST_JAVAC_DIAGNOSTIC/SUMMARY 的实际路径、行号、符号及任务对比旧 130 条，不能预先扣减。新 VOD 接入失败只允许原 AAR 摘要精确恢复做诊断，不准 APK。
 
-所有原必须门及 VOD 新门通过后，现有脚本才会执行 :app:assembleLeanbackRelease、:app:assembleMobileRelease。四个 host split 的真实目标为 leanback-arm64_v8a.apk、leanback-armeabi_v7a.apk、mobile-arm64_v8a.apk、mobile-armeabi_v7a.apk；检查 package com.fongmi.android.tv / versionCode 590 / versionName 5.9.0，按每个 ABI 单独证明所有实际 ELF 及 APK ZIP 16 KiB 对齐、动态依赖、同次 AAR/固定 strip 重放、MPV/Node 运行时模块边界。独立 MPV unsigned runtime validation APK 与 Node AAR 不是 host APK。原签名区不求值；全量候选脚本只在 runner-owned 临时目录验证，不上传、安装或发布。
+所有原必须门及 VOD 新门通过后，现有脚本才会执行 :app:assembleLeanbackRelease、:app:assembleMobileRelease。四个 host split 的真实目标为 leanback-arm64_v8a.apk、leanback-armeabi_v7a.apk、mobile-arm64_v8a.apk、mobile-armeabi_v7a.apk；检查 package com.fongmi.android.tv / versionCode 590 / versionName 5.9.0，按每个 ABI 单独证明所有实际 ELF 及 APK ZIP 16 KiB 对齐、动态依赖、同次 AAR/固定 strip 重放、MPV/Node 运行时模块边界。独立 MPV unsigned runtime validation APK 与 Node AAR 不是 host APK。原签名区不求值；全量候选在 runner-owned 临时目录验证。现用 full workflow 仅在全部必需门通过后导出并上传四份 unsigned APK，仍不签名、安装或正式发布。
 
-必须特别记录 HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED：当前 Linux JNI 合成双轨通过不代表 Android JNI；现有 full 包装明确要求同次 ARM64/ARMv7 libmedia3ass.so 生产/摘要和 Exoplayer AAR 实际成员匹配。未建立前，即使 javac 通过也不产 host APK。
+历史失败标记 HOST_ANDROID_LIBASS_NATIVE_PRODUCER_NOT_CLOSED 仍是严格停止门：Linux JNI 合成双轨通过不代表 Android JNI；full 包装必须同次验证 ARM64/ARMv7 libmedia3ass.so 生产/摘要和 Exoplayer AAR 实际成员匹配。任一必要门未建立，即使 javac 通过也不准导出 host APK。最终验收状态见本页顶部。
 
 ## 2. 取得合格的本地无签名候选后（只读）
 
-以下命令在拥有同一 SHA256 候选的隔离环境执行；本轮不导出文件，不签名。使用 full 同一固定 Android build-tools/NDK 的绝对路径，APK 指向其中一个实际文件：
+以下命令在拥有同一 SHA256 候选的隔离环境执行，仅用于只读复核，不签名或安装。使用 full 同一固定 Android build-tools/NDK 的绝对路径，APK 指向其中一个实际文件：
 
 ~~~sh
 sha256sum "$APK"

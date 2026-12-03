@@ -1,6 +1,12 @@
 # TV 5.9.0 依赖与迁移记录
 
-当前状态：BOOTSTRAP_ONLY_UPSTREAM_NOT_IMPORTED。上游源码、独立补件、自有业务分别管理。精确 root/tree 与保留路径身份见 [UPSTREAM.lock.json](../UPSTREAM.lock.json)。
+## 归档现状（2026-12-04）
+
+当前适配线固定验收 Source `5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0`，完整 [Actions #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801) 与四份 unsigned APK 均通过。详细 SHA-256、工件和未验项见 [VALIDATION_5_9.md](VALIDATION_5_9.md)。这不是正式发布或签名/设备运行验收。
+
+[UPSTREAM.lock.json](../UPSTREAM.lock.json) 的 `BOOTSTRAP_ONLY_UPSTREAM_NOT_IMPORTED` 是原独立迁移树/锁结构的历史身份：当前 Git 分支仍为固定上游物化 + 受审移植的构建布局，不把完整 TV 树直接提交进本分支；最终 CI 已真实物化、重建并验收该完整宿主。保留原锁、固定 blob、来源、授权范围和历史状态，不为更新文档而重写 pin。
+
+下文各节为按当时阶段保存的依赖、迁移、失败和恢复记录。早期“当前”“未导入”“未运行”或“无 APK”描述当时的证据边界，不是最终验收状态。AVIF 最终采取固定源码双 ABI 真重编及 fail-closed 预算；未替换 retained v26.7.28 Xray 输入、未改缓存、签名或第三方许可证边界。原逐轮 README 见 [固定历史版本](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/README.md)。
 
 ## 上游原件
 
