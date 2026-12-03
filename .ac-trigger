@@ -1,4 +1,4 @@
-utc=2026-12-03T08:41:45Z
-target=edf53d0245a8f827746e677f3a7c4ddbf71f1c83
-purpose=final AVIF rebuild admission and bounded foreground recovery full unsigned acceptance
+utc=2026-12-03T09:33:27Z
+target=04288c49abeadb1a4714d0bdca285272b6f0c5a0
+purpose=AVIF-only baseline full unsigned acceptance after isolating foreground recovery batch
 scope=full
