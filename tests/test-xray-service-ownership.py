@@ -144,20 +144,54 @@ public final class ServiceOwnershipContract {
    drain(executor);
    check(next.count(40,XrayOperation.START,true)==1&&LibXrayBridge.running
        &&next.count(40,XrayOperation.CORE_LOST,false)==0,"old STOP superseded queued replacement");
-   // Binder still responds but native Core has died.
+   // Binder still responds but native Core has died: no SOCKS grace period.
+   int nativeStops=LibXrayBridge.stops;
    LibXrayBridge.running=false;health(service,executor);
-   check(next.count(40,XrayOperation.CORE_LOST,false)==1,"live Binder native loss not notified");
+   check(!LibXrayBridge.running&&LibXrayBridge.stops==nativeStops+1
+       &&next.count(40,XrayOperation.CORE_LOST,false)==1,"live Binder native loss not notified");
    health(service,executor);
-   check(next.count(40,XrayOperation.CORE_LOST,false)==1,"duplicate native loss");
+   check(LibXrayBridge.stops==nativeStops+1
+       &&next.count(40,XrayOperation.CORE_LOST,false)==1,"duplicate native loss");
    Callback portOwner=new Callback();
    api.start(50,"owned-fixture",false,false,portOwner);drain(executor);
+   int portStops=LibXrayBridge.stops;
    health(service,executor);
    check(LibXrayBridge.running&&portOwner.count(50,XrayOperation.CORE_LOST,false)==0,"healthy owned SOCKS retired");
-   // Actual socket is closed while the native bridge continues reporting true.
-   socks.close();health(service,executor);
-   check(!LibXrayBridge.running&&portOwner.count(50,XrayOperation.CORE_LOST,false)==1,"live Core lost SOCKS not retired");
+   // The real loopback server rejects two greetings; neither may retire the Core.
+   socks.reject=true;
    health(service,executor);
-   check(portOwner.count(50,XrayOperation.CORE_LOST,false)==1,"duplicate SOCKS loss");
+   check(LibXrayBridge.running&&LibXrayBridge.stops==portStops
+       &&portOwner.count(50,XrayOperation.CORE_LOST,false)==0,"first SOCKS failure retired owner");
+   health(service,executor);
+   check(LibXrayBridge.running&&LibXrayBridge.stops==portStops
+       &&portOwner.count(50,XrayOperation.CORE_LOST,false)==0,"second SOCKS failure retired owner");
+   socks.reject=false;health(service,executor);
+   socks.reject=true;health(service,executor);
+   check(LibXrayBridge.running&&LibXrayBridge.stops==portStops
+       &&portOwner.count(50,XrayOperation.CORE_LOST,false)==0,"successful SOCKS probe did not reset failures");
+   health(service,executor);
+   check(LibXrayBridge.running&&LibXrayBridge.stops==portStops
+       &&portOwner.count(50,XrayOperation.CORE_LOST,false)==0,"second SOCKS failure after recovery retired owner");
+   // Replace the owner with two failures pending, deliberately keeping the same port.
+   Callback newPortOwner=new Callback();
+   api.start(60,"owned-fixture",false,false,newPortOwner);drain(executor);
+   check(LibXrayBridge.running&&newPortOwner.count(60,XrayOperation.START,true)==1
+       &&portOwner.count(50,XrayOperation.CORE_LOST,false)==1,"SOCKS owner replacement failed");
+   int newPortStops=LibXrayBridge.stops;
+   health(service,executor);
+   check(LibXrayBridge.running&&LibXrayBridge.stops==newPortStops
+       &&newPortOwner.count(60,XrayOperation.CORE_LOST,false)==0,"new owner inherited SOCKS failures");
+   health(service,executor);
+   check(LibXrayBridge.running&&LibXrayBridge.stops==newPortStops
+       &&newPortOwner.count(60,XrayOperation.CORE_LOST,false)==0,"second SOCKS failure retired replacement");
+   // Third consecutive failure: the actual listener is now closed.
+   socks.close();health(service,executor);
+   check(!LibXrayBridge.running&&LibXrayBridge.stops==newPortStops+1
+       &&newPortOwner.count(60,XrayOperation.CORE_LOST,false)==1,"live Core lost SOCKS not retired");
+   health(service,executor);
+   check(LibXrayBridge.stops==newPortStops+1
+       &&newPortOwner.count(60,XrayOperation.CORE_LOST,false)==1
+       &&portOwner.count(50,XrayOperation.CORE_LOST,false)==1,"duplicate SOCKS loss");
    check(android.os.Process.kills==0,"unrelated private process reset");
   }finally{executor.shutdownNow();}
   System.out.println("PASS_XRAY_ACTUAL_SERVICE_OWNER_STOP_SETTINGS_HEALTH_JVM_DOUBLES LOCAL_SOCKS_REAL_SOCKET");

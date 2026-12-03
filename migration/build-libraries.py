@@ -570,7 +570,7 @@ def retained_jvm_regressions(src, env):
     print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
     ownership = src / 'tests/test-xray-service-ownership.py'
     require(ownership.is_file() and ownership.resolve() == ownership and
-            git_blob(ownership.read_bytes()) == 'dfdb11062d04e0c596b26efb338401d62a0d07ec',
+            git_blob(ownership.read_bytes()) == 'dbfb1f89a7ec345adba7ea31380b15a338d585a2',
             'actual Xray Service ownership regression identity')
     subprocess.run([sys.executable, str(ownership)], cwd=src, env=env, check=True, timeout=180)
     pin_store = src / 'tests/test-xray-pin-store.py'
