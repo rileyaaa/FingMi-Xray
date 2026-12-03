@@ -16,7 +16,7 @@ public final class RecoveryReentryHarness {
         boolean closeDuring;
         int closeAtOccurrence=1;
         String closeAt="";
-        Runnable spiderDone, spiderFailed, scheduled;
+        Runnable spiderDone, spiderFailed, spiderDeferred, scheduled, watchdog;
         NetworkRecoveryCoordinator recovery;
         final List<String> events=new ArrayList<>();
         void event(String step) {
@@ -33,6 +33,9 @@ public final class RecoveryReentryHarness {
         public void clearSpiders(Runnable after, Runnable failed, boolean retry) {
             clearSpiders(after); spiderFailed=failed; if(retry) event("retrySpider");
         }
+        public void clearSpiders(Runnable after, Runnable failed, Runnable deferred, boolean retry) {
+            clearSpiders(after, failed, retry); spiderDeferred=deferred;
+        }
         public boolean canRecoverHome() { event("home"); return homeRecoverable; }
         public boolean networkReady() {
             event("ready");
@@ -43,10 +46,10 @@ public final class RecoveryReentryHarness {
         public void schedule(Runnable action,long delay) {
             // Model App.post reentrantly destroying Home before it can enqueue.
             event("schedule:"+delay);
-            scheduled=action;
+            if(delay==6000) watchdog=action; else scheduled=action;
         }
         public void unschedule(Runnable action) {
-            event("unschedule"); if(scheduled==action)scheduled=null;
+            event("unschedule"); if(scheduled==action)scheduled=null; if(watchdog==action)watchdog=null;
         }
         public void showProgress() { event("progress"); }
         public void refreshHome() { event("refresh"); }
@@ -199,6 +202,35 @@ public final class RecoveryReentryHarness {
         ok(f.recovery.appliedGeneration()==1&&count(f,"refresh")==1,"successful retry did not recover");
         f.recovery.close();
     }
+    static void boundedSpiderWaitAndDetachedGeneration() {
+        Hooks f=new Hooks();f.setup();f.networkReady=true;f.recovery.check();
+        Runnable staleDone=f.spiderDone,staleDeferred=f.spiderDeferred;
+        ok(f.watchdog!=null,"missing bounded spider watchdog");
+        f.watchdog.run();
+        ok(f.recovery.appliedGeneration()==0&&count(f,"refresh")==0&&count(f,"schedule:2000")==1,
+                "timeout falsely committed old generation or lost backoff");
+        staleDone.run();staleDeferred.run();
+        ok(count(f,"schedule:0")==0,"late timed-out callback scheduled refresh");
+        f.tick();
+        ok(count(f,"retrySpider")==1&&f.watchdog!=null,"timeout did not retry retained clear");
+        f.watchdog.run();
+        ok(count(f,"schedule:4000")==1,"second timeout did not back off");
+        f.tick();f.spiderFailed.run();
+        ok(count(f,"schedule:8000")==1,"retry delay did not reach bounded cap");
+        f.tick();f.spiderFailed.run();
+        ok(count(f,"schedule:8000")==2,"retry delay exceeded cap");
+        f.tick();
+        Runnable deferred=f.spiderDeferred;
+        f.generation=2;deferred.run();f.tick();
+        ok(f.recovery.appliedGeneration()==0&&count(f,"refresh")==0,"detached stale generation refreshed");
+        deferred.run();
+        ok(f.scheduled==null,"old deferred callback escaped to new generation");
+        f.spiderDeferred.run();f.tick();f.tick();
+        ok(f.recovery.appliedGeneration()==2&&count(f,"refresh")==1,"detached pending cleanup blocked current Home");
+        deferred.run();ok(count(f,"refresh")==1&&f.scheduled==null,"late cleanup refreshed again");
+        f.recovery.close();
+        ok(f.watchdog==null,"close retained spider watchdog");
+    }
     static void closeDuringCheck(String phase,String forbidden){
         Hooks f=new Hooks();f.setup();f.closeAt=phase;f.closeDuring=true;
         f.recovery.check();
@@ -207,6 +239,14 @@ public final class RecoveryReentryHarness {
         if(forbidden!=null)ok(!f.events.contains(forbidden),"closed recovery still ran "+forbidden+" after "+phase);
         ok(f.spiderDone==null||phase.equals("spider"),"closed recovery started spider cleanup: "+phase);
         ok(f.scheduled==null,"closed recovery scheduled poll: "+phase);
+        // A later guard can cancel a watchdog before it fires, masking a
+        // post-close side effect. Assert that the schedule hook was never
+        // invoked, not merely that no runnable remains queued.
+        ok(f.events.stream().noneMatch(event -> event.startsWith("schedule:")),
+                "closed recovery invoked scheduler after "+phase);
+        ok(f.watchdog==null,"closed recovery retained spider watchdog: "+phase);
+        ok(f.spiderFailed==null&&f.spiderDeferred==null,
+                "closed recovery started spider attempt after "+phase);
         int count=f.events.size();f.recovery.check();ok(f.events.size()==count,"closed recovery reopened: "+phase);
     }
     static void closeDuringPoll(){
@@ -277,6 +317,7 @@ public final class RecoveryReentryHarness {
         generationSupersedesStaleSpider();
         boundedNetworkPoll();
         failedSpiderCannotCommit();
+        boundedSpiderWaitAndDetachedGeneration();
         foregroundNetworkChanges();
         duplicateSpiderCompletionKeepsStabilityDelay();
         doubleClose();

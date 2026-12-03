@@ -584,7 +584,7 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '066d080911061ab0bdef602c0d954354b9d51ff2')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e7a084d6a1df18d2c42bfd5714ad64cb90a1099d')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -1014,10 +1014,11 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
-    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', '066d080911061ab0bdef602c0d954354b9d51ff2')))
+    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e7a084d6a1df18d2c42bfd5714ad64cb90a1099d')))
     foreground['preflight'](src)
     foreground['deferred_proxy_contract']()
     foreground['spider_retry_contract'](src)
+    foreground['network_lifecycle_contract'](src)
     android_hdmv(src)['preflight'](src)
     extra_plan(src)
     audio_adoption(src)['preflight'](src)

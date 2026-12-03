@@ -556,7 +556,7 @@ def retained_jvm_regressions(src, env):
     scripts = {
         'test-tv-network-recovery-reentry.py': 'fecc20a2be97dd3c467e66b97a0344f1b765681f',
         'test-xray-normalizer-parity.py': '6bc818b0fa49219671a25fa076c4b1b6e4ca8f97',
-        'test-xray-error-sanitizer.py': 'd6ca9faff308936688d34ead80abd35a809c5d93',
+        'test-xray-error-sanitizer.py': '13daaa28e96123d859a95ce38ed20a1b165675d5',
         'test-xray-session-races.py': '820e46f96b25f0261b1e24c44b77a1e599b8a6ff',
     }
     failures = []
