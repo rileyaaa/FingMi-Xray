@@ -1,14 +1,14 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/47003094803/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/47011209463/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: a167ebde1c29ad6e7e9cc6449053d40c5623ea91
+- Trigger SHA: 41b41e41cf2330803f8a07c195207036cacc0241
 - Event: push
 - Job Status: candidate = success
-- Job ID: 143900791716
+- Job ID: 143929245212
 - Candidate execution attempt: 1
-- Candidate execution job ID: 143900791716
-- UTC: 2026-12-03T01:13:00+00:00
+- Candidate execution job ID: 143929245212
+- UTC: 2026-12-03T02:09:39+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -29,10 +29,10 @@
 ## Unsigned host APK export
 
 - Status: PASS_UNSIGNED
-- Artifact: unsigned-host-release-47003094803-1 (ID 15674305718)
-- leanback-arm64_v8a.apk: PASS_UNSIGNED | SHA-256 47f581362a05aff90570764054ff91416fcb05e2f5a608d893461fd7bff23f0d | 92582161 bytes
-- leanback-armeabi_v7a.apk: PASS_UNSIGNED | SHA-256 6b20f0c72d9a17edcc632b16eb4d80bd4c21d90e6221b2d2b3690be3760ceb9f | 83857371 bytes
-- mobile-arm64_v8a.apk: PASS_UNSIGNED | SHA-256 d0e91b5e34a0aca2637abbf460ea9902ebd9e30cae5e38a3412b92ff50842a3d | 92461660 bytes
-- mobile-armeabi_v7a.apk: PASS_UNSIGNED | SHA-256 c4adce2791e5bf97533d2c4052d25a9f1588fd9c47fa3439244ba350e86fa1b5 | 83736870 bytes
+- Artifact: unsigned-host-release-47011209463-1 (ID 15678276467)
+- leanback-arm64_v8a.apk: PASS_UNSIGNED | SHA-256 225d536a1f4663f10cb78c55c61d50b259795a6551d16f29c03fcaa094800a82 | 92582169 bytes
+- leanback-armeabi_v7a.apk: PASS_UNSIGNED | SHA-256 9b2a79d3ab1e6cc2800995e6b18be1ac152cc7f1951dedeed575d22a13698e95 | 83857379 bytes
+- mobile-arm64_v8a.apk: PASS_UNSIGNED | SHA-256 60096e438afdd7f39e152ffdb899e23051068191c7c48d64e269f56c5bb13af0 | 92461668 bytes
+- mobile-armeabi_v7a.apk: PASS_UNSIGNED | SHA-256 170a7bd0273c19e892410c4429be67a273bcdbd71376960ddfdf5083e927fa2f | 83736878 bytes
 
 Scope: full unsigned host candidate; no signing, release or distribution approval.
