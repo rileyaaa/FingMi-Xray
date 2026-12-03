@@ -63,26 +63,6 @@ def build_cases():
         add('share-'+scheme, scheme+'://synthetic_CANARY@node.invalid:443 error',
             '<redacted-share-link> error')
     add('uuid', 'id=12345678-1234-1234-1234-123456789abc', 'id=<redacted-uuid>')
-    add('http-path-token', 'failed https://node.invalid/access/CANARY_PATH/playlist.m3u8 status=404',
-        'failed <redacted-url> status=404')
-    add('http-userinfo-query-fragment', 'HTTP://user:CANARY_PASSWORD@node.invalid/p/CANARY_PATH?k=CANARY_QUERY#CANARY_FRAGMENT error',
-        '<redacted-url> error')
-    add('http-json-url', '{"url":"https://node.invalid/p/CANARY_PATH","status":"bad"}',
-        '{"url":"<redacted-url>","status":"bad"}')
-    add('http-escaped-url', r'{"url":"https:\/\/node.invalid\/CANARY_PATH"}',
-        '{"url":"<redacted-url>"}')
-    add('http-auth-bearer', 'Authorization: Bearer CANARY_BEARER',
-        'Authorization: <redacted>')
-    add('http-proxy-auth-basic', 'pRoXy-AuThOrIzAtIoN: Basic CANARY_BASIC\nstatus=bad',
-        'pRoXy-AuThOrIzAtIoN: <redacted>\nstatus=bad')
-    add('http-auth-digest', 'Authorization: Digest username="CANARY_USER", response="CANARY_RESPONSE"',
-        'Authorization: <redacted>')
-    add('http-auth-folded', 'Authorization: Bearer CANARY_FIRST\r\n CANARY_CONTINUED\r\nstatus=bad',
-        'Authorization: <redacted>\r\nstatus=bad')
-    add('http-auth-json', '{"Authorization":"Bearer CANARY_AUTH","Proxy-Authorization":"Basic CANARY_PROXY","status":"bad"}',
-        '{"Authorization":"<redacted>","Proxy-Authorization":"<redacted>","status":"bad"}')
-    add('http-auth-challenge', 'WWW-Authenticate: Digest nonce="CANARY_NONCE"',
-        'WWW-Authenticate: <redacted>')
     add('ordinary', 'connection refused at node.invalid:443', 'connection refused at node.invalid:443')
     add('blank', ' \t\n', '')
     add('limit', 'x'*1100, 'x'*1024)

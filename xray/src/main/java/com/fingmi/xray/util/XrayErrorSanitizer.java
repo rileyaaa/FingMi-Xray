@@ -20,25 +20,11 @@ public final class XrayErrorSanitizer {
             "privatekey",
             "publickey",
             "shortid",
-            "seed",
-            "authorization",
-            "proxy-authorization",
-            "www-authenticate",
-            "proxy-authenticate"
+            "seed"
     };
 
     private static final Pattern SHARE_LINK = Pattern.compile(
             "(?i)\\b(?:vmess|vless|trojan|ss|hy2|hysteria2)://[^\\s]+");
-
-    // URLs can contain credentials in userinfo, ordinary path segments, queries
-    // or fragments. Redact the entire URL, even with JSON-escaped slashes.
-    private static final Pattern HTTP_URL = Pattern.compile(
-            "(?i)\\bhttps?:(?:/|\\\\/){2}[^\\s\"'<>]*");
-    // Header credentials often contain whitespace (Basic/Bearer/Digest) and
-    // comma-separated parameters. Do not treat them as a single assignment token.
-    private static final Pattern HTTP_AUTH_HEADER = Pattern.compile(
-            "(?im)(?<![\\w-])((?:proxy-authorization|authorization|www-authenticate|proxy-authenticate)[ \\t]*[:=][ \\t]*)"
-                    + "[^\\r\\n]*(?:\\r?\\n[ \\t]+[^\\r\\n]*)*");
 
     private static final Pattern UUID = Pattern.compile(
             "(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
@@ -71,8 +57,6 @@ public final class XrayErrorSanitizer {
         if (value == null || isBlank(value)) return "";
 
         String result = SHARE_LINK.matcher(value).replaceAll("<redacted-share-link>");
-        result = HTTP_URL.matcher(result).replaceAll("<redacted-url>");
-        result = HTTP_AUTH_HEADER.matcher(result).replaceAll("$1<redacted>");
         result = UUID.matcher(result).replaceAll("<redacted-uuid>");
         result = redactAssignments(result);
 
