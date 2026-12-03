@@ -1,14 +1,14 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/47056979239/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/47068902235/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: 22c5dd158157888b32c86772501aca7c32961e11
+- Trigger SHA: 8c49fb58798eccf281b949c52ec25236452789d8
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 144082696268
+- Job ID: 144122953039
 - Candidate execution attempt: 1
-- Candidate execution job ID: 144082696268
-- UTC: 2026-12-03T08:22:17+00:00
+- Candidate execution job ID: 144122953039
+- UTC: 2026-12-03T09:28:44+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -17,10 +17,10 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
-- recovery: HOST_UNSIGNED_APK_AUDIT R8=PASS NATIVE=MULTIPLE_FAIL
+- recovery: HOST_UNSIGNED_APK_AUDIT R8=PASS NATIVE=PASS
+- recovery: Gradle build failed
 - recovery: BUILD FAILED
 - recovery: BUILD SUCCESSFUL
-- recovery: BUILD FAILED
 - node: PASS_NODE_BRIDGE_AAR arm64-v8a
 - node: PASS_NODE_BRIDGE_AAR armeabi-v7a
 - node: NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD
@@ -28,16 +28,16 @@
 - CI_DIAG recovery exit=1 source=CHILD_STDOUT_STDERR
 - CI_DIAG recovery ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT 0
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ACTUAL_COMPILE
-- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_UNSIGNED_CANDIDATE
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_UNSIGNED_CANDIDATE
 - CI_DIAG recovery FAILURE: Build failed with an exception.
-- CI_DIAG recovery BUILD FAILED in 5s
-- CI_DIAG recovery BUILD FAILED
+- CI_DIAG recovery BUILD FAILED in 4s
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS
 - CI_DIAG recovery * What went wrong:
-- CI_DIAG recovery RuntimeError: [message withheld]
+- CI_DIAG recovery AssertionError: [message withheld]
 - CI_DIAG recovery subprocess.CalledProcessError: [message withheld]
+- CI_DIAG recovery RuntimeError: [message withheld]
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS AUDIO_SOURCE_ADOPTION
@@ -64,7 +64,7 @@
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_DECODER_ADOPTION
-- CI_DIAG recovery END omitted=51
+- CI_DIAG recovery END omitted=53
 
 ## Unsigned host APK export
 
