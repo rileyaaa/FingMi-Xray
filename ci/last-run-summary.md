@@ -1,14 +1,14 @@
 # Latest CI receipt
 
-- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46984134275/attempts/1
+- Run URL: https://github.com/rileyaaa/FingMi-Xray/actions/runs/46995876057/attempts/1
 - Branch: dev/fingmi-5.9-clean
-- Trigger SHA: c20ccd2e6b89b85b3de92ed6c37794fa22671e4c
+- Trigger SHA: 955ce44ffd448ac0fd8de76fc213db45e2b47e00
 - Event: push
 - Job Status: candidate = failure
-- Job ID: 143833071666
+- Job ID: 143875017004
 - Candidate execution attempt: 1
-- Candidate execution job ID: 143833071666
-- UTC: 2026-12-02T23:26:23+00:00
+- Candidate execution job ID: 143875017004
+- UTC: 2026-12-03T00:15:06+00:00
 
 - Log source: runner-local ac-run.log (16 MiB cap; no raw upload)
 
@@ -17,25 +17,18 @@
 - stage: PASS_PRIOR_CANDIDATE_IDENTITY
 - stage: PASS_LOCAL_TV_PORTED_TREE
 - stage: LOCAL_PORTED_COMMIT
+- recovery: BUILD SUCCESSFUL
+- recovery: BUILD SUCCESSFUL
+- recovery: GRADLE_OFFLINE_AFTER_RATE_LIMIT
 - recovery: BUILD FAILED
-- node: PASS_NODE_BRIDGE_AAR arm64-v8a
-- node: PASS_NODE_BRIDGE_AAR armeabi-v7a
-- node: NODE_LICENSE_AND_DEVICE_RUNTIME_NOT_PROVEN; NO_APK_NO_UPLOAD
-- node: NODE_EXACT_TOOLCHAIN_VERIFIED
+- node: GRADLE_OFFLINE_AFTER_RATE_LIMIT
+- node: BUILD FAILED
 - CI_DIAG recovery exit=1 source=CHILD_STDOUT_STDERR
 - CI_DIAG recovery ROBOLECTRIC_DEPENDENCY_PREPARATION_EXIT 0
-- CI_DIAG recovery RuntimeError: native step failed: full-host-unsigned-apks-exit-124
-- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ACTUAL_COMPILE
-- CI_DIAG recovery FULL_CANDIDATE_GATE_FAILED HOST_UNSIGNED_CANDIDATE
-- CI_DIAG recovery FAILURE: Build failed with an exception.
-- CI_DIAG recovery BUILD FAILED in 6s
 - CI_DIAG recovery BUILD FAILED
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-cache 1 CACHE_MISS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-prepare 0 PASS
 - CI_DIAG recovery FIXED_DEPENDENCY_RESULT robolectric-runtime-only-offline-verify 0 PASS
-- CI_DIAG recovery * What went wrong:
-- CI_DIAG recovery RuntimeError: native step failed: full-host-unsigned-apks
-- CI_DIAG recovery RuntimeError: [message withheld]
 - CI_DIAG recovery subprocess.CalledProcessError: [message withheld]
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS MPV_UNSIGNED_APK
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS PUBLIC_MEDIA_EXTENSION
@@ -61,7 +54,18 @@
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ADOPTION
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_VOD_SOURCE_ANDROID_JUNIT
 - CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_ANDROID_LIBASS_ADOPTION
-- CI_DIAG recovery END omitted=55
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_CONFIG_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_DECODER_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_OFFSET_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_OWNER_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_GPU_OUTPUT_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_SURFACE_TARGET_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_SURFACE_ATTACHMENT_ADOPTION
+- CI_DIAG recovery FULL_CANDIDATE_GATE_PASS HOST_MPV_OWNED_FRAME_ADOPTION
+- CI_DIAG recovery END omitted=40
+- CI_DIAG node exit=1 source=CHILD_STDOUT_STDERR
+- CI_DIAG node BUILD FAILED
+- CI_DIAG node END omitted=0
 
 ## Unsigned host APK export
 
