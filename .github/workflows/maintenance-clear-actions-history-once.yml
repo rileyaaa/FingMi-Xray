@@ -1,0 +1,70 @@
+name: 一次性清理既有 Actions 历史
+on:
+  push:
+    branches: [FingMi-Xray_5.6.3-xray.2]
+    paths: [.github/workflows/maintenance-clear-actions-history-once.yml]
+permissions:
+  actions: write
+concurrency:
+  group: fingmi-clear-approved-actions-history-once
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.repository_id == '1350293419' && github.ref == 'refs/heads/FingMi-Xray_5.6.3-xray.2' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 核对并只删除已锁定的旧跑次
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import itertools
+          import json
+          import os
+          import time
+          import urllib.request
+
+          prefix = "https://api.github.com/repos/rileyaaa/FingMi-Xray/actions/runs"
+          approved = set([45575664234,45588016507,45592114369,45592463373,45594863690,45596534600,45596644795,45598129403,45599358297,45608824619,45609274767,45609610298,45641018729,45647615337,45648064823,45653208817,45654370576,45654771289,45659421691,45661309233,45665092625,45665943884,45672262184,45672857780,45673349061,45689744405,45750113813,45750156365,45750906336,45751855168,45752877349,45755692922,45755965950,45757353929,45758162089,45760464596,45760568036,45761605851,45761932045,45763906436,45764161542,45764500880,45777642420,45824075985,45864466899,45868804925,45874338942,45880793479,45887071543,45894329770,45919235253,45925315726,45967968544,45978027015,45994218477,45997049402,46220001967,46222989987,46223481613,46224324465,46224990312,46225866517,46226339061,46226851260,46227688946,46229135710,46229493538,46230443551,46232262744,46233568703,46235913641,46238001276,46240139664,46243715957,46244669021,46247719803,46248778783,46251456142,46252255544,46253321910,46256540126,46259770662,46261326999,46261510555,46262880607,46264079541,46265563136,46266621810,46267499601,46268707941,46269969788,46271178848,46272100965,46273504537,46274712559,46278753253,46279918340,46284274948,46285687086,46287620886,46289265500,46290554231,46292012191,46293583044,46330980266,46333255601,46338362027,46344503765,46350961901,46354641253,46361019523,46362835140,46364525489,46365371628,46369332925,46371197003,46373398281,46375235851,46384590474,46389019589,46395623999,46401343991,46408065978,46415391176,46423155020,46450953707,46464796459,46491423716,46493123776,46587079424,46590676822,46599521077,46611834003,46611948584,46629614935,46642117974,46665403877,46676778148,46688258707,46794286712,46802824671,46837699739,46842536483,46850712018,46858948393,46869411892,46871059191,46881951121,46893788227,46905295285,46922796538,46931170921,46935642534,46949393769,46955391919,46971549193,46984134275,46995876057,47003094803,47011209463,47056979239,47068902235,47077451738,47088437801,47173534095,47497890129,47499348745,47501408407,47503501156])
+          current = int(os.environ["GITHUB_RUN_ID"])
+          if current in approved:
+              raise SystemExit("Unexpected cleanup run in historical approvals")
+
+          def request(path="", method="GET"):
+              req = urllib.request.Request(prefix + path, method=method, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              return urllib.request.urlopen(req, timeout=30)
+
+          def inventory():
+              rows = {}
+              for page in itertools.count(1):
+                  with request(f"?per_page=100&page={page}") as res:
+                      data = json.load(res)["workflow_runs"]
+                  for row in data:
+                      rows[row["id"]] = row["status"]
+                  if len(data) < 100:
+                      return rows
+
+          before = inventory()
+          if set(before) - {current} != approved or any(before[x] != "completed" for x in approved):
+              raise SystemExit("Run inventory drift or an approved run is not completed; no deletion performed")
+          deleted = 0
+          for run_id in sorted(approved):
+              try:
+                  with request(f"/{run_id}", "DELETE") as res:
+                      if res.status != 204:
+                          raise RuntimeError(f"Unexpected response status {res.status}")
+              except Exception as exc:
+                  raise SystemExit(f"Stopped at {run_id}; deleted={deleted}; {exc}") from exc
+              deleted += 1
+              time.sleep(1.05)
+          remaining = set(inventory())
+          if remaining & approved:
+              raise SystemExit(f"Deleted={deleted}; approved runs remaining={sorted(remaining & approved)}")
+          print(f"CLEANUP_PASS deleted={deleted} cleanup_run={current}")
+          PY
