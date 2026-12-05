@@ -1204,7 +1204,7 @@ def main():
     plan = read_plan(src)
     if full:
         full_script = src / 'migration/build-full-candidate.py'
-        require(blob(full_script.read_bytes()) == '8e63f2e69b97ed248699e5bf4ef68c73cfca8a5f',
+        require(blob(full_script.read_bytes()) == 'eef5dbd3a812f62db8230ef73ef196325948cfe6',
                 'full candidate script identity drift')
         full_entry = runpy.run_path(str(full_script))
         font = full_entry['mpv_disc_menu_state'](src)['font_script_data_project'](src)

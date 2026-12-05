@@ -80,7 +80,7 @@ class Gles:
         helper = Path(__file__).resolve().with_name('prepare-runner-egl.py')
         data = helper.read_bytes()
         need(hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-             == 'fa957ef612e4e9de3985608e9184ca768b091080', 'runner Mesa provisioner identity')
+             == 'd59c085d890ce7585a8e4f86125fdb40728eb8b8', 'runner Mesa provisioner identity')
         self.provenance = runpy.run_path(str(helper))
         need(os.environ.get('EGL_PLATFORM')=='surfaceless'
              and os.environ.get('LIBGL_ALWAYS_SOFTWARE')=='1'

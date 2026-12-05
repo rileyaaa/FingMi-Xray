@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - dev/fingmi-5.9-clean
+      - FingMi-Xray_5.9.0-adapted
     paths:
       - .ac-trigger
 
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   candidate:
-    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/dev/fingmi-5.9-clean'
+    if: github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/FingMi-Xray_5.9.0-adapted'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     outputs:
@@ -508,7 +508,7 @@ jobs:
 
   receipt:
     needs: candidate
-    if: always() && github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/dev/fingmi-5.9-clean'
+    if: always() && github.repository == 'rileyaaa/FingMi-Xray' && github.ref == 'refs/heads/FingMi-Xray_5.9.0-adapted'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -535,7 +535,7 @@ jobs:
           import time
 
           repo = 'rileyaaa/FingMi-Xray'
-          branch = 'dev/fingmi-5.9-clean'
+          branch = 'FingMi-Xray_5.9.0-adapted'
           sha = os.environ['GITHUB_SHA']
           rid = os.environ['GITHUB_RUN_ID']
           attempt = os.environ['GITHUB_RUN_ATTEMPT']

@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 
 EGL_HELPER = 'migration/media-effects/prepare-runner-egl.py'
-EGL_BLOB = 'fa957ef612e4e9de3985608e9184ca768b091080'
+EGL_BLOB = 'd59c085d890ce7585a8e4f86125fdb40728eb8b8'
 KEY = Path('/usr/share/keyrings/ubuntu-archive-keyring.gpg')
 LIB = Path('/usr/lib/x86_64-linux-gnu')
 PACKAGES = {'libass9', 'libfontconfig1', 'libfreetype6', 'libfribidi0',
@@ -106,7 +106,7 @@ def provision(work, record, update_signed_indexes):
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and
             os.environ.get('RUNNER_OS') == 'Linux' and
             os.environ.get('GITHUB_REPOSITORY') == 'rileyaaa/FingMi-Xray' and
-            os.environ.get('GITHUB_REF') == 'refs/heads/dev/fingmi-5.9-clean',
+            os.environ.get('GITHUB_REF') == 'refs/heads/FingMi-Xray_5.9.0-adapted',
             'official package acquisition only on disposable candidate runner')
     record(KEY, {'ubuntu-keyring'})
     dest = work / 'libass-host-packages'

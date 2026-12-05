@@ -26,10 +26,10 @@ PINS={
  'migration/verify-audio-source-port.py':'33de3bf4d85802aeeb15539c2cc3402016e39e6c',
  'migration/verify-audio-effects.py':'e901bdc95295c353831af73c9d9b29f63dd5f323',
  'migration/adopt-audio-source-port.py':'c822938157278258e33a7e84fde16676d9083d5b',
- 'migration/adopt-media-source-ports.py':'ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b',
+ 'migration/adopt-media-source-ports.py':'5e0d04dd67a292d7fed2d5286412a2ca5d156c2c',
  'migration/adopt-audio-equalizer.py':'f8e80bc60293a3cb66c3a33b35753e4ff20b920e',
  'migration/build-native-producer.py':'fddb0781618c6cffc28df05963c400d21c1b9fe0',
- 'migration/adopt-iso-subtitle.py':'725b73d97f87ad1c9af84bff864f7ef70ae96219',
+ 'migration/adopt-iso-subtitle.py':'9b4e57c25b0113fb2c402146067d5f74b75f9e6a',
  'migration/prepare-gradle-deps.py':'02a03f5239703db8b409c385840d5252410f7052',
 }
 BASE={

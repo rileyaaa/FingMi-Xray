@@ -98,7 +98,7 @@ def prepare():
         require(os.environ.get('GITHUB_ACTIONS')=='true' and
                 os.environ.get('RUNNER_OS')=='Linux' and
                 os.environ.get('GITHUB_REPOSITORY')=='rileyaaa/FingMi-Xray' and
-                os.environ.get('GITHUB_REF')=='refs/heads/dev/fingmi-5.9-clean',
+                os.environ.get('GITHUB_REF')=='refs/heads/FingMi-Xray_5.9.0-adapted',
                 'package provisioning is restricted to this disposable runner')
         require(missing,'installed packages have missing files; do not repair unknown drift')
         record(KEY,{'ubuntu-keyring'})

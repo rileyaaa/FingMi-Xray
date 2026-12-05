@@ -179,7 +179,7 @@ def adopt(src, root, work, aars, env, deadline, producer, position):
     return {'shas': hashes, 'added': ADDED_COMMON | ADDED_EXO}
 
 # Exact release runtime block already registered by configure_iso_test in
-# the pinned adopt-media-source-ports.py (ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b).
+# the pinned adopt-media-source-ports.py (5e0d04dd67a292d7fed2d5286412a2ca5d156c2c).
 # Reuse that real model instead of rejecting it or appending duplicate dependencies.
 ISO_RUNTIME_BLOCK = """
 dependencies {

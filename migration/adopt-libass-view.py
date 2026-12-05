@@ -282,7 +282,7 @@ def verify(src, root, work, aars, env, deadline, producer, position, state):
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open('xb') as out:
             out.write(files(src)[name].read_bytes())
-    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', '65a4be1e9909701dc13691bf87eb180d47bfb1b9')))
+    prior_ui = runpy.run_path(str(fixed(src, 'migration/adopt-host-ui.py', 'a8d983c111144773083251387306b303bf6b49e6')))
     prior_video = runpy.run_path(str(fixed(src, 'migration/adopt-host-video-transform.py',
                                          'ab2db647f289a02f4285342192b2407811cea709')))
     cases = {TEST: CASES, prior_ui['UI_TEST_CLASS']: prior_ui['UI_CASES'],

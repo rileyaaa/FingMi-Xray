@@ -62,8 +62,8 @@ TESTS = {
     'IsoEditionFragmentContract.java': '1743a2d52ed22c8b677ac9f52761ae5b4205c30d',
     'IsoEditionUriTest.java': 'f3ad3872507528649bda07ac60d0ede3176b2431',
     'FixedHostVideoTest.java': '8fb592c4dc0811103acc28b7cf2a978f96111343',
-    'verify-video-shaders.py': 'aeb94301dac1b2e4ea84df66ba1cb38f44bfb97d',
-    'prepare-runner-egl.py': 'fa957ef612e4e9de3985608e9184ca768b091080',
+    'verify-video-shaders.py': '174b8146cc531e048c3524c7710124aa6e1e08a1',
+    'prepare-runner-egl.py': 'd59c085d890ce7585a8e4f86125fdb40728eb8b8',
 }
 FIXED_MEDIA = {
     ISO_SOURCE: ISO_BEFORE,

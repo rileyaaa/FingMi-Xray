@@ -123,7 +123,7 @@ def adopt(src,root,work,aars,env,deadline,producer):
     require(fixed(root,'LICENSE-TV-GPL-3.0.md','f288702d2fa16d3cdf0035b15a9fcbc552cd88e7')
             ==fixed(src,'LICENSE.md','f288702d2fa16d3cdf0035b15a9fcbc552cd88e7'),'GPL source license absent')
     ops=helper(src,'migration/adopt-audio-source-port.py','c822938157278258e33a7e84fde16676d9083d5b')
-    ports=helper(src,'migration/adopt-media-source-ports.py','ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b')
+    ports=helper(src,'migration/adopt-media-source-ports.py','5e0d04dd67a292d7fed2d5286412a2ca5d156c2c')
     before={n:ops['archive'](aars[n]) for n in BASE}
     others={n:sha(p) for n,p in aars.items() if n not in BASE}
     install(root,src)
@@ -207,7 +207,7 @@ def verify(src,root,work,aars,env,deadline,producer,state):
     require(state and state['shas']=={n:sha(p) for n,p in aars.items()},'same-run port AAR changed')
     require(env.get('FINGMI_ROBOLECTRIC_SDK_DIR'),'fixed SDK absent; mandatory ISO cache/offset tests NOT_RUN')
     deps=helper(src,'migration/prepare-gradle-deps.py','02a03f5239703db8b409c385840d5252410f7052')
-    ports=helper(src,'migration/adopt-media-source-ports.py','ab67b8a7cdeea7fd35c90d1fb1131940d4673e8b')
+    ports=helper(src,'migration/adopt-media-source-ports.py','5e0d04dd67a292d7fed2d5286412a2ca5d156c2c')
     test_env=deps['offline_test_environment'](env)
     configure_tests(src,root)
     for name,(clazz,cases) in TESTS.items():
