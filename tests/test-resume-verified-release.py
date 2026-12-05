@@ -68,6 +68,24 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check_run()
 
+    def test_renamed_stable_branch_and_historical_main_are_exact(self):
+        self.check_run()  # Historical run keeps its recorded main identity.
+        self.run["head_branch"] = "FingMi-Xray_5.6.3-xray.2"
+        self.jobs[0]["steps"] = [
+            {"name": name, "status": "completed", "conclusion": "success", "number": number}
+            for number, name in enumerate(RESUME.CURRENT_REQUIRED_STEPS, 1)
+        ] + [{"name": RESUME.CURRENT_PUBLISH_STEP, "status": "completed",
+              "conclusion": "failure", "number": 99}]
+        self.check_run()
+        self.workflow["path"] = RESUME.LEGACY_WORKFLOW
+        with self.assertRaises(ValueError):
+            self.check_run()
+        self.workflow["path"] = RESUME.WORKFLOW
+        for branch in ("FingMi-Xray_5.9.0-adapted", "dev/fingmi-5.9-clean", "other"):
+            with self.subTest(branch=branch), self.assertRaises(ValueError):
+                self.run["head_branch"] = branch
+                self.check_run()
+
     def test_automatic_runs_and_retired_backup_reports_are_rejected(self):
         self.run["event"] = "push"
         self.run["head_commit"] = {"id": SOURCE,

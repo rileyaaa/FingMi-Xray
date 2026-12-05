@@ -4,13 +4,14 @@ FingMi-Xray 是基于 [FongMi/TV](https://github.com/FongMi/TV) 的 Android TV �
 
 ## 双线归档与下载
 
-两条产品线各自保留，不合并；下列目标名称是归档命名计划，实际分支名在原生 rename 完成前仍为现有名称。
+两条产品线各自保留，不合并。下列为实际分支名；正式稳定线为默认分支。
 
-| 产品线 / 现有分支 | 目标名称 | 用途与验收 |
-| --- | --- | --- |
-| 正式稳定线 / `main` | `FingMi-Xray_5.6.3-xray.2` | FongMi/TV 5.6.3，正式版 `v5.6.3-xray.2`（563002），已签名双 ABI TV APK；[Release](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.3-xray.2) |
-| 5.9.0 适配线 / `dev/fingmi-5.9-clean` | `FingMi-Xray_5.9.0-adapted` | 独立 5.9.0 源码适配；[验收源码](https://github.com/rileyaaa/FingMi-Xray/tree/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)、[完整 CI #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)、[四份 unsigned APK 工件](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803)，并非正式 5.9 发布或覆盖升级包 |
-
+| 产品线 / 分支 | 用途与验收 |
+| --- | --- |
+| 正式稳定线 / [`FingMi-Xray_5.6.3-xray.2`](https://github.com/rileyaaa/FingMi-Xray/tree/FingMi-Xray_5.6.3-xray.2) | FongMi/TV 5.6.3，正式版 `v5.6.3-xray.2`（563002），已签名双 ABI TV APK；[Release](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.3-xray.2) |
+| 5.9.0 适配线 / [`FingMi-Xray_5.9.0-adapted`](https://github.com/rileyaaa/FingMi-Xray/tree/FingMi-Xray_5.9.0-adapted) | [5.9.0 真机测试版（已签名 prerelease）](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.9.0-xray.1-test)；[验收源码](https://github.com/rileyaaa/FingMi-Xray/tree/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)、[完整 CI #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)、[原四份 unsigned APK 工件 #15713054803](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803) |
+ 
+5.9.0 测试版已沿用原 5.6 正式证书签名，四包静态验收和 16 KiB ZIP alignment 通过，尚未真机验收。TV 选 Leanback、手机/平板选 Mobile，并按设备系统支持的 ABI 选择 ARM64 或 ARMv7。其 versionCode `590` 低于 5.6.3 正式版 `563002`，不能正常覆盖降级安装；请用干净测试机，不卸除现用正式版。5.9.0 的长期下载入口为上述 prerelease（非 Latest），原 Actions 工件链接仅用于固定构建证据追溯。
 **本页仅维护正式稳定线。** 已发布版本由 tag 和原始构建证据确定，而不是由后续归档文档提交确定。
 
 ### 正式版 v5.6.3-xray.2
@@ -89,7 +90,7 @@ FingMi-Xray 是基于 [FongMi/TV](https://github.com/FongMi/TV) 的 Android TV �
 - `compat/`：当前 5.6.3 构建仍需维护的媒体兼容源码与补丁；
 - `recovery/`：历史发布版 faithful 恢复、native 动态 fixture 与节点兼容证据；其中经固定 SHA 验证的 v7 行为证据用于约束 current Xray parity；
 - `docs/apk-reference/`：正式 APK 的最小可复核 JADX / Manifest / DEX 文本证据；
-- `tests/`：当前 `main` 的源码 guard、JVM lifecycle、native chain parity 与测试 fixture。
+- `tests/`：当前 `FingMi-Xray_5.6.3-xray.2` 的源码 guard、JVM lifecycle、native chain parity 与测试 fixture。
 - `website/`：随固定 FongMi/TV 上游保留的静态文档站源码；本 fork 不启用 Pages 自动部署，也不维护目录 README。
 
 这样做的目的，是让项目自己的能力尽量集中在稳定边界内，减少对现有 5.6.3 稳定播放器的侵入式修改。

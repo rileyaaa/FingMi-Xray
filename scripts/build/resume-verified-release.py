@@ -116,12 +116,16 @@ def verify_run(repository, run_id, run, workflow, jobs):
     require(run.get("id") == run_id and run.get("status") == "completed"
             and run.get("conclusion") == "failure"
             and run.get("event") == "workflow_dispatch"
-            and run.get("head_branch") == "main", "Run is not a completed authorized main publication failure")
+            and run.get("head_branch") in ("main", "FingMi-Xray_5.6.3-xray.2"),
+            "Run is not a completed authorized stable-line publication failure")
     repo, head = run.get("repository", {}), run.get("head_repository", {})
     require(repo.get("full_name") == repository and head.get("full_name") == repository
             and positive_id(repo.get("id")) and head.get("id") == repo["id"], "Run repository identity mismatch")
     require(workflow.get("path") in (WORKFLOW, LEGACY_WORKFLOW) and positive_id(workflow.get("id"))
             and run.get("workflow_id") == workflow["id"], "Run did not use the full publication workflow")
+    # The old main name is evidence for historical runs, not an active ref.
+    require(run["head_branch"] == "main" or workflow["path"] == WORKFLOW,
+            "Renamed stable branch requires the current publication workflow")
     require(re.fullmatch(r"[0-9a-f]{40}", run.get("head_sha", ""))
             and positive_id(run.get("run_attempt")), "Invalid original build identity")
     require(len(jobs) == 1, "Expected exactly one original build job")
