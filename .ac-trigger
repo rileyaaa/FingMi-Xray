@@ -1,4 +1,4 @@
-utc=2026-12-03T10:39:42Z
-target=5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0
-purpose=final full unsigned acceptance of four restored fixes with strict recovery close regression
+utc=2026-12-06T06:57:07Z
+target=43535446093fb7076d04567d3cdd2ab771e49edf
+purpose=Stage 5 combined Android validation
 scope=full
