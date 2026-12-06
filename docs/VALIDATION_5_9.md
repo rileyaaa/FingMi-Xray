@@ -15,18 +15,36 @@
 
 ### 首次独立签发尝试与历史清理
 
-- 仓库 ID 1350293419，签发前后核实为 private。目标 Tag 与 Release 均 404。
+- 仓库 ID 1350293419，该次签发前后核实为 private，当时目标 Tag 与 Release 均 404。
 - [一次性签发 Run 47633220118](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633220118)，提交 `3e4195344e648941b22fb9ecd874d59b462f6741`，sign Job `146030317043` failure，publish Job `146030368743` skipped。工具准备和签发前置通过；L62–64 为 `STAGE SIGN_PREFLIGHT`、`STAGE UNSIGNED_ARCHIVE`、`FAIL_STAGE UNSIGNED_ARCHIVE DOWNLOAD_HTTP_415`。未完成 ZIP 实物下载校验，未进入签名身份获取或签名；签后 APK、发布 Tag/Release、附件均未生成。不自动重试。
 - 清理提交 `574df3203e04d1ae66f9a33455afbcdbc9654955` 仅撤去本次一次性 workflow 与辅助脚本，临时分支 `test/sign-5.9-artifact-15979260668` 和跑次保留供用户手动处理。原产品线构建入口与签名材料均不变。
 - 旧 2026-12-03 固定验收及其后的旧签发/发布属于历史批次，不能作为本次签名证据。
 
-### 当前签发定位与停止证据（2026-12-06）
+### 历史签发定位与停止证据（2026-12-06）
 
 - [Run 47633799965](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633799965)，提交 `385ec1f7f42736ead4ea301d23296ba1ff061db9`；sign Job `146032147280` 已通过固定 ZIP 下载，L65 停于 `UNSIGNED_APK_CHECKS APK_MIN_SDK`，未进入签名身份准备。
 - [只读诊断 Run 47635409673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47635409673)，Job `146037288183` success；L56–61 原 ZIP 与四包 SHA 校验通过，四包独立解析的 Manifest 均为 package com.fongmi.android.tv、versionCode 590、versionName 5.9.0、minSdkVersion 24、targetSdkVersion 37，ABI 与各自包一致。固定 Build Tools 37.0.0 badging 实际输出 minSdkVersion:'24' 而非 sdkVersion。无签名、无工件上传。诊断清理提交 `ba7bf037132c5055df43bf9ee928c418c95fad1f`。
 - [签发 Run 47636092656 / attempt 1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47636092656)，提交 `992549ca8ff4a9638003457ed98a7e3a84ff2c70`。只修改 SDK 字段解析及对应自测、临时入口身份 pin；真实字段 4 正/36 负，保留原 2 正/10 负。sign Job `146039508952` L66–69 四包逐一 PASS_UNSIGNED_INPUT；L70–71 `STAGE PRIVATE_SIGNING_IDENTITY`、`FAIL_STAGE PRIVATE_SIGNING_IDENTITY SIGNING_PROPERTIES_KEYS`，publish Job `146039613000` skipped。配置键集合/重复检查联合断言未满足，具体子条件未取得无敏感值证据；未执行 APK 签名、未产生签后工件或发布，不将此归为证书不匹配或权限失败。
-- 临时分支最终清理提交 `1133622b5c447a4510948ba1b69d77ddfdf11221`，当前树恢复至原回执树 `4bc820162e10979c0d69f827c6e887973cbbd4f0`。保留临时分支及历史 Run，用户自行删除。仓库仍为 private，目标 Tag/Release 仍不存在，原工件保留，5.6 不变。不得自动重试。
-- 当前确认 full unsigned 与四包签前校验通过；签后、发布与设备运行仍未通过或未运行，后续须另行授权及证据。
+- 该次清理提交 `1133622b5c447a4510948ba1b69d77ddfdf11221` 恢复原回执树。当时四包签前全过、目标 Tag/Release 不存在，未自动重试。
+- [签发 Run 47637841026](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47637841026)，提交 `728eba18b9a99e3d8623f0c7648e9861a3102b91`，sign Job `146045055954` L73–74 真实共享密码合同与已有证书通过；L75–76 首包签名命令成功后停止于 `SIGNED_CERTIFICATE_FORMAT`，未上传签后工件或发布。稳定线 Gradle 既有合同确为 storePassword 同时用于 store pass 和 key pass，未改稳定线。
+- [夹具诊断 #47639453037](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47639453037) 仅因 Platform 37 不可用失败，未执行夹具；[独立夹具全绿 #47640174003](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47640174003)，提交 `860771273d935c0ccba4977784133f584bfe3861`，Job `146052515924` L241–323：仅对无害测试 Manifest 链接使用已装 API36，固定 Build Tools 37.0.0 / Java21 不变；真实 CLI 的 V3.0 Signer 行复现旧格式门禁，官方 JAR 验证 v2/v3 同证书单签者正控，错误指纹、合法双签者、损坏包 3 个负控全部正确拒绝。未读取正式密钥、原工件或上传夹具；两次诊断入口均已撤除。
+
+## 当前正式签发与私密预发回执（2026-12-06）
+
+- [最终签发 Run 47642032192 / attempt 1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47642032192)，提交 `09de6dcc2210ca4098267e6d72e632e750b148ee`；sign Job `146058357605`、publish Job `146058552942` 均 success。沿用原四包 `15979260668` 及已有正式签名身份，未重新编译、未改原产品。只将签后文本证书门禁替换为真实夹具已验证的同版 JAR 结构化门禁。
+- sign 原日志 L61–85：12 正/81 负本地合同、字段及回执格式自测通过；L66 固定 Java21 / SDK Build Tools 37.0.0 官方 apksigner.jar SHA-256 `2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180`；L69–75 四包原 SHA/大小及共享密码合同、正式证书通过；L77–85 四包 CLI 验签、结构化总体/v2/v3 各唯一签者无错误，证书 SHA-256 `3cd86f4fdf6044e7e60307624bf0d8c892dfd83b81ce21748504fcbba28763c2`，无额外 scheme 或轮换；签后 16 KiB ZIP alignment、包身份、非签名 payload 与原生库不变，原 unsigned 摘要仍一致。ELF 16 KiB 等既有原生验收继承自固定 full，未宣称重新构建。
+- 签后中转工件 `15984711297`（同跑次，ZIP SHA-256 `b97e4a25048355c2006b79494f80fa7404a3af9473cf57803e7f86145d3ca0d9`，352763324 bytes）。publish 原日志 L51–64：同跑次签后 ZIP 与回执校验，逐附件 ID 下载读回并核对 SHA-256 / 字节数，最终 `PASS_PUBLISHED`。Release [v5.9.0-xray.1-test](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.9.0-xray.1-test) ID `471115539`，非草稿、prerelease=true，Tag 精确指向 `6c381bd75b7054ae362a56c4768c756ac0bed6d3`，简体中文四段正文；连接器回读附件 ID、摘要与签名/发布两 Job 一致。
+
+| 发布附件 | Asset ID | Bytes | SHA-256 |
+| --- | ---: | ---: | --- |
+| leanback-arm64_v8a.apk | 840591313 | 92611269 | `e9296eac51bb7d450619634662679b5fbae79b75fc1e329e7bd0a2ab7f584b0b` |
+| leanback-armeabi_v7a.apk | 840591612 | 83886807 | `49f1f6bb08bade258bc8abf0b159b2a498fdcaa6af9b7260f31212e031261947` |
+| mobile-arm64_v8a.apk | 840591891 | 92490724 | `cebbde9956b7c761a6bacaa63e9850831c7bb68bc43f2bcb70622ad7b34b8f4f` |
+| mobile-armeabi_v7a.apk | 840592244 | 83766262 | `5029800a81df28c597e3de65185d8b348b678e9c371a993ea29ab73c16d3177b` |
+| receipt.json | 840592500 | 7580 | `eda529bfc5fc54426ae0fe8ff161267f78cb262b39e7edbbbf1d09dcc61b1053` |
+
+- 最终清理提交 `47c6f776052a0477d3baa46cc0f73894a1219884`，临时分支恢复原回执树 `4bc820162e10979c0d69f827c6e887973cbbd4f0`；本批临时签发/诊断工作流和辅助脚本均撤除，不删用户分支、历史 Run 或制品。5.6 正式稳定线 `2fa8543cd849f04fbbec365e4a5ac93e16a40804` 及既有正式 Release 不变，原 unsigned 工件保留。仓库 ID 1350293419 保持 private。
+- 设备边界：仅构建、签名静态验收与发布回读已通过。真机安装、实际播放、待机/GPU/DLNA、覆盖升级、全部格式及第三方分发许可未验收。5.6.3 的 versionCode 563002 高于本版 590，不能作为正常覆盖升级包。文档维护不改固定 Source、Trigger、构建回执或产品内容，不触发额外 CI。
 
 ## 历史固定验收（2026-12-03，已由当前 Stage 5 取代）
 
