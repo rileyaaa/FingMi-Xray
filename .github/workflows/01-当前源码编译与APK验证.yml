@@ -2,11 +2,6 @@ name: "01 | 5.9.0 candidate module build"
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - FingMi-Xray_5.9.0-adapted
-    paths:
-      - .ac-trigger
 
 permissions:
   contents: read

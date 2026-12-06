@@ -66,16 +66,16 @@
 
 ### 双线归档与保留理由
 
-现有 `dev/fingmi-5.9-clean` 目标名为 `FingMi-Xray_5.9.0-adapted`，独立于正式稳定线 `main`（目标 `FingMi-Xray_5.6.3-xray.2`）。本轮不改工作流、签名或产品，不触发 CI；改名前须维护工作流 01 的 push branches、candidate/receipt ref 条件及 receipt 写入 branch，和 `migration/build-libraries.py` 的 push context guard；保持历史 run 的真实 ref、source/trigger 父子和所有固定 blob 约束。
+当前仅保留正式稳定线 `FingMi-Xray_5.6.3-xray.2` 与适配线 `FingMi-Xray_5.9.0-adapted`。两线工作流均只手动触发；本次调整不重跑 CI、不改产品或既有 Release。以下较早记录中的 push 门铃仅描述历史跑次。
 
 - `.ac-trigger` 与 `ci/last-run-summary.md` 保留：现用 scope、父提交校验、导出和匹配回执都依赖它们，并非可直接删除的临时门铃。
 - `probe-fixed-dependencies.py`、`ci-diagnostics.py`、各定向测试/fixtures 保留：现有普通入口消费或固定身份校验，或属于历史可复现负控；没有充分证据可删。
 - `docs/evidence/`、`UPSTREAM.lock.json`、所有 native/Gradle/port 来源、回归和 license 保留：有证据、重建与许可追溯用途。原轮次 README 已由 [固定历史 README](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/README.md) 代替，不复制到新的流水文档。未确认其他文件同时满足无引用、非验收/重建用途且已在历史保全，故本轮不删文件。
 - 历史 `edf53d02` archive 是适配线祖先，旧开发 `572fb8ec` 与两线分岔并有独有提交；本轮不删除任何分支，不以 create/delete 模拟 rename。
 
-## 1. 现有 full 候选入口（唯一一次 .ac-trigger）
+## 1. 现有 full 候选入口（手动触发）
 
-固定源码/许可与 retained Xray 身份、恢复及 Node、原生依赖和同次 AAR 复现必须保持。普通提交读回后才单独触发 scope=full；自 Trigger 到直接子回执锁定分支。候选 failure 时检查原 job，不以 receipt success 替代。先确认两真实任务 :app:compileLeanbackReleaseJavaWithJavac、:app:compileMobileReleaseJavaWithJavac；失败以 HOST_JAVAC_DIAGNOSTIC/SUMMARY 的实际路径、行号、符号及任务对比旧 130 条，不能预先扣减。新 VOD 接入失败只允许原 AAR 摘要精确恢复做诊断，不准 APK。
+固定源码/许可与 retained Xray 身份、恢复及 Node、原生依赖和同次 AAR 复现必须保持。确认适配分支 HEAD 和 `.ac-trigger` 的 `scope=full` 后，从 Actions 手动选择适配分支并点 Run workflow；push 不启动构建。执行期间保留分支写锁，等待对应回执。候选 failure 时检查原 job，不以 receipt success 替代。先确认两真实任务 :app:compileLeanbackReleaseJavaWithJavac、:app:compileMobileReleaseJavaWithJavac；失败以 HOST_JAVAC_DIAGNOSTIC/SUMMARY 的实际路径、行号、符号及任务对比旧 130 条，不能预先扣减。新 VOD 接入失败只允许原 AAR 摘要精确恢复做诊断，不准 APK。
 
 所有原必须门及 VOD 新门通过后，现有脚本才会执行 :app:assembleLeanbackRelease、:app:assembleMobileRelease。四个 host split 的真实目标为 leanback-arm64_v8a.apk、leanback-armeabi_v7a.apk、mobile-arm64_v8a.apk、mobile-armeabi_v7a.apk；检查 package com.fongmi.android.tv / versionCode 590 / versionName 5.9.0，按每个 ABI 单独证明所有实际 ELF 及 APK ZIP 16 KiB 对齐、动态依赖、同次 AAR/固定 strip 重放、MPV/Node 运行时模块边界。独立 MPV unsigned runtime validation APK 与 Node AAR 不是 host APK。原签名区不求值；全量候选在 runner-owned 临时目录验证。现用 full workflow 仅在全部必需门通过后导出并上传四份 unsigned APK，仍不签名、安装或正式发布。
 

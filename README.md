@@ -41,7 +41,7 @@
 此分支保存独立模块、精确上游来源锁、迁移脚本和回归，不在 Git 工作树中复制一份完整 TV 宿主。正常构建从固定公开树物化候选，再执行受审 port、实际依赖和同跑次产物验证；不是把 5.6.3 改版本号，也不是只 clone 后直接 assemble。
 
 - 来源、license、固定 blob 和历史依赖证据：[UPSTREAM.lock.json](UPSTREAM.lock.json)、[DEPENDENCIES_5_9.md](docs/DEPENDENCIES_5_9.md)。
-- 唯一现用 [01 候选验证 workflow](.github/workflows/01-当前源码编译与APK验证.yml)：分支门禁限定 `FingMi-Xray_5.9.0-adapted`，保留手动入口与仅 `.ac-trigger` 的 push 路径；物化固定树、`migration/build-libraries.py`、完整 native/AAR/宿主构建、无签名导出。只在另行授权重建时按 [验证手册](docs/VALIDATION_5_9.md) 使用正常入口和匹配新 source 的 full 门铃；不修改历史门铃或回执来冒充新验证，不签名、不发布。
+- 唯一现用 [01 候选验证 workflow](.github/workflows/01-当前源码编译与APK验证.yml) 仅手动触发（`workflow_dispatch`），分支门禁限定 `FingMi-Xray_5.9.0-adapted`。仅在另行授权重建时，在 Actions 选择该分支并点 Run workflow；`.ac-trigger` 仍是 scope 输入，但提交它不会自动运行。不签名、不发布；详见[验证手册](docs/VALIDATION_5_9.md)。
 - 关键实现与检查保留在 `migration/`、`xray/`、`libxray/`、`tv-recovery/`、`tests/`、`recovery/`；固定输入、实际消费与验收门不能因归档删改。媒体与上游的许可证分别适用，仓库许可证见 [LICENSE.md](LICENSE.md)。
 
 ## 里程碑与历史证据
