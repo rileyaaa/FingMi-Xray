@@ -13,12 +13,20 @@
 | mobile-arm64_v8a.apk | 92478120 | `f9740ffc75fdb2349e0c8b0febe6fddcf4e433b4ea5b340f640532fa15c9c2b8` |
 | mobile-armeabi_v7a.apk | 83753330 | `294e861c2fa15b94c31012e7615063ce4799f104c3feafbb96a6b80ce305ea5d` |
 
-### 本次独立签发尝试与清理
+### 首次独立签发尝试与历史清理
 
 - 仓库 ID 1350293419，签发前后核实为 private。目标 Tag 与 Release 均 404。
 - [一次性签发 Run 47633220118](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633220118)，提交 `3e4195344e648941b22fb9ecd874d59b462f6741`，sign Job `146030317043` failure，publish Job `146030368743` skipped。工具准备和签发前置通过；L62–64 为 `STAGE SIGN_PREFLIGHT`、`STAGE UNSIGNED_ARCHIVE`、`FAIL_STAGE UNSIGNED_ARCHIVE DOWNLOAD_HTTP_415`。未完成 ZIP 实物下载校验，未进入签名身份获取或签名；签后 APK、发布 Tag/Release、附件均未生成。不自动重试。
 - 清理提交 `574df3203e04d1ae66f9a33455afbcdbc9654955` 仅撤去本次一次性 workflow 与辅助脚本，临时分支 `test/sign-5.9-artifact-15979260668` 和跑次保留供用户手动处理。原产品线构建入口与签名材料均不变。
-- 旧 2026-12-03 固定验收及其后的旧签发/发布属于历史批次，不能作为本次签名证据。当前只确认 full unsigned；后续签名、发布、设备运行须分别以新证据验收。
+- 旧 2026-12-03 固定验收及其后的旧签发/发布属于历史批次，不能作为本次签名证据。
+
+### 当前签发定位与停止证据（2026-12-06）
+
+- [Run 47633799965](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633799965)，提交 `385ec1f7f42736ead4ea301d23296ba1ff061db9`；sign Job `146032147280` 已通过固定 ZIP 下载，L65 停于 `UNSIGNED_APK_CHECKS APK_MIN_SDK`，未进入签名身份准备。
+- [只读诊断 Run 47635409673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47635409673)，Job `146037288183` success；L56–61 原 ZIP 与四包 SHA 校验通过，四包独立解析的 Manifest 均为 package com.fongmi.android.tv、versionCode 590、versionName 5.9.0、minSdkVersion 24、targetSdkVersion 37，ABI 与各自包一致。固定 Build Tools 37.0.0 badging 实际输出 minSdkVersion:'24' 而非 sdkVersion。无签名、无工件上传。诊断清理提交 `ba7bf037132c5055df43bf9ee928c418c95fad1f`。
+- [签发 Run 47636092656 / attempt 1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47636092656)，提交 `992549ca8ff4a9638003457ed98a7e3a84ff2c70`。只修改 SDK 字段解析及对应自测、临时入口身份 pin；真实字段 4 正/36 负，保留原 2 正/10 负。sign Job `146039508952` L66–69 四包逐一 PASS_UNSIGNED_INPUT；L70–71 `STAGE PRIVATE_SIGNING_IDENTITY`、`FAIL_STAGE PRIVATE_SIGNING_IDENTITY SIGNING_PROPERTIES_KEYS`，publish Job `146039613000` skipped。配置键集合/重复检查联合断言未满足，具体子条件未取得无敏感值证据；未执行 APK 签名、未产生签后工件或发布，不将此归为证书不匹配或权限失败。
+- 临时分支最终清理提交 `1133622b5c447a4510948ba1b69d77ddfdf11221`，当前树恢复至原回执树 `4bc820162e10979c0d69f827c6e887973cbbd4f0`。保留临时分支及历史 Run，用户自行删除。仓库仍为 private，目标 Tag/Release 仍不存在，原工件保留，5.6 不变。不得自动重试。
+- 当前确认 full unsigned 与四包签前校验通过；签后、发布与设备运行仍未通过或未运行，后续须另行授权及证据。
 
 ## 历史固定验收（2026-12-03，已由当前 Stage 5 取代）
 

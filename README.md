@@ -1,6 +1,6 @@
 # FingMi-Xray | 5.9.0 适配归档
 
-基于固定公开 FongMi/TV 5.9.0 的独立适配线，保留 FingMi-Xray 的播放会话 Xray 与 Android TV 网络恢复能力。Stage 5 合批的完整 Android 构建与四份 unsigned APK 验收已通过；本批签发前置失败，当前尚无 5.9.0 已签名预发版。**不是 5.6 正式稳定版的升级包，真机运行尚未验收。**
+基于固定公开 FongMi/TV 5.9.0 的独立适配线，保留 FingMi-Xray 的播放会话 Xray 与 Android TV 网络恢复能力。Stage 5 合批的完整 Android 构建与四份 unsigned APK 验收已通过；本批四包签前校验已全部通过，签名身份配置门禁失败，当前尚无 5.9.0 已签名预发版。**不是 5.6 正式稳定版的升级包，真机运行尚未验收。**
 
 ## 双线归档与下载
 
@@ -15,7 +15,7 @@
 
 - `v5.9.0-xray.1-test` 的 Tag 和 Release 当前均不存在，四份原始 APK 仍为 unsigned；不将其作为已签名安装包。签发后 TV 选择 Leanback，手机/平板选择 Mobile，再按设备 ABI 选择 ARM64 或 ARMv7。
 - 包名 `com.fongmi.android.tv`，versionName `5.9.0`，versionCode `590`，minSdk `24`。现有 5.6.3 正式版 versionCode `563002` 更高，不能正常覆盖降级安装。请用干净测试机，不卸除现用正式版。
-- 本次受限签发 [Run #47633220118](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633220118) 在签名前下载固定工件时返回 `UNSIGNED_ARCHIVE DOWNLOAD_HTTP_415`；未读取签名材料、未执行签名，publish skipped。旧 #47501408407 / #47503501156 属于前一批历史签发，不作为当前工件或发布证据。
+- 受限签发经历三次独立跑次：[#47633220118](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633220118) 原工件下载 HTTP 415；[#47633799965](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633799965) 固定工件下载已修复，旧 SDK 字段误判；[只读诊断 #47635409673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47635409673) 四包真实 Manifest minSdkVersion 24、targetSdkVersion 37，与 aapt2 同值；[#47636092656](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47636092656) 四包签前全过，停于 `PRIVATE_SIGNING_IDENTITY SIGNING_PROPERTIES_KEYS`，未执行 APK 签名或发布。旧 #47501408407 / #47503501156 不作为当前工件或发布证据。
 - 原 unsigned 工件 #15979260668 保留，API 到期时间 `2026-12-13T08:41:13Z`；不得替换为其他跑次。正式稳定线继续使用原正式 Release。后续签发须另行授权，并锁定下列 Stage 5 Source；测试版不得设为 Latest。
 
 ## 固定验收
@@ -52,10 +52,10 @@
 | AVIF 原生预算与四项恢复/脱敏修正 | [#47056979239](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47056979239) 暴露 AVIF 入场预算；[合批 #47068902235](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47068902235) 真 AVIF 与内层四包过，但既有 DNS reset close mutation 漏拦（18/19），未交付 |
 | 独立 AVIF 保底 | [源码 04288c49](https://github.com/rileyaaa/FingMi-Xray/commit/04288c49abeadb1a4714d0bdca285272b6f0c5a0)、[全绿 #47077451738](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47077451738)，只保留 AVIF 预算/禁止 fallback，作为历史验收而非最终包 |
 | 最终四项合回与负控闭合 | [5bc9a497](https://github.com/rileyaaa/FingMi-Xray/commit/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)、[#47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)，四项产品内容保留，修复既有负控断言，全部正式 unsigned gate 通过 |
-| Stage 5 合批与首次定向自愈 | [6c381bd7](https://github.com/rileyaaa/FingMi-Xray/commit/6c381bd75b7054ae362a56c4768c756ac0bed6d3)、[#47623674673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673)，四份 unsigned APK 全过；签发失败停在原工件下载，未签名或发布 |
+| Stage 5 合批与首次定向自愈 | [6c381bd7](https://github.com/rileyaaa/FingMi-Xray/commit/6c381bd75b7054ae362a56c4768c756ac0bed6d3)、[#47623674673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673)，四份 unsigned APK 与签前检查全过；签名身份配置门禁未通过，未签名或发布 |
 
 原 README 的逐轮进展完整保存在 [归档前固定 README](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/README.md)；逐轮详细来源、故障和局部/完整验证仍在 [依赖记录](docs/DEPENDENCIES_5_9.md)、[验证记录](docs/VALIDATION_5_9.md)、`docs/evidence/` 与 Git/Actions 历史，早期未运行或失败状态只描述当时阶段。
 
-旧开发与实验分支名称只作为历史证据，不再是活动入口：原 `dev/fongmi-upstream-adaptation` 固定来源 `572fb8ecbb8ecd3382c358ebd02691ba633bfadb` 曾有独有提交；原 `archive/fingmi-5.9-four-fixes-edf53d02` 固定来源 `edf53d0245a8f827746e677f3a7c4ddbf71f1c83` 是本线祖先。相关固定来源与回执继续按历史 SHA 追溯，不重写原始证据。保留上述两条产品线；另有一次性签发历史分支 `test/sign-5.9-artifact-15979260668`，清理提交 `574df3203e04d1ae66f9a33455afbcdbc9654955` 已去除临时工作流与脚本，保留分支和 Run 供用户手动处理。归档收尾只同步实际分支门禁与受其影响的精确 blob pin，不触发构建、签名、发布，不改变产品逻辑或验收范围。历史文档中的旧分支名及 unsigned 阶段结论属于当时记录。
+旧开发与实验分支名称只作为历史证据，不再是活动入口：原 `dev/fongmi-upstream-adaptation` 固定来源 `572fb8ecbb8ecd3382c358ebd02691ba633bfadb` 曾有独有提交；原 `archive/fingmi-5.9-four-fixes-edf53d02` 固定来源 `edf53d0245a8f827746e677f3a7c4ddbf71f1c83` 是本线祖先。相关固定来源与回执继续按历史 SHA 追溯，不重写原始证据。保留上述两条产品线；另有一次性签发历史分支 `test/sign-5.9-artifact-15979260668`，最终清理提交 `1133622b5c447a4510948ba1b69d77ddfdf11221` 已去除临时工作流与脚本，保留分支和 Run 供用户手动处理。归档收尾只同步实际分支门禁与受其影响的精确 blob pin，不触发构建、签名、发布，不改变产品逻辑或验收范围。历史文档中的旧分支名及 unsigned 阶段结论属于当时记录。
 
 本项目不提供影视资源、第三方 Spider、Xray 节点或代理服务。不因 unsigned 构建验收而声明第三方分发许可已完成。
