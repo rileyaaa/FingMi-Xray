@@ -6,15 +6,8 @@ PATH = "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java"
 STAGED = "6d7d4ef2082e04dfc1b7b3e1719792a14d62e3fa"
 BEFORE = "        if (isReleased() || playbackProxy == next && (next != null || !hasXraySession())) return;\n"
 AFTER = """        if (isReleased()) return;
-        if (playbackProxy == next && (next != null || !hasXraySession())) {
-            // Only the explicit non-preserving detach may retire an error
-            // snapshot with no remaining proxy. Retry/promotion is unchanged.
-            if (next == null && !preservePlayback && xrayRestore != null) {
-                ++xrayTransition;
-                xrayRestore = null;
-            }
-            return;
-        }
+        if (playbackProxy == next && (next != null ? hasInstalledPlaybackProxy(next)
+                : !hasXraySession() && xrayRestore == null)) return;
 """
 
 def require(ok, reason):
@@ -26,7 +19,30 @@ def blob(data):
 
 def project(text):
     require(text.count(BEFORE) == 1, "fixed stop guard anchor")
-    return text.replace(BEFORE, AFTER)
+    text = text.replace(BEFORE, AFTER)
+    changes = [
+        ("    private XrayHttpClient playbackProxy;", "    private XrayHttpClient playbackProxy;\n    private boolean playbackProxyInstallConfirmed;"),
+        ("? next != null && saved != null && saved.spec() == spec ? saved : captureXrayRestore()",
+         "? saved != null && saved.spec() == spec ? saved : captureXrayRestore()"),
+        ("if (next != null || hasXraySession()) callback.onXrayTransitionStarted();",
+         "playbackProxyInstallConfirmed = false;\n        if (next != null || hasXraySession() || saved != null) callback.onXrayTransitionStarted();"),
+        ("        if (!ownsXrayTransition(transition, expected) || resume == null || isEmpty()) return;",
+         "        if (!ownsXrayTransition(transition, expected)) return;\n"
+         "        if (next != null && (isEmpty() || engine instanceof ExoPlayerEngine exo && exo.proxy() == next)) playbackProxyInstallConfirmed = true;\n"
+         "        if (resume == null || isEmpty()) return;"),
+        ("    public synchronized OkHttpClient getPlaybackHttpClient(OkHttpClient fallback) {",
+         "    public synchronized boolean hasInstalledPlaybackProxy(XrayHttpClient expected) {\n"
+         "        return expected != null && !isReleased() && playbackProxyInstallConfirmed\n"
+         "                && playbackProxy == expected && xrayRestore == null\n"
+         "                && (isEmpty() ? !engineHasProxy() || ((ExoPlayerEngine) engine).proxy() == expected\n"
+         "                    : engine instanceof ExoPlayerEngine exo && exo.proxy() == expected);\n"
+         "    }\n\n"
+         "    public synchronized OkHttpClient getPlaybackHttpClient(OkHttpClient fallback) {"),
+    ]
+    for old, new in changes:
+        require(text.count(old) == 1, "fixed handoff anchor " + old)
+        text = text.replace(old, new)
+    return text
 
 def method(text, signature):
     require(text.count(signature) == 1, "method identity " + signature)

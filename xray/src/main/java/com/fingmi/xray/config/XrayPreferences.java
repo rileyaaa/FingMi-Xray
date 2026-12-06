@@ -35,99 +35,159 @@ public final class XrayPreferences {
         preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public synchronized boolean isConfigured() {
-        return preferences.contains(LINK_CIPHERTEXT)
-                && preferences.contains(LINK_IV);
+    public enum State { ABSENT, VALID, DAMAGED }
+
+    /** One typed view of the saved record; intentionally no credential-bearing toString. */
+    public static final class Snapshot {
+        private final State state;
+        private final String link;
+        private final boolean udp;
+        private final boolean tlsFragment;
+        private final String groups;
+        private final String channels;
+
+        private Snapshot(State state, String link, boolean udp, boolean tlsFragment,
+                         String groups, String channels) {
+            this.state = state;
+            this.link = link;
+            this.udp = udp;
+            this.tlsFragment = tlsFragment;
+            this.groups = groups;
+            this.channels = channels;
+        }
+        public State state() { return state; }
+        public String shareLink() { requireReadable(); return link; }
+        public boolean udp() { requireReadable(); return udp; }
+        public boolean tlsFragment() { requireReadable(); return tlsFragment; }
+        public String groups() { requireReadable(); return groups; }
+        public String channels() { requireReadable(); return channels; }
+        private void requireReadable() {
+            if (state == State.DAMAGED) throw damaged();
+        }
     }
 
-    public synchronized String getShareLink() throws Exception {
-        if (!isConfigured()) return "";
-
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(
-                Cipher.DECRYPT_MODE,
-                getOrCreateKey(),
-                new GCMParameterSpec(
-                        128,
-                        Base64.decode(preferences.getString(LINK_IV, ""), Base64.NO_WRAP)));
-
-        String plaintext = new String(
-                cipher.doFinal(
-                        Base64.decode(
-                                preferences.getString(LINK_CIPHERTEXT, ""),
-                                Base64.NO_WRAP)),
-                StandardCharsets.UTF_8);
-
-        // The shipped build re-runs the compatibility normalizer on read.
-        return XrayShareLinkNormalizer.normalize(plaintext);
+    private static IllegalStateException damaged() {
+        return new IllegalStateException("Saved Xray configuration is damaged; clear or replace it in settings");
     }
 
-    public synchronized boolean isUdpEnabled() {
-        return preferences.getBoolean(UDP, false);
+    private static Snapshot empty(State state) {
+        return new Snapshot(state, "", false, false, "", "");
     }
 
-    public synchronized boolean isTlsFragmentEnabled() {
-        return preferences.getBoolean(TLS_FRAGMENT, false);
+    private static <T> T typed(java.util.Map<String, ?> values, String key, Class<T> type, T fallback) {
+        if (!values.containsKey(key)) return fallback;
+        Object value = values.get(key);
+        if (!type.isInstance(value)) throw damaged();
+        return type.cast(value);
     }
 
-    public synchronized String getLiveAutoGroups() {
-        return preferences.getString(LIVE_GROUPS, "");
+    public Snapshot snapshot() {
+        synchronized (XraySecureState.LOCK) {
+            try {
+                java.util.Map<String, ?> values = preferences.getAll();
+                if (XraySecureState.blocked(preferences, values)) return empty(State.DAMAGED);
+                boolean hasCiphertext = values.containsKey(LINK_CIPHERTEXT);
+                boolean hasIv = values.containsKey(LINK_IV);
+                if (!hasCiphertext && !hasIv) {
+                    // Options without a node are a partial saved record, not opt-out.
+                    if (values.containsKey(UDP) || values.containsKey(TLS_FRAGMENT)
+                            || values.containsKey(LIVE_GROUPS) || values.containsKey(LIVE_CHANNELS)) return empty(State.DAMAGED);
+                    return empty(State.ABSENT);
+                }
+                if (!hasCiphertext || !hasIv) return empty(State.DAMAGED);
+                String ciphertext = typed(values, LINK_CIPHERTEXT, String.class, "");
+                String iv = typed(values, LINK_IV, String.class, "");
+                if (ciphertext.isEmpty() || iv.isEmpty()) return empty(State.DAMAGED);
+                boolean udp = typed(values, UDP, Boolean.class, false);
+                boolean tlsFragment = typed(values, TLS_FRAGMENT, Boolean.class, false);
+                XrayLiveAutoRules rules = new XrayLiveAutoRules(
+                        typed(values, LIVE_GROUPS, String.class, ""),
+                        typed(values, LIVE_CHANNELS, String.class, ""));
+                KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+                keyStore.load(null);
+                KeyStore.Entry entry = keyStore.getEntry(KEY_ALIAS, null);
+                if (!(entry instanceof KeyStore.SecretKeyEntry)) return empty(State.DAMAGED);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, ((KeyStore.SecretKeyEntry) entry).getSecretKey(),
+                        new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+                String plaintext = new String(cipher.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP)),
+                        StandardCharsets.UTF_8);
+                String normalized = XrayShareLinkNormalizer.normalize(plaintext);
+                if (normalized.isEmpty()) return empty(State.DAMAGED);
+                return new Snapshot(State.VALID, normalized, udp, tlsFragment, rules.groups(), rules.channels());
+            } catch (Exception | LinkageError error) {
+                // Do not return a direct-play opt-out or expose stored values in diagnostics.
+                return empty(State.DAMAGED);
+            }
+        }
     }
 
-    public synchronized String getLiveAutoChannels() {
-        return preferences.getString(LIVE_CHANNELS, "");
-    }
+    /** Legacy presence check: damaged is not absent. Use snapshot().state() for validity. */
+    public boolean isConfigured() { return snapshot().state() != State.ABSENT; }
+    public String getShareLink() throws Exception { return snapshot().shareLink(); }
+    public boolean isUdpEnabled() { return snapshot().udp(); }
+    public boolean isTlsFragmentEnabled() { return snapshot().tlsFragment(); }
+    public String getLiveAutoGroups() { return snapshot().groups(); }
+    public String getLiveAutoChannels() { return snapshot().channels(); }
 
-    public synchronized void save(String shareLink, boolean udp) throws Exception {
+    public void save(String shareLink, boolean udp) throws Exception {
         save(shareLink, udp, false);
     }
 
-    public synchronized void save(String shareLink, boolean udp, boolean tlsFragment) throws Exception {
-        save(shareLink, udp, tlsFragment, getLiveAutoGroups(), getLiveAutoChannels());
+    public void save(String shareLink, boolean udp, boolean tlsFragment) throws Exception {
+        synchronized (XraySecureState.LOCK) {
+            Snapshot current = snapshot();
+            save(shareLink, udp, tlsFragment, current.groups(), current.channels());
+        }
     }
 
-    public synchronized void save(String shareLink, boolean udp, boolean tlsFragment,
+    public void save(String shareLink, boolean udp, boolean tlsFragment,
                                   String groups, String channels) throws Exception {
-        XrayLiveAutoRules rules = new XrayLiveAutoRules(groups, channels);
-        String normalized = XrayShareLinkNormalizer.normalize(shareLink);
+        synchronized (XraySecureState.LOCK) {
+            if (XraySecureState.blocked(preferences, preferences.getAll())) throw new IllegalStateException("Xray deletion is pending; retry in settings");
+            XrayLiveAutoRules rules = new XrayLiveAutoRules(groups, channels);
+            String normalized = XrayShareLinkNormalizer.normalize(shareLink);
 
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
 
-        if (!preferences.edit()
-                .putString(
-                        LINK_CIPHERTEXT,
-                        Base64.encodeToString(
-                                cipher.doFinal(normalized.getBytes(StandardCharsets.UTF_8)),
-                                Base64.NO_WRAP))
-                .putString(
-                        LINK_IV,
-                        Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
-                .putBoolean(UDP, udp)
-                .putBoolean(TLS_FRAGMENT, tlsFragment)
-                .putString(LIVE_GROUPS, rules.groups())
-                .putString(LIVE_CHANNELS, rules.channels())
-                .commit()) {
-            throw new IllegalStateException("Unable to persist Xray configuration");
+            if (!preferences.edit()
+                    .putString(
+                            LINK_CIPHERTEXT,
+                            Base64.encodeToString(
+                                    cipher.doFinal(normalized.getBytes(StandardCharsets.UTF_8)),
+                                    Base64.NO_WRAP))
+                    .putString(
+                            LINK_IV,
+                            Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
+                    .putBoolean(UDP, udp)
+                    .putBoolean(TLS_FRAGMENT, tlsFragment)
+                    .putString(LIVE_GROUPS, rules.groups())
+                    .putString(LIVE_CHANNELS, rules.channels())
+                    .commit()) {
+                throw new IllegalStateException("Unable to persist Xray configuration");
+            }
         }
     }
 
-    public synchronized void clear() throws Exception {
-        if (!preferences.edit()
-                .remove(LINK_CIPHERTEXT)
-                .remove(LINK_IV)
-                .remove(UDP)
-                .remove(TLS_FRAGMENT)
-                .remove(LIVE_GROUPS)
-                .remove(LIVE_CHANNELS)
-                .commit()) {
-            throw new IllegalStateException("Unable to remove Xray configuration");
-        }
+    public void clear() throws Exception {
+        synchronized (XraySecureState.LOCK) {
+            if (!preferences.edit()
+                    .remove(LINK_CIPHERTEXT)
+                    .remove(LINK_IV)
+                    .remove(UDP)
+                    .remove(TLS_FRAGMENT)
+                    .remove(LIVE_GROUPS)
+                    .remove(LIVE_CHANNELS)
+                    .commit()) {
+                throw new IllegalStateException("Unable to remove Xray configuration");
+            }
 
-        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
-        keyStore.load(null);
-        if (keyStore.containsAlias(KEY_ALIAS)) {
-            keyStore.deleteEntry(KEY_ALIAS);
+            KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+            keyStore.load(null);
+            if (keyStore.containsAlias(KEY_ALIAS)) {
+                keyStore.deleteEntry(KEY_ALIAS);
+            }
         }
     }
 

@@ -34,8 +34,15 @@ public class LibXrayBridge {
  public void stop(){stops++;running=false;}
 }""",
     "com/fingmi/xray/security/XrayCertificatePins.java": """package com.fingmi.xray.security;
-public class XrayCertificatePins {public XrayCertificatePins(Object service){}
- public static void resetAll(Object service){} }""",
+public class XrayCertificatePins {
+ public static XrayCertificatePins remote(Object service){return new XrayCertificatePins();}
+}""",
+    "com/fingmi/xray/security/XraySecureClient.java": """package com.fingmi.xray.security;
+public class XraySecureClient {
+ public static void requireReady(Object service){}
+ public static boolean ownsDelete(Object service,String token){throw new AssertionError("unexpected RESET_SECURITY in owner contract");}
+ public static void completeDelete(Object service,String token){throw new AssertionError("unexpected deletion in owner contract");}
+}""",
     "com/fingmi/xray/security/XrayShareLinkSecurity.java": """package com.fingmi.xray.security;
 public class XrayShareLinkSecurity {
  public XrayShareLinkSecurity(com.fingmi.xray.core.LibXrayBridge bridge,XrayCertificatePins pins){}

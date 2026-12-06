@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.fingmi.xray.config.XrayPreferences;
+import com.fingmi.xray.config.XraySecureState;
 import com.fingmi.xray.config.XrayShareLinkNormalizer;
 import com.fingmi.xray.service.XrayOperation;
 import com.fingmi.xray.util.XrayErrorSanitizer;
@@ -38,6 +39,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     private long timeoutOperationId = NO_OPERATION;
     private Runnable pendingLocalClear;
     private boolean closed;
+    private final XrayDeletionCoordinator.Observer deletionObserver = this::onDeletionFinished;
 
     private final Runnable timeout = this::onTimeout;
 
@@ -47,6 +49,8 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         this.listener = listener;
         this.serviceClient = new XrayServiceClient(context, this);
     }
+
+    public XrayPreferences.Snapshot snapshot() { return preferences.snapshot(); }
 
     public boolean isConfigured() {
         return preferences.isConfigured();
@@ -72,7 +76,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
                      String groups, String channels) throws Exception {
         assertMainThread();
         ensureOpen();
-        if (activeOperation == XrayOperation.RESET_SECURITY) return;
+        if (activeOperation == XrayOperation.RESET_SECURITY) throw new IllegalStateException("Xray deletion is pending");
         preferences.save(shareLink, udp, tlsFragment, groups, channels);
     }
 
@@ -84,7 +88,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         assertMainThread();
         ensureOpen();
         // Released UI blocks Save only while RESET_SECURITY owns the settings process.
-        if (activeOperation == XrayOperation.RESET_SECURITY) return;
+        if (activeOperation == XrayOperation.RESET_SECURITY) throw new IllegalStateException("Xray deletion is pending");
         preferences.save(shareLink, udp, tlsFragment);
     }
 
@@ -123,33 +127,21 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     public long delete(Runnable onLocalCleared) throws Exception {
         assertMainThread();
         ensureIdle();
-
-        // Claim the operation before dispatch. Local configuration remains
-        // intact until the matching successful remote reset receipt.
-        long operationId = XrayOperationIds.next();
-        activeOperationId = operationId;
+        long id = XrayDeletionCoordinator.request(context, deletionObserver);
+        activeOperationId = id;
         activeOperation = XrayOperation.RESET_SECURITY;
         pendingLocalClear = onLocalCleared;
-        replaceClient();
-        XrayServiceClient ownerClient = serviceClient;
-        try {
-            ownerClient.execute(new XrayServiceClient.Request(
-                    operationId,
-                    XrayOperation.RESET_SECURITY,
-                    "",
-                    false,
-                    () -> scheduleTimeout(operationId)));
-            return operationId;
-        } catch (Exception | LinkageError error) {
-            if (!closed
-                    && activeOperationId == operationId
-                    && activeOperation == XrayOperation.RESET_SECURITY
-                    && serviceClient == ownerClient) {
-                clearActive();
-                replaceClient();
-            }
-            throw error;
-        }
+        return id;
+    }
+
+    public boolean hasPendingDeletion() { return !new XraySecureState(context).pending().isEmpty(); }
+
+    private void onDeletionFinished(long id, boolean success, String message) {
+        if (closed || activeOperationId != id || activeOperation != XrayOperation.RESET_SECURITY) return;
+        Runnable localClear = pendingLocalClear;
+        clearActive();
+        if (success) notifyLocalCleared(localClear);
+        notifyResult(id, XrayOperation.RESET_SECURITY, success, -1L, XrayErrorSanitizer.sanitize(message));
     }
 
     public void cancel() {
@@ -159,6 +151,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         long operationId = activeOperationId;
         int operation = activeOperation;
         clearActive();
+        if (operation == XrayOperation.RESET_SECURITY) return;
         serviceClient.cancel(operation, operationId);
         replaceClient();
     }
@@ -185,6 +178,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
 
     private long begin(int operation, String shareLink, boolean udp, boolean tlsFragment) {
         ensureOpen();
+        new XraySecureState(context).readyEpoch();
 
         long operationId = XrayOperationIds.next();
         activeOperationId = operationId;
@@ -248,28 +242,11 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
                 || result.operation != activeOperation) return;
 
         int operation = activeOperation;
+        if (operation == XrayOperation.RESET_SECURITY) return; // dedicated durable owner
         XrayServiceClient ownerClient = serviceClient;
-        Runnable localClear = pendingLocalClear;
         clearActive();
         boolean success = result.success;
         String message = XrayErrorSanitizer.sanitize(result.message);
-        if (operation == XrayOperation.RESET_SECURITY && success) {
-            try {
-                preferences.clear();
-                notifyLocalCleared(localClear);
-            } catch (Exception | LinkageError error) {
-                success = false;
-                message = XrayErrorSanitizer.sanitize(error);
-                // A successful remote reset authorized this local deletion.
-                // If local key deletion failed after preference removal,
-                // reflect the committed state, but surface the failure.
-                try {
-                    if (!preferences.isConfigured()) notifyLocalCleared(localClear);
-                } catch (RuntimeException | LinkageError ignored) {
-                    // An unreadable store must not suppress the failure receipt.
-                }
-            }
-        }
 
         notifyResult(
                 result.operationId,
@@ -346,6 +323,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     }
 
     private void clearActive() {
+        if (activeOperation == XrayOperation.RESET_SECURITY) XrayDeletionCoordinator.detach(deletionObserver);
         clearTimeout();
         activeOperationId = NO_OPERATION;
         activeOperation = -1;

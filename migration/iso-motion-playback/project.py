@@ -15,15 +15,18 @@ FILES = {
     'IsoEditionOwnershipContract.java': 'be20aca3378e84e1d1233c76beb0e5f1d756e1ee',
     'MotionStartupOptionsContract.java': 'b258e9c2da3193ba6814a854e440bf9ea1dc5a50',
     'MotionUpdateOwnerContract.java': '4fad0ae785055aff61e19dde60d680d264b9fa12',
-    'run_contract.py': 'c0bd47d9107d0b27b9fe25acecb9e92c6d735b9e',
+    'MotionSettingOperation.java': '54f72004792d6fabe717d60b1f3df6eedb893c4f',
+    'MotionSettingOperationContract.java': '78a9ba45601ad0d8a5a8f27c4288a12bbb0ef8ad',
+    'run_contract.py': '097dfa375fd93525ec8380fbd8bfbf4391cf8c53',
     'iso-row.json': '6b2eb5ea3499fbf6fde740b57c9539cc4d9bab8c',
-    'host-rows.json': '1453f772c5f5c08635ee67d4815dd06318abb3da',
+    'host-rows.json': 'e67d29562dcc368726c3977ad58e26e5f163446e',
 }
 EXO = 'libraries/exoplayer/src/main/java/androidx/media3/exoplayer/source/iso/'
 HOST = 'app/src/main/java/com/fongmi/android/tv/'
 HOST_ADDITIONS = {
     HOST + 'player/mpv/MotionStartupOptions.java': 'MotionStartupOptions.java',
     HOST + 'ui/dialog/MotionUpdateOwner.java': 'MotionUpdateOwner.java',
+    HOST + 'setting/MotionSettingOperation.java': 'MotionSettingOperation.java',
 }
 
 
@@ -66,9 +69,9 @@ def preflight(src):
             and iso['base'] == '668bcc477ef51a5a5cf746ff277f52b02c7a9446'
             and iso['result'] == '858082f61d0fc8497fceee3bdbcf5841dc7a953a', 'ISO row')
     host = json.loads(data['host-rows.json'])
-    require(len(host) == 3 and {row['path'] for row in host} == {
+    require(len(host) == 4 and {row['path'] for row in host} == {
         HOST + 'player/mpv/MpvUtil.java', HOST + 'ui/dialog/MotionSettingPanel.java',
-        HOST + 'ui/dialog/VideoSettingPanel.java'}, 'host scope')
+        HOST + 'ui/dialog/VideoSettingPanel.java', HOST + 'setting/OutputSetting.java'}, 'host scope')
     project(src, host)
     return data
 

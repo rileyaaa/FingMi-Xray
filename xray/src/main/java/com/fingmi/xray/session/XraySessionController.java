@@ -16,6 +16,7 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
     private static final long DISPOSE_UNBIND_DELAY_MS = 500L;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Context context;
     private final XrayPreferences preferences;
     private final XrayServiceClient serviceClient;
     private final XraySessionListener listener;
@@ -32,6 +33,7 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
     private final Runnable startupTimeout = this::onStartupTimeout;
 
     public XraySessionController(Context context, XraySessionListener listener) {
+        this.context = context.getApplicationContext();
         this.preferences = new XrayPreferences(context);
         this.serviceClient = new XrayServiceClient(context, this);
         this.listener = listener;
@@ -59,7 +61,12 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
         // operation installed by a synchronous listener callback.
         long startOperationId = NO_OPERATION;
         try {
-            String shareLink = preferences.getShareLink();
+            if (XrayDeletionCoordinator.resumeIfPending(context)) {
+                fail("Xray deletion is pending; retry after reconciliation");
+                return;
+            }
+            XrayPreferences.Snapshot snapshot = preferences.snapshot();
+            String shareLink = snapshot.shareLink();
             if (shareLink.isEmpty()) {
                 fail("Xray is not configured");
                 return;
@@ -80,8 +87,8 @@ public final class XraySessionController implements XrayServiceClient.Listener, 
                     operationId,
                     XrayOperation.START,
                     shareLink,
-                    preferences.isUdpEnabled(),
-                    preferences.isTlsFragmentEnabled(),
+                    snapshot.udp(),
+                    snapshot.tlsFragment(),
                     () -> scheduleStartupTimeout(operationId)));
             notifyState(XraySessionListener.STARTING, 0, "");
         } catch (Exception error) {

@@ -30,7 +30,7 @@ AGENT = 'd4499618eaf90a5b4c7e58e58481254cb51e8f20'
 ISO_SOURCE = JAVA + EXO + 'source/iso/IsoMediaSource.java'
 ISO_BASE = '668bcc477ef51a5a5cf746ff277f52b02c7a9446'
 ISO_RESULT = '858082f61d0fc8497fceee3bdbcf5841dc7a953a'
-PLAYBACK_PROJECT = '651dd5c652815327d467aac977c3f6443845a128'
+PLAYBACK_PROJECT = '3c29ef272e79d0b7e043ded1cdca790fce0cecf3'
 OLD = {EXO + 'source/DefaultMediaSourceFactory', EXO + 'source/iso/IsoMediaSource'}
 OWNERS = OLD | {PACKAGE + 'IsoDiscPreparation', EXO + 'source/iso/IsoEditionOwnership',
                 EXO + 'source/iso/IsoEditionTimeline'}

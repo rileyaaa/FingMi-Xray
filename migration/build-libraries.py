@@ -555,9 +555,9 @@ def retained_jvm_regressions(src, env):
     # not device or Android Binder evidence.
     scripts = {
         'test-tv-network-recovery-reentry.py': 'fecc20a2be97dd3c467e66b97a0344f1b765681f',
-        'test-xray-normalizer-parity.py': '6bc818b0fa49219671a25fa076c4b1b6e4ca8f97',
+        'test-xray-normalizer-parity.py': '2d8dbe33e25fd31773cecdb0c3192ff6add4a77e',
         'test-xray-error-sanitizer.py': '13daaa28e96123d859a95ce38ed20a1b165675d5',
-        'test-xray-session-races.py': '820e46f96b25f0261b1e24c44b77a1e599b8a6ff',
+        'test-xray-session-races.py': '349cd0d6ead9288b0f6289c483eff8e123124890',
     }
     failures = []
     for name, sha in scripts.items():
@@ -570,24 +570,24 @@ def retained_jvm_regressions(src, env):
     print('PASS_FULL_RETAINED_JVM_REGRESSIONS_4_NO_DEVICE', flush=True)
     ownership = src / 'tests/test-xray-service-ownership.py'
     require(ownership.is_file() and ownership.resolve() == ownership and
-            git_blob(ownership.read_bytes()) == 'dbfb1f89a7ec345adba7ea31380b15a338d585a2',
+            git_blob(ownership.read_bytes()) == '449b5751d25f8e49a9bd38e569b0e47f86bb642c',
             'actual Xray Service ownership regression identity')
     subprocess.run([sys.executable, str(ownership)], cwd=src, env=env, check=True, timeout=180)
     pin_store = src / 'tests/test-xray-pin-store.py'
     require(pin_store.is_file() and pin_store.resolve() == pin_store and
-            git_blob(pin_store.read_bytes()) == 'ee028e606f89757e48af7887f85d9c6ef03c1bb3',
+            git_blob(pin_store.read_bytes()) == '3acb9dfdf43aaa4d99e106ea0257b5f8df05d1f1',
             'actual Xray pin store regression identity')
     subprocess.run([sys.executable, str(pin_store)], cwd=src, env=env, check=True, timeout=180)
     stop = src / 'tests/test-xray-stop-after-error.py'
     require(stop.is_file() and stop.resolve() == stop and
-            git_blob(stop.read_bytes()) == 'ee7c41874a0890ca2a02e1239049d0a5bbcb3b64',
+            git_blob(stop.read_bytes()) == '9b08c3530e3f8db478daa54dc931e6135004537c',
             'explicit stop regression identity')
     subprocess.run([sys.executable, str(stop)], cwd=src, env=env, check=True, timeout=180)
     # Actual retained bridge/security Java; the fixture deliberately does not
     # claim Core/JNI, AndroidKeyStore, real JSON parsing or network handshakes.
     probe = src / 'tests/test-xray-probe-trust-boundary.py'
     require(probe.is_file() and probe.resolve() == probe and
-            git_blob(probe.read_bytes()) == '777adb1c1116f0bf0faf6a667004d78f672b9043',
+            git_blob(probe.read_bytes()) == '1da5bd7dd8cb6f67d497ccddf9797f4a20f97f09',
             'retained probe trust regression identity')
     subprocess.run([sys.executable, str(probe)], cwd=src, env=env, check=True, timeout=180)
 

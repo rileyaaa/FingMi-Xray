@@ -10,12 +10,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "migration/xray-explicit-stop.py"
-assert hashlib.sha1(b"blob %d\0" % HELPER.stat().st_size + HELPER.read_bytes()).hexdigest() == "2b54c801077330a7f66a981ac5abf848e0606599"
+assert hashlib.sha1(b"blob %d\0" % HELPER.stat().st_size + HELPER.read_bytes()).hexdigest() == "9520bae881e4bbaf606fab9d3a2810a5f1951f40"
 mod = runpy.run_path(str(HELPER))
 original = mod["staged"](ROOT)
 projected = mod["project"](original)
 SIGNATURES = (
     mod["SIGNATURE"],
+    "public synchronized boolean hasInstalledPlaybackProxy(XrayHttpClient expected)",
     "public synchronized void clearPlaybackProxyPreservingState()",
     "private boolean ownsXrayTransition(long transition, PlaySpec expected)",
     "public synchronized boolean hasXraySession()",
@@ -79,6 +80,7 @@ public final class StopAfterErrorTest {
     // Player and transport operations are deterministic test doubles only.
     static class Host {
         XrayHttpClient playbackProxy;
+        boolean playbackProxyInstallConfirmed;
         XrayRestore xrayRestore;
         long xrayTransition;
         PlaySpec spec = new PlaySpec();
@@ -138,7 +140,7 @@ public final class StopAfterErrorTest {
     static void explicitStop() throws Exception {
         Owner o = new Owner();
         var first = o.start(); o.ready(first);
-        check(o.host.hasXraySession(), "initial proxy installed");
+        check(o.host.hasXraySession() && o.host.hasInstalledPlaybackProxy(o.session.resources()), "initial proxy installed");
         Player oldPlayer = o.host.player;
         o.error(first);
         check(o.host.isXrayPlaybackSuspended() && !o.host.hasXraySession(), "error retained snapshot");
@@ -164,8 +166,9 @@ public final class StopAfterErrorTest {
         long generation = o.host.xrayTransition;
         int starts = o.host.starts;
         check(saved != null && o.detach == 0, "automatic IDLE did not detach pending snapshot");
-        o.session.stop(true);
-        check(o.host.xrayRestore == saved && o.host.xrayTransition == generation, "preserving stop kept retry snapshot");
+        // Automatic ERROR/IDLE, not an explicit OFF, owns the retry snapshot.
+        check(o.session.state() == XraySessionListener.IDLE && o.host.xrayRestore == saved
+                && o.host.xrayTransition == generation, "automatic idle kept retry snapshot");
         var retry = o.start();
         check(o.host.xrayRestore == saved, "START kept pending snapshot until ready");
         o.ready(retry);
@@ -174,6 +177,22 @@ public final class StopAfterErrorTest {
         int n = o.host.starts;
         o.ready(retry);
         check(o.host.starts == n, "duplicate READY did not promote twice");
+        o.session.close();
+    }
+    static void explicitPreservingStop() throws Exception {
+        Owner o = new Owner();
+        var first = o.start(); o.ready(first); o.error(first);
+        check(o.host.isXrayPlaybackSuspended(), "pending snapshot before preserving OFF");
+        int starts = o.host.starts, restored = o.host.restoreCalls;
+        long generation = o.host.xrayTransition;
+        o.session.stop(true);
+        check(!o.host.isXrayPlaybackSuspended() && !o.host.hasXraySession()
+                && o.host.starts == starts + 1 && o.host.restoreCalls == restored + 1,
+                "explicit preserving OFF restores saved playback exactly once");
+        check(o.host.xrayTransition == generation + 1, "preserving OFF retires generation");
+        o.session.stop(true); o.ready(first);
+        check(o.host.starts == starts + 1 && o.host.restoreCalls == restored + 1
+                && !o.host.hasXraySession(), "duplicate OFF and late READY cannot restart");
         o.session.close();
     }
     static void stopDuringRetry() throws Exception {
@@ -205,7 +224,7 @@ public final class StopAfterErrorTest {
         }
     }
     public static void main(String[] args) throws Exception {
-        explicitStop(); transientRetry(); stopDuringRetry(); binderAliveCoreLossClearsHostProxy();
+        explicitStop(); transientRetry(); explicitPreservingStop(); stopDuringRetry(); binderAliveCoreLossClearsHostProxy();
         System.out.println("PASS_XRAY_EXPLICIT_STOP_ACTUAL_SESSION_AND_HOST_METHODS " + assertions
                 + " JVM_DOUBLES_NO_DEVICE");
     }
@@ -233,7 +252,7 @@ def run(text, session_text=None, controller_text=None):
     actual = ROOT / "xray/src/main/java/com/fingmi/xray"
     names = ("XrayPlaybackSession.java", "XraySessionController.java", "XrayResult.java",
              "XrayOperationIds.java", "XraySessionListener.java", "PlaybackIdentityGate.java", "XrayPlaybackAddress.java",
-             "XraySettingsController.java")
+             "XraySettingsController.java", "XrayDeletionCoordinator.java")
     with tempfile.TemporaryDirectory(prefix="owned-xray-stop-") as d:
         tmp = Path(d)
         harness = tmp / "StopAfterErrorTest.java"
@@ -247,7 +266,8 @@ def run(text, session_text=None, controller_text=None):
                 target.write_text(replacement)
                 source = target
             sources.append(source)
-        sources += [actual / "service/XrayOperation.java", actual / "util/XrayErrorSanitizer.java"]
+        sources += [actual / "service/XrayOperation.java", actual / "util/XrayErrorSanitizer.java",
+                    actual / "config/XraySecureState.java"]
         sources += sorted((ROOT / "tests/xray-session").rglob("*.java"))
         for name, body in FIXTURES.items():
             path = tmp / name
@@ -267,15 +287,17 @@ def main():
     # Negative controls must execute, then fail a lifecycle assertion, not just fail compilation.
     session = (ROOT / "xray/src/main/java/com/fingmi/xray/session/XrayPlaybackSession.java").read_text()
     controller = (ROOT / "xray/src/main/java/com/fingmi/xray/session/XraySessionController.java").read_text()
-    a = "if (!preservePlayback && resources == null && errorDetached)"
+    a = "if (resources == null && errorDetached)"
     b = "if (state != XraySessionListener.STARTING) return;"
     assert session.count(a) == controller.count(b) == 1
+    assert projected.count(mod["AFTER"]) == 1
     for label, result in (
-            ("old host early-return", run(original)),
+            ("old host early-return", run(projected.replace(mod["AFTER"], mod["BEFORE"]))),
+            ("lost preserving OFF", run(projected, session.replace(a, "if (!preservePlayback && resources == null && errorDetached)"))),
             ("lost explicit detach", run(projected, session.replace(a, "if (false)"))),
             ("duplicate/stale READY", run(projected, controller_text=controller.replace(b, "")))):
         if result.returncode == 0 or "AssertionError" not in result.stderr:
             raise AssertionError("negative control accepted or not executed: " + label)
-    print("PASS_XRAY_EXPLICIT_STOP_NEGATIVES 3 JVM_DOUBLES_NO_DEVICE", flush=True)
+    print("PASS_XRAY_EXPLICIT_STOP_NEGATIVES 4 JVM_DOUBLES_NO_DEVICE", flush=True)
 if __name__ == "__main__":
     main()

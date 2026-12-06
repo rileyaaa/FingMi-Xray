@@ -49,6 +49,14 @@ public final class XrayHttpClient implements AutoCloseable {
                 .build();
     }
 
+    /** No ordinary client fallback, including when a queued resolver is retired. */
+    public okhttp3.Call.Factory resolverFactory() {
+        return request -> {
+            if (closed.get()) throw new IllegalStateException("Xray resolver session is closed");
+            return client.newCall(request);
+        };
+    }
+
     public OkHttpClient client() {
         return client;
     }

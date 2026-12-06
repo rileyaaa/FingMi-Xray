@@ -9,6 +9,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.RemoteException;
 
+import com.fingmi.xray.config.XraySecureState;
 import com.fingmi.xray.service.IXrayCallback;
 import com.fingmi.xray.service.IXrayService;
 import com.fingmi.xray.service.XrayOperation;
@@ -75,6 +76,7 @@ final class XrayServiceClient {
 
     private IXrayService service;
     private Request pending;
+    private String pendingEpoch;
     private XrayConnection connection;
     private long connectionGeneration;
     private long callbackGeneration;
@@ -88,6 +90,14 @@ final class XrayServiceClient {
 
     synchronized void execute(Request request) {
         pending = request;
+        pendingEpoch = null;
+        if (request.operation == XrayOperation.START || request.operation == XrayOperation.TEST
+                || request.operation == XrayOperation.VALIDATE) {
+            try { pendingEpoch = new XraySecureState(context).readyEpoch(); }
+            catch (RuntimeException | LinkageError error) {
+                failLocked(connection, "Xray security state is not ready"); return;
+            }
+        }
         if (service != null) {
             dispatchLocked();
             return;
@@ -132,10 +142,21 @@ final class XrayServiceClient {
 
     private void dispatchLocked() {
         Request request = pending;
+        String epoch = pendingEpoch;
         pending = null;
+        pendingEpoch = null;
         if (request == null || service == null) return;
 
         activeOperationId = request.operationId;
+        if (epoch != null) {
+            try {
+                if (!epoch.equals(new XraySecureState(context).readyEpoch())) {
+                    failLocked(connection, "Xray security state changed before dispatch"); return;
+                }
+            } catch (RuntimeException | LinkageError error) {
+                failLocked(connection, "Xray security state is not ready"); return;
+            }
+        }
         long generation = callbackGeneration;
         IXrayCallback callback = new IXrayCallback.Stub() {
             @Override
@@ -168,7 +189,7 @@ final class XrayServiceClient {
                 case XrayOperation.STOP ->
                         service.stop(request.operationId, request.sessionOwnerId, callback);
                 case XrayOperation.RESET_SECURITY ->
-                        service.resetSecurity(request.operationId, callback);
+                        service.resetSecurity(request.operationId, request.shareLink, callback);
                 default -> throw new IllegalArgumentException("Unknown Xray operation");
             }
             request.onDispatched.run();
@@ -217,6 +238,7 @@ final class XrayServiceClient {
         connectionGeneration++;
         callbackGeneration++;
         pending = null;
+        pendingEpoch = null;
         activeOperationId = NO_OPERATION;
 
         XrayConnection old = connection;

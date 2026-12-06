@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -23,15 +22,14 @@ import java.util.regex.Pattern;
  */
 public final class XrayShareLinkNormalizer {
 
-    private static final int MAX_LENGTH = 16_384;
-    private static final Pattern VMESS_PORT = Pattern.compile(
-            "\"port\"\\s*:\\s*(?:\"([+-]?\\d+)\"|([+-]?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?))");
+    public static final int MAX_LENGTH = 16_384;
     private static final Pattern SHA256 = Pattern.compile("(?i)[0-9a-f]{64}");
 
     private XrayShareLinkNormalizer() {
     }
 
     public static String normalize(String input) {
+        if (input != null && input.length() > MAX_LENGTH) throw new IllegalArgumentException("Xray link is too long");
         String value = input == null ? "" : input.trim();
         if (value.isEmpty()) throw new IllegalArgumentException("Xray link is empty");
         if (value.length() > MAX_LENGTH) throw new IllegalArgumentException("Xray link is too long");
@@ -62,7 +60,7 @@ public final class XrayShareLinkNormalizer {
             }
 
             validateAuthorityPort(value, normalizedScheme);
-            if ("vmess".equals(normalizedScheme)) validateVmessJsonPorts(value);
+            if ("vmess".equals(normalizedScheme)) validateVmess(value);
 
             if (!"vmess".equals(normalizedScheme)) {
                 URI uri = URI.create(value);
@@ -71,6 +69,7 @@ public final class XrayShareLinkNormalizer {
                     throw new IllegalArgumentException("Invalid Xray link");
                 }
             }
+            if (value.length() > MAX_LENGTH) throw new IllegalArgumentException("Xray link is too long");
             return value;
         } catch (IllegalArgumentException error) {
             if (isKnownValidationError(error.getMessage())) throw error;
@@ -468,30 +467,167 @@ public final class XrayShareLinkNormalizer {
         if (hostPort.port != null) parsePort(hostPort.port);
     }
 
-    private static void validateVmessJsonPorts(String value) {
-        String body = value.substring("vmess://".length());
-        if (body.indexOf('@') >= 0) return;
-        // The shipped method feeds the complete text after vmess:// to the base64 decoder.
-        String decoded = decodeBase64(body);
-        if (decoded == null || !decoded.trim().startsWith("{")) return;
-
-        Matcher matcher = VMESS_PORT.matcher(decoded);
-        while (matcher.find()) {
-            String portValue = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
-            try {
-                BigDecimal port = new BigDecimal(portValue).stripTrailingZeros();
-                // DEX-verified: BigDecimal.scale() is followed by if-gtz to
-                // the invalid-port branch. Integral values (scale <= 0) remain
-                // valid here; JADX inverted this comparison.
-                if (port.scale() > 0
-                        || port.compareTo(BigDecimal.ONE) < 0
-                        || port.compareTo(BigDecimal.valueOf(65_535L)) > 0) {
-                    throw new IllegalArgumentException("Xray link port is invalid");
-                }
-                port.intValueExact();
-            } catch (ArithmeticException | NumberFormatException error) {
-                throw new IllegalArgumentException("Xray link port is invalid", error);
+    private static void validateVmess(String value) {
+        if (!value.startsWith("vmess://")) throw invalidVmess();
+        int start = "vmess://".length();
+        int fragment = value.indexOf('#', start);
+        String body = value.substring(start, fragment < 0 ? value.length() : fragment);
+        // Distinguish the URI form by its authority, not an '@' in a remark or query.
+        AuthorityRange range = authority(value);
+        if (range != null && range.authority.indexOf('@') >= 0) {
+            URI uri = URI.create(value);
+            if (uri.getHost() == null || uri.getUserInfo() == null || uri.getUserInfo().isBlank()
+                    || uri.getUserInfo().chars().anyMatch(Character::isISOControl)) throw invalidVmess();
+            HostPort endpoint = splitHostPort(range.authority);
+            parsePort(endpoint.port);
+            return;
+        }
+        String decoded = decodeVmessBase64(body);
+        if (decoded == null) throw invalidVmess();
+        java.util.Map<String, Object> fields = new VmessJson(decoded).read();
+        Object rawPort = fields.get("port");
+        try {
+            if (!(rawPort instanceof String) && !(rawPort instanceof BigDecimal)) {
+                throw new NumberFormatException();
             }
+            if (rawPort instanceof String digits && !digits.matches("[+-]?[0-9]+")) {
+                throw new NumberFormatException();
+            }
+            BigDecimal port = new BigDecimal(rawPort.toString()).stripTrailingZeros();
+            if (port.scale() > 0 || port.compareTo(BigDecimal.ONE) < 0
+                    || port.compareTo(BigDecimal.valueOf(65_535L)) > 0) {
+                throw new NumberFormatException();
+            }
+            port.intValueExact();
+        } catch (ArithmeticException | NumberFormatException error) {
+            throw new IllegalArgumentException("Xray link port is invalid");
+        }
+        // Leave transport options and non-empty custom IDs to the real converter.
+        // Do not accept incomplete saved records or use nested fields as credentials.
+        Object address = fields.get("add"), id = fields.get("id");
+        if (!(address instanceof String host) || host.isBlank()
+                || host.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c)
+                    || c == '/' || c == '?' || c == '#' || c == '@')
+                || !(id instanceof String user) || user.isBlank()
+                || user.chars().anyMatch(Character::isISOControl)) throw invalidVmess();
+    }
+
+    private static String decodeVmessBase64(String body) {
+        for (Base64.Decoder decoder : new Base64.Decoder[]{Base64.getDecoder(), Base64.getUrlDecoder()}) {
+            try {
+                return StandardCharsets.UTF_8.newDecoder().decode(
+                        java.nio.ByteBuffer.wrap(decoder.decode(body))).toString();
+            } catch (IllegalArgumentException | java.nio.charset.CharacterCodingException ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static IllegalArgumentException invalidVmess() {
+        return new IllegalArgumentException("Invalid Xray VMess link");
+    }
+
+    /** Strict, bounded JSON reader for the legacy share-link envelope. No I/O. */
+    private static final class VmessJson {
+        private static final Pattern NUMBER = Pattern.compile("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
+        private final String text;
+        private int pos;
+        VmessJson(String text) { this.text = text; }
+
+        java.util.Map<String, Object> read() {
+            java.util.Map<String, Object> object = object(0);
+            whitespace();
+            if (pos != text.length()) throw invalidVmess();
+            return object;
+        }
+
+        private java.util.Map<String, Object> object(int depth) {
+            require('{');
+            java.util.Map<String, Object> fields = new java.util.HashMap<>();
+            if (take('}')) return fields;
+            do {
+                String key = string();
+                require(':');
+                Object item = value(depth + 1);
+                if (depth == 0 && (key.equals("add") || key.equals("id") || key.equals("port"))
+                        && fields.containsKey(key)) throw invalidVmess();
+                fields.put(key, item);
+            } while (take(','));
+            require('}');
+            return fields;
+        }
+
+        private Object value(int depth) {
+            if (depth > 64) throw invalidVmess();
+            whitespace();
+            if (pos >= text.length()) throw invalidVmess();
+            char c = text.charAt(pos);
+            if (c == '"') return string();
+            if (c == '{') return object(depth);
+            if (c == '[') {
+                pos++;
+                if (!take(']')) {
+                    do { value(depth + 1); } while (take(','));
+                    require(']');
+                }
+                return java.util.List.of();
+            }
+            for (String literal : new String[]{"true", "false", "null"}) {
+                if (text.startsWith(literal, pos)) {
+                    pos += literal.length();
+                    return Boolean.FALSE; // non-string/non-number marker; never a credential
+                }
+            }
+            java.util.regex.Matcher number = NUMBER.matcher(text).region(pos, text.length());
+            if (!number.lookingAt()) throw invalidVmess();
+            pos = number.end();
+            try { return new BigDecimal(number.group()); }
+            catch (NumberFormatException error) { throw invalidVmess(); }
+        }
+
+        private String string() {
+            require('"');
+            StringBuilder result = new StringBuilder();
+            while (pos < text.length()) {
+                char c = text.charAt(pos++);
+                if (c == '"') return result.toString();
+                if (c < 0x20) throw invalidVmess();
+                if (c != '\\') { result.append(c); continue; }
+                if (pos >= text.length()) throw invalidVmess();
+                switch (text.charAt(pos++)) {
+                    case '"' -> result.append('"');
+                    case '\\' -> result.append('\\');
+                    case '/' -> result.append('/');
+                    case 'b' -> result.append('\b');
+                    case 'f' -> result.append('\f');
+                    case 'n' -> result.append('\n');
+                    case 'r' -> result.append('\r');
+                    case 't' -> result.append('\t');
+                    case 'u' -> {
+                        if (pos + 4 > text.length()) throw invalidVmess();
+                        int code = 0;
+                        for (int i = 0; i < 4; i++) {
+                            char h = text.charAt(pos++);
+                            int digit = "0123456789abcdef".indexOf(Character.toLowerCase(h));
+                            if (digit < 0 || h > 127) throw invalidVmess();
+                            code = code * 16 + digit;
+                        }
+                        result.append((char) code);
+                    }
+                    default -> throw invalidVmess();
+                }
+            }
+            throw invalidVmess();
+        }
+
+        private boolean take(char c) {
+            whitespace();
+            if (pos < text.length() && text.charAt(pos) == c) { pos++; return true; }
+            return false;
+        }
+        private void require(char c) { if (!take(c)) throw invalidVmess(); }
+        private void whitespace() {
+            while (pos < text.length() && " \t\r\n".indexOf(text.charAt(pos)) >= 0) pos++;
         }
     }
 

@@ -18,6 +18,8 @@ FILES = {
     'IsoEditionOwnershipContract.java': 'be20aca3378e84e1d1233c76beb0e5f1d756e1ee',
     'MotionStartupOptionsContract.java': 'b258e9c2da3193ba6814a854e440bf9ea1dc5a50',
     'MotionUpdateOwnerContract.java': '4fad0ae785055aff61e19dde60d680d264b9fa12',
+    'MotionSettingOperation.java': '54f72004792d6fabe717d60b1f3df6eedb893c4f',
+    'MotionSettingOperationContract.java': '78a9ba45601ad0d8a5a8f27c4288a12bbb0ef8ad',
 }
 FIXTURES = {
     'C.java': '''package androidx.media3.common;
@@ -46,6 +48,7 @@ TESTS = (
     ('androidx.media3.exoplayer.source.iso.IsoEditionOwnershipContract', 'PASS_ISO_EDITION_OWNER 21 NOT_ANDROID_OR_DISC_VM'),
     ('com.fongmi.android.tv.player.mpv.MotionStartupOptionsContract', 'PASS_MOTION_STARTUP_OPTIONS 32 NOT_NATIVE_RENDERER'),
     ('com.fongmi.android.tv.ui.dialog.MotionUpdateOwnerContract', 'PASS_MOTION_UPDATE_OWNER 12 NOT_ANDROID_PLAYBACK'),
+    ('com.fongmi.android.tv.setting.MotionSettingOperationContract', 'PASS_MOTION_SETTING_OPERATION 11 NOT_ANDROID_PLAYBACK'),
 )
 MUTANTS = (
     ('uid-collision', 'IsoEditionOwnership.java', 'child == that.child && uid.equals(that.uid)', 'uid.equals(that.uid)', 0, 'different editions equal raw UID'),
@@ -57,6 +60,9 @@ MUTANTS = (
     ('wrong-player', 'MotionUpdateOwner.java', 'ticket.player == player && ticket.item == item', 'ticket.item == item', 2, 'wrong player rejected'),
     ('equal-item', 'MotionUpdateOwner.java', 'ticket.player == player && ticket.item == item', 'ticket.player == player && ticket.item.equals(item)', 2, 'same URI different item rejected'),
     ('late-ticket', 'MotionUpdateOwner.java', 'pending != ticket', 'pending == null', 2, 'same item playback event invalidates old receipt'),
+    ('duplicate-setting-receipt', 'MotionSettingOperation.java', '    latest = null;\n    persist.run();\n    return true;', '    persist.run();\n    return true;', 3, 'duplicate persistence rejected'),
+    ('stale-setting-receipt', 'MotionSettingOperation.java', 'if (operation == null || latest != operation) return false;', 'if (operation == null || latest == null) return false;', 3, 'superseded operation cannot persist'),
+    ('explicit-setting-lost', 'MotionSettingOperation.java', 'synchronized void replace(Runnable persist) {\n    latest = null;', 'synchronized void replace(Runnable persist) {', 3, 'explicit setting supersedes pending playback'),
 )
 
 def require(ok, why):

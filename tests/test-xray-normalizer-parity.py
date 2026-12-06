@@ -208,7 +208,9 @@ public final class ShareLinkNormalizerParityTest {
         differential.add("   ");
         differential.add("vless://id@example.com:443");
         differential.add("  vless://id@example.com:443  ");
-        differential.add("VMeSs://" + b64("{\"port\":443}"));
+        differential.add("VMeSs://" + b64(vmessKcpJson));
+        // Deliberate P1-04 divergence: incomplete saved VMess is now rejected.
+        expectError("missing-vmess-host-id", "vmess://" + b64("{\"port\":443}"), "Invalid Xray VMess link");
         differential.add("ftp://example.com/file");
         differential.add("vless://id@example.com:443\nsecond");
         differential.add("x".repeat(16_385));

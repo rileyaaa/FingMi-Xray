@@ -24,7 +24,7 @@
   {
     "path": "app/src/main/java/com/fongmi/android/tv/ui/dialog/MotionSettingPanel.java",
     "base": "7a5aedc4c79e205330861afb4d93d3a9b4fee43a",
-    "result": "ce67b08796cc5edbe5cc5016f076ae2e880d6d89",
+    "result": "d39b25d0412e871e24afd921420ac83db47e1076",
     "edits": [
       [
         "import com.fongmi.android.tv.R;",
@@ -60,15 +60,15 @@
       ],
       [
         "        pendingFps = fps;\n        updateMotion();\n        ListenableFuture<Void> update = mpv != null ? mpv.setMotionInterpolationFps(fps) : exo.setTargetFps(fps);\n        Futures.addCallback(update, Task.callback(result -> onApplied(index), this::onFailed), MoreExecutors.directExecutor());",
-        "        MotionUpdateOwner.Ticket ticket = receiptOwner.begin(eventSource, eventSource.getCurrentMediaItem());\n        if (ticket == null) return;\n        pendingFps = fps;\n        updateMotion();\n        try {\n            ListenableFuture<Void> update = mpv != null ? mpv.setMotionInterpolationFps(fps) : exo.setTargetFps(fps);\n            Futures.addCallback(update, Task.callback(result -> onApplied(ticket, index), error -> onFailed(ticket, error)), App::post);\n        } catch (RuntimeException error) {\n            onFailed(ticket, error);\n        }"
+        "        MotionUpdateOwner.Ticket ticket = receiptOwner.begin(eventSource, eventSource.getCurrentMediaItem());\n        if (ticket == null) return;\n        Object operation = OutputSetting.beginMotionUpdate();\n        pendingFps = fps;\n        updateMotion();\n        try {\n            ListenableFuture<Void> update = mpv != null ? mpv.setMotionInterpolationFps(fps) : exo.setTargetFps(fps);\n            Futures.addCallback(update, Task.callback(result -> onApplied(ticket, operation, index), error -> onFailed(ticket, operation, error)), App::post);\n        } catch (RuntimeException error) {\n            onFailed(ticket, operation, error);\n        }"
       ],
       [
-        "    private void onApplied(int index) {\n        pendingFps = null;",
-        "    private void onApplied(MotionUpdateOwner.Ticket ticket, int index) {\n        if (!finishUpdate(ticket)) return;"
+        "    private void onApplied(int index) {\n        pendingFps = null;\n        OutputSetting.putMotion(index);",
+        "    private void onApplied(MotionUpdateOwner.Ticket ticket, Object operation, int index) {\n        OutputSetting.completeMotionUpdate(operation, index);\n        if (!finishUpdate(ticket)) return;"
       ],
       [
         "    private void onFailed(Throwable error) {\n        pendingFps = null;",
-        "    private void onFailed(MotionUpdateOwner.Ticket ticket, Throwable error) {\n        if (!finishUpdate(ticket)) return;"
+        "    private void onFailed(MotionUpdateOwner.Ticket ticket, Object operation, Throwable error) {\n        OutputSetting.failMotionUpdate(operation);\n        if (!finishUpdate(ticket)) return;"
       ],
       [
         "    void updateMotion() {",
@@ -81,6 +81,21 @@
       [
         "        if (released || isUpdatePending()) return false;",
         "        if (released || !hasController() || isUpdatePending()) return false;"
+      ]
+    ]
+  },
+  {
+    "path": "app/src/main/java/com/fongmi/android/tv/setting/OutputSetting.java",
+    "base": "6b70ac099ac3069ce0365d03f2ffc60186f9ac6a",
+    "result": "7b6b533602e0c94c249e9d0378dfbf8232294fc4",
+    "edits": [
+      [
+        "public class OutputSetting {",
+        "public class OutputSetting {\n\n    private static final MotionSettingOperation MOTION_OPERATION = new MotionSettingOperation();"
+      ],
+      [
+        "    public static void putMotion(int motion) {\n        Prefers.put(\"output_motion\", Math.clamp(motion, 0, 2));\n    }",
+        "    public static void putMotion(int motion) {\n        MOTION_OPERATION.replace(() -> saveMotion(motion));\n    }\n\n    public static Object beginMotionUpdate() {\n        return MOTION_OPERATION.begin();\n    }\n\n    public static void completeMotionUpdate(Object operation, int motion) {\n        MOTION_OPERATION.complete(operation, () -> saveMotion(motion));\n    }\n\n    public static void failMotionUpdate(Object operation) {\n        MOTION_OPERATION.cancel(operation);\n    }\n\n    private static void saveMotion(int motion) {\n        Prefers.put(\"output_motion\", Math.clamp(motion, 0, 2));\n    }"
       ]
     ]
   }

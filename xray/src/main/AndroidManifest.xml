@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <provider
+            android:name=".security.XraySecureProvider"
+            android:authorities="${applicationId}.xray.secure.owner"
+            android:exported="false"
+            android:grantUriPermissions="false" />
         <service
             android:name=".service.XrayService"
             android:exported="false"

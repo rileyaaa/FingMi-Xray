@@ -6,6 +6,7 @@ public final class Handler {
     private static final PriorityQueue<Task> tasks = new PriorityQueue<>(Comparator.comparingLong(Task::time).thenComparingLong(Task::sequence));
     private static long now, sequence;
     public Handler(Looper looper) {}
+    public boolean post(Runnable callback) { return postDelayed(callback, 0); }
     public boolean postDelayed(Runnable callback, long delay) { tasks.add(new Task(now + delay, ++sequence, callback)); return true; }
     public void removeCallbacks(Runnable callback) { tasks.removeIf(task -> task.callback == callback); }
     public static void reset() { tasks.clear(); now = sequence = 0; }

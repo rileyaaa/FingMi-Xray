@@ -27,7 +27,10 @@ final class XrayServiceClient {
     int cancellations, disconnects;
     int lastCancelledOperation = -1;
     long lastCancelledOperationId = Long.MIN_VALUE;
+    final Context context;
+    final Listener listener;
     XrayServiceClient(Context context, Listener listener) {
+        this.context=context; this.listener=listener;
         last=this;
         Trace.add("client:create");
     }
@@ -46,6 +49,18 @@ final class XrayServiceClient {
     void disconnect() {
         disconnects++;
         Trace.add("client:disconnect");
+    }
+    void emit(long id, int operation, boolean success) {
+        listener.onResult(new XrayResult(id, operation, success, 0, -1L, ""));
+    }
+    void finishDelete() {
+        Request request=latest();
+        if(request.operation!=com.fingmi.xray.service.XrayOperation.RESET_SECURITY) throw new AssertionError("not a deletion");
+        boolean success;
+        try { success = new com.fingmi.xray.config.XraySecureState(context).completeDelete(request.shareLink,
+                () -> new com.fingmi.xray.config.XrayPreferences(context).clear()); }
+        catch(Exception failed) { success=false; }
+        emit(request.operationId,request.operation,success);
     }
     Request latest() { return requests.get(requests.size()-1); }
 }

@@ -62,6 +62,16 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
         stop(false);
     }
 
+    /** Start the transport before a required remote STRM performs any I/O. */
+    public boolean enableForResolution(String url) {
+        assertMain();
+        if (closed || !playback.hasIdentity() || !XrayPlaybackAddress.isRemoteStrm(url) || !supports(url)) return false;
+        playback.provisional(url);
+        preserveOnStart = false;
+        service.start();
+        return true;
+    }
+
     /** Caller holds the resolved media until the proxy is installed. */
     public boolean enableForResolvedLive() {
         assertMain();
@@ -104,14 +114,13 @@ public final class XrayPlaybackSession implements XraySessionListener, AutoClose
     public void stop(boolean preservePlayback) {
         assertMain();
         preserveOnStop = preservePlayback;
-        // Only this explicit non-preserving stop (including end/close) may
-        // discard an error-suspended snapshot with no remaining proxy.
-        // The automatic ERROR -> IDLE and retry promotion paths must not.
-        if (!preservePlayback && resources == null && errorDetached) {
+        // Explicit stop owns the error snapshot even after its transport is gone.
+        // ERROR -> IDLE is not this path: it must never resume direct playback.
+        if (resources == null && errorDetached) {
             long generation = ++stateCallbackGeneration;
             errorDetached = false;
             try {
-                listener.onProxyChanged(null, false);
+                listener.onProxyChanged(null, preservePlayback);
             } catch (Exception | LinkageError failure) {
                 // Do not publish another ERROR or resurrect a stopped snapshot.
                 // Keep the retirement pending if the listener itself failed.

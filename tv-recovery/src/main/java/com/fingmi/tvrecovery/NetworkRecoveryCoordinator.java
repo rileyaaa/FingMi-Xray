@@ -19,6 +19,11 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         void unschedule(Runnable action);
         void showProgress();
         void refreshHome();
+        // Existing hosts may keep their synchronous contract. TV opts into
+        // receipt-based recovery; dispatch alone must never consume a wake.
+        default boolean requiresRefreshReceipt() { return false; }
+        default void refreshHome(Runnable succeeded, Runnable failed) { throw new UnsupportedOperationException(); }
+        default void onRecovered(long generation) {}
     }
 
     private final Hooks hooks;
@@ -34,6 +39,10 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
     private int spiderFailures;
     private Runnable spiderWatchdog;
     private boolean waitingForHome;
+    private boolean awaitingRefresh;
+    private long refreshAttempt;
+    private Runnable refreshWatchdog;
+    private int refreshFailures;
     private boolean closed;
 
     public NetworkRecoveryCoordinator(long initialGeneration, Hooks hooks) {
@@ -48,6 +57,12 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         // Released HomeActivity serializes recovery. A newer generation is
         // picked up only after the in-flight spider clear / stability poll
         // observes it; never run two loader clears concurrently.
+        if (recovering && awaitingRefresh && next != pendingGeneration) {
+            // Invalidate the old request before any re-entrant owner callback.
+            awaitingRefresh = false;
+            cancelRefreshWatchdog();
+            recovering = false;
+        }
         if (recovering) {
             // A completed clear may be waiting for Home to resume. Recheck
             // the current generation in the poll, without replaying a clear
@@ -76,6 +91,7 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         if (closed) return;
         retrySpider = false;
         spiderFailures = 0;
+        refreshFailures = 0;
         startSpiderClear(next, false);
     }
 
@@ -138,7 +154,7 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
     }
 
     private void checkStability() {
-        if (closed || !recovering || waitingForHome || awaitingSpiderCompletion) return;
+        if (closed || !recovering || waitingForHome || awaitingSpiderCompletion || awaitingRefresh) return;
         long latest = hooks.generation();
         if (closed || !recovering) return;
         if (deferForHome()) return;
@@ -177,11 +193,71 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
             check();
             return;
         }
+        if (hooks.requiresRefreshReceipt()) {
+            if (closed || deferForHome()) return;
+            startConfirmedRefresh();
+            return;
+        }
         if (deferForHome()) return;
         appliedGeneration = pendingGeneration;
         recovering = false;
         hooks.refreshHome();
         check();
+    }
+
+    private void startConfirmedRefresh() {
+        long generation = pendingGeneration;
+        long attempt = ++refreshAttempt;
+        awaitingRefresh = true;
+        Runnable succeeded = () -> finishConfirmedRefresh(generation, attempt, true);
+        Runnable failed = () -> finishConfirmedRefresh(generation, attempt, false);
+        // The host's actual home request is bounded by TIMEOUT_VOD (30s).
+        // A cancelled/replaced task may not deliver a result at all.
+        refreshWatchdog = failed;
+        hooks.schedule(failed, 35_000L);
+        if (closed || !awaitingRefresh || refreshAttempt != attempt) {
+            hooks.unschedule(failed);
+            return;
+        }
+        try {
+            hooks.refreshHome(succeeded, failed);
+        } catch (RuntimeException failure) {
+            failed.run();
+        }
+    }
+
+    private void finishConfirmedRefresh(long generation, long attempt, boolean success) {
+        if (closed || !recovering || !awaitingRefresh || refreshAttempt != attempt
+                || pendingGeneration != generation) return;
+        awaitingRefresh = false;
+        cancelRefreshWatchdog();
+        if (closed) return;
+        long latest = hooks.generation();
+        if (closed) return;
+        if (latest != generation) {
+            recovering = false;
+            check();
+            return;
+        }
+        if (deferForHome()) return;
+        if (!success) {
+            stableChecks = 0;
+            long delay = 2_000L << Math.min(refreshFailures++, 2);
+            refreshFailures = Math.min(refreshFailures, 3);
+            hooks.schedule(poll, delay);
+            if (closed) hooks.unschedule(poll);
+            return;
+        }
+        appliedGeneration = generation;
+        recovering = false;
+        hooks.onRecovered(generation);
+        check();
+    }
+
+    private void cancelRefreshWatchdog() {
+        Runnable watchdog = refreshWatchdog;
+        refreshWatchdog = null;
+        if (watchdog != null) hooks.unschedule(watchdog);
     }
 
     public long appliedGeneration() { return appliedGeneration; }
@@ -192,8 +268,10 @@ public final class NetworkRecoveryCoordinator implements AutoCloseable {
         closed = true;
         recovering = false;
         awaitingSpiderCompletion = false;
+        awaitingRefresh = false;
         waitingForHome = false;
         cancelSpiderWatchdog();
+        cancelRefreshWatchdog();
         hooks.unschedule(poll);
     }
 }

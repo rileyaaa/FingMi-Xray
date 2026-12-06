@@ -54,7 +54,7 @@ public final class XrayShareLinkSecurity {
         String scheme = lower(uri.getScheme());
 
         if ("hy2".equals(scheme) || "hysteria2".equals(scheme)) {
-            return prepareHysteria2(value, uri, scheme);
+            return prepareHysteria2(value, uri);
         }
 
         String security = lower(first(parseQuery(uri.getRawQuery()), "security", true));
@@ -66,7 +66,7 @@ public final class XrayShareLinkSecurity {
         return tls ? prepareTls(value, uri, scheme) : ready(value);
     }
 
-    private PreparedLink prepareHysteria2(String value, URI uri, String scheme) throws Exception {
+    private PreparedLink prepareHysteria2(String value, URI uri) throws Exception {
         List<QueryPart> query = parseQuery(uri.getRawQuery());
         if (!requestsInsecure(query)) return ready(value);
 
@@ -93,7 +93,7 @@ public final class XrayShareLinkSecurity {
         }
 
         String identity =
-                scheme + "\n"
+                "hysteria2\n"
                         + lower(host) + "\n"
                         + port + "\n"
                         + lower(serverName);
@@ -178,7 +178,7 @@ public final class XrayShareLinkSecurity {
         }
 
         verifyStoredPin(stored, normalizedObserved, kind);
-        return new TrustDecision(stored, null);
+        return new TrustDecision(normalizedObserved, null);
     }
 
     private static void verifyStoredPin(
@@ -190,17 +190,29 @@ public final class XrayShareLinkSecurity {
                     "Stored " + kind + " certificate fingerprint is invalid");
         }
 
-        // Exact shipped behavior compares the stored ASCII hex text as-is
-        // against the newly observed lower-case fingerprint. Do not normalize
-        // migrated stored pins here: case differences are treated as a change.
+        // Both fingerprints have been validated as exactly 64 ASCII hex digits.
+        // Compare their 32 digest bytes, independent of the persisted hex case.
         if (!MessageDigest.isEqual(
-                stored.getBytes(StandardCharsets.US_ASCII),
-                observed.getBytes(StandardCharsets.US_ASCII))) {
+                decodeFingerprint(stored),
+                decodeFingerprint(observed))) {
             throw new IllegalStateException(
                     kind
                             + " server certificate changed; delete the saved Xray configuration"
                             + " before trusting the new certificate");
         }
+    }
+
+    private static byte[] decodeFingerprint(String hex) {
+        if (hex == null || !hex.matches(SHA256)) {
+            throw new IllegalStateException("Invalid certificate fingerprint");
+        }
+        byte[] bytes = new byte[32];
+        for (int i = 0; i < bytes.length; i++) {
+            int high = Character.digit(hex.charAt(i * 2), 16);
+            int low = Character.digit(hex.charAt(i * 2 + 1), 16);
+            bytes[i] = (byte) ((high << 4) | low);
+        }
+        return bytes;
     }
 
     public final class PreparedLink {

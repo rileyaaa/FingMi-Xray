@@ -8,9 +8,22 @@ public final class XrayPreferences {
     public static boolean configured = true;
     public static boolean udpEnabled;
     public static boolean tlsFragmentEnabled;
-    public XrayPreferences(Context context) {}
-    public boolean isConfigured() { return configured; }
+    public static final String PREFS = "xray_secure";
+    private final Context context;
+    public XrayPreferences(Context context) { this.context=context; }
+    private boolean pending() { return !new XraySecureState(context).pending().isEmpty(); }
+    public static final class Snapshot {
+        private final String link;
+        private final boolean udp, tls;
+        Snapshot(String link, boolean udp, boolean tls) { this.link=link; this.udp=udp; this.tls=tls; }
+        public String shareLink() { return link; }
+        public boolean udp() { return udp; }
+        public boolean tlsFragment() { return tls; }
+    }
+    public Snapshot snapshot() { return new Snapshot(getShareLink(), udpEnabled, tlsFragmentEnabled); }
+    public boolean isConfigured() { return configured || pending(); }
     public String getShareLink() {
+        new XraySecureState(context).readyEpoch();
         if (throwShareLinkLinkage) throw new NoClassDefFoundError("synthetic preference linkage");
         return "trojan://synthetic@example.invalid:443";
     }
@@ -23,6 +36,7 @@ public final class XrayPreferences {
     }
     public void save(String link, boolean udp) { save(link, udp, false); }
     public void save(String link, boolean udp, boolean tlsFragment) {
+        new XraySecureState(context).readyEpoch();
         udpEnabled = udp;
         tlsFragmentEnabled = tlsFragment;
         configured = true;

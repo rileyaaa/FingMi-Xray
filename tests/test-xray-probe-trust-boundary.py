@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     'core/LibXrayBridge.java': '75a2826596251f8034b87fe6dc2448675891501b',
-    'security/XrayShareLinkSecurity.java': '2ee1c193c72c7f6cf7bc39150eb69dea9cd9bf32',
+    'security/XrayShareLinkSecurity.java': 'cb7053abf19817708dbece2b471505b2212c4356',
 }
 # JSON value containers only: token transport intentionally replaces parsing.
 # This lets the real bridge's method/payload/error handling run without bringing
@@ -126,7 +126,15 @@ public class ProbeTrustTest {
         LibXray.pin=B;reject(()->security.prepare(link),"certificate changed");
         ok(pins.writes==1&&pins.get(identity).equals(A),"changed certificate overwrote saved pin");
         pins.values.put(identity,"broken");reject(()->security.prepare(link),"fingerprint is invalid");
-        pins.values.put(identity,A.toUpperCase());LibXray.pin=A;reject(()->security.prepare(link),"certificate changed");
+        String upper=A.toUpperCase(java.util.Locale.ROOT);
+        pins.values.put(identity,upper);LibXray.pin=A;
+        XrayShareLinkSecurity.PreparedLink legacy;
+        try { legacy=security.prepare(link); }
+        catch (IllegalStateException e) { throw new AssertionError("legacy uppercase pin rejected",e); }
+        ok(legacy.value().contains("pcs="+A),"legacy uppercase pin accepted and normalized");
+        legacy.commitTrust();ok(pins.writes==1&&pins.get(identity).equals(upper),"legacy pin need not be rewritten");
+        LibXray.pin=B;reject(()->security.prepare(link),"certificate changed");
+        ok(pins.get(identity).equals(upper),"different digest cannot replace uppercase legacy pin");
         pins.values.clear();LibXray.pin=A;var pendingA=security.prepare(link);
         LibXray.pin=B;var pendingB=security.prepare(link);
         pendingA.commitTrust();reject(pendingB::commitTrust,"certificate changed");
@@ -139,6 +147,7 @@ public class ProbeTrustTest {
     public static void main(String[] args) throws Exception {
         trust(TLS,"tcp-tls\ntrojan\n127.0.0.1\n443\nfixture.invalid","probeTLSCertificate",443);
         trust(HY,"hysteria2\n127.0.0.1\n8443\nfixture.invalid","probeHysteria2Certificate",8443);
+        trust(HY.replace("hysteria2:","hy2:"),"hysteria2\n127.0.0.1\n8443\nfixture.invalid","probeHysteria2Certificate",8443);
         for(String scheme:new String[]{"trojan","hysteria2"}){
             LibXray.reset();XrayCertificatePins pins=new XrayCertificatePins();var s=new XrayShareLinkSecurity(new LibXrayBridge(),pins);
             String normal=scheme+"://fixture@127.0.0.1:443?sni=fixture.invalid";
@@ -191,8 +200,12 @@ def main():
          '        String normalizedObserved = observed.toLowerCase(Locale.ROOT);\n        pins.put(identity, normalizedObserved);'),
         ('accept changed certificate', 'XrayShareLinkSecurity.java',
          '        if (!MessageDigest.isEqual(', '        if (false && !MessageDigest.isEqual('),
+        ('case-sensitive pin comparison', 'XrayShareLinkSecurity.java',
+         'decodeFingerprint(stored),\n                decodeFingerprint(observed)', 'stored.getBytes(StandardCharsets.US_ASCII),\n                observed.getBytes(StandardCharsets.US_ASCII)'),
         ('overwrite competing trust', 'XrayShareLinkSecurity.java',
          '            verifyStoredPin(stored, fingerprint, kind);', '            pins.put(identity, fingerprint);'),
+        ('separate alias identity', 'XrayShareLinkSecurity.java',
+         '"hysteria2\\n"', 'uri.getScheme()+"\\n"'),
         ('wrong HY2 native method', 'LibXrayBridge.java',
          '                "probeHysteria2Certificate",', '                "probeTLSCertificate",'),
         ('wrong TLS timeout', 'XrayShareLinkSecurity.java',
@@ -225,7 +238,7 @@ def main():
             result=run(changed)
             if result.returncode==0 or 'AssertionError' not in result.stderr:raise AssertionError('mutation not rejected: '+label+' '+result.stderr)
             print('PASS_PROBE_TRUST_MUTANT_REJECTED '+label,flush=True)
-    print('PASS_PROBE_TRUST_NEGATIVES 6 NO_CORE_OR_ANDROID',flush=True)
+    print('PASS_PROBE_TRUST_NEGATIVES 8 NO_CORE_OR_ANDROID',flush=True)
 
 
 if __name__=='__main__':

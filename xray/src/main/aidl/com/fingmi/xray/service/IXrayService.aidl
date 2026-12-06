@@ -7,6 +7,6 @@ interface IXrayService {
     void test(long operationId, String shareLink, boolean udp, boolean tlsFragment, IXrayCallback callback);
     void start(long operationId, String shareLink, boolean udp, boolean tlsFragment, IXrayCallback callback);
     void stop(long operationId, long ownerId, IXrayCallback callback);
-    void resetSecurity(long operationId, IXrayCallback callback);
+    void resetSecurity(long operationId, String deletionToken, IXrayCallback callback);
     void cancel(int operation, long operationId);
 }

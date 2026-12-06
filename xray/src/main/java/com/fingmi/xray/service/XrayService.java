@@ -9,6 +9,7 @@ import android.os.RemoteException;
 import com.fingmi.xray.config.XrayConfigFactory;
 import com.fingmi.xray.core.LibXrayBridge;
 import com.fingmi.xray.security.XrayCertificatePins;
+import com.fingmi.xray.security.XraySecureClient;
 import com.fingmi.xray.security.XrayShareLinkSecurity;
 import com.fingmi.xray.util.XrayErrorSanitizer;
 
@@ -35,6 +36,9 @@ public final class XrayService extends Service {
     // Only the serial Core executor reads or updates the retained callback.
     private IXrayCallback activeSessionCallback;
     private int activeSocksPort;
+    // Serial Core executor owns this state, including ownerless partial startup.
+    private boolean cleanupPending;
+    private int cleanupFailures;
 
     private LibXrayBridge bridge;
     private XrayConfigFactory configFactory;
@@ -79,9 +83,8 @@ public final class XrayService extends Service {
         }
 
         @Override
-        public void resetSecurity(long operationId, IXrayCallback callback) {
-            operationGate.begin(operationId);
-            executor.execute(() -> resetSecurityInternal(operationId, callback));
+        public void resetSecurity(long operationId, String deletionToken, IXrayCallback callback) {
+            executor.execute(() -> resetSecurityInternal(operationId, deletionToken, callback));
         }
 
         @Override
@@ -94,7 +97,7 @@ public final class XrayService extends Service {
     public void onCreate() {
         super.onCreate();
         bridge = new LibXrayBridge();
-        certificatePins = new XrayCertificatePins(this);
+        certificatePins = XrayCertificatePins.remote(this);
         XrayShareLinkSecurity shareLinkSecurity =
                 new XrayShareLinkSecurity(bridge, certificatePins);
         configFactory = new XrayConfigFactory(bridge, shareLinkSecurity);
@@ -114,6 +117,7 @@ public final class XrayService extends Service {
             IXrayCallback callback) {
         try {
             ensureOperationCurrent(operationId);
+            XraySecureClient.requireReady(this);
             ensureNoLiveSession();
 
             Exception bindError = null;
@@ -159,6 +163,7 @@ public final class XrayService extends Service {
             IXrayCallback callback) {
         try {
             ensureOperationCurrent(operationId);
+            XraySecureClient.requireReady(this);
             ensureNoLiveSession();
 
             Exception bindError = null;
@@ -207,6 +212,7 @@ public final class XrayService extends Service {
         if (!ensureSessionCurrent(operationId, callback)) return;
 
         try {
+            XraySecureClient.requireReady(this);
             stopCoreAndRetireOwner("Xray session replaced");
             if (!ensureSessionCurrent(operationId, callback)) return;
 
@@ -224,9 +230,11 @@ public final class XrayService extends Service {
                     bridge.validateConfig(config);
                     if (!ensureSessionCurrent(operationId, callback)) return;
 
-                    bridge.run(config);
+                    // Reserve the physical owner before native startup: run may
+                    // allocate resources and then throw.
                     activeSessionId = operationId;
                     activeSocksPort = port;
+                    bridge.run(config);
 
                     if (!bridge.isRunning()) {
                         throw new IllegalStateException("Xray core did not enter running state");
@@ -313,11 +321,7 @@ public final class XrayService extends Service {
             stopCoreAndRetireOwner("Xray session stopped");
             send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
         } catch (Exception error) {
-            if (!sessionGate.isCurrent(operationId)) {
-                send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
-                return;
-            }
-
+            // Supersession does not prove the physical stop succeeded.
             boolean delivered = send(
                     callback,
                     operationId,
@@ -328,11 +332,6 @@ public final class XrayService extends Service {
                     "Xray cleanup required process reset: " + errorMessage(error));
             if (!delivered) cancelInternal(XrayOperation.STOP, operationId);
         } catch (LinkageError error) {
-            if (!sessionGate.isCurrent(operationId)) {
-                send(callback, operationId, XrayOperation.STOP, true, 0, -1L, "");
-                return;
-            }
-
             boolean delivered = send(
                     callback,
                     operationId,
@@ -345,40 +344,21 @@ public final class XrayService extends Service {
         }
     }
 
-    private void resetSecurityInternal(long operationId, IXrayCallback callback) {
+    private void resetSecurityInternal(long operationId, String deletionToken, IXrayCallback callback) {
         try {
-            ensureOperationCurrent(operationId);
-            if (!operationGate.runIfCurrent(operationId, () -> {
-                XrayCertificatePins.resetAll(this);
-                synchronized (this) {
-                    certificatePins = new XrayCertificatePins(this);
-                    configFactory = new XrayConfigFactory(
-                            bridge,
-                            new XrayShareLinkSecurity(bridge, certificatePins));
-                }
-            })) {
-                ensureOperationCurrent(operationId);
+            // The durable transaction, not the page or its Binder generation,
+            // authorizes the reset. A late request cannot retire a new owner.
+            if (!XraySecureClient.ownsDelete(this, deletionToken)) {
+                throw new IllegalStateException("Xray deletion no longer owns the store");
             }
-            ensureOperationCurrent(operationId);
+            if (cleanupPending || activeSessionId != NO_SESSION || bridge.isRunning()) {
+                stopCoreAndRetireOwner("Xray configuration deleted");
+            }
+            XraySecureClient.completeDelete(this, deletionToken);
             send(callback, operationId, XrayOperation.RESET_SECURITY, true, 0, -1L, "");
-        } catch (Exception error) {
-            send(
-                    callback,
-                    operationId,
-                    XrayOperation.RESET_SECURITY,
-                    false,
-                    0,
-                    -1L,
-                    errorMessage(error));
-        } catch (LinkageError error) {
-            send(
-                    callback,
-                    operationId,
-                    XrayOperation.RESET_SECURITY,
-                    false,
-                    0,
-                    -1L,
-                    XrayErrorSanitizer.sanitize(error));
+        } catch (Exception | LinkageError error) {
+            send(callback, operationId, XrayOperation.RESET_SECURITY, false, 0, -1L,
+                    "Xray deletion remains pending; retry in settings");
         }
     }
 
@@ -387,6 +367,22 @@ public final class XrayService extends Service {
     private int consecutiveSocksProbeFailures;
 
     private void checkCoreHealth() {
+        // Never probe or advertise a Core whose stop is unconfirmed.
+        // Continue bounded reclamation on the same serial executor.
+        if (cleanupPending) {
+            long pendingOwner = activeSessionId;
+            if (stopCoreQuietly()) return;
+            if (++cleanupFailures >= 3) {
+                synchronized (sessionGate) {
+                    if (sessionGate.canResetAfterLoss(pendingOwner)) {
+                        sessionGate.invalidateAll();
+                        operationGate.invalidateAll();
+                        killPrivateProcess();
+                    }
+                }
+            }
+            return;
+        }
         long ownerId = activeSessionId;
         IXrayCallback ownerCallback = activeSessionCallback;
         if (socksProbeOwnerId != ownerId) {
@@ -413,19 +409,9 @@ public final class XrayService extends Service {
         consecutiveSocksProbeFailures = 0;
         // Only the serial executor mutates the physical owner. A queued
         // replacement does not disable health monitoring of the retained Core.
-        boolean cleaned = stopCoreQuietly();
+        activeSessionCallback = null;
+        stopCoreQuietly();
         send(ownerCallback, ownerId, XrayOperation.CORE_LOST, false, 0, -1L, message);
-        if (!cleaned) {
-            synchronized (sessionGate) {
-                // Failed cleanup of the lost physical Core requires process
-                // reset, unless a newer START is already queued to own it.
-                if (sessionGate.canResetAfterLoss(ownerId)) {
-                    sessionGate.invalidateAll();
-                    operationGate.invalidateAll();
-                    killPrivateProcess();
-                }
-            }
-        }
     }
 
     private static boolean ownedSocksReady(int port) {
@@ -495,7 +481,7 @@ public final class XrayService extends Service {
     }
 
     private void ensureNoLiveSession() throws Exception {
-        if (activeSessionId != NO_SESSION || bridge.isRunning()) {
+        if (cleanupPending || activeSessionId != NO_SESSION || bridge.isRunning()) {
             throw new IllegalStateException("Xray live session is running");
         }
     }
@@ -504,6 +490,9 @@ public final class XrayService extends Service {
     private void stopCoreAndRetireOwner(String message) throws Exception {
         long priorId = activeSessionId;
         IXrayCallback priorCallback = activeSessionCallback;
+        // Logical owner notification is one-shot; physical owner is retained
+        // separately until the native stop has actually been confirmed.
+        activeSessionCallback = null;
         try {
             stopCore();
         } finally {
@@ -514,23 +503,23 @@ public final class XrayService extends Service {
     }
 
     private void stopCore() throws Exception {
+        cleanupPending = true;
         Exception last = null;
-        try {
-            for (int attempt = 0; attempt < 2; attempt++) {
-                try {
-                    bridge.stop();
-                    activeSessionId = NO_SESSION;
-                    return;
-                } catch (Exception error) {
-                    last = error;
-                }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                bridge.stop();
+                if (bridge.isRunning()) throw new IllegalStateException("Xray stop is unconfirmed");
+                activeSocksPort = 0;
+                activeSessionCallback = null;
+                activeSessionId = NO_SESSION;
+                cleanupPending = false;
+                cleanupFailures = 0;
+                return;
+            } catch (Exception error) {
+                last = error;
             }
-            if (last != null) throw last;
-        } finally {
-            activeSessionId = NO_SESSION;
-            activeSessionCallback = null;
-            activeSocksPort = 0;
         }
+        throw last;
     }
 
     private boolean stopCoreQuietly() {

@@ -66,7 +66,7 @@ SUBTITLE_PRESENTATION = 'cd3b45ad6d46e3fe38abef4b4af739a299d3596a'
 ORDINARY_CUE = 'bda2022751260ff771a2508f64514dd4efc90f78'
 LIBASS_VIEW = 'c296106acf772f888367da973ec488626d5632a9'
 BACKEND_IMAGE = '1d744e11517645708fc9a8f5f1b98296a4f0e9ea'
-ISO_DISC_PREPARATION = '1fa7e484a3d7998b5ab61c3eac80444880a20194'
+ISO_DISC_PREPARATION = '98c8bc946885429b3efd507685e3e55bae99b306'
 EXO_DECODER = '295e1f1236683dbfcc86ea88bc1c279b20e1164e'
 BASE_PLAN = '81a7f4e07dfae4d373e865c1dcf7d20d51d76385'
 MEDIA_REF = '3c2cbe8ac742c2fe15eff52f03eeb3b1b648848d'
@@ -581,10 +581,10 @@ def compile_host_candidate(src, work, host, aars, retained, env, deadline, produ
     runpy.run_path(str(fixed(src, 'migration/private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00')))['apply'](src, root, menu_rows, env)
     # Retire the ordinary preload request on stop and preserve only exact owned source handoff.
     exo_decoder(src)['preload_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/xray-explicit-stop.py', '9520bae881e4bbaf606fab9d3a2810a5f1951f40')))['apply'](src, root)
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['apply'](src, root)
     mpv_disc_menu_state(src)['startup_io_project'](src)['apply_host'](src, root)
-    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e7a084d6a1df18d2c42bfd5714ad64cb90a1099d')))['apply'](src, root)
+    runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'f903465a336d238b5d985a60f3926bedb1a36293')))['apply'](src, root)
     require({p.name for p in (root / 'app/libs').iterdir()} == set(APP_LIBS) and
             all(blob((root / 'app/libs' / p).read_bytes()) == sha for p, sha in APP_LIBS.items()),
             'FIXED_HOST_BUNDLED_AAR_DRIFT')
@@ -1014,7 +1014,7 @@ def prepare_android_hdmv(src, work, states, native, notices, env, deadline, prod
 
 
 def preflight(src):
-    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'e7a084d6a1df18d2c42bfd5714ad64cb90a1099d')))
+    foreground = runpy.run_path(str(fixed(src, 'migration/foreground-recovery.py', 'f903465a336d238b5d985a60f3926bedb1a36293')))
     foreground['preflight'](src)
     foreground['deferred_proxy_contract']()
     foreground['spider_retry_contract'](src)
@@ -1065,7 +1065,7 @@ def preflight(src):
     mpv_disc_menu_state(src)['startup_io_project'](src)['cursor_contract'](src)
     for name, sha in (('private-media-menu.py', '432a0c1cafc70528e2164418547d10b4340fa711'), ('private-media-drm.py', '7d6870a3f7f84c19b74c5b56df68c8f191656a00'), ('unsigned-release-export.py', '0b011bc35ae6e4fd77775a79b48447f9f5c7e30c')):
         fixed(src, 'migration/' + name, sha)
-    fixed(src, 'migration/xray-explicit-stop.py', '2b54c801077330a7f66a981ac5abf848e0606599')
+    fixed(src, 'migration/xray-explicit-stop.py', '9520bae881e4bbaf606fab9d3a2810a5f1951f40')
     runpy.run_path(str(fixed(src, 'migration/host-output-compat.py', '41cab0a7a0400ea369a4b48d621aa9f7fdd41080')))['preflight'](src)
     host_projection(src)
     for path, sha in FIXED_RUNTIME.items():

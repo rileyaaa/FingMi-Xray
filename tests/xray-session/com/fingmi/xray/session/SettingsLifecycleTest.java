@@ -42,25 +42,31 @@ public final class SettingsLifecycleTest {
 
     private static void deleteWaitsForMatchingReset() throws Exception {
         XraySettingsController controller = fresh((id, op, ok, latency, message) -> Trace.add("listener:" + ok));
+        XrayServiceClient page = XrayServiceClient.last;
         long id = controller.delete(() -> Trace.add("ui:clear"));
+        check(controller.hasPendingDeletion(), "delete intent not durable before dispatch");
+        Handler.advance(0);
         XrayServiceClient.Request request = XrayServiceClient.last.latest();
         check(request.operationId == id && request.operation == XrayOperation.RESET_SECURITY, "RESET identity");
-        before("client:disconnect", "client:create");
+        check(page.disconnects == 0 && page.cancellations == 0, "page transport owns durable deletion");
         before("client:create", "client:execute:" + XrayOperation.RESET_SECURITY);
         check(controller.isConfigured() && !Trace.events().contains("preferences:clear")
                 && !Trace.events().contains("ui:clear"), "local deletion preceded remote receipt");
-        controller.save("trojan://replacement@example.invalid:443", false);
+        try { controller.save("trojan://replacement@example.invalid:443", false); throw new AssertionError("Save accepted during RESET"); }
+        catch (IllegalStateException expected) { }
         check(!Trace.events().contains("preferences:save"), "Save during RESET");
-        receipt(controller, id + 1, XrayOperation.RESET_SECURITY, true);
-        receipt(controller, id, XrayOperation.TEST, true);
+        XrayServiceClient reset = XrayServiceClient.last;
+        reset.emit(id + 1, XrayOperation.RESET_SECURITY, true);
+        reset.emit(id, XrayOperation.TEST, true);
         check(controller.isConfigured() && controller.hasActiveOperation(), "wrong receipt cleared storage");
-        receipt(controller, id, XrayOperation.RESET_SECURITY, true);
+        // The service owns durable completion before emitting its receipt.
+        reset.finishDelete();
         before("client:execute:" + XrayOperation.RESET_SECURITY, "preferences:clear");
         before("preferences:clear", "ui:clear");
         before("ui:clear", "listener:true");
         check(!controller.isConfigured() && !controller.hasActiveOperation(), "matching success did not clear");
         Trace.reset();
-        receipt(controller, id, XrayOperation.RESET_SECURITY, true);
+        reset.emit(id, XrayOperation.RESET_SECURITY, true);
         check(!Trace.events().contains("preferences:clear") && !Trace.events().contains("ui:clear"), "duplicate receipt repeated delete");
     }
 
@@ -69,29 +75,37 @@ public final class SettingsLifecycleTest {
             int[] clears = {0};
             XraySettingsController controller = fresh((id, op, ok, latency, message) -> {});
             long id = controller.delete(() -> clears[0]++);
+            Handler.advance(0);
+            XrayServiceClient job = XrayServiceClient.last;
             switch (mode) {
-                case "failure": receipt(controller, id, XrayOperation.RESET_SECURITY, false); break;
+                case "failure": job.emit(id, XrayOperation.RESET_SECURITY, false); break;
                 case "timeout": Handler.advance(45_000L); break;
-                case "connection": controller.onConnectionFailure(id, "synthetic Binder death"); break;
+                case "connection": job.listener.onConnectionFailure(id, "synthetic Binder death"); break;
                 case "cancel": controller.cancel(); break;
                 case "abandon": controller.abandon(); break;
                 case "close": controller.close(); break;
                 default: throw new AssertionError(mode);
             }
-            check(controller.isConfigured() && clears[0] == 0 && !controller.hasActiveOperation(),
-                    mode + " cleared local settings");
-            receipt(controller, id, XrayOperation.RESET_SECURITY, true);
-            check(controller.isConfigured() && clears[0] == 0, mode + " late receipt cleared settings");
+            check(controller.isConfigured() && controller.hasPendingDeletion() && clears[0] == 0 && !controller.hasActiveOperation(),
+                    mode + " lost pending deletion or cleared local settings");
+            check(job.cancellations == 0, mode + " cancelled durable deletion");
+            job.emit(id, XrayOperation.RESET_SECURITY, true);
+            check(controller.isConfigured() && controller.hasPendingDeletion() && clears[0] == 0, mode + " late unconfirmed receipt cleared settings");
         }
         int[] oldClears = {0}, newClears = {0};
         XraySettingsController controller = fresh((id, op, ok, latency, message) -> {});
         long old = controller.delete(() -> oldClears[0]++);
-        controller.cancel();
+        Handler.advance(0);
+        XrayServiceClient oldJob = XrayServiceClient.last;
+        oldJob.emit(old, XrayOperation.RESET_SECURITY, false);
         long newer = controller.delete(() -> newClears[0]++);
-        receipt(controller, old, XrayOperation.RESET_SECURITY, true);
+        Handler.advance(0);
+        XrayServiceClient newJob = XrayServiceClient.last;
+        check(newer != old, "retry did not acquire a fresh operation ID");
+        oldJob.emit(old, XrayOperation.RESET_SECURITY, true);
         check(controller.isConfigured() && oldClears[0] == 0 && newClears[0] == 0
                 && controller.hasActiveOperation(), "old receipt destroyed newer reset");
-        receipt(controller, newer, XrayOperation.RESET_SECURITY, true);
+        newJob.finishDelete();
         check(!controller.isConfigured() && oldClears[0] == 0 && newClears[0] == 1, "new matching receipt not delivered once");
     }
 
@@ -100,17 +114,23 @@ public final class SettingsLifecycleTest {
         XrayPreferences.throwClearAfterRemoval = true;
         int[] clears = {0};
         long id = controller.delete(() -> clears[0]++);
+        Handler.advance(0);
         check(controller.isConfigured() && clears[0] == 0, "partial deletion started before success");
-        receipt(controller, id, XrayOperation.RESET_SECURITY, true);
-        check(!controller.isConfigured() && clears[0] == 1 && !controller.hasActiveOperation()
-                && Trace.events().contains("listener:false"), "partial local deletion result not surfaced");
+        XrayServiceClient.last.finishDelete();
+        check(!XrayPreferences.configured && controller.hasPendingDeletion() && clears[0] == 0 && !controller.hasActiveOperation()
+                && Trace.events().contains("listener:false"), "partial local deletion result not surfaced or draft cleared");
+        try { controller.test("trojan://replacement@example.invalid:443", false); throw new AssertionError("TEST admitted during incomplete deletion"); }
+        catch (IllegalStateException expected) { }
+        XrayPreferences.throwClearAfterRemoval = false;
+        controller.delete(() -> clears[0]++); Handler.advance(0); XrayServiceClient.last.finishDelete();
+        check(!controller.isConfigured() && !controller.hasPendingDeletion() && clears[0] == 1, "partial deletion retry not completed");
     }
 
     private static void localClearCallbackFailureAndReentry() throws Exception {
         int[] calls = {0};
         XraySettingsController controller = fresh((id, op, ok, latency, message) -> Trace.add("listener:" + ok));
         long id = controller.delete(() -> { calls[0]++; throw new IllegalStateException("fixture UI error"); });
-        receipt(controller, id, XrayOperation.RESET_SECURITY, true);
+        Handler.advance(0); XrayServiceClient.last.finishDelete();
         check(calls[0] == 1 && !controller.isConfigured() && !controller.hasActiveOperation()
                 && Trace.events().contains("listener:true"), "callback failure stranded reset");
         for (boolean partial : new boolean[] {false, true}) {
@@ -118,12 +138,18 @@ public final class SettingsLifecycleTest {
             XrayServiceClient[] replacement = new XrayServiceClient[1];
             holder[0] = fresh((rid, op, ok, latency, message) -> {});
             XrayPreferences.throwClearAfterRemoval = partial;
-            long owned = holder[0].delete(() -> {
+            Runnable callback = () -> {
                 holder[0].abandon();
                 holder[0].test("trojan://replacement@example.invalid:443", false);
                 replacement[0] = XrayServiceClient.last;
-            });
-            receipt(holder[0], owned, XrayOperation.RESET_SECURITY, true);
+            };
+            long owned = holder[0].delete(callback);
+            Handler.advance(0); XrayServiceClient.last.finishDelete();
+            if (partial) {
+                check(replacement[0] == null && holder[0].hasPendingDeletion(), "partial deletion delivered a successful UI callback");
+                XrayPreferences.throwClearAfterRemoval = false;
+                holder[0].delete(callback); Handler.advance(0); XrayServiceClient.last.finishDelete();
+            }
             check(replacement[0] != null && holder[0].hasActiveOperation()
                     && XrayServiceClient.last == replacement[0] && replacement[0].requests.size() == 1
                     && replacement[0].disconnects == 0, "local callback displaced newer owner");
@@ -311,10 +337,11 @@ public final class SettingsLifecycleTest {
             check(!controller.isUdpEnabled() && !controller.isTlsFragmentEnabled(),
                     "delete callback saw stale saved options");
         });
-        check(controller.isUdpEnabled() && controller.isTlsFragmentEnabled(), "options cleared before receipt");
+        check(XrayPreferences.udpEnabled && XrayPreferences.tlsFragmentEnabled, "options cleared before receipt");
+        Handler.advance(0);
         check(!XrayServiceClient.last.latest().tlsFragment,
                 "RESET_SECURITY carried a stale fragment option");
-        receipt(controller, id, XrayOperation.RESET_SECURITY, true);
+        XrayServiceClient.last.finishDelete();
         check(!controller.isUdpEnabled() && !controller.isTlsFragmentEnabled(), "matched receipt kept saved options");
     }
 
@@ -335,6 +362,6 @@ public final class SettingsLifecycleTest {
         throwingTimeoutListenerCanStillStartReplacement();
         connectionFailureCallbackCanStartReplacement();
         System.out.println("PASS released settings lifecycle");
-        System.out.println("PASS_XRAY_SETTINGS_RESET_RECEIPT_BEFORE_LOCAL_CLEAR JVM_DOUBLES");
+        System.out.println("PASS_XRAY_SETTINGS_DURABLE_RESET_BEFORE_UI_RECEIPT JVM_DOUBLES");
     }
 }

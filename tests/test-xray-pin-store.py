@@ -94,14 +94,16 @@ public final class PinStoreContract {
   try{c.run();}catch(IllegalStateException e){ok(e.getMessage().contains("explicitly reset Xray security"),why+" reset diagnostic");return;}
   throw new AssertionError(why+" accepted");
  }
- static String prefix()throws Exception{
-  return "hy2_pin_"+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(ID.getBytes(StandardCharsets.UTF_8)));
+ static String prefix()throws Exception{return prefix(ID);}
+ static String prefix(String identity)throws Exception{
+  return "hy2_pin_"+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));
  }
- static void encrypt(Map<String,Object> out,String value)throws Exception{
+ static void encrypt(Map<String,Object> out,String value)throws Exception{encrypt(out,ID,value);}
+ static void encrypt(Map<String,Object> out,String identity,String value)throws Exception{
   Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
   cipher.init(Cipher.ENCRYPT_MODE,key);
-  out.put(prefix()+"_ct",Base64.getEncoder().encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.US_ASCII))));
-  out.put(prefix()+"_iv",Base64.getEncoder().encodeToString(cipher.getIV()));
+  out.put(prefix(identity)+"_ct",Base64.getEncoder().encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.US_ASCII))));
+  out.put(prefix(identity)+"_iv",Base64.getEncoder().encodeToString(cipher.getIV()));
  }
  public static void main(String[] args)throws Exception{
   Provider provider=new Provider("PinStoreFixture","1","JVM fixture only") {};
@@ -135,17 +137,48 @@ public final class PinStoreContract {
   legacy.values.clear();legacy.values.putAll(saved);
   final var migrated=new XrayCertificatePins(context);
   ok(migrated.get(ID).equals(PIN)&&legacy.values.isEmpty(),"actual legacy migration");
-  XrayCertificatePins.resetAll(context);
+  String canonical="hysteria2\\nfixture.invalid\\n443\\nfixture.invalid", alias="hy2"+canonical.substring("hysteria2".length());
+  String cc=prefix(canonical)+"_ct",ci=prefix(canonical)+"_iv",ac=prefix(alias)+"_ct",ai=prefix(alias)+"_iv";
+  prefs.values.clear();encrypt(prefs.values,alias,PIN.toUpperCase(Locale.ROOT));
+  Map<String,Object> oldAlias=new HashMap<>(prefs.values);
+  prefs.failCommit=true;reject(()->pins.get(canonical),"alias migration commit failure");
+  ok(prefs.values.equals(oldAlias),"migration must preserve original pair on failure");
+  prefs.failCommit=false;
+  ok(pins.get(canonical).equals(PIN.toUpperCase(Locale.ROOT)),"legacy hy2 pin migrated");
+  ok(prefs.values.containsKey(cc)&&prefs.values.containsKey(ci)&&!prefs.values.containsKey(ac)&&!prefs.values.containsKey(ai),"atomic alias key retirement");
+  ok(pins.get(alias).equals(PIN.toUpperCase(Locale.ROOT)),"both spellings share trust");
+  Map<String,Object> canonicalOnly=new HashMap<>(prefs.values);
+  encrypt(prefs.values,alias,PIN);
+  ok(pins.get(alias).equals(PIN.toUpperCase(Locale.ROOT))&&prefs.values.equals(canonicalOnly),"equivalent digest aliases merged without overwrite");
+  encrypt(prefs.values,alias,"b".repeat(64));Map<String,Object> conflict=new HashMap<>(prefs.values);
+  reject(()->pins.get(alias),"conflicting alias pins");ok(prefs.values.equals(conflict),"conflict preserves both pairs");
+  prefs.values.clear();prefs.values.putAll(canonicalOnly);prefs.values.put(ac,"damaged");
+  reject(()->pins.get(canonical),"partial alias beside valid canonical");
+  prefs.values.clear();prefs.values.putAll(canonicalOnly);
+  reject(()->pins.put(alias,"b".repeat(64)),"existing canonical protected from alias overwrite");
+  ok(prefs.values.equals(canonicalOnly),"conflicting write leaves pin unchanged");
+  prefs.values.clear();legacy.values.putAll(oldAlias);
+  final var oldStore=new XrayCertificatePins(context);
+  ok(oldStore.get(canonical).equals(PIN.toUpperCase(Locale.ROOT))&&legacy.values.isEmpty(),"legacy store then alias migration");
+  Context.owner=context;
+  Context.provider=new XraySecureProvider();
+  String reset=new com.fingmi.xray.config.XraySecureState(context).beginDelete();
+  XraySecureClient.completeDelete(new Context(true),reset);
   ok(migrated.get(ID).isEmpty()&&key==null,"explicit reset restores absence");
   System.out.println("PASS_XRAY_PIN_STORE_FAIL_CLOSED "+checks+" JVM_AES_GCM_STORAGE_KEYSTORE_DOUBLES");
  }
 }""",
 }
 
+FIXTURES.update({'android/content/ContentResolver.java': 'package android.content; public class ContentResolver {public android.os.Bundle call(android.net.Uri u,String m,String a,android.os.Bundle b){return Context.provider.call(m,a,b);}}', 'android/content/ContentProvider.java': 'package android.content; public abstract class ContentProvider {public Context getContext(){return Context.owner;} public abstract boolean onCreate(); public abstract android.os.Bundle call(String m,String a,android.os.Bundle b);public abstract android.database.Cursor query(android.net.Uri u,String[] p,String s,String[] a,String o);public abstract String getType(android.net.Uri u);public abstract android.net.Uri insert(android.net.Uri u,ContentValues v);public abstract int delete(android.net.Uri u,String s,String[] a);public abstract int update(android.net.Uri u,ContentValues v,String s,String[] a);}', 'android/content/ContentValues.java': 'package android.content; public class ContentValues {}', 'android/database/Cursor.java': 'package android.database; public interface Cursor {}', 'android/net/Uri.java': 'package android.net; public class Uri {public static Uri parse(String s){return new Uri();}}', 'android/os/Bundle.java': 'package android.os; public class Bundle {final java.util.Map<String,Object> m=new java.util.HashMap<>();public void putString(String k,String v){m.put(k,v);}public String getString(String k){return (String)m.get(k);}public void putBoolean(String k,boolean v){m.put(k,v);}public boolean getBoolean(String k,boolean d){return (Boolean)m.getOrDefault(k,d);}}', 'android/os/Binder.java': 'package android.os; public class Binder {public static int uid=123;public static int getCallingUid(){return uid;}}', 'android/os/Process.java': 'package android.os; public class Process {public static int myUid(){return 123;}}', 'android/os/Looper.java': 'package android.os; public class Looper {private static final Looper l=new Looper();public static Looper getMainLooper(){return l;}public static Looper myLooper(){return l;}}', 'android/os/Handler.java': 'package android.os; import java.util.*;public class Handler {public static List<Runnable> now=new ArrayList<>(),later=new ArrayList<>();public Handler(Looper l){}public boolean post(Runnable r){now.add(r);return true;}public boolean postDelayed(Runnable r,long t){later.add(r);return true;}public void removeCallbacks(Runnable r){now.remove(r);later.remove(r);}public static void drain(){while(!now.isEmpty())now.remove(0).run();}public static void timeout(){for(Runnable r:List.copyOf(later)){later.remove(r);r.run();}}}', 'android/content/Context.java': 'package android.content;\nimport java.util.*;import android.net.Uri;import android.os.Bundle;\npublic class Context {\n public static final int MODE_PRIVATE=0;public final boolean remote;public static Context owner;public static ContentProvider provider;\n private final Map<String,Memory> stores=new HashMap<>();\n public Context(){this(false);}public Context(boolean remote){this.remote=remote;}\n public Context getApplicationContext(){return this;}public String getPackageName(){return "fixture.invalid";}\n public Memory getSharedPreferences(String n,int m){if(remote)throw new AssertionError("remote opened preferences");return stores.computeIfAbsent(n,k->new Memory());}\n public ContentResolver getContentResolver(){return new ContentResolver();}\n public static class Memory implements SharedPreferences {\n  public final Map<String,Object> values=new HashMap<>(), disk=new HashMap<>();public boolean failNext,failAll,failRemoval,mutateOnFailure=true,failRead,failCommit;\n  public Map<String,?> getAll(){if(failRead)throw new IllegalStateException("fixture read failure");return new HashMap<>(values);}public boolean contains(String k){return values.containsKey(k);}\n  public String getString(String k,String d){return (String)values.getOrDefault(k,d);}public boolean getBoolean(String k,boolean d){return (Boolean)values.getOrDefault(k,d);}\n  public void restart(){values.clear();values.putAll(disk);}\n  public Editor edit(){return new Editor(){final Map<String,Object> writes=new HashMap<>();final Set<String> removes=new HashSet<>();\n   public Editor putString(String k,String v){writes.put(k,v);return this;}public Editor putBoolean(String k,boolean v){writes.put(k,v);return this;}public Editor remove(String k){removes.add(k);return this;}\n   public boolean commit(){boolean fail=failAll||failNext||failCommit||(failRemoval&&removes.contains("security_delete_pending"));failNext=false;\n    if(!fail||(!failCommit&&mutateOnFailure)){removes.forEach(values::remove);values.putAll(writes);}if(fail)return false;\n    disk.clear();disk.putAll(values);return true;}\n  };}\n }\n}', 'android/content/SharedPreferences.java': 'package android.content;\nimport java.util.Map;\npublic interface SharedPreferences {\n Map<String,?> getAll(); boolean contains(String k);\n String getString(String k,String d); boolean getBoolean(String k,boolean d); Editor edit();\n interface Editor { Editor putString(String k,String v); Editor putBoolean(String k,boolean v); Editor remove(String k); boolean commit(); }\n}', 'com/fingmi/xray/config/XrayShareLinkNormalizer.java': 'package com.fingmi.xray.config; public class XrayShareLinkNormalizer {public static String normalize(String s){if(s==null||s.isEmpty())throw new IllegalArgumentException();return s;}}'})
+
+COMBINED_SOURCES = ['xray/src/main/java/com/fingmi/xray/config/XrayPreferences.java', 'xray/src/main/java/com/fingmi/xray/config/XraySecureState.java', 'xray/src/main/java/com/fingmi/xray/security/XraySecureClient.java', 'xray/src/main/java/com/fingmi/xray/security/XraySecureProvider.java', 'xray/src/main/java/com/fingmi/xray/config/XrayLiveAutoRules.java']
+
 def run(source):
     with tempfile.TemporaryDirectory(prefix="xray-pin-store-") as tmp:
         root = Path(tmp)
-        for name, data in {**FIXTURES, "com/fingmi/xray/security/XrayCertificatePins.java": source}.items():
+        combined = {rel.split('/java/',1)[1]: (ROOT / rel).read_text(encoding='utf-8') for rel in COMBINED_SOURCES}
+        for name, data in {**FIXTURES, **combined, "com/fingmi/xray/security/XrayCertificatePins.java": source}.items():
             target = root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(data, encoding="utf-8")
@@ -166,6 +199,11 @@ def main():
     result = run(source.replace(anchor, 'if (!hasCiphertext || !hasIv) return "";'))
     assert result.returncode != 0 and "AssertionError: missing IV accepted" in result.stderr, result.stdout + result.stderr
     print("PASS_XRAY_PIN_STORE_PARTIAL_ABSENCE_NEGATIVE JVM_NO_ANDROID_KEYSTORE", flush=True)
+    anchor = 'if (old.isEmpty()) return current;'
+    assert source.count(anchor) == 1
+    result = run(source.replace(anchor, 'if (true) return current;'))
+    assert result.returncode != 0 and "AssertionError: alias migration commit failure accepted" in result.stderr, result.stdout + result.stderr
+    print("PASS_XRAY_ALIAS_OMISSION_NEGATIVE JVM_NO_ANDROID_KEYSTORE", flush=True)
 
 if __name__ == "__main__":
     main()
