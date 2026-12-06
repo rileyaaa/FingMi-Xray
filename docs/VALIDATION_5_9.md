@@ -1,8 +1,28 @@
 # 5.9.0 实测顺序与证据边界
 
-## 最终固定验收（2026-12-03）
+## 当前 Stage 5 固定验收（2026-12-06）
 
-本节是 5.9.0 适配线的最终构建验收索引；下文第 5 节起为历史阶段记录，早期未通过/NOT_RUN 只代表对应跑次，不覆盖本节。本文亦保留设备验收方法与尚未验证的边界。
+- Source `6c381bd75b7054ae362a56c4768c756ac0bed6d3`；Trigger `654bde2b11fba247c5b38378461ee8c59d3fd692`；[回执提交 2c36dfcf](https://github.com/rileyaaa/FingMi-Xray/blob/2c36dfcfb429d296c3f5b8ff76e64188fa3e3224/ci/last-run-summary.md)，唯一父为 Trigger。
+- [完整 Run 47623674673 / attempt 1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673)：candidate `146000184572`、receipt `146017488722` 均 success，完整 unsigned 导出与上传成功。
+- [原工件 15979260668](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673/artifacts/15979260668)，352705431 bytes，ZIP SHA-256 `b8e66addb42b7dc43a7b96e2c5194c84871497de94715cc3ff986698cbbfb0d1`，API expires_at `2026-12-13T08:41:13Z`。原工件保留，不使用旧工件，不重编。
+
+| unsigned APK | Bytes | SHA-256 |
+| --- | ---: | --- |
+| leanback-arm64_v8a.apk | 92598645 | `9ce77cc7b3434502e95af578204f86a8e3663736cf2467878c95b8f384504c32` |
+| leanback-armeabi_v7a.apk | 83873855 | `f35466d4d1d9f63dcad1f807fad94b9681f258ac3cd2fd2a24823ac2f5b0a56e` |
+| mobile-arm64_v8a.apk | 92478120 | `f9740ffc75fdb2349e0c8b0febe6fddcf4e433b4ea5b340f640532fa15c9c2b8` |
+| mobile-armeabi_v7a.apk | 83753330 | `294e861c2fa15b94c31012e7615063ce4799f104c3feafbb96a6b80ce305ea5d` |
+
+### 本次独立签发尝试与清理
+
+- 仓库 ID 1350293419，签发前后核实为 private。目标 Tag 与 Release 均 404。
+- [一次性签发 Run 47633220118](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633220118)，提交 `3e4195344e648941b22fb9ecd874d59b462f6741`，sign Job `146030317043` failure，publish Job `146030368743` skipped。工具准备和签发前置通过；L62–64 为 `STAGE SIGN_PREFLIGHT`、`STAGE UNSIGNED_ARCHIVE`、`FAIL_STAGE UNSIGNED_ARCHIVE DOWNLOAD_HTTP_415`。未完成 ZIP 实物下载校验，未进入签名身份获取或签名；签后 APK、发布 Tag/Release、附件均未生成。不自动重试。
+- 清理提交 `574df3203e04d1ae66f9a33455afbcdbc9654955` 仅撤去本次一次性 workflow 与辅助脚本，临时分支 `test/sign-5.9-artifact-15979260668` 和跑次保留供用户手动处理。原产品线构建入口与签名材料均不变。
+- 旧 2026-12-03 固定验收及其后的旧签发/发布属于历史批次，不能作为本次签名证据。当前只确认 full unsigned；后续签名、发布、设备运行须分别以新证据验收。
+
+## 历史固定验收（2026-12-03，已由当前 Stage 5 取代）
+
+本节保留上一批 5.9.0 适配线构建验收索引；下文第 5 节起为更早阶段记录。早期未通过/NOT_RUN 只代表对应跑次，不覆盖当前 Stage 5。本文亦保留设备验收方法与尚未验证的边界。
 
 - Source [`5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0`](https://github.com/rileyaaa/FingMi-Xray/commit/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)；Trigger [`78d806caa1b80cd0e73996ab4c77034c2e21b36e`](https://github.com/rileyaaa/FingMi-Xray/commit/78d806caa1b80cd0e73996ab4c77034c2e21b36e)；固定回执 [`1694a767959881961d66d675f9b5581973b2544f`](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/ci/last-run-summary.md) 的唯一父为 Trigger。
 - [Run 47088437801 / attempt 1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)：candidate `144190661590`、receipt `144216613464` 均 success。最终 artifact [unsigned-host-release-47088437801-1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803)，ID `15713054803`，352639543 bytes，外层 ZIP SHA-256 `501928f873133c945665b4751ff1046a46755971335601ab66b683bbcf6e98a3`；API 记录 expires_at 为 `2026-12-10T11:26:01Z`，不是永久 Release。

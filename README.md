@@ -1,6 +1,6 @@
 # FingMi-Xray | 5.9.0 适配归档
 
-基于固定公开 FongMi/TV 5.9.0 的独立适配线，保留 FingMi-Xray 的播放会话 Xray 与 Android TV 网络恢复能力。已完成指定源码的完整 Android 构建、四份 unsigned APK 验收，以及原正式证书签名与私密真机测试版发布；**不是 5.6 正式稳定版的升级包，真机运行尚未验收。**
+基于固定公开 FongMi/TV 5.9.0 的独立适配线，保留 FingMi-Xray 的播放会话 Xray 与 Android TV 网络恢复能力。Stage 5 合批的完整 Android 构建与四份 unsigned APK 验收已通过；本批签发前置失败，当前尚无 5.9.0 已签名预发版。**不是 5.6 正式稳定版的升级包，真机运行尚未验收。**
 
 ## 双线归档与下载
 
@@ -9,24 +9,24 @@
 | 产品线 / 分支 | 用途 |
 | --- | --- |
 | 正式稳定线 / [`FingMi-Xray_5.6.3-xray.2`](https://github.com/rileyaaa/FingMi-Xray/tree/FingMi-Xray_5.6.3-xray.2) | 固定 5.6.3 正式版，双 ABI 已签名 TV APK；[v5.6.3-xray.2 Release](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.6.3-xray.2)，[源码](https://github.com/rileyaaa/FingMi-Xray/commit/b4de568a614db061602e60821b1827405844c81b)，[正式 CI #45654771289](https://github.com/rileyaaa/FingMi-Xray/actions/runs/45654771289) |
-| 适配线 / [`FingMi-Xray_5.9.0-adapted`](https://github.com/rileyaaa/FingMi-Xray/tree/FingMi-Xray_5.9.0-adapted) | [5.9.0 真机测试版（已签名 prerelease）](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.9.0-xray.1-test)；[最终 CI #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)，[原 unsigned 验收工件 #15713054803](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803) |
+| 适配线 / [`FingMi-Xray_5.9.0-adapted`](https://github.com/rileyaaa/FingMi-Xray/tree/FingMi-Xray_5.9.0-adapted) | Stage 5 full unsigned 已通过，[CI #47623674673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673)、[固定工件 #15979260668](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673/artifacts/15979260668)；签名预发版尚待另行授权签发 |
 
-### 5.9.0 真机测试版
+### 5.9.0 真机测试版（待签发）
 
-- [GitHub Release（非 Latest）](https://github.com/rileyaaa/FingMi-Xray/releases/tag/v5.9.0-xray.1-test) 提供四份沿用 5.6 正式证书的 APK 和原 `receipt.json`；TV 选择 Leanback，手机/平板选择 Mobile，再按设备系统支持的 ABI 选择 ARM64 或 ARMv7。
+- `v5.9.0-xray.1-test` 的 Tag 和 Release 当前均不存在，四份原始 APK 仍为 unsigned；不将其作为已签名安装包。签发后 TV 选择 Leanback，手机/平板选择 Mobile，再按设备 ABI 选择 ARM64 或 ARMv7。
 - 包名 `com.fongmi.android.tv`，versionName `5.9.0`，versionCode `590`，minSdk `24`。现有 5.6.3 正式版 versionCode `563002` 更高，不能正常覆盖降级安装。请用干净测试机，不卸除现用正式版。
-- [签名验收 #47501408407](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47501408407) 与 [发布验收 #47503501156](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47503501156) 均成功，四包原签名、Manifest、ABI、lib/ 字节摘要及 16 KiB ZIP alignment 已验证；发布的五个附件均逐 ID 下载复核。测试 tag 指向原验收 Source，不指向归档、签名或发布提交。
-- Release 附件是长期下载入口；原 Actions 工件保留固定历史链接供追溯，有保留期限，不能拿其他跑次的 APK 冒充本次产物。正式稳定线继续使用原正式 Release；真机测试版不设为 Latest。
+- 本次受限签发 [Run #47633220118](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47633220118) 在签名前下载固定工件时返回 `UNSIGNED_ARCHIVE DOWNLOAD_HTTP_415`；未读取签名材料、未执行签名，publish skipped。旧 #47501408407 / #47503501156 属于前一批历史签发，不作为当前工件或发布证据。
+- 原 unsigned 工件 #15979260668 保留，API 到期时间 `2026-12-13T08:41:13Z`；不得替换为其他跑次。正式稳定线继续使用原正式 Release。后续签发须另行授权，并锁定下列 Stage 5 Source；测试版不得设为 Latest。
 
 ## 固定验收
 
-- Source：[5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0](https://github.com/rileyaaa/FingMi-Xray/commit/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)；Trigger：[78d806caa1b80cd0e73996ab4c77034c2e21b36e](https://github.com/rileyaaa/FingMi-Xray/commit/78d806caa1b80cd0e73996ab4c77034c2e21b36e)；[固定回执](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/ci/last-run-summary.md)（回执提交 `1694a767959881961d66d675f9b5581973b2544f`）。
-- [Actions #47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)：candidate `144190661590` 和 receipt `144216613464` 均成功；2026-12-03 完成。
-- [unsigned-host-release-47088437801-1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801/artifacts/15713054803)，artifact ID `15713054803`，四包全过 ABI、R8、16 KiB ZIP/ELF、同跑次 AVIF ARM64/ARMv7 真重编及逐包摘要校验。工件外层 ZIP SHA-256 `501928f873133c945665b4751ff1046a46755971335601ab66b683bbcf6e98a3`。
-- TV Recovery 真 Java 212 项断言、既有 19/19 变异拒绝；Spider 实际投影正反例、LinkProperties 与 DLNA 21 项受控断言、错误脱敏 4910 个合成测例通过。真实 Android 两宿主编译与四份 unsigned Release APK 另有完整构建证据。
+- Source：[6c381bd75b7054ae362a56c4768c756ac0bed6d3](https://github.com/rileyaaa/FingMi-Xray/commit/6c381bd75b7054ae362a56c4768c756ac0bed6d3)；Trigger：[654bde2b11fba247c5b38378461ee8c59d3fd692](https://github.com/rileyaaa/FingMi-Xray/commit/654bde2b11fba247c5b38378461ee8c59d3fd692)；[固定回执](https://github.com/rileyaaa/FingMi-Xray/blob/2c36dfcfb429d296c3f5b8ff76e64188fa3e3224/ci/last-run-summary.md)（回执提交 `2c36dfcfb429d296c3f5b8ff76e64188fa3e3224`）。
+- [Actions #47623674673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673)：candidate `146000184572` 和 receipt `146017488722` 均成功；2026-12-06 完成。
+- [unsigned-host-release-47623674673-1](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673/artifacts/15979260668)，artifact ID `15979260668`，352705431 bytes；正式 full 四包验收及上传通过（保留 ABI、R8、16 KiB ZIP/ELF、双 ABI AVIF 实际重编及逐包摘要门禁）。外层 ZIP SHA-256 `b8e66addb42b7dc43a7b96e2c5194c84871497de94715cc3ff986698cbbfb0d1`。
+- Stage 5 的 19 项候选合批及定向修复已绑定上述全绿跑次；原有 TV Recovery、Xray 会话与证书、播放生命周期、ISO/Motion 等回归和两宿主实际构建仍以正式 full 门禁为准。
 - 逐包 SHA-256、字节数、工件保留信息、原日志索引和设备验收边界见 [VALIDATION_5_9.md](docs/VALIDATION_5_9.md)。本次归档文档 HEAD 不替代以上固定 Source/Trigger/回执。
 
-**尚未验收**：真机安装与实际运行、覆盖升级、实际 Android TV/手机播放与待机恢复、设备 GPU/DLNA/原生运行能力、全部媒体格式或受保护内容功能，以及最终第三方分发权利闭合。四份 APK 的正式证书签名和静态完整性已通过，不能据此宣称真机通过。编译、受控 JVM/Android 测试、APK ABI/ELF/ZIP 与真机运行是不同证据；不以新版本号冒充升级兼容。
+**尚未验收**：本批签后证书、签后 APK 完整性及发布、真机安装与实际运行、覆盖升级、实际 Android TV/手机播放与待机恢复、设备 GPU/DLNA/原生运行能力、全部媒体格式或受保护内容功能，以及最终第三方分发权利闭合。完整 unsigned 构建不是已签名或真机通过；不以新版本号冒充升级兼容。
 
 ## 固定来源与重建
 
@@ -52,9 +52,10 @@
 | AVIF 原生预算与四项恢复/脱敏修正 | [#47056979239](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47056979239) 暴露 AVIF 入场预算；[合批 #47068902235](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47068902235) 真 AVIF 与内层四包过，但既有 DNS reset close mutation 漏拦（18/19），未交付 |
 | 独立 AVIF 保底 | [源码 04288c49](https://github.com/rileyaaa/FingMi-Xray/commit/04288c49abeadb1a4714d0bdca285272b6f0c5a0)、[全绿 #47077451738](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47077451738)，只保留 AVIF 预算/禁止 fallback，作为历史验收而非最终包 |
 | 最终四项合回与负控闭合 | [5bc9a497](https://github.com/rileyaaa/FingMi-Xray/commit/5bc9a497d0e3dcc4f5aa13c5aee5332ff88876a0)、[#47088437801](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47088437801)，四项产品内容保留，修复既有负控断言，全部正式 unsigned gate 通过 |
+| Stage 5 合批与首次定向自愈 | [6c381bd7](https://github.com/rileyaaa/FingMi-Xray/commit/6c381bd75b7054ae362a56c4768c756ac0bed6d3)、[#47623674673](https://github.com/rileyaaa/FingMi-Xray/actions/runs/47623674673)，四份 unsigned APK 全过；签发失败停在原工件下载，未签名或发布 |
 
 原 README 的逐轮进展完整保存在 [归档前固定 README](https://github.com/rileyaaa/FingMi-Xray/blob/1694a767959881961d66d675f9b5581973b2544f/README.md)；逐轮详细来源、故障和局部/完整验证仍在 [依赖记录](docs/DEPENDENCIES_5_9.md)、[验证记录](docs/VALIDATION_5_9.md)、`docs/evidence/` 与 Git/Actions 历史，早期未运行或失败状态只描述当时阶段。
 
-旧开发与实验分支名称只作为历史证据，不再是活动入口：原 `dev/fongmi-upstream-adaptation` 固定来源 `572fb8ecbb8ecd3382c358ebd02691ba633bfadb` 曾有独有提交；原 `archive/fingmi-5.9-four-fixes-edf53d02` 固定来源 `edf53d0245a8f827746e677f3a7c4ddbf71f1c83` 是本线祖先。相关固定来源与回执继续按历史 SHA 追溯，不重写原始证据。当前只保留上述两条产品线。归档收尾只同步实际分支门禁与受其影响的精确 blob pin，不触发构建、签名、发布，不改变产品逻辑或验收范围。历史文档中的旧分支名及 unsigned 阶段结论属于当时记录。
+旧开发与实验分支名称只作为历史证据，不再是活动入口：原 `dev/fongmi-upstream-adaptation` 固定来源 `572fb8ecbb8ecd3382c358ebd02691ba633bfadb` 曾有独有提交；原 `archive/fingmi-5.9-four-fixes-edf53d02` 固定来源 `edf53d0245a8f827746e677f3a7c4ddbf71f1c83` 是本线祖先。相关固定来源与回执继续按历史 SHA 追溯，不重写原始证据。保留上述两条产品线；另有一次性签发历史分支 `test/sign-5.9-artifact-15979260668`，清理提交 `574df3203e04d1ae66f9a33455afbcdbc9654955` 已去除临时工作流与脚本，保留分支和 Run 供用户手动处理。归档收尾只同步实际分支门禁与受其影响的精确 blob pin，不触发构建、签名、发布，不改变产品逻辑或验收范围。历史文档中的旧分支名及 unsigned 阶段结论属于当时记录。
 
 本项目不提供影视资源、第三方 Spider、Xray 节点或代理服务。不因 unsigned 构建验收而声明第三方分发许可已完成。
