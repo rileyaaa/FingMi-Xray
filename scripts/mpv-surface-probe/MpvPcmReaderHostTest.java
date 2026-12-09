@@ -1,7 +1,10 @@
 package com.fongmi.android.tv.probe;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -57,6 +60,90 @@ public final class MpvPcmReaderHostTest {
         byte[] bytes = new byte[view.remaining()];
         view.get(bytes);
         return bytes;
+    }
+
+    private static final class Deferred implements MpvMedia3PcmFeed.Scheduler {
+        final ArrayDeque<Runnable> work = new ArrayDeque<>();
+        @Override public boolean post(Runnable task, long delayMs) {
+            require(work.isEmpty(), "more than one pending message per looper");
+            work.add(task);
+            return true;
+        }
+        void step() { if (!work.isEmpty()) work.removeFirst().run(); }
+    }
+
+    private static void publication(String path) {
+        require(nStart(path), "real core did not restart for callback replay");
+        final Deferred capture = new Deferred(), consumer = new Deferred();
+        final List<MpvFixturePcmSample> received = new ArrayList<>();
+        final MpvMedia3PcmFeed feed = new MpvMedia3PcmFeed(capture, consumer,
+                () -> MpvMedia3PcmFeed.nativeReader(MpvPcmReader.open(nOpen())), received::add);
+        try {
+            require(capture.work.isEmpty(), "capture without eligible scope");
+            feed.update(new MpvMedia3PcmFeed.Scope(17, 0, 1));
+            until("no actual native packet queued", () -> {
+                capture.step();
+                return !consumer.work.isEmpty();
+            });
+            consumer.step();
+            require(received.size() == 1 && received.get(0).discontinuity, "missing first timed publication");
+            final MpvFixturePcmSample before = received.get(0);
+            require(before.isCurrent() && before.packet.media == 17 && before.packet.audioTrack == 1 &&
+                    before.packet.endUs > before.packet.startUs, "wrong first callback ownership");
+            final byte[] actual = copy(before.packet);
+            boolean nonzero = false;
+            for (byte value : actual) nonzero |= value != 0;
+            require(nonzero, "callback did not carry resolved decoded samples");
+
+            until("no queued callback to retire", () -> {
+                capture.step();
+                return !consumer.work.isEmpty();
+            });
+            // Native invalidates first. The Java app has not seen the new scope yet.
+            require(nAction(3) && !before.isCurrent(), "revalidation accepted a native-invalid seek window");
+            consumer.step();
+            require(received.size() == 1, "queued packet published while native seek pending");
+            feed.update(null);
+            final long sought = (1L << 48) + 1;
+            feed.update(new MpvMedia3PcmFeed.Scope(17, sought, 1));
+            until("post-seek PCM did not reach consumer", () -> {
+                capture.step(); consumer.step();
+                return received.size() == 2;
+            });
+            require(received.get(1).discontinuity && received.get(1).packet.startUs >= 1540000 &&
+                    received.get(1).packet.completedSeek == sought, "source time or seek identity was replaced");
+
+            require(nAction(4) && !received.get(1).isCurrent(), "track change left app sample current");
+            feed.update(null);
+            feed.update(new MpvMedia3PcmFeed.Scope(17, sought, 2));
+            until("new selected track did not reach consumer", () -> {
+                capture.step(); consumer.step();
+                return received.size() == 3;
+            });
+            require(received.get(2).packet.audioTrack == 2 && received.get(2).discontinuity, "wrong track callback");
+
+            require(nAction(5) && !received.get(2).isCurrent(), "previous file allowed delayed output");
+            feed.update(null);
+            feed.update(new MpvMedia3PcmFeed.Scope(18, 0, 1));
+            until("second generation did not publish", () -> {
+                capture.step(); consumer.step();
+                return received.size() == 4;
+            });
+            require(received.get(3).packet.playlistEntry != before.packet.playlistEntry &&
+                    received.get(3).packet.media == 18, "reused audio ID accepted from old media");
+            until("missing output before retirement", () -> {
+                capture.step();
+                return !consumer.work.isEmpty();
+            });
+            feed.close();
+            capture.step(); consumer.step();
+            require(received.size() == 4 && !received.get(3).isCurrent() && capture.work.isEmpty() &&
+                    Arrays.equals(actual, copy(before.packet)), "output outlived subscription or mutated old bytes");
+        } finally {
+            feed.close();
+            nDestroy(true);
+        }
+        System.out.println("PASS: bounded app publication received actual JNI PCM and rejected delayed seek/track/media/close callbacks");
     }
 
     public static void main(String[] args) throws Exception {
@@ -135,5 +222,6 @@ public final class MpvPcmReaderHostTest {
         require(!finalReader.isCurrent(finalPacket) && finalReader.poll() == null, "explicit shutdown yielded more data");
         finalReader.close();
         System.out.println("PASS: real JNI copies, gate after resume/seek/track/media, late close, retained bytes and concurrent core detach");
+        publication(args[1]);
     }
 }

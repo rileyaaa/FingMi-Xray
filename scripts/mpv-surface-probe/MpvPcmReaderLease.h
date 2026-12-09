@@ -102,10 +102,14 @@ public:
         gate->close(*binding);
         return 0;
     }
-    std::shared_ptr<const PcmReaderLease> find(uint64_t number) {
+    std::shared_ptr<const PcmReaderLease> find(uint64_t number, bool *contended = nullptr) {
         if (!number) return {};
         std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-        if (lock.owns_lock()) for (const auto &slot : slots_)
+        if (!lock.owns_lock()) {
+            if (contended) *contended = true;
+            return {};
+        }
+        for (const auto &slot : slots_)
             if (slot.number == number) return slot.lease;
         return {};
     }

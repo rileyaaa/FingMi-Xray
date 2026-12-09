@@ -28,6 +28,11 @@ public final class MpvPcmReader implements AutoCloseable {
         return owner > 0 && packet.owner == owner && nIsCurrent(owner) && id.get() == owner;
     }
 
+    boolean isActive() {
+        final long owner = id.get();
+        return owner > 0 && nMayPoll(owner) && id.get() == owner;
+    }
+
     @Override public void close() {
         final long owner = id.getAndSet(0);
         if (owner != 0) nClose(owner);
@@ -78,5 +83,6 @@ public final class MpvPcmReader implements AutoCloseable {
 
     private static native byte[] nRead(long id);
     private static native boolean nIsCurrent(long id);
+    private static native boolean nMayPoll(long id);
     private static native void nClose(long id);
 }

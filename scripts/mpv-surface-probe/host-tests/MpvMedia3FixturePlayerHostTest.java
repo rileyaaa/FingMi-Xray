@@ -1,17 +1,21 @@
 package com.fongmi.android.tv.probe;
 
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Tracks;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import androidx.media3.common.Player;
 import java.io.File;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -35,6 +39,15 @@ public final class MpvMedia3FixturePlayerHostTest {
         boolean closed;
         MpvTrackSnapshot trackSnapshot;
         int selectedType, selectedId;
+        int opens;
+        Lease pendingLease;
+
+        @Override public MpvMedia3PcmFeed.Reader openFixturePcm() {
+            opens++;
+            Lease give = pendingLease;
+            pendingLease = null;
+            return give;
+        }
 
         @Override public MpvSurfaceProbe.PlaybackStatus snapshot() { return status; }
         @Override public MpvTrackSnapshot tracks() { return trackSnapshot; }
@@ -194,6 +207,176 @@ public final class MpvMedia3FixturePlayerHostTest {
         assertTrue(player.getCurrentTracks().isEmpty());
         assertEquals(3, events.size());
         player.release();
+    }
+
+    private static final class Deferred implements MpvMedia3PcmFeed.Scheduler {
+        final ArrayDeque<Runnable> pending = new ArrayDeque<>();
+        @Override public boolean post(Runnable task, long delayMs) {
+            assertTrue("more than one scheduled capture", pending.isEmpty());
+            pending.add(task);
+            return true;
+        }
+        void tick() { if (!pending.isEmpty()) pending.removeFirst().run(); }
+    }
+
+    private static final class Lease implements MpvMedia3PcmFeed.Reader {
+        final ArrayDeque<MpvPcmReader.Packet> available = new ArrayDeque<>();
+        boolean active = true;
+        int closed, attempts;
+        long failFinalCheckAt = -1;
+        @Override public boolean active() { return active; }
+        @Override public MpvPcmReader.Packet poll() { return active ? available.poll() : null; }
+        @Override public boolean current(MpvPcmReader.Packet packet) {
+            return active && packet != null && (packet.startUs != failFinalCheckAt || ++attempts != 2);
+        }
+        @Override public void close() { active = false; closed++; }
+    }
+
+    private static MpvPcmReader.Packet packet(long media, long seek, int track, long at, int epoch) {
+        final ByteBuffer bytes = ByteBuffer.allocate(63 + 960);
+        bytes.put((byte)1).putLong(media).putLong(media + 100).putLong(seek)
+                .putInt(track).putInt(epoch).put((byte)MpvPcmReader.PCM_S16).put((byte)1)
+                .putInt(48000).putInt(480).putLong(at).putLong(at + 10000).putInt(960).putShort((short)9217);
+        return MpvPcmReader.decode(777, bytes.array());
+    }
+
+    @Test public void scopedPcmFollowsAppliedMedia3PlaybackAndHasSeparateBoundedDelivery() throws Exception {
+        Port receipts = new Port();
+        receipts.media = 14;
+        Deferred capture = new Deferred();
+        Handler app = new Handler(Looper.getMainLooper());
+        MpvMedia3FixturePlayer player = new MpvMedia3FixturePlayer(app, receipts);
+        player.openFixture(new File("synthetic-pcm.mkv"));
+        receipts.trackSnapshot = loadTrackFixture("FINGMI593_MPV_TRACK_BEFORE");
+        receipts.deliver(15, READY, true, 0, 0, 0, 0, 0, 0);
+
+        HandlerThread output = new HandlerThread("fixture-test-consumer");
+        output.start();
+        final Looper consumer = output.getLooper();
+        shadowOf(consumer).pause();
+        final List<MpvFixturePcmSample> seen = new ArrayList<>();
+        final List<Boolean> playing = new ArrayList<>();
+        player.addListener(new Player.Listener() {
+            @Override public void onIsPlayingChanged(boolean value) { playing.add(value); }
+        });
+        player.play();
+        final long play = receipts.pause;
+        assertTrue(player.getPlayWhenReady()); // stock optimistic placeholder, not PCM permission.
+        assertThrows(IllegalArgumentException.class, () -> player.listenFixturePcm(app, ignored -> { }));
+        AtomicInteger retired = new AtomicInteger();
+        try {
+            MpvMedia3FixturePlayer.PcmSubscription sub = player.subscribePcm(capture, new Handler(consumer), sample -> {
+                assertSame(consumer, Looper.myLooper());
+                assertNotSame(player.getApplicationLooper(), Looper.myLooper());
+                assertTrue(sample.isCurrent());
+                assertTrue(sample.packet.samples().isReadOnly());
+                seen.add(sample);
+            }, retired::incrementAndGet);
+            assertThrows(IllegalStateException.class, () -> player.listenFixturePcm(new Handler(consumer), ignored -> { }));
+            capture.tick();
+            assertEquals(0, receipts.opens);
+            receipts.deliver(15, READY, false, 0, 0, 0, play - 1, 0, 0);
+            capture.tick();
+            assertEquals(0, receipts.opens);
+
+            Lease live = new Lease();
+            live.available.add(packet(15, 0, 1, 10_000, 3));
+            receipts.pendingLease = live;
+            receipts.deliver(15, READY, false, 0, 0, 0, play, 0, 0);
+            shadowOf(Looper.getMainLooper()).idle();
+            capture.tick();
+            shadowOf(consumer).idle();
+            assertEquals(1, seen.size());
+            assertTrue(seen.get(0).discontinuity);
+            assertEquals(9217, seen.get(0).packet.samples().order(java.nio.ByteOrder.BIG_ENDIAN).getShort());
+            assertTrue(playing.contains(true));
+
+            // Delay the consumer while the supplier produces more than the app queue can retain.
+            for (int i = 2; i <= 12; i++) live.available.add(packet(15, 0, 1, i * 10000L, 3));
+            for (int i = 0; i < 6; i++) capture.tick();
+            assertEquals(1, seen.size());
+            shadowOf(consumer).idle();
+            assertEquals(1 + MpvMedia3PcmFeed.MAX_PACKETS, seen.size());
+            assertEquals(90_000, seen.get(1).packet.startUs);
+            assertTrue(seen.get(1).discontinuity);
+            assertFalse(seen.get(2).discontinuity);
+
+            // An older seek receipt must not reopen capture or deliver queued prior samples.
+            live.available.add(packet(15, 0, 1, 130_000, 3));
+            capture.tick();
+            player.seekTo(800);
+            long seek = receipts.seek;
+            assertEquals(1, live.closed);
+            assertFalse(seen.get(0).isCurrent());
+            shadowOf(consumer).idle();
+            assertEquals(5, seen.size());
+            capture.tick();
+            receipts.deliver(15, READY, false, 801, seek - 1, 0, play, 0, 0);
+            capture.tick();
+            assertEquals(1, receipts.opens);
+            Lease sought = new Lease();
+            sought.available.add(packet(15, seek - 1, 1, 804_000, 4));
+            sought.available.add(packet(15, seek, 2, 807_000, 4));
+            sought.available.add(packet(15, seek, 1, 810_000, 4));
+            receipts.pendingLease = sought;
+            receipts.deliver(15, READY, false, 810, seek, 0, play, 0, 0);
+            capture.tick(); capture.tick();
+            shadowOf(consumer).idle();
+            assertEquals(6, seen.size());
+            assertEquals(seek, seen.get(5).packet.completedSeek);
+            assertEquals(810_000, seen.get(5).packet.startUs);
+            assertTrue(seen.get(5).discontinuity);
+
+            sought.available.add(packet(15, seek, 1, 830_000, 4));
+            capture.tick();
+            player.pause();
+            long pause = receipts.pause;
+            assertFalse(seen.get(5).isCurrent());
+            receipts.deliver(15, READY, true, 830, seek, 0, pause, 0, 0);
+            shadowOf(consumer).idle();
+            assertEquals(6, seen.size());
+            shadowOf(Looper.getMainLooper()).idle();
+            assertTrue(playing.contains(false));
+            player.play();
+            long resume = receipts.pause;
+            Lease finalLease = new Lease();
+            finalLease.available.add(packet(15, seek, 1, 840_000, 5));
+            receipts.pendingLease = finalLease;
+            receipts.deliver(15, READY, false, 840, seek, 0, resume, 0, 0);
+            capture.tick();
+            player.release();
+            sub.close();
+            capture.tick();
+            shadowOf(consumer).idle();
+            assertEquals(6, seen.size());
+            assertEquals(1, finalLease.closed);
+            assertEquals(1, retired.get());
+        } finally {
+            player.release();
+            output.quit();
+            output.join(3000);
+        }
+        assertFalse(output.isAlive());
+    }
+
+    @Test public void finalRevalidationDropDoesNotAdvancePublishedSourceClock() {
+        Lease source = new Lease();
+        Deferred capture = new Deferred(), output = new Deferred();
+        List<MpvFixturePcmSample> samples = new ArrayList<>();
+        MpvMedia3PcmFeed feed = new MpvMedia3PcmFeed(capture, output, () -> source, samples::add);
+        source.available.add(packet(3, 0, 1, 10_000, 4));
+        source.available.add(packet(3, 0, 1, 20_000, 4));
+        source.available.add(packet(3, 0, 1, 30_000, 4));
+        source.failFinalCheckAt = 20_000;
+        feed.update(new MpvMedia3PcmFeed.Scope(3, 0, 1));
+        capture.tick(); capture.tick();
+        output.tick(); output.tick(); output.tick();
+        assertEquals(2, samples.size());
+        assertEquals(2, source.attempts);
+        assertEquals(30_000, samples.get(1).packet.startUs);
+        assertTrue(samples.get(1).discontinuity);
+        feed.close();
+        assertFalse(samples.get(1).isCurrent());
     }
 
     private static Tracks.Group find(Tracks tracks, String id) {

@@ -16,7 +16,8 @@ c++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -shared -pthread -Wl,--no-undefin
   "$here/MpvPcmReaderHostFixture.cpp" "$here/MpvPcmReaderJni.cpp" \
   -L"$p/lib" -lmpv "-Wl,-rpath-link,$p/lib" "-Wl,-rpath-link,$f" -o "$o/libpcm-reader-test.so"
 mkdir "$o/classes"
-"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -d "$o/classes" "$here/MpvPcmReader.java" "$here/MpvPcmReaderHostTest.java"
+"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -d "$o/classes" "$here/MpvPcmReader.java" "$here/MpvMedia3PcmFeed.java" \
+  "$here/MpvFixturePcmSample.java" "$here/MpvPcmReaderHostTest.java"
 for i in {1..3}; do
   env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" timeout 30s "$JAVA_HOME/bin/java" \
     -cp "$o/classes" com.fongmi.android.tv.probe.MpvPcmReaderHostTest "$o/libpcm-reader-test.so" \

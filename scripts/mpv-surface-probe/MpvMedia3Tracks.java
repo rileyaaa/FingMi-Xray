@@ -48,6 +48,16 @@ final class MpvMedia3Tracks {
 
     Tracks get() { return projected; }
 
+    int selectedAudio() {
+        int selected = 0;
+        if (accepted != null) for (MpvTrackSnapshot.Track track : accepted.tracks) {
+            if (track.type != MpvTrackSnapshot.AUDIO || (track.flags & 1) == 0) continue;
+            if (selected != 0) return 0;
+            selected = track.id;
+        }
+        return selected;
+    }
+
     MpvTrackSnapshot.Track resolve(TrackGroup group) {
         if (group == null || accepted == null) return null;
         for (MpvTrackSnapshot.Track track : accepted.tracks)

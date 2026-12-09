@@ -50,6 +50,15 @@ Java_com_fongmi_android_tv_probe_MpvPcmReader_nIsCurrent(JNIEnv *, jclass, jlong
     return lease && lease->current();
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReader_nMayPoll(JNIEnv *, jclass, jlong id) {
+    // Retry on a busy registry rather than disrupting an existing lease.
+    // nRead and nIsCurrent still decline an unverified read or publication.
+    bool contended = false;
+    auto lease = id > 0 ? fingmi593::pcmReaderTable().find(static_cast<uint64_t>(id), &contended) : nullptr;
+    return contended || (lease && lease->current());
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_fongmi_android_tv_probe_MpvPcmReader_nClose(JNIEnv *, jclass, jlong id) {
     if (id > 0) fingmi593::pcmReaderTable().close(static_cast<uint64_t>(id));

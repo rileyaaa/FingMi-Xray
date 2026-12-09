@@ -2,6 +2,7 @@ package com.fongmi.android.tv.probe;
 
 import android.net.Uri;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -13,12 +14,15 @@ import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /** Independently buildable subset of the 593 control contract for one local fixture. */
 public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
     interface Port extends AutoCloseable {
         MpvSurfaceProbe.PlaybackStatus snapshot();
         MpvTrackSnapshot tracks();
+        MpvMedia3PcmFeed.Reader openFixturePcm();
         boolean selectTrack(long media, int type, int id);
         void setListener(Runnable listener);
         long load(File fixture) throws IOException;
@@ -40,6 +44,8 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
     private final MpvMedia3PlaybackState playback;
     private final MpvMedia3Tracks tracks = new MpvMedia3Tracks();
     private long media;
+    private long pcmSeek, pcmPause, pcmSequence;
+    private PcmSubscription pcm;
     private MediaItem item;
     private boolean closed;
 
@@ -63,12 +69,21 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         if (closed) throw new IllegalStateException("player closed");
         final File local = file.getCanonicalFile();
         final MediaItem next = MediaItem.fromUri(Uri.fromFile(local));
-        final long id = port.load(local);
+        suspendPcm();
+        final long id;
+        try { id = port.load(local); }
+        catch (IOException | RuntimeException error) {
+            refreshPcm(currentSnapshot());
+            throw error;
+        }
+        pcmSeek = pcmPause = 0;
+        pcmSequence = -1;
         media = id;
         item = next;
         futures.select(id);
         tracks.selectMedia(id);
         tracks.accept(port.tracks());
+        refreshPcm(currentSnapshot());
         invalidateState();
     }
 
@@ -77,7 +92,12 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         verifyApplicationThread();
         if (closed) return false;
         final MpvTrackSnapshot.Track choice = tracks.resolve(group);
-        return choice != null && port.selectTrack(media, choice.type, choice.id);
+        if (choice == null) return false;
+        if (choice.type == MpvTrackSnapshot.AUDIO) suspendPcm();
+        final boolean accepted = port.selectTrack(media, choice.type, choice.id);
+        // The native gate refuses to re-open while a selection is unresolved.
+        if (choice.type == MpvTrackSnapshot.AUDIO) refreshPcm(currentSnapshot());
+        return accepted;
     }
 
     private MpvSurfaceProbe.PlaybackStatus currentSnapshot() {
@@ -89,10 +109,73 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         verifyApplicationThread();
         if (closed) return;
         final MpvSurfaceProbe.PlaybackStatus next = currentSnapshot();
-        if (next == null) return;
+        if (next == null) { suspendPcm(); return; }
         tracks.accept(port.tracks());
+        refreshPcm(next);
         futures.accept(next);
         invalidateState();
+    }
+
+    /**
+     * Subscribe to one local fixture on the application looper. Publication
+     * uses a separate consumer looper, never the Player thread.
+     */
+    public PcmSubscription listenFixturePcm(Handler consumer, Consumer<MpvFixturePcmSample> callback) {
+        verifyPcmSubscriber(consumer, callback);
+        final HandlerThread worker = new HandlerThread("fingmi593-pcm-fixture");
+        worker.start();
+        final Handler capture = new Handler(worker.getLooper());
+        return subscribePcm(capture::postDelayed, consumer, callback, worker::quit);
+    }
+
+    PcmSubscription subscribePcm(MpvMedia3PcmFeed.Scheduler capture, Handler consumer,
+                                 Consumer<MpvFixturePcmSample> callback, Runnable retire) {
+        verifyPcmSubscriber(consumer, callback);
+        pcm = new PcmSubscription(new MpvMedia3PcmFeed(capture, consumer::postDelayed, port::openFixturePcm, callback), retire);
+        refreshPcm(currentSnapshot());
+        return pcm;
+    }
+
+    private void verifyPcmSubscriber(Handler consumer, Consumer<MpvFixturePcmSample> callback) {
+        verifyApplicationThread();
+        Objects.requireNonNull(callback);
+        if (closed || pcm != null) throw new IllegalStateException("only one open fixture PCM subscription");
+        if (Objects.requireNonNull(consumer).getLooper() == getApplicationLooper())
+            throw new IllegalArgumentException("fixture PCM callback requires a separate consumer looper");
+    }
+
+    public final class PcmSubscription implements AutoCloseable {
+        private final MpvMedia3PcmFeed feed;
+        private final Runnable retire;
+        private PcmSubscription(MpvMedia3PcmFeed feed, Runnable retire) {
+            this.feed = feed;
+            this.retire = retire;
+        }
+        @Override public void close() {
+            verifyApplicationThread();
+            if (pcm != this) return;
+            pcm = null;
+            feed.close();
+            retire.run();
+        }
+    }
+
+    private void suspendPcm() { if (pcm != null) pcm.feed.update(null); }
+
+    private void refreshPcm(MpvSurfaceProbe.PlaybackStatus state) {
+        if (state == null) { suspendPcm(); return; }
+        if (state.sequence < pcmSequence) return;
+        pcmSequence = state.sequence;
+        if (pcmSeek != 0 && (state.completedSeek == pcmSeek || state.rejectedSeek == pcmSeek)) pcmSeek = 0;
+        if (pcmPause != 0 && (state.completedPause == pcmPause || state.rejectedPause == pcmPause)) pcmPause = 0;
+        if (pcm == null) return;
+        final int track = tracks.selectedAudio();
+        if (closed || pcmSeek != 0 || pcmPause != 0 || track <= 0 ||
+                state.phase != MpvSurfaceProbe.PlaybackStatus.READY || state.paused || state.pausedForCache) {
+            suspendPcm();
+        } else {
+            pcm.feed.update(new MpvMedia3PcmFeed.Scope(media, state.completedSeek, track));
+        }
     }
 
     @Override protected State getState() {
@@ -121,7 +204,11 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean playWhenReady) {
         if (closed || media == 0) return Futures.immediateFailedFuture(new IllegalStateException("no current media"));
-        return futures.pause(port.pause(!playWhenReady));
+        suspendPcm();
+        final long receipt = port.pause(!playWhenReady);
+        if (receipt != 0) pcmPause = receipt;
+        refreshPcm(currentSnapshot());
+        return futures.pause(receipt);
     }
 
     @Override protected ListenableFuture<?> handleSeek(int mediaItemIndex, long positionMs, int command) {
@@ -129,7 +216,11 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
             return Futures.immediateFailedFuture(new IllegalArgumentException("single local fixture required"));
         // SimpleBasePlayer already sends its seek discontinuity for the user's
         // operation. Completion supplies the fresh position, not another event.
-        return futures.seek(port.seek(positionMs == C.TIME_UNSET ? 0 : positionMs));
+        suspendPcm();
+        final long receipt = port.seek(positionMs == C.TIME_UNSET ? 0 : positionMs);
+        if (receipt != 0) pcmSeek = receipt;
+        refreshPcm(currentSnapshot());
+        return futures.seek(receipt);
     }
 
     @Override protected ListenableFuture<?> handleSetVideoOutput(Object surface) {
@@ -144,6 +235,7 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
 
     @Override protected ListenableFuture<?> handleRelease() {
         closed = true;
+        if (pcm != null) pcm.close();
         tracks.selectMedia(0);
         futures.close();
         port.close();
@@ -167,6 +259,9 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         }
         @Override public MpvSurfaceProbe.PlaybackStatus snapshot() { return probe.playbackSnapshot(); }
         @Override public MpvTrackSnapshot tracks() { return probe.trackSnapshot(); }
+        @Override public MpvMedia3PcmFeed.Reader openFixturePcm() {
+            return MpvMedia3PcmFeed.nativeReader(probe.openFixturePcmReader());
+        }
         @Override public boolean selectTrack(long media, int type, int id) {
             return probe.selectFixtureTrack(media, type, id);
         }

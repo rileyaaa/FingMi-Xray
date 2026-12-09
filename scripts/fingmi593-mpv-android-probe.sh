@@ -132,7 +132,7 @@ for abi in armeabi-v7a arm64-v8a; do
   fi
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
   if [[ "$pcm_tap" == 1 ]]; then
-    for method in nClose nIsCurrent nRead; do
+    for method in nClose nIsCurrent nMayPoll nRead; do
       printf 'Java_com_fongmi_android_tv_probe_MpvPcmReader_%s\n' "$method"
     done
   fi > "$b/$abi/expected-jni"
@@ -150,7 +150,7 @@ if [[ -n "$media3" ]]; then
   javac_classpath="$javac_classpath:$media3"
 fi
 if [[ -n "$guava" ]]; then
-  java_src+=("$here/MpvCommandFutures.java" "$here/MpvMedia3Tracks.java" "$here/MpvMedia3FixturePlayer.java")
+  java_src+=("$here/MpvCommandFutures.java" "$here/MpvMedia3Tracks.java" "$here/MpvMedia3FixturePlayer.java" "$here/MpvMedia3PcmFeed.java" "$here/MpvFixturePcmSample.java")
   d8_args+=(--classpath "$guava" --classpath "$access")
   javac_classpath="$javac_classpath:$guava:$access"
 fi
@@ -161,7 +161,7 @@ java_pkg="$b/classes/com/fongmi/android/tv/probe"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvPcmReader;' "$b/dexdump.txt"
-for method in nClose nIsCurrent nRead; do grep -Fq "name          : '$method'" "$b/dexdump.txt"; done
+for method in nClose nIsCurrent nMayPoll nRead; do grep -Fq "name          : '$method'" "$b/dexdump.txt"; done
 for method in nCreate nDispose nLoad nOpenPcmReader nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
@@ -170,6 +170,8 @@ if [[ -n "$media3" ]]; then
   "$JAVA_HOME/bin/javap" -c -classpath "$b/classes:$media3" com.fongmi.android.tv.probe.MpvMedia3Output > "$b/media3-bytecode"
   grep -Fq 'androidx/media3/common/SimpleBasePlayer$State$Builder.setNewlyRenderedFirstFrame:(Z)' "$b/media3-bytecode"
   grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3Views;' "$b/dexdump.txt"
+  grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3PcmFeed;' "$b/dexdump.txt"
+  grep -Fq 'Lcom/fongmi/android/tv/probe/MpvFixturePcmSample;' "$b/dexdump.txt"
   "$JAVA_HOME/bin/javap" -c -p -classpath "$b/classes:$media3" \
     'com.fongmi.android.tv.probe.MpvMedia3Views$HolderBinding' \
     'com.fongmi.android.tv.probe.MpvMedia3Views$Binding' \
