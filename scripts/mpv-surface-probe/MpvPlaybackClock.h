@@ -43,8 +43,14 @@ public:
     bool load(mpv_handle *p, uint64_t media, const char *file) {
         if (!media || media >= kFirstSeek || media <= state_.media) return false;
         expect(media);
-        auto args = fileCommand(file);
-        if (send(p, media, args.nodes, 3)) return true;
+        // A track selected for the previous fixture must never become the new
+        // file's preference just because libmpv reuses small aid/sid values.
+        auto options = fileOptions();
+        mpv_node index{}, args = options.node;
+        index.format = MPV_FORMAT_INT64;
+        index.u.int64 = -1;
+        mpv_node command[] = {text("loadfile"), text(file), text("replace"), index, args};
+        if (send(p, media, command, 5)) return true;
         failed(MPV_ERROR_COMMAND);
         return false;
     }
@@ -171,8 +177,12 @@ public:
     const PlaybackState &state() const { return state_; }
     bool isSeeking() const { return seek_.has_value(); }
 
+    int64_t trackPlaylistEntry() const {
+        return mounted() && (state_.phase == PlaybackPhase::Ready || state_.phase == PlaybackPhase::Buffering)
+            ? accepted_ : 0;
+    }
+
 private:
-    struct Command { mpv_node nodes[3]{}; };
     struct Request { uint64_t id; int64_t ms; };
     struct Pause { uint64_t id; bool enabled, acknowledged; };
     struct Seek {
@@ -188,9 +198,21 @@ private:
         return n;
     }
 
-    static Command fileCommand(const char *file) {
-        return {{text("loadfile"), text(file), text("replace")}};
-    }
+    // mpv copies the command during async submission; these options outlive that call.
+    struct LoadOptions {
+        mpv_node values[2]{text("auto"), text("auto")};
+        char *keys[2]{const_cast<char *>("aid"), const_cast<char *>("sid")};
+        mpv_node_list list{2, values, keys};
+        mpv_node node{};
+
+        LoadOptions() {
+            node.format = MPV_FORMAT_NODE_MAP;
+            node.u.list = &list;
+        }
+        LoadOptions(const LoadOptions &) = delete;
+    };
+
+    static LoadOptions fileOptions() { return LoadOptions(); }
 
     static bool send(mpv_handle *p, uint64_t id, mpv_node *nodes, int length) {
         mpv_node_list list{length, nodes, nullptr};

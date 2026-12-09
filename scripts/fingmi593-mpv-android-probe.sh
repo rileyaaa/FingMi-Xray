@@ -90,11 +90,11 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "Shared library: [$lib]" "$elf"
   done
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
-  for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nReplaceTracked nRequestClose nSeekPlayback nSnapshot nWaitAndDropRetirement; do
+  for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nReplaceTracked nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nWaitAndDropRetirement; do
      printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"
   done | diff -u - "$b/$abi/jni-exports"
 done
-java_src=("$here/MpvSurfaceProbe.java" "$here/MpvMedia3FrameGate.java" "$here/MpvRetirementCompletion.java")
+java_src=( "$here/MpvSurfaceProbe.java" "$here/MpvTrackSnapshot.java" "$here/MpvMedia3FrameGate.java" "$here/MpvRetirementCompletion.java")
 d8_args=()
 javac_classpath="$platform/android.jar"
 if [[ -n "$media3" ]]; then
@@ -103,7 +103,7 @@ if [[ -n "$media3" ]]; then
   javac_classpath="$javac_classpath:$media3"
 fi
 if [[ -n "$guava" ]]; then
-  java_src+=("$here/MpvCommandFutures.java" "$here/MpvMedia3FixturePlayer.java")
+  java_src+=("$here/MpvCommandFutures.java" "$here/MpvMedia3Tracks.java" "$here/MpvMedia3FixturePlayer.java")
   d8_args+=(--classpath "$guava" --classpath "$access")
   javac_classpath="$javac_classpath:$guava:$access"
 fi
@@ -113,7 +113,7 @@ java_pkg="$b/classes/com/fongmi/android/tv/probe"
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
-for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
+for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
 if [[ -n "$media3" ]]; then
@@ -145,6 +145,7 @@ if [[ -n "$guava" ]]; then
   grep -Fq 'extends androidx.media3.common.SimpleBasePlayer' "$b/media3-futures-bytecode"
   grep -Fq 'handleSeek(int, long, int)' "$b/media3-futures-bytecode"
   grep -Fq 'handleSetPlayWhenReady(boolean)' "$b/media3-futures-bytecode"
+  grep -Fq 'SimpleBasePlayer$MediaItemData$Builder.setTracks:(Landroidx/media3/common/Tracks;)' "$b/media3-futures-bytecode"
   if grep -Fq '.setPositionDiscontinuity' "$b/media3-futures-bytecode"; then exit 1; fi
   "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes:$javac_classpath"     -d "$b/classes" "$here/MpvCommandFuturesTest.java"
   "$JAVA_HOME/bin/java" -ea -cp "$b/classes:$guava:$access"     com.fongmi.android.tv.probe.MpvCommandFuturesTest | tee "$b/media3-futures.log"
@@ -190,6 +191,17 @@ if [[ "$host_egl" == 1 ]]; then
   for i in {1..3}; do
     env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" timeout 25s "$b/playback-clock" "$b/clock-fixture.mkv" "$b/bad-clock-fixture.mkv" | tee "$b/clock-$i.log"
   done
+  bash "$here/make-track-fixtures.sh" "$b"
+  c++ -std=c++17 -Wall -Wextra -Werror -O2 -DFINGMI593_PROVEN_SCRIPTLESS=1 -I"$p/include" \
+    "$here/MpvTrackCatalogSmoke.cpp" -L"$p/lib" -lmpv "-Wl,-rpath-link,$p/lib" "-Wl,-rpath-link,$f" -o "$b/mpv-tracks"
+  for i in {1..3}; do
+    env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" timeout 25s "$b/mpv-tracks" \
+      "$b/five-tracks.mkv" "$b/four-tracks.mkv" "$b/tracks-before.bin" "$b/tracks-after.bin" | tee "$b/tracks-$i.log"
+  done
+  "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes" \
+    -d "$b/classes" "$here/MpvTrackSnapshotTest.java"
+  "$JAVA_HOME/bin/java" -ea -cp "$b/classes" com.fongmi.android.tv.probe.MpvTrackSnapshotTest \
+    "$b/tracks-after.bin" | tee "$b/java-track-wire.log"
   for i in {1..3}; do
     env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
       GALLIUM_DRIVER=llvmpipe timeout 30s "$b/egl-host" "$b/synthetic.mkv" "$b/synthetic-next.mkv" > "$b/egl-$i.log" 2>&1

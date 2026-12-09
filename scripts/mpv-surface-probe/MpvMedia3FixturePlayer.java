@@ -7,6 +7,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.SimpleBasePlayer;
+import androidx.media3.common.TrackGroup;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
@@ -17,6 +18,8 @@ import java.util.Collections;
 public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
     interface Port extends AutoCloseable {
         MpvSurfaceProbe.PlaybackStatus snapshot();
+        MpvTrackSnapshot tracks();
+        boolean selectTrack(long media, int type, int id);
         void setListener(Runnable listener);
         long load(File fixture) throws IOException;
         long seek(long positionMs);
@@ -30,11 +33,12 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
     private static final Player.Commands OUTPUT_ONLY = new Player.Commands.Builder()
             .add(Player.COMMAND_SET_VIDEO_SURFACE).add(Player.COMMAND_RELEASE).build();
     private static final Player.Commands FIXTURE = OUTPUT_ONLY.buildUpon()
-            .add(Player.COMMAND_GET_CURRENT_MEDIA_ITEM).add(Player.COMMAND_GET_TIMELINE)
+            .add(Player.COMMAND_GET_CURRENT_MEDIA_ITEM).add(Player.COMMAND_GET_TIMELINE).add(Player.COMMAND_GET_TRACKS)
             .add(Player.COMMAND_PLAY_PAUSE).add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM).build();
     private final Port port;
     private final MpvCommandFutures futures;
     private final MpvMedia3PlaybackState playback;
+    private final MpvMedia3Tracks tracks = new MpvMedia3Tracks();
     private long media;
     private MediaItem item;
     private boolean closed;
@@ -63,7 +67,17 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         media = id;
         item = next;
         futures.select(id);
+        tracks.selectMedia(id);
+        tracks.accept(port.tracks());
         invalidateState();
+    }
+
+    /** Queue a primary audio/subtitle choice; only onTracksChanged confirms selection. */
+    public boolean selectFixtureTrack(TrackGroup group) {
+        verifyApplicationThread();
+        if (closed) return false;
+        final MpvTrackSnapshot.Track choice = tracks.resolve(group);
+        return choice != null && port.selectTrack(media, choice.type, choice.id);
     }
 
     private MpvSurfaceProbe.PlaybackStatus currentSnapshot() {
@@ -76,6 +90,7 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         if (closed) return;
         final MpvSurfaceProbe.PlaybackStatus next = currentSnapshot();
         if (next == null) return;
+        tracks.accept(port.tracks());
         futures.accept(next);
         invalidateState();
     }
@@ -84,7 +99,7 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         final State.Builder state = new State.Builder().setAvailableCommands(OUTPUT_ONLY);
         if (item != null && !closed) {
             final MpvSurfaceProbe.PlaybackStatus s = currentSnapshot();
-            final MediaItemData.Builder entry = new MediaItemData.Builder(media).setMediaItem(item)
+            final MediaItemData.Builder entry = new MediaItemData.Builder(media).setMediaItem(item).setTracks(tracks.get())
                     .setIsSeekable(s != null && s.durationMs >= 0 && s.phase != MpvSurfaceProbe.PlaybackStatus.ENDED);
             if (s != null && s.durationMs >= 0) entry.setDurationUs(s.durationMs * 1000);
             state.setPlaylist(Collections.singletonList(entry.build())).setCurrentMediaItemIndex(0);
@@ -129,6 +144,7 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
 
     @Override protected ListenableFuture<?> handleRelease() {
         closed = true;
+        tracks.selectMedia(0);
         futures.close();
         port.close();
         return Futures.immediateVoidFuture();
@@ -150,6 +166,10 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
             views = new MpvMedia3Views(output, main);
         }
         @Override public MpvSurfaceProbe.PlaybackStatus snapshot() { return probe.playbackSnapshot(); }
+        @Override public MpvTrackSnapshot tracks() { return probe.trackSnapshot(); }
+        @Override public boolean selectTrack(long media, int type, int id) {
+            return probe.selectFixtureTrack(media, type, id);
+        }
         @Override public void setListener(Runnable listener) {
             this.listener = listener;
             probe.setPlaybackStateListener(main, ignored -> { if (this.listener != null) this.listener.run(); });

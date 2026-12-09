@@ -24,6 +24,7 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     private long mediaGeneration;
     private long nextSeek = 1L << 48;
     private long nextPause = 1L << 62;
+    private long nextTrack = 1L << 60;
     private Binding firstFrameListener;
     private ClockBinding stateListener;
     private CompletableFuture<Void> completion;
@@ -145,9 +146,20 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     /** Returns the exact local seek receipt ID, or zero if it could not be queued. */
     public synchronized long seekFixture(long positionMs) {
         requireOpen();
-        if (nextSeek == (1L << 62) || mediaGeneration == 0 || positionMs < 0) return 0;
+        if (nextSeek == (1L << 59) || mediaGeneration == 0 || positionMs < 0) return 0;
         final long token = nextSeek++;
         return nSeekPlayback(handle, mediaGeneration, token, positionMs) ? token : 0;
+    }
+
+    synchronized MpvTrackSnapshot trackSnapshot() {
+        if (handle == 0 || mediaGeneration == 0) return null;
+        final MpvTrackSnapshot s = MpvTrackSnapshot.decode(nTrackSnapshot(handle));
+        return s != null && s.media == mediaGeneration ? s : null;
+    }
+
+    synchronized boolean selectFixtureTrack(long media, int type, int id) {
+        return handle != 0 && media != 0 && media == mediaGeneration && nextTrack < (1L << 61) &&
+                nSelectTrack(handle, media, nextTrack++, type, id);
     }
 
     public interface PlaybackStateListener {
@@ -277,6 +289,8 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     private static native boolean nPausePlayback(long handle, long media, long id, boolean pause);
     private static native boolean nSeekPlayback(long handle, long media, long id, long positionMs);
     private static native long[] nPlaybackSnapshot(long handle);
+    private static native byte[] nTrackSnapshot(long handle);
+    private static native boolean nSelectTrack(long handle, long media, long receipt, int type, int id);
     private static native long nSnapshot(long handle);
     private static native void nRequestClose(long handle);
     private static native void nDispose(long handle);

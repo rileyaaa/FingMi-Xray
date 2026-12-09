@@ -2,7 +2,7 @@
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
 #include "MpvPresentationReceipt.h"
-#include "MpvPlaybackClock.h"
+#include "MpvTrackCatalog.h"
 #include "MpvProbeConfig.h"
 #include "MpvWindowRetirement.h"
 #include <EGL/egl.h>
@@ -119,6 +119,24 @@ public:
         return true;
     }
 
+    bool selectTrack(uint64_t media, uint64_t receipt, fingmi593::FixtureTrackType type, int id) {
+        if ((type != fingmi593::FixtureTrackType::Audio && type != fingmi593::FixtureTrackType::Subtitle) ||
+                !mailbox.currentMedia(media)) return false;
+        {
+            std::lock_guard<std::mutex> lock(clockLock_);
+            if (trackState_.media != media || !trackState_.find(type, id)) return false;
+            auto &queued = type == fingmi593::FixtureTrackType::Audio ? queuedAudio_ : queuedSubtitle_;
+            queued = TrackChoice{media, receipt, type, id};
+        }
+        mailbox.wake();
+        return true;
+    }
+
+    fingmi593::FixtureTracks trackState() const {
+        std::lock_guard<std::mutex> lock(clockLock_);
+        return trackState_;
+    }
+
     ClockState clockState() const {
         std::lock_guard<std::mutex> lock(clockLock_);
         return clockState_;
@@ -127,22 +145,32 @@ public:
 private:
     struct Pause { uint64_t media; uint64_t id; bool value; };
     struct Seek { uint64_t media; uint64_t id; int64_t position; };
+    struct TrackChoice { uint64_t media, receipt; fingmi593::FixtureTrackType type; int id; };
 
-    void processControls(Clock &clock, mpv_handle *player) {
+    void processControls(Clock &clock, fingmi593::MpvTrackCatalog &trackCatalog, mpv_handle *player) {
         std::optional<Pause> pause;
         std::optional<Seek> seek;
+        std::optional<TrackChoice> audio, subtitle;
         {
             std::lock_guard<std::mutex> lock(clockLock_);
             pause.swap(queuedPause_);
             seek.swap(queuedSeek_);
+            audio.swap(queuedAudio_);
+            subtitle.swap(queuedSubtitle_);
         }
         if (pause && mailbox.currentMedia(pause->media) && clock.state().media == pause->media)
             clock.pause(player, pause->id, pause->value);
         if (seek && mailbox.currentMedia(seek->media) && clock.state().media == seek->media)
             clock.seek(player, seek->id, seek->position);
+        for (const auto *choice : { &audio, &subtitle }) {
+            if (*choice && mailbox.currentMedia((*choice)->media)) {
+                const auto &c = **choice;
+                trackCatalog.select(player, clock, c.media, c.receipt, c.type, c.id);
+            }
+        }
     }
 
-    void publishClock(const Clock &clock) {
+    void publishClock(const Clock &clock, const fingmi593::FixtureTracks &tracks) {
         const ClockState next = clock.state();
         bool changed;
         {
@@ -153,8 +181,10 @@ private:
                       next.completedSeek != clockState_.completedSeek ||
                       next.rejectedSeek != clockState_.rejectedSeek ||
                       next.completedPause != clockState_.completedPause ||
-                      next.rejectedPause != clockState_.rejectedPause;
+                      next.rejectedPause != clockState_.rejectedPause ||
+                      tracks.revision != trackState_.revision;
             clockState_ = next;
+            if (tracks.revision != trackState_.revision) trackState_ = tracks;
         }
         // Position-only samples are read by the Media3 clock supplier; don't
         // queue a Java callback per decoded frame or hold the clock lock.
@@ -165,8 +195,9 @@ private:
     void work() {
         std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
         Clock clock;
+        fingmi593::MpvTrackCatalog tracks;
         const bool configured = fingmi593::configureProbe(player.get(), "libmpv", fingmi593::verifiedScriptlessProducer)
-            && mpv_initialize(player.get()) >= 0 && clock.observe(player.get());
+            && mpv_initialize(player.get()) >= 0 && clock.observe(player.get()) && tracks.observe(player.get());
         if (configured) mpv_set_wakeup_callback(player.get(), Renderer::signal, &mailbox);
         Window current;
         Renderer renderer(mailbox, sharedDisplay, EGL_WINDOW_BIT | EGL_PBUFFER_BIT, "libGLESv2.so");
@@ -233,24 +264,27 @@ private:
                     if (event->event_id == MPV_EVENT_NONE) break;
                     presentation.consume(*event);
                     clock.consume(player.get(), *event);
+                    tracks.consume(player.get(), clock, *event);
                     --remaining;
                 }
                 // Do not starve replacement or close if the core keeps enqueueing events.
                 // Do not attribute frames before the remaining native events are drained.
                 if (!remaining) {
-                    publishClock(clock);
+                    publishClock(clock, tracks.state());
                     mailbox.wake();
                     continue;
                 }
-                processControls(clock, player.get());
-                publishClock(clock);
+                tracks.refresh(player.get(), clock);
+                processControls(clock, tracks, player.get());
+                publishClock(clock, tracks.state());
             }
             if (!current || !mailbox.isCurrent(generation)) continue;
             if (pending) {
                 presentation.expect(pending->generation);
                 const bool queued = clock.load(player.get(), pending->generation, pending->path.c_str());
                 pending.reset();
-                publishClock(clock);
+                tracks.refresh(player.get(), clock);
+                publishClock(clock, tracks.state());
                 if (!queued) {
                     renderer.reset();
                     current.reset();
@@ -278,6 +312,8 @@ private:
     ClockState clockState_;
     std::optional<Pause> queuedPause_;
     std::optional<Seek> queuedSeek_;
+    fingmi593::FixtureTracks trackState_;
+    std::optional<TrackChoice> queuedAudio_, queuedSubtitle_;
     std::unique_ptr<JavaPeer> peer_;
     std::thread thread_;
 };
@@ -351,6 +387,26 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nSeekPlayback(JNIEnv *, jclass, jlong handle,
         jlong media, jlong id, jlong position) {
     return handle && media > 0 && id > 0 && worker(handle)->seek(media, id, position);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nSelectTrack(JNIEnv *, jclass, jlong handle,
+        jlong media, jlong receipt, jint type, jint id) {
+    if (!handle || media <= 0 || receipt < (jlong{1} << 60) || receipt >= (jlong{1} << 61) ||
+            type < 2 || type > 3 || id <= 0) return JNI_FALSE;
+    return worker(handle)->selectTrack(media, receipt, static_cast<fingmi593::FixtureTrackType>(type), id);
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nTrackSnapshot(JNIEnv *env, jclass, jlong handle) {
+    if (!handle) return nullptr;
+    try {
+        const auto data = worker(handle)->trackState().bytes();
+        const auto length = static_cast<jsize>(data.size());
+        jbyteArray result = env->NewByteArray(length);
+        if (result) env->SetByteArrayRegion(result, 0, length, reinterpret_cast<const jbyte *>(data.data()));
+        return result;
+    } catch (...) { return nullptr; }
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL

@@ -14,6 +14,9 @@ api34=$(realpath -e -- "$3")
 android="$ANDROID_HOME/platforms/android-37.0/android.jar"
 if [[ ! -r "$android" ]]; then android="$ANDROID_HOME/platforms/android-37/android.jar"; fi
 [[ -r "$android" && -r "$proof/classes/com/fongmi/android/tv/probe/MpvMedia3FixturePlayer.class" ]]
+export FINGMI593_MPV_TRACK_BEFORE="$proof/tracks-before.bin"
+export FINGMI593_MPV_TRACK_AFTER="$proof/tracks-after.bin"
+[[ -s "$FINGMI593_MPV_TRACK_BEFORE" && -s "$FINGMI593_MPV_TRACK_AFTER" ]]
 mkdir -- "$4"
 out=$(realpath -e -- "$4")
 mkdir "$out/jars" "$out/host-sdk" "$out/test-classes"
