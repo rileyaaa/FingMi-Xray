@@ -9,6 +9,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import com.fongmi.android.tv.player.audio.AudioSubtitleCaptureScope;
+import com.fongmi.android.tv.player.audio.AudioSubtitlePcmInput;
 
 /** True host JNI wired to the same MPV lease, with no fake device audio service. */
 public final class MpvPcmReaderHostTest {
@@ -156,11 +158,38 @@ public final class MpvPcmReaderHostTest {
         final List<MpvFixturePcmSample.End> ends = new ArrayList<>();
         final MpvPcmReader[] bound = {null};
         final long exactSeek = (1L << 48) + 2;
+        final Object period = new Object();
+        final AudioSubtitleCaptureScope owner = new AudioSubtitleCaptureScope();
+        final AudioSubtitleCaptureScope.Mode pcm = AudioSubtitleCaptureScope.Mode.PCM;
+        final AudioSubtitleCaptureScope.Capture token = owner.open(period, pcm);
+        final AudioSubtitleCaptureScope.Drain[] drain = {null};
+        final long[] accepted = {0, -1, -1}; // sample count, last sample time, exact finish time
+        final MpvSubtitlePcmBinding subtitle = new MpvSubtitlePcmBinding(new AudioSubtitlePcmInput(
+                owner, token, period, 17, exactSeek, 1, new AudioSubtitlePcmInput.Sink() {
+            @Override public void samples(AudioSubtitlePcmInput.Frame frame, boolean gap, BooleanSupplier valid) {
+                require(valid.getAsBoolean() && frame.samples().isReadOnly() && frame.samples().remaining() > 0,
+                        "unsafe local subtitle frame");
+                accepted[0]++;
+                accepted[1] = frame.endUs;
+            }
+
+            @Override public void finish(AudioSubtitlePcmInput.Terminal end) {
+                require(end.isCurrent() && end.drain == drain[0] && accepted[2] < 0 &&
+                        end.lastSourceEndUs == accepted[1], "wrong or repeated local subtitle finish");
+                accepted[2] = end.lastSourceEndUs;
+            }
+        }));
         final MpvMedia3PcmFeed feed = new MpvMedia3PcmFeed(capture, consumer, () -> {
             final MpvPcmReader lease = MpvPcmReader.open(nOpen());
             if (lease != null) bound[0] = lease;
             return MpvMedia3PcmFeed.nativeReader(lease);
-        }, seen::add, ends::add);
+        }, sample -> {
+            require(subtitle.offer(sample, period, pcm), "real packet not accepted by the App substrate");
+            seen.add(sample);
+        }, end -> {
+            require(subtitle.finish(drain[0], end, period, pcm), "real end not accepted by the App substrate");
+            ends.add(end);
+        });
         try {
             final MpvPcmReader start = open();
             next(start, 17, 1, 0);
@@ -174,9 +203,9 @@ public final class MpvPcmReaderHostTest {
                     return !seen.isEmpty() && seen.get(seen.size() - 1).packet.endUs >= 4_184_000;
                 });
             } catch (AssertionError error) {
-                final long pcm = seen.isEmpty() ? -1 : seen.get(seen.size() - 1).packet.endUs;
+                final long lastReceivedUs = seen.isEmpty() ? -1 : seen.get(seen.size() - 1).packet.endUs;
                 throw new AssertionError(variant + ": native " + Arrays.toString(nDebug()) + "; received " +
-                        seen.size() + " samples through " + pcm + "; lease=" + (bound[0] != null), error);
+                        seen.size() + " samples through " + lastReceivedUs + "; lease=" + (bound[0] != null), error);
             }
             final MpvFixturePcmSample lastLive = seen.get(seen.size() - 1);
             final int liveCount = seen.size();
@@ -215,6 +244,8 @@ public final class MpvPcmReaderHostTest {
             feed.finish(16); // Stale app scope does not authorize or complete anything.
             capture.step(); consumer.step();
             require(seen.size() == liveCount && ends.isEmpty(), "stale app receipt pulled tail");
+            drain[0] = owner.requestDrain(token, period, pcm);
+            require(drain[0] != null, "App-side subtitle drain could not reserve this scope");
             feed.finish(17);
             for (int i = 0; i < 8; i++) { nTick(); capture.step(); }
             require(seen.size() == liveCount && ends.isEmpty() && !consumer.work.isEmpty(),
@@ -244,7 +275,8 @@ public final class MpvPcmReaderHostTest {
                         Math.abs(packet.startUs - priorEnd) <= 2000, "tail lost continuity or reused old identity");
                 priorEnd = packet.endUs;
             }
-            require(priorEnd == ends.get(0).lastPublishedEndUs, "finish fired before sample callbacks completed");
+            require(priorEnd == ends.get(0).lastPublishedEndUs && accepted[2] == priorEnd &&
+                    accepted[0] == seen.size(), "finish fired before the local subtitle sink received the tail");
             final int all = seen.size();
             for (int i = 0; i < 8; i++) { feed.finish(17); nTick(); capture.step(); consumer.step(); }
             require(ends.size() == 1 && seen.size() == all && capture.work.isEmpty(), "duplicate finish or background polling");
@@ -252,6 +284,7 @@ public final class MpvPcmReaderHostTest {
             require(!ends.get(0).isCurrent(), "ended stream remained valid after close");
         } finally {
             feed.close();
+            owner.revoke(token);
             nDestroy(true);
         }
     }
@@ -334,6 +367,6 @@ public final class MpvPcmReaderHostTest {
         System.out.println("PASS: real JNI copies, gate after resume/seek/track/media, late close, retained bytes and concurrent core detach");
         publication(args[1]);
         for (int variant : new int[] {0, 8, 9, 10, 11, 12, 13}) naturalTail(args[1], variant);
-        System.out.println("PASS: real 4.4 s PCM tail then one EOF; missing/wrong receipt, stop, error, replace and close deliver no old tail");
+        System.out.println("PASS: real 4.4 s PCM tail reaches one App-owned local subtitle finish; missing/wrong receipt, stop, error, replace and close deliver no old tail");
     }
 }

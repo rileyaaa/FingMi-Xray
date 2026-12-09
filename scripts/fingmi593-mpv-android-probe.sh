@@ -150,13 +150,19 @@ if [[ -n "$media3" ]]; then
   javac_classpath="$javac_classpath:$media3"
 fi
 if [[ -n "$guava" ]]; then
+  app_audio="$here/../../app/src/main/java/com/fongmi/android/tv/player/audio"
+  java_src+=("$app_audio/AudioSubtitleCaptureScope.java" "$app_audio/AudioSubtitlePcmInput.java" "$here/MpvSubtitlePcmBinding.java")
   java_src+=("$here/MpvCommandFutures.java" "$here/MpvMedia3Tracks.java" "$here/MpvMedia3FixturePlayer.java" "$here/MpvMedia3PcmFeed.java" "$here/MpvFixturePcmSample.java")
   d8_args+=(--classpath "$guava" --classpath "$access")
   javac_classpath="$javac_classpath:$guava:$access"
 fi
 "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$javac_classpath" -d "$b/classes" "${java_src[@]}"
 java_pkg="$b/classes/com/fongmi/android/tv/probe"
-"$bt/d8" --min-api 24 --lib "$platform/android.jar" "${d8_args[@]}" --output "$b/dex" "$java_pkg/"*.class
+dex_classes=("$java_pkg/"*.class)
+if [[ -n "$guava" ]]; then
+  dex_classes+=("$b/classes/com/fongmi/android/tv/player/audio/"*.class)
+fi
+"$bt/d8" --min-api 24 --lib "$platform/android.jar" "${d8_args[@]}" --output "$b/dex" "${dex_classes[@]}"
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
@@ -191,6 +197,9 @@ else
   echo 'SKIP: source-level Media3 state bridge needs the pinned official Media3-common AAR.'
 fi
 if [[ -n "$guava" ]]; then
+  for class in AudioSubtitleCaptureScope AudioSubtitlePcmInput 'AudioSubtitlePcmInput$Terminal'; do
+    grep -Fq "Class descriptor  : 'Lcom/fongmi/android/tv/player/audio/$class;'" "$b/dexdump.txt"
+  done
   grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3FixturePlayer;' "$b/dexdump.txt"
   "$JAVA_HOME/bin/javap" -c -p -classpath "$b/classes:$media3:$guava:$access"     com.fongmi.android.tv.probe.MpvMedia3FixturePlayer > "$b/media3-futures-bytecode"
   grep -Fq 'extends androidx.media3.common.SimpleBasePlayer' "$b/media3-futures-bytecode"

@@ -16,6 +16,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import com.fongmi.android.tv.player.audio.AudioSubtitleCaptureScope;
+import com.fongmi.android.tv.player.audio.AudioSubtitlePcmInput;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -437,6 +440,113 @@ public final class MpvMedia3FixturePlayerHostTest {
             output.join(3000);
         }
         assertFalse(output.isAlive());
+    }
+
+    private static Object currentPeriod(Player player) {
+        return player.getCurrentTimeline().getUidOfPeriod(player.getCurrentPeriodIndex());
+    }
+
+    private static final class SubtitleSink implements AudioSubtitlePcmInput.Sink {
+        final List<Long> mediaTimes = new ArrayList<>();
+        final List<BooleanSupplier> guards = new ArrayList<>();
+        final List<Long> ends = new ArrayList<>();
+        @Override public void samples(AudioSubtitlePcmInput.Frame frame, boolean gap, BooleanSupplier current) {
+            assertTrue(current.getAsBoolean());
+            assertTrue(frame.samples().isReadOnly());
+            mediaTimes.add(frame.endUs);
+            guards.add(current);
+        }
+        @Override public void finish(AudioSubtitlePcmInput.Terminal end) {
+            assertTrue(end.isCurrent());
+            ends.add(end.lastSourceEndUs);
+            guards.add(end::isCurrent);
+        }
+    }
+
+    @Test public void appAudioScopeRejectsLateModePeriodAndSamePeriodOldToken() throws Exception {
+        final Port receipts = new Port();
+        receipts.media = 14;
+        final MpvMedia3FixturePlayer player = new MpvMedia3FixturePlayer(new Handler(Looper.getMainLooper()), receipts);
+        final AudioSubtitleCaptureScope scope = new AudioSubtitleCaptureScope();
+        final AudioSubtitleCaptureScope.Mode pcm = AudioSubtitleCaptureScope.Mode.PCM;
+        final SubtitleSink sink = new SubtitleSink();
+        try {
+            player.openFixture(new File("first-caption-period.mkv"));
+            final Object first = currentPeriod(player);
+            final AudioSubtitleCaptureScope.Capture token = scope.open(first, AudioSubtitleCaptureScope.Mode.PENDING);
+            final MpvSubtitlePcmBinding bridge = new MpvSubtitlePcmBinding(
+                    new AudioSubtitlePcmInput(scope, token, first, 15, 7, 1, sink));
+            assertFalse(bridge.offer(new MpvFixturePcmSample(packet(15, 7, 1, 50_000, 4), true, () -> true), first, pcm));
+            assertTrue(scope.observe(token, first, pcm));
+            assertTrue(bridge.offer(new MpvFixturePcmSample(packet(15, 7, 1, 60_000, 4), true, () -> true), first, pcm));
+            for (AudioSubtitleCaptureScope.Mode mode : Arrays.asList(AudioSubtitleCaptureScope.Mode.PASSTHROUGH,
+                    AudioSubtitleCaptureScope.Mode.TUNNELING, AudioSubtitleCaptureScope.Mode.NATIVE_UNAVAILABLE,
+                    AudioSubtitleCaptureScope.Mode.UNSUPPORTED, AudioSubtitleCaptureScope.Mode.ERROR)) {
+                assertTrue(scope.observe(token, first, mode));
+                assertFalse(sink.guards.get(0).getAsBoolean());
+                assertFalse(bridge.offer(new MpvFixturePcmSample(packet(15, 7, 1, 90_000, 4), false, () -> true), first, pcm));
+            }
+            assertTrue(scope.observe(token, first, pcm));
+            assertFalse(sink.guards.get(0).getAsBoolean()); // PCM -> error -> PCM never revives queued work.
+            assertTrue(bridge.offer(new MpvFixturePcmSample(packet(15, 7, 1, 70_000, 4), false, () -> true), first, pcm));
+            final AudioSubtitleCaptureScope.Drain drain = scope.requestDrain(token, first, pcm);
+            assertNotNull(drain);
+            final MpvFixturePcmSample.End matching = new MpvFixturePcmSample.End(15, 115, 7, 1, 4,
+                    80_000, () -> true);
+            assertTrue(scope.observe(token, first, AudioSubtitleCaptureScope.Mode.TUNNELING));
+            assertTrue(scope.observe(token, first, pcm));
+            assertFalse(bridge.finish(drain, matching, first, pcm));
+            player.openFixture(new File("replacement-caption-period.mkv"));
+            final Object replacement = currentPeriod(player);
+            assertNotEquals(first, replacement);
+            assertFalse(bridge.finish(drain, matching, replacement, pcm));
+            assertTrue(scope.revoke(token));
+            final AudioSubtitleCaptureScope.Capture newToken = scope.open(first, pcm); // deliberate UID reuse.
+            assertNotSame(token, newToken);
+            assertFalse(bridge.finish(drain, matching, first, pcm));
+            assertFalse(sink.guards.get(1).getAsBoolean());
+            assertTrue(sink.ends.isEmpty());
+        } finally {
+            player.release();
+        }
+    }
+
+    @Test public void localAppSubtitleSinkReceivesOnlyVerifiedTailAndNeverDuplicateFinish() throws Exception {
+        final Port receipts = new Port();
+        receipts.media = 14;
+        final MpvMedia3FixturePlayer player = new MpvMedia3FixturePlayer(new Handler(Looper.getMainLooper()), receipts);
+        final AudioSubtitleCaptureScope scope = new AudioSubtitleCaptureScope();
+        final AudioSubtitleCaptureScope.Mode pcm = AudioSubtitleCaptureScope.Mode.PCM;
+        final SubtitleSink sink = new SubtitleSink();
+        try {
+            player.openFixture(new File("local-caption-finish-period.mkv"));
+            final Object period = currentPeriod(player);
+            final AudioSubtitleCaptureScope.Capture token = scope.open(period, pcm);
+            final MpvSubtitlePcmBinding bridge = new MpvSubtitlePcmBinding(
+                    new AudioSubtitlePcmInput(scope, token, period, 15, 9, 1, sink));
+            assertFalse(bridge.offer(new MpvFixturePcmSample(packet(15, 8, 1, 60_000, 4), true, () -> true), period, pcm));
+            assertTrue(bridge.offer(new MpvFixturePcmSample(packet(15, 9, 1, 60_000, 4), true, () -> true), period, pcm));
+            final AudioSubtitleCaptureScope.Drain drain = scope.requestDrain(token, period, pcm);
+            assertNotNull(drain);
+            assertNull(scope.requestDrain(token, period, pcm));
+            assertFalse(bridge.offer(new MpvFixturePcmSample(packet(15, 9, 1, 70_000, 5), true, () -> true), period, pcm));
+            assertFalse(bridge.offer(new MpvFixturePcmSample(packet(15, 9, 1, 70_000, 4), true, () -> false), period, pcm));
+            assertTrue(bridge.offer(new MpvFixturePcmSample(packet(15, 9, 1, 70_000, 4), false, () -> true), period, pcm));
+            assertFalse(bridge.finish(drain, new MpvFixturePcmSample.End(15, 116, 9, 1, 4, 80_000, () -> true), period, pcm));
+            assertFalse(bridge.finish(drain, new MpvFixturePcmSample.End(15, 115, 9, 1, 4, 79_000, () -> true), period, pcm));
+            final MpvFixturePcmSample.End exact = new MpvFixturePcmSample.End(15, 115, 9, 1, 4, 80_000, () -> true);
+            assertTrue(bridge.finish(drain, exact, period, pcm));
+            assertTrue(scope.hasDrain());
+            assertFalse(scope.draining());
+            assertFalse(bridge.finish(drain, exact, period, pcm));
+            assertEquals(Arrays.asList(70_000L, 80_000L), sink.mediaTimes);
+            assertEquals(Arrays.asList(80_000L), sink.ends);
+            assertTrue(sink.guards.get(2).getAsBoolean());
+            assertTrue(scope.revoke(token));
+            assertFalse(sink.guards.get(2).getAsBoolean());
+        } finally {
+            player.release();
+        }
     }
 
     @Test public void finalRevalidationDropDoesNotAdvancePublishedSourceClock() {

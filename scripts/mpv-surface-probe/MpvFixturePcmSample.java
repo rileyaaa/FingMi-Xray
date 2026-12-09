@@ -19,12 +19,14 @@ public final class MpvFixturePcmSample {
 
     /** Natural EOF only: native tail and its pending delivery have both drained. */
     public static final class End {
-        public final long media, completedSeek, lastPublishedEndUs;
+        public final long media, playlistEntry, completedSeek, epoch, lastPublishedEndUs;
         public final int audioTrack;
         private final BooleanSupplier current;
-        End(long media, long seek, int track, long endUs, BooleanSupplier current) {
+        End(long media, long entry, long seek, int track, long epoch, long endUs, BooleanSupplier current) {
             this.media = media;
+            playlistEntry = entry;
             completedSeek = seek;
+            this.epoch = epoch;
             audioTrack = track;
             lastPublishedEndUs = endUs;
             this.current = current;

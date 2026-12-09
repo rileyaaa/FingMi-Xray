@@ -69,7 +69,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
     }
     private boolean capturePosted, outputPosted, stopped;
     private boolean waitingForEnd, endRequested, endReady, endDelivered;
-    private long lastStart = -1, lastEpoch, deliveredEnd = -1, deliveredEpoch;
+    private long lastStart = -1, lastEpoch, deliveredEnd = -1, deliveredEpoch, deliveredEntry;
     private int deliveredFormat, deliveredRate, deliveredChannels;
 
     MpvMedia3PcmFeed(Scheduler capture, Scheduler output, Supplier<Reader> source,
@@ -136,7 +136,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
         admission = null;
         queue.clear();
         lastStart = deliveredEnd = -1;
-        lastEpoch = deliveredEpoch = 0;
+        lastEpoch = deliveredEpoch = deliveredEntry = 0;
         waitingForEnd = endRequested = endReady = endDelivered = false;
         return old;
     }
@@ -236,7 +236,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
         final Admission gate;
         final MpvPcmReader.Packet packet;
         final boolean tail, finished;
-        final long endUs;
+        final long entry, epoch, endUs;
         synchronized (this) {
             target = scope;
             owner = reader;
@@ -244,14 +244,16 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
             packet = queue.pollFirst();
             tail = endRequested;
             finished = packet == null && endReady && !endDelivered;
+            entry = deliveredEntry;
+            epoch = deliveredEpoch;
             endUs = deliveredEnd;
             if (finished) endDelivered = true;
         }
         try {
             if (gate == null || target == null) return;
             if (finished) {
-                final MpvFixturePcmSample.End event = new MpvFixturePcmSample.End(target.media, target.seek,
-                        target.track, endUs, () -> gate.current(null, true));
+                final MpvFixturePcmSample.End event = new MpvFixturePcmSample.End(target.media, entry, target.seek,
+                        target.track, epoch, endUs, () -> gate.current(null, true));
                 if (event.isCurrent()) endListener.accept(event);
                 return;
             }
@@ -274,6 +276,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
                 if (stopped || scope != target || admission != gate) return;
                 deliveredEnd = packet.endUs;
                 deliveredEpoch = packet.epoch;
+                deliveredEntry = packet.playlistEntry;
                 deliveredFormat = packet.format;
                 deliveredRate = packet.sampleRate;
                 deliveredChannels = packet.channels;
