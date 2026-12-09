@@ -96,9 +96,24 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override
     public void onCreate() {
         super.onCreate();
+        if (isIsolatedPlaybackCore()) return;
         initRuntime();
         Notify.createChannel();
         registerActivityLifecycleCallbacks(this);
+    }
+
+    // The Leanback bound Core service has no launcher, storage scanner or UI runtime.
+    private boolean isIsolatedPlaybackCore() {
+        final String service = getPackageName() + ":fingmi_xray";
+        if (android.os.Build.VERSION.SDK_INT >= 28) return service.equals(Application.getProcessName());
+        android.app.ActivityManager manager = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        if (manager == null) return false;
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> processes = manager.getRunningAppProcesses();
+        if (processes == null) return false;
+        for (var info : processes) {
+            if (info.pid == android.os.Process.myPid()) return service.equals(info.processName);
+        }
+        return false;
     }
 
     private void initRuntime() {

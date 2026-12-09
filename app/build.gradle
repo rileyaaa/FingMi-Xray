@@ -7,9 +7,10 @@ plugins {
 }
 
 def localProps = new Properties()
-rootProject.file('local.properties').withInputStream {
-    localProps.load(it)
-}
+def localProperties = rootProject.file('local.properties')
+if (localProperties.isFile()) localProperties.withInputStream { localProps.load(it) }
+def fingmiXrayAar = providers.gradleProperty("fingmiXrayAar")
+def fingmiMediaDir = providers.gradleProperty("fingmiMediaDir")
 
 android {
     namespace = 'com.fongmi.android.tv'
@@ -57,7 +58,7 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(localProps['storeFile'])
+            if (localProps['storeFile']) storeFile file(localProps['storeFile'])
             keyAlias localProps['keyAlias']
             keyPassword localProps['storePassword']
             storePassword localProps['storePassword']
@@ -66,12 +67,14 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.release
+            if (localProps['storeFile']) signingConfig = signingConfigs.release
+            else signingConfig = null
         }
         release {
             minifyEnabled = true
             shrinkResources = true
-            signingConfig = signingConfigs.release
+            if (localProps['storeFile']) signingConfig = signingConfigs.release
+            else signingConfig = null
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -109,6 +112,8 @@ AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE)
 
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.aar"])
+    if (fingmiMediaDir.isPresent()) leanbackImplementation fileTree(dir: fingmiMediaDir.get(), include: ["*.aar"])
+    if (fingmiXrayAar.isPresent()) leanbackImplementation files(fingmiXrayAar.get())
     implementation project(':catvod')
     implementation libs.appcompat
     implementation libs.concurrent.futures
@@ -137,6 +142,7 @@ dependencies {
     implementation libs.protobuf.javalite
     implementation libs.simple.xml
     implementation libs.textdrawable
+    leanbackImplementation project(':tv-extension')
     leanbackImplementation libs.leanback
     leanbackImplementation libs.androidautosize
     mobileImplementation libs.biometric

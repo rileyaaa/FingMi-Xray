@@ -13,7 +13,12 @@ node_modules/
 !runtime/gradle.properties
 lib-*.aar
 /Release/
-/docs/
+/docs/*
+!/docs/AI_COLLABORATION.md
+!/docs/DEVELOPMENT.md
+!/docs/ORIGINAL_README.md
+!/docs/PROJECT.md
+!/docs/RECOVERY.md
 
 AGENTS.md
 AGENTS.*.md
@@ -30,6 +35,7 @@ SKILL.*.md
 .codex-remote-attachments/
 
 **/src/test*/
+!/tv-extension/src/test/
 **/src/androidTest*/
 tests/
 __tests__/

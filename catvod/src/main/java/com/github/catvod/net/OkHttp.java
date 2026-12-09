@@ -92,6 +92,10 @@ public class OkHttp {
         return auth == null ? client : request -> client.newCall(applyAuth(request, auth));
     }
 
+    public static Call.Factory withPlaybackAuth(Call.Factory owner, Auth.Context auth) {
+        return auth == null ? owner : request -> owner.newCall(applyAuth(request, auth));
+    }
+
     static Request applyAuth(Request request, Auth.Context auth) {
         String authorization = request.header(HttpHeaders.AUTHORIZATION);
         Map<String, String> headers = authorization == null ? Map.of() : Map.of(HttpHeaders.AUTHORIZATION, authorization);
@@ -244,6 +248,28 @@ public class OkHttp {
                 return new X509Certificate[0];
             }
         };
+    }
+
+    /** Establish a fresh ordinary API/player pool after Android TV network replacement. */
+    public static void refreshForegroundNetwork(boolean homeRecovery) {
+        OkHttpClient oldApi;
+        OkHttpClient oldPlayer;
+        synchronized (OkHttp.class) {
+            OkHttp state = get();
+            oldApi = homeRecovery ? state.client : null;
+            oldPlayer = state.player;
+            // Keep preferences, but retire stale DNS mirrors, authenticator and selector.
+            if (state.dns != null) state.dns.clear();
+            state.dns = null;
+            if (homeRecovery) {
+                state.selector = null;
+                state.authenticator = null;
+                state.client = null;
+            }
+            state.player = null;
+        }
+        if (oldApi != null) { cancelAll(oldApi); oldApi.connectionPool().evictAll(); }
+        if (oldPlayer != null) oldPlayer.connectionPool().evictAll(); // active media is not cancelled here
     }
 
     public void clear() {

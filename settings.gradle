@@ -21,6 +21,7 @@ dependencyResolutionManagement {
 }
 
 include ':app'
+include ':tv-extension'
 include ':catvod'
 include ':chaquo'
 include ':nodejs'

@@ -403,6 +403,16 @@ public class VodPlaybackController {
         else host.replay(startPositionMs());
     }
 
+    public Object resolvedIdentity() {
+        VodPlayRequest request = state.getPlayingRequest();
+        if (request == null) request = state.getActiveRequest();
+        return request == null ? null : new Identity(request.getKey(), request.getFlag(), request.getId(), request.getQualityPosition());
+    }
+
+    private record Identity(String key, String line, String item, int quality) {
+        @Override public String toString() { return "PlaybackIdentity[private]"; }
+    }
+
     public void refresh() {
         saveCurrentHistory();
         reloadPlayback();

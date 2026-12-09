@@ -148,6 +148,11 @@ public class LivePlaybackController {
         return true;
     }
 
+    public boolean isResolvedCatchup() {
+        LivePlayRequest request = state.getPlayingRequest();
+        return request != null && request.isCatchup();
+    }
+
     public void prevChannel() {
         moveChannel(-1);
     }

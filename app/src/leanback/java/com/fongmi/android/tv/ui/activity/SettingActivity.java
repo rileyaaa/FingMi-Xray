@@ -109,6 +109,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         mBinding.module.setOnClickListener(view -> ModuleActivity.start(this));
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.version.setOnClickListener(this::onVersion);
+        mBinding.fingmiXray.setOnClickListener(view -> com.fingmi593.tv.TvXraySettings.open(this));
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);

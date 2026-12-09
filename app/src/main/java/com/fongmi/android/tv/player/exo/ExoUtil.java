@@ -69,7 +69,10 @@ public final class ExoUtil {
     }
 
     public static Auth.Context extractAuth(MediaItem item) {
-        return item.localConfiguration != null && item.localConfiguration.tag instanceof Auth.Context auth ? auth : null;
+        if (item.localConfiguration == null) return null;
+        Object tag = item.localConfiguration.tag;
+        if (tag instanceof com.fongmi.android.tv.player.media.PlaybackNetworkScope owner) return owner.auth();
+        return tag instanceof Auth.Context auth ? auth : null;
     }
 
     static void configureTrackSelector(DecodeTrackSelector trackSelector) {

@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.ui.activity;
 
+import com.fingmi593.policy.WarmResume;
+import com.fingmi593.tv.TvNetworkRecovery;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -83,6 +86,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private ActivityLiveBinding mBinding;
     private LiveViewModel mViewModel;
+    private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
     private LivePlaybackController mLive;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
@@ -191,6 +195,11 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.control.action.across.setOnClickListener(view -> onAcross());
         mBinding.control.action.change.setOnClickListener(view -> onChange());
         mBinding.control.action.player.setOnClickListener(view -> onPlayer());
+        mBinding.control.action.fingmiXray.setOnClickListener(view -> {
+            if(mChannel==null || mLive==null)return;
+            fingmiPipe.toggle(fingmiLiveIdentity(),fingmiLiveAuto());
+            mLive.refresh();
+        });
         mBinding.control.action.decoder.setOnClickListener(view -> onDecoder());
         mBinding.control.action.speed.setOnLongClickListener(view -> onSpeedLong());
         mBinding.video.setOnTouchListener((view, event) -> mInput.onTouchEvent(event));
@@ -832,10 +841,28 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         stopPlayer();
     }
 
+    private Object fingmiLiveIdentity() {
+        return mChannel == null ? null : java.util.List.of(mGroup == null ? "" : mGroup.getName(), mChannel.getName());
+    }
+
+    private boolean fingmiLiveAuto() {
+        return mChannel != null && fingmiPipe.automaticLive(mGroup == null ? "" : mGroup.getName(),
+                mChannel.getName(), mChannel.getShow(), mLive.isResolvedCatchup());
+    }
+
     @Override
     public void startPlayback(Result result, long position, MediaMetadata metadata) {
         mInput.cancelSeek();
         mPlaybackKey = result.getRealUrl();
+        if(fingmiPipe.prefers(fingmiLiveIdentity(),fingmiLiveAuto())) {
+            stopWebPlayback();
+            if(!canAttachScopedHttpPlayback(result,false)) {fingmiPipe.stop();scopedPlaybackBlocked();return;}
+            String key=mPlaybackKey;
+            long timeout=getHome().getTimeout();
+            fingmiPipe.open(calls -> startScopedHttpPlayback(key,result,timeout,position,metadata,calls), this::scopedPlaybackBlocked);
+            return;
+        }
+        fingmiPipe.stop();
         if (startWebPlayback(result)) return;
         startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);
     }
@@ -1137,6 +1164,19 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, () -> { if (mLive != null && isBindingOwner() && mChannel != null) mLive.refresh(); });
+    }
+
+    @Override
+    protected void onPause() {
+        if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
+        TvNetworkRecovery.paused(this);
+        super.onPause();
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
@@ -1167,6 +1207,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onDestroy() {
+        fingmiPipe.stop();
         mInput.cancelSeek();
         mClock.release();
         if (isBindingOwner() && isOwner()) Source.get().exit();

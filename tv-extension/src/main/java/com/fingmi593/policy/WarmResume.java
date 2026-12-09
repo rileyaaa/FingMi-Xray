@@ -1,0 +1,68 @@
+package com.fingmi593.policy;
+
+/** Tracks eligibility only. The host controls UI refresh and cancellable network recovery. */
+public final class WarmResume {
+    public enum Surface { HOME, LIVE, VIDEO }
+    public enum Trigger { NETWORK_REPLACED, WARM_REENTRY, LONG_BACKGROUND }
+    public record Ticket(long serial, long networkEpoch, Surface surface, Trigger trigger) {}
+    private final long longIdleMs;
+    private boolean initialized, foreground, needsRecovery;
+    private long networkEpoch, recoveredEpoch, leftAt, serial;
+    private Surface visible;
+    private Ticket active;
+
+    public WarmResume(long longIdleMs) {
+        if (longIdleMs <= 0) throw new IllegalArgumentException("IDLE_LIMIT");
+        this.longIdleMs = longIdleMs;
+    }
+
+    /** A replacement event invalidates outstanding actions, even if its preceding loss was missed. */
+    public synchronized void networkChanged(long observedEpoch) {
+        if (observedEpoch <= networkEpoch) return;
+        if (!initialized) {
+            networkEpoch = recoveredEpoch = observedEpoch; // initial connectivity is not a resume.
+            return;
+        }
+        networkEpoch = observedEpoch;
+        needsRecovery = true;
+        active = null;
+    }
+
+    public synchronized void leave(Surface surface, long monotonicMs) {
+        if (visible != surface || !foreground) return; // late onStop from an old activity
+        foreground = false;
+        leftAt = monotonicMs;
+        active = null;
+    }
+
+    public synchronized Ticket enter(Surface surface, long monotonicMs, boolean ordinaryBackReentry) {
+        if (!initialized) {
+            initialized = foreground = true;
+            recoveredEpoch = networkEpoch;
+            visible = surface;
+            return null; // real process restart remains a normal cold startup.
+        }
+        boolean returning = !foreground;
+        boolean longIdle = returning && monotonicMs >= leftAt && monotonicMs - leftAt >= longIdleMs;
+        foreground = true;
+        if (visible != surface) active = null;
+        visible = surface;
+        if (longIdle || ordinaryBackReentry) needsRecovery = true;
+        if (active != null || !needsRecovery) return null;
+        Trigger trigger = networkEpoch != recoveredEpoch ? Trigger.NETWORK_REPLACED
+                : longIdle ? Trigger.LONG_BACKGROUND : Trigger.WARM_REENTRY;
+        return active = new Ticket(++serial, networkEpoch, surface, trigger);
+    }
+
+    public synchronized boolean accepts(Ticket ticket) {
+        return ticket != null && active == ticket && foreground && visible == ticket.surface()
+                && networkEpoch == ticket.networkEpoch();
+    }
+
+    public synchronized boolean finish(Ticket ticket, boolean refreshed) {
+        if (!accepts(ticket)) return false;
+        active = null;
+        if (refreshed) { recoveredEpoch = networkEpoch; needsRecovery = false; }
+        return true;
+    }
+}

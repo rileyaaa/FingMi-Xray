@@ -62,7 +62,7 @@ public final class MediaItemFactory {
         Uri uri = spec.getUri();
         if (spec.getIsoEditionIndex() != C.INDEX_UNSET) uri = IsoUri.withEditionIndex(uri, spec.getIsoEditionIndex());
         return new MediaItem.Builder().setUri(uri)
-                .setTag(spec.getAuth())
+                .setTag(spec.getScopedCalls() == null ? spec.getAuth() : new PlaybackNetworkScope(spec.getAuth(), spec.getScopedCalls()))
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
                 .setRequestMetadata(buildRequestMetadata(spec))

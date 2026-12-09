@@ -14,7 +14,6 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application android:banner="@mipmap/ic_banner">
 
@@ -269,19 +268,16 @@
             android:screenOrientation="sensorLandscape" />
 
         <service
+            android:name="com.fingmi593.tv.TvXrayService"
+            android:exported="false"
+            android:process=":fingmi_xray" />
+
+        <service
             android:name=".service.DLNARendererService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <receiver
-            android:name=".receiver.BootReceiver"
-            android:exported="true"
-            android:priority="999">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-            </intent-filter>
-        </receiver>
+
 
     </application>
 </manifest>

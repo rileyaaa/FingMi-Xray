@@ -781,6 +781,31 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return webView != null && webView.handleBackNavigation();
     }
 
+    protected boolean canAttachScopedHttpPlayback(Result result, boolean parsing) {
+        if (parsing || result.needParse() || getPlaybackError(result) != null || result.getDrm() != null) return false;
+        String url = result.getRealUrl();
+        if (UrlUtil.isWebView(url)) return false;
+        String scheme = UriUtil.scheme(url);
+        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+    }
+
+    protected void startScopedHttpPlayback(String key, Result result, long timeout, long position, MediaMetadata meta, okhttp3.Call.Factory calls) {
+        if (calls == null || !isBindingOwner() || !isOwner() || !canAttachScopedHttpPlayback(result, false)) {
+            onError("目前來源尚無法套用 Xray，未改用直連。");
+            return;
+        }
+        discMenuHeldKeys.clear();
+        updateNavigationKey(key);
+        PlaySpec spec = PlaySpec.from(result,key,meta).setEnding(endingDurationMs())
+                .setInitialSpeed(initialPlaybackSpeed()).scopedCalls(calls);
+        player().clearPreload();
+        player().start(spec,timeout,position);
+    }
+
+    protected void scopedPlaybackBlocked() {
+        onError("Xray 設定或播放方式暫不可用；未改用直連。");
+    }
+
     @Nullable
     private String getPlaybackError(Result result) {
         if (result.hasMsg()) return result.getMsg();

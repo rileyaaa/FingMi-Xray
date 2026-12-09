@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.ui.activity;
 
+import com.fingmi593.policy.WarmResume;
+import com.fingmi593.tv.TvNetworkRecovery;
+
 import android.annotation.SuppressLint;
 import android.app.SearchManager;
 import android.content.Intent;
@@ -514,10 +517,12 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     protected void onResume() {
         super.onResume();
         mClock.start();
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, () -> { if (mViewModel != null) mViewModel.refreshHomeContent(getHome()); });
     }
 
     @Override
     protected void onPause() {
+        TvNetworkRecovery.paused(this);
         super.onPause();
         mClock.stop();
     }
@@ -531,6 +536,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         } else if (mBinding.recycler.getSelectedPosition() != 0) {
             mBinding.recycler.scrollToPosition(0);
         } else {
+            TvNetworkRecovery.ordinaryBack(this);
             if (PlaybackService.isRunning()) Util.moveToBackground(this);
             else super.onBackInvoked();
         }

@@ -38,6 +38,10 @@ public class PlaySpec {
     private String url;
     private Drm drm;
     private Auth.Context auth;
+    private okhttp3.Call.Factory scopedCalls;
+
+    public PlaySpec scopedCalls(okhttp3.Call.Factory calls) { this.scopedCalls = calls; return this; }
+    public okhttp3.Call.Factory getScopedCalls() { return scopedCalls; }
     private Timeshift timeshift;
     private long endingMs;
     private Float initialSpeed;

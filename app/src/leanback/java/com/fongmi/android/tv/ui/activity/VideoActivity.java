@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.ui.activity;
 
+import com.fingmi593.policy.WarmResume;
+import com.fingmi593.tv.TvNetworkRecovery;
+
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
@@ -108,6 +111,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private ActivityVideoBinding mBinding;
     private VideoViewModel mViewModel;
+    private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
     private VodPlaybackController mVod;
     private FlagAdapter mFlagAdapter;
     private EpisodeAdapter mEpisodeAdapter;
@@ -355,6 +359,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.control.action.replay.setOnClickListener(view -> onReplay());
         mBinding.control.action.parse.setOnClickListener(view -> onParse());
         mBinding.control.action.player.setOnClickListener(view -> onPlayer());
+        mBinding.control.action.fingmiXray.setOnClickListener(view -> {
+            Object identity = mVod == null ? null : mVod.resolvedIdentity();
+            if(identity==null)return;
+            fingmiPipe.toggle(identity,false);
+            mVod.refresh();
+        });
         mBinding.control.action.decoder.setOnClickListener(view -> onDecoder());
         mBinding.control.action.ending.setOnClickListener(view -> onEnding());
         mBinding.control.action.repeat.setOnClickListener(view -> onRepeat());
@@ -633,6 +643,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mInput.cancelSeek();
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
+        if(fingmiPipe.prefers(mVod.resolvedIdentity(),false)) {
+            stopWebPlayback();
+            if(!canAttachScopedHttpPlayback(result,useParse)) {fingmiPipe.stop();scopedPlaybackBlocked();return;}
+            long position=startPositionMs, timeout=getSite().getTimeout();
+            String key=getHistoryKey();
+            fingmiPipe.open(calls -> startScopedHttpPlayback(key,result,timeout,position,metadata,calls), this::scopedPlaybackBlocked);
+            return;
+        }
+        fingmiPipe.stop();
         if (startWebPlayback(mBinding.video, result)) return;
         startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, metadata);
     }
@@ -1713,6 +1732,19 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> { if (mVod != null && isBindingOwner()) mVod.refresh(); });
+    }
+
+    @Override
+    protected void onPause() {
+        if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
+        TvNetworkRecovery.paused(this);
+        super.onPause();
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
@@ -1748,6 +1780,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onDestroy() {
+        fingmiPipe.stop();
         mInput.cancelSeek();
         mClock.release();
         saveHistory(true);

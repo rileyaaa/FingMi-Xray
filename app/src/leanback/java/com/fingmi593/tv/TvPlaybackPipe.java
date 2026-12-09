@@ -1,0 +1,179 @@
+package com.fingmi593.tv;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
+
+import com.fingmi593.policy.PlaybackOwnership;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+
+import okhttp3.Call;
+import okhttp3.ConnectionPool;
+import okhttp3.Credentials;
+import okhttp3.Dispatcher;
+import okhttp3.OkHttpClient;
+
+/** Lifetime owner of the local Core and media-only HTTP clients. Main-thread interface. */
+public final class TvPlaybackPipe {
+    private static final AtomicLong SERIAL = new AtomicLong();
+    private final Activity host;
+    private final PlaybackOwnership policy = new PlaybackOwnership();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Start active;
+    private Object overrideOwner;
+    private Boolean overrideEnabled;
+
+    public TvPlaybackPipe(Activity host) { this.host=host; }
+
+    public boolean prefers(Object identity, boolean automatic) {
+        if (!java.util.Objects.equals(overrideOwner,identity)) {
+            overrideOwner=null;
+            overrideEnabled=null;
+        }
+        return overrideEnabled == null ? automatic : overrideEnabled;
+    }
+
+    public void toggle(Object identity, boolean automatic) {
+        if(identity==null)return;
+        boolean prior=prefers(identity,automatic);
+        overrideOwner=identity;
+        overrideEnabled=!prior;
+        stop();
+    }
+
+    public boolean automaticLive(String group, String station, String display, boolean catchup) {
+        if(catchup)return false;
+        TvXrayStore.Read stored=new TvXrayStore(host).read();
+        if(stored.state()==TvXrayStore.State.DAMAGED)return true; // blocked rather than quiet direct playback.
+        var v=stored.value();
+        try{return new com.fingmi593.policy.ChannelRules(v.groups(),v.channels(),v.builtin())
+                .decide(group,station,display,false).selected();}
+        catch(IllegalArgumentException invalid){return true;}
+    }
+
+    public void open(Consumer<Call.Factory> ready, Runnable failed) {
+        TvXrayStore.Read stored=new TvXrayStore(host).read();
+        if(stored.state()==TvXrayStore.State.READY) start(stored.value(),ready,failed);
+        else {stop();failed.run();}
+    }
+
+    public void start(TvXrayStore.Value config, Consumer<Call.Factory> ready, Runnable failed) {
+        stop();
+        long token=SERIAL.incrementAndGet();
+        var ticket=policy.begin(PlaybackOwnership.Route.XRAY,false);
+        Start start=new Start(ticket,token,config,ready,failed);
+        active=start;
+        try {
+            if (!host.bindService(new Intent(host,TvXrayService.class),start,Context.BIND_AUTO_CREATE)) {
+                start.fail();
+            } else {
+                start.bound=true;
+                main.postDelayed(start.timeout, 18_000);
+            }
+        } catch (RuntimeException ignored) { start.fail(); }
+    }
+
+    public void stop() {
+        var old=active;
+        active=null;
+        policy.retire();
+        if(old!=null) old.close();
+    }
+
+    final class Start implements ServiceConnection {
+        private final PlaybackOwnership.Ticket ticket;
+        private final long token;
+        private final TvXrayStore.Value config;
+        private final Consumer<Call.Factory> ready;
+        private final Runnable failed;
+        private final Runnable timeout=this::fail;
+        private final AtomicBoolean open=new AtomicBoolean();
+        private boolean bound;
+        private Messenger service;
+        private OkHttpClient media;
+
+        Start(PlaybackOwnership.Ticket ticket,long token,TvXrayStore.Value config,Consumer<Call.Factory> ready,Runnable failed) {
+            this.ticket=ticket;this.token=token;this.config=config;this.ready=ready;this.failed=failed;
+        }
+
+        private boolean owns() { return active==this && policy.owns(ticket) && !host.isDestroyed() && !host.isFinishing(); }
+
+        @Override public void onServiceConnected(ComponentName n, IBinder binder) {
+            if(!owns())return;
+            service=new Messenger(binder);
+            Bundle input=new Bundle();
+            input.putLong(TvXrayService.OWNER,token);
+            input.putString(TvXrayService.LINK,config.link());
+            input.putString(TvXrayService.PIN,config.pin());
+            input.putBoolean(TvXrayService.UDP,config.udp());
+            input.putBoolean(TvXrayService.FRAGMENT,config.fragment());
+            Message request=Message.obtain(null,TvXrayService.START);
+            request.setData(input);
+            request.replyTo=new Messenger(new Handler(Looper.getMainLooper(),this::result));
+            try{service.send(request);}catch(RemoteException ignored){fail();}
+        }
+
+        private boolean result(Message message) {
+            Bundle data=message.getData();
+            if (!owns() || message.what!=TvXrayService.START || data.getLong(TvXrayService.OWNER)!=token) return true;
+            main.removeCallbacks(timeout);
+            int port=data.getInt(TvXrayService.HTTP);
+            String username=data.getString(TvXrayService.USER);
+            String pwd=data.getString(TvXrayService.PASSWORD);
+            if (!data.getBoolean(TvXrayService.OK) || port<1024 || port>65535 || username==null || pwd==null) {
+                fail();return true;
+            }
+            String auth=Credentials.basic(username,pwd);
+            media=new OkHttpClient.Builder().connectionPool(new ConnectionPool()).dispatcher(new Dispatcher())
+                    .proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)))
+                    .proxyAuthenticator((route,response) -> response.request().header("Proxy-Authorization")!=null ? null
+                            :response.request().newBuilder().header("Proxy-Authorization",auth).build())
+                    .addInterceptor(chain -> {
+                        if(!open.get())throw new IOException("PLAYBACK_SCOPE_EXPIRED");
+                        return chain.proceed(chain.request());
+                    })
+                    .build();
+            open.set(true);
+            if(policy.acknowledgeProxy(ticket,true))ready.accept(media);
+            else close();
+            return true;
+        }
+
+        @Override public void onServiceDisconnected(ComponentName n) { fail(); }
+        @Override public void onBindingDied(ComponentName n) { fail(); }
+        @Override public void onNullBinding(ComponentName n) { fail(); }
+
+        private void fail() {
+            if(!owns())return;
+            TvPlaybackPipe.this.stop();
+            failed.run();
+        }
+
+        private void close() {
+            open.set(false);
+            main.removeCallbacks(timeout);
+            if (media!=null) { media.dispatcher().cancelAll(); media.connectionPool().evictAll(); }
+            if (service!=null) {
+                Message m=Message.obtain(null,TvXrayService.STOP);
+                Bundle data=new Bundle();data.putLong(TvXrayService.OWNER,token);m.setData(data);
+                try {service.send(m);}catch(RemoteException ignored){}
+            }
+            if(bound){ bound=false;try {host.unbindService(this);}catch(IllegalArgumentException ignored){}}
+        }
+    }
+}
