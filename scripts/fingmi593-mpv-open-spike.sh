@@ -15,7 +15,9 @@ grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' 
 ndk="$r/toolchains/llvm/prebuilt/linux-x86_64/bin"
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 jobs=${JOBS_PER_TARGET:-3}
+host_egl=${FINGMI593_MPV_HOST_EGL:-0}
 [[ "$jobs" =~ ^[1-9][0-9]?$ ]]
+[[ "$host_egl" == 0 || "$host_egl" == 1 ]] || { echo 'FINGMI593_MPV_HOST_EGL must be 0 or 1' >&2; exit 2; }
 mkdir -- "$4"
 b=$(realpath -e -- "$4")
 [[ "$b$r$ass$prior" != *"'"* && "$b$r$ass$prior" != *$'\n'* ]]
@@ -155,6 +157,9 @@ TYPE
   if [[ -n "$target" ]]; then
     placebo_opts=(-Dopengl=enabled -Dgl-proc-addr=enabled)
     mpv_opts=(-Dgl=enabled -Degl-android=enabled)
+  elif [[ "$host_egl" == 1 ]]; then
+    placebo_opts=(-Dopengl=enabled -Dgl-proc-addr=enabled "-Dc_args=-I$b/vulkan-include" "-Dcpp_args=-I$b/vulkan-include")
+    mpv_opts=(-Dgl=enabled -Dplain-gl=enabled "-Dc_link_args=-Wl,--no-undefined")
   else
     placebo_opts=(-Dopengl=disabled "-Dc_args=-I$b/vulkan-include" "-Dcpp_args=-I$b/vulkan-include")
     mpv_opts=(-Dgl=disabled "-Dc_link_args=-Wl,--no-undefined")
@@ -220,4 +225,5 @@ python3 "$here/fingmi593-mpv-open-fixtures.py" verify "$b/fixtures"
   cd -- "$b"
   sha256sum {armeabi-v7a,arm64-v8a}/prefix/lib/{libass.so,libmpv.so,libplacebo.so} | tee SHA256SUMS
 )
+printf '%s\n' "$host_egl" > "$b/HOST_EGL_MODE"
 echo 'PASS: dual-ARM native link and Linux MPV smoke, not Android playback or an APK.'

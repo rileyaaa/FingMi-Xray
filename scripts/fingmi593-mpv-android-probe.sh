@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Builds an isolated JNI/Dex proof and optional Mesa smoke. No APK, CI or app wiring.
+set -euo pipefail
+umask 077
+export LC_ALL=C
+if [[ $# != 2 || -z ${ANDROID_NDK_HOME:-} || -z ${ANDROID_HOME:-} || -z ${JAVA_HOME:-} ]]; then
+  echo 'Usage: ANDROID_NDK_HOME=<Google r30> ANDROID_HOME=<SDK37/BT37> JAVA_HOME=<JDK21> bash scripts/fingmi593-mpv-android-probe.sh <verified MPV result> <fresh output>' >&2
+  exit 2
+fi
+m=$(realpath -e -- "$1")
+r=$(realpath -e -- "$ANDROID_NDK_HOME")
+s=$(realpath -e -- "$ANDROID_HOME")
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/mpv-surface-probe" && pwd)
+ndk="$r/toolchains/llvm/prebuilt/linux-x86_64"
+host_egl=$(cat "$m/HOST_EGL_MODE")
+[[ "$host_egl" == 0 || "$host_egl" == 1 ]]
+[[ "$m" != *:* && "$m" != *$'\n'* ]]
+grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$r/source.properties"
+bt="$s/build-tools/37.0.0"
+# Official SDK repository path for the 37.0 package; also accept sdkmanager's alias.
+platform="$s/platforms/android-37.0"
+if [[ ! -f "$platform/android.jar" ]]; then platform="$s/platforms/android-37"; fi
+[[ -r "$platform/android.jar" && -x "$bt/d8" && -x "$bt/dexdump" ]]
+"$JAVA_HOME/bin/javac" -version 2>&1 | grep -Eq '^javac 21([.]|$)'
+export JAVA_HOME
+mkdir -- "$2"
+b=$(realpath -e -- "$2")
+[[ "$b" != *:* && "$b" != *$'\n'* ]]
+mkdir "$b/classes" "$b/dex"
+# Local receipts are consistency checks, NOT a signature over downloaded binaries.
+receipt() {
+  local want got
+  want=$(awk -v p="$2" '$2 == p && NF == 2 && length($1) == 64 && $1 ~ /^[0-9a-f]+$/ { print $1 }' "$1")
+  got=$(sha256sum -- "$3" | cut -d' ' -f1)
+  [[ -n "$want" && "$want" == "$got" ]] || { printf '%s\n' "Fingerprint mismatch: $2" >&2; return 1; }
+  printf '%s  %s\n' "$got" "$2"
+}
+for abi in armeabi-v7a arm64-v8a; do
+  for lib in libmpv.so libass.so libplacebo.so; do
+    input="$abi/prefix/lib/$lib"
+    receipt "$m/SHA256SUMS" "$input" "$m/$input" >> "$b/producer-inputs"
+  done
+  receipt "$m/ffmpeg-input-SHA256SUMS" "$abi/libffmpeg.so" "$m/ffmpeg/$abi/libffmpeg.so" >> "$b/producer-inputs"
+  case "$abi" in
+    armeabi-v7a) target=armv7a-linux-androideabi24 triple=arm-linux-androideabi klass=ELF32 machine=ARM ;;
+    arm64-v8a) target=aarch64-linux-android24 triple=aarch64-linux-android klass=ELF64 machine=AArch64 ;;
+  esac
+  receipt "$m/$abi/cxx-runtime-SHA256SUMS" libc++_shared.so "$ndk/sysroot/usr/lib/$triple/libc++_shared.so" > "$b/$abi-cxx-runtime"
+  mkdir "$b/$abi"
+  so="$b/$abi/libfingmi593-mpv-probe.so"
+  prefix="$m/$abi/prefix"
+  "$ndk/bin/$target-clang++" -std=c++17 -Wall -Wextra -Werror -O2 -shared -fPIC -fvisibility=hidden \
+    -I"$prefix/include" "$here/NativeMpvProbe.cpp" -L"$prefix/lib" -lmpv -landroid -lEGL -ldl \
+    -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libfingmi593-mpv-probe.so \
+    "-Wl,-rpath-link,$prefix/lib" "-Wl,-rpath-link,$m/ffmpeg/$abi" -o "$so"
+  readelf -Whl --dynamic --dyn-syms "$so" > "$b/$abi/jni.elf"
+  elf="$b/$abi/jni.elf"
+  grep -Eq "Class:[[:space:]]*$klass$" "$elf"
+  grep -Eq "Machine:[[:space:]]*$machine$" "$elf"
+  awk '$1=="LOAD" { if ($NF!="0x4000") bad=1; count++ } END { exit(count<1 || bad) }' "$elf"
+  if grep -Eq 'TEXTREL|Shared library: \[(libav|libsw)|RPATH|RUNPATH' "$elf"; then exit 1; fi
+  grep -Fq 'Library soname: [libfingmi593-mpv-probe.so]' "$elf"
+  for lib in libmpv.so libandroid.so libEGL.so libc++_shared.so; do
+    grep -Fq "Shared library: [$lib]" "$elf"
+  done
+  awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
+  for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot; do
+     printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"
+  done | diff -u - "$b/$abi/jni-exports"
+done
+"$JAVA_HOME/bin/javac" --release 8 -classpath "$platform/android.jar" -d "$b/classes" "$here/MpvSurfaceProbe.java"
+java_pkg="$b/classes/com/fongmi/android/tv/probe"
+"$bt/d8" --min-api 24 --lib "$platform/android.jar" --output "$b/dex" "$java_pkg/"*.class
+"$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
+grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
+grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
+for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot; do
+  grep -Fq "name          : '$method'" "$b/dexdump.txt"
+done
+
+ulimit -c 0
+c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread "$here/SurfaceMailboxTest.cpp" -o "$b/mailbox"
+for _ in {1..100}; do timeout 10s "$b/mailbox"; done > "$b/mailbox.log"
+[[ "$(grep -Fc 'PASS:' "$b/mailbox.log")" == 100 ]]
+echo 'PASS: isolated JNI ELF on both Android ABIs, SDK37/min24 DEX, 100 host concurrency repetitions.'
+
+if [[ "$host_egl" == 1 ]]; then
+  p="$m/linux-host/prefix"
+  f="$m/ffmpeg/linux-host"
+  receipt "$m/ffmpeg-input-SHA256SUMS" linux-host/libffmpeg.so "$f/libffmpeg.so" >> "$b/producer-inputs"
+  mkdir "$b/host-include"
+  cp -R "$ndk/sysroot/usr/include/"{EGL,KHR,GLES2} "$b/host-include/"
+  c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread -I"$b/host-include" -I"$p/include" \
+    "$here/MpvEglHostTest.cpp" -L"$p/lib" -lmpv "-Wl,-rpath-link,$p/lib" "-Wl,-rpath-link,$f" \
+    -l:libEGL.so.1 -l:libGLESv2.so.2 -ldl -o "$b/egl-host"
+  ffmpeg -nostdin -hide_banner -loglevel error -f lavfi \
+    -i 'color=c=black:s=160x96:r=25:d=1.20,drawbox=x=12:y=10:w=34:h=20:color=red:t=fill' \
+    -an -c:v mpeg4 -bf 0 -g 1 -q:v 3 "$b/synthetic.mkv"
+  for i in {1..3}; do
+    env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
+      GALLIUM_DRIVER=llvmpipe timeout 20s "$b/egl-host" "$b/synthetic.mkv" > "$b/egl-$i.log" 2>&1
+    grep -E '^(PASS: true EGL pbuffer|Diagnostic video red pixels)' "$b/egl-$i.log"
+  done
+else
+  echo 'SKIP: Linux EGL replay requires MPV producer FINGMI593_MPV_HOST_EGL=1 and software-video profile.'
+fi
+(
+  cd -- "$b"
+  sha256sum {armeabi-v7a,arm64-v8a}/libfingmi593-mpv-probe.so dex/classes.dex | tee SHA256SUMS
+)

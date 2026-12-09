@@ -1,0 +1,172 @@
+// Standalone native lifecycle probe, deliberately not wired into any Activity.
+#include "SurfaceMailbox.h"
+#include "MpvEglRenderer.h"
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <android/native_window.h>
+#include <android/native_window_jni.h>
+#include <jni.h>
+#include <mpv/client.h>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <thread>
+
+namespace {
+using fingmi593::SurfaceState;
+struct RefRelease {
+    void operator()(ANativeWindow *window) const { if (window) ANativeWindow_release(window); }
+};
+using Window = std::unique_ptr<ANativeWindow, RefRelease>;
+using Mailbox = fingmi593::SurfaceMailbox<Window>;
+
+EGLDisplay sharedDisplay() {
+    // Android's default display also belongs to other renderers in the process.
+    // Do not terminate it from this independent probe; destroy only owned resources.
+    static EGLDisplay display = [] {
+        EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (d == EGL_NO_DISPLAY || !eglInitialize(d, nullptr, nullptr)) return EGL_NO_DISPLAY;
+        return d;
+    }();
+    return display;
+}
+
+using Renderer = fingmi593::EglRenderer<Mailbox>;
+
+class Worker {
+public:
+    Worker() : thread_([this] { work(); }) {}
+    ~Worker() { mailbox.close(); if (thread_.joinable()) thread_.join(); }
+    Mailbox mailbox;
+
+private:
+    void work() {
+        std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
+        const bool configured = player
+            && mpv_set_option_string(player.get(), "config", "no") >= 0
+            && mpv_set_option_string(player.get(), "load-scripts", "no") >= 0
+            && mpv_set_option_string(player.get(), "vo", "libmpv") >= 0
+            && mpv_set_option_string(player.get(), "ao", "null") >= 0
+            && mpv_initialize(player.get()) >= 0;
+        if (configured) mpv_set_wakeup_callback(player.get(), Renderer::signal, &mailbox);
+        Window current;
+        Renderer renderer(mailbox, sharedDisplay, EGL_WINDOW_BIT | EGL_PBUFFER_BIT, "libGLESv2.so");
+        uint64_t generation = 0;
+        std::optional<std::string> pending;
+        for (;;) {
+            auto next = mailbox.wait();
+            if (next.stopped) break;
+            if (next.file) pending = std::move(next.file);
+            bool fresh = false;
+            if (next.update) {
+                if (!renderer.detach()) renderer.reset();
+                current.reset();
+                generation = next.update->generation;
+                if (!mailbox.isCurrent(generation)) continue;
+                if (!next.update->window) {
+                    mailbox.publish(generation, SurfaceState::Detached);
+                    continue;
+                }
+                if (!configured || (!renderer.initialized() && !renderer.init(player.get()))) {
+                    renderer.reset();
+                    mailbox.publish(generation, SurfaceState::Error);
+                    continue;
+                }
+                if (!mailbox.isCurrent(generation)) continue;
+                ANativeWindow *nextWindow = next.update->window.get();
+                if (!renderer.attach([nextWindow](EGLDisplay display, EGLConfig config) {
+                    EGLint format = 0;
+                    if (!eglGetConfigAttrib(display, config, EGL_NATIVE_VISUAL_ID, &format) ||
+                        ANativeWindow_setBuffersGeometry(nextWindow, 0, 0, format) < 0)
+                        return EGL_NO_SURFACE;
+                    return eglCreateWindowSurface(display, config, nextWindow, nullptr);
+                })) {
+                    renderer.reset();
+                    mailbox.publish(generation, SurfaceState::Error);
+                    continue;
+                }
+                current = std::move(next.update->window);
+                if (!mailbox.publish(generation, SurfaceState::Bound)) continue;
+                fresh = true;
+            }
+            if (configured) {
+                unsigned remaining = 128;
+                while (remaining && mpv_wait_event(player.get(), 0)->event_id != MPV_EVENT_NONE)
+                    --remaining;
+                // Do not starve replacement or close if the core keeps enqueueing events.
+                if (!remaining) mailbox.wake();
+            }
+            if (!current || !mailbox.isCurrent(generation)) continue;
+            if (pending) {
+                const char *args[] = {"loadfile", pending->c_str(), "replace", nullptr};
+                const int result = mpv_command_async(player.get(), 1, args);
+                pending.reset();
+                if (result < 0) {
+                    renderer.reset();
+                    current.reset();
+                    mailbox.publish(generation, SurfaceState::Error);
+                    continue;
+                }
+            }
+            if (!renderer.draw(generation, fresh)) {
+                renderer.reset();
+                current.reset();
+                mailbox.publish(generation, SurfaceState::Error);
+            }
+        }
+        renderer.reset();
+        current.reset();
+        if (configured) mpv_set_wakeup_callback(player.get(), nullptr, nullptr);
+        // The mailbox remains alive until the core and worker are fully stopped.
+    }
+    std::thread thread_;
+};
+
+Worker *worker(jlong handle) { return reinterpret_cast<Worker *>(static_cast<uintptr_t>(handle)); }
+} // namespace
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nCreate(JNIEnv *, jclass) {
+    try { return static_cast<jlong>(reinterpret_cast<uintptr_t>(new Worker())); }
+    catch (...) { return 0; }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nReplace(JNIEnv *env, jclass,
+        jlong handle, jobject surface, jlong generation) {
+    if (!handle || generation <= 0) return JNI_FALSE;
+    Window window(surface ? ANativeWindow_fromSurface(env, surface) : nullptr);
+    if (surface && !window) return JNI_FALSE;
+    return worker(handle)->mailbox.replace(std::move(window), static_cast<uint64_t>(generation));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nLoad(JNIEnv *env, jclass, jlong handle, jstring path) {
+    if (!handle || !path) return JNI_FALSE;
+    const char *chars = env->GetStringUTFChars(path, nullptr);
+    if (!chars) return JNI_FALSE;
+    std::string file;
+    try { file = chars; }
+    catch (...) { env->ReleaseStringUTFChars(path, chars); return JNI_FALSE; }
+    env->ReleaseStringUTFChars(path, chars);
+    if (file.size() < 5 || file.front() != '/' || file.compare(file.size()-4, 4, ".mkv"))
+        return JNI_FALSE;
+    return worker(handle)->mailbox.load(std::move(file));
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nSnapshot(JNIEnv *, jclass, jlong handle) {
+    const auto status = worker(handle)->mailbox.status();
+    return static_cast<jlong>((status.generation << 4) | static_cast<uint8_t>(status.state));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nRequestClose(JNIEnv *, jclass, jlong handle) {
+    if (handle) worker(handle)->mailbox.close();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nDispose(JNIEnv *, jclass, jlong handle) {
+    delete worker(handle);
+}
