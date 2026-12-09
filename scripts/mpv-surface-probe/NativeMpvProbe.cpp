@@ -2,6 +2,7 @@
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
 #include "MpvPresentationReceipt.h"
+#include "MpvWindowRetirement.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <android/native_window.h>
@@ -19,7 +20,9 @@ using fingmi593::SurfaceState;
 struct RefRelease {
     void operator()(ANativeWindow *window) const { if (window) ANativeWindow_release(window); }
 };
-using Window = std::unique_ptr<ANativeWindow, RefRelease>;
+using WindowRef = std::unique_ptr<ANativeWindow, RefRelease>;
+using Window = fingmi593::TrackedWindow<WindowRef>;
+using Retirement = std::shared_ptr<fingmi593::WindowRetirement>;
 using Mailbox = fingmi593::SurfaceMailbox<Window>;
 
 EGLDisplay sharedDisplay() {
@@ -202,9 +205,33 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nReplace(JNIEnv *env, jclass,
         jlong handle, jobject surface, jlong generation) {
     if (!handle || generation <= 0) return JNI_FALSE;
-    Window window(surface ? ANativeWindow_fromSurface(env, surface) : nullptr);
+    Window window(WindowRef(surface ? ANativeWindow_fromSurface(env, surface) : nullptr));
     if (surface && !window) return JNI_FALSE;
     return worker(handle)->mailbox.replace(std::move(window), static_cast<uint64_t>(generation));
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nReplaceTracked(JNIEnv *env, jclass,
+        jlong handle, jobject surface, jlong generation) {
+    if (!handle || !surface || generation <= 0) return 0;
+    WindowRef ref(ANativeWindow_fromSurface(env, surface));
+    if (!ref) return 0;
+    try {
+        auto ticket = std::make_unique<Retirement>(std::make_shared<fingmi593::WindowRetirement>());
+        Window window(std::move(ref), *ticket);
+        if (!worker(handle)->mailbox.replace(std::move(window), static_cast<uint64_t>(generation))) return 0;
+        return static_cast<jlong>(reinterpret_cast<uintptr_t>(ticket.release()));
+    } catch (...) {
+        return 0;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nWaitAndDropRetirement(JNIEnv *, jclass, jlong token) {
+    // The fence has its own lifetime. It does not dereference a Worker
+    // pointer, so Java can let close/disposal run while this waits.
+    std::unique_ptr<Retirement> ticket(reinterpret_cast<Retirement *>(static_cast<uintptr_t>(token)));
+    if (ticket) (*ticket)->wait();
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

@@ -77,15 +77,15 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "Shared library: [$lib]" "$elf"
   done
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
-  for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot; do
+  for method in nCreate nDispose nLoad nReplace nReplaceTracked nRequestClose nSnapshot nWaitAndDropRetirement; do
      printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"
   done | diff -u - "$b/$abi/jni-exports"
 done
-java_src=("$here/MpvSurfaceProbe.java" "$here/MpvMedia3FrameGate.java")
+java_src=("$here/MpvSurfaceProbe.java" "$here/MpvMedia3FrameGate.java" "$here/MpvRetirementCompletion.java")
 d8_args=()
 javac_classpath="$platform/android.jar"
 if [[ -n "$media3" ]]; then
-  java_src+=("$here/MpvMedia3Output.java")
+  java_src+=("$here/MpvMedia3Output.java" "$here/MpvMedia3Views.java")
   d8_args=(--classpath "$media3")
   javac_classpath="$javac_classpath:$media3"
 fi
@@ -95,18 +95,28 @@ java_pkg="$b/classes/com/fongmi/android/tv/probe"
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
-for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot onNativeFirstFrame; do
+for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
 if [[ -n "$media3" ]]; then
   grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3Output;' "$b/dexdump.txt"
   "$JAVA_HOME/bin/javap" -c -classpath "$b/classes:$media3" com.fongmi.android.tv.probe.MpvMedia3Output > "$b/media3-bytecode"
   grep -Fq 'androidx/media3/common/SimpleBasePlayer$State$Builder.setNewlyRenderedFirstFrame:(Z)' "$b/media3-bytecode"
+  grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3Views;' "$b/dexdump.txt"
+  "$JAVA_HOME/bin/javap" -c -p -classpath "$b/classes:$media3" \
+    'com.fongmi.android.tv.probe.MpvMedia3Views$HolderBinding' \
+    'com.fongmi.android.tv.probe.MpvMedia3Views$Binding' \
+    'com.fongmi.android.tv.probe.MpvMedia3Views$TextureBinding' > "$b/media3-view-bytecode"
+  grep -Fq 'android.view.SurfaceHolder$Callback' "$b/media3-view-bytecode"
+  grep -Fq 'android.view.TextureView$SurfaceTextureListener' "$b/media3-view-bytecode"
+  grep -Fq '.awaitRetired:()V' "$b/media3-view-bytecode"
+  grep -Fq '.whenRetired:(Ljava/lang/Runnable;)V' "$b/media3-view-bytecode"
 else
   echo 'SKIP: source-level Media3 state bridge needs the pinned official Media3-common AAR.'
 fi
-"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes" -d "$b/classes" "$here/MpvMedia3FrameGateTest.java"
+"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes" -d "$b/classes" "$here/MpvMedia3FrameGateTest.java" "$here/MpvRetirementCompletionTest.java"
 "$JAVA_HOME/bin/java" -ea -cp "$b/classes" com.fongmi.android.tv.probe.MpvMedia3FrameGateTest | tee "$b/media3-frame-gate.log"
+"$JAVA_HOME/bin/java" -ea -cp "$b/classes" com.fongmi.android.tv.probe.MpvRetirementCompletionTest | tee "$b/media3-retirement.log"
 
 ulimit -c 0
 c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread "$here/SurfaceMailboxTest.cpp" -o "$b/mailbox"
@@ -114,6 +124,9 @@ for _ in {1..100}; do timeout 10s "$b/mailbox"; done > "$b/mailbox.log"
 [[ "$(grep -Fc 'PASS:' "$b/mailbox.log")" == 100 ]]
 c++ -std=c++17 -Wall -Wextra -Werror -O2 -I"$m/linux-host/prefix/include" "$here/MpvPresentationReceiptTest.cpp" -o "$b/mpv-frame-receipt"
 "$b/mpv-frame-receipt" | tee "$b/mpv-frame-receipt.log"
+c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread "$here/MpvWindowRetirementTest.cpp" -o "$b/window-retirement"
+for _ in {1..30}; do timeout 8s "$b/window-retirement"; done > "$b/window-retirement.log"
+[[ "$(grep -Fc 'PASS:' "$b/window-retirement.log")" == 30 ]]
 echo 'PASS: isolated JNI ELF on both Android ABIs, SDK37/min24 DEX, 100 host concurrency repetitions.'
 
 if [[ "$host_egl" == 1 ]]; then

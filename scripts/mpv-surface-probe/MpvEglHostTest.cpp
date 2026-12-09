@@ -2,11 +2,13 @@
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
 #include "MpvPresentationReceipt.h"
+#include "MpvWindowRetirement.h"
 #include <GLES2/gl2.h>
 #include <algorithm>
 #include <cassert>
 #include <chrono>
 #include <iostream>
+#include <future>
 #include <memory>
 #include <vector>
 #include <thread>
@@ -14,7 +16,9 @@
 using namespace std::chrono_literals;
 using fingmi593::SurfaceState;
 struct Size { int width, height; };
-using Mailbox = fingmi593::SurfaceMailbox<std::unique_ptr<Size>>;
+using Fence = fingmi593::WindowRetirement;
+using Tracked = fingmi593::TrackedWindow<std::unique_ptr<Size>>;
+using Mailbox = fingmi593::SurfaceMailbox<Tracked>;
 using Renderer = fingmi593::EglRenderer<Mailbox>;
 
 static EGLDisplay acquireDisplay() {
@@ -55,17 +59,19 @@ static void clear(float red, float green, float blue) {
     assert(glGetError() == GL_NO_ERROR);
 }
 
-static void update(Renderer &r, Mailbox &m, uint64_t generation, int w, int h) {
-    assert(m.replace(std::make_unique<Size>(Size{w,h}), generation));
+static Tracked update(Renderer &r, Mailbox &m, uint64_t generation, int w, int h,
+                      std::shared_ptr<Fence> fence) {
+    assert(m.replace(Tracked(std::make_unique<Size>(Size{w,h}), std::move(fence)), generation));
     auto work = m.wait();
     assert(work.update && work.update->generation == generation);
-    const Size shape = *work.update->window;
+    const Size shape = *work.update->window.get();
     assert(r.attach([&shape](EGLDisplay display, EGLConfig config) {
         const EGLint attrs[] = {EGL_WIDTH, shape.width, EGL_HEIGHT, shape.height, EGL_NONE};
         return eglCreatePbufferSurface(display, config, attrs);
     }));
     assert(m.publish(generation, SurfaceState::Bound));
     surfaceSize(w, h);
+    return std::move(work.update->window);
 }
 
 int main(int argc, char **argv) {
@@ -89,7 +95,10 @@ int main(int argc, char **argv) {
     assert(implementation);
     std::cout << "EGL renderer: " << implementation << std::endl;
     surfaceSize(1, 1);
-    update(renderer, mailbox, 1, 160, 96);
+    auto firstFence = std::make_shared<Fence>();
+    auto firstUse = update(renderer, mailbox, 1, 160, 96, firstFence);
+    auto oldWait = std::async(std::launch::async, [firstFence] { firstFence->wait(); });
+    assert(oldWait.wait_for(20ms) == std::future_status::timeout);
     const auto first = eglGetCurrentSurface(EGL_DRAW);
     assert(mpv_observe_property(player.get(), 2, "eof-reached", MPV_FORMAT_FLAG) == 0);
     constexpr uint64_t session = 7;
@@ -156,7 +165,11 @@ int main(int argc, char **argv) {
     EGLint obsolete = 0;
     assert(!eglQuerySurface(display, first, EGL_WIDTH, &obsolete));
     assert(eglGetError() == EGL_BAD_SURFACE);
-    update(renderer, mailbox, 2, 96, 64);
+    firstUse.reset(); // The real EGL drawable was unbound and destroyed.
+    assert(oldWait.wait_for(1s) == std::future_status::ready);
+    auto secondFence = std::make_shared<Fence>();
+    auto secondUse = update(renderer, mailbox, 2, 96, 64, secondFence);
+    auto secondWait = std::async(std::launch::async, [secondFence] { secondFence->wait(); });
     assert(eglGetCurrentContext() == context);
     clear(0, 0, 0);
     bool staleDrew = false;
@@ -218,25 +231,29 @@ int main(int argc, char **argv) {
         if (replacementEof && replacementFirsts == 1) break;
         std::this_thread::sleep_for(10ms);
     } while (std::chrono::steady_clock::now() < end);
-    if (!replacementEof || replacementFirsts != 1) {
+    const bool replacementPresented = replacementEof && replacementFirsts == 1;
+    if (!replacementPresented) {
         std::cerr << "Replacement failed: eof=" << replacementEof
                   << ", firsts=" << replacementFirsts << ", green=" << nextGreen << "\n";
-        return 1;
     }
     clear(0, 0, 1);
     assert(colorPixels(96, 64, 2) == 96 * 64);
     mailbox.close();
+    assert(secondWait.wait_for(20ms) == std::future_status::timeout);
     renderer.reset();
+    secondUse.reset();
+    assert(secondWait.wait_for(1s) == std::future_status::ready);
     assert(eglGetCurrentContext() == EGL_NO_CONTEXT);
     assert(eglGetCurrentSurface(EGL_DRAW) == EGL_NO_SURFACE);
     assert(eglTerminate(display));
+    if (!replacementPresented) return 1;
     if (pictured < 5 || pictured * 4 < rendered * 3 || red2 < 200 || red2 > 280) {
         std::cerr << "FAIL: decoded video pixel gate before/after replacement: "
                   << red1 << "/" << red2 << " on " << pictured << "/" << rendered << " frames\n";
         return 1;
     }
     std::cout << "PASS: true EGL pbuffer retire/replace; same EGL+MPV context; "
-              << pictured << "/" << rendered << " pictured MPV renders; exact first-frame receipts before/after warm rebind; GL controls passed; "
+              << pictured << "/" << rendered << " pictured MPV renders; exact first-frame and physical retirement receipts; GL controls passed; "
               << "decoded red pixels " << red1 << "/" << red2
               << "; same-surface replacement first green pixels " << nextGreen << "\n";
 }

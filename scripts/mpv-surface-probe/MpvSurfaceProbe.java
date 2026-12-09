@@ -40,6 +40,42 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         return next;
     }
 
+    /** Attach a native-owned reference and return that particular window's physical retirement. */
+    public synchronized SurfaceUse replaceTracked(Surface surface) {
+        requireOpen();
+        if (surface == null) throw new NullPointerException("tracked surface");
+        if (generation == (Long.MAX_VALUE >>> 4)) throw new IllegalStateException("surface generation exhausted");
+        final long next = generation + 1;
+        final NativeRetirement ticket = new NativeRetirement();
+        // Allocate Java ownership before telling native to borrow the Surface.
+        final SurfaceUse use = new SurfaceUse(next, new MpvRetirementCompletion(ticket));
+        ticket.token = nReplaceTracked(handle, surface, next);
+        if (ticket.token == 0) throw new IllegalStateException("tracked surface was not queued");
+        generation = next;
+        return use;
+    }
+
+    private static final class NativeRetirement implements Runnable {
+        volatile long token;
+        @Override public void run() { nWaitAndDropRetirement(token); }
+    }
+
+    public static final class SurfaceUse {
+        public final long generation;
+        private final MpvRetirementCompletion retirement;
+
+        private SurfaceUse(long generation, MpvRetirementCompletion retirement) {
+            this.generation = generation;
+            this.retirement = retirement;
+        }
+
+        /** Call only after replacing/detaching this surface. Never holds the probe lifetime lock. */
+        public void awaitRetired() { retirement.await(); }
+
+        /** Runs only after physical retirement, never merely because cancellation was requested. */
+        public void whenRetired(Runnable action) { retirement.afterRetired(RELEASES, action); }
+    }
+
     /** Local synthetic-media entry point; no URI, network fixture or session secret. */
     public void loadFixture(File file) throws IOException { loadFixtureSession(file); }
 
@@ -144,6 +180,8 @@ public final class MpvSurfaceProbe implements AutoCloseable {
 
     private static native long nCreate(MpvSurfaceProbe target);
     private static native boolean nReplace(long handle, Surface surface, long generation);
+    private static native long nReplaceTracked(long handle, Surface surface, long generation);
+    private static native void nWaitAndDropRetirement(long token);
     private static native boolean nLoad(long handle, String path, long mediaGeneration);
     private static native long nSnapshot(long handle);
     private static native void nRequestClose(long handle);

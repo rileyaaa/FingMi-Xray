@@ -38,6 +38,17 @@ public final class MpvMedia3Output implements AutoCloseable {
         firstFrame.reset(surface == null ? 0 : surfaceGeneration, mediaGeneration);
     }
 
+    MpvSurfaceProbe.SurfaceUse attachTrackedSurface(Surface surface) {
+        verifyApplicationThread();
+        if (closed || surface == null || this.surface != null)
+            throw new IllegalStateException("retire old video output before tracked attachment");
+        final MpvSurfaceProbe.SurfaceUse use = probe.replaceTracked(surface);
+        this.surface = surface;
+        this.surfaceGeneration = use.generation;
+        firstFrame.reset(use.generation, mediaGeneration);
+        return use;
+    }
+
     public void clearVideoSurface(Surface owner) {
         verifyApplicationThread();
         if (!closed && (owner == null || owner == surface)) setVideoSurface(null);
