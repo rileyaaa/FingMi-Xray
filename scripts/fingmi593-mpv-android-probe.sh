@@ -3,8 +3,8 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C
-if [[ ( $# != 2 && $# != 3 ) || -z ${ANDROID_NDK_HOME:-} || -z ${ANDROID_HOME:-} || -z ${JAVA_HOME:-} ]]; then
-  echo 'Usage: ANDROID_NDK_HOME=<Google r30> ANDROID_HOME=<SDK37/BT37> JAVA_HOME=<JDK21> bash scripts/fingmi593-mpv-android-probe.sh <verified MPV result> <fresh output> [official Media3-common 1.11.1 AAR]' >&2
+if [[ ( $# != 2 && $# != 3 && $# != 5 ) || -z ${ANDROID_NDK_HOME:-} || -z ${ANDROID_HOME:-} || -z ${JAVA_HOME:-} ]]; then
+  echo 'Usage: ANDROID_NDK_HOME=<Google r30> ANDROID_HOME=<SDK37/BT37> JAVA_HOME=<JDK21> bash scripts/fingmi593-mpv-android-probe.sh <verified MPV result> <fresh output> [official Media3-common 1.11.1 AAR [Guava 33.3.1-android JAR failureaccess 1.0.2 JAR]]' >&2
   exit 2
 fi
 m=$(realpath -e -- "$1")
@@ -27,8 +27,8 @@ mkdir -- "$2"
 b=$(realpath -e -- "$2")
 [[ "$b" != *:* && "$b" != *$'\n'* ]]
 mkdir "$b/classes" "$b/dex"
-media3=
-if [[ $# == 3 ]]; then
+media3= guava= access=
+if (( $# >= 3 )); then
   media3_aar=$(realpath -e -- "$3")
   media3_hash=$(sha256sum -- "$media3_aar" | cut -d' ' -f1)
   if [[ "$media3_hash" != 50813cf219c7c93ed8a32a750891ca6d1280729ecf7a90c49567adacd67ef31b ]]; then
@@ -37,6 +37,12 @@ if [[ $# == 3 ]]; then
   fi
   media3="$b/media3-common.jar"
   unzip -p "$media3_aar" classes.jar > "$media3"
+fi
+if [[ $# == 5 ]]; then
+  guava=$(realpath -e -- "$4")
+  access=$(realpath -e -- "$5")
+  [[ $(sha256sum -- "$guava" | cut -d' ' -f1) == 2c3e41d1b380f2044d257947a3aa82dabf3ae4b978622745254aa18b6cf89ab0 ]]
+  [[ $(sha256sum -- "$access" | cut -d' ' -f1) == 8a8f81cf9b359e3f6dfa691a1e776985c061ef2f223c9b2c80753e1b458e8064 ]]
 fi
 # Local receipts are consistency checks, NOT a signature over downloaded binaries.
 receipt() {
@@ -96,13 +102,18 @@ if [[ -n "$media3" ]]; then
   d8_args=(--classpath "$media3")
   javac_classpath="$javac_classpath:$media3"
 fi
+if [[ -n "$guava" ]]; then
+  java_src+=("$here/MpvCommandFutures.java" "$here/MpvMedia3FixturePlayer.java")
+  d8_args+=(--classpath "$guava" --classpath "$access")
+  javac_classpath="$javac_classpath:$guava:$access"
+fi
 "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$javac_classpath" -d "$b/classes" "${java_src[@]}"
 java_pkg="$b/classes/com/fongmi/android/tv/probe"
 "$bt/d8" --min-api 24 --lib "$platform/android.jar" "${d8_args[@]}" --output "$b/dex" "$java_pkg/"*.class
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
-for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame; do
+for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
 if [[ -n "$media3" ]]; then
@@ -127,6 +138,18 @@ if [[ -n "$media3" ]]; then
   "$JAVA_HOME/bin/java" -ea -cp "$b/classes:$media3:$platform/android.jar" com.fongmi.android.tv.probe.MpvMedia3PlaybackStateTest | tee "$b/media3-playback-state.log"
 else
   echo 'SKIP: source-level Media3 state bridge needs the pinned official Media3-common AAR.'
+fi
+if [[ -n "$guava" ]]; then
+  grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3FixturePlayer;' "$b/dexdump.txt"
+  "$JAVA_HOME/bin/javap" -c -p -classpath "$b/classes:$media3:$guava:$access"     com.fongmi.android.tv.probe.MpvMedia3FixturePlayer > "$b/media3-futures-bytecode"
+  grep -Fq 'extends androidx.media3.common.SimpleBasePlayer' "$b/media3-futures-bytecode"
+  grep -Fq 'handleSeek(int, long, int)' "$b/media3-futures-bytecode"
+  grep -Fq 'handleSetPlayWhenReady(boolean)' "$b/media3-futures-bytecode"
+  if grep -Fq '.setPositionDiscontinuity' "$b/media3-futures-bytecode"; then exit 1; fi
+  "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes:$javac_classpath"     -d "$b/classes" "$here/MpvCommandFuturesTest.java"
+  "$JAVA_HOME/bin/java" -ea -cp "$b/classes:$guava:$access"     com.fongmi.android.tv.probe.MpvCommandFuturesTest | tee "$b/media3-futures.log"
+else
+  echo 'SKIP: the isolated SimpleBasePlayer futures slice also needs both pinned Guava JARs.'
 fi
 "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes" -d "$b/classes" "$here/MpvMedia3FrameGateTest.java" "$here/MpvRetirementCompletionTest.java"
 "$JAVA_HOME/bin/java" -ea -cp "$b/classes" com.fongmi.android.tv.probe.MpvMedia3FrameGateTest | tee "$b/media3-frame-gate.log"

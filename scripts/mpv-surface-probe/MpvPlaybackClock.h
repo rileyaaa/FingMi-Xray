@@ -20,6 +20,8 @@ struct PlaybackState {
     int64_t durationMs = -1;
     uint64_t completedSeek = 0;
     uint64_t rejectedSeek = 0;
+    uint64_t completedPause = 0;
+    uint64_t rejectedPause = 0;
     int error = 0;
     uint64_t sequence = 0;
 };
@@ -48,8 +50,16 @@ public:
     }
 
     bool pause(mpv_handle *p, uint64_t id, bool enabled) {
+        if (!id || id <= priorPause_) return false;
+        priorPause_ = id;
+        state_.sequence++;
+        pause_.reset();
         int value = enabled;
-        if (mpv_set_property_async(p, id, "pause", MPV_FORMAT_FLAG, &value) < 0) return false;
+        if (mpv_set_property_async(p, id, "pause", MPV_FORMAT_FLAG, &value) < 0) {
+            state_.rejectedPause = id;
+            return false;
+        }
+        pause_ = Pause{id, enabled, false};
         return true;
     }
 
@@ -86,6 +96,17 @@ public:
                 } else {
                     seek_->ack = true;
                     finishSeek(p);
+                }
+            }
+            break;
+        case MPV_EVENT_SET_PROPERTY_REPLY:
+            if (pause_ && e.reply_userdata == pause_->id) {
+                if (e.error < 0) {
+                    state_.rejectedPause = pause_->id;
+                    pause_.reset();
+                } else {
+                    pause_->acknowledged = true;
+                    finishPause();
                 }
             }
             break;
@@ -153,6 +174,7 @@ public:
 private:
     struct Command { mpv_node nodes[3]{}; };
     struct Request { uint64_t id; int64_t ms; };
+    struct Pause { uint64_t id; bool enabled, acknowledged; };
     struct Seek {
         Request request;
         bool ack = false, sawSeek = false, restarted = false;
@@ -191,9 +213,17 @@ private:
         state_.paused = actualPause_;
         state_.phase = PlaybackPhase::Buffering;
         accepted_ = entry_ = 0;
+        pause_.reset();
         loaded_ = restarted_ = false;
         seek_.reset();
         next_.reset();
+    }
+
+    void finishPause() {
+        if (pause_ && pause_->acknowledged && state_.paused == pause_->enabled) {
+            state_.completedPause = pause_->id;
+            pause_.reset();
+        }
     }
 
     bool mounted() const { return loaded_ && accepted_ > 0 && entry_ == accepted_; }
@@ -206,6 +236,7 @@ private:
     void failed(int code) {
         state_.phase = PlaybackPhase::Error;
         state_.error = code < 0 ? code : MPV_ERROR_GENERIC;
+        pause_.reset();
         seek_.reset();
         next_.reset();
     }
@@ -243,6 +274,7 @@ private:
         if (!prop || !prop->data) return;
         if (e.reply_userdata == kPause && prop->format == MPV_FORMAT_FLAG) {
             state_.paused = actualPause_ = *static_cast<const int *>(prop->data) != 0;
+            finishPause();
         } else if (mounted() && e.reply_userdata == kCache && prop->format == MPV_FORMAT_FLAG) {
             state_.pausedForCache = *static_cast<const int *>(prop->data) != 0;
         } else if (mounted() && prop->format == MPV_FORMAT_DOUBLE) {
@@ -262,7 +294,8 @@ private:
     PlaybackState state_;
     int64_t entry_ = 0, accepted_ = 0;
     bool loaded_ = false, restarted_ = false, actualPause_ = true;
-    uint64_t priorSeek_ = 0;
+    uint64_t priorSeek_ = 0, priorPause_ = 0;
+    std::optional<Pause> pause_;
     std::optional<Seek> seek_;
     std::optional<Request> next_;
 };

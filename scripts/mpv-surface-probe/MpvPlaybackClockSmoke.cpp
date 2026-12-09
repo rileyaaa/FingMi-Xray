@@ -49,6 +49,7 @@ int main(int argc, char **argv) {
                       << " position=" << s.positionMs << " duration=" << s.durationMs
                       << " pause=" << s.paused << " error=" << s.error
                       << " seek=" << s.completedSeek << " rejected=" << s.rejectedSeek
+                      << " pause receipt=" << s.completedPause << " reject=" << s.rejectedPause
                       << " command replies=" << commandReplies << ", seek events=" << sawSeek
                       << ", restart events=" << restarts << std::endl;
             std::exit(1);
@@ -60,7 +61,7 @@ int main(int argc, char **argv) {
     };
     auto pause = [&](bool yes, uint64_t id) {
         assert(wire.pause(player.get(), id, yes));
-        until(yes ? "pause" : "resume", [&] { return wire.state().paused == yes; }, 2s);
+        until(yes ? "pause" : "resume", [&] { return wire.state().paused == yes && wire.state().completedPause == id; }, 2s);
     };
     auto phase = [&] { return wire.state().phase; };
     auto position = [&] { return wire.state().positionMs; };
@@ -77,7 +78,14 @@ int main(int argc, char **argv) {
     assert(std::llabs(position() - pausedPosition) <= 60);
     pause(false, PlaybackClock::kFirstSeek + 101);
     until("real resumed clock", [&] { return position() >= pausedPosition + 160; }, 3s);
-    pause(true, PlaybackClock::kFirstSeek + 102);
+    const auto obsoletePause = PlaybackClock::kFirstSeek + 102;
+    const auto latestPause = obsoletePause + 1;
+    assert(wire.pause(player.get(), obsoletePause, false));
+    assert(wire.pause(player.get(), latestPause, true));
+    assert(wire.state().completedPause != latestPause);
+    until("last real pause only", [&] { return wire.state().paused &&
+            wire.state().completedPause == latestPause; }, 2s);
+    assert(!wire.pause(player.get(), obsoletePause, false));
 
     const auto discarded = PlaybackClock::kFirstSeek + 10;
     const auto expected = discarded + 1;
@@ -93,7 +101,7 @@ int main(int argc, char **argv) {
     assert(std::llabs(position() - landed) <= 60); // Seek did not accidentally resume.
     assert(!wire.seek(player.get(), discarded, 3500));
 
-    pause(false, PlaybackClock::kFirstSeek + 103);
+    pause(false, PlaybackClock::kFirstSeek + 104);
     assert(wire.seek(player.get(), expected + 1, 4400));
     until("final exact seek", [&] { return !wire.isSeeking() && wire.state().completedSeek == expected + 1; }, 4s);
     until("real natural EOF", [&] { return phase() == PlaybackPhase::Ended; }, 4s);

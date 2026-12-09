@@ -25,6 +25,7 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     private long nextSeek = 1L << 48;
     private long nextPause = 1L << 62;
     private Binding firstFrameListener;
+    private ClockBinding stateListener;
     private CompletableFuture<Void> completion;
 
     public MpvSurfaceProbe() {
@@ -134,10 +135,11 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         }
     }
 
-    public synchronized boolean setFixturePaused(boolean paused) {
+    public synchronized long setFixturePaused(boolean paused) {
         requireOpen();
-        if (nextPause == Long.MAX_VALUE || mediaGeneration == 0) return false;
-        return nPausePlayback(handle, mediaGeneration, nextPause++, paused);
+        if (nextPause == Long.MAX_VALUE || mediaGeneration == 0) return 0;
+        final long token = nextPause++;
+        return nPausePlayback(handle, mediaGeneration, token, paused) ? token : 0;
     }
 
     /** Returns the exact local seek receipt ID, or zero if it could not be queued. */
@@ -148,22 +150,63 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         return nSeekPlayback(handle, mediaGeneration, token, positionMs) ? token : 0;
     }
 
+    public interface PlaybackStateListener {
+        void onPlaybackState(PlaybackStatus status);
+    }
+
+    public synchronized void setPlaybackStateListener(Handler handler, PlaybackStateListener listener) {
+        requireOpen();
+        if ((handler == null) != (listener == null)) throw new IllegalArgumentException("handler and listener must match");
+        stateListener = listener == null ? null : new ClockBinding(handler, listener);
+    }
+
+    private synchronized void onNativeStateChanged(long media, long sequence) {
+        final ClockBinding target = stateListener;
+        if (target == null || handle == 0 || media == 0 || media != mediaGeneration) return;
+        target.handler.post(() -> deliverClock(target, media, sequence));
+    }
+
+    private void deliverClock(ClockBinding target, long media, long sequence) {
+        final PlaybackStatus latest;
+        synchronized (this) {
+            if (stateListener != target || media != mediaGeneration) return;
+            latest = playbackSnapshot();
+            if (latest == null || latest.sequence < sequence ||
+                    (target.media == media && target.sequence >= latest.sequence)) return;
+            target.media = media;
+            target.sequence = latest.sequence;
+        }
+        target.listener.onPlaybackState(latest);
+    }
+
+    private static final class ClockBinding {
+        final Handler handler;
+        final PlaybackStateListener listener;
+        long media, sequence;
+        ClockBinding(Handler handler, PlaybackStateListener listener) {
+            this.handler = handler;
+            this.listener = listener;
+        }
+    }
+
     /** Native observed positions; no fabricated wall-clock progression or callbacks are installed. */
     public synchronized PlaybackStatus playbackSnapshot() {
         if (handle == 0 || mediaGeneration == 0) return null;
         long[] raw = nPlaybackSnapshot(handle);
-        if (raw == null || raw.length != 9 || raw[0] != mediaGeneration) return null;
+        if (raw == null || raw.length != 11 || raw[0] != mediaGeneration) return null;
         return new PlaybackStatus(raw[0], raw[1], (int)raw[2], (raw[3] & 1) != 0,
-                (raw[3] & 2) != 0, raw[4], raw[5], raw[6], raw[7], (int)raw[8]);
+                (raw[3] & 2) != 0, raw[4], raw[5], raw[6], raw[7], (int)raw[8], raw[9], raw[10]);
     }
 
     public static final class PlaybackStatus {
         public static final int IDLE = 0, BUFFERING = 1, READY = 2, ENDED = 3, ERROR = 4;
         public final long media, sequence, positionMs, durationMs, completedSeek, rejectedSeek;
+        public final long completedPause, rejectedPause;
         public final int phase, error;
         public final boolean paused, pausedForCache;
         PlaybackStatus(long media, long sequence, int phase, boolean paused, boolean pausedForCache,
-                       long positionMs, long durationMs, long completedSeek, long rejectedSeek, int error) {
+                       long positionMs, long durationMs, long completedSeek, long rejectedSeek, int error,
+                       long completedPause, long rejectedPause) {
             this.media = media;
             this.sequence = sequence;
             this.phase = phase;
@@ -174,6 +217,8 @@ public final class MpvSurfaceProbe implements AutoCloseable {
             this.completedSeek = completedSeek;
             this.rejectedSeek = rejectedSeek;
             this.error = error;
+            this.completedPause = completedPause;
+            this.rejectedPause = rejectedPause;
         }
     }
 
@@ -190,6 +235,7 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         final long retired = handle;
         handle = 0;
         firstFrameListener = null;
+        stateListener = null;
         nRequestClose(retired);
         final CompletableFuture<Void> released = new CompletableFuture<>();
         completion = released;

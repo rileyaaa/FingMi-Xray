@@ -49,9 +49,10 @@ public:
         if (!target || env->GetJavaVM(&vm_) != JNI_OK) return;
         jclass type = env->GetObjectClass(target);
         if (!type) return;
-        callback_ = env->GetMethodID(type, "onNativeFirstFrame", "(JJ)V");
+        frameCallback_ = env->GetMethodID(type, "onNativeFirstFrame", "(JJ)V");
+        if (frameCallback_) stateCallback_ = env->GetMethodID(type, "onNativeStateChanged", "(JJ)V");
         env->DeleteLocalRef(type);
-        if (callback_) target_ = env->NewWeakGlobalRef(target);
+        if (frameCallback_ && stateCallback_) target_ = env->NewWeakGlobalRef(target);
     }
     ~JavaPeer() {
         // Disposal is always initiated by a JNI call on an attached Java thread.
@@ -59,8 +60,12 @@ public:
         if (target_ && vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK)
             env->DeleteWeakGlobalRef(target_);
     }
-    bool valid() const { return callback_ && target_; }
-    void dispatch(uint64_t surface, uint64_t media) {
+    bool valid() const { return frameCallback_ && stateCallback_ && target_; }
+    void dispatchFrame(uint64_t surface, uint64_t media) { dispatch(frameCallback_, surface, media); }
+    void dispatchState(uint64_t media, uint64_t sequence) { dispatch(stateCallback_, media, sequence); }
+
+private:
+    void dispatch(jmethodID callback, uint64_t first, uint64_t second) {
         JNIEnv *env = nullptr;
         bool attachedHere = false;
         const jint status = vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6);
@@ -71,17 +76,16 @@ public:
             return;
         }
         if (jobject global = env->NewLocalRef(target_)) {
-            env->CallVoidMethod(global, callback_, static_cast<jlong>(surface), static_cast<jlong>(media));
+            env->CallVoidMethod(global, callback, static_cast<jlong>(first), static_cast<jlong>(second));
             env->DeleteLocalRef(global);
         }
         if (env->ExceptionCheck()) env->ExceptionClear(); // Probe event cannot break native teardown.
         if (attachedHere) vm_->DetachCurrentThread();
     }
 
-private:
     JavaVM *vm_ = nullptr;
     jweak target_ = nullptr;
-    jmethodID callback_ = nullptr;
+    jmethodID frameCallback_ = nullptr, stateCallback_ = nullptr;
 };
 
 class Worker {
@@ -139,8 +143,23 @@ private:
     }
 
     void publishClock(const Clock &clock) {
-        std::lock_guard<std::mutex> lock(clockLock_);
-        clockState_ = clock.state();
+        const ClockState next = clock.state();
+        bool changed;
+        {
+            std::lock_guard<std::mutex> lock(clockLock_);
+            changed = next.media != clockState_.media || next.phase != clockState_.phase ||
+                      next.paused != clockState_.paused || next.pausedForCache != clockState_.pausedForCache ||
+                      next.durationMs != clockState_.durationMs || next.error != clockState_.error ||
+                      next.completedSeek != clockState_.completedSeek ||
+                      next.rejectedSeek != clockState_.rejectedSeek ||
+                      next.completedPause != clockState_.completedPause ||
+                      next.rejectedPause != clockState_.rejectedPause;
+            clockState_ = next;
+        }
+        // Position-only samples are read by the Media3 clock supplier; don't
+        // queue a Java callback per decoded frame or hold the clock lock.
+        if (changed && mailbox.currentMedia(next.media))
+            peer_->dispatchState(next.media, next.sequence);
     }
 
     void work() {
@@ -242,7 +261,7 @@ private:
             if (!renderer.present(generation, fresh, [] {}, [&](bool decoded) {
                 const uint64_t media = presentation.swapped(generation, decoded);
                 if (media && mailbox.currentPresentation(generation, media))
-                    peer_->dispatch(generation, media);
+                    peer_->dispatchFrame(generation, media);
             })) {
                 renderer.reset();
                 presentation.invalidateDrawableFrame();
@@ -341,6 +360,7 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nPlaybackSnapshot(JNIEnv *env, 
         static_cast<jlong>(s.media), static_cast<jlong>(s.sequence), static_cast<jlong>(s.phase),
         (s.paused ? 1 : 0) + (s.pausedForCache ? 2 : 0), s.positionMs, s.durationMs,
         static_cast<jlong>(s.completedSeek), static_cast<jlong>(s.rejectedSeek), s.error,
+        static_cast<jlong>(s.completedPause), static_cast<jlong>(s.rejectedPause),
     };
     jlongArray result = env->NewLongArray(sizeof(values) / sizeof(values[0]));
     if (result) env->SetLongArrayRegion(result, 0, sizeof(values) / sizeof(values[0]), values);

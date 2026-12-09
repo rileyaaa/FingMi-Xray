@@ -61,6 +61,8 @@ public final class MpvMedia3Output implements AutoCloseable {
         firstFrame.reset(surface == null ? 0 : surfaceGeneration, mediaGeneration);
     }
 
+    long mediaGenerationForFixture() { return mediaGeneration; }
+
     private void received(long nativeSurface, long nativeMedia) {
         verifyApplicationThread();
         if (!closed && firstFrame.offer(nativeSurface, nativeMedia)) invalidatePlayerState.run();
