@@ -22,6 +22,8 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     private long handle;
     private long generation;
     private long mediaGeneration;
+    private long nextSeek = 1L << 48;
+    private long nextPause = 1L << 62;
     private Binding firstFrameListener;
     private CompletableFuture<Void> completion;
 
@@ -85,7 +87,7 @@ public final class MpvSurfaceProbe implements AutoCloseable {
             throw new IllegalArgumentException("Readable local Matroska fixture required");
         synchronized (this) {
             requireOpen();
-            if (mediaGeneration == Long.MAX_VALUE) throw new IllegalStateException("media generation exhausted");
+            if (mediaGeneration == (1L << 48) - 1) throw new IllegalStateException("media generation exhausted");
             final long next = mediaGeneration + 1;
             if (!nLoad(handle, path.getPath(), next)) throw new IllegalStateException("fixture was not queued");
             mediaGeneration = next;
@@ -129,6 +131,49 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         Binding(Handler handler, FirstFrameListener listener) {
             this.handler = handler;
             this.listener = listener;
+        }
+    }
+
+    public synchronized boolean setFixturePaused(boolean paused) {
+        requireOpen();
+        if (nextPause == Long.MAX_VALUE || mediaGeneration == 0) return false;
+        return nPausePlayback(handle, mediaGeneration, nextPause++, paused);
+    }
+
+    /** Returns the exact local seek receipt ID, or zero if it could not be queued. */
+    public synchronized long seekFixture(long positionMs) {
+        requireOpen();
+        if (nextSeek == (1L << 62) || mediaGeneration == 0 || positionMs < 0) return 0;
+        final long token = nextSeek++;
+        return nSeekPlayback(handle, mediaGeneration, token, positionMs) ? token : 0;
+    }
+
+    /** Native observed positions; no fabricated wall-clock progression or callbacks are installed. */
+    public synchronized PlaybackStatus playbackSnapshot() {
+        if (handle == 0 || mediaGeneration == 0) return null;
+        long[] raw = nPlaybackSnapshot(handle);
+        if (raw == null || raw.length != 9 || raw[0] != mediaGeneration) return null;
+        return new PlaybackStatus(raw[0], raw[1], (int)raw[2], (raw[3] & 1) != 0,
+                (raw[3] & 2) != 0, raw[4], raw[5], raw[6], raw[7], (int)raw[8]);
+    }
+
+    public static final class PlaybackStatus {
+        public static final int IDLE = 0, BUFFERING = 1, READY = 2, ENDED = 3, ERROR = 4;
+        public final long media, sequence, positionMs, durationMs, completedSeek, rejectedSeek;
+        public final int phase, error;
+        public final boolean paused, pausedForCache;
+        PlaybackStatus(long media, long sequence, int phase, boolean paused, boolean pausedForCache,
+                       long positionMs, long durationMs, long completedSeek, long rejectedSeek, int error) {
+            this.media = media;
+            this.sequence = sequence;
+            this.phase = phase;
+            this.paused = paused;
+            this.pausedForCache = pausedForCache;
+            this.positionMs = positionMs;
+            this.durationMs = durationMs;
+            this.completedSeek = completedSeek;
+            this.rejectedSeek = rejectedSeek;
+            this.error = error;
         }
     }
 
@@ -183,6 +228,9 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     private static native long nReplaceTracked(long handle, Surface surface, long generation);
     private static native void nWaitAndDropRetirement(long token);
     private static native boolean nLoad(long handle, String path, long mediaGeneration);
+    private static native boolean nPausePlayback(long handle, long media, long id, boolean pause);
+    private static native boolean nSeekPlayback(long handle, long media, long id, long positionMs);
+    private static native long[] nPlaybackSnapshot(long handle);
     private static native long nSnapshot(long handle);
     private static native void nRequestClose(long handle);
     private static native void nDispose(long handle);

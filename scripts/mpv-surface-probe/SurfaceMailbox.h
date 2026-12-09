@@ -87,6 +87,11 @@ public:
         return !closed_ && status_.generation == generation;
     }
 
+    bool currentMedia(uint64_t media) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return !closed_ && media != 0 && media_ == media;
+    }
+
     bool currentPresentation(uint64_t surface, uint64_t media) const {
         std::lock_guard<std::mutex> lock(mutex_);
         return !closed_ && status_.generation == surface && status_.state == SurfaceState::Bound &&

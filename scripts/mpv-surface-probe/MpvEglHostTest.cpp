@@ -2,6 +2,7 @@
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
 #include "MpvPresentationReceipt.h"
+#include "MpvProbeConfig.h"
 #include "MpvWindowRetirement.h"
 #include <GLES2/gl2.h>
 #include <algorithm>
@@ -79,9 +80,7 @@ int main(int argc, char **argv) {
     Mailbox mailbox;
     std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
     assert(player);
-    assert(mpv_set_option_string(player.get(), "config", "no") == 0);
-    assert(mpv_set_option_string(player.get(), "vo", "libmpv") == 0);
-    assert(mpv_set_option_string(player.get(), "ao", "null") == 0);
+    assert(fingmi593::configureProbe(player.get(), "libmpv", fingmi593::verifiedScriptlessProducer));
     assert(mpv_set_option_string(player.get(), "keep-open", "yes") == 0);
     assert(mpv_set_option_string(player.get(), "keep-open-pause", "no") == 0);
     assert(mpv_set_option_string(player.get(), "osd-level", "0") == 0);

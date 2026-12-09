@@ -2,6 +2,8 @@
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
 #include "MpvPresentationReceipt.h"
+#include "MpvPlaybackClock.h"
+#include "MpvProbeConfig.h"
 #include "MpvWindowRetirement.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -38,6 +40,8 @@ EGLDisplay sharedDisplay() {
 
 using Renderer = fingmi593::EglRenderer<Mailbox>;
 using Presentation = fingmi593::PresentationReceipt;
+using Clock = fingmi593::PlaybackClock;
+using ClockState = fingmi593::PlaybackState;
 
 class JavaPeer {
 public:
@@ -86,15 +90,64 @@ public:
     ~Worker() { mailbox.close(); if (thread_.joinable()) thread_.join(); }
     Mailbox mailbox;
 
+    bool pause(uint64_t media, uint64_t id, bool pause) {
+        if (!mailbox.currentMedia(media)) return false;
+        {
+            std::lock_guard<std::mutex> lock(clockLock_);
+            if (clockState_.media != media) return false;
+            queuedPause_ = Pause{media, id, pause};
+        }
+        mailbox.wake();
+        return true;
+    }
+
+    bool seek(uint64_t media, uint64_t id, int64_t position) {
+        if (!mailbox.currentMedia(media) || position < 0) return false;
+        {
+            std::lock_guard<std::mutex> lock(clockLock_);
+            if (clockState_.media != media ||
+                (clockState_.phase != fingmi593::PlaybackPhase::Ready &&
+                 clockState_.phase != fingmi593::PlaybackPhase::Buffering &&
+                 clockState_.phase != fingmi593::PlaybackPhase::Ended)) return false;
+            queuedSeek_ = Seek{media, id, position};
+        }
+        mailbox.wake();
+        return true;
+    }
+
+    ClockState clockState() const {
+        std::lock_guard<std::mutex> lock(clockLock_);
+        return clockState_;
+    }
+
 private:
+    struct Pause { uint64_t media; uint64_t id; bool value; };
+    struct Seek { uint64_t media; uint64_t id; int64_t position; };
+
+    void processControls(Clock &clock, mpv_handle *player) {
+        std::optional<Pause> pause;
+        std::optional<Seek> seek;
+        {
+            std::lock_guard<std::mutex> lock(clockLock_);
+            pause.swap(queuedPause_);
+            seek.swap(queuedSeek_);
+        }
+        if (pause && mailbox.currentMedia(pause->media) && clock.state().media == pause->media)
+            clock.pause(player, pause->id, pause->value);
+        if (seek && mailbox.currentMedia(seek->media) && clock.state().media == seek->media)
+            clock.seek(player, seek->id, seek->position);
+    }
+
+    void publishClock(const Clock &clock) {
+        std::lock_guard<std::mutex> lock(clockLock_);
+        clockState_ = clock.state();
+    }
+
     void work() {
         std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
-        const bool configured = player
-            && mpv_set_option_string(player.get(), "config", "no") >= 0
-            && mpv_set_option_string(player.get(), "load-scripts", "no") >= 0
-            && mpv_set_option_string(player.get(), "vo", "libmpv") >= 0
-            && mpv_set_option_string(player.get(), "ao", "null") >= 0
-            && mpv_initialize(player.get()) >= 0;
+        Clock clock;
+        const bool configured = fingmi593::configureProbe(player.get(), "libmpv", fingmi593::verifiedScriptlessProducer)
+            && mpv_initialize(player.get()) >= 0 && clock.observe(player.get());
         if (configured) mpv_set_wakeup_callback(player.get(), Renderer::signal, &mailbox);
         Window current;
         Renderer renderer(mailbox, sharedDisplay, EGL_WINDOW_BIT | EGL_PBUFFER_BIT, "libGLESv2.so");
@@ -113,18 +166,26 @@ private:
                 }
                 current.reset();
                 generation = next.update->generation;
-                if (!mailbox.isCurrent(generation)) continue;
+                if (!mailbox.isCurrent(generation)) {
+                    if (configured) mailbox.wake();
+                    continue;
+                }
                 if (!next.update->window) {
                     mailbox.publish(generation, SurfaceState::Detached);
+                    if (configured) mailbox.wake();
                     continue;
                 }
                 if (!configured || (!renderer.initialized() && !renderer.init(player.get()))) {
                     renderer.reset();
                     presentation.invalidateDrawableFrame();
                     mailbox.publish(generation, SurfaceState::Error);
+                    if (configured) mailbox.wake();
                     continue;
                 }
-                if (!mailbox.isCurrent(generation)) continue;
+                if (!mailbox.isCurrent(generation)) {
+                    if (configured) mailbox.wake();
+                    continue;
+                }
                 ANativeWindow *nextWindow = next.update->window.get();
                 if (!renderer.attach([nextWindow](EGLDisplay display, EGLConfig config) {
                     EGLint format = 0;
@@ -136,10 +197,14 @@ private:
                     renderer.reset();
                     presentation.invalidateDrawableFrame();
                     mailbox.publish(generation, SurfaceState::Error);
+                    if (configured) mailbox.wake();
                     continue;
                 }
                 current = std::move(next.update->window);
-                if (!mailbox.publish(generation, SurfaceState::Bound)) continue;
+                if (!mailbox.publish(generation, SurfaceState::Bound)) {
+                    if (configured) mailbox.wake();
+                    continue;
+                }
                 fresh = true;
             }
             if (configured) {
@@ -148,20 +213,25 @@ private:
                     const auto *event = mpv_wait_event(player.get(), 0);
                     if (event->event_id == MPV_EVENT_NONE) break;
                     presentation.consume(*event);
+                    clock.consume(player.get(), *event);
                     --remaining;
                 }
                 // Do not starve replacement or close if the core keeps enqueueing events.
                 // Do not attribute frames before the remaining native events are drained.
                 if (!remaining) {
+                    publishClock(clock);
                     mailbox.wake();
                     continue;
                 }
+                processControls(clock, player.get());
+                publishClock(clock);
             }
             if (!current || !mailbox.isCurrent(generation)) continue;
             if (pending) {
-                const bool queued = presentation.loadFixture(player.get(), pending->generation,
-                                                             pending->path.c_str());
+                presentation.expect(pending->generation);
+                const bool queued = clock.load(player.get(), pending->generation, pending->path.c_str());
                 pending.reset();
+                publishClock(clock);
                 if (!queued) {
                     renderer.reset();
                     current.reset();
@@ -185,6 +255,10 @@ private:
         if (configured) mpv_set_wakeup_callback(player.get(), nullptr, nullptr);
         // The mailbox remains alive until the core and worker are fully stopped.
     }
+    mutable std::mutex clockLock_;
+    ClockState clockState_;
+    std::optional<Pause> queuedPause_;
+    std::optional<Seek> queuedSeek_;
     std::unique_ptr<JavaPeer> peer_;
     std::thread thread_;
 };
@@ -246,6 +320,31 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nLoad(JNIEnv *env, jclass, jlon
     if (file.size() < 5 || file.front() != '/' || file.compare(file.size()-4, 4, ".mkv"))
         return JNI_FALSE;
     return worker(handle)->mailbox.load(std::move(file), static_cast<uint64_t>(media));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nPausePlayback(JNIEnv *, jclass, jlong handle,
+        jlong media, jlong id, jboolean pause) {
+    return handle && media > 0 && id > 0 && worker(handle)->pause(media, id, pause == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nSeekPlayback(JNIEnv *, jclass, jlong handle,
+        jlong media, jlong id, jlong position) {
+    return handle && media > 0 && id > 0 && worker(handle)->seek(media, id, position);
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nPlaybackSnapshot(JNIEnv *env, jclass, jlong handle) {
+    const ClockState s = worker(handle)->clockState();
+    const jlong values[] = {
+        static_cast<jlong>(s.media), static_cast<jlong>(s.sequence), static_cast<jlong>(s.phase),
+        (s.paused ? 1 : 0) + (s.pausedForCache ? 2 : 0), s.positionMs, s.durationMs,
+        static_cast<jlong>(s.completedSeek), static_cast<jlong>(s.rejectedSeek), s.error,
+    };
+    jlongArray result = env->NewLongArray(sizeof(values) / sizeof(values[0]));
+    if (result) env->SetLongArrayRegion(result, 0, sizeof(values) / sizeof(values[0]), values);
+    return result;
 }
 
 extern "C" JNIEXPORT jlong JNICALL

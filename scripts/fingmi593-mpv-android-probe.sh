@@ -48,6 +48,13 @@ receipt() {
 }
 receipt "$m/MPV_SOURCE_PATCH_SHA256SUMS" mpv-surface-probe/mpv-v0.41.0-lanczos-lut-padding.patch \
   "$here/mpv-v0.41.0-lanczos-lut-padding.patch" >> "$b/producer-inputs"
+for mode in armeabi-v7a arm64-v8a linux-host; do
+  # The candidate is deliberately scriptless. An option missing from a
+  # different native binary does not certify that constraint.
+  for backend in LUA JAVASCRIPT CPLUGINS; do
+    grep -Fxq "#define HAVE_${backend} 0" "$m/$mode/mpv/config.h"
+  done
+done
 for abi in armeabi-v7a arm64-v8a; do
   for lib in libmpv.so libass.so libplacebo.so; do
     input="$abi/prefix/lib/$lib"
@@ -62,7 +69,7 @@ for abi in armeabi-v7a arm64-v8a; do
   mkdir "$b/$abi"
   so="$b/$abi/libfingmi593-mpv-probe.so"
   prefix="$m/$abi/prefix"
-  "$ndk/bin/$target-clang++" -std=c++17 -Wall -Wextra -Werror -O2 -shared -fPIC -fvisibility=hidden \
+  "$ndk/bin/$target-clang++" -std=c++17 -Wall -Wextra -Werror -O2 -DFINGMI593_PROVEN_SCRIPTLESS=1 -shared -fPIC -fvisibility=hidden \
     -I"$prefix/include" "$here/NativeMpvProbe.cpp" -L"$prefix/lib" -lmpv -landroid -lEGL -ldl \
     -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libfingmi593-mpv-probe.so \
     "-Wl,-rpath-link,$prefix/lib" "-Wl,-rpath-link,$m/ffmpeg/$abi" -o "$so"
@@ -77,7 +84,7 @@ for abi in armeabi-v7a arm64-v8a; do
     grep -Fq "Shared library: [$lib]" "$elf"
   done
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
-  for method in nCreate nDispose nLoad nReplace nReplaceTracked nRequestClose nSnapshot nWaitAndDropRetirement; do
+  for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nReplaceTracked nRequestClose nSeekPlayback nSnapshot nWaitAndDropRetirement; do
      printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"
   done | diff -u - "$b/$abi/jni-exports"
 done
@@ -85,7 +92,7 @@ java_src=("$here/MpvSurfaceProbe.java" "$here/MpvMedia3FrameGate.java" "$here/Mp
 d8_args=()
 javac_classpath="$platform/android.jar"
 if [[ -n "$media3" ]]; then
-  java_src+=("$here/MpvMedia3Output.java" "$here/MpvMedia3Views.java")
+  java_src+=("$here/MpvMedia3Output.java" "$here/MpvMedia3Views.java" "$here/MpvMedia3PlaybackState.java")
   d8_args=(--classpath "$media3")
   javac_classpath="$javac_classpath:$media3"
 fi
@@ -95,7 +102,7 @@ java_pkg="$b/classes/com/fongmi/android/tv/probe"
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
-for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame; do
+for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
 if [[ -n "$media3" ]]; then
@@ -111,6 +118,13 @@ if [[ -n "$media3" ]]; then
   grep -Fq 'android.view.TextureView$SurfaceTextureListener' "$b/media3-view-bytecode"
   grep -Fq '.awaitRetired:()V' "$b/media3-view-bytecode"
   grep -Fq '.whenRetired:(Ljava/lang/Runnable;)V' "$b/media3-view-bytecode"
+  "$JAVA_HOME/bin/javap" -c -p -classpath "$b/classes:$media3" \
+    com.fongmi.android.tv.probe.MpvMedia3PlaybackState > "$b/media3-clock-bytecode"
+  grep -Fq 'SimpleBasePlayer$State$Builder.setPlaybackState:(I)' "$b/media3-clock-bytecode"
+  grep -Fq 'SimpleBasePlayer$State$Builder.setPlayerError:(Landroidx/media3/common/PlaybackException;)' "$b/media3-clock-bytecode"
+  grep -Fq 'SimpleBasePlayer$State$Builder.setContentPositionMs:(Landroidx/media3/common/SimpleBasePlayer$PositionSupplier;)' "$b/media3-clock-bytecode"
+  "$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes:$media3:$platform/android.jar" -d "$b/classes" "$here/MpvMedia3PlaybackStateTest.java"
+  "$JAVA_HOME/bin/java" -ea -cp "$b/classes:$media3:$platform/android.jar" com.fongmi.android.tv.probe.MpvMedia3PlaybackStateTest | tee "$b/media3-playback-state.log"
 else
   echo 'SKIP: source-level Media3 state bridge needs the pinned official Media3-common AAR.'
 fi
@@ -135,7 +149,7 @@ if [[ "$host_egl" == 1 ]]; then
   receipt "$m/ffmpeg-input-SHA256SUMS" linux-host/libffmpeg.so "$f/libffmpeg.so" >> "$b/producer-inputs"
   mkdir "$b/host-include"
   cp -R "$ndk/sysroot/usr/include/"{EGL,KHR,GLES2} "$b/host-include/"
-  c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread -I"$b/host-include" -I"$p/include" \
+  c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread -DFINGMI593_PROVEN_SCRIPTLESS=1 -I"$b/host-include" -I"$p/include" \
     "$here/MpvEglHostTest.cpp" -L"$p/lib" -lmpv "-Wl,-rpath-link,$p/lib" "-Wl,-rpath-link,$f" \
     -l:libEGL.so.1 -l:libGLESv2.so.2 -ldl -o "$b/egl-host"
   ffmpeg -nostdin -hide_banner -loglevel error -f lavfi \
@@ -144,6 +158,15 @@ if [[ "$host_egl" == 1 ]]; then
   ffmpeg -nostdin -hide_banner -loglevel error -f lavfi \
     -i 'color=c=black:s=160x96:r=25:d=1.20,drawbox=x=12:y=10:w=34:h=20:color=lime:t=fill' \
     -an -c:v mpeg4 -bf 0 -g 1 -q:v 3 "$b/synthetic-next.mkv"
+  ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i 'color=c=red:s=160x96:r=25:d=5' \
+    -f lavfi -i 'sine=frequency=509:sample_rate=48000:duration=5' -c:v mpeg4 -bf 0 -g 1 -q:v 3 \
+    -c:a pcm_s16le -shortest "$b/clock-fixture.mkv"
+  printf '%s\n' 'not a Matroska file' > "$b/bad-clock-fixture.mkv"
+  c++ -std=c++17 -Wall -Wextra -Werror -O2 -DFINGMI593_PROVEN_SCRIPTLESS=1 -I"$p/include" \
+    "$here/MpvPlaybackClockSmoke.cpp" -L"$p/lib" -lmpv "-Wl,-rpath-link,$p/lib" "-Wl,-rpath-link,$f" -o "$b/playback-clock"
+  for i in {1..3}; do
+    env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" timeout 25s "$b/playback-clock" "$b/clock-fixture.mkv" "$b/bad-clock-fixture.mkv" | tee "$b/clock-$i.log"
+  done
   for i in {1..3}; do
     env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
       GALLIUM_DRIVER=llvmpipe timeout 30s "$b/egl-host" "$b/synthetic.mkv" "$b/synthetic-next.mkv" > "$b/egl-$i.log" 2>&1

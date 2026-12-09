@@ -5,6 +5,18 @@
 
 namespace fingmi593 {
 
+inline int64_t mpvAcceptedPlaylistEntry(const mpv_event &event) {
+    auto *reply = static_cast<const mpv_event_command *>(event.data);
+    if (!reply || reply->result.format != MPV_FORMAT_NODE_MAP || !reply->result.u.list) return 0;
+    auto *map = reply->result.u.list;
+    for (int i = 0; i < map->num; ++i) {
+        const auto &value = map->values[i];
+        if (std::strcmp(map->keys[i], "playlist_entry_id") == 0 &&
+                value.format == MPV_FORMAT_INT64 && value.u.int64 > 0) return value.u.int64;
+    }
+    return 0;
+}
+
 // Owned by the native render worker. A load reply which accepts the command
 // does not establish that the corresponding playlist entry started/loaded.
 class PresentationReceipt {
@@ -38,7 +50,7 @@ public:
         switch (event.event_id) {
         case MPV_EVENT_COMMAND_REPLY:
             if (expectedMedia_ && event.reply_userdata == expectedMedia_) {
-                matchingEntry_ = event.error >= 0 ? acceptedEntry(event) : 0;
+                matchingEntry_ = event.error >= 0 ? mpvAcceptedPlaylistEntry(event) : 0;
                 if (!matchingEntry_) hasDecoded_ = false;
             }
             break;
@@ -89,17 +101,6 @@ public:
 
 private:
     static int64_t unloaded() { return 0; }
-    static int64_t acceptedEntry(const mpv_event &event) {
-        auto *reply = static_cast<const mpv_event_command *>(event.data);
-        if (!reply || reply->result.format != MPV_FORMAT_NODE_MAP || !reply->result.u.list) return 0;
-        auto *map = reply->result.u.list;
-        for (int i = 0; i < map->num; ++i) {
-            const auto &value = map->values[i];
-            if (std::strcmp(map->keys[i], "playlist_entry_id") == 0 &&
-                    value.format == MPV_FORMAT_INT64 && value.u.int64 > 0) return value.u.int64;
-        }
-        return 0;
-    }
     uint64_t expectedMedia_ = 0;
     int64_t matchingEntry_ = 0, started_ = 0;
     bool loaded_ = false, hasDecoded_ = false;
