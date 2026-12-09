@@ -10,7 +10,15 @@ def localProps = new Properties()
 def localProperties = rootProject.file('local.properties')
 if (localProperties.isFile()) localProperties.withInputStream { localProps.load(it) }
 def fingmiXrayAar = providers.gradleProperty("fingmiXrayAar")
-def fingmiMediaDir = providers.gradleProperty("fingmiMediaDir")
+def fingmiMediaDir = layout.dir(providers.gradleProperty("fingmiMediaDir").map { file(it) })
+def fingmiMediaReceipt = fingmiMediaDir.map { it.file('fingmi593-media-inputs.json').asFile }
+def verifyFingmi593MediaInputs = tasks.register('verifyFingmi593MediaInputs', Exec) { task ->
+    task.workingDir(rootProject.projectDir)
+    // No Project state is accessed by the task action; the standalone receipt
+    // check is still required before passing archives to any Gradle invocation.
+    def receipt = fingmiMediaReceipt.getOrElse(rootProject.file('fingmi593-media-inputs-missing.json'))
+    task.commandLine('python3', rootProject.file('scripts/fingmi593-media-preflight.py'), receipt)
+}
 
 android {
     namespace = 'com.fongmi.android.tv'
@@ -108,11 +116,22 @@ androidComponents.onVariants(androidComponents.selector().withBuildType('release
     variant.proguardFiles.add(dictionary.flatMap { it.outputDirectory.file('dictionary.pro') })
 }
 
-AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE)
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    if (variant.productFlavors.any { it.first == 'device' && it.second == 'leanback' }) {
+        def stem = variant.name.capitalize()
+        tasks.matching {
+            it.name == "pre${stem}Build" || it.name == "verify${stem}MpvNative"
+        }.configureEach { it.dependsOn(verifyFingmi593MediaInputs) }
+    }
+}
+
+AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE, fingmiMediaDir)
 
 dependencies {
-    implementation fileTree(dir: "libs", include: ["*.aar"])
-    if (fingmiMediaDir.isPresent()) leanbackImplementation fileTree(dir: fingmiMediaDir.get(), include: ["*.aar"])
+    implementation files('libs/hook-release.aar', 'libs/tvbus-release.aar')
+    // Preserve the Mobile inputs while keeping unreceipted local AARs out of Leanback.
+    mobileImplementation fileTree(dir: 'libs', include: ['*.aar'], exclude: ['hook-release.aar', 'tvbus-release.aar'])
+    if (fingmiMediaDir.isPresent()) leanbackImplementation fileTree(dir: fingmiMediaDir.get().asFile, include: ["*.aar"])
     if (fingmiXrayAar.isPresent()) leanbackImplementation files(fingmiXrayAar.get())
     implementation project(':catvod')
     implementation libs.appcompat
