@@ -15,9 +15,10 @@ template<class Window>
 class SurfaceMailbox {
 public:
     struct Update { uint64_t generation; Window window; };
+    struct Load { uint64_t generation; std::string path; };
     struct Work {
         std::optional<Update> update;
-        std::optional<std::string> file;
+        std::optional<Load> file;
         bool stopped = false;
     };
 
@@ -35,11 +36,12 @@ public:
         return true;
     }
 
-    bool load(std::string path) {
+    bool load(std::string path, uint64_t generation) {
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (closed_) return false;
-            file_ = std::move(path);
+            if (closed_ || !generation || generation <= media_) return false;
+            media_ = generation;
+            file_ = Load{generation, std::move(path)};
         }
         changed_.notify_one();
         return true;
@@ -85,6 +87,12 @@ public:
         return !closed_ && status_.generation == generation;
     }
 
+    bool currentPresentation(uint64_t surface, uint64_t media) const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return !closed_ && status_.generation == surface && status_.state == SurfaceState::Bound &&
+            media != 0 && media_ == media;
+    }
+
     bool publish(uint64_t generation, SurfaceState state) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (closed_ || status_.generation != generation) return false;
@@ -101,10 +109,11 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable changed_;
     bool closed_ = false;
+    uint64_t media_ = 0;
     bool awake_ = false;
     SurfaceStatus status_{0, SurfaceState::Detached};
     std::optional<Update> update_;
-    std::optional<std::string> file_;
+    std::optional<Load> file_;
 };
 
 } // namespace fingmi593

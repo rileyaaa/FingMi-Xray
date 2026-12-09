@@ -88,7 +88,7 @@ static void in_flight_old_owner_and_close() {
     mailbox.close();
     mailbox.wake(); // Model a callback arriving after shutdown was requested.
     assert(mailbox.status().state == SurfaceState::Closed);
-    assert(!mailbox.load("/test/stale.mkv"));
+    assert(!mailbox.load("/test/stale.mkv", 1));
     shutdown.set_value();
     actor.join();
     assert(released == 2);
@@ -96,10 +96,10 @@ static void in_flight_old_owner_and_close() {
 
 static void callbacks_only_wake() {
     Mailbox mailbox;
-    assert(mailbox.load("/fixtures/old.mkv"));
-    assert(mailbox.load("/fixtures/current.mkv"));
+    assert(mailbox.load("/fixtures/old.mkv", 1));
+    assert(mailbox.load("/fixtures/current.mkv", 2));
     auto work = mailbox.wait();
-    assert(work.file && *work.file == "/fixtures/current.mkv");
+    assert(work.file && work.file->path == "/fixtures/current.mkv" && work.file->generation == 2);
     assert(!work.update && !work.stopped);
     mailbox.wake();
     work = mailbox.wait();

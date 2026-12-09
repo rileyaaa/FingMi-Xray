@@ -77,6 +77,11 @@ public:
 
     template<class AfterDraw>
     bool draw(uint64_t generation, bool force, AfterDraw observe) {
+        return present(generation, force, observe, [](bool) {});
+    }
+
+    template<class AfterDraw, class AfterSwap>
+    bool present(uint64_t generation, bool force, AfterDraw observe, AfterSwap confirm) {
         if (!render_ || visible_ == EGL_NO_SURFACE || !mailbox_.isCurrent(generation)) return true;
         uint64_t changes = mpv_render_context_update(render_);
         if (!(changes & MPV_RENDER_UPDATE_FRAME) && !force) return true;
@@ -84,6 +89,11 @@ public:
         if (!eglQuerySurface(display_, visible_, EGL_WIDTH, &w) ||
             !eglQuerySurface(display_, visible_, EGL_HEIGHT, &h)) return false;
         if (w <= 0 || h <= 0) return true;
+        mpv_render_frame_info info{};
+        const bool decoded = (changes & MPV_RENDER_UPDATE_FRAME) &&
+            mpv_render_context_get_info(render_, {MPV_RENDER_PARAM_NEXT_FRAME_INFO, &info}) >= 0 &&
+            (info.flags & MPV_RENDER_FRAME_INFO_PRESENT) &&
+            !(info.flags & (MPV_RENDER_FRAME_INFO_REDRAW | MPV_RENDER_FRAME_INFO_REPEAT));
         mpv_opengl_fbo frame{0, w, h, 0};
         int flip = 1;
         int block = 0;
@@ -101,6 +111,7 @@ public:
         observe(); // Host smoke reads the freshly rendered backbuffer here.
         if (!eglSwapBuffers(display_, visible_)) return false;
         mpv_render_context_report_swap(render_);
+        if (mailbox_.isCurrent(generation)) confirm(decoded);
         return true;
     }
 

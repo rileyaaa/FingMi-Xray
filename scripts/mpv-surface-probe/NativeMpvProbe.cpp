@@ -1,6 +1,7 @@
 // Standalone native lifecycle probe, deliberately not wired into any Activity.
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
+#include "MpvPresentationReceipt.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <android/native_window.h>
@@ -33,10 +34,52 @@ EGLDisplay sharedDisplay() {
 }
 
 using Renderer = fingmi593::EglRenderer<Mailbox>;
+using Presentation = fingmi593::PresentationReceipt;
+
+class JavaPeer {
+public:
+    JavaPeer(JNIEnv *env, jobject target) {
+        if (!target || env->GetJavaVM(&vm_) != JNI_OK) return;
+        jclass type = env->GetObjectClass(target);
+        if (!type) return;
+        callback_ = env->GetMethodID(type, "onNativeFirstFrame", "(JJ)V");
+        env->DeleteLocalRef(type);
+        if (callback_) target_ = env->NewWeakGlobalRef(target);
+    }
+    ~JavaPeer() {
+        // Disposal is always initiated by a JNI call on an attached Java thread.
+        JNIEnv *env = nullptr;
+        if (target_ && vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK)
+            env->DeleteWeakGlobalRef(target_);
+    }
+    bool valid() const { return callback_ && target_; }
+    void dispatch(uint64_t surface, uint64_t media) {
+        JNIEnv *env = nullptr;
+        bool attachedHere = false;
+        const jint status = vm_->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6);
+        if (status == JNI_EDETACHED) {
+            if (vm_->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+            attachedHere = true;
+        } else if (status != JNI_OK) {
+            return;
+        }
+        if (jobject global = env->NewLocalRef(target_)) {
+            env->CallVoidMethod(global, callback_, static_cast<jlong>(surface), static_cast<jlong>(media));
+            env->DeleteLocalRef(global);
+        }
+        if (env->ExceptionCheck()) env->ExceptionClear(); // Probe event cannot break native teardown.
+        if (attachedHere) vm_->DetachCurrentThread();
+    }
+
+private:
+    JavaVM *vm_ = nullptr;
+    jweak target_ = nullptr;
+    jmethodID callback_ = nullptr;
+};
 
 class Worker {
 public:
-    Worker() : thread_([this] { work(); }) {}
+    explicit Worker(std::unique_ptr<JavaPeer> peer) : peer_(std::move(peer)), thread_([this] { work(); }) {}
     ~Worker() { mailbox.close(); if (thread_.joinable()) thread_.join(); }
     Mailbox mailbox;
 
@@ -53,14 +96,18 @@ private:
         Window current;
         Renderer renderer(mailbox, sharedDisplay, EGL_WINDOW_BIT | EGL_PBUFFER_BIT, "libGLESv2.so");
         uint64_t generation = 0;
-        std::optional<std::string> pending;
+        std::optional<Mailbox::Load> pending;
+        Presentation presentation;
         for (;;) {
             auto next = mailbox.wait();
             if (next.stopped) break;
             if (next.file) pending = std::move(next.file);
             bool fresh = false;
             if (next.update) {
-                if (!renderer.detach()) renderer.reset();
+                if (!renderer.detach()) {
+                    renderer.reset();
+                    presentation.invalidateDrawableFrame();
+                }
                 current.reset();
                 generation = next.update->generation;
                 if (!mailbox.isCurrent(generation)) continue;
@@ -70,6 +117,7 @@ private:
                 }
                 if (!configured || (!renderer.initialized() && !renderer.init(player.get()))) {
                     renderer.reset();
+                    presentation.invalidateDrawableFrame();
                     mailbox.publish(generation, SurfaceState::Error);
                     continue;
                 }
@@ -83,6 +131,7 @@ private:
                     return eglCreateWindowSurface(display, config, nextWindow, nullptr);
                 })) {
                     renderer.reset();
+                    presentation.invalidateDrawableFrame();
                     mailbox.publish(generation, SurfaceState::Error);
                     continue;
                 }
@@ -92,25 +141,38 @@ private:
             }
             if (configured) {
                 unsigned remaining = 128;
-                while (remaining && mpv_wait_event(player.get(), 0)->event_id != MPV_EVENT_NONE)
+                while (remaining) {
+                    const auto *event = mpv_wait_event(player.get(), 0);
+                    if (event->event_id == MPV_EVENT_NONE) break;
+                    presentation.consume(*event);
                     --remaining;
+                }
                 // Do not starve replacement or close if the core keeps enqueueing events.
-                if (!remaining) mailbox.wake();
+                // Do not attribute frames before the remaining native events are drained.
+                if (!remaining) {
+                    mailbox.wake();
+                    continue;
+                }
             }
             if (!current || !mailbox.isCurrent(generation)) continue;
             if (pending) {
-                const char *args[] = {"loadfile", pending->c_str(), "replace", nullptr};
-                const int result = mpv_command_async(player.get(), 1, args);
+                const bool queued = presentation.loadFixture(player.get(), pending->generation,
+                                                             pending->path.c_str());
                 pending.reset();
-                if (result < 0) {
+                if (!queued) {
                     renderer.reset();
                     current.reset();
                     mailbox.publish(generation, SurfaceState::Error);
                     continue;
                 }
             }
-            if (!renderer.draw(generation, fresh)) {
+            if (!renderer.present(generation, fresh, [] {}, [&](bool decoded) {
+                const uint64_t media = presentation.swapped(generation, decoded);
+                if (media && mailbox.currentPresentation(generation, media))
+                    peer_->dispatch(generation, media);
+            })) {
                 renderer.reset();
+                presentation.invalidateDrawableFrame();
                 current.reset();
                 mailbox.publish(generation, SurfaceState::Error);
             }
@@ -120,6 +182,7 @@ private:
         if (configured) mpv_set_wakeup_callback(player.get(), nullptr, nullptr);
         // The mailbox remains alive until the core and worker are fully stopped.
     }
+    std::unique_ptr<JavaPeer> peer_;
     std::thread thread_;
 };
 
@@ -127,9 +190,12 @@ Worker *worker(jlong handle) { return reinterpret_cast<Worker *>(static_cast<uin
 } // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nCreate(JNIEnv *, jclass) {
-    try { return static_cast<jlong>(reinterpret_cast<uintptr_t>(new Worker())); }
-    catch (...) { return 0; }
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nCreate(JNIEnv *env, jclass, jobject target) {
+    try {
+        auto peer = std::make_unique<JavaPeer>(env, target);
+        if (!peer->valid()) return 0;
+        return static_cast<jlong>(reinterpret_cast<uintptr_t>(new Worker(std::move(peer))));
+    } catch (...) { return 0; }
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -142,8 +208,8 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nReplace(JNIEnv *env, jclass,
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nLoad(JNIEnv *env, jclass, jlong handle, jstring path) {
-    if (!handle || !path) return JNI_FALSE;
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nLoad(JNIEnv *env, jclass, jlong handle, jstring path, jlong media) {
+    if (!handle || !path || media <= 0) return JNI_FALSE;
     const char *chars = env->GetStringUTFChars(path, nullptr);
     if (!chars) return JNI_FALSE;
     std::string file;
@@ -152,7 +218,7 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nLoad(JNIEnv *env, jclass, jlon
     env->ReleaseStringUTFChars(path, chars);
     if (file.size() < 5 || file.front() != '/' || file.compare(file.size()-4, 4, ".mkv"))
         return JNI_FALSE;
-    return worker(handle)->mailbox.load(std::move(file));
+    return worker(handle)->mailbox.load(std::move(file), static_cast<uint64_t>(media));
 }
 
 extern "C" JNIEXPORT jlong JNICALL

@@ -1,6 +1,7 @@
 // Same renderer as the Android JNI adapter, using real Mesa pbuffer surfaces.
 #include "SurfaceMailbox.h"
 #include "MpvEglRenderer.h"
+#include "MpvPresentationReceipt.h"
 #include <GLES2/gl2.h>
 #include <algorithm>
 #include <cassert>
@@ -68,7 +69,7 @@ static void update(Renderer &r, Mailbox &m, uint64_t generation, int w, int h) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2) return 2;
+    if (argc != 3) return 2;
     Mailbox mailbox;
     std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
     assert(player);
@@ -76,6 +77,7 @@ int main(int argc, char **argv) {
     assert(mpv_set_option_string(player.get(), "vo", "libmpv") == 0);
     assert(mpv_set_option_string(player.get(), "ao", "null") == 0);
     assert(mpv_set_option_string(player.get(), "keep-open", "yes") == 0);
+    assert(mpv_set_option_string(player.get(), "keep-open-pause", "no") == 0);
     assert(mpv_set_option_string(player.get(), "osd-level", "0") == 0);
     assert(mpv_initialize(player.get()) == 0);
     assert(mpv_request_log_messages(player.get(), "v") == 0);
@@ -90,21 +92,27 @@ int main(int argc, char **argv) {
     update(renderer, mailbox, 1, 160, 96);
     const auto first = eglGetCurrentSurface(EGL_DRAW);
     assert(mpv_observe_property(player.get(), 2, "eof-reached", MPV_FORMAT_FLAG) == 0);
-    const char *load[] = {"loadfile", argv[1], "replace", nullptr};
-    assert(mpv_command_async(player.get(), 1, load) == 0);
+    constexpr uint64_t session = 7;
+    fingmi593::PresentationReceipt receipt;
+    assert(mailbox.load(argv[1], session));
+    auto accepted = mailbox.wait();
+    assert(accepted.file && accepted.file->generation == session);
+    assert(receipt.loadFixture(player.get(), session, accepted.file->path.c_str()));
+    assert(receipt.swapped(1, false) == 0); // Binding alone cannot produce a player first-frame event.
     auto end = std::chrono::steady_clock::now() + 10s;
     int red1 = 0;
     bool loaded = false;
     bool replied = false;
     bool drained = false;
     bool videoReconfigured = false;
-    size_t rendered = 0, pictured = 0;
+    size_t rendered = 0, pictured = 0, first1 = 0, first2 = 0;
     do {
         for (;;) {
             auto *e = mpv_wait_event(player.get(), 0);
             if (e->event_id == MPV_EVENT_NONE) break;
+            receipt.consume(*e);
             if (e->event_id == MPV_EVENT_COMMAND_REPLY) {
-                assert(e->reply_userdata == 1 && e->error >= 0);
+                assert(e->reply_userdata == session && e->error >= 0);
                 replied = true;
             }
             if (e->event_id == MPV_EVENT_FILE_LOADED) loaded = true;
@@ -123,18 +131,24 @@ int main(int argc, char **argv) {
                 std::cerr << log->prefix << ": " << log->text;
             }
         }
-        assert(renderer.draw(1, false, [&] {
+        assert(renderer.present(1, false, [&] {
             rendered++;
             const int count = colorPixels(160, 96, 0);
             if (count >= 600 && count <= 760) pictured++;
             red1 = std::max(red1, count);
+        }, [&](bool decoded) {
+            uint64_t media = receipt.swapped(1, decoded);
+            if (media) {
+                assert(media == session && decoded && mailbox.currentPresentation(1, media));
+                first1++;
+            }
         }));
         if (!(loaded && replied && drained && videoReconfigured && rendered > 0))
             std::this_thread::sleep_for(10ms);
         else
             break;
     } while (std::chrono::steady_clock::now() < end);
-    assert(loaded && replied && drained && videoReconfigured && rendered > 0);
+    assert(loaded && replied && drained && videoReconfigured && rendered > 0 && first1 == 1);
     clear(0, 1, 0);
     assert(colorPixels(160, 96, 1) == 160 * 96);
     assert(renderer.detach());
@@ -146,17 +160,69 @@ int main(int argc, char **argv) {
     assert(eglGetCurrentContext() == context);
     clear(0, 0, 0);
     bool staleDrew = false;
-    assert(renderer.draw(1, true, [&] { staleDrew = true; }));
+    assert(renderer.present(1, true, [&] { staleDrew = true; }, [&](bool) { staleDrew = true; }));
     assert(!staleDrew && colorPixels(96, 64, 0) == 0 && colorPixels(96, 64, 2) == 0);
     assert(!mailbox.publish(1, SurfaceState::Bound));
     surfaceSize(96, 64);
     int red2 = 0;
     bool reboundDrew = false;
-    assert(renderer.draw(2, true, [&] {
+    assert(renderer.present(2, true, [&] {
         reboundDrew = true;
         red2 = colorPixels(96, 64, 0);
+    }, [&](bool decoded) {
+        uint64_t media = receipt.swapped(2, decoded);
+        if (media) {
+            assert(media == session && mailbox.currentPresentation(2, media));
+            first2++;
+        }
     }));
-    assert(reboundDrew);
+    assert(reboundDrew && first2 == 1);
+    assert(receipt.swapped(2, false) == 0);
+    assert(!mailbox.currentPresentation(1, session));
+    assert(mailbox.load(argv[2], session + 1));
+    assert(!mailbox.currentPresentation(2, session));
+    assert(mailbox.currentPresentation(2, session + 1));
+    auto replacement = mailbox.wait();
+    assert(replacement.file && replacement.file->generation == session + 1);
+    assert(receipt.loadFixture(player.get(), session + 1, replacement.file->path.c_str()));
+    assert(receipt.swapped(2, false) == 0); // Old retained picture is not the new stream.
+    unsigned replacementFirsts = 0;
+    bool replacementEof = false;
+    int nextGreen = 0;
+    end = std::chrono::steady_clock::now() + 10s;
+    do {
+        for (;;) {
+            const auto *e = mpv_wait_event(player.get(), 0);
+            if (e->event_id == MPV_EVENT_NONE) break;
+            receipt.consume(*e);
+            if (e->event_id == MPV_EVENT_COMMAND_REPLY)
+                assert(e->reply_userdata == session + 1 && e->error >= 0);
+            if (e->event_id == MPV_EVENT_PROPERTY_CHANGE && e->reply_userdata == 2) {
+                const auto *prop = static_cast<const mpv_event_property *>(e->data);
+                if (prop->format == MPV_FORMAT_FLAG && prop->data)
+                    replacementEof = *static_cast<const int *>(prop->data);
+            }
+        }
+        int green = 0;
+        assert(renderer.present(2, false, [&] { green = colorPixels(96, 64, 1); },
+          [&](bool decoded) {
+            const uint64_t media = receipt.swapped(2, decoded);
+            if (media) {
+                assert(media == session + 1 && decoded && mailbox.currentPresentation(2, media));
+                // The first-event draw has real pixels of the NEW clip, not the preceding red one.
+                assert(green >= 200 && green <= 280);
+                replacementFirsts++;
+                nextGreen = green;
+            }
+        }));
+        if (replacementEof && replacementFirsts == 1) break;
+        std::this_thread::sleep_for(10ms);
+    } while (std::chrono::steady_clock::now() < end);
+    if (!replacementEof || replacementFirsts != 1) {
+        std::cerr << "Replacement failed: eof=" << replacementEof
+                  << ", firsts=" << replacementFirsts << ", green=" << nextGreen << "\n";
+        return 1;
+    }
     clear(0, 0, 1);
     assert(colorPixels(96, 64, 2) == 96 * 64);
     mailbox.close();
@@ -170,6 +236,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     std::cout << "PASS: true EGL pbuffer retire/replace; same EGL+MPV context; "
-              << pictured << "/" << rendered << " pictured MPV renders; stale generation excluded; GL controls passed; "
-              << "decoded red pixels " << red1 << "/" << red2 << "\n";
+              << pictured << "/" << rendered << " pictured MPV renders; exact first-frame receipts before/after warm rebind; GL controls passed; "
+              << "decoded red pixels " << red1 << "/" << red2
+              << "; same-surface replacement first green pixels " << nextGreen << "\n";
 }

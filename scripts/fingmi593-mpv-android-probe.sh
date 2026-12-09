@@ -3,8 +3,8 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C
-if [[ $# != 2 || -z ${ANDROID_NDK_HOME:-} || -z ${ANDROID_HOME:-} || -z ${JAVA_HOME:-} ]]; then
-  echo 'Usage: ANDROID_NDK_HOME=<Google r30> ANDROID_HOME=<SDK37/BT37> JAVA_HOME=<JDK21> bash scripts/fingmi593-mpv-android-probe.sh <verified MPV result> <fresh output>' >&2
+if [[ ( $# != 2 && $# != 3 ) || -z ${ANDROID_NDK_HOME:-} || -z ${ANDROID_HOME:-} || -z ${JAVA_HOME:-} ]]; then
+  echo 'Usage: ANDROID_NDK_HOME=<Google r30> ANDROID_HOME=<SDK37/BT37> JAVA_HOME=<JDK21> bash scripts/fingmi593-mpv-android-probe.sh <verified MPV result> <fresh output> [official Media3-common 1.11.1 AAR]' >&2
   exit 2
 fi
 m=$(realpath -e -- "$1")
@@ -27,6 +27,17 @@ mkdir -- "$2"
 b=$(realpath -e -- "$2")
 [[ "$b" != *:* && "$b" != *$'\n'* ]]
 mkdir "$b/classes" "$b/dex"
+media3=
+if [[ $# == 3 ]]; then
+  media3_aar=$(realpath -e -- "$3")
+  media3_hash=$(sha256sum -- "$media3_aar" | cut -d' ' -f1)
+  if [[ "$media3_hash" != 50813cf219c7c93ed8a32a750891ca6d1280729ecf7a90c49567adacd67ef31b ]]; then
+    echo 'Media3 AAR does not match the Google-published 1.11.1 SHA-256' >&2
+    exit 1
+  fi
+  media3="$b/media3-common.jar"
+  unzip -p "$media3_aar" classes.jar > "$media3"
+fi
 # Local receipts are consistency checks, NOT a signature over downloaded binaries.
 receipt() {
   local want got
@@ -70,20 +81,39 @@ for abi in armeabi-v7a arm64-v8a; do
      printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"
   done | diff -u - "$b/$abi/jni-exports"
 done
-"$JAVA_HOME/bin/javac" --release 8 -classpath "$platform/android.jar" -d "$b/classes" "$here/MpvSurfaceProbe.java"
+java_src=("$here/MpvSurfaceProbe.java" "$here/MpvMedia3FrameGate.java")
+d8_args=()
+javac_classpath="$platform/android.jar"
+if [[ -n "$media3" ]]; then
+  java_src+=("$here/MpvMedia3Output.java")
+  d8_args=(--classpath "$media3")
+  javac_classpath="$javac_classpath:$media3"
+fi
+"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$javac_classpath" -d "$b/classes" "${java_src[@]}"
 java_pkg="$b/classes/com/fongmi/android/tv/probe"
-"$bt/d8" --min-api 24 --lib "$platform/android.jar" --output "$b/dex" "$java_pkg/"*.class
+"$bt/d8" --min-api 24 --lib "$platform/android.jar" "${d8_args[@]}" --output "$b/dex" "$java_pkg/"*.class
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
-for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot; do
+for method in nCreate nDispose nLoad nReplace nRequestClose nSnapshot onNativeFirstFrame; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
+if [[ -n "$media3" ]]; then
+  grep -Fq 'Lcom/fongmi/android/tv/probe/MpvMedia3Output;' "$b/dexdump.txt"
+  "$JAVA_HOME/bin/javap" -c -classpath "$b/classes:$media3" com.fongmi.android.tv.probe.MpvMedia3Output > "$b/media3-bytecode"
+  grep -Fq 'androidx/media3/common/SimpleBasePlayer$State$Builder.setNewlyRenderedFirstFrame:(Z)' "$b/media3-bytecode"
+else
+  echo 'SKIP: source-level Media3 state bridge needs the pinned official Media3-common AAR.'
+fi
+"$JAVA_HOME/bin/javac" --release 8 -Xlint:-options -classpath "$b/classes" -d "$b/classes" "$here/MpvMedia3FrameGateTest.java"
+"$JAVA_HOME/bin/java" -ea -cp "$b/classes" com.fongmi.android.tv.probe.MpvMedia3FrameGateTest | tee "$b/media3-frame-gate.log"
 
 ulimit -c 0
 c++ -std=c++17 -Wall -Wextra -Werror -O2 -pthread "$here/SurfaceMailboxTest.cpp" -o "$b/mailbox"
 for _ in {1..100}; do timeout 10s "$b/mailbox"; done > "$b/mailbox.log"
 [[ "$(grep -Fc 'PASS:' "$b/mailbox.log")" == 100 ]]
+c++ -std=c++17 -Wall -Wextra -Werror -O2 -I"$m/linux-host/prefix/include" "$here/MpvPresentationReceiptTest.cpp" -o "$b/mpv-frame-receipt"
+"$b/mpv-frame-receipt" | tee "$b/mpv-frame-receipt.log"
 echo 'PASS: isolated JNI ELF on both Android ABIs, SDK37/min24 DEX, 100 host concurrency repetitions.'
 
 if [[ "$host_egl" == 1 ]]; then
@@ -98,9 +128,12 @@ if [[ "$host_egl" == 1 ]]; then
   ffmpeg -nostdin -hide_banner -loglevel error -f lavfi \
     -i 'color=c=black:s=160x96:r=25:d=1.20,drawbox=x=12:y=10:w=34:h=20:color=red:t=fill' \
     -an -c:v mpeg4 -bf 0 -g 1 -q:v 3 "$b/synthetic.mkv"
+  ffmpeg -nostdin -hide_banner -loglevel error -f lavfi \
+    -i 'color=c=black:s=160x96:r=25:d=1.20,drawbox=x=12:y=10:w=34:h=20:color=lime:t=fill' \
+    -an -c:v mpeg4 -bf 0 -g 1 -q:v 3 "$b/synthetic-next.mkv"
   for i in {1..3}; do
     env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
-      GALLIUM_DRIVER=llvmpipe timeout 20s "$b/egl-host" "$b/synthetic.mkv" > "$b/egl-$i.log" 2>&1
+      GALLIUM_DRIVER=llvmpipe timeout 30s "$b/egl-host" "$b/synthetic.mkv" "$b/synthetic-next.mkv" > "$b/egl-$i.log" 2>&1
     grep -F 'PASS: true EGL pbuffer' "$b/egl-$i.log"
   done
 else
