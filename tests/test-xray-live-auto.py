@@ -118,6 +118,24 @@ public final class LiveAutoTest {
         check(new XrayLiveAutoRules("港*台","").matches("港澳台","other",""),"group wildcard");
         check(new XrayLiveAutoRules("","*").matches("","A",""),"all channels");
         check(!new XrayLiveAutoRules("","*").matches("","",""),"blank name not matched");
+        XrayLiveAutoRules off = new XrayLiveAutoRules(null, "", false);
+        XrayLiveAutoRules on = new XrayLiveAutoRules(null, "", true);
+        check(!off.matches("綜合", "TVBS新聞台", ""), "off and empty: no selection");
+        check(on.matches("綜合", "TVBS新聞台", ""), "on and empty: built-in channel matches");
+        check(!on.matches("TVBS新聞台", "普通台", ""), "built-in channel never treated as a group");
+        check(!on.matches("綜合", "TVBS新聞台Plus", ""), "literal built-in never behaves like a prefix");
+        check(!on.matches("綜合", "TVBS*HD", null), "unlisted nonempty source stays direct");
+        XrayLiveAutoRules custom = new XrayLiveAutoRules("TVBS新聞台", "My*Test", false);
+        check(custom.matches("TVBS新聞台", "任何频道", "") && custom.matches("", "my new test", ""),
+              "off with custom: group and channel globs unchanged");
+        check(!custom.matches("其他", "TVBS新聞台", ""), "off with custom: unrelated built-in does not leak");
+        XrayLiveAutoRules union = new XrayLiveAutoRules("TVBS新聞台", "My*Test, tvbs新聞台, TVBS新聞台", true);
+        check(union.matches("TVBS新聞台", "other", "") && union.matches("一般", "OTHER", "my Test")
+                && union.matches(null, null, " TVBS新聞台 "), "on + custom: scoped group/glob/display union");
+        check(union.channels().equals("My*Test,tvbs新聞台,TVBS新聞台") && union.groups().equals("TVBS新聞台"),
+              "dedup and built-ins do not leak into persisted custom spelling");
+        check(!on.matches("央卫代理", "CCTV-5", "") && !on.matches("海外", "CCTV-1", ""), "no regional group or mainland defaults");
+        check(!on.matches(null, null, null), "built-ins do not select null metadata");
         try {
             new XrayLiveAutoRules("x".repeat(4097),"");
             throw new AssertionError("length limit");
@@ -674,6 +692,23 @@ assert "if (!XrayLiveRulesEvent.post(groups, channels))" in phone_handler
 settings = (ROOT / "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java").read_text(encoding="utf-8")
 apply_rules = method("public void onXrayLiveRulesEvent(", settings)
 assert "mOperation == XrayOperation.RESET_SECURITY" in apply_rules
+assert "liveAutoBuiltin" not in apply_rules, "phone import must never toggle the catalog"
+assert "mBinding.liveAutoBuiltin.setChecked(mXray.isLiveAutoBuiltinEnabled());" in settings
+assert "mBinding.liveAutoBuiltin.isChecked()" in method("private void onSave(", settings)
+assert "mBinding.liveAutoBuiltin.setChecked(false);" in method("private void onDelete(", settings)
+assert "liveAutoBuiltin" not in method("private void onTest(", settings)
+auto_match = method("private boolean matchesAutoXray(", live)
+assert auto_match.index("if (!preferences.isConfigured()) return false;") < auto_match.index("new XrayLiveAutoRules(")
+assert "preferences.isLiveAutoBuiltinEnabled()" in auto_match
+from xml.etree import ElementTree as ET
+ns = "{http://schemas.android.com/apk/res/android}"
+root = ET.parse(ROOT / "app/src/leanback/res/layout/activity_setting_xray.xml")
+by_id = {node.get(ns+"id"): node for node in root.iter() if ns+"id" in node.attrib}
+checkbox = by_id["@+id/liveAutoBuiltin"]
+assert checkbox.tag.endswith("CheckBox") and checkbox.get(ns+"focusable") == "true"
+assert checkbox.get(ns+"nextFocusDown") == "@+id/liveAutoGroups" and checkbox.get(ns+"nextFocusUp") == "@id/tlsFragment"
+assert by_id["@+id/liveAutoGroups"].get(ns+"nextFocusUp") == "@id/liveAutoBuiltin"
+assert by_id["@+id/tlsFragment"].get(ns+"nextFocusDown") == "@+id/liveAutoBuiltin"
 assert apply_rules.index("event.markApplied();") > apply_rules.index("mBinding.liveAutoChannels.setText(event.channels());")
 
 # Compile the actual request/event types and execute extracted controller and
@@ -999,13 +1034,13 @@ public class MetadataDeliveryTest {
 
 with tempfile.TemporaryDirectory(prefix="xray-live-auto-") as directory:
     work = Path(directory)
-    sources = []
+    sources = [str(ROOT / "tests/XrayBuiltinCatalogContract.java")]
     for rel, code in stubs.items():
         path = work / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(code, encoding="utf-8")
         sources.append(str(path))
-    for rel in ("config/XrayLiveAutoRules.java", "session/XrayLiveAutoPlayback.java",
+    for rel in ("config/XrayBuiltinLiveCatalog.java", "config/XrayLiveAutoRules.java", "session/XrayLiveAutoPlayback.java",
                 "session/XrayPlaybackSession.java", "session/PlaybackIdentityGate.java",
                 "session/XrayPlaybackAddress.java", "session/XraySessionListener.java"):
         sources.append(str(PRODUCTION / rel))
@@ -1015,6 +1050,7 @@ with tempfile.TemporaryDirectory(prefix="xray-live-auto-") as directory:
                 "com/fongmi/android/tv/playback/live/LivePlaybackState.java"):
         sources.append(str(APP_JAVA / rel))
     subprocess.run(["java", "com.sun.tools.javac.Main", "--release", "17", "-d", str(work), *sources], check=True)
+    subprocess.run(["java", "-cp", str(work), "com.fingmi.xray.config.XrayBuiltinCatalogContract"], check=True)
     subprocess.run(["java", "-cp", str(work), "LiveAutoTest"], check=True)
     subprocess.run(["java", "-cp", str(work), "EngineChangeTest"], check=True)
     subprocess.run(["java", "-cp", str(work), "LateOwnerResumeTest"], check=True)

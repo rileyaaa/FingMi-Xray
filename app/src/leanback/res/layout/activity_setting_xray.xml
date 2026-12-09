@@ -67,7 +67,7 @@
         android:focusable="true"
         android:focusableInTouchMode="true"
         android:nextFocusUp="@id/udp"
-        android:nextFocusDown="@+id/liveAutoGroups"
+        android:nextFocusDown="@+id/liveAutoBuiltin"
         android:orientation="vertical">
 
         <androidx.appcompat.widget.LinearLayoutCompat
@@ -99,6 +99,20 @@
             android:textSize="13sp" />
     </androidx.appcompat.widget.LinearLayoutCompat>
 
+    <androidx.appcompat.widget.AppCompatCheckBox
+        android:id="@+id/liveAutoBuiltin"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/selector_item"
+        android:focusable="true"
+        android:nextFocusUp="@id/tlsFragment"
+        android:nextFocusDown="@+id/liveAutoGroups"
+        android:text="@string/xray_live_auto_builtin"
+        android:textColor="@color/white"
+        android:textSize="18sp" />
+
     <com.google.android.material.textview.MaterialTextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -117,7 +131,7 @@
         android:imeOptions="actionDone"
         android:maxLength="4096"
         android:maxLines="2"
-        android:nextFocusUp="@id/tlsFragment"
+        android:nextFocusUp="@id/liveAutoBuiltin"
         android:nextFocusDown="@+id/liveAutoChannels"
         android:textSize="16sp" />
 

@@ -72,8 +72,22 @@ def normalized_java_mirror(path: str, package_name: str, class_name: str) -> str
 def normalized_legacy_mirror(path: str, package_name: str, class_name: str) -> str:
     text = read(path)
     if class_name == "XrayPreferences":
-        # User-authorized Live auto rules are two optional lists in the same
-        # atomic editor; project only their exact storage additions out.
+        # Two custom lists and a default-off built-in selector extend the atomic
+        # editor. Omit only those additions from the encrypted-settings comparison.
+        text = text.replace('    private static final String LIVE_BUILTIN = "live_auto_builtin";\n', '')
+        text = text.replace("""    public synchronized boolean isLiveAutoBuiltinEnabled() {
+        return preferences.getBoolean(LIVE_BUILTIN, false);
+    }
+""", '')
+        text = text.replace("""    public synchronized void save(String shareLink, boolean udp, boolean tlsFragment,
+                                  String groups, String channels) throws Exception {
+        save(shareLink, udp, tlsFragment, groups, channels, isLiveAutoBuiltinEnabled());
+    }
+""", '')
+        text = text.replace('String groups, String channels, boolean builtin) throws Exception {',
+                            'String groups, String channels) throws Exception {')
+        text = text.replace('.putBoolean(LIVE_BUILTIN, builtin)', '')
+        text = text.replace('.remove(LIVE_BUILTIN)', '')
         text = text.replace('    private static final String LIVE_GROUPS = "live_auto_groups";\n', '')
         text = text.replace('    private static final String LIVE_CHANNELS = "live_auto_channels";\n', '')
         text = text.replace('''    public synchronized String getLiveAutoGroups() {

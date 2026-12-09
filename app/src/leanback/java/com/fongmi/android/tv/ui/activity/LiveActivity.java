@@ -620,7 +620,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         XrayPreferences preferences = new XrayPreferences(this);
         if (!preferences.isConfigured()) return false;
         XrayLiveAutoRules rules = new XrayLiveAutoRules(
-                preferences.getLiveAutoGroups(), preferences.getLiveAutoChannels());
+                preferences.getLiveAutoGroups(), preferences.getLiveAutoChannels(), preferences.isLiveAutoBuiltinEnabled());
         return rules.matches(liveGroupName(channel), channel.getName(), channel.getShow());
     }
 

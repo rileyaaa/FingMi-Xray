@@ -7,6 +7,7 @@ public final class XrayPreferences {
     public static boolean throwClearAfterRemoval;
     public static boolean configured = true;
     public static boolean udpEnabled;
+    public static boolean builtinEnabled;
     public static boolean tlsFragmentEnabled;
     public XrayPreferences(Context context) {}
     public boolean isConfigured() { return configured; }
@@ -16,10 +17,15 @@ public final class XrayPreferences {
     }
     public boolean isUdpEnabled() { return udpEnabled; }
     public boolean isTlsFragmentEnabled() { return tlsFragmentEnabled; }
+    public boolean isLiveAutoBuiltinEnabled() { return builtinEnabled; }
     public String getLiveAutoGroups() { return ""; }
     public String getLiveAutoChannels() { return ""; }
     public void save(String link, boolean udp, boolean tlsFragment, String groups, String channels) {
         save(link, udp, tlsFragment);
+    }
+    public void save(String link, boolean udp, boolean tlsFragment, String groups, String channels, boolean builtin) {
+        save(link, udp, tlsFragment, groups, channels);
+        builtinEnabled = builtin;
     }
     public void save(String link, boolean udp) { save(link, udp, false); }
     public void save(String link, boolean udp, boolean tlsFragment) {
@@ -31,6 +37,7 @@ public final class XrayPreferences {
     public void clear() {
         Trace.add("preferences:clear");
         configured = false;
+        builtinEnabled = false;
         udpEnabled = false;
         tlsFragmentEnabled = false;
         if (throwClearAfterRemoval) throw new IllegalStateException("synthetic key deletion failure");

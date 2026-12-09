@@ -25,6 +25,7 @@ public final class SettingsLifecycleTest {
     private static XraySettingsController fresh(XraySettingsController.Listener listener) {
         Handler.reset();
         XrayPreferences.udpEnabled = false;
+        XrayPreferences.builtinEnabled = false;
         XrayPreferences.tlsFragmentEnabled = false;
         Trace.reset();
         com.fingmi.xray.config.XrayPreferences.configured = true;
@@ -353,9 +354,26 @@ public final class SettingsLifecycleTest {
                 "RESET_SECURITY carried a stale fragment option");
     }
 
+    private static void builtinListIsExplicitAndClearedWithNode() throws Exception {
+        XraySettingsController controller = fresh((id, op, ok, latency, message) -> {});
+        String link = "trojan://synthetic@example.invalid:443";
+        check(!controller.isLiveAutoBuiltinEnabled(), "catalog enabled without consent");
+        controller.save(link, false, false, "", "Home", true);
+        controller.save(link, false, false);
+        controller.save(link, false, false, "", "Edited");
+        check(controller.isLiveAutoBuiltinEnabled(), "legacy save reset an explicit selection");
+        controller.save(link, false, false, "", "Edited", false);
+        check(!controller.isLiveAutoBuiltinEnabled(), "cleared checkbox was not saved");
+        controller.save(link, false, false, "", "Edited", true);
+        controller.delete(() -> check(!controller.isLiveAutoBuiltinEnabled(), "delete left catalog enabled"));
+        controller.save(link, false, false, "", "Edited", true);
+        check(!controller.isLiveAutoBuiltinEnabled(), "save enabled catalog during security reset");
+    }
+
     public static void main(String[] args) throws Exception {
         unsavedFragmentTestUsesExplicitSnapshot();
         savedFragmentStateClearsWithNode();
+        builtinListIsExplicitAndClearedWithNode();
         deleteOrderMatchesReleased();
         partialLocalDeleteStillClearsUi();
         localClearCallbackFailureStillDispatchesReset();

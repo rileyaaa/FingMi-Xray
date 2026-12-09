@@ -8,12 +8,33 @@ import java.util.Locale;
 /** Opt-in rules for TV Live only. No regular expressions or URL/host matching. */
 public final class XrayLiveAutoRules {
     public static final int MAX_LENGTH = 4096;
+    private final boolean builtin;
+    private final List<String> effectiveGroups;
+    private final List<String> effectiveChannels;
     private final List<String> groups;
     private final List<String> channels;
 
     public XrayLiveAutoRules(String groups, String channels) {
+        this(groups, channels, false);
+    }
+
+    public XrayLiveAutoRules(String groups, String channels, boolean builtin) {
         this.groups = parse(groups);
         this.channels = parse(channels);
+        this.builtin = builtin;
+        effectiveGroups = effective(this.groups, false);
+        effectiveChannels = effective(this.channels, builtin);
+    }
+
+    // Equality uses the matcher's case fold but stays scoped by selector kind. Persist only custom rows.
+    private static List<String> effective(List<String> custom, boolean omitCatalogDuplicates) {
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        for (String item : custom) {
+            if (!omitCatalogDuplicates || !XrayBuiltinLiveCatalog.isUnqualifiedExact(item)) {
+                result.add(item.toLowerCase(Locale.ROOT));
+            }
+        }
+        return new ArrayList<>(result);
     }
 
     public String groups() { return join(groups); }
@@ -29,7 +50,9 @@ public final class XrayLiveAutoRules {
     }
 
     public boolean matches(String group, String channel, String displayName) {
-        return matches(groups, group) || matches(channels, channel) || matches(channels, displayName);
+        return matches(effectiveGroups, group) || matches(effectiveChannels, channel)
+                || matches(effectiveChannels, displayName)
+                || (builtin && XrayBuiltinLiveCatalog.matches(group, channel, displayName));
     }
 
     private static List<String> parse(String text) {
@@ -58,7 +81,7 @@ public final class XrayLiveAutoRules {
         if (name == null || trim(name).isEmpty()) return false;
         String value = trim(name).toLowerCase(Locale.ROOT);
         for (String pattern : patterns) {
-            if (glob(pattern.toLowerCase(Locale.ROOT), value)) return true;
+            if (glob(pattern, value)) return true;
         }
         return false;
     }

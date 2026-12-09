@@ -28,6 +28,7 @@ public final class XrayPreferences {
     private static final String TLS_FRAGMENT = "tls_fragment";
     private static final String LIVE_GROUPS = "live_auto_groups";
     private static final String LIVE_CHANNELS = "live_auto_channels";
+    private static final String LIVE_BUILTIN = "live_auto_builtin";
 
     private final SharedPreferences preferences;
 
@@ -78,6 +79,10 @@ public final class XrayPreferences {
         return preferences.getString(LIVE_CHANNELS, "");
     }
 
+    public synchronized boolean isLiveAutoBuiltinEnabled() {
+        return preferences.getBoolean(LIVE_BUILTIN, false);
+    }
+
     public synchronized void save(String shareLink, boolean udp) throws Exception {
         save(shareLink, udp, false);
     }
@@ -88,6 +93,11 @@ public final class XrayPreferences {
 
     public synchronized void save(String shareLink, boolean udp, boolean tlsFragment,
                                   String groups, String channels) throws Exception {
+        save(shareLink, udp, tlsFragment, groups, channels, isLiveAutoBuiltinEnabled());
+    }
+
+    public synchronized void save(String shareLink, boolean udp, boolean tlsFragment,
+                                  String groups, String channels, boolean builtin) throws Exception {
         XrayLiveAutoRules rules = new XrayLiveAutoRules(groups, channels);
         String normalized = XrayShareLinkNormalizer.normalize(shareLink);
 
@@ -105,6 +115,7 @@ public final class XrayPreferences {
                         Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
                 .putBoolean(UDP, udp)
                 .putBoolean(TLS_FRAGMENT, tlsFragment)
+                .putBoolean(LIVE_BUILTIN, builtin)
                 .putString(LIVE_GROUPS, rules.groups())
                 .putString(LIVE_CHANNELS, rules.channels())
                 .commit()) {
@@ -118,6 +129,7 @@ public final class XrayPreferences {
                 .remove(LINK_IV)
                 .remove(UDP)
                 .remove(TLS_FRAGMENT)
+                .remove(LIVE_BUILTIN)
                 .remove(LIVE_GROUPS)
                 .remove(LIVE_CHANNELS)
                 .commit()) {

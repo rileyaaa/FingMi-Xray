@@ -46,6 +46,7 @@ public final class SettingXrayActivity extends BaseActivity
         mXray = new XraySettingsController(this, this);
         mBinding.udpSwitch.setChecked(mXray.isUdpEnabled());
         mBinding.tlsFragmentSwitch.setChecked(mXray.isTlsFragmentEnabled());
+        mBinding.liveAutoBuiltin.setChecked(mXray.isLiveAutoBuiltinEnabled());
         mBinding.liveAutoGroups.setText(mXray.getLiveAutoGroups());
         mBinding.liveAutoChannels.setText(mXray.getLiveAutoChannels());
         try {
@@ -78,7 +79,7 @@ public final class SettingXrayActivity extends BaseActivity
             mXray.save(readLink(), mBinding.udpSwitch.isChecked(),
                     mBinding.tlsFragmentSwitch.isChecked(),
                     mBinding.liveAutoGroups.getText().toString(),
-                    mBinding.liveAutoChannels.getText().toString());
+                    mBinding.liveAutoChannels.getText().toString(), mBinding.liveAutoBuiltin.isChecked());
             Notify.show(R.string.xray_saved);
         } catch (Exception | LinkageError error) {
             Notify.show(XrayErrorSanitizer.sanitize(error));
@@ -114,6 +115,7 @@ public final class SettingXrayActivity extends BaseActivity
                 mBinding.link.setText("");
                 mBinding.udpSwitch.setChecked(false);
                 mBinding.tlsFragmentSwitch.setChecked(false);
+                mBinding.liveAutoBuiltin.setChecked(false);
                 mBinding.liveAutoGroups.setText("");
                 mBinding.liveAutoChannels.setText("");
             });

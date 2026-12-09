@@ -75,6 +75,16 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         preferences.save(shareLink, udp, tlsFragment, groups, channels);
     }
 
+    public boolean isLiveAutoBuiltinEnabled() { return preferences.isLiveAutoBuiltinEnabled(); }
+
+    public void save(String shareLink, boolean udp, boolean tlsFragment,
+                     String groups, String channels, boolean builtin) throws Exception {
+        assertMainThread();
+        ensureOpen();
+        if (activeOperation == XrayOperation.RESET_SECURITY) return;
+        preferences.save(shareLink, udp, tlsFragment, groups, channels, builtin);
+    }
+
     public void save(String shareLink, boolean udp) throws Exception {
         save(shareLink, udp, false);
     }

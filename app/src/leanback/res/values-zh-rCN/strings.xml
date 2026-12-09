@@ -44,11 +44,12 @@
     <string name="xray_udp">UDP</string>
     <string name="xray_tls_fragment">TLS 分片</string>
     <string name="xray_tls_fragment_hint">连接慢或 TLS 握手失败时可尝试；仅适用于 TCP 上的 TLS 连接。</string>
+    <string name="xray_live_auto_builtin">同时使用内置直播代理清单</string>
     <string name="xray_live_auto_groups">自动开启 Xray 的直播分组</string>
     <string name="xray_live_auto_groups_hint">例如：港澳台,海外</string>
     <string name="xray_live_auto_channels">自动开启 Xray 的直播频道</string>
     <string name="xray_live_auto_channels_hint">例如：翡翠台,东森幼幼台,东森*</string>
-    <string name="xray_live_auto_hint">分组或频道任一命中即自动开启；逗号分隔，* 匹配任意字符。留空不自动开启。</string>
+    <string name="xray_live_auto_hint">分组或频道任一命中即自动开启；逗号分隔，* 匹配任意字符。未勾选内置清单且自定义规则均为空时，不会自动开启。</string>
     <string name="xray_live_rules_received">已收到直播规则，请确认后保存</string>
     <string name="xray_vod_public_http_required">当前点播协议无法保证完整通过 Xray</string>
     <string name="xray_vod_required">请先开始点播播放再开启 Xray</string>
