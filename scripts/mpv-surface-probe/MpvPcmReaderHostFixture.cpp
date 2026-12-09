@@ -15,6 +15,7 @@ struct Fixture {
     PcmEligibility pcm;
     std::string file;
     uint64_t media = 0;
+    int tail = 0, observedEnd = -1, testEndDelivery = 0;
 
     bool init() {
         if (!handle) return false;
@@ -30,10 +31,12 @@ struct Fixture {
                mpv_set_option_string(p, "ao-null-buffer", "0.07") >= 0 &&
                mpv_initialize(p) >= 0 && clock.observe(p) && catalog.observe(p) && load(17);
     }
-    bool load(uint64_t next) {
-        if (!clock.load(handle.get(), next, file.c_str())) return false;
+    bool load(uint64_t next, bool missing = false) {
         pcm.mediaRequest(next);
+        if (!clock.load(handle.get(), next, missing ? (file + ".missing").c_str() : file.c_str())) return false;
         media = next;
+        tail = 0;
+        observedEnd = -1;
         return true;
     }
     void tick() {
@@ -41,12 +44,26 @@ struct Fixture {
         for (double wait = .012;; wait = 0) {
             const auto *e = mpv_wait_event(p, wait);
             if (e->event_id == MPV_EVENT_NONE) break;
+            if (e->event_id == MPV_EVENT_END_FILE && e->data) {
+                const auto *end = static_cast<const mpv_event_end_file *>(e->data);
+                observedEnd = end->reason;
+                if (end->reason == MPV_END_FILE_REASON_EOF && testEndDelivery != 0) {
+                    if (testEndDelivery == 2) {
+                        auto wrong = *end;
+                        ++wrong.playlist_entry_id;
+                        auto notice = *e;
+                        notice.data = &wrong;
+                        clock.consume(p, notice);
+                    }
+                    continue; // Withheld or wrong-entry receipt, not a synthetic EOF producer.
+                }
+            }
             clock.consume(p, *e);
             catalog.consume(p, clock, *e);
             if (e->event_id == MPV_EVENT_SET_PROPERTY_REPLY) pcm.audioReply(e->reply_userdata, e->error >= 0);
         }
         catalog.refresh(p, clock);
-        pcm.publish(clock, catalog.state());
+        tail = pcm.publish(clock, catalog.state());
     }
 };
 
@@ -116,8 +133,42 @@ Java_com_fongmi_android_tv_probe_MpvPcmReaderHostTest_nAction(JNIEnv *, jclass, 
         test->pcm.seekRejected(token);
         return true;
     }
+    case 7: {
+        const auto token = PlaybackClock::kFirstSeek + 2;
+        if (!test->clock.seek(p, token, 3700)) return false;
+        test->pcm.seekRequest(token);
+        return true;
+    }
+    case 8: test->testEndDelivery = 1; return true;
+    case 9: test->testEndDelivery = 2; return true;
+    case 10: {
+        const char *command[] = {"stop", nullptr};
+        return mpv_command_async(p, 0, command) >= 0;
+    }
+    case 11: return test->load(18, true);
     default: return false;
     }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReaderHostTest_nTailState(JNIEnv *, jclass) {
+    return test ? test->tail : 0;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReaderHostTest_nEndReason(JNIEnv *, jclass) {
+    return test ? test->observedEnd : -1;
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReaderHostTest_nDebug(JNIEnv *env, jclass) {
+    if (!test) return nullptr;
+    const auto &c = test->clock.state();
+    const jlong values[] = {c.positionMs, c.durationMs, static_cast<jlong>(c.phase),
+        static_cast<jlong>(c.completedSeek), static_cast<jlong>(c.rejectedSeek), test->tail, test->observedEnd};
+    auto result = env->NewLongArray(7);
+    if (result) env->SetLongArrayRegion(result, 0, 7, values);
+    return result;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

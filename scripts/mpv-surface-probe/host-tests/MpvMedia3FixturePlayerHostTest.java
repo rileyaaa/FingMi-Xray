@@ -223,12 +223,17 @@ public final class MpvMedia3FixturePlayerHostTest {
         final ArrayDeque<MpvPcmReader.Packet> available = new ArrayDeque<>();
         boolean active = true;
         int closed, attempts;
+        boolean allowTail, draining;
         long failFinalCheckAt = -1;
         @Override public boolean active() { return active; }
         @Override public MpvPcmReader.Packet poll() { return active ? available.poll() : null; }
         @Override public boolean current(MpvPcmReader.Packet packet) {
             return active && packet != null && (packet.startUs != failFinalCheckAt || ++attempts != 2);
         }
+        @Override public MpvPcmReader.Packet pollTail() { return draining ? poll() : null; }
+        @Override public boolean beginDrain() { return draining = active && allowTail; }
+        @Override public boolean drained() { return active && draining && available.isEmpty(); }
+        @Override public boolean tailCurrent(MpvPcmReader.Packet packet) { return active && allowTail; }
         @Override public void close() { active = false; closed++; }
     }
 
@@ -351,6 +356,81 @@ public final class MpvMedia3FixturePlayerHostTest {
             assertEquals(6, seen.size());
             assertEquals(1, finalLease.closed);
             assertEquals(1, retired.get());
+        } finally {
+            player.release();
+            output.quit();
+            output.join(3000);
+        }
+        assertFalse(output.isAlive());
+    }
+
+    @Test public void naturalEofFinishesAfterStockPlayerListenerAndAllBoundedTailPackets() throws Exception {
+        final Port receipts = new Port();
+        receipts.media = 14;
+        final Deferred capture = new Deferred();
+        final HandlerThread output = new HandlerThread("fixture-test-tail-consumer");
+        output.start();
+        shadowOf(output.getLooper()).pause();
+        final MpvMedia3FixturePlayer player = new MpvMedia3FixturePlayer(new Handler(Looper.getMainLooper()), receipts);
+        final List<MpvFixturePcmSample.End> ended = new ArrayList<>();
+        final List<Long> times = new ArrayList<>();
+        final AtomicInteger stateEnded = new AtomicInteger();
+        try {
+            player.openFixture(new File("synthetic-terminal.mkv"));
+            receipts.trackSnapshot = loadTrackFixture("FINGMI593_MPV_TRACK_BEFORE");
+            player.addListener(new Player.Listener() {
+                @Override public void onPlaybackStateChanged(int state) {
+                    if (state == Player.STATE_ENDED) stateEnded.incrementAndGet();
+                }
+            });
+            player.subscribePcm(capture, new Handler(output.getLooper()), sample -> times.add(sample.packet.endUs), event -> {
+                assertSame(output.getLooper(), Looper.myLooper());
+                assertEquals(1, stateEnded.get());
+                assertTrue(event.isCurrent());
+                assertEquals(Long.valueOf(event.lastPublishedEndUs), times.get(times.size() - 1));
+                ended.add(event);
+            }, () -> {});
+            final Lease feed = new Lease();
+            feed.available.add(packet(15, 0, 1, 10_000, 3));
+            receipts.pendingLease = feed;
+            receipts.deliver(15, READY, false, 0, 0, 0, 0, 0, 0);
+            capture.tick();
+            shadowOf(output.getLooper()).idle();
+            assertEquals(Arrays.asList(20_000L), times);
+
+            receipts.trackSnapshot = null; // Real libmpv can remove the tracks before its END_FILE event.
+            receipts.status = new MpvSurfaceProbe.PlaybackStatus(15, ++receipts.sequence,
+                    MpvSurfaceProbe.PlaybackStatus.BUFFERING, false, false, 100, 100, 0, 0, 0, 0, 0, 1);
+            receipts.listener.run();
+            capture.tick();
+            assertFalse(feed.draining);
+            assertTrue(capture.pending.isEmpty());
+            assertTrue(ended.isEmpty());
+            assertEquals(0, feed.closed);
+
+            for (int i = 2; i <= 8; i++) feed.available.add(packet(15, 0, 1, i * 10_000L, 3));
+            feed.allowTail = true;
+            receipts.status = new MpvSurfaceProbe.PlaybackStatus(15, ++receipts.sequence,
+                    MpvSurfaceProbe.PlaybackStatus.ENDED, false, false, 100, 100, 0, 0, 0, 0, 0, 2);
+            receipts.listener.run();
+            assertEquals(Player.STATE_ENDED, player.getPlaybackState());
+            assertEquals(1, stateEnded.get());
+            for (int i = 0; i < 8; i++) capture.tick(); // slow consumer: do not discard terminal samples.
+            assertEquals(3, feed.available.size());
+            assertTrue(ended.isEmpty());
+            for (int i = 0; i < 8; i++) {
+                shadowOf(output.getLooper()).idle();
+                capture.tick();
+            }
+            assertEquals(Arrays.asList(20_000L, 30_000L, 40_000L, 50_000L, 60_000L, 70_000L, 80_000L, 90_000L), times);
+            assertEquals(1, ended.size());
+            assertTrue(capture.pending.isEmpty());
+            receipts.listener.run();
+            capture.tick();
+            shadowOf(output.getLooper()).idle();
+            assertEquals(1, ended.size());
+            player.openFixture(new File("replacement-after-terminal.mkv"));
+            assertFalse(ended.get(0).isCurrent());
         } finally {
             player.release();
             output.quit();

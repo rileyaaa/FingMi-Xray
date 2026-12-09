@@ -52,3 +52,17 @@
 @@ -183,0 +185,2 @@
 +    fingmi593_pcm_detach(mpctx->fingmi593_pcm);
 +    mpctx->fingmi593_pcm = NULL;
+--- a/player/loadfile.c
++++ b/player/loadfile.c
+@@ -61,0 +62 @@
++#include "fingmi593_pcm_tap.h"
+@@ -1647,0 +1649 @@
++    fingmi593_pcm_start_file(mpctx->fingmi593_pcm);
+@@ -1927,0 +1930,4 @@
++    if (mpctx->stop_play == AT_END_OF_FILE && mpctx->error_playing == 0 &&
++            (mpctx->shown_aframes || mpctx->shown_vframes))
++        fingmi593_pcm_seal_tail(mpctx->fingmi593_pcm, end_event.playlist_entry_id);
++
+@@ -1999,0 +2006,2 @@
++    fingmi593_pcm_finish_file(mpctx->fingmi593_pcm, end_event.playlist_entry_id,
++                              end_event.reason == MPV_END_FILE_REASON_EOF);

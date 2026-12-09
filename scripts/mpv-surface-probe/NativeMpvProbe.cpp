@@ -257,11 +257,15 @@ private:
     }
 
     void publishClock(const Clock &clock, const fingmi593::FixtureTracks &tracks) {
-        const ClockState next = clock.state();
+        ClockState next = clock.state();
         bool changed;
         {
             std::lock_guard<std::mutex> lock(clockLock_);
+#ifdef FINGMI593_ENABLE_PCM_READER
+            next.pcmTail = pcm_.publish(clock, tracks);
+#endif
             changed = next.media != clockState_.media || next.phase != clockState_.phase ||
+                      next.pcmTail != clockState_.pcmTail ||
                       next.paused != clockState_.paused || next.pausedForCache != clockState_.pausedForCache ||
                       next.durationMs != clockState_.durationMs || next.error != clockState_.error ||
                       next.completedSeek != clockState_.completedSeek ||
@@ -270,9 +274,6 @@ private:
                       next.rejectedPause != clockState_.rejectedPause ||
                       tracks.revision != trackState_.revision;
             clockState_ = next;
-#ifdef FINGMI593_ENABLE_PCM_READER
-            pcm_.publish(clock, tracks);
-#endif
             if (tracks.revision != trackState_.revision) trackState_ = tracks;
         }
         // Position-only samples are read by the Media3 clock supplier; don't
@@ -545,7 +546,7 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nPlaybackSnapshot(JNIEnv *env, 
         static_cast<jlong>(s.media), static_cast<jlong>(s.sequence), static_cast<jlong>(s.phase),
         (s.paused ? 1 : 0) + (s.pausedForCache ? 2 : 0), s.positionMs, s.durationMs,
         static_cast<jlong>(s.completedSeek), static_cast<jlong>(s.rejectedSeek), s.error,
-        static_cast<jlong>(s.completedPause), static_cast<jlong>(s.rejectedPause),
+        static_cast<jlong>(s.completedPause), static_cast<jlong>(s.rejectedPause), s.pcmTail,
     };
     jlongArray result = env->NewLongArray(sizeof(values) / sizeof(values[0]));
     if (result) env->SetLongArrayRegion(result, 0, sizeof(values) / sizeof(values[0]), values);

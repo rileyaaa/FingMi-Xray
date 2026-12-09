@@ -33,6 +33,29 @@ public final class MpvPcmReader implements AutoCloseable {
         return owner > 0 && nMayPoll(owner) && id.get() == owner;
     }
 
+    Packet pollTail() {
+        final long owner = id.get();
+        if (owner == 0) return null;
+        final Packet packet = decode(owner, nRead(owner));
+        return packet != null && tailCurrent(packet) ? packet : null;
+    }
+
+    boolean beginDrain() {
+        final long owner = id.get();
+        return owner > 0 && nBeginDrain(owner) && id.get() == owner;
+    }
+
+    boolean drained() {
+        final long owner = id.get();
+        return owner > 0 && nDrained(owner) && id.get() == owner;
+    }
+
+    boolean tailCurrent(Packet packet) {
+        final long owner = id.get();
+        return owner > 0 && (packet == null || packet.owner == owner) &&
+                nTailCurrent(owner) && id.get() == owner;
+    }
+
     @Override public void close() {
         final long owner = id.getAndSet(0);
         if (owner != 0) nClose(owner);
@@ -84,5 +107,8 @@ public final class MpvPcmReader implements AutoCloseable {
     private static native byte[] nRead(long id);
     private static native boolean nIsCurrent(long id);
     private static native boolean nMayPoll(long id);
+    private static native boolean nBeginDrain(long id);
+    private static native boolean nDrained(long id);
+    private static native boolean nTailCurrent(long id);
     private static native void nClose(long id);
 }

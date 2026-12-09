@@ -211,9 +211,9 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     public synchronized PlaybackStatus playbackSnapshot() {
         if (handle == 0 || mediaGeneration == 0) return null;
         long[] raw = nPlaybackSnapshot(handle);
-        if (raw == null || raw.length != 11 || raw[0] != mediaGeneration) return null;
+        if (raw == null || raw.length != 12 || raw[0] != mediaGeneration) return null;
         return new PlaybackStatus(raw[0], raw[1], (int)raw[2], (raw[3] & 1) != 0,
-                (raw[3] & 2) != 0, raw[4], raw[5], raw[6], raw[7], (int)raw[8], raw[9], raw[10]);
+                (raw[3] & 2) != 0, raw[4], raw[5], raw[6], raw[7], (int)raw[8], raw[9], raw[10], (int)raw[11]);
     }
 
     public static final class PlaybackStatus {
@@ -221,10 +221,17 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         public final long media, sequence, positionMs, durationMs, completedSeek, rejectedSeek;
         public final long completedPause, rejectedPause;
         public final int phase, error;
+        final int pcmTail;
         public final boolean paused, pausedForCache;
         PlaybackStatus(long media, long sequence, int phase, boolean paused, boolean pausedForCache,
                        long positionMs, long durationMs, long completedSeek, long rejectedSeek, int error,
                        long completedPause, long rejectedPause) {
+            this(media, sequence, phase, paused, pausedForCache, positionMs, durationMs,
+                    completedSeek, rejectedSeek, error, completedPause, rejectedPause, 0);
+        }
+        PlaybackStatus(long media, long sequence, int phase, boolean paused, boolean pausedForCache,
+                       long positionMs, long durationMs, long completedSeek, long rejectedSeek, int error,
+                       long completedPause, long rejectedPause, int pcmTail) {
             this.media = media;
             this.sequence = sequence;
             this.phase = phase;
@@ -237,6 +244,7 @@ public final class MpvSurfaceProbe implements AutoCloseable {
             this.error = error;
             this.completedPause = completedPause;
             this.rejectedPause = rejectedPause;
+            this.pcmTail = pcmTail;
         }
     }
 

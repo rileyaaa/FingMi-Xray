@@ -17,6 +17,9 @@ public final class MpvPcmReaderHostTest {
     private static native long nOpen();
     private static native boolean nAction(int state);
     private static native boolean nPaused();
+    private static native int nTailState();
+    private static native long[] nDebug();
+    private static native int nEndReason();
     private static native void nDestroy(boolean shutDown);
 
     private static void require(boolean ok, String purpose) {
@@ -146,6 +149,113 @@ public final class MpvPcmReaderHostTest {
         System.out.println("PASS: bounded app publication received actual JNI PCM and rejected delayed seek/track/media/close callbacks");
     }
 
+    private static void naturalTail(String path, int variant) {
+        require(nStart(path), "real core did not start for EOF case " + variant);
+        final Deferred capture = new Deferred(), consumer = new Deferred();
+        final List<MpvFixturePcmSample> seen = new ArrayList<>();
+        final List<MpvFixturePcmSample.End> ends = new ArrayList<>();
+        final MpvPcmReader[] bound = {null};
+        final long exactSeek = (1L << 48) + 2;
+        final MpvMedia3PcmFeed feed = new MpvMedia3PcmFeed(capture, consumer, () -> {
+            final MpvPcmReader lease = MpvPcmReader.open(nOpen());
+            if (lease != null) bound[0] = lease;
+            return MpvMedia3PcmFeed.nativeReader(lease);
+        }, seen::add, ends::add);
+        try {
+            final MpvPcmReader start = open();
+            next(start, 17, 1, 0);
+            start.close();
+            require(nAction(7), "tail seek was not accepted");
+            if (variant == 8 || variant == 9) require(nAction(variant), "withhold actual observer receipt");
+            feed.update(new MpvMedia3PcmFeed.Scope(17, exactSeek, 1));
+            try {
+                until("selected real PCM approaching the tail", () -> {
+                    capture.step(); consumer.step();
+                    return !seen.isEmpty() && seen.get(seen.size() - 1).packet.endUs >= 4_184_000;
+                });
+            } catch (AssertionError error) {
+                final long pcm = seen.isEmpty() ? -1 : seen.get(seen.size() - 1).packet.endUs;
+                throw new AssertionError(variant + ": native " + Arrays.toString(nDebug()) + "; received " +
+                        seen.size() + " samples through " + pcm + "; lease=" + (bound[0] != null), error);
+            }
+            final MpvFixturePcmSample lastLive = seen.get(seen.size() - 1);
+            final int liveCount = seen.size();
+            final long entry = lastLive.packet.playlistEntry;
+            require(lastLive.isCurrent() && bound[0] != null && !bound[0].beginDrain() &&
+                    lastLive.packet.startUs >= 3_680_000 && lastLive.packet.endUs < 4_360_000,
+                    "invalid pre-EOF fixture sample: " + lastLive.packet.startUs + "/" + lastLive.packet.endUs);
+
+            if (variant == 10 || variant == 11) {
+                require(nAction(variant), "could not stop or replace with an actually missing file");
+                until("real abort did not issue an end reason", () -> nEndReason() == (variant == 10 ? 2 : 4));
+                require(nTailState() == 0 && !bound[0].beginDrain() && bound[0].pollTail() == null &&
+                        !lastLive.isCurrent(), "abort kept the previous playback binding");
+                feed.finish(17); // Even a spurious app terminal event cannot revive old tail.
+                for (int i = 0; i < 8; i++) { nTick(); capture.step(); consumer.step(); }
+                require(ends.isEmpty(), "abort published natural EOF");
+                return;
+            }
+
+            // Don't poll until real MPV has torn down its playback chain and
+            // delivered EOF. Native retains only the original entry/epoch.
+            until("actual natural EOF not observed", () -> nEndReason() == 0);
+            require(nOpen() == 0 && bound[0].poll() == null && ends.isEmpty(),
+                    "read or completion became available before an explicit post-EOF drain");
+            if (variant == 8 || variant == 9) {
+                require(nTailState() == 1 && !bound[0].beginDrain(), "invalid or absent receipt granted a drain");
+                feed.awaitEndReceipt(17);
+                capture.step();
+                require(capture.work.isEmpty(), "missing receipt left background polling");
+                feed.finish(17);
+                for (int i = 0; i < 8; i++) { nTick(); capture.step(); consumer.step(); }
+                require(seen.size() == liveCount && ends.isEmpty(), "invalid receipt published old tail or finish");
+                return;
+            }
+            require(nTailState() == 2, "the exact EOF could not preserve the live tail binding");
+            feed.finish(16); // Stale app scope does not authorize or complete anything.
+            capture.step(); consumer.step();
+            require(seen.size() == liveCount && ends.isEmpty(), "stale app receipt pulled tail");
+            feed.finish(17);
+            for (int i = 0; i < 8; i++) { nTick(); capture.step(); }
+            require(seen.size() == liveCount && ends.isEmpty() && !consumer.work.isEmpty(),
+                    "slow subscriber did not retain bounded output pending delivery");
+            if (variant == 12 || variant == 13) {
+                if (variant == 12) require(nAction(5), "replace during a posted terminal tail");
+                else feed.close();
+                for (int i = 0; i < 12; i++) { nTick(); capture.step(); consumer.step(); }
+                require(seen.size() == liveCount && ends.isEmpty() && !lastLive.isCurrent(),
+                        "teardown emitted a delayed sample or spurious EOF");
+                return;
+            }
+            until("natural EOF did not drain both queues", () -> {
+                capture.step(); consumer.step();
+                return ends.size() == 1;
+            });
+            require(seen.size() > liveCount && ends.get(0).isCurrent() &&
+                    ends.get(0).lastPublishedEndUs >= 4_398_000 && ends.get(0).lastPublishedEndUs <= 4_402_000,
+                    "last true source PCM did not reach the owner before EOF: before=" + liveCount +
+                            ", total=" + seen.size() + ", end=" + ends.get(0).lastPublishedEndUs +
+                            ", current=" + ends.get(0).isCurrent());
+            long priorEnd = lastLive.packet.endUs;
+            for (int index = liveCount; index < seen.size(); index++) {
+                final MpvPcmReader.Packet packet = seen.get(index).packet;
+                require(packet.playlistEntry == entry && packet.media == 17 && packet.completedSeek == exactSeek &&
+                        packet.audioTrack == 1 && packet.epoch == lastLive.packet.epoch &&
+                        Math.abs(packet.startUs - priorEnd) <= 2000, "tail lost continuity or reused old identity");
+                priorEnd = packet.endUs;
+            }
+            require(priorEnd == ends.get(0).lastPublishedEndUs, "finish fired before sample callbacks completed");
+            final int all = seen.size();
+            for (int i = 0; i < 8; i++) { feed.finish(17); nTick(); capture.step(); consumer.step(); }
+            require(ends.size() == 1 && seen.size() == all && capture.work.isEmpty(), "duplicate finish or background polling");
+            feed.close();
+            require(!ends.get(0).isCurrent(), "ended stream remained valid after close");
+        } finally {
+            feed.close();
+            nDestroy(true);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         System.load(args[0]);
         require(nStart(args[1]) && nOpen() == 0, "reader before a confirmed file");
@@ -223,5 +333,7 @@ public final class MpvPcmReaderHostTest {
         finalReader.close();
         System.out.println("PASS: real JNI copies, gate after resume/seek/track/media, late close, retained bytes and concurrent core detach");
         publication(args[1]);
+        for (int variant : new int[] {0, 8, 9, 10, 11, 12, 13}) naturalTail(args[1], variant);
+        System.out.println("PASS: real 4.4 s PCM tail then one EOF; missing/wrong receipt, stop, error, replace and close deliver no old tail");
     }
 }

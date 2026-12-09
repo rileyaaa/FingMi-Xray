@@ -26,6 +26,7 @@ public:
         if (closed_ || issued_ == UINT32_MAX) return {};
         const auto epoch = mpv_fingmi593_pcm_enable(tap_.get(), 1);
         if (!epoch) return {};
+        activeEpoch_.store(epoch, std::memory_order_release);
         active_.store(++issued_, std::memory_order_release);
         return Binding{issued_, epoch};
     }
@@ -46,11 +47,38 @@ public:
         return b.serial && active_.load(std::memory_order_acquire) == b.serial &&
                mpv_fingmi593_pcm_epoch(tap_.get()) == b.epoch;
     }
+    int tailState() const {
+        if (active_.load(std::memory_order_acquire) == 0) return 0;
+        return mpv_fingmi593_pcm_eof_state(tap_.get(), activeEpoch_.load(std::memory_order_acquire));
+    }
+    bool authorizeDrain() {
+        std::lock_guard<std::mutex> lock(control_);
+        const auto serial = active_.load(std::memory_order_relaxed);
+        if (!serial || tailState() < 2) return false;
+        authorized_.store(serial, std::memory_order_release);
+        return true;
+    }
+    bool beginDrain(Binding b) {
+        std::lock_guard<std::mutex> lock(control_);
+        if (authorized_.load(std::memory_order_acquire) != b.serial || !current(b)) return false;
+        draining_.store(b.serial, std::memory_order_release);
+        return true;
+    }
+    bool tailCurrent(Binding b) const {
+        return authorized_.load(std::memory_order_acquire) == b.serial && current(b) &&
+               mpv_fingmi593_pcm_eof_state(tap_.get(), b.epoch) >= 2 && current(b);
+    }
+    bool drained(Binding b) const {
+        return draining_.load(std::memory_order_acquire) == b.serial && current(b) &&
+               mpv_fingmi593_pcm_eof_state(tap_.get(), b.epoch) == 3 && current(b);
+    }
     bool read(Binding b, PcmScope scope, mpv_fingmi593_pcm_packet &packet) {
         // All generations share a single reader claim, including two
         // independently scheduled Java threads during the lease hand-off.
         if (!current(b) || reader_.test_and_set(std::memory_order_acq_rel)) return false;
-        const bool got = current(b) && mpv_fingmi593_pcm_read(tap_.get(), b.epoch, &packet);
+        const auto eof = mpv_fingmi593_pcm_eof_state(tap_.get(), b.epoch);
+        const bool canRead = !eof || (eof >= 2 && draining_.load(std::memory_order_acquire) == b.serial);
+        const bool got = canRead && current(b) && mpv_fingmi593_pcm_read(tap_.get(), b.epoch, &packet);
         reader_.clear(std::memory_order_release);
         return got && current(b) && packet.epoch == b.epoch &&
             packet.playlist_entry == scope.entry && packet.audio_track == scope.track &&
@@ -60,10 +88,13 @@ private:
     void stopLocked() {
         if (active_.exchange(0, std::memory_order_acq_rel))
             mpv_fingmi593_pcm_enable(tap_.get(), 0);
+        authorized_.store(0, std::memory_order_release);
+        draining_.store(0, std::memory_order_release);
+        activeEpoch_.store(0, std::memory_order_release);
     }
     const OwnedPcmTap tap_;
     std::mutex control_;
-    std::atomic<uint32_t> active_{0};
+    std::atomic<uint32_t> active_{0}, activeEpoch_{0}, authorized_{0}, draining_{0};
     std::atomic_flag reader_ = ATOMIC_FLAG_INIT;
     uint32_t issued_ = 0;
     bool closed_ = false;
@@ -74,6 +105,9 @@ struct PcmReaderLease {
     const PcmReaderGate::Binding binding;
     const PcmScope scope;
     bool current() const { return gate->current(binding); }
+    bool beginDrain() const { return gate->beginDrain(binding); }
+    bool drained() const { return gate->drained(binding); }
+    bool tailCurrent() const { return gate->tailCurrent(binding); }
     void close() const { gate->close(binding); }
     bool read(mpv_fingmi593_pcm_packet &packet) const { return gate->read(binding, scope, packet); }
 };
@@ -111,6 +145,14 @@ public:
         }
         for (const auto &slot : slots_)
             if (slot.number == number) return slot.lease;
+        return {};
+    }
+    // Completion proof on the independent callback looper only. No audio
+    // producer, PCM copy, or Player code runs while this table lock is held.
+    std::shared_ptr<const PcmReaderLease> findForTailPublication(uint64_t number) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto &slot : slots_)
+            if (number && slot.number == number) return slot.lease;
         return {};
     }
     void close(uint64_t number) {

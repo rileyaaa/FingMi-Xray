@@ -16,6 +16,10 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
         boolean active();
         MpvPcmReader.Packet poll();
         boolean current(MpvPcmReader.Packet packet);
+        default boolean beginDrain() { return false; }
+        default MpvPcmReader.Packet pollTail() { return poll(); }
+        default boolean drained() { return false; }
+        default boolean tailCurrent(MpvPcmReader.Packet packet) { return current(packet); }
         @Override void close();
     }
 
@@ -25,6 +29,10 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
             @Override public boolean active() { return reader.isActive(); }
             @Override public MpvPcmReader.Packet poll() { return reader.poll(); }
             @Override public boolean current(MpvPcmReader.Packet packet) { return reader.isCurrent(packet); }
+            @Override public boolean beginDrain() { return reader.beginDrain(); }
+            @Override public MpvPcmReader.Packet pollTail() { return reader.pollTail(); }
+            @Override public boolean drained() { return reader.drained(); }
+            @Override public boolean tailCurrent(MpvPcmReader.Packet packet) { return reader.tailCurrent(packet); }
             @Override public void close() { reader.close(); }
         };
     }
@@ -42,6 +50,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
     private final Scheduler capture, output;
     private final Supplier<Reader> source;
     private final Consumer<MpvFixturePcmSample> listener;
+    private final Consumer<MpvFixturePcmSample.End> endListener;
     private final ArrayDeque<MpvPcmReader.Packet> queue = new ArrayDeque<>(MAX_PACKETS);
     private Scope scope;
     private Reader reader;
@@ -53,32 +62,61 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
         private final AtomicReference<Reader> lease;
         Admission(Reader owner) { lease = new AtomicReference<>(owner); }
         void revoke() { lease.set(null); }
-        boolean current(MpvPcmReader.Packet packet) {
+        boolean current(MpvPcmReader.Packet packet, boolean tail) {
             final Reader owner = lease.get();
-            return owner != null && owner.current(packet) && lease.get() == owner;
+            return owner != null && (tail ? owner.tailCurrent(packet) : owner.current(packet)) && lease.get() == owner;
         }
     }
     private boolean capturePosted, outputPosted, stopped;
+    private boolean waitingForEnd, endRequested, endReady, endDelivered;
     private long lastStart = -1, lastEpoch, deliveredEnd = -1, deliveredEpoch;
     private int deliveredFormat, deliveredRate, deliveredChannels;
 
     MpvMedia3PcmFeed(Scheduler capture, Scheduler output, Supplier<Reader> source,
                     Consumer<MpvFixturePcmSample> listener) {
+        this(capture, output, source, listener, ignored -> {});
+    }
+
+    MpvMedia3PcmFeed(Scheduler capture, Scheduler output, Supplier<Reader> source,
+                    Consumer<MpvFixturePcmSample> listener, Consumer<MpvFixturePcmSample.End> endListener) {
         this.capture = capture;
         this.output = output;
         this.source = source;
         this.listener = Objects.requireNonNull(listener);
+        this.endListener = Objects.requireNonNull(endListener);
     }
 
     void update(Scope next) {
         final Reader old;
         synchronized (this) {
-            if (stopped || (scope == null ? next == null : scope.same(next))) return;
+            if (stopped) return;
+            if (scope == null ? next == null : scope.same(next)) {
+                if (waitingForEnd) {
+                    waitingForEnd = false; // A fresh non-terminal applied state won.
+                    scheduleCaptureLocked(0);
+                }
+                return;
+            }
             old = resetLocked();
             scope = next;
             scheduleCaptureLocked(0);
         }
         if (old != null) old.close();
+    }
+
+    void awaitEndReceipt(long media) {
+        synchronized (this) {
+            if (!stopped && !endRequested && scope != null && scope.media == media) waitingForEnd = true;
+        }
+    }
+
+    void finish(long media) {
+        synchronized (this) {
+            if (stopped || endRequested || scope == null || scope.media != media) return;
+            waitingForEnd = false;
+            endRequested = true;
+            scheduleCaptureLocked(0);
+        }
     }
 
     @Override public void close() {
@@ -99,32 +137,43 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
         queue.clear();
         lastStart = deliveredEnd = -1;
         lastEpoch = deliveredEpoch = 0;
+        waitingForEnd = endRequested = endReady = endDelivered = false;
         return old;
     }
 
     private void scheduleCaptureLocked(long delayMs) {
-        if (!stopped && scope != null && !capturePosted)
+        if (!stopped && scope != null && !capturePosted && !waitingForEnd && !endReady)
             capturePosted = capture.post(this::sample, delayMs);
     }
 
     private void sample() {
         final Scope target;
+        final boolean draining;
         Reader candidate;
         synchronized (this) {
-            target = scope;
+            target = waitingForEnd ? null : scope;
             candidate = reader;
+            draining = endRequested;
         }
         try {
             if (target == null) return;
             if (candidate != null && !candidate.active()) {
                 synchronized (this) {
                     if (scope != target || reader != candidate) return;
+                    if (endRequested) scope = null;
                     resetLocked();
                 }
                 candidate.close();
                 candidate = null;
+                if (draining) return;
             }
             if (candidate == null) {
+                if (draining) {
+                    synchronized (this) {
+                        if (scope == target) { scope = null; resetLocked(); }
+                    }
+                    return;
+                }
                 candidate = source.get(); // Short JNI acquisition, never on the Player looper.
                 if (candidate == null) return;
                 final boolean accepted;
@@ -137,8 +186,12 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
                 }
                 if (!accepted) { candidate.close(); return; }
             }
+            if (draining && !candidate.beginDrain()) return;
             for (int i = 0; i < READS_PER_TICK; i++) {
-                final MpvPcmReader.Packet packet = candidate.poll();
+                synchronized (this) {
+                    if (scope != target || reader != candidate || (draining && queue.size() >= MAX_PACKETS)) break;
+                }
+                final MpvPcmReader.Packet packet = draining ? candidate.pollTail() : candidate.poll();
                 if (packet == null) break;
                 final boolean posted;
                 synchronized (this) {
@@ -150,7 +203,16 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
                     queue.addLast(packet);
                     posted = scheduleOutputLocked();
                 }
-                if (!posted) { close(); break; }
+                if (!posted) { close(); return; }
+            }
+            if (draining && candidate.drained()) {
+                final boolean posted;
+                synchronized (this) {
+                    if (stopped || scope != target || reader != candidate) return;
+                    endReady = true;
+                    posted = scheduleOutputLocked();
+                }
+                if (!posted) close();
             }
         } finally {
             synchronized (this) {
@@ -161,7 +223,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
     }
 
     private boolean scheduleOutputLocked() {
-        if (!stopped && !queue.isEmpty() && !outputPosted) {
+        if (!stopped && (!queue.isEmpty() || (endReady && !endDelivered)) && !outputPosted) {
             outputPosted = output.post(this::publish, 0);
             if (!outputPosted) return false;
         }
@@ -173,14 +235,27 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
         final Scope target;
         final Admission gate;
         final MpvPcmReader.Packet packet;
+        final boolean tail, finished;
+        final long endUs;
         synchronized (this) {
             target = scope;
             owner = reader;
             gate = admission;
             packet = queue.pollFirst();
+            tail = endRequested;
+            finished = packet == null && endReady && !endDelivered;
+            endUs = deliveredEnd;
+            if (finished) endDelivered = true;
         }
         try {
-            if (gate == null || target == null || !target.matches(packet) || !gate.current(packet)) return;
+            if (gate == null || target == null) return;
+            if (finished) {
+                final MpvFixturePcmSample.End event = new MpvFixturePcmSample.End(target.media, target.seek,
+                        target.track, endUs, () -> gate.current(null, true));
+                if (event.isCurrent()) endListener.accept(event);
+                return;
+            }
+            if (!target.matches(packet) || !gate.current(packet, tail)) return;
             final boolean discontinuity;
             synchronized (this) {
                 if (stopped || scope != target || owner != reader || admission != gate) return;
@@ -192,7 +267,7 @@ final class MpvMedia3PcmFeed implements AutoCloseable {
             // No callback runs with a guard held. A callback which already started
             // can finish after disposal; downstream deferred work must revalidate.
             final MpvFixturePcmSample sample = new MpvFixturePcmSample(packet,
-                    discontinuity, () -> gate.current(packet));
+                    discontinuity, () -> gate.current(packet, tail));
             if (!sample.isCurrent()) return;
             listener.accept(sample);
             synchronized (this) {

@@ -16,4 +16,19 @@ public final class MpvFixturePcmSample {
 
     /** Call again before using this sample in work deferred by the callback. */
     public boolean isCurrent() { return current.getAsBoolean(); }
+
+    /** Natural EOF only: native tail and its pending delivery have both drained. */
+    public static final class End {
+        public final long media, completedSeek, lastPublishedEndUs;
+        public final int audioTrack;
+        private final BooleanSupplier current;
+        End(long media, long seek, int track, long endUs, BooleanSupplier current) {
+            this.media = media;
+            completedSeek = seek;
+            audioTrack = track;
+            lastPublishedEndUs = endUs;
+            this.current = current;
+        }
+        public boolean isCurrent() { return current.getAsBoolean(); }
+    }
 }

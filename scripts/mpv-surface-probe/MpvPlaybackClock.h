@@ -23,6 +23,7 @@ struct PlaybackState {
     uint64_t completedPause = 0;
     uint64_t rejectedPause = 0;
     int error = 0;
+    int pcmTail = 0; // Supplemental publication state, not inferred from Player phase.
     uint64_t sequence = 0;
 };
 
@@ -145,7 +146,7 @@ public:
             break;
         case MPV_EVENT_END_FILE: {
             const auto *end = static_cast<const mpv_event_end_file *>(e.data);
-            if (!end || !state_.media || end->playlist_entry_id != accepted_) break;
+            if (!end || !state_.media || accepted_ <= 0 || end->playlist_entry_id != accepted_) break;
             switch (end->reason) {
             case MPV_END_FILE_REASON_EOF:
                 state_.phase = PlaybackPhase::Ended;
@@ -176,6 +177,9 @@ public:
 
     const PlaybackState &state() const { return state_; }
     bool isSeeking() const { return seek_.has_value(); }
+    int64_t endedPlaylistEntry() const {
+        return state_.phase == PlaybackPhase::Ended && accepted_ == entry_ ? accepted_ : 0;
+    }
 
     int64_t trackPlaylistEntry() const {
         return mounted() && (state_.phase == PlaybackPhase::Ready || state_.phase == PlaybackPhase::Buffering)

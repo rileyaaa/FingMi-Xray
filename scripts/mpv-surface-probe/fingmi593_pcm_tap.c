@@ -23,6 +23,9 @@ struct mpv_fingmi593_pcm_tap {
     // not-owned old-epoch tail via compare/exchange, never a live reader slot.
     atomic_uint head, tail_claim;
     atomic_uint epoch, enabled, dropped, attached, references;
+    atomic_uint sealed_epoch, eof_epoch;
+    unsigned published_epoch; // Core-thread only, after committing a real packet.
+    int64_t sealed_entry; // Core-thread only, tied to the actual playlist event.
     int rate, channels, format, track;
     int64_t entry;
     struct mpv_fingmi593_pcm_packet slots[SLOT_COUNT];
@@ -39,6 +42,8 @@ struct mpv_fingmi593_pcm_tap *fingmi593_pcm_create(void)
     atomic_init(&tap->enabled, 0);
     atomic_init(&tap->dropped, 0);
     atomic_init(&tap->attached, 1);
+    atomic_init(&tap->sealed_epoch, 0);
+    atomic_init(&tap->eof_epoch, 0);
     // Core + the one application reader owner. No back pointer to MPContext.
     atomic_init(&tap->references, 2);
     return tap;
@@ -61,10 +66,63 @@ static unsigned advance_epoch(struct mpv_fingmi593_pcm_tap *tap)
 
 void fingmi593_pcm_discontinue(struct mpv_fingmi593_pcm_tap *tap)
 {
-    if (tap) {
+    if (!tap)
+        return;
+    unsigned epoch = mpv_fingmi593_pcm_epoch(tap);
+    if (!epoch || atomic_load_explicit(&tap->sealed_epoch, memory_order_acquire) != epoch)
         advance_epoch(tap);
-        tap->entry = 0; // The other fields are core-thread only.
+    tap->entry = 0; // The format/entry fields are core-thread only.
+}
+
+void fingmi593_pcm_start_file(struct mpv_fingmi593_pcm_tap *tap)
+{
+    if (!tap)
+        return;
+    unsigned sealed = atomic_load_explicit(&tap->sealed_epoch, memory_order_acquire);
+    // Revoke before removing the seal; no reader can see this old epoch
+    // temporarily become ordinary playback when a new file starts.
+    if (sealed && sealed == mpv_fingmi593_pcm_epoch(tap))
+        advance_epoch(tap);
+    atomic_store_explicit(&tap->sealed_epoch, 0, memory_order_release);
+    atomic_store_explicit(&tap->eof_epoch, 0, memory_order_release);
+    tap->sealed_entry = 0;
+    tap->entry = 0;
+}
+
+void fingmi593_pcm_seal_tail(struct mpv_fingmi593_pcm_tap *tap, int64_t entry)
+{
+    unsigned epoch = mpv_fingmi593_pcm_epoch(tap);
+    if (!epoch || entry <= 0 || tap->entry != entry || tap->published_epoch != epoch ||
+            !atomic_load_explicit(&tap->enabled, memory_order_acquire))
+        return;
+    tap->sealed_entry = entry;
+    atomic_store_explicit(&tap->sealed_epoch, epoch, memory_order_release);
+}
+
+void fingmi593_pcm_finish_file(struct mpv_fingmi593_pcm_tap *tap, int64_t entry, int natural)
+{
+    if (!tap)
+        return;
+    unsigned sealed = atomic_load_explicit(&tap->sealed_epoch, memory_order_acquire);
+    if (natural && sealed && sealed == mpv_fingmi593_pcm_epoch(tap) && tap->sealed_entry == entry) {
+        atomic_store_explicit(&tap->eof_epoch, sealed, memory_order_release);
+    } else {
+        fingmi593_pcm_start_file(tap);
+        if (!natural)
+            advance_epoch(tap);
     }
+}
+
+int mpv_fingmi593_pcm_eof_state(const struct mpv_fingmi593_pcm_tap *tap, uint32_t expected_epoch)
+{
+    if (!expected_epoch || mpv_fingmi593_pcm_epoch(tap) != expected_epoch ||
+            atomic_load_explicit(&tap->sealed_epoch, memory_order_acquire) != expected_epoch)
+        return 0;
+    if (atomic_load_explicit(&tap->eof_epoch, memory_order_acquire) != expected_epoch)
+        return 1;
+    unsigned head = atomic_load_explicit(&tap->head, memory_order_acquire);
+    unsigned tail = atomic_load_explicit(&tap->tail_claim, memory_order_acquire);
+    return head == (tail >> 1) && !(tail & READER_HOLDS) ? 3 : 2;
 }
 
 void mpv_fingmi593_pcm_release(struct mpv_fingmi593_pcm_tap *tap)
@@ -113,7 +171,8 @@ void fingmi593_pcm_publish(struct MPContext *ctx, struct mp_aframe *frame, int t
     if (!tap || !ctx->playing || ctx->paused || ctx->play_dir != 1 || track <= 0)
         return;
     unsigned epoch = mpv_fingmi593_pcm_epoch(tap);
-    if (!epoch || !atomic_load_explicit(&tap->enabled, memory_order_acquire))
+    if (!epoch || !atomic_load_explicit(&tap->enabled, memory_order_acquire) ||
+            atomic_load_explicit(&tap->sealed_epoch, memory_order_acquire) == epoch)
         return;
 
     int channels = mp_aframe_get_channels(frame);
@@ -178,8 +237,10 @@ void fingmi593_pcm_publish(struct MPContext *ctx, struct mp_aframe *frame, int t
     packet->end_us = llround(end * 1000000);
     memcpy(packet->data, *data, packet->bytes);
     if (epoch == mpv_fingmi593_pcm_epoch(tap) &&
-            atomic_load_explicit(&tap->enabled, memory_order_acquire))
+            atomic_load_explicit(&tap->enabled, memory_order_acquire)) {
+        tap->published_epoch = epoch;
         atomic_store_explicit(&tap->head, (head + 1) & INDEX_MASK, memory_order_release);
+    }
 }
 
 int mpv_fingmi593_pcm_read(struct mpv_fingmi593_pcm_tap *tap, uint32_t expected_epoch,
@@ -188,7 +249,7 @@ int mpv_fingmi593_pcm_read(struct mpv_fingmi593_pcm_tap *tap, uint32_t expected_
     if (!out)
         return 0;
     out->bytes = 0;
-    if (!tap || !expected_epoch)
+    if (!tap || !expected_epoch || mpv_fingmi593_pcm_eof_state(tap, expected_epoch) == 1)
         return 0;
     for (unsigned n = 0; n < SLOT_COUNT; ++n) {
         unsigned claim = atomic_load_explicit(&tap->tail_claim, memory_order_acquire);

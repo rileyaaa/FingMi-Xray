@@ -40,10 +40,22 @@ public:
         }
     }
 
-    void publish(const PlaybackClock &clock, const FixtureTracks &tracks) {
-        if (closed_) return;
+    // 1: native teardown may hide tracks before the receipt; 2: matching natural end accepted.
+    int publish(const PlaybackClock &clock, const FixtureTracks &tracks) {
+        if (closed_) return 0;
         const auto &state = clock.state();
-        if (state.media != requestedMedia_) return;
+        if (state.media != requestedMedia_) return 0;
+        const int tail = scope_ && gate_ ? gate_->tailState() : 0;
+        if (tail != 0 && !seeking_ && !pausing_ && !selecting_) {
+            if (state.phase == PlaybackPhase::Ended) {
+                if (tail >= 2 && clock.endedPlaylistEntry() == scope_->entry &&
+                        state.completedSeek == scope_->seek && gate_->authorizeDrain())
+                    return 2;
+                reset();
+                return 0;
+            }
+            if (state.phase != PlaybackPhase::Idle && state.phase != PlaybackPhase::Error) return 1;
+        }
         if (seeking_ && (state.completedSeek == seeking_ || state.rejectedSeek == seeking_))
             seeking_ = 0;
         if (pausing_ && (state.completedPause == pausing_ || state.rejectedPause == pausing_))
@@ -59,19 +71,20 @@ public:
         if (gate_ && state.phase == PlaybackPhase::Ready && !state.paused && !state.pausedForCache &&
                 !seeking_ && !pausing_ && !selecting_ && clock.trackPlaylistEntry() > 0 && activeTrack > 0)
             next = PcmScope{state.media, state.completedSeek, clock.trackPlaylistEntry(), activeTrack};
-        if (!scope_ && !next) return;
+        if (!scope_ && !next) return 0;
         if (scope_ && next && scope_->media == next->media && scope_->entry == next->entry &&
-                scope_->seek == next->seek && scope_->track == next->track) return;
+                scope_->seek == next->seek && scope_->track == next->track) return 0;
         reset();
         scope_ = next;
+        return 0;
     }
 
     std::optional<Candidate> candidate(uint64_t media) const {
-        if (closed_ || !scope_ || !gate_ || scope_->media != media) return {};
+        if (closed_ || !scope_ || !gate_ || scope_->media != media || gate_->tailState() != 0) return {};
         return Candidate{gate_, *scope_, version_};
     }
     bool matches(const Candidate &candidate) const {
-        return !closed_ && scope_ && version_ == candidate.version && candidate.gate == gate_;
+        return !closed_ && scope_ && version_ == candidate.version && candidate.gate == gate_ && gate_->tailState() == 0;
     }
     void shutdown() {
         if (closed_) return;

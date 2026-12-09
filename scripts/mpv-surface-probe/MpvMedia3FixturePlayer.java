@@ -110,10 +110,17 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         if (closed) return;
         final MpvSurfaceProbe.PlaybackStatus next = currentSnapshot();
         if (next == null) { suspendPcm(); return; }
+        if (next.sequence < pcmSequence) return;
         tracks.accept(port.tracks());
         refreshPcm(next);
         futures.accept(next);
         invalidateState();
+        // Publish AFTER the actual Player state/listener transition. A listener
+        // can release the player or select a replacement during that dispatch.
+        final MpvSurfaceProbe.PlaybackStatus live = currentSnapshot();
+        if (pcm != null && live != null && live.media == next.media && live.sequence >= pcmSequence &&
+                live.pcmTail == 2 && live.phase == MpvSurfaceProbe.PlaybackStatus.ENDED && pcmPause == 0 && pcmSeek == 0)
+            pcm.feed.finish(live.media);
     }
 
     /**
@@ -121,17 +128,30 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
      * uses a separate consumer looper, never the Player thread.
      */
     public PcmSubscription listenFixturePcm(Handler consumer, Consumer<MpvFixturePcmSample> callback) {
+        return listenFixturePcm(consumer, callback, ignored -> {});
+    }
+
+    public PcmSubscription listenFixturePcm(Handler consumer, Consumer<MpvFixturePcmSample> callback,
+                                            Consumer<MpvFixturePcmSample.End> ended) {
         verifyPcmSubscriber(consumer, callback);
+        Objects.requireNonNull(ended);
         final HandlerThread worker = new HandlerThread("fingmi593-pcm-fixture");
         worker.start();
         final Handler capture = new Handler(worker.getLooper());
-        return subscribePcm(capture::postDelayed, consumer, callback, worker::quit);
+        return subscribePcm(capture::postDelayed, consumer, callback, ended, worker::quit);
     }
 
     PcmSubscription subscribePcm(MpvMedia3PcmFeed.Scheduler capture, Handler consumer,
                                  Consumer<MpvFixturePcmSample> callback, Runnable retire) {
+        return subscribePcm(capture, consumer, callback, ignored -> {}, retire);
+    }
+
+    PcmSubscription subscribePcm(MpvMedia3PcmFeed.Scheduler capture, Handler consumer,
+                                 Consumer<MpvFixturePcmSample> callback, Consumer<MpvFixturePcmSample.End> ended,
+                                 Runnable retire) {
         verifyPcmSubscriber(consumer, callback);
-        pcm = new PcmSubscription(new MpvMedia3PcmFeed(capture, consumer::postDelayed, port::openFixturePcm, callback), retire);
+        pcm = new PcmSubscription(new MpvMedia3PcmFeed(capture, consumer::postDelayed, port::openFixturePcm,
+                callback, ended), retire);
         refreshPcm(currentSnapshot());
         return pcm;
     }
@@ -169,6 +189,14 @@ public final class MpvMedia3FixturePlayer extends SimpleBasePlayer {
         if (pcmSeek != 0 && (state.completedSeek == pcmSeek || state.rejectedSeek == pcmSeek)) pcmSeek = 0;
         if (pcmPause != 0 && (state.completedPause == pcmPause || state.rejectedPause == pcmPause)) pcmPause = 0;
         if (pcm == null) return;
+        if (pcmSeek == 0 && pcmPause == 0) {
+            if (state.pcmTail == 1 && (state.phase == MpvSurfaceProbe.PlaybackStatus.READY ||
+                    state.phase == MpvSurfaceProbe.PlaybackStatus.BUFFERING)) {
+                pcm.feed.awaitEndReceipt(state.media);
+                return;
+            }
+            if (state.pcmTail == 2 && state.phase == MpvSurfaceProbe.PlaybackStatus.ENDED) return;
+        }
         final int track = tracks.selectedAudio();
         if (closed || pcmSeek != 0 || pcmPause != 0 || track <= 0 ||
                 state.phase != MpvSurfaceProbe.PlaybackStatus.READY || state.paused || state.pausedForCache) {

@@ -132,7 +132,7 @@ for abi in armeabi-v7a arm64-v8a; do
   fi
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
   if [[ "$pcm_tap" == 1 ]]; then
-    for method in nClose nIsCurrent nMayPoll nRead; do
+    for method in nBeginDrain nClose nDrained nIsCurrent nMayPoll nRead nTailCurrent; do
       printf 'Java_com_fongmi_android_tv_probe_MpvPcmReader_%s\n' "$method"
     done
   fi > "$b/$abi/expected-jni"
@@ -161,7 +161,7 @@ java_pkg="$b/classes/com/fongmi/android/tv/probe"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvPcmReader;' "$b/dexdump.txt"
-for method in nClose nIsCurrent nMayPoll nRead; do grep -Fq "name          : '$method'" "$b/dexdump.txt"; done
+for method in nBeginDrain nClose nDrained nIsCurrent nMayPoll nRead nTailCurrent; do grep -Fq "name          : '$method'" "$b/dexdump.txt"; done
 for method in nCreate nDispose nLoad nOpenPcmReader nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done

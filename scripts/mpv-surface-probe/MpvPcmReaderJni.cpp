@@ -59,6 +59,24 @@ Java_com_fongmi_android_tv_probe_MpvPcmReader_nMayPoll(JNIEnv *, jclass, jlong i
     return contended || (lease && lease->current());
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReader_nBeginDrain(JNIEnv *, jclass, jlong id) {
+    auto lease = id > 0 ? fingmi593::pcmReaderTable().find(static_cast<uint64_t>(id)) : nullptr;
+    return lease && lease->beginDrain();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReader_nTailCurrent(JNIEnv *, jclass, jlong id) {
+    auto lease = id > 0 ? fingmi593::pcmReaderTable().findForTailPublication(static_cast<uint64_t>(id)) : nullptr;
+    return lease && lease->tailCurrent();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fongmi_android_tv_probe_MpvPcmReader_nDrained(JNIEnv *, jclass, jlong id) {
+    auto lease = id > 0 ? fingmi593::pcmReaderTable().find(static_cast<uint64_t>(id)) : nullptr;
+    return lease && lease->drained();
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_fongmi_android_tv_probe_MpvPcmReader_nClose(JNIEnv *, jclass, jlong id) {
     if (id > 0) fingmi593::pcmReaderTable().close(static_cast<uint64_t>(id));
