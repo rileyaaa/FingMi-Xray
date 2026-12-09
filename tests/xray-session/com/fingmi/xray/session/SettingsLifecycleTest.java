@@ -314,10 +314,14 @@ public final class SettingsLifecycleTest {
         check(test.udp && test.tlsFragment, "unsaved TEST options were not captured");
         check(!controller.isUdpEnabled() && !controller.isTlsFragmentEnabled(),
                 "TEST unexpectedly persisted unsaved options");
-        controller.save("trojan://synthetic@example.invalid:443", false, false);
+        try {
+            controller.save("trojan://synthetic@example.invalid:443", false, false);
+            throw new AssertionError("Save started over in-flight TEST");
+        } catch (IllegalStateException expected) { }
         check(test.udp && test.tlsFragment, "save mutated an in-flight TEST snapshot");
         controller.abandon();
-        controller.save("trojan://synthetic@example.invalid:443", true, true);
+        long save = controller.save("trojan://synthetic@example.invalid:443", true, true);
+        receipt(controller, save, XrayOperation.CHECK_SAVE, true);
         controller.validate("trojan://synthetic@example.invalid:443", false, false);
         XrayServiceClient.Request validate = XrayServiceClient.last.latest();
         check(!validate.udp && !validate.tlsFragment,
@@ -330,7 +334,8 @@ public final class SettingsLifecycleTest {
 
     private static void savedFragmentStateClearsWithNode() throws Exception {
         XraySettingsController controller = fresh((id, op, ok, latency, message) -> {});
-        controller.save("trojan://synthetic@example.invalid:443", true, true);
+        long save = controller.save("trojan://synthetic@example.invalid:443", true, true);
+        receipt(controller, save, XrayOperation.CHECK_SAVE, true);
         check(controller.isUdpEnabled() && controller.isTlsFragmentEnabled(),
                 "saved node options were lost");
         long id = controller.delete(() -> {
@@ -345,7 +350,35 @@ public final class SettingsLifecycleTest {
         check(!controller.isUdpEnabled() && !controller.isTlsFragmentEnabled(), "matched receipt kept saved options");
     }
 
+    private static void offlineSaveReceiptOwnsPersistence() {
+        java.util.List<Boolean> results = new java.util.ArrayList<>();
+        XraySettingsController controller = fresh((id, op, ok, latency, message) -> results.add(ok));
+        String link = "trojan://synthetic@example.invalid:443";
+        long failed = controller.save(link, true, true, "Group", "Channel");
+        check(XrayServiceClient.last.latest().operation == XrayOperation.CHECK_SAVE, "Save used a network operation");
+        check(!controller.isUdpEnabled() && !Trace.events().contains("preferences:save"), "Persisted before validation");
+        receipt(controller, failed, XrayOperation.VALIDATE, true);
+        check(controller.hasActiveOperation(), "Unrelated receipt accepted");
+        receipt(controller, failed, XrayOperation.CHECK_SAVE, false);
+        check(!controller.isUdpEnabled() && results.equals(java.util.List.of(false)), "Failed schema replaced value");
+        long stale = controller.save(link, true, true, "", "");
+        controller.cancel();
+        receipt(controller, stale, XrayOperation.CHECK_SAVE, true);
+        check(!controller.isUdpEnabled(), "Cancelled candidate was written");
+        long retry = controller.save(link, true, true, "", "");
+        XrayPreferences.rejectSave = true;
+        receipt(controller, retry, XrayOperation.CHECK_SAVE, true);
+        XrayPreferences.rejectSave = false;
+        check(!controller.isUdpEnabled() && results.equals(java.util.List.of(false, false)), "Write failure reported success");
+        XrayPreferences.damaged = true;
+        long replacement = controller.save(link, true, true);
+        receipt(controller, replacement, XrayOperation.CHECK_SAVE, true);
+        check(controller.isUdpEnabled() && !XrayPreferences.damaged
+                && results.equals(java.util.List.of(false, false, true)), "Verified replacement did not recover damaged storage");
+    }
+
     public static void main(String[] args) throws Exception {
+        offlineSaveReceiptOwnsPersistence();
         unsavedFragmentTestUsesExplicitSnapshot();
         savedFragmentStateClearsWithNode();
         deleteWaitsForMatchingReset();

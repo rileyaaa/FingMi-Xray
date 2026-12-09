@@ -57,13 +57,32 @@ public final class XrayShareLinkSecurity {
             return prepareHysteria2(value, uri);
         }
 
-        String security = lower(first(parseQuery(uri.getRawQuery()), "security", true));
-        boolean tls =
+        return isTls(scheme, parseQuery(uri.getRawQuery())) ? prepareTls(value, uri, scheme) : ready(value);
+    }
+
+    private static boolean isTls(String scheme, List<QueryPart> query) {
+        String security = lower(first(query, "security", true));
+        return
                 ("trojan".equals(scheme) && (security.isEmpty() || "tls".equals(security)))
                         || (("vless".equals(scheme) || "vmess".equals(scheme))
                         && "tls".equals(security));
 
-        return tls ? prepareTls(value, uri, scheme) : ready(value);
+    }
+
+    /**
+     * Pure transform for the offline schema check. Where a live first-trust
+     * probe would supply a certificate digest, a format-only placeholder
+     * exercises the same JSON shape. It is never stored or used for playback.
+     */
+    public static String forSchemaValidation(String value) {
+        URI uri = URI.create(value);
+        String scheme = lower(uri.getScheme());
+        List<QueryPart> query = parseQuery(uri.getRawQuery());
+        if (!requestsInsecure(query)) return value;
+        boolean explicitPin = !first(query, "pcs", true).isEmpty() || !first(query, "vcn", true).isEmpty();
+        String schemaPin = explicitPin ? "" : "0000000000000000000000000000000000000000000000000000000000000000";
+        if ("hy2".equals(scheme) || "hysteria2".equals(scheme)) return rewriteHysteria2(uri, query, schemaPin);
+        return isTls(scheme, query) ? rewriteTls(uri, query, schemaPin) : value;
     }
 
     private PreparedLink prepareHysteria2(String value, URI uri) throws Exception {

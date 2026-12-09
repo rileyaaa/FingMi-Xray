@@ -12,8 +12,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
-    'core/LibXrayBridge.java': '75a2826596251f8034b87fe6dc2448675891501b',
-    'security/XrayShareLinkSecurity.java': 'cb7053abf19817708dbece2b471505b2212c4356',
+    'config/XrayConfigFactory.java': '02fc97efe66cf13e5808b6fd70ad5b9827fee604',
+    'core/LibXrayBridge.java': 'd7505c975e95ac92370f71a636055412ac29a24b',
+    'security/XrayShareLinkSecurity.java': '85b05ad4551c5db60769ff1e9f908ab9baf2d49a',
 }
 # JSON value containers only: token transport intentionally replaces parsing.
 # This lets the real bridge's method/payload/error handling run without bringing
@@ -32,14 +33,18 @@ public class JSONObject {
     public JSONObject(String id) {
         JSONObject other=objects.get(id);
         if(other==null) throw new JSONException("invalid fixture token, not a JSON parser");
-        values.putAll(other.values);
+        for(var e:other.values.entrySet())values.put(e.getKey(),copy(e.getValue()));
     }
+    static Object copy(Object value){if(value instanceof JSONObject o)return new JSONObject(o.toString());
+        if(value instanceof JSONArray a)return a.copy();return value;}
     public JSONObject put(String key,Object value){values.put(key,value);return this;}
     public Object opt(String key){return values.get(key);}
     public String optString(String key){return optString(key,"");}
     public String optString(String key,String fallback){Object v=opt(key);return v==null?fallback:v.toString();}
     public boolean optBoolean(String key){return Boolean.TRUE.equals(opt(key));}
     public long optLong(String key,long fallback){Object v=opt(key);return v instanceof Number?((Number)v).longValue():fallback;}
+    public JSONObject optJSONObject(String key){return opt(key) instanceof JSONObject?(JSONObject)opt(key):null;}
+    public Object remove(String key){return values.remove(key);}
     public JSONArray optJSONArray(String key){return opt(key) instanceof JSONArray?(JSONArray)opt(key):null;}
     public String toString(){String id="fixture:"+objects.size();objects.put(id,this);return id;}
 }''',
@@ -50,10 +55,12 @@ public class JSONArray {
     public JSONArray() {}
     public JSONArray(String raw){throw new JSONException("JSON string parsing outside this fixture");}
     public JSONArray put(Object v){values.add(v);return this;}
+    JSONArray copy(){JSONArray clone=new JSONArray();for(Object v:values)clone.put(JSONObject.copy(v));return clone;}
     public int length(){return values.size();}
     public String optString(int i){return i>=0&&i<values.size()?String.valueOf(values.get(i)):"";}
     public JSONObject optJSONObject(int i){Object v=i>=0&&i<values.size()?values.get(i):null;return v instanceof JSONObject?(JSONObject)v:null;}
     public JSONObject getJSONObject(int i){JSONObject v=optJSONObject(i);if(v==null)throw new JSONException("object absent");return v;}
+    public Object get(int i){return values.get(i);}
     public int getInt(int i){return ((Number)values.get(i)).intValue();}
 }''',
 'com/fingmi/xray/config/XrayShareLinkNormalizer.java': '''package com.fingmi.xray.config;
@@ -76,6 +83,17 @@ public final class LibXray {
     public static String invoke(String input) {
         if(linkage)throw new UnsatisfiedLinkError("fixture missing JNI");
         JSONObject r=new JSONObject(input);String method=r.optString("method");
+        if(method.equals("convertShareLinksToXrayJson")){
+          calls.add(r);
+          var candidate=new JSONObject().put("protocol","trojan").put("settings",new JSONObject());
+          return new JSONObject().put("success",!fail).put("error",fail?"fixture converter rejected":"")
+            .put("data",new JSONObject().put("outbounds",new JSONArray().put(candidate))).toString();
+        }
+        if(method.equals("testXray")||method.equals("pingBatch")){
+          calls.add(r);
+          return new JSONObject().put("success",true).put("data",new JSONObject().put("results",
+            new JSONArray().put(new JSONObject().put("success",true).put("delay",15)))).toString();
+        }
         if(!method.equals("probeTLSCertificate")&&!method.equals("probeHysteria2Certificate"))throw new AssertionError("unexpected native method "+method);
         JSONObject p=(JSONObject)r.opt("payload");String host=p.optString("server");
         if(!host.equals("127.0.0.1")&&!host.equals("::1"))throw new AssertionError("non-fixture target");
@@ -145,6 +163,30 @@ public class ProbeTrustTest {
         pins.fail=false;cancelled.commitTrust();ok(pins.get(identity).equals(A),"retry explicit commit");
     }
     public static void main(String[] args) throws Exception {
+        LibXray.reset();
+        XrayCertificatePins schemaPins=new XrayCertificatePins();
+        var schemaBridge=new LibXrayBridge();
+        var factory=new com.fingmi.xray.config.XrayConfigFactory(schemaBridge,new XrayShareLinkSecurity(schemaBridge,schemaPins));
+        factory.checkForSave(TLS,false,false);
+        ok(LibXray.calls.size()==2&&schemaPins.writes==0,"schema performed extra native call or wrote pins");
+        var converted=(JSONObject)LibXray.calls.get(0).opt("payload");
+        String convertedLink=converted.optString("text");
+        ok(!convertedLink.contains("allowInsecure")&&convertedLink.contains("pcs="+"0".repeat(64)),"schema-only TLS pin shape");
+        ok(LibXray.calls.get(1).optString("method").equals("testXray"),"schema missed testXray");
+        var checkedConfig=new JSONObject(((JSONObject)LibXray.calls.get(1).opt("payload")).optString("xrayJson"));
+        var outbound=checkedConfig.optJSONArray("outbounds").getJSONObject(0);
+        ok(outbound.optString("targetStrategy").equals("ForceIP"),"schema did not check playback strategy");
+        ok(schemaBridge.testLatency(checkedConfig,com.fingmi.xray.config.XrayConfigFactory.PROXY_TAG)==15L,"fixture probe");
+        var ping=(JSONObject)LibXray.calls.get(2).opt("payload");
+        var pingConfig=new JSONObject(ping.optJSONArray("configs").getJSONObject(0).optString("xrayJson"));
+        ok(pingConfig.optJSONArray("outbounds").getJSONObject(0).optString("targetStrategy").equals("AsIs"),"probe policy drift");
+        ok(outbound.optString("targetStrategy").equals("ForceIP"),"probe mutated playback config");
+        LibXray.reset();LibXray.fail=true;
+        reject(()->factory.checkForSave(TLS,false,false),"fixture converter rejected");
+        ok(LibXray.calls.size()==1&&schemaPins.writes==0,"schema continued after converter rejection");
+        String hy=XrayShareLinkSecurity.forSchemaValidation(HY);
+        ok(!hy.contains("insecure")&&hy.contains("pcs="+"0".repeat(64)),"schema-only HY2 pin shape");
+
         trust(TLS,"tcp-tls\ntrojan\n127.0.0.1\n443\nfixture.invalid","probeTLSCertificate",443);
         trust(HY,"hysteria2\n127.0.0.1\n8443\nfixture.invalid","probeHysteria2Certificate",8443);
         trust(HY.replace("hysteria2:","hy2:"),"hysteria2\n127.0.0.1\n8443\nfixture.invalid","probeHysteria2Certificate",8443);
@@ -221,11 +263,13 @@ def main():
             path.write_text(text, encoding='utf-8')
         def run(sources):
             for name, text in sources.items():
-                (root/name).write_text(text, encoding='utf-8')
+                location = root / name
+                location.parent.mkdir(parents=True, exist_ok=True)
+                location.write_text(text, encoding='utf-8')
             out = root/'classes'
             out.mkdir(exist_ok=True)
             subprocess.run(['javac','--release','17','-d',str(out),
-                            *map(str, sorted(root.rglob('*.java')))],check=True,capture_output=True,text=True,timeout=45)
+                            *map(str, sorted(root.rglob('*.java')))],check=True,text=True,timeout=45)
             return subprocess.run(['java','-ea','-cp',str(out),'ProbeTrustTest'],capture_output=True,text=True,timeout=20)
         result=run(originals)
         if result.returncode or not result.stdout.startswith('PASS_PROBE_TRUST_ACTUAL_JAVA '):

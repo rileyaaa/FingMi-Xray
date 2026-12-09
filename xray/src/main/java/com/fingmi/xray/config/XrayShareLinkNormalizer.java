@@ -62,13 +62,7 @@ public final class XrayShareLinkNormalizer {
             validateAuthorityPort(value, normalizedScheme);
             if ("vmess".equals(normalizedScheme)) validateVmess(value);
 
-            if (!"vmess".equals(normalizedScheme)) {
-                URI uri = URI.create(value);
-                if (uri.getScheme() == null) throw new IllegalArgumentException("Invalid Xray link");
-                if (!"ss".equals(normalizedScheme) && uri.getHost() == null) {
-                    throw new IllegalArgumentException("Invalid Xray link");
-                }
-            }
+            if (!"vmess".equals(normalizedScheme)) validateRequiredUriFields(value, normalizedScheme);
             if (value.length() > MAX_LENGTH) throw new IllegalArgumentException("Xray link is too long");
             return value;
         } catch (IllegalArgumentException error) {
@@ -465,6 +459,29 @@ public final class XrayShareLinkNormalizer {
         if (range == null) return;
         HostPort hostPort = splitHostPort(range.authority);
         if (hostPort.port != null) parsePort(hostPort.port);
+    }
+
+    private static void validateRequiredUriFields(String value, String scheme) {
+        URI uri = URI.create(value);
+        if (uri.getHost() == null) throw new IllegalArgumentException("Xray link server is missing or invalid");
+        if (uri.getPort() < 1) throw new IllegalArgumentException("Xray link port is invalid");
+        String userInfo = uri.getUserInfo();
+        if (userInfo == null || userInfo.isBlank() || userInfo.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Xray link credentials are missing or invalid");
+        }
+        if ("ss".equals(scheme)) {
+            String credentials = uri.getRawUserInfo().indexOf(':') >= 0
+                    ? userInfo : decodeBase64(userInfo);
+            int separator = credentials == null ? -1 : credentials.indexOf(':');
+            if (separator <= 0 || credentials.substring(0, separator).isBlank()
+                    || credentials.chars().anyMatch(Character::isISOControl)) {
+                throw new IllegalArgumentException("Shadowsocks credentials are invalid");
+            }
+            String method = credentials.substring(0, separator);
+            if (credentials.length() == separator + 1 && !"none".equals(method) && !"plain".equals(method)) {
+                throw new IllegalArgumentException("Shadowsocks password is missing");
+            }
+        }
     }
 
     private static void validateVmess(String value) {

@@ -50,6 +50,8 @@ public class XrayShareLinkSecurity {
     "com/fingmi/xray/config/XrayConfigFactory.java": """package com.fingmi.xray.config;
 public class XrayConfigFactory {
  public static final String PROXY_TAG="fixture";
+ public static int checks;
+ public void checkForSave(String link,boolean udp,boolean fragment){checks++;if(link.equals("rejected"))throw new IllegalStateException("fixture invalid");}
  public XrayConfigFactory(com.fingmi.xray.core.LibXrayBridge bridge,com.fingmi.xray.security.XrayShareLinkSecurity security){}
  public PreparedConfig prepare(int port,String link,boolean udp,boolean fragment){return new PreparedConfig();}
  public static class PreparedConfig {
@@ -111,8 +113,12 @@ public final class ServiceOwnershipContract {
    api.start(10,"owned-fixture",false,false,old);drain(executor);
    check(old.count(10,XrayOperation.START,true)==1&&LibXrayBridge.running,"initial START");
    int stops=LibXrayBridge.stops;
-   api.test(11,"owned-fixture",false,false,settings);
-   api.cancel(XrayOperation.TEST,11);drain(executor);
+   api.checkSave(11,"schema-fixture",false,false,settings);drain(executor);
+   check(settings.count(11,XrayOperation.CHECK_SAVE,true)==1&&LibXrayBridge.running&&LibXrayBridge.stops==stops,"offline check interfered with active owner");
+   api.checkSave(12,"rejected",false,false,settings);drain(executor);
+   check(settings.count(12,XrayOperation.CHECK_SAVE,false)==1&&com.fingmi.xray.config.XrayConfigFactory.checks==2,"schema rejection or call missing");
+   api.test(13,"owned-fixture",false,false,settings);
+   api.cancel(XrayOperation.TEST,13);drain(executor);
    check(LibXrayBridge.running&&LibXrayBridge.stops==stops&&android.os.Process.kills==0,"settings cancelled live owner");
    // Hold the actual serial executor: the new START is admitted but cannot
    // execute before its own STOP is admitted. The physical Core is still 10.

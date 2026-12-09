@@ -1,0 +1,104 @@
+{
+  "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java": {
+    "base": "6afc494245c1650df121637cdaac1340c7c6abd3",
+    "edits": [
+      [
+        "import com.fingmi.xray.config.XrayShareLinkNormalizer;",
+        "import com.fingmi.xray.config.XrayPreferences;\nimport com.fingmi.xray.config.XrayShareLinkNormalizer;"
+      ],
+      [
+        "        mBinding.udpSwitch.setChecked(mXray.isUdpEnabled());\n        mBinding.tlsFragmentSwitch.setChecked(mXray.isTlsFragmentEnabled());\n        mBinding.liveAutoGroups.setText(mXray.getLiveAutoGroups());\n        mBinding.liveAutoChannels.setText(mXray.getLiveAutoChannels());\n        try {\n            mBinding.link.setText(mXray.getShareLink());\n            mBinding.link.setSelection(mBinding.link.length());\n        } catch (Exception | LinkageError error) {\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }\n        mBinding.link.requestFocus();\n    }\n\n",
+        "        XrayPreferences.Snapshot saved = mXray.snapshot();\n        if (saved.state() == XrayPreferences.State.VALID) {\n            mBinding.link.setText(saved.shareLink());\n            mBinding.link.setSelection(mBinding.link.length());\n            mBinding.udpSwitch.setChecked(saved.udp());\n            mBinding.tlsFragmentSwitch.setChecked(saved.tlsFragment());\n            mBinding.liveAutoGroups.setText(saved.groups());\n            mBinding.liveAutoChannels.setText(saved.channels());\n        }\n        renderStorageState(saved);\n        mBinding.link.requestFocus();\n    }\n\n    @Override\n    protected void onResume() {\n        super.onResume();\n        if (mXray != null) renderStorageState(mXray.snapshot());\n    }\n\n    private void renderStorageState(XrayPreferences.Snapshot saved) {\n        boolean clearRequired = saved.state() == XrayPreferences.State.DAMAGED && mXray.requiresSecurityClear();\n        mBinding.savedState.setText(switch (saved.state()) {\n            case ABSENT -> R.string.xray_not_configured;\n            case VALID -> R.string.xray_saved_state_valid;\n            case DAMAGED -> clearRequired ? R.string.xray_saved_state_clear_required : R.string.xray_saved_state_damaged;\n        });\n        boolean saving = mOperation == XrayOperation.CHECK_SAVE;\n        boolean deleting = mOperation == XrayOperation.RESET_SECURITY;\n        mBinding.save.setEnabled(!saving && !deleting && !clearRequired);\n        mBinding.test.setEnabled(!saving && !deleting && !clearRequired);\n        mBinding.delete.setEnabled(!saving && !deleting);\n        mBinding.phone.setEnabled(!saving && !deleting);\n        mBinding.link.setEnabled(!saving && !deleting);\n        mBinding.udp.setEnabled(!saving && !deleting);\n        mBinding.udpSwitch.setEnabled(!saving && !deleting);\n        mBinding.tlsFragment.setEnabled(!saving && !deleting);\n        mBinding.tlsFragmentSwitch.setEnabled(!saving && !deleting);\n        mBinding.liveAutoGroups.setEnabled(!saving && !deleting);\n        mBinding.liveAutoChannels.setEnabled(!saving && !deleting);\n    }\n\n"
+      ],
+      [
+        "        if (mOperation == XrayOperation.RESET_SECURITY) return;\n        try {\n            mXray.save(readLink(), mBinding.udpSwitch.isChecked(),\n                    mBinding.tlsFragmentSwitch.isChecked(),\n                    mBinding.liveAutoGroups.getText().toString(),\n                    mBinding.liveAutoChannels.getText().toString());\n            Notify.show(R.string.xray_saved);\n        } catch (Exception | LinkageError error) {\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }",
+        "        if (mOperationId != Long.MIN_VALUE) return;\n        try {\n            mOperation = XrayOperation.CHECK_SAVE;\n            mOperationId = mXray.save(readLink(), mBinding.udpSwitch.isChecked(),\n                    mBinding.tlsFragmentSwitch.isChecked(),\n                    mBinding.liveAutoGroups.getText().toString(),\n                    mBinding.liveAutoChannels.getText().toString());\n            Notify.progress(getActivity());\n            renderStorageState(mXray.snapshot());\n        } catch (Exception | LinkageError error) {\n            clearOperation();\n            Notify.dismiss();\n            renderStorageState(mXray.snapshot());\n            Notify.show(XrayErrorSanitizer.sanitize(error));\n        }"
+      ],
+      [
+        "                mBinding.liveAutoChannels.setText(\"\");\n            });\n        } catch (Exception | LinkageError error) {\n            clearOperation();\n            Notify.dismiss();\n            Notify.show(XrayErrorSanitizer.sanitize(error));",
+        "                mBinding.liveAutoChannels.setText(\"\");\n            });\n            renderStorageState(mXray.snapshot());\n        } catch (Exception | LinkageError error) {\n            clearOperation();\n            Notify.dismiss();\n            renderStorageState(mXray.snapshot());\n            Notify.show(XrayErrorSanitizer.sanitize(error));"
+      ],
+      [
+        "        int finishedOperation = mOperation;\n        clearOperation();\n        Notify.dismiss();",
+        "        int finishedOperation = mOperation;\n        clearOperation();\n        Notify.dismiss();\n        renderStorageState(mXray.snapshot());"
+      ],
+      [
+        "            Notify.show(R.string.xray_deleted);\n        } else if (finishedOperation == XrayOperation.TEST) {",
+        "            Notify.show(R.string.xray_deleted);\n        } else if (finishedOperation == XrayOperation.CHECK_SAVE) {\n            Notify.show(R.string.xray_saved);\n        } else if (finishedOperation == XrayOperation.TEST) {"
+      ],
+      [
+        "        if (event == null || isBlank(event.link())) return;",
+        "        if (event == null || isBlank(event.link()) || mOperation == XrayOperation.CHECK_SAVE\n                || mOperation == XrayOperation.RESET_SECURITY) return;"
+      ],
+      [
+        "                || mOperation == XrayOperation.RESET_SECURITY) return;\n        mBinding.liveAutoGroups",
+        "                || mOperation == XrayOperation.RESET_SECURITY || mOperation == XrayOperation.CHECK_SAVE) return;\n        mBinding.liveAutoGroups"
+      ]
+    ],
+    "result": "3b66a1a646211be9422a8c57457cd09a09af4070"
+  },
+  "app/src/leanback/res/layout/activity_setting_xray.xml": {
+    "base": "31216959f02230716cff5a9ee75f5c79eb4513dd",
+    "edits": [
+      [
+        "    <com.fongmi.android.tv.ui.custom.CustomEditText\n        android:id=\"@+id/link\"",
+        "    <com.google.android.material.textview.MaterialTextView\n        android:id=\"@+id/savedState\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:layout_marginTop=\"8dp\"\n        android:textColor=\"@color/white\"\n        android:accessibilityLiveRegion=\"polite\" />\n\n    <com.fongmi.android.tv.ui.custom.CustomEditText\n        android:id=\"@+id/link\""
+      ]
+    ],
+    "result": "0b4daaed6374df813207b9007cb992e3abba60eb"
+  },
+  "app/src/leanback/res/values/strings.xml": {
+    "base": "69d28394bc53f11475f1527e7adf63381b307932",
+    "edits": [
+      [
+        "    <string name=\"xray_test\">Test connection</string>",
+        "    <string name=\"xray_test\">Probe connection</string>"
+      ],
+      [
+        "    <string name=\"xray_test_success\">Connected, %1$d ms</string>",
+        "    <string name=\"xray_test_success\">Probe reached its test endpoint in %1$d ms. Playback was not tested.</string>"
+      ],
+      [
+        "    <string name=\"xray_saved\">Xray configuration saved</string>",
+        "    <string name=\"xray_saved\">Xray configuration saved</string>\n    <string name=\"xray_saved_state_valid\">Saved configuration is readable. Playback has not been checked.</string>\n    <string name=\"xray_saved_state_damaged\">Saved configuration is damaged. Clear it or enter and validate a replacement.</string>\n    <string name=\"xray_saved_state_clear_required\">Saved configuration is blocked by an incomplete or damaged security reset. Use Delete to finish clearing before saving.</string>"
+      ]
+    ],
+    "result": "e6a77a52dd2c60d249115be3e9a3b0f4cd917232"
+  },
+  "app/src/leanback/res/values-zh-rCN/strings.xml": {
+    "base": "260bae38ee0b89ece70072c2f9cabd2f67bec89f",
+    "edits": [
+      [
+        "    <string name=\"xray_test\">测试连接</string>",
+        "    <string name=\"xray_test\">探测连接</string>"
+      ],
+      [
+        "    <string name=\"xray_test_success\">连接成功，%1$d 毫秒</string>",
+        "    <string name=\"xray_test_success\">探测端点可连通，耗时 %1$d 毫秒；尚未验证播放。</string>"
+      ],
+      [
+        "    <string name=\"xray_saved\">Xray 配置已保存</string>",
+        "    <string name=\"xray_saved\">Xray 配置已保存</string>\n    <string name=\"xray_saved_state_valid\">已保存的配置可读取，尚未验证播放。</string>\n    <string name=\"xray_saved_state_damaged\">已保存的配置已损坏，可先删除，或输入并验证替换配置。</string>\n    <string name=\"xray_saved_state_clear_required\">安全清理未完成或已损坏。请先用「删除」完成清理，再保存新配置。</string>"
+      ]
+    ],
+    "result": "69d4b1420880c24fee28226eb0b2019fefd02a44"
+  },
+  "app/src/leanback/res/values-zh-rTW/strings.xml": {
+    "base": "59a116d004ec4141c5b721f9c83e0a90e8f40139",
+    "edits": [
+      [
+        "    <string name=\"xray_test\">測試連線</string>",
+        "    <string name=\"xray_test\">探測連線</string>"
+      ],
+      [
+        "    <string name=\"xray_test_success\">連線成功，%1$d 毫秒</string>",
+        "    <string name=\"xray_test_success\">測試端點可連通，耗時 %1$d 毫秒；尚未驗證播放。</string>"
+      ],
+      [
+        "    <string name=\"xray_saved\">Xray 設定已儲存</string>",
+        "    <string name=\"xray_saved\">Xray 設定已儲存</string>\n    <string name=\"xray_saved_state_valid\">可以讀取已儲存的設定，尚未驗證播放。</string>\n    <string name=\"xray_saved_state_damaged\">已儲存的設定已損毀，可先刪除，或輸入並驗證新設定來取代。</string>\n    <string name=\"xray_saved_state_clear_required\">安全清除未完成或已損毀。請先按「刪除」完成清除，再儲存新設定。</string>"
+      ]
+    ],
+    "result": "52af5ee0006d0703d7d54d16438de8f683a613f8"
+  }
+}

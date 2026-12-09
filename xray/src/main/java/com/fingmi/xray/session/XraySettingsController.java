@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.fingmi.xray.config.XrayLiveAutoRules;
 import com.fingmi.xray.config.XrayPreferences;
 import com.fingmi.xray.config.XraySecureState;
 import com.fingmi.xray.config.XrayShareLinkNormalizer;
@@ -38,6 +39,9 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     private int activeOperation = -1;
     private long timeoutOperationId = NO_OPERATION;
     private Runnable pendingLocalClear;
+    private SaveCandidate pendingSave;
+    private record SaveCandidate(String link, boolean udp, boolean tlsFragment,
+                                 String groups, String channels, String securityEpoch) { }
     private boolean closed;
     private final XrayDeletionCoordinator.Observer deletionObserver = this::onDeletionFinished;
 
@@ -72,24 +76,31 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
 
     public String getLiveAutoChannels() { return preferences.getLiveAutoChannels(); }
 
-    public void save(String shareLink, boolean udp, boolean tlsFragment,
-                     String groups, String channels) throws Exception {
+    public long save(String shareLink, boolean udp, boolean tlsFragment,
+                     String groups, String channels) {
         assertMainThread();
-        ensureOpen();
-        if (activeOperation == XrayOperation.RESET_SECURITY) throw new IllegalStateException("Xray deletion is pending");
-        preferences.save(shareLink, udp, tlsFragment, groups, channels);
+        ensureIdle();
+        String normalized = XrayShareLinkNormalizer.normalize(shareLink);
+        XrayLiveAutoRules rules = new XrayLiveAutoRules(groups, channels);
+        String epoch = new XraySecureState(context).readyEpoch();
+        pendingSave = new SaveCandidate(normalized, udp, tlsFragment, rules.groups(), rules.channels(), epoch);
+        try {
+            return begin(XrayOperation.CHECK_SAVE, normalized, udp, tlsFragment);
+        } catch (RuntimeException | LinkageError error) {
+            clearActive();
+            throw error;
+        }
     }
 
-    public void save(String shareLink, boolean udp) throws Exception {
-        save(shareLink, udp, false);
+    public long save(String shareLink, boolean udp) {
+        return save(shareLink, udp, false);
     }
 
-    public void save(String shareLink, boolean udp, boolean tlsFragment) throws Exception {
-        assertMainThread();
-        ensureOpen();
-        // Released UI blocks Save only while RESET_SECURITY owns the settings process.
-        if (activeOperation == XrayOperation.RESET_SECURITY) throw new IllegalStateException("Xray deletion is pending");
-        preferences.save(shareLink, udp, tlsFragment);
+    public long save(String shareLink, boolean udp, boolean tlsFragment) {
+        ensureIdle();
+        XrayPreferences.Snapshot current = preferences.snapshot();
+        boolean usable = current.state() == XrayPreferences.State.VALID;
+        return save(shareLink, udp, tlsFragment, usable ? current.groups() : "", usable ? current.channels() : "");
     }
 
     public long test(String shareLink, boolean udp) {
@@ -134,7 +145,16 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         return id;
     }
 
-    public boolean hasPendingDeletion() { return !new XraySecureState(context).pending().isEmpty(); }
+    public boolean hasPendingDeletion() { return requiresSecurityClear(); }
+
+    public boolean requiresSecurityClear() {
+        try {
+            new XraySecureState(context).readyEpoch();
+            return false;
+        } catch (RuntimeException | LinkageError error) {
+            return true;
+        }
+    }
 
     private void onDeletionFinished(long id, boolean success, String message) {
         if (closed || activeOperationId != id || activeOperation != XrayOperation.RESET_SECURITY) return;
@@ -244,9 +264,24 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         int operation = activeOperation;
         if (operation == XrayOperation.RESET_SECURITY) return; // dedicated durable owner
         XrayServiceClient ownerClient = serviceClient;
+        SaveCandidate candidate = pendingSave;
         clearActive();
         boolean success = result.success;
         String message = XrayErrorSanitizer.sanitize(result.message);
+        if (success && operation == XrayOperation.CHECK_SAVE) {
+            try {
+                synchronized (XraySecureState.LOCK) {
+                    if (candidate == null || !candidate.securityEpoch().equals(new XraySecureState(context).readyEpoch())) {
+                        throw new IllegalStateException("Xray security state changed; review and save again");
+                    }
+                    preferences.save(candidate.link(), candidate.udp(), candidate.tlsFragment(),
+                            candidate.groups(), candidate.channels());
+                }
+            } catch (Exception | LinkageError error) {
+                success = false;
+                message = "Xray configuration was not saved; review settings and retry";
+            }
+        }
 
         notifyResult(
                 result.operationId,
@@ -328,6 +363,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         activeOperationId = NO_OPERATION;
         activeOperation = -1;
         pendingLocalClear = null;
+        pendingSave = null;
     }
 
     private void ensureIdle() {

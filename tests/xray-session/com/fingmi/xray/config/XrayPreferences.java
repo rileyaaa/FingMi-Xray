@@ -5,6 +5,8 @@ import com.fingmi.xray.test.Trace;
 public final class XrayPreferences {
     public static boolean throwShareLinkLinkage;
     public static boolean throwClearAfterRemoval;
+    public static boolean damaged;
+    public static boolean rejectSave;
     public static boolean configured = true;
     public static boolean udpEnabled;
     public static boolean tlsFragmentEnabled;
@@ -12,7 +14,11 @@ public final class XrayPreferences {
     private final Context context;
     public XrayPreferences(Context context) { this.context=context; }
     private boolean pending() { return !new XraySecureState(context).pending().isEmpty(); }
+    public enum State { ABSENT, VALID, DAMAGED }
     public static final class Snapshot {
+        public State state() { return damaged ? State.DAMAGED : configured ? State.VALID : State.ABSENT; }
+        public String groups() { if (damaged) throw new IllegalStateException(); return ""; }
+        public String channels() { if (damaged) throw new IllegalStateException(); return ""; }
         private final String link;
         private final boolean udp, tls;
         Snapshot(String link, boolean udp, boolean tls) { this.link=link; this.udp=udp; this.tls=tls; }
@@ -37,6 +43,8 @@ public final class XrayPreferences {
     public void save(String link, boolean udp) { save(link, udp, false); }
     public void save(String link, boolean udp, boolean tlsFragment) {
         new XraySecureState(context).readyEpoch();
+        if (rejectSave) throw new IllegalStateException("fixture failed commit");
+        damaged = false;
         udpEnabled = udp;
         tlsFragmentEnabled = tlsFragment;
         configured = true;
@@ -44,6 +52,7 @@ public final class XrayPreferences {
     }
     public void clear() {
         Trace.add("preferences:clear");
+        damaged = false;
         configured = false;
         udpEnabled = false;
         tlsFragmentEnabled = false;

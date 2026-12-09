@@ -85,6 +85,26 @@ def main():
                 'local Git object identity')
         wanted[path] = changes[path] = (b'100644', b'blob', oid.encode())
         print('PORT_SOURCE', row['path'], row['base'], oid, flush=True)
+    # Keep the historical combined port and fixed upstream lock unchanged.
+    # This narrow overlay is applied only after replaying their verified blobs.
+    settings = json.loads(git(repo, 'show', head + ':migration/xray-settings-overlay.json'))
+    allowed_settings = ('app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingXrayActivity.java', 'app/src/leanback/res/layout/activity_setting_xray.xml', 'app/src/leanback/res/values/strings.xml', 'app/src/leanback/res/values-zh-rCN/strings.xml', 'app/src/leanback/res/values-zh-rTW/strings.xml')
+    require(set(settings) == set(allowed_settings), 'Xray settings overlay inventory drift')
+    for name, row in settings.items():
+        path = name.encode('utf-8')
+        require(path in changes and changes[path] == (b'100644', b'blob', row['base'].encode()),
+                'Xray settings overlay base mismatch: ' + name)
+        data = git(repo, 'cat-file', 'blob', row['base'])
+        for a, b in row['edits']:
+            a, b = a.encode('utf-8'), b.encode('utf-8')
+            require(a and data.count(a) == 1, 'Xray settings overlay anchor drift: ' + name)
+            data = data.replace(a, b, 1)
+        oid = git(repo, 'hash-object', '--stdin', data=data).decode().strip()
+        require(oid == row['result'], 'Xray settings overlay result mismatch: ' + name)
+        require(git(repo, 'hash-object', '-w', '--stdin', data=data).decode().strip() == oid,
+                'Xray settings local object identity: ' + name)
+        wanted[path] = changes[path] = (b'100644', b'blob', oid.encode())
+        print('XRAY_SETTINGS_SOURCE', name, row['base'], oid, flush=True)
     with tempfile.TemporaryDirectory(prefix='fingmi-port-index-') as work:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(work) / 'index'))
         git(repo, 'read-tree', raw, env=env)

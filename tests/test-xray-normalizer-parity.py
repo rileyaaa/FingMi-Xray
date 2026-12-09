@@ -201,6 +201,12 @@ public final class ShareLinkNormalizerParityTest {
                 "vless://id@example.com:65536",
                 "Xray link port is invalid");
         expectError("invalid-vmess-port", vmessBad, "Xray link port is invalid");
+        expectError("missing-vless-id", "vless://fixture.invalid:443", "Xray link credentials are missing or invalid");
+        expectError("missing-trojan-password", "trojan://@fixture.invalid:443", "Xray link credentials are missing or invalid");
+        expectError("missing-hy2-auth", "hy2://fixture.invalid", "Xray link credentials are missing or invalid");
+        expectError("missing-ss-host", "ss://aes-256-gcm:sample@:8388", "Xray link server is missing or invalid");
+        expectError("missing-vless-port", "vless://fixture@fixture.invalid", "Xray link port is invalid");
+        expect("ss-clear-form", "ss://aes-256-gcm:sample@fixture.invalid:8388", "ss://aes-256-gcm:sample@fixture.invalid:8388");
 
         List<String> differential = new ArrayList<>();
         differential.add(null);

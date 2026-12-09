@@ -113,6 +113,7 @@ public final class LibXrayBridge {
         return invokeObject("getXrayState", null).optBoolean("running");
     }
 
+    /** Measure the node probe only. This is not the playback routing policy. */
     public long testLatency(JSONObject config, String outboundTag) throws Exception {
         JSONObject testConfig = new JSONObject(config.toString());
         JSONArray outbounds = testConfig.optJSONArray("outbounds");
@@ -130,6 +131,7 @@ public final class LibXrayBridge {
         }
         if (outbound == null) throw new JSONException("Xray ping proxy outbound is missing");
 
+        // The probe clone intentionally keeps the destination name. Playback stays ForceIP.
         outbound.put("targetStrategy", "AsIs");
 
         JSONObject entry = new JSONObject()

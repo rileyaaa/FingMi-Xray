@@ -92,7 +92,7 @@ final class XrayServiceClient {
         pending = request;
         pendingEpoch = null;
         if (request.operation == XrayOperation.START || request.operation == XrayOperation.TEST
-                || request.operation == XrayOperation.VALIDATE) {
+                || request.operation == XrayOperation.VALIDATE || request.operation == XrayOperation.CHECK_SAVE) {
             try { pendingEpoch = new XraySecureState(context).readyEpoch(); }
             catch (RuntimeException | LinkageError error) {
                 failLocked(connection, "Xray security state is not ready"); return;
@@ -182,6 +182,8 @@ final class XrayServiceClient {
             switch (request.operation) {
                 case XrayOperation.VALIDATE ->
                         service.validate(request.operationId, request.shareLink, request.udp, request.tlsFragment, callback);
+                case XrayOperation.CHECK_SAVE ->
+                        service.checkSave(request.operationId, request.shareLink, request.udp, request.tlsFragment, callback);
                 case XrayOperation.TEST ->
                         service.test(request.operationId, request.shareLink, request.udp, request.tlsFragment, callback);
                 case XrayOperation.START ->

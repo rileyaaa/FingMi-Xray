@@ -52,6 +52,12 @@ public final class XrayService extends Service {
         }
 
         @Override
+        public void checkSave(long operationId, String shareLink, boolean udp, boolean tlsFragment, IXrayCallback callback) {
+            operationGate.begin(operationId);
+            executor.execute(() -> checkSaveInternal(operationId, shareLink, udp, tlsFragment, callback));
+        }
+
+        @Override
         public void test(long operationId, String shareLink, boolean udp, boolean tlsFragment, IXrayCallback callback) {
             operationGate.begin(operationId);
             executor.execute(() -> testInternal(operationId, shareLink, udp, tlsFragment, callback));
@@ -107,6 +113,23 @@ public final class XrayService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return binder;
+    }
+
+    private void checkSaveInternal(long operationId, String shareLink, boolean udp,
+                                   boolean tlsFragment, IXrayCallback callback) {
+        try {
+            ensureOperationCurrent(operationId);
+            XraySecureClient.requireReady(this);
+            // Conversion and configuration checking never start/stop a Core,
+            // open a listener, query a certificate, or change stored trust.
+            configFactory.checkForSave(shareLink, udp, tlsFragment);
+            ensureOperationCurrent(operationId);
+            send(callback, operationId, XrayOperation.CHECK_SAVE, true, 0, -1L, "");
+        } catch (Exception | LinkageError error) {
+            // Native converter diagnostics may include credential-bearing fields.
+            send(callback, operationId, XrayOperation.CHECK_SAVE, false, 0, -1L,
+                    "Xray configuration could not be validated");
+        }
     }
 
     private void validateInternal(
@@ -430,7 +453,8 @@ public final class XrayService extends Service {
     }
 
     private void cancelInternal(int operation, long operationId) {
-        if (operation == XrayOperation.VALIDATE
+        if (operation == XrayOperation.CHECK_SAVE
+                || operation == XrayOperation.VALIDATE
                 || operation == XrayOperation.TEST
                 || operation == XrayOperation.RESET_SECURITY) {
             // Invalidate only the settings operation/trust commit. A Binder

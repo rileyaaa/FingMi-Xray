@@ -29,6 +29,8 @@ public final class XrayPreferences {
     private static final String LIVE_GROUPS = "live_auto_groups";
     private static final String LIVE_CHANNELS = "live_auto_channels";
 
+    private static final String[] CONFIG_KEYS = { LINK_CIPHERTEXT, LINK_IV, UDP, TLS_FRAGMENT, LIVE_GROUPS, LIVE_CHANNELS };
+
     private final SharedPreferences preferences;
 
     public XrayPreferences(Context context) {
@@ -144,7 +146,8 @@ public final class XrayPreferences {
     public void save(String shareLink, boolean udp, boolean tlsFragment,
                                   String groups, String channels) throws Exception {
         synchronized (XraySecureState.LOCK) {
-            if (XraySecureState.blocked(preferences, preferences.getAll())) throw new IllegalStateException("Xray deletion is pending; retry in settings");
+            java.util.Map<String, ?> previous = preferences.getAll();
+            if (XraySecureState.blocked(preferences, previous)) throw new IllegalStateException("Xray deletion is pending; retry in settings");
             XrayLiveAutoRules rules = new XrayLiveAutoRules(groups, channels);
             String normalized = XrayShareLinkNormalizer.normalize(shareLink);
 
@@ -165,9 +168,28 @@ public final class XrayPreferences {
                     .putString(LIVE_GROUPS, rules.groups())
                     .putString(LIVE_CHANNELS, rules.channels())
                     .commit()) {
+                // Android may update process-visible preferences even when commit
+                // reports a disk failure. Restore the old record under the same lock.
+                restoreRecord(previous);
                 throw new IllegalStateException("Unable to persist Xray configuration");
             }
         }
+    }
+
+    @SuppressWarnings("unchecked") // Android SharedPreferences only supports Set<String>.
+    private void restoreRecord(java.util.Map<String, ?> previous) {
+        SharedPreferences.Editor rollback = preferences.edit();
+        for (String key : CONFIG_KEYS) {
+            Object value = previous.get(key);
+            if (value instanceof String s) rollback.putString(key, s);
+            else if (value instanceof Boolean b) rollback.putBoolean(key, b);
+            else if (value instanceof Integer n) rollback.putInt(key, n);
+            else if (value instanceof Long n) rollback.putLong(key, n);
+            else if (value instanceof Float n) rollback.putFloat(key, n);
+            else if (value instanceof java.util.Set<?> s) rollback.putStringSet(key, (java.util.Set<String>) s);
+            else rollback.remove(key);
+        }
+        if (!rollback.commit()) throw new IllegalStateException("Unable to confirm Xray configuration rollback");
     }
 
     public void clear() throws Exception {

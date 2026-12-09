@@ -87,6 +87,16 @@ public final class XrayConfigFactory {
                 preparedLink);
     }
 
+    /** Compile the playback config without starting it, network or saved trust. */
+    public void checkForSave(String shareLink, boolean udp, boolean tlsFragment) throws Exception {
+        String normalized = XrayShareLinkNormalizer.normalize(shareLink);
+        String schemaOnly = XrayShareLinkSecurity.forSchemaValidation(normalized);
+        // testXray builds the config; a syntactically valid fixed port is sufficient.
+        JSONObject candidate = createFromSecuredLink(1080,
+                XrayShareLinkNormalizer.normalize(schemaOnly), udp, tlsFragment);
+        bridge.validateConfig(candidate);
+    }
+
     private JSONObject createFromSecuredLink(
             int socksPort,
             String normalized,

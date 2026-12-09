@@ -267,7 +267,7 @@ def run(text, session_text=None, controller_text=None):
                 source = target
             sources.append(source)
         sources += [actual / "service/XrayOperation.java", actual / "util/XrayErrorSanitizer.java",
-                    actual / "config/XraySecureState.java"]
+                    actual / "config/XraySecureState.java", actual / "config/XrayLiveAutoRules.java"]
         sources += sorted((ROOT / "tests/xray-session").rglob("*.java"))
         for name, body in FIXTURES.items():
             path = tmp / name
