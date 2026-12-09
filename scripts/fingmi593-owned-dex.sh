@@ -20,7 +20,7 @@ mapfile -t sources < <(find tv-extension/src/main -type f -name '*.java' | LC_AL
 mkdir "$temp/dex"
 "$JAVA_HOME/bin/javac" --release 21 -encoding UTF-8 \
   -cp "$sdk:$temp/native-classes.jar:$okhttp:$stdlib:$okio" -d "$temp/classes" \
-  "${sources[@]}" "$tv"/{TvXraySettings,TvXrayStore,TvXrayService,TvPlaybackPipe,ScopedHttpRequests,TvNetworkRecovery}.java
+  "${sources[@]}" "$tv"/{TvXraySettings,TvXrayStore,TvXrayService,TvPlaybackPipe,ScopedHttpRequests,TvNetworkRecovery,ProtectedStrmReader}.java
 "$JAVA_HOME/bin/jar" --create --file "$temp/owned-java.jar" -C "$temp/classes" .
 "$tools/d8" --release --min-api 24 --lib "$sdk" \
   --classpath "$temp/native-classes.jar" --classpath "$okhttp" --classpath "$stdlib" --classpath "$okio" \
@@ -33,7 +33,7 @@ import sys
 
 dex = Path(sys.argv[1]).read_bytes()
 symbols = Path(sys.argv[2]).read_text()
-expected = ("tv/TvNetworkRecovery", "tv/TvXraySettings", "tv/TvXrayStore", "tv/TvXrayService", "tv/TvPlaybackPipe",
+expected = ("tv/TvNetworkRecovery", "tv/TvXraySettings", "tv/TvXrayStore", "tv/TvXrayService", "tv/TvPlaybackPipe", "tv/ProtectedStrmReader",
             "policy/ScreenWake", "policy/NetworkObservation", "policy/DraftInput", "policy/SettingWrites")
 for suffix in expected:
     assert f"Lcom/fingmi593/{suffix};" in symbols, suffix
