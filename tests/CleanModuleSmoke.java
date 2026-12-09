@@ -77,8 +77,12 @@ public final class CleanModuleSmoke {
         h.tick(500);
         check(h.refreshes == 0 && h.core.appliedGeneration() == 0, "STALE_GENERATION_COMMIT");
         check(h.resets == 2 && h.clears == 2, "NEW_GENERATION_NOT_RECOVERED");
+        // The new generation has its own real clear watchdog. A stale completion
+        // must neither cancel that timer nor substitute an immediate playback poll.
+        Runnable currentWatchdog = h.poll;
+        check(currentWatchdog != null && h.delay == 6_000L, "MISSING_CURRENT_WATCHDOG");
         old.run();
-        check(h.poll == null, "STALE_COMPLETION_REOPENED");
+        check(h.poll == currentWatchdog && h.delay == 6_000L, "STALE_COMPLETION_REOPENED");
         h.complete();
         h.tick(0);
         h.tick(500);
@@ -119,6 +123,20 @@ public final class CleanModuleSmoke {
             check(all.matches(null, "a", null), "STAR_NONBLANK");
             var off = new XrayLiveAutoRules(" ,\r\n", null);
             check(!off.matches("sports", "any", "any"), "EMPTY_DISABLED");
+            var emptyOff = XrayLiveAutoRules.forPlayback("", "", false);
+            var emptyOn = XrayLiveAutoRules.forPlayback("", "", true);
+            var onlyUser = XrayLiveAutoRules.forPlayback("Custom", "Station*", false);
+            var union = XrayLiveAutoRules.forPlayback("Custom", "Station*", true);
+            check(!emptyOff.matches(null, "TVBS", null) && !emptyOff.matches("Custom", "Station1", null), "OFF_EMPTY");
+            check(emptyOn.matches(null, "TVBS", null) && !emptyOn.matches("Custom", "Station1", null), "ON_EMPTY");
+            check(onlyUser.matches(null, "Station1", null) && !onlyUser.matches(null, "TVBS", null), "OFF_CUSTOM");
+            check(union.matches("custom", null, null) && union.matches(null, "Station2", null)
+                    && union.matches(null, null, "TVBS") && !union.matches("港澳台", "CCTV-1", null), "ON_CUSTOM_UNION");
+            var both = XrayLiveAutoRules.forPlayback("TVBS,tvbs", "tvbs,TVBS,MiXeD,mixed,TVBS*", true);
+            check(both.groups().equals("tvbs") && both.channels().equals("mixed,tvbs*"), "DEDUP_EFFECTIVE_ONLY");
+            check(both.matches("TVBS", "other", null) && both.matches(null, "TVBS other", null), "KEEP_DISJOINT_SELECTORS");
+            check(new XrayLiveAutoRules("", "tvbs,TVBS,MiXeD,mixed").channels().equals("tvbs,TVBS,MiXeD,mixed"), "KEEP_STORED_SPELLING");
+            check(XrayLiveAutoRules.forPlayback("", "a".repeat(4096), true).matches(null, "TVBS", null), "FULL_CUSTOM_CAPACITY");
             new XrayLiveAutoRules(null, "a".repeat(4096));
             check(true, "LIMIT_INCLUSIVE");
             try {

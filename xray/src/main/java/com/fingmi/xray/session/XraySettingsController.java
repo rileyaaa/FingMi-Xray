@@ -41,7 +41,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
     private Runnable pendingLocalClear;
     private SaveCandidate pendingSave;
     private record SaveCandidate(String link, boolean udp, boolean tlsFragment,
-                                 String groups, String channels, String securityEpoch) { }
+                                 String groups, String channels, boolean liveBuiltin, String securityEpoch) { }
     private boolean closed;
     private final XrayDeletionCoordinator.Observer deletionObserver = this::onDeletionFinished;
 
@@ -80,10 +80,19 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
                      String groups, String channels) {
         assertMainThread();
         ensureIdle();
+        XrayPreferences.Snapshot current = preferences.snapshot();
+        return save(shareLink, udp, tlsFragment, groups, channels,
+                current.state() == XrayPreferences.State.VALID && current.isLiveAutoBuiltinEnabled());
+    }
+
+    public long save(String shareLink, boolean udp, boolean tlsFragment,
+                     String groups, String channels, boolean liveBuiltin) {
+        assertMainThread();
+        ensureIdle();
         String normalized = XrayShareLinkNormalizer.normalize(shareLink);
         XrayLiveAutoRules rules = new XrayLiveAutoRules(groups, channels);
         String epoch = new XraySecureState(context).readyEpoch();
-        pendingSave = new SaveCandidate(normalized, udp, tlsFragment, rules.groups(), rules.channels(), epoch);
+        pendingSave = new SaveCandidate(normalized, udp, tlsFragment, rules.groups(), rules.channels(), liveBuiltin, epoch);
         try {
             return begin(XrayOperation.CHECK_SAVE, normalized, udp, tlsFragment);
         } catch (RuntimeException | LinkageError error) {
@@ -100,7 +109,8 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
         ensureIdle();
         XrayPreferences.Snapshot current = preferences.snapshot();
         boolean usable = current.state() == XrayPreferences.State.VALID;
-        return save(shareLink, udp, tlsFragment, usable ? current.groups() : "", usable ? current.channels() : "");
+        return save(shareLink, udp, tlsFragment, usable ? current.groups() : "", usable ? current.channels() : "",
+                usable && current.isLiveAutoBuiltinEnabled());
     }
 
     public long test(String shareLink, boolean udp) {
@@ -275,7 +285,7 @@ public final class XraySettingsController implements XrayServiceClient.Listener,
                         throw new IllegalStateException("Xray security state changed; review and save again");
                     }
                     preferences.save(candidate.link(), candidate.udp(), candidate.tlsFragment(),
-                            candidate.groups(), candidate.channels());
+                            candidate.groups(), candidate.channels(), candidate.liveBuiltin());
                 }
             } catch (Exception | LinkageError error) {
                 success = false;

@@ -33,9 +33,25 @@
       [
         "                || mOperation == XrayOperation.RESET_SECURITY) return;\n        mBinding.liveAutoGroups",
         "                || mOperation == XrayOperation.RESET_SECURITY || mOperation == XrayOperation.CHECK_SAVE) return;\n        mBinding.liveAutoGroups"
+      ],
+      [
+        "mBinding.liveAutoChannels.setText(saved.channels());",
+        "mBinding.liveAutoChannels.setText(saved.channels());\n            mBinding.liveAutoBuiltin.setChecked(saved.isLiveAutoBuiltinEnabled());"
+      ],
+      [
+        "mBinding.liveAutoChannels.setEnabled(!saving && !deleting);",
+        "mBinding.liveAutoChannels.setEnabled(!saving && !deleting);\n        mBinding.liveAutoBuiltin.setEnabled(!saving && !deleting);"
+      ],
+      [
+        "mBinding.liveAutoChannels.setText(\"\");",
+        "mBinding.liveAutoChannels.setText(\"\");\n                mBinding.liveAutoBuiltin.setChecked(false);"
+      ],
+      [
+        "mBinding.liveAutoChannels.getText().toString());",
+        "mBinding.liveAutoChannels.getText().toString(), mBinding.liveAutoBuiltin.isChecked());"
       ]
     ],
-    "result": "3b66a1a646211be9422a8c57457cd09a09af4070"
+    "result": "7029521f81372e17163d089a5b3720e94e67e363"
   },
   "app/src/leanback/res/layout/activity_setting_xray.xml": {
     "base": "31216959f02230716cff5a9ee75f5c79eb4513dd",
@@ -43,9 +59,21 @@
       [
         "    <com.fongmi.android.tv.ui.custom.CustomEditText\n        android:id=\"@+id/link\"",
         "    <com.google.android.material.textview.MaterialTextView\n        android:id=\"@+id/savedState\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:layout_marginTop=\"8dp\"\n        android:textColor=\"@color/white\"\n        android:accessibilityLiveRegion=\"polite\" />\n\n    <com.fongmi.android.tv.ui.custom.CustomEditText\n        android:id=\"@+id/link\""
+      ],
+      [
+        "android:nextFocusDown=\"@+id/save\"",
+        "android:nextFocusDown=\"@+id/liveAutoBuiltin\""
+      ],
+      [
+        "android:nextFocusUp=\"@id/liveAutoChannels\"",
+        "android:nextFocusUp=\"@id/liveAutoBuiltin\""
+      ],
+      [
+        "    <com.google.android.material.textview.MaterialTextView\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:text=\"@string/xray_live_auto_hint\"",
+        "    <androidx.appcompat.widget.AppCompatCheckBox\n        android:id=\"@+id/liveAutoBuiltin\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:minHeight=\"48dp\"\n        android:background=\"@drawable/selector_item\"\n        android:checked=\"false\"\n        android:focusable=\"true\"\n        android:nextFocusUp=\"@id/liveAutoChannels\"\n        android:nextFocusDown=\"@id/save\"\n        android:text=\"@string/xray_live_auto_builtin\"\n        android:textColor=\"@color/white\"\n        android:textSize=\"16sp\" />\n\n    <com.google.android.material.textview.MaterialTextView\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:text=\"@string/xray_live_auto_hint\""
       ]
     ],
-    "result": "0b4daaed6374df813207b9007cb992e3abba60eb"
+    "result": "41d0f4de0f2dd2c99ac3315cb09549f69706fd70"
   },
   "app/src/leanback/res/values/strings.xml": {
     "base": "69d28394bc53f11475f1527e7adf63381b307932",
@@ -61,9 +89,13 @@
       [
         "    <string name=\"xray_saved\">Xray configuration saved</string>",
         "    <string name=\"xray_saved\">Xray configuration saved</string>\n    <string name=\"xray_saved_state_valid\">Saved configuration is readable. Playback has not been checked.</string>\n    <string name=\"xray_saved_state_damaged\">Saved configuration is damaged. Clear it or enter and validate a replacement.</string>\n    <string name=\"xray_saved_state_clear_required\">Saved configuration is blocked by an incomplete or damaged security reset. Use Delete to finish clearing before saving.</string>"
+      ],
+      [
+        "    <string name=\"xray_live_auto_hint\">Either list can match. Separate names with commas; * matches any characters. Empty lists disable automatic Xray.</string>",
+        "    <string name=\"xray_live_auto_builtin\">Use built-in list</string>\n    <string name=\"xray_live_auto_hint\">A group or channel match enables automatic Xray. Separate custom names with commas; * matches any characters. Enabling the built-in list adds its matches without changing your custom lists.</string>"
       ]
     ],
-    "result": "e6a77a52dd2c60d249115be3e9a3b0f4cd917232"
+    "result": "f43a0edd11c42dd0aba6184e3e14c8dbc15c6a2f"
   },
   "app/src/leanback/res/values-zh-rCN/strings.xml": {
     "base": "260bae38ee0b89ece70072c2f9cabd2f67bec89f",
@@ -79,9 +111,13 @@
       [
         "    <string name=\"xray_saved\">Xray 配置已保存</string>",
         "    <string name=\"xray_saved\">Xray 配置已保存</string>\n    <string name=\"xray_saved_state_valid\">已保存的配置可读取，尚未验证播放。</string>\n    <string name=\"xray_saved_state_damaged\">已保存的配置已损坏，可先删除，或输入并验证替换配置。</string>\n    <string name=\"xray_saved_state_clear_required\">安全清理未完成或已损坏。请先用「删除」完成清理，再保存新配置。</string>"
+      ],
+      [
+        "    <string name=\"xray_live_auto_hint\">分组或频道任一命中即自动开启；逗号分隔，* 匹配任意字符。留空不自动开启。</string>",
+        "    <string name=\"xray_live_auto_builtin\">使用内置清单</string>\n    <string name=\"xray_live_auto_hint\">分组或频道任一匹配即自动开启。自定义名称以逗号分隔，* 匹配任意字符。勾选后也会匹配内置清单，不会更改自定义内容。</string>"
       ]
     ],
-    "result": "69d4b1420880c24fee28226eb0b2019fefd02a44"
+    "result": "cfbc7dae4333ef87128c4dd07aa922216f5a109f"
   },
   "app/src/leanback/res/values-zh-rTW/strings.xml": {
     "base": "59a116d004ec4141c5b721f9c83e0a90e8f40139",
@@ -97,8 +133,12 @@
       [
         "    <string name=\"xray_saved\">Xray 設定已儲存</string>",
         "    <string name=\"xray_saved\">Xray 設定已儲存</string>\n    <string name=\"xray_saved_state_valid\">可以讀取已儲存的設定，尚未驗證播放。</string>\n    <string name=\"xray_saved_state_damaged\">已儲存的設定已損毀，可先刪除，或輸入並驗證新設定來取代。</string>\n    <string name=\"xray_saved_state_clear_required\">安全清除未完成或已損毀。請先按「刪除」完成清除，再儲存新設定。</string>"
+      ],
+      [
+        "    <string name=\"xray_live_auto_hint\">分組或頻道任一符合即自動開啟；逗號分隔，* 符合任意字元。留空不自動開啟。</string>",
+        "    <string name=\"xray_live_auto_builtin\">使用內建清單</string>\n    <string name=\"xray_live_auto_hint\">分組或頻道任一符合即自動開啟。自訂名稱以逗號分隔，* 符合任意字元。勾選後也會比對內建清單，不會變更自訂內容。</string>"
       ]
     ],
-    "result": "52af5ee0006d0703d7d54d16438de8f683a613f8"
+    "result": "b44f876e38de789380b592f2a9a2d996b686b1f4"
   }
 }

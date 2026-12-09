@@ -25,6 +25,7 @@ public final class SettingsLifecycleTest {
     private static XraySettingsController fresh(XraySettingsController.Listener listener) {
         Handler.reset();
         XrayPreferences.udpEnabled = false;
+        XrayPreferences.liveBuiltin = false; XrayPreferences.liveGroups = ""; XrayPreferences.liveChannels = "";
         XrayPreferences.tlsFragmentEnabled = false;
         Trace.reset();
         com.fingmi.xray.config.XrayPreferences.configured = true;
@@ -377,7 +378,27 @@ public final class SettingsLifecycleTest {
                 && results.equals(java.util.List.of(false, false, true)), "Verified replacement did not recover damaged storage");
     }
 
+    private static void builtinToggleFollowsOwnedOfflineSave() throws Exception {
+        XraySettingsController ctl = fresh((id, op, ok, latency, message) -> {});
+        String node = "trojan://synthetic@example.invalid:443";
+        long id = ctl.save(node, false, false, "Custom Group", "One,Two*", true);
+        check(!ctl.snapshot().isLiveAutoBuiltinEnabled(), "Changed before validated save");
+        receipt(ctl, id, XrayOperation.CHECK_SAVE, true);
+        check(ctl.snapshot().isLiveAutoBuiltinEnabled() && ctl.snapshot().channels().equals("One,Two*"), "Union persisted into custom text");
+        id = ctl.save(node, false, false, "Custom Group", "One,Two*", false);
+        receipt(ctl, id, XrayOperation.CHECK_SAVE, false);
+        check(ctl.snapshot().isLiveAutoBuiltinEnabled(), "Rejected save changed option");
+        id = ctl.save(node, false, true);
+        receipt(ctl, id, XrayOperation.CHECK_SAVE, true);
+        check(ctl.snapshot().isLiveAutoBuiltinEnabled() && ctl.snapshot().channels().equals("One,Two*"), "Legacy save discarded live options");
+        id = ctl.save(node, false, false, "Custom Group", "One,Two*", false);
+        receipt(ctl, id, XrayOperation.CHECK_SAVE, true);
+        check(!ctl.snapshot().isLiveAutoBuiltinEnabled() && ctl.snapshot().channels().equals("One,Two*"), "Disable changed custom rules");
+        System.out.println("PASS_BUILTIN_OFFLINE_SAVE_OWNERSHIP");
+    }
+
     public static void main(String[] args) throws Exception {
+        builtinToggleFollowsOwnedOfflineSave();
         offlineSaveReceiptOwnsPersistence();
         unsavedFragmentTestUsesExplicitSnapshot();
         savedFragmentStateClearsWithNode();

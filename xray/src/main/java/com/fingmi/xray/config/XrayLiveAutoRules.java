@@ -10,10 +10,33 @@ public final class XrayLiveAutoRules {
     public static final int MAX_LENGTH = 4096;
     private final List<String> groups;
     private final List<String> channels;
+    private final boolean useBuiltin;
 
     public XrayLiveAutoRules(String groups, String channels) {
         this.groups = parse(groups);
         this.channels = parse(channels);
+        this.useBuiltin = false;
+    }
+
+    /** Effective playback rules. Never persist these in place of the user's custom input. */
+    public static XrayLiveAutoRules forPlayback(String groups, String channels, boolean useBuiltin) {
+        XrayLiveAutoRules custom = new XrayLiveAutoRules(groups, channels);
+        return new XrayLiveAutoRules(effective(custom.groups, false), effective(custom.channels, useBuiltin), useBuiltin);
+    }
+
+    private XrayLiveAutoRules(List<String> groups, List<String> channels, boolean useBuiltin) {
+        this.groups = groups;
+        this.channels = channels;
+        this.useBuiltin = useBuiltin;
+    }
+
+    private static List<String> effective(List<String> source, boolean omitCatalogDuplicates) {
+        LinkedHashSet<String> keys = new LinkedHashSet<>();
+        for (String item : source) {
+            String key = item.toLowerCase(Locale.ROOT);
+            if (!omitCatalogDuplicates || !XrayBuiltinLiveCatalog.isUnqualifiedExact(key)) keys.add(key);
+        }
+        return new ArrayList<>(keys);
     }
 
     public String groups() { return join(groups); }
@@ -29,7 +52,8 @@ public final class XrayLiveAutoRules {
     }
 
     public boolean matches(String group, String channel, String displayName) {
-        return matches(groups, group) || matches(channels, channel) || matches(channels, displayName);
+        return (useBuiltin && XrayBuiltinLiveCatalog.matches(group, channel, displayName))
+                || matches(groups, group) || matches(channels, channel) || matches(channels, displayName);
     }
 
     private static List<String> parse(String text) {

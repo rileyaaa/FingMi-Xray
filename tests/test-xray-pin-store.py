@@ -111,6 +111,31 @@ public final class PinStoreContract {
   Context context=new Context();
   var prefs=context.getSharedPreferences(XrayCertificatePins.PREFS,0);
   var legacy=context.getSharedPreferences(XrayCertificatePins.LEGACY_PREFS,0);
+  var record=new com.fingmi.xray.config.XrayPreferences(context);
+  var recordFile=context.getSharedPreferences(com.fingmi.xray.config.XrayPreferences.PREFS,0);
+  String link="trojan://synthetic@example.invalid:443";
+  var absent=com.fingmi.xray.config.XrayPreferences.State.ABSENT;
+  var damagedState=com.fingmi.xray.config.XrayPreferences.State.DAMAGED;
+  ok(record.snapshot().state()==absent&&!record.snapshot().isLiveAutoBuiltinEnabled(),"new install default off");
+  record.save(link,false,false,"UserGroup","TVBS,My*",false);
+  recordFile.edit().remove("live_auto_builtin").commit();recordFile.restart();
+  ok(record.snapshot().shareLink().equals(link)&&!record.snapshot().isLiveAutoBuiltinEnabled(),"old record default off");
+  record.save(link,false,false,"UserGroup","TVBS,My*",true);recordFile.restart();
+  ok(record.snapshot().isLiveAutoBuiltinEnabled()&&record.snapshot().channels().equals("TVBS,My*"),"persistent union");
+  recordFile.failNext=true;
+  try{record.save(link,false,false,"","",false);throw new AssertionError("write failure accepted");}catch(IllegalStateException expected){}
+  recordFile.restart();
+  ok(record.snapshot().isLiveAutoBuiltinEnabled()&&record.snapshot().channels().equals("TVBS,My*"),"toggle and custom rollback");
+  record.save(link,false,false);recordFile.restart();
+  ok(record.snapshot().isLiveAutoBuiltinEnabled()&&record.snapshot().groups().equals("UserGroup"),"legacy option preservation");
+  recordFile.edit().putString("live_auto_builtin","bad").commit();
+  ok(record.snapshot().state()==damagedState,"bad flag accepted");
+  record.save(link,false,false,"","",false);
+  record.clear();recordFile.restart();
+  ok(record.snapshot().state()==absent&&!recordFile.contains("live_auto_builtin"),"clear left rules");
+  recordFile.edit().putBoolean("live_auto_builtin",true).commit();
+  ok(record.snapshot().state()==damagedState,"orphan builtin converted to opt-out");
+  recordFile.edit().remove("live_auto_builtin").commit();
   var pins=new XrayCertificatePins(context);
   String ct=prefix()+"_ct",iv=prefix()+"_iv";
   ok(pins.get(ID).isEmpty(),"true absence");
@@ -183,7 +208,7 @@ FIXTURES[combined_pref] = combined_editor.replace(
     'default Editor putLong(String k,long v){throw new AssertionError();}'
     'default Editor putFloat(String k,float v){throw new AssertionError();}'
     'default Editor putStringSet(String k,java.util.Set<String> v){throw new AssertionError();}')
-COMBINED_SOURCES = ['xray/src/main/java/com/fingmi/xray/config/XrayPreferences.java', 'xray/src/main/java/com/fingmi/xray/config/XraySecureState.java', 'xray/src/main/java/com/fingmi/xray/security/XraySecureClient.java', 'xray/src/main/java/com/fingmi/xray/security/XraySecureProvider.java', 'xray/src/main/java/com/fingmi/xray/config/XrayLiveAutoRules.java']
+COMBINED_SOURCES = ['xray/src/main/java/com/fingmi/xray/config/XrayPreferences.java', 'xray/src/main/java/com/fingmi/xray/config/XraySecureState.java', 'xray/src/main/java/com/fingmi/xray/security/XraySecureClient.java', 'xray/src/main/java/com/fingmi/xray/security/XraySecureProvider.java', 'xray/src/main/java/com/fingmi/xray/config/XrayLiveAutoRules.java', 'xray/src/main/java/com/fingmi/xray/config/XrayBuiltinLiveCatalog.java']
 
 def run(source):
     with tempfile.TemporaryDirectory(prefix="xray-pin-store-") as tmp:

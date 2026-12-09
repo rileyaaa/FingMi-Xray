@@ -29,7 +29,9 @@ public final class XrayPreferences {
     private static final String LIVE_GROUPS = "live_auto_groups";
     private static final String LIVE_CHANNELS = "live_auto_channels";
 
-    private static final String[] CONFIG_KEYS = { LINK_CIPHERTEXT, LINK_IV, UDP, TLS_FRAGMENT, LIVE_GROUPS, LIVE_CHANNELS };
+    private static final String LIVE_BUILTIN = "live_auto_builtin";
+
+    private static final String[] CONFIG_KEYS = { LINK_CIPHERTEXT, LINK_IV, UDP, TLS_FRAGMENT, LIVE_GROUPS, LIVE_CHANNELS, LIVE_BUILTIN };
 
     private final SharedPreferences preferences;
 
@@ -47,15 +49,17 @@ public final class XrayPreferences {
         private final boolean tlsFragment;
         private final String groups;
         private final String channels;
+        private final boolean liveBuiltin;
 
         private Snapshot(State state, String link, boolean udp, boolean tlsFragment,
-                         String groups, String channels) {
+                         String groups, String channels, boolean liveBuiltin) {
             this.state = state;
             this.link = link;
             this.udp = udp;
             this.tlsFragment = tlsFragment;
             this.groups = groups;
             this.channels = channels;
+            this.liveBuiltin = liveBuiltin;
         }
         public State state() { return state; }
         public String shareLink() { requireReadable(); return link; }
@@ -63,6 +67,7 @@ public final class XrayPreferences {
         public boolean tlsFragment() { requireReadable(); return tlsFragment; }
         public String groups() { requireReadable(); return groups; }
         public String channels() { requireReadable(); return channels; }
+        public boolean isLiveAutoBuiltinEnabled() { requireReadable(); return liveBuiltin; }
         private void requireReadable() {
             if (state == State.DAMAGED) throw damaged();
         }
@@ -73,7 +78,7 @@ public final class XrayPreferences {
     }
 
     private static Snapshot empty(State state) {
-        return new Snapshot(state, "", false, false, "", "");
+        return new Snapshot(state, "", false, false, "", "", false);
     }
 
     private static <T> T typed(java.util.Map<String, ?> values, String key, Class<T> type, T fallback) {
@@ -93,7 +98,8 @@ public final class XrayPreferences {
                 if (!hasCiphertext && !hasIv) {
                     // Options without a node are a partial saved record, not opt-out.
                     if (values.containsKey(UDP) || values.containsKey(TLS_FRAGMENT)
-                            || values.containsKey(LIVE_GROUPS) || values.containsKey(LIVE_CHANNELS)) return empty(State.DAMAGED);
+                            || values.containsKey(LIVE_GROUPS) || values.containsKey(LIVE_CHANNELS)
+                            || values.containsKey(LIVE_BUILTIN)) return empty(State.DAMAGED);
                     return empty(State.ABSENT);
                 }
                 if (!hasCiphertext || !hasIv) return empty(State.DAMAGED);
@@ -105,6 +111,7 @@ public final class XrayPreferences {
                 XrayLiveAutoRules rules = new XrayLiveAutoRules(
                         typed(values, LIVE_GROUPS, String.class, ""),
                         typed(values, LIVE_CHANNELS, String.class, ""));
+                boolean liveBuiltin = typed(values, LIVE_BUILTIN, Boolean.class, false);
                 KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
                 keyStore.load(null);
                 KeyStore.Entry entry = keyStore.getEntry(KEY_ALIAS, null);
@@ -116,7 +123,7 @@ public final class XrayPreferences {
                         StandardCharsets.UTF_8);
                 String normalized = XrayShareLinkNormalizer.normalize(plaintext);
                 if (normalized.isEmpty()) return empty(State.DAMAGED);
-                return new Snapshot(State.VALID, normalized, udp, tlsFragment, rules.groups(), rules.channels());
+                return new Snapshot(State.VALID, normalized, udp, tlsFragment, rules.groups(), rules.channels(), liveBuiltin);
             } catch (Exception | LinkageError error) {
                 // Do not return a direct-play opt-out or expose stored values in diagnostics.
                 return empty(State.DAMAGED);
@@ -139,12 +146,21 @@ public final class XrayPreferences {
     public void save(String shareLink, boolean udp, boolean tlsFragment) throws Exception {
         synchronized (XraySecureState.LOCK) {
             Snapshot current = snapshot();
-            save(shareLink, udp, tlsFragment, current.groups(), current.channels());
+            save(shareLink, udp, tlsFragment, current.groups(), current.channels(), current.isLiveAutoBuiltinEnabled());
         }
     }
 
     public void save(String shareLink, boolean udp, boolean tlsFragment,
-                                  String groups, String channels) throws Exception {
+                     String groups, String channels) throws Exception {
+        synchronized (XraySecureState.LOCK) {
+            Snapshot current = snapshot();
+            save(shareLink, udp, tlsFragment, groups, channels,
+                    current.state() == State.VALID && current.isLiveAutoBuiltinEnabled());
+        }
+    }
+
+    public void save(String shareLink, boolean udp, boolean tlsFragment,
+                     String groups, String channels, boolean liveBuiltin) throws Exception {
         synchronized (XraySecureState.LOCK) {
             java.util.Map<String, ?> previous = preferences.getAll();
             if (XraySecureState.blocked(preferences, previous)) throw new IllegalStateException("Xray deletion is pending; retry in settings");
@@ -167,6 +183,7 @@ public final class XrayPreferences {
                     .putBoolean(TLS_FRAGMENT, tlsFragment)
                     .putString(LIVE_GROUPS, rules.groups())
                     .putString(LIVE_CHANNELS, rules.channels())
+                    .putBoolean(LIVE_BUILTIN, liveBuiltin)
                     .commit()) {
                 // Android may update process-visible preferences even when commit
                 // reports a disk failure. Restore the old record under the same lock.
@@ -201,6 +218,7 @@ public final class XrayPreferences {
                     .remove(TLS_FRAGMENT)
                     .remove(LIVE_GROUPS)
                     .remove(LIVE_CHANNELS)
+                    .remove(LIVE_BUILTIN)
                     .commit()) {
                 throw new IllegalStateException("Unable to remove Xray configuration");
             }

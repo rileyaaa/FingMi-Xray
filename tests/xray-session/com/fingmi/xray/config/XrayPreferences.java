@@ -7,6 +7,8 @@ public final class XrayPreferences {
     public static boolean throwClearAfterRemoval;
     public static boolean damaged;
     public static boolean rejectSave;
+    public static boolean liveBuiltin;
+    public static String liveGroups = "", liveChannels = "";
     public static boolean configured = true;
     public static boolean udpEnabled;
     public static boolean tlsFragmentEnabled;
@@ -17,8 +19,9 @@ public final class XrayPreferences {
     public enum State { ABSENT, VALID, DAMAGED }
     public static final class Snapshot {
         public State state() { return damaged ? State.DAMAGED : configured ? State.VALID : State.ABSENT; }
-        public String groups() { if (damaged) throw new IllegalStateException(); return ""; }
-        public String channels() { if (damaged) throw new IllegalStateException(); return ""; }
+        public String groups() { if (damaged) throw new IllegalStateException(); return liveGroups; }
+        public String channels() { if (damaged) throw new IllegalStateException(); return liveChannels; }
+        public boolean isLiveAutoBuiltinEnabled() { if (damaged) throw new IllegalStateException(); return liveBuiltin; }
         private final String link;
         private final boolean udp, tls;
         Snapshot(String link, boolean udp, boolean tls) { this.link=link; this.udp=udp; this.tls=tls; }
@@ -37,8 +40,9 @@ public final class XrayPreferences {
     public boolean isTlsFragmentEnabled() { return tlsFragmentEnabled; }
     public String getLiveAutoGroups() { return ""; }
     public String getLiveAutoChannels() { return ""; }
-    public void save(String link, boolean udp, boolean tlsFragment, String groups, String channels) {
+    public void save(String link, boolean udp, boolean tlsFragment, String groups, String channels, boolean builtin) {
         save(link, udp, tlsFragment);
+        liveGroups=groups; liveChannels=channels; liveBuiltin=builtin;
     }
     public void save(String link, boolean udp) { save(link, udp, false); }
     public void save(String link, boolean udp, boolean tlsFragment) {
@@ -54,6 +58,7 @@ public final class XrayPreferences {
         Trace.add("preferences:clear");
         damaged = false;
         configured = false;
+        liveBuiltin=false; liveGroups=""; liveChannels="";
         udpEnabled = false;
         tlsFragmentEnabled = false;
         if (throwClearAfterRemoval) throw new IllegalStateException("synthetic key deletion failure");

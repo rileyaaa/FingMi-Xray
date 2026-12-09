@@ -19,6 +19,43 @@ def apply_edits(text, row, path):
         text = text.replace(before, after)
     return text
 
+# Compose the final host projection with the settings UI already produced by
+# stage-candidate.py. Keep the historical recovery-plan bytes and unrelated
+# source pins intact. Per-row preflight still verifies exact input and anchors.
+def apply_xray_settings_compat():
+    root = 'app/src/leanback/'
+    activity = root + 'java/com/fongmi/android/tv/ui/activity/'
+    ui = ROWS[activity + 'SettingXrayActivity.java']
+    layout = ROWS[root + 'res/layout/activity_setting_xray.xml']
+    ui['base'] = '7029521f81372e17163d089a5b3720e94e67e363'
+    layout['base'] = '41d0f4de0f2dd2c99ac3315cb09549f69706fd70'
+    revised = []
+    for before, after in ui['edits']:
+        if before.startswith('        mBinding.udpSwitch.setChecked(mXray.isUdpEnabled());'):
+            # The input now uses a three-state snapshot and nonthrowing recovery UI.
+            continue
+        if before == '        if (event == null || isBlank(event.link())) return;':
+            before = ('        if (event == null || isBlank(event.link()) || mOperation == XrayOperation.CHECK_SAVE\n'
+                      '                || mOperation == XrayOperation.RESET_SECURITY) return;')
+            after = after.replace('|| mOperation == XrayOperation.RESET_SECURITY',
+                                  '|| mOperation == XrayOperation.CHECK_SAVE || mOperation == XrayOperation.RESET_SECURITY')
+        if before == '        mBinding.link.requestFocus();':
+            after = after.replace(before,
+                    '        mBinding.liveAutoBuiltin.setOnCheckedChangeListener((button, checked) -> draftChanged());\n' + before)
+        revised.append([before, after])
+    require(len(revised) == len(ui['edits']) - 1, 'settings state anchor drift')
+    ui['edits'] = revised
+    # Operate on the final route, which already has a typed snapshot and an
+    # explicit VALID guard. Do not introduce a second preflight-only route.
+    live = ROWS[activity + 'LiveActivity.java']['edits']
+    old = 'new XrayLiveAutoRules(snapshot.groups(), snapshot.channels())'
+    new = 'XrayLiveAutoRules.forPlayback(snapshot.groups(), snapshot.channels(), snapshot.isLiveAutoBuiltinEnabled())'
+    require(sum(after.count(old) for _, after in live) == 1, 'live rule projection drift')
+    for edit in live:
+        edit[1] = edit[1].replace(old, new)
+
+apply_xray_settings_compat()
+
 def preflight(src):
     for rel, row in ROWS.items():
         path = src / rel
