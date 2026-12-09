@@ -177,3 +177,24 @@ The final clean replay recorded these SHA-256 digests for the Android-native pro
 As a negative control, the exact older FFmpeg probe without the public resample/scale version exports was rejected **before** any Android setup. There is no incomplete-build fallback.
 
 Remaining gates: Android Java/JNI lifecycle and the real player surface; GPU-next/Vulkan shader toolchain, device/context negotiation and 60/120 Hz switching; reliable real-time PCM capture/clock (the local PCM file is solely a fixture output); original codec and streaming coverage; ISO/BD-J navigation. No engine, feature, dependency or fallback was removed from the production app to achieve the probe.
+
+## Independent MPV software frame and subtitle-pixel proof
+
+The optional local `software-video` FFmpeg proof profile adds **only** MPEG-4 video decoding/parsing and ASS/SubRip decoding/demux. Matroska support was already in the probe. The normal default remains the original `audio` proof profile. This does not change the product's media input gate or the TV player, and the new profile is not an advertised real-stream codec matrix.
+
+Run the three source proofs in order, using trusted local outputs from the prior steps:
+
+1. Set `FINGMI593_FFMPEG_PROFILE=software-video` when running `scripts/fingmi593-ffmpeg-open-spike.sh` into a fresh directory.
+2. Run `scripts/fingmi593-mpv-open-spike.sh` with that FFmpeg result and the prior Libass result. This rebuilds and verifies the strict ARMv7/ARM64 EGL dependency graph, plus the Linux headless consumer.
+3. Run `bash scripts/fingmi593-mpv-open-video.sh <new MPV result> <DejaVuSans.ttf> <new output directory>`. The recipe checks the known fixture font and generates the 160×96 test media locally; no media files are checked into Git.
+
+The Linux test uses the real libmpv [software framebuffer API](https://github.com/mpv-player/mpv/blob/41f6a645068483470267271e1d09966ca3b9f413/include/mpv/render.h) on the rebuilt native consumer. It checks actual MPEG-4 picture pixels and requires both matching cue text and visible subtitle pixels for three separate paths: Matroska-embedded ASS, external ASS, and external SRT (the latter two through the acknowledged native `sub-add` command). The before/after controls independently confirm that the desired subtitle track is selected. OSD is disabled apart from subtitles. The no-subtitle control had 658 red picture pixels and zero white subtitle pixels. All three tracks had zero white subtitle pixels at 0.12/0.92 seconds; at 0.48 seconds they had 109/109/26 white pixels, respectively, with the expected text. These are start-time snapshots plus paused external-add behavior, not a claim about arbitrary seek/recovery, CJK/RTL, every styling option or an Android display.
+
+Local SHA-256 receipts for this run:
+
+| ABI | Unified FFmpeg | MPV EGL-linked native object | libplacebo |
+|---|---|---|---|
+| ARMv7 | `a80be5395005b0be61d28d978712fa87647f17e7de551261d6095c438aa19e58` | `787d9019a82da5c5dd9164b9545eadf22ab33362610fafbde4995b2e934d08d6` | `4e6b6338e73f4c0d42a31ec6c49fb278452a342b3417d31185eb9dc5bb73d266` |
+| ARM64 | `f1d6931b5167e0d476a28da65508318cd8a304f4216522fe21ef41ffc848217e` | `82fefbb36ecc02039056c9a7c6714570df9aa43fb32805f031611074937dd3cb` | `543ac0dd7e869043c00aff9433b041e687705ce71468cc1f57b2fa3ed4ce3784` |
+
+Previous Linux six-format audio, timing-filter and EDL regressions still pass with the new profile. Rebuilding with no profile option produced the identical default-audio ARM library/JNI digests from the link compatibility correction; an unknown profile was rejected before output setup. The Libass and FFmpeg JNI object hashes are unchanged from their respective earlier receipts. The two Android objects still only establish native linking/ABI and 16 KiB alignment, **not** actual Android video, subtitle or JNI execution. Full codec/streaming behavior, Android surface/JNI, GPU-next/Vulkan and optical-disc navigation remain separate acceptance gates; no APK was built and no app feature was removed.

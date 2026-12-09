@@ -7,6 +7,11 @@ if [[ $# != 2 || -z ${ANDROID_NDK_HOME:-} ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-ffmpeg-open-spike.sh <verified source directory> <new output directory>' >&2
   exit 2
 fi
+profile=${FINGMI593_FFMPEG_PROFILE:-audio}
+case "$profile" in
+  audio|software-video) ;;
+  *) echo "Unknown FFmpeg proof profile: $profile" >&2; exit 2 ;;
+esac
 inputs=$(realpath -e -- "$1")
 home=$(realpath -e -- "$ANDROID_NDK_HOME")
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$home/source.properties"
@@ -60,6 +65,9 @@ build() (
     --enable-parser=ac3,aac,dca,mlp,flac,mpegaudio
     --enable-demuxer=ac3,eac3,aac,dts,truehd,flac,wav,ogg,mp3,mov,matroska
     --enable-filter=minterpolate,format,scale)
+  if [[ "$profile" == software-video ]]; then
+    flags+=(--enable-decoder=mpeg4,ass,subrip --enable-parser=mpeg4video --enable-demuxer=ass,srt)
+  fi
   target=
   cross=()
   case "$mode" in
@@ -141,4 +149,5 @@ inspect arm64-v8a ELF64 AArch64
   ./smoke "${cases[@]}" | tee smoke.log
   sha256sum {armeabi-v7a,arm64-v8a}/libffmpeg{,JNI}.so | tee SHA256SUMS
 )
+printf '%s\n' "$profile" > "$base/PROFILE"
 printf '%s\n' 'PASS: local open decoder prototype only, not a Media3/MPV adoption or APK.'
