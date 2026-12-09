@@ -1,0 +1,47 @@
+--- a/meson.build
++++ b/meson.build
+@@ -164,0 +165 @@
++    'player/fingmi593_pcm_tap.c',
+--- a/player/core.h
++++ b/player/core.h
+@@ -245,0 +246 @@
++    struct mpv_fingmi593_pcm_tap *fingmi593_pcm;
+--- a/player/client.c
++++ b/player/client.c
+@@ -47,0 +48 @@
++#include "fingmi593_pcm_tap.h"
+@@ -662,0 +664,15 @@
++}
++
++struct mpv_fingmi593_pcm_tap *mpv_fingmi593_pcm_prepare(mpv_handle *ctx)
++{
++    if (!ctx || ctx->id != 1)
++        return NULL;
++    // Setup only, before initialization or before creating a render context.
++    lock_core(ctx);
++    struct mpv_fingmi593_pcm_tap *tap = NULL;
++    if (!ctx->mpctx->initialized && !ctx->mpctx->fingmi593_pcm) {
++        tap = fingmi593_pcm_create(ctx->mpctx);
++        ctx->mpctx->fingmi593_pcm = tap;
++    }
++    unlock_core(ctx);
++    return tap;
+--- a/player/audio.c
++++ b/player/audio.c
+@@ -40,0 +41 @@
++#include "fingmi593_pcm_tap.h"
+@@ -231,0 +233 @@
++    fingmi593_pcm_discontinue(mpctx->fingmi593_pcm);
+@@ -244,0 +247 @@
++    fingmi593_pcm_discontinue(mpctx->fingmi593_pcm);
+@@ -288,0 +292 @@
++    fingmi593_pcm_discontinue(mpctx->fingmi593_pcm);
+@@ -750,0 +755,2 @@
++        if (mpctx->fingmi593_pcm && ao_c->track)
++            fingmi593_pcm_publish(mpctx, af, ao_c->track->user_tid);
+--- a/player/playloop.c
++++ b/player/playloop.c
+@@ -26,0 +27 @@
++#include "fingmi593_pcm_tap.h"
+@@ -171,0 +173 @@
++        fingmi593_pcm_discontinue(mpctx->fingmi593_pcm);

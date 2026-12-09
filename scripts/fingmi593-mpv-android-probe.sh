@@ -17,6 +17,9 @@ android_audio=0
 if [[ -f "$m/ANDROID_AUDIOTRACK_MODE" ]]; then android_audio=$(cat "$m/ANDROID_AUDIOTRACK_MODE"); fi
 [[ "$host_egl" == 0 || "$host_egl" == 1 ]]
 [[ "$android_audio" == 0 || "$android_audio" == 1 ]]
+pcm_tap=0
+if [[ -f "$m/POSTCLIP_PCM_MODE" ]]; then pcm_tap=$(cat "$m/POSTCLIP_PCM_MODE"); fi
+[[ "$pcm_tap" == 0 || "$pcm_tap" == 1 ]]
 [[ "$m" != *:* && "$m" != *$'\n'* ]]
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$r/source.properties"
 bt="$s/build-tools/37.0.0"
@@ -64,6 +67,11 @@ if [[ "$android_audio" == 1 ]]; then
   python3 "$here/check-audiotrack-sdk.py" "$m/src/mpv-0.41.0/audio/out/ao_audiotrack.c" \
     "$platform/android.jar" "$JAVA_HOME/bin/javap" | tee "$b/public-audiotrack-sdk.log"
 fi
+if [[ "$pcm_tap" == 1 ]]; then
+  for input in mpv-v0.41.0-postclip-pcm.patch fingmi593_pcm_tap.c fingmi593_pcm_tap.h; do
+    receipt "$m/MPV_SOURCE_PATCH_SHA256SUMS" "mpv-surface-probe/$input" "$here/$input" >> "$b/producer-inputs"
+  done
+fi
 for mode in armeabi-v7a arm64-v8a linux-host; do
   # The candidate is deliberately scriptless. An option missing from a
   # different native binary does not certify that constraint.
@@ -85,6 +93,12 @@ for abi in armeabi-v7a arm64-v8a; do
   mkdir "$b/$abi"
   so="$b/$abi/libfingmi593-mpv-probe.so"
   prefix="$m/$abi/prefix"
+  if [[ "$pcm_tap" == 1 ]]; then
+    readelf -W --dyn-syms "$prefix/lib/libmpv.so" > "$b/$abi/pcm-exports"
+    for symbol in prepare enable epoch dropped read; do
+      grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_pcm_$symbol$" "$b/$abi/pcm-exports"
+    done
+  fi
   extra_audio=()
   grep -Fxq "#define HAVE_AUDIOTRACK $android_audio" "$m/$abi/mpv/config.h"
   if [[ "$android_audio" == 1 ]]; then
