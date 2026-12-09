@@ -21,7 +21,7 @@
 +    lock_core(ctx);
 +    struct mpv_fingmi593_pcm_tap *tap = NULL;
 +    if (!ctx->mpctx->initialized && !ctx->mpctx->fingmi593_pcm) {
-+        tap = fingmi593_pcm_create(ctx->mpctx);
++        tap = fingmi593_pcm_create();
 +        ctx->mpctx->fingmi593_pcm = tap;
 +    }
 +    unlock_core(ctx);
@@ -45,3 +45,10 @@
 +#include "fingmi593_pcm_tap.h"
 @@ -171,0 +173 @@
 +        fingmi593_pcm_discontinue(mpctx->fingmi593_pcm);
+--- a/player/main.c
++++ b/player/main.c
+@@ -67,0 +68 @@
++#include "fingmi593_pcm_tap.h"
+@@ -183,0 +185,2 @@
++    fingmi593_pcm_detach(mpctx->fingmi593_pcm);
++    mpctx->fingmi593_pcm = NULL;

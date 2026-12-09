@@ -38,6 +38,8 @@ struct Core {
         assert(clock.load(p, 14, fixture));
     }
 
+    ~Core() { mpv_fingmi593_pcm_release(tap); }
+
     uint32_t epoch() const { return mpv_fingmi593_pcm_epoch(tap); }
     void pump(double wait) { clock.consume(p, *mpv_wait_event(p, wait)); }
 
@@ -187,6 +189,10 @@ int main(int argc, char **argv) {
     assert(!mpv_fingmi593_pcm_read(f.tap, oldFileEpoch, &stale));
     auto replacement = gather(f, 1, FINGMI593_PCM_F32, 190, 570, 720, 2);
     assert(std::abs(frequency(replacement) - 503) <= 15);
+    const auto beforeDestroy = f.epoch();
+    f.handle.reset(); // The retained capture reference does not belong to MPContext.
+    assert(f.epoch() == 0 && !mpv_fingmi593_pcm_enable(f.tap, 1));
+    assert(!mpv_fingmi593_pcm_read(f.tap, beforeDestroy, &stale) && stale.bytes == 0);
     std::cout << "PASS: actual post-clip PTS, mono S16 and interleaved stereo F32; exact seek, different track, "
               << "real silence, no stale data; full ring drops " << mpv_fingmi593_pcm_dropped(b.tap)
               << " without blocking a separate session's EOF\n";

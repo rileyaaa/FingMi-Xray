@@ -207,7 +207,7 @@ TYPE
   m install --no-rebuild -C "$o/mpv" > "$o/mpv.install.log" 2>&1
   readelf -Whl --dynamic --dyn-syms "$prefix/lib/libmpv.so" > "$o/mpv.elf"
   if [[ "$pcm_tap" == 1 ]]; then
-    for symbol in prepare enable epoch dropped read; do
+    for symbol in prepare enable epoch dropped release read; do
       grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_pcm_$symbol$" "$o/mpv.elf"
     done
   fi

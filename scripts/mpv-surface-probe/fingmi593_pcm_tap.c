@@ -4,11 +4,11 @@
 #include <stddef.h>
 #include <stdatomic.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include "audio/aframe.h"
 #include "audio/format.h"
 #include "common/playlist.h"
-#include "mpv_talloc.h"
 #include "player/core.h"
 #include "player/fingmi593_pcm_tap.h"
 
@@ -22,15 +22,15 @@ struct mpv_fingmi593_pcm_tap {
     // reader owns that slot; only then may it copy. The writer may retire a
     // not-owned old-epoch tail via compare/exchange, never a live reader slot.
     atomic_uint head, tail_claim;
-    atomic_uint epoch, enabled, dropped;
+    atomic_uint epoch, enabled, dropped, attached, references;
     int rate, channels, format, track;
     int64_t entry;
     struct mpv_fingmi593_pcm_packet slots[SLOT_COUNT];
 };
 
-struct mpv_fingmi593_pcm_tap *fingmi593_pcm_create(struct MPContext *ctx)
+struct mpv_fingmi593_pcm_tap *fingmi593_pcm_create(void)
 {
-    struct mpv_fingmi593_pcm_tap *tap = talloc_zero(ctx, struct mpv_fingmi593_pcm_tap);
+    struct mpv_fingmi593_pcm_tap *tap = calloc(1, sizeof(*tap));
     if (!tap)
         return NULL;
     atomic_init(&tap->head, 0);
@@ -38,6 +38,9 @@ struct mpv_fingmi593_pcm_tap *fingmi593_pcm_create(struct MPContext *ctx)
     atomic_init(&tap->epoch, 1);
     atomic_init(&tap->enabled, 0);
     atomic_init(&tap->dropped, 0);
+    atomic_init(&tap->attached, 1);
+    // Core + the one application reader owner. No back pointer to MPContext.
+    atomic_init(&tap->references, 2);
     return tap;
 }
 
@@ -64,20 +67,38 @@ void fingmi593_pcm_discontinue(struct mpv_fingmi593_pcm_tap *tap)
     }
 }
 
-uint32_t mpv_fingmi593_pcm_enable(struct mpv_fingmi593_pcm_tap *tap, int enabled)
+void mpv_fingmi593_pcm_release(struct mpv_fingmi593_pcm_tap *tap)
+{
+    if (tap && atomic_fetch_sub_explicit(&tap->references, 1, memory_order_acq_rel) == 1)
+        free(tap);
+}
+
+void fingmi593_pcm_detach(struct mpv_fingmi593_pcm_tap *tap)
 {
     if (!tap)
+        return;
+    atomic_store_explicit(&tap->attached, 0, memory_order_release);
+    atomic_store_explicit(&tap->enabled, 0, memory_order_release);
+    advance_epoch(tap);
+    mpv_fingmi593_pcm_release(tap);
+}
+
+uint32_t mpv_fingmi593_pcm_enable(struct mpv_fingmi593_pcm_tap *tap, int enabled)
+{
+    if (!tap || !atomic_load_explicit(&tap->attached, memory_order_acquire))
         return 0;
     atomic_store_explicit(&tap->enabled, 0, memory_order_release);
     unsigned epoch = advance_epoch(tap);
     if (enabled && epoch)
         atomic_store_explicit(&tap->enabled, 1, memory_order_release);
-    return epoch;
+    return atomic_load_explicit(&tap->attached, memory_order_acquire) ? epoch : 0;
 }
 
 uint32_t mpv_fingmi593_pcm_epoch(const struct mpv_fingmi593_pcm_tap *tap)
 {
-    unsigned epoch = tap ? atomic_load_explicit(&tap->epoch, memory_order_acquire) : UINT_MAX;
+    if (!tap || !atomic_load_explicit(&tap->attached, memory_order_acquire))
+        return 0;
+    unsigned epoch = atomic_load_explicit(&tap->epoch, memory_order_acquire);
     return epoch == UINT_MAX ? 0 : epoch;
 }
 

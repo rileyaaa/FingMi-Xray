@@ -22,8 +22,9 @@ struct mpv_fingmi593_pcm_packet {
 /*
  * Prepare on the only owning client, before mpv_initialize (disabled by
  * default). No capture object is shared between different libmpv cores.
- * One app reader/owner controls the returned tap. Stop that reader before
- * destroying its mpv_handle. No callback into Java or blocking decoder IO.
+ * One app reader/owner controls the returned reference and releases it
+ * independently. Once the core detaches, the reference is still safe
+ * to inspect/release but it cannot be enabled or yield PCM.
  * Read results are usable only if the epoch and app media/seek owner still
  * match at publication; the timestamp range is media PTS, not device time.
  */
@@ -34,10 +35,12 @@ MPV_EXPORT struct mpv_fingmi593_pcm_tap *mpv_fingmi593_pcm_prepare(mpv_handle *c
 MPV_EXPORT uint32_t mpv_fingmi593_pcm_enable(struct mpv_fingmi593_pcm_tap *tap, int enabled);
 MPV_EXPORT uint32_t mpv_fingmi593_pcm_epoch(const struct mpv_fingmi593_pcm_tap *tap);
 MPV_EXPORT uint32_t mpv_fingmi593_pcm_dropped(const struct mpv_fingmi593_pcm_tap *tap);
+MPV_EXPORT void mpv_fingmi593_pcm_release(struct mpv_fingmi593_pcm_tap *tap);
 MPV_EXPORT int mpv_fingmi593_pcm_read(struct mpv_fingmi593_pcm_tap *tap, uint32_t expected_epoch,
                                     struct mpv_fingmi593_pcm_packet *packet);
 
-struct mpv_fingmi593_pcm_tap *fingmi593_pcm_create(struct MPContext *ctx);
+struct mpv_fingmi593_pcm_tap *fingmi593_pcm_create(void);
+void fingmi593_pcm_detach(struct mpv_fingmi593_pcm_tap *tap);
 void fingmi593_pcm_discontinue(struct mpv_fingmi593_pcm_tap *tap);
 void fingmi593_pcm_publish(struct MPContext *ctx, struct mp_aframe *frame, int track);
 #ifdef __cplusplus

@@ -3,6 +3,9 @@
 #include "MpvEglRenderer.h"
 #include "MpvPresentationReceipt.h"
 #include "MpvTrackCatalog.h"
+#ifdef FINGMI593_ENABLE_PCM_READER
+#include "MpvPcmEligibility.h"
+#endif
 #include "MpvProbeConfig.h"
 #ifdef FINGMI593_ENABLE_AUDIOTRACK
 #include "MpvAudioVmRegistration.h"
@@ -94,8 +97,53 @@ private:
 class Worker {
 public:
     explicit Worker(std::unique_ptr<JavaPeer> peer) : peer_(std::move(peer)), thread_([this] { work(); }) {}
-    ~Worker() { mailbox.close(); if (thread_.joinable()) thread_.join(); }
+    ~Worker() { requestClose(); if (thread_.joinable()) thread_.join(); }
     Mailbox mailbox;
+
+    void requestClose() {
+#ifdef FINGMI593_ENABLE_PCM_READER
+        {
+            std::lock_guard<std::mutex> lock(clockLock_);
+            pcm_.shutdown();
+        }
+#endif
+        mailbox.close();
+    }
+
+    bool load(std::string file, uint64_t media) {
+#ifdef FINGMI593_ENABLE_PCM_READER
+        // Serialize the intent and its invalidation before servicing the load.
+        std::lock_guard<std::mutex> lock(clockLock_);
+        if (!mailbox.load(std::move(file), media)) return false;
+        pcm_.mediaRequest(media);
+        return true;
+#else
+        return mailbox.load(std::move(file), media);
+#endif
+    }
+
+    uint64_t openPcm(uint64_t media) {
+#ifdef FINGMI593_ENABLE_PCM_READER
+        std::optional<fingmi593::PcmEligibility::Candidate> candidate;
+        {
+            std::unique_lock<std::mutex> lock(clockLock_, std::try_to_lock);
+            if (lock.owns_lock() && mailbox.currentMedia(media)) candidate = pcm_.candidate(media);
+        }
+        if (!candidate) return 0;
+        auto &table = fingmi593::pcmReaderTable();
+        auto id = table.open(candidate->gate, candidate->scope);
+        bool current;
+        {
+            std::unique_lock<std::mutex> lock(clockLock_, std::try_to_lock);
+            current = lock.owns_lock() && pcm_.matches(*candidate) && mailbox.currentMedia(media);
+        }
+        if (current) return id;
+        table.close(id);
+#else
+        (void)media;
+#endif
+        return 0;
+    }
 
     bool pause(uint64_t media, uint64_t id, bool pause) {
         if (!mailbox.currentMedia(media)) return false;
@@ -103,6 +151,9 @@ public:
             std::lock_guard<std::mutex> lock(clockLock_);
             if (clockState_.media != media) return false;
             queuedPause_ = Pause{media, id, pause};
+#ifdef FINGMI593_ENABLE_PCM_READER
+            pcm_.pauseRequest(id);
+#endif
         }
         mailbox.wake();
         return true;
@@ -117,6 +168,9 @@ public:
                  clockState_.phase != fingmi593::PlaybackPhase::Buffering &&
                  clockState_.phase != fingmi593::PlaybackPhase::Ended)) return false;
             queuedSeek_ = Seek{media, id, position};
+#ifdef FINGMI593_ENABLE_PCM_READER
+            pcm_.seekRequest(id);
+#endif
         }
         mailbox.wake();
         return true;
@@ -130,6 +184,9 @@ public:
             if (trackState_.media != media || !trackState_.find(type, id)) return false;
             auto &queued = type == fingmi593::FixtureTrackType::Audio ? queuedAudio_ : queuedSubtitle_;
             queued = TrackChoice{media, receipt, type, id};
+#ifdef FINGMI593_ENABLE_PCM_READER
+            if (type == fingmi593::FixtureTrackType::Audio) pcm_.audioRequest(receipt, id);
+#endif
         }
         mailbox.wake();
         return true;
@@ -161,14 +218,40 @@ private:
             audio.swap(queuedAudio_);
             subtitle.swap(queuedSubtitle_);
         }
-        if (pause && mailbox.currentMedia(pause->media) && clock.state().media == pause->media)
-            clock.pause(player, pause->id, pause->value);
-        if (seek && mailbox.currentMedia(seek->media) && clock.state().media == seek->media)
-            clock.seek(player, seek->id, seek->position);
+        if (pause && mailbox.currentMedia(pause->media) && clock.state().media == pause->media) {
+            const bool queued = clock.pause(player, pause->id, pause->value);
+#ifdef FINGMI593_ENABLE_PCM_READER
+            if (!queued) {
+                std::lock_guard<std::mutex> lock(clockLock_);
+                pcm_.pauseRejected(pause->id);
+            }
+#else
+            (void)queued;
+#endif
+        }
+        if (seek && mailbox.currentMedia(seek->media) && clock.state().media == seek->media) {
+            const bool queued = clock.seek(player, seek->id, seek->position);
+#ifdef FINGMI593_ENABLE_PCM_READER
+            if (!queued) {
+                std::lock_guard<std::mutex> lock(clockLock_);
+                pcm_.seekRejected(seek->id);
+            }
+#else
+            (void)queued;
+#endif
+        }
         for (const auto *choice : { &audio, &subtitle }) {
             if (*choice && mailbox.currentMedia((*choice)->media)) {
                 const auto &c = **choice;
-                trackCatalog.select(player, clock, c.media, c.receipt, c.type, c.id);
+                const bool queued = trackCatalog.select(player, clock, c.media, c.receipt, c.type, c.id);
+#ifdef FINGMI593_ENABLE_PCM_READER
+                if (!queued && c.type == fingmi593::FixtureTrackType::Audio) {
+                    std::lock_guard<std::mutex> lock(clockLock_);
+                    pcm_.audioReply(c.receipt, false);
+                }
+#else
+                (void)queued;
+#endif
             }
         }
     }
@@ -187,6 +270,9 @@ private:
                       next.rejectedPause != clockState_.rejectedPause ||
                       tracks.revision != trackState_.revision;
             clockState_ = next;
+#ifdef FINGMI593_ENABLE_PCM_READER
+            pcm_.publish(clock, tracks);
+#endif
             if (tracks.revision != trackState_.revision) trackState_ = tracks;
         }
         // Position-only samples are read by the Media3 clock supplier; don't
@@ -199,6 +285,17 @@ private:
         std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
         Clock clock;
         fingmi593::MpvTrackCatalog tracks;
+#ifdef FINGMI593_ENABLE_PCM_READER
+        {
+            fingmi593::OwnedPcmTap tap(player ? mpv_fingmi593_pcm_prepare(player.get()) : nullptr,
+                                      mpv_fingmi593_pcm_release);
+            if (tap) try {
+                auto gate = std::make_shared<fingmi593::PcmReaderGate>(std::move(tap));
+                std::lock_guard<std::mutex> lock(clockLock_);
+                pcm_.install(std::move(gate));
+            } catch (...) { /* Optional fixture reader allocation must not break playback. */ }
+        }
+#endif
 #ifdef FINGMI593_ENABLE_AUDIOTRACK
         constexpr const char *audioOutput = "audiotrack";
 #else
@@ -274,6 +371,14 @@ private:
                     presentation.consume(*event);
                     clock.consume(player.get(), *event);
                     tracks.consume(player.get(), clock, *event);
+#ifdef FINGMI593_ENABLE_PCM_READER
+                    if (event->event_id == MPV_EVENT_SET_PROPERTY_REPLY &&
+                            event->reply_userdata >= (uint64_t{1} << 60) &&
+                            event->reply_userdata < (uint64_t{1} << 61)) {
+                        std::lock_guard<std::mutex> lock(clockLock_);
+                        pcm_.audioReply(event->reply_userdata, event->error >= 0);
+                    }
+#endif
                     --remaining;
                 }
                 // Do not starve replacement or close if the core keeps enqueueing events.
@@ -323,6 +428,9 @@ private:
     std::optional<Seek> queuedSeek_;
     fingmi593::FixtureTracks trackState_;
     std::optional<TrackChoice> queuedAudio_, queuedSubtitle_;
+#ifdef FINGMI593_ENABLE_PCM_READER
+    fingmi593::PcmEligibility pcm_;
+#endif
     std::unique_ptr<JavaPeer> peer_;
     std::thread thread_;
 };
@@ -390,7 +498,12 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nLoad(JNIEnv *env, jclass, jlon
     env->ReleaseStringUTFChars(path, chars);
     if (file.size() < 5 || file.front() != '/' || file.compare(file.size()-4, 4, ".mkv"))
         return JNI_FALSE;
-    return worker(handle)->mailbox.load(std::move(file), static_cast<uint64_t>(media));
+    return worker(handle)->load(std::move(file), static_cast<uint64_t>(media));
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nOpenPcmReader(JNIEnv *, jclass, jlong handle, jlong media) {
+    return handle && media > 0 ? static_cast<jlong>(worker(handle)->openPcm(media)) : 0;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -447,7 +560,7 @@ Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nSnapshot(JNIEnv *, jclass, jlo
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nRequestClose(JNIEnv *, jclass, jlong handle) {
-    if (handle) worker(handle)->mailbox.close();
+    if (handle) worker(handle)->requestClose();
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -151,6 +151,12 @@ public final class MpvSurfaceProbe implements AutoCloseable {
         return nSeekPlayback(handle, mediaGeneration, token, positionMs) ? token : 0;
     }
 
+    /** Only an already resolved, active experimental fixture can grant a reader. */
+    public synchronized MpvPcmReader openFixturePcmReader() {
+        return handle == 0 || mediaGeneration == 0 ? null :
+                MpvPcmReader.open(nOpenPcmReader(handle, mediaGeneration));
+    }
+
     synchronized MpvTrackSnapshot trackSnapshot() {
         if (handle == 0 || mediaGeneration == 0) return null;
         final MpvTrackSnapshot s = MpvTrackSnapshot.decode(nTrackSnapshot(handle));
@@ -290,6 +296,7 @@ public final class MpvSurfaceProbe implements AutoCloseable {
     private static native boolean nSeekPlayback(long handle, long media, long id, long positionMs);
     private static native long[] nPlaybackSnapshot(long handle);
     private static native byte[] nTrackSnapshot(long handle);
+    private static native long nOpenPcmReader(long handle, long media);
     private static native boolean nSelectTrack(long handle, long media, long receipt, int type, int id);
     private static native long nSnapshot(long handle);
     private static native void nRequestClose(long handle);

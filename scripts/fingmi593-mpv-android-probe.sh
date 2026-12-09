@@ -95,17 +95,21 @@ for abi in armeabi-v7a arm64-v8a; do
   prefix="$m/$abi/prefix"
   if [[ "$pcm_tap" == 1 ]]; then
     readelf -W --dyn-syms "$prefix/lib/libmpv.so" > "$b/$abi/pcm-exports"
-    for symbol in prepare enable epoch dropped read; do
+    for symbol in prepare enable epoch dropped release read; do
       grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_pcm_$symbol$" "$b/$abi/pcm-exports"
     done
   fi
   extra_audio=()
+  extra_pcm=()
+  if [[ "$pcm_tap" == 1 ]]; then
+    extra_pcm=(-DFINGMI593_ENABLE_PCM_READER=1 "$here/MpvPcmReaderJni.cpp")
+  fi
   grep -Fxq "#define HAVE_AUDIOTRACK $android_audio" "$m/$abi/mpv/config.h"
   if [[ "$android_audio" == 1 ]]; then
     extra_audio=(-DFINGMI593_ENABLE_AUDIOTRACK=1 "-I$m/ffmpeg/ffmpeg-8.1.4" "-L$m/ffmpeg/$abi" -lffmpeg)
   fi
   "$ndk/bin/$target-clang++" -std=c++17 -Wall -Wextra -Werror -O2 -DFINGMI593_PROVEN_SCRIPTLESS=1 -shared -fPIC -fvisibility=hidden \
-    -I"$prefix/include" "$here/NativeMpvProbe.cpp" -L"$prefix/lib" -lmpv -landroid -lEGL -ldl \
+    -I"$prefix/include" "$here/NativeMpvProbe.cpp" "${extra_pcm[@]}" -L"$prefix/lib" -lmpv -landroid -lEGL -ldl \
     -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libfingmi593-mpv-probe.so \
     "-Wl,-rpath-link,$prefix/lib" "-Wl,-rpath-link,$m/ffmpeg/$abi" "${extra_audio[@]}" -o "$so"
   readelf -Whl --dynamic --dyn-syms "$so" > "$b/$abi/jni.elf"
@@ -127,11 +131,17 @@ for abi in armeabi-v7a arm64-v8a; do
     exit 1
   fi
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
-  for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nReplaceTracked nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nWaitAndDropRetirement; do
+  if [[ "$pcm_tap" == 1 ]]; then
+    for method in nClose nIsCurrent nRead; do
+      printf 'Java_com_fongmi_android_tv_probe_MpvPcmReader_%s\n' "$method"
+    done
+  fi > "$b/$abi/expected-jni"
+  for method in nCreate nDispose nLoad nOpenPcmReader nPausePlayback nPlaybackSnapshot nReplace nReplaceTracked nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nWaitAndDropRetirement; do
      printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"
-  done | diff -u - "$b/$abi/jni-exports"
+  done >> "$b/$abi/expected-jni"
+  sort "$b/$abi/expected-jni" | diff -u - "$b/$abi/jni-exports"
 done
-java_src=( "$here/MpvSurfaceProbe.java" "$here/MpvTrackSnapshot.java" "$here/MpvMedia3FrameGate.java" "$here/MpvRetirementCompletion.java")
+java_src=( "$here/MpvSurfaceProbe.java" "$here/MpvPcmReader.java" "$here/MpvTrackSnapshot.java" "$here/MpvMedia3FrameGate.java" "$here/MpvRetirementCompletion.java")
 d8_args=()
 javac_classpath="$platform/android.jar"
 if [[ -n "$media3" ]]; then
@@ -150,7 +160,9 @@ java_pkg="$b/classes/com/fongmi/android/tv/probe"
 "$bt/dexdump" "$b/dex/classes.dex" > "$b/dexdump.txt"
 grep -Fq "Lcom/fongmi/android/tv/probe/MpvSurfaceProbe;" "$b/dexdump.txt"
 grep -Fq 'Lcom/fongmi/android/tv/probe/MpvSurfaceProbe$Status;' "$b/dexdump.txt"
-for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
+grep -Fq 'Lcom/fongmi/android/tv/probe/MpvPcmReader;' "$b/dexdump.txt"
+for method in nClose nIsCurrent nRead; do grep -Fq "name          : '$method'" "$b/dexdump.txt"; done
+for method in nCreate nDispose nLoad nOpenPcmReader nPausePlayback nPlaybackSnapshot nReplace nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nReplaceTracked nWaitAndDropRetirement onNativeFirstFrame onNativeStateChanged; do
   grep -Fq "name          : '$method'" "$b/dexdump.txt"
 done
 if [[ -n "$media3" ]]; then
