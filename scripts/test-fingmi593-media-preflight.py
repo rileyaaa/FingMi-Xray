@@ -3,6 +3,8 @@ import hashlib
 import importlib.util
 import io
 import json
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -38,15 +40,53 @@ class InputGateContract(unittest.TestCase):
 
     def write(self):
         self.receipt.write_text(json.dumps(self.entry), encoding="utf-8")
+        return hashlib.sha256(self.receipt.read_bytes()).hexdigest()
 
     def reject(self, pattern):
-        self.write()
+        approved = self.write()
         with self.assertRaisesRegex(gate.Blocked, pattern):
-            gate.inspect(self.receipt)
+            gate.inspect(self.receipt, approved)
 
     def test_missing_receipt(self):
         with self.assertRaisesRegex(gate.Blocked, "receipt missing"):
-            gate.inspect(self.receipt)
+            gate.inspect(self.receipt, "0" * 64)
+
+    def test_unpinned_and_legacy_cli_rejects(self):
+        approved = self.write()
+        with self.assertRaisesRegex(gate.Blocked, "SHA-256 missing or invalid"):
+            gate.inspect(self.receipt, "")
+        result = subprocess.run([sys.executable, str(SOURCE), str(self.receipt)], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("approved SHA-256 required", result.stderr)
+        self.assertFalse(result.stdout)
+
+    def test_receipt_is_exact_bytes_not_json_equivalence(self):
+        approved = self.write()
+        self.receipt.write_bytes(self.receipt.read_bytes() + b"\n")
+        with self.assertRaisesRegex(gate.Blocked, "approved media receipt SHA-256 mismatch"):
+            gate.inspect(self.receipt, approved)
+
+    def test_duplicate_fields_cannot_select_different_media(self):
+        self.write()
+        raw = self.receipt.read_text(encoding="utf-8")
+        self.receipt.write_text(raw.replace('{"schema": 1,', '{"schema": 1, "schema": 1,', 1), encoding="utf-8")
+        with self.assertRaisesRegex(gate.Blocked, "duplicate input receipt field"):
+            gate.inspect(self.receipt, hashlib.sha256(self.receipt.read_bytes()).hexdigest())
+
+    def test_oversized_receipt_rejected_before_parse(self):
+        self.receipt.write_bytes(b" " * (gate.MAX_RECEIPT + 1))
+        with self.assertRaisesRegex(gate.Blocked, "oversized input receipt"):
+            gate.inspect(self.receipt, "0" * 64)
+
+    def test_declared_paths_not_printed_on_failure(self):
+        approved = self.write()
+        (self.root / self.entry["archives"][0]["file"]).unlink()
+        result = subprocess.run([sys.executable, str(SOURCE), str(self.receipt),
+                                 "--expected-receipt-sha256", approved, "--print-archive-names"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("archive sets differ", result.stderr)
+        self.assertFalse(result.stdout, "failed receipt must not hand Gradle any filenames")
 
     def test_wrong_tv_commit(self):
         self.entry["tv_source"] = "0" * 40

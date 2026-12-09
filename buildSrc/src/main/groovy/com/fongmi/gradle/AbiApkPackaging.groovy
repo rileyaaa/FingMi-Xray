@@ -26,7 +26,7 @@ class AbiApkPackaging {
         return !(module in ['python', 'nodejs', 'thunder', 'ocr', 'silero'])
     }
 
-    static void configure(Project project, Object apkArtifact, def leanbackMediaDirectory) {
+    static void configure(Project project, Object apkArtifact, Fingmi593MediaInputs leanbackMediaInputs) {
         rejectRetiredModes(project)
         def components = project.extensions.getByName('androidComponents')
         configureDebugResourceCacheKey(project, components)
@@ -34,7 +34,7 @@ class AbiApkPackaging {
             def device = variant.productFlavors.find { it.first == 'device' }?.second
             if (!device) throw new GradleException("Missing device flavor for ${variant.name}")
             def abis = configureOutputs(variant, device)
-            configureNativeLibraries(project, variant, abis, device == 'leanback' ? leanbackMediaDirectory : null)
+            configureNativeLibraries(project, variant, abis, device == 'leanback' ? leanbackMediaInputs : null)
             if (variant.buildType == 'release') configureReleaseExport(project, variant, device, apkArtifact)
         }
     }
@@ -50,19 +50,18 @@ class AbiApkPackaging {
         return abi
     }
 
-    private static void configureNativeLibraries(Project project, def variant, List<String> abis, def mediaDirectory) {
+    private static void configureNativeLibraries(Project project, def variant, List<String> abis, Fingmi593MediaInputs mediaInputs) {
         variant.packaging.jniLibs.excludes.addAll((THUNDER_LIBRARIES + MPV_LIBRARIES + [RUNTIME_PROFILES.nodejs.library, RUNTIME_PROFILES.quickjs.library]).collect { "**/${it}".toString() })
         variant.packaging.jniLibs.keepDebugSymbols.add('**/libc++_shared.so')
         def validation = project.tasks.register("verify${variant.name.capitalize()}MpvNative", VerifyMpvNativeTask) { task ->
             def legacyDir = project.layout.projectDirectory.dir('libs')
-            if (mediaDirectory == null) {
+            if (mediaInputs == null) {
                 // Do not change the upstream Mobile build.
                 task.mpvArchive.set(legacyDir.file('lib-mpvplayer-release.aar'))
                 task.ffmpegArchive.set(legacyDir.file('lib-decoder-ffmpeg-release.aar'))
             } else {
-                def supplied = mediaDirectory.orElse(legacyDir)
-                task.mpvArchive.set(supplied.map { it.file('lib-mpvplayer-release.aar') })
-                task.ffmpegArchive.set(supplied.map { it.file('lib-decoder-ffmpeg-release.aar') })
+                task.mpvArchive.set(mediaInputs.mpvArchive)
+                task.ffmpegArchive.set(mediaInputs.ffmpegArchive)
             }
             task.abis.set(abis)
         }

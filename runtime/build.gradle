@@ -1,4 +1,5 @@
 import com.fongmi.gradle.AbiApkPackaging
+import com.fongmi.gradle.Fingmi593MediaInputs
 import com.fongmi.gradle.PrepareRuntimeIconTask
 import com.fongmi.gradle.PrepareRuntimeTask
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
@@ -17,6 +18,7 @@ if (!profile) throw new GradleException('Set -PtvRuntimeModule=' + AbiApkPackagi
 
 def repository = layout.projectDirectory.dir('..')
 def appDirectory = repository.dir('app')
+def fingmiMedia = module == 'mpv' ? new Fingmi593MediaInputs(project, repository) : null
 
 def localProps = new Properties()
 providers.fileContents(repository.file('local.properties')).asText.get().with { localProps.load(new StringReader(it)) }
@@ -159,7 +161,7 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     } else if (module == 'bdj') {
         archive = appDirectory.dir(providers.gradleProperty('tvBdjRuntimeDirectory')).map { it.file("j2re-zero-${abi}.zip") }
     } else if (module == 'mpv') {
-        archive = repository.file('app/libs/lib-mpvplayer-release.aar')
+        archive = fingmiMedia.mpvArchive
     } else if (module == 'silero') {
         def onnx = variant.runtimeConfiguration.incoming.artifactView {
             componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.microsoft.onnxruntime' && id.module == 'onnxruntime-android' }
@@ -181,7 +183,10 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         if (engine != null) task.dependsOn(":${engine}:bundle${variant.buildType.capitalize()}Aar")
         if (module == 'quickjs') task.bridgeArchive.set(bridgeArchive)
         if (module == 'python') task.cxxAar.set(repository.file('app/libs/lib-mpvplayer-release.aar'))
-        if (module == 'mpv') task.ffmpegAar.set(repository.file('app/libs/lib-decoder-ffmpeg-release.aar'))
+        if (module == 'mpv') {
+            task.ffmpegAar.set(fingmiMedia.ffmpegArchive)
+            task.dependsOn(fingmiMedia.verification)
+        }
         if (ocrArchives != null) task.ocrArchives.from(ocrArchives)
         if (module == 'silero') task.sileroAssets.set(layout.projectDirectory.dir('src/silero/assets/speech'))
         task.outputDirectory.set(layout.buildDirectory.dir("generated/${variant.name}/payload"))

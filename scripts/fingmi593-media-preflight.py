@@ -22,20 +22,38 @@ GATE = {
     "androidx/media3/mpvplayer/MpvPlayer.class",
 }
 MAX_CLASSES = 64 * 1024 * 1024
+MAX_RECEIPT = 128 * 1024
 
 
 class Blocked(ValueError):
     """A failed input check; never contains raw archive paths or user data."""
 
 
-def inspect(receipt: Path):
+def no_duplicate_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise Blocked("duplicate input receipt field")
+        result[key] = value
+    return result
+
+
+def inspect(receipt: Path, approved_sha256: str):
     if not receipt.is_file():
         raise Blocked("exact lawful 593 media input receipt missing")
     if receipt.is_symlink() or receipt.name != RECEIPT_NAME:
         raise Blocked("invalid input receipt filename")
-    with receipt.open(encoding="utf-8") as stream:
-        raw = json.load(stream)
-    if not isinstance(raw, dict) or set(raw) != {"schema", "tv_source", "source_receipt", "archives"} or raw["schema"] != 1:
+    if not re.fullmatch(r"[a-f0-9]{64}", approved_sha256):
+        raise Blocked("approved media receipt SHA-256 missing or invalid")
+    with receipt.open("rb") as stream:
+        receipt_bytes = stream.read(MAX_RECEIPT + 1)
+    if not receipt_bytes or len(receipt_bytes) > MAX_RECEIPT:
+        raise Blocked("empty or oversized input receipt")
+    if hashlib.sha256(receipt_bytes).hexdigest() != approved_sha256:
+        raise Blocked("approved media receipt SHA-256 mismatch")
+    raw = json.loads(receipt_bytes.decode("utf-8"), object_pairs_hook=no_duplicate_fields)
+    if not isinstance(raw, dict) or set(raw) != {"schema", "tv_source", "source_receipt", "archives"} or \
+            type(raw["schema"]) is not int or raw["schema"] != 1:
         raise Blocked("invalid input receipt")
     if raw["tv_source"] != TV_SOURCE:
         raise Blocked("wrong TV source")
@@ -82,19 +100,23 @@ def inspect(receipt: Path):
     missing = GATE - members
     if missing:
         raise Blocked("missing known API sentinels: " + ", ".join(sorted(missing)))
-    return len(recorded)
+    return tuple(sorted(recorded))
 
 
 def main():
     try:
-        if len(sys.argv) != 2:
-            raise Blocked("exact lawful 593 media input receipt missing")
-        count = inspect(Path(sys.argv[1]))
+        if (len(sys.argv) not in (4, 5) or sys.argv[2] != "--expected-receipt-sha256" or
+                (len(sys.argv) == 5 and sys.argv[4] != "--print-archive-names")):
+            raise Blocked("exact lawful 593 media receipt and approved SHA-256 required")
+        archives = inspect(Path(sys.argv[1]), sys.argv[3])
     except Blocked as fault:
         raise SystemExit("BLOCKED_MEDIA593: " + str(fault)) from None
     except (OSError, BadZipFile, TypeError, ValueError):
         raise SystemExit("BLOCKED_MEDIA593: unreadable receipt or malformed archive") from None
-    print("PASS_MEDIA593_INPUT_IDENTITY_ONLY", count, "still requires actual Android Java/native compile")
+    if len(sys.argv) == 5:
+        print(*archives, sep="\n")
+    else:
+        print("PASS_MEDIA593_INPUT_IDENTITY_ONLY", len(archives), "still requires actual Android Java/native compile")
 
 
 if __name__ == "__main__":
