@@ -51,6 +51,7 @@ import com.fongmi.android.tv.playback.PlaybackResult;
 import com.fongmi.android.tv.playback.live.LivePlayRequest;
 import com.fongmi.android.tv.playback.live.LivePlaybackController;
 import com.fongmi.android.tv.playback.live.LivePlaybackHost;
+import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.LiveSetting;
@@ -87,6 +88,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private ActivityLiveBinding mBinding;
     private LiveViewModel mViewModel;
     private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
+    private final LiveSourceAdmission.Owner liveSources = new LiveSourceAdmission.Owner();
     private LivePlaybackController mLive;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
@@ -197,6 +199,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.control.action.player.setOnClickListener(view -> onPlayer());
         mBinding.control.action.fingmiXray.setOnClickListener(view -> {
             if(mChannel==null || mLive==null)return;
+            retireLiveSource();
             fingmiPipe.toggle(fingmiLiveIdentity(),fingmiLiveAuto());
             mLive.refresh();
         });
@@ -243,7 +246,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(LiveViewModel.class);
-        mLive = mViewModel.createPlaybackController(this);
+        mLive = mViewModel.createPlaybackController(this,this::captureLiveSource,this::retireLiveSource);
         observeWhenServiceReady(mViewModel.playback(), this::onPlaybackObserved);
         observeWhenServiceReady(mViewModel.error(), this::onLoadErrorObserved);
         observeForever(mViewModel.epg(), this::onEpgLoaded);
@@ -836,27 +839,54 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void stopPlaybackForRefresh() {
+        retireLiveSource();
         mInput.cancelSeek();
         stopWebPlayback();
         stopPlayer();
     }
 
-    private Object fingmiLiveIdentity() {
-        return mChannel == null ? null : java.util.List.of(mGroup == null ? "" : mGroup.getName(), mChannel.getName());
+    private String fingmiGroup() { return mGroup==null ? "" : mGroup.getName(); }
+
+    private Object fingmiIdentity(Channel channel) {
+        return channel==null ? null : java.util.List.of(fingmiGroup(),channel.getName());
+    }
+
+    private Object fingmiLiveIdentity() { return fingmiIdentity(mChannel); }
+
+    private void retireLiveSource() {
+        liveSources.retire();
+        fingmiPipe.discardUncommittedPointer();
+    }
+
+    private LiveSourceAdmission.Ticket captureLiveSource(LivePlayRequest request) {
+        retireLiveSource();
+        Channel channel=request.getChannel();
+        boolean automatic=fingmiPipe.automaticLive(fingmiGroup(),channel.getName(),channel.getShow(),request.isCatchup());
+        return liveSources.replace(fingmiPipe.prefers(fingmiIdentity(channel),automatic));
     }
 
     private boolean fingmiLiveAuto() {
-        return mChannel != null && fingmiPipe.automaticLive(mGroup == null ? "" : mGroup.getName(),
+        return mChannel != null && fingmiPipe.automaticLive(fingmiGroup(),
                 mChannel.getName(), mChannel.getShow(), mLive.isResolvedCatchup());
     }
 
     @Override
     public void startPlayback(Result result, long position, MediaMetadata metadata) {
+        LiveSourceAdmission.Ticket held=result.getHeldRemoteStrm();
+        if (held!=null) {
+            if (!held.isCurrent() || !isBindingOwner()) return;
+            mInput.cancelSeek();
+            startHeldLivePointer(result,position,metadata,held);
+            return;
+        }
         mInput.cancelSeek();
         mPlaybackKey = result.getRealUrl();
         if(fingmiPipe.prefers(fingmiLiveIdentity(),fingmiLiveAuto())) {
             stopWebPlayback();
-            if(!canAttachScopedHttpPlayback(result,false)) {fingmiPipe.stop();scopedPlaybackBlocked();return;}
+            if(!canAttachScopedHttpPlayback(result,false)
+                    || com.fongmi.android.tv.player.extractor.Strm.isRemotePointer(result.getUrl().uri())) {
+                fingmiPipe.stop();scopedPlaybackBlocked();return;
+            }
             String key=mPlaybackKey;
             long timeout=getHome().getTimeout();
             fingmiPipe.open(calls -> startScopedHttpPlayback(key,result,timeout,position,metadata,calls), this::scopedPlaybackBlocked);
@@ -865,6 +895,40 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         fingmiPipe.stop();
         if (startWebPlayback(result)) return;
         startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);
+    }
+
+    private void startHeldLivePointer(Result result,long position,MediaMetadata metadata,LiveSourceAdmission.Ticket held) {
+        stopWebPlayback();
+        if (!held.protectsRemotePointer() || !canAttachScopedHttpPlayback(result,false)) {
+            fingmiPipe.stop();
+            scopedPlaybackBlocked();
+            return;
+        }
+        String pointer=result.getRealUrl();
+        long timeout=getHome().getTimeout();
+        Runnable rejected=() -> {
+            if (held.isCurrent() && isBindingOwner()) {
+                fingmiPipe.stop();
+                scopedPlaybackBlocked();
+            }
+        };
+        fingmiPipe.open(calls -> {
+            if (!held.isCurrent() || !isBindingOwner()) {
+                fingmiPipe.discardIfInstalledFactory(calls);
+                return;
+            }
+            fingmiPipe.resolveHeldPointer(calls,pointer,result.getHeader(),held::isCurrent,
+                    (address,headers,crossed) -> {
+                        if (!held.isCurrent() || !isBindingOwner()) return;
+                        if (crossed) result.setAuth(com.github.catvod.utils.Auth.Context.NONE);
+                        result.replaceHeaders(headers);
+                        result.setUrl(address);
+                        // Preserve the Live controller's exact request key. The
+                        // resolved address is media content, not a new owner.
+                        mPlaybackKey=pointer;
+                        startScopedLivePointerPlayback(pointer,result,timeout,position,metadata,calls,held);
+                    },rejected);
+        },rejected);
     }
 
     private boolean startWebPlayback(Result result) {
@@ -1210,7 +1274,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
+    protected void onPlaybackBindingReplaced() {
+        retireLiveSource();
+        fingmiPipe.stop();
+    }
+
+    @Override
     protected void onDestroy() {
+        retireLiveSource();
         fingmiPipe.stop();
         mInput.cancelSeek();
         mClock.release();

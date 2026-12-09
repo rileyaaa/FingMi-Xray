@@ -13,10 +13,13 @@ import com.fongmi.android.tv.bean.EpgData;
 import com.fongmi.android.tv.bean.Group;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
 import com.fongmi.android.tv.player.extractor.Source;
+import com.fongmi.android.tv.player.extractor.Strm;
 import com.fongmi.android.tv.utils.Formatters;
 import com.github.catvod.net.OkHttp;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
@@ -44,14 +47,24 @@ public class LiveApi {
 
     @NonNull
     public static Result getUrl(@NonNull Channel item) throws Exception {
-        Result result = resolveUrl(item);
+        return getUrl(item,(LiveSourceAdmission.Ticket)null);
+    }
+
+    @NonNull
+    public static Result getUrl(@NonNull Channel item,LiveSourceAdmission.Ticket ticket) throws Exception {
+        Result result = resolveUrl(item,ticket,false);
         item.applyAuth(result);
         return result;
     }
 
     @NonNull
     public static Result getUrl(@NonNull Channel item, @NonNull EpgData data) throws Exception {
-        Result result = resolveUrl(item);
+        return getUrl(item,data,null);
+    }
+
+    @NonNull
+    public static Result getUrl(@NonNull Channel item,@NonNull EpgData data,LiveSourceAdmission.Ticket ticket) throws Exception {
+        Result result = resolveUrl(item,ticket,true);
         if (Source.isPush(result.getUrl().v())) return result;
         result.setTimeshift(null);
         result.setUrl(item.getCatchup().format(result.getRealUrl(), data));
@@ -61,11 +74,21 @@ public class LiveApi {
         return result;
     }
 
-    private static Result resolveUrl(Channel item) throws Exception {
-        Source.get().stop();
-        Result result = item.result();
-        result.setUrl(Source.get().fetch(result));
-        return result;
+    private static Result resolveUrl(Channel item,LiveSourceAdmission.Ticket ticket,boolean catchup) throws Exception {
+        Result result=item.result();
+        boolean pointer=Strm.isRemotePointer(result.getUrl().uri());
+        return LiveSourceAdmission.resolve(ticket,pointer,() -> {
+            Source.get().stop();
+            result.setUrl(Source.get().fetch(result));
+            return result;
+        },() -> {
+            // Catch-up formatting needs a resolved URL. Do not apply it to the
+            // pointer or resolve through the unscoped path just to obtain it.
+            if (catchup) throw new IOException("Xray 尚未支援這個回看的 STRM 指標，未改用直連。");
+            result.setHeldRemoteStrm(ticket);
+            result.setParse(0);
+            return result;
+        });
     }
 
     private static boolean startXml(Live item, String url) {

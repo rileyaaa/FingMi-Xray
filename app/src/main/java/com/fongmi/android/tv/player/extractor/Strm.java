@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.extractor;
 import android.content.ContentResolver;
 import android.net.Uri;
 
+import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Path;
@@ -17,8 +18,14 @@ public class Strm implements Source.Extractor {
 
     private static final long MAX_STRM_BYTES = 64 * 1024;
 
+    public static boolean isRemotePointer(Uri uri) {
+        return LiveSourceAdmission.isRemoteStrm(UriUtil.scheme(uri),UriUtil.path(uri));
+    }
+
     @Override
     public boolean match(Uri uri) {
+        String scheme=UriUtil.scheme(uri);
+        if (scheme.equals("http") || scheme.equals("https")) return isRemotePointer(uri);
         String name = ContentResolver.SCHEME_CONTENT.equalsIgnoreCase(uri.getScheme()) ? FileUtil.getDisplayName(uri) : UriUtil.path(uri);
         return name.toLowerCase(Locale.ROOT).endsWith(".strm");
     }

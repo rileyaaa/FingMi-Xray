@@ -14,6 +14,7 @@ import com.fongmi.android.tv.gson.HeaderAdapter;
 import com.fongmi.android.tv.gson.MsgAdapter;
 import com.fongmi.android.tv.gson.SkipAdapter;
 import com.fongmi.android.tv.gson.UrlAdapter;
+import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Auth;
@@ -65,6 +66,7 @@ public class Result implements Parcelable {
     private transient List<Episode> resolvedEpisodes;
     private transient File torrentFile;
     private transient boolean direct;
+    private transient LiveSourceAdmission.Ticket heldRemoteStrm;
 
     @SerializedName("msg")
     @JsonAdapter(MsgAdapter.class)
@@ -231,6 +233,10 @@ public class Result implements Parcelable {
         this.url = getUrl().replace(url);
     }
 
+    public LiveSourceAdmission.Ticket getHeldRemoteStrm() { return heldRemoteStrm; }
+
+    public void setHeldRemoteStrm(LiveSourceAdmission.Ticket ticket) { heldRemoteStrm=ticket; }
+
     public synchronized Web takeWeb() {
         Web value = web;
         web = null;
@@ -279,6 +285,8 @@ public class Result implements Parcelable {
     public void setHeader(Map<String, String> header) {
         if (getHeader().isEmpty()) this.header = header;
     }
+
+    public void replaceHeaders(Map<String,String> replacement) { header=new HashMap<>(replacement); }
 
     public void addHeaders(Map<String, String> headers) {
         if (headers == null || headers.isEmpty()) return;

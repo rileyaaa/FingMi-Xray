@@ -790,7 +790,20 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected void startScopedHttpPlayback(String key, Result result, long timeout, long position, MediaMetadata meta, okhttp3.Call.Factory calls) {
-        if (calls == null || !isBindingOwner() || !isOwner() || !canAttachScopedHttpPlayback(result, false)) {
+        commitScopedHttpPlayback(key,result,timeout,position,meta,calls,isOwner());
+    }
+
+    protected void startScopedLivePointerPlayback(String key, Result result,long timeout,long position,MediaMetadata meta,
+            okhttp3.Call.Factory calls,com.fongmi.android.tv.playback.live.LiveSourceAdmission.Ticket lease) {
+        // A pending Live request replaces the old item only after resolution. Its
+        // identity is the playback binding and request lease, not the old key.
+        if (lease==null || result.getHeldRemoteStrm()!=lease || !lease.isCurrent() || !lease.protectsRemotePointer()) return;
+        commitScopedHttpPlayback(key,result,timeout,position,meta,calls,true);
+    }
+
+    private void commitScopedHttpPlayback(String key,Result result,long timeout,long position,MediaMetadata meta,
+                                          okhttp3.Call.Factory calls,boolean allowedOwner) {
+        if (calls == null || !isBindingOwner() || !allowedOwner || !canAttachScopedHttpPlayback(result, false)) {
             onError("目前來源尚無法套用 Xray，未改用直連。");
             return;
         }
@@ -976,7 +989,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         mService.setSessionActivity(buildSessionIntent());
     }
 
+    protected void onPlaybackBindingReplaced() {}
+
     private void onPlaybackReplaced() {
+        onPlaybackBindingReplaced();
         playbackReplaced = true;
         playbackPlayerState.setValue(null);
         pendingResume = null;

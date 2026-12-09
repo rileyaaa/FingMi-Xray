@@ -17,10 +17,13 @@ tv=app/src/leanback/java/com/fingmi593/tv
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 \
     -cp "$ANDROID_HOME/platforms/android-37.0/android.jar:$temp/classes.jar:$deps" -d "$temp/java" \
     "${sources[@]}" "$tv/TvXraySettings.java" "$tv/TvXrayStore.java" "$tv/TvXrayService.java" \
-    "$tv/TvPlaybackPipe.java" "$tv/ScopedHttpRequests.java" "$tv/TvNetworkRecovery.java" "$tv/ProtectedStrmReader.java"
+    "$tv/TvPlaybackPipe.java" "$tv/ScopedHttpRequests.java" "$tv/TvNetworkRecovery.java" "$tv/ProtectedStrmReader.java" "$tv/ProtectedStrmLoader.java" \
+    app/src/main/java/com/fongmi/android/tv/playback/live/LiveSourceAdmission.java
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.policy.PolicyContract
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.tv.ScopedHttpRequestsContract
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.tv.ProtectedStrmContract
+"$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fongmi.android.tv.playback.live.LiveSourceAdmissionContract
+"$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.tv.ProtectedStrmLoaderContract
 python3 -B - <<'PY' | "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.policy.DraftFixtureContract
 import base64
 import json
@@ -35,3 +38,4 @@ for index, case in enumerate(cases, 1):
     seen.add(case["id"])
     print(f"case-{index}", base64.b64encode(case["link"].encode("utf-8")).decode("ascii"), sep="\t")
 PY
+"$JAVA_HOME/bin/java" scripts/Fingmi593StrmWiring.java

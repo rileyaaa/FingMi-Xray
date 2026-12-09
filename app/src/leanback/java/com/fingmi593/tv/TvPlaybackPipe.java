@@ -18,8 +18,10 @@ import com.fingmi593.policy.PlaybackOwnership;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import okhttp3.Call;
@@ -35,6 +37,8 @@ public final class TvPlaybackPipe {
     private final PlaybackOwnership policy = new PlaybackOwnership();
     private final Handler main = new Handler(Looper.getMainLooper());
     private Start active;
+    private Call pendingPointer;
+    private long pointerGeneration;
     private Object overrideOwner;
     private Boolean overrideEnabled;
 
@@ -88,7 +92,52 @@ public final class TvPlaybackPipe {
         } catch (RuntimeException ignored) { start.fail(); }
     }
 
+    @FunctionalInterface public interface PointerResult {
+        void resolved(String address,Map<String,String> headers,boolean crossedOrigin);
+    }
+
+    public void cancelHeldPointer() {
+        pointerGeneration++;
+        if (pendingPointer!=null) pendingPointer.cancel();
+        pendingPointer=null;
+    }
+
+    public void discardUncommittedPointer() {
+        // A scope that still owns a pending pointer has not started media.
+        if (pendingPointer!=null) stop();
+        else cancelHeldPointer();
+    }
+
+    public void discardIfInstalledFactory(Call.Factory expected) {
+        if (active!=null && active.media==expected) stop();
+    }
+
+    public void resolveHeldPointer(Call.Factory readyCalls,String source,Map<String,String> headers,
+                                   BooleanSupplier hasSourceLease,PointerResult ready,Runnable failed) {
+        final Start bound=active;
+        cancelHeldPointer();
+        final long generation=pointerGeneration;
+        if (bound==null || bound.media!=readyCalls || !bound.owns() || !bound.open.get() || !hasSourceLease.getAsBoolean()) {
+            if (hasSourceLease.getAsBoolean()) failed.run();
+            return;
+        }
+        // Callback threads see only atomic/in-process state; Android owner and
+        // Activity state are revalidated on the main thread before delivery.
+        BooleanSupplier live=() -> bound.open.get() && hasSourceLease.getAsBoolean();
+        pendingPointer=ProtectedStrmLoader.start(bound.media,source,headers,live,
+                result -> main.post(() -> {
+                    if (pointerGeneration!=generation || active!=bound || !bound.owns() || !live.getAsBoolean()) return;
+                    pendingPointer=null;
+                    ready.resolved(result.address(),result.headers(),result.crossedOrigin());
+                }),() -> main.post(() -> {
+                    if (pointerGeneration!=generation || active!=bound || !bound.owns() || !live.getAsBoolean()) return;
+                    pendingPointer=null;
+                    failed.run();
+                }));
+    }
+
     public void stop() {
+        cancelHeldPointer();
         var old=active;
         active=null;
         policy.retire();

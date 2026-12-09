@@ -17,11 +17,13 @@ import com.fongmi.android.tv.playback.live.LivePlayRequest;
 import com.fongmi.android.tv.playback.live.LivePlaybackController;
 import com.fongmi.android.tv.playback.live.LivePlaybackHost;
 import com.fongmi.android.tv.playback.live.LivePlaybackState;
+import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
 import com.fongmi.android.tv.utils.Notify;
 
 import java.time.ZoneId;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public class LiveViewModel extends ViewModel implements LiveDataSource {
 
@@ -74,6 +76,22 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         return new LivePlaybackController(host, this, playbackState);
     }
 
+    public LivePlaybackController createPlaybackController(LivePlaybackHost host,
+            Function<LivePlayRequest,LiveSourceAdmission.Ticket> admission,Runnable retireSource) {
+        LiveDataSource routed=new LiveDataSource() {
+            @Override public void getUrl(LivePlayRequest request) {
+                // Capture scope before this leaves the UI thread; never consult a
+                // later channel or rule decision from within the background extractor.
+                LiveViewModel.this.getUrl(request,admission.apply(request));
+            }
+            @Override public void cancelUrl() {
+                retireSource.run();
+                LiveViewModel.this.cancelUrl();
+            }
+        };
+        return new LivePlaybackController(host,routed,playbackState);
+    }
+
     public void parse(Live item) {
         error.setValue(null);
         execute(TaskType.LIVE, () -> {
@@ -95,7 +113,15 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     @Override
     public void getUrl(LivePlayRequest request) {
-        execute(TaskType.URL, () -> getUrlResult(request), result -> postUrl(request, result), error -> handleUrlError(request, error));
+        getUrl(request,null);
+    }
+
+    private void getUrl(LivePlayRequest request,LiveSourceAdmission.Ticket admission) {
+        execute(TaskType.URL,() -> getUrlResult(request,admission),result -> {
+            if (admission==null || admission.isCurrent()) postUrl(request,result);
+        },error -> {
+            if (admission==null || admission.isCurrent()) handleUrlError(request,error);
+        });
     }
 
     @Override
@@ -103,8 +129,9 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         tasks.cancel(TaskType.URL);
     }
 
-    private Result getUrlResult(LivePlayRequest request) throws Exception {
-        return request.isCatchup() ? LiveApi.getUrl(request.getChannel(), request.getCatchupData()) : LiveApi.getUrl(request.getChannel());
+    private Result getUrlResult(LivePlayRequest request,LiveSourceAdmission.Ticket admission) throws Exception {
+        return request.isCatchup() ? LiveApi.getUrl(request.getChannel(),request.getCatchupData(),admission)
+                : LiveApi.getUrl(request.getChannel(),admission);
     }
 
     private void postUrl(LivePlayRequest request, Result result) {
