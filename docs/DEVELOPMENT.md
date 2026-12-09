@@ -14,7 +14,7 @@ The station table records owner-approved exact Hong Kong/Macau/Taiwan names and 
 
 - Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` and upstream libXray API source commit `5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3`. In the Go graph these are `v1.260327.1-0.20261109052709-676eaf66f8f0` and `v1.261109.0`, fixed independently of release labels. Check `native-bridge/go.mod` / `go.sum`. The project bridge reimplements the needed legacy transformations; it does not reuse an old packaged JNI binary.
 - Go 1.27.5, host Java 21, official Android SDK/NDK and Gradle as resolved in the final unsigned entry. Do not treat an unavailable SDK or an old media AAR as a passing build.
-- Verified locally: synthetic JVM policy and HTTP message-chain contracts; actual pinned Go Core accepted all 44 legacy synthetic configurations and preserved the asserted KCP, Reality, TLS and URI semantics. Seventy-three policy checks and nine separate scoped HTTP checks use exact JVM dependencies and perform no network I/O. Older explicitly insecure shares that lack a trusted pin are not usable after reinstall until trust is deliberately established.
+- Verified locally: synthetic JVM policy and HTTP message-chain contracts; actual pinned Go Core accepted all 44 legacy synthetic configurations and preserved the asserted KCP, Reality, TLS and URI semantics. 102 policy checks, nine separate scoped HTTP checks and a 44-case cross-layer draft-admission check use exact JVM dependencies and perform no network I/O. Older explicitly insecure shares that lack a trusted pin are not usable after reinstall until trust is deliberately established.
 - Host integration, CTS/device compatibility and fresh TV builds are separate gates. The supported products are only ARM64 and ARMv7 Leanback APKs.
 
 ## Player / runtime component BOM (593 Leanback)
@@ -58,6 +58,10 @@ Additional inherited binary receipts (SHA-256, verified against pinned files, no
 #### External media directory and verification
 
 A future lawful input set belongs in a separate authorized directory. `-PfingmiMediaDir` supplies that directory to both Leanback's managed dependency list and the native MPV/FFmpeg verifier; Mobile retains the upstream `app/libs` dependency behavior. The directory's `fingmi593-media-inputs.json` lists every AAR and SHA-256, the exact `tv_source`, and the independent source/reuse receipt. Approval and the standalone Python check must precede any full Gradle invocation; the Leanback task dependency is a secondary fail-closed safeguard, not a substitute for that offline admission. `python3` 3.11+ is required for the preflight. The receipt may not duplicate the two inherited AARs. Unlisted archives, hashes that don't match, and missing exact native input names or Java API sentinels are errors. This is an **identity prefilter only**; real native linkage, clean Gradle compile, device verification and release permission are separate gates. The supplied directory is unconfigured today.
+
+### TV settings local evidence
+
+The TV has separate explicit clipboard-to-draft and offline check / Save actions. There is no launch-time clipboard inspection, remote clipboard collection, content URI resolution or plaintext share upload. Valid synthetic cases used for the native matrix are also checked for lossless TV draft admission; this is not physical clipboard or pin enrollment acceptance. A settings write that Android publishes only in memory is not accepted following a failed commit; test cases check restoration/fail-closed outcomes and stale ownership. Any required phone QR sharing still needs its own protected transport. The new settings paths do not depend on the missing Media3 producer.
 
 ## Packaging permission boundaries
 

@@ -91,6 +91,41 @@ public class PolicyContract {
         for (String literal : new String[]{"Media.CDN-example.org.","17.17.17.17","260e:0:0:1::1"}) {
             check(RemoteMediaAddress.isPublicTarget(literal), "syntactic global-only check (no network)");
         }
+        String base="vless://00000000-0000-4000-8000-000000000001@media.invalid:443?security=tls";
+        String other="vless://00000000-0000-4000-8000-000000000002@other.invalid:443?security=tls";
+        String testPin="AB".repeat(32);
+        check(DraftInput.singleShare("  \r\n"+base+"#標題 有空白\r\n").equals(base+"#標題 有空白"), "copy-only surrounding whitespace");
+        check(DraftInput.singleShare("VMESS://e30=").equals("vmess://e30="), "scheme case lets the native legacy entry validate");
+        check(DraftInput.singleShare("ss://c3ludGhldGlj").equals("ss://c3ludGhldGlj"), "admit legacy SS shape without claiming config pass");
+        check(DraftInput.singleShare("HY2://synthetic@media.invalid:443,2000-2005").startsWith("hy2://"),"legacy Hysteria port hop stays intact");
+        check(DraftInput.fingerprint("  "+testPin+" ").equals(testPin.toLowerCase(Locale.ROOT)), "explicit 32-byte fingerprint format");
+        check(DraftInput.sameShare(base+"#old",base+"#new"), "display label edits do not unlock a pin");
+        check(!DraftInput.sameShare(base,other), "different share doesn't inherit draft pin");
+        check(DraftInput.needsPinReset(base+"#old",testPin,base+"#new",""), "cannot silently drop saved pin on the same share");
+        check(DraftInput.needsPinReset(base,testPin,base,"cd".repeat(32)), "different fingerprint requires reset");
+        check(!DraftInput.needsPinReset(base,testPin,base,testPin.toLowerCase(Locale.ROOT)), "identical fingerprint case stable");
+        check(!DraftInput.needsPinReset(base,"",base,testPin), "first deliberately supplied fingerprint permitted");
+        check(!DraftInput.needsPinReset(base,testPin,other,""), "different explicitly chosen share is separate configuration");
+        for(String bad : new String[]{"", "https://media.invalid/synthetic-subscription", "content://files/draft",
+                "{\"outbounds\":[]}", "unknown://value", base+"\n"+other, base+"\u2028"+other, base+"\u200B",
+                "\u0000"+base, base+"#\uD800", base+"?a=with space", base+"#"+"台".repeat(6000)}) {
+            try { DraftInput.singleShare(bad); throw new AssertionError("invalid clipboard draft accepted"); }
+            catch(IllegalArgumentException rejected) { check(true,"reject invalid, batch, malformed or oversized draft"); }
+        }
+        try { DraftInput.fingerprint("zz".repeat(32)); throw new AssertionError("invalid fingerprint accepted"); }
+        catch(IllegalArgumentException rejected) { check(true,"invalid fingerprint is not trusted"); }
+        String[] transientPreference={"old"};
+        int[] restoring={0};
+        var outcome=SettingWrites.attempt(() -> {transientPreference[0]="new"; return true;},
+                () -> {restoring[0]++;return false;});
+        check(outcome==SettingWrites.Outcome.CONFIRMED && restoring[0]==0,"confirmed preference write not rolled back");
+        outcome=SettingWrites.attempt(() -> {transientPreference[0]=null;return false;},
+                () -> {transientPreference[0]="old";restoring[0]++;return true;});
+        check(outcome==SettingWrites.Outcome.RESTORED && "old".equals(transientPreference[0]),"failed clear restores old in-process profile");
+        outcome=SettingWrites.attempt(() -> {transientPreference[0]="possibly only in memory";return false;},() -> false);
+        check(outcome==SettingWrites.Outcome.UNCONFIRMED,"failed rollback cannot authorize a configuration");
+        outcome=SettingWrites.attempt(() -> {throw new IllegalStateException("synthetic");},() -> true);
+        check(outcome==SettingWrites.Outcome.RESTORED,"exception also attempts safe rollback");
         var epochs = new SettingsEpoch();
         var oldEditor = epochs.openEditor();
         var discarded = epochs.begin(oldEditor);

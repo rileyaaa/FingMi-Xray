@@ -2,11 +2,18 @@ package com.fingmi593.tv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -15,6 +22,7 @@ import android.widget.TextView;
 
 import com.fingmi593.bridge.Bridge;
 import com.fingmi593.policy.ChannelRules;
+import com.fingmi593.policy.DraftInput;
 import com.fingmi593.policy.SettingsEpoch;
 
 import java.util.concurrent.ExecutorService;
@@ -44,6 +52,11 @@ public final class TvXraySettings {
         CheckBox builtin = option(host, form, "使用內建清單", current.builtin());
         CheckBox udp = option(host, form, "支援 UDP", current.udp());
         CheckBox fragment = option(host, form, "TLS 分段", current.fragment());
+        Button paste = button(host,form,"從剪貼簿帶入草稿");
+        Button inspect = button(host,form,"離線檢查草稿（不儲存）");
+        Button resetPin = button(host,form,"清除已儲存的憑證指紋");
+        View[] controls = {link,pin,groups,channels,builtin,udp,fragment,paste,inspect,resetPin};
+
         TextView status = new TextView(host);
         status.setText(switch(initial.state()) {
             case ABSENT -> "尚未儲存設定。";
@@ -57,60 +70,143 @@ public final class TvXraySettings {
         AlertDialog dlg = new AlertDialog.Builder(host).setTitle("Xray").setView(scroll)
                 .setPositiveButton("儲存", null)
                 .setNegativeButton("關閉", null)
-                .setNeutralButton("清除", null)
+                .setNeutralButton("全部清除", null)
                 .create();
+
+        link.addTextChangedListener(new TextWatcher() {
+            private String prior=current.link();
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count) {}
+            @Override public void afterTextChanged(Editable editable) {
+                String next=editable.toString();
+                if(!DraftInput.sameShare(prior,next) && pin.length()!=0) {
+                    pin.setText("");
+                    status.setText("連結已變更；原草稿指紋未帶到新的連結。");
+                }
+                prior=next;
+            }
+        });
+
         dlg.setOnDismissListener(dialog -> EPOCH.close(editor));
         dlg.setOnShowListener(e -> {
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                TvXrayStore.Value snapshot = new TvXrayStore.Value(link.getText().toString().trim(), pin.getText().toString().trim(),
-                        groups.getText().toString(), channels.getText().toString(), builtin.isChecked(), udp.isChecked(), fragment.isChecked());
-                var operation = EPOCH.begin(editor);
-                if (operation == null) return;
-                setEnabled(false, dlg, link, pin, groups, channels, builtin, udp, fragment);
-                status.setText("正在離線驗證設定…");
-                STORE.execute(() -> {
-                    String outcome;
-                    try {
-                        new ChannelRules(snapshot.groups(), snapshot.channels(), snapshot.builtin());
-                        Bridge.checkOptions(snapshot.link(), snapshot.pin(), snapshot.udp(), snapshot.fragment());
-                        boolean needsTrust = Bridge.needsCertificateTrust(snapshot.link(), snapshot.pin());
-                        if (!EPOCH.commit(operation, () -> store.saveValidated(snapshot))) return;
-                        outcome = needsTrust ? "已儲存，但尚未確認憑證。確認正確的 SHA-256 指紋前不會播放。"
-                                : "已儲存；尚未驗證實際播放。";
-                    } catch (Exception | LinkageError ignored) {
-                        outcome = "設定無法驗證或儲存；未確認有效的設定不會覆蓋舊值。";
-                    }
-                    String result = outcome;
-                    MAIN.post(() -> {
-                        if (!EPOCH.current(operation) || !dlg.isShowing() || host.isDestroyed()) return;
-                        status.setText(result);
-                        setEnabled(true, dlg, link, pin, groups, channels, builtin, udp, fragment);
-                    });
-                });
+            paste.setOnClickListener(v -> {
+                if (!dlg.isShowing() || host.isDestroyed()) return;
+                try {
+                    link.setText(clipboardShare(host));
+                    status.setText("已帶入草稿，尚未儲存。");
+                } catch (RuntimeException rejected) {
+                    status.setText("剪貼簿沒有一條可帶入的純文字 Xray 分享連結；草稿未變更。");
+                }
             });
-            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
-                    new AlertDialog.Builder(host).setMessage("清除已儲存的連結、憑證及直播規則？")
-                            .setNegativeButton("取消", null).setPositiveButton("清除", (d, w) -> {
-                                var operation = EPOCH.begin(editor);
-                                if (operation == null) return;
-                                setEnabled(false, dlg, link, pin, groups, channels, builtin, udp, fragment);
-                                STORE.execute(() -> {
-                                    boolean cleared;
-                                    try { cleared = EPOCH.commit(operation, store::clear); } catch (Exception | LinkageError ignored) { cleared = false; }
-                                    boolean result = cleared;
-                                    MAIN.post(() -> {
-                                        if (!EPOCH.current(operation) || !dlg.isShowing() || host.isDestroyed()) return;
-                                        if (result) {
-                                            link.setText(""); pin.setText(""); groups.setText(""); channels.setText("");
-                                            builtin.setChecked(false); udp.setChecked(false); fragment.setChecked(false);
-                                        }
-                                        status.setText(result ? "已清除。" : "清除未確認，請重試。");
-                                        setEnabled(true, dlg, link, pin, groups, channels, builtin, udp, fragment);
-                                    });
-                                });
-                            }).show());
+            inspect.setOnClickListener(v -> checkDraft(false,editor,dlg,host,store,status,controls,
+                    link,pin,groups,channels,builtin,udp,fragment));
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> checkDraft(true,editor,dlg,host,store,status,controls,
+                    link,pin,groups,channels,builtin,udp,fragment));
+            resetPin.setOnClickListener(v -> new AlertDialog.Builder(host)
+                    .setMessage("只清除已儲存的手動指紋，保留連結、直播規則及其他選項。連結自帶的憑證設定不變。")
+                    .setNegativeButton("取消",null)
+                    .setPositiveButton("清除指紋",(d,w) -> clear(editor,dlg,host,store,status,controls,
+                            false,link,pin,groups,channels,builtin,udp,fragment)).show());
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> new AlertDialog.Builder(host)
+                    .setMessage("清除已儲存的連結、憑證及直播規則？")
+                    .setNegativeButton("取消",null)
+                    .setPositiveButton("全部清除",(d,w) -> clear(editor,dlg,host,store,status,controls,
+                            true,link,pin,groups,channels,builtin,udp,fragment)).show());
         });
         dlg.show();
+    }
+
+    private static String clipboardShare(Activity host) {
+        var board=(ClipboardManager)host.getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip=board==null ? null : board.getPrimaryClip();
+        if(clip==null || clip.getItemCount()!=1 || !clip.getDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN))
+            throw new IllegalArgumentException("CLIPBOARD_PLAIN_TEXT_REQUIRED");
+        var item=clip.getItemAt(0);
+        if(item.getUri()!=null || item.getIntent()!=null) throw new IllegalArgumentException("CLIPBOARD_TEXT_ONLY");
+        return DraftInput.singleShare(item.getText()); // never coerce a content URI or use a provider.
+    }
+
+    private static void checkDraft(boolean save,SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
+                                   TextView status,View[] controls,EditText link,EditText pin,EditText groups,EditText channels,
+                                   CheckBox builtin,CheckBox udp,CheckBox fragment) {
+        TvXrayStore.Value snapshot;
+        try {
+            snapshot=new TvXrayStore.Value(DraftInput.singleShare(link.getText()),DraftInput.fingerprint(pin.getText().toString()),
+                    groups.getText().toString(),channels.getText().toString(),builtin.isChecked(),udp.isChecked(),fragment.isChecked());
+        } catch(IllegalArgumentException rejected) {
+            status.setText("請確認單條分享連結與 SHA-256 格式；舊設定未變更。");
+            return;
+        }
+        var operation=EPOCH.begin(editor);
+        if(operation==null) return;
+        setEnabled(false,dialog,controls);
+        status.setText("正在離線驗證草稿…");
+        STORE.execute(() -> {
+            if(!EPOCH.current(operation)) return;
+            String message;
+            try {
+                new ChannelRules(snapshot.groups(),snapshot.channels(),snapshot.builtin());
+                Bridge.checkOptions(snapshot.link(),snapshot.pin(),snapshot.udp(),snapshot.fragment());
+                boolean needsTrust=Bridge.needsCertificateTrust(snapshot.link(),snapshot.pin());
+                if (save && !EPOCH.commit(operation,() -> store.saveValidated(snapshot))) return;
+                if (save) message=needsTrust ? "已儲存；先確認正確的 SHA-256 指紋才能使用。"
+                        : "已儲存；尚未驗證實際播放。";
+                else message=needsTrust ? "草稿格式有效，但尚未確認憑證；沒有儲存或連線。"
+                        : "草稿格式有效；沒有儲存或連線。";
+            } catch(TvXrayStore.PinResetRequired rejected) {
+                message="已儲存的指紋不會直接被替換；請先確認清除舊指紋。";
+            } catch(Exception | LinkageError rejected) {
+                message=save ? "設定無法驗證或儲存；請回到設定確認目前狀態。"
+                        : "草稿未通過離線驗證；沒有儲存或連線。";
+            }
+            String show=message;
+            MAIN.post(() -> {
+                if(!EPOCH.current(operation) || !dialog.isShowing() || host.isDestroyed()) return;
+                status.setText(show);
+                setEnabled(true,dialog,controls);
+            });
+        });
+    }
+
+    private static void clear(SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
+                              TextView status,View[] controls,boolean all,EditText link,EditText pin,EditText groups,EditText channels,
+                              CheckBox builtin,CheckBox udp,CheckBox fragment) {
+        var operation=EPOCH.begin(editor);
+        if(operation==null) return;
+        setEnabled(false,dialog,controls);
+        STORE.execute(() -> {
+            boolean[] changed={false};
+            boolean accepted;
+            try {
+                accepted=EPOCH.commit(operation,() -> {
+                    if(all) {store.clear();changed[0]=true;}
+                    else changed[0]=store.resetVerifiedFingerprint();
+                });
+            } catch(Exception | LinkageError rejected) {accepted=false;}
+            boolean result=accepted;
+            MAIN.post(() -> {
+                if(!EPOCH.current(operation) || !dialog.isShowing() || host.isDestroyed()) return;
+                if(result && changed[0]) {
+                    pin.setText("");
+                    if(all) {
+                        link.setText("");groups.setText("");channels.setText("");
+                        builtin.setChecked(false);udp.setChecked(false);fragment.setChecked(false);
+                    }
+                }
+                status.setText(!result ? "清除未確認，請重試。"
+                        : all ? "已全部清除。"
+                        : changed[0] ? "手動指紋已清除；連結與其他設定保留。"
+                        : "沒有可清除的已儲存手動指紋。");
+                setEnabled(true,dialog,controls);
+            });
+        });
+    }
+
+    private static Button button(Activity host,LinearLayout form,String title) {
+        Button button=new Button(host);
+        button.setText(title);
+        form.addView(button);
+        return button;
     }
 
     private static EditText field(Activity host, LinearLayout form, String title, String value, int length, boolean hide) {

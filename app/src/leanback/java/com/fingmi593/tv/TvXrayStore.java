@@ -6,6 +6,9 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
+import com.fingmi593.policy.DraftInput;
+import com.fingmi593.policy.SettingWrites;
+
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
@@ -19,6 +22,7 @@ import javax.crypto.spec.GCMParameterSpec;
 /** TV-local authenticated record. No node, pin or raw rule text leaves the application. */
 final class TvXrayStore {
     private static final Object GUARD = new Object();
+    private static boolean unconfirmed; // guarded; prevents in-memory uncommitted data from starting a route.
     private static final String KEY = "fingmi_tv_593_xray_v1";
     private static final String RECORD = "record", IV = "iv";
     private final SharedPreferences prefs;
@@ -26,6 +30,7 @@ final class TvXrayStore {
     enum State { ABSENT, READY, DAMAGED }
     record Value(String link, String pin, String groups, String channels, boolean builtin, boolean udp, boolean fragment) {
         static Value empty() { return new Value("", "", "", "", false, false, false); }
+        Value withoutPin() { return new Value(link, "", groups, channels, builtin, udp, fragment); }
         @Override public String toString() { return "TvXrayStore.Value[redacted]"; }
     }
     record Read(State state, Value value) {}
@@ -34,6 +39,7 @@ final class TvXrayStore {
 
     Read read() {
         synchronized (GUARD) {
+            if (unconfirmed) return new Read(State.DAMAGED, Value.empty());
             try {
                 boolean body = prefs.contains(RECORD), iv = prefs.contains(IV);
                 if (!body && !iv) return new Read(State.ABSENT, Value.empty());
@@ -54,32 +60,63 @@ final class TvXrayStore {
         }
     }
 
+    static final class PinResetRequired extends Exception {
+        PinResetRequired() { super("PIN_RESET_REQUIRED"); }
+    }
+
     void saveValidated(Value value) throws Exception {
         synchronized (GUARD) {
-            JSONObject record = new JSONObject().put("version", 1).put("link", value.link()).put("pin", value.pin())
-                    .put("groups", value.groups()).put("channels", value.channels()).put("builtIn", value.builtin())
-                    .put("udp", value.udp()).put("fragment", value.fragment());
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, key(true));
-            String oldCiphertext = prefs.getString(RECORD, null), oldIv = prefs.getString(IV, null);
-            if (!prefs.edit().putString(RECORD, encode(cipher.doFinal(record.toString().getBytes(StandardCharsets.UTF_8))))
-                    .putString(IV, encode(cipher.getIV())).commit()) {
-                // Android can publish an in-memory edit even when commit() returns false.
-                var rollback = prefs.edit();
-                if (oldCiphertext == null) rollback.remove(RECORD); else rollback.putString(RECORD, oldCiphertext);
-                if (oldIv == null) rollback.remove(IV); else rollback.putString(IV, oldIv);
-                if (!rollback.commit()) throw new IllegalStateException("ROLLBACK_UNCONFIRMED");
-                throw new IllegalStateException("SAVE_FAILED");
-            }
+            Read prior=read();
+            if (prior.state()==State.READY && DraftInput.needsPinReset(
+                    prior.value().link(),prior.value().pin(),value.link(),value.pin()))
+                throw new PinResetRequired();
+            write(value);
         }
+    }
+
+    boolean resetVerifiedFingerprint() throws Exception {
+        synchronized (GUARD) {
+            Read prior=read();
+            if (prior.state()!=State.READY || prior.value().pin().isEmpty()) return false;
+            write(prior.value().withoutPin());
+            return true;
+        }
+    }
+
+    private void write(Value value) throws Exception {
+        JSONObject record = new JSONObject().put("version", 1).put("link", value.link()).put("pin", value.pin())
+                .put("groups", value.groups()).put("channels", value.channels()).put("builtIn", value.builtin())
+                .put("udp", value.udp()).put("fragment", value.fragment());
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key(true));
+        commitRecordEdit(prefs.edit().putString(RECORD, encode(cipher.doFinal(record.toString().getBytes(StandardCharsets.UTF_8))))
+                .putString(IV, encode(cipher.getIV())));
+    }
+
+    private void commitRecordEdit(SharedPreferences.Editor preferred) {
+        String oldCiphertext=prefs.getString(RECORD,null), oldIv=prefs.getString(IV,null);
+        var result=SettingWrites.attempt(preferred::commit, () -> {
+            var rollback=prefs.edit();
+            if (oldCiphertext==null) rollback.remove(RECORD); else rollback.putString(RECORD,oldCiphertext);
+            if (oldIv==null) rollback.remove(IV); else rollback.putString(IV,oldIv);
+            return rollback.commit();
+        });
+        if(result==SettingWrites.Outcome.CONFIRMED) {unconfirmed=false;return;}
+        if(result==SettingWrites.Outcome.UNCONFIRMED) unconfirmed=true;
+        throw new IllegalStateException(result==SettingWrites.Outcome.RESTORED ? "PREFERENCES_RESTORED" : "PREFERENCES_UNCONFIRMED");
     }
 
     void clear() throws Exception {
         synchronized (GUARD) {
-            if (!prefs.edit().remove(RECORD).remove(IV).commit()) throw new IllegalStateException("CLEAR_FAILED");
-            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
-            store.load(null);
-            if (store.containsAlias(KEY)) store.deleteEntry(KEY);
+            commitRecordEdit(prefs.edit().remove(RECORD).remove(IV));
+            try {
+                KeyStore store=KeyStore.getInstance("AndroidKeyStore");
+                store.load(null);
+                if(store.containsAlias(KEY)) store.deleteEntry(KEY);
+            } catch (Exception | LinkageError incomplete) {
+                unconfirmed=true;
+                throw new IllegalStateException("KEY_REMOVAL_UNCONFIRMED");
+            }
         }
     }
 
