@@ -658,6 +658,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public boolean preloadPlayback(Result result, long startPositionMs, MediaMetadata metadata, VodPlayRequest request) {
+        if (fingmiPipe.prefers(mVod.resolvedIdentity(), false)) return false;
         return !isWebPlayback(result) && player().preload(PlaySpec.from(result, getHistoryKey(), metadata).setEnding(endingDurationMs()), startPositionMs, request);
     }
 
@@ -1734,7 +1735,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onResume() {
         super.onResume();
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> { if (mVod != null && isBindingOwner()) mVod.refresh(); });
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> mVod != null && isBindingOwner(),
+                () -> { if (!hasActivePlaybackSession()) mVod.refresh(); });
     }
 
     @Override

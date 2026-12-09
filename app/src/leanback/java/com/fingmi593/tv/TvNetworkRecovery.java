@@ -19,6 +19,7 @@ import java.net.InetAddress;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
 
 /** Attach only to the resumed Leanback activity. No boot listener, keepalive or process restart. */
 public final class TvNetworkRecovery {
@@ -33,18 +34,21 @@ public final class TvNetworkRecovery {
     private static Network observed;
     private static LinkIdentity observedLinks;
     private static Runnable recovery;
+    private static BooleanSupplier ready;
     private static long epoch;
     private static int registration;
     private static Runnable pendingLoss;
 
     private TvNetworkRecovery() {}
 
-    public static void resumed(Activity activity, WarmResume.Surface surface, Runnable refresh) {
+    public static void resumed(Activity activity, WarmResume.Surface surface, BooleanSupplier isReady, Runnable refresh) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (current != null && current != activity) POLICY.leave(currentSurface, SystemClock.elapsedRealtime());
         unregister();
         current = activity;
         currentSurface = surface;
         recovery = refresh;
+        ready = isReady;
         manager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
         observe(false);
         final int token = ++registration;
@@ -68,6 +72,7 @@ public final class TvNetworkRecovery {
         POLICY.leave(currentSurface, SystemClock.elapsedRealtime());
         unregister();
         recovery = null;
+        ready = null;
         current = null;
         currentSurface = null;
     }
@@ -154,6 +159,7 @@ public final class TvNetworkRecovery {
         if (!POLICY.accepts(ticket) || current == null || current.isDestroyed() || current.isFinishing()) return;
         if (observed == null) { retry(ticket, attempt); return; }
         try {
+            if (ready == null || !ready.getAsBoolean()) { retry(ticket, attempt); return; }
             boolean home = ticket.surface() == WarmResume.Surface.HOME;
             OkHttp.refreshForegroundNetwork(home);
             // Only Home owns ordinary source/Spider reset. Its loader detaches

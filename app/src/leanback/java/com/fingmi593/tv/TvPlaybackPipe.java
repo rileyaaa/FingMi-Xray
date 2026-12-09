@@ -12,10 +12,10 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.RemoteException;
+import android.os.SystemClock;
 
 import com.fingmi593.policy.PlaybackOwnership;
 
-import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -74,7 +74,7 @@ public final class TvPlaybackPipe {
 
     public void start(TvXrayStore.Value config, Consumer<Call.Factory> ready, Runnable failed) {
         stop();
-        long token=SERIAL.incrementAndGet();
+        long token=SERIAL.updateAndGet(previous -> Math.max(previous+1,SystemClock.elapsedRealtimeNanos()));
         var ticket=policy.begin(PlaybackOwnership.Route.XRAY,false);
         Start start=new Start(ticket,token,config,ready,failed);
         active=start;
@@ -130,7 +130,7 @@ public final class TvPlaybackPipe {
 
         private boolean result(Message message) {
             Bundle data=message.getData();
-            if (!owns() || message.what!=TvXrayService.START || data.getLong(TvXrayService.OWNER)!=token) return true;
+            if (!owns() || media!=null || message.what!=TvXrayService.START || data.getLong(TvXrayService.OWNER)!=token) return true;
             main.removeCallbacks(timeout);
             int port=data.getInt(TvXrayService.HTTP);
             String username=data.getString(TvXrayService.USER);
@@ -139,14 +139,14 @@ public final class TvPlaybackPipe {
                 fail();return true;
             }
             String auth=Credentials.basic(username,pwd);
+            ScopedHttpRequests scoped=new ScopedHttpRequests(open::get);
             media=new OkHttpClient.Builder().connectionPool(new ConnectionPool()).dispatcher(new Dispatcher())
+                    .followRedirects(false).followSslRedirects(false)
                     .proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)))
                     .proxyAuthenticator((route,response) -> response.request().header("Proxy-Authorization")!=null ? null
                             :response.request().newBuilder().header("Proxy-Authorization",auth).build())
-                    .addInterceptor(chain -> {
-                        if(!open.get())throw new IOException("PLAYBACK_SCOPE_EXPIRED");
-                        return chain.proceed(chain.request());
-                    })
+                    .addInterceptor(scoped)
+                    .addNetworkInterceptor(scoped::checkNetwork)
                     .build();
             open.set(true);
             if(policy.acknowledgeProxy(ticket,true))ready.accept(media);

@@ -7,7 +7,7 @@ public final class WarmResume {
     public record Ticket(long serial, long networkEpoch, Surface surface, Trigger trigger) {}
     private final long longIdleMs;
     private boolean initialized, foreground, needsRecovery;
-    private long networkEpoch, recoveredEpoch, leftAt, serial;
+    private long networkEpoch, recoveredEpoch, recoveredHomeEpoch, leftAt, serial;
     private Surface visible;
     private Ticket active;
 
@@ -20,7 +20,7 @@ public final class WarmResume {
     public synchronized void networkChanged(long observedEpoch) {
         if (observedEpoch <= networkEpoch) return;
         if (!initialized) {
-            networkEpoch = recoveredEpoch = observedEpoch; // initial connectivity is not a resume.
+            networkEpoch = recoveredEpoch = recoveredHomeEpoch = observedEpoch; // initial connectivity is not a resume.
             return;
         }
         networkEpoch = observedEpoch;
@@ -38,7 +38,7 @@ public final class WarmResume {
     public synchronized Ticket enter(Surface surface, long monotonicMs, boolean ordinaryBackReentry) {
         if (!initialized) {
             initialized = foreground = true;
-            recoveredEpoch = networkEpoch;
+            recoveredEpoch = recoveredHomeEpoch = networkEpoch;
             visible = surface;
             return null; // real process restart remains a normal cold startup.
         }
@@ -48,8 +48,10 @@ public final class WarmResume {
         if (visible != surface) active = null;
         visible = surface;
         if (longIdle || ordinaryBackReentry) needsRecovery = true;
-        if (active != null || !needsRecovery) return null;
-        Trigger trigger = networkEpoch != recoveredEpoch ? Trigger.NETWORK_REPLACED
+        // A Live/VOD player may complete its own pool recovery while Home's API/Spider is still waiting.
+        boolean homePending = surface == Surface.HOME && networkEpoch != recoveredHomeEpoch;
+        if (active != null || (!needsRecovery && !homePending)) return null;
+        Trigger trigger = homePending || networkEpoch != recoveredEpoch ? Trigger.NETWORK_REPLACED
                 : longIdle ? Trigger.LONG_BACKGROUND : Trigger.WARM_REENTRY;
         return active = new Ticket(++serial, networkEpoch, surface, trigger);
     }
@@ -62,7 +64,11 @@ public final class WarmResume {
     public synchronized boolean finish(Ticket ticket, boolean refreshed) {
         if (!accepts(ticket)) return false;
         active = null;
-        if (refreshed) { recoveredEpoch = networkEpoch; needsRecovery = false; }
+        if (refreshed) {
+            recoveredEpoch = networkEpoch;
+            if (ticket.surface()==Surface.HOME) recoveredHomeEpoch = networkEpoch;
+            needsRecovery = false;
+        }
         return true;
     }
 }

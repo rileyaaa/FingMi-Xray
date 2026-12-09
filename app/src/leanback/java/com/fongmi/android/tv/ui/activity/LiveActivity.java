@@ -1166,7 +1166,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     protected void onResume() {
         super.onResume();
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, () -> { if (mLive != null && isBindingOwner() && mChannel != null) mLive.refresh(); });
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, () -> mLive != null && isBindingOwner(),
+                () -> { if (mChannel != null && !hasActivePlaybackSession()) mLive.refresh(); });
     }
 
     @Override

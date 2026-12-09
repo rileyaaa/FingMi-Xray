@@ -517,7 +517,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     protected void onResume() {
         super.onResume();
         mClock.start();
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, () -> { if (mViewModel != null) mViewModel.refreshHomeContent(getHome()); });
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, () -> mViewModel != null && getHome() != null && !getHome().isEmpty(),
+                () -> mViewModel.refreshHomeContent(getHome()));
     }
 
     @Override

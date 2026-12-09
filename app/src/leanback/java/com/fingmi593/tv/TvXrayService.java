@@ -11,6 +11,7 @@ import android.os.Messenger;
 import android.os.RemoteException;
 
 import com.fingmi593.bridge.Bridge;
+import com.fingmi593.policy.TransportEpoch;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -26,7 +27,7 @@ public final class TvXrayService extends Service {
     private final SecureRandom random = new SecureRandom();
     private HandlerThread nativeThread;
     private Messenger messenger;
-    private long active;
+    private final TransportEpoch epoch = new TransportEpoch();
 
     @Override public void onCreate() {
         super.onCreate();
@@ -44,7 +45,8 @@ public final class TvXrayService extends Service {
         result.putLong(OWNER,token);
         boolean ready=false;
         try {
-            if (message.what==START && token>0 && active==0 && message.replyTo!=null) {
+            if (message.what==START && message.replyTo!=null && epoch.claim(token)) {
+                retire();
                 String username=secret(12), password=secret(24);
                 int socks, http;
                 try (ServerSocket first=reserve(); ServerSocket second=reserve()) {
@@ -53,13 +55,16 @@ public final class TvXrayService extends Service {
                 }
                 Bridge.start(token,body.getString(LINK,""),body.getString(PIN,""),socks,http,
                         username,password,body.getBoolean(UDP),body.getBoolean(FRAGMENT));
-                active=token;
+                if (!epoch.markActive(token)) {
+                    Bridge.stop(token);
+                    throw new IllegalStateException("TRANSPORT_OWNER_CHANGED");
+                }
                 result.putInt(SOCKS,socks);
                 result.putInt(HTTP,http);
                 result.putString(USER,username);
                 result.putString(PASSWORD,password);
                 ready=true;
-            } else if (message.what==STOP && active==token && token>0) {
+            } else if (message.what==STOP && epoch.owns(token)) {
                 retire();
                 ready=true;
             }
@@ -71,7 +76,7 @@ public final class TvXrayService extends Service {
             Message reply=Message.obtain(null,message.what);
             reply.setData(result);
             try {message.replyTo.send(reply);}
-            catch (RemoteException ignored) {if (message.what==START && active==token && token>0) retire();}
+            catch (RemoteException ignored) {if (message.what==START && epoch.owns(token)) retire();}
         }
         return true;
     }
@@ -92,8 +97,7 @@ public final class TvXrayService extends Service {
     }
 
     private void retire() {
-        long old=active;
-        active=0;
+        long old=epoch.retire();
         if (old!=0) try {Bridge.stop(old);} catch (Exception | LinkageError ignored) {}
     }
 

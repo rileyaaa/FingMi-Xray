@@ -10,7 +10,7 @@ public class PolicyContract {
         count++;
         if (!result) throw new AssertionError(label);
     }
-    public static void main(String... ignored) {
+    public static void main(String... ignored) throws Exception {
         Locale previous = Locale.getDefault();
         try {
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
@@ -60,6 +60,15 @@ public class PolicyContract {
         check(video.trigger() == WarmResume.Trigger.WARM_REENTRY, "back-exit re-entry can revalidate");
         check(resume.finish(video, false) && resume.enter(VIDEO, 120_300, false) != null, "retry not consumed");
 
+        var independent = new WarmResume(120_000);
+        independent.networkChanged(1);
+        independent.enter(LIVE, 0, false);
+        independent.networkChanged(2);
+        var playerRenewal = independent.enter(LIVE, 100, false);
+        check(independent.finish(playerRenewal, true), "Live recovers without taking Home's identity");
+        var firstHome = independent.enter(HOME, 200, false);
+        check(firstHome != null && firstHome.trigger()==WarmResume.Trigger.NETWORK_REPLACED, "Home reset remains owed after Live");
+        check(independent.finish(firstHome,false) && independent.enter(HOME,300,false)!=null, "Home readiness denial does not consume epoch");
         var media = new PlaybackOwnership();
         var direct = media.begin(DIRECT, false);
         check(media.canDeliver(direct, DIRECT), "original direct playback");
@@ -69,6 +78,32 @@ public class PolicyContract {
         check(media.acknowledgeProxy(needingProxy, true) && media.canDeliver(needingProxy, XRAY), "current generation ready");
         media.retire();
         check(!media.canDeliver(needingProxy, XRAY) && !media.acknowledgeProxy(needingProxy, true), "no stale start");
+        var transport = new TransportEpoch();
+        check(!transport.claim(0) && transport.claim(17) && transport.markActive(17), "current Binder ownership");
+        check(transport.claim(19) && !transport.claim(18) && transport.retire()==17, "new activity supersedes stale START");
+        check(!transport.markActive(18) && transport.markActive(19) && !transport.owns(17), "old STOP cannot retire replacement");
+        check(transport.retire()==19 && !transport.claim(19), "duplicate START not reactivated after STOP");
+        check(transport.claim(25) && !transport.claim(24) && !transport.owns(25), "failed newer START does not restore older ownership");
+        for (String literal : new String[]{"localhost","media.local.","tv.home.arpa","127.0.0.1","192.168.0.1","100.64.0.1",
+                "169.254.1.5","198.51.100.3","127.001","::ffff:127.0.0.1","::1","fd00::1","fe80::1","2001:db8:0::1","ff00::1"}) {
+            check(!RemoteMediaAddress.isPublicTarget(literal), "do not proxy LAN/reserved address: "+literal);
+        }
+        for (String literal : new String[]{"Media.CDN-example.org.","17.17.17.17","260e:0:0:1::1"}) {
+            check(RemoteMediaAddress.isPublicTarget(literal), "syntactic global-only check (no network)");
+        }
+        var epochs = new SettingsEpoch();
+        var oldEditor = epochs.openEditor();
+        var discarded = epochs.begin(oldEditor);
+        var currentEditor = epochs.openEditor();
+        var attempt = epochs.begin(currentEditor);
+        final int[] writes = {0};
+        check(!epochs.commit(discarded, () -> writes[0]++) && writes[0]==0, "old editor cannot save, even equal values");
+        var retry = epochs.begin(currentEditor);
+        check(retry.sequence() > attempt.sequence() && !epochs.commit(attempt, () -> writes[0]++), "late ack after retry rejected");
+        check(epochs.commit(retry, () -> writes[0]++) && !epochs.commit(retry, () -> writes[0]++), "exact once matching ack");
+        var removed = epochs.begin(currentEditor);
+        epochs.close(currentEditor);
+        check(!epochs.current(removed) && !epochs.commit(removed, () -> writes[0]++) && writes[0]==1, "dismiss invalidates pending operations");
         System.out.println("PASS_593_POLICY_CONTRACT " + count + " JVM_ONLY");
     }
 }

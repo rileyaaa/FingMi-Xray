@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import com.fingmi593.bridge.Bridge;
 import com.fingmi593.policy.ChannelRules;
+import com.fingmi593.policy.SettingsEpoch;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,10 +23,12 @@ import java.util.concurrent.Executors;
 /** Compact Leanback entry. Draft editing is independent from playback configuration. */
 public final class TvXraySettings {
     private static final ExecutorService STORE = Executors.newSingleThreadExecutor();
+    private static final SettingsEpoch EPOCH = new SettingsEpoch();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private TvXraySettings() {}
 
     public static void open(Activity host) {
+        var editor = EPOCH.openEditor();
         TvXrayStore store = new TvXrayStore(host);
         TvXrayStore.Read initial = store.read();
         TvXrayStore.Value current = initial.value();
@@ -56,10 +59,13 @@ public final class TvXraySettings {
                 .setNegativeButton("關閉", null)
                 .setNeutralButton("清除", null)
                 .create();
+        dlg.setOnDismissListener(dialog -> EPOCH.close(editor));
         dlg.setOnShowListener(e -> {
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 TvXrayStore.Value snapshot = new TvXrayStore.Value(link.getText().toString().trim(), pin.getText().toString().trim(),
                         groups.getText().toString(), channels.getText().toString(), builtin.isChecked(), udp.isChecked(), fragment.isChecked());
+                var operation = EPOCH.begin(editor);
+                if (operation == null) return;
                 setEnabled(false, dlg, link, pin, groups, channels, builtin, udp, fragment);
                 status.setText("正在離線驗證設定…");
                 STORE.execute(() -> {
@@ -68,7 +74,7 @@ public final class TvXraySettings {
                         new ChannelRules(snapshot.groups(), snapshot.channels(), snapshot.builtin());
                         Bridge.checkOptions(snapshot.link(), snapshot.pin(), snapshot.udp(), snapshot.fragment());
                         boolean needsTrust = Bridge.needsCertificateTrust(snapshot.link(), snapshot.pin());
-                        store.saveValidated(snapshot);
+                        if (!EPOCH.commit(operation, () -> store.saveValidated(snapshot))) return;
                         outcome = needsTrust ? "已儲存，但尚未確認憑證。確認正確的 SHA-256 指紋前不會播放。"
                                 : "已儲存；尚未驗證實際播放。";
                     } catch (Exception | LinkageError ignored) {
@@ -76,7 +82,7 @@ public final class TvXraySettings {
                     }
                     String result = outcome;
                     MAIN.post(() -> {
-                        if (!dlg.isShowing() || host.isDestroyed()) return;
+                        if (!EPOCH.current(operation) || !dlg.isShowing() || host.isDestroyed()) return;
                         status.setText(result);
                         setEnabled(true, dlg, link, pin, groups, channels, builtin, udp, fragment);
                     });
@@ -85,13 +91,15 @@ public final class TvXraySettings {
             dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
                     new AlertDialog.Builder(host).setMessage("清除已儲存的連結、憑證及直播規則？")
                             .setNegativeButton("取消", null).setPositiveButton("清除", (d, w) -> {
+                                var operation = EPOCH.begin(editor);
+                                if (operation == null) return;
                                 setEnabled(false, dlg, link, pin, groups, channels, builtin, udp, fragment);
                                 STORE.execute(() -> {
                                     boolean cleared;
-                                    try { store.clear(); cleared = true; } catch (Exception | LinkageError ignored) { cleared = false; }
+                                    try { cleared = EPOCH.commit(operation, store::clear); } catch (Exception | LinkageError ignored) { cleared = false; }
                                     boolean result = cleared;
                                     MAIN.post(() -> {
-                                        if (!dlg.isShowing() || host.isDestroyed()) return;
+                                        if (!EPOCH.current(operation) || !dlg.isShowing() || host.isDestroyed()) return;
                                         if (result) {
                                             link.setText(""); pin.setText(""); groups.setText(""); channels.setText("");
                                             builtin.setChecked(false); udp.setChecked(false); fragment.setChecked(false);
