@@ -45,6 +45,13 @@ while read -r digest name; do cp -- "$inputs/$name" "$b/source-inputs/$name"; do
   tar --no-same-owner --no-same-permissions -xzf glad-73db193f853e2ee079bf3ca8a64aa2eaf6459043.tar.gz -C "$glad" --strip-components=1
   python3 -m zipfile -e jinja2-3.1.6-py3-none-any.whl ../tools
 )
+# Keep the complete upstream GPU path; initialize only unused LUT components.
+mpv_patch=mpv-surface-probe/mpv-v0.41.0-lanczos-lut-padding.patch
+(
+  cd -- "$here"
+  sha256sum -- "$mpv_patch"
+) > "$b/MPV_SOURCE_PATCH_SHA256SUMS"
+patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$mpv_patch"
 export PATH="$ass/tools:$PATH"
 export PYTHONPATH="$b/tools:$b/src/markupsafe-3.0.3/src:$ass/tools"
 # These are trusted local producer results, not externally authenticated binaries.

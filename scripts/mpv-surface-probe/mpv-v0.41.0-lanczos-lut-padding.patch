@@ -1,0 +1,10 @@
+--- a/video/out/gpu/video.c
++++ b/video/out/gpu/video.c
+@@ -1851,3 +1851,6 @@
+     static const int lut_size = 256;
+-    float *weights = talloc_array(NULL, float, lut_size * stride);
++    // mp_compute_lut writes meaningful weights only, but the GPU upload
++    // includes the whole padded texel. Do not upload indeterminate float
++    // components (for example, in a six-tap kernel's eight-component row).
++    float *weights = talloc_zero_array(NULL, float, lut_size * stride);
+     mp_compute_lut(scaler->kernel, lut_size, stride, weights);

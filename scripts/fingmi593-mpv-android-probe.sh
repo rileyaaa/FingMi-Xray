@@ -35,6 +35,8 @@ receipt() {
   [[ -n "$want" && "$want" == "$got" ]] || { printf '%s\n' "Fingerprint mismatch: $2" >&2; return 1; }
   printf '%s  %s\n' "$got" "$2"
 }
+receipt "$m/MPV_SOURCE_PATCH_SHA256SUMS" mpv-surface-probe/mpv-v0.41.0-lanczos-lut-padding.patch \
+  "$here/mpv-v0.41.0-lanczos-lut-padding.patch" >> "$b/producer-inputs"
 for abi in armeabi-v7a arm64-v8a; do
   for lib in libmpv.so libass.so libplacebo.so; do
     input="$abi/prefix/lib/$lib"
@@ -99,7 +101,7 @@ if [[ "$host_egl" == 1 ]]; then
   for i in {1..3}; do
     env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
       GALLIUM_DRIVER=llvmpipe timeout 20s "$b/egl-host" "$b/synthetic.mkv" > "$b/egl-$i.log" 2>&1
-    grep -E '^(PASS: true EGL pbuffer|Diagnostic video red pixels)' "$b/egl-$i.log"
+    grep -F 'PASS: true EGL pbuffer' "$b/egl-$i.log"
   done
 else
   echo 'SKIP: Linux EGL replay requires MPV producer FINGMI593_MPV_HOST_EGL=1 and software-video profile.'

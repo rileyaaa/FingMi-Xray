@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     bool replied = false;
     bool drained = false;
     bool videoReconfigured = false;
-    size_t rendered = 0;
+    size_t rendered = 0, pictured = 0;
     do {
         for (;;) {
             auto *e = mpv_wait_event(player.get(), 0);
@@ -125,7 +125,9 @@ int main(int argc, char **argv) {
         }
         assert(renderer.draw(1, false, [&] {
             rendered++;
-            red1 = std::max(red1, colorPixels(160, 96, 0));
+            const int count = colorPixels(160, 96, 0);
+            if (count >= 600 && count <= 760) pictured++;
+            red1 = std::max(red1, count);
         }));
         if (!(loaded && replied && drained && videoReconfigured && rendered > 0))
             std::this_thread::sleep_for(10ms);
@@ -162,8 +164,12 @@ int main(int argc, char **argv) {
     assert(eglGetCurrentContext() == EGL_NO_CONTEXT);
     assert(eglGetCurrentSurface(EGL_DRAW) == EGL_NO_SURFACE);
     assert(eglTerminate(display));
+    if (pictured < 5 || pictured * 4 < rendered * 3 || red2 < 200 || red2 > 280) {
+        std::cerr << "FAIL: decoded video pixel gate before/after replacement: "
+                  << red1 << "/" << red2 << " on " << pictured << "/" << rendered << " frames\n";
+        return 1;
+    }
     std::cout << "PASS: true EGL pbuffer retire/replace; same EGL+MPV context; "
-              << rendered << " MPV renders; stale generation excluded; GL readback controls passed\n";
-    std::cout << "Diagnostic video red pixels before/after replacement (not a stable gate): "
-              << red1 << "/" << red2 << "\n";
+              << pictured << "/" << rendered << " pictured MPV renders; stale generation excluded; GL controls passed; "
+              << "decoded red pixels " << red1 << "/" << red2 << "\n";
 }
