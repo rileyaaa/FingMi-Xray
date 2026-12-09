@@ -13,7 +13,10 @@ s=$(realpath -e -- "$ANDROID_HOME")
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/mpv-surface-probe" && pwd)
 ndk="$r/toolchains/llvm/prebuilt/linux-x86_64"
 host_egl=$(cat "$m/HOST_EGL_MODE")
+android_audio=0
+if [[ -f "$m/ANDROID_AUDIOTRACK_MODE" ]]; then android_audio=$(cat "$m/ANDROID_AUDIOTRACK_MODE"); fi
 [[ "$host_egl" == 0 || "$host_egl" == 1 ]]
+[[ "$android_audio" == 0 || "$android_audio" == 1 ]]
 [[ "$m" != *:* && "$m" != *$'\n'* ]]
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$r/source.properties"
 bt="$s/build-tools/37.0.0"
@@ -54,6 +57,13 @@ receipt() {
 }
 receipt "$m/MPV_SOURCE_PATCH_SHA256SUMS" mpv-surface-probe/mpv-v0.41.0-lanczos-lut-padding.patch \
   "$here/mpv-v0.41.0-lanczos-lut-padding.patch" >> "$b/producer-inputs"
+if [[ "$android_audio" == 1 ]]; then
+  public_audio_patch=mpv-surface-probe/mpv-v0.41.0-public-audiotrack.patch
+  receipt "$m/MPV_SOURCE_PATCH_SHA256SUMS" "$public_audio_patch" \
+    "$here/mpv-v0.41.0-public-audiotrack.patch" >> "$b/producer-inputs"
+  python3 "$here/check-audiotrack-sdk.py" "$m/src/mpv-0.41.0/audio/out/ao_audiotrack.c" \
+    "$platform/android.jar" "$JAVA_HOME/bin/javap" | tee "$b/public-audiotrack-sdk.log"
+fi
 for mode in armeabi-v7a arm64-v8a linux-host; do
   # The candidate is deliberately scriptless. An option missing from a
   # different native binary does not certify that constraint.
@@ -75,10 +85,15 @@ for abi in armeabi-v7a arm64-v8a; do
   mkdir "$b/$abi"
   so="$b/$abi/libfingmi593-mpv-probe.so"
   prefix="$m/$abi/prefix"
+  extra_audio=()
+  grep -Fxq "#define HAVE_AUDIOTRACK $android_audio" "$m/$abi/mpv/config.h"
+  if [[ "$android_audio" == 1 ]]; then
+    extra_audio=(-DFINGMI593_ENABLE_AUDIOTRACK=1 "-I$m/ffmpeg/ffmpeg-8.1.4" "-L$m/ffmpeg/$abi" -lffmpeg)
+  fi
   "$ndk/bin/$target-clang++" -std=c++17 -Wall -Wextra -Werror -O2 -DFINGMI593_PROVEN_SCRIPTLESS=1 -shared -fPIC -fvisibility=hidden \
     -I"$prefix/include" "$here/NativeMpvProbe.cpp" -L"$prefix/lib" -lmpv -landroid -lEGL -ldl \
     -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-soname,libfingmi593-mpv-probe.so \
-    "-Wl,-rpath-link,$prefix/lib" "-Wl,-rpath-link,$m/ffmpeg/$abi" -o "$so"
+    "-Wl,-rpath-link,$prefix/lib" "-Wl,-rpath-link,$m/ffmpeg/$abi" "${extra_audio[@]}" -o "$so"
   readelf -Whl --dynamic --dyn-syms "$so" > "$b/$abi/jni.elf"
   elf="$b/$abi/jni.elf"
   grep -Eq "Class:[[:space:]]*$klass$" "$elf"
@@ -89,6 +104,14 @@ for abi in armeabi-v7a arm64-v8a; do
   for lib in libmpv.so libandroid.so libEGL.so libc++_shared.so; do
     grep -Fq "Shared library: [$lib]" "$elf"
   done
+  if [[ "$android_audio" == 1 ]]; then
+    grep -Fq 'Shared library: [libffmpeg.so]' "$elf"
+    grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+JNI_OnLoad$' "$elf"
+    for symbol in av_jni_set_java_vm av_jni_get_java_vm; do grep -Eq "UND[[:space:]]+$symbol$" "$elf"; done
+  elif grep -Eq 'Shared library: \[libffmpeg\.so\]|[[:space:]]JNI_OnLoad$' "$elf"; then
+    echo 'Unexpected JVM registry in the visual-only probe' >&2
+    exit 1
+  fi
   awk '$4=="FUNC" && $5=="GLOBAL" && $7!="UND" && $8~/^Java_/ {print $8}' "$elf" | sort > "$b/$abi/jni-exports"
   for method in nCreate nDispose nLoad nPausePlayback nPlaybackSnapshot nReplace nReplaceTracked nRequestClose nSeekPlayback nSelectTrack nSnapshot nTrackSnapshot nWaitAndDropRetirement; do
      printf 'Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_%s\n' "$method"

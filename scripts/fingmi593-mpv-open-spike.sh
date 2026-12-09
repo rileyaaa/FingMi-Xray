@@ -16,6 +16,11 @@ ndk="$r/toolchains/llvm/prebuilt/linux-x86_64/bin"
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 jobs=${JOBS_PER_TARGET:-3}
 host_egl=${FINGMI593_MPV_HOST_EGL:-0}
+android_audio=${FINGMI593_ANDROID_AUDIO:-0}
+[[ "$android_audio" == 0 || "$android_audio" == 1 ]] || exit 2
+if [[ "$android_audio" == 1 ]]; then
+  [[ $(cat -- "$prior/ANDROID_AUDIO_JNI") == 1 ]]
+fi
 [[ "$jobs" =~ ^[1-9][0-9]?$ ]]
 [[ "$host_egl" == 0 || "$host_egl" == 1 ]] || { echo 'FINGMI593_MPV_HOST_EGL must be 0 or 1' >&2; exit 2; }
 mkdir -- "$4"
@@ -52,6 +57,11 @@ mpv_patch=mpv-surface-probe/mpv-v0.41.0-lanczos-lut-padding.patch
   sha256sum -- "$mpv_patch"
 ) > "$b/MPV_SOURCE_PATCH_SHA256SUMS"
 patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$mpv_patch"
+if [[ "$android_audio" == 1 ]]; then
+  audio_patch=mpv-surface-probe/mpv-v0.41.0-public-audiotrack.patch
+  (cd -- "$here"; sha256sum -- "$audio_patch") >> "$b/MPV_SOURCE_PATCH_SHA256SUMS"
+  patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$audio_patch"
+fi
 export PATH="$ass/tools:$PATH"
 export PYTHONPATH="$b/tools:$b/src/markupsafe-3.0.3/src:$ass/tools"
 # These are trusted local producer results, not externally authenticated binaries.
@@ -80,6 +90,9 @@ PINS
   cp -- "$prior/$path" "$f/$path"
   got=$(sha256sum "$f/$path" | cut -d' ' -f1)
   if [[ "$mode" != linux-host ]]; then
+    if [[ "$android_audio" == 1 ]]; then
+      grep -Fxq '#define CONFIG_JNI 1' "$prior/$mode/config.h"
+    fi
     want=$(awk -v p="$path" '$2==p && NF==2 && length($1)==64 && $1~/^[0-9a-f]+$/{print $1}' "$prior/SHA256SUMS")
     [[ -n "$want" && "$want" == "$got" ]]
   fi
@@ -164,6 +177,7 @@ TYPE
   if [[ -n "$target" ]]; then
     placebo_opts=(-Dopengl=enabled -Dgl-proc-addr=enabled)
     mpv_opts=(-Dgl=enabled -Degl-android=enabled)
+    if [[ "$android_audio" == 1 ]]; then mpv_opts+=(-Daudiotrack=enabled); fi
   elif [[ "$host_egl" == 1 ]]; then
     placebo_opts=(-Dopengl=enabled -Dgl-proc-addr=enabled "-Dc_args=-I$b/vulkan-include" "-Dcpp_args=-I$b/vulkan-include")
     mpv_opts=(-Dgl=enabled -Dplain-gl=enabled "-Dc_link_args=-Wl,--no-undefined")
@@ -177,6 +191,9 @@ TYPE
   m install --no-rebuild -C "$o/placebo" > "$o/placebo.install.log" 2>&1
   m setup "$o/mpv" "$b/src/mpv-0.41.0" "${common[@]}" "${cross[@]}" "${mpv_opts[@]}" \
     -Dlibmpv=true -Db_lundef=true -Dcplayer=false -Dbuild-date=false -Dvulkan=disabled > "$o/mpv.setup.log" 2>&1
+  expected_audiotrack=0
+  if [[ -n "$target" && "$android_audio" == 1 ]]; then expected_audiotrack=1; fi
+  grep -Fxq "#define HAVE_AUDIOTRACK $expected_audiotrack" "$o/mpv/config.h"
   m compile -C "$o/mpv" -j "$jobs" > "$o/mpv.make.log" 2>&1
   m install --no-rebuild -C "$o/mpv" > "$o/mpv.install.log" 2>&1
   readelf -Whl --dynamic --dyn-syms "$prefix/lib/libmpv.so" > "$o/mpv.elf"
@@ -194,6 +211,11 @@ TYPE
     done
     grep -Fq 'Shared library: [libEGL.so]' "$o/mpv.elf"
     grep -Eq 'UND[[:space:]]+pl_opengl_create(@[^[:space:]]+)?$' "$o/mpv.elf"
+    if [[ "$android_audio" == 1 ]]; then
+      grep -Eq 'UND[[:space:]]+av_jni_get_java_vm(@[^[:space:]]+)?$' "$o/mpv.elf"
+      # The actual AudioTrack source object, not just an option name in config.
+      find "$o/mpv" -type f -name '*audio_out_ao_audiotrack.c.o' -print -quit | grep -q .
+    fi
     readelf -W --dyn-syms "$prefix/lib/libplacebo.so" > "$o/libplacebo-exports"
     grep -Eq '[[:space:]][0-9]+[[:space:]]+pl_opengl_create(@[^[:space:]]+)?$' "$o/libplacebo-exports"
   fi
@@ -233,4 +255,5 @@ python3 "$here/fingmi593-mpv-open-fixtures.py" verify "$b/fixtures"
   sha256sum {armeabi-v7a,arm64-v8a}/prefix/lib/{libass.so,libmpv.so,libplacebo.so} | tee SHA256SUMS
 )
 printf '%s\n' "$host_egl" > "$b/HOST_EGL_MODE"
+printf '%s\n' "$android_audio" > "$b/ANDROID_AUDIOTRACK_MODE"
 echo 'PASS: dual-ARM native link and Linux MPV smoke, not Android playback or an APK.'

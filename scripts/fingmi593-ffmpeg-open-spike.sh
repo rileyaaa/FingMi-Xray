@@ -8,6 +8,8 @@ if [[ $# != 2 || -z ${ANDROID_NDK_HOME:-} ]]; then
   exit 2
 fi
 profile=${FINGMI593_FFMPEG_PROFILE:-audio}
+android_audio=${FINGMI593_ANDROID_AUDIO:-0}
+[[ "$android_audio" == 0 || "$android_audio" == 1 ]] || exit 2
 case "$profile" in
   audio|software-video) ;;
   *) echo "Unknown FFmpeg proof profile: $profile" >&2; exit 2 ;;
@@ -80,11 +82,15 @@ build() (
   if [[ -n "$target" ]]; then
     cc="$ndk/$target-clang"
     cxx="$ndk/$target-clang++"
+    if [[ "$android_audio" == 1 ]]; then flags+=(--enable-jni); fi
     cross=(--enable-cross-compile --target-os=android "--arch=$arch"
       "--cc=$cc" "--cxx=$cxx" "--ar=$ndk/llvm-ar" "--nm=$ndk/llvm-nm"
       "--ranlib=$ndk/llvm-ranlib" "--strip=$ndk/llvm-strip")
   fi
   "$src/configure" "${cross[@]}" "${flags[@]}" >configure.log 2>&1
+  expected_jni=0
+  if [[ -n "$target" && "$android_audio" == 1 ]]; then expected_jni=1; fi
+  grep -Fxq "#define CONFIG_JNI $expected_jni" config.h
   make -j"$jobs" >make.log 2>&1
   # Keep FFmpeg's internal ARM tables local so NEON uses valid local PIC relocations.
   objects=(libavformat/libavformat.a libavcodec/libavcodec.a libavfilter/libavfilter.a
@@ -127,6 +133,10 @@ inspect() {
       grep -Eq '[[:space:]]avfilter_graph_config$' "$report"
       grep -Eq '[[:space:]]swresample_version$' "$report"
       grep -Eq '[[:space:]]swscale_version$' "$report"
+      if [[ "$android_audio" == 1 ]]; then
+        grep -Eq '[[:space:]]av_jni_(set|get)_java_vm$' "$report"
+        if [[ $(grep -Ec '[[:space:]]av_jni_(set|get)_java_vm$' "$report") != 2 ]]; then return 1; fi
+      fi
       if grep -Eq '[[:space:]]ff_tx_tab_' "$report"; then return 1; fi
     fi
   done
@@ -150,4 +160,5 @@ inspect arm64-v8a ELF64 AArch64
   sha256sum {armeabi-v7a,arm64-v8a}/libffmpeg{,JNI}.so | tee SHA256SUMS
 )
 printf '%s\n' "$profile" > "$base/PROFILE"
+printf '%s\n' "$android_audio" > "$base/ANDROID_AUDIO_JNI"
 printf '%s\n' 'PASS: local open decoder prototype only, not a Media3/MPV adoption or APK.'

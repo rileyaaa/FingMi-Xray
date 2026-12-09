@@ -4,6 +4,9 @@
 #include "MpvPresentationReceipt.h"
 #include "MpvTrackCatalog.h"
 #include "MpvProbeConfig.h"
+#ifdef FINGMI593_ENABLE_AUDIOTRACK
+#include "MpvAudioVmRegistration.h"
+#endif
 #include "MpvWindowRetirement.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -196,7 +199,13 @@ private:
         std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
         Clock clock;
         fingmi593::MpvTrackCatalog tracks;
-        const bool configured = fingmi593::configureProbe(player.get(), "libmpv", fingmi593::verifiedScriptlessProducer)
+#ifdef FINGMI593_ENABLE_AUDIOTRACK
+        constexpr const char *audioOutput = "audiotrack";
+#else
+        constexpr const char *audioOutput = "null";
+#endif
+        const bool configured = fingmi593::configureProbe(player.get(), "libmpv",
+                fingmi593::verifiedScriptlessProducer, audioOutput)
             && mpv_initialize(player.get()) >= 0 && clock.observe(player.get()) && tracks.observe(player.get());
         if (configured) mpv_set_wakeup_callback(player.get(), Renderer::signal, &mailbox);
         Window current;
@@ -320,6 +329,13 @@ private:
 
 Worker *worker(jlong handle) { return reinterpret_cast<Worker *>(static_cast<uintptr_t>(handle)); }
 } // namespace
+
+#ifdef FINGMI593_ENABLE_AUDIOTRACK
+extern "C" JNIEXPORT jint JNICALL
+JNI_OnLoad(JavaVM *vm, void *) {
+    return fingmi593::registerAudioJavaVm(vm);
+}
+#endif
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_fongmi_android_tv_probe_MpvSurfaceProbe_nCreate(JNIEnv *env, jclass, jobject target) {

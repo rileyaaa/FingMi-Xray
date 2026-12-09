@@ -1,0 +1,37 @@
+--- a/audio/out/ao_audiotrack.c
++++ b/audio/out/ao_audiotrack.c
+@@ -97,7 +97,6 @@
+     jmethodID getBufferSizeInFramesV23;
+     jmethodID getPlaybackHeadPosition;
+     jmethodID getTimestamp;
+-    jmethodID getLatency;
+     jmethodID getMinBufferSize;
+     jmethodID getNativeOutputSampleRate;
+     jint STATE_INITIALIZED;
+@@ -130,7 +129,6 @@
+     {"getBufferSizeInFrames", "()I", MP_JNI_METHOD, OFFSET(getBufferSizeInFramesV23), 0},
+     {"getTimestamp", "(Landroid/media/AudioTimestamp;)Z", MP_JNI_METHOD, OFFSET(getTimestamp), 1},
+     {"getPlaybackHeadPosition", "()I", MP_JNI_METHOD, OFFSET(getPlaybackHeadPosition), 1},
+-    {"getLatency", "()I", MP_JNI_METHOD, OFFSET(getLatency), 1},
+     {"getMinBufferSize", "(III)I", MP_JNI_STATIC_METHOD, OFFSET(getMinBufferSize), 1},
+     {"getNativeOutputSampleRate", "(I)I", MP_JNI_STATIC_METHOD, OFFSET(getNativeOutputSampleRate), 1},
+     {"WRITE_BLOCKING", "I", MP_JNI_STATIC_FIELD_AS_INT, OFFSET(WRITE_BLOCKING), 0},
+@@ -468,6 +466,5 @@
+ static double AudioTrack_getLatency(struct ao *ao)
+ {
+-    JNIEnv *env = MP_JNI_GET_ENV(ao);
+     struct priv *p = ao->priv;
+     if (!p->audiotrack)
+         return 0;
+@@ -475,9 +472,8 @@
+     uint32_t playhead = AudioTrack_getPlaybackHeadPosition(ao);
+     uint32_t diff = p->written_frames - playhead;
+     double delay = diff / (double)(ao->samplerate);
+-    if (!p->timestamp_set &&
+-        p->format != AudioFormat.ENCODING_IEC61937)
+-        delay += (double)MP_JNI_CALL_INT(p->audiotrack, AudioTrack.getLatency)/1000.0;
++    // Before the public timestamp is valid, use queued frames and the
++    // public playback head. Do not require the non-SDK getLatency method.
+     if (delay > 2.0) {
+         //MP_WARN(ao, "getLatency: written=%u playhead=%u diff=%u delay=%f\n", p->written_frames, playhead, diff, delay);
+         p->timestamp_fetched = 0;
