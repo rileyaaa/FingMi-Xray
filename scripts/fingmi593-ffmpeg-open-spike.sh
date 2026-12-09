@@ -43,7 +43,7 @@ tar --no-same-owner --no-same-permissions -xJf "$inputs/$release" -C "$base"
 src="$base/ffmpeg-8.1.4"
 cat >"$base/ffmpeg-exports.map" <<'MAP'
 {
-    global: av*; swr_*; sws_*;
+    global: av*; swr_*; sws_*; swresample_*; swscale_*;
     local: *;
 };
 MAP
@@ -117,6 +117,8 @@ inspect() {
     else
       grep -Eq '[[:space:]]avcodec_send_packet$' "$report"
       grep -Eq '[[:space:]]avfilter_graph_config$' "$report"
+      grep -Eq '[[:space:]]swresample_version$' "$report"
+      grep -Eq '[[:space:]]swscale_version$' "$report"
       if grep -Eq '[[:space:]]ff_tx_tab_' "$report"; then return 1; fi
     fi
   done
