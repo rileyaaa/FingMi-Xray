@@ -518,7 +518,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         super.onResume();
         mClock.start();
         TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, () -> mViewModel != null && getHome() != null && !getHome().isEmpty(),
-                () -> mViewModel.refreshHomeContent(getHome()));
+                () -> {
+                    OkHttp.refreshForegroundNetwork(true);
+                    com.fongmi.android.tv.api.loader.BaseLoader.get().clear();
+                    mViewModel.refreshHomeContent(getHome());
+                });
     }
 
     @Override

@@ -14,7 +14,7 @@ The station table records owner-approved exact Hong Kong/Macau/Taiwan names and 
 
 - Xray-core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` and upstream libXray API source commit `5a0f7d8d1c28b34afb5727b04b26a10f6dbac7e3`. In the Go graph these are `v1.260327.1-0.20261109052709-676eaf66f8f0` and `v1.261109.0`, fixed independently of release labels. Check `native-bridge/go.mod` / `go.sum`. The project bridge reimplements the needed legacy transformations; it does not reuse an old packaged JNI binary.
 - Go 1.27.5, host Java 21, official Android SDK/NDK and Gradle as resolved in the final unsigned entry. Do not treat an unavailable SDK or an old media AAR as a passing build.
-- Verified locally: synthetic JVM policy and HTTP message-chain contracts; actual pinned Go Core accepted all 44 legacy synthetic configurations and preserved the asserted KCP, Reality, TLS and URI semantics. 102 policy checks, nine separate scoped HTTP checks and a 44-case cross-layer draft-admission check use exact JVM dependencies and perform no network I/O. Older explicitly insecure shares that lack a trusted pin are not usable after reinstall until trust is deliberately established.
+- Verified locally: synthetic JVM policy and HTTP message-chain contracts; actual pinned Go Core accepted all 44 legacy synthetic configurations and preserved the asserted KCP, Reality, TLS and URI semantics. 116 policy checks, nine separate scoped HTTP checks and a 44-case cross-layer draft-admission check use exact JVM dependencies and perform no network I/O. Older explicitly insecure shares that lack a trusted pin are not usable after reinstall until trust is deliberately established.
 - Host integration, CTS/device compatibility and fresh TV builds are separate gates. The supported products are only ARM64 and ARMv7 Leanback APKs.
 
 ## Player / runtime component BOM (593 Leanback)
@@ -62,6 +62,8 @@ A future lawful input set belongs in a separate authorized directory. `-PfingmiM
 ### TV settings local evidence
 
 The TV has separate explicit clipboard-to-draft and offline check / Save actions. There is no launch-time clipboard inspection, remote clipboard collection, content URI resolution or plaintext share upload. Valid synthetic cases used for the native matrix are also checked for lossless TV draft admission; this is not physical clipboard or pin enrollment acceptance. A settings write that Android publishes only in memory is not accepted following a failed commit; test cases check restoration/fail-closed outcomes and stale ownership. Any required phone QR sharing still needs its own protected transport. The new settings paths do not depend on the missing Media3 producer.
+
+The framework-only TV recovery adapter compiles against the official SDK too. Screen/wake and meaningful network identity tests exercise stale owner replacement, duplicate events and unchanged/reordered/transient DNS. They do not use simulated Media3 producers and do not attest physical screen, player, or DLNA behavior. An additional isolated production-class DEX was emitted using JDK 21 and the official Build Tools 37 D8 (`9.2.4-dev` SDK revision) targeting API 24 and read back by `dexdump` (`scripts/fingmi593-owned-dex.sh`); this contains the new framework guard and settings classes only, not the inherited app, complete merged DEX, APK or a device run.
 
 ## Packaging permission boundaries
 

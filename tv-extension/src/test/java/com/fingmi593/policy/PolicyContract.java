@@ -1,6 +1,7 @@
 package com.fingmi593.policy;
 
 import java.util.Locale;
+import java.util.Set;
 import static com.fingmi593.policy.PlaybackOwnership.Route.*;
 import static com.fingmi593.policy.WarmResume.Surface.*;
 
@@ -69,6 +70,32 @@ public class PolicyContract {
         var firstHome = independent.enter(HOME, 200, false);
         check(firstHome != null && firstHome.trigger()==WarmResume.Trigger.NETWORK_REPLACED, "Home reset remains owed after Live");
         check(independent.finish(firstHome,false) && independent.enter(HOME,300,false)!=null, "Home readiness denial does not consume epoch");
+        var screen = new ScreenWake();
+        screen.attach(7,true);
+        check(screen.isInteractive() && screen.observe(7,true)==ScreenWake.Change.NONE, "cold resumed display doesn't synthesize a wake");
+        check(screen.observe(7,false)==ScreenWake.Change.SUSPENDED && !screen.isInteractive(), "owned screen-off freezes delivery");
+        check(screen.observe(7,false)==ScreenWake.Change.NONE, "duplicate screen-off ignored");
+        check(screen.observe(6,true)==ScreenWake.Change.NONE, "callback from abandoned registration ignored");
+        check(screen.observe(7,true)==ScreenWake.Change.WOKE && screen.observe(7,true)==ScreenWake.Change.NONE, "one wake for a real display cycle");
+        screen.detach();
+        check(!screen.active(7) && screen.observe(7,true)==ScreenWake.Change.NONE, "paused activity cannot wake via late broadcast");
+        screen.attach(8,false);
+        check(screen.observe(7,true)==ScreenWake.Change.NONE && screen.observe(8,true)==ScreenWake.Change.WOKE, "currently resumed owner alone is eligible");
+
+        var links=new NetworkObservation<String>();
+        var shapeA=new NetworkObservation.Shape(Set.of("dns-a","dns-b"),Set.of("route-a"),"wlan0");
+        var reordered=new NetworkObservation.Shape(Set.of("dns-b","dns-a"),Set.of("route-a"),"wlan0");
+        var shapeB=new NetworkObservation.Shape(Set.of("dns-b","dns-c"),Set.of("route-a"),"wlan0");
+        var shapeC=new NetworkObservation.Shape(Set.of("dns-b","dns-c"),Set.of("route-b"),"wlan0");
+        check(links.submit("network-one",shapeA), "initial link observed");
+        check(!links.submit("network-one",reordered), "cosmetic DNS reorder ignored");
+        check(!links.submit("network-one",null), "transient missing LinkProperties defers");
+        check(links.submit("network-one",shapeB), "DNS A to unknown to B keeps last-known baseline");
+        check(links.submit("network-one",shapeC), "meaningful default route change on same network");
+        check(links.submit("network-two",shapeC), "replaced default network recognized with same DNS");
+        check(!NetworkObservation.isMeaningfulDefaultRoute(false,false) && !NetworkObservation.isMeaningfulDefaultRoute(true,true)
+            && NetworkObservation.isMeaningfulDefaultRoute(true,false), "only relevant default routes enter identity");
+
         var media = new PlaybackOwnership();
         var direct = media.begin(DIRECT, false);
         check(media.canDeliver(direct, DIRECT), "original direct playback");

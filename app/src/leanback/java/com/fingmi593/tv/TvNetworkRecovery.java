@@ -1,22 +1,26 @@
 package com.fingmi593.tv;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.RouteInfo;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 
+import com.fingmi593.policy.NetworkObservation;
+import com.fingmi593.policy.ScreenWake;
 import com.fingmi593.policy.WarmResume;
-import com.fongmi.android.tv.api.loader.BaseLoader;
-import com.github.catvod.net.OkHttp;
 
 import java.net.InetAddress;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
@@ -25,14 +29,17 @@ import java.util.function.BooleanSupplier;
 public final class TvNetworkRecovery {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final WarmResume POLICY = new WarmResume(90_000);
+    private static final ScreenWake SCREEN = new ScreenWake();
+    private static final NetworkObservation<Network> NETWORK = new NetworkObservation<>();
     private static final long[] STABILITY = {350, 1200, 3500};
     private static Activity current;
     private static WarmResume.Surface currentSurface;
     private static WarmResume.Surface exitedByBack;
     private static ConnectivityManager manager;
     private static ConnectivityManager.NetworkCallback callback;
-    private static Network observed;
-    private static LinkIdentity observedLinks;
+    private static BroadcastReceiver screenReceiver;
+    private static Activity receiverOwner;
+    private static Runnable pendingScreen;
     private static Runnable recovery;
     private static BooleanSupplier ready;
     private static long epoch;
@@ -52,6 +59,8 @@ public final class TvNetworkRecovery {
         manager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
         observe(false);
         final int token = ++registration;
+        SCREEN.attach(token,isInteractive());
+        observeScreen(token);
         if (manager != null) {
             callback = new ConnectivityManager.NetworkCallback() {
                 @Override public void onAvailable(Network network) { changed(token); }
@@ -83,12 +92,70 @@ public final class TvNetworkRecovery {
 
     private static void unregister() {
         ++registration;
+        SCREEN.detach();
         cancelLoss();
+        if (pendingScreen!=null) {
+            MAIN.removeCallbacks(pendingScreen);
+            pendingScreen=null;
+        }
+        if (screenReceiver!=null && receiverOwner!=null) {
+            try {receiverOwner.unregisterReceiver(screenReceiver);}
+            catch (RuntimeException ignored) {}
+        }
+        screenReceiver=null;
+        receiverOwner=null;
         if (callback != null && manager != null) {
             try { manager.unregisterNetworkCallback(callback); }
             catch (RuntimeException ignored) { }
         }
         callback = null;
+    }
+
+    private static boolean isInteractive() {
+        PowerManager power=current==null ? null : current.getSystemService(PowerManager.class);
+        return power!=null && power.isInteractive();
+    }
+
+    private static void observeScreen(int token) {
+        IntentFilter filter=new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        var receiver=new BroadcastReceiver() {
+            @Override public void onReceive(Context context,Intent intent) {
+                if(!SCREEN.active(token) || registration!=token || current==null) return;
+                if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
+                    pendingScreen=null;
+                    if(SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED)
+                        POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
+                } else if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
+                    afterWake(token,0);
+                }
+            }
+        };
+        try {
+            if(Build.VERSION.SDK_INT>=33) current.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED);
+            else current.registerReceiver(receiver,filter);
+            screenReceiver=receiver;
+            receiverOwner=current;
+        } catch(RuntimeException ignored) { /* Android onResume still handles ordinary devices. */ }
+    }
+
+    private static void afterWake(int token,int attempt) {
+        if(!SCREEN.active(token) || registration!=token || current==null || SCREEN.isInteractive()) return;
+        if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
+        pendingScreen=null;
+        if(!isInteractive()) {
+            if(attempt<3) {
+                pendingScreen=() -> afterWake(token,attempt+1);
+                MAIN.postDelayed(pendingScreen,200L*(attempt+1));
+            }
+            return;
+        }
+        if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {
+            observe(false);
+            begin(true);
+        }
     }
 
     private static void changed(int token) {
@@ -101,7 +168,7 @@ public final class TvNetworkRecovery {
     private static void observe(boolean run) {
         if (manager == null) return;
         Network available = manager.getActiveNetwork();
-        if (run && available == null && observed != null) {
+        if (run && available == null && NETWORK.network() != null) {
             if (pendingLoss == null) {
                 int token = registration;
                 pendingLoss = () -> {
@@ -115,13 +182,8 @@ public final class TvNetworkRecovery {
             return;
         }
         if (available != null) cancelLoss();
-        LinkIdentity links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
-        boolean newNetwork = !Objects.equals(available, observed);
-        boolean changed = newNetwork || (observedLinks != null && links != null && !observedLinks.equals(links));
-        observed = available;
-        // A transient absent LinkProperties result on the same Network must
-        // not erase the comparison baseline (A -> unknown -> B).
-        if (newNetwork || links != null) observedLinks = links;
+        var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
+        boolean changed=NETWORK.submit(available,links);
         if (changed) POLICY.networkChanged(++epoch);
         if (run && changed) begin(false);
     }
@@ -132,39 +194,37 @@ public final class TvNetworkRecovery {
         pendingLoss = null;
     }
 
-    private record LinkIdentity(Set<String> dns, Set<String> gateways, String iface) {}
-
-    private static LinkIdentity linkIdentity(LinkProperties property) {
+    private static NetworkObservation.Shape linkIdentity(LinkProperties property) {
         if (property == null) return null;
         Set<String> dns = new TreeSet<>();
         Set<String> defaults = new TreeSet<>();
         for (InetAddress address : property.getDnsServers()) dns.add(address.getHostAddress());
         for (RouteInfo route : property.getRoutes()) {
-            if (route.isDefaultRoute()) {
-                InetAddress gateway = route.getGateway();
-                if (gateway == null || !gateway.isLinkLocalAddress()) {
-                    defaults.add(route.getDestination() + ":" + (gateway == null ? "" : gateway.getHostAddress()));
-                }
+            InetAddress gateway=route.getGateway();
+            if (NetworkObservation.isMeaningfulDefaultRoute(route.isDefaultRoute(),gateway!=null && gateway.isLinkLocalAddress())) {
+                defaults.add(route.getDestination()+":"+(gateway==null ? "" : gateway.getHostAddress()));
             }
         }
-        return new LinkIdentity(dns, defaults, property.getInterfaceName());
+        return new NetworkObservation.Shape(dns,defaults,property.getInterfaceName());
     }
 
     private static void begin(boolean back) {
+        if(current==null || !SCREEN.isInteractive() || !isInteractive()) return;
         WarmResume.Ticket ticket = POLICY.enter(currentSurface, SystemClock.elapsedRealtime(), back);
         if (ticket != null) MAIN.postDelayed(() -> renew(ticket, 0), STABILITY[0]);
     }
 
     private static void renew(WarmResume.Ticket ticket, int attempt) {
         if (!POLICY.accepts(ticket) || current == null || current.isDestroyed() || current.isFinishing()) return;
-        if (observed == null) { retry(ticket, attempt); return; }
+        if(!SCREEN.isInteractive() || !isInteractive()) {
+            if(SCREEN.observe(registration,false)==ScreenWake.Change.SUSPENDED)
+                POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
+            return;
+        }
+        if (NETWORK.network() == null) { retry(ticket, attempt); return; }
         try {
             if (ready == null || !ready.getAsBoolean()) { retry(ticket, attempt); return; }
-            boolean home = ticket.surface() == WarmResume.Surface.HOME;
-            OkHttp.refreshForegroundNetwork(home);
-            // Only Home owns ordinary source/Spider reset. Its loader detaches
-            // stale instances on admission; existing cleanup stays asynchronous.
-            if (home) BaseLoader.get().clear();
+            // Host callbacks apply source/player-specific recovery; the Android adapter owns timing only.
             if (POLICY.accepts(ticket) && recovery != null) recovery.run();
             POLICY.finish(ticket, true);
         } catch (RuntimeException | LinkageError ignored) {

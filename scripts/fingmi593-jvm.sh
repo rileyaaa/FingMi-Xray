@@ -17,7 +17,7 @@ tv=app/src/leanback/java/com/fingmi593/tv
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 \
     -cp "$ANDROID_HOME/platforms/android-37.0/android.jar:$temp/classes.jar:$deps" -d "$temp/java" \
     "${sources[@]}" "$tv/TvXraySettings.java" "$tv/TvXrayStore.java" "$tv/TvXrayService.java" \
-    "$tv/TvPlaybackPipe.java" "$tv/ScopedHttpRequests.java"
+    "$tv/TvPlaybackPipe.java" "$tv/ScopedHttpRequests.java" "$tv/TvNetworkRecovery.java"
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.policy.PolicyContract
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.tv.ScopedHttpRequestsContract
 python3 -B - <<'PY' | "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.policy.DraftFixtureContract
