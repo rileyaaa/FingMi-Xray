@@ -145,3 +145,35 @@ MPV evaluation remains a distinct step. The [v0.41.0 build](https://github.com/m
 A real libmpv consumer exposed two public FFmpeg version functions that the original export map made local: `swresample_version` and `swscale_version`. Their implementation was already present in the upstream objects; the producer now exports the public `swresample_*` and `swscale_*` namespaces. The revised gate checks both symbols on both ARM architectures without exposing internal transform aliases or introducing split shared libraries. No FFmpeg version, feature switches, or AndroidX JNI source changed.
 
 The clean replay retained six decoded audio fixtures and the 25-to-50-Hz motion filter timing result; the prior Libass native smoke also passed against the corrected Linux library. Revised unified-library SHA-256 receipts: ARMv7 `95067529f0e0ef5f047d3d29ba162e7afeee556cc7eb215d68c15180bd3ba863`, ARM64 `57e53853b0394dffcf4c3b5c815f4748c7b82098a06bedb7bb38bfd951feb2dd`. The two JNI digests are unchanged. This supplements the previous artifact receipt; it does not turn either prototype into an APK or count as device validation.
+
+## Independent player producer: MPV, Android EGL linkage and Linux playback
+
+**Native producer proof only; not installed in the FingMi app.** This is a distinct source-based route for the missing media dependencies. Build from the corrected FFmpeg receipt above and the trusted local Libass build, not from old 590 AARs or extracted release binaries. There is no change to the existing player or media admission gate.
+
+| Source input | Exact identity / scope |
+|---|---|
+| [mpv v0.41.0](https://github.com/mpv-player/mpv/releases/tag/v0.41.0) | Signed tag resolves to `41f6a645068483470267271e1d09966ca3b9f413`; archive SHA-256 `ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209`. Unmodified source, GPL-2.0-or-later profile, public native client API 2.5. Android EGL profile and separate Linux headless profile; no Java bridge. |
+| [libplacebo v7.351.0](https://github.com/haasn/libplacebo/releases/tag/v7.351.0) | Signed tag resolves to `3188549fba13bbdf3a5a98de2a38c2e71f04e21e`; archive SHA-256 `716954501d9b76e6906fddda66febc5886493d0673dd265ec1e6e52f4e5cd7c6`. LGPL-2.1-or-later; unmodified core, Android OpenGL enabled and Vulkan not evaluated. |
+| [GLAD public gitlink used by libplacebo](https://github.com/Dav1dde/glad/tree/73db193f853e2ee079bf3ca8a64aa2eaf6459043) and host-only generators | GLAD exact commit `73db193f853e2ee079bf3ca8a64aa2eaf6459043`, archive SHA-256 `33dbeae44d8315ece57e14eba4b1b4a02ac5406d1c4f49cd20048c91522a6b9a`; upstream notices include loader/spec generator material. [Jinja 3.1.6](https://pypi.org/project/Jinja2/3.1.6/) and [MarkupSafe 3.0.3](https://pypi.org/project/MarkupSafe/3.0.3/) are SHA-pinned host generators, not APK contents. |
+| Corrected unified FFmpeg and prior Libass shaping libraries | Version 8.1.4 unchanged, but now with its real scale/resample version exports. Existing Libass 0.17.5/FreeType/HarfBuzz/FriBidi verification artifacts are used to assemble shared `libass.so`; the two profiles explicitly reuse the same NDK r30 C++ runtime. The local handoff and receipt consistency checks are not a publisher binary attestation. |
+
+The recipe expects the five pinned archives listed in the script and both earlier trusted source-probe result directories. Linux requires Python 3.12+ for the standard WAV parser, a C/C++ compiler and a local FFmpeg CLI only to create the synthetic subtitle container. No network is needed for the builds or tests.
+
+```bash
+ANDROID_NDK_HOME=/path/to/ndk/30.0.16248370 bash scripts/fingmi593-mpv-open-spike.sh /path/to/source-archives /path/to/corrected-ffmpeg-result /path/to/libass-result /path/to/new-output
+```
+
+Strict Android linking rejects unresolved native symbols. On both ARM ABIs the actual MPV library references real EGL and libplacebo OpenGL creation, links the single FFmpeg library and shared Libass, and has no split libav dependencies. The three producer objects per ABI are inspected for their correct ELF machine/class and 16 KiB load alignment. This is **native link evidence only**, not execution of Android EGL, audio output or JNI.
+
+Linux actually played two local EDL segments. It wrote 57,600 decoded 48 kHz PCM samples in the expected order (approximately 437 Hz then 877 Hz). The native client also selected an embedded Matroska ASS subtitle and produced its synthetic cue text on the playback timeline. No subtitle image was captured by MPV in this test. The limited FFmpeg link profile has neither standalone ASS nor SRT demux/decoder modules; a future full-media configuration must validate external subtitles and actual visual playback, including CJK/RTL, alternate tracks, and seeks.
+
+The final clean replay recorded these SHA-256 digests for the Android-native probes (by run, not a promise of identical bytes across directories):
+
+| ABI | MPV | Libass | libplacebo |
+|---|---|---|---|
+| ARMv7 | `f7107d3f0c86f369704155c2a997494295aaa91796738b05f85981ef8c44e808` | `c6d80173f66de9466d314ff9a90e38fb9102f53283e7bfa0d70cc3f4bd379800` | `2f432bcee8b483c3acae4651ec34ab3cad2c5f5a6090b93412fce9679c691619` |
+| ARM64 | `4fe14759d7da6f02d605cf2000393c0c1751a60bb295e7ca663b4d8d3b7b4eae` | `394a9d76f0e7c92d5200a0cf097bbed804ee7bd703a393e1aa796836cc0645cf` | `6f59912ce1c2a9560ac86550de24fcdd920c9dae125499c75d565d675a8bfe45` |
+
+As a negative control, the exact older FFmpeg probe without the public resample/scale version exports was rejected **before** any Android setup. There is no incomplete-build fallback.
+
+Remaining gates: Android Java/JNI lifecycle and the real player surface; GPU-next/Vulkan shader toolchain, device/context negotiation and 60/120 Hz switching; reliable real-time PCM capture/clock (the local PCM file is solely a fixture output); original codec and streaming coverage; ISO/BD-J navigation. No engine, feature, dependency or fallback was removed from the production app to achieve the probe.
