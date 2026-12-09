@@ -13,14 +13,47 @@ NATIVE_ARCHIVES = {"lib-mpvplayer-release.aar", "lib-decoder-ffmpeg-release.aar"
 INHERITED_ARCHIVES = {"hook-release.aar", "tvbus-release.aar"}
 GATE = {
     "androidx/media3/transformer/AudioClipReader.class",
-    "androidx/media3/common/audio/BufferedPlaybackPcmCapture.class",
     "androidx/media3/exoplayer/libass/LibassPlaybackSession.class",
     "androidx/media3/exoplayer/iso/IsoDiscPreparation.class",
     "androidx/media3/exoplayer/source/preload/PreloadedMediaItemQueue.class",
     "androidx/media3/exoplayer/text/SubtitleTranscriptSession.class",
-    "androidx/media3/mpvplayer/MpvEdl.class",
-    "androidx/media3/mpvplayer/MpvPlayer.class",
 }
+
+# These names come from the existing TV MpvPlayerEngine/MpvUtil, subtitle
+# controller, and their immediate output/runtime collaborators. Their
+# presence is not a substitute for the full source/implementation check.
+MPV_TV_TYPES = {
+    "androidx/media3/common/DecoderMode.class",
+    "androidx/media3/common/DiscMenuController.class",
+    "androidx/media3/common/DolbyVisionOutputPolicy.class",
+    "androidx/media3/common/audio/AudioEffectParameters.class",
+    "androidx/media3/common/audio/AudioPcmSource.class",
+    "androidx/media3/common/audio/AudioPcmSource$Stream.class",
+    "androidx/media3/common/audio/BufferedPlaybackPcmCapture.class",
+    "androidx/media3/common/audio/PlaybackPcmCapture.class",
+    "androidx/media3/common/audio/PlaybackPcmCapture$Status.class",
+    "androidx/media3/common/audio/TimedPcmBuffer.class",
+    "androidx/media3/common/text/SubtitleContent.class",
+    "androidx/media3/common/text/SubtitleOffsets.class",
+    "androidx/media3/common/text/SubtitleSelectionState.class",
+    "androidx/media3/datasource/ProgressiveIsoCache.class",
+    "androidx/media3/exoplayer/text/SubtitleTrackInfo.class",
+    "androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput.class",
+    "androidx/media3/mpvplayer/MpvAndroidOptions.class",
+    "androidx/media3/mpvplayer/MpvAndroidOptions$Builder.class",
+    "androidx/media3/mpvplayer/MpvDecoderMode.class",
+    "androidx/media3/mpvplayer/MpvEdl.class",
+    "androidx/media3/mpvplayer/MpvEdl$Builder.class",
+    "androidx/media3/mpvplayer/MpvPlayer.class",
+    "androidx/media3/mpvplayer/MpvPlayer$Builder.class",
+    "androidx/media3/mpvplayer/MpvPlayer$VideoOutputOption.class",
+    "androidx/media3/mpvplayer/MpvPlayerConfig.class",
+    "androidx/media3/mpvplayer/MpvPlayerConfig$Builder.class",
+    "androidx/media3/mpvplayer/MpvSubtitleOptions.class",
+    "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder.class",
+    "androidx/media3/mpvplayer/video/MpvVideoEqualizer.class",
+}
+REQUIRED_TYPES = GATE | MPV_TV_TYPES
 MAX_CLASSES = 64 * 1024 * 1024
 MAX_RECEIPT = 128 * 1024
 
@@ -38,7 +71,15 @@ def no_duplicate_fields(pairs):
     return result
 
 
-def inspect(receipt: Path, approved_sha256: str):
+def record_known_types(members, entries):
+    for name in entries:
+        if name in REQUIRED_TYPES:
+            if name in members:
+                raise Blocked("duplicate required Media3 class: " + name)
+            members.add(name)
+
+
+def inspect(receipt: Path, approved_sha256: str, on_classes=None):
     if not receipt.is_file():
         raise Blocked("exact lawful 593 media input receipt missing")
     if receipt.is_symlink() or receipt.name != RECEIPT_NAME:
@@ -95,9 +136,14 @@ def inspect(receipt: Path, approved_sha256: str):
                 if len(entries) > 1 or (entries and entries[0].file_size > MAX_CLASSES):
                     raise Blocked("invalid classes.jar")
                 if entries:
-                    with ZipFile(io.BytesIO(aar.read(entries[0]))) as jar:
-                        members.update(jar.namelist())
-    missing = GATE - members
+                    classes = aar.read(entries[0])
+                    with ZipFile(io.BytesIO(classes)) as jar:
+                        record_known_types(members, jar.namelist())
+                    if on_classes is not None:
+                        # Byte-identical data obtained from the exact approved
+                        # archive descriptor, never extracted to its own name.
+                        on_classes(classes)
+    missing = REQUIRED_TYPES - members
     if missing:
         raise Blocked("missing known API sentinels: " + ", ".join(sorted(missing)))
     return tuple(sorted(recorded))

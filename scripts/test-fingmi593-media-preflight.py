@@ -124,6 +124,25 @@ class InputGateContract(unittest.TestCase):
         self.entry["archives"][0]["sha256"] = "0" * 64
         self.reject("digest mismatch")
 
+    def test_duplicate_mpv_abi_type_in_a_jar_or_across_archives(self):
+        target = "androidx/media3/mpvplayer/MpvPlayer.class"
+        for batches in (((target, target),), ((target,), (target,))):
+            members = set()
+            with self.assertRaisesRegex(gate.Blocked, "duplicate required Media3 class"):
+                for entries in batches:
+                    gate.record_known_types(members, entries)
+
+    def test_probe_same_function_does_not_satisfy_real_type(self):
+        members = set()
+        gate.record_known_types(members, (
+            "com/fongmi/android/tv/probe/MpvMedia3FixturePlayer.class",
+            "com/fongmi/android/tv/probe/MpvPcmReader.class",
+            "com/fongmi/android/tv/player/audio/AudioSubtitlePcmInput.class",
+        ))
+        self.assertFalse(members)
+        self.assertIn("androidx/media3/mpvplayer/MpvPlayer.class", gate.REQUIRED_TYPES)
+        self.assertIn("androidx/media3/common/audio/AudioPcmSource$Stream.class", gate.REQUIRED_TYPES)
+
     def test_no_java_symbols(self):
         self.reject("missing known API sentinels")
 
