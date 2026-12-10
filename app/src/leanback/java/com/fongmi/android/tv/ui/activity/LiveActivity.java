@@ -846,13 +846,16 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         stopPlayer();
     }
 
-    private String fingmiGroup() { return mGroup==null ? "" : mGroup.getName(); }
-
-    private Object fingmiIdentity(Channel channel) {
-        return channel==null ? null : java.util.List.of(fingmiGroup(),channel.getName());
+    private static String fingmiGroup(Channel channel) {
+        Group group=channel==null ? null : channel.getGroup();
+        return group==null ? "" : group.getName();
     }
 
-    private Object fingmiLiveIdentity() { return fingmiIdentity(mChannel); }
+    private Object fingmiIdentity(Channel channel,String group) {
+        return channel==null ? null : java.util.List.of(group,channel.getName());
+    }
+
+    private Object fingmiLiveIdentity() { return fingmiIdentity(mChannel,fingmiGroup(mChannel)); }
 
     private void retireLiveSource() {
         liveSources.retire();
@@ -862,12 +865,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private LiveSourceAdmission.Ticket captureLiveSource(LivePlayRequest request) {
         retireLiveSource();
         Channel channel=request.getChannel();
-        boolean automatic=fingmiPipe.automaticLive(fingmiGroup(),channel.getName(),channel.getShow(),request.isCatchup());
-        return liveSources.replace(fingmiPipe.prefers(fingmiIdentity(channel),automatic));
+        String group=request.getGroupName();
+        boolean automatic=fingmiPipe.automaticLive(group,channel.getName(),channel.getShow(),request.isCatchup());
+        return liveSources.replace(fingmiPipe.prefers(fingmiIdentity(channel,group),automatic));
     }
 
     private boolean fingmiLiveAuto() {
-        return mChannel != null && fingmiPipe.automaticLive(fingmiGroup(),
+        return mChannel != null && fingmiPipe.automaticLive(fingmiGroup(mChannel),
                 mChannel.getName(), mChannel.getShow(), mLive.isResolvedCatchup());
     }
 

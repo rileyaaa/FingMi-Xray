@@ -42,6 +42,11 @@ public final class LivePlayRequest {
         return data;
     }
 
+    /** Group captured with this playback request, independent of later UI focus. */
+    public String getGroupName() {
+        return group;
+    }
+
     public long getPosition() {
         return position;
     }
