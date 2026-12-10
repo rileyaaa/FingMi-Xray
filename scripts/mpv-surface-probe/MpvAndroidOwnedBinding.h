@@ -45,6 +45,8 @@ struct fm593_mpv_owned_segment {
 extern "C" FM593_MPV_EXPORT int fm593_mpv_load_edl_owned(
     fm593_mpv_owned *owned, JNIEnv *env, const fm593_mpv_owned_segment *parts, size_t count,
     uint64_t request_id) noexcept;
+int fm593_mpv_load_edl_owned_at(fm593_mpv_owned *owned, JNIEnv *env,
+    const fm593_mpv_owned_segment *parts, size_t count, uint64_t request_id, int64_t start_ms) noexcept;
 extern "C" FM593_MPV_EXPORT int fm593_mpv_stop_owned(
     fm593_mpv_owned *owned, uint64_t request_id) noexcept;
 

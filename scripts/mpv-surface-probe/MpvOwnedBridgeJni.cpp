@@ -68,9 +68,8 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadAt(
     return loadOwned(env, handle, source, nonce, request, start_ms);
 }
 
-extern "C" JNIEXPORT jint JNICALL
-Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl(
-        JNIEnv *env, jclass, jlong handle, jobjectArray sources, jbyteArray nonce, jlongArray duration, jlong request) {
+static jint loadEdl(JNIEnv *env, jlong handle, jobjectArray sources,
+                    jbyteArray nonce, jlongArray duration, jlong request, jlong start_ms) {
     auto *owned = decode<fm593_mpv_owned>(handle);
     if (!owned || !sources || !nonce || !duration || request <= 0) return MPV_ERROR_INVALID_PARAMETER;
     constexpr jsize max_parts = 32;
@@ -98,9 +97,25 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl(
         encode_token(raw.data() + 16 * i, token[i].data());
         parts[i] = {source, token[i].data(), ms[i]};
     }
-    const auto result = fm593_mpv_load_edl_owned(owned, env, parts.data(), n, static_cast<uint64_t>(request));
+    const auto result = start_ms < 0
+        ? fm593_mpv_load_edl_owned(owned, env, parts.data(), n, static_cast<uint64_t>(request))
+        : fm593_mpv_load_edl_owned_at(owned, env, parts.data(), n, static_cast<uint64_t>(request), start_ms);
     env->PopLocalFrame(nullptr);
     return result;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl(
+        JNIEnv *env, jclass, jlong handle, jobjectArray sources, jbyteArray nonce, jlongArray duration, jlong request) {
+    return loadEdl(env, handle, sources, nonce, duration, request, -1);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdlAt(
+        JNIEnv *env, jclass, jlong handle, jobjectArray sources, jbyteArray nonce, jlongArray duration,
+        jlong request, jlong start_ms) {
+    if (start_ms < 0) return MPV_ERROR_INVALID_PARAMETER;
+    return loadEdl(env, handle, sources, nonce, duration, request, start_ms);
 }
 
 extern "C" JNIEXPORT jlong JNICALL

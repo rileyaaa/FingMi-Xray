@@ -160,9 +160,9 @@ int fm593_mpv_load_owned_at(fm593_mpv_owned *owned, JNIEnv *env, jobject source,
     return load_owned(owned, env, source, token, token_size, request_id, start_ms);
 }
 
-extern "C" int fm593_mpv_load_edl_owned(
+static int load_edl_owned(
         fm593_mpv_owned *owned, JNIEnv *env, const fm593_mpv_owned_segment *parts, size_t count,
-        uint64_t request_id) noexcept {
+        uint64_t request_id, int64_t start_ms) noexcept {
     if (!owned || !env || !parts || count < 2 || count > fm593_stream::Registration::max_entries ||
             request_id <= owned->last_request)
         return MPV_ERROR_INVALID_PARAMETER;
@@ -175,7 +175,7 @@ extern "C" int fm593_mpv_load_edl_owned(
 
     if (!mpv_fingmi593_owned_segment_policy ||
             mpv_fingmi593_owned_segment_policy() != 0x05930001U)
-        return MPV_ERROR_UNSUPPORTED;
+        return start_ms >= 0 ? fm593_start_unavailable : MPV_ERROR_UNSUPPORTED;
 
     // An intentionally tight finite representation; coordinates remain whole
     // milliseconds even when converted to libmpv's double timeline in seconds.
@@ -192,6 +192,8 @@ extern "C" int fm593_mpv_load_edl_owned(
                     env->IsSameObject(parts[j].source, part.source))
                 return MPV_ERROR_INVALID_PARAMETER;
     }
+    // Reject before acquiring any source or replacing the current generation.
+    if (start_ms >= total) return MPV_ERROR_INVALID_PARAMETER;
     struct Prepared {
         std::vector<fm593_stream::Registration::Entry> entries;
         ~Prepared() {
@@ -224,10 +226,25 @@ extern "C" int fm593_mpv_load_edl_owned(
             prepared.entries.push_back({std::move(token), std::move(source)});
         }
         if (!owned->streams.stage_all(prepared.entries)) return MPV_ERROR_INVALID_PARAMETER;
-        return submit_load(*owned, edl, request_id);
+        return submit_load(*owned, edl, request_id, start_ms);
     } catch (...) {
         return MPV_ERROR_LOADING_FAILED;
     }
+}
+
+extern "C" int fm593_mpv_load_edl_owned(
+        fm593_mpv_owned *owned, JNIEnv *env, const fm593_mpv_owned_segment *parts, size_t count,
+        uint64_t request_id) noexcept {
+    return load_edl_owned(owned, env, parts, count, request_id, -1);
+}
+
+int fm593_mpv_load_edl_owned_at(
+        fm593_mpv_owned *owned, JNIEnv *env, const fm593_mpv_owned_segment *parts, size_t count,
+        uint64_t request_id, int64_t start_ms) noexcept {
+    if (start_ms < 0 || start_ms > (int64_t{1} << 42) - 1) return MPV_ERROR_INVALID_PARAMETER;
+    if (!fm593_mpv_owned_contract() || mpv_client_api_version() < MPV_MAKE_VERSION(2, 5))
+        return fm593_start_unavailable;
+    return load_edl_owned(owned, env, parts, count, request_id, start_ms);
 }
 
 #if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)

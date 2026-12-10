@@ -118,6 +118,7 @@ final class MpvOwnedBridge implements AutoCloseable {
         private static final long MAX_DURATION_MS = (1L << 42) - 1;
         private final MpvProgressiveInput[] parts;
         private final long[] durationMs;
+        private final long totalMs;
         private final BooleanSupplier owner;
 
         Edl(MpvProgressiveInput[] parts, long[] durationMs, BooleanSupplier owner) {
@@ -135,6 +136,7 @@ final class MpvOwnedBridge implements AutoCloseable {
                 for (int j = 0; j < i; j++)
                     if (this.parts[i] == this.parts[j]) throw new IllegalArgumentException("Invalid media group");
             }
+            totalMs = total;
         }
 
         private boolean maySubmit() {
@@ -149,14 +151,32 @@ final class MpvOwnedBridge implements AutoCloseable {
     }
 
     int loadEdl(Edl item, long request) {
+        return loadEdlAt(item, request, C.TIME_UNSET);
+    }
+
+    // Optional start, never a fallback to zero. A missing extension cannot consume a lease.
+    int loadEdlAt(Edl item, long request, long startMs) {
         requireWorker(worker);
         Objects.requireNonNull(item);
         if (owned == 0) return UNINITIALIZED;
-        if (request <= lastRequest || !item.maySubmit()) return INVALID_PARAMETER;
+        final boolean defaults = startMs == C.TIME_UNSET;
+        if ((!defaults && (startMs < 0 || startMs >= item.totalMs))
+                || request <= lastRequest || !item.maySubmit()) return INVALID_PARAMETER;
         byte[] nonce = new byte[16 * item.parts.length];
         NONCE.nextBytes(nonce);
-        lastRequest = request;
-        int result = nativeLoadEdl(owned, item.parts, nonce, item.durationMs, request);
+        final int result;
+        if (defaults) {
+            lastRequest = request;
+            result = nativeLoadEdl(owned, item.parts, nonce, item.durationMs, request);
+        } else {
+            try {
+                result = nativeLoadEdlAt(owned, item.parts, nonce, item.durationMs, request, startMs);
+            } catch (UnsatisfiedLinkError unavailable) {
+                return MpvProgressiveInput.MPV_UNSUPPORTED;
+            }
+            if (result == START_UNAVAILABLE) return MpvProgressiveInput.MPV_UNSUPPORTED;
+            lastRequest = request;
+        }
         if (result >= 0) {
             currentOwner = item.owner;
             cancelCurrent = item::cancel;
@@ -339,6 +359,8 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native int nativeLoadAt(long owned, MpvProgressiveInput input, byte[] nonce,
                                           long request, long startMs);
     private static native int nativeLoadEdl(long owned, MpvProgressiveInput[] parts, byte[] nonce, long[] timeMs, long request);
+    private static native int nativeLoadEdlAt(long owned, MpvProgressiveInput[] parts, byte[] nonce,
+                                             long[] timeMs, long request, long startMs);
     private static native long nativeReadyEntry(long owned, long request);
     private static native long[] nativeGetSubtitlePresentation(long owned, long request, long entry);
     private static native boolean nativeSetSubtitlePresentation(long owned, long request, long entry, long primaryMs,

@@ -79,6 +79,7 @@ FM593_OWNED_MPV_1 {
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadAt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdlAt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadyEntry;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeGetSubtitlePresentation;
@@ -168,7 +169,7 @@ for d in armeabi-v7a arm64-v8a;do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_owned_contract(@@FM593_OWNED_MPV_1)?$' "$bridge"
-  for f in Contract Adopt Load LoadEdl Stop Terminate ReadyEntry PollEvent GetSubtitlePresentation SetSubtitlePresentation; do
+  for f in Contract Adopt Load LoadEdl LoadEdlAt Stop Terminate ReadyEntry PollEvent GetSubtitlePresentation SetSubtitlePresentation; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${f}(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   for f in stream_cb_add_ro client_api_version command_async command_node_async wait_event terminate_destroy get_property set_property;do
