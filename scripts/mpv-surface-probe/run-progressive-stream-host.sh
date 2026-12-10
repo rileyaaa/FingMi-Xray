@@ -53,17 +53,21 @@ if grep -F 'not found' "$tmp/direct-dependencies"; then exit 2; fi
 unzip -p "$common" classes.jar > "$tmp/common.jar"
 unzip -p "$data" classes.jar > "$tmp/datasource.jar"
 flags=(-std=c++17 -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" -I "$include" -Wl,-z,defs)
-c++ "${flags[@]}" "$here/MpvProgressiveStreamHost.cpp" "$here/MpvAndroidOwnedBinding.cpp" -L "$localLib" -lmpv -o "$tmp/actual.so"
 c++ "${flags[@]}" "$here/MpvProgressiveStreamCallbacksHost.cpp" -o "$tmp/callbacks-only.so"
 if readelf -d "$tmp/callbacks-only.so" | grep -F 'libmpv'; then exit 2; fi
 cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" \
    -o "$tmp/host-properties.so" "$here/progressive-host-properties.c"
 classpath="$tmp/common.jar:$tmp/datasource.jar:$guava"
-"$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$sdk:$classpath" -d "$tmp/classes" \
-   "$root/app/src/leanback/java/com/fingmi593/tv/MpvProgressiveInput.java" "$here/MpvProgressiveStreamHostTest.java"
+"$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$sdk:$classpath" -d "$tmp/classes" -h "$tmp/jni" \
+   "$root/app/src/leanback/java/com/fingmi593/tv/"{MpvProgressiveInput,MpvOwnedBridge}.java "$here/MpvProgressiveStreamHostTest.java"
+contract="$tmp/jni/com_fingmi593_tv_MpvOwnedBridge.h"
+native=("$here/MpvProgressiveStreamHost.cpp" "$here/MpvAndroidOwnedBinding.cpp" "$here/MpvOwnedBridgeJni.cpp")
+c++ "${flags[@]}" -include "$contract" "${native[@]}" -L "$localLib" -lmpv -o "$tmp/actual.so"
 args=(-Xcheck:jni -cp "$tmp/classes:$android:$classpath" com.fingmi593.tv.MpvProgressiveStreamHostTest "$tmp/host-properties.so")
 timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/callbacks-only.so" callbacks-only
 env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/actual.so"
+env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+  "$jdk/bin/java" "${args[@]}" "$tmp/actual.so" typed-owner
 
 if [[ $# -ge 8 ]]; then
   http=$(realpath -- "$8")
@@ -100,7 +104,7 @@ if [[ $# == 9 ]]; then
   verify 3c073236a09cb456c6e80587d5523c8771c32fb22ca014e0f99cc3d43905b75c "$hdr/mpv/client.h"
   verify 188e58b6d14383e15a5dffdc4ecebbdfbf2e412b9c099ff21b571f747a8ce32d "$hdr/mpv/stream_cb.h"
   c++ -std=c++17 -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" -I "$hdr" \
-    -Wl,-z,defs "$here/MpvProgressiveStreamHost.cpp" "$here/MpvAndroidOwnedBinding.cpp" \
+    -Wl,-z,defs -include "$contract" "${native[@]}" \
     -L "$sourceLib" -lmpv -o "$tmp/source-built.so"
   env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" ldd -r "$tmp/source-built.so" >"$tmp/source-dependencies"
   if grep -Eq 'not found|undefined symbol' "$tmp/source-dependencies"; then exit 2; fi
@@ -109,5 +113,7 @@ if [[ $# == 9 ]]; then
   env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
     "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
     com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/source-built.so"
+  env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+    "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" typed-owner
   printf '%s\n' 'Source-built 0.41 host runtime and FFmpeg loaded from the verified local producer.'
 fi

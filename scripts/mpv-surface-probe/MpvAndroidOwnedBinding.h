@@ -16,7 +16,7 @@ struct fm593_mpv_owned;
 extern "C" FM593_MPV_EXPORT fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexcept;
 
 // Source is the current, already authorized TV MpvProgressiveInput. The App owner supplies a
-// fresh 32-byte lowercase hex token and monotonically increasing command receipts. No URL is accepted.
+// fresh 32-character lowercase hex token and monotonically increasing command receipts. No URL is accepted.
 extern "C" FM593_MPV_EXPORT int fm593_mpv_load_owned(
     fm593_mpv_owned *owned, JNIEnv *env, jobject source, const char *token, size_t token_size,
     uint64_t request_id) noexcept;

@@ -26,6 +26,14 @@ public final class MpvProgressiveStreamHostTest {
 
     private static native long create();
     private static native long createOwned();
+    private static native long initializedPlayer();
+    private static native void destroyUnadopted(long handle);
+    private static native long awaitReceipt(long handle, long request);
+    private static native double boundProperty(long handle, int choice);
+    private static native boolean boundSeek(long handle, long request);
+    private static native int boundNext(long handle);
+
+
     private static native boolean loadOwned(long handle, String token, MpvProgressiveInput source, long requestId);
     private static native boolean stage(long handle, String token, MpvProgressiveInput input);
     private static native boolean load(long handle, String token);
@@ -107,6 +115,10 @@ public final class MpvProgressiveStreamHostTest {
         if (args.length == 3 && args[2].equals("callbacks-only")) {
             inspectCallbackAbi();
             System.out.println("PASS JNI/libmpv public callback ABI with real Media3; no libmpv runtime loaded");
+            return;
+        }
+        if (args.length == 3 && args[2].equals("typed-owner")) {
+            typedOwnerBoundary();
             return;
         }
         check(version() >= (1L << 16) + 106, "libmpv stream cancel version");
@@ -271,6 +283,89 @@ public final class MpvProgressiveStreamHostTest {
         } finally {
             destroy(h);
         }
+    }
+
+    static void playTypedOwnedHttp(MpvProgressiveInput input, int expectedBytes,
+                                   BooleanSupplier sawOwnedSeek) throws Exception {
+        long player = initializedPlayer();
+        var offer = new MpvOwnedBridge.Initialization(player);
+        try (var owner = MpvOwnedBridge.adopt(offer)) {
+            check(owner.load(input, 20) == 0, "App HTTP carrier started through Java JNI");
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+            int event;
+            do { event = boundNext(player); } while (event != READY && System.nanoTime() < deadline);
+            check(event == READY, "real native owned App HTTP media loaded");
+            check(boundProperty(player, 1) == expectedBytes && Math.abs(boundProperty(player, 3) - SECONDS) < .01,
+                    "real WAV size and duration through typed TV carrier");
+            // Only this fixture observes the raw handle to model the future engine's shared dispatcher.
+            check(boundSeek(player, 21) && awaitReceipt(player, 21) == 0, "true App transport seek receipt");
+            progress(sawOwnedSeek, "typed TV carrier retained App client on nonzero seek");
+            check(owner.stop(22) == 0 && awaitReceipt(player, 22) == 0, "typed TV carrier stop receipt");
+        } finally {
+            destroyUnadopted(offer.takeUnadopted()); // zero if the real JNI owner took it
+        }
+    }
+
+    @SuppressWarnings("try") // Deliberately test explicit, repeated close before resource cleanup.
+    private static void typedOwnerBoundary() throws Exception {
+        long h = initializedPlayer();
+        var offered = new MpvOwnedBridge.Initialization(h);
+        var abandoned = new MpvOwnedBridge.Initialization(initializedPlayer());
+        destroyUnadopted(abandoned.takeUnadopted());
+        rejected(() -> MpvOwnedBridge.adopt(abandoned));
+        var input = new Case(false, false, true);
+        var selected = input.source();
+        var cancelled = new Case(false, false);
+        var cancelledBeforeLoad = cancelled.source();
+        cancelledBeforeLoad.cancel();
+        var closedBeforeLoad = cancelled.source();
+        closedBeforeLoad.close();
+        try (var owner = MpvOwnedBridge.adopt(offered)) {
+            check(offered.takeUnadopted() == 0, "transferred handle cannot be returned");
+            rejected(() -> MpvOwnedBridge.adopt(offered));
+            check(owner.load(cancelledBeforeLoad, 10) < 0 && owner.load(closedBeforeLoad, 10) < 0 && cancelled.opens.get() == 0,
+                    "prior cancellation makes no native/source call");
+            check(owner.load(selected, 10) == 0, "accepted typed readonly input");
+            check(awaitReceipt(h, 10) == 0, "true async libmpv reply for exact load command");
+            check(input.opening.await(2, TimeUnit.SECONDS), "libmpv blocked inside true App input");
+            check(owner.load(selected, 11) < 0 && owner.stop(10) < 0, "wrong receipt or reused input");
+            var wrongThread = new java.util.concurrent.FutureTask<>(() -> {
+                rejected(() -> owner.stop(11));
+                rejected(owner::close);
+                return true;
+            });
+            new Thread(wrongThread, "player-non-owner-fixture").start();
+            check(wrongThread.get(2, TimeUnit.SECONDS) && input.cancels.get() == 0, "wrong thread has no side effect");
+            check(owner.stop(11) == 0, "same owner stop cancels pending open");
+            check(awaitReceipt(h, 11) == 0, "true async libmpv reply for exact stop command");
+            progress(() -> input.closes.get() == 1, "close exact pending source");
+            check(input.cancels.get() == 1 && input.reads.get() == 0, "one cancel and no blocked open bytes");
+            var replacement = new Case(true, false);
+            var replacementLease = replacement.source();
+            check(owner.load(replacementLease, 12) == 0 && awaitReceipt(h, 12) == 0, "new load receipt");
+            check(replacement.reading.await(2, TimeUnit.SECONDS), "replacement reached an actual pending read");
+            var stale = new Thread(selected::cancel, "retired-media-cancel-fixture");
+            stale.start();
+            stale.join(1000);
+            check(!stale.isAlive() && replacement.cancels.get() == 0, "late prior cancellation did not touch new lease");
+            owner.close();
+            // Never inspect the former native handle after termination. Java must short-circuit.
+            owner.close();
+            check(replacement.cancels.get() == 1 && replacement.opens.get() == 1 &&
+                    replacement.closes.get() == 1, "terminal native join releases blocked read exactly once");
+            check(owner.stop(13) < 0 && owner.load(cancelled.source(), 14) < 0 && cancelled.opens.get() == 0,
+                    "operations after native disposal never touch a provider");
+        }
+        System.out.println("PASS typed TV JNI owner: true load/stop command receipts, stale/wrong-thread refusal, cancel open/read, close once");
+    }
+
+    private static void rejected(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalStateException expected) {
+            return;
+        }
+        throw new AssertionError("ownership violation was accepted");
     }
 
     static byte[] wave() {

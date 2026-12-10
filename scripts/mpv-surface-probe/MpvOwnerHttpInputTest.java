@@ -118,7 +118,7 @@ public final class MpvOwnerHttpInputTest {
         if (args.length == 2) {
             System.load(args[1]);
             actualLibmpvThroughOwnedHttp();
-            System.out.println("PASS real Linux libmpv WAV/seek over the same owned Media3 HTTP bridge; IP sockets blocked");
+            System.out.println("PASS real Linux libmpv WAV/seek over native and typed TV Media3 HTTP bridges; IP sockets blocked");
         }
     }
 
@@ -256,17 +256,21 @@ public final class MpvOwnerHttpInputTest {
 
     private static void actualLibmpvThroughOwnedHttp() throws Exception {
         byte[] wav=MpvProgressiveStreamHostTest.wave();
-        try (MemoryClient f=new MemoryClient(wav);
-             MpvProgressiveInput item=item(f.owned,spec("/media",0,wav.length),new AtomicBoolean(true))) {
-            MpvProgressiveStreamHostTest.playOwnedHttp(item,wav.length,() -> f.requests.stream().anyMatch(r -> {
-                String value=r.header("Range");
-                if(value==null)return false;
-                var match=RANGE.matcher(value);
-                return match.matches() && Long.parseLong(match.group(1)) > 640000;
-            }));
-            check(f.requests.size()>=2 && f.requests.stream().allMatch(r ->
-                    AUTH.equals(r.header("Authorization")) && "marker".equals(r.header("X-Playback-Fixture"))),
-                    "actual mpv reads preserved app-owned authorizer across seek");
+        for (boolean typed : new boolean[]{false, true}) {
+            try (MemoryClient f = new MemoryClient(wav);
+                 MpvProgressiveInput item=item(f.owned,spec("/media",0,wav.length),new AtomicBoolean(true))) {
+                java.util.function.BooleanSupplier sawRange = () -> f.requests.stream().anyMatch(r -> {
+                    String value=r.header("Range");
+                    if(value==null)return false;
+                    var match=RANGE.matcher(value);
+                    return match.matches() && Long.parseLong(match.group(1)) > 640000;
+                });
+                if (typed) MpvProgressiveStreamHostTest.playTypedOwnedHttp(item,wav.length,sawRange);
+                else MpvProgressiveStreamHostTest.playOwnedHttp(item,wav.length,sawRange);
+                check(f.requests.size()>=2 && f.requests.stream().allMatch(r ->
+                        AUTH.equals(r.header("Authorization")) && "marker".equals(r.header("X-Playback-Fixture"))),
+                        "actual mpv reads preserved app-owned authorizer across seek");
+            }
         }
     }
 

@@ -3,14 +3,19 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C
-if [[ $# != 4 ]];then
-  printf 'usage: %s NDK_R30 TRUSTED_FFMPEG_PRODUCER TRUSTED_MPV_PRODUCER NEW_EXTERNAL_OUT\n' "$0" >&2
+if [[ $# != 4 && $# != 5 ]];then
+  printf 'usage: %s NDK_R30 TRUSTED_FFMPEG_PRODUCER TRUSTED_MPV_PRODUCER NEW_EXTERNAL_OUT [JAVAC_GENERATED_JNI_HEADER]\n' "$0" >&2
   exit 2
 fi
 ndk=$(realpath -e -- "$1")
 ff=$(realpath -e -- "$2")
 mpv=$(realpath -e -- "$3")
 out=$(realpath -m -- "$4")
+jniFlags=()
+if [[ $# == 5 ]]; then
+  header=$(realpath -e -- "$5")
+  jniFlags=(-include "$header")
+fi
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$here/../.." && pwd)
 case "$out" in "$repo"|"$repo"/*) echo "Use isolated output outside the checkout" >&2; exit 2;; esac
@@ -32,6 +37,10 @@ cat > "$out/binding.map" <<'MAP'
 FM593_OWNED_MPV_1 {
   global:
     fm593_mpv_adopt_owned; fm593_mpv_load_owned; fm593_mpv_stop_owned; fm593_mpv_terminate_owned;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeAdopt;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeStop;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeTerminate;
   local: *;
 };
 MAP
@@ -75,7 +84,8 @@ for d in armeabi-v7a arm64-v8a;do
   sha256sum "$include/mpv/"{client.h,stream_cb.h} > "$dir/MPV-HEADERS.sha256"
   "$tool/clang++" --target="$target" -std=c++17 -fPIC -shared -O2 -Wall -Wextra -Werror \
      -fvisibility=hidden -fvisibility-inlines-hidden -ffile-prefix-map="$repo"=. \
-     -I "$include" "$here/MpvAndroidOwnedBinding.cpp" -L "$dir" -lmpv \
+     -I "$include" "$here/MpvAndroidOwnedBinding.cpp" \
+     "${jniFlags[@]}" "$here/MpvOwnedBridgeJni.cpp" -L "$dir" -lmpv \
      -Wl,--no-undefined -Wl,-z,max-page-size=16384,-z,common-page-size=16384 -Wl,-z,relro,-z,now \
      -Wl,--version-script="$out/binding.map" -Wl,-soname,libfingmi593-owned-stream.so \
      -o "$dir/libfingmi593-owned-stream.so"
@@ -85,6 +95,9 @@ for d in armeabi-v7a arm64-v8a;do
   grep -Fq 'Shared library: [libc++_shared.so]' "$bridge"
   for f in adopt load stop terminate; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
+  done
+  for f in Adopt Load Stop Terminate; do
+    grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${f}(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   for f in stream_cb_add_ro client_api_version command_async terminate_destroy;do
     grep -Eq "UND[[:space:]]+mpv_$f(@[^[:space:]]+)?$" "$bridge"

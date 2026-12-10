@@ -43,27 +43,33 @@ static bool read_token(JNIEnv *env, jstring value, std::string &target) {
     return fm593_stream::valid_token(target);
 }
 
+static mpv_handle *initialize_fixture() {
+    std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
+    if (!player) return nullptr;
+    const char *settings[][2] = {
+        {"terminal", "no"}, {"config", "no"}, {"load-scripts", "no"},
+        {"vo", "null"}, {"ao", "null"}, {"idle", "yes"}, {"pause", "yes"},
+        {"ytdl", "no"}, {"sub-auto", "no"}, {"audio-file-auto", "no"},
+        {"cache", "no"}, {"demuxer-max-bytes", "131072"},
+        {"demuxer-max-back-bytes", "0"}, {"demuxer-readahead-secs", "1"}
+    };
+    for (const auto &setting : settings) {
+        const int result = mpv_set_option_string(player.get(), setting[0], setting[1]);
+        // An equivalent host built without script features does not register these two options.
+        // Accept absence only for controls we explicitly requested disabled.
+        const auto key = std::string_view(setting[0]);
+        if (result == MPV_ERROR_OPTION_NOT_FOUND && (key == "load-scripts" || key == "ytdl")) continue;
+        if (result < 0) return nullptr;
+    }
+    if (mpv_initialize(player.get()) < 0) return nullptr;
+    return player.release();
+}
+
 static jlong create_host(bool adopt) {
     try {
         auto p = std::make_unique<Host>();
-        p->mpv = mpv_create();
+        p->mpv = initialize_fixture();
         if (!p->mpv) return 0;
-        const char *settings[][2] = {
-            {"terminal", "no"}, {"config", "no"}, {"load-scripts", "no"},
-            {"vo", "null"}, {"ao", "null"}, {"idle", "yes"}, {"pause", "yes"},
-            {"ytdl", "no"}, {"sub-auto", "no"}, {"audio-file-auto", "no"},
-            {"cache", "no"}, {"demuxer-max-bytes", "131072"},
-            {"demuxer-max-back-bytes", "0"}, {"demuxer-readahead-secs", "1"}
-        };
-        for (const auto &setting : settings) {
-            const int result = mpv_set_option_string(p->mpv, setting[0], setting[1]);
-            // An equivalent host built without script features does not register these two options.
-            // Accept absence only for controls we explicitly requested disabled.
-            const auto key = std::string_view(setting[0]);
-            if (result == MPV_ERROR_OPTION_NOT_FOUND && (key == "load-scripts" || key == "ytdl")) continue;
-            if (result < 0) return 0;
-        }
-        if (mpv_initialize(p->mpv) < 0) return 0;
         if (adopt) {
             p->owned = fm593_mpv_adopt_owned(p->mpv);
             if (!p->owned) return 0;
@@ -74,6 +80,28 @@ static jlong create_host(bool adopt) {
     } catch (...) {
         return 0;
     }
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_initializedPlayer(JNIEnv *, jclass) {
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(initialize_fixture()));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_destroyUnadopted(JNIEnv *, jclass, jlong handle) {
+    if (handle) mpv_terminate_destroy(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle)));
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_awaitReceipt(JNIEnv *, jclass, jlong handle, jlong request) {
+    // Read on the same fixture worker; the observer drops this borrowed pointer before close.
+    auto *p = reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle));
+    for (int i = 0; i < 40; ++i) {
+        const mpv_event *e = mpv_wait_event(p, 0.05);
+        if (e->event_id == MPV_EVENT_COMMAND_REPLY && e->reply_userdata == static_cast<uint64_t>(request))
+            return e->error;
+    }
+    return 1; // no matching native reply, not an MPV status or a synthetic success
 }
 
 extern "C" JNIEXPORT jlong JNICALL
@@ -152,9 +180,7 @@ Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_next(JNIEnv *, jclass, jlong 
     return event->event_id;
 }
 
-extern "C" JNIEXPORT jdouble JNICALL
-Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_property(JNIEnv *, jclass, jlong handle, jint choice) {
-    auto p = host(handle)->mpv;
+static jdouble read_player_property(mpv_handle *p, jint choice) {
     if (choice == 1) {
         int64_t number;
         if (mpv_get_property(p, "file-size", MPV_FORMAT_INT64, &number) >= 0)
@@ -168,6 +194,27 @@ Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_property(JNIEnv *, jclass, jl
             return number;
     }
     return std::numeric_limits<double>::quiet_NaN();
+}
+
+extern "C" JNIEXPORT jdouble JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_property(JNIEnv *, jclass, jlong handle, jint choice) {
+    return read_player_property(host(handle)->mpv, choice);
+}
+
+extern "C" JNIEXPORT jdouble JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_boundProperty(JNIEnv *, jclass, jlong handle, jint choice) {
+    return read_player_property(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle)), choice);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_boundSeek(JNIEnv *, jclass, jlong handle, jlong request) {
+    const char *command[] = {"seek", "44", "absolute+exact", nullptr};
+    return mpv_command_async(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle)), request, command) >= 0;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_boundNext(JNIEnv *, jclass, jlong handle) {
+    return mpv_wait_event(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle)), 0.1)->event_id;
 }
 
 extern "C" JNIEXPORT jlong JNICALL

@@ -57,7 +57,7 @@ final class MpvProgressiveInput implements AutoCloseable {
     private long total;
     private boolean opened;
     private boolean sequentialEof;
-    private boolean closed;
+    private volatile boolean closed;
 
     MpvProgressiveInput(Provider provider, DataSpec request, BooleanSupplier ownerCurrent, boolean maySeek) {
         this.provider = Objects.requireNonNull(provider);
@@ -78,7 +78,13 @@ final class MpvProgressiveInput implements AutoCloseable {
     // The initial MPV seek(0) probe happens before its cancel callback is installed.
     // These declarations never acquire the provider or resolve an unknown length.
     // Even a mistakenly shared Java object may belong to at most one native stream.
-    boolean claimForNative() { return nativeClaimed.compareAndSet(false, true); }
+    boolean maySubmitToNative() {
+        return !closed && !cancelled.get() && !nativeClaimed.get() && ownerCurrent.getAsBoolean();
+    }
+
+    boolean claimForNative() {
+        return maySubmitToNative() && nativeClaimed.compareAndSet(false, true);
+    }
 
     long declaredSize() { return original.length; }
 

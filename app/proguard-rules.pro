@@ -56,3 +56,19 @@
 -keep class com.google.zxing.qrcode.QRCodeReader { *; }
 -keep class com.google.zxing.qrcode.QRCodeWriter { *; }
 -keep class com.google.zxing.qrcode.decoder.ErrorCorrectionLevel { *; }
+
+# 593 optional typed JNI owner boundary (Leanback only); keep JNI names if reachable.
+-keepclasseswithmembernames class com.fingmi593.tv.MpvOwnedBridge {
+  native <methods>;
+}
+-keepclassmembers class com.fingmi593.tv.MpvProgressiveInput {
+  boolean claimForNative();
+  long declaredSize();
+  boolean declaredSeekable();
+  void open();
+  int read(byte[],int,int);
+  long size();
+  long seek(long);
+  void cancel();
+  public void close();
+}
