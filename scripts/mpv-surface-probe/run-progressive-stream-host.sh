@@ -94,10 +94,13 @@ if [[ $# -ge 8 ]]; then
     "$root/app/src/main/java/com/fongmi/android/tv/player/media/"{PlaybackNetworkScope,ConcatenatingUrl}.java \
     "$root/tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java" \
     "$root/catvod/src/main/java/com/github/catvod/utils/"{Auth,Crypto}.java \
-    "$here/MpvOwnerHttpInputTest.java"
+    "$here/"{MpvOwnerHttpInputTest,MpvOwnedRangeContractTest}.java
   env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
     "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
     com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/actual.so"
+  timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+    "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
+    com.fingmi593.tv.MpvOwnedRangeContractTest "$tmp/host-properties.so"
 fi
 
 if [[ $# == 9 ]]; then

@@ -365,6 +365,12 @@ A manual route refresh can stop and clear the previous player before the same ep
 
 [Offline replays](../scripts/vod-source-ownership-check/replay.sh) ran the current VOD request/state, actual HTTP call types and optical admission plus the exact relevant controller/Activity/Pipe method bodies projected onto a host. Two identical runs of 25 assertions, including same-episode refreshed headers, a stale error arriving after another episode is pending, a foreign binding, and a valid lease still denied by the optical gate. The former source-shaped control produced zero starts for a valid scoped refresh and incorrectly reset the pending episode on old failure. No resolver network, TV engine or full Android Activity build was exercised.
 
+## Owned MPV HTTP partial responses must match the requested byte range
+
+The scoped [MPV HTTP input](../app/src/leanback/java/com/fingmi593/tv/MpvOwnerHttpInput.java) checks a ranged `206` response against the actual HTTP byte offset before copying anything to the demuxer. A missing, duplicate, inconsistent, or unrepresentable `Content-Range` fails closed and retires that lease. The existing full-body `200` skip behavior is unchanged. The input still uses only the original App-owned HTTP factory.
+
+The [socket-denied host regression](../scripts/mpv-surface-probe/MpvOwnedRangeContractTest.java) uses stock Media3 1.11.1 and OkHttp. Two runs confirmed valid finite and open-ended ranges, exact seek bytes, the original `200` behavior, and read-free rejection of stale or malformed `206` replies. This verifies the progressive input boundary, not an installed Android player, complete Media3/MPV integration, APK, or TV playback.
+
 ## Preserve the currently trusted profile during fingerprint confirmation
 
 Saving a different legacy draft that requires a manually confirmed SHA-256 no longer replaces a trust-ready stored profile with an unusable pending one. The new link stays in the open editor with a status explaining that the original saved settings did not change. The editor still permits an explicit Save after offline validation of the supplied fingerprint configuration; it does not fetch a certificate, trust an unchecked value from the network, or claim that a node connected. An empty installation may still save a pending draft; the existing same-share pin-reset and explicit clear actions retain their original behavior. The decision and write are on the same serial settings executor and the current editor/operation still controls persistence and UI completion.
