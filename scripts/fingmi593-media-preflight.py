@@ -1,10 +1,15 @@
 """Verify the approved local 593 Media3 producer input. No fetch, runtime or APK step."""
+import errno
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import stat
 import sys
+import tempfile
 from zipfile import BadZipFile, ZipFile
 
 TV_SOURCE = "cdc311120b03c310f8b475ae89108b6e178a052d"
@@ -56,6 +61,7 @@ MPV_TV_TYPES = {
 REQUIRED_TYPES = GATE | MPV_TV_TYPES
 MAX_CLASSES = 64 * 1024 * 1024
 MAX_RECEIPT = 128 * 1024
+MAX_ARCHIVE = 2 * 1024 * 1024 * 1024
 
 
 class Blocked(ValueError):
@@ -79,14 +85,14 @@ def record_known_types(members, entries):
             members.add(name)
 
 
-def inspect(receipt: Path, approved_sha256: str, on_classes=None):
+def read_receipt(receipt: Path, approved_sha256: str):
     if not receipt.is_file():
         raise Blocked("exact lawful 593 media input receipt missing")
     if receipt.is_symlink() or receipt.name != RECEIPT_NAME:
         raise Blocked("invalid input receipt filename")
     if not re.fullmatch(r"[a-f0-9]{64}", approved_sha256):
         raise Blocked("approved media receipt SHA-256 missing or invalid")
-    with receipt.open("rb") as stream:
+    with open_file(receipt, "symlink or non-file receipt") as stream:
         receipt_bytes = stream.read(MAX_RECEIPT + 1)
     if not receipt_bytes or len(receipt_bytes) > MAX_RECEIPT:
         raise Blocked("empty or oversized input receipt")
@@ -117,17 +123,26 @@ def inspect(receipt: Path, approved_sha256: str, on_classes=None):
         recorded[name] = digest
     if not NATIVE_ARCHIVES.issubset(recorded):
         raise Blocked("exact MPV / FFmpeg input archives missing")
-    directory = receipt.parent
+    return receipt_bytes, recorded
+
+
+def observed_archives(directory, records):
     observed = {path.name: path for path in directory.glob("*.aar")}
-    if set(observed) != set(recorded):
+    if set(observed) != set(records):
         raise Blocked("actual and receipted archive sets differ")
 
+    return observed
+
+
+def inspect(receipt: Path, approved_sha256: str, on_classes=None):
+    _, recorded = read_receipt(receipt, approved_sha256)
+    observed = observed_archives(receipt.parent, recorded)
     members = set()
     for name, digest in recorded.items():
         path = observed[name]
-        if path.is_symlink() or not path.is_file():
-            raise Blocked("symlink or non-file archive")
-        with path.open("rb") as artifact:
+        with open_file(path, "symlink or non-file archive") as artifact:
+            if os.fstat(artifact.fileno()).st_size > MAX_ARCHIVE:
+                raise Blocked("oversized archive")
             if hashlib.file_digest(artifact, "sha256").hexdigest() != digest:
                 raise Blocked("archive digest mismatch")
             artifact.seek(0)
@@ -149,17 +164,121 @@ def inspect(receipt: Path, approved_sha256: str, on_classes=None):
     return tuple(sorted(recorded))
 
 
+def open_file(path, refusal):
+    """Open one regular file descriptor, never follow a replacement symlink."""
+    try:
+        expected = path.lstat()
+        if not stat.S_ISREG(expected.st_mode):
+            raise Blocked(refusal)
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(path, flags)
+    except OSError:
+        raise Blocked(refusal) from None
+    try:
+        current = os.fstat(fd)
+        if not stat.S_ISREG(current.st_mode) or not os.path.samestat(expected, current):
+            raise Blocked(refusal)
+        stream = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    return stream
+
+
+def copy_archive(source, destination, expected_digest):
+    """Write an independent byte copy; never hand Gradle the external origin."""
+    digest = hashlib.sha256()
+    size = 0
+    with open_file(source, "symlink or non-file archive") as incoming:
+        if os.fstat(incoming.fileno()).st_size > MAX_ARCHIVE:
+            raise Blocked("oversized archive")
+        with destination.open("xb") as out:
+            while block := incoming.read(1024 * 1024):
+                size += len(block)
+                if size > MAX_ARCHIVE:
+                    raise Blocked("oversized archive")
+                digest.update(block)
+                out.write(block)
+            if digest.hexdigest() != expected_digest:
+                raise Blocked("archive changed before snapshot completion")
+            out.flush()
+            os.fsync(out.fileno())
+    if os.name != "nt":
+        destination.chmod(stat.S_IRUSR)  # Keep cache cleanable, not an OS immutability claim.
+
+
+def snapshot_directory(root, digest, produce, verify):
+    """Publish only a fully verified directory. Concurrent recipients see only the complete winner."""
+    if not root.is_absolute() or root.is_symlink() or root.parent.is_symlink():
+        raise Blocked("invalid media snapshot cache")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.is_symlink() or not root.is_dir() or root.resolve(strict=True) != root:
+        raise Blocked("invalid media snapshot cache")
+    if not re.fullmatch(r"[a-f0-9]{64}", digest):
+        raise Blocked("invalid media snapshot identifier")
+    final = root / digest
+    if final.is_symlink():
+        raise Blocked("invalid media snapshot directory")
+    if final.exists():
+        if not final.is_dir():
+            raise Blocked("invalid media snapshot directory")
+        return verify(final)
+    staged = Path(tempfile.mkdtemp(prefix=".staged-", dir=root))
+    try:
+        produce(staged)
+        verified = verify(staged)  # Includes exact bytes, receipt, and class inventory before publication.
+        try:
+            staged.rename(final)
+        except OSError as conflict:
+            if conflict.errno not in {errno.EEXIST, errno.ENOTEMPTY, errno.EACCES} or not final.is_dir() or final.is_symlink():
+                raise
+            return verify(final)
+        return verified
+    finally:
+        if staged.is_dir():
+            shutil.rmtree(staged)
+
+
+def approved_snapshot(receipt, digest, root):
+    approval, records = read_receipt(receipt, digest)
+
+    def produce(staged):
+        source = observed_archives(receipt.parent, records)
+        for name, sha in sorted(records.items()):
+            copy_archive(source[name], staged / name, sha)
+        marker = staged / RECEIPT_NAME
+        with marker.open("xb") as stream:
+            stream.write(approval)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if os.name != "nt":
+            marker.chmod(stat.S_IRUSR)
+
+    def verify(location):
+        return inspect(location / RECEIPT_NAME, digest)
+
+    return snapshot_directory(root, digest, produce, verify)
+
+
 def main():
     try:
-        if (len(sys.argv) not in (4, 5) or sys.argv[2] != "--expected-receipt-sha256" or
-                (len(sys.argv) == 5 and sys.argv[4] != "--print-archive-names")):
+        args = sys.argv[1:]
+        if len(args) < 3 or args[1] != "--expected-receipt-sha256":
             raise Blocked("exact lawful 593 media receipt and approved SHA-256 required")
-        archives = inspect(Path(sys.argv[1]), sys.argv[3])
+        tail = args[3:]
+        snap = None
+        if len(tail) >= 2 and tail[0] == "--snapshot-root":
+            snap = Path(tail[1])
+            tail = tail[2:]
+        if tail not in ([], ["--print-archive-names"]):
+            raise Blocked("exact lawful 593 media receipt and approved SHA-256 required")
+        receipt = Path(args[0])
+        archives = approved_snapshot(receipt, args[2], snap) if snap is not None else inspect(receipt, args[2])
     except Blocked as fault:
         raise SystemExit("BLOCKED_MEDIA593: " + str(fault)) from None
     except (OSError, BadZipFile, TypeError, ValueError):
         raise SystemExit("BLOCKED_MEDIA593: unreadable receipt or malformed archive") from None
-    if len(sys.argv) == 5:
+    if tail:
         print(*archives, sep="\n")
     else:
         print("PASS_MEDIA593_INPUT_IDENTITY_ONLY", len(archives), "still requires actual Android Java/native compile")
