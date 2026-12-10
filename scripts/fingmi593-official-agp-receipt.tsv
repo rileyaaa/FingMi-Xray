@@ -1,0 +1,25 @@
+# FingMi-Xray 593 public AGP dependency availability; UTC 2026-12-10.
+# Verified directly against Google's Maven origin in one no-artifact, no-build run:
+# https://github.com/rileyaaa/FingMi-Xray/actions/runs/48471957048
+# Columns: GAV, Maven extension, exact bytes, SHA-256 or '-', verification evidence.
+com.android.tools:sdk-common:32.5.3	pom	4195	be1e59fa6d91d4be7121f8e6f8734f3602071d0895fde8807b01297e58535076	official-SHA256
+com.android.tools:sdk-common:32.5.3	module	0	-	not-published-404-pom-no-marker
+com.android.tools:sdk-common:32.5.3	jar	1658317	1c31ae4dad5fd22d6cabc938cbd24a4842c133cd2452f9daf8ca32489c909b09	official-SHA256
+com.android.tools:sdklib:32.5.3	pom	2575	907ff157eda857d7f36032ba7f5cef24849095c14e46715c2c8c9243a2ff61a7	official-SHA256
+com.android.tools:sdklib:32.5.3	module	0	-	not-published-404-pom-no-marker
+com.android.tools:sdklib:32.5.3	jar	1918301	49ecc5222ed52e365319135808932d7f279a221904aaec5ccfa75293734872d4	official-SHA256
+com.android.tools:repository:32.5.3	pom	2248	15adbc37b44da79096a47b310cf84c60b8b0b103b39264a1ea9d3ee299d47561	official-SHA256
+com.android.tools:repository:32.5.3	module	0	-	not-published-404-pom-no-marker
+com.android.tools:repository:32.5.3	jar	289001	fa476fc994561078ca07b2d22d720a98e58a6bbe4fb194e10018fef9f170523f	official-SHA256
+com.android.tools.build:gradle-common-api:9.5.3	pom	2106	cef6bcd66633738d0fbfeb57029c18921d1f2f9dbb53b20c78c8c02d8c0583c6	official-SHA256
+com.android.tools.build:gradle-common-api:9.5.3	module	4721	1a0e579dd67919d6e1841c920e5349a814a68fb9b5318279ab8efe84a7a8af12	official-SHA256
+com.android.tools.build:gradle-common-api:9.5.3	jar	16199	4d0ba07b257875ca6381316ff463a76feeaad6fb39d810ba27db6dfe890667a3	verified-module:SHA256
+com.android:signflinger:9.5.3	pom	1437	1eaab399d208969dd1bfc220691cbc8d993ebf2034bf4d183e1f301b47f8247d	official-SHA256
+com.android:signflinger:9.5.3	module	0	-	not-published-404-pom-no-marker
+com.android:signflinger:9.5.3	jar	15339	7d82126c9483b540173a65b0354fe27f067ec85c8e64676795873640a06b288d	official-SHA256
+com.android:zipflinger:9.5.3	pom	1110	315dfed8a6012466a23d548f862f47b5aff7a0aed4f5876c246f76dca7fa05ad	official-SHA256
+com.android:zipflinger:9.5.3	module	0	-	not-published-404-pom-no-marker
+com.android:zipflinger:9.5.3	jar	67026	0a1984d14cc8070f734ddcc5a947f122dfee364cdbe18595afb691aa803890e0	official-SHA256
+com.android.tools.analytics-library:protos:32.5.3	pom	1139	c4bfef50e30c238cfa931d5b4c8c526c3f8bf8484f3e03447337bba8a70c9497	official-SHA256
+com.android.tools.analytics-library:protos:32.5.3	module	0	-	not-published-404-pom-no-marker
+com.android.tools.analytics-library:protos:32.5.3	jar	12503269	14f8d58007454b193ff189f3ac6743373e384db3b32659e9314dd68d92d17876	official-SHA256

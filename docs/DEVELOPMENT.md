@@ -388,3 +388,18 @@ The proxy is an existing read-only copy of the pinned Go download cache's `cache
 The seven locked project source bytes match original bridge commit [`390e5b5056fe`](https://github.com/rileyaaa/FingMi-Xray/commit/390e5b5056fefbdbed574ec55b82fd948e0b9890). They are copied into a versioned Go file module, `v0.0.0-20261209144147-390e5b5056fe`, not injected as an absolute `replace`. Any deliberate change requires updating the source, Go-module and artifact receipts after independently rebuilding twice. Supply the verified tool distributions themselves: [Go 1.27.5](https://go.dev/dl/), [NDK r30](https://developer.android.com/ndk/downloads), and [source-built JBR 21 verification](PROJECT.md#source-built-java-21-host-toolchain-linux-x86-64). The script checks exact SDK37 bytes and NDK revision, not the provenance of an arbitrary executable already present in a caller's SDK or PATH.
 
 Two separate source roots, file-proxy roots and cold Go caches with IP sockets denied produced byte-identical `bridge.aar` (`aec66ed665b3ebacbe547dae96388fe418e3965ad3f8e2d2a314b3046473f08e`) and `bridge-sources.jar` (`c201992d81a55c1293bc6f644799ce2caf675a247ae4ff57ded19543acbce2ae`). The verified AAR matches the prior cross-root reference: original Java bridge descriptors, native ARMv7/ARM64 API 24 with 16 KiB LOAD alignment, and the exact third-party build identities (Core v26.11.9 and libXray v1.261109.0 unchanged). Bridge Go tests passed in each build. Changed App bridge source and changed third-party module metadata both produced no output. Output is a verified local AAR only; no APK, player/module admission, protected traffic or Android device run.
+
+## Official AGP 9.5.3 dependency input receipt (not build readiness)
+
+[The exact 593-only availability run](https://github.com/rileyaaa/FingMi-Xray/actions/runs/48471957048) fetched the seven listed versions directly from [Google Maven](https://developer.android.com/build/remote-repositories), checked publisher SHA-256 values, and uploaded no binary. [The receipt](../scripts/fingmi593-official-agp-receipt.tsv) records 15 files plus six absent `.module` entries (official HTTP 404; those verified POMs do not advertise Gradle metadata). `gradle-common-api` did publish a `.module`; its verified metadata also specifies the exact JAR size and SHA-256 for both variants.
+
+From Linux with Python 3, use an existing local Maven-layout directory containing approved bytes. The checker neither contacts a server nor changes any Gradle setting:
+
+~~~sh
+python3 scripts/fingmi593-official-agp.py /path/to/local-maven-input
+python3 scripts/fingmi593-official-agp.py /path/to/local-maven-input --stage /path/to/new-canary-only-directory
+~~~
+
+Exit `0` means the 15 receipt files match; `2` means incomplete; `1` means the input or receipt was refused. The optional staging command copies only these verified inputs, requires a new output directory, and writes `.fingmi593-official-agp-receipt.tsv` last. Do not add an interrupted directory without that file to any dependency cache. This is only a byte-receipt utility: no AGP plugin is applied, no version or repository semantics change, and mirrors are only byte transports, never the checksum authority.
+
+Local evidence: nine official-byte matches let a standalone Gradle 9.7.1 / JetBrains Java 21 offline resolver add `gradle-common-api`, `signflinger`, `zipflinger`, and `protos` without applying AGP. The current cloud still could not materialize the POM/JAR pairs for `sdk-common`, `sdklib`, and `repository` at 32.5.3. Other transitive inputs and the separate 593 Media3/MPV requirement remain open. Even a complete 15-file receipt is **not** a complete Gradle cache, 593 compilation, installation test, or APK.
