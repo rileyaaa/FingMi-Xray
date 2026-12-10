@@ -1,0 +1,730 @@
+name: FingMi 593 official AGP runtime dependency graph only
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-official-agp-runtime-graph-74b97dc4181fdbea87c8f8fbad6e0d94']
+permissions: {}
+concurrency:
+  group: fingmi593-agp-runtime-74b97dc4181fdbea87c8f8fbad6e0d94
+  cancel-in-progress: false
+jobs:
+  official-runtime-graph:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && github.event_name == 'push'
+      && github.run_attempt == '1'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+      && github.event.before == '7ee681d7f882a4503819a5c364fd31dbd20193a8'
+      && github.event.head_commit.message == 'Check only FingMi 593 official AGP runtime graph 74b97dc4181f'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 16
+    steps:
+      - name: Verify the one permitted event and seal resolver source
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -I - <<'FINGMI593_BOUND_EVENT'
+          import json,os,re
+          def admit(e,j):
+              sha=e.get("GITHUB_SHA","")
+              head=j.get("head_commit") or {}
+              commits=j.get("commits") or []
+              ref="refs/heads/FingMi-Xray_5.9.3-clean"
+              repo="rileyaaa/FingMi-Xray"
+              rep=j.get("repository") or {}
+              return (e.get("GITHUB_ACTIONS")=="true" and e.get("RUNNER_ENVIRONMENT")=="github-hosted"
+                and e.get("GITHUB_REPOSITORY")==repo and e.get("GITHUB_REPOSITORY_ID")=="1350293419"
+                and (rep.get("id"),rep.get("full_name"),rep.get("private"))==(1350293419,repo,False)
+                and e.get("GITHUB_REF")==j.get("ref")==ref and e.get("GITHUB_EVENT_NAME")=="push"
+                and e.get("GITHUB_RUN_ATTEMPT")=="1" and e.get("GITHUB_WORKFLOW_SHA")==sha
+                and e.get("GITHUB_WORKFLOW_REF")==repo+"/.github/workflows/fingmi593-official-agp-runtime-graph.yml@"+ref
+                and all(j.get(k) is False for k in ("created","deleted","forced"))
+                and j.get("before")=="7ee681d7f882a4503819a5c364fd31dbd20193a8" and re.fullmatch("[a-f0-9]{40}",sha) and sha!="7ee681d7f882a4503819a5c364fd31dbd20193a8"
+                and head.get("id")==j.get("after")==sha
+                and len(commits)==1 and commits[0].get("id")==sha
+                and head.get("message")==commits[0].get("message")=="Check only FingMi 593 official AGP runtime graph 74b97dc4181f")
+          if __name__=="__main__":
+              try:
+                  with open(os.environ["GITHUB_EVENT_PATH"],"rb") as f:
+                      raw=f.read(262145)
+                  ok=len(raw)<=262144 and admit(os.environ,json.loads(raw))
+              except (KeyError,ValueError,OSError,TypeError,AttributeError): ok=False
+              print("EVENT|"+("exact_593_first_attempt" if ok else "refused"),flush=True)
+              raise SystemExit(0 if ok else 1)
+          FINGMI593_BOUND_EVENT
+          GRAPH_SOURCE_DIR="$(mktemp -d "$RUNNER_TEMP/fingmi593-runtime-source.XXXXXXXX")"
+          printf 'GRAPH_SOURCE_DIR=%s\n' "$GRAPH_SOURCE_DIR" >> "$GITHUB_ENV"
+          cat >"$GRAPH_SOURCE_DIR/resolve.py" <<'INLINE_FINGMI593_RESOLVE_PY'
+          import argparse, collections, fcntl, hashlib, hmac, http.server, json, os, pathlib, re
+          import socket, struct, subprocess, sys, tempfile, threading
+          import urllib.error, urllib.request
+
+          HERE=pathlib.Path(__file__).resolve().parent
+          ORIGINS={"google":"https://dl.google.com/dl/android/maven2/",
+                   "central":"https://repo.maven.apache.org/maven2/"}
+          MAX_PER_PACKAGE=128*2**20
+          MAX_TOTAL=768*2**20
+          MAX_LOG=16000
+          GRADLE_SHA="acd53f1edaf02f1a8ff99879f8a34b302661a057d9b063ae9e35b552f804d20a"
+          RX_SEG=r"[A-Za-z0-9][A-Za-z0-9_+.-]{0,89}"
+          GPO=re.compile(r"(?:com\.android|androidx|com\.google\.testing\.platform)(?:\..*)?\Z")
+          SFX=re.compile(r"\.(sha256|sha512|sha1|md5)\Z")
+          GRAPH=re.compile(r"GRAPH\|(true|false)\|[0-9]{1,4}(?:\|[0-9]{1,5}){5}\|[a-f0-9]{64}\|[a-f0-9]{64}\|(true|false)\Z")
+
+          class Refuse(ValueError): pass
+          class NotFound(ValueError): pass
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*unused,**also_unused):
+                  raise Refuse("upstream_redirect")
+
+          def locate(raw):
+              if not isinstance(raw,str) or not raw.isascii() or not raw.startswith("/") or len(raw)>340:
+                  raise Refuse("path")
+              p=raw[1:].split("/")
+              if not 5<=len(p)<=18 or any(not re.fullmatch(RX_SEG,i) or ".." in i for i in p) or p[0] not in ORIGINS:
+                  raise Refuse("path")
+              repo=p[0]
+              group=".".join(p[1:-3])
+              name,vers,filename=p[-3:]
+              if bool(GPO.fullmatch(group))!=(repo=="google"):
+                  raise Refuse("repository_scope")
+              if not re.fullmatch(r"[0-9][A-Za-z0-9+_.-]{0,89}",vers) or "SNAPSHOT" in vers.upper() or vers.endswith("+"):
+                  raise Refuse("version_scope")
+              base=name+"-"+vers
+              m=SFX.search(filename)
+              fingerprint=m[1] if m else None
+              leaf=filename[:m.start()] if m else filename
+              if leaf not in (base+".pom",base+".module") and not re.fullmatch(
+                      re.escape(base)+r"(?:-[A-Za-z0-9][A-Za-z0-9_.-]{0,60})?\.(?:jar|aar)",leaf):
+                  raise Refuse("artifact_scope")
+              return repo,"/".join(p[1:-1]+[leaf]),fingerprint
+
+          def sha(body, using="sha256"): return hashlib.new(using,body).hexdigest()
+
+          def stream_hash(f,using):
+              h=hashlib.new(using)
+              for b in iter(lambda:f.read(2**17),b""): h.update(b)
+              return h.hexdigest()
+
+          def hashfile(path):
+              with open(path,"rb") as f: return stream_hash(f,"sha256")
+
+          def retrieve(url, cap):
+              if not any(url.startswith(o) for o in ORIGINS.values()):
+                  raise Refuse("upstream_scope")
+              opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+              request=urllib.request.Request(url,headers={"User-Agent":"fingmi593-inert-dependency-resolution","Accept-Encoding":"identity"})
+              try:
+                  with opener.open(request,timeout=8) as res:
+                      if res.status!=200 or res.geturl()!=url or res.headers.get("Content-Encoding","identity")!="identity":
+                          raise Refuse("upstream_response")
+                      n=res.headers.get("Content-Length")
+                      if n is not None and (not n.isdecimal() or int(n)>cap):
+                          raise Refuse("body_bound")
+                      chunks=[]
+                      size=0
+                      for chunk in iter(lambda:res.read(65536),b""):
+                          size+=len(chunk)
+                          if size>cap: raise Refuse("body_bound")
+                          chunks.append(chunk)
+                      if not size or (n is not None and size!=int(n)): raise Refuse("body_bound")
+                      return b"".join(chunks)
+              except urllib.error.HTTPError as exc:
+                  if exc.code==404: raise NotFound("canonical_404") from None
+                  raise Refuse("upstream_http") from None
+              except (TimeoutError,urllib.error.URLError,OSError):
+                  raise Refuse("upstream_transport") from None
+
+          def parse_pinlines(file):
+              result={}
+              for line in file.read_text().splitlines():
+                  repo,path,size,digest=line.split()
+                  if locate("/"+repo+"/"+path)!=(repo,path,None) or not size.isdecimal() or not 0<int(size)<=MAX_PER_PACKAGE or not re.fullmatch("[0-9a-f]{64}",digest):
+                      raise Refuse("pin")
+                  key=(repo,path)
+                  pin=(int(size),digest)
+                  if key in result and result[key]!=pin: raise Refuse("conflicting_pin")
+                  result[key]=pin
+              return result
+
+          class Broker:
+              def __init__(self,mode,seed,pins,cache,fetch=retrieve):
+                  self.mode,self.seed,self.pins,self.cache,self.fetch=mode,seed,pins,cache,fetch
+                  self.records={}; self.mutex=threading.Lock();self.total=0;self.rejected=collections.Counter()
+                  self.count=0;self.receipts={}
+              def acquire(self,repo,path):
+                  key=(repo,path); expected=self.pins.get(key)
+                  if self.mode=="sealed":
+                      f=self.seed/path
+                      if expected is None or not f.is_file(): raise NotFound("not_in_local_evidence")
+                      if f.resolve()!=f or f.stat().st_size!=expected[0]: raise Refuse("exact_pin_size")
+                      data=f.read_bytes()
+                      method="independent_pin"
+                  else:
+                      absolute=ORIGINS[repo]+path
+                      data=self.fetch(absolute,MAX_PER_PACKAGE if path.endswith((".jar",".aar")) else 2**20)
+                      method="independent_pin"
+                      if expected is None:
+                          method=None
+                          for algo in ("sha512","sha256"):
+                              try: sidecar=self.fetch(absolute+"."+algo,256)
+                              except NotFound: continue
+                              needle=sidecar.strip().lower()
+                              if re.fullmatch(rb"[0-9a-f]{%d}"%(hashlib.new(algo).digest_size*2),needle) is None or not hmac.compare_digest(sha(data,algo).encode(),needle):
+                                  raise Refuse("publisher_strong_checksum_mismatch")
+                              method="official_"+algo
+                              break
+                          if method is None: raise Refuse("no_official_strong_checksum")
+                  digest=sha(data)
+                  if expected is not None and (len(data)!=expected[0] or not hmac.compare_digest(digest,expected[1])):
+                      raise Refuse("exact_pin_mismatch")
+                  if path.endswith(".pom"):
+                      try: xml=data.decode("utf-8-sig")
+                      except UnicodeError: raise Refuse("pom_encoding") from None
+                      if "\0" in xml or re.search(r"<!\s*(?:DOCTYPE|ENTITY)",xml,flags=re.I):
+                          raise Refuse("external_xml_declaration")
+                  return data,method,digest
+              def get(self,raw):
+                  with self.mutex:
+                      try: repo,path,side=locate(raw)
+                      except Refuse as e:
+                          self.rejected[str(e)]+=1
+                          return 403,None,None
+                      self.count+=1
+                      if self.count>1600:
+                          self.rejected["request_bound"]+=1
+                          return 429,None,None
+                      key=(repo,path)
+                      if key not in self.records:
+                          if len(self.records)>=500:
+                              self.rejected["dependency_bound"]+=1
+                              return 429,None,None
+                          try:
+                              data,source,digest=self.acquire(repo,path)
+                              self.total+=len(data)
+                              if self.total>MAX_TOTAL: raise Refuse("total_bound")
+                              f=self.cache/str(len(self.records))
+                              with f.open("xb") as out: out.write(data)
+                              self.records[key]=(200,f,len(data))
+                              self.receipts[key]=(len(data),digest,source)
+                          except NotFound:
+                              if key in self.pins and self.mode!="sealed":
+                                  self.rejected["pinned_release_missing"]+=1
+                                  self.records[key]=(502,None,None)
+                              else: self.records[key]=(404,None,None)
+                          except Refuse as e:
+                              self.rejected[str(e)]+=1
+                              self.records[key]=(502,None,None)
+                      state,f,n=self.records[key]
+                      if state==200 and side:
+                          with f.open("rb") as src: value=stream_hash(src,side).encode()
+                          return state,value,len(value)
+                      return state,f,n
+
+          def send_package(worker, request, broker):
+              try:
+                  if len(request)>359 or not request.endswith(b"\n"):
+                      raise Refuse("relay_framing")
+                  method,target=request[:-1].decode("ascii").split(" ",1)
+                  if method not in ("GET","HEAD"): raise Refuse("relay_framing")
+                  state,file,count=broker.get(target)
+              except (ValueError,OSError): state,file,count=403,None,None
+              worker.stdin.write(f"{state} {count or 0}\n".encode());worker.stdin.flush()
+              if state==200 and method=="GET":
+                  if isinstance(file,bytes): worker.stdin.write(file)
+                  else:
+                      with file.open("rb") as f:
+                          for b in iter(lambda:f.read(2**17),b""): worker.stdin.write(b)
+                  worker.stdin.flush()
+
+          class NoOutside(http.server.BaseHTTPRequestHandler):
+              def log_message(self,*ignored): pass
+              def do_GET(self): self.forward("GET")
+              def do_HEAD(self): self.forward("HEAD")
+              def forward(self,method):
+                  try:
+                      locate(self.path)
+                      with self.server.channel_lock:
+                          out, incoming=sys.stdout.buffer,sys.stdin.buffer
+                          out.write(f"{method} {self.path}\n".encode());out.flush()
+                          code,n=map(int,incoming.readline(80).split())
+                          if code not in (200,403,404,429,502) or not 0<=n<=MAX_PER_PACKAGE:
+                              raise Refuse("relay_response")
+                          self.send_response(code)
+                          self.send_header("Content-Length",str(n))
+                          self.end_headers()
+                          if method=="GET" and code==200:
+                              client_alive=True
+                              for offset in range(0,n,2**17):
+                                  offer=incoming.read(min(2**17,n-offset))
+                                  if len(offer)!=min(2**17,n-offset): raise Refuse("broker_truncation")
+                                  if client_alive:
+                                      try: self.wfile.write(offer)
+                                      except OSError: client_alive=False
+                  except (OSError,ValueError): self.close_connection=True
+
+          def turn_on_loopback():
+              with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
+                  query=struct.pack("16sh22x",b"lo",0)
+                  now=struct.unpack("16sh22x",fcntl.ioctl(s,0x8913,query))[1]
+                  fcntl.ioctl(s,0x8914,struct.pack("16sh22x",b"lo",now|1))
+                  if {line.split(":",1)[0].strip() for line in pathlib.Path("/proc/net/dev").read_text().splitlines()[2:]}!={"lo"}:
+                      raise Refuse("nonloopback_interface")
+                  if len(pathlib.Path("/proc/net/route").read_text().splitlines())!=1:
+                      raise Refuse("nonloopback_routing")
+                  try: s.connect(("192.0.2.1",443))
+                  except OSError: pass
+                  else: raise Refuse("external_route")
+              print("NAMESPACE|interfaces=loopback-only|routes=0|external-test-net=unreachable",flush=True,file=sys.stderr)
+
+          def child(loc,gradle,jdk):
+              turn_on_loopback()
+              with http.server.ThreadingHTTPServer(("127.0.0.1",0), NoOutside) as local:
+                  local.channel_lock=threading.Lock()
+                  threading.Thread(target=local.serve_forever,daemon=True).start()
+                  p=subprocess.run([gradle,"--no-daemon","--max-workers=2","--no-build-cache","--no-configuration-cache",
+                      "--project-cache-dir",str(loc/"pc"),"-p",str(loc/"p"),"-Dorg.gradle.vfs.watch=false",
+                      "-DgraphRelayPort="+str(local.server_address[1]),"-q","verifyDataOnlyGraph"],
+                      env={"HOME":str(loc/"home"),"GRADLE_USER_HOME":str(loc/"home"),"JAVA_HOME":jdk,
+                           "PATH":"/usr/bin:/bin","LC_ALL":"C.UTF-8"},stdin=subprocess.DEVNULL,capture_output=True,timeout=550)
+                  if len(p.stdout)+len(p.stderr)>MAX_LOG: raise Refuse("output_bound")
+                  messages=p.stdout.decode().splitlines()
+                  receipt=[line for line in messages if GRAPH.fullmatch(line)]
+                  if len(receipt)==1: print(receipt[0],flush=True,file=sys.stderr)
+                  else: print("GRAPH|not_reached",flush=True,file=sys.stderr)
+                  return p.returncode if len(receipt)==1 else 2
+
+          def main():
+              ap=argparse.ArgumentParser()
+              ap.add_argument("--mode",choices=("sealed","publisher"),required=True)
+              ap.add_argument("--seed",type=pathlib.Path)
+              ap.add_argument("--pins",type=pathlib.Path,required=True)
+              ap.add_argument("--gradle-zip",type=pathlib.Path,required=True)
+              ap.add_argument("--jdk",type=pathlib.Path,required=True)
+              ap.add_argument("--scratch",type=pathlib.Path,required=True)
+              o=ap.parse_args()
+              if o.mode=="sealed" and not o.seed: raise Refuse("missing_sealed_view")
+              if hashfile(o.gradle_zip)!=GRADLE_SHA: raise Refuse("gradle_pin")
+              pin=parse_pinlines(o.pins)
+              with tempfile.TemporaryDirectory(prefix="agp593-g-",dir=o.scratch) as d:
+                  loc=pathlib.Path(d)
+                  (loc/"p").mkdir(); (loc/"home").mkdir(); (loc/"cache").mkdir()
+                  for k in ("settings.gradle","build.gradle"): (loc/"p"/k).write_bytes((HERE/k).read_bytes())
+                  # GitHub-hosted runner's stock unzip, only after authentic distribution checksum.
+                  subprocess.run(["/usr/bin/unzip","-q",str(o.gradle_zip.resolve()),"-d",d],check=True,timeout=60)
+                  broker=Broker(o.mode,o.seed.resolve() if o.seed else None,pin,loc/"cache")
+                  # Only anonymous inherited pipes cross the network boundary. No host socket or forwarded
+                  # system DNS, routes, shared dependency cache, or unrestricted outbound connection.
+                  with subprocess.Popen(["/usr/bin/unshare","--user","--map-root-user","--net",
+                            sys.executable,str(HERE/"resolve.py"),"inner",str(loc),
+                            str(loc/"gradle-9.7.1/bin/gradle"),str(o.jdk.resolve())],
+                            cwd=d,env={"LC_ALL":"C.UTF-8","PATH":"/usr/bin:/bin"},
+                            stdin=subprocess.PIPE,stdout=subprocess.PIPE) as worker:
+                      try:
+                          while request:=worker.stdout.readline(360):
+                              send_package(worker,request,broker)
+                          code=worker.wait(timeout=30)
+                      except BaseException:
+                          worker.kill()
+                          raise
+                  status=collections.Counter(t[0] for t in broker.records.values())
+                  provenance=collections.Counter(value[2] for value in broker.receipts.values())
+                  canonical=json.dumps(sorted(([k[0],k[1],*v] for k,v in broker.receipts.items())),separators=(",",":")).encode()
+                  print("BROKER|"+json.dumps(dict(origin_governed=True,jars_executed=False,artifacts_exported=False,
+                     packages_status=dict(status),package_proofs=dict(provenance),hard_failures=dict(broker.rejected),
+                     total_bytes=broker.total,public_source_receipt=sha(canonical)),sort_keys=True,separators=(",",":")))
+                  return int(code!=0 or bool(broker.rejected))
+
+          if __name__=="__main__":
+              raise SystemExit(child(pathlib.Path(sys.argv[2]),*sys.argv[3:]) if len(sys.argv)>1 and sys.argv[1]=="inner" else main())
+          INLINE_FINGMI593_RESOLVE_PY
+      - name: Stage pinned toolchain checks and the disposable data-only configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${GRAPH_SOURCE_DIR:?event guard did not create sources}"
+          cat >"$GRAPH_SOURCE_DIR/bootstrap.py" <<'INLINE_FINGMI593_BOOTSTRAP_PY'
+          import argparse, hashlib, hmac, pathlib, re, urllib.error, urllib.parse, urllib.request
+          from resolve import GRADLE_SHA, Refuse
+
+          PROOFS={
+           "gradle":("https://github.com/gradle/gradle-distributions/releases/download/v9.7.1/gradle-9.7.1-bin.zip",
+                     151433392,GRADLE_SHA,"9.7.1"),
+           "jdk":("https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+                  207869899,"bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e","Temurin-21.0.13.1+2"),
+          }
+          def github_asset(url):
+              try:
+                  p=urllib.parse.urlsplit(url)
+                  return ((p.scheme,p.netloc)==("https","release-assets.githubusercontent.com") and
+                          not p.fragment and not p.username and not p.password and
+                          bool(re.fullmatch(r"/github-production-release-asset(?:-2e65be)?/[0-9]+/[A-Za-z0-9-]{12,160}",p.path))
+                          and bool(p.query))
+              except ValueError:
+                  return False
+          class ExactGitHubRelease(urllib.request.HTTPRedirectHandler):
+              def __init__(self, source): self.source=source
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  if req.full_url!=self.source or code not in (302,303,307,308) or not github_asset(newurl):
+                      raise Refuse("release_redirect")
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          def bootstrap(which,p):
+              source,size,expected,label=PROOFS[which]
+              op=urllib.request.build_opener(urllib.request.ProxyHandler({}),ExactGitHubRelease(source))
+              with op.open(urllib.request.Request(source,headers={"Accept-Encoding":"identity",
+                  "User-Agent":"fingmi593-inert-dependency-graph"}),timeout=12) as res:
+                  if res.status!=200 or (res.geturl()!=source and not github_asset(res.geturl())) or res.headers.get("Content-Encoding","identity")!="identity":
+                      raise Refuse("release_response")
+                  declared=res.headers.get("Content-Length")
+                  if declared is not None and declared!=str(size): raise Refuse("release_size")
+                  n=0; digest=hashlib.sha256()
+                  with p.open("xb") as f:
+                      for data in iter(lambda:res.read(2**20),b""):
+                          n+=len(data)
+                          if n>size: raise Refuse("release_size")
+                          digest.update(data)
+                          f.write(data)
+                  if n!=size or not hmac.compare_digest(digest.hexdigest(),expected): raise Refuse("release_integrity")
+          if __name__=="__main__":
+              a=argparse.ArgumentParser()
+              a.add_argument("kind",choices=tuple(PROOFS));a.add_argument("destination",type=pathlib.Path)
+              o=a.parse_args()
+              try: bootstrap(o.kind,o.destination)
+              except (Refuse,urllib.error.HTTPError,OSError) as exc:
+                  reason=(str(exc) if isinstance(exc,Refuse) else
+                          "official_http_"+str(exc.code) if isinstance(exc,urllib.error.HTTPError) else "official_transport")
+                  print(f"TOOLCHAIN|{o.kind}|refused|{reason}",flush=True)
+                  raise SystemExit(1) from None
+              print(f"TOOLCHAIN|{o.kind}|{PROOFS[o.kind][3]}|official_sha256=verified",flush=True)
+          INLINE_FINGMI593_BOOTSTRAP_PY
+          cat >"$GRAPH_SOURCE_DIR/runner-local.sh" <<'INLINE_FINGMI593_RUNNER_LOCAL_SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          umask 077
+          source_dir="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+          cd -- "$source_dir"
+          : "${RUNNER_TEMP:?missing runner scratch}"
+          test "$(id -u)" -ne 0
+          test "$(uname -m)" = x86_64
+          python=/usr/bin/python3
+          if ! timeout 8s env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 /usr/bin/unshare --user --map-root-user --net "$python" -B -c \
+              'from resolve import turn_on_loopback;turn_on_loopback()'; then
+              printf '%s\n' 'GRAPH|refused|namespace_precondition'
+              exit 1
+          fi
+          scratch="$(mktemp -d "$RUNNER_TEMP/fingmi593-deps-only.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          timeout -k 3s 100s env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 "$python" -B "$source_dir/bootstrap.py" jdk "$scratch/temurin.tar.gz"
+          timeout -k 3s 60s /usr/bin/tar --extract --gzip --file "$scratch/temurin.tar.gz" --directory "$scratch" --no-same-owner --no-same-permissions
+          jhome="$scratch/jdk-21.0.13.1+2"
+          if ! (test -x "$jhome/bin/java" && grep -qx 'IMPLEMENTOR="Eclipse Adoptium"' "$jhome/release" \
+            && grep -qx 'JAVA_VERSION="21.0.13.1"' "$jhome/release" && grep -qx 'SEMANTIC_VERSION="21.0.13.1+2"' "$jhome/release"); then
+              printf '%s\n' 'GRAPH|refused|pinned_jdk_identity'
+              exit 1
+          fi
+          printf '%s\n' 'TOOLCHAIN|jdk_identity|verified|resolver-only'
+          timeout -k 3s 100s env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 "$python" -B "$source_dir/bootstrap.py" gradle "$scratch/gradle-9.7.1-bin.zip"
+          timeout -k 8s 610s env -i PATH=/usr/bin:/bin LC_ALL=C.UTF-8 "$python" -B "$source_dir/resolve.py" \
+             --mode publisher --pins "$source_dir/runner-pins.tsv" \
+             --gradle-zip "$scratch/gradle-9.7.1-bin.zip" --jdk "$jhome" --scratch "$scratch"
+          INLINE_FINGMI593_RUNNER_LOCAL_SH
+          cat >"$GRAPH_SOURCE_DIR/settings.gradle" <<'INLINE_FINGMI593_SETTINGS_GRADLE'
+          rootProject.name = 'fingmi593-agp-data-graph'
+          final int port = Integer.parseInt(System.getProperty('graphRelayPort'))
+          if (!(port > 1024 && port <= 65535)) throw new GradleException('Invalid isolated loopback relay')
+          pluginManagement.repositories.clear()
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  exclusiveContent {
+                      forRepository {
+                          maven {
+                              name = 'SealedGoogleRepository'
+                              url = uri("http://127.0.0.1:${port}/google/")
+                              allowInsecureProtocol = true  // private network namespace; TLS only on broker's official upstream
+                              metadataSources { gradleMetadata(); mavenPom() }
+                          }
+                      }
+                      filter {
+                          includeGroupByRegex('com\\.android(\\..*)?')
+                          includeGroupByRegex('androidx(\\..*)?')
+                          includeGroupByRegex('com\\.google\\.testing\\.platform(\\..*)?')
+                      }
+                  }
+                  maven {
+                      name = 'SealedCentralRepository'
+                      url = uri("http://127.0.0.1:${port}/central/")
+                      allowInsecureProtocol = true
+                      metadataSources { gradleMetadata(); mavenPom() }
+                  }
+              }
+          }
+          INLINE_FINGMI593_SETTINGS_GRADLE
+          cat >"$GRAPH_SOURCE_DIR/build.gradle" <<'INLINE_FINGMI593_BUILD_GRADLE'
+          import java.security.MessageDigest
+          import org.gradle.api.artifacts.result.ResolvedDependencyResult
+          import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+          import org.gradle.api.attributes.java.TargetJvmVersion
+          import org.gradle.api.attributes.plugin.GradlePluginApiVersion
+
+          plugins { id 'java-base' } // Gradle distribution; never buildscript or apply AGP
+
+          final String rootGav = 'com.android.tools.build:gradle:9.5.3'
+          final String sha = 'SHA-256'
+          def linesHash = { Collection<String> lines ->
+              MessageDigest.getInstance(sha).digest(
+                  (lines.toList().sort().join('\n') + '\n').getBytes('UTF-8')).encodeHex().toString()
+          }
+          def fileHash = { File file ->
+              def state = MessageDigest.getInstance(sha)
+              file.withInputStream { input ->
+                  byte[] buffer = new byte[65536]
+                  for (int n = input.read(buffer); n != -1; n = input.read(buffer)) state.update(buffer,0,n)
+              }
+              state.digest().encodeHex().toString()
+          }
+          configurations {
+              evidence {
+                  canBeResolved = true
+                  canBeConsumed = false
+                  attributes {
+                      attribute(Usage.USAGE_ATTRIBUTE,objects.named(Usage,Usage.JAVA_RUNTIME))
+                      attribute(Category.CATEGORY_ATTRIBUTE,objects.named(Category,Category.LIBRARY))
+                      attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE,objects.named(LibraryElements,LibraryElements.JAR))
+                      attribute(Bundling.BUNDLING_ATTRIBUTE,objects.named(Bundling,Bundling.EXTERNAL))
+                      attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE,21)
+                      attribute(GradlePluginApiVersion.GRADLE_PLUGIN_API_VERSION_ATTRIBUTE,objects.named(GradlePluginApiVersion,'9.7.1'))
+                  }
+                  resolutionStrategy.failOnNonReproducibleResolution()
+              }
+          }
+          dependencies { evidence rootGav }
+          tasks.register('verifyDataOnlyGraph') {
+              doLast {
+                  if (project.plugins.hasPlugin('com.android.application') || project.buildscript.configurations.classpath.files.size() != 0)
+                      throw new GradleException('External plugin/classpath is out of scope')
+                  def resolved = configurations.evidence.incoming
+                  def results = resolved.resolutionResult
+                  def requested = results.root.dependencies.toList()
+                  def rootEdge = requested.size() == 1 ? requested[0] : null
+                  def rootExact = rootEdge instanceof ResolvedDependencyResult && rootEdge.selected.id.displayName == rootGav &&
+                      rootEdge.resolvedVariant.displayName == 'runtimeElements'
+                  def direct = rootExact ? rootEdge.selected.getDependenciesForVariant(rootEdge.resolvedVariant).size() : 0
+                  def edges = results.allDependencies.collect { e ->
+                      e instanceof ResolvedDependencyResult ?
+                          "selected|${e.from.id.displayName}|${e.requested.displayName}|${e.selected.id.displayName}|${e.resolvedVariant.displayName}" :
+                          "missing|${e.from.id.displayName}|${e.requested.displayName}"
+                  }
+                  def unresolved = results.allDependencies.findAll {it instanceof UnresolvedDependencyResult}
+                  def files = resolved.artifactView { lenient(true) }.artifacts
+                  def jars = files.artifacts.collect { a ->
+                      "${a.id.componentIdentifier.displayName}|${a.file.name}|${a.file.length()}|${fileHash(a.file)}"
+                  }
+                  def agpCount = files.artifacts.count { a ->
+                      a.id.componentIdentifier.displayName == rootGav && a.file.name == 'gradle-9.5.3.jar'
+                  }
+                  def exact = rootExact && direct == 39 && agpCount == 1 && !unresolved && !files.failures
+                  println('GRAPH|' + [rootExact, direct, results.allComponents.size(), unresolved.size(), files.artifacts.size(),
+                      files.failures.size(), agpCount, linesHash(edges), linesHash(jars), exact].join('|'))
+                  if (!exact) throw new GradleException('Exact dependency-only closure not established')
+              }
+          }
+          INLINE_FINGMI593_BUILD_GRADLE
+      - name: Stage checked public dependency pins 1 of 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${GRAPH_SOURCE_DIR:?event guard did not create sources}"
+          cat >"$GRAPH_SOURCE_DIR/runner-pins.tsv" <<'INLINE_FINGMI593_RUNNER_PINS_TSV'
+          central com/google/auto/value/auto-value-annotations/1.6.2/auto-value-annotations-1.6.2.pom 2505 1c76cd462fc96e7aa96dc70ce82f0d54063d6df16db35c9c7d9cc0d1a99d3fff
+          central com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom 4286 19889dbdf1b254b2601a5ee645b8147a974644882297684c798afe5d63d78dfe
+          central com/google/code/gson/gson-parent/2.11.0/gson-parent-2.11.0.pom 26017 8acb1f3b72a6f026916ac0735bad9aab0293d527edb7b365327def13a9367b7a
+          central com/google/code/gson/gson/2.11.0/gson-2.11.0.jar 298435 57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b
+          central com/google/code/gson/gson/2.11.0/gson-2.11.0.pom 11821 c0e547bea998888e6e25c5886a90e762272bc88b5275343dd2c05ded6ca2e360
+          central com/google/crypto/tink/tink/1.7.0/tink-1.7.0.jar 1814861 88970a456a08ba4c66b01b23e5846ca1095cc14e54cb48363e5d2e15a1307308
+          central com/google/crypto/tink/tink/1.7.0/tink-1.7.0.pom 3336 2aee3523715f8f2cd10b2603c8d19e561ac758310b7e2c9853946d2c5e7b4bf7
+          central com/google/dagger/dagger/2.28.3/dagger-2.28.3.pom 2320 265ba959a8e13c3a06133f04b539169c1018daffd4d33f53c453ab4cb386f570
+          central com/google/errorprone/error_prone_annotations/2.27.0/error_prone_annotations-2.27.0.pom 4252 4ca5a35d61235e16549ac346d1e34551cdf0fe27e84aa57e03cbeb255ea4e5da
+          central com/google/flatbuffers/flatbuffers-java/1.12.0/flatbuffers-java-1.12.0.pom 4568 cb226baf546260770f21e8152a6aa88ba15230d739f750df480f2a668d43e0eb
+          central com/google/guava/guava-parent/33.4.0-jre/guava-parent-33.4.0-jre.pom 21100 3a499ed34a0d9ee0f1bcc39230021a1cd4e2f7dd0426ab6844f585465d41dcd7
+          central com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.module 7839 820e817e86c493aa7affd6cbb991ee60925b6c8b74541f742cb22070f6f20459
+          central com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.pom 8785 fa94db40022ddfc775af9ecfb130cce515b96f740daf82f20af846d95054134b
+          central com/google/protobuf/protobuf-bom/3.25.5/protobuf-bom-3.25.5.pom 3728 080e2984173238b50e064c226afffbb1b0233520295c790a7fd3d6ae4593f063
+          central com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.jar 73140 dacc58b2c3d2fa8d4bddc1acb881e78d6cf7c137dd78bc1d67f6aca732436a8d
+          central com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.pom 2456 a09d190eaa6a79616bc5f4b5404e94b0cab559803a98c8a090c4099962f41f92
+          central com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.jar 1875414 8540247fad9e06baefa8fb45eb313802d019f485f14300e0f9d6b556ed88e753
+          central com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.pom 1554 e752032157a7a39be9be3786684075452a46cd586b2865abd33e707568a4c8af
+          central com/google/protobuf/protobuf-parent/3.25.5/protobuf-parent-3.25.5.pom 9028 64cc0e3ad6e85f5aec8f9dcf9341d1379e9525364ff53e23e16d8d5824673ef7
+          central com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.pom 1463 7846399b35c7cd642a9b3a000c3e2d62d04eb37a4547b6933cc8b18bcc2f086b
+          central com/squareup/javapoet/1.13.0/javapoet-1.13.0.jar 106068 4c7517e848a71b36d069d12bb3bf46a70fd4cda3105d822b0ed2e19c00b69291
+          central com/squareup/javapoet/1.13.0/javapoet-1.13.0.pom 4849 54a34fa8502a46bc90efdb49262600591fa80bf9a34f5a4c798311aec16ca977
+          central com/squareup/javawriter/2.5.0/javawriter-2.5.0.jar 12781 fcfb09fb0ea0aa97d3cfe7ea792398081348e468f126b3603cb3803f240197f0
+          central com/squareup/javawriter/2.5.0/javawriter-2.5.0.pom 2881 e1abd7f1116cf5e0c59947693e2189208ec94296b2a3394c959e3511d399a7b0
+          central com/sun/xml/bind/mvn/jaxb-parent/2.3.2/jaxb-parent-2.3.2.pom 29746 20dd6dc34ab7549ac40da1d82e92222ec4347ad0ec0cb118ef6c5703bed53a18
+          central com/sun/xml/bind/mvn/jaxb-runtime-parent/2.3.2/jaxb-runtime-parent-2.3.2.pom 1133 b24f8d51f184a68bc1b86d48c0e3cfefeb21a44ede1c5f7303c58ae0488533ec
+          central commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar 374716 5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f
+          central commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.pom 18008 e0f3269fa23de0c83130c5659f5f9514cc5422c0bcdf45f2eae004a78b9fca34
+          central commons-io/commons-io/2.16.1/commons-io-2.16.1.jar 508826 f41f7baacd716896447ace9758621f62c1c6b0a91d89acee488da26fc477c84f
+          central commons-io/commons-io/2.16.1/commons-io-2.16.1.pom 19623 5777d292251c7895c04a4c57015683ec3b353a12486c9b3e7178e9b0b3c38fff
+          central commons-io/commons-io/2.20.0/commons-io-2.20.0.jar 563971 df90bba0fe3cb586b7f164e78fe8f8f4da3f2dd5c27fa645f888100ccc25dd72
+          central commons-io/commons-io/2.20.0/commons-io-2.20.0.pom 20477 bdbdf81072c190ee9a8b181a5c58f5bd917a750fb13a256debbf53f5dbd33a2a
+          central javax/inject/javax.inject/1/javax.inject-1.pom 612 943e12b100627804638fa285805a0ab788a680266531e650921ebfe4621a8bfa
+          central net/java/dev/jna/jna-platform/5.6.0/jna-platform-5.6.0.pom 1800 1beb35cb4184e6c906a7e32eaebd852dd3da0a263962e99134ab945832394e28
+          central net/java/dev/jna/jna/5.6.0/jna-5.6.0.pom 1580 5fe81b0255978f24616d37b10608b79498a5f3073e1d9b2038d8736a831f2608
+          central net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.jar 66469 26c5856e954b5f864db76f13b86919b59c6eecf9fd930b96baa8884626baf2f5
+          central net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.pom 13963 7af7e2d8b24b4798f04c2b7da24c9fbd1b7557b4e017c2054481565916079092
+          central net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.pom 1490 31ce606f4e9518936299bb0d27c978fa61e185fd1de7c9874fe959a53e34a685
+          central org/apache/apache/31/apache-31.pom 23531 555d0c9eaa69c042aff924927b9381e8f8174136d355eead445224452e6291cc
+          central org/apache/apache/35/apache-35.pom 24249 ea297dcd114136e8b8e8b630230d52a76c2fc69f6c5db25d672b1857000728b8
+          central org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar 1117221 e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca
+          central org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.pom 25308 033f4c78d632da88d0eb8ead974fc14a264392cebf12ab6c68d6cea7adf0c64a
+          central org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar 702952 4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720
+          central org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.pom 32038 aa254b373b6f6d46bc9dca86331b072a8ab86eb25ea9921fd439618392e98a16
+          central org/apache/commons/commons-parent/69/commons-parent-69.pom 77006 d50da9c39bdca823d618d1b4a03b73f196497fcb8616fd0da727c8623592a9bb
+          central org/apache/commons/commons-parent/85/commons-parent-85.pom 78337 d189ff2c0027e96bb65d31e6f227ed2af966169b36af1e973dd5ba08926dc7b5
+          central org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar 785639 c8bc7e1c51a6d4ce72f40d2ebbabf1c4b68bfe76e732104b04381b493478e9d6
+          central org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.pom 6623 f18355af4cf80a8a4ef04ebd742a47e90a7eaf080c725b2095dbc4fc5dbdefb7
+          central org/apache/httpcomponents/httpcomponents-client/4.5.14/httpcomponents-client-4.5.14.pom 15277 5bad1de4f101447659f89d089868ccbad64a68cc503d2d65410b51f6904aa061
+          central org/apache/httpcomponents/httpcomponents-client/4.5.6/httpcomponents-client-4.5.6.pom 15489 b042b41f2391edb00d35f7f4e509aed2123648c1d246ce58d0f7b905c9fe1f73
+          central org/apache/httpcomponents/httpcomponents-core/4.4.16/httpcomponents-core-4.4.16.pom 11949 f2d75a2c2d423ad18539bf21656d56f88a4091944a662fcaf159d5ae283db7f7
+          central org/apache/httpcomponents/httpcomponents-parent/10/httpcomponents-parent-10.pom 33654 caaf967d94afb21753f36082c6086206bd1f48825ff596932cceba72b65d39fa
+          central org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar 327891 6c9b3dd142a09dc468e23ad39aad6f75a0f2b85125104469f026e52a474e464f
+          central org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.pom 4967 3cbad849b35dacfe6cec31adada2c623c026c3261141b0d26eec7e399c6cd7fa
+          central org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.jar 41794 0b2b1102c18d3c7e05a77214b9b7501a6f6056174ae5604e0e256776eda7553e
+          central org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.pom 5236 dfbfd6ffe2a784ca9817c46365aa7f8a578320b805bde39d6f55a0b09d8aa8ca
+          central org/bitbucket/b_c/jose4j/0.9.5/jose4j-0.9.5.pom 8856 bad024180a1b469cbd94e5f2db12841bcac5443d9545607f673cfde677c1d872
+          central org/bouncycastle/bcpkix-jdk18on/1.80.2/bcpkix-jdk18on-1.80.2.pom 1526 2b25ccf35996649783bc78c29f4778e140e33f7cef3965c3dcac0db541474340
+          central org/bouncycastle/bcprov-jdk18on/1.80.2/bcprov-jdk18on-1.80.2.pom 1164 12a505a717a3bc7647f7d8edea77732c9c6dcb53c4df62a3bb58b7a54228a28f
+          central org/bouncycastle/bcutil-jdk18on/1.80.2/bcutil-jdk18on-1.80.2.pom 1348 2688be1af499d525096114cc2f51c7a7a4ca23c3d27317b71e18c1c96bec03d1
+          central org/checkerframework/checker-qual/2.5.8/checker-qual-2.5.8.pom 2398 33ac6a0f1341ae96647c7d4465f4aa3d24fe97d2697bcee2ceae6fc8b5ef2c3c
+          central org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.jar 1013367 e6e0a1e89fb6ff786279e6a0082d5cef52dc2ebe67053d041800737652b4fd1b
+          central org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.pom 5573 9448a5ad7fa68a6083dfbe4f42c8c83e082b9202a105401fc68e944c26548b34
+          central org/jdom/jdom2/2.0.6/jdom2-2.0.6.jar 304924 1345f11ba606d15603d6740551a8c21947c0215640770ec67271fe78bea97cf5
+          central org/jdom/jdom2/2.0.6/jdom2-2.0.6.pom 4598 47b23a79fe336b741b82434c6e049d68165256e405e75c10921fd72fa8a65d8d
+          central org/jetbrains/annotations/23.0.0/annotations-23.0.0.jar 29371 7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05
+          central org/jetbrains/annotations/23.0.0/annotations-23.0.0.pom 1354 c9490f655132328df2cfbcfdf743f53fc3916d6c1d10437175a6ca6e3a67771c
+          central org/jetbrains/kotlin/kotlin-gradle-plugin-api/2.2.10/kotlin-gradle-plugin-api-2.2.10.pom 6432 46b4e672609e7a7017fb749dc62deaa46fdf8f97ef3adc2d82c0b291d42529a5
+          central org/jetbrains/kotlin/kotlin-gradle-plugin/2.2.10/kotlin-gradle-plugin-2.2.10.jar 23185614 12e99741802f8e981341eda3f501f399d1a3dcada212da29b8d02cbfe9a073bf
+          central org/jetbrains/kotlin/kotlin-gradle-plugin/2.2.10/kotlin-gradle-plugin-2.2.10.module 169250 d0aa54915c5b57407a3c1740b0c530cf9657bf587d6d1018b79a8fa67f6a8821
+          central org/jetbrains/kotlin/kotlin-gradle-plugin/2.2.10/kotlin-gradle-plugin-2.2.10.pom 13055 2efac5be4709583777b2505ea2603ba8e1d7bcf9fa633f2ed7054d6511b1c4a5
+          central org/jetbrains/kotlin/kotlin-gradle-plugins-bom/2.2.10/kotlin-gradle-plugins-bom-2.2.10.module 6691 e4b7dd0b5570aa7ae6597d1f479bcea94e78e12735fa86f80afa95e7014efed6
+          central org/jetbrains/kotlin/kotlin-gradle-plugins-bom/2.2.10/kotlin-gradle-plugins-bom-2.2.10.pom 4623 c0a5a21a4e6eec4d8bb6a2c491fac42f35ab9f08dd2af6bedb085715ac805296
+          central org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.10/kotlin-stdlib-jdk8-2.2.10.jar 951 8974bfdd08b1d81843fe8d11f0729ab6e5b3c1f88d671ebe0c006358129ce149
+          central org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.10/kotlin-stdlib-jdk8-2.2.10.pom 1581 2569cf5a980724f140157501db36dffab919cd0d443d2e14b5a35a2f96f84fac
+          central org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10.jar 1750374 9c67cc79efd6b9215b49d2a4308f5f3433537376c7c88e89bdd6729bd096e61a
+          central org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10.pom 2322 454ba507a3d36b4ac253df6df96f8739bd26ea19df3f332b10b13f2c5715f787
+          central org/jetbrains/kotlinx/kotlinx-coroutines-bom/1.9.0/kotlinx-coroutines-bom-1.9.0.pom 4291 bea5511e9001f2c593ab5080df131b219ab5e2085cc5979ce583eacd4946fd78
+          central org/jetbrains/kotlinx/kotlinx-coroutines-core/1.9.0/kotlinx-coroutines-core-1.9.0.module 45570 ad534034a953b4e12cbeeb874c66adf8b1ca14df15fe0d2e6547aa34e86dfeca
+          central org/jetbrains/kotlinx/kotlinx-coroutines-core/1.9.0/kotlinx-coroutines-core-1.9.0.pom 2057 770f2793d05e2b027b9c799938ec1d2d4ef141ce5819c780c32c3995cadb0a47
+          INLINE_FINGMI593_RUNNER_PINS_TSV
+      - name: Stage checked public dependency pins 2 of 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${GRAPH_SOURCE_DIR:?event guard did not create sources}"
+          cat >>"$GRAPH_SOURCE_DIR/runner-pins.tsv" <<'INLINE_FINGMI593_RUNNER_PINS_TSV'
+          central org/junit/junit-bom/5.10.2/junit-bom-5.10.2.pom 5649 169dd904a4b0f6520cffe658cc62292bfe9f3c14a989fa92120724cde43a9968
+          central org/junit/junit-bom/5.13.1/junit-bom-5.13.1.pom 5649 fa68451ea830572ed43ffe51d75b6a05f7a5e665a602a51f49d6be02063a65f3
+          central org/ow2/asm/asm-analysis/9.9/asm-analysis-9.9.jar 35149 6a15d28e8bd29ba4fd5bca4baf9b50e8fba2d7b51fbf78cfa0c875a7214c678b
+          central org/ow2/asm/asm-analysis/9.9/asm-analysis-9.9.pom 2621 909f24a710c728e0e5d643ec0b4834a63cb3d30022100d583d5dd6a26e35cda6
+          central org/ow2/asm/asm-commons/9.9/asm-commons-9.9.jar 74348 db2f6f26150bbe7c126606b4a1151836bcc22a1e05a423b3585698bece995ff8
+          central org/ow2/asm/asm-commons/9.9/asm-commons-9.9.pom 2788 18a5d3ef1377e7544b3ca3210f261396b987f6010ef591d3872adae63119ee43
+          central org/ow2/asm/asm-util/9.9/asm-util-9.9.jar 94565 3842e13cfe324ee9ab7cdc4914be9943541ead397c17e26daf0b8a755bede717
+          central org/ow2/asm/asm-util/9.9/asm-util-9.9.pom 2938 a98593fda1c53a9e70d7660f416720e308d24db8e1c456fa17e76ba78d272b6b
+          central org/ow2/asm/asm/9.9/asm-9.9.jar 126122 03d99a74ad1ee5c71334ef67437f4ef4fe3488caa7c96d8645abc73c8e2017d4
+          central org/ow2/asm/asm/9.9/asm-9.9.pom 2370 cf861ef1e745d57154af79ae14df340ed5341e5dcd0157cefcd2eb7f1aa05c57
+          central org/ow2/ow2/1.5.1/ow2-1.5.1.pom 11290 321ddbb7ee6fe4f53dea6b4cd6db74154d6bfa42391c1f763b361b9f485acf05
+          central org/slf4j/slf4j-api/1.7.30/slf4j-api-1.7.30.pom 3835 7e0747751e9b67e19dcb5206f04ea22cc03d250c422426402eadd03513f2c314
+          central org/sonatype/oss/oss-parent/7/oss-parent-7.pom 4824 b51f8867c92b6a722499557fc3a1fdea77bdf9ef574722fe90ce436a29559454
+          central org/tensorflow/tensorflow-lite-metadata/0.2.0/tensorflow-lite-metadata-0.2.0.jar 379748 e9f18b8a41f017e9033cb0ed85c8a2ba2307292cdfe25eae365923e7a31d2a70
+          central org/tensorflow/tensorflow-lite-metadata/0.2.0/tensorflow-lite-metadata-0.2.0.pom 1988 0fe31326e83b7622cbcd9c75d467b291f01ffe3cc6e3e76651ac05a1c1c7a360
+          google androidx/databinding/databinding-common/9.5.3/databinding-common-9.5.3.jar 16827 82816382a2a9dec4f0ab17c79cef08a9e4fe4b97d896ac20d7f215b6dd788b18
+          google androidx/databinding/databinding-common/9.5.3/databinding-common-9.5.3.pom 931 1c7008883b2cd1fcecaf7dc51ffdfa2c148547191198128e9f7d54ac24b4b4a6
+          google androidx/databinding/databinding-compiler-common/9.5.3/databinding-compiler-common-9.5.3.jar 734544 1dfb301cceafe99ca488c90f07763e0855e8ab462b4b378f78072082bd08ce21
+          google androidx/databinding/databinding-compiler-common/9.5.3/databinding-compiler-common-9.5.3.pom 3034 0dc23652b20b2a6bb29318ab99fbd3523d538c0327934c3895b57d7562524f61
+          google com/android/databinding/baseLibrary/9.5.3/baseLibrary-9.5.3.jar 16749 96ba2a5f000846d317acdd90de6a7429701ac56573de2ccc8423d2ba40446fd9
+          google com/android/databinding/baseLibrary/9.5.3/baseLibrary-9.5.3.pom 923 937266edd81936681b4cfc3eb528662cc9e093a273b516ccb97a17d65a89dc1b
+          google com/android/signflinger/9.5.3/signflinger-9.5.3.jar 15339 7d82126c9483b540173a65b0354fe27f067ec85c8e64676795873640a06b288d
+          google com/android/signflinger/9.5.3/signflinger-9.5.3.pom 1437 1eaab399d208969dd1bfc220691cbc8d993ebf2034bf4d183e1f301b47f8247d
+          google com/android/tools/analytics-library/crash/32.5.3/crash-32.5.3.jar 14911 79c0e7d5332631bbad3c0058685e90270a4c2e307cb704d931fafc0d8fb03ad8
+          google com/android/tools/analytics-library/crash/32.5.3/crash-32.5.3.pom 1873 dfc59a2f1525b83bca7287e3227a834c13308e879d4f37bb67ba3817b02c6c17
+          google com/android/tools/analytics-library/protos/32.5.3/protos-32.5.3.jar 12503269 14f8d58007454b193ff189f3ac6743373e384db3b32659e9314dd68d92d17876
+          google com/android/tools/analytics-library/protos/32.5.3/protos-32.5.3.pom 1139 c4bfef50e30c238cfa931d5b4c8c526c3f8bf8484f3e03447337bba8a70c9497
+          google com/android/tools/analytics-library/shared/32.5.3/shared-32.5.3.jar 124304 242df9109de08aeb36fbc77ab26db2ee46b9b022ac4ef53f1ab9cb08f7f4178e
+          google com/android/tools/analytics-library/shared/32.5.3/shared-32.5.3.pom 2434 dd2b23b51151916c4c54870156674a7f4356eb38c532c2e0106079f19428494d
+          google com/android/tools/analytics-library/tracker/32.5.3/tracker-32.5.3.pom 2443 9c8f5c55fcc4b4f99a9646ced462398e48b86bb3423b44c74d2f1055851ca46c
+          google com/android/tools/annotations/32.5.3/annotations-32.5.3.jar 10691 c2c8afae90aa72cf1b94e345f793f47e4c46336f1ed5b0503afc61326035163a
+          google com/android/tools/annotations/32.5.3/annotations-32.5.3.pom 822 2e494cdfae7901767f7f2e9e7279691cd7ae81a3f4cd1659c70a468abe3be6c3
+          google com/android/tools/build/aapt2-proto/9.5.3-16666295/aapt2-proto-9.5.3-16666295.jar 760111 b1831a9100faeb46aa353bac5b144518baea6eb69162658969e22e629f5f8f54
+          google com/android/tools/build/aapt2-proto/9.5.3-16666295/aapt2-proto-9.5.3-16666295.pom 1685 d62cf7f2ab98c76b6339cab2cc5b558ba965dc7adb9cf79ea2a14ae79e3f62b8
+          google com/android/tools/build/aaptcompiler/9.5.3/aaptcompiler-9.5.3.jar 483070 03996df36082f10f1c71ee57fd753d45935bc9352e6295294b472adeffeb35c8
+          google com/android/tools/build/aaptcompiler/9.5.3/aaptcompiler-9.5.3.pom 2610 29de953753043bedb5f762c9e1c85aca273e3384862bf5c0bd1f98b85bb7f084
+          google com/android/tools/build/apksig/9.5.3/apksig-9.5.3.jar 506609 7ae2e5980c77d853e3513074ee7c822bbdcdcde1668889d17faa7fe8bc8aa821
+          google com/android/tools/build/apksig/9.5.3/apksig-9.5.3.pom 932 9444236a37c919711d5c7b94961eefda7b8e9771cfb2a2354301142a8750c9cb
+          google com/android/tools/build/apkzlib/9.5.3/apkzlib-9.5.3.pom 1851 30c01e7d0cacbc15688427a0819db0971a03451ba17caf46851fc64710602ee7
+          google com/android/tools/build/builder-model/9.5.3/builder-model-9.5.3.jar 144215 ae70ff71f3fd5f04779ab516d6107cc8d19c1e07c95cd437e3bc8e6a3aecdb5c
+          google com/android/tools/build/builder-model/9.5.3/builder-model-9.5.3.module 4083 5ea21e0dd11733943ac11970a36f169e52e48fe692201b214558c786087e9e74
+          google com/android/tools/build/builder-model/9.5.3/builder-model-9.5.3.pom 1840 7844c82bb42d091dba2926ca3952baa937379cbcdd598ce0c9392c366b29aaa3
+          google com/android/tools/build/builder-test-api/9.5.3/builder-test-api-9.5.3.jar 15188 3cdf0caf8b2a104eb6239d4ea3e95a6c20ba2e76fa0ad1134c8e93e7757bd432
+          google com/android/tools/build/builder-test-api/9.5.3/builder-test-api-9.5.3.module 4208 af53d9718f6b8b7e325d0bc29b6cb30700e022afb6285954417000dc7f4a69a2
+          google com/android/tools/build/builder-test-api/9.5.3/builder-test-api-9.5.3.pom 2223 183462a95eba1bcb2270a216ffddb1af07e1b0fc3413ce939483aec9d6b2c88a
+          google com/android/tools/build/builder/9.5.3/builder-9.5.3.jar 17895777 840fdabd493f6245253ac9aa4f9470df2959f5d2335568b52ba41904c69e25e7
+          google com/android/tools/build/builder/9.5.3/builder-9.5.3.pom 5310 6bfe048504e8cc37b587c2162cab6285e3c30c5c823be0505af1e0083feeb214
+          google com/android/tools/build/bundletool/1.18.3/bundletool-1.18.3.pom 2673 fa674b39b96cae98015f3850f366cfeb00fe6c7aea2d90b20c017b90e0996dae
+          google com/android/tools/build/gradle-api/9.5.3/gradle-api-9.5.3.pom 2770 94f986f4dbd21b9e54a2cf0531557fd1b5f9ce18767e7eb21091a1d92d56cc14
+          google com/android/tools/build/gradle-common-api/9.5.3/gradle-common-api-9.5.3.jar 16199 4d0ba07b257875ca6381316ff463a76feeaad6fb39d810ba27db6dfe890667a3
+          google com/android/tools/build/gradle-common-api/9.5.3/gradle-common-api-9.5.3.module 4721 1a0e579dd67919d6e1841c920e5349a814a68fb9b5318279ab8efe84a7a8af12
+          google com/android/tools/build/gradle-common-api/9.5.3/gradle-common-api-9.5.3.pom 2106 cef6bcd66633738d0fbfeb57029c18921d1f2f9dbb53b20c78c8c02d8c0583c6
+          google com/android/tools/build/gradle-settings-api/9.5.3/gradle-settings-api-9.5.3.pom 1883 19ac08d413f9eec08f07dac0f7aa091a2eae271b7e09acce60ad40266209b2ff
+          google com/android/tools/build/gradle/9.5.3/gradle-9.5.3.jar 12344248 1fe359f8e9cd9dcd8d54c4f6547e43a24cf3a968064e34755a472c4eb410adcd
+          google com/android/tools/build/gradle/9.5.3/gradle-9.5.3.module 11102 db3d5b05c656ec40396effe1293298e2b13104e316c4bcb6a19dbafad8c86d05
+          google com/android/tools/build/jetifier/jetifier-core/1.0.0-beta10/jetifier-core-1.0.0-beta10.jar 128988 26abb4a13927d9062169c504c9e94fe80e9ae3a4f7b5ab8875ab007536a91f5e
+          google com/android/tools/build/jetifier/jetifier-core/1.0.0-beta10/jetifier-core-1.0.0-beta10.pom 1943 5c9d42e6b7e35d4d8d02e0a322cf26693b3ec3642b107c8f0be5a721d45a0c6d
+          google com/android/tools/build/jetifier/jetifier-processor/1.0.0-beta10/jetifier-processor-1.0.0-beta10.jar 175068 c5067a7b928237a1271a5e9cb5710e9f80b4973293945bc51e3a4c864ea4bfed
+          google com/android/tools/build/jetifier/jetifier-processor/1.0.0-beta10/jetifier-processor-1.0.0-beta10.pom 2666 33b17f396989404a49174748569bc8edf4e39a62a42a35ce93dca5c0e4ba0842
+          google com/android/tools/build/manifest-merger/32.5.3/manifest-merger-32.5.3.module 4587 ac4062cebf685202522c749440aa5df28dd56b5c7dc36d962095f9556250c16b
+          google com/android/tools/build/manifest-merger/32.5.3/manifest-merger-32.5.3.pom 2383 8ad814ba34cf7ce4002f9ff7f28ff664ca3a41f53d6ddbb62622ab7d0e44be00
+          google com/android/tools/common/32.5.3/common-32.5.3.jar 567499 5afc610d5f939fd47204da82a45974c38c6c72ce697059c1418ec65077236aea
+          google com/android/tools/common/32.5.3/common-32.5.3.pom 1664 08a4b4e5d46bf02b69cb68cd7894657b54d2a00e3676903313295f9e4d47ef51
+          google com/android/tools/ddms/ddmlib/32.5.3/ddmlib-32.5.3.jar 689107 a816d5bb12077fcb320c949cf46956a83e68fbeb915581863b77f0f252271d65
+          google com/android/tools/ddms/ddmlib/32.5.3/ddmlib-32.5.3.pom 1637 27a2c1b0a769419681a58f497e6aa9b657ef20eb91d64ffdea329809713b0828
+          google com/android/tools/layoutlib/layoutlib-api/32.5.3/layoutlib-api-32.5.3.jar 126836 24d9d0877a956ebd6e586640147bc6bd52ce904f0e6ab740be0899271e354543
+          google com/android/tools/layoutlib/layoutlib-api/32.5.3/layoutlib-api-32.5.3.pom 1670 a38f116cb90636ee756502fce66578e973959b350bea5f55ed09c1de1d77f516
+          google com/android/tools/lint/lint-model/32.5.3/lint-model-32.5.3.jar 164882 81ac1f03f390f0aa8308d389a8bbe4238f9bd843ff705556f68564f6ee257cf1
+          google com/android/tools/lint/lint-model/32.5.3/lint-model-32.5.3.pom 2184 2b5209a1e52266cc778251c1a7c7964f625c8a76d0fbdae5d0d0b530d79d9230
+          google com/android/tools/lint/lint-typedef-remover/32.5.3/lint-typedef-remover-32.5.3.jar 9585 e281e90a6ffc831800e64517be8f1b230a6367bec226f1b0ce1a80d4573deade
+          google com/android/tools/lint/lint-typedef-remover/32.5.3/lint-typedef-remover-32.5.3.pom 1491 260d61f15142039a138cae66afc9a5baeebbbf6de8b9c8a4ae32b49bbc123b46
+          google com/android/tools/repository/32.5.3/repository-32.5.3.jar 289001 fa476fc994561078ca07b2d22d720a98e58a6bbe4fb194e10018fef9f170523f
+          google com/android/tools/repository/32.5.3/repository-32.5.3.pom 2248 15adbc37b44da79096a47b310cf84c60b8b0b103b39264a1ea9d3ee299d47561
+          google com/android/tools/sdk-common/32.5.3/sdk-common-32.5.3.jar 1658317 1c31ae4dad5fd22d6cabc938cbd24a4842c133cd2452f9daf8ca32489c909b09
+          google com/android/tools/sdk-common/32.5.3/sdk-common-32.5.3.pom 4195 be1e59fa6d91d4be7121f8e6f8734f3602071d0895fde8807b01297e58535076
+          google com/android/tools/sdklib/32.5.3/sdklib-32.5.3.jar 1918301 49ecc5222ed52e365319135808932d7f279a221904aaec5ccfa75293734872d4
+          google com/android/tools/sdklib/32.5.3/sdklib-32.5.3.pom 2575 907ff157eda857d7f36032ba7f5cef24849095c14e46715c2c8c9243a2ff61a7
+          google com/android/tools/utp/gradle-work-action-api/32.5.3/gradle-work-action-api-32.5.3.jar 20366 f49b686853141f58bf34651d492efccc4abac5de049abac1f99107b874723c20
+          google com/android/tools/utp/gradle-work-action-api/32.5.3/gradle-work-action-api-32.5.3.pom 1733 898821b5a06468e9f82a0b379623c6737e56fd07ab68bb8d6a3ef204bb521791
+          google com/android/zipflinger/9.5.3/zipflinger-9.5.3.jar 67026 0a1984d14cc8070f734ddcc5a947f122dfee364cdbe18595afb691aa803890e0
+          google com/android/zipflinger/9.5.3/zipflinger-9.5.3.pom 1110 315dfed8a6012466a23d548f862f47b5aff7a0aed4f5876c246f76dca7fa05ad
+          INLINE_FINGMI593_RUNNER_PINS_TSV
+      - name: Resolve the AGP runtime graph without a product checkout or package execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${GRAPH_SOURCE_DIR:?event guard did not create sources}"
+          cd -- "$GRAPH_SOURCE_DIR"
+          trap 'rm -rf -- "$GRAPH_SOURCE_DIR"' EXIT
+          /usr/bin/sha256sum --check --status <<'FINGMI593_SOURCE_SHA'
+          e1e602c2819f00ab12cb73c66159ddd07b4364ca09bb9fc59e2334427b64ee77  resolve.py
+          65b17281290b05be7ce97f062a7dfb14bb87c4c0b6d5939682903e97e8ded7b9  bootstrap.py
+          162c9bcab2e6eed29e3d534c8e84288ed7c811383dde1a1ee12860daf37f1b0f  runner-local.sh
+          cde4b5fbe6fb4ff8dc923c71525ea19b8706c237d4deb75af0752a9eb2f8aa23  settings.gradle
+          913eab78a2251c749b1371d6ef8ea381d598f929b3ef29e0e2f8965c916a05a5  build.gradle
+          215301201e01321f6957325b3de28bcc2397df68b25befb6a79aefbcf8cac393  runner-pins.tsv
+          FINGMI593_SOURCE_SHA
+          /usr/bin/bash ./runner-local.sh
