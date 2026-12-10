@@ -19,7 +19,7 @@ import (
 )
 
 const project = "github.com/rileyaaa/fingmi593/native-bridge"
-const version = "v0.0.0-20261209144147-390e5b5056fe"
+const version = "v0.0.0-20261210060408-7a27ae70f699"
 
 func must(err error) {
 	if err != nil {

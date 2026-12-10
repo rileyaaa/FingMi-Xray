@@ -65,10 +65,10 @@ done <"$here/native-source.sha256"
 (cd "$stage/source" && sha256sum -c --status "$here/native-source.sha256") || die "Native source copy verification failed"
 
 module=github.com/rileyaaa/fingmi593/native-bridge
-version=v0.0.0-20261209144147-390e5b5056fe
+version=v0.0.0-20261210060408-7a27ae70f699
 cat >"$stage/project.sum" <<'SUM'
-github.com/rileyaaa/fingmi593/native-bridge v0.0.0-20261209144147-390e5b5056fe h1:1ZcsimKXXjBsUte0Nc593TnTwgqLg7Qed4l8KvdKM0A=
-github.com/rileyaaa/fingmi593/native-bridge v0.0.0-20261209144147-390e5b5056fe/go.mod h1:I/cCkVE0kvVEsfd0lKAece14k3d1QAY+Pmpu7mq7mzM=
+github.com/rileyaaa/fingmi593/native-bridge v0.0.0-20261210060408-7a27ae70f699 h1:8fSnxyxWTi5Q3TA9hLn+76MN1VgSc95pvmHsFP5mIRA=
+github.com/rileyaaa/fingmi593/native-bridge v0.0.0-20261210060408-7a27ae70f699/go.mod h1:I/cCkVE0kvVEsfd0lKAece14k3d1QAY+Pmpu7mq7mzM=
 SUM
 cat >"$stage/packer/go.mod" <<'MOD'
 module example.invalid/fingmi593-modulezip
@@ -114,7 +114,7 @@ cmp go.sum "$stage/binder.sum"
 (
   cd "$stage/result"
   printf '%s\n' \
-    'aec66ed665b3ebacbe547dae96388fe418e3965ad3f8e2d2a314b3046473f08e  bridge.aar' \
+    '5fb718ac5965513d7c275f4d1cb8be03f7ad2483fda8b6ad46d9ac1d88d116f6  bridge.aar' \
     'c201992d81a55c1293bc6f644799ce2caf675a247ae4ff57ded19543acbce2ae  bridge-sources.jar' > SHA256SUMS
   sha256sum -c SHA256SUMS
 )

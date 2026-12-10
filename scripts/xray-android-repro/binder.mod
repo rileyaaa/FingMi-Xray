@@ -3,7 +3,7 @@ module example.invalid/fingmi593-offline-binder
 go 1.27.5
 
 require (
-	github.com/rileyaaa/fingmi593/native-bridge v0.0.0-20261209144147-390e5b5056fe
+	github.com/rileyaaa/fingmi593/native-bridge v0.0.0-20261210060408-7a27ae70f699
 	golang.org/x/mobile v0.0.0-20261011034528-197770444867
 )
 
