@@ -88,6 +88,63 @@ static void audio(const char *file, const char *codec_name) {
     avformat_close_input(&format);
 }
 
+
+/* Match the real MPV path: write compressed AC-3 to FFmpeg's SPDIF muxer.
+ * The generated 0.25-second, 48 kHz AC-3 test file has eight 1,536-sample frames. */
+static void spdif(const char *file) {
+    enum { frame_bytes = 768, frame_count = 8, burst_bytes = 6144 };
+    AVFormatContext *input = NULL, *output = NULL;
+    AVPacket *packet = av_packet_alloc();
+    uint8_t compressed[frame_count][frame_bytes];
+    uint8_t *bursts = NULL;
+    assert(packet);
+    check(avformat_open_input(&input, file, av_find_input_format("ac3"), NULL), "open AC-3");
+    check(avformat_find_stream_info(input, NULL), "AC-3 stream info");
+    int stream = av_find_best_stream(input, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    check(stream, "find AC-3 stream");
+    AVStream *source = input->streams[stream];
+    assert(source->codecpar->codec_id == AV_CODEC_ID_AC3 && source->codecpar->sample_rate == 48000);
+    check(avformat_alloc_output_context2(&output, NULL, "spdif", NULL), "create IEC 61937 muxer");
+    AVStream *sink = avformat_new_stream(output, NULL);
+    assert(sink);
+    check(avcodec_parameters_copy(sink->codecpar, source->codecpar), "copy AC-3 parameters");
+    sink->time_base = source->time_base;
+    check(avio_open_dyn_buf(&output->pb), "allocate IEC 61937 output");
+    check(avformat_write_header(output, NULL), "write IEC 61937 header");
+    unsigned frames = 0;
+    const AVRational samples = {1, 48000};
+    int r;
+    while ((r = av_read_frame(input, packet)) >= 0) {
+        if (packet->stream_index == stream) {
+            assert(frames < frame_count && packet->size == frame_bytes);
+            assert(av_rescale_q(packet->pts, source->time_base, samples) == 1536 * frames);
+            assert(av_rescale_q(packet->duration, source->time_base, samples) == 1536);
+            memcpy(compressed[frames++], packet->data, frame_bytes);
+            packet->stream_index = sink->index;
+            av_packet_rescale_ts(packet, source->time_base, sink->time_base);
+            check(av_write_frame(output, packet), "write IEC 61937 burst");
+        }
+        av_packet_unref(packet);
+    }
+    assert(r == AVERROR_EOF && frames == frame_count);
+    check(av_write_trailer(output), "finish IEC 61937 stream");
+    int size = avio_close_dyn_buf(output->pb, &bursts);
+    output->pb = NULL;
+    static const uint8_t sync[] = {0x72, 0xf8, 0x1f, 0x4e};
+    assert(size == frame_count * burst_bytes && bursts);
+    for (unsigned i = 0; i < frame_count; i++) {
+        const uint8_t *b = bursts + i * burst_bytes;
+        assert(memcmp(b, sync, sizeof(sync)) == 0 && (b[4] & 31) == 1);
+        assert((b[7] * 256 + b[6]) == frame_bytes * 8);
+        for (unsigned j = 0; j < frame_bytes; j++) assert(b[8 + (j ^ 1)] == compressed[i][j]);
+    }
+    printf("passthrough: %u bit-exact AC-3 bursts, 32 ms each\n", frames);
+    av_free(bursts);
+    av_packet_free(&packet);
+    avformat_free_context(output);
+    avformat_close_input(&input);
+}
+
 static void interpolate(void) {
     AVFilterGraph *graph = avfilter_graph_alloc();
     AVFilterContext *source = NULL, *interpolation = NULL, *sink = NULL;
@@ -159,10 +216,14 @@ static void interpolate(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3 || (argc - 1) % 2 != 0) return 2;
+    const int enable_spdif = argc > 1 && strcmp(argv[1], "--spdif") == 0;
+    const int first = 1 + enable_spdif;
+    if (argc < first + 2 || (argc - first) % 2 != 0) return 2;
+    if (enable_spdif && strcmp(argv[first + 1], "ac3") != 0) return 2;
     assert(strncmp(av_version_info(), "8.1.4", 5) == 0);
     assert(strcmp(avutil_license(), "LGPL version 2.1 or later") == 0);
-    for (int i = 1; i < argc; i += 2) audio(argv[i], argv[i + 1]);
+    for (int i = first; i < argc; i += 2) audio(argv[i], argv[i + 1]);
+    if (enable_spdif) spdif(argv[first]);
     interpolate();
     return 0;
 }

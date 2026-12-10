@@ -9,11 +9,19 @@ if [[ $# != 2 || -z ${ANDROID_NDK_HOME:-} ]]; then
 fi
 profile=${FINGMI593_FFMPEG_PROFILE:-audio}
 android_audio=${FINGMI593_ANDROID_AUDIO:-0}
+spdif=${FINGMI593_FFMPEG_SPDIF:-0}
+[[ "$spdif" == 0 || "$spdif" == 1 ]] || exit 2
 [[ "$android_audio" == 0 || "$android_audio" == 1 ]] || exit 2
 case "$profile" in
   audio|software-video) ;;
   *) echo "Unknown FFmpeg proof profile: $profile" >&2; exit 2 ;;
 esac
+mpegts=${FINGMI593_FFMPEG_MPEGTS:-0}
+[[ "$mpegts" == 0 || "$mpegts" == 1 ]] || exit 2
+if [[ "$mpegts" == 1 && "$profile" != software-video ]]; then
+  echo "MPEG-TS witness requires software-video profile" >&2
+  exit 2
+fi
 inputs=$(realpath -e -- "$1")
 home=$(realpath -e -- "$ANDROID_NDK_HOME")
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$home/source.properties"
@@ -62,8 +70,9 @@ build() (
   flags=(--disable-shared --enable-static --enable-pic --disable-symver
     --disable-gpl --disable-version3 --disable-nonfree --disable-autodetect
     --disable-programs --disable-doc --disable-debug --disable-network --disable-avdevice
-    --disable-everything --enable-protocol=file
-    --enable-decoder=ac3,eac3,dca,mlp,truehd,aac,aac_latm,flac,alac,opus,vorbis,mp3,pcm_s16le
+    --disable-everything --enable-protocol=file)
+  if [[ "$spdif" == 1 ]]; then flags+=(--enable-muxer=spdif); fi
+  flags+=(--enable-decoder=ac3,eac3,dca,mlp,truehd,aac,aac_latm,flac,alac,opus,vorbis,mp3,pcm_s16le
     --enable-parser=ac3,aac,dca,mlp,flac,mpegaudio
     --enable-demuxer=ac3,eac3,aac,dts,truehd,flac,wav,ogg,mp3,mov,matroska
     --enable-filter=minterpolate,format,scale)
@@ -87,10 +96,12 @@ build() (
       "--cc=$cc" "--cxx=$cxx" "--ar=$ndk/llvm-ar" "--nm=$ndk/llvm-nm"
       "--ranlib=$ndk/llvm-ranlib" "--strip=$ndk/llvm-strip")
   fi
+  if [[ "$mpegts" == 1 ]]; then flags+=(--enable-demuxer=mpegts); fi
   "$src/configure" "${cross[@]}" "${flags[@]}" >configure.log 2>&1
   expected_jni=0
   if [[ -n "$target" && "$android_audio" == 1 ]]; then expected_jni=1; fi
   grep -Fxq "#define CONFIG_JNI $expected_jni" config.h
+  grep -Fxq "#define CONFIG_SPDIF_MUXER $spdif" config_components.h
   make -j"$jobs" >make.log 2>&1
   # Keep FFmpeg's internal ARM tables local so NEON uses valid local PIC relocations.
   objects=(libavformat/libavformat.a libavcodec/libavcodec.a libavfilter/libavfilter.a
@@ -112,6 +123,30 @@ done
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 if (( failed )); then echo "FFmpeg build failed; see logs in $base" >&2; exit 1; fi
+
+for mode in armeabi-v7a arm64-v8a linux-host; do
+  grep -Fxq "#define CONFIG_MPEGTS_DEMUXER $mpegts" "$base/$mode/config_components.h"
+done
+printf '%s\n' "$mpegts" > "$base/FFMPEG_MPEGTS"
+if [[ "$mpegts" == 1 ]]; then
+  (
+    cd -- "$base"
+    mkdir mpegts-fixture
+    cd mpegts-fixture
+    ffmpeg -nostdin -hide_banner -loglevel error -f lavfi \
+      -i 'color=black:size=96x64:rate=25:duration=1.04,drawbox=x=12:y=9:w=35:h=19:color=red:t=fill' \
+      -f lavfi -i 'sine=frequency=997:sample_rate=48000:duration=1.024' \
+      -map 0:v:0 -map 1:a:0 -c:v mpeg4 -q:v 2 -flags:v +global_header -g 8 -bf 0 -bsf:v dump_extra \
+      -ac 2 -c:a ac3 -f matroska paired.mkv
+    ffmpeg -nostdin -hide_banner -loglevel error -i paired.mkv -map 0:v:0 -map 0:a:0 \
+      -c copy -muxdelay 0 -muxpreload 0 -f mpegts paired.ts
+    head -c 187 paired.ts > short.ts
+    cc -std=c17 -Wall -Wextra -Werror -I"$src" -I../linux-host \
+      "$here/fingmi593-ffmpeg-mpegts-smoke.c" -L../linux-host -Wl,-rpath,'$ORIGIN/../linux-host' \
+      -lffmpeg -o mpegts-smoke
+    ./mpegts-smoke paired.mkv paired.ts short.ts | tee mpegts.log
+  )
+fi
 
 inspect() {
   local abi=$1 class=$2 machine=$3 file report
@@ -156,9 +191,12 @@ inspect arm64-v8a ELF64 AArch64
   done
   cc -std=c17 -Wall -Wextra -Werror -I"$src" -Ilinux-host \
     "$here/fingmi593-ffmpeg-open-smoke.c" -Llinux-host -Wl,-rpath,'$ORIGIN/linux-host' -lffmpeg -o smoke
-  ./smoke "${cases[@]}" | tee smoke.log
+  smoke_args=()
+  if [[ "$spdif" == 1 ]]; then smoke_args+=(--spdif); fi
+  ./smoke "${smoke_args[@]}" "${cases[@]}" | tee smoke.log
   sha256sum {armeabi-v7a,arm64-v8a}/libffmpeg{,JNI}.so | tee SHA256SUMS
 )
 printf '%s\n' "$profile" > "$base/PROFILE"
 printf '%s\n' "$android_audio" > "$base/ANDROID_AUDIO_JNI"
+printf '%s\n' "$spdif" > "$base/FFMPEG_SPDIF"
 printf '%s\n' 'PASS: local open decoder prototype only, not a Media3/MPV adoption or APK.'
