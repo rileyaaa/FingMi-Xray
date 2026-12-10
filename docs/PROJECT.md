@@ -194,3 +194,5 @@ The dormant clear Blu-ray adapter now has a bounded Media3 transport reader. A r
 ### Deferred TV recovery checkpoint
 
 A late playback-service connection can now resume pending network recovery; a brief Wi‑Fi loss no longer consumes it before the network returns. That change passed timed foreground/standby/Back/teardown tests on a host fixture. No boot auto-start or forced process restart was added. See [recovery limits and Android SDK evidence](DEVELOPMENT.md#foreground-readiness-and-brief-default-network-loss).
+
+A narrow terminal-network retry now handles the existing TV player that was playing before a verified wake-time loss but is now idle with a matching network error. It prepares that same source once when the default network returns; it does not start a paused program or take over from an existing fallback. See [scope and Media3 replay](DEVELOPMENT.md#one-shot-terminal-network-recovery-for-existing-tv-playback). Real TV playback is still unverified.

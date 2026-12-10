@@ -98,6 +98,11 @@ public class LivePlaybackController {
         playbackError(msg);
     }
 
+    public boolean idleWithoutErrorFallback() {
+        Channel channel = state.getChannel();
+        return state.getPendingRequest() == null && channel != null && (!LiveSetting.isChange() || channel.isLast());
+    }
+
     public void playbackError(String msg) {
         if (state.getPendingRequest() != null) return;
         host.resetPlaybackForError(msg);

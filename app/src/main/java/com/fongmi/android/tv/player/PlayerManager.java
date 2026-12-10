@@ -62,6 +62,7 @@ import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.OpticalPlaybackAdmission;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.media.PlaybackNetworkScope;
 import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
 import com.fongmi.android.tv.player.mpv.MpvScriptSession;
 import com.fongmi.android.tv.player.mpv.MpvScripts;
@@ -86,6 +87,7 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.runtime.OcrRuntime;
+import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.RuntimeModule;
 import com.google.common.net.HttpHeaders;
 import com.google.common.util.concurrent.Futures;
@@ -145,6 +147,7 @@ public class PlayerManager implements ParseCallback {
     private boolean refreshAttempted;
     private boolean mpvDrmExoFallback;
     private boolean initTrack;
+    private final NetworkWakeRetry networkWakeRetry = new NetworkWakeRetry();
     private final TrackSelectionRestorer trackSelectionRestorer = new TrackSelectionRestorer();
 
     public PlayerManager(Callback callback) {
@@ -171,6 +174,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void release() {
+        networkWakeRetry.reset();
         cancelSubtitleTranslation();
         trackSelectionRestorer.clear();
         liveSubtitleOverlay.bind(null);
@@ -218,6 +222,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void beginPlaybackAttempt(boolean newMedia) {
+        networkWakeRetry.reset();
         cancelTextSubtitleTranslation();
         cancelAudioTranslationForSourceChange();
         if (newMedia || playbackId == null) resetPlaybackAttempt();
@@ -263,6 +268,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void setPlayer(Player player) {
+        networkWakeRetry.reset();
         clearSpeedPressState();
         trackSelectionRestorer.clear();
         this.player = player;
@@ -1509,6 +1515,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void pause() {
+        networkWakeRetry.invalidate();
         player.pause();
     }
 
@@ -1529,6 +1536,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void stopPlayback() {
+        networkWakeRetry.invalidate();
         timeshift.clear();
         endSpeedPress();
         pendingPreload = null;
@@ -1538,6 +1546,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clearMediaItems() {
+        networkWakeRetry.invalidate();
         cancelSubtitleTranslation();
         timeshift.clear();
         endSpeedPress();
@@ -1548,6 +1557,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void prepareForReplacement() {
+        networkWakeRetry.invalidate();
         cancelSubtitleTranslation();
         timeshift.clear();
         endSpeedPress();
@@ -1610,6 +1620,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clear() {
+        networkWakeRetry.invalidate();
         cancelSubtitleTranslation();
         spec = null;
         updateSubtitleOutputVisibility();
@@ -1653,6 +1664,55 @@ public class PlayerManager implements ParseCallback {
         trackSelectionRestorer.clear();
         TrackUtil.reset(player);
         refreshPreloadAudioSelection();
+    }
+
+    private record DirectWakeRoute(String url, String format, Auth.Context auth, Map<String, String> headers) {}
+
+    @Nullable
+    private NetworkWakeRetry.Scope wakeRetryScope() {
+        Object owner = callback.networkWakeOwner();
+        if (owner == null) return null; // Mobile, browser/browse and foreign Activity are not enrolled.
+        if (player == null || spec == null || engine == null || engine.getType() != PlayerEngine.Type.EXO ||
+                playbackId == null || parseJob != null || browsePreparing || timeshift.isActive() ||
+                spec.getUrl() == null || spec.getScopedCalls() != null || spec.getDrm() != null) return null;
+        MediaItem item = player.getCurrentMediaItem();
+        if (item == null || item.localConfiguration == null || item.localConfiguration.tag instanceof PlaybackNetworkScope ||
+                item.localConfiguration.drmConfiguration != null || !Objects.equals(item.mediaId, spec.getKey()) ||
+                OpticalPlaybackAdmission.optical(item, IsoDiscPreparation.isIso(item))) return null;
+        Uri uri = item.localConfiguration.uri;
+        String scheme = uri.getScheme();
+        if ((!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) || uri.isOpaque() ||
+                uri.getHost() == null || uri.getUserInfo() != null) return null;
+        try {
+            Map<String, String> headers = spec.getHeaders();
+            return new NetworkWakeRetry.Scope(owner, player, item, spec, new DirectWakeRoute(spec.getUrl(), spec.getFormat(),
+                    spec.getAuth(), headers == null ? Map.of() : new HashMap<>(headers)), playbackId, playbackAttempt);
+        } catch (RuntimeException unknownRoute) {
+            return null;
+        }
+    }
+
+    public boolean retryNetworkWake(Object owner) {
+        return networkWakeRetry.retry(wakeRetryScope(), owner);
+    }
+
+    private void onFatalPlayerError(PlaybackException error) {
+        var scope = wakeRetryScope();
+        if (networkWakeRetry.alreadyDeferred(scope, error)) return;
+        if (networkWakeRetry.eligible(scope, error)) {
+            var token = networkWakeRetry.claim(scope, error, callback.admitNetworkWakeRetry());
+            if (token != null) {
+                // A single bounded foreground opportunity. If it stays offline, report normally
+                // to the exact issuing Activity, never to a replacement owner.
+                String message = engine.getErrorMessage(error);
+                App.post(() -> {
+                    if (networkWakeRetry.expire(token, wakeRetryScope())) callback.onNetworkWakeRetryExpired(token.owner(), message);
+                }, 12_000);
+                return;
+            }
+        }
+        networkWakeRetry.invalidate();
+        callback.onError(engine.getErrorMessage(error));
     }
 
     private void handleRefreshError(PlaybackException e) {
@@ -1976,6 +2036,12 @@ public class PlayerManager implements ParseCallback {
 
         void onError(String msg);
 
+        default Object networkWakeOwner() { return null; }
+
+        default Object admitNetworkWakeRetry() { return null; }
+
+        default void onNetworkWakeRetryExpired(Object owner, String msg) {}
+
         boolean onRefresh();
 
         void onPlayerRebuild(Player newPlayer);
@@ -2169,6 +2235,16 @@ public class PlayerManager implements ParseCallback {
         }
 
         @Override
+        public void onIsPlayingChanged(boolean isPlaying) {
+            if (isPlaying) networkWakeRetry.observedPlaying(wakeRetryScope());
+        }
+
+        @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (!playWhenReady) networkWakeRetry.invalidate();
+        }
+
+        @Override
         public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {
             if (state.phase == DiscMenuState.PHASE_OPENING) {
                 App.removeCallbacks(runnable);
@@ -2216,7 +2292,7 @@ public class PlayerManager implements ParseCallback {
             switch (action) {
                 case REFRESH -> handleRefreshError(e);
                 case RECOVERED -> notifyDanmakuSourceChanged();
-                case FATAL -> callback.onError(engine.getErrorMessage(e));
+                case FATAL -> onFatalPlayerError(e);
             }
         }
     };

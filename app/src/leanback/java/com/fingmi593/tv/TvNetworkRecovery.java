@@ -27,10 +27,12 @@ import java.util.function.BooleanSupplier;
 
 /** Attach only to the resumed Leanback activity. No boot listener, keepalive or process restart. */
 public final class TvNetworkRecovery {
+    private static final long LONG_BACKGROUND = 90_000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final WarmResume POLICY = new WarmResume(90_000);
+    private static final WarmResume POLICY = new WarmResume(LONG_BACKGROUND);
     private static final ScreenWake SCREEN = new ScreenWake();
     private static final NetworkObservation<Network> NETWORK = new NetworkObservation<>();
+    private static final long TERMINAL_WAKE_WINDOW = 12_000;
     private static final long[] STABILITY = {350, 1200, 3500};
     private static Activity current;
     private static WarmResume.Surface currentSurface;
@@ -45,6 +47,9 @@ public final class TvNetworkRecovery {
     private static long epoch;
     private static int registration;
     private static Runnable pendingLoss;
+    private static long wakeAt = -1;
+    private static long backgroundAt = -1;
+    private static WarmResume.Surface backgroundSurface;
 
     private TvNetworkRecovery() {}
 
@@ -73,12 +78,20 @@ public final class TvNetworkRecovery {
         }
         boolean back = exitedByBack == surface;
         if (back) exitedByBack = null;
+        long now = SystemClock.elapsedRealtime();
+        if (back || (backgroundSurface == surface && backgroundAt >= 0 && now - backgroundAt >= LONG_BACKGROUND))
+            wakeAt = now;
+        backgroundAt = -1;
+        backgroundSurface = null;
         begin(back);
     }
 
     public static void paused(Activity activity) {
         if (current != activity) return;
-        POLICY.leave(currentSurface, SystemClock.elapsedRealtime());
+        long now = SystemClock.elapsedRealtime();
+        POLICY.leave(currentSurface, now);
+        backgroundAt = now;
+        backgroundSurface = currentSurface;
         unregister();
         recovery = null;
         ready = null;
@@ -95,7 +108,27 @@ public final class TvNetworkRecovery {
         if (current == activity && !activity.isFinishing() && !activity.isDestroyed()) begin(false);
     }
 
+    /** True only for the same attached TV owner with independently observed default-network loss. */
+    public static boolean deferTerminalNetworkError(Activity activity) {
+        if (current != activity || activity.isFinishing() || activity.isDestroyed() || manager == null) return false;
+        try {
+            if (manager.getActiveNetwork() != null) return false;
+            long now = SystemClock.elapsedRealtime();
+            if (SCREEN.isInteractive() && isInteractive()) {
+                if (wakeAt < 0 || now - wakeAt > TERMINAL_WAKE_WINDOW || !POLICY.requestForegroundRecovery(currentSurface)) return false;
+            } else if (SCREEN.isInteractive()) {
+                // A platform power hint alone, without an observed screen-off, is not a wake receipt.
+                return false;
+            }
+            observe(true);
+            return true;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
     private static void unregister() {
+        wakeAt = -1;
         ++registration;
         SCREEN.detach();
         cancelLoss();
@@ -158,6 +191,7 @@ public final class TvNetworkRecovery {
             return;
         }
         if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {
+            wakeAt = SystemClock.elapsedRealtime();
             observe(false);
             begin(true);
         }

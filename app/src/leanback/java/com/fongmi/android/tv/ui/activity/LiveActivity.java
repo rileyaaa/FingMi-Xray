@@ -1236,11 +1236,20 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
+    protected boolean supportsTerminalNetworkRecovery() { return true; }
+
+    @Override
+    protected boolean canDeferTerminalNetworkError() {
+        return mLive != null && mLive.idleWithoutErrorFallback() && TvNetworkRecovery.deferTerminalNetworkError(this);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, () -> mLive != null && isBindingOwner(),
                 () -> {
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
+                    if (mLive.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
                     if (mChannel != null && !hasActivePlaybackSession()) mLive.refresh();
                 });
     }

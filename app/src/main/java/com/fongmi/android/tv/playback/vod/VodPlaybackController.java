@@ -369,6 +369,10 @@ public class VodPlaybackController {
         fallbackPolicy.manualSwitchSource();
     }
 
+    public boolean idleWithoutErrorFallback() {
+        return state.getPendingRequest() == null && !host.isSiteChangeable() && !isResolvedPlayback();
+    }
+
     public void playbackError(String msg) {
         preloader.clear();
         if (isResolvedPlayback()) cancelResolvedPlayback();

@@ -1737,11 +1737,20 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    protected boolean supportsTerminalNetworkRecovery() { return true; }
+
+    @Override
+    protected boolean canDeferTerminalNetworkError() {
+        return mVod != null && mVod.idleWithoutErrorFallback() && TvNetworkRecovery.deferTerminalNetworkError(this);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> mVod != null && isBindingOwner(),
                 () -> {
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
+                    if (mVod.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
                     if (!hasActivePlaybackSession()) mVod.refresh();
                 });
     }

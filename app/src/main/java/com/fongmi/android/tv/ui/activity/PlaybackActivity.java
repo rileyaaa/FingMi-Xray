@@ -469,6 +469,14 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return isOwner() && isBindingOwner() && !isWebPlaybackActive();
     }
 
+    protected boolean supportsTerminalNetworkRecovery() { return false; }
+
+    protected boolean canDeferTerminalNetworkError() { return false; }
+
+    protected boolean retrySamePlaybackAfterWake() {
+        return isNativePlaybackCurrent() && !isFinishing() && !isDestroyed() && player().retryNetworkWake(mPlayerCallback);
+    }
+
     protected boolean hasPlaybackSource() {
         return mService != null && isOwner() && !player().isEmpty();
     }
@@ -1247,6 +1255,23 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         @Override
         public void onError(String msg) {
             if (isNativePlaybackOwner()) PlaybackActivity.this.onError(msg);
+        }
+
+        @Override
+        public boolean supportsNetworkWakeRetry() {
+            return supportsTerminalNetworkRecovery() && isNativePlaybackCurrent() && !isFinishing() && !isDestroyed();
+        }
+
+        @Override
+        public boolean admitNetworkWakeRetry() {
+            return supportsNetworkWakeRetry() && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED) &&
+                    canDeferTerminalNetworkError();
+        }
+
+        @Override
+        public void onNetworkWakeRetryExpired(String msg) {
+            if (supportsNetworkWakeRetry() && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))
+                PlaybackActivity.this.onError(msg);
         }
 
         @Override

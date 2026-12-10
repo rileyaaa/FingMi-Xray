@@ -56,6 +56,13 @@ public final class WarmResume {
         return active = new Ticket(++serial, networkEpoch, surface, trigger);
     }
 
+    /** A current foreground owner observed an actual network loss, even before the network callback. */
+    public synchronized boolean requestForegroundRecovery(Surface surface) {
+        if (!foreground || visible != surface) return false;
+        needsRecovery = true;
+        return true;
+    }
+
     public synchronized boolean accepts(Ticket ticket) {
         return ticket != null && active == ticket && foreground && visible == ticket.surface()
                 && networkEpoch == ticket.networkEpoch();

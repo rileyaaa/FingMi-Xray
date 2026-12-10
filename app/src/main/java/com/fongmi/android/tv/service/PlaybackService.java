@@ -794,6 +794,23 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
+    public Object networkWakeOwner() {
+        for (PlayerCallback callback : playerCallbacks) if (callback.supportsNetworkWakeRetry()) return callback;
+        return null;
+    }
+
+    @Override
+    public Object admitNetworkWakeRetry() {
+        for (PlayerCallback callback : playerCallbacks) if (callback.admitNetworkWakeRetry()) return callback;
+        return null;
+    }
+
+    @Override
+    public void onNetworkWakeRetryExpired(Object owner, String msg) {
+        for (PlayerCallback callback : playerCallbacks) if (callback == owner) callback.onNetworkWakeRetryExpired(msg);
+    }
+
+    @Override
     public boolean onRefresh() {
         boolean handled = false;
         for (PlayerCallback callback : playerCallbacks) handled |= callback.onRefresh();
@@ -943,6 +960,13 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
         default void onError(String msg) {
         }
+
+        default boolean supportsNetworkWakeRetry() { return false; }
+
+        default boolean admitNetworkWakeRetry() { return false; }
+
+        default void onNetworkWakeRetryExpired(String msg) {}
+
 
         default boolean onRefresh() {
             return false;
