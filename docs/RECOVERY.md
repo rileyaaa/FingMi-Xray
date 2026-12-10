@@ -49,7 +49,9 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 
 ### Input-independent Android wake checks
 
-The display receiver is registered dynamically only while a Leanback activity owns the resumed scope. Screen off drops pending delivery; screen on reacquires the same owner at most once only when Android reports interactive. The receiver and bounded retry are detached on pause or if ownership changes. The default-network monitor does not treat an intermediate null LinkProperties read as a new DNS baseline. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, periodic keepalive, background service start, destructive app restart, or Media3 stub. Policy tests and framework compilation do not prove that a physical Hisense emits the signals or that the inherited DLNA/service actually resumes.
+The display receiver is registered dynamically only while a Leanback activity owns the resumed scope. If that registration gets `SCREEN_ON` while still logically asleep, the existing three bounded retries remain unchanged. After they drain, a later default-network callback can confirm wake for the same registration if Android now reports interactive; it does not restart polling. Screen off, detachment or a confirmed wake clears the pending signal. With no later relevant event this fallback does not run. See the [single-file 593 change](https://github.com/rileyaaa/FingMi-Xray/commit/d1f552e1b1407bd82012734f10c86c1095356974).
+
+The default-network monitor still preserves the last known DNS shape across a temporary null LinkProperties read. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, keepalive, background service start, forced restart or Media3 stub was added. **Evidence boundary:** JVM framework fixtures cover the event ordering; Android broadcast delivery, physical Hisense wake, native playback (`NATIVE NOT_RUN`) and actual DLNA/service recovery remain unverified.
 
 ### MPV surface retirement at the Media3 view boundary
 
