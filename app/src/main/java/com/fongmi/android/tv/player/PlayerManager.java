@@ -16,6 +16,7 @@ import androidx.media3.common.MediaChapter;
 import androidx.media3.common.MediaEdition;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
@@ -97,12 +98,15 @@ import com.google.gson.JsonObject;
 
 import org.json.JSONException;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
@@ -116,7 +120,7 @@ public class PlayerManager implements ParseCallback {
     private final SubtitleTranslation subtitleTranslation;
     private final LiveSubtitleTranslation liveSubtitleTranslation;
     private final PrefetchedAudioSubtitleTranslation prefetchedAudioTranslation;
-    private final Map<MediaItem.SubtitleConfiguration, PendingSubtitlePublication> pendingSubtitlePublications = new IdentityHashMap<>();
+    private final Map<MediaItem.SubtitleConfiguration, SubtitlePublicationSubmission> pendingSubtitlePublications = new IdentityHashMap<>();
     private long translatedSubtitleSelectionGeneration;
     @Nullable private AudioTranslationRun audioTranslationRun;
     @Nullable private AudioEpisodeTranslation audioEpisodeTranslation;
@@ -1163,9 +1167,26 @@ public class PlayerManager implements ParseCallback {
         if (existing != null) return reusePublishedSubtitle(existing, publication);
         if (updatePendingSubtitlePublication(translated.id, publication)) return SubtitleTranslation.PublishResult.PENDING;
         rememberOriginalSubtitles();
-        if (!engine.addTranslatedSubtitle(translated, selection -> completeSubtitlePublication(translated, selection))) return SubtitleTranslation.PublishResult.REJECTED;
-        pendingSubtitlePublications.put(translated, publication);
-        return SubtitleTranslation.PublishResult.PENDING;
+        if (!isOwnedGeneratedWebVtt(translated)) {
+            if (!engine.addTranslatedSubtitle(translated, selection -> {
+                SubtitlePublicationSubmission legacy = pendingSubtitlePublications.get(translated);
+                if (legacy != null && legacy.engine == null) completeSubtitlePublication(translated, legacy, selection);
+            })) return SubtitleTranslation.PublishResult.REJECTED;
+            pendingSubtitlePublications.put(translated, new SubtitlePublicationSubmission(null, publication));
+            return SubtitleTranslation.PublishResult.PENDING;
+        }
+        SubtitlePublicationSubmission submission = new SubtitlePublicationSubmission(engine, publication);
+        SubtitlePublicationSubmission displaced = pendingSubtitlePublications.put(translated, submission);
+        boolean submitted = false;
+        try {
+            submitted = submission.engine.addTranslatedSubtitle(translated,
+                    selection -> App.post(() -> completeSubtitlePublication(translated, submission, selection)));
+        } finally {
+            if (!submitted && pendingSubtitlePublications.remove(translated, submission) && displaced != null) {
+                pendingSubtitlePublications.put(translated, displaced);
+            }
+        }
+        return submitted ? SubtitleTranslation.PublishResult.PENDING : SubtitleTranslation.PublishResult.REJECTED;
     }
 
     private SubtitleTranslation.PublishResult reusePublishedSubtitle(MediaItem.SubtitleConfiguration translated, PendingSubtitlePublication publication) {
@@ -1179,24 +1200,30 @@ public class PlayerManager implements ParseCallback {
 
     private boolean updatePendingSubtitlePublication(String id, PendingSubtitlePublication publication) {
         for (var entry : pendingSubtitlePublications.entrySet()) {
-            if (!id.equals(entry.getKey().id) || !isCurrentTranslationMedia(entry.getValue().scope())) continue;
-            entry.setValue(publication);
+            SubtitlePublicationSubmission submission = entry.getValue();
+            if ((submission.engine != null && submission.engine != engine) || !id.equals(entry.getKey().id)
+                    || !isCurrentTranslationMedia(submission.publication.scope())) continue;
+            submission.publication = publication;
             return true;
         }
         return false;
     }
 
-    private void completeSubtitlePublication(MediaItem.SubtitleConfiguration translated, @Nullable TrackSelectionOverride selection) {
-        PendingSubtitlePublication publication = pendingSubtitlePublications.remove(translated);
-        if (publication == null) return;
+    private void completeSubtitlePublication(MediaItem.SubtitleConfiguration translated,
+            SubtitlePublicationSubmission submission, @Nullable TrackSelectionOverride selection) {
+        if (!pendingSubtitlePublications.remove(translated, submission)) return;
+        PendingSubtitlePublication publication = submission.publication;
         SubtitleTranslationScope scope = publication.scope();
-        boolean currentMedia = isCurrentTranslationMedia(scope);
+        boolean currentMedia = (submission.engine == null || submission.engine == engine) && isCurrentTranslationMedia(scope);
         boolean currentSelection = currentMedia && isCurrentSubtitlePublicationSelection(publication);
         if (selection == null) {
             rejectSubtitlePublication(translated.uri, currentSelection);
             return;
         }
-        if (!currentMedia) return;
+        if (!currentMedia) {
+            if (submission.engine != null && isOwnedGeneratedWebVtt(translated)) rejectSubtitlePublication(translated.uri, false);
+            return;
+        }
         scope.spec().addTranslatedSubtitle(translated);
         rememberPublishedSubtitle(publication, translated);
         if (!currentSelection) return;
@@ -1204,6 +1231,28 @@ public class PlayerManager implements ParseCallback {
         if (publication.role() == C.INDEX_UNSET) return;
         Track track = TrackUtil.fromSelection(player.getCurrentTracks(), selection, publication.role());
         if (track != null) setTrack(track);
+    }
+
+    private static boolean isOwnedGeneratedWebVtt(MediaItem.SubtitleConfiguration track) {
+        String id = track.id;
+        if (!MimeTypes.TEXT_VTT.equals(track.mimeType) || id == null || !id.matches("translated:[a-f0-9]{64}")) return false;
+        File expected = new File(App.get().getCacheDir(), "subtitle-translation-" + id.substring("translated:".length()) + ".vtt");
+        // Exact file URI generated by SubtitleTranslation; no arbitrary path, authority, alias or query.
+        return Uri.fromFile(expected).equals(track.uri);
+    }
+
+    private void retireSubtitlePublications(PlayerEngine retired) {
+        Set<Uri> retiredUris = new HashSet<>();
+        var pending = pendingSubtitlePublications.entrySet().iterator();
+        while (pending.hasNext()) {
+            var entry = pending.next();
+            if (entry.getValue().engine != retired) continue;
+            if (isOwnedGeneratedWebVtt(entry.getKey())) retiredUris.add(entry.getKey().uri);
+            pending.remove();
+        }
+        for (Uri uri : retiredUris) {
+            if (!ownsSubtitlePublication(uri)) subtitleTranslation.releasePlaybackPublication(uri);
+        }
     }
 
     private void rejectSubtitlePublication(Uri uri, boolean currentSelection) {
@@ -1779,6 +1828,7 @@ public class PlayerManager implements ParseCallback {
         engine = replacement;
         setPlayer(engine.getPlayer());
         old.release();
+        retireSubtitlePublications(old);
     }
 
     public boolean browse(Result result, String key, MediaMetadata metadata, long startPositionMs) {
@@ -2133,6 +2183,16 @@ public class PlayerManager implements ParseCallback {
     }
 
     private record PendingSubtitlePublication(SubtitleTranslationScope scope, SubtitleTranslation.Source origin, @Nullable MediaItem.SubtitleConfiguration source, String language, int role, long generation) {
+    }
+
+    private static final class SubtitlePublicationSubmission {
+        @Nullable private final PlayerEngine engine; // null preserves the existing non-WebVTT delivery.
+        private PendingSubtitlePublication publication;
+
+        private SubtitlePublicationSubmission(@Nullable PlayerEngine engine, PendingSubtitlePublication publication) {
+            this.engine = engine;
+            this.publication = publication;
+        }
     }
 
     private void restoreTrackSelection() {
