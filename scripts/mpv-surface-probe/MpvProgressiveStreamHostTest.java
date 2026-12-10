@@ -25,6 +25,8 @@ public final class MpvProgressiveStreamHostTest {
     private static final String B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
     private static native long create();
+    private static native long createOwned();
+    private static native boolean loadOwned(long handle, String token, MpvProgressiveInput source, long requestId);
     private static native boolean stage(long handle, String token, MpvProgressiveInput input);
     private static native boolean load(long handle, String token);
     private static native boolean seek(long handle, int seconds);
@@ -253,10 +255,11 @@ public final class MpvProgressiveStreamHostTest {
     // Test-only entry for the genuine App-owned Media3 HTTP fixture.
     static void playOwnedHttp(MpvProgressiveInput source, int expectedBytes,
                               BooleanSupplier sawOwnedSeek) throws Exception {
-        long h = create(); check(h != 0, "initialize with owned HTTP");
+        long h = createOwned(); check(h != 0, "initialize native owned binding");
         try {
-            check(stage(h, A, source), "stage App HTTP owner");
-            check(load(h, A), "load App HTTP owner");
+            check(!loadOwned(h, "http://example.invalid/no", source, 1), "native binding denies native URL");
+            check(loadOwned(h, A, source, 1), "native binding starts App HTTP owner");
+            check(!loadOwned(h, B, source, 1), "native binding declines old generation");
             event(h, READY);
             check(property(h, 1) == expectedBytes && Math.abs(property(h, 3) - SECONDS) < .01,
                     "real owned HTTP audio size and duration");

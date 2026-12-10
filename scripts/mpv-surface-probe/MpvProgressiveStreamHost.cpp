@@ -1,4 +1,5 @@
 #include "MpvProgressiveStream.h"
+#include "MpvAndroidOwnedBinding.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -12,10 +13,15 @@ using fm593_stream::clear_failure;
 struct Host {
     Registration streams;
     mpv_handle *mpv = nullptr;
+    fm593_mpv_owned *owned = nullptr;
     ~Host() {
         // The host owns no JVM/user secret data. Release an in-flight read before joining.
-        streams.revoke();
-        if (mpv) mpv_terminate_destroy(mpv);
+        if (owned) {
+            fm593_mpv_terminate_owned(owned);
+        } else {
+            streams.revoke();
+            if (mpv) mpv_terminate_destroy(mpv);
+        }
     }
 };
 
@@ -37,8 +43,7 @@ static bool read_token(JNIEnv *env, jstring value, std::string &target) {
     return fm593_stream::valid_token(target);
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_create(JNIEnv *, jclass) {
+static jlong create_host(bool adopt) {
     try {
         auto p = std::make_unique<Host>();
         p->mpv = mpv_create();
@@ -50,12 +55,48 @@ Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_create(JNIEnv *, jclass) {
             {"cache", "no"}, {"demuxer-max-bytes", "131072"},
             {"demuxer-max-back-bytes", "0"}, {"demuxer-readahead-secs", "1"}
         };
-        for (const auto &setting : settings)
-            if (mpv_set_option_string(p->mpv, setting[0], setting[1]) < 0) return 0;
-        if (mpv_initialize(p->mpv) < 0 || p->streams.bind(p->mpv) < 0) return 0;
+        for (const auto &setting : settings) {
+            const int result = mpv_set_option_string(p->mpv, setting[0], setting[1]);
+            // An equivalent host built without script features does not register these two options.
+            // Accept absence only for controls we explicitly requested disabled.
+            const auto key = std::string_view(setting[0]);
+            if (result == MPV_ERROR_OPTION_NOT_FOUND && (key == "load-scripts" || key == "ytdl")) continue;
+            if (result < 0) return 0;
+        }
+        if (mpv_initialize(p->mpv) < 0) return 0;
+        if (adopt) {
+            p->owned = fm593_mpv_adopt_owned(p->mpv);
+            if (!p->owned) return 0;
+        } else if (p->streams.bind(p->mpv) < 0) {
+            return 0;
+        }
         return static_cast<jlong>(reinterpret_cast<uintptr_t>(p.release()));
     } catch (...) {
         return 0;
+    }
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_create(JNIEnv *, jclass) {
+    return create_host(false);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_createOwned(JNIEnv *, jclass) {
+    return create_host(true);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_loadOwned(
+        JNIEnv *env, jclass, jlong handle, jstring token, jobject object, jlong request_id) {
+    if (request_id <= 0) return JNI_FALSE;
+    try {
+        std::string value;
+        if (!read_token(env, token, value)) return JNI_FALSE;
+        return fm593_mpv_load_owned(host(handle)->owned, env, object, value.data(), value.size(),
+                                   static_cast<uint64_t>(request_id)) >= 0;
+    } catch (...) {
+        return JNI_FALSE;
     }
 }
 
@@ -97,6 +138,7 @@ Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_seek(JNIEnv *, jclass, jlong 
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_stop(JNIEnv *, jclass, jlong handle) {
+    if (host(handle)->owned) return fm593_mpv_stop_owned(host(handle)->owned, 3) >= 0;
     const char *cmd[] = {"stop", nullptr};
     return mpv_command_async(host(handle)->mpv, 3, cmd) >= 0;
 }

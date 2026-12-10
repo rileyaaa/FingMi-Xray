@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Linux x86_64 libmpv fixture only. The optional HTTP path also denies IP sockets.
 set -euo pipefail
-if [[ ( $# != 7 && $# != 8 ) || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
-  printf 'usage: %s JDK21 SDK37_ANDROID_JAR COMMON_AAR DATASOURCE_AAR ANDROID_ALL_14_JAR GRADLE_GUAVA_JAR VERIFIED_DEB_DIRECTORY [VERIFIED_HTTP_DIRECTORY]\n' "$0" >&2
+if [[ ( $# < 7 || $# > 9 ) || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
+  printf 'usage: %s JDK21 SDK37_ANDROID_JAR COMMON_AAR DATASOURCE_AAR ANDROID_ALL_14_JAR GRADLE_GUAVA_JAR VERIFIED_DEB_DIRECTORY [VERIFIED_HTTP_DIRECTORY [TRUSTED_SOURCE_MPV_OUTPUT]]\n' "$0" >&2
   exit 2
 fi
 jdk=$(realpath -- "$1")
@@ -53,7 +53,7 @@ if grep -F 'not found' "$tmp/direct-dependencies"; then exit 2; fi
 unzip -p "$common" classes.jar > "$tmp/common.jar"
 unzip -p "$data" classes.jar > "$tmp/datasource.jar"
 flags=(-std=c++17 -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" -I "$include" -Wl,-z,defs)
-c++ "${flags[@]}" "$here/MpvProgressiveStreamHost.cpp" -L "$localLib" -lmpv -o "$tmp/actual.so"
+c++ "${flags[@]}" "$here/MpvProgressiveStreamHost.cpp" "$here/MpvAndroidOwnedBinding.cpp" -L "$localLib" -lmpv -o "$tmp/actual.so"
 c++ "${flags[@]}" "$here/MpvProgressiveStreamCallbacksHost.cpp" -o "$tmp/callbacks-only.so"
 if readelf -d "$tmp/callbacks-only.so" | grep -F 'libmpv'; then exit 2; fi
 cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" \
@@ -65,7 +65,7 @@ args=(-Xcheck:jni -cp "$tmp/classes:$android:$classpath" com.fingmi593.tv.MpvPro
 timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/callbacks-only.so" callbacks-only
 env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/actual.so"
 
-if [[ $# == 8 ]]; then
+if [[ $# -ge 8 ]]; then
   http=$(realpath -- "$8")
   httpAar="$http/media3-datasource-okhttp-1.11.1.aar"
   httpJar="$http/okhttp-jvm-5.5.1.jar"
@@ -88,4 +88,26 @@ if [[ $# == 8 ]]; then
   env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
     "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
     com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/actual.so"
+fi
+
+if [[ $# == 9 ]]; then
+  producer=$(realpath -e -- "$9")
+  verify ee21092a5ee427353392360929dc64645c54479aefdb5babc5cfbb5fad626209 "$producer/source-inputs/mpv-0.41.0.tar.gz"
+  verify 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac "$producer/ffmpeg/ffmpeg-8.1.4.tar.xz"
+  sourceLib="$producer/linux-host/prefix/lib"
+  sourceFfmpeg="$producer/ffmpeg/linux-host"
+  hdr="$producer/src/mpv-0.41.0/include"
+  verify 3c073236a09cb456c6e80587d5523c8771c32fb22ca014e0f99cc3d43905b75c "$hdr/mpv/client.h"
+  verify 188e58b6d14383e15a5dffdc4ecebbdfbf2e412b9c099ff21b571f747a8ce32d "$hdr/mpv/stream_cb.h"
+  c++ -std=c++17 -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" -I "$hdr" \
+    -Wl,-z,defs "$here/MpvProgressiveStreamHost.cpp" "$here/MpvAndroidOwnedBinding.cpp" \
+    -L "$sourceLib" -lmpv -o "$tmp/source-built.so"
+  env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" ldd -r "$tmp/source-built.so" >"$tmp/source-dependencies"
+  if grep -Eq 'not found|undefined symbol' "$tmp/source-dependencies"; then exit 2; fi
+  grep -Fq "$sourceLib/libmpv.so.2" "$tmp/source-dependencies"
+  grep -Fq "$sourceFfmpeg/libffmpeg.so" "$tmp/source-dependencies"
+  env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+    "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
+    com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/source-built.so"
+  printf '%s\n' 'Source-built 0.41 host runtime and FFmpeg loaded from the verified local producer.'
 fi
