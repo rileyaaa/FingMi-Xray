@@ -1,0 +1,328 @@
+--- a/src/libbluray/disc/disc.c
++++ b/src/libbluray/disc/disc.c
+@@ -22,10 +22,11 @@
+ #endif
+
+ #include "disc.h"
+
+ #include "dec.h"
++#include "enc_info.h"
+ #include "properties.h"
+
+ #include "util/refcnt.h"
+ #include "util/logging.h"
+ #include "util/macro.h"
+@@ -315,10 +316,47 @@
+
+     if (!p) {
+         return NULL;
+     }
+
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    /* This build has no direct device, filesystem/folder or alternate file source. */
++    if (device_path || keyfile_path || !p_fs || !p_fs->fs_handle ||
++        !p_fs->read_blocks || p_fs->open_dir || p_fs->open_file) {
++        disc_close(&p);
++        return NULL;
++    }
++    (void)regs; (void)psr_read; (void)psr_write;
++    void *udf = udf_image_open(NULL, p_fs->fs_handle, p_fs->read_blocks);
++    if (!udf) {
++        disc_close(&p);
++        return NULL;
++    }
++    p->fs_handle = udf;
++    p->pf_fs_close = udf_image_close;
++    p->pf_file_open_bdrom = udf_file_open;
++    p->pf_dir_open_bdrom = udf_dir_open;
++    p->udf_volid = udf_volume_id(udf);
++    memset(enc_info, 0, sizeof(*enc_info));
++    enc_info->no_menu_support = 1;
++    /* Refuse flagged or backup media without loading or inspecting keys/runtime data. */
++    BD_DIR_H *root = udf_dir_open(udf, "/");
++    if (!root) {
++        disc_close(&p);
++        return NULL;
++    }
++    BD_DIRENT entry;
++    while (dir_read(root, &entry) == 0) {
++        if (!strcasecmp(entry.d_name, "AACS") || !strcasecmp(entry.d_name, "BDSVM") ||
++            !strcasecmp(entry.d_name, "BDPLUS") || !strcasecmp(entry.d_name, "MAKEMKV")) {
++            dir_close(root);
++            disc_close(&p);
++            return NULL;
++        }
++    }
++    dir_close(root);
++#else
+     if (p_fs && p_fs->open_dir) {
+         p->fs_handle          = p_fs->fs_handle;
+         p->pf_file_open_bdrom = p_fs->open_file;
+         p->pf_dir_open_bdrom  = p_fs->open_dir;
+     }
+@@ -348,19 +386,22 @@
+     }
+
+     struct dec_dev dev = { p->fs_handle, p->pf_file_open_bdrom, p, (file_openFp)disc_open_path, p->disc_root, device_path };
+     p->dec = dec_init(&dev, enc_info, keyfile_path, regs, psr_read, psr_write);
+
++#endif
+     return p;
+ }
+
+ void disc_close(BD_DISC **pp)
+ {
+     if (pp && *pp) {
+         BD_DISC *p = *pp;
+
++#ifndef FINGMI593_CLEAR_STREAM_ONLY
+         dec_close(&p->dec);
++#endif
+
+         if (p->pf_fs_close) {
+             p->pf_fs_close(p->fs_handle);
+         }
+
+@@ -603,14 +644,18 @@
+     char     id_type, id_str[41];
+     char    *cache_home;
+     char    *properties_file;
+
+     /* get disc ID */
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)p;
++#else
+     if (p->dec) {
+         id_type = 'A';
+         disc_id = dec_disc_id(p->dec);
+     }
++#endif
+     if (!disc_id) {
+         id_type = 'P';
+         if (disc_pseudo_id(p, pseudo_id) > 0) {
+             disc_id = pseudo_id;
+         }
+@@ -644,10 +689,14 @@
+     return p->properties_file ? 0 : -1;
+ }
+
+ int disc_property_put(BD_DISC *p, const char *property, const char *val)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)p; (void)property; (void)val;
++    return -1;
++#endif
+     int result;
+
+     if (_ensure_properties_file(p) < 0) {
+         return -1;
+     }
+@@ -659,10 +708,14 @@
+     return result;
+ }
+
+ char *disc_property_get(BD_DISC *p, const char *property)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)p; (void)property;
++    return NULL;
++#endif
+     char *result;
+
+     if (_ensure_properties_file(p) < 0) {
+         return NULL;
+     }
+@@ -678,17 +731,21 @@
+  * streams
+  */
+
+ static BD_FILE_H *_open_stream(BD_DISC *disc, BD_FILE_H *fp, const char *file)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)disc; (void)file;
++#else
+     if (disc->dec) {
+         BD_FILE_H *st = dec_open_stream(disc->dec, fp, atoi(file));
+         if (st) {
+             return st;
+         }
+     }
+
++#endif
+     return fp;
+ }
+
+ BD_FILE_H *disc_open_stream(BD_DISC *disc, const char *file)
+ {
+@@ -727,10 +784,13 @@
+  *
+  */
+
+ const uint8_t *disc_get_data(BD_DISC *disc, int type)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)disc; (void)type;
++#else
+     if (disc->dec) {
+         return dec_data(disc->dec, type);
+     }
+     if (type == 0x1000) {
+         /* this shouldn't cause any extra optical disc access */
+@@ -739,15 +799,19 @@
+             dir_close(d);
+             BD_DEBUG(DBG_FILE, "Detected MakeMKV backup data\n");
+             return (const uint8_t *)"mmbd;backup";
+         }
+     }
++#endif
+     return NULL;
+ }
+
+ void disc_event(BD_DISC *disc, uint32_t event, uint32_t param)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)disc; (void)event; (void)param;
++#else
+     if (disc && disc->dec) {
+         switch (event) {
+             case DISC_EVENT_START:
+                 dec_start(disc->dec, param);
+                 return;
+@@ -757,10 +821,11 @@
+             case DISC_EVENT_APPLICATION:
+                 dec_application(disc->dec, param);
+                 return;
+         }
+     }
++#endif
+ }
+
+ /*
+  * Pseudo disc ID
+  * This is used when AACS disc ID is not available
+--- a/src/libbluray/bluray.c
++++ b/src/libbluray/bluray.c
+@@ -707,10 +707,20 @@
+     return 0;
+ }
+
+ static int _validate_unit(BLURAY *bd, BD_STREAM *st, uint8_t *buf)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    /* Reject before libbluray's ordinary broken-unit skip/filter policy. */
++    for (size_t pos = 0; pos < 6144; pos += 192) {
++        if ((buf[pos] & 0xc0) || buf[pos + 4] != 0x47 ||
++            (buf[pos + 5] & 0x80) || (buf[pos + 7] & 0xc0)) {
++            _queue_event(bd, BD_EVENT_READ_ERROR, 1);
++            return -1;
++        }
++    }
++#endif
+     /* Check TP_extra_header Copy_permission_indicator. If != 0, unit may be encrypted. */
+     /* Check first sync byte. It should never be encrypted. */
+     if (BD_UNLIKELY(buf[0] & 0xc0 || buf[4] != 0x47)) {
+
+         /* Check first sync bytes. If not OK, drop unit. */
+@@ -987,10 +997,13 @@
+  * disc info
+  */
+
+ static void _check_bdj(BLURAY *bd)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)bd;
++#else
+     if (!bd->disc_info.bdj_handled) {
+         if (!bd->disc || bd->disc_info.bdj_detected) {
+
+             /* Check if jvm + jar can be loaded ? */
+             switch (bdj_jvm_available(&bd->bdj_config)) {
+@@ -1002,10 +1015,11 @@
+                     /* fall thru */
+                 default:;
+             }
+         }
+     }
++#endif
+ }
+
+ static void _fill_disc_info(BLURAY *bd, BD_ENC_INFO *enc_info)
+ {
+     INDX_ROOT *index = NULL;
+@@ -1455,44 +1469,62 @@
+  * BD-J
+  */
+
+ static int _start_bdj(BLURAY *bd, unsigned title)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)bd; (void)title;
++    return 0; /* Capability intentionally disabled. */
++#else
+     if (bd->bdjava == NULL) {
+         const char *root = disc_root(bd->disc);
+         bd->bdjava = bdj_open(root, bd, bd->disc_info.bdj_disc_id, &bd->bdj_config);
+         if (!bd->bdjava) {
+             return 0;
+         }
+     }
+
+     return !bdj_process_event(bd->bdjava, BDJ_EVENT_START, title);
++#endif
+ }
+
+ static int _bdj_event(BLURAY *bd, unsigned ev, unsigned param)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)bd; (void)ev; (void)param;
++    return -1;
++#else
+     if (bd->bdjava != NULL) {
+         return bdj_process_event(bd->bdjava, ev, param);
+     }
+     return -1;
++#endif
+ }
+
+ static void _stop_bdj(BLURAY *bd)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)bd;
++#else
+     if (bd->bdjava != NULL) {
+         bdj_process_event(bd->bdjava, BDJ_EVENT_STOP, 0);
+         _queue_event(bd, BD_EVENT_STILL, 0);
+         _queue_event(bd, BD_EVENT_KEY_INTEREST_TABLE, 0);
+     }
++#endif
+ }
+
+ static void _close_bdj(BLURAY *bd)
+ {
++#ifdef FINGMI593_CLEAR_STREAM_ONLY
++    (void)bd;
++#else
+     if (bd->bdjava != NULL) {
+         bdj_close(bd->bdjava);
+         bd->bdjava = NULL;
+     }
++#endif
+ }
+
+ /*
+  * open / close
+  */
+@@ -1641,11 +1673,13 @@
+     sound_free(&bd->sound_effects);
+     bd_registers_free(bd->regs);
+
+     event_queue_destroy(&bd->event_queue);
+     array_free((void**)&bd->titles);
++#ifndef FINGMI593_CLEAR_STREAM_ONLY
+     bdj_config_cleanup(&bd->bdj_config);
++#endif
+
+     disc_close(&bd->disc);
+
+     bd_mutex_destroy(&bd->mutex);
+     bd_mutex_destroy(&bd->argb_buffer_mutex);

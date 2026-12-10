@@ -91,3 +91,11 @@
 -keepclassmembers class com.fingmi593.tv.TvDvdTitle {
   private int readAt(long, byte[], int);
 }
+
+# Dormant clear Blu-ray source JNI callback; no loader or playback path is enabled.
+-keepclasseswithmembernames class com.fingmi593.tv.TvBlurayTitle {
+  native <methods>;
+}
+-keepclassmembers class com.fingmi593.tv.TvBlurayTitle {
+  private int readSectors(long, byte[], int);
+}

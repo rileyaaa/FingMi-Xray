@@ -164,6 +164,12 @@ public final class TvPlaybackPipe {
         return new TvDvdTitle(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
     }
 
+    // Allows preparing the already-authorized callback only; no implicit optical engine.
+    TvBlurayTitle prepareScopedBlurayTitle(PlaybackNetworkScope owner, DataSpec image,
+                                           BooleanSupplier hasSourceLease) throws IOException {
+        return new TvBlurayTitle(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
+    }
+
     public void stop() {
         cancelHeldPointer();
         var old=active;
