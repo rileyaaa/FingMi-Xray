@@ -103,7 +103,7 @@ CFG
   grep -Eq 'UND[[:space:]]+DVDOpenStream2$' "$d/$nav.elf"
   grep -Eq 'UND[[:space:]]+dvdnav_open_stream2$' "$d/$bridge.elf"
   if grep -Eq 'UND[[:space:]]+dvdnav_open(2)?$' "$d/$bridge.elf"; then exit 2; fi
-  for fn in Contract Open Next Close; do
+  for fn in Contract Open Seek Next Close; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_TvDvdTitle_native$fn$" "$d/$bridge.elf"
   done
   echo "PASS $mode exact read-only DVD navigation and JNI linkage"

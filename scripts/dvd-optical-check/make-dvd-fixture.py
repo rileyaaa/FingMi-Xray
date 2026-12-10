@@ -23,8 +23,8 @@ def read_exact(path, expected):
     return value
 
 def main():
-    wheel, fixture, output, flagged = map(Path, sys.argv[1:])
-    if output.exists() or flagged.exists():
+    wheel, fixture, output, flagged, *bad_pes = map(Path, sys.argv[1:])
+    if len(bad_pes) not in (0, 2) or any(p.exists() for p in (output, flagged, *bad_pes)):
         raise ValueError("Output must be new")
     read_exact(wheel, WHEEL_SHA)
     sys.path.insert(0, str(wheel))
@@ -45,6 +45,7 @@ def main():
     vob = read_exact(fixture / "VTS_01_1.VOB", FILES["VTS_01_1.VOB"])
     offset = raw.index(vob)
     assert offset % 2048 == 0 and raw.count(vob) == 1
+    first_media, first_ac3 = None, None
     for p in range(offset, offset + len(vob), 2048):
         assert raw[p:p+4] == b'\0\0\1\xba'
         i = p + 14 + (raw[p+13] & 7)
@@ -55,11 +56,29 @@ def main():
             assert n and i+6+n <= p+2048
             if sid == 0xbd or 0xc0 <= sid <= 0xef:
                 assert raw[i+6] & 0xf0 == 0x80
-                raw[i+6] |= 0x20
-                flagged.write_bytes(raw)
-                return
+                if first_media is None:
+                    first_media = i
+            private = i+9+raw[i+8]
+            if sid == 0xbd and private+4 <= i+6+n and raw[private] == 0x80 and first_ac3 is None:
+                first_ac3 = (i, private)
             i += 6+n
-    raise ValueError("Missing authored MPEG media pack")
+        if first_media is not None and first_ac3 is not None:
+            break
+    if first_media is None or first_ac3 is None:
+        raise ValueError("Missing authored MPEG or AC-3 media pack")
+    raw[first_media+6] |= 0x20
+    flagged.write_bytes(raw)
+    raw[first_media+6] &= ~0x20
+    if bad_pes:
+        pes, private = first_ac3
+        # Unsupported optional PES checksum flag must not be stripped or ignored.
+        assert raw[pes+7] & 0x02 == 0
+        raw[pes+7] |= 0x02
+        bad_pes[0].write_bytes(raw)
+        raw[pes+7] &= ~0x02
+        # An out-of-range access-unit pointer must not fall back to scanning payload bytes.
+        raw[private+2:private+4] = b'\xff\xff'
+        bad_pes[1].write_bytes(raw)
 
 if __name__ == "__main__":
     main()

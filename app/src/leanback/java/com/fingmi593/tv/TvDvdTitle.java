@@ -3,17 +3,19 @@ package com.fingmi593.tv;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.nio.ByteBuffer;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Dormant DVD-Video title input, not a player, menu renderer or optical engine selector. */
 final class TvDvdTitle implements AutoCloseable {
     static final int SECTOR_BYTES = 2048;
-    private static final int CONTRACT = 0x05930701;
+    private static final int CONTRACT = 0x05930703;
     private final MpvProgressiveInput input;
     private final long size;
     private final AtomicReference<Thread> worker = new AtomicReference<>();
     private final byte[] staged = new byte[SECTOR_BYTES];
     private long title;
+    private long sequence, chapterEpoch;
     private boolean ended;
     private boolean closed;
 
@@ -43,14 +45,49 @@ final class TvDvdTitle implements AutoCloseable {
             title = nativeOpen(size, titleNumber, chapter);
             if (title == 0) throw unavailable();
             requireCurrent();
+            chapterEpoch = 1;
             ready = true;
         } finally {
             if (!ready) close();
         }
     }
 
+    /** Reposition to a real new part within this title, on the same active source worker. */
+    void seekChapter(int chapter) throws IOException {
+        requireWorker();
+        requireCurrent();
+        if (title == 0 || ended || chapter < 1 || chapterEpoch == Long.MAX_VALUE) throw unavailable();
+        int moved = nativeSeek(title, chapter);
+        try {
+            requireCurrent();
+            if (moved < 0) throw unavailable();
+        } catch (IOException retired) {
+            try {
+                close();
+            } catch (IOException ignored) {
+                // A failed movement retires all retained native state.
+            }
+            throw unavailable();
+        }
+        if (moved != 1) throw unavailable(); // Impossible target rejected before VM movement.
+        chapterEpoch++;
+        sequence = 0;
+    }
+
     /** Only a checked, unencrypted MPEG-PS pack from the bound title. Zero is native STOP. */
     int next(byte[] output, int offset) throws IOException {
+        return next(output, offset, null);
+    }
+
+    // Only the optional chapter reader consumes this timestamped envelope. It is
+    // the same source bytes as next(), not a rewritten PES or a new URI/player.
+    Pack nextPack() throws IOException {
+        byte[] bytes = new byte[SECTOR_BYTES];
+        long[] timing = new long[6];
+        return next(bytes, 0, timing) == 0 ? null : new Pack(this, chapterEpoch, sequence, bytes, timing);
+    }
+
+    private int next(byte[] output, int offset, long[] timing) throws IOException {
         requireWorker();
         requireCurrent();
         if (title == 0 || output == null || offset < 0 || offset > output.length - SECTOR_BYTES) {
@@ -58,11 +95,14 @@ final class TvDvdTitle implements AutoCloseable {
         }
         if (ended) return 0;
         try {
-            int n = nativeNext(title, staged);
+            int n = nativeNext(title, staged, timing);
             requireCurrent();
             if (n == 0) ended = true;
             else if (n != SECTOR_BYTES) throw unavailable();
-            else System.arraycopy(staged, 0, output, offset, n);
+            else {
+                sequence++;
+                System.arraycopy(staged, 0, output, offset, n);
+            }
             return n;
         } catch (IOException failure) {
             try {
@@ -113,6 +153,22 @@ final class TvDvdTitle implements AutoCloseable {
         }
     }
 
+    long timedEpoch() throws IOException {
+        requireWorker();
+        requireCurrent();
+        if (title == 0 || chapterEpoch < 1) throw unavailable();
+        return chapterEpoch;
+    }
+
+    void requireTimedConsumer(long epoch) throws IOException {
+        if (timedEpoch() != epoch) throw unavailable();
+    }
+
+    boolean timedTitleEnded(long epoch) throws IOException {
+        requireTimedConsumer(epoch);
+        return ended;
+    }
+
     private void requireWorker() {
         if (worker.get() != Thread.currentThread()) throw new IllegalStateException("Wrong DVD worker");
     }
@@ -125,8 +181,32 @@ final class TvDvdTitle implements AutoCloseable {
         return new IOException("DVD title input unavailable");
     }
 
+    static final class Pack {
+        private final TvDvdTitle owner;
+        private final byte[] bytes;
+        final long epoch, sequence, navSequence, navStart, navEnd, titleElapsed, navBlock;
+        final int chapter;
+
+        private Pack(TvDvdTitle owner, long epoch, long sequence, byte[] bytes, long[] t) {
+            this.owner = owner;
+            this.epoch = epoch;
+            this.sequence = sequence;
+            this.bytes = bytes;
+            chapter = Math.toIntExact(t[0]);
+            navSequence = t[1];
+            navStart = t[2];
+            navEnd = t[3];
+            titleElapsed = t[4];
+            navBlock = t[5];
+        }
+
+        TvDvdTitle owner() { return owner; }
+        ByteBuffer bytes() { return ByteBuffer.wrap(bytes).asReadOnlyBuffer(); }
+    }
+
     private static native int nativeContract();
     private native long nativeOpen(long size, int titleNumber, int chapter);
-    private static native int nativeNext(long title, byte[] output);
+    private static native int nativeSeek(long title, int chapter);
+    private static native int nativeNext(long title, byte[] output, long[] timing);
     private static native void nativeClose(long title);
 }

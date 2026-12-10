@@ -11,7 +11,7 @@ extern "C" {
 }
 
 namespace {
-constexpr int kContract = 0x05930701;
+constexpr int kContract = 0x05930703;
 constexpr int kSector = 2048;
 constexpr int kChunk = 64 * 1024;
 
@@ -22,7 +22,9 @@ struct Title {
     jbyteArray input;
     uint64_t size;
     int requestedTitle;
+    int requestedChapter;
     uint64_t position = 0;
+    int64_t navSequence = 0;
     dvdnav_t *nav = nullptr;
     bool failed = false;
     bool produced = false;
@@ -114,7 +116,7 @@ JNIEXPORT jlong JNICALL Java_com_fingmi593_tv_TvDvdTitle_nativeOpen(
     jbyteArray local = env->NewByteArray(kChunk);
     if (!local) return 0;
     auto t = std::unique_ptr<Title>(new (std::nothrow) Title{env, nullptr, readAt, nullptr,
-            static_cast<uint64_t>(size), requestedTitle});
+            static_cast<uint64_t>(size), requestedTitle, chapter});
     if (!t) return 0;
     t->input = static_cast<jbyteArray>(env->NewGlobalRef(local));
     env->DeleteLocalRef(local);
@@ -133,8 +135,25 @@ JNIEXPORT jlong JNICALL Java_com_fingmi593_tv_TvDvdTitle_nativeOpen(
     return reinterpret_cast<jlong>(t.release());
 }
 
+JNIEXPORT jint JNICALL Java_com_fingmi593_tv_TvDvdTitle_nativeSeek(
+        JNIEnv *env, jclass, jlong pointer, jint chapter) {
+    auto *t = reinterpret_cast<Title *>(pointer);
+    if (!t || t->env != env || t->failed || t->stopped || chapter < 1) return -1;
+    int32_t count = 0;
+    if (dvdnav_get_number_of_parts(t->nav, t->requestedTitle, &count) != DVDNAV_STATUS_OK || t->failed) return -1;
+    if (chapter > count) return 0;
+    if (dvdnav_part_play(t->nav, t->requestedTitle, chapter) != DVDNAV_STATUS_OK || t->failed) {
+        t->failed = true;
+        return -1;
+    }
+    t->requestedChapter = chapter;
+    t->navSequence = 0; // The next chapter must present a new actual NAV, not the old PCI.
+    t->produced = false;
+    return 1;
+}
+
 JNIEXPORT jint JNICALL Java_com_fingmi593_tv_TvDvdTitle_nativeNext(
-        JNIEnv *env, jclass, jlong pointer, jbyteArray output) {
+        JNIEnv *env, jclass, jlong pointer, jbyteArray output, jlongArray timing) {
     auto *t = reinterpret_cast<Title *>(pointer);
     if (!t || t->env != env || !output || env->GetArrayLength(output) < kSector || t->failed) return -1;
     if (t->stopped) return 0;
@@ -152,6 +171,17 @@ JNIEXPORT jint JNICALL Java_com_fingmi593_tv_TvDvdTitle_nativeNext(
             if (length != kSector || dvdnav_is_domain_vts(t->nav) != 1 ||
                     dvdnav_current_title_info(t->nav, &title, &chapter) != DVDNAV_STATUS_OK ||
                     title != t->requestedTitle || chapter < 1 || !clearProgramPack(buffer)) break;
+            if (timing) {
+                const auto *pci = dvdnav_get_current_nav_pci(t->nav);
+                const jlong elapsed = dvdnav_get_current_time(t->nav);
+                if (!pci || (!t->produced && chapter != t->requestedChapter) ||
+                        t->navSequence < 1 || elapsed < 0 || env->GetArrayLength(timing) != 6 ||
+                        pci->pci_gi.vobu_e_ptm <= pci->pci_gi.vobu_s_ptm) break;
+                const jlong meta[] = {chapter, t->navSequence, pci->pci_gi.vobu_s_ptm,
+                    pci->pci_gi.vobu_e_ptm, elapsed, pci->pci_gi.nv_pck_lbn};
+                env->SetLongArrayRegion(timing, 0, 6, meta);
+                if (env->ExceptionCheck()) break;
+            }
             env->SetByteArrayRegion(output, 0, length, reinterpret_cast<const jbyte *>(buffer.data()));
             if (env->ExceptionCheck()) break;
             t->produced = true;
@@ -163,6 +193,10 @@ JNIEXPORT jint JNICALL Java_com_fingmi593_tv_TvDvdTitle_nativeNext(
             const auto *pci = dvdnav_get_current_nav_pci(t->nav);
             if (!pci || dvdnav_is_domain_vts(t->nav) != 1 ||
                     (pci->hli.hl_gi.hli_ss & 3) != 0 || (pci->hli.hl_gi.btn_ns & 63) != 0) break;
+            if (event == DVDNAV_NAV_PACKET) {
+                if (length != kSector || t->navSequence == INT64_MAX) break;
+                ++t->navSequence;
+            }
         }
         // Menus, waits and still frames need real UI/navigation acknowledgement.
         switch (event) {

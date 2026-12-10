@@ -35,14 +35,18 @@ appmedia="$root/app/src/main/java/com/fongmi/android/tv/player/media"
 cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" \
   -o "$work/host-properties.so" "$prior/progressive-host-properties.c"
 "$jdk/bin/javac" --release 21 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$platform:$cp" -d "$work/classes" -h "$work/jni" \
-  "$owned/"{TvDvdTitle,MpvProgressiveInput,MpvOwnerHttpInput,MpvOwnedBridge}.java \
+  "$owned/"{TvDvdTitle,DvdAc3Chapter,MpvProgressiveInput,MpvOwnerHttpInput,MpvOwnedBridge}.java \
   "$appmedia/"{PlaybackNetworkScope,ConcatenatingUrl}.java \
   "$root/catvod/src/main/java/com/github/catvod/utils/"{Auth,Crypto}.java \
   "$root/tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java" \
-  "$prior/"{MpvProgressiveStreamHostTest,MpvOwnerHttpInputTest}.java "$here/TvDvdTitleTest.java"
+  "$prior/"{MpvProgressiveStreamHostTest,MpvOwnerHttpInputTest}.java "$here/"{TvDvdTitleTest,DvdAc3ChapterTest}.java
 bash "$here/build-dvd.sh" "$ndk" "$jdk" "$dvdread" "$dvdnav" "$work/jni/com_fingmi593_tv_TvDvdTitle.h" "$work/build"
 mkdir "$work/dex"
-"$jdk/bin/jar" --create --file "$work/dex-input.jar" -C "$work/classes" com/fingmi593/tv/TvDvdTitle.class
+dexclasses=()
+for name in TvDvdTitle 'TvDvdTitle$Pack' DvdAc3Chapter 'DvdAc3Chapter$Frame'; do
+  dexclasses+=(-C "$work/classes" "com/fingmi593/tv/$name.class")
+done
+"$jdk/bin/jar" --create --file "$work/dex-input.jar" "${dexclasses[@]}"
 JAVA_HOME="$jdk" "$sdk/build-tools/37.0.0/d8" --release --min-api 24 --lib "$platform" \
   --classpath "$work/classes" --output "$work/dex" "$work/dex-input.jar"
 sha256sum "$work/dex/classes.dex"
@@ -50,7 +54,7 @@ sandbox=(python3 -I "$prior/progressive-host-no-inet.py")
 for attempt in 1 2; do
   out="$work/replay-$attempt"
   mkdir "$out"
-  "${sandbox[@]}" "$(command -v python3)" -I "$here/make-dvd-fixture.py" "$wheel" "$video" "$out/title.iso" "$out/flagged.iso"
+  "${sandbox[@]}" "$(command -v python3)" -I "$here/make-dvd-fixture.py" "$wheel" "$video"     "$out/title.iso" "$out/flagged.iso" "$out/pes-crc.iso" "$out/pes-pointer.iso"
   verify b8012deebeab4e42129b2d2b1548a37e929fb6781b20673bca6431d253d1c46c "$out/title.iso"
   verify 493f1decd9a885bac3391bb8cb35016ed7daf457b9b821e263cef483cf73fb81 "$out/flagged.iso"
   timeout -k 3 100 "${sandbox[@]}" "$jdk/bin/java" -Xmx420m -Xcheck:jni -cp "$work/classes:$media/android-all.jar:$cp" \
@@ -58,5 +62,7 @@ for attempt in 1 2; do
     "$out/title.iso" "$out/flagged.iso" "$out"
   verify e2995fbbd8394840fe3ded9b78c1e6ecc6ad642a0193d2101433882fc4345445 "$out/full-title.ps"
   verify 6267bb6343d23195fe477c7e1dbec5345891fe6e8ba7ad924a00f6f6fafefb5d "$out/chapter-two.ps"
+  timeout -k 3 100 "${sandbox[@]}" "$jdk/bin/java" -Xmx420m -Xcheck:jni -cp "$work/classes:$media/android-all.jar:$cp"     com.fingmi593.tv.DvdAc3ChapterTest "$work/host-properties.so" "$work/build/linux-host/libfingmi593-dvd-title.so"     "$out/title.iso" "$out" "$out/pes-crc.iso" "$out/pes-pointer.iso"
+  python3 -I "$here/check-chapter-decode.py" "$prior/progressive-host-no-inet.py"     "$(command -v ffmpeg)" "$(command -v ffprobe)" "$out"
 done
 echo "PASS twice exact source-projected synthetic title and chapter packs; not an Android playback test"
