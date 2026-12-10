@@ -148,11 +148,15 @@ public final class TvXraySettings {
                 new ChannelRules(snapshot.groups(),snapshot.channels(),snapshot.builtin());
                 Bridge.checkOptions(snapshot.link(),snapshot.pin(),snapshot.udp(),snapshot.fragment());
                 boolean needsTrust=Bridge.needsCertificateTrust(snapshot.link(),snapshot.pin());
-                if (save && !EPOCH.commit(operation,() -> store.saveValidated(snapshot))) return;
-                if (save) message=needsTrust ? "已儲存；先確認正確的 SHA-256 指紋才能使用。"
-                        : "已儲存；尚未驗證實際播放。";
-                else message=needsTrust ? "草稿格式有效，但尚未確認憑證；沒有儲存或連線。"
-                        : "草稿格式有效；沒有儲存或連線。";
+                if (save && needsTrust && keepPreviousUntilTrusted(store,snapshot)) {
+                    message="尚未確認憑證指紋。草稿保留在這裡，確認後再儲存；原設定未變更。";
+                } else {
+                    if (save && !EPOCH.commit(operation,() -> store.saveValidated(snapshot))) return;
+                    if (save) message=needsTrust ? "已儲存；先確認正確的 SHA-256 指紋才能使用。"
+                            : "已儲存；尚未驗證實際播放。";
+                    else message=needsTrust ? "草稿格式有效，但尚未確認憑證；沒有儲存或連線。"
+                            : "草稿格式有效；沒有儲存或連線。";
+                }
             } catch(TvXrayStore.PinResetRequired rejected) {
                 message="已儲存的指紋不會直接被替換；請先確認清除舊指紋。";
             } catch(Exception | LinkageError rejected) {
@@ -166,6 +170,18 @@ public final class TvXraySettings {
                 setEnabled(true,dialog,controls);
             });
         });
+    }
+
+    private static boolean keepPreviousUntilTrusted(TvXrayStore store,TvXrayStore.Value draft) throws Exception {
+        // All preference mutations use this same STORE executor. Neither a native
+        // receipt nor this read writes a profile; the exact editor still owns commit.
+        var previous=store.read();
+        if (previous.state()!=TvXrayStore.State.READY) return false;
+        var saved=previous.value();
+        // Leave the store's existing, separately confirmed reset rule in charge for this share.
+        if (DraftInput.needsPinReset(saved.link(),saved.pin(),draft.link(),draft.pin())) return false;
+        // Offline trust eligibility only, not a claim that the prior endpoint can be reached.
+        return !Bridge.needsCertificateTrust(saved.link(),saved.pin());
     }
 
     private static void clear(SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
