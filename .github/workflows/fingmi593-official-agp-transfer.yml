@@ -1,0 +1,211 @@
+name: FingMi 593 six official AGP files (one-day transport only)
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-agp-transfer-8fb4d853db99fbe9f57886b2996d8521']
+permissions: {}
+concurrency:
+  group: fingmi593-agp-public-transport-8fb4d853db99fbe9f57886b2996d8521
+  cancel-in-progress: false
+jobs:
+  transfer-six:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && github.event_name == 'push'
+      && github.run_attempt == '1'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+      && github.event.head_commit.message == 'Transfer six verified public 593 AGP inputs 8fb4d853'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - id: collect
+        name: Verify official exact bytes, package licensing and original NOTICE before upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -I - <<'PRODUCER_PY'
+          import base64, hashlib, json, os, re, stat, tempfile
+          from io import BytesIO
+          from pathlib import Path
+          from urllib.request import Request, ProxyHandler, HTTPRedirectHandler, build_opener
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile, ZIP_STORED, ZIP_DEFLATED
+
+          BAD=ValueError
+          REPO = "rileyaaa/FingMi-Xray"
+          REPO_ID = 1350293419
+          BRANCH = "FingMi-Xray_5.9.3-clean"
+          WORKFLOW = ".github/workflows/fingmi593-official-agp-transfer.yml"
+          ORIGIN = "https://dl.google.com/dl/android/maven2/"
+          ARCHIVE_MAX = 8 * 1024 * 1024
+          JSON_MAX = 128 * 1024
+          LICENSE_MAX = 64 * 1024
+          RECEIPT = "TRANSFER.json"
+          LICENSES = {
+              "sdk-common": (10695, "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a"),
+              "sdklib": (10695, "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a"),
+              "repository": (10690, "6250d3bbdd0432a6eb17ab019d47ec435fde45029acb4259bdde600fb302ae1f"),
+          }
+          WANTED = {(f"com.android.tools:{a}:32.5.3", ext) for a in LICENSES for ext in ("pom", "jar")}
+          APACHE_NAMES = {
+              "Apache 2.0", "Apache License 2.0", "Apache License, Version 2.0",
+              "The Apache Software License, Version 2.0", "The Apache License, Version 2.0",
+          }
+          APACHE_URLS = {f"{scheme}://{h}/licenses/LICENSE-2.0{suffix}"
+                         for scheme in ("https","http") for h in ("apache.org","www.apache.org")
+                         for suffix in ("", ".txt", ".html")}
+
+          LOCK_SHA256="c60959dd222cfde3bfd7b0e69874c81641b6261679d27f686b179a22815da5f3"
+          NOTICE_SOURCE="https://android.googlesource.com/platform/tools/base/+/e70f473d69b2731da89245ab163d47e87570641e/"
+          PINS=[["com.android.tools:sdk-common:32.5.3","pom",4195,"be1e59fa6d91d4be7121f8e6f8734f3602071d0895fde8807b01297e58535076"],["com.android.tools:sdk-common:32.5.3","jar",1658317,"1c31ae4dad5fd22d6cabc938cbd24a4842c133cd2452f9daf8ca32489c909b09"],["com.android.tools:sdklib:32.5.3","pom",2575,"907ff157eda857d7f36032ba7f5cef24849095c14e46715c2c8c9243a2ff61a7"],["com.android.tools:sdklib:32.5.3","jar",1918301,"49ecc5222ed52e365319135808932d7f279a221904aaec5ccfa75293734872d4"],["com.android.tools:repository:32.5.3","pom",2248,"15adbc37b44da79096a47b310cf84c60b8b0b103b39264a1ea9d3ee299d47561"],["com.android.tools:repository:32.5.3","jar",289001,"fa476fc994561078ca07b2d22d720a98e58a6bbe4fb194e10018fef9f170523f"]]
+          NONCE="8fb4d853db99fbe9f57886b2996d8521"
+          MARKER_MESSAGE="Transfer six verified public 593 AGP inputs 8fb4d853"
+          APPROVED_ORIGINAL_BYTES=3874637
+
+          def member_safe(info):
+              mode = stat.S_IFMT(info.external_attr >> 16)
+              return (not info.is_dir() and not info.flag_bits & 1 and
+                      info.compress_type in (ZIP_STORED,ZIP_DEFLATED) and
+                      mode in (0,stat.S_IFREG) and not info.external_attr & 0x410)
+
+
+          def license_pom(body, gav):
+              chars=body.decode("utf-8")
+              if re.search(r"<!\s*(?:DOCTYPE|ENTITY)",chars,re.I):
+                  raise BAD("DTD or entity in published POM")
+              root = ET.fromstring(chars)
+              tag="{http://maven.apache.org/POM/4.0.0}"
+              if root.tag == "project":
+                  tag = ""
+              if root.tag != tag+"project" or tuple(root.findtext(tag+x) for x in ("groupId","artifactId","version"))!=tuple(gav.split(":")):
+                  raise BAD("published POM GAV changed")
+              licenses=root.findall(tag+"licenses/"+tag+"license")
+              if not licenses or any((license.findtext(tag+"name") or "").strip() not in APACHE_NAMES
+                                     or (license.findtext(tag+"url") or "").strip() not in APACHE_URLS for license in licenses):
+                  raise BAD("POM does not explicitly license this package under reviewed Apache-2.0 terms")
+
+
+          def license_jar(body, approved_notice):
+              # Keep the jar byte-for-byte. Ordinary ZIP inspection cannot establish legal clearance by itself.
+              # Known embedded terms must match the reviewed NOTICE. Otherwise obtain separate review before proceeding.
+              with ZipFile(BytesIO(body)) as jar:
+                  if len(jar.infolist())>16384:
+                      raise BAD("too many JAR members")
+                  names=set()
+                  for x in jar.infolist():
+                      name=x.orig_filename
+                      if name in names or x.filename!=name:
+                          raise BAD("ambiguous original JAR name")
+                      names.add(name)
+                      if name.endswith(".class"):
+                          code_path=re.sub(r"^META-INF/versions/[0-9]+/", "", name)
+                          if code_path!="module-info.class" and not code_path.startswith("com/android/"):
+                              raise BAD("unexpected bundled non-Android class namespace")
+                      leaf=name.rstrip("/").rsplit("/",1)[-1]
+                      if not x.is_dir() and re.match(r"(license|licence|notice|copying)([._-]|$)",leaf,re.I):
+                          if not member_safe(x) or not 0 < x.file_size <= LICENSE_MAX or jar.read(x) != approved_notice:
+                              raise BAD("unreviewed embedded JAR licensing notice")
+
+
+
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):
+                  raise BAD("unapproved redirect")
+
+          def sha(blob):
+              return hashlib.sha256(blob).hexdigest()
+
+          def maven_path(gav,ext):
+              g,a,v=gav.split(":")
+              return "/".join([g.replace(".","/"),a,v,f"{a}-{v}.{ext}"])
+
+          def get(path,max_bytes):
+              allowed={ORIGIN + maven_path(g,e) for g,e,_,_ in PINS}
+              allowed.update(NOTICE_SOURCE+a+"/NOTICE?format=TEXT" for a in LICENSES)
+              if path not in allowed:
+                  raise BAD("unapproved publisher URL")
+              op=build_opener(ProxyHandler({}),NoRedirect())
+              with op.open(Request(path,headers={"Accept-Encoding":"identity","User-Agent":"FingMi-593-AGP-public-pinned-inputs"}),timeout=10) as r:
+                  if r.status!=200 or r.geturl()!=path or r.headers.get("Content-Encoding","identity")!="identity":
+                      raise BAD("unexpected publisher response")
+                  blob=r.read(max_bytes+1)
+              if not 0<len(blob)<=max_bytes:
+                  raise BAD("publisher size exceeded")
+              return blob
+
+          def admitted(env,event):
+              head=env.get("GITHUB_SHA","")
+              return (env.get("GITHUB_ACTIONS")=="true" and env.get("RUNNER_ENVIRONMENT")=="github-hosted"
+                      and env.get("GITHUB_REPOSITORY")==REPO and env.get("GITHUB_REPOSITORY_ID")==str(REPO_ID)
+                      and env.get("GITHUB_REF")=="refs/heads/"+BRANCH and env.get("GITHUB_EVENT_NAME")=="push"
+                      and env.get("GITHUB_RUN_ATTEMPT")=="1" and re.fullmatch(r"[1-9][0-9]*",env.get("GITHUB_RUN_ID",""))
+                      and all(event.get(f) is False for f in ("created","deleted","forced"))
+                      and re.fullmatch(r"[0-9a-f]{40}",head) and head==event.get("after")==event.get("head_commit",{}).get("id")
+                      and event.get("head_commit",{}).get("message")==MARKER_MESSAGE)
+
+          def collect(fetch):
+              if len(PINS)!=6 or {(g,e) for g,e,_,_ in PINS}!=WANTED or sum(n for _,_,n,_ in PINS)!=APPROVED_ORIGINAL_BYTES:
+                  raise BAD("scope differs from approved six files")
+              files,known={},{}
+              for a,(size,digest) in LICENSES.items():
+                  decoded=base64.b64decode(b"".join(fetch(NOTICE_SOURCE+a+"/NOTICE?format=TEXT",32768).split()),validate=True)
+                  if len(decoded)!=size or sha(decoded)!=digest:
+                      raise BAD(a+": official Apache attribution notice does not match reviewed input")
+                  known[a]=decoded
+                  files[f"NOTICES/{a}.txt"]=decoded
+              for gav,ext,size,digest in PINS:
+                  path=maven_path(gav,ext)
+                  body=fetch(ORIGIN+path,size)
+                  if len(body)!=size or sha(body)!=digest:
+                      raise BAD(gav+" "+ext+": official publisher exact receipt mismatch")
+                  try:
+                      if ext=="pom":
+                          license_pom(body,gav)
+                      else:
+                          license_jar(body,known[gav.split(":")[1]])
+                  except (ValueError,ET.ParseError) as failure:
+                      raise BAD(gav+" "+ext+": "+str(failure)) from None
+                  files[path]=body
+              return files
+
+          def main():
+              e=os.environ
+              with open(e["GITHUB_EVENT_PATH"],"rb") as f:
+                  event=json.load(f)
+              if not admitted(e,event):
+                  raise BAD("wrong run, repository, branch, commit or event")
+              os.umask(0o077)
+              all_files=collect(get)  # Everything is validated and in memory before staging any upload path.
+              receipt={"schema":1,"head_sha":e["GITHUB_SHA"],"run_id":int(e["GITHUB_RUN_ID"]),"nonce":NONCE,
+                       "artifact_name":"fingmi593-official-agp-six-"+NONCE,"run_attempt":1,
+                       "repository_id":REPO_ID,"branch":BRANCH,"workflow_path":WORKFLOW,"publisher_origin":ORIGIN,
+                       "official_lock_sha256":LOCK_SHA256}
+              all_files[RECEIPT]=json.dumps(receipt,sort_keys=True).encode("ascii")+b"\n"
+              dest=Path(tempfile.mkdtemp(prefix="six-official-agp-",dir=e["RUNNER_TEMP"]))
+              for p,b in all_files.items():
+                  loc=dest/p
+                  loc.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+                  with loc.open("xb") as s:
+                      s.write(b)
+              with open(e["GITHUB_OUTPUT"],"a",encoding="utf-8") as s:
+                  s.write("path="+str(dest)+"\n")
+              print("Authorized exact six POM/JAR files, original Apache notices, and format only; no code executed.")
+
+          if __name__=="__main__":
+              main()
+          PRODUCER_PY
+      - name: Store one ZIP of only the six official files and required notices for one day
+        if: success()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: fingmi593-official-agp-six-8fb4d853db99fbe9f57886b2996d8521
+          path: ${{ steps.collect.outputs.path }}
+          retention-days: 1
+          include-hidden-files: false
+          if-no-files-found: error
+          overwrite: false
+          compression-level: 0
