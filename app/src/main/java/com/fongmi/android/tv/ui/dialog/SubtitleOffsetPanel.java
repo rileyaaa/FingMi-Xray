@@ -11,9 +11,11 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewSettingSliderBinding;
 import com.fongmi.android.tv.databinding.ViewSubtitleOffsetBinding;
 import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.player.SubtitleResetScope;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SliderUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Locale;
@@ -99,16 +101,28 @@ final class SubtitleOffsetPanel {
         Player source = player.getPlayer();
         MediaItem media = player.getCurrentMediaItem();
         var selection = player.getSubtitleSelectionState();
+        SubtitleResetScope tvScope = Util.isLeanback()
+                ? new SubtitleResetScope(source, media, player.getPlaybackId(), player.getPlaybackAttempt(), player.getSubtitleSelectionRevision())
+                : null;
         String[] choices = {
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_primary),
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_secondary),
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_both)
         };
         resetDialog = new MaterialAlertDialogBuilder(binding.getRoot().getContext()).setTitle(R.string.subtitle_offset_reset).setItems(choices, (dialog, which) -> {
+            if (tvScope != null && resetDialog != dialog) return;
+            if (tvScope != null && (player.isEmpty() ||
+                    !tvScope.take(player.getPlayer(), player.getPlaybackId(), player.getPlaybackAttempt(), player.getSubtitleSelectionRevision()))) {
+                bind();
+                return;
+            }
             if (supportsTrackOffsets() && source == player.getPlayer() && Objects.equals(media, player.getCurrentMediaItem()) && selection.equals(player.getSubtitleSelectionState())) resetTrackOffsets(which != 1, which != 0);
             else bind();
         }).setNegativeButton(R.string.dialog_negative, null).create();
-        resetDialog.setOnDismissListener(dialog -> resetDialog = null);
+        resetDialog.setOnDismissListener(dialog -> {
+            if (tvScope != null) tvScope.close();
+            resetDialog = null;
+        });
         resetDialog.show();
     }
 
