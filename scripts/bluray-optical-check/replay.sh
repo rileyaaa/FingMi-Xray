@@ -35,7 +35,7 @@ appmedia="$root/app/src/main/java/com/fongmi/android/tv/player/media"
 cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" \
   -o "$work/host-properties.so" "$prior/progressive-host-properties.c"
 "$jdk/bin/javac" --release 21 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$platform:$cp" -d "$work/classes" -h "$work/jni" \
-  "$owned/"{TvBlurayTitle,MpvProgressiveInput,MpvOwnerHttpInput,MpvOwnedBridge}.java \
+  "$owned/"{TvBlurayTitle,BlurayM2tsDataReader,MpvProgressiveInput,MpvOwnerHttpInput,MpvOwnedBridge}.java \
   "$appmedia/"{PlaybackNetworkScope,ConcatenatingUrl}.java \
   "$root/catvod/src/main/java/com/github/catvod/utils/"{Auth,Crypto}.java \
   "$root/tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java" \
@@ -43,7 +43,7 @@ cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/li
 bash "$here/build-clear.sh" "$ndk" "$jdk" "$bluray" "$udf" "$work/jni/com_fingmi593_tv_TvBlurayTitle.h" "$work/build"
 mkdir "$work/dex"
 dexclasses=()
-for t in TvBlurayTitle 'TvBlurayTitle$Track' 'TvBlurayTitle$Chapter' 'TvBlurayTitle$Info' 'TvBlurayTitle$Range' 'TvBlurayTitle$Seek'; do
+for t in BlurayM2tsDataReader 'BlurayM2tsDataReader$EpochCheck' 'BlurayM2tsDataReader$PacketSource' TvBlurayTitle 'TvBlurayTitle$Track' 'TvBlurayTitle$Chapter' 'TvBlurayTitle$Info' 'TvBlurayTitle$Range' 'TvBlurayTitle$Seek'; do
   dexclasses+=(-C "$work/classes" "com/fingmi593/tv/$t.class")
 done
 "$jdk/bin/jar" --create --file "$work/dex-input.jar" "${dexclasses[@]}"

@@ -186,3 +186,7 @@ Two no-network Linux runs with synthetic material matched the independently veri
 ### Owned optical request admission, player still inactive
 
 Protected ISO requests now stop before legacy optical startup, and refusal does not start generic Live/VOD fallback. An ordinary protected Exo stream still uses its original media transport; its secondary legacy disc factory cannot open a direct or cached path. Unprotected and local disc startup still uses the inherited implementation. The dormant TV permission can transfer one exact MediaItem image source to one existing UDF/DVD/Blu-ray worker, preserving auth, headers, source lifetime and revocation without granting processor/decoder access to a new locator. The new classes ran with actual Media3/SDK APIs, but the full upstream optical controller and Android playback have not run. See [entry evidence and no-switch boundary](DEVELOPMENT.md#protected-optical-admission-at-the-existing-playback-entry).
+
+### HDMV extraction checkpoint
+
+The dormant clear Blu-ray adapter now has a bounded Media3 transport reader. A real stock extractor replay consumed the existing unencrypted native image and found the same video and two audio tracks before and after a chapter seek, with preserved pre-roll, no phantom audio track and no reused old reader. It has not been connected to TV rendering or audio output. See [the extraction scope and replay](DEVELOPMENT.md#verified-clear-hdmv-mpeg-ts-extraction-not-a-player-switch).

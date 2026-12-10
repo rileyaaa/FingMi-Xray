@@ -19,9 +19,9 @@ final class TvBlurayTitle implements AutoCloseable {
     private final byte[] staged = new byte[CHUNK];
     private final long[] positions = new long[2];
     private final AtomicReference<Thread> worker = new AtomicReference<>();
-    private long handle, epoch;
+    private long handle, epoch, markByte, transportEpoch;
     private Info info;
-    private boolean ended, closed;
+    private boolean ended, closed, readStarted;
 
     TvBlurayTitle(MpvProgressiveInput input) throws IOException {
         long bytes = input.declaredSize();
@@ -52,6 +52,7 @@ final class TvBlurayTitle implements AutoCloseable {
             handle = nativeOpen(size);
             if (handle == 0) throw denied();
             info = parseInfo(nativeInfo(handle));
+            markByte = info.chapters().get(0).markByte();
             current();
             epoch = 1;
             ok = true;
@@ -76,6 +77,8 @@ final class TvBlurayTitle implements AutoCloseable {
             current();
             if (mark != chapter.markByte()) throw denied();
             ended = false;
+            readStarted = false;
+            markByte = mark;
             return new Seek(++epoch, chapter.time90k(), mark);
         } catch (IOException problem) {
             failAfterClose();
@@ -89,8 +92,29 @@ final class TvBlurayTitle implements AutoCloseable {
      */
     Range read(long wantedEpoch, byte[] out, int offset, int requested) throws IOException {
         checkOpen();
+        if (transportEpoch == epoch) throw denied();
+        return readPackets(wantedEpoch, out, offset, requested);
+    }
+
+    // A future extractor must take a fresh sequential reader after each native seek.
+    // Unknown-length DefaultExtractorInput avoids mixing physical M2TS positions and TS byte seeks.
+    BlurayM2tsDataReader transport() throws IOException {
+        checkOpen();
+        if (readStarted || transportEpoch == epoch) throw denied();
+        transportEpoch = epoch;
+        return new BlurayM2tsDataReader(epoch, markByte, info.bytes(), this::requireEpoch, this::readPackets);
+    }
+
+    private void requireEpoch(long wanted) throws IOException {
+        checkOpen();
+        if (wanted != epoch) throw denied();
+    }
+
+    private Range readPackets(long wantedEpoch, byte[] out, int offset, int requested) throws IOException {
+        checkOpen();
         if (wantedEpoch != epoch || out == null || offset < 0 || requested < PACKET ||
                 requested > staged.length || requested % PACKET != 0 || offset > out.length - requested) throw denied();
+        readStarted = true;
         if (ended) return new Range(epoch, info.bytes(), info.bytes(), 0);
         try {
             int n = nativeRead(handle, staged, requested, positions);

@@ -35,7 +35,7 @@ appmedia="$root/app/src/main/java/com/fongmi/android/tv/player/media"
 cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" \
   -o "$work/host-properties.so" "$prior/progressive-host-properties.c"
 "$jdk/bin/javac" --release 21 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$platform:$cp" -d "$work/classes" \
-  "$owned/"{TvOpticalInput,TvUdfImage,TvDvdTitle,TvBlurayTitle,MpvProgressiveInput,MpvOwnerHttpInput,MpvOwnedBridge}.java \
+  "$owned/"{TvOpticalInput,TvUdfImage,TvDvdTitle,TvBlurayTitle,BlurayM2tsDataReader,MpvProgressiveInput,MpvOwnerHttpInput,MpvOwnedBridge}.java \
   "$appmedia/"{OpticalPlaybackAdmission,PlaybackNetworkScope,ConcatenatingUrl}.java \
   "$root/catvod/src/main/java/com/github/catvod/utils/"{Auth,Crypto}.java \
   "$root/tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java" "$here/OpticalAdmissionTest.java"
