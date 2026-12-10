@@ -1,0 +1,222 @@
+name: FingMi 593 sdk-common public provenance counts only
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-sdk-common-metadata-8e7f8d47b7f586ba7d772d11ead400dc']
+permissions: {}
+concurrency:
+  group: fingmi593-sdk-common-provenance-8e7f8d47b7f586ba7d772d11ead400dc
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && github.event_name == 'push'
+      && github.run_attempt == '1'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+      && github.event.head_commit.message == 'Inspect exact public sdk-common metadata 8e7f8d47'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Inspect only pinned official POM and JAR as data
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -I - <<'INSPECT'
+          import hashlib,io,json,os,re,stat
+          from collections import namedtuple
+          from pathlib import PurePosixPath
+          from urllib.request import Request,ProxyHandler,HTTPRedirectHandler,build_opener
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile,ZIP_DEFLATED,ZIP_STORED
+
+          BAD=ValueError
+          APACHE_NAMES={"Apache 2.0","Apache License 2.0","Apache License, Version 2.0",
+           "The Apache Software License, Version 2.0","The Apache License, Version 2.0"}
+          APACHE_URLS={f"{scheme}://{h}/licenses/LICENSE-2.0{s}" for scheme in ("https","http")
+           for h in ("apache.org","www.apache.org") for s in ("",".txt",".html")}
+          GAV="com.android.tools:sdk-common:32.5.3"
+          AIA="wireless/android/instantapps/sdk/"
+          AIA_CLASS=re.compile(re.escape(AIA)+r"ManifestOuterClass(?:\$[A-Za-z0-9_$]+)?\.class\Z")
+          AIA_NOTICE_NAME={"NOTICE","NOTICE.txt","META-INF/NOTICE","META-INF/NOTICE.txt"}
+          SCHEMA="manifest.proto"
+          # Publisher source at e70f473d69b2731da89245ab163d47e87570641e (not a release artifact member attestation).
+          AOSP_SCHEMA_BYTES=3423
+          AOSP_SCHEMA_SHA="4f356676e78044154545e2b607cea6000f468402507386c96b7a6be68941bbe0"
+          NOTICE_BYTES,NOTICE_SHA=(10695,"38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a")
+          TOP_LEVEL={
+              "result":"metadata-only; no transmission decision",
+              "release_sha256_verified":True, "pom_explicit_apache2_checked":True,
+              "classes_total":0, "classes_namespace_com_android":0, "classes_aia_manifest_shape":0,
+              "classes_aia_other":0, "classes_other":0, "class_module_descriptor":0,
+              "embedded_notice_matching_reviewed_aosp":0,"embedded_notice_other":0,
+              "other_license_or_notice_records":0, "other_embedded_archive_or_native":0,
+              "embedded_manifest_schema_found":False, "embedded_schema_declares_aia_namespace":False,
+              "embedded_schema_matches_pinned_aosp_source":False, "publish_or_transfer_approved":False,
+          }
+
+
+          class Refuse(ValueError):
+              pass
+
+
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+
+
+
+          def license_pom(body, gav):
+              chars=body.decode("utf-8")
+              if re.search(r"<!\s*(?:DOCTYPE|ENTITY)",chars,re.I):
+                  raise BAD("DTD or entity in published POM")
+              root = ET.fromstring(chars)
+              tag="{http://maven.apache.org/POM/4.0.0}"
+              if root.tag == "project":
+                  tag = ""
+              if root.tag != tag+"project" or tuple(root.findtext(tag+x) for x in ("groupId","artifactId","version"))!=tuple(gav.split(":")):
+                  raise BAD("published POM GAV changed")
+              licenses=root.findall(tag+"licenses/"+tag+"license")
+              if not licenses or any((license.findtext(tag+"name") or "").strip() not in APACHE_NAMES
+                                     or (license.findtext(tag+"url") or "").strip() not in APACHE_URLS for license in licenses):
+                  raise BAD("POM does not explicitly license this package under reviewed Apache-2.0 terms")
+
+
+
+          def allowed_name(item, file_names):
+              name=item.orig_filename
+              parts=name.split("/")
+              if item.is_dir():
+                  parts=parts[:-1]
+              if (not name or name!=item.filename or name in file_names or len(name)>512 or
+                  not parts or any(not p or p in {".",".."} or ":" in p or "\\" in p for p in parts) or
+                  not name.isascii() or "\0" in name or not all(ord(c)>=32 for c in name)):
+                  raise Refuse("invalid or duplicate entry metadata")
+              kind=stat.S_IFMT(item.external_attr>>16)
+              if (kind not in (0,stat.S_IFDIR if item.is_dir() else stat.S_IFREG) or
+                  item.flag_bits&1 or (item.external_attr&0x400) or item.compress_type not in (ZIP_STORED,ZIP_DEFLATED)):
+                  raise Refuse("invalid or special file metadata")
+              file_names.add(name)
+              return name
+
+
+          def schema_flags(data, values):
+              values["embedded_manifest_schema_found"]=True
+              try:
+                  text=data.decode("utf-8")
+              except UnicodeDecodeError:
+                  return
+              text=re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", text)
+              values["embedded_schema_declares_aia_namespace"]=(re.findall(r"(?m)^\s*package\s+([^;]+);", text)==
+                      ["wireless.android.instantapps.sdk"] and not re.search(r"\boption\s+java_package\b",text))
+              values["embedded_schema_matches_pinned_aosp_source"]=(len(data)==AOSP_SCHEMA_BYTES and sha(data)==AOSP_SCHEMA_SHA)
+
+
+          def report(pom, jar, lock):
+              for ext,b in (("pom",pom),("jar",jar)):
+                  pin=lock[(GAV,ext)]
+                  if len(b)!=pin.size or sha(b)!=pin.digest:
+                      raise Refuse("official size or digest mismatch")
+              license_pom(pom,GAV)
+              found=TOP_LEVEL.copy()
+              names=set()
+              with ZipFile(io.BytesIO(jar)) as inner:
+                  items=inner.infolist()
+                  if not 0<len(items)<=16384:
+                      raise Refuse("JAR inventory size exceeded")
+                  for it in items:
+                      n=allowed_name(it,names)
+                      if it.is_dir():
+                          continue
+                      if n.endswith(".class"):
+                          found["classes_total"]+=1
+                          x=re.sub(r"^META-INF/versions/[0-9]+/", "", n)
+                          key="classes_other"
+                          if x=="module-info.class":
+                              key="class_module_descriptor"
+                          elif x.startswith("com/android/"):
+                              key="classes_namespace_com_android"
+                          elif AIA_CLASS.fullmatch(x):
+                              key="classes_aia_manifest_shape"
+                          elif x.startswith(AIA):
+                              key="classes_aia_other"
+                          found[key]+=1
+                          continue
+                      if n in AIA_NOTICE_NAME:
+                          equal=(it.file_size==NOTICE_BYTES and sha(inner.read(it))==NOTICE_SHA)
+                          found["embedded_notice_matching_reviewed_aosp" if equal else "embedded_notice_other"]+=1
+                      elif re.match(r"(?i)(license|licence|notice|copying)([._-]|$)",PurePosixPath(n).name):
+                          found["other_license_or_notice_records"]+=1
+                      elif n==SCHEMA:
+                          if not 0<it.file_size<=16384:
+                              raise Refuse("embedded schema exceeds metadata bound")
+                          schema_flags(inner.read(it),found)
+                      if re.search(r"(?i)\.(?:jar|aar|zip|so|dll|dylib)$", n):
+                          found["other_embedded_archive_or_native"]+=1
+              if not found["classes_total"]:
+                  raise Refuse("no class inventory")
+              return found
+
+
+
+          Pin=namedtuple("Pin","size digest")
+          PINS={(GAV,"pom"):Pin(4195,"be1e59fa6d91d4be7121f8e6f8734f3602071d0895fde8807b01297e58535076"),
+                (GAV,"jar"):Pin(1658317,"1c31ae4dad5fd22d6cabc938cbd24a4842c133cd2452f9daf8ca32489c909b09")}
+          REPO="rileyaaa/FingMi-Xray"
+          BRANCH="FingMi-Xray_5.9.3-clean"
+          MESSAGE="Inspect exact public sdk-common metadata 8e7f8d47"
+          STEM="https://dl.google.com/dl/android/maven2/com/android/tools/sdk-common/32.5.3/sdk-common-32.5.3."
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):
+                  raise Refuse("redirect refused")
+
+          def admitted(env,event):
+              head=env.get("GITHUB_SHA","")
+              return (env.get("GITHUB_ACTIONS")=="true" and env.get("RUNNER_ENVIRONMENT")=="github-hosted"
+                      and env.get("GITHUB_REPOSITORY")==REPO and env.get("GITHUB_REPOSITORY_ID")=="1350293419"
+                      and env.get("GITHUB_REF")=="refs/heads/"+BRANCH and env.get("GITHUB_EVENT_NAME")=="push"
+                      and env.get("GITHUB_RUN_ATTEMPT")=="1" and all(event.get(x) is False for x in ("created","deleted","forced"))
+                      and re.fullmatch("[0-9a-f]{40}",head) and head==event.get("after")==event.get("head_commit",{}).get("id")
+                      and event.get("head_commit",{}).get("message")==MESSAGE)
+
+          def acquire(ext):
+              if ext not in ("pom","jar"):
+                  raise Refuse("scope refused")
+              spec=PINS[(GAV,ext)]
+              url=STEM+ext
+              o=build_opener(ProxyHandler({}),NoRedirect())
+              with o.open(Request(url,headers={"Accept-Encoding":"identity","User-Agent":"FingMi593-sdk-common-metadata"}),timeout=12) as r:
+                  if r.status!=200 or r.geturl()!=url or r.headers.get("Content-Encoding","identity")!="identity":
+                      raise Refuse("unexpected publisher response")
+                  body=r.read(spec.size+1)
+              if len(body)!=spec.size or sha(body)!=spec.digest:
+                  raise Refuse("exact publisher byte mismatch")
+              return body
+
+          def main():
+              stage="event_guard"
+              try:
+                  with open(os.environ["GITHUB_EVENT_PATH"],"rb") as f:
+                      event=json.load(f)
+                  if not admitted(os.environ,event):
+                      raise Refuse("wrong event")
+                  stage="official_pom_verification"
+                  pom=acquire("pom")
+                  stage="official_pom_license_declaration"
+                  license_pom(pom,GAV)
+                  stage="official_jar_verification"
+                  jar=acquire("jar")
+                  stage="bounded_published_inventory"
+                  receipt=report(pom,jar,PINS)
+              except Exception:
+                  print(json.dumps({"result":"refused", "stage":stage, "publish_or_transfer_approved":False},sort_keys=True))
+                  return 1
+              print(json.dumps(receipt,sort_keys=True))
+              return 0
+
+          if __name__=="__main__":
+              raise SystemExit(main())
+          INSPECT
