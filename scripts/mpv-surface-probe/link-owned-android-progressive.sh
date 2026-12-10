@@ -48,6 +48,10 @@ fi
 # These are handoffs from the verified local source producers, not publisher attestations.
 # A signed FFmpeg tar/receipt is checked there, and their exact Android output is bound below.
 grep -Eq '^\[GNUPG:\] VALIDSIG FCF986EA15E6E293A5644F10B4322F04D67658D8 ' "$ff/source.receipt"
+profile=${FINGMI593_NATIVE_AV_PROFILE:-default}
+approval=${FINGMI593_NATIVE_AV_COHORT_SHA256:-}
+receipt="$mpv/AV-COHORT.json"
+cohort=$(python3 -I "$here/native-av-cohort.py" admit "$ff" "$mpv" "$ndk" "$profile" "$approval")
 sdk="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
 tool="$sdk/bin"
 mkdir -- "$out"
@@ -107,6 +111,9 @@ for d in armeabi-v7a arm64-v8a;do
   cmp "$dir/libffmpeg.so" "$mpv/ffmpeg/$d/libffmpeg.so"
   cxx="$sdk/sysroot/usr/lib/$triple/libc++_shared.so"
   copy_exact "$mpv/$d/cxx-runtime-SHA256SUMS" libc++_shared.so "$cxx" "$dir/libc++_shared.so"
+  if [[ "$profile" != default || -n "$approval" || -f "$receipt" ]]; then
+    python3 -I "$here/native-av-cohort.py" stage "$receipt" "$cohort" "$d" "$dir"
+  fi
   include="$mpv/src/mpv-0.41.0/include"
   test -f "$include/mpv/client.h" && test -f "$include/mpv/stream_cb.h"
   sha256sum "$include/mpv/"{client.h,stream_cb.h} > "$dir/MPV-HEADERS.sha256"

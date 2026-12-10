@@ -295,4 +295,5 @@ printf '%s\n' "$android_audio" > "$b/ANDROID_AUDIOTRACK_MODE"
 printf '%s\n' "$pcm_tap" > "$b/POSTCLIP_PCM_MODE"
 printf '%s\n' "$frame_tag" > "$b/FRAME_TAG_MODE"
 printf '%s\n' "$owned_parts" > "$b/OWNED_SEGMENT_MODE"
+python3 -I "$here/mpv-surface-probe/native-av-cohort.py" seal "$prior" "$b" "$r" > "$b/AV-COHORT.sha256"
 echo 'PASS: dual-ARM native link and Linux MPV smoke, not Android playback or an APK.'
