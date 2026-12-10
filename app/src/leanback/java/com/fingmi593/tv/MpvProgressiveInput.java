@@ -50,6 +50,7 @@ final class MpvProgressiveInput implements AutoCloseable {
     private final BooleanSupplier ownerCurrent;
     private final boolean maySeek;
     private final AtomicBoolean cancelled = new AtomicBoolean();
+    private final AtomicBoolean nativeClaimed = new AtomicBoolean();
     private final AtomicReference<Cursor> active = new AtomicReference<>();
     private final byte[] staged = new byte[MAX_READ_BYTES];
     private long position;
@@ -73,6 +74,15 @@ final class MpvProgressiveInput implements AutoCloseable {
         }
         total = request.length;
     }
+
+    // The initial MPV seek(0) probe happens before its cancel callback is installed.
+    // These declarations never acquire the provider or resolve an unknown length.
+    // Even a mistakenly shared Java object may belong to at most one native stream.
+    boolean claimForNative() { return nativeClaimed.compareAndSet(false, true); }
+
+    long declaredSize() { return original.length; }
+
+    boolean declaredSeekable() { return maySeek && original.length != C.LENGTH_UNSET; }
 
     void open() throws IOException {
         checkCurrent();
