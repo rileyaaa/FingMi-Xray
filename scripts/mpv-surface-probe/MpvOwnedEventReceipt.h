@@ -16,6 +16,7 @@ class EventReceipt final {
 
 public:
     bool usable() const noexcept { return !poisoned_; }
+    uint64_t active_request() const noexcept { return request_; }
 
     void submitted(uint64_t request) noexcept {
         // Start/load may arrive before the matching load receipt, but no state

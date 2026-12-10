@@ -1,0 +1,22 @@
+--- a/stream/stream_cb.c
++++ b/stream/stream_cb.c
+@@ -98,0 +99,7 @@
++    if (bstr_equals0(bproto, "fm593owned")) {
++        // Classification is stricter, and only after the exact app callback
++        // accepted this stream. Preserve the normal origin check above.
++        stream->stream_origin = STREAM_ORIGIN_NET;
++        stream->access_references = false;
++    }
++
+@@ -99,0 +107,5 @@
++}
++
++MPV_EXPORT unsigned mpv_fingmi593_owned_segment_policy(void)
++{
++    return 0x05930001U;
+--- a/demux/demux.c
++++ b/demux/demux.c
+@@ -3300 +3300,2 @@
+-        .access_references = opts->access_references,
++        .access_references = opts->access_references &&
++                             (!stream || stream->access_references),

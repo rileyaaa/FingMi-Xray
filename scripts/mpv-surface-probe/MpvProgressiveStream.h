@@ -4,6 +4,7 @@
 #include <mpv/stream_cb.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace fm593_stream {
 
@@ -220,23 +222,39 @@ class Registration final {
         return cookie;
     }
 
+public:
+    struct Entry {
+        std::string token;
+        std::shared_ptr<Source> input;
+        bool pending = true;
+    };
+    static constexpr size_t max_entries = 32;
+private:
     std::mutex mu_;
-    std::string token_;
-    std::shared_ptr<Source> current_;
-    bool pending_ = false;
+    // Keep spent token names until the next transaction (or stop); open is one-shot.
+    std::vector<Entry> active_;
 
     std::shared_ptr<Source> claim(std::string_view uri) {
         if (uri.substr(0, prefix.size()) != prefix) return {};
         auto token = uri.substr(prefix.size());
         if (!valid_token(token)) return {};
         std::lock_guard lock(mu_);
-        if (!pending_ || token_ != token) return {};
-        pending_ = false;
-        return current_;
+        for (auto &entry : active_) {
+            if (entry.token == token && entry.pending) {
+                entry.pending = false;
+                return entry.input;
+            }
+        }
+        return {};
     }
     void forget(const std::shared_ptr<Source> &source) noexcept {
         std::lock_guard lock(mu_);
-        if (current_ == source && !pending_) current_.reset();
+        for (auto &entry : active_) {
+            if (entry.input == source && !entry.pending) entry.input.reset();
+        }
+    }
+    static void cancel_all(const std::vector<Entry> &entries) noexcept {
+        for (auto &entry : entries) if (entry.input) entry.input->cancel();
     }
     static int open_cb(void *data, char *uri, mpv_stream_cb_info *info) noexcept {
         if (!data || !uri || !info) return MPV_ERROR_LOADING_FAILED;
@@ -300,28 +318,44 @@ public:
         auto cb = callbacks();
         return mpv_stream_cb_add_ro(handle, protocol, cb.context, cb.open);
     }
-    bool stage(std::string token, std::shared_ptr<Source> input) {
-        if (!valid_token(token) || !input) return false;
-        std::shared_ptr<Source> retired;
+    // Validate the entire set before replacing the current request. Only that
+    // owner's code can mint capabilities; libmpv may only consume one per slot.
+    bool stage_all(std::vector<Entry> &prepared) {
+        if (prepared.empty() || prepared.size() > max_entries) return false;
+        for (size_t i = 0; i < prepared.size(); i++) {
+            const auto &entry = prepared[i];
+            if (!entry.input || !valid_token(entry.token) || !entry.pending) return false;
+            for (size_t j = 0; j < i; j++)
+                if (prepared[j].token == entry.token || prepared[j].input == entry.input) return false;
+        }
+        std::vector<Entry> retired;
         {
             std::lock_guard lock(mu_);
-            if (token_ == token) return false;
-            retired = std::move(current_);
-            token_ = std::move(token);
-            current_ = std::move(input);
-            pending_ = true;
+            for (auto &entry : prepared)
+                for (auto &old : active_)
+                    if (old.token == entry.token) return false;
+            retired.swap(active_);
+            active_.swap(prepared);
         }
-        if (retired) retired->cancel();
+        cancel_all(retired);
         return true;
     }
+    bool stage(std::string token, std::shared_ptr<Source> input) {
+        std::vector<Entry> prepared{{std::move(token), std::move(input)}};
+        return stage_all(prepared);
+    }
     void revoke() noexcept {
-        std::shared_ptr<Source> retired;
+        std::array<std::shared_ptr<Source>, max_entries> retired{};
         {
             std::lock_guard lock(mu_);
-            retired = std::move(current_);
-            pending_ = false;
+            for (size_t i = 0; i < active_.size(); i++) {
+                active_[i].pending = false;
+                retired[i] = std::move(active_[i].input);
+            }
         }
-        if (retired) retired->cancel();
+        // Keep last spent token names; no open, close or cancel under the map lock.
+        for (auto &source : retired) if (source) source->cancel();
     }
+
 };
 }

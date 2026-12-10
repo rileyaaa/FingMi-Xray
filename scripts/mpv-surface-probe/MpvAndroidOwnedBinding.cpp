@@ -8,6 +8,10 @@
 #include <string>
 #include <string_view>
 
+// Production inputs must contain the pinned restrictive policy. This weak
+// import also lets the established progressive-only host test use unpatched mpv.
+extern "C" __attribute__((weak)) unsigned mpv_fingmi593_owned_segment_policy(void);
+
 struct fm593_mpv_owned {
     fm593_stream::Registration streams;
     fm593_stream::EventReceipt events;
@@ -24,7 +28,7 @@ extern "C" uint32_t fm593_mpv_owned_contract() noexcept {
     // Binding's current event/promotion schema + libmpv ABI generation.
     const auto api = mpv_client_api_version();
     return (api >> 16) == (MPV_CLIENT_API_VERSION >> 16) && api >= MPV_MAKE_VERSION(1, 106)
-            ? 0x05930002U : 0;
+            ? 0x05930003U : 0;
 }
 
 extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexcept {
@@ -37,6 +41,28 @@ extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexc
     } catch (...) {
         return nullptr;
     }
+}
+
+static int submit_load(fm593_mpv_owned &owned, std::string &uri, uint64_t request_id) noexcept {
+    owned.last_request = request_id;
+    // Node command returns the actual accepted playlist_entry_id from loadfile.
+    char name[] = "loadfile", mode[] = "replace";
+    mpv_node args[3]{};
+    args[0].format = args[1].format = args[2].format = MPV_FORMAT_STRING;
+    args[0].u.string = name;
+    args[1].u.string = uri.data();
+    args[2].u.string = mode;
+    mpv_node_list list{3, args, nullptr};
+    mpv_node command{};
+    command.format = MPV_FORMAT_NODE_ARRAY;
+    command.u.list = &list;
+    owned.events.submitted(request_id);
+    const int result = mpv_command_node_async(owned.handle, request_id, &command);
+    if (result < 0) {
+        owned.events.retired();
+        owned.streams.revoke();
+    }
+    return result;
 }
 
 extern "C" int fm593_mpv_load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject source,
@@ -52,25 +78,72 @@ extern "C" int fm593_mpv_load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject
         auto input = fm593_stream::Source::create(env, source);
         if (!input || !owned->streams.stage(std::string(capability), std::move(input)))
             return MPV_ERROR_INVALID_PARAMETER;
-        owned->last_request = request_id;
-        // Node command returns the actual accepted playlist_entry_id from loadfile.
-        char name[] = "loadfile", mode[] = "replace";
-        mpv_node args[3]{};
-        args[0].format = args[1].format = args[2].format = MPV_FORMAT_STRING;
-        args[0].u.string = name;
-        args[1].u.string = uri.data();
-        args[2].u.string = mode;
-        mpv_node_list list{3, args, nullptr};
-        mpv_node command{};
-        command.format = MPV_FORMAT_NODE_ARRAY;
-        command.u.list = &list;
-        owned->events.submitted(request_id);
-        const int result = mpv_command_node_async(owned->handle, request_id, &command);
-        if (result < 0) {
-            owned->events.retired();
-            owned->streams.revoke();
+        return submit_load(*owned, uri, request_id);
+    } catch (...) {
+        return MPV_ERROR_LOADING_FAILED;
+    }
+}
+
+extern "C" int fm593_mpv_load_edl_owned(
+        fm593_mpv_owned *owned, JNIEnv *env, const fm593_mpv_owned_segment *parts, size_t count,
+        uint64_t request_id) noexcept {
+    if (!owned || !env || !parts || count < 2 || count > fm593_stream::Registration::max_entries ||
+            request_id <= owned->last_request)
+        return MPV_ERROR_INVALID_PARAMETER;
+    if (!owned->events.usable()) return MPV_ERROR_UNINITIALIZED;
+
+    if (!mpv_fingmi593_owned_segment_policy ||
+            mpv_fingmi593_owned_segment_policy() != 0x05930001U)
+        return MPV_ERROR_UNSUPPORTED;
+
+    // An intentionally tight finite representation; coordinates remain whole
+    // milliseconds even when converted to libmpv's double timeline in seconds.
+    constexpr int64_t max_total_ms = (int64_t{1} << 42) - 1;
+    int64_t total = 0;
+    for (size_t i = 0; i < count; i++) {
+        const auto &part = parts[i];
+        if (!part.source || !part.token || !fm593_stream::valid_token(std::string_view(part.token, 32)) ||
+                part.duration_ms <= 0 || part.duration_ms > max_total_ms - total)
+            return MPV_ERROR_INVALID_PARAMETER;
+        total += part.duration_ms;
+        for (size_t j = 0; j < i; j++)
+            if (std::string_view(parts[j].token, 32) == std::string_view(part.token, 32) ||
+                    env->IsSameObject(parts[j].source, part.source))
+                return MPV_ERROR_INVALID_PARAMETER;
+    }
+    struct Prepared {
+        std::vector<fm593_stream::Registration::Entry> entries;
+        ~Prepared() {
+            // Owned only if a Java source granted its one-shot claim. No provider
+            // was opened; never cancel an already occupied input or previous EDL.
+            for (auto &entry : entries) if (entry.input) entry.input->cancel();
         }
-        return result;
+    } prepared;
+    try {
+        // edl:// has filesystem origin and correctly refuses callback streams.
+        // This generated, in-memory EDL has no uncontrolled content or nested
+        // locators; each owned child also refuses its own external references.
+        // Do not turn on load-unsafe-playlists, even for this request.
+        std::string edl("memory://# mpv EDL v0\n");
+        prepared.entries.reserve(count);
+        for (size_t i = 0; i < count; i++) {
+            const auto &part = parts[i];
+            std::string token(part.token, 32);
+            const auto ms = std::to_string(1000 + part.duration_ms % 1000);
+            // The quote-length grammar is documented by the pinned upstream.
+            // Omit start to use each source's own first timestamp. All sources
+            // open eagerly so a missing part cannot pass FILE_LOADED up front.
+            if (i) edl.push_back(';');
+            edl += "file=%" + std::to_string(fm593_stream::prefix.size() + token.size()) + "%";
+            edl.append(fm593_stream::prefix).append(token)
+                .append(",length=").append(std::to_string(part.duration_ms / 1000))
+                .append(".").append(ms, 1, 3);
+            auto source = fm593_stream::Source::create(env, part.source);
+            if (!source) return MPV_ERROR_INVALID_PARAMETER;
+            prepared.entries.push_back({std::move(token), std::move(source)});
+        }
+        if (!owned->streams.stage_all(prepared.entries)) return MPV_ERROR_INVALID_PARAMETER;
+        return submit_load(*owned, edl, request_id);
     } catch (...) {
         return MPV_ERROR_LOADING_FAILED;
     }
@@ -89,8 +162,9 @@ extern "C" const mpv_event *fm593_mpv_wait_owned(fm593_mpv_owned *owned, double 
     if (!owned || !std::isfinite(seconds) || seconds < 0 || seconds > 0.1) return nullptr;
     const auto *event = mpv_wait_event(owned->handle, seconds);
     if (event) {
+        const auto pending = owned->events.active_request();
         owned->events.consume(*event);
-        if (!owned->events.usable()) owned->streams.revoke();
+        if (!owned->events.usable() || (pending && !owned->events.active_request())) owned->streams.revoke();
     }
     return event;
 }

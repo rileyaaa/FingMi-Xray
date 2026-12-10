@@ -55,6 +55,24 @@ final class MpvOwnerHttpInput {
         }
     }
 
+    static MpvOwnedBridge.Edl prepareEdl(PlaybackNetworkScope owner, Call.Factory installed, DataSpec[] source,
+                                        long[] durationMs, BooleanSupplier current, boolean seekable,
+                                        BiFunction<Call.Factory, Auth.Context, Call.Factory> attachAuth) throws IOException {
+        if (source == null || durationMs == null || source.length != durationMs.length ||
+                source.length < 2 || source.length > MpvOwnedBridge.Edl.MAX_PARTS) throw unavailable();
+        // No eager DataSource opens. Each clip receives the same master lifetime
+        // and individually owns only its own requests and byte ranges.
+        var inputs = new MpvProgressiveInput[source.length];
+        for (int i = 0; i < source.length; i++)
+            inputs[i] = prepare(owner, installed, source[i], current, seekable, attachAuth);
+        try {
+            if (!current.getAsBoolean()) throw unavailable();
+            return new MpvOwnedBridge.Edl(inputs, durationMs, current);
+        } catch (IllegalArgumentException invalid) {
+            throw unavailable();
+        }
+    }
+
     private static boolean safeUrl(HttpUrl url) {
         return url != null && url.encodedUsername().isEmpty() && url.encodedPassword().isEmpty()
                 && url.fragment() == null && RemoteMediaAddress.isPublicTarget(url.host());

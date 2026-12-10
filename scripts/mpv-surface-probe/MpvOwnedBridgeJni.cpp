@@ -12,6 +12,20 @@ T *decode(jlong handle) noexcept {
     return reinterpret_cast<T *>(static_cast<uintptr_t>(bits));
 }
 
+static void encode_token(const jbyte *raw, char *token) noexcept {
+    constexpr char hex[] = "0123456789abcdef";
+    for (size_t i = 0; i < 16; i++) {
+        const auto value = static_cast<unsigned char>(raw[i]);
+        token[2 * i] = hex[value >> 4];
+        token[2 * i + 1] = hex[value & 0xf];
+    }
+}
+static bool jni_failed(JNIEnv *env) noexcept {
+    if (!env->ExceptionCheck()) return false;
+    env->ExceptionClear();
+    return true;
+}
+
 } // namespace
 
 extern "C" JNIEXPORT jint JNICALL
@@ -33,18 +47,45 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad(
         return MPV_ERROR_INVALID_PARAMETER;
     std::array<jbyte,16> raw{};
     env->GetByteArrayRegion(nonce, 0, static_cast<jsize>(raw.size()), raw.data());
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        return MPV_ERROR_INVALID_PARAMETER;
-    }
-    constexpr char hex[] = "0123456789abcdef";
+    if (jni_failed(env)) return MPV_ERROR_INVALID_PARAMETER;
     std::array<char,32> token{};
-    for (size_t i = 0; i < raw.size(); ++i) {
-        const auto value = static_cast<unsigned char>(raw[i]);
-        token[2 * i] = hex[value >> 4];
-        token[2 * i + 1] = hex[value & 0xf];
-    }
+    encode_token(raw.data(), token.data());
     return fm593_mpv_load_owned(owned, env, source, token.data(), token.size(), static_cast<uint64_t>(request));
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl(
+        JNIEnv *env, jclass, jlong handle, jobjectArray sources, jbyteArray nonce, jlongArray duration, jlong request) {
+    auto *owned = decode<fm593_mpv_owned>(handle);
+    if (!owned || !sources || !nonce || !duration || request <= 0) return MPV_ERROR_INVALID_PARAMETER;
+    constexpr jsize max_parts = 32;
+    const jsize n = env->GetArrayLength(sources);
+    if (n < 2 || n > max_parts || env->GetArrayLength(nonce) != 16 * n || env->GetArrayLength(duration) != n)
+        return MPV_ERROR_INVALID_PARAMETER;
+    std::array<jbyte, 16 * max_parts> raw{};
+    std::array<jlong, max_parts> ms{};
+    env->GetByteArrayRegion(nonce, 0, 16 * n, raw.data());
+    if (jni_failed(env)) return MPV_ERROR_INVALID_PARAMETER;
+    env->GetLongArrayRegion(duration, 0, n, ms.data());
+    if (jni_failed(env)) return MPV_ERROR_INVALID_PARAMETER;
+    if (env->PushLocalFrame(n + 2) < 0) {
+        jni_failed(env);
+        return MPV_ERROR_NOMEM;
+    }
+    std::array<std::array<char, 32>, max_parts> token{};
+    std::array<fm593_mpv_owned_segment, max_parts> parts{};
+    for (jsize i = 0; i < n; i++) {
+        auto source = env->GetObjectArrayElement(sources, i);
+        if (jni_failed(env) || !source) {
+            env->PopLocalFrame(nullptr);
+            return MPV_ERROR_INVALID_PARAMETER;
+        }
+        encode_token(raw.data() + 16 * i, token[i].data());
+        parts[i] = {source, token[i].data(), ms[i]};
+    }
+    const auto result = fm593_mpv_load_edl_owned(owned, env, parts.data(), n, static_cast<uint64_t>(request));
+    env->PopLocalFrame(nullptr);
+    return result;
 }
 
 extern "C" JNIEXPORT jlong JNICALL

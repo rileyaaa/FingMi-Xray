@@ -23,6 +23,16 @@ extern "C" FM593_MPV_EXPORT fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *i
 extern "C" FM593_MPV_EXPORT int fm593_mpv_load_owned(
     fm593_mpv_owned *owned, JNIEnv *env, jobject source, const char *token, size_t token_size,
     uint64_t request_id) noexcept;
+// A bounded duration and separate opaque lease for each authorized progressive part.
+// Only these fixed fields are compiled into the native EDL, not any App URL, header or raw EDL.
+struct fm593_mpv_owned_segment {
+    jobject source;
+    const char *token; // exactly 32 lowercase hex bytes; need not be NUL-terminated
+    int64_t duration_ms;
+};
+extern "C" FM593_MPV_EXPORT int fm593_mpv_load_edl_owned(
+    fm593_mpv_owned *owned, JNIEnv *env, const fm593_mpv_owned_segment *parts, size_t count,
+    uint64_t request_id) noexcept;
 extern "C" FM593_MPV_EXPORT int fm593_mpv_stop_owned(
     fm593_mpv_owned *owned, uint64_t request_id) noexcept;
 

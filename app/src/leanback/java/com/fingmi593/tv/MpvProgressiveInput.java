@@ -82,6 +82,8 @@ final class MpvProgressiveInput implements AutoCloseable {
         return !nativeClaimed.get() && stillOwned();
     }
 
+    boolean belongsTo(BooleanSupplier owner) { return ownerCurrent == owner; }
+
     boolean stillOwned() { return !closed && !cancelled.get() && ownerCurrent.getAsBoolean(); }
 
     boolean claimForNative() {

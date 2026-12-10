@@ -2,6 +2,7 @@ package com.fingmi593.tv;
 
 import java.security.SecureRandom;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * JNI ownership boundary for the independently linked progressive MPV runtime.
@@ -9,7 +10,7 @@ import java.util.Objects;
  * verified sidecar; does not load a library or select an engine.
  */
 final class MpvOwnedBridge implements AutoCloseable {
-    private static final int EVENT_OWNER_CONTRACT = 0x05930002;
+    private static final int EVENT_OWNER_CONTRACT = 0x05930003;
     private static final int INVALID_PARAMETER = -4;
     private static final int UNINITIALIZED = -3;
     private static final SecureRandom NONCE = new SecureRandom();
@@ -38,7 +39,8 @@ final class MpvOwnedBridge implements AutoCloseable {
     private final long initializedIdentity;
     private long owned;
     private long lastRequest;
-    private MpvProgressiveInput current;
+    private BooleanSupplier currentOwner;
+    private Runnable cancelCurrent;
 
     private MpvOwnedBridge(Thread worker, long initializedIdentity) {
         this.worker = worker;
@@ -78,7 +80,65 @@ final class MpvOwnedBridge implements AutoCloseable {
         lastRequest = request;
         int result = nativeLoad(owned, input, nonce, request);
         // Never cancel input if it was refused: it may already belong to another lease.
-        if (result >= 0) current = input;
+        if (result >= 0) {
+            currentOwner = input::stillOwned;
+            cancelCurrent = input::cancel;
+        }
+        return result;
+    }
+
+    /**
+     * Same-owner group of progressive sources, not raw URL/EDL text. Keep the
+     * group entitlement separate from the end/closure of any individual part.
+     */
+    static final class Edl {
+        static final int MAX_PARTS = 32;
+        private static final long MAX_DURATION_MS = (1L << 42) - 1;
+        private final MpvProgressiveInput[] parts;
+        private final long[] durationMs;
+        private final BooleanSupplier owner;
+
+        Edl(MpvProgressiveInput[] parts, long[] durationMs, BooleanSupplier owner) {
+            this.owner = Objects.requireNonNull(owner);
+            this.parts = Objects.requireNonNull(parts).clone();
+            this.durationMs = Objects.requireNonNull(durationMs).clone();
+            if (this.parts.length < 2 || this.parts.length > MAX_PARTS || this.parts.length != this.durationMs.length)
+                throw new IllegalArgumentException("Invalid media group");
+            long total = 0;
+            for (int i = 0; i < this.parts.length; i++) {
+                if (this.parts[i] == null || !this.parts[i].belongsTo(owner) ||
+                        this.durationMs[i] <= 0 || this.durationMs[i] > MAX_DURATION_MS - total)
+                    throw new IllegalArgumentException("Invalid media group");
+                total += this.durationMs[i];
+                for (int j = 0; j < i; j++)
+                    if (this.parts[i] == this.parts[j]) throw new IllegalArgumentException("Invalid media group");
+            }
+        }
+
+        private boolean maySubmit() {
+            if (!owner.getAsBoolean()) return false;
+            for (var part : parts) if (!part.maySubmitToNative()) return false;
+            return true;
+        }
+
+        private void cancel() {
+            for (var part : parts) part.cancel();
+        }
+    }
+
+    int loadEdl(Edl item, long request) {
+        requireWorker(worker);
+        Objects.requireNonNull(item);
+        if (owned == 0) return UNINITIALIZED;
+        if (request <= lastRequest || !item.maySubmit()) return INVALID_PARAMETER;
+        byte[] nonce = new byte[16 * item.parts.length];
+        NONCE.nextBytes(nonce);
+        lastRequest = request;
+        int result = nativeLoadEdl(owned, item.parts, nonce, item.durationMs, request);
+        if (result >= 0) {
+            currentOwner = item.owner;
+            cancelCurrent = item::cancel;
+        }
         return result;
     }
 
@@ -89,13 +149,13 @@ final class MpvOwnedBridge implements AutoCloseable {
      */
     long readyEntry(long request) {
         requireWorker(worker);
-        if (owned == 0 || request <= 0 || request != lastRequest || current == null) return 0;
-        if (!current.stillOwned()) {
+        if (owned == 0 || request <= 0 || request != lastRequest || currentOwner == null) return 0;
+        if (!currentOwner.getAsBoolean()) {
             retireCurrent(); // observing revocation cannot be undone by a later readiness sample
             return 0;
         }
         long entry = nativeReadyEntry(owned, request);
-        if (!current.stillOwned()) {
+        if (!currentOwner.getAsBoolean()) {
             retireCurrent();
             return 0;
         }
@@ -137,7 +197,7 @@ final class MpvOwnedBridge implements AutoCloseable {
         if (owned == 0) return UNINITIALIZED;
         if (request <= lastRequest) return INVALID_PARAMETER;
         lastRequest = request;
-        current = null; // Native stop revokes its registration before queueing stop.
+        retireCurrent(); // Also revoke all siblings before queueing stop on the native worker.
         return nativeStop(owned, request);
     }
 
@@ -158,9 +218,10 @@ final class MpvOwnedBridge implements AutoCloseable {
     }
 
     private void retireCurrent() {
-        MpvProgressiveInput closing = current;
-        current = null;
-        if (closing != null) closing.cancel();
+        Runnable closing = cancelCurrent;
+        currentOwner = null;
+        cancelCurrent = null;
+        if (closing != null) closing.run();
     }
 
     private static void requireWorker(Thread worker) {
@@ -170,6 +231,7 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native int nativeContract();
     private static native long nativeAdopt(long initialized);
     private static native int nativeLoad(long owned, MpvProgressiveInput input, byte[] nonce, long request);
+    private static native int nativeLoadEdl(long owned, MpvProgressiveInput[] parts, byte[] nonce, long[] timeMs, long request);
     private static native long nativeReadyEntry(long owned, long request);
     private static native int nativePollEvent(long owned, int waitMillis);
     private static native int nativeStop(long owned, long request);

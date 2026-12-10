@@ -1,6 +1,7 @@
 package com.fingmi593.tv;
 
 import androidx.media3.datasource.DataSpec;
+import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.PlaybackNetworkScope;
 import com.github.catvod.utils.Auth;
 
@@ -35,6 +36,12 @@ import okio.Source;
 import okio.Timeout;
 
 public final class MpvOwnerHttpInputTest {
+    private static native long initializedEdl(String fixture);
+    private static native boolean edlResume(long initialized);
+    private static native double edlProperty(long initialized, int choice);
+    private static native boolean edlSeek(long initialized, long request, int millis);
+    private static native void discardEdl(long initialized);
+
     // The fixture rejects every DNS lookup and intercepts all HTTP before transport.
     private static final String URL = "https://fixture.example.org/media";
     private static final String AUTH = "Basic Zml4dHVyZTppbnB1dA=="; // synthetic fixture value
@@ -49,7 +56,9 @@ public final class MpvOwnerHttpInputTest {
         final AtomicInteger dns = new AtomicInteger();
         final byte[] payload;
         MemoryClient() { this(CONTENT); }
-        MemoryClient(byte[] payload) { this.payload=payload; }
+        final Map<String, byte[]> byPath;
+        MemoryClient(byte[] payload) { this(payload, Map.of()); }
+        MemoryClient(byte[] payload, Map<String, byte[]> byPath) { this.payload=payload; this.byPath=byPath; }
         final OkHttpClient client = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
                 .dns(host -> { dns.incrementAndGet(); throw new UnknownHostException("fixture DNS denied"); })
                 .addInterceptor(this::respond).build();
@@ -63,16 +72,18 @@ public final class MpvOwnerHttpInputTest {
             Request request = chain.request();
             requests.add(request);
             String path = request.url().encodedPath();
-            if (path.equals("/open")) {
+            if (path.equals("/open") || path.equals("/media/open")) {
                 opening.countDown();
                 awaitCancel(chain.call());
                 throw new IOException("INTERNAL-FIXTURE-OPEN-CANCELLED");
             }
             Response.Builder reply = new Response.Builder().request(request).protocol(Protocol.HTTP_1_1);
-            if (path.equals("/fail")) {
+            if (path.equals("/fail") || path.equals("/media/fail")) {
                 return reply.code(403).message("INTERNAL-FIXTURE-DENIED")
                         .body(ResponseBody.create("INTERNAL-FIXTURE-RESPONSE", OCTET)).build();
             }
+            byte[] payload = byPath.isEmpty() ? this.payload : byPath.get(path);
+            if (payload == null) throw new IOException("fixture route denied");
             var range = RANGE.matcher(java.util.Objects.requireNonNullElse(request.header("Range"), ""));
             if (!range.matches()) throw new IOException("fixture structured Range required");
             int start = Integer.parseInt(range.group(1)), end = Integer.parseInt(range.group(2)) + 1;
@@ -119,6 +130,12 @@ public final class MpvOwnerHttpInputTest {
             System.load(args[1]);
             actualLibmpvThroughOwnedHttp();
             System.out.println("PASS real Linux libmpv WAV/seek over native and typed TV Media3 HTTP bridges; IP sockets blocked");
+        } else if (args.length == 3 && args[2].equals("owned-edl")) {
+            System.load(args[1]);
+            actualOwnedEdl();
+        } else if (args.length == 3 && args[2].equals("edl-policy-missing")) {
+            System.load(args[1]);
+            testEdlPolicyRequired();
         }
     }
 
@@ -272,6 +289,206 @@ public final class MpvOwnerHttpInputTest {
                         "actual mpv reads preserved app-owned authorizer across seek");
             }
         }
+    }
+
+    private static byte[] markedWave(boolean high) {
+        byte[] output = MpvProgressiveStreamHostTest.wave();
+        var audio = java.nio.ByteBuffer.wrap(output).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (int i = 44; i < output.length; i += 2)
+            audio.putShort(i, (short)((i % 24 < 12 ? 1 : -1) * (high ? 7000 : 1200)));
+        return output;
+    }
+
+    private static MpvOwnedBridge.Edl prepareEdl(MemoryClient fixture, String names, AtomicBoolean scope,
+                                                 int length, Runnable attached) throws IOException {
+        var parsed = ConcatenatingUrl.parse(names);
+        var specs = new DataSpec[parsed.size()];
+        var durations = new long[parsed.size()];
+        for (int i = 0; i < parsed.size(); i++) {
+            var segment = parsed.get(i);
+            specs[i] = spec("/fixture", 0, length).buildUpon().setUri(segment.url()).build();
+            durations[i] = segment.durationMs();
+        }
+        return MpvOwnerHttpInput.prepareEdl(new PlaybackNetworkScope(fixtureAuth(), fixture.owned),
+                fixture.owned, specs, durations, scope::get, true, (factory, auth) -> {
+                    attached.run();
+                    return testAttachAuth(factory, auth);
+                });
+    }
+
+    private static void pump(MpvOwnedBridge player, long request, int expected, boolean requireNotReady) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            int event = player.pollOwnedEvent(50);
+            if (requireNotReady) check(player.readyEntry(request) == 0, "failed/revoked group became available");
+            if (event == expected) return;
+        }
+        throw new AssertionError("expected real libmpv EDL event " + expected);
+    }
+
+    private static long ready(MpvOwnedBridge owner, long request) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            int event = owner.pollOwnedEvent(50);
+            long entry = owner.readyEntry(request);
+            if (entry > 0) return entry;
+            if (event == 7) break;
+        }
+        throw new AssertionError("owned EDL did not earn a load receipt");
+    }
+
+    private static void testEdlPolicyRequired() throws Exception {
+        long player = initializedEdl("");
+        check(player != 0, "original libmpv fixture worker");
+        var offer = new MpvOwnedBridge.Initialization(player);
+        byte[] audio = markedWave(false);
+        var current = new AtomicBoolean(true);
+        try (var f = new MemoryClient(audio, Map.of("/media/a", audio, "/media/b", audio));
+             var bridge = MpvOwnedBridge.adopt(offer)) {
+            var group = prepareEdl(f, URL + "/a|||900***" + URL + "/b|||650", current, audio.length, () -> {});
+            check(bridge.loadEdl(group, 1) == -18 && f.requests.isEmpty() && bridge.readyEntry(1) == 0,
+                    "unpatched runtime cannot claim this App route");
+            check(bridge.load(item(f.owned, spec("/media/a", 0, audio.length), current), 2) == 0,
+                    "ordinary progressive owner remains available");
+            ready(bridge, 2);
+        } finally {
+            discardEdl(offer.takeUnadopted());
+        }
+        System.out.println("PASS unpatched real libmpv refuses App-owned EDL before touching transport; one-part route unchanged");
+    }
+
+    private static void actualOwnedEdl() throws Exception {
+        final String parts = URL + "/a|||900***" + URL + "/b|||650";
+        final byte[] a = markedWave(false), b = markedWave(true);
+        final var payload = Map.of("/media/a", a, "/media/b", b);
+        final var scope = new AtomicBoolean(true);
+        var score = new AtomicInteger();
+        java.nio.file.Path recorder = java.nio.file.Files.createTempFile("fm593-synthetic-audio-", ".wav");
+        try {
+            try (var f = new MemoryClient(a, payload)) {
+                fail(() -> prepareEdl(f, parts, new AtomicBoolean(false), a.length, score::incrementAndGet));
+                check(f.requests.isEmpty(), "retired scope made no callback to transport");
+            }
+            check(score.get() == 0, "a retired group did not bind authorization");
+
+            long core = initializedEdl(recorder.toString());
+            check(core != 0, "real PCM output worker");
+            var offer = new MpvOwnedBridge.Initialization(core);
+            try (var f = new MemoryClient(a, payload); var bridge = MpvOwnedBridge.adopt(offer)) {
+                fail(() -> prepareEdl(f, URL + "/a|||900***file:///tmp/not-media|||650", scope,
+                        a.length, score::incrementAndGet));
+                check(f.requests.isEmpty(), "failed plan cannot reach even its first valid part");
+                var pending = prepareEdl(f, parts, scope, a.length, score::incrementAndGet);
+                check(f.requests.isEmpty() && bridge.loadEdl(pending, 1) == 0 && bridge.readyEntry(1) == 0,
+                        "no eager socket, ready only via same owner event");
+                long entry = ready(bridge, 1);
+                check(Math.abs(edlProperty(core, 3) - 1.55) < .004, "full declared EDL duration");
+                check(bridge.loadEdl(pending, 2) < 0 && bridge.readyEntry(1) == entry,
+                        "cannot reuse group leases or replace original receipt");
+                check(edlResume(core), "resume caller-owned output");
+                pump(bridge, 1, 7, false); // exactly natural EOF in the positive verified audio fixture
+                check(bridge.readyEntry(1) == 0, "terminal event retired current entry");
+                check(f.dns.get() == 0 && f.requests.stream().allMatch(r ->
+                        AUTH.equals(r.header("Authorization")) && "marker".equals(r.header("X-Playback-Fixture"))),
+                        "both actual parts used the authorized Media3 HTTP carrier");
+                check(f.requests.stream().map(r -> r.url().encodedPath()).distinct().count() == 2,
+                        "genuine requests for both independently authorized source parts");
+            } finally {
+                discardEdl(offer.takeUnadopted());
+            }
+            assertEdlAudio(recorder);
+
+            core = initializedEdl("");
+            check(core != 0, "real seek worker");
+            offer = new MpvOwnedBridge.Initialization(core);
+            try (var f = new MemoryClient(a, payload); var bridge = MpvOwnedBridge.adopt(offer)) {
+                final String longParts = URL + "/a|||20000***" + URL + "/b|||49000";
+                check(bridge.loadEdl(prepareEdl(f, longParts, scope, a.length, () -> {}), 1) == 0,
+                        "same owner asks for long EDL");
+                long entry = ready(bridge, 1);
+                check(edlSeek(core, 13, 64000), "cross-segment contained seek");
+                pump(bridge, 1, 20, false); // MPV_EVENT_SEEK
+                withinRange(f, "/media/b", 640000, core, 64);
+                check(edlSeek(core, 14, 13000), "reverse cross-segment contained seek");
+                pump(bridge, 1, 20, false);
+                withinRange(f, "/media/a", 130000, core, 13);
+                check(bridge.readyEntry(1) == entry, "seeking between parts does not mint another playlist owner");
+
+                var blocked = prepareEdl(f, URL + "/a|||900***" + URL + "/open|||650", scope, a.length, () -> {});
+                check(bridge.loadEdl(blocked, 2) == 0 && bridge.readyEntry(1) == 0, "whole previous group retired");
+                within(f.opening);
+                check(bridge.stop(3) == 0 && bridge.readyEntry(2) == 0, "blocked clip canceled before showing readiness");
+                pump(bridge, 2, 7, true);
+                check(f.calls.stream().anyMatch(c -> c.request().url().encodedPath().equals("/media/open") && c.isCanceled()),
+                        "the exact in-flight second clip was canceled");
+                check(f.dns.get() == 0, "no direct transport for stopped group");
+            } finally {
+                discardEdl(offer.takeUnadopted());
+            }
+
+            core = initializedEdl("");
+            check(core != 0, "real failure worker");
+            offer = new MpvOwnedBridge.Initialization(core);
+            try (var f = new MemoryClient(a, payload); var bridge = MpvOwnedBridge.adopt(offer)) {
+                var denied = prepareEdl(f, URL + "/a|||900***" + URL + "/fail|||650", scope, a.length, () -> {});
+                check(bridge.loadEdl(denied, 1) == 0, "invalid content failure is asynchronous");
+                pump(bridge, 1, 7, true);
+                check(f.requests.stream().map(r -> r.url().encodedPath()).distinct().count() == 2 && f.dns.get() == 0,
+                        "failed second authorized part never turned partial media into ready or direct");
+                check(bridge.loadEdl(prepareEdl(f, parts, scope, a.length, () -> {}), 2) == 0, "new owner works");
+                ready(bridge, 2);
+                scope.set(false);
+                check(bridge.readyEntry(2) == 0, "retired generation loses whole EDL receipt");
+                scope.set(true);
+                check(bridge.readyEntry(2) == 0, "late scope recovery cannot revive those segment leases");
+            } finally {
+                discardEdl(offer.takeUnadopted());
+            }
+        } finally {
+            java.nio.file.Files.deleteIfExists(recorder);
+        }
+        System.out.println("PASS real authorized two-part EDL: decoded both PCM markers, nonzero cross/reverse ranges, missing part, cancel and stale scope denied");
+    }
+
+    private static void withinRange(MemoryClient f, String path, int min, long core, double expected) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (System.nanoTime() < deadline) {
+            if (Math.abs(edlProperty(core, 4) - expected) < .10 && f.requests.stream().anyMatch(r -> {
+                var match = RANGE.matcher(java.util.Objects.requireNonNullElse(r.header("Range"), ""));
+                return path.equals(r.url().encodedPath()) && match.matches() && Integer.parseInt(match.group(1)) > min;
+            })) return;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("seek did not reopen the expected authorized range");
+    }
+
+    private static void assertEdlAudio(java.nio.file.Path recorder) throws IOException {
+        var raw = java.nio.file.Files.readAllBytes(recorder);
+        var wave = java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        check(raw.length > 9000 && wave.getInt(0) == 0x46464952, "actual PCM output file");
+        int data = -1, bytes = 0;
+        for (int p = 12; p + 8 <= raw.length;) {
+            int size = wave.getInt(p + 4);
+            if (size < 0 || (long)p + 8 + size > raw.length) break;
+            if (wave.getInt(p) == 0x61746164) {
+                data = p + 8;
+                bytes = size;
+                break;
+            }
+            p += 8 + size + (size & 1);
+        }
+        check(data != -1 && bytes / 2 >= 11600 && bytes / 2 <= 13000,
+                "audio output approximates both clipped parts, not full source lengths");
+        check(meanAmplitude(wave, data, 2200, 5500) < 1600 &&
+                        meanAmplitude(wave, data, 2200, 5500) > 700 &&
+                        meanAmplitude(wave, data, 8400, 10500) > 4500,
+                "real output contains the distinct PCM marks on the correct sides of the splice");
+    }
+
+    private static double meanAmplitude(java.nio.ByteBuffer pcm, int data, int start, int end) {
+        long sum = 0;
+        for (int i = start; i < end; i++) sum += Math.abs((int)pcm.getShort(data + 2 * i));
+        return (double)sum / (end - start);
     }
 
     @FunctionalInterface interface OwnedFixture { void read(MpvProgressiveInput input) throws Exception; }

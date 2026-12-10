@@ -36,6 +36,15 @@ if [[ "$frame_mode" == 1 ]]; then
   done
   cmp "$here/fingmi593_owned_frame.h" "$mpv/src/mpv-0.41.0/include/mpv/fingmi593_owned_frame.h"
 fi
+owned_parts=0
+if [[ -r "$mpv/OWNED_SEGMENT_MODE" ]]; then owned_parts=$(cat -- "$mpv/OWNED_SEGMENT_MODE"); fi
+[[ "$owned_parts" == 0 || "$owned_parts" == 1 ]]
+if [[ "$owned_parts" == 1 ]]; then
+  input=mpv-surface-probe/mpv-v0.41.0-owned-segment-policy.patch
+  pin=$(awk -v f="$input" '$2==f&&NF==2{print $1}' "$mpv/MPV_SOURCE_PATCH_SHA256SUMS")
+  [[ "$pin" =~ ^[a-f0-9]{64}$ ]]
+  printf '%s  %s\n' "$pin" "$repo/scripts/$input" | sha256sum -c --status
+fi
 # These are handoffs from the verified local source producers, not publisher attestations.
 # A signed FFmpeg tar/receipt is checked there, and their exact Android output is bound below.
 grep -Eq '^\[GNUPG:\] VALIDSIG FCF986EA15E6E293A5644F10B4322F04D67658D8 ' "$ff/source.receipt"
@@ -47,11 +56,12 @@ printf '%s\n'   'NDK 30.0.16248370 / Android API 24'   'FingMi 593 Android progr
 cat > "$out/binding.map" <<'MAP'
 FM593_OWNED_MPV_1 {
   global:
-    fm593_mpv_adopt_owned; fm593_mpv_load_owned; fm593_mpv_stop_owned; fm593_mpv_terminate_owned;
+    fm593_mpv_adopt_owned; fm593_mpv_load_owned; fm593_mpv_load_edl_owned; fm593_mpv_stop_owned; fm593_mpv_terminate_owned;
     fm593_mpv_wait_owned; fm593_mpv_ready_owned; fm593_mpv_owned_contract;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeContract;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeAdopt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadyEntry;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeStop;
@@ -108,11 +118,11 @@ for d in armeabi-v7a arm64-v8a;do
   bridge="$dir/libfingmi593-owned-stream.so.elf"
   grep -Fq 'Shared library: [libmpv.so]' "$bridge"
   grep -Fq 'Shared library: [libc++_shared.so]' "$bridge"
-  for f in adopt load stop terminate wait ready; do
+  for f in adopt load load_edl stop terminate wait ready; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_owned_contract(@@FM593_OWNED_MPV_1)?$' "$bridge"
-  for f in Contract Adopt Load Stop Terminate ReadyEntry PollEvent; do
+  for f in Contract Adopt Load LoadEdl Stop Terminate ReadyEntry PollEvent; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${f}(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   for f in stream_cb_add_ro client_api_version command_async command_node_async wait_event terminate_destroy;do
@@ -126,6 +136,10 @@ for d in armeabi-v7a arm64-v8a;do
   for f in prepare enable epoch dropped release read;do grep -Eq "[[:space:]][0-9]+[[:space:]]+mpv_fingmi593_pcm_$f$" "$dir/libmpv.so.elf";done
   if [[ "$frame_mode" == 1 ]]; then
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_render_owned_frame$" "$dir/libmpv.so.elf"
+  fi
+  if [[ "$owned_parts" == 1 ]]; then
+    grep -Eq "UND[[:space:]]+mpv_fingmi593_owned_segment_policy(@[^[:space:]]+)?$" "$bridge"
+    grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_owned_segment_policy$" "$dir/libmpv.so.elf"
   fi
   # Resolve staged dependencies exactly once; Android system libs must be in the API-24 sysroot.
   while IFS= read -r need;do

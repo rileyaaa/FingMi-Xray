@@ -91,7 +91,7 @@ if [[ $# -ge 8 ]]; then
   httpClasspath="$classpath:$tmp/datasource-okhttp.jar:$httpJar:$okio:$kotlin:$failureaccess"
   "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$tmp/classes:$sdk:$httpClasspath" -d "$tmp/classes" \
     "$root/app/src/leanback/java/com/fingmi593/tv/MpvOwnerHttpInput.java" \
-    "$root/app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java" \
+    "$root/app/src/main/java/com/fongmi/android/tv/player/media/"{PlaybackNetworkScope,ConcatenatingUrl}.java \
     "$root/tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java" \
     "$root/catvod/src/main/java/com/github/catvod/utils/"{Auth,Crypto}.java \
     "$here/MpvOwnerHttpInputTest.java"
@@ -123,6 +123,17 @@ if [[ $# == 9 ]]; then
     "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" typed-owner
   env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
     "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" owned-event
+  if [[ -f "$producer/OWNED_SEGMENT_MODE" && $(cat "$producer/OWNED_SEGMENT_MODE") == 1 ]]; then
+    pin=$(awk '$2=="mpv-surface-probe/mpv-v0.41.0-owned-segment-policy.patch"&&NF==2{print $1}' "$producer/MPV_SOURCE_PATCH_SHA256SUMS")
+    [[ "$pin" =~ ^[a-f0-9]{64}$ ]]
+    verify "$pin" "$here/mpv-v0.41.0-owned-segment-policy.patch"
+    env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+      "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
+      com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/actual.so" edl-policy-missing
+    env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+      "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
+      com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/source-built.so" owned-edl
+  fi
   if [[ -n ${FINGMI593_RENDER_NDK_HOME:-} ]]; then
     # Optional render join: only the exact patched native source can satisfy the frame symbol.
     ndk=$(realpath -e -- "$FINGMI593_RENDER_NDK_HOME")

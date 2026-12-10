@@ -43,7 +43,7 @@ static bool read_token(JNIEnv *env, jstring value, std::string &target) {
     return fm593_stream::valid_token(target);
 }
 
-static mpv_handle *initialize_fixture() {
+static mpv_handle *initialize_fixture(const char *pcm = nullptr) {
     std::unique_ptr<mpv_handle, decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
     if (!player) return nullptr;
     const char *settings[][2] = {
@@ -60,6 +60,12 @@ static mpv_handle *initialize_fixture() {
         const auto key = std::string_view(setting[0]);
         if (result == MPV_ERROR_OPTION_NOT_FOUND && (key == "load-scripts" || key == "ytdl")) continue;
         if (result < 0) return nullptr;
+    }
+    if (pcm) {
+        const char *audio[][2] = {{"ao", "pcm"}, {"ao-pcm-file", pcm}, {"ao-pcm-waveheader", "yes"},
+                {"audio-channels", "mono"}, {"audio-samplerate", "8000"}, {"audio-format", "s16"}};
+        for (auto &setting : audio)
+            if (mpv_set_option_string(player.get(), setting[0], setting[1]) < 0) return nullptr;
     }
     if (mpv_initialize(player.get()) < 0) return nullptr;
     return player.release();
@@ -194,6 +200,42 @@ static jdouble read_player_property(mpv_handle *p, jint choice) {
             return number;
     }
     return std::numeric_limits<double>::quiet_NaN();
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvOwnerHttpInputTest_initializedEdl(JNIEnv *env, jclass, jstring absolute_fixture) {
+    if (!absolute_fixture) return 0;
+    const char *path = env->GetStringUTFChars(absolute_fixture, nullptr);
+    if (!path) return 0;
+    auto *player = initialize_fixture(*path ? path : nullptr);
+    env->ReleaseStringUTFChars(absolute_fixture, path);
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(player));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnerHttpInputTest_edlSeek(JNIEnv *, jclass, jlong raw, jlong request, jint millis) {
+    auto *p = reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(raw));
+    if (!p || request <= 0 || millis < 0 || millis > 120000) return JNI_FALSE;
+    const auto target = std::to_string(millis / 1000) + "." + std::to_string(1000 + millis % 1000).substr(1);
+    const char *command[] = {"seek", target.c_str(), "absolute+exact", nullptr};
+    return mpv_command_async(p, request, command) >= 0;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnerHttpInputTest_edlResume(JNIEnv *, jclass, jlong raw) {
+    auto *p = reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(raw));
+    int pause = 0;
+    return p && mpv_set_property(p, "pause", MPV_FORMAT_FLAG, &pause) >= 0;
+}
+
+extern "C" JNIEXPORT jdouble JNICALL
+Java_com_fingmi593_tv_MpvOwnerHttpInputTest_edlProperty(JNIEnv *, jclass, jlong raw, jint choice) {
+    return read_player_property(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(raw)), choice);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_fingmi593_tv_MpvOwnerHttpInputTest_discardEdl(JNIEnv *, jclass, jlong raw) {
+    if (raw) mpv_terminate_destroy(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(raw)));
 }
 
 extern "C" JNIEXPORT jdouble JNICALL
