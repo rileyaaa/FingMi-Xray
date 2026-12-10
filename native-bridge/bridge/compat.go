@@ -132,9 +132,16 @@ func oldShadowsocks(raw string) (string, error) {
 		if err != nil {
 			return "", invalidLink
 		}
-		auth, host, ok := strings.Cut(string(decoded), "@")
-		method, password, sep := strings.Cut(auth, ":")
-		if !ok || !sep || method == "" || password == "" || host == "" {
+		// The legacy full Base64 URI leaves '@' in the password unescaped.
+		// Only the last '@' delimits the endpoint, as in legacy readers.
+		authority := string(decoded)
+		at := strings.LastIndexByte(authority, '@')
+		if at < 0 {
+			return "", invalidLink
+		}
+		method, password, sep := strings.Cut(authority[:at], ":")
+		host := authority[at+1:]
+		if !sep || method == "" || password == "" || host == "" {
 			return "", invalidLink
 		}
 		normalized := &url.URL{Scheme: "ss", User: url.UserPassword(method, password), Host: host}

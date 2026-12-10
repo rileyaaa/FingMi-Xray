@@ -17,6 +17,12 @@ The station table records owner-approved exact Hong Kong/Macau/Taiwan names and 
 - Verified locally: synthetic JVM policy and HTTP message-chain contracts; actual pinned Go Core accepted all 44 legacy synthetic configurations and preserved the asserted KCP, Reality, TLS and URI semantics. 116 policy checks, nine separate scoped HTTP checks and a 44-case cross-layer draft-admission check use exact JVM dependencies and perform no network I/O. Older explicitly insecure shares that lack a trusted pin are not usable after reinstall until trust is deliberately established.
 - Host integration, CTS/device compatibility and fresh TV builds are separate gates. The supported products are only ARM64 and ARMv7 Leanback APKs.
 
+### Legacy Shadowsocks authority compatibility
+
+The full-Base64 legacy form separates the endpoint at the **last** `@`, preserving `@`, `+`, `:`, percent sequences, and Unicode in the literal credential. The same historical test shape emits the same settings as normalized SIP002 for domain, IPv4, and bracketed IPv6 authorities. Existing WebSocket/TLS plugin host/path and explicit certificate verification are unchanged. The pinned Core still rejects retired AES-CFB; that is not a malformed-Base64 diagnosis or a reason to restore a cipher.
+
+On an isolated Linux loopback with the pinned 26.11.9 core, the original full-Base64 link with `@` failed before starting; the corrected form and its SIP002 equivalent returned the same verified synthetic HTTP range bytes through an authentic AES-128-GCM peer. Standard full-Base64, SIP002, and the existing WebSocket/TLS plugin also passed. The real peer rejected a wrong credential, and a wrong plugin certificate fingerprint failed TLS before Shadowsocks authentication. The IPv6/encoding and malformed controls are offline checks, not Android app or TV playback. No Android AAR/APK was rebuilt for this result.
+
 ## Player / runtime component BOM (593 Leanback)
 
 This inventory is for TV ARM64 and ARMv7 only. **Inherited source/blob** does not mean it has been rebuilt or tested. **Blocked / not adopted** means it must not be represented as part of a build. Source availability, a GitHub asset digest and a package with matching ABI folders are distinct from authorization to redistribute, API compatibility and playback success. Keep the supplier source revision, real per-ABI artifact hashes, build options/patches and notices together when authorizing an input. Do not record media endpoints, accounts or keys.
