@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Tested Linux x86_64 libmpv fixture only. No download, Android run, APK, or release.
+# Linux x86_64 libmpv fixture only. The optional HTTP path also denies IP sockets.
 set -euo pipefail
-if [[ $# != 7 || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
-  printf 'usage: %s JDK21 SDK37_ANDROID_JAR COMMON_AAR DATASOURCE_AAR ANDROID_ALL_14_JAR GRADLE_GUAVA_JAR VERIFIED_DEB_DIRECTORY\n' "$0" >&2
+if [[ ( $# != 7 && $# != 8 ) || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
+  printf 'usage: %s JDK21 SDK37_ANDROID_JAR COMMON_AAR DATASOURCE_AAR ANDROID_ALL_14_JAR GRADLE_GUAVA_JAR VERIFIED_DEB_DIRECTORY [VERIFIED_HTTP_DIRECTORY]\n' "$0" >&2
   exit 2
 fi
 jdk=$(realpath -- "$1")
@@ -64,3 +64,28 @@ classpath="$tmp/common.jar:$tmp/datasource.jar:$guava"
 args=(-Xcheck:jni -cp "$tmp/classes:$android:$classpath" com.fingmi593.tv.MpvProgressiveStreamHostTest "$tmp/host-properties.so")
 timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/callbacks-only.so" callbacks-only
 env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/actual.so"
+
+if [[ $# == 8 ]]; then
+  http=$(realpath -- "$8")
+  httpAar="$http/media3-datasource-okhttp-1.11.1.aar"
+  httpJar="$http/okhttp-jvm-5.5.1.jar"
+  okio="$http/okio-jvm-3.18.1.jar"
+  kotlin="$http/kotlin-stdlib-2.1.21.jar"
+  failureaccess="$http/failureaccess-1.0.3.jar"
+  verify e34237025865cc24168fcc9653d52ce66ad92d2cfdd2068e751a919846b76908 "$httpAar"
+  verify 4039527bd1f2e40b66e20b0e52c689cf56074b938ea02678141495f5160f1047 "$httpJar"
+  verify b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be "$okio"
+  verify 263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8 "$kotlin"
+  verify cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb "$failureaccess"
+  unzip -p "$httpAar" classes.jar > "$tmp/datasource-okhttp.jar"
+  httpClasspath="$classpath:$tmp/datasource-okhttp.jar:$httpJar:$okio:$kotlin:$failureaccess"
+  "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$tmp/classes:$sdk:$httpClasspath" -d "$tmp/classes" \
+    "$root/app/src/leanback/java/com/fingmi593/tv/MpvOwnerHttpInput.java" \
+    "$root/app/src/main/java/com/fongmi/android/tv/player/media/PlaybackNetworkScope.java" \
+    "$root/tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java" \
+    "$root/catvod/src/main/java/com/github/catvod/utils/"{Auth,Crypto}.java \
+    "$here/MpvOwnerHttpInputTest.java"
+  env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+    "$jdk/bin/java" -Xcheck:jni -cp "$tmp/classes:$android:$httpClasspath" \
+    com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/actual.so"
+fi

@@ -1,6 +1,6 @@
 package com.fongmi.android.tv.player.media;
 
-import com.github.catvod.net.Auth;
+import com.github.catvod.utils.Auth;
 import okhttp3.Call;
 
 /** Optional in-memory MediaItem tag. No route is inferred from a URL or process-wide flag. */

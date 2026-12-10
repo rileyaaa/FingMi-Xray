@@ -14,8 +14,13 @@ import android.os.Messenger;
 import android.os.RemoteException;
 import android.os.SystemClock;
 
-import com.fingmi593.policy.PlaybackOwnership;
+import androidx.media3.datasource.DataSpec;
 
+import com.fingmi593.policy.PlaybackOwnership;
+import com.fongmi.android.tv.player.media.PlaybackNetworkScope;
+import com.github.catvod.net.OkHttp;
+
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.util.Map;
@@ -134,6 +139,16 @@ public final class TvPlaybackPipe {
                     pendingPointer=null;
                     failed.run();
                 }));
+    }
+
+    // Main-thread production seam only; existing engine selection never calls it yet.
+    MpvProgressiveInput prepareScopedProgressiveMpv(PlaybackNetworkScope owner,DataSpec request,
+                                                   BooleanSupplier hasSourceLease,boolean seekable) throws IOException {
+        final Start bound=active;
+        if (bound==null || !bound.owns()) throw new IOException("Media input unavailable");
+        return MpvOwnerHttpInput.prepare(owner,bound.media,request,
+                () -> bound.open.get() && hasSourceLease.getAsBoolean(),
+                seekable,OkHttp::withPlaybackAuth);
     }
 
     public void stop() {

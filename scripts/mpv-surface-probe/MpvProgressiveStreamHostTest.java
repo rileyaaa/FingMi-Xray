@@ -250,7 +250,27 @@ public final class MpvProgressiveStreamHostTest {
         }
     }
 
-    private static byte[] wave() {
+    // Test-only entry for the genuine App-owned Media3 HTTP fixture.
+    static void playOwnedHttp(MpvProgressiveInput source, int expectedBytes,
+                              BooleanSupplier sawOwnedSeek) throws Exception {
+        long h = create(); check(h != 0, "initialize with owned HTTP");
+        try {
+            check(stage(h, A, source), "stage App HTTP owner");
+            check(load(h, A), "load App HTTP owner");
+            event(h, READY);
+            check(property(h, 1) == expectedBytes && Math.abs(property(h, 3) - SECONDS) < .01,
+                    "real owned HTTP audio size and duration");
+            check(seek(h, 44), "seek through App HTTP owner");
+            event(h, SEEK);
+            progress(sawOwnedSeek, "real far seek went through the App HTTP owner");
+            check(stop(h), "stop owned HTTP");
+            event(h, STOPPED);
+        } finally {
+            destroy(h);
+        }
+    }
+
+    static byte[] wave() {
         int frames = RATE * SECONDS, size = frames * 2;
         ByteBuffer out = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN);
         out.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + size)

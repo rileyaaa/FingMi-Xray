@@ -34,8 +34,12 @@ public:
     explicit JniThread(JavaVM *vm) noexcept : vm_(vm) {
         auto result = vm_->GetEnv(reinterpret_cast<void **>(&env_), JNI_VERSION_1_6);
         if (result == JNI_EDETACHED) {
-            attached_ = vm_->functions->AttachCurrentThreadAsDaemon(vm_,
+#if defined(__ANDROID__)
+            attached_ = vm_->AttachCurrentThreadAsDaemon(&env_, nullptr) == JNI_OK;
+#else
+            attached_ = vm_->AttachCurrentThreadAsDaemon(
                 reinterpret_cast<void **>(&env_), nullptr) == JNI_OK;
+#endif
             if (!attached_) env_ = nullptr;
         } else if (result != JNI_OK) {
             env_ = nullptr;
