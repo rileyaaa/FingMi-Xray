@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Local/candidate Android bridge builder. No signing and no repository writes.
 set -euo pipefail
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if [[ ${1:-} == --reproducible ]]; then
+  shift
+  exec bash "$HERE/scripts/xray-android-repro/replay.sh" "$@"
+fi
 : "${ANDROID_HOME:?Use the official pinned Android SDK and NDK r30}"
 : "${1:?Provide an output AAR path outside the checkout}"
 OUTPUT=$(realpath -m "$1")
-HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 case "$OUTPUT" in "$HERE"/*) echo "Use an isolated output directory" >&2; exit 2;; esac
 [[ "$(go version)" == "go version go1.27.5 "* ]] || { echo "Go 1.27.5 required" >&2; exit 2; }
 : "${ANDROID_NDK_HOME:=$ANDROID_HOME/ndk/30.0.16248370}"
