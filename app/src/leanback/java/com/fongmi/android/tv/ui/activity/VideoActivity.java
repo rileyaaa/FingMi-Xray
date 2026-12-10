@@ -301,6 +301,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onServiceConnected() {
         mVod.onPlaybackServiceReady();
+        TvNetworkRecovery.ownerReady(this);
     }
 
     @Override

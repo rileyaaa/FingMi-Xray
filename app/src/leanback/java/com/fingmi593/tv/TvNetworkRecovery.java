@@ -90,6 +90,11 @@ public final class TvNetworkRecovery {
         if (current == activity) exitedByBack = currentSurface;
     }
 
+    /** A real configuration or playback binding completion may resume an expired foreground ticket. */
+    public static void ownerReady(Activity activity) {
+        if (current == activity && !activity.isFinishing() && !activity.isDestroyed()) begin(false);
+    }
+
     private static void unregister() {
         ++registration;
         SCREEN.detach();
@@ -181,11 +186,14 @@ public final class TvNetworkRecovery {
             }
             return;
         }
+        // A quick return to the same Network is not a new epoch, but an existing
+        // recovery may have exhausted its last attempt while the network was absent.
+        boolean returnedDuringLoss = available != null && pendingLoss != null;
         if (available != null) cancelLoss();
         var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
         boolean changed=NETWORK.submit(available,links);
         if (changed) POLICY.networkChanged(++epoch);
-        if (run && changed) begin(false);
+        if (run && (changed || returnedDuringLoss)) begin(false);
     }
 
     private static void cancelLoss() {
@@ -221,12 +229,28 @@ public final class TvNetworkRecovery {
                 POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
             return;
         }
-        if (NETWORK.network() == null) { retry(ticket, attempt); return; }
         try {
             if (ready == null || !ready.getAsBoolean()) { retry(ticket, attempt); return; }
+            // NETWORK defers transient loss to coalesce handovers; it is not a liveness check.
+            Network available = manager == null ? null : manager.getActiveNetwork();
+            if (available == null) {
+                // The loss callback might not have arrived. Record the grace even in this timer,
+                // so a return to the same Network can re-arm a ticket that is about to expire.
+                observe(true);
+                if (POLICY.accepts(ticket)) retry(ticket, attempt);
+                return;
+            }
+            if (!available.equals(NETWORK.network())) {
+                // A platform callback may be queued after this timer. Retire the old epoch first.
+                observe(true);
+                if (POLICY.accepts(ticket)) retry(ticket, attempt);
+                return;
+            }
             // Host callbacks apply source/player-specific recovery; the Android adapter owns timing only.
-            if (POLICY.accepts(ticket) && recovery != null) recovery.run();
-            POLICY.finish(ticket, true);
+            if (POLICY.accepts(ticket) && recovery != null) {
+                recovery.run();
+                POLICY.finish(ticket, true);
+            }
         } catch (RuntimeException | LinkageError ignored) {
             retry(ticket, attempt);
         }

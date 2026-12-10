@@ -242,6 +242,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             @Override
             public void success() {
                 onConfigReady();
+                TvNetworkRecovery.ownerReady(HomeActivity.this);
             }
 
             @Override

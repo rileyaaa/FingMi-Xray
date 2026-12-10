@@ -157,6 +157,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     protected void onServiceConnected() {
         mLive.onPlaybackServiceReady();
+        TvNetworkRecovery.ownerReady(this);
     }
 
     @Override

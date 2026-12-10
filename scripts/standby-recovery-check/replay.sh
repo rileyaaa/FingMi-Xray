@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Exact TV policy/adapter production Java compiles against SDK37; tiny host-only
+# lifecycle doubles stimulate its real methods without pretending to be a TV.
+set -euo pipefail
+umask 077
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+root=$(cd -- "$here/../.." && pwd)
+if [[ $# != 3 ]]; then
+  echo "usage: $0 JBR21 SDK37_ROOT NEW_EXTERNAL_WORK" >&2
+  exit 2
+fi
+jdk=$(realpath -e -- "$1"); sdk=$(realpath -e -- "$2"); work=$(realpath -m -- "$3")
+case "$work" in "$root"|"$root"/*) exit 2;; esac
+test ! -e "$work"
+mkdir "$work"
+platform="$sdk/platforms/android-37.0/android.jar"
+printf '%s  %s\n' bf1b4387cc7ca94fc6ef684f040d9d16fbf16248e181819f020736ea2053f177 "$platform" | sha256sum -c --status
+noinet="$root/scripts/mpv-surface-probe/progressive-host-no-inet.py"
+run=(python3 -I "$noinet")
+prod="$root/tv-extension/src/main/java/com/fingmi593/policy"
+harness="$root/tv-extension/src/test/java/com/fingmi593/policy/PolicyContract.java"
+adapter="$root/app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java"
+"${run[@]}" "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$platform" \
+  -d "$work/prod" "$prod/"*.java "$harness" "$adapter"
+"${run[@]}" "$jdk/bin/java" -cp "$work/prod" com.fingmi593.policy.PolicyContract
+mapfile -t standins < <(find "$here/framework-fixture" -type f -name '*.java' | LC_ALL=C sort)
+"${run[@]}" "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$work/prod" \
+  -d "$work/test" "${standins[@]}" "$here/StandbyContract.java" "$here/SyntaxGate.java"
+"${run[@]}" "$jdk/bin/java" -cp "$work/test" SyntaxGate "$adapter" \
+  "$root/app/src/leanback/java/com/fongmi/android/tv/ui/activity/"{HomeActivity,LiveActivity,VideoActivity}.java
+test ! -d "$work/prod/android" # The host doubles never enter compile or DEX for the TV adapter.
+mkdir "$work/dex"
+"${run[@]}" "$jdk/bin/jar" --create --file "$work/adapter.jar" -C "$work/prod" com/fingmi593/tv
+JAVA_HOME="$jdk" "${run[@]}" "$sdk/build-tools/37.0.0/d8" --release --min-api 24 --lib "$platform" \
+  --classpath "$work/prod" --output "$work/dex" "$work/adapter.jar"
+sha256sum "$work/dex/classes.dex"
+for v in 24 37; do
+  for scenario in ordinary standby handover teardown late-bind loss-grace loss-last observer-late loss-unreported; do
+    "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$v" -cp "$work/prod:$work/test" StandbyContract "$scenario"
+  done
+done
+python3 -I "$here/check-entrypoints.py" "$root"

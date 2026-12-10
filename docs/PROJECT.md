@@ -190,3 +190,7 @@ Protected ISO requests now stop before legacy optical startup, and refusal does 
 ### HDMV extraction checkpoint
 
 The dormant clear Blu-ray adapter now has a bounded Media3 transport reader. A real stock extractor replay consumed the existing unencrypted native image and found the same video and two audio tracks before and after a chapter seek, with preserved pre-roll, no phantom audio track and no reused old reader. It has not been connected to TV rendering or audio output. See [the extraction scope and replay](DEVELOPMENT.md#verified-clear-hdmv-mpeg-ts-extraction-not-a-player-switch).
+
+### Deferred TV recovery checkpoint
+
+A late playback-service connection can now resume pending network recovery; a brief Wi‑Fi loss no longer consumes it before the network returns. That change passed timed foreground/standby/Back/teardown tests on a host fixture. No boot auto-start or forced process restart was added. See [recovery limits and Android SDK evidence](DEVELOPMENT.md#foreground-readiness-and-brief-default-network-loss).

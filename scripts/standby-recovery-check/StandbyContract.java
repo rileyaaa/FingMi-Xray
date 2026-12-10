@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import android.app.Activity;
+import android.content.Intent;
+import android.net.*;
+import android.os.*;
+import com.fingmi593.tv.TvNetworkRecovery;
+import com.fingmi593.policy.WarmResume;
+import java.net.InetAddress;
+import java.util.*;
+import static com.fingmi593.policy.WarmResume.Surface.*;
+
+public final class StandbyContract {
+    private static final Network WIFI=new Network(1), ETHERNET=new Network(2);
+    private static final ConnectivityManager cm=new ConnectivityManager();
+    private static final PowerManager power=new PowerManager();
+    private static final List<String> calls=new ArrayList<>();
+    private static final List<Long> probes=new ArrayList<>();
+    private static int checks;
+    private static boolean ready=true;
+
+    private static void check(boolean passed,String why){checks++; if(!passed) throw new AssertionError(Looper.now()+": "+why+", calls="+calls+", probes="+probes);}
+    private static InetAddress ip(int a,int b,int c,int d) throws Exception{
+        return InetAddress.getByAddress(new byte[]{(byte)a,(byte)b,(byte)c,(byte)d});
+    }
+    private static LinkProperties shape(int dns,boolean reverse,boolean cosmetic) throws Exception {
+        InetAddress a=ip(192,0,2,dns), b=ip(192,0,2,4);
+        var routes=new ArrayList<RouteInfo>();
+        routes.add(new RouteInfo(true,new IpPrefix("0.0.0.0/0"),ip(192,0,2,1)));
+        if(cosmetic) {
+            routes.add(new RouteInfo(true,new IpPrefix("0.0.0.0/0"),ip(169,254,1,1)));
+            routes.add(new RouteInfo(false,new IpPrefix("203.0.113.0/24"),ip(192,0,2,5)));
+        }
+        return new LinkProperties(reverse?List.of(b,a):List.of(a,b),routes,"net-fixture");
+    }
+    private static void to(long ms){Looper.to(ms);}
+    private static void exact(String... expected){check(calls.equals(List.of(expected)),"exact observable recovery order");}
+
+    private static void resume(Activity activity,WarmResume.Surface target,String owner){
+        TvNetworkRecovery.resumed(activity,target,()->{probes.add(Looper.now());return ready;},
+          ()->calls.add(owner+"@"+Looper.now()+":"+(cm.active==null?"OFFLINE":cm.active.networkId())));
+    }
+    private static void off(Activity activity){
+        power.interactive=false;
+        activity.screen(Intent.ACTION_SCREEN_OFF);
+        activity.screen(Intent.ACTION_SCREEN_OFF);
+    }
+    private static void on(Activity activity){
+        power.interactive=true;
+        activity.screen(Intent.ACTION_SCREEN_ON);
+        activity.screen(Intent.ACTION_SCREEN_ON);
+    }
+    private static Activity first(WarmResume.Surface surface,String owner) throws Exception{
+        Activity a=new Activity(cm,power);
+        cm.active=WIFI; cm.links=shape(2,false,false);
+        check(cm.callback==null&&a.receiver==null&&Looper.queued()==0,"no adapter work without a resumed owner");
+        resume(a,surface,owner);
+        check(cm.registered==1 && a.receiversRegistered==1
+            && a.receiverFlags==(Build.VERSION.SDK_INT>=33?4:0),"exact one screen and default network registration");
+        return a;
+    }
+    private static void ordinary() throws Exception{
+        var a=first(HOME,"first");
+        to(10000); exact();
+        TvNetworkRecovery.paused(a);
+        to(10200); resume(a,HOME,"short-task-switch");
+        to(15000); exact();
+        TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(15300); resume(a,HOME,"ordinary-back");
+        to(15649); exact();
+        to(15650); exact("ordinary-back@15650:1");
+        to(50000); exact("ordinary-back@15650:1");
+        check(probes.equals(List.of(15650L)),"no readiness/refresh gating synchronous re-entry");
+        check(cm.registered==3&&cm.unregistered==2,"ordinary re-entry uses existing process with one registration");
+    }
+    private static void standbyLate() throws Exception{
+        var a=first(LIVE,"live");
+        to(232); off(a);
+        to(90050);
+        ready=false;
+        a.screen(Intent.ACTION_SCREEN_ON); // Android says display-on before interactive is true
+        to(90250); exact();
+        to(90251); power.interactive=true;
+        to(90650); exact();
+        to(90999); exact();
+        to(91000); check(probes.equals(List.of(91000L)),"first recovery waits for actual interactive");
+        to(92200); exact();
+        check(probes.equals(List.of(91000L,92200L)),"second deferred ownership check");
+        to(94000); ready=true;
+        to(95700); exact("live@95700:1");
+        on(a);
+        to(120000); exact("live@95700:1");
+        check(probes.equals(List.of(91000L,92200L,95700L)),"last bounded retry handles delayed binding and wakes once");
+    }
+    private static void networkHandover() throws Exception{
+        var a=first(VIDEO,"video");
+        to(50); cm.active=null; cm.callback.onLost(WIFI); to(50);
+        to(100); cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET); to(100);
+        to(200); cm.links=shape(3,false,false); cm.callback.onLinkPropertiesChanged(ETHERNET,cm.links); to(200);
+        to(449); exact();
+        to(450); exact(); // earlier handover's candidate has been superseded by changed DNS
+        to(550); exact("video@550:2");
+        to(560); cm.links=shape(3,true,true); cm.callback.onLinkPropertiesChanged(ETHERNET,cm.links); to(560);
+        to(570); var links=cm.links; cm.links=null; cm.callback.onLinkPropertiesChanged(ETHERNET,null); to(570);
+        to(600); cm.links=links; cm.callback.onLinkPropertiesChanged(ETHERNET,links); to(600);
+        to(10000); exact("video@550:2");
+        check(cm.callback!=null&&a.receiver!=null,"owner stays resumed without reset");
+    }
+    private static void teardown() throws Exception{
+        var a=first(LIVE,"old");
+        to(100); cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET); to(100);
+        var oldNetwork=cm.callback; var oldScreen=a.receiver;
+        to(200); var b=new Activity(cm,power); resume(b,LIVE,"new");
+        TvNetworkRecovery.paused(a); a.destroyed=true;
+        oldNetwork.onAvailable(WIFI); oldScreen.onReceive(a,new Intent(Intent.ACTION_SCREEN_OFF));
+        to(450); exact();
+        to(550); exact("new@550:2");
+        check(a.receiver==null&&a.receiversUnregistered==1&&cm.unregistered==1,"same-surface replacement detaches old owner");
+        to(600); off(b); ready=false; on(b);
+        to(950); exact("new@550:2");
+        var lateNetwork=cm.callback; var lateScreen=b.receiver;
+        to(1000); TvNetworkRecovery.paused(b); b.destroyed=true; ready=true;
+        cm.active=WIFI; lateNetwork.onAvailable(WIFI); lateScreen.onReceive(b,new Intent(Intent.ACTION_SCREEN_ON));
+        to(30000); exact("new@550:2");
+        check(cm.callback==null&&b.receiver==null&&cm.unregistered==2&&b.receiversUnregistered==1,"teardown detaches both entry points");
+        check(Looper.queued()==0,"no periodic keepalive or further delivery after permitted queue drains");
+    }
+    private static void exhaustedBinding() throws Exception{
+        var a=first(LIVE,"live");
+        to(100); off(a); ready=false;
+        to(1000); on(a);
+        to(6050); exact();
+        check(probes.equals(List.of(1350L,2550L,6050L)),"current code bounded binding wait");
+        to(7000); ready=true;
+        cm.callback.onCapabilitiesChanged(WIFI,new NetworkCapabilities()); to(30000); exact();
+        check(probes.size()==3,"same-network capabilities event does not speculatively loop");
+        TvNetworkRecovery.ownerReady(new Activity(cm,power)); // stale, not this foreground owner
+        to(30500); exact();
+        TvNetworkRecovery.ownerReady(a);
+        TvNetworkRecovery.ownerReady(a); // duplicate ready callback must coalesce
+        to(30849); exact();
+        to(30850); exact("live@30850:1");
+        check(probes.equals(List.of(1350L,2550L,6050L,30850L)),"one bounded callback after actual binding completion");
+        to(30900); TvNetworkRecovery.ownerReady(a);
+        to(31000); TvNetworkRecovery.paused(a);
+        TvNetworkRecovery.ownerReady(a);
+        to(60000); exact("live@30850:1");
+        check(cm.callback==null&&a.receiver==null&&Looper.queued()==0,"ready hint must not poll after owner teardown");
+        System.out.println("FIX_LATE_BIND same_default=1 ready_callbacks=1 no_stale_or_duplicate=1");
+    }
+    private static void graceOffline() throws Exception{
+        var a=first(HOME,"home");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); resume(a,HOME,"back");
+        to(300); cm.active=null; cm.callback.onLost(WIFI); to(300);
+        to(550); exact();
+        to(600); cm.active=WIFI; cm.callback.onAvailable(WIFI); to(600);
+        to(1750); exact("back@1750:1");
+        to(10000); exact("back@1750:1");
+        System.out.println("FIX_LOSS_GRACE early_offline=0 same_network_recovered_once=1");
+    }
+    private static void graceLast() throws Exception{
+        var a=first(HOME,"home");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); ready=false; resume(a,HOME,"back");
+        to(1750); exact();
+        check(probes.equals(List.of(550L,1750L)),"first two checks are not ready");
+        to(5000); ready=true; cm.active=null; cm.callback.onLost(WIFI); to(5000);
+        to(5250); exact(); // third and last attempt lands while actually offline
+        to(5400); cm.active=WIFI; cm.callback.onAvailable(WIFI); to(5400);
+        to(5749); exact();
+        to(5750); exact("back@5750:1");
+        to(10000); exact("back@5750:1");
+        check(probes.equals(List.of(550L,1750L,5250L,5750L)),"same-network grace return re-arms only the still owed recovery");
+        to(10001); cm.active=null; cm.callback.onLost(WIFI); to(10001);
+        to(10201); cm.active=WIFI; cm.callback.onAvailable(WIFI); to(10201);
+        to(20000); exact("back@5750:1"); // no churn on a healthy flap
+        System.out.println("FIX_LOSS_GRACE last_attempt_offline=0 same_network_rearmed=1 healthy_flap_not_recovered=1");
+    }
+    private static void missingLostCallback() throws Exception {
+        var a=first(HOME,"home");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); ready=false; resume(a,HOME,"back");
+        to(1750); exact();
+        to(5000); ready=true; cm.active=null; // The network observer has not reported loss.
+        to(5250); exact(); // Last retry must recognize absence and retain the ticket.
+        to(5400); cm.active=WIFI; cm.callback.onAvailable(WIFI); to(5400);
+        to(5749); exact();
+        to(5750); exact("back@5750:1");
+        to(10000); exact("back@5750:1");
+        check(probes.equals(List.of(550L,1750L,5250L,5750L)),"same-network return can recover without onLost");
+        System.out.println("FIX_LOSS_WITHOUT_CALLBACK last_attempt_offline=0 same_network_rearmed=1");
+    }
+
+    private static void observerLate() throws Exception{
+        var a=first(VIDEO,"video");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); resume(a,VIDEO,"back");
+        to(500); cm.active=ETHERNET; // actual platform default changes before its queued signal
+        to(550); exact();
+        to(600); cm.callback.onAvailable(ETHERNET); to(600);
+        to(900); exact("back@900:2");
+        to(10000); exact("back@900:2");
+        check(probes.equals(List.of(550L,900L)),"the old ticket observes identity, but only the new ticket reports recovery");
+    }
+    public static void main(String[] args) throws Exception {
+        switch(args[0]){
+            case "ordinary"->ordinary();
+            case "standby"->standbyLate();
+            case "handover"->networkHandover();
+            case "teardown"->teardown();
+            case "late-bind"->exhaustedBinding();
+            case "loss-grace"->graceOffline();
+            case "loss-last"->graceLast();
+            case "observer-late"->observerLate();
+            case "loss-unreported"->missingLostCallback();
+            default->throw new AssertionError(args[0]);
+        }
+        System.out.println("JAVA_BOUNDARY "+args[0]+" API="+Build.VERSION.SDK_INT+" assertions="+checks+" callbacks="+calls+" probes="+probes);
+    }
+}
