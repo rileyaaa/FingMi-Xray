@@ -1,0 +1,196 @@
+name: FingMi 593 sdklib and repository public metadata only
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-sdklib-repository-metadata-d948b0152396e4c01e2726e285271d76']
+permissions: {}
+concurrency:
+  group: fingmi593-sdklib-repository-metadata-d948b0152396e4c01e2726e285271d76
+  cancel-in-progress: false
+jobs:
+  paired-counts:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && github.event_name == 'push'
+      && github.run_attempt == '1'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+      && github.event.head_commit.message == 'Inspect two exact Google AGP packages d948b015'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Hash-check and read only public official package inventory data
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -I - <<'PAIR_INSPECT'
+          import hashlib,io,json,os,re,stat
+          from collections import namedtuple
+          from pathlib import PurePosixPath
+          from urllib.request import Request,ProxyHandler,HTTPRedirectHandler,build_opener
+          from xml.etree import ElementTree as ET
+          from zipfile import ZipFile,ZIP_DEFLATED,ZIP_STORED
+
+          BAD=Refuse=ValueError
+          APACHE_NAMES={"Apache 2.0","Apache License 2.0","Apache License, Version 2.0",
+           "The Apache Software License, Version 2.0","The Apache License, Version 2.0"}
+          APACHE_URLS={f"{scheme}://{h}/licenses/LICENSE-2.0{s}" for scheme in ("https","http")
+           for h in ("apache.org","www.apache.org") for s in ("",".txt",".html")}
+          def license_pom(body, gav):
+              chars=body.decode("utf-8")
+              if re.search(r"<!\s*(?:DOCTYPE|ENTITY)",chars,re.I):
+                  raise BAD("DTD or entity in published POM")
+              root = ET.fromstring(chars)
+              tag="{http://maven.apache.org/POM/4.0.0}"
+              if root.tag == "project":
+                  tag = ""
+              if root.tag != tag+"project" or tuple(root.findtext(tag+x) for x in ("groupId","artifactId","version"))!=tuple(gav.split(":")):
+                  raise BAD("published POM GAV changed")
+              licenses=root.findall(tag+"licenses/"+tag+"license")
+              if not licenses or any((license.findtext(tag+"name") or "").strip() not in APACHE_NAMES
+                                     or (license.findtext(tag+"url") or "").strip() not in APACHE_URLS for license in licenses):
+                  raise BAD("POM does not explicitly license this package under reviewed Apache-2.0 terms")
+
+
+
+
+          def allowed_name(item, file_names):
+              name=item.orig_filename
+              parts=name.split("/")
+              if item.is_dir():
+                  parts=parts[:-1]
+              if (not name or name!=item.filename or name in file_names or len(name)>512 or
+                  not parts or any(not p or p in {".",".."} or ":" in p or "\\" in p for p in parts) or
+                  not name.isascii() or "\0" in name or not all(ord(c)>=32 for c in name)):
+                  raise Refuse("invalid or duplicate entry metadata")
+              kind=stat.S_IFMT(item.external_attr>>16)
+              if (kind not in (0,stat.S_IFDIR if item.is_dir() else stat.S_IFREG) or
+                  item.flag_bits&1 or (item.external_attr&0x400) or item.compress_type not in (ZIP_STORED,ZIP_DEFLATED)):
+                  raise Refuse("invalid or special file metadata")
+              file_names.add(name)
+              return name
+
+
+
+          Pin=namedtuple("Pin","size digest")
+          Manifest=namedtuple("Manifest","pom jar notice")
+          PINS={
+           "sdklib": Manifest(Pin(2575,"907ff157eda857d7f36032ba7f5cef24849095c14e46715c2c8c9243a2ff61a7"),
+                              Pin(1918301,"49ecc5222ed52e365319135808932d7f279a221904aaec5ccfa75293734872d4"),
+                              Pin(10695,"38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a")),
+           "repository": Manifest(Pin(2248,"15adbc37b44da79096a47b310cf84c60b8b0b103b39264a1ea9d3ee299d47561"),
+                                  Pin(289001,"fa476fc994561078ca07b2d22d720a98e58a6bbe4fb194e10018fef9f170523f"),
+                                  Pin(10690,"6250d3bbdd0432a6eb17ab019d47ec435fde45029acb4259bdde600fb302ae1f")),
+          }
+          REPO="rileyaaa/FingMi-Xray"
+          BRANCH="FingMi-Xray_5.9.3-clean"
+          MESSAGE="Inspect two exact Google AGP packages d948b015"
+          ROOT="https://dl.google.com/dl/android/maven2/com/android/tools/"
+          VERSION="32.5.3"
+          AOSP_NOTICE_PATHS={"NOTICE","NOTICE.txt","META-INF/NOTICE","META-INF/NOTICE.txt"}
+
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self,*a,**k):
+                  raise Refuse("redirect refused")
+
+          def admitted(env,event):
+              head=env.get("GITHUB_SHA","")
+              return (env.get("GITHUB_ACTIONS")=="true" and env.get("RUNNER_ENVIRONMENT")=="github-hosted"
+                      and env.get("GITHUB_REPOSITORY")==REPO and env.get("GITHUB_REPOSITORY_ID")=="1350293419"
+                      and env.get("GITHUB_REF")=="refs/heads/"+BRANCH and env.get("GITHUB_EVENT_NAME")=="push"
+                      and env.get("GITHUB_RUN_ATTEMPT")=="1" and all(event.get(x) is False for x in ("created","deleted","forced"))
+                      and re.fullmatch("[0-9a-f]{40}",head) and head==event.get("after")==event.get("head_commit",{}).get("id")
+                      and event.get("head_commit",{}).get("message")==MESSAGE)
+
+          def acquire(package,ext):
+              if package not in PINS or ext not in ("pom","jar"):
+                  raise Refuse("scope refused")
+              spec=getattr(PINS[package],ext)
+              url=f"{ROOT}{package}/{VERSION}/{package}-{VERSION}.{ext}"
+              o=build_opener(ProxyHandler({}),NoRedirect())
+              with o.open(Request(url,headers={"Accept-Encoding":"identity","User-Agent":"FingMi593-two-package-metadata"}),timeout=12) as r:
+                  if r.status!=200 or r.geturl()!=url or r.headers.get("Content-Encoding","identity")!="identity":
+                      raise Refuse("unexpected publisher response")
+                  body=r.read(spec.size+1)
+              if len(body)!=spec.size or sha(body)!=spec.digest:
+                  raise Refuse("exact publisher byte mismatch")
+              return body
+
+          def catalog(package,pom,jar):
+              if package not in PINS:
+                  raise Refuse("unapproved public package")
+              g=f"com.android.tools:{package}:{VERSION}"
+              pins=PINS[package]
+              for expected,b in ((pins.pom,pom),(pins.jar,jar)):
+                  if len(b)!=expected.size or sha(b)!=expected.digest:
+                      raise Refuse("exact publisher byte mismatch")
+              license_pom(pom,g)
+              out={"result":"metadata-only; no transmission decision",
+                   "package":package,"release_sha256_verified":True,"pom_explicit_apache2_checked":True,
+                   "classes_total":0,"classes_namespace_com_android":0,"classes_unknown_namespace":0,
+                   "class_module_descriptor":0,"embedded_notice_matching_reviewed_aosp":0,
+                   "embedded_notice_other":0,"other_license_or_notice_records":0,
+                   "other_embedded_archive_or_native":0,"publish_or_transfer_approved":False}
+              names=set()
+              with ZipFile(io.BytesIO(jar)) as inner:
+                  items=inner.infolist()
+                  if not 0<len(items)<=16384:
+                      raise Refuse("bounded member count required")
+                  for it in items:
+                      n=allowed_name(it,names)
+                      if it.is_dir():
+                          continue
+                      if n.endswith(".class"):
+                          out["classes_total"]+=1
+                          dest=re.sub(r"^META-INF/versions/[0-9]+/","",n)
+                          key=("class_module_descriptor" if dest=="module-info.class" else
+                               "classes_namespace_com_android" if dest.startswith("com/android/") else "classes_unknown_namespace")
+                          out[key]+=1
+                          continue
+                      if n in AOSP_NOTICE_PATHS:
+                          equal=it.file_size==pins.notice.size and sha(inner.read(it))==pins.notice.digest
+                          out["embedded_notice_matching_reviewed_aosp" if equal else "embedded_notice_other"]+=1
+                      elif re.match(r"(?i)(license|licence|notice|copying)([._-]|$)",PurePosixPath(n).name):
+                          out["other_license_or_notice_records"]+=1
+                      if re.search(r"(?i)\.(?:jar|aar|zip|so|dll|dylib)$",n):
+                          out["other_embedded_archive_or_native"]+=1
+              if not out["classes_total"]:
+                  raise Refuse("no class inventory")
+              return out
+
+          def guarded():
+              with open(os.environ["GITHUB_EVENT_PATH"],"rb") as f:
+                  return admitted(os.environ,json.load(f))
+
+          def run():
+              try:
+                  if not guarded():
+                      raise Refuse("wrong event")
+              except Exception:
+                  print(json.dumps({"result":"refused","stage":"event_guard","publish_or_transfer_approved":False},sort_keys=True))
+                  return 1
+              failures=0
+              for package in ("sdklib","repository"):
+                  stage="official_pom_verification"
+                  try:
+                      pom=acquire(package,"pom")
+                      stage="official_pom_license_declaration"
+                      license_pom(pom,f"com.android.tools:{package}:{VERSION}")
+                      stage="official_jar_verification"
+                      jar=acquire(package,"jar")
+                      stage="bounded_published_inventory"
+                      receipt=catalog(package,pom,jar)
+                  except Exception:
+                      failures+=1
+                      receipt={"result":"refused","package":package,"stage":stage,"publish_or_transfer_approved":False}
+                  print(json.dumps(receipt,sort_keys=True),flush=True)
+              return int(bool(failures))
+
+          if __name__=="__main__":
+              raise SystemExit(run())
+          PAIR_INSPECT
