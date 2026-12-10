@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.player.exo;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -38,9 +37,7 @@ import com.fongmi.android.tv.setting.SpeedSetting;
 import com.github.catvod.utils.Auth;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 public final class ExoUtil {
 
@@ -63,14 +60,11 @@ public final class ExoUtil {
     }
 
     public static Map<String, String> extractHeaders(MediaItem item) {
-        Bundle extras = item.requestMetadata.extras;
-        if (extras == null) return new HashMap<>();
-        return extras.keySet().stream().filter(key -> extras.getString(key) != null).collect(Collectors.toMap(key -> key, extras::getString));
+        return ExoPreloadAdmission.requestHeaders(item);
     }
 
     public static Auth.Context extractAuth(MediaItem item) {
-        if (item.localConfiguration == null) return null;
-        Object tag = item.localConfiguration.tag;
+        Object tag = ExoPreloadAdmission.routeTag(item);
         if (tag instanceof com.fongmi.android.tv.player.media.PlaybackNetworkScope owner) return owner.auth();
         return tag instanceof Auth.Context auth ? auth : null;
     }

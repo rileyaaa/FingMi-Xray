@@ -73,6 +73,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Nullable private Runnable audioOutputListener;
     private EventLogger eventLogger;
     private PlaySpec preloadSpec;
+    private ExoPreloadAdmission preloadAdmission;
     private EndTrimMediaSource endingSource;
 
     public ExoPlayerEngine(Player.Listener listener) {
@@ -275,10 +276,13 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         cancelPendingSubtitleSelection();
-        clearPreloadQueue();
         MediaItem item = MediaItemFactory.from(spec);
+        ExoPreloadAdmission prior = preloadAdmission;
+        // An explicit play request may reuse a prepared source only after an
+        // exact match. Invalidate the queue's callback path before clearing it.
+        clearPreloadQueue(false);
         MediaSource source = navigation.prepareMediaSource(App.get(),
-                session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
+                session.createMediaSource(item, prior), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
         if (source == null) return false;
         endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, spec.getEnding());
         if (endingSource != null) source = endingSource;
@@ -370,36 +374,50 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.getPlaybackState() == Player.STATE_IDLE || player.isCurrentMediaItemLive()) return false;
         MediaItem item = MediaItemFactory.from(spec);
         if (IsoDiscPreparation.isIso(item)) return false;
-        preloadQueue.expect(item);
+        clearPreloadQueue(true);
+        var admission = new ExoPreloadAdmission(item);
+        preloadQueue.expect(admission.item());
         preloadSpec = spec;
-        session.preload(item, startPositionMs, source -> onPreloadReady(item, source, startPositionMs), () -> onPreloadError(item, onError));
+        preloadAdmission = admission;
+        session.preload(admission, startPositionMs, source -> onPreloadReady(admission, source, startPositionMs),
+                () -> onPreloadError(admission, onError));
         return true;
     }
 
-    private void onPreloadReady(MediaItem item, MediaSource source, long startPositionMs) {
-        if (preloadQueue.isExpected(item)) preloadQueue.enqueue(item, source, startPositionMs, preloadSpec.getEnding());
+    private void onPreloadReady(ExoPreloadAdmission admission, MediaSource source, long startPositionMs) {
+        if (preloadAdmission == admission && preloadQueue.isExpected(admission.item()) &&
+                admission.markEnqueued(source.getMediaItem())) {
+            preloadQueue.enqueue(admission.item(), source, startPositionMs, preloadSpec.getEnding());
+        }
     }
 
-    private void onPreloadError(MediaItem item, Runnable onError) {
-        if (!preloadQueue.isExpected(item)) return;
+    private void onPreloadError(ExoPreloadAdmission admission, Runnable onError) {
+        if (preloadAdmission != admission) return;
         clearPreload();
         onError.run();
     }
 
     @Override
     public boolean seekToNext() {
-        return preloadQueue.seekToNext();
+        ExoPreloadAdmission admission = preloadAdmission;
+        int next = player.getNextMediaItemIndex();
+        return admission != null && next != C.INDEX_UNSET && admission.canConsume(player.getMediaItemAt(next)) &&
+                preloadQueue.seekToNext();
     }
 
     public boolean updatePreloadedStartPosition(long positionMs) {
-        return preloadQueue.setDefaultPositionMs(positionMs);
+        return preloadAdmission != null && preloadQueue.setDefaultPositionMs(positionMs);
     }
 
     @Override
     @Nullable
     public PlaySpec consumePreload(MediaItem item) {
+        ExoPreloadAdmission admission = preloadAdmission;
+        if (admission == null || !admission.canConsume(item)) return null;
         EndTrimMediaSource consumed = preloadQueue.consume(item);
         if (consumed == null) return null;
+        preloadAdmission = null;
+        admission.retire();
         PlaySpec spec = preloadSpec;
         cancelPendingSubtitleSelection();
         endingSource = consumed;
@@ -415,7 +433,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void clearPreload() {
-        clearPreloadQueue();
+        clearPreloadQueue(true);
         session.clearPreload();
     }
 
@@ -424,8 +442,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         session.onTrackRestoreRequested();
     }
 
-    private void clearPreloadQueue() {
+    private void clearPreloadQueue(boolean retire) {
+        ExoPreloadAdmission old = preloadAdmission;
+        preloadAdmission = null;
         preloadSpec = null;
+        if (retire && old != null) old.retire();
         preloadQueue.clear();
     }
 

@@ -23,7 +23,10 @@ final class ExoDiskPreload {
     }
 
     void start(ExoPlayer player, MediaItem mediaItem) {
-        if (!PreloadSetting.isEnabled() || ConcatenatingUrl.matches(mediaItem.localConfiguration.uri.toString())) {
+        // Scoped playback explicitly avoids the direct client and shared
+        // cache. This disk optimizer owns neither that route nor its lifetime.
+        if (ExoPreloadAdmission.scopedRoute(mediaItem) != null || !PreloadSetting.isEnabled() ||
+                mediaItem.localConfiguration == null || ConcatenatingUrl.matches(mediaItem.localConfiguration.uri.toString())) {
             release();
             return;
         }

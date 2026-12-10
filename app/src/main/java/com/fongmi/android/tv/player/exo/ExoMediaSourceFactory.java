@@ -111,8 +111,8 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item) {
-        if (item.localConfiguration != null &&
-                item.localConfiguration.tag instanceof com.fongmi.android.tv.player.media.PlaybackNetworkScope owner) {
+        var owner = ExoPreloadAdmission.scopedRoute(item);
+        if (owner != null) {
             // A direct preload/cache must never supply content for a scoped media identity.
             return createUpstreamDataSourceFactory(ExoUtil.extractHeaders(item), OkHttp.withPlaybackAuth(owner.calls(), owner.auth()));
         }
@@ -120,8 +120,8 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item, UnaryOperator<Call> track) {
-        if (item.localConfiguration != null &&
-                item.localConfiguration.tag instanceof com.fongmi.android.tv.player.media.PlaybackNetworkScope owner) {
+        var owner = ExoPreloadAdmission.scopedRoute(item);
+        if (owner != null) {
             Call.Factory secured = OkHttp.withPlaybackAuth(owner.calls(), owner.auth());
             return createUpstreamDataSourceFactory(ExoUtil.extractHeaders(item), request -> track.apply(secured.newCall(request)));
         }

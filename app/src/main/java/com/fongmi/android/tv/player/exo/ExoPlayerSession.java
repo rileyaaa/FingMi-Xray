@@ -182,20 +182,30 @@ final class ExoPlayerSession {
         else if (trackType == C.TRACK_TYPE_VIDEO) decoderManager.selectVideoDecoder(mode);
     }
 
-    void preload(MediaItem mediaItem, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
-        PreloadRequest request = new PreloadRequest(mediaItem, Math.max(0, startPositionMs), onReady, onError);
+    void preload(ExoPreloadAdmission admission, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
         clearPreload();
-        preloadAudioSelection.set(mediaItem, findAudioPreference(mediaItem));
+        MediaItem item = admission.item();
+        preloadAudioSelection.set(item, findAudioPreference(item));
+        libassPlaybackSession.setPreloadMediaItem(item);
+        subtitleTranscriptSession.setPreloadMediaItem(item);
+        // The stock manager keys on MediaSource.getMediaItem(), not the
+        // argument passed to createMediaSource. Save that exact manager key.
+        MediaSource media = newMediaSource(item);
+        MediaItem managerKey = media.getMediaItem();
+        if (!admission.owns(managerKey)) {
+            clearPreload();
+            onError.run();
+            return;
+        }
+        var request = new PreloadRequest(admission, managerKey, Math.max(0, startPositionMs), onReady, onError);
         preloadRequest = request;
-        libassPlaybackSession.setPreloadMediaItem(mediaItem);
-        subtitleTranscriptSession.setPreloadMediaItem(mediaItem);
-        preloadManager.add(request.mediaItem(), 0);
+        preloadManager.add(media, 0);
         preloadManager.invalidate();
     }
 
     void updatePreloadAudioPreference() {
         PreloadRequest request = preloadRequest;
-        if (request != null) preloadAudioSelection.update(request.mediaItem(), findAudioPreference(request.mediaItem()));
+        if (request != null) preloadAudioSelection.update(request.managerKey(), findAudioPreference(request.managerKey()));
     }
 
     @Nullable
@@ -204,20 +214,26 @@ final class ExoPlayerSession {
         return track == null ? null : tracks -> TrackUtil.findRestorationOverride(tracks, track);
     }
 
-    @Nullable
-    private MediaSource usePreloadedMediaSource(MediaItem mediaItem) {
+    MediaSource createMediaSource(MediaItem item, @Nullable ExoPreloadAdmission prior) {
+        preloadAudioSelection.clear();
         PreloadRequest request = preloadRequest;
-        if (request != null && mediaItem.equals(request.mediaItem())) return preloadManager.getMediaSource(request.mediaItem());
+        if (prior != null && request != null && request.admission() == prior && prior.sameRequest(item)) {
+            MediaSource preloaded = preloadManager.getMediaSource(request.managerKey());
+            if (preloaded != null && prior.owns(preloaded.getMediaItem())) {
+                // The now-explicit play uses the player's normal errors, not
+                // a late preload callback that might remove its own source.
+                prior.retire();
+                return preloaded;
+            }
+        }
+        if (prior != null) prior.retire();
         clearPreload();
-        return null;
+        return newMediaSource(item);
     }
 
-    MediaSource createMediaSource(MediaItem mediaItem) {
-        preloadAudioSelection.clear();
-        MediaSource preloaded = usePreloadedMediaSource(mediaItem);
-        return preloaded != null ? preloaded
-                : ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)
-                .get().createMediaSource(mediaItem);
+    private MediaSource newMediaSource(MediaItem item) {
+        return ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)
+                .get().createMediaSource(item);
     }
 
     void clearPreload() {
@@ -231,7 +247,8 @@ final class ExoPlayerSession {
         libassPlaybackSession.setPreloadMediaItem(null);
         if (request == null) return;
         preloadRequest = null;
-        preloadManager.remove(request.mediaItem());
+        request.admission().retire();
+        preloadManager.remove(request.managerKey());
     }
 
     void onTrackRestoreRequested() {
@@ -239,6 +256,7 @@ final class ExoPlayerSession {
     }
 
     void release() {
+        if (preloadRequest != null) preloadRequest.admission().retire();
         preloadRequest = null;
         motionController.release();
         libassSubtitleController.close();
@@ -281,9 +299,9 @@ final class ExoPlayerSession {
 
         private void onPreloadReady(MediaItem mediaItem) {
             PreloadRequest request = preloadRequest;
-            if (request == null || !mediaItem.equals(request.mediaItem())) return;
-            MediaSource source = preloadManager.getMediaSource(request.mediaItem());
-            if (source == null) return;
+            if (request == null || !request.admission().owns(mediaItem)) return;
+            MediaSource source = preloadManager.getMediaSource(request.managerKey());
+            if (source == null || !request.admission().owns(source.getMediaItem())) return;
             Log.d(TAG, "Preload ready");
             request.onReady().accept(source);
         }
@@ -291,14 +309,14 @@ final class ExoPlayerSession {
         @Override
         public void onError(PreloadException exception) {
             PreloadRequest request = preloadRequest;
-            if (request == null || !exception.mediaItem.equals(request.mediaItem())) return;
+            if (request == null || !request.admission().owns(exception.mediaItem)) return;
             Log.w(TAG, "Preload failed", exception);
             clearPreload();
             request.onError().run();
         }
     }
 
-    private record PreloadRequest(MediaItem mediaItem, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
+    private record PreloadRequest(ExoPreloadAdmission admission, MediaItem managerKey, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
     }
 
 }
