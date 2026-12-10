@@ -164,6 +164,37 @@ public final class TrustWitness {
         var unconfirmed=submit(store,value(OTHER,""),true);
         check(unconfirmed.status.text.contains("無法驗證或儲存")
            &&store.read().state()==TvXrayStore.State.DAMAGED,"uncertain rollback cannot authorize an in-memory-only record");
+        submit(store,value(NORMAL,""),true); // recover from the forced unconfirmed rollback above
+        check(read(store).equals(value(NORMAL,"")),"confirmed save clears write quarantine");
+        bp.disk.put("record",41);
+        var rawSet=new HashSet<>(Set.of("bad-shape"));
+        bp.disk.put("iv",rawSet);
+        bp.disk.put("unrelated","stays");
+        bp.disk.put("removed independently","does not return");
+        var damaged=Map.copyOf(bp.disk);
+        check(store.read().state()==TvXrayStore.State.DAMAGED,"non-text ciphertext or IV disabled");
+        submit(store,value(BAD_NATIVE,""),true);
+        check(bp.disk.equals(damaged),"invalid draft does not replace a damaged record");
+        bp.outcomes(false,true);
+        bp.afterFailedWrite=()->{
+            rawSet.add("live alias mutation after commit");
+            bp.disk.remove("removed independently");
+        };
+        var failedRepair=submit(store,value(OTHER,""),true);
+        check(failedRepair.status.text.contains("無法驗證或儲存") && bp.outcomes.isEmpty()
+           && bp.disk.get("record").equals(41) && bp.disk.get("iv").equals(Set.of("bad-shape")),
+           "real failed repair restores the exact damaged values and their types");
+        check(bp.disk.get("iv")!=rawSet && !bp.disk.containsKey("removed independently"),
+           "rollback copies Set aliases and never resurrects independently removed values");
+        var repaired=submit(store,value(OTHER,""),true);
+        check(repaired.status.text.startsWith("已儲存") && read(store).equals(value(OTHER,""))
+            && bp.disk.get("unrelated").equals("stays"),"a valid draft can replace a damaged typed record");
+        bp.disk.put("iv",19L);
+        var clearDamaged=new EditorProjection(TvXrayStore.Value.empty());
+        clearDamaged.confirmClear(store);work().run();ui();
+        check(clearDamaged.status.text.equals("已全部清除。") && store.read().state()==TvXrayStore.State.ABSENT
+           && bp.disk.equals(Map.of("unrelated","stays")) && FixturePreferences.fixtureKey==null,
+           "explicit clear retires damaged typed record and its key, without touching other values");
         System.out.println("PASS_EXACT_SETTINGS_OWNERSHIP assertions="+checked+" ANDROID_UI_AND_NATIVE_RECEIPTS_CONTROLLED NO_SOCKET");
     }
 }

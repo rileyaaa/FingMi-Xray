@@ -13,6 +13,8 @@ import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.HashSet;
+import java.util.Set;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -94,16 +96,38 @@ final class TvXrayStore {
     }
 
     private void commitRecordEdit(SharedPreferences.Editor preferred) {
-        String oldCiphertext=prefs.getString(RECORD,null), oldIv=prefs.getString(IV,null);
+        // A damaged record may contain a non-String preference. Capture both old
+        // values without a typed read, so a repair can proceed and a failed write
+        // can still restore the original values and their types.
+        var previous=prefs.getAll();
+        Object oldCiphertext=copyPreference(previous.get(RECORD)), oldIv=copyPreference(previous.get(IV));
         var result=SettingWrites.attempt(preferred::commit, () -> {
             var rollback=prefs.edit();
-            if (oldCiphertext==null) rollback.remove(RECORD); else rollback.putString(RECORD,oldCiphertext);
-            if (oldIv==null) rollback.remove(IV); else rollback.putString(IV,oldIv);
+            restorePreference(rollback, RECORD, oldCiphertext);
+            restorePreference(rollback, IV, oldIv);
             return rollback.commit();
         });
         if(result==SettingWrites.Outcome.CONFIRMED) {unconfirmed=false;return;}
         if(result==SettingWrites.Outcome.UNCONFIRMED) unconfirmed=true;
         throw new IllegalStateException(result==SettingWrites.Outcome.RESTORED ? "PREFERENCES_RESTORED" : "PREFERENCES_UNCONFIRMED");
+    }
+
+    private static Object copyPreference(Object value) {
+        return value instanceof Set<?> set ? new HashSet<>(set) : value;
+    }
+
+    private static void restorePreference(SharedPreferences.Editor editor, String name, Object value) {
+        if (value == null) editor.remove(name);
+        else if (value instanceof String text) editor.putString(name, text);
+        else if (value instanceof Boolean flag) editor.putBoolean(name, flag);
+        else if (value instanceof Integer number) editor.putInt(name, number);
+        else if (value instanceof Long number) editor.putLong(name, number);
+        else if (value instanceof Float number) editor.putFloat(name, number);
+        else if (value instanceof Set<?> set) {
+            Set<String> text = new HashSet<>();
+            for (Object item : set) text.add((String)item);
+            editor.putStringSet(name, text);
+        } else throw new IllegalStateException("PREFERENCE_TYPE_UNSUPPORTED");
     }
 
     void clear() throws Exception {

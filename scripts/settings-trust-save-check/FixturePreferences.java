@@ -13,9 +13,10 @@ import java.lang.reflect.Proxy;
 
 /** Only Android preferences and test key custody are in-memory boundaries. AES/GCM, JSON and store methods are real. */
 public final class FixturePreferences {
-    final Map<String,String> disk=new HashMap<>();
+    final Map<String,Object> disk=new HashMap<>();
     final java.util.ArrayDeque<Boolean> outcomes=new java.util.ArrayDeque<>();
     int writes;
+    Runnable afterFailedWrite;
     void outcomes(boolean... values){for(boolean value:values)outcomes.add(value);}
     static volatile SecretKey fixtureKey;
     final SharedPreferences prefs;
@@ -29,23 +30,29 @@ public final class FixturePreferences {
         prefs=(SharedPreferences)Proxy.newProxyInstance(getClass().getClassLoader(),
              new Class<?>[]{SharedPreferences.class},(target,m,argv)->switch(m.getName()){
                 case "contains" -> disk.containsKey((String)argv[0]);
-                case "getString" -> disk.getOrDefault((String)argv[0],(String)argv[1]);
+                case "getString" -> (String)disk.getOrDefault((String)argv[0],(String)argv[1]);
+                case "getAll" -> new HashMap<>(disk);
                 case "edit" -> edit();
                 default -> throw new AssertionError("unexpected pref call "+m.getName());
              });
     }
     private SharedPreferences.Editor edit(){
-        var writes=new HashMap<String,String>();
+        var writes=new HashMap<String,Object>();
         Set<String> removes=new HashSet<>();
         return (SharedPreferences.Editor)Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[]{SharedPreferences.Editor.class},(target,m,argv)->switch(m.getName()){
-                case "putString"->{writes.put((String)argv[0],(String)argv[1]);yield target;}
+                case "putString","putBoolean","putInt","putLong","putFloat"->{writes.put((String)argv[0],argv[1]);yield target;}
+                case "putStringSet"->{writes.put((String)argv[0],new HashSet<>((Set<?>)argv[1]));yield target;}
                 case "remove"->{removes.add((String)argv[0]);yield target;}
                 case "commit"->{
                     FixturePreferences.this.writes++;
                     for(String key:removes) disk.remove(key);
                     disk.putAll(writes); // Android may publish in-memory edits before disk persistence.
-                    yield outcomes.isEmpty() || outcomes.remove();
+                    boolean committed=outcomes.isEmpty() || outcomes.remove();
+                    if (!committed && afterFailedWrite!=null) {
+                        var after=afterFailedWrite; afterFailedWrite=null; after.run();
+                    }
+                    yield committed;
                 }
                 default->throw new AssertionError("unexpected editor call "+m.getName());
             });

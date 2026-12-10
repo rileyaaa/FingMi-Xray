@@ -383,6 +383,8 @@ Saving a different legacy draft that requires a manually confirmed SHA-256 no lo
 
 [Offline settings replay](../scripts/settings-trust-save-check/replay.sh) projects the production editor methods onto controlled Java UI/native receipt boundaries, while running the real draft/epoch policy, AES/GCM/JSON store and rollback handling against official Android SDK classes with an in-memory key. Two identical runs of 50 assertions: original trusted ciphertext remains byte-for-byte, editable new draft, confirmed reset/clear, late results around dialog close and reopen (including during the previous-profile check), single commit and rollback. The earlier control reproduced the unwanted overwriting. The existing Go trust check is still local configuration conversion; this checkpoint does not re-run the native AAR, access a real certificate or verify node playback.
 
+The same replay also covers a damaged record whose Android preferences contain non-string values: an invalid draft does not overwrite it, a failed write restores both prior values with their exact types, a valid save replaces it, and explicit clear removes only the profile and its encryption key. The complete owned settings/store/service sources also compile and emit API‑24 DEX with the locked Xray AAR; neither check boots the TV application or executes Android JNI.
+
 
 ### Reproducible offline Xray Android bridge
 
