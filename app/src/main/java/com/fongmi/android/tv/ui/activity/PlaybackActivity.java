@@ -42,6 +42,7 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.session.MediaController;
 import androidx.media3.ui.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
@@ -59,6 +60,7 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.playback.PlaybackIntent;
 import com.fongmi.android.tv.player.LiveDanmaku;
 import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.player.media.OpticalPlaybackAdmission;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.subtitle.SubtitleExport;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
@@ -789,23 +791,34 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
     }
 
-    protected void startScopedHttpPlayback(String key, Result result, long timeout, long position, MediaMetadata meta, okhttp3.Call.Factory calls) {
-        commitScopedHttpPlayback(key,result,timeout,position,meta,calls,isOwner());
+    protected boolean startScopedHttpPlayback(String key, Result result, long timeout, long position, MediaMetadata meta, okhttp3.Call.Factory calls) {
+        return commitScopedHttpPlayback(key,result,timeout,position,meta,calls,isOwner());
     }
 
-    protected void startScopedLivePointerPlayback(String key, Result result,long timeout,long position,MediaMetadata meta,
+    protected boolean startScopedLivePointerPlayback(String key, Result result,long timeout,long position,MediaMetadata meta,
             okhttp3.Call.Factory calls,com.fongmi.android.tv.playback.live.LiveSourceAdmission.Ticket lease) {
         // A pending Live request replaces the old item only after resolution. Its
         // identity is the playback binding and request lease, not the old key.
-        if (lease==null || result.getHeldRemoteStrm()!=lease || !lease.isCurrent() || !lease.protectsRemotePointer()) return;
-        commitScopedHttpPlayback(key,result,timeout,position,meta,calls,true);
+        if (lease==null || result.getHeldRemoteStrm()!=lease || !lease.isCurrent() || !lease.protectsRemotePointer()) return false;
+        return commitScopedHttpPlayback(key,result,timeout,position,meta,calls,true);
     }
 
-    private void commitScopedHttpPlayback(String key,Result result,long timeout,long position,MediaMetadata meta,
-                                          okhttp3.Call.Factory calls,boolean allowedOwner) {
-        if (calls == null || !isBindingOwner() || !allowedOwner || !canAttachScopedHttpPlayback(result, false)) {
+    private boolean commitScopedHttpPlayback(String key,Result result,long timeout,long position,MediaMetadata meta,
+                                             okhttp3.Call.Factory calls,boolean allowedOwner) {
+        if (calls == null || !isBindingOwner() || !allowedOwner) return false;
+        if (getPlaybackError(result) == null) {
+            // Check again after any protected pointer resolves. Do not send this policy
+            // refusal through the fallback/retry UI for an ordinary playback error.
+            MediaItem pick = new MediaItem.Builder().setUri(UriUtil.uri(result.getRealUrl()))
+                    .setMimeType(result.getFormat()).build();
+            if (OpticalPlaybackAdmission.optical(pick, IsoDiscPreparation.isIso(pick))) {
+                Notify.show(OpticalPlaybackAdmission.BLOCKED_MESSAGE);
+                return false;
+            }
+        }
+        if (!canAttachScopedHttpPlayback(result, false)) {
             onError("目前來源尚無法套用 Xray，未改用直連。");
-            return;
+            return false;
         }
         discMenuHeldKeys.clear();
         updateNavigationKey(key);
@@ -813,6 +826,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 .setInitialSpeed(initialPlaybackSpeed()).scopedCalls(calls);
         player().clearPreload();
         player().start(spec,timeout,position);
+        return true;
     }
 
     protected void scopedPlaybackBlocked() {

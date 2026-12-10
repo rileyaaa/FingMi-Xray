@@ -46,6 +46,7 @@ import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
+import com.fongmi.android.tv.player.media.OpticalPlaybackAdmission;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
 import com.fongmi.android.tv.setting.OutputSetting;
@@ -275,16 +276,20 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
-        cancelPendingSubtitleSelection();
         MediaItem item = MediaItemFactory.from(spec);
+        boolean iso = IsoDiscPreparation.isIso(item);
+        var discAdmission = OpticalPlaybackAdmission.decide(item, spec.getScopedCalls(), spec.getAuth(), iso);
+        if (discAdmission == OpticalPlaybackAdmission.Decision.REJECT) return false;
+        cancelPendingSubtitleSelection();
         ExoPreloadAdmission prior = preloadAdmission;
         // An explicit play request may reuse a prepared source only after an
         // exact match. Invalidate the queue's callback path before clearing it.
         clearPreloadQueue(false);
         MediaSource source = navigation.prepareMediaSource(App.get(),
-                session.createMediaSource(item, prior), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
+                session.createMediaSource(item, prior), OpticalPlaybackAdmission.legacyInput(discAdmission,
+                        () -> ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth())));
         if (source == null) return false;
-        endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, spec.getEnding());
+        endingSource = iso ? null : new EndTrimMediaSource(source, spec.getEnding());
         if (endingSource != null) source = endingSource;
         effect.clearAudioEffect();
         player.setMediaSource(source, startPositionMs);
@@ -373,7 +378,9 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
         if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.getPlaybackState() == Player.STATE_IDLE || player.isCurrentMediaItemLive()) return false;
         MediaItem item = MediaItemFactory.from(spec);
-        if (IsoDiscPreparation.isIso(item)) return false;
+        boolean iso = IsoDiscPreparation.isIso(item);
+        if (iso || OpticalPlaybackAdmission.decide(item, spec.getScopedCalls(), spec.getAuth(), iso)
+                == OpticalPlaybackAdmission.Decision.REJECT) return false;
         clearPreloadQueue(true);
         var admission = new ExoPreloadAdmission(item);
         preloadQueue.expect(admission.item());

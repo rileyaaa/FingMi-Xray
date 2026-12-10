@@ -889,7 +889,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             }
             String key=mPlaybackKey;
             long timeout=getHome().getTimeout();
-            fingmiPipe.open(calls -> startScopedHttpPlayback(key,result,timeout,position,metadata,calls), this::scopedPlaybackBlocked);
+            fingmiPipe.open(calls -> {
+                if (!startScopedHttpPlayback(key,result,timeout,position,metadata,calls))
+                    fingmiPipe.discardIfInstalledFactory(calls);
+            }, this::scopedPlaybackBlocked);
             return;
         }
         fingmiPipe.stop();
@@ -925,8 +928,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                         result.setUrl(address);
                         // Preserve the Live controller's exact request key. The
                         // resolved address is media content, not a new owner.
+                        String previousKey=mPlaybackKey;
                         mPlaybackKey=pointer;
-                        startScopedLivePointerPlayback(pointer,result,timeout,position,metadata,calls,held);
+                        if (!startScopedLivePointerPlayback(pointer,result,timeout,position,metadata,calls,held)) {
+                            mPlaybackKey=previousKey;
+                            fingmiPipe.discardIfInstalledFactory(calls);
+                        }
                     },rejected);
         },rejected);
     }

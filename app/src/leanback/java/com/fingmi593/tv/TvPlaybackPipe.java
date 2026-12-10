@@ -14,10 +14,13 @@ import android.os.Messenger;
 import android.os.RemoteException;
 import android.os.SystemClock;
 
+import androidx.media3.common.MediaItem;
 import androidx.media3.datasource.DataSpec;
 
 import com.fingmi593.policy.PlaybackOwnership;
+import com.fongmi.android.tv.player.media.OpticalPlaybackAdmission;
 import com.fongmi.android.tv.player.media.PlaybackNetworkScope;
+import com.github.catvod.utils.Auth;
 import com.github.catvod.net.OkHttp;
 
 import java.io.IOException;
@@ -151,23 +154,14 @@ public final class TvPlaybackPipe {
                 seekable,OkHttp::withPlaybackAuth);
     }
 
-    // Scoped ISO/UDF byte-reader seam only; a future optical controller owns
-    // the worker, verifies its runtime and calls open. No default client/cache.
-    TvUdfImage prepareScopedUdf(PlaybackNetworkScope owner, DataSpec image,
-                               BooleanSupplier hasSourceLease) throws IOException {
-        return new TvUdfImage(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
-    }
-
-    // Still dormant: only an approved optical controller/runtime may open this worker lease.
-    TvDvdTitle prepareScopedDvdTitle(PlaybackNetworkScope owner, DataSpec image,
-                                     BooleanSupplier hasSourceLease) throws IOException {
-        return new TvDvdTitle(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
-    }
-
-    // Allows preparing the already-authorized callback only; no implicit optical engine.
-    TvBlurayTitle prepareScopedBlurayTitle(PlaybackNetworkScope owner, DataSpec image,
-                                           BooleanSupplier hasSourceLease) throws IOException {
-        return new TvBlurayTitle(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
+    // Dormant image-only permit. No current engine invokes this while preparing playback.
+    TvOpticalInput prepareScopedOptical(MediaItem item, Auth.Context auth, DataSpec image,
+                                        BooleanSupplier hasSourceLease, boolean nativeIso) throws IOException {
+        final Start bound=active;
+        if (bound==null || !bound.owns() || hasSourceLease==null) throw new IOException("Media input unavailable");
+        var authorized = OpticalPlaybackAdmission.bindImage(item, bound.media, auth, image,
+                () -> bound.open.get() && hasSourceLease.getAsBoolean(), nativeIso);
+        return new TvOpticalInput(authorized, bound.media, OkHttp::withPlaybackAuth);
     }
 
     public void stop() {

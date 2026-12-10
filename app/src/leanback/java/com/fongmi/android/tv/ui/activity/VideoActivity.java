@@ -648,7 +648,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             if(!canAttachScopedHttpPlayback(result,useParse)) {fingmiPipe.stop();scopedPlaybackBlocked();return;}
             long position=startPositionMs, timeout=getSite().getTimeout();
             String key=getHistoryKey();
-            fingmiPipe.open(calls -> startScopedHttpPlayback(key,result,timeout,position,metadata,calls), this::scopedPlaybackBlocked);
+            fingmiPipe.open(calls -> {
+                if (!startScopedHttpPlayback(key,result,timeout,position,metadata,calls))
+                    fingmiPipe.discardIfInstalledFactory(calls);
+            }, this::scopedPlaybackBlocked);
             return;
         }
         fingmiPipe.stop();

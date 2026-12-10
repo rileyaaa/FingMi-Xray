@@ -398,6 +398,8 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
+        // The current MPV disc/data transport is legacy direct-only.
+        if (spec.getScopedCalls() != null) return false;
         effect.applyVideoEffect();
         effect.clearAudioEffect();
         player.setDiscDataSourceFactory(ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));

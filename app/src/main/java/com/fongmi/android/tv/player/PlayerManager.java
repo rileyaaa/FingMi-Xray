@@ -60,6 +60,7 @@ import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
+import com.fongmi.android.tv.player.media.OpticalPlaybackAdmission;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
 import com.fongmi.android.tv.player.mpv.MpvScriptSession;
@@ -1793,6 +1794,20 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void startMediaItem(long timeout, long startPositionMs, boolean newMedia, boolean prepare) {
+        if (spec.getScopedCalls() != null) {
+            MediaItem item = MediaItemFactory.from(spec);
+            if (OpticalPlaybackAdmission.decide(item, spec.getScopedCalls(), spec.getAuth(), IsoDiscPreparation.isIso(item))
+                    == OpticalPlaybackAdmission.Decision.REJECT) {
+                browseItemReady = false;
+                if (prepare) {
+                    App.removeCallbacks(runnable);
+                    stop();
+                    // Normal playback errors can select another Live/VOD source. This policy denial must not.
+                    Notify.show(OpticalPlaybackAdmission.BLOCKED_MESSAGE);
+                }
+                return;
+            }
+        }
         endSpeedPress();
         if (newMedia && refreshAttempted) spec.refresh();
         if (newMedia) mpvDrmExoFallback = false;
