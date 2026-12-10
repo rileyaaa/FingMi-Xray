@@ -1,0 +1,272 @@
+name: FingMi 593 official AGP dependency reachability (not a build)
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-agp-canary-20261210-01']
+permissions: {}
+concurrency:
+  group: fingmi593-agp-canary-20261210-01
+  cancel-in-progress: false
+jobs:
+  verify-public-dependencies:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && github.event_name == 'push'
+      && github.run_attempt == '1'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+      && github.event.head_commit.message == 'FingMi 593 official AGP read-only canary 20261210-01'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify exact public files without running packages or a build
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -I - <<'AGP_PROBE_PY'
+          from __future__ import annotations
+          import base64, hashlib, hmac, json, os, pathlib, re, subprocess, tempfile
+          from urllib.error import HTTPError, URLError
+          from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler, Request
+          from xml.etree import ElementTree as ET
+
+          ROOT = "https://dl.google.com/dl/android/maven2/"
+          POLICY = "https://android.googlesource.com/platform/frameworks/support/+/445910ec4649f4bd0996c2fd411e25f7ac220d75/gradle/"
+          RING = "1b849fcf27f4710a993af0be0511638e6616826e68af605cd064245c3d74102c"
+          ANDROID = "8461EFA0E74ABAE010DE66994EB27DB2A3B88B8B"
+          BUILD = "3872ED7D5904493D23D78FA2C4C8CB73B1435348"
+          MARKER = "FingMi 593 official AGP read-only canary 20261210-01"
+          TARGETS = (
+              ("com.android.tools", "sdk-common", "32.5.3"),
+              ("com.android.tools", "sdklib", "32.5.3"),
+              ("com.android.tools", "repository", "32.5.3"),
+              ("com.android.tools.build", "gradle-common-api", "9.5.3"),
+              ("com.android", "signflinger", "9.5.3"),
+              ("com.android", "zipflinger", "9.5.3"),
+              ("com.android.tools.analytics-library", "protos", "32.5.3"),
+          )
+          LIMIT = { "pom": 512 * 1024, "module": 2 * 1024 * 1024, "jar": 48 * 1024 * 1024 }
+          DIGESTS = {"sha256": 64, "sha512": 128}
+          SIGERR = {"BADSIG","ERRSIG","NO_PUBKEY","EXPSIG","EXPKEYSIG","REVKEYSIG","KEYEXPIRED","SIGEXPIRED","KEYREVOKED"}
+
+          class Reject(Exception):
+              pass
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  raise Reject("redirect refused")
+
+          TOOL_URL = POLICY + "verification-keyring.keys?format=TEXT"
+          def url(target, ext):
+              if target not in TARGETS or ext not in {
+                  kind + sidecar for kind in LIMIT for sidecar in ("",".sha256",".sha512",".asc")
+              }:
+                  raise Reject("outside fixed allowlist")
+              g, a, v = target
+              return f"{ROOT}{g.replace('.', '/')}/{a}/{v}/{a}-{v}.{ext}"
+
+          def get(endpoint, cap):
+              if endpoint != TOOL_URL and not any(
+                  endpoint == url(t, ext + sidecar)
+                  for t in TARGETS for ext in LIMIT for sidecar in ("",".sha256",".sha512",".asc")
+              ):
+                  raise Reject("network location outside fixed allowlist")
+              try:
+                  op = build_opener(ProxyHandler({}), NoRedirect())
+                  req = Request(endpoint, headers={"User-Agent":"FingMi-593-dependency-audit/1", "Accept-Encoding":"identity"})
+                  with op.open(req, timeout=8) as response:
+                      if response.geturl() != endpoint or response.status != 200:
+                          raise Reject("unexpected endpoint or status")
+                      if response.headers.get("Content-Encoding", "identity") != "identity":
+                          raise Reject("encoded response refused")
+                      buf = response.read(cap+1)
+                      if not buf or len(buf) > cap:
+                          raise Reject("body size out of bound")
+                      return buf
+              except HTTPError as e:
+                  if e.code == 404:
+                      return None
+                  raise Reject(f"HTTP {e.code}") from None
+              except (URLError, TimeoutError, OSError):
+                  raise Reject("public HTTPS transport unavailable") from None
+
+          def allow_signers(group):
+              return {ANDROID, BUILD} if group == "com.android.tools.build" else {ANDROID}
+
+          def verified_signature(status, returncode, allowed):
+              records = [line[len("[GNUPG:] "):].split() for line in status.splitlines() if line.startswith("[GNUPG:] ")]
+              if returncode or any(row and row[0] in SIGERR for row in records):
+                  raise Reject("invalid or expired OpenPGP signature")
+              sigs = [row for row in records if row and row[0] == "VALIDSIG"]
+              if len(sigs) != 1 or len(sigs[0]) != 11:
+                  raise Reject("one exact OpenPGP signature required")
+              sig = sigs[0]
+              # AndroidX pins an exact Google signing subkey in one case, not its sibling subkeys.
+              signer = sig[1] if sig[1] in allowed else sig[10] if sig[10] in allowed else None
+              if signer is None or sig[8] not in {"8", "9", "10"} or sig[9] != "00":
+                  raise Reject("publisher key, strong binary signature or scope not allowed")
+              return signer
+
+          class Signatures:
+              def __init__(self, work, get_bytes):
+                  self.home = work / "gnupg"
+                  self.home.mkdir(mode=0o700)
+                  self.get_bytes, self.work, self.ready = get_bytes, work, False
+                  self.cmd = ["/usr/bin/gpg","--no-options","--homedir",str(self.home),"--no-tty",
+                              "--batch","--no-autostart","--no-auto-key-retrieve","--auto-key-locate","clear"]
+                  self.ring = work / "pinned-public.gpg"
+                  self.keys = ["--no-default-keyring","--keyring",str(self.ring)]
+                  self.env = {"PATH": "/usr/bin:/bin", "LANG":"C", "LC_ALL":"C"}
+
+              def call(self, args):
+                  try:
+                      return subprocess.run(self.cmd+args,capture_output=True,env=self.env,stdin=subprocess.DEVNULL,timeout=12)
+                  except (OSError, subprocess.TimeoutExpired):
+                      raise Reject("OpenPGP verifier unavailable") from None
+
+              def check(self, blob, asc, allowed):
+                  if not self.ready:
+                      data = self.get_bytes(TOOL_URL, 1024 * 1024)
+                      if not data:
+                          raise Reject("pinned publisher keyring unavailable")
+                      try:
+                          decoded = base64.b64decode(b"".join(data.split()),validate=True)
+                      except ValueError:
+                          raise Reject("invalid publisher keyring encoding") from None
+                      if hashlib.sha256(decoded).hexdigest() != RING:
+                          raise Reject("publisher keyring hash mismatch")
+                      pub = self.work / "trusted.keys"
+                      pub.write_bytes(decoded)
+                      if self.call(["--dearmor","--output",str(self.ring),str(pub)]).returncode:
+                          raise Reject("publisher keyring not importable")
+                      self.ready = True
+                  sig, obj = self.work / "maven.sig", self.work / "maven.bytes"
+                  sig.write_bytes(asc)
+                  obj.write_bytes(blob)
+                  result = self.call(self.keys+["--status-fd","1","--verify",str(sig),str(obj)])
+                  return verified_signature(result.stdout.decode("ascii","replace"),result.returncode,allowed)
+
+          def hex_digest(expected, size):
+              if not isinstance(expected,str) or not re.fullmatch(r"[0-9a-fA-F]{"+str(size)+r"}",expected):
+                  raise Reject("invalid or weak publisher digest")
+              return expected.lower()
+
+          def checked_blob(fetch, pgp, target, ext, signed_module_hash=None):
+              blob = fetch(url(target,ext), LIMIT[ext])
+              if blob is None:
+                  return None
+              verified_by = []
+              if signed_module_hash:
+                  if not hmac.compare_digest(hashlib.sha256(blob).hexdigest(), signed_module_hash):
+                      raise Reject("verified Gradle module JAR checksum mismatch")
+                  verified_by.append("verified-module:SHA256")
+              else:
+                  for alg, length in DIGESTS.items():
+                      side = fetch(url(target,ext+"."+alg), 512)
+                      if side is None:
+                          continue
+                      checksum = hex_digest(side.decode("ascii","replace").strip(),length)
+                      if not hmac.compare_digest(hashlib.new(alg,blob).hexdigest(),checksum):
+                          raise Reject("published checksum mismatch")
+                      verified_by.append("official-"+alg.upper())
+                      break
+                  if not verified_by:
+                      asc = fetch(url(target,ext+".asc"), 16*1024)
+                      if asc is None:
+                          raise Reject("no official strong digest or detached publisher signature")
+                      verified_by.append("PGP:"+pgp(blob,asc,allow_signers(target[0])))
+              return blob, verified_by[0]
+
+          def pom_requires_module(blob, target):
+              if b"<!DOCTYPE" in blob.upper() or b"<!ENTITY" in blob.upper():
+                  raise Reject("unexpected XML declaration")
+              try:
+                  d = ET.fromstring(blob)
+              except ET.ParseError:
+                  raise Reject("malformed verified POM") from None
+              ns = d.tag.split("}")[0]+"}" if "}" in d.tag else ""
+              def field(name):
+                  return d.findtext(ns+name) or d.findtext(f"{ns}parent/{ns}"+name)
+              if d.tag != ns+"project" or (field("groupId"),field("artifactId"),field("version")) != target:
+                  raise Reject("POM coordinate mismatch")
+              return b"published-with-gradle-metadata" in blob
+
+          def module_jar_digest(blob, target):
+              try:
+                  d = json.loads(blob)
+                  c = d["component"]
+                  if (c["group"],c["module"],c["version"]) != target:
+                      raise Reject("Gradle metadata coordinate mismatch")
+                  n = target[1]+"-"+target[2]+".jar"
+                  rows = [f for v in d["variants"] for f in v.get("files",[]) if f.get("name")==n or f.get("url")==n]
+                  if any(f.get("name") != n or f.get("url") != n for f in rows):
+                      raise Reject("metadata file redirected outside exact basenames")
+                  hashes = {hex_digest(f["sha256"],64) for f in rows if "sha256" in f}
+              except (KeyError, ValueError, TypeError, AttributeError):
+                  raise Reject("malformed verified Gradle metadata") from None
+              if len(hashes) > 1:
+                  raise Reject("conflicting Gradle metadata JAR hashes")
+              return next(iter(hashes),None)
+
+          def probe(fetch, pgp, target, record):
+              pom = checked_blob(fetch,pgp,target,"pom")
+              if pom is None:
+                  raise Reject("required POM 404")
+              must_have_module = pom_requires_module(pom[0],target)
+              record("pom",len(pom[0]),hashlib.sha256(pom[0]).hexdigest(),pom[1])
+              metadata = checked_blob(fetch,pgp,target,"module")
+              if must_have_module and metadata is None:
+                  raise Reject("POM declares Gradle metadata but module is 404")
+              jar_sha = None
+              if metadata is not None:
+                  jar_sha = module_jar_digest(metadata[0],target)
+                  record("module",len(metadata[0]),hashlib.sha256(metadata[0]).hexdigest(),metadata[1])
+              else:
+                  record("module",0,"","not-published-404")
+              jar = checked_blob(fetch,pgp,target,"jar",jar_sha)
+              if jar is None:
+                  raise Reject("required JAR 404")
+              if not jar[0].startswith(b"PK\x03\x04"):
+                  raise Reject("verified JAR not ZIP-shaped")
+              record("jar",len(jar[0]),hashlib.sha256(jar[0]).hexdigest(),jar[1])
+
+          def admitted(env, event):
+              return (env.get("GITHUB_ACTIONS") == "true" and env.get("RUNNER_ENVIRONMENT") == "github-hosted"
+                      and env.get("GITHUB_EVENT_NAME") == "push" and env.get("GITHUB_REPOSITORY") == "rileyaaa/FingMi-Xray"
+                      and env.get("GITHUB_REPOSITORY_ID") == "1350293419" and env.get("GITHUB_RUN_ATTEMPT") == "1"
+                      and env.get("GITHUB_REF") == "refs/heads/FingMi-Xray_5.9.3-clean"
+                      and all(event.get(flag) is False for flag in ("created","deleted","forced"))
+                      and isinstance(event.get("head_commit"),dict)
+                      and event["head_commit"].get("message") == MARKER
+                      and re.fullmatch("[0-9a-f]{40}",env.get("GITHUB_SHA","")) is not None
+                      and env["GITHUB_SHA"] == event.get("after") == event["head_commit"].get("id"))
+
+          def main():
+              if "GITHUB_EVENT_PATH" not in os.environ:
+                  raise SystemExit("inert outside separately authorized GitHub-hosted canary")
+              with open(os.environ["GITHUB_EVENT_PATH"],"rb") as stream:
+                  event = json.load(stream)
+              if not admitted(os.environ,event):
+                  raise SystemExit("wrong repository, ref, event or run attempt")
+              os.umask(0o077)
+              failures = 0
+              with tempfile.TemporaryDirectory(prefix="official-agp-", dir=os.environ["RUNNER_TEMP"]) as scratch:
+                  signer = Signatures(pathlib.Path(scratch),get).check
+                  for target in TARGETS:
+                      label = ":".join(target)
+                      def record(ext,size,digest,via):
+                          print(f"{label} {ext} {size} {digest} {via}", flush=True)
+                      try:
+                          probe(get,signer,target,record)
+                      except Reject as e:
+                          failures += 1
+                          print(f"{label} UNVERIFIED: {e}",flush=True)
+              print(f"Official availability only: {len(TARGETS)-failures}/{len(TARGETS)} verified; no Gradle closure or build.",flush=True)
+              raise SystemExit(bool(failures))
+
+          if __name__ == "__main__":
+              main()
+          AGP_PROBE_PY
+
