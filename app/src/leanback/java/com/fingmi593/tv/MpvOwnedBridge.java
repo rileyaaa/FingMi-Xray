@@ -1,5 +1,7 @@
 package com.fingmi593.tv;
 
+import androidx.media3.common.C;
+
 import java.security.SecureRandom;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -13,6 +15,8 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static final int EVENT_OWNER_CONTRACT = 0x05930004;
     private static final int INVALID_PARAMETER = -4;
     private static final int UNINITIALIZED = -3;
+    private static final int START_UNAVAILABLE = -4096; // Private pre-submission JNI result.
+    private static final long MAX_START_MS = (1L << 42) - 1;
     private static final SecureRandom NONCE = new SecureRandom();
 
     /** One-shot handoff from the same native-player worker. Never give another owner this pointer. */
@@ -71,14 +75,32 @@ final class MpvOwnedBridge implements AutoCloseable {
      * The lifetime owner can cancel this exact source on another thread, even before submission.
      */
     int load(MpvProgressiveInput input, long request) {
+        return loadAt(input, request, C.TIME_UNSET);
+    }
+
+    /** Optional strict start position. An unavailable extension never changes the current lease. */
+    int loadAt(MpvProgressiveInput input, long request, long startMs) {
         requireWorker(worker);
         Objects.requireNonNull(input);
         if (owned == 0) return UNINITIALIZED;
-        if (request <= lastRequest || !input.maySubmitToNative()) return INVALID_PARAMETER;
+        boolean useDefault = startMs == C.TIME_UNSET;
+        if ((!useDefault && (startMs < 0 || startMs > MAX_START_MS)) ||
+                request <= lastRequest || !input.maySubmitToNative()) return INVALID_PARAMETER;
         byte[] nonce = new byte[16];
         NONCE.nextBytes(nonce);
-        lastRequest = request;
-        int result = nativeLoad(owned, input, nonce, request);
+        final int result;
+        if (useDefault) {
+            lastRequest = request;
+            result = nativeLoad(owned, input, nonce, request);
+        } else {
+            try {
+                result = nativeLoadAt(owned, input, nonce, request, startMs);
+            } catch (UnsatisfiedLinkError legacySidecar) {
+                return MpvProgressiveInput.MPV_UNSUPPORTED;
+            }
+            if (result == START_UNAVAILABLE) return MpvProgressiveInput.MPV_UNSUPPORTED;
+            lastRequest = request;
+        }
         // Never cancel input if it was refused: it may already belong to another lease.
         if (result >= 0) {
             currentOwner = input::stillOwned;
@@ -258,6 +280,8 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native int nativeContract();
     private static native long nativeAdopt(long initialized);
     private static native int nativeLoad(long owned, MpvProgressiveInput input, byte[] nonce, long request);
+    private static native int nativeLoadAt(long owned, MpvProgressiveInput input, byte[] nonce,
+                                          long request, long startMs);
     private static native int nativeLoadEdl(long owned, MpvProgressiveInput[] parts, byte[] nonce, long[] timeMs, long request);
     private static native long nativeReadyEntry(long owned, long request);
     private static native long[] nativeGetSubtitlePresentation(long owned, long request, long entry);

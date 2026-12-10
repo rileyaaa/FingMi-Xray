@@ -23,6 +23,10 @@ extern "C" FM593_MPV_EXPORT fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *i
 extern "C" FM593_MPV_EXPORT int fm593_mpv_load_owned(
     fm593_mpv_owned *owned, JNIEnv *env, jobject source, const char *token, size_t token_size,
     uint64_t request_id) noexcept;
+// Optional JNI extension only; this same-library entry is intentionally not an exported C ABI.
+constexpr int fm593_start_unavailable = -4096; // not an MPV result; no source/request consumed
+int fm593_mpv_load_owned_at(fm593_mpv_owned *owned, JNIEnv *env, jobject source, const char *token,
+                           size_t token_size, uint64_t request_id, int64_t start_ms) noexcept;
 // A bounded duration and separate opaque lease for each authorized progressive part.
 // Only these fixed fields are compiled into the native EDL, not any App URL, header or raw EDL.
 struct fm593_mpv_owned_segment {

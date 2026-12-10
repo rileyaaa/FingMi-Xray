@@ -44,16 +44,35 @@ extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexc
     }
 }
 
-static int submit_load(fm593_mpv_owned &owned, std::string &uri, uint64_t request_id) noexcept {
+static int submit_load(fm593_mpv_owned &owned, std::string &uri, uint64_t request_id,
+                       int64_t start_ms = -1) noexcept {
     owned.last_request = request_id;
     // Node command returns the actual accepted playlist_entry_id from loadfile.
     char name[] = "loadfile", mode[] = "replace";
-    mpv_node args[3]{};
+    mpv_node args[5]{};
     args[0].format = args[1].format = args[2].format = MPV_FORMAT_STRING;
     args[0].u.string = name;
     args[1].u.string = uri.data();
     args[2].u.string = mode;
-    mpv_node_list list{3, args, nullptr};
+    // mpv 0.41: -1 is the unused insertion index for replace; the fourth argument
+    // is a file-local options map. Never change the global position or seek the prior entry.
+    char key[] = "start", seconds[64]{};
+    char *keys[] = {key};
+    mpv_node setting{};
+    mpv_node_list options{1, &setting, keys};
+    int count = 3;
+    if (start_ms >= 0) {
+        std::snprintf(seconds, sizeof seconds, "%lld.%03lld", static_cast<long long>(start_ms / 1000),
+                      static_cast<long long>(start_ms % 1000));
+        setting.format = MPV_FORMAT_STRING;
+        setting.u.string = seconds;
+        args[3].format = MPV_FORMAT_INT64;
+        args[3].u.int64 = -1;
+        args[4].format = MPV_FORMAT_NODE_MAP;
+        args[4].u.list = &options;
+        count = 5;
+    }
+    mpv_node_list list{count, args, nullptr};
     mpv_node command{};
     command.format = MPV_FORMAT_NODE_ARRAY;
     command.u.list = &list;
@@ -66,8 +85,8 @@ static int submit_load(fm593_mpv_owned &owned, std::string &uri, uint64_t reques
     return result;
 }
 
-extern "C" int fm593_mpv_load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject source,
-                                   const char *token, size_t token_size, uint64_t request_id) noexcept {
+static int load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject source,
+                      const char *token, size_t token_size, uint64_t request_id, int64_t start_ms) noexcept {
     if (!owned || !env || !source || !token || token_size != 32 || request_id <= owned->last_request)
         return MPV_ERROR_INVALID_PARAMETER;
     if (!owned->events.usable()) return MPV_ERROR_UNINITIALIZED;
@@ -79,10 +98,24 @@ extern "C" int fm593_mpv_load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject
         auto input = fm593_stream::Source::create(env, source);
         if (!input || !owned->streams.stage(std::string(capability), std::move(input)))
             return MPV_ERROR_INVALID_PARAMETER;
-        return submit_load(*owned, uri, request_id);
+        return submit_load(*owned, uri, request_id, start_ms);
     } catch (...) {
         return MPV_ERROR_LOADING_FAILED;
     }
+}
+
+extern "C" int fm593_mpv_load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject source,
+                                   const char *token, size_t token_size, uint64_t request_id) noexcept {
+    return load_owned(owned, env, source, token, token_size, request_id, -1);
+}
+
+int fm593_mpv_load_owned_at(fm593_mpv_owned *owned, JNIEnv *env, jobject source, const char *token,
+                           size_t token_size, uint64_t request_id, int64_t start_ms) noexcept {
+    if (start_ms < 0 || start_ms > (1LL << 42) - 1) return MPV_ERROR_INVALID_PARAMETER;
+    // Feature gate only for the pinned 0.41 client-API generation or a compatible upgrade.
+    if (!fm593_mpv_owned_contract() || mpv_client_api_version() < MPV_MAKE_VERSION(2, 5))
+        return fm593_start_unavailable;
+    return load_owned(owned, env, source, token, token_size, request_id, start_ms);
 }
 
 extern "C" int fm593_mpv_load_edl_owned(

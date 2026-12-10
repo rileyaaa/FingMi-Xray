@@ -66,6 +66,7 @@ FM593_OWNED_MPV_1 {
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeContract;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeAdopt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadAt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadyEntry;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent;

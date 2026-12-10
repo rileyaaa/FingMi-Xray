@@ -39,9 +39,8 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeAdopt(JNIEnv *, jclass, jlong handle)
     return static_cast<jlong>(reinterpret_cast<uintptr_t>(owned));
 }
 
-extern "C" JNIEXPORT jint JNICALL
-Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad(
-        JNIEnv *env, jclass, jlong handle, jobject source, jbyteArray nonce, jlong request) {
+static jint loadOwned(JNIEnv *env, jlong handle, jobject source, jbyteArray nonce,
+                      jlong request, jlong start_ms) {
     auto *owned = decode<fm593_mpv_owned>(handle);
     if (!owned || !source || !nonce || request <= 0 || env->GetArrayLength(nonce) != 16)
         return MPV_ERROR_INVALID_PARAMETER;
@@ -50,7 +49,23 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad(
     if (jni_failed(env)) return MPV_ERROR_INVALID_PARAMETER;
     std::array<char,32> token{};
     encode_token(raw.data(), token.data());
-    return fm593_mpv_load_owned(owned, env, source, token.data(), token.size(), static_cast<uint64_t>(request));
+    if (start_ms < 0)
+        return fm593_mpv_load_owned(owned, env, source, token.data(), token.size(), static_cast<uint64_t>(request));
+    return fm593_mpv_load_owned_at(owned, env, source, token.data(), token.size(),
+                                  static_cast<uint64_t>(request), start_ms);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad(
+        JNIEnv *env, jclass, jlong handle, jobject source, jbyteArray nonce, jlong request) {
+    return loadOwned(env, handle, source, nonce, request, -1);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadAt(
+        JNIEnv *env, jclass, jlong handle, jobject source, jbyteArray nonce, jlong request, jlong start_ms) {
+    if (start_ms < 0) return MPV_ERROR_INVALID_PARAMETER;
+    return loadOwned(env, handle, source, nonce, request, start_ms);
 }
 
 extern "C" JNIEXPORT jint JNICALL
