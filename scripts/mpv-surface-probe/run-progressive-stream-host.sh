@@ -48,6 +48,8 @@ localLib="$tmp/runtime/usr/lib/x86_64-linux-gnu"
 include="$tmp/runtime/usr/include"
 verify a6209320c6f0d216747ab661d487e3d359bc1ba172467b8685629512f27f12b9 "$localLib/libmpv.so.2"
 verify 188e58b6d14383e15a5dffdc4ecebbdfbf2e412b9c099ff21b571f747a8ce32d "$include/mpv/stream_cb.h"
+c++ -std=c++17 -O2 -Wall -Wextra -Werror -I "$include" "$here/MpvOwnedEventReceiptTest.cpp" -o "$tmp/event-order"
+"$tmp/event-order"
 env LD_LIBRARY_PATH="$localLib" ldd "$localLib/libmpv.so.2" > "$tmp/direct-dependencies"
 if grep -F 'not found' "$tmp/direct-dependencies"; then exit 2; fi
 unzip -p "$common" classes.jar > "$tmp/common.jar"
@@ -63,11 +65,15 @@ classpath="$tmp/common.jar:$tmp/datasource.jar:$guava"
 contract="$tmp/jni/com_fingmi593_tv_MpvOwnedBridge.h"
 native=("$here/MpvProgressiveStreamHost.cpp" "$here/MpvAndroidOwnedBinding.cpp" "$here/MpvOwnedBridgeJni.cpp")
 c++ "${flags[@]}" -include "$contract" "${native[@]}" -L "$localLib" -lmpv -o "$tmp/actual.so"
+# Real libmpv with its fixture entry point but no negotiated Java owner interface.
+c++ "${flags[@]}" "${native[@]:0:2}" -L "$localLib" -lmpv -o "$tmp/legacy-contract.so"
 args=(-Xcheck:jni -cp "$tmp/classes:$android:$classpath" com.fingmi593.tv.MpvProgressiveStreamHostTest "$tmp/host-properties.so")
 timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/callbacks-only.so" callbacks-only
 env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 "$jdk/bin/java" "${args[@]}" "$tmp/actual.so"
 env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
   "$jdk/bin/java" "${args[@]}" "$tmp/actual.so" typed-owner
+env LD_LIBRARY_PATH="$localLib" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+  "$jdk/bin/java" "${args[@]}" "$tmp/legacy-contract.so" missing-owner-contract
 
 if [[ $# -ge 8 ]]; then
   http=$(realpath -- "$8")
@@ -115,5 +121,7 @@ if [[ $# == 9 ]]; then
     com.fingmi593.tv.MpvOwnerHttpInputTest "$tmp/host-properties.so" "$tmp/source-built.so"
   env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
     "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" typed-owner
+  env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
+    "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" owned-event
   printf '%s\n' 'Source-built 0.41 host runtime and FFmpeg loaded from the verified local producer.'
 fi

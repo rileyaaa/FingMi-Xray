@@ -79,8 +79,10 @@ final class MpvProgressiveInput implements AutoCloseable {
     // These declarations never acquire the provider or resolve an unknown length.
     // Even a mistakenly shared Java object may belong to at most one native stream.
     boolean maySubmitToNative() {
-        return !closed && !cancelled.get() && !nativeClaimed.get() && ownerCurrent.getAsBoolean();
+        return !nativeClaimed.get() && stillOwned();
     }
+
+    boolean stillOwned() { return !closed && !cancelled.get() && ownerCurrent.getAsBoolean(); }
 
     boolean claimForNative() {
         return maySubmitToNative() && nativeClaimed.compareAndSet(false, true);

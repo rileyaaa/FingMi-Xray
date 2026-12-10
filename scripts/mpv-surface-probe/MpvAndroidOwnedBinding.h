@@ -10,6 +10,9 @@ struct fm593_mpv_owned;
 
 #define FM593_MPV_EXPORT __attribute__((visibility("default")))
 
+// Version of our private command/event ownership contract, not a sidecar signature.
+extern "C" FM593_MPV_EXPORT uint32_t fm593_mpv_owned_contract() noexcept;
+
 // The playback owner serializes these functions. Stream callbacks run on libmpv's threads.
 // On successful adoption the binding takes responsibility for terminating initialized.
 // On failure the caller still owns it. No other playback controller may destroy the handle.
@@ -21,6 +24,17 @@ extern "C" FM593_MPV_EXPORT int fm593_mpv_load_owned(
     fm593_mpv_owned *owned, JNIEnv *env, jobject source, const char *token, size_t token_size,
     uint64_t request_id) noexcept;
 extern "C" FM593_MPV_EXPORT int fm593_mpv_stop_owned(
+    fm593_mpv_owned *owned, uint64_t request_id) noexcept;
+
+// Sole player-worker event reader, in place of (not alongside) mpv_wait_event.
+// The returned data remains libmpv-owned and lasts only until that worker's next read.
+// The caller still dispatches it to the real clock, renderer and subtitle owners.
+extern "C" FM593_MPV_EXPORT const mpv_event *fm593_mpv_wait_owned(
+    fm593_mpv_owned *owned, double seconds) noexcept;
+
+// Accepted load node receipt and its matching START_FILE/FILE_LOADED, or zero.
+// This does not attest a decoded frame, loaded sidecar, or a still-authorized Java source.
+extern "C" FM593_MPV_EXPORT int64_t fm593_mpv_ready_owned(
     fm593_mpv_owned *owned, uint64_t request_id) noexcept;
 
 // Revoke the current lease, then wait for libmpv and all registered callbacks before disposal.

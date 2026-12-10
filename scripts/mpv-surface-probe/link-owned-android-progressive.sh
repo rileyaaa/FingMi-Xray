@@ -37,8 +37,12 @@ cat > "$out/binding.map" <<'MAP'
 FM593_OWNED_MPV_1 {
   global:
     fm593_mpv_adopt_owned; fm593_mpv_load_owned; fm593_mpv_stop_owned; fm593_mpv_terminate_owned;
+    fm593_mpv_wait_owned; fm593_mpv_ready_owned; fm593_mpv_owned_contract;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeContract;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeAdopt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadyEntry;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeStop;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeTerminate;
   local: *;
@@ -93,13 +97,14 @@ for d in armeabi-v7a arm64-v8a;do
   bridge="$dir/libfingmi593-owned-stream.so.elf"
   grep -Fq 'Shared library: [libmpv.so]' "$bridge"
   grep -Fq 'Shared library: [libc++_shared.so]' "$bridge"
-  for f in adopt load stop terminate; do
+  for f in adopt load stop terminate wait ready; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
-  for f in Adopt Load Stop Terminate; do
+  grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_owned_contract(@@FM593_OWNED_MPV_1)?$' "$bridge"
+  for f in Contract Adopt Load Stop Terminate ReadyEntry PollEvent; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${f}(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
-  for f in stream_cb_add_ro client_api_version command_async terminate_destroy;do
+  for f in stream_cb_add_ro client_api_version command_async command_node_async wait_event terminate_destroy;do
     grep -Eq "UND[[:space:]]+mpv_$f(@[^[:space:]]+)?$" "$bridge"
     grep -Eq "[[:space:]][0-9]+[[:space:]]+mpv_$f(@@[^[:space:]]+)?$" "$dir/libmpv.so.elf"
   done

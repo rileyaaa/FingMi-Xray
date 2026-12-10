@@ -9,6 +9,7 @@ import java.util.Objects;
  * verified sidecar; does not load a library or select an engine.
  */
 final class MpvOwnedBridge implements AutoCloseable {
+    private static final int EVENT_OWNER_CONTRACT = 0x05930002;
     private static final int INVALID_PARAMETER = -4;
     private static final int UNINITIALIZED = -3;
     private static final SecureRandom NONCE = new SecureRandom();
@@ -47,7 +48,13 @@ final class MpvOwnedBridge implements AutoCloseable {
         if (offer.unowned == 0) throw new IllegalStateException("Player handoff already used");
         // Allocate first: ownership cannot be stranded if creating a Java object fails.
         var binding = new MpvOwnedBridge(offer.worker);
-        binding.owned = nativeAdopt(offer.unowned);
+        try {
+            // An old installed MPV can be usable for its own legacy path without providing
+            // this contract. Do not transfer or terminate its handle in that case.
+            if (nativeContract() == EVENT_OWNER_CONTRACT) binding.owned = nativeAdopt(offer.unowned);
+        } catch (LinkageError unavailable) {
+            // Optional dependency unavailable; the old engine still owns this handle.
+        }
         if (binding.owned == 0) throw new IllegalStateException("Owned player unavailable");
         offer.unowned = 0;
         return binding;
@@ -70,6 +77,33 @@ final class MpvOwnedBridge implements AutoCloseable {
         // Never cancel input if it was refused: it may already belong to another lease.
         if (result >= 0) current = input;
         return result;
+    }
+
+    /**
+     * Read the current transport's exact loaded entry. A future native player dispatcher uses
+     * the owned event reader on this same worker; a submitted operation alone cannot pass.
+     * Never cache this answer through media replacement, retirement or a UI-thread handoff.
+     */
+    long readyEntry(long request) {
+        requireWorker(worker);
+        if (owned == 0 || request <= 0 || request != lastRequest || current == null) return 0;
+        if (!current.stillOwned()) {
+            retireCurrent(); // observing revocation cannot be undone by a later readiness sample
+            return 0;
+        }
+        long entry = nativeReadyEntry(owned, request);
+        if (!current.stillOwned()) {
+            retireCurrent();
+            return 0;
+        }
+        return entry > 0 ? entry : 0;
+    }
+
+    // Narrow Java transport driver, not a full player dispatch. An engine retaining raw event
+    // payloads instead uses fm593_mpv_wait_owned on its native worker. Never both on one handle.
+    int pollOwnedEvent(int waitMillis) {
+        requireWorker(worker);
+        return owned != 0 && waitMillis >= 0 && waitMillis <= 100 ? nativePollEvent(owned, waitMillis) : -4;
     }
 
     int stop(long request) {
@@ -107,8 +141,11 @@ final class MpvOwnedBridge implements AutoCloseable {
         if (worker != Thread.currentThread()) throw new IllegalStateException("Wrong player worker");
     }
 
+    private static native int nativeContract();
     private static native long nativeAdopt(long initialized);
     private static native int nativeLoad(long owned, MpvProgressiveInput input, byte[] nonce, long request);
+    private static native long nativeReadyEntry(long owned, long request);
+    private static native int nativePollEvent(long owned, int waitMillis);
     private static native int nativeStop(long owned, long request);
     private static native void nativeTerminate(long owned);
 }

@@ -212,11 +212,6 @@ Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_boundSeek(JNIEnv *, jclass, j
     return mpv_command_async(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle)), request, command) >= 0;
 }
 
-extern "C" JNIEXPORT jint JNICALL
-Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_boundNext(JNIEnv *, jclass, jlong handle) {
-    return mpv_wait_event(reinterpret_cast<mpv_handle *>(static_cast<uintptr_t>(handle)), 0.1)->event_id;
-}
-
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_fingmi593_tv_MpvProgressiveStreamHostTest_version(JNIEnv *, jclass) {
     return mpv_client_api_version();
