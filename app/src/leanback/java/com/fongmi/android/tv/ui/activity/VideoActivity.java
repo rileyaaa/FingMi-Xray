@@ -645,14 +645,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
         if(fingmiPipe.prefers(mVod.resolvedIdentity(),false)) {
+            var lease = mVod.captureResolvedSource(result);
+            if (lease == null || !isBindingOwner()) return;
             stopWebPlayback();
             if(!canAttachScopedHttpPlayback(result,useParse)) {fingmiPipe.stop();scopedPlaybackBlocked();return;}
             long position=startPositionMs, timeout=getSite().getTimeout();
             String key=getHistoryKey();
             fingmiPipe.open(calls -> {
-                if (!startScopedHttpPlayback(key,result,timeout,position,metadata,calls))
+                if (!startScopedVodPlayback(key, result, timeout, position, metadata, calls, lease))
                     fingmiPipe.discardIfInstalledFactory(calls);
-            }, this::scopedPlaybackBlocked);
+            }, () -> {
+                if (isBindingOwner() && lease.owns(result)) scopedPlaybackBlocked();
+            });
             return;
         }
         fingmiPipe.stop();

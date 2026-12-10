@@ -803,6 +803,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return commitScopedHttpPlayback(key,result,timeout,position,meta,calls,isOwner());
     }
 
+    protected boolean startScopedVodPlayback(String key, Result result, long timeout, long position,
+            MediaMetadata meta, okhttp3.Call.Factory calls,
+            com.fongmi.android.tv.playback.vod.VodPlaybackController.ResolvedSource lease) {
+        if (lease == null || !lease.owns(result)) return false;
+        return commitScopedHttpPlayback(key, result, timeout, position, meta, calls, true);
+    }
+
     protected boolean startScopedLivePointerPlayback(String key, Result result,long timeout,long position,MediaMetadata meta,
             okhttp3.Call.Factory calls,com.fongmi.android.tv.playback.live.LiveSourceAdmission.Ticket lease) {
         // A pending Live request replaces the old item only after resolution. Its

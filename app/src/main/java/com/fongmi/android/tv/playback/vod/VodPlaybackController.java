@@ -137,6 +137,26 @@ public class VodPlaybackController {
         return !host.isHostFinishing() && state.getPendingRequest() == null && state.getQuality() == result;
     }
 
+    /** A resolved item may wait for its asynchronous scoped transport after the old player stops. */
+    public ResolvedSource captureResolvedSource(Result result) {
+        VodPlayRequest request = state.getPlayingRequest();
+        return request != null && result != null && isCurrentResult(result) ? new ResolvedSource(request, result) : null;
+    }
+
+    public final class ResolvedSource {
+        private final VodPlayRequest request;
+        private final Result result;
+
+        private ResolvedSource(VodPlayRequest request, Result result) {
+            this.request = request;
+            this.result = result;
+        }
+
+        public boolean owns(Result candidate) {
+            return candidate == result && state.getPlayingRequest() == request && isCurrentResult(result);
+        }
+    }
+
     private boolean redirectPush(Result result) {
         if (result.hasMsg() || !Source.isPush(result.getUrl().v())) return false;
         redirectPush(result.getUrl().v());
