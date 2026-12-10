@@ -72,6 +72,65 @@ def safe_environment():
     return {"PATH": os.defpath, "LC_ALL": "C", "LANG": "C"}
 
 
+
+BOOT_PERMISSION = "android.permission.RECEIVE_BOOT_COMPLETED"
+BOOT_RECEIVER_ACTION_SUFFIXES = {"BOOT_COMPLETED", "LOCKED_BOOT_COMPLETED", "QUICKBOOT_POWERON"}
+PERMISSION_ELEMENTS = {"uses-permission", "uses-permission-sdk-23", "uses-permission-sdk-m"}
+# The one accepted tool is pinned below. Match its binary-XML tree shape, and
+# do not infer a name from badging, a receiver class, or a text/Raw value alone.
+XMLTREE_ELEMENT = re.compile(r"^( *)E: ([A-Za-z_][A-Za-z0-9_.:-]*) \(line=\d+\)$")
+XMLTREE_NAMESPACE = re.compile(r"^( *)N: [^=\s]*=[^\s]+ \(line=\d+\)$")
+XMLTREE_ATTR = re.compile(r"^( *)A: ([^=\s]+)=(.*)$")
+ANDROID_NAME = re.compile(r"^(?:android|http://schemas\.android\.com/apk/res/android):name\(0x01010003\)$")
+XMLTREE_LITERAL = re.compile(r'^"([A-Za-z0-9_.$:+/-]+)"(?: \(Raw: "\1"\))?$')
+
+
+def verify_no_boot(manifest):
+    frames, targets = [], []
+    roots = 0
+    if not manifest or len(manifest) > 16 * 1024 * 1024:
+        raise Refusal("unreadable binary manifest tree for boot verification")
+    for line in manifest.splitlines():
+        if XMLTREE_NAMESPACE.fullmatch(line):
+            continue
+        element = XMLTREE_ELEMENT.fullmatch(line)
+        if element:
+            indent, tag = len(element[1]), element[2]
+            while frames and frames[-1][0] >= indent:
+                frames.pop()
+            if not frames:
+                roots += 1
+                if roots != 1 or tag != "manifest":
+                    raise Refusal("unreadable binary manifest tree for boot verification")
+            elif indent - frames[-1][0] < 4 or (indent - frames[-1][0]) % 2:
+                raise Refusal("unreadable binary manifest tree for boot verification")
+            parents = tuple(frame[1] for frame in frames)
+            name = [] if ((tag in PERMISSION_ELEMENTS and parents == ("manifest",)) or
+                          (tag == "action" and parents == ("manifest", "application", "receiver", "intent-filter"))) else None
+            if name is not None:
+                targets.append((tag, name))
+            frames.append((indent, tag, name))
+            continue
+        attr = XMLTREE_ATTR.fullmatch(line)
+        if not attr or not frames or len(attr[1]) != frames[-1][0] + 2:
+            raise Refusal("unreadable binary manifest tree for boot verification")
+        field = frames[-1][2]
+        if field is not None and ANDROID_NAME.fullmatch(attr[2]):
+            value = XMLTREE_LITERAL.fullmatch(attr[3])
+            if value is None:
+                raise Refusal("binary manifest boot-relevant name is not a literal")
+            field.append(value[1])
+    if roots != 1:
+        raise Refusal("unreadable binary manifest tree for boot verification")
+    for tag, names in targets:
+        if len(names) != 1:
+            raise Refusal("binary manifest boot-relevant name is missing or duplicated")
+        if tag in PERMISSION_ELEMENTS and names[0] == BOOT_PERMISSION:
+            raise Refusal("APK declares boot receive permission")
+        if tag == "action" and names[0].rsplit(".", 1)[-1] in BOOT_RECEIVER_ACTION_SUFFIXES:
+            raise Refusal("APK declares a boot receiver action")
+
+
 class Sdk:
     def __init__(self, tools, java):
         self.tools = tools.resolve(strict=True)
@@ -142,9 +201,10 @@ class Sdk:
             raise Refusal("manifest native ABI mismatch")
         if is_host and re.search(r"^leanback-launchable-activity: ", result, re.M) is None:
             raise Refusal("host is not a Leanback launcher APK")
+        manifest = self.call("Binary Android manifest inspection", self.tools / "aapt2", "dump", "xmltree",
+                             file, "--file", "AndroidManifest.xml")
+        verify_no_boot(manifest)
         if not is_host:
-            manifest = self.call("MPV sidecar manifest inspection", self.tools / "aapt2", "dump", "xmltree",
-                                 file, "--file", "AndroidManifest.xml")
             if not re.search(r"^\s*A: (?:android|http://schemas.android.com/apk/res/android):hasCode"
                              r"\(0x[0-9a-f]+\)=false$", manifest, re.M):
                 raise Refusal("MPV sidecar must declare no Java code")

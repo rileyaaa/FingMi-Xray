@@ -73,7 +73,8 @@ class FixtureBuilder:
         return self.keys[identifier]
 
     def package(self, name, package, abi, libs, version, *, metadata=None, host=False,
-                leanback=True, align=True, signed=True, signer="fixture-a", v3=False):
+                leanback=True, align=True, signed=True, signer="fixture-a", v3=False,
+                manifest_extra="", application_extra=""):
         self.sequence += 1
         label = f"{self.sequence:02}-{name}"
         manifest = self.tmp / f"{label}.xml"
@@ -93,8 +94,10 @@ class FixtureBuilder:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="{package}" android:versionCode="{code}" android:versionName="{version_name}">
             <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="37" />
+            {manifest_extra}
             <application android:hasCode="{str(host).lower()}" android:label="Disposable fixture only">
               {intent}
+              {application_extra}
             </application>
           </manifest>
         ''', encoding="utf-8")
@@ -159,6 +162,76 @@ def check(read, label, reason):
         raise AssertionError(label + " passed unexpectedly")
 
 
+
+def receiver(action):
+    return f'''<receiver android:name="com.fingmi593.fixture.Unexpected"
+      android:exported="false" android:directBootAware="true">
+    <intent-filter><action android:name="{action}"/></intent-filter></receiver>'''
+
+
+def run_boot_cases(builder, admission, pairs, fixtures, media, cert, altered):
+    valid_permission = '<uses-permission android:name="android.permission.WAKE_LOCK"/>'
+    non_boot_receiver = receiver("android.intent.action.MEDIA_BUTTON")
+    query_only = ("<queries><intent><action android:name=\"android.intent.action.BOOT_COMPLETED\"/>"
+                  "</intent></queries>")
+    dlna_manifest = ('<service android:name="com.fingmi593.fixture.Renderer" android:exported="false" '
+                     'android:foregroundServiceType="mediaPlayback"/>')
+    valid = altered("host", label="valid-non-boot", manifest_extra=valid_permission + query_only,
+                    application_extra=non_boot_receiver + dlna_manifest)
+    admission.verify(valid, builder.sdk, media, cert, PROFILE)
+    valid[0].host.unlink()
+    print("PASS benign permission, query-only boot string, media receiver and DLNA-like service declaration")
+
+    perms = ['<'+kind+' android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>'
+             for kind in ("uses-permission", "uses-permission-sdk-23")]
+    fixtures_to_check = [
+        ("host boot permission only", "host", "APK declares boot receive permission",
+         dict(label="host-permission", manifest_extra=perms[0])),
+        ("host alternate boot permission only", "host", "APK declares boot receive permission",
+         dict(label="host-permission-23", manifest_extra=perms[1])),
+        ("sidecar boot permission", "sidecar", "APK declares boot receive permission",
+         dict(label="side-permission", manifest_extra=perms[0])),
+        ("renamed private receiver, normal boot only", "host", "APK declares a boot receiver action",
+         dict(label="normal-boot", application_extra=receiver("android.intent.action.BOOT_COMPLETED"))),
+        ("renamed private receiver, locked boot only", "host", "APK declares a boot receiver action",
+         dict(label="locked-boot", application_extra=receiver("android.intent.action.LOCKED_BOOT_COMPLETED"))),
+        ("renamed private receiver, platform quickboot only", "host", "APK declares a boot receiver action",
+         dict(label="platform-quickboot", application_extra=receiver("android.intent.action.QUICKBOOT_POWERON"))),
+        ("renamed private receiver, OEM quickboot only", "host", "APK declares a boot receiver action",
+         dict(label="oem-quickboot", application_extra=receiver("com.htc.intent.action.QUICKBOOT_POWERON"))),
+        ("renamed private receiver, resource-valued action", "host", "boot-relevant name is not a literal",
+         dict(label="nonliteral-action", application_extra=receiver("@android:string/ok"))),
+        ("native-only sidecar with new boot receiver", "sidecar", "APK declares a boot receiver action",
+         dict(label="side-action", application_extra=receiver("android.intent.action.LOCKED_BOOT_COMPLETED"))),
+    ]
+    for name, which, message, fields in fixtures_to_check:
+        pair = altered(which, **fields)
+        check(lambda: admission.verify(pair, builder.sdk, media, cert, PROFILE), name, message)
+        getattr(pair[0], which).unlink()
+
+    a64, a32 = pairs
+    libs = fixtures[a32.abi][0]
+    a32_bad = builder.package("arm32-boot", PROFILE.host, a32.abi, libs, (PROFILE.host_code, PROFILE.host_version),
+                              host=True, application_extra=receiver("android.intent.action.BOOT_COMPLETED"))
+    check(lambda: admission.verify([a64, replace(a32, host=a32_bad)], builder.sdk, media, cert, PROFILE),
+          "boot action not just checked for first ABI", "armeabi-v7a: APK declares a boot receiver action")
+    a32_bad.unlink()
+
+    # Additional parser controls: the SDK output must describe one readable
+    # tree and every selected node must have one literal Android name.
+    root = "  E: manifest (line=1)\n"
+    perm = "      E: uses-permission (line=2)\n"
+    name_field = ('        A: http://schemas.android.com/apk/res/android:name(0x01010003)'
+                  '="android.permission.WAKE_LOCK" (Raw: "android.permission.WAKE_LOCK")\n')
+    for kind, text, reason in (
+        ("malformed tree output", root + "unreadable\n", "unreadable binary manifest tree"),
+        ("multiple manifest roots", root + root, "unreadable binary manifest tree"),
+        ("selected permission with no name", root + perm, "name is missing or duplicated"),
+        ("selected permission with duplicate name", root + perm + name_field * 2, "name is missing or duplicated"),
+    ):
+        check(lambda: admission.verify_no_boot(text), kind, reason)
+
+
 def run_cases(builder, handoff_dir, linked_dir):
     pairs, fixtures, media = fixture_inputs(builder, handoff_dir, linked_dir)
     _, cert = builder.signer("fixture-a")
@@ -183,6 +256,8 @@ def run_cases(builder, handoff_dir, linked_dir):
         other = builder.package(fields.pop("label"), PROFILE.sidecar, a64.abi, fields.pop("libs", side_lib),
                                 fields.pop("runtime_version", RUNTIME_VERSION), metadata=fields.pop("metadata", meta), **fields)
         return [replace(a64, sidecar=other), a32]
+
+    run_boot_cases(builder, gate, pairs, fixtures, media, cert, altered)
 
     check(lambda: gate.verify(pairs, builder.sdk, media, cert), "fixture IDs cannot pass production profile",
           "unexpected manifest package or version")
