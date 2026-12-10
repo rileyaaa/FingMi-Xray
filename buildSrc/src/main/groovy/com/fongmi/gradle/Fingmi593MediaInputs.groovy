@@ -15,6 +15,8 @@ final class Fingmi593MediaInputs {
     static final String RECEIPT = 'fingmi593-media-inputs.json'
 
     final Provider<Directory> directory
+    final Provider<RegularFile> receiptFile
+    final Provider<String> receiptSha256
     private final Provider<List<String>> archiveNames
     final TaskProvider<Exec> verification
 
@@ -29,9 +31,10 @@ final class Fingmi593MediaInputs {
             }
             canonical
         })
-        def receipt = directory.map { it.file(RECEIPT).asFile }
+        receiptFile = directory.map { it.file(RECEIPT) }
+        def receipt = receiptFile.map { it.asFile }
         def fallbackReceipt = repository.file('fingmi593-media-inputs-missing.json').asFile
-        def lockedDigest = project.providers.gradleProperty('fingmiMediaReceiptSha256').orElse('')
+        receiptSha256 = project.providers.gradleProperty('fingmiMediaReceiptSha256').orElse('')
         def script = repository.file('scripts/fingmi593-media-preflight.py').asFile
 
         // AGP may query dependency artifacts before its task dependencies run.
@@ -41,7 +44,7 @@ final class Fingmi593MediaInputs {
             spec.ignoreExitValue = true
             spec.workingDir(repositoryFile)
             spec.commandLine('python3', script, receipt.getOrElse(fallbackReceipt),
-                    '--expected-receipt-sha256', lockedDigest.get(), '--print-archive-names')
+                    '--expected-receipt-sha256', receiptSha256.get(), '--print-archive-names')
         }
         archiveNames = preflight.result.zip(preflight.standardOutput.asText) { outcome, result ->
             if (outcome.exitValue != 0) {
@@ -62,7 +65,7 @@ final class Fingmi593MediaInputs {
         verification = project.tasks.register('verifyFingmi593MediaInputs', Exec) { task ->
             task.workingDir(repositoryFile)
             task.commandLine('python3', script, receipt.getOrElse(fallbackReceipt),
-                    '--expected-receipt-sha256', lockedDigest.get())
+                    '--expected-receipt-sha256', receiptSha256.get())
         }
     }
 

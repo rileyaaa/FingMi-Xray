@@ -62,6 +62,10 @@ class AbiApkPackaging {
             } else {
                 task.mpvArchive.set(mediaInputs.mpvArchive)
                 task.ffmpegArchive.set(mediaInputs.ffmpegArchive)
+                task.mpvHandoffReceipt.set(mediaInputs.receiptFile)
+                task.mpvHandoffApproval.set(mediaInputs.receiptSha256)
+                task.mpvHandoffArchives.from(mediaInputs.archiveFiles)
+                task.dependsOn(mediaInputs.verification)
             }
             task.abis.set(abis)
         }

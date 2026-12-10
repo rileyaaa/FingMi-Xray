@@ -59,6 +59,30 @@ class MpvNativeLibraries {
         }
     }
 
+    /** Additional 593 producer checks; legacy Mobile still uses needed()/hostLibraries(). */
+    static Map describeSidecarInput(byte[] bytes, String abi) {
+        boolean wide = abi == 'arm64-v8a'
+        def dependencies = needed(bytes, abi)
+        def data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        if (data.getShort(16) != 3 || data.get(6) != 1) throw new GradleException("MPV input is not a shared ELF for ${abi}")
+        def segments = readSegments(data, wide, bytes.length)
+        def dynamic = readDynamic(data, wide, segments.dynamic)
+        if (!dynamic.terminated || dynamic.sonames.size() != 1 || dynamic.unsafe ||
+                dynamic.names.size() != dependencies.size()) {
+            throw new GradleException("Invalid MPV shared dependency metadata for ${abi}")
+        }
+        if (!segments.loads || segments.loads.any {
+            it.start < 0 || it.address < 0 || it.length < 0 ||
+                    it.start > bytes.length || it.length > bytes.length - it.start
+        }) throw new GradleException("Invalid MPV load range for ${abi}")
+        if (wide && segments.loads.any {
+            it.align < 16384 || (it.align & (it.align - 1)) != 0 || it.start % 16384 != it.address % 16384
+        }) throw new GradleException("Invalid MPV load alignment for ${abi}")
+        def table = stringTable(bytes, segments.loads, dynamic, true)
+        def soname = readDependency(bytes, table, dynamic.stringsSize, dynamic.sonames[0])
+        return [soname: soname, needed: dependencies]
+    }
+
     private static Map readSegments(ByteBuffer data, boolean wide, int size) {
         long headers = wide ? data.getLong(32) : Integer.toUnsignedLong(data.getInt(28))
         int stride = Short.toUnsignedInt(data.getShort(wide ? 54 : 42))
@@ -72,7 +96,8 @@ class MpvNativeLibraries {
             long start = wide ? data.getLong(position + 8) : Integer.toUnsignedLong(data.getInt(position + 4))
             long address = wide ? data.getLong(position + 16) : Integer.toUnsignedLong(data.getInt(position + 8))
             long length = wide ? data.getLong(position + 32) : Integer.toUnsignedLong(data.getInt(position + 16))
-            if (type == 1) loads.add([start: start, address: address, length: length])
+            long align = wide ? data.getLong(position + 48) : Integer.toUnsignedLong(data.getInt(position + 28))
+            if (type == 1) loads.add([start: start, address: address, length: length, align: align])
             if (type == 2) dynamic = [start: offset(start, length, size), length: length]
         }
         if (dynamic == null) throw new GradleException('Missing ELF dynamic segment')
@@ -83,27 +108,39 @@ class MpvNativeLibraries {
         long strings = -1
         long stringsSize = -1
         def names = []
+        def sonames = []
+        boolean unsafe = false
+        boolean terminated = false
         int step = wide ? 16 : 8
         for (long position = dynamic.start; position + step <= dynamic.start + dynamic.length; position += step) {
             long tag = wide ? data.getLong((int) position) : data.getInt((int) position)
             long value = wide ? data.getLong((int) position + 8) : Integer.toUnsignedLong(data.getInt((int) position + 4))
-            if (tag == 0) break
+            if (tag == 0) { terminated = true; break }
             if (tag == 1) names.add(value)
+            if (tag == 14) sonames.add(value)
+            if (tag in [15L, 22L, 29L, 0x7ffffffdL, 0x7fffffffL] || tag == 30 && (value & 4L) != 0) unsafe = true
             if (tag == 5) strings = value
             if (tag == 10) stringsSize = value
         }
-        return [strings: strings, stringsSize: stringsSize, names: names]
+        return [strings: strings, stringsSize: stringsSize, names: names, sonames: sonames, terminated: terminated, unsafe: unsafe]
     }
 
     private static Set<String> readDependencies(byte[] bytes, List loads, Map dynamic) {
-        long strings = dynamic.strings
         long stringsSize = dynamic.stringsSize
-        def segment = loads.find { strings >= it.address && strings - it.address < it.length }
-        if (segment == null || stringsSize <= 0) throw new GradleException('Missing ELF string table')
-        int start = offset(segment.start + strings - segment.address, stringsSize, bytes.length)
+        int start = stringTable(bytes, loads, dynamic, false)
         def result = new LinkedHashSet<String>()
         for (long name : dynamic.names) result.add(readDependency(bytes, start, stringsSize, name))
         return result
+    }
+
+    private static int stringTable(byte[] bytes, List loads, Map dynamic, boolean completeSegment) {
+        long strings = dynamic.strings
+        long size = dynamic.stringsSize
+        def segment = loads.find { strings >= it.address && strings - it.address < it.length }
+        if (!segment || size <= 0 || completeSegment && size > segment.length - (strings - segment.address)) {
+            throw new GradleException('Missing or incomplete ELF string table')
+        }
+        return offset(segment.start + strings - segment.address, size, bytes.length)
     }
 
     private static String readDependency(byte[] bytes, int start, long stringsSize, long name) {

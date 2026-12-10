@@ -185,6 +185,9 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         if (module == 'python') task.cxxAar.set(repository.file('app/libs/lib-mpvplayer-release.aar'))
         if (module == 'mpv') {
             task.ffmpegAar.set(fingmiMedia.ffmpegArchive)
+            task.mpvHandoffReceipt.set(fingmiMedia.receiptFile)
+            task.mpvHandoffApproval.set(fingmiMedia.receiptSha256)
+            task.mpvHandoffArchives.from(fingmiMedia.archiveFiles)
             task.dependsOn(fingmiMedia.verification)
         }
         if (ocrArchives != null) task.ocrArchives.from(ocrArchives)

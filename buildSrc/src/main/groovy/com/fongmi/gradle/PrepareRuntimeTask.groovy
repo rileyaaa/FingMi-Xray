@@ -67,6 +67,19 @@ abstract class PrepareRuntimeTask extends DefaultTask {
     abstract RegularFileProperty getFfmpegAar()
 
     @Optional
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getMpvHandoffReceipt()
+
+    @Optional
+    @Input
+    abstract Property<String> getMpvHandoffApproval()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getMpvHandoffArchives()
+
+    @Optional
     @InputDirectory
     @PathSensitive(PathSensitivity.RELATIVE)
     abstract DirectoryProperty getSileroAssets()
@@ -105,7 +118,19 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         assetsDirectory.get().asFile.mkdirs()
         def files = []
         def hostLibraries = module == 'mpv' ? MpvNativeLibraries.hostLibraries(inputArchive.get().asFile, ffmpegAar.get().asFile, abi) : null
+        def handoff = module == 'mpv' && mpvHandoffApproval.isPresent() ?
+                MpvSidecarHandoff.inspect(mpvHandoffReceipt.get().asFile,
+                        mpvHandoffApproval.get(), mpvHandoffArchives.files, abi) : null
         collectRuntimeFiles(output, module, abi, files)
+        if (handoff != null) {
+            def actual = files.collectEntries { [(it.path.tokenize('/').last()): it.sha256] }
+            if (actual != handoff.sidecarLibraries || hostLibraries['libc++_shared.so'] != handoff.hostLibraries['libc++_shared.so']) {
+                throw new GradleException('MPV payload changed after approved native handoff')
+            }
+            // Not under the APK's assets or lib source sets. This is producer
+            // evidence for a later signed host/runtime pair verification.
+            writeBytes(output, 'verification/mpv-native-handoff.json', JsonOutput.toJson(handoff).getBytes('UTF-8'))
+        }
         writeRuntimeMetadata(output, module, files, abi, hostLibraries)
     }
 
