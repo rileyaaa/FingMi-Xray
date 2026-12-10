@@ -234,6 +234,62 @@ final class MpvOwnedBridge implements AutoCloseable {
                 state.primaryVisible, state.secondaryVisible) && readyEntry(request) == entry;
     }
 
+    enum ResumeFenceState { PENDING, READY, STALE, STOPPED, TIMED_OUT, FAILED, CLOSED }
+
+    static final class ResumeFence {
+        private final MpvOwnedBridge player;
+        private final long ticket;
+        private ResumeFence(MpvOwnedBridge player, long ticket) {
+            this.player = player;
+            this.ticket = ticket;
+        }
+    }
+
+    enum ResumeFenceAdmission { STARTED, UNAVAILABLE, STALE, BUSY, FAILED, CLOSED }
+    record ResumeFenceStart(ResumeFenceAdmission admission, ResumeFence fence) { }
+
+    /** Before revoking the old lease, tie the optional barrier to its exact render generation. */
+    ResumeFenceStart beginResumeFence(RenderTicket prior) {
+        requireWorker(worker);
+        if (owned == 0) return new ResumeFenceStart(ResumeFenceAdmission.CLOSED, null);
+        if (prior == null || prior.player != this || readyEntry(prior.request) != prior.entry)
+            return new ResumeFenceStart(ResumeFenceAdmission.STALE, null);
+        final long ticket;
+        try {
+            ticket = nativeBeginResumeFence(owned, prior.request, prior.entry);
+        } catch (UnsatisfiedLinkError legacySidecar) {
+            return new ResumeFenceStart(ResumeFenceAdmission.UNAVAILABLE, null);
+        }
+        if (ticket > 0) return new ResumeFenceStart(ResumeFenceAdmission.STARTED, new ResumeFence(this, ticket));
+        return new ResumeFenceStart(switch ((int) ticket) {
+            case 0 -> ResumeFenceAdmission.UNAVAILABLE;
+            case -1 -> ResumeFenceAdmission.STALE;
+            case -2 -> ResumeFenceAdmission.BUSY;
+            default -> ResumeFenceAdmission.FAILED;
+        }, null);
+    }
+
+    /** Non-blocking snapshot. Caller still owns the sole existing poll/dispatch loop. */
+    ResumeFenceState resumeFenceState(ResumeFence fence) {
+        requireWorker(worker);
+        if (fence == null || fence.player != this) return ResumeFenceState.STALE;
+        if (owned == 0) return ResumeFenceState.CLOSED;
+        final int result;
+        try {
+            result = nativeReadResumeFence(owned, fence.ticket);
+        } catch (UnsatisfiedLinkError incompleteSidecar) {
+            return ResumeFenceState.FAILED; // After admission, never reinterpret as unavailable/start unsupported.
+        }
+        return switch (result) {
+            case 0 -> ResumeFenceState.PENDING;
+            case 1 -> ResumeFenceState.READY;
+            case -1 -> ResumeFenceState.STALE;
+            case -2 -> ResumeFenceState.STOPPED;
+            case -3 -> ResumeFenceState.TIMED_OUT;
+            default -> ResumeFenceState.FAILED;
+        };
+    }
+
     // Narrow Java transport driver, not a full player dispatch. An engine retaining raw event
     // payloads instead uses fm593_mpv_wait_owned on its native worker. Never both on one handle.
     int pollOwnedEvent(int waitMillis) {
@@ -288,6 +344,8 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native boolean nativeSetSubtitlePresentation(long owned, long request, long entry, long primaryMs,
                                                                 long secondaryMs, boolean primary, boolean secondary);
     private static native int nativePollEvent(long owned, int waitMillis);
+    private static native long nativeBeginResumeFence(long owned, long request, long entry);
+    private static native int nativeReadResumeFence(long owned, long ticket);
     private static native int nativeStop(long owned, long request);
     private static native void nativeTerminate(long owned);
 }

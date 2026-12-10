@@ -1,6 +1,9 @@
 #include "MpvAndroidOwnedBinding.h"
 #include "MpvProgressiveStream.h"
 #include "MpvOwnedEventReceipt.h"
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+#include "MpvOwnedAudioReceipt.h"
+#endif
 
 #include <cmath>
 #include <cstdio>
@@ -18,8 +21,31 @@ struct fm593_mpv_owned {
     fm593_stream::EventReceipt events;
     mpv_handle *handle = nullptr;
     uint64_t last_request = 0;
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+    fm593_audio::ReplyIds replyIds;
+    std::unique_ptr<fm593_audio::Owner> audio;
+    bool audioClosed = false;
+    uint64_t fenceTicket = 0, fenceRequest = 0;
+    bool fenceStopped = false;
+
+    // Internal integration seam only; the current Java bridge still has no audio JNI entry.
+    std::pair<fm593_audio::State,uint64_t> request_audio(
+            uint64_t media, int64_t entry, bool enable,
+            std::chrono::milliseconds budget=std::chrono::milliseconds(1500)) {
+        if (!audio || audioClosed || media != last_request || entry <= 0 || events.ready(media) != entry)
+            return {fm593_audio::State::Stale,0};
+        const auto lease=audio->lease();
+        if (lease.entry != entry) return {fm593_audio::State::Stale,0};
+        return audio->begin(lease,enable,budget);
+    }
+
+
+#endif
 
     ~fm593_mpv_owned() {
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+        audio.reset();
+#endif
         streams.revoke();
         if (handle) mpv_terminate_destroy(handle);
     }
@@ -36,6 +62,12 @@ extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexc
     if (!initialized || !fm593_mpv_owned_contract()) return nullptr;
     try {
         auto owned = std::make_unique<fm593_mpv_owned>();
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+        // Allocate/observe before transferring any resources. A failed proof-build
+        // adoption must leave the original owner responsible for termination.
+        owned->audio = std::make_unique<fm593_audio::Owner>(
+                initialized, reinterpret_cast<uintptr_t>(initialized), owned->replyIds);
+#endif
         if (owned->streams.bind(initialized) < 0) return nullptr;
         owned->handle = initialized;
         return owned.release();
@@ -47,6 +79,11 @@ extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexc
 static int submit_load(fm593_mpv_owned &owned, std::string &uri, uint64_t request_id,
                        int64_t start_ms = -1) noexcept {
     owned.last_request = request_id;
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+    // Any new native submission consumes the previous generation's authority.
+    owned.fenceTicket = owned.fenceRequest = 0;
+    owned.fenceStopped = false;
+#endif
     // Node command returns the actual accepted playlist_entry_id from loadfile.
     char name[] = "loadfile", mode[] = "replace";
     mpv_node args[5]{};
@@ -90,6 +127,11 @@ static int load_owned(fm593_mpv_owned *owned, JNIEnv *env, jobject source,
     if (!owned || !env || !source || !token || token_size != 32 || request_id <= owned->last_request)
         return MPV_ERROR_INVALID_PARAMETER;
     if (!owned->events.usable()) return MPV_ERROR_UNINITIALIZED;
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+    if (request_id >= fm593_audio::privateBit) return MPV_ERROR_INVALID_PARAMETER;
+    if (owned->audioClosed) return MPV_ERROR_UNINITIALIZED;
+    if (owned->audio && owned->audio->blocksReplacement()) return MPV_ERROR_COMMAND;
+#endif
     try {
         std::string_view capability(token, token_size);
         if (!fm593_stream::valid_token(capability)) return MPV_ERROR_INVALID_PARAMETER;
@@ -125,6 +167,11 @@ extern "C" int fm593_mpv_load_edl_owned(
             request_id <= owned->last_request)
         return MPV_ERROR_INVALID_PARAMETER;
     if (!owned->events.usable()) return MPV_ERROR_UNINITIALIZED;
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+    if (request_id >= fm593_audio::privateBit) return MPV_ERROR_INVALID_PARAMETER;
+    if (owned->audioClosed) return MPV_ERROR_UNINITIALIZED;
+    if (owned->audio && owned->audio->blocksReplacement()) return MPV_ERROR_COMMAND;
+#endif
 
     if (!mpv_fingmi593_owned_segment_policy ||
             mpv_fingmi593_owned_segment_policy() != 0x05930001U)
@@ -183,10 +230,59 @@ extern "C" int fm593_mpv_load_edl_owned(
     }
 }
 
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+int64_t fm593_mpv_begin_resume_fence(fm593_mpv_owned *owned, uint64_t request, int64_t entry) noexcept {
+    if (!owned || !request || request != owned->last_request || entry <= 0 ||
+            owned->events.ready(request) != entry) return -1; // Stale
+    if (owned->audioClosed || !owned->events.usable()) return -3; // Failed, not unsupported
+    if (!owned->audio) return 0; // Optional dispatcher is not installed
+    if (owned->fenceTicket) return -2; // Already waiting/observed on this owner
+    if (owned->audio->lease().entry != entry) return -1;
+    try {
+        if (owned->audio->prepareReplace() < 0) return -3;
+        owned->fenceRequest = request;
+        // Map the private negative/high-bit namespace to a positive opaque Java ticket.
+        owned->fenceTicket = owned->audio->currentFence() & (fm593_audio::privateBit - 1);
+        return static_cast<int64_t>(owned->fenceTicket);
+    } catch (...) {
+        owned->audioClosed = true;
+        return -3;
+    }
+}
+
+fm593_resume_fence_status fm593_mpv_read_resume_fence(fm593_mpv_owned *owned, uint64_t ticket) noexcept {
+    using Result = fm593_resume_fence_status;
+    using Native = fm593_audio::Owner::FenceStatus;
+    if (!owned || !ticket || ticket != owned->fenceTicket) return Result::stale;
+    if (owned->fenceStopped) return Result::stopped;
+    if (owned->fenceRequest != owned->last_request) return Result::stale;
+    if (!owned->audio || owned->audioClosed || !owned->events.usable()) return Result::failed;
+    switch (owned->audio->checkFence(ticket | fm593_audio::privateBit)) {
+        case Native::Stale: return Result::stale;
+        case Native::Waiting: return Result::pending;
+        case Native::Ready: return Result::ready;
+        case Native::TimedOut: return Result::timed_out;
+        case Native::Failed: return Result::failed;
+    }
+    return Result::failed;
+}
+
+#endif
+
 extern "C" int fm593_mpv_stop_owned(fm593_mpv_owned *owned, uint64_t request_id) noexcept {
     if (!owned || request_id <= owned->last_request) return MPV_ERROR_INVALID_PARAMETER;
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+    if (request_id >= fm593_audio::privateBit) return MPV_ERROR_INVALID_PARAMETER;
+#endif
     owned->last_request = request_id;
     owned->events.retired();
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+    if (owned->fenceTicket) owned->fenceStopped = true;
+    if (owned->audio) {
+        try { owned->audio->invalidate(owned->fenceStopped); }
+        catch (...) { owned->audio.reset(); owned->audioClosed=true; }
+    }
+#endif
     owned->streams.revoke();
     const char *command[] = {"stop", nullptr};
     return mpv_command_async(owned->handle, request_id, command);
@@ -199,6 +295,18 @@ extern "C" const mpv_event *fm593_mpv_wait_owned(fm593_mpv_owned *owned, double 
         const auto pending = owned->events.active_request();
         owned->events.consume(*event);
         if (!owned->events.usable() || (pending && !owned->events.active_request())) owned->streams.revoke();
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+        if (owned->audio) {
+            try {
+                owned->audio->consume(*event);
+                if (!owned->events.usable()) owned->audio->invalidate(true);
+                else if (event->event_id == MPV_EVENT_NONE) owned->audio->tick();
+            } catch (...) {
+                owned->audio.reset();
+                owned->audioClosed=true;
+            }
+        }
+#endif
     }
     return event;
 }

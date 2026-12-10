@@ -8,6 +8,14 @@
 
 struct fm593_mpv_owned;
 
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+// Optional private JNI bridge only; no additional exported C ABI or event reader.
+enum class fm593_resume_fence_status : int { pending=0, ready=1, stale=-1, stopped=-2, timed_out=-3, failed=-4 };
+int64_t fm593_mpv_begin_resume_fence(fm593_mpv_owned *owner, uint64_t request, int64_t entry) noexcept;
+fm593_resume_fence_status fm593_mpv_read_resume_fence(fm593_mpv_owned *owner, uint64_t ticket) noexcept;
+#endif
+
+
 #define FM593_MPV_EXPORT __attribute__((visibility("default")))
 
 // Version of our private command/event ownership contract, not a sidecar signature.

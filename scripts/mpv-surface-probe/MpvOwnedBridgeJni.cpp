@@ -138,6 +138,24 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent(JNIEnv *, jclass, jlong han
     return event ? static_cast<jint>(event->event_id) : MPV_ERROR_INVALID_PARAMETER;
 }
 
+#if defined(FM593_EXPERIMENTAL_OWNED_AUDIO)
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeBeginResumeFence(
+        JNIEnv *, jclass, jlong handle, jlong request, jlong entry) {
+    if (request <= 0 || entry <= 0) return -1;
+    return static_cast<jlong>(fm593_mpv_begin_resume_fence(
+            decode<fm593_mpv_owned>(handle), static_cast<uint64_t>(request), entry));
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadResumeFence(JNIEnv *, jclass, jlong handle, jlong ticket) {
+    if (ticket <= 0) return static_cast<jint>(fm593_resume_fence_status::stale);
+    return static_cast<jint>(fm593_mpv_read_resume_fence(
+            decode<fm593_mpv_owned>(handle), static_cast<uint64_t>(ticket)));
+}
+
+#endif
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_fingmi593_tv_MpvOwnedBridge_nativeStop(JNIEnv *, jclass, jlong handle, jlong request) {
     auto *owned = decode<fm593_mpv_owned>(handle);

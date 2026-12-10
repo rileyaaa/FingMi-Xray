@@ -51,6 +51,17 @@ grep -Eq '^\[GNUPG:\] VALIDSIG FCF986EA15E6E293A5644F10B4322F04D67658D8 ' "$ff/s
 profile=${FINGMI593_NATIVE_AV_PROFILE:-default}
 approval=${FINGMI593_NATIVE_AV_COHORT_SHA256:-}
 receipt="$mpv/AV-COHORT.json"
+owned_audio=${FINGMI593_OWNED_AUDIO_EXPERIMENT:-0}
+case "$owned_audio" in
+  0) ;;
+  1)
+    if [[ "$profile" != mpegts+spdif || -z "$approval" ]]; then
+      echo "Owned audio experiment requires the paired mpegts+spdif profile and approved native cohort receipt" >&2
+      exit 2
+    fi
+    ;;
+  *) echo "FINGMI593_OWNED_AUDIO_EXPERIMENT must be 0 or 1" >&2; exit 2;;
+esac
 cohort=$(python3 -I "$here/native-av-cohort.py" admit "$ff" "$mpv" "$ndk" "$profile" "$approval")
 sdk="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
 tool="$sdk/bin"
@@ -77,6 +88,10 @@ FM593_OWNED_MPV_1 {
   local: *;
 };
 MAP
+if [[ "$owned_audio" == 1 ]]; then
+  sed -i '/^  local:/i\    Java_com_fingmi593_tv_MpvOwnedBridge_nativeBeginResumeFence;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadResumeFence;' "$out/binding.map"
+  printf '%s\n' 'Owned audio/resume receipt experiment (no App activation or production API).' >> "$out/SCOPE"
+fi
 receipt_sha() {
   local receipt=$1 rel=$2
   awk -v p="$rel" '$2==p&&NF==2&&length($1)==64&&$1~/^[a-f0-9]+$/{if(++n>1)exit 2; x=$1} END{if(n!=1)exit 2;print x}' "$receipt"
@@ -118,10 +133,16 @@ for d in armeabi-v7a arm64-v8a;do
   include="$mpv/src/mpv-0.41.0/include"
   test -f "$include/mpv/client.h" && test -f "$include/mpv/stream_cb.h"
   sha256sum "$include/mpv/"{client.h,stream_cb.h} > "$dir/MPV-HEADERS.sha256"
+  audio_compile=()
+  audio_link=()
+  if [[ "$owned_audio" == 1 ]]; then
+    audio_compile=(-DFM593_EXPERIMENTAL_OWNED_AUDIO=1 -I "$ff/ffmpeg-8.1.4" -I "$ff/$d")
+    audio_link=(-lffmpeg)
+  fi
   "$tool/clang++" --target="$target" -std=c++17 -fPIC -shared -O2 -Wall -Wextra -Werror \
      -fvisibility=hidden -fvisibility-inlines-hidden -ffile-prefix-map="$repo"=. \
      -I "$include" "$here/MpvAndroidOwnedBinding.cpp" \
-     "${jniFlags[@]}" "$here/MpvOwnedBridgeJni.cpp" -L "$dir" -lmpv \
+     "${jniFlags[@]}" "$here/MpvOwnedBridgeJni.cpp" "${audio_compile[@]}" -L "$dir" -lmpv "${audio_link[@]}" \
      -Wl,--no-undefined -Wl,-z,max-page-size=16384,-z,common-page-size=16384 -Wl,-z,relro,-z,now \
      -Wl,--version-script="$out/binding.map" -Wl,-soname,libfingmi593-owned-stream.so \
      -o "$dir/libfingmi593-owned-stream.so"
@@ -129,6 +150,20 @@ for d in armeabi-v7a arm64-v8a;do
   bridge="$dir/libfingmi593-owned-stream.so.elf"
   grep -Fq 'Shared library: [libmpv.so]' "$bridge"
   grep -Fq 'Shared library: [libc++_shared.so]' "$bridge"
+  for boundary in BeginResumeFence ReadResumeFence; do
+    if [[ "$owned_audio" == 1 ]]; then
+      grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${boundary}(@@FM593_OWNED_MPV_1)?$" "$bridge"
+    elif grep -Fq "Java_com_fingmi593_tv_MpvOwnedBridge_native$boundary" "$bridge"; then
+      echo "Unexpected owned audio JNI symbol in normal proof build" >&2
+      exit 2
+    fi
+  done
+  if [[ "$owned_audio" == 1 ]]; then
+    grep -Fq 'Shared library: [libffmpeg.so]' "$bridge"
+  elif grep -Fq 'Shared library: [libffmpeg.so]' "$bridge"; then
+    echo "Unexpected direct FFmpeg dependency in normal proof build" >&2
+    exit 2
+  fi
   for f in adopt load load_edl stop terminate wait ready; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
