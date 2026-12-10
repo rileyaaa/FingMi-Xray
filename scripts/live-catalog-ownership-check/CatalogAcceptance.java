@@ -24,6 +24,83 @@ public final class CatalogAcceptance {
         check(saved.value().groups().equals(GROUPS)&&saved.value().channels().equals(CHANNELS)
             && saved.value().builtin()==on,"exact raw UTF-8, punctuation and case stayed intact");
     }
+    private static EditorProjection reopen(android.content.Context context) {
+        var read=new TvXrayStore(context).read();
+        check(read.state()==TvXrayStore.State.READY,"reopened preferences decrypted");
+        return new EditorProjection(read.value());
+    }
+
+    private static void saveDraft(EditorProjection editor,TvXrayStore store) {
+        editor.draft(true,store); EditorProjection.work().run(); EditorProjection.ui();
+        check(editor.status.text.startsWith("已儲存"),"settings Save completed");
+        editor.close();
+    }
+
+    private static void settingsReopen(android.content.Context context) throws Exception {
+        var store=new TvXrayStore(context);
+        var live=new CatalogActivity(new CatalogPipe(context));
+        var source=new Group("來源分組");
+        var customGroup=new Group("　自訂　");
+        var hk=new Channel("fixture spelling","  VIUTV  ",source);
+        var mo=new Channel("澳视澳门","unknown",source);
+        var tw=new Channel("台視","台视 TTV HD",source);
+        var cn=new Channel("CCTV-1","中央一套",source);
+        var alias=new Channel("PRIVATE-I","fixture",source);
+        var groupOnly=new Channel("not a preset","custom group only",customGroup);
+        var dupe=new Channel("TVBS","tvbs hd",customGroup);
+        var areas=List.of(hk,mo,tw);
+        Locale original=Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            var editor=reopen(context);
+            editor.link.setText(TrustWitness.NORMAL);
+            editor.pin.setText("");
+            editor.groups.setText("");
+            editor.channels.setText("");
+            editor.builtin.setChecked(false);
+            saveDraft(editor,store);
+            editor=reopen(context);
+            check(!editor.builtin.isChecked() && editor.groups.getText().isEmpty() && editor.channels.getText().isEmpty(),
+                "off and empty stays off after reopen");
+            for(var station:areas)check(!live.capture(station,false).protectsRemotePointer(),"off excludes all three areas");
+            editor.builtin.setChecked(true);
+            editor.draft(false,store); EditorProjection.work().run(); EditorProjection.ui();
+            check(!store.read().value().builtin() && !live.capture(hk,false).protectsRemotePointer(),
+                "checkbox in check-only draft does not affect runtime");
+            saveDraft(editor,store);
+            editor=reopen(context);
+            check(editor.builtin.isChecked() && editor.groups.getText().isEmpty() && editor.channels.getText().isEmpty(),
+                "saved on flag reloads without injecting raw entries");
+            for(var station:areas)check(live.capture(station,false).protectsRemotePointer(),"each area uses saved on flag");
+            check(!live.capture(cn,false).protectsRemotePointer(),"mainland station not added by catalog");
+
+            String rawGroups="　自訂， 自訂　\r\n";
+            String rawChannels="\u00a0Private-I　，　TVBS HD　\r\n tvbs hd";
+            editor.groups.setText(rawGroups);
+            editor.channels.setText(rawChannels);
+            saveDraft(editor,store);
+            editor=reopen(context);
+            check(editor.builtin.isChecked() && editor.groups.getText().equals(rawGroups)
+                && editor.channels.getText().equals(rawChannels),"exact Unicode pads and separators survive reopen");
+            check(live.capture(alias,false).protectsRemotePointer() && live.capture(groupOnly,false).protectsRemotePointer(),
+                "custom matching independent of Turkish default locale");
+            var picked=live.capture(dupe,false);
+            int[] count={0,0};
+            check("held".equals(LiveSourceAdmission.resolve(picked,true,
+                ()->{count[0]++;return "ordinary";},()->{count[1]++;return "held";}))
+                && count[0]==0 && count[1]==1,"persisted duplicate admits one protected resolver");
+            editor.builtin.setChecked(false);
+            saveDraft(editor,store);
+            editor=reopen(context);
+            check(!editor.builtin.isChecked() && editor.groups.getText().equals(rawGroups)
+                && editor.channels.getText().equals(rawChannels),"toggle off preserves raw text after reopen");
+            for(var station:areas)check(!live.capture(station,false).protectsRemotePointer(),"off removes only catalog reasons");
+            check(live.capture(alias,false).protectsRemotePointer() && live.capture(groupOnly,false).protectsRemotePointer()
+                && live.capture(dupe,false).protectsRemotePointer(),"custom-only channels and groups still admitted");
+            editor.close();
+        } finally {Locale.setDefault(original);}
+    }
+
     public static void main(String[] args)throws Exception{
         if(args.length>0)System.load(args[0]);
         var state=new CatalogStoreBoundary();
@@ -113,6 +190,7 @@ public final class CatalogAcceptance {
             a.mGroup=known;a.mChannel=ungrouped;
             check(!a.capture(ungrouped,false).protectsRemotePointer()&&!a.effectiveChoice(),"no actual group means empty rule input, not UI group");
         }
+        settingsReopen(context);
         state.disk.remove("iv");
         check(store.read().state()==TvXrayStore.State.DAMAGED,"actual wrong storage shape rejected");
         check(pipe.automaticLive("",cn.getName(),cn.getShow(),false),"damaged ordinary auto profile does not silently downgrade");

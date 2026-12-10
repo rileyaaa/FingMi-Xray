@@ -27,6 +27,7 @@ public final class CatalogStoreBoundary {
              new Class<?>[]{SharedPreferences.class},(target,m,argv)->switch(m.getName()){
                 case "contains" -> disk.containsKey((String)argv[0]);
                 case "getString" -> disk.getOrDefault((String)argv[0],(String)argv[1]);
+                case "getAll" -> new HashMap<>(disk);
                 case "edit" -> edit();
                 default -> throw new AssertionError("unexpected pref call "+m.getName());
              });
