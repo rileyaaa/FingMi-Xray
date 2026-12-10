@@ -34,26 +34,36 @@ struct SurfaceOwner {
 template<class T> T *ptr(jlong id) noexcept { return reinterpret_cast<T *>(static_cast<uintptr_t>(id)); }
 template<class T> jlong id(T *p) noexcept { return static_cast<jlong>(reinterpret_cast<uintptr_t>(p)); }
 
-std::array<jlong,2> color(Size size) {
+std::array<jlong,4> color(Size size) {
     std::vector<unsigned char> bytes(static_cast<size_t>(size.width) * size.height * 4);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glReadPixels(0,0,size.width,size.height,GL_RGBA,GL_UNSIGNED_BYTE,bytes.data());
-    if (glGetError() != GL_NO_ERROR) return {-1,-1};
-    jlong red = 0, green = 0;
+    if (glGetError() != GL_NO_ERROR) return {-1,-1,-1,-1};
+    jlong red = 0, green = 0, cyan = 0, yellow = 0;
     for (size_t i = 0; i < bytes.size(); i += 4) {
         if (bytes[i] > 160 && bytes[i+1] < 90 && bytes[i+2] < 90) red++;
         if (bytes[i+1] > 160 && bytes[i] < 90 && bytes[i+2] < 90) green++;
+        if (bytes[i] < 90 && bytes[i+1] > 170 && bytes[i+2] > 170) cyan++;
+        if (bytes[i] > 170 && bytes[i+1] > 170 && bytes[i+2] < 90) yellow++;
     }
-    return {red,green};
+    return {red,green,cyan,yellow};
 }
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_fingmi593_tv_MpvOwnedRenderHostTest_newPlayer(JNIEnv *, jclass) {
+Java_com_fingmi593_tv_MpvOwnedRenderHostTest_newPlayer(JNIEnv *, jclass, jboolean subtitles) {
     std::unique_ptr<mpv_handle,decltype(&mpv_terminate_destroy)> player(mpv_create(), mpv_terminate_destroy);
     if (!player || !fingmi593::configureProbe(player.get(), "libmpv", fingmi593::verifiedScriptlessProducer) ||
             mpv_set_option_string(player.get(), "keep-open", "yes") < 0 ||
-            mpv_set_option_string(player.get(), "osd-level", "0") < 0 || mpv_initialize(player.get()) < 0)
+            mpv_set_option_string(player.get(), "osd-level", "0") < 0 ||
+            (subtitles == JNI_TRUE && (mpv_set_option_string(player.get(), "pause", "yes") < 0 ||
+                    mpv_set_option_string(player.get(), "hr-seek", "yes") < 0 ||
+                    mpv_set_option_string(player.get(), "sid", "1") < 0 ||
+                    // Use each fixture ASS colour as a pixel identity. The default
+                    // MPV secondary strip style intentionally overrides it.
+                    mpv_set_option_string(player.get(), "secondary-sub-ass-override", "no") < 0 ||
+                    mpv_set_option_string(player.get(), "secondary-sid", "2") < 0)) ||
+            mpv_initialize(player.get()) < 0)
         return 0;
     return id(player.release());
 }
@@ -104,6 +114,39 @@ Java_com_fingmi593_tv_MpvOwnedRenderHostTest_beginMedia(JNIEnv *, jclass, jlong 
     return owner.mailbox.load({},request) && owner.mailbox.wait().file.has_value();
 }
 
+// These observers are fixture-only. There is no second event-reader or mutator in the App.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedRenderHostTest_seek(JNIEnv *, jclass, jlong handle, jint milliseconds) {
+    if (!handle || milliseconds < 0 || milliseconds > 2400) return JNI_FALSE;
+    char name[] = "seek", mode[] = "absolute+exact";
+    mpv_node args[3]{};
+    args[0].format = args[2].format = MPV_FORMAT_STRING;
+    args[0].u.string = name;
+    args[2].u.string = mode;
+    args[1].format = MPV_FORMAT_DOUBLE;
+    args[1].u.double_ = milliseconds / 1000.0;
+    mpv_node_list list{3, args, nullptr};
+    mpv_node command{};
+    command.format = MPV_FORMAT_NODE_ARRAY;
+    command.u.list = &list;
+    return mpv_command_node(ptr<mpv_handle>(handle), &command, nullptr) >= 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedRenderHostTest_settledSubtitlePosition(JNIEnv *, jclass, jlong handle, jint milliseconds) {
+    if (!handle) return JNI_FALSE;
+    auto *p = ptr<mpv_handle>(handle);
+    int seeking = 1;
+    double pos = -1;
+    int64_t primary = 0, secondary = 0;
+    return mpv_get_property(p,"seeking",MPV_FORMAT_FLAG,&seeking) >= 0 && !seeking &&
+            mpv_get_property(p,"time-pos",MPV_FORMAT_DOUBLE,&pos) >= 0 &&
+            mpv_get_property(p,"sid",MPV_FORMAT_INT64,&primary) >= 0 && primary == 1 &&
+            mpv_get_property(p,"secondary-sid",MPV_FORMAT_INT64,&secondary) >= 0 && secondary == 2 &&
+            pos >= milliseconds / 1000.0 - 0.045 && pos <= milliseconds / 1000.0 + 0.045
+            ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_fingmi593_tv_MpvOwnedRenderHostTest_present(JNIEnv *env, jclass, jlong handle,
         jlong drawable, jobject ticket, jlong request, jlong entry, jboolean force, jboolean wrong_frame) {
@@ -115,7 +158,7 @@ Java_com_fingmi593_tv_MpvOwnedRenderHostTest_present(JNIEnv *env, jclass, jlong 
     if (env->ExceptionCheck() || !accepts) return nullptr;
     auto &owner = *ptr<SurfaceOwner>(handle);
     fingmi593::OwnedDrawable bound{static_cast<uint64_t>(request), entry, static_cast<uint64_t>(drawable)};
-    std::array<jlong,5> frame{};
+    std::array<jlong,7> frame{};
     auto current = [&] {
         if (!owner.mailbox.currentPresentation(drawable,request) || env->ExceptionCheck()) return false;
         const jboolean checked = env->CallBooleanMethod(ticket,accepts,owner.playerIdentity,request,entry);
@@ -123,7 +166,7 @@ Java_com_fingmi593_tv_MpvOwnedRenderHostTest_present(JNIEnv *env, jclass, jlong 
     };
     auto observe = [&](const mpv_fingmi593_owned_frame &actual) {
         auto found = color(owner.size);
-        frame = {actual.entry, static_cast<jlong>(actual.frame), found[0], found[1], 0};
+        frame = {actual.entry, static_cast<jlong>(actual.frame), found[0], found[1], 0, found[2], found[3]};
     };
     auto confirm = [&](const mpv_fingmi593_owned_frame &actual) {
         frame[4] = owner.first.swapped(bound,actual) ? 1 : 0;

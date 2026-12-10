@@ -64,7 +64,7 @@ for class in MpvOwnedBridge MpvOwnerHttpInput MpvProgressiveInput; do
 done
 if grep -Eq "Mpv.*(HostTest|Fixture)" "$out/dexdump.txt"; then exit 2; fi
 header=jni/com_fingmi593_tv_MpvOwnedBridge.h
-for method in Contract Adopt Load Stop Terminate ReadyEntry PollEvent;do
+for method in Contract Adopt Load LoadEdl Stop Terminate ReadyEntry PollEvent GetSubtitlePresentation SetSubtitlePresentation;do
   grep -q "Java_com_fingmi593_tv_MpvOwnedBridge_native$method" "$out/$header"
   grep -Eq "name[[:space:]]*:[[:space:]]*'native$method'" "$out/dexdump.txt"
 done

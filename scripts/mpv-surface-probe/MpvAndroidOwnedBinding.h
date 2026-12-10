@@ -47,5 +47,17 @@ extern "C" FM593_MPV_EXPORT const mpv_event *fm593_mpv_wait_owned(
 extern "C" FM593_MPV_EXPORT int64_t fm593_mpv_ready_owned(
     fm593_mpv_owned *owned, uint64_t request_id) noexcept;
 
+struct fm593_mpv_subtitle_presentation {
+    int64_t primary_ms;
+    int64_t secondary_ms;
+    bool primary_visible;
+    bool secondary_visible;
+};
+// Fixed file-local native options for this same loaded entry, on its sole worker.
+extern "C" FM593_MPV_EXPORT bool fm593_mpv_get_subtitle_presentation(
+    fm593_mpv_owned *owned, uint64_t request, int64_t entry, fm593_mpv_subtitle_presentation *out) noexcept;
+extern "C" FM593_MPV_EXPORT bool fm593_mpv_set_subtitle_presentation(
+    fm593_mpv_owned *owned, uint64_t request, int64_t entry, const fm593_mpv_subtitle_presentation *value) noexcept;
+
 // Revoke the current lease, then wait for libmpv and all registered callbacks before disposal.
 extern "C" FM593_MPV_EXPORT void fm593_mpv_terminate_owned(fm593_mpv_owned *owned) noexcept;

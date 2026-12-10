@@ -58,12 +58,15 @@ FM593_OWNED_MPV_1 {
   global:
     fm593_mpv_adopt_owned; fm593_mpv_load_owned; fm593_mpv_load_edl_owned; fm593_mpv_stop_owned; fm593_mpv_terminate_owned;
     fm593_mpv_wait_owned; fm593_mpv_ready_owned; fm593_mpv_owned_contract;
+    fm593_mpv_get_subtitle_presentation; fm593_mpv_set_subtitle_presentation;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeContract;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeAdopt;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoad;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeLoadEdl;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadyEntry;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeGetSubtitlePresentation;
+    Java_com_fingmi593_tv_MpvOwnedBridge_nativeSetSubtitlePresentation;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeStop;
     Java_com_fingmi593_tv_MpvOwnedBridge_nativeTerminate;
   local: *;
@@ -122,10 +125,10 @@ for d in armeabi-v7a arm64-v8a;do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_owned_contract(@@FM593_OWNED_MPV_1)?$' "$bridge"
-  for f in Contract Adopt Load LoadEdl Stop Terminate ReadyEntry PollEvent; do
+  for f in Contract Adopt Load LoadEdl Stop Terminate ReadyEntry PollEvent GetSubtitlePresentation SetSubtitlePresentation; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${f}(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
-  for f in stream_cb_add_ro client_api_version command_async command_node_async wait_event terminate_destroy;do
+  for f in stream_cb_add_ro client_api_version command_async command_node_async wait_event terminate_destroy get_property set_property;do
     grep -Eq "UND[[:space:]]+mpv_$f(@[^[:space:]]+)?$" "$bridge"
     grep -Eq "[[:space:]][0-9]+[[:space:]]+mpv_$f(@@[^[:space:]]+)?$" "$dir/libmpv.so.elf"
   done

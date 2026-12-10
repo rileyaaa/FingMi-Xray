@@ -10,7 +10,7 @@ import java.util.function.BooleanSupplier;
  * verified sidecar; does not load a library or select an engine.
  */
 final class MpvOwnedBridge implements AutoCloseable {
-    private static final int EVENT_OWNER_CONTRACT = 0x05930003;
+    private static final int EVENT_OWNER_CONTRACT = 0x05930004;
     private static final int INVALID_PARAMETER = -4;
     private static final int UNINITIALIZED = -3;
     private static final SecureRandom NONCE = new SecureRandom();
@@ -185,6 +185,33 @@ final class MpvOwnedBridge implements AutoCloseable {
         return entry > 0 ? new RenderTicket(this, request, entry) : null;
     }
 
+    /**
+     * Typed timing and visibility of two independent text tracks. The existing
+     * engine must resolve its own track IDs before using this presentation control.
+     */
+    record SubtitlePresentation(long primaryMs, long secondaryMs, boolean primaryVisible, boolean secondaryVisible) {
+        private static final long MAX_OFFSET_MS = 300_000;
+        SubtitlePresentation {
+            if (primaryMs < -MAX_OFFSET_MS || primaryMs > MAX_OFFSET_MS ||
+                    secondaryMs < -MAX_OFFSET_MS || secondaryMs > MAX_OFFSET_MS)
+                throw new IllegalArgumentException("Subtitle offset outside the TV range");
+        }
+    }
+
+    SubtitlePresentation subtitlePresentation(long request, long entry) {
+        if (entry <= 0 || readyEntry(request) != entry) return null;
+        var state = nativeGetSubtitlePresentation(owned, request, entry);
+        if (state == null || state.length != 4 || readyEntry(request) != entry) return null;
+        return new SubtitlePresentation(state[0], state[1], state[2] != 0, state[3] != 0);
+    }
+
+    boolean setSubtitlePresentation(long request, long entry, SubtitlePresentation state) {
+        Objects.requireNonNull(state);
+        if (entry <= 0 || readyEntry(request) != entry) return false;
+        return nativeSetSubtitlePresentation(owned, request, entry, state.primaryMs, state.secondaryMs,
+                state.primaryVisible, state.secondaryVisible) && readyEntry(request) == entry;
+    }
+
     // Narrow Java transport driver, not a full player dispatch. An engine retaining raw event
     // payloads instead uses fm593_mpv_wait_owned on its native worker. Never both on one handle.
     int pollOwnedEvent(int waitMillis) {
@@ -233,6 +260,9 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native int nativeLoad(long owned, MpvProgressiveInput input, byte[] nonce, long request);
     private static native int nativeLoadEdl(long owned, MpvProgressiveInput[] parts, byte[] nonce, long[] timeMs, long request);
     private static native long nativeReadyEntry(long owned, long request);
+    private static native long[] nativeGetSubtitlePresentation(long owned, long request, long entry);
+    private static native boolean nativeSetSubtitlePresentation(long owned, long request, long entry, long primaryMs,
+                                                                long secondaryMs, boolean primary, boolean secondary);
     private static native int nativePollEvent(long owned, int waitMillis);
     private static native int nativeStop(long owned, long request);
     private static native void nativeTerminate(long owned);

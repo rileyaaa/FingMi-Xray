@@ -3,6 +3,7 @@
 #include "MpvOwnedEventReceipt.h"
 
 #include <cmath>
+#include <cstdio>
 
 #include <memory>
 #include <string>
@@ -28,7 +29,7 @@ extern "C" uint32_t fm593_mpv_owned_contract() noexcept {
     // Binding's current event/promotion schema + libmpv ABI generation.
     const auto api = mpv_client_api_version();
     return (api >> 16) == (MPV_CLIENT_API_VERSION >> 16) && api >= MPV_MAKE_VERSION(1, 106)
-            ? 0x05930003U : 0;
+            ? 0x05930004U : 0;
 }
 
 extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexcept {
@@ -171,6 +172,92 @@ extern "C" const mpv_event *fm593_mpv_wait_owned(fm593_mpv_owned *owned, double 
 
 extern "C" int64_t fm593_mpv_ready_owned(fm593_mpv_owned *owned, uint64_t request_id) noexcept {
     return owned ? owned->events.ready(request_id) : 0;
+}
+
+namespace {
+
+constexpr int64_t subtitle_offset_max_ms = 300000;
+constexpr char primary_delay[] = "file-local-options/sub-delay";
+constexpr char secondary_delay[] = "file-local-options/secondary-sub-delay";
+constexpr char primary_visibility[] = "file-local-options/sub-visibility";
+constexpr char secondary_visibility[] = "file-local-options/secondary-sub-visibility";
+
+bool subtitle_current(fm593_mpv_owned *own, uint64_t request, int64_t entry) noexcept {
+    if (!own || entry <= 0 || own->events.ready(request) != entry) return false;
+    // Read actual native playback position, not just the most recently dispatched
+    // event. On this one-source player no second controller may advance the playlist.
+    int64_t index = -1, actual = 0;
+    if (mpv_get_property(own->handle, "playlist-playing-pos", MPV_FORMAT_INT64, &index) < 0 || index < 0)
+        return false;
+    char property[64];
+    const int len = std::snprintf(property, sizeof property, "playlist/%lld/id", static_cast<long long>(index));
+    return len > 0 && static_cast<size_t>(len) < sizeof property &&
+            mpv_get_property(own->handle, property, MPV_FORMAT_INT64, &actual) >= 0 && entry == actual;
+}
+
+bool subtitle_offset_valid(int64_t ms) noexcept {
+    return ms >= -subtitle_offset_max_ms && ms <= subtitle_offset_max_ms;
+}
+
+struct NativeSubtitleOptions {
+    double main_delay, second_delay;
+    int main_visible, second_visible;
+    bool read(mpv_handle *p) noexcept {
+        return mpv_get_property(p, primary_delay, MPV_FORMAT_DOUBLE, &main_delay) >= 0 &&
+                mpv_get_property(p, secondary_delay, MPV_FORMAT_DOUBLE, &second_delay) >= 0 &&
+                mpv_get_property(p, primary_visibility, MPV_FORMAT_FLAG, &main_visible) >= 0 &&
+                mpv_get_property(p, secondary_visibility, MPV_FORMAT_FLAG, &second_visible) >= 0 &&
+                std::isfinite(main_delay) && std::isfinite(second_delay) &&
+                std::abs(main_delay) <= subtitle_offset_max_ms / 1000.0 &&
+                std::abs(second_delay) <= subtitle_offset_max_ms / 1000.0;
+    }
+};
+
+} // namespace
+
+extern "C" bool fm593_mpv_get_subtitle_presentation(
+        fm593_mpv_owned *owned, uint64_t request, int64_t entry, fm593_mpv_subtitle_presentation *out) noexcept {
+    NativeSubtitleOptions raw{};
+    if (!out || !subtitle_current(owned, request, entry) || !raw.read(owned->handle) ||
+            !subtitle_current(owned, request, entry))
+        return false;
+    *out = {std::llround(raw.main_delay * 1000.0), std::llround(raw.second_delay * 1000.0),
+            raw.main_visible != 0, raw.second_visible != 0};
+    return true;
+}
+
+extern "C" bool fm593_mpv_set_subtitle_presentation(
+        fm593_mpv_owned *owned, uint64_t request, int64_t entry,
+        const fm593_mpv_subtitle_presentation *value) noexcept {
+    if (!value || !subtitle_offset_valid(value->primary_ms) || !subtitle_offset_valid(value->secondary_ms) ||
+            !subtitle_current(owned, request, entry))
+        return false;
+    NativeSubtitleOptions before{};
+    if (!before.read(owned->handle)) return false;
+    NativeSubtitleOptions desired{value->primary_ms / 1000.0, value->secondary_ms / 1000.0,
+                                  value->primary_visible, value->secondary_visible};
+    struct Change { const char *property; mpv_format format; void *next; void *previous; };
+    const Change options[] = {
+        {primary_delay, MPV_FORMAT_DOUBLE, &desired.main_delay, &before.main_delay},
+        {secondary_delay, MPV_FORMAT_DOUBLE, &desired.second_delay, &before.second_delay},
+        {primary_visibility, MPV_FORMAT_FLAG, &desired.main_visible, &before.main_visible},
+        {secondary_visibility, MPV_FORMAT_FLAG, &desired.second_visible, &before.second_visible},
+    };
+    size_t count = 0;
+    for (const auto &option : options) {
+        if (!subtitle_current(owned, request, entry)) break;
+        if (mpv_set_property(owned->handle, option.property, option.format, option.next) < 0) break;
+        ++count;
+    }
+    if (count == std::size(options) && subtitle_current(owned, request, entry)) return true;
+    // Do not claim an applied value or write rollback into a replacement entry.
+    // mpv owns restoration when this file retires. Roll back any partial update
+    // best-effort only while the same file is still alive.
+    while (count > 0 && subtitle_current(owned, request, entry)) {
+        const auto &option = options[--count];
+        (void)mpv_set_property(owned->handle, option.property, option.format, option.previous);
+    }
+    return false;
 }
 
 extern "C" void fm593_mpv_terminate_owned(fm593_mpv_owned *owned) noexcept {

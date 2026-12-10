@@ -163,10 +163,36 @@ if [[ $# == 9 ]]; then
       ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i "color=c=$color:s=160x96:r=25:d=2.4" \
          -threads 1 -an -c:v mpeg4 -bf 0 -g 1 -q:v 3 "$tmp/$color.mkv"
     done
-    timeout -k 2 30 env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
+    # Different colors (not video colors) in two real ASS tracks with the
+    # same baseline cue times. The official selection IDs are asserted by the test.
+    font=${FINGMI593_RENDER_FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}
+    verify 57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e "$font"
+    make_ass() {
+      local color=$1 align=$2 word=$3
+      cat <<ASS
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 160
+PlayResY: 96
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DejaVu Sans,16,&H00${color},&H00${color},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,${align},6,6,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.56,0:00:00.96,Default,,0,0,0,,${word}
+ASS
+    }
+    make_ass FFFF00 2 Primary > "$tmp/primary.ass"
+    make_ass 00FFFF 8 Secondary > "$tmp/secondary.ass"
+    ffmpeg -nostdin -hide_banner -loglevel error -i "$tmp/red.mkv" -i "$tmp/primary.ass" -i "$tmp/secondary.ass" \
+      -map 0:v:0 -map 1:s:0 -map 2:s:0 -c copy -attach "$font" \
+      -metadata:s:t mimetype=application/x-truetype-font "$tmp/dual.mkv"
+    timeout -k 2 45 env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
       GALLIUM_DRIVER=llvmpipe python3 -I "$here/progressive-host-no-inet.py" "$jdk/bin/java" -Xcheck:jni \
       -cp "$tmp/classes:$android:$httpClasspath" com.fingmi593.tv.MpvOwnedRenderHostTest \
-      "$tmp/host-properties.so" "$tmp/source-built.so" "$tmp/owned-render.so" "$tmp/red.mkv" "$tmp/lime.mkv"
+      "$tmp/host-properties.so" "$tmp/source-built.so" "$tmp/owned-render.so" "$tmp/red.mkv" "$tmp/lime.mkv" "$tmp/dual.mkv"
   fi
   printf '%s\n' 'Source-built 0.41 host runtime and FFmpeg loaded from the verified local producer.'
 fi

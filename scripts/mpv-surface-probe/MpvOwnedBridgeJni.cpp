@@ -94,6 +94,28 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadyEntry(JNIEnv *, jclass, jlong ha
     return fm593_mpv_ready_owned(decode<fm593_mpv_owned>(handle), static_cast<uint64_t>(request));
 }
 
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeGetSubtitlePresentation(
+        JNIEnv *env, jclass, jlong handle, jlong request, jlong entry) {
+    fm593_mpv_subtitle_presentation value{};
+    if (request <= 0 || !fm593_mpv_get_subtitle_presentation(
+            decode<fm593_mpv_owned>(handle), static_cast<uint64_t>(request), entry, &value))
+        return nullptr;
+    const jlong fields[] = {value.primary_ms, value.secondary_ms, value.primary_visible, value.secondary_visible};
+    auto result = env->NewLongArray(4);
+    if (result) env->SetLongArrayRegion(result, 0, 4, fields);
+    return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeSetSubtitlePresentation(
+        JNIEnv *, jclass, jlong handle, jlong request, jlong entry, jlong primary_ms, jlong secondary_ms,
+        jboolean primary, jboolean secondary) {
+    const fm593_mpv_subtitle_presentation value{primary_ms, secondary_ms, primary == JNI_TRUE, secondary == JNI_TRUE};
+    return request > 0 && fm593_mpv_set_subtitle_presentation(
+            decode<fm593_mpv_owned>(handle), static_cast<uint64_t>(request), entry, &value) ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_fingmi593_tv_MpvOwnedBridge_nativePollEvent(JNIEnv *, jclass, jlong handle, jint milliseconds) {
     if (milliseconds < 0 || milliseconds > 100) return MPV_ERROR_INVALID_PARAMETER;
