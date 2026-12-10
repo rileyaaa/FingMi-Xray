@@ -75,3 +75,11 @@
   void cancel();
   public void close();
 }
+
+# Narrow owned UDF JNI ABI: preserve the native names and exact synchronous callback.
+-keepclasseswithmembernames class com.fingmi593.tv.TvUdfImage {
+  native <methods>;
+}
+-keepclassmembers class com.fingmi593.tv.TvUdfImage {
+  private int readBlocks(long, byte[], int);
+}

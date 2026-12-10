@@ -151,6 +151,13 @@ public final class TvPlaybackPipe {
                 seekable,OkHttp::withPlaybackAuth);
     }
 
+    // Scoped ISO/UDF byte-reader seam only; a future optical controller owns
+    // the worker, verifies its runtime and calls open. No default client/cache.
+    TvUdfImage prepareScopedUdf(PlaybackNetworkScope owner, DataSpec image,
+                               BooleanSupplier hasSourceLease) throws IOException {
+        return new TvUdfImage(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
+    }
+
     public void stop() {
         cancelHeldPointer();
         var old=active;

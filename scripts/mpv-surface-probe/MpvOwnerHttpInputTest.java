@@ -494,13 +494,21 @@ public final class MpvOwnerHttpInputTest {
     @FunctionalInterface interface OwnedFixture { void read(MpvProgressiveInput input) throws Exception; }
 
     static void withOwnedBytes(byte[] media, OwnedFixture operation) throws Exception {
+        withOwnedBytes(media, false, operation);
+    }
+
+    static void withOwnedBytes(byte[] media, boolean requireNonzeroRange, OwnedFixture operation) throws Exception {
         try (var client = new MemoryClient(media);
              var input = item(client.owned, spec("/media",0,media.length),new AtomicBoolean(true))) {
             operation.read(input);
             check(!client.requests.isEmpty() && client.requests.stream().allMatch(request ->
                     AUTH.equals(request.header("Authorization")) &&
                     "marker".equals(request.header("X-Playback-Fixture"))),
-                    "owned rendering observed its exact authorized HTTP client");
+                    "owned media observed its exact authorized HTTP client");
+            if (requireNonzeroRange) check(client.requests.stream().anyMatch(request -> {
+                var range = RANGE.matcher(java.util.Objects.requireNonNullElse(request.header("Range"), ""));
+                return range.matches() && Long.parseLong(range.group(1)) > 0;
+            }), "owned media issued a nonzero byte-range request");
         }
     }
 
