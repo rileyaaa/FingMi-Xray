@@ -18,6 +18,8 @@ jobs=${JOBS_PER_TARGET:-3}
 host_egl=${FINGMI593_MPV_HOST_EGL:-0}
 android_audio=${FINGMI593_ANDROID_AUDIO:-0}
 pcm_tap=${FINGMI593_PCM_TAP:-0}
+frame_tag=${FINGMI593_FRAME_TAG:-0}
+[[ "$frame_tag" == 0 || "$frame_tag" == 1 ]] || exit 2
 [[ "$pcm_tap" == 0 || "$pcm_tap" == 1 ]] || exit 2
 [[ "$android_audio" == 0 || "$android_audio" == 1 ]] || exit 2
 if [[ "$android_audio" == 1 ]]; then
@@ -70,6 +72,13 @@ if [[ "$pcm_tap" == 1 ]]; then
     mpv-surface-probe/fingmi593_pcm_tap.{c,h}) >> "$b/MPV_SOURCE_PATCH_SHA256SUMS"
   cp -- "$here"/mpv-surface-probe/fingmi593_pcm_tap.{c,h} "$b/src/mpv-0.41.0/player/"
   patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$pcm_patch"
+fi
+if [[ "$frame_tag" == 1 ]]; then
+  frame_patch=mpv-surface-probe/mpv-v0.41.0-owned-frame.patch
+  (cd -- "$here"; sha256sum -- "$frame_patch" \
+    mpv-surface-probe/fingmi593_owned_frame.h) >> "$b/MPV_SOURCE_PATCH_SHA256SUMS"
+  cp -- "$here/mpv-surface-probe/fingmi593_owned_frame.h" "$b/src/mpv-0.41.0/include/mpv/"
+  patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$frame_patch"
 fi
 export PATH="$ass/tools:$PATH"
 export PYTHONPATH="$b/tools:$b/src/markupsafe-3.0.3/src:$ass/tools"
@@ -211,6 +220,9 @@ TYPE
       grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_pcm_$symbol$" "$o/mpv.elf"
     done
   fi
+  if [[ "$frame_tag" == 1 ]]; then
+    grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_render_owned_frame$' "$o/mpv.elf"
+  fi
   grep -Fq 'Shared library: [libffmpeg.so]' "$o/mpv.elf"
   grep -Fq 'Shared library: [libass.so]' "$o/mpv.elf"
   grep -Fq 'Shared library: [libplacebo.so' "$o/mpv.elf"
@@ -271,4 +283,5 @@ python3 "$here/fingmi593-mpv-open-fixtures.py" verify "$b/fixtures"
 printf '%s\n' "$host_egl" > "$b/HOST_EGL_MODE"
 printf '%s\n' "$android_audio" > "$b/ANDROID_AUDIOTRACK_MODE"
 printf '%s\n' "$pcm_tap" > "$b/POSTCLIP_PCM_MODE"
+printf '%s\n' "$frame_tag" > "$b/FRAME_TAG_MODE"
 echo 'PASS: dual-ARM native link and Linux MPV smoke, not Android playback or an APK.'

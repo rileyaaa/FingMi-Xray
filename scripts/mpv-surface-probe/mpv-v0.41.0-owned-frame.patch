@@ -1,0 +1,93 @@
+--- a/player/video.c
++++ b/player/video.c
+@@ -24,6 +24,7 @@
+ #include "mpv_talloc.h"
+ 
+ #include "common/msg.h"
++#include "common/playlist.h"
+ #include "options/options.h"
+ #include "options/m_config.h"
+ #include "options/m_option.h"
+@@ -1242,6 +1243,7 @@
+     int req = vo_get_num_req_frames(mpctx->video_out);
+     mp_assert(req >= 1 && req <= VO_MAX_REQ_FRAMES);
+     struct vo_frame dummy = {
++        .fingmi_entry = mpctx->playing ? mpctx->playing->id : 0,
+         .pts = pts,
+         .duration = -1,
+         .still = mpctx->step_frames > 0,
+--- a/video/out/vo.h
++++ b/video/out/vo.h
+@@ -229,6 +229,8 @@
+ };
+ 
+ struct vo_frame {
++    // Nonzero only for a picture queued by the corresponding player entry.
++    int64_t fingmi_entry;
+     // If > 0, realtime when frame should be shown, in mp_time_ns() units.
+     // If 0, present immediately.
+     int64_t pts;
+--- a/video/out/vo_libmpv.c
++++ b/video/out/vo_libmpv.c
+@@ -26,6 +26,7 @@
+ #include "player/client.h"
+ 
+ #include "libmpv.h"
++#include "mpv/fingmi593_owned_frame.h"
+ 
+ #if HAVE_MACOS_COCOA_CB
+ #include "osdep/mac/app_bridge.h"
+@@ -333,8 +334,11 @@
+     return atomic_compare_exchange_strong(&ctx->in_use, &prev, true);
+ }
+ 
+-int mpv_render_context_render(mpv_render_context *ctx, mpv_render_param *params)
+-{
++static int render_frame(mpv_render_context *ctx, mpv_render_param *params,
++                        int64_t expected_entry, struct mpv_fingmi593_owned_frame *receipt)
++{
++    if (receipt)
++        *receipt = (struct mpv_fingmi593_owned_frame){0};
+     mp_mutex_lock(&ctx->lock);
+ 
+     int do_render =
+@@ -408,8 +412,18 @@
+ 
+     int err = 0;
+ 
+-    if (do_render)
++    if (receipt && frame->current) {
++        receipt->entry = frame->fingmi_entry;
++        receipt->frame = frame->frame_id;
++    }
++    if (do_render && (!receipt || (receipt->entry == expected_entry && receipt->frame))) {
+         err = ctx->renderer->fns->render(ctx->renderer, params, frame);
++        if (receipt && err >= 0) {
++            receipt->flags = FM593_FRAME_RENDERED;
++            if (!frame->redraw && !frame->repeat)
++                receipt->flags |= FM593_FRAME_NEW;
++        }
++    }
+ 
+     if (frame != &dummy)
+         talloc_free(frame);
+@@ -424,6 +438,19 @@
+     }
+ 
+     return err;
++}
++
++int mpv_render_context_render(mpv_render_context *ctx, mpv_render_param *params)
++{
++    return render_frame(ctx, params, 0, NULL);
++}
++
++int mpv_fingmi593_render_owned_frame(mpv_render_context *ctx, mpv_render_param *params,
++    int64_t expected_entry, struct mpv_fingmi593_owned_frame *receipt)
++{
++    if (!ctx || expected_entry <= 0 || !receipt)
++        return MPV_ERROR_INVALID_PARAMETER;
++    return render_frame(ctx, params, expected_entry, receipt);
+ }
+ 
+ void mpv_render_context_report_swap(mpv_render_context *ctx)

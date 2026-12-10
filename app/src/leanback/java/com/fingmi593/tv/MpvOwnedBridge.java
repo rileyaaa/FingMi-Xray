@@ -34,12 +34,15 @@ final class MpvOwnedBridge implements AutoCloseable {
     }
 
     private final Thread worker;
+    // A second core can have the same request and playlist IDs, but not this live handle.
+    private final long initializedIdentity;
     private long owned;
     private long lastRequest;
     private MpvProgressiveInput current;
 
-    private MpvOwnedBridge(Thread worker) {
+    private MpvOwnedBridge(Thread worker, long initializedIdentity) {
         this.worker = worker;
+        this.initializedIdentity = initializedIdentity;
     }
 
     static MpvOwnedBridge adopt(Initialization offer) {
@@ -47,7 +50,7 @@ final class MpvOwnedBridge implements AutoCloseable {
         requireWorker(offer.worker);
         if (offer.unowned == 0) throw new IllegalStateException("Player handoff already used");
         // Allocate first: ownership cannot be stranded if creating a Java object fails.
-        var binding = new MpvOwnedBridge(offer.worker);
+        var binding = new MpvOwnedBridge(offer.worker, offer.unowned);
         try {
             // An old installed MPV can be usable for its own legacy path without providing
             // this contract. Do not transfer or terminate its handle in that case.
@@ -97,6 +100,29 @@ final class MpvOwnedBridge implements AutoCloseable {
             return 0;
         }
         return entry > 0 ? entry : 0;
+    }
+
+    /** Immutable matching source, event request and playlist entry for this one render worker. */
+    static final class RenderTicket {
+        final long request;
+        final long entry;
+        private final MpvOwnedBridge player;
+
+        private RenderTicket(MpvOwnedBridge player, long request, long entry) {
+            this.player = player;
+            this.request = request;
+            this.entry = entry;
+        }
+
+        boolean accepts(long rendererPlayer, long request, long entry) {
+            return rendererPlayer == player.initializedIdentity && request == this.request &&
+                    entry == this.entry && player.readyEntry(request) == entry;
+        }
+    }
+
+    RenderTicket renderTicket(long request) {
+        long entry = readyEntry(request);
+        return entry > 0 ? new RenderTicket(this, request, entry) : null;
     }
 
     // Narrow Java transport driver, not a full player dispatch. An engine retaining raw event

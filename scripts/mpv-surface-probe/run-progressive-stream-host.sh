@@ -123,5 +123,39 @@ if [[ $# == 9 ]]; then
     "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" typed-owner
   env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" timeout -k 2 30 python3 -I "$here/progressive-host-no-inet.py" \
     "$jdk/bin/java" "${args[@]}" "$tmp/source-built.so" owned-event
+  if [[ -n ${FINGMI593_RENDER_NDK_HOME:-} ]]; then
+    # Optional render join: only the exact patched native source can satisfy the frame symbol.
+    ndk=$(realpath -e -- "$FINGMI593_RENDER_NDK_HOME")
+    grep -Fxq 'Pkg.Revision = 30.0.16248370' "$ndk/source.properties"
+    test "$(cat "$producer/HOST_EGL_MODE")" = 1
+    test "$(cat "$producer/FRAME_TAG_MODE")" = 1
+    for input in mpv-v0.41.0-owned-frame.patch fingmi593_owned_frame.h; do
+      pin=$(awk -v name="mpv-surface-probe/$input" '$2==name&&NF==2{print $1}' "$producer/MPV_SOURCE_PATCH_SHA256SUMS")
+      [[ "$pin" =~ ^[a-f0-9]{64}$ ]]
+      verify "$pin" "$here/$input"
+    done
+    cmp "$here/fingmi593_owned_frame.h" "$hdr/mpv/fingmi593_owned_frame.h"
+    hostIncludes="$tmp/host-egl"
+    mkdir "$hostIncludes"
+    cp -R "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"{EGL,GLES2,KHR} "$hostIncludes/"
+    c++ -std=c++17 -shared -fPIC -O2 -Wall -Wextra -Werror -DFINGMI593_PROVEN_SCRIPTLESS=1 \
+      -I "$jdk/include" -I "$jdk/include/linux" -I "$hostIncludes" -I "$hdr" \
+      -Wl,-z,defs "$here/MpvOwnedRenderHost.cpp" -L "$sourceLib" -lmpv \
+      -l:libEGL.so.1 -l:libGLESv2.so.2 -ldl -o "$tmp/owned-render.so"
+    env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" ldd -r "$tmp/owned-render.so" >"$tmp/render-link"
+    if grep -Eq 'not found|undefined symbol' "$tmp/render-link"; then exit 2; fi
+    grep -Fq "$sourceLib/libmpv.so.2" "$tmp/render-link"
+    grep -Fq "$sourceFfmpeg/libffmpeg.so" "$tmp/render-link"
+    "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror \
+      -cp "$tmp/classes:$sdk:$httpClasspath" -d "$tmp/classes" "$here/MpvOwnedRenderHostTest.java"
+    for color in red lime;do
+      ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i "color=c=$color:s=160x96:r=25:d=2.4" \
+         -threads 1 -an -c:v mpeg4 -bf 0 -g 1 -q:v 3 "$tmp/$color.mkv"
+    done
+    timeout -k 2 30 env LD_LIBRARY_PATH="$sourceLib:$sourceFfmpeg" EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
+      GALLIUM_DRIVER=llvmpipe python3 -I "$here/progressive-host-no-inet.py" "$jdk/bin/java" -Xcheck:jni \
+      -cp "$tmp/classes:$android:$httpClasspath" com.fingmi593.tv.MpvOwnedRenderHostTest \
+      "$tmp/host-properties.so" "$tmp/source-built.so" "$tmp/owned-render.so" "$tmp/red.mkv" "$tmp/lime.mkv"
+  fi
   printf '%s\n' 'Source-built 0.41 host runtime and FFmpeg loaded from the verified local producer.'
 fi

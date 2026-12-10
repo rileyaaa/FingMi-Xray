@@ -25,6 +25,17 @@ test "$(cat -- "$ff/PROFILE")" = software-video
 test "$(cat -- "$ff/ANDROID_AUDIO_JNI")" = 1
 test "$(cat -- "$mpv/ANDROID_AUDIOTRACK_MODE")" = 1
 test "$(cat -- "$mpv/POSTCLIP_PCM_MODE")" = 1
+frame_mode=0
+if [[ -r "$mpv/FRAME_TAG_MODE" ]]; then frame_mode=$(cat -- "$mpv/FRAME_TAG_MODE"); fi
+[[ "$frame_mode" == 0 || "$frame_mode" == 1 ]]
+if [[ "$frame_mode" == 1 ]]; then
+  for input in mpv-v0.41.0-owned-frame.patch fingmi593_owned_frame.h; do
+    pin=$(awk -v f="mpv-surface-probe/$input" '$2==f&&NF==2{print $1}' "$mpv/MPV_SOURCE_PATCH_SHA256SUMS")
+    [[ "$pin" =~ ^[a-f0-9]{64}$ ]]
+    printf '%s  %s\n' "$pin" "$here/$input" | sha256sum -c --status
+  done
+  cmp "$here/fingmi593_owned_frame.h" "$mpv/src/mpv-0.41.0/include/mpv/fingmi593_owned_frame.h"
+fi
 # These are handoffs from the verified local source producers, not publisher attestations.
 # A signed FFmpeg tar/receipt is checked there, and their exact Android output is bound below.
 grep -Eq '^\[GNUPG:\] VALIDSIG FCF986EA15E6E293A5644F10B4322F04D67658D8 ' "$ff/source.receipt"
@@ -113,6 +124,9 @@ for d in armeabi-v7a arm64-v8a;do
   done
   grep -Eq 'UND[[:space:]]+av_jni_get_java_vm(@[^[:space:]]+)?$' "$dir/libmpv.so.elf"
   for f in prepare enable epoch dropped release read;do grep -Eq "[[:space:]][0-9]+[[:space:]]+mpv_fingmi593_pcm_$f$" "$dir/libmpv.so.elf";done
+  if [[ "$frame_mode" == 1 ]]; then
+    grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+mpv_fingmi593_render_owned_frame$" "$dir/libmpv.so.elf"
+  fi
   # Resolve staged dependencies exactly once; Android system libs must be in the API-24 sysroot.
   while IFS= read -r need;do
     [[ "$need" =~ ^lib[.a-zA-Z0-9_+-]+\.so$ ]]

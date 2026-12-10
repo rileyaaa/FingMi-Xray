@@ -61,6 +61,9 @@
 -keepclasseswithmembernames class com.fingmi593.tv.MpvOwnedBridge {
   native <methods>;
 }
+-keepclassmembers class com.fingmi593.tv.MpvOwnedBridge$RenderTicket {
+  boolean accepts(long,long,long);
+}
 -keepclassmembers class com.fingmi593.tv.MpvProgressiveInput {
   boolean claimForNative();
   long declaredSize();

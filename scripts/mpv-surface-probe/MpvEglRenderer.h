@@ -4,6 +4,8 @@
 #include <dlfcn.h>
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
+
+#include "fingmi593_owned_frame.h"
 #include <cstdint>
 #include <utility>
 
@@ -112,6 +114,40 @@ public:
         if (!eglSwapBuffers(display_, visible_)) return false;
         mpv_render_context_report_swap(render_);
         if (mailbox_.isCurrent(generation)) confirm(decoded);
+        return true;
+    }
+
+    // Only used by the exact tagged producer. Untagged binaries can continue
+    // their legacy path, but cannot establish an owned first-frame receipt.
+    template<class Current, class AfterDraw, class AfterSwap>
+    bool presentOwned(uint64_t generation, int64_t entry, bool force,
+                      Current current, AfterDraw observe, AfterSwap confirm) {
+        if (entry <= 0 || !render_ || visible_ == EGL_NO_SURFACE ||
+                !mailbox_.isCurrent(generation) || !current()) return true;
+        if (!(mpv_render_context_update(render_) & MPV_RENDER_UPDATE_FRAME) && !force) return true;
+        EGLint w = 0, h = 0;
+        if (!eglQuerySurface(display_, visible_, EGL_WIDTH, &w) ||
+            !eglQuerySurface(display_, visible_, EGL_HEIGHT, &h)) return false;
+        if (w <= 0 || h <= 0) return true;
+        mpv_opengl_fbo frame{0, w, h, 0};
+        int flip = 1, block = 0;
+        mpv_render_param args[] = {
+            {MPV_RENDER_PARAM_OPENGL_FBO, &frame},
+            {MPV_RENDER_PARAM_FLIP_Y, &flip},
+            {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
+            {MPV_RENDER_PARAM_INVALID, nullptr}
+        };
+        mpv_fingmi593_owned_frame receipt{};
+        if (mpv_fingmi593_render_owned_frame(render_, args, entry, &receipt) < 0) return false;
+        // Receipt belongs to the exact frame actually selected under libmpv's
+        // render lock. A prior get_info sample or FILE_LOADED is not enough.
+        if (receipt.entry != entry || !receipt.frame || !(receipt.flags & FM593_FRAME_RENDERED) ||
+                !mailbox_.isCurrent(generation) || !current()) return true;
+        observe(receipt);
+        if (!mailbox_.isCurrent(generation) || !current()) return true;
+        if (!eglSwapBuffers(display_, visible_)) return false;
+        mpv_render_context_report_swap(render_);
+        if (mailbox_.isCurrent(generation) && current()) confirm(receipt);
         return true;
     }
 
