@@ -1,0 +1,167 @@
+--- a/src/dvd_input.h
++++ b/src/dvd_input.h
+@@ -55,17 +55,24 @@
+ /**
+  * Function pointers that will be filled in by the input implementation.
+  * These functions provide the main API.
+  */
+-extern dvd_input_t (*dvdinput_open)  (void *, dvd_logger_cb *,
++/* The callback-only provider has one immutable vtable across leases. */
++#ifdef FINGMI593_STREAM_READ_ONLY
++#define FINGMI593_DVDINPUT_CONST const
++#else
++#define FINGMI593_DVDINPUT_CONST
++#endif
++extern dvd_input_t (*FINGMI593_DVDINPUT_CONST dvdinput_open)  (void *, dvd_logger_cb *,
+                                       const char *,
+                                       dvd_reader_stream_cb *);
+-extern int         (*dvdinput_close) (dvd_input_t);
+-extern int         (*dvdinput_seek)  (dvd_input_t, int);
+-extern int         (*dvdinput_title) (dvd_input_t, int);
+-extern int         (*dvdinput_read)  (dvd_input_t, void *, int, int);
++extern int         (*FINGMI593_DVDINPUT_CONST dvdinput_close) (dvd_input_t);
++extern int         (*FINGMI593_DVDINPUT_CONST dvdinput_seek)  (dvd_input_t, int);
++extern int         (*FINGMI593_DVDINPUT_CONST dvdinput_title) (dvd_input_t, int);
++extern int         (*FINGMI593_DVDINPUT_CONST dvdinput_read)  (dvd_input_t, void *, int, int);
+ /* run to initialize DVD-Audio encryption */
+-extern int         (*dvdinput_init)  (dvd_input_t, uint8_t* mkb);
++extern int         (*FINGMI593_DVDINPUT_CONST dvdinput_init)  (dvd_input_t, uint8_t* mkb);
++#undef FINGMI593_DVDINPUT_CONST
+ /**
+  * Setup function accessed by dvd_reader.c.  Returns 1 if there is CSS support.
+  */
+ /* dvda flag enabled cpxm */
+--- a/src/dvd_input.c
++++ b/src/dvd_input.c
+@@ -50,8 +50,9 @@
+ #include "dvd_input.h"
+ #include "logger.h"
+
+
++#ifndef FINGMI593_STREAM_READ_ONLY
+ /* The function pointers that is the exported interface of this file. */
+ dvd_input_t (*dvdinput_open)  (void *, dvd_logger_cb *,
+                                const char *,dvd_reader_stream_cb *);
+ int         (*dvdinput_close) (dvd_input_t);
+@@ -110,8 +111,9 @@
+ static int      (*DVDcpxm_init)  (dvdcss_t, uint8_t* p_mkb);
+ #endif
+
+ #endif
++#endif
+
+ #ifdef _WIN32
+ static int open_win32(const char *path, int flags)
+ {
+@@ -131,10 +133,11 @@
+ /* The DVDinput handle, add stuff here for new input methods.
+  * NOTE: All members of this structure must be initialized in dvd_input_New
+  */
+ struct dvd_input_s {
+-  /* libdvdcss handle */
++#ifndef FINGMI593_STREAM_READ_ONLY
+   dvdcss_t dvdcss;
++#endif
+   /* */
+   void *priv;
+   dvd_logger_cb *logcb;
+   off_t ipos;
+@@ -154,15 +157,18 @@
+       dev->logcb = logcb;
+       dev->ipos = 0;
+
+       /* Initialize all inputs to safe defaults */
++#ifndef FINGMI593_STREAM_READ_ONLY
+       dev->dvdcss = NULL;
++#endif
+       dev->fd = -1;
+       dev->stream_cb = NULL;
+   }
+   return dev;
+ }
+
++#ifndef FINGMI593_STREAM_READ_ONLY
+ /**
+  * initialize and open a DVD (device or file or stream_cb)
+  */
+ static dvd_input_t css_open(void *priv, dvd_logger_cb *logcb,
+@@ -277,8 +283,10 @@
+   return DVDcpxm_init(dev->dvdcss, p_mkb);
+ }
+ #endif /* CPXM */
+
++#endif
++
+ /**
+  * initialize and open a DVD device or file.
+  */
+ static dvd_input_t file_open(void *priv, dvd_logger_cb *logcb,
+@@ -305,8 +313,13 @@
+     dev->stream_cb = stream_cb;
+     return dev;
+   }
+
++#ifdef FINGMI593_STREAM_READ_ONLY
++  (void)target;
++  free(dev);
++  return NULL;
++#else
+   /* Open the device */
+   if(target == NULL) {
+     free(dev);
+     return NULL;
+@@ -343,8 +356,9 @@
+     return NULL;
+   }
+
+   return dev;
++#endif
+ }
+
+ /**
+  * seek into the device.
+@@ -461,8 +475,23 @@
+
+   return ret;
+ }
+
++#ifdef FINGMI593_STREAM_READ_ONLY
++/* The only selectable source is the caller-owned callback. CSS/CPXM code
++ * is absent, including dynamic discovery; this setup never mutates state. */
++dvd_input_t (*const dvdinput_open)(void *, dvd_logger_cb *, const char *,
++                                  dvd_reader_stream_cb *) = file_open;
++int (*const dvdinput_close)(dvd_input_t) = file_close;
++int (*const dvdinput_seek)(dvd_input_t, int) = file_seek;
++int (*const dvdinput_title)(dvd_input_t, int) = file_title;
++int (*const dvdinput_read)(dvd_input_t, void *, int, int) = file_read;
++int (*const dvdinput_init)(dvd_input_t, uint8_t *) = NULL;
++int dvdinput_setup(void *priv UNUSED, dvd_logger_cb *logcb UNUSED, dvd_type_t type UNUSED)
++{
++    return 0;
++}
++#else
+ /**
+  * Setup read functions with either libdvdcss or minimal DVD access.
+  */
+ int dvdinput_setup(void *priv, dvd_logger_cb *logcb, dvd_type_t dvda_flag)
+@@ -631,4 +660,5 @@
+     dvdinput_read  = file_read;
+     return 0;
+   }
+ }
++#endif
+--- a/src/dvd_reader.c
++++ b/src/dvd_reader.c
+@@ -498,8 +498,12 @@
+     cpxm_init_condition( ctx, type, have_css );
+     return ctx;
+   }
+
++#ifdef FINGMI593_STREAM_READ_ONLY
++  /* Reject filename, device, missing callback and fallback before any access. */
++  goto DVDOpen_error;
++#endif
+   if( ppath == NULL )
+     goto DVDOpen_error;
+
+   path = strdup(ppath);

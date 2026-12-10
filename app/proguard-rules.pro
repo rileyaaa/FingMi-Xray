@@ -83,3 +83,11 @@
 -keepclassmembers class com.fingmi593.tv.TvUdfImage {
   private int readBlocks(long, byte[], int);
 }
+
+# Narrow unencrypted DVD JNI ABI; not a player or runtime opt-in.
+-keepclasseswithmembernames class com.fingmi593.tv.TvDvdTitle {
+  native <methods>;
+}
+-keepclassmembers class com.fingmi593.tv.TvDvdTitle {
+  private int readAt(long, byte[], int);
+}

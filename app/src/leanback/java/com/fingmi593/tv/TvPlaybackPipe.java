@@ -158,6 +158,12 @@ public final class TvPlaybackPipe {
         return new TvUdfImage(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
     }
 
+    // Still dormant: only an approved optical controller/runtime may open this worker lease.
+    TvDvdTitle prepareScopedDvdTitle(PlaybackNetworkScope owner, DataSpec image,
+                                     BooleanSupplier hasSourceLease) throws IOException {
+        return new TvDvdTitle(prepareScopedProgressiveMpv(owner, image, hasSourceLease, true));
+    }
+
     public void stop() {
         cancelHeldPointer();
         var old=active;
