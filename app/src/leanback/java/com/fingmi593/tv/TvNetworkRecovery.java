@@ -33,6 +33,7 @@ public final class TvNetworkRecovery {
     private static final ScreenWake SCREEN = new ScreenWake();
     private static final NetworkObservation<Network> NETWORK = new NetworkObservation<>();
     private static final long TERMINAL_WAKE_WINDOW = 12_000;
+    private static final int SCREEN_WAKE_RECHECKS = 3;
     private static final long[] STABILITY = {350, 1200, 3500};
     private static Activity current;
     private static WarmResume.Surface currentSurface;
@@ -48,6 +49,7 @@ public final class TvNetworkRecovery {
     private static int registration;
     private static Runnable pendingLoss;
     private static long wakeAt = -1;
+    private static boolean pendingWakeSignal;
     private static long backgroundAt = -1;
     private static WarmResume.Surface backgroundSurface;
 
@@ -129,6 +131,7 @@ public final class TvNetworkRecovery {
 
     private static void unregister() {
         wakeAt = -1;
+        pendingWakeSignal = false;
         ++registration;
         SCREEN.detach();
         cancelLoss();
@@ -162,11 +165,13 @@ public final class TvNetworkRecovery {
             @Override public void onReceive(Context context,Intent intent) {
                 if(!SCREEN.active(token) || registration!=token || current==null) return;
                 if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    pendingWakeSignal = false;
                     if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
                     pendingScreen=null;
                     if(SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED)
                         POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
                 } else if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
+                    if (!SCREEN.isInteractive()) pendingWakeSignal = true;
                     afterWake(token,0);
                 }
             }
@@ -184,13 +189,14 @@ public final class TvNetworkRecovery {
         if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
         pendingScreen=null;
         if(!isInteractive()) {
-            if(attempt<3) {
+            if(attempt<SCREEN_WAKE_RECHECKS) {
                 pendingScreen=() -> afterWake(token,attempt+1);
                 MAIN.postDelayed(pendingScreen,200L*(attempt+1));
             }
             return;
         }
         if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {
+            pendingWakeSignal = false;
             wakeAt = SystemClock.elapsedRealtime();
             observe(false);
             begin(true);
@@ -200,6 +206,11 @@ public final class TvNetworkRecovery {
     private static void changed(int token) {
         MAIN.post(() -> {
             if (registration != token || current == null) return;
+            // A late wake may be confirmed by a network event without re-arming screen polling.
+            if (pendingWakeSignal && pendingScreen == null && !SCREEN.isInteractive() && isInteractive()) {
+                afterWake(token,SCREEN_WAKE_RECHECKS);
+                return;
+            }
             observe(true);
         });
     }
