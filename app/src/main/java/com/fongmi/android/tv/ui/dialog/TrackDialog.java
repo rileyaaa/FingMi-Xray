@@ -20,11 +20,13 @@ import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.ui.DefaultTrackNameProvider;
 import androidx.media3.ui.TrackNameProvider;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.App;
@@ -44,12 +46,14 @@ import com.fongmi.android.tv.utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public final class TrackDialog extends BaseBottomSheetDialog implements TrackAdapter.OnClickListener, Player.Listener {
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;
     private PlayerManager player;
+    @Nullable private PinnedRows pinnedRows;
     @Nullable private Player translationSource;
     private Uri pendingSubtitle;
     private int type;
@@ -107,6 +111,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     private void bindPlayer(PlayerManager player) {
         stopObservingTranslationAvailability();
         this.player = player;
+        pinnedRows = null;
         if (player == null) return;
         setRecyclerView();
         int actionVisibility = type == C.TRACK_TYPE_TEXT && player.isVod() ? View.VISIBLE : View.GONE;
@@ -164,10 +169,24 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void setRecyclerView() {
-        TrackAdapter adapter = new TrackAdapter(this);
+        PlaybackDialog.TrackSelectionGuard guard = PlaybackDialog.captureTrackSelection(this, player);
+        TrackAdapter adapter;
+        if (guard.tv() && !guard.optical()) {
+            Tracks tracks = player.getCurrentTracks();
+            SubtitleSelectionState subtitles = readSubtitleSelection();
+            var rows = new PinnedRows(guard, visibleInventory(tracks), captureSubtitleRoles(tracks, subtitles));
+            pinnedRows = rows;
+            // Do not let RecyclerView reconnect an old holder to another render's row.
+            binding.recycler.setAdapter(null);
+            binding.recycler.setRecycledViewPool(new RecyclerView.RecycledViewPool());
+            adapter = TrackAdapter.pinnedTvRows(getTrack(tracks, subtitles),
+                    (item, ownsRowView) -> onPinnedRowClick(rows, item, ownsRowView));
+        } else {
+            adapter = new TrackAdapter(this).addAll(getTrack());
+        }
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(true);
-        binding.recycler.setAdapter(adapter.addAll(getTrack()));
+        binding.recycler.setAdapter(adapter);
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
         if (adapter.getItemCount() == 0) return;
         int selected = adapter.getSelected();
@@ -224,11 +243,19 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         }
     }
 
+    private SubtitleSelectionState readSubtitleSelection() {
+        return type == C.TRACK_TYPE_TEXT ? player.getSubtitleSelectionState() : SubtitleSelectionState.EMPTY;
+    }
+
     private List<TrackAdapter.TrackItem> getTrack() {
+        SubtitleSelectionState subtitleState = readSubtitleSelection();
+        return getTrack(player.getCurrentTracks(), subtitleState);
+    }
+
+    private List<TrackAdapter.TrackItem> getTrack(Tracks tracks, SubtitleSelectionState subtitleState) {
         List<TrackAdapter.TrackItem> items = new ArrayList<>();
-        SubtitleSelectionState subtitleState = type == C.TRACK_TYPE_TEXT ? player.getSubtitleSelectionState() : SubtitleSelectionState.EMPTY;
         int ordinal = 0;
-        for (Tracks.Group trackGroup : player.getCurrentTracks().getGroups()) {
+        for (Tracks.Group trackGroup : tracks.getGroups()) {
             if (trackGroup.getType() != type) continue;
             for (int j = 0; j < trackGroup.length; j++) items.add(createTrackItem(trackGroup, j, ordinal++, subtitleState));
         }
@@ -254,9 +281,65 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         return state.isActiveSecondary(selection) ? R.string.subtitle_secondary_role : 0;
     }
 
+    private void onPinnedRowClick(PinnedRows rows, Track item, BooleanSupplier ownsRowView) {
+        if (!isPinnedRender(rows)) return;
+        BooleanSupplier stillOwned = () -> isPinnedRender(rows) && ownsRowView.getAsBoolean() && rows.guard().isCurrent();
+        if (!stillOwned.getAsBoolean() || !matchesPinnedInventory(rows) || !stillOwned.getAsBoolean()) {
+            if (isPinnedRender(rows) && isAdded()) dismissAllowingStateLoss();
+            return;
+        }
+        boolean saved = player.setScopedTrackChoice(rows.guard().scope(), stillOwned, item);
+        if (!isPinnedRender(rows)) return;
+        if (saved) dismiss();
+        else if (!stillOwned.getAsBoolean() && isAdded()) dismissAllowingStateLoss();
+    }
+
+    private boolean isPinnedRender(PinnedRows rows) {
+        return pinnedRows == rows && binding != null && player == rows.guard().player();
+    }
+
+    private boolean matchesPinnedInventory(PinnedRows rows) {
+        Tracks tracks = player.getCurrentTracks();
+        return rows.groups().equals(visibleInventory(tracks)) &&
+                rows.roles().equals(captureSubtitleRoles(tracks, readSubtitleSelection()));
+    }
+
+    private List<VisibleGroup> visibleInventory(Tracks tracks) {
+        List<VisibleGroup> groups = new ArrayList<>();
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != type) continue;
+            List<Boolean> selected = new ArrayList<>(group.length);
+            for (int index = 0; index < group.length; index++) selected.add(group.isTrackSelected(index));
+            groups.add(new VisibleGroup(group.getMediaTrackGroup(), List.copyOf(selected)));
+        }
+        return List.copyOf(groups);
+    }
+
+    private record VisibleGroup(TrackGroup identity, List<Boolean> selected) {
+    }
+
+    private SubtitleRoles captureSubtitleRoles(Tracks tracks, SubtitleSelectionState state) {
+        if (type != C.TRACK_TYPE_TEXT || state.activeSecondarySelection == null) return SubtitleRoles.NONE;
+        List<Integer> roles = new ArrayList<>();
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int index = 0; index < group.length; index++) {
+                if (group.isTrackSelected(index)) roles.add(getSubtitleRole(state, group, index));
+            }
+        }
+        return new SubtitleRoles(state.activeSecondarySelection, List.copyOf(roles));
+    }
+
+    private record SubtitleRoles(@Nullable TrackSelectionOverride secondary, List<Integer> visibleRoles) {
+        private static final SubtitleRoles NONE = new SubtitleRoles(null, List.of());
+    }
+
+    private record PinnedRows(PlaybackDialog.TrackSelectionGuard guard, List<VisibleGroup> groups, SubtitleRoles roles) {
+    }
+
     @Override
     public void onItemClick(Track item) {
-        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+        if (!PlaybackDialog.isCurrentPlayer(this, player) || (Util.isLeanback() && !player.isOpticalTrackPlayback())) return;
         player.setTrack(item.key(player.getKey()));
         dismiss();
     }
@@ -281,6 +364,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     public void onDestroyView() {
         stopObservingTranslationAvailability();
         binding = null;
+        pinnedRows = null;
         player = null;
         super.onDestroyView();
     }

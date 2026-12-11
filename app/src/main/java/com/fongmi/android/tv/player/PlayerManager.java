@@ -49,6 +49,7 @@ import com.fongmi.android.tv.bean.Danmaku;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
+import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.impl.ParseCallback;
 import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
@@ -1611,6 +1612,92 @@ public class PlayerManager implements ParseCallback {
         }
         track.key(getKey()).save();
         if (track.getType() == C.TRACK_TYPE_AUDIO) refreshPreloadAudioSelection();
+    }
+
+    /** Apply one ordinary TV row click without transferring its saved choice to a new owner. */
+    public boolean setScopedTrackChoice(@Nullable TrackSelectionScope scope, BooleanSupplier ownsRowView, Track displayed) {
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        Track track = copyToggledChoice(displayed);
+        if (track.getType() == C.TRACK_TYPE_TEXT) {
+            if (!spec.getTranslatedSubtitles().isEmpty()) rememberOriginalSubtitles();
+            if (!ownsTrackChoice(scope, ownsRowView)) return false;
+            invalidateSubtitleTranslationSelection();
+        }
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        boolean saved = track.isSecondary() ? setOwnedSecondaryTrack(scope, ownsRowView, track)
+                : setOwnedPrimaryTrack(scope, ownsRowView, track);
+        if (saved && track.getType() == C.TRACK_TYPE_TEXT && ownsTrackChoice(scope, ownsRowView)) updateSubtitleOutputVisibility();
+        return saved;
+    }
+
+    private boolean ownsTrackChoice(@Nullable TrackSelectionScope scope, BooleanSupplier ownsRowView) {
+        return isCurrentTrackSelectionScope(scope) && ownsRowView.getAsBoolean() && isCurrentTrackSelectionScope(scope);
+    }
+
+    private static Track copyToggledChoice(Track displayed) {
+        Track copy = new Track(displayed.getType(), displayed.getName(), displayed.getFormat());
+        copy.setRole(displayed.getRole());
+        copy.setOrdinal(displayed.getOrdinal());
+        copy.setLabel(displayed.getLabel());
+        copy.setLanguage(displayed.getLanguage());
+        copy.setMimeType(displayed.getMimeType());
+        copy.setSelected(!displayed.isSelected());
+        return copy;
+    }
+
+    private boolean setOwnedSecondaryTrack(TrackSelectionScope scope, BooleanSupplier ownsRowView, Track track) {
+        TrackSelectionOverride selection = track.isSelected() ? TrackUtil.findSelection(scope.player, track) : null;
+        if ((track.isSelected() && selection == null) || !ownsTrackChoice(scope, ownsRowView)) return false;
+        clearPendingTrackRestore(track.getType(), track.getRole());
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        engine.restoreSecondarySubtitleSelection(selection);
+        return saveOwnedTrackChoices(scope, ownsRowView, track);
+    }
+
+    private boolean setOwnedPrimaryTrack(TrackSelectionScope scope, BooleanSupplier ownsRowView, Track track) {
+        TrackSelectionOverride selection = TrackUtil.findRestorationOverride(scope.player.getCurrentTracks(), track);
+        if (selection == null || !ownsTrackChoice(scope, ownsRowView)) return false;
+        TrackSelectionOverride secondary = track.getType() == C.TRACK_TYPE_TEXT && !track.isSelected()
+                ? getSubtitleSelectionState().activeSecondarySelection : null;
+        Track promoted = secondary == null ? null : TrackUtil.fromSelection(scope.player.getCurrentTracks(), secondary, Track.ROLE_PRIMARY);
+        Track secondaryOff = secondary == null ? null : TrackUtil.fromSelection(scope.player.getCurrentTracks(), secondary, Track.ROLE_SECONDARY);
+        boolean promotesSecondary = promoted != null && secondaryOff != null;
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        clearPendingTrackRestore(track.getType(), track.getRole());
+        if (promotesSecondary) clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        TrackUtil.setTrackSelection(scope.player, selection);
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        if (track.getType() == C.TRACK_TYPE_TEXT) engine.cancelPendingSubtitleSelection();
+        if (promotesSecondary) {
+            secondaryOff.setSelected(false);
+            return saveOwnedTrackChoices(scope, ownsRowView, secondaryOff, promoted);
+        }
+        boolean saved = saveOwnedTrackChoices(scope, ownsRowView, track);
+        if (saved && track.getType() == C.TRACK_TYPE_AUDIO && ownsTrackChoice(scope, ownsRowView)) refreshPreloadAudioSelection();
+        return saved;
+    }
+
+    private boolean saveOwnedTrackChoices(TrackSelectionScope scope, BooleanSupplier ownsRowView, Track... choices) {
+        if (!ownsTrackChoice(scope, ownsRowView)) return false;
+        try {
+            AppDatabase.get().runInTransaction(() -> {
+                for (Track choice : choices) {
+                    if (!ownsTrackChoice(scope, ownsRowView)) throw new StaleTrackChoice();
+                    choice.key(scope.key).save();
+                }
+                if (!ownsTrackChoice(scope, ownsRowView)) throw new StaleTrackChoice();
+            });
+            return true;
+        } catch (StaleTrackChoice ignored) {
+            return false;
+        }
+    }
+
+    private static final class StaleTrackChoice extends RuntimeException {
+        private StaleTrackChoice() {
+            super(null, null, false, false);
+        }
     }
 
     public void setVideoSetting(int preset) {
