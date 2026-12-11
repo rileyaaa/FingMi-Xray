@@ -25,8 +25,9 @@ import javax.crypto.spec.GCMParameterSpec;
 final class TvXrayStore {
     private static final Object GUARD = new Object();
     private static boolean unconfirmed; // guarded; prevents in-memory uncommitted data from starting a route.
+    private static boolean clearIncomplete; // guarded; durable clear intent survives a failed in-memory rollback.
     private static final String KEY = "fingmi_tv_593_xray_v1";
-    private static final String RECORD = "record", IV = "iv";
+    private static final String RECORD = "record", IV = "iv", CLEAR_PENDING = "clear_pending";
     private final SharedPreferences prefs;
 
     enum State { ABSENT, READY, DAMAGED }
@@ -35,14 +36,18 @@ final class TvXrayStore {
         Value withoutPin() { return new Value(link, "", groups, channels, builtin, udp, fragment); }
         @Override public String toString() { return "TvXrayStore.Value[redacted]"; }
     }
-    record Read(State state, Value value) {}
+    record Read(State state, Value value, boolean clearPending) {
+        Read(State state, Value value) { this(state, value, false); }
+    }
 
     TvXrayStore(Context c) { prefs = c.getApplicationContext().getSharedPreferences(KEY, Context.MODE_PRIVATE); }
 
     Read read() {
         synchronized (GUARD) {
-            if (unconfirmed) return new Read(State.DAMAGED, Value.empty());
             try {
+                // A durable marker also fences playback after the process is restarted.
+                if (clearIncomplete || prefs.contains(CLEAR_PENDING)) return new Read(State.DAMAGED, Value.empty(), true);
+                if (unconfirmed) return new Read(State.DAMAGED, Value.empty());
                 boolean body = prefs.contains(RECORD), iv = prefs.contains(IV);
                 if (!body && !iv) return new Read(State.ABSENT, Value.empty());
                 if (!body || !iv) return new Read(State.DAMAGED, Value.empty());
@@ -66,8 +71,13 @@ final class TvXrayStore {
         PinResetRequired() { super("PIN_RESET_REQUIRED"); }
     }
 
+    static final class ClearPending extends Exception {
+        ClearPending() { super("CLEAR_PENDING"); }
+    }
+
     void saveValidated(Value value) throws Exception {
         synchronized (GUARD) {
+            if (clearIncomplete || prefs.contains(CLEAR_PENDING)) throw new ClearPending();
             Read prior=read();
             if (prior.state()==State.READY && DraftInput.needsPinReset(
                     prior.value().link(),prior.value().pin(),value.link(),value.pin()))
@@ -96,15 +106,15 @@ final class TvXrayStore {
     }
 
     private void commitRecordEdit(SharedPreferences.Editor preferred) {
-        // A damaged record may contain a non-String preference. Capture both old
-        // values without a typed read, so a repair can proceed and a failed write
-        // can still restore the original values and their types.
+        // Preserve the exact types in a damaged record or clear marker on rollback.
         var previous=prefs.getAll();
         Object oldCiphertext=copyPreference(previous.get(RECORD)), oldIv=copyPreference(previous.get(IV));
+        Object oldClearPending=copyPreference(previous.get(CLEAR_PENDING));
         var result=SettingWrites.attempt(preferred::commit, () -> {
             var rollback=prefs.edit();
             restorePreference(rollback, RECORD, oldCiphertext);
             restorePreference(rollback, IV, oldIv);
+            restorePreference(rollback, CLEAR_PENDING, oldClearPending);
             return rollback.commit();
         });
         if(result==SettingWrites.Outcome.CONFIRMED) {unconfirmed=false;return;}
@@ -132,15 +142,22 @@ final class TvXrayStore {
 
     void clear() throws Exception {
         synchronized (GUARD) {
-            commitRecordEdit(prefs.edit().remove(RECORD).remove(IV));
+            // Remove the body and durably record the intent in the same preference edit.
+            // A retry is explicit and idempotent, even if the alias is already gone.
+            commitRecordEdit(prefs.edit().remove(RECORD).remove(IV).putBoolean(CLEAR_PENDING, true));
+            clearIncomplete = true;
             try {
                 KeyStore store=KeyStore.getInstance("AndroidKeyStore");
                 store.load(null);
-                if(store.containsAlias(KEY)) store.deleteEntry(KEY);
+                if (store.containsAlias(KEY)) {
+                    store.deleteEntry(KEY);
+                    if (store.containsAlias(KEY)) throw new IllegalStateException("ALIAS_STILL_PRESENT");
+                }
             } catch (Exception | LinkageError incomplete) {
-                unconfirmed=true;
                 throw new IllegalStateException("KEY_REMOVAL_UNCONFIRMED");
             }
+            commitRecordEdit(prefs.edit().remove(CLEAR_PENDING));
+            clearIncomplete = false;
         }
     }
 

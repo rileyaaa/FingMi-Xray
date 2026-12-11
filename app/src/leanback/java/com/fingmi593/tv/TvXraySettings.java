@@ -61,7 +61,9 @@ public final class TvXraySettings {
         status.setText(switch(initial.state()) {
             case ABSENT -> "尚未儲存設定。";
             case READY -> "已有設定；尚未驗證實際播放。";
-            case DAMAGED -> "設定無法讀取，可清除或用有效設定取代。";
+            case DAMAGED -> initial.clearPending()
+                    ? "上次清除未完成，請再選一次「全部清除」。"
+                    : "設定無法讀取，可清除或用有效設定取代。";
         });
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         form.addView(status);
@@ -157,6 +159,8 @@ public final class TvXraySettings {
                     else message=needsTrust ? "草稿格式有效，但尚未確認憑證；沒有儲存或連線。"
                             : "草稿格式有效；沒有儲存或連線。";
                 }
+            } catch(TvXrayStore.ClearPending rejected) {
+                message="上次清除未完成。請先選「全部清除」再儲存。";
             } catch(TvXrayStore.PinResetRequired rejected) {
                 message="已儲存的指紋不會直接被替換；請先確認清除舊指紋。";
             } catch(Exception | LinkageError rejected) {
