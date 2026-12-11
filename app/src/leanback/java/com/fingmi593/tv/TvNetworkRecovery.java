@@ -50,6 +50,7 @@ public final class TvNetworkRecovery {
     private static Runnable pendingLoss;
     private static long wakeAt = -1;
     private static boolean pendingWakeSignal;
+    private static boolean initialInteractivePending, initialBack;
     private static long backgroundAt = -1;
     private static WarmResume.Surface backgroundSurface;
 
@@ -66,7 +67,9 @@ public final class TvNetworkRecovery {
         manager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
         observe(false);
         final int token = ++registration;
-        SCREEN.attach(token,isInteractive());
+        boolean interactive = isInteractive();
+        SCREEN.attach(token,interactive);
+        initialInteractivePending = !interactive;
         observeScreen(token);
         if (manager != null) {
             callback = new ConnectivityManager.NetworkCallback() {
@@ -112,7 +115,8 @@ public final class TvNetworkRecovery {
 
     /** True only for the same attached TV owner with independently observed default-network loss. */
     public static boolean deferTerminalNetworkError(Activity activity) {
-        if (current != activity || activity.isFinishing() || activity.isDestroyed() || manager == null) return false;
+        if (current != activity || activity.isFinishing() || activity.isDestroyed() || manager == null
+                || initialInteractivePending) return false;
         try {
             if (manager.getActiveNetwork() != null) return false;
             long now = SystemClock.elapsedRealtime();
@@ -132,6 +136,7 @@ public final class TvNetworkRecovery {
     private static void unregister() {
         wakeAt = -1;
         pendingWakeSignal = false;
+        clearInitialInteractive();
         ++registration;
         SCREEN.detach();
         cancelLoss();
@@ -152,6 +157,11 @@ public final class TvNetworkRecovery {
         callback = null;
     }
 
+    private static void clearInitialInteractive() {
+        initialInteractivePending = false;
+        initialBack = false;
+    }
+
     private static boolean isInteractive() {
         PowerManager power=current==null ? null : current.getSystemService(PowerManager.class);
         return power!=null && power.isInteractive();
@@ -165,12 +175,14 @@ public final class TvNetworkRecovery {
             @Override public void onReceive(Context context,Intent intent) {
                 if(!SCREEN.active(token) || registration!=token || current==null) return;
                 if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    clearInitialInteractive();
                     pendingWakeSignal = false;
                     if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
                     pendingScreen=null;
                     if(SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED)
                         POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
                 } else if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
+                    clearInitialInteractive();
                     if (!SCREEN.isInteractive()) pendingWakeSignal = true;
                     afterWake(token,0);
                 }
@@ -212,6 +224,7 @@ public final class TvNetworkRecovery {
                 return;
             }
             observe(true);
+            if (initialInteractivePending) begin(false);
         });
     }
 
@@ -262,7 +275,16 @@ public final class TvNetworkRecovery {
     }
 
     private static void begin(boolean back) {
-        if(current==null || !SCREEN.isInteractive() || !isInteractive()) return;
+        if (current == null) return;
+        if (initialInteractivePending) {
+            // First attachment may miss SCREEN_ON. Establish a foreground baseline, not a wake receipt.
+            initialBack |= back;
+            if (receiverOwner != current || !SCREEN.active(registration)
+                    || current.isFinishing() || current.isDestroyed() || !isInteractive()) return;
+            SCREEN.attach(registration, true);
+            back = initialBack;
+            clearInitialInteractive();
+        } else if (!SCREEN.isInteractive() || !isInteractive()) return;
         WarmResume.Ticket ticket = POLICY.enter(currentSurface, SystemClock.elapsedRealtime(), back);
         if (ticket != null) MAIN.postDelayed(() -> renew(ticket, 0), STABILITY[0]);
     }
