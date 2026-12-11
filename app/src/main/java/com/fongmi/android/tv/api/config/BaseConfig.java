@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 abstract class BaseConfig {
 
@@ -46,6 +47,18 @@ abstract class BaseConfig {
     protected abstract void load(Config config) throws Throwable;
 
     protected abstract boolean isLoaded();
+
+    @FunctionalInterface
+    protected interface NoticeLoad {
+        Runnable load(Config config, BooleanSupplier isCurrent) throws Throwable;
+    }
+
+    protected NoticeLoad noticeLoad() {
+        return (selected, isCurrent) -> {
+            load(selected);
+            return null;
+        };
+    }
 
     protected void cancelLoad() {
     }
@@ -89,11 +102,12 @@ abstract class BaseConfig {
     public void load(Callback callback) {
         synchronized (loadLock) {
             int id = taskId.incrementAndGet();
+            NoticeLoad attempt = noticeLoad();
             if (future != null && !future.isDone()) {
                 cancelLoad();
                 future.cancel(true);
             }
-            future = Task.submit(() -> loadConfig(id, config, callback));
+            future = Task.submit(() -> loadConfig(id, config, callback, attempt));
         }
         callback.start();
     }
@@ -107,13 +121,13 @@ abstract class BaseConfig {
         }
     }
 
-    protected void loadConfig(int id, Config config, Callback callback) {
+    private void loadConfig(int id, Config config, Callback callback, NoticeLoad attempt) {
         try {
             Server.get().start();
             OkHttp.cancel(getTag());
-            load(config);
+            Runnable showNotice = attempt.load(config, () -> taskId.get() == id);
             if (taskId.get() != id) return;
-            completeLoad(id, config, callback);
+            completeLoad(id, config, callback, showNotice);
         } catch (Throwable e) {
             if (isCanceled(e)) return;
             e.printStackTrace();
@@ -125,12 +139,13 @@ abstract class BaseConfig {
         if (taskId.get() == id) postEvent();
     }
 
-    private void completeLoad(int id, Config config, Callback callback) {
+    private void completeLoad(int id, Config config, Callback callback, Runnable showNotice) {
         if (config.equals(this.config)) config.update();
-        String notice = config.getNotice();
+        String notice = showNotice == null ? config.getNotice() : null;
         App.post(() -> {
             if (taskId.get() != id) return;
-            Notify.show(notice);
+            if (showNotice == null) Notify.show(notice);
+            else showNotice.run();
             callback.success();
         });
     }

@@ -16,6 +16,7 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
@@ -35,6 +36,12 @@ import java.util.stream.Collectors;
 public class VodConfig extends BaseConfig {
 
     private static final String TAG = VodConfig.class.getSimpleName();
+
+    private final Object noticeLock = new Object();
+    private long noticeOrder;
+    private long noticeInvalidatedThrough;
+
+    private record ParsedNotice(String text) {}
 
     private Site home;
     private String wall;
@@ -79,7 +86,10 @@ public class VodConfig extends BaseConfig {
     }
 
     public VodConfig config(Config config) {
-        this.config = config;
+        synchronized (noticeLock) {
+            this.config = config;
+            noticeInvalidatedThrough = ++noticeOrder;
+        }
         return this;
     }
 
@@ -140,6 +150,38 @@ public class VodConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
+        // A successful synchronous load can supersede an older queued async notice.
+        long order;
+        synchronized (noticeLock) {
+            order = ++noticeOrder;
+        }
+        readConfig(config);
+        synchronized (noticeLock) {
+            noticeInvalidatedThrough = Math.max(noticeInvalidatedThrough, order);
+        }
+    }
+
+    @Override
+    protected NoticeLoad noticeLoad() {
+        synchronized (noticeLock) {
+            Config requested = config;
+            long order = ++noticeOrder;
+            return (input, isCurrent) -> {
+                ParsedNotice result = readConfig(input);
+                return () -> {
+                    synchronized (noticeLock) {
+                        // Legacy Depot writes can arrive from an older or failed attempt.
+                        // Keep submission identity, explicit/sync invalidation, and task cancellation.
+                        if (input == requested && noticeInvalidatedThrough < order && isCurrent.getAsBoolean()) {
+                            Notify.show(result.text());
+                        }
+                    }
+                };
+            };
+        }
+    }
+
+    private ParsedNotice readConfig(Config config) throws Throwable {
         boolean node = NodeRuntime.isConfig(config.getUrl());
         NodeRuntime runtime = NodeRuntime.get();
         if (!node) runtime.clear();
@@ -148,7 +190,7 @@ public class VodConfig extends BaseConfig {
             if (node) loaded = runtime.loadConfig(config.getUrl());
             String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
             runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
-            checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
+            return checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
         } catch (Throwable e) {
             if (node) runtime.fail(loaded);
             throw e;
@@ -160,36 +202,43 @@ public class VodConfig extends BaseConfig {
         return !getSites().isEmpty();
     }
 
-    private void checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded) throws Throwable {
+    private ParsedNotice checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded) throws Throwable {
         if (object.has("msg")) throw new Exception(object.get("msg").getAsString());
         if (object.has("urls")) {
             List<Depot> items = Depot.arrayFrom(object.getAsJsonArray("urls").toString());
             if (items.isEmpty()) throw new Exception("Depot urls is empty");
             if (loaded != null) NodeRuntime.get().accept(loaded);
-            parseDepot(config, items);
-            return;
+            return parseDepot(config, items);
         }
-        parseConfig(config, object);
+        ParsedNotice result = parseConfig(config, object);
         if (loaded != null) NodeRuntime.get().accept(loaded);
+        return result;
     }
 
-    private void parseDepot(Config config, List<Depot> items) throws Throwable {
+    private ParsedNotice parseDepot(Config config, List<Depot> items) throws Throwable {
         List<Config> configs = new ArrayList<>();
         for (Depot item : items) configs.add(Config.find(item, VOD));
-        load(this.config = configs.get(0));
+        Config child = configs.get(0);
+        synchronized (noticeLock) {
+            this.config = child;
+        }
+        ParsedNotice result = readConfig(child);
         Config.delete(config.getUrl());
+        return result;
     }
 
-    private void parseConfig(Config config, JsonObject object) {
+    private ParsedNotice parseConfig(Config config, JsonObject object) {
         initList(object);
         initLive(config, object);
         initWall(config, object);
         initSite(config, object);
         initParse(config, object);
         config.setLogo(Json.safeString(object, "logo"));
-        config.setNotice(Json.safeString(object, "notice"));
+        String notice = Json.safeString(object, "notice");
+        config.setNotice(notice);
         config.setDanmaku(Json.safeString(object, "danmaku"));
         config.setService(Service.objectFrom(object.get("service")));
+        return new ParsedNotice(notice);
     }
 
     private void initList(JsonObject object) {
