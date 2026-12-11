@@ -202,6 +202,50 @@ public final class StandbyContract {
         to(10000); exact("back@900:2");
         check(probes.equals(List.of(550L,900L)),"the old ticket observes identity, but only the new ticket reports recovery");
     }
+
+    private static Activity warmReturn(boolean interactiveAtAttach) throws Exception {
+        var previous=first(HOME,"previous");
+        to(100);
+        TvNetworkRecovery.ordinaryBack(previous);
+        TvNetworkRecovery.paused(previous);
+        to(200);
+        power.interactive=interactiveAtAttach;
+        var resumed=new Activity(cm,power);
+        resume(resumed,HOME,"back");
+        check(previous.receiver==null&&resumed.receiversRegistered==1&&cm.registered==2&&cm.unregistered==1,
+            "only current resumed registration may recover");
+        return resumed;
+    }
+
+    private static void transientInteractiveHint() throws Exception {
+        var a=warmReturn(true);
+        to(549); power.interactive=false; // no SCREEN_OFF; a recovery ticket is already owed
+        to(550); exact();
+        check(probes.isEmpty(),"power hint does not run the owned recovery while non-interactive");
+        to(700); power.interactive=true; cm.callback.onAvailable(WIFI); to(700);
+        to(1749); exact();
+        to(1750); exact("back@1750:1");
+        cm.callback.onCapabilitiesChanged(WIFI,new NetworkCapabilities());
+        to(10000); exact("back@1750:1");
+        check(probes.equals(List.of(1750L))&&a.receiver!=null&&Looper.queued()==0,
+            "a false power sample neither retires the ticket nor adds a polling loop");
+    }
+
+    private static void firstRegistrationWithoutScreenOn() throws Exception {
+        var a=warmReturn(false); // missed SCREEN_ON before the receiver existed; no simulated replay
+        to(2600); exact();
+        check(probes.isEmpty()&&Looper.queued()==0,"unconfirmed attach does not create polling or a wake response");
+        power.interactive=true;
+        cm.callback.onAvailable(WIFI);
+        cm.callback.onCapabilitiesChanged(WIFI,new NetworkCapabilities());
+        to(2949); exact();
+        to(2950); exact("back@2950:1");
+        TvNetworkRecovery.ownerReady(a);
+        cm.callback.onAvailable(WIFI);
+        to(10000); exact("back@2950:1");
+        check(probes.equals(List.of(2950L))&&Looper.queued()==0,"eligible Back re-entry is admitted once, by the current receiver");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
@@ -213,6 +257,8 @@ public final class StandbyContract {
             case "loss-last"->graceLast();
             case "observer-late"->observerLate();
             case "loss-unreported"->missingLostCallback();
+            case "power-hint"->transientInteractiveHint();
+            case "first-registration"->firstRegistrationWithoutScreenOn();
             default->throw new AssertionError(args[0]);
         }
         System.out.println("JAVA_BOUNDARY "+args[0]+" API="+Build.VERSION.SDK_INT+" assertions="+checks+" callbacks="+calls+" probes="+probes);

@@ -35,7 +35,7 @@ JAVA_HOME="$jdk" "${run[@]}" "$sdk/build-tools/37.0.0/d8" --release --min-api 24
   --classpath "$work/prod" --output "$work/dex" "$work/adapter.jar"
 sha256sum "$work/dex/classes.dex"
 for v in 24 37; do
-  for scenario in ordinary standby handover teardown late-bind loss-grace loss-last observer-late loss-unreported; do
+  for scenario in ordinary standby handover teardown late-bind loss-grace loss-last observer-late loss-unreported power-hint first-registration; do
     "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$v" -cp "$work/prod:$work/test" StandbyContract "$scenario"
   done
 done
