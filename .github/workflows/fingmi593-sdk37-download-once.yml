@@ -1,0 +1,36 @@
+name: FingMi 593 SDK 37.0 r02 download and checksum
+
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.github/workflows/fingmi593-sdk37-download-once.yml']
+
+permissions: {}
+
+jobs:
+  stage-sdk:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.run_attempt == '1'
+      && github.event.head_commit.message == 'Stage official SDK 37.0 r02 once for FingMi 593'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Download and verify the SDK ZIP in the build workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_dir="$GITHUB_WORKSPACE/sdk"
+          mkdir -p "$sdk_dir"
+          archive="$sdk_dir/platform-37.0_r02.zip"
+          temporary=$(mktemp "$sdk_dir/.platform-37.0_r02.zip.XXXXXXXX")
+          trap 'rm -f -- "$temporary"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --connect-timeout 15 --max-time 150 --retry 1 --retry-max-time 300 \
+            --output "$temporary" https://dl.google.com/android/repository/platform-37.0_r02.zip
+          test "$(stat -c '%s' "$temporary")" -eq 67281901
+          printf '%s  %s\n' '840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d' "$temporary" \
+            | sha256sum --strict --check
+          unzip -tq "$temporary"
+          mv "$temporary" "$archive"
+          printf 'Verified 67281901-byte SDK ZIP at sdk/platform-37.0_r02.zip\n' >> "$GITHUB_STEP_SUMMARY"
