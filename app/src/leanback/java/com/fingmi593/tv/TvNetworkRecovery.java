@@ -269,9 +269,10 @@ public final class TvNetworkRecovery {
 
     private static void renew(WarmResume.Ticket ticket, int attempt) {
         if (!POLICY.accepts(ticket) || current == null || current.isDestroyed() || current.isFinishing()) return;
-        if(!SCREEN.isInteractive() || !isInteractive()) {
-            if(SCREEN.observe(registration,false)==ScreenWake.Change.SUSPENDED)
-                POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
+        if (!SCREEN.isInteractive()) return;
+        if (!isInteractive()) {
+            // A power sample may lag a warm return; it is not a screen-off broadcast.
+            retry(ticket, attempt);
             return;
         }
         try {
