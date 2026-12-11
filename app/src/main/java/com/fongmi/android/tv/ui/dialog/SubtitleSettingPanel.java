@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
@@ -34,6 +35,7 @@ import com.google.android.material.slider.Slider;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntUnaryOperator;
@@ -48,6 +50,13 @@ final class SubtitleSettingPanel implements Player.Listener {
     private static final float STEP_SECONDARY_POSITION = 1.0f;
     private static final int SECONDARY_UI_MODE_SELECT = 0;
 
+    private final PlaybackDialog.TrackSelectionGuard secondaryPlayback;
+    private final Runnable retireStalePlaybackView;
+    @Nullable private final InitialStyleOnly initialStyleOnly;
+    @Nullable private View[] fixedResetViews;
+    @Nullable private View visibleReset;
+    @Nullable private SecondarySubtitleUiState resetState;
+    private int resetFocusGeneration;
     private final DialogSubtitleSettingBinding binding;
     private final SubtitleView subtitleView;
     private final PlayerManager player;
@@ -55,25 +64,36 @@ final class SubtitleSettingPanel implements Player.Listener {
     private final ExternalFontSelector fontSelector;
     private final SubtitleOffsetPanel offsetPanel;
 
+    @Nullable private Object secondaryRows;
+    private boolean released;
     private boolean refreshAfterSystemSetting;
     private int currentTab;
 
-    SubtitleSettingPanel(DialogSubtitleSettingBinding binding, SubtitleView subtitleView, PlayerManager player, ExternalFontSelector fontSelector) {
+    SubtitleSettingPanel(Fragment fragment, DialogSubtitleSettingBinding binding, SubtitleView subtitleView, PlayerManager player, ExternalFontSelector fontSelector, Runnable retireStalePlaybackView) {
+        this.secondaryPlayback = PlaybackDialog.captureSubtitleSettings(fragment, player);
+        this.retireStalePlaybackView = retireStalePlaybackView;
         this.binding = binding;
         this.subtitleView = subtitleView;
         this.player = player;
         this.source = player.getPlayer();
+        this.initialStyleOnly = usesFixedReset() && secondaryPlayback.scope() == null && source != null &&
+                source.getCurrentMediaItem() == null
+                ? new InitialStyleOnly(source, player.getKey(), player.getPlaybackId(), player.getPlaybackAttempt(),
+                        player.getSubtitleSettingsGeneration()) : null;
         this.fontSelector = fontSelector;
-        this.offsetPanel = new SubtitleOffsetPanel(binding.offset, player);
+        this.offsetPanel = new SubtitleOffsetPanel(binding.offset, player, this::requirePlaybackPanel, this::isTrackSettingsCurrent);
     }
 
     void bind() {
+        if (usesFixedReset()) {
+            if (!requireStyleSettings()) return;
+            installFixedResetViews();
+        }
         bindAppearance();
         bindAdjust();
         offsetPanel.bind();
         bindAdvanced();
         SettingPanelViews.bindTabs(binding.tabGroup, getTabs(), this::showTab);
-        bindReset();
         showTab(0);
         PlaybackDialogFocus.selectFirstTab(binding.getRoot(), binding.tabGroup, binding.tabAppearance);
         if (source != null) source.addListener(this);
@@ -86,6 +106,14 @@ final class SubtitleSettingPanel implements Player.Listener {
     }
 
     void release() {
+        released = true;
+        secondaryRows = null;
+        resetState = null;
+        resetFocusGeneration++;
+        if (fixedResetViews != null) for (View button : fixedResetViews) {
+            button.setOnClickListener(null);
+            button.setOnLongClickListener(null);
+        }
         binding.tabGroup.clearOnButtonCheckedListeners();
         if (source != null) source.removeListener(this);
         offsetPanel.release();
@@ -93,13 +121,24 @@ final class SubtitleSettingPanel implements Player.Listener {
 
     @Override
     public void onTracksChanged(Tracks tracks) {
-        if (!isPlayerAvailable() || source != player.getPlayer()) return;
+        if ((released && secondaryPlayback.tv()) || !isPlayerAvailable() || source != player.getPlayer()) return;
+        if (usesFixedReset() && !requireStyleSettings()) return;
         bindAdvanced();
         offsetPanel.bind();
         updateStyleEnabled();
     }
 
+    @Override
+    public void onEvents(Player source, Player.Events events) {
+        if (source == this.source && usesFixedReset() && events.containsAny(
+                Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_TRACKS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED) && requireStyleSettings()) {
+            updateFixedResetViews();
+        }
+    }
+
     void onFontSelected(@Nullable ExternalFont.Item font) {
+        if (!requireStyleSettings()) return;
         SubtitleSetting.putFont(font);
         applySubtitleStyle();
     }
@@ -139,9 +178,14 @@ final class SubtitleSettingPanel implements Player.Listener {
     }
 
     private void bindAdvanced() {
-        SecondarySubtitleUiState state = getSecondarySubtitleUiState();
+        if (released && secondaryPlayback.tv()) return;
+        Object rows = secondaryRows = new Object();
+        // Do not replace the playback scope on existing static mode/Reset Views.
+        // Android can dispatch a deferred click to their newly installed listeners.
+        SecondarySubtitleUiState state = getSecondarySubtitleUiState(rows, secondaryPlayback);
         bindSecondaryMode(state);
         bindSecondaryTracks(state);
+        bindReset(state);
         updateSecondaryControls(state);
     }
 
@@ -150,19 +194,23 @@ final class SubtitleSettingPanel implements Player.Listener {
         group.setOnCheckedStateChangeListener(null);
         group.check(chipForSecondaryMode(state.mode()));
         group.setOnCheckedStateChangeListener((source, checkedIds) -> {
+            if (!canApplySecondary(state)) return;
             if (checkedIds.isEmpty()) bindSecondaryMode(state);
             else applySecondaryMode(state, secondaryModeForChip(checkedIds.get(0), state.options()));
         });
     }
 
     private void applySecondaryMode(SecondarySubtitleUiState state, int mode) {
+        if (!canApplySecondary(state)) return;
         boolean selectTrack = mode == SECONDARY_UI_MODE_SELECT;
         SecondaryTrackOption selectedOption = selectTrack && !state.options().isEmpty() ? state.options().get(0) : null;
         SubtitleSetting.putSecondaryMode(selectTrack ? SubtitleSetting.SECONDARY_MODE_AUTO : mode);
         SecondarySubtitleUiState next = state.withSelection(mode, selectedOption);
-        setSecondarySubtitleSelection(selectedOption == null ? null : selectedOption.selection());
-        bindSecondaryTracks(next);
-        updateSecondaryControls(next);
+        setSecondarySubtitleSelection(state, selectedOption == null ? null : selectedOption.selection());
+        if (canApplySecondary(state)) {
+            bindSecondaryTracks(next);
+            updateSecondaryControls(next);
+        }
     }
 
     private void bindSecondaryTracks(SecondarySubtitleUiState state) {
@@ -175,6 +223,7 @@ final class SubtitleSettingPanel implements Player.Listener {
         int chip = chipForSecondaryTrack(state.selectedOption());
         if (chip != View.NO_ID) group.check(chip);
         group.setOnCheckedStateChangeListener((source, checkedIds) -> {
+            if (!canApplySecondary(state)) return;
             if (checkedIds.isEmpty()) bindSecondaryTracks(state);
             else selectSecondaryTrack(state, secondaryTrackForChip(checkedIds.get(0)));
         });
@@ -195,10 +244,11 @@ final class SubtitleSettingPanel implements Player.Listener {
     }
 
     private void selectSecondaryTrack(SecondarySubtitleUiState state, @Nullable SecondaryTrackOption option) {
+        if (!canApplySecondary(state)) return;
         if (option != null) {
             SubtitleSetting.putSecondaryMode(SubtitleSetting.SECONDARY_MODE_AUTO);
-            setSecondarySubtitleSelection(option.selection());
-            updateSecondaryControls(state.withSelection(SECONDARY_UI_MODE_SELECT, option));
+            setSecondarySubtitleSelection(state, option.selection());
+            if (canApplySecondary(state)) updateSecondaryControls(state.withSelection(SECONDARY_UI_MODE_SELECT, option));
         } else {
             bindSecondaryTracks(state);
         }
@@ -230,27 +280,105 @@ final class SubtitleSettingPanel implements Player.Listener {
     }
 
     private void setStyle(int style) {
+        if (!requireStyleSettings()) return;
         SubtitleSetting.putStyleMode(style);
         updateStyleEnabled();
         applySubtitleStyle();
     }
 
-    private void bindReset() {
-        binding.reset.setOnClickListener(this::onReset);
-        binding.reset.setOnLongClickListener(this::onResetLong);
+    private boolean usesFixedReset() {
+        return secondaryPlayback.tv() && !secondaryPlayback.optical();
     }
 
-    private boolean onResetLong(View view) {
-        resetAll();
-        return true;
+    private void installFixedResetViews() {
+        View root = binding.getRoot();
+        View[] views = {binding.reset, root.findViewWithTag("subtitle-reset-adjust"),
+                root.findViewWithTag("subtitle-reset-offset"), root.findViewWithTag("subtitle-reset-advanced")};
+        for (View view : views) {
+            if (view == null) {
+                // A mismatched layout must not fall back to the unsafe shared listener.
+                binding.reset.setVisibility(View.GONE);
+                return;
+            }
+        }
+        fixedResetViews = views;
+        for (int i = 0; i < views.length; i++) {
+            int tab = i;
+            views[i].setOnClickListener(view -> onFixedReset(view, tab, false));
+            views[i].setOnLongClickListener(view -> {
+                onFixedReset(view, tab, true);
+                return true;
+            });
+        }
     }
 
-    private void onReset(View view) {
+    private void onFixedReset(View view, int tab, boolean all) {
+        if (released || fixedResetViews == null || fixedResetViews[tab] != view || visibleReset != view ||
+                currentTab != tab || !view.isShown() || !view.isEnabled() || !requireStyleSettings()) return;
+
+        if (!all && tab < 2) {
+            if (tab == 0) resetAppearance();
+            else resetAdjust();
+            return;
+        }
+
+        var state = resetState;
+        if (state == null || !canApplySecondary(state)) return;
+        if (all) resetAll(state);
+        else if (tab == 2) offsetPanel.reset();
+        else resetAdvanced(state);
+    }
+
+    private void updateFixedResetViews() {
+        if (fixedResetViews == null || released) return;
+        boolean trackSettings = isTrackSettingsCurrent();
+        View next = currentTab < 2 || trackSettings ? fixedResetViews[currentTab] : null;
+        View previous = visibleReset;
+        boolean handOffFocus = previous != null && previous != next && previous.hasFocus();
+        if (previous != next) resetFocusGeneration++;
+        visibleReset = next;
+        MaterialButton tab = getTabs()[currentTab];
+        for (View button : fixedResetViews) {
+            boolean show = button == next;
+            if (show) button.setNextFocusDownId(tab.getId());
+            button.setEnabled(show);
+            button.setLongClickable(show && trackSettings);
+            button.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        if (!handOffFocus) return;
+        View root = binding.getRoot();
+        View target = next == null ? tab : next;
+        int generation = resetFocusGeneration;
+        root.post(() -> restoreResetFocus(root, previous, target, generation));
+    }
+
+    private void restoreResetFocus(View root, View previous, View target, int generation) {
+        if (released || generation != resetFocusGeneration || !isStyleSettingsCurrent() ||
+                !target.isShown() || !target.isEnabled() || !target.isFocusable()) return;
+        View focused = root.findFocus();
+        if (focused == null || focused == previous) target.requestFocus();
+    }
+
+    private void bindReset(SecondarySubtitleUiState state) {
+        if (usesFixedReset()) {
+            resetState = state;
+            updateFixedResetViews();
+            return;
+        }
+        binding.reset.setOnClickListener(view -> onReset(state));
+        binding.reset.setOnLongClickListener(view -> {
+            resetAll(state);
+            return true;
+        });
+    }
+
+    private void onReset(SecondarySubtitleUiState state) {
+        if (!canApplySecondary(state)) return;
         switch (currentTab) {
             case 0 -> resetAppearance();
             case 1 -> resetAdjust();
             case 2 -> offsetPanel.reset();
-            case 3 -> resetAdvanced();
+            case 3 -> resetAdvanced(state);
         }
     }
 
@@ -266,16 +394,20 @@ final class SubtitleSettingPanel implements Player.Listener {
         applySubtitleStyle();
     }
 
-    private void resetAdvanced() {
+    private void resetAdvanced(SecondarySubtitleUiState state) {
+        if (!canApplySecondary(state)) return;
         SubtitleSetting.resetAdvanced();
-        setSecondarySubtitleSelection(null);
+        setSecondarySubtitleSelection(state, null);
+        if (!requirePlaybackPanel()) return;
         bindAdvanced();
         applySubtitleStyle();
     }
 
-    private void resetAll() {
+    private void resetAll(SecondarySubtitleUiState state) {
+        if (!canApplySecondary(state)) return;
         SubtitleSetting.reset();
-        setSecondarySubtitleSelection(null);
+        setSecondarySubtitleSelection(state, null);
+        if (!requirePlaybackPanel()) return;
         offsetPanel.resetAll();
         bindAppearance();
         bindAdjust();
@@ -290,7 +422,8 @@ final class SubtitleSettingPanel implements Player.Listener {
         MaterialButton[] tabs = getTabs();
         for (int i = 0; i < roots.length; i++) roots[i].setVisibility(index == i ? View.VISIBLE : View.GONE);
         currentTab = index;
-        binding.reset.setNextFocusDownId(tabs[index].getId());
+        if (usesFixedReset()) updateFixedResetViews();
+        else binding.reset.setNextFocusDownId(tabs[index].getId());
     }
 
     private MaterialButton[] getTabs() {
@@ -310,7 +443,7 @@ final class SubtitleSettingPanel implements Player.Listener {
         SliderUtil.setValue(slider, clamped);
         item.value.setText(formatter.format(clamped));
         slider.addOnChangeListener((source, value, fromUser) -> {
-            if (!fromUser) return;
+            if (!fromUser || !requireStyleSettings()) return;
             float snapped = SliderUtil.snap(source, value);
             setter.accept(snapped);
             item.value.setText(formatter.format(snapped));
@@ -328,19 +461,19 @@ final class SubtitleSettingPanel implements Player.Listener {
         int chip = chipForValue.applyAsInt(initialValue);
         if (chip != View.NO_ID) group.check(chip);
         group.setOnCheckedStateChangeListener((source, checkedIds) -> {
-            if (checkedIds.isEmpty()) return;
+            if (checkedIds.isEmpty() || !requireStyleSettings()) return;
             setter.accept(valueForChip.applyAsInt(checkedIds.get(0)));
             applySubtitleStyle();
         });
     }
 
-    private SecondarySubtitleUiState getSecondarySubtitleUiState() {
+    private SecondarySubtitleUiState getSecondarySubtitleUiState(Object rows, PlaybackDialog.TrackSelectionGuard guard) {
         SubtitleSelectionState state = getSubtitleSelectionState();
         List<SecondaryTrackOption> options = buildSecondaryTrackOptions(state.secondaryCandidates);
         SecondaryTrackOption selectedOption = findSecondaryTrackOption(options, state.requestedSecondarySelection);
         int mode = state.secondaryPromotedToPrimary ? SubtitleSetting.SECONDARY_MODE_OFF : SubtitleSetting.getSecondaryMode();
         if (selectedOption != null) mode = SECONDARY_UI_MODE_SELECT;
-        return new SecondarySubtitleUiState(mode, selectedOption, options);
+        return new SecondarySubtitleUiState(mode, selectedOption, options, rows, guard);
     }
 
     private List<SecondaryTrackOption> buildSecondaryTrackOptions(List<TrackSelectionOverride> candidates) {
@@ -432,7 +565,7 @@ final class SubtitleSettingPanel implements Player.Listener {
 
     private void updateSecondaryControls(SecondarySubtitleUiState state) {
         var advanced = binding.advanced;
-        boolean available = state.hasTracks();
+        boolean available = state.hasTracks() && (!usesFixedReset() || isTrackSettingsCurrent());
         binding.tabAdvanced.setVisibility(available ? View.VISIBLE : View.GONE);
         if (!available && currentTab == 3) binding.tabGroup.check(binding.tabAppearance.getId());
         advanced.secondarySection.setVisibility(available ? View.VISIBLE : View.GONE);
@@ -467,8 +600,10 @@ final class SubtitleSettingPanel implements Player.Listener {
     }
 
     private void applySubtitleStyle() {
+        if (!requireStyleSettings()) return;
         SubtitleSetting.applyStyle(subtitleView);
-        if (isPlayerAvailable()) player.applySubtitleStyle();
+        // The attach-only window can store global preferences, not preview on an unopened item.
+        if (isPlayerAvailable() && (!usesFixedReset() || secondaryPlayback.isSettingsCurrent())) player.applySubtitleStyle();
     }
 
     static boolean canApplyTextStyle(SubtitleSelectionState state) {
@@ -609,8 +744,44 @@ final class SubtitleSettingPanel implements Player.Listener {
         return String.format(Locale.getDefault(), "%.0f%%", value);
     }
 
-    private void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
-        if (isPlayerAvailable()) player.setSecondarySubtitleSelection(selection);
+    private boolean isStyleSettingsCurrent() {
+        if (!secondaryPlayback.tv()) return true;
+        if (released) return false;
+        if (secondaryPlayback.isSettingsCurrent()) return true;
+        return initialStyleOnly != null && secondaryPlayback.ownsNativeSettingsView() && initialStyleOnly.matches(player);
+    }
+
+    private boolean requireStyleSettings() {
+        if (isStyleSettingsCurrent()) return true;
+        if (!released) retireStalePlaybackView.run();
+        return false;
+    }
+
+    private boolean isTrackSettingsCurrent() {
+        return !secondaryPlayback.tv() || (!released && secondaryPlayback.isCurrent());
+    }
+
+    private boolean requirePlaybackPanel() {
+        return requireStyleSettings() && isTrackSettingsCurrent();
+    }
+
+    private record InitialStyleOnly(Player source, String key, String playbackId, long attempt, long generation) {
+        private boolean matches(PlayerManager player) {
+            return source == player.getPlayer() && source.getCurrentMediaItem() == null &&
+                    Objects.equals(key, player.getKey()) && Objects.equals(playbackId, player.getPlaybackId()) &&
+                    attempt == player.getPlaybackAttempt() && generation == player.getSubtitleSettingsGeneration();
+        }
+    }
+
+    private boolean canApplySecondary(SecondarySubtitleUiState state) {
+        return requirePlaybackPanel() && (!secondaryPlayback.tv() || secondaryRows == state.rows());
+    }
+
+    private void setSecondarySubtitleSelection(SecondarySubtitleUiState state, @Nullable TrackSelectionOverride selection) {
+        if (!canApplySecondary(state)) return;
+        if (state.guard().scope() != null) player.setScopedSecondarySubtitleSelection(state.guard().scope(), selection);
+        else if (isPlayerAvailable()) player.setSecondarySubtitleSelection(selection);
+        if (!canApplySecondary(state)) return;
         updateStyleEnabled();
         updatePositionControls();
     }
@@ -623,10 +794,11 @@ final class SubtitleSettingPanel implements Player.Listener {
         return !player.isReleased();
     }
 
-    private record SecondarySubtitleUiState(int mode, @Nullable SecondaryTrackOption selectedOption, List<SecondaryTrackOption> options) {
+    private record SecondarySubtitleUiState(int mode, @Nullable SecondaryTrackOption selectedOption, List<SecondaryTrackOption> options,
+                                            Object rows, PlaybackDialog.TrackSelectionGuard guard) {
 
         private SecondarySubtitleUiState withSelection(int mode, @Nullable SecondaryTrackOption selectedOption) {
-            return new SecondarySubtitleUiState(mode, selectedOption, options);
+            return new SecondarySubtitleUiState(mode, selectedOption, options, rows, guard);
         }
 
         private boolean hasTracks() {

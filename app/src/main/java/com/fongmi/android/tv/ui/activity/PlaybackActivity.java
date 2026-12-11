@@ -379,6 +379,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return getPlayerView();
     }
 
+    public boolean ownsNativeTrackSelection(PlayerManager manager) {
+        return initialized && mService != null && !isDestroyed() && !isFinishing() && player() == manager &&
+                !manager.isReleased() && isNativePlaybackCurrent();
+    }
+
     public SubtitleView getPlaybackSubtitleView() {
         return getPlayerView().getSubtitleView();
     }

@@ -20,6 +20,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 final class SubtitleOffsetPanel {
 
@@ -27,15 +28,19 @@ final class SubtitleOffsetPanel {
 
     private final ViewSubtitleOffsetBinding binding;
     private final PlayerManager player;
+    private final BooleanSupplier canMutateOffsets;
+    private final BooleanSupplier showMutableOffsets;
     private AlertDialog resetDialog;
 
-    SubtitleOffsetPanel(ViewSubtitleOffsetBinding binding, PlayerManager player) {
+    SubtitleOffsetPanel(ViewSubtitleOffsetBinding binding, PlayerManager player, BooleanSupplier canMutateOffsets, BooleanSupplier showMutableOffsets) {
         this.binding = binding;
         this.player = player;
+        this.canMutateOffsets = canMutateOffsets;
+        this.showMutableOffsets = showMutableOffsets;
     }
 
     void bind() {
-        boolean secondary = hasSecondary();
+        boolean secondary = showMutableOffsets.getAsBoolean() && hasSecondary();
         boolean restoreFocus = !secondary && (binding.secondaryOffset.getRoot().hasFocus() || binding.linkOffsetsRow.hasFocus());
         binding.secondaryOffset.getRoot().setVisibility(secondary ? View.VISIBLE : View.GONE);
         binding.linkOffsetsRow.setVisibility(secondary ? View.VISIBLE : View.GONE);
@@ -55,14 +60,14 @@ final class SubtitleOffsetPanel {
         item.slider.setValueTo(limit);
         item.slider.setStepSize(STEP_MS);
         item.slider.setLabelFormatter(this::format);
-        item.slider.setEnabled(supportsTrackOffsets() && (primary || hasSecondary()));
+        item.slider.setEnabled(showMutableOffsets.getAsBoolean() && supportsTrackOffsets() && (primary || hasSecondary()));
         item.slider.addOnChangeListener((slider, value, fromUser) -> {
             if (fromUser) setOffset(Math.round(value), primary);
         });
     }
 
     private void setOffset(long valueMs, boolean primary) {
-        if (!supportsTrackOffsets() || (!primary && !hasSecondary())) return;
+        if (!canMutateOffsets.getAsBoolean() || !supportsTrackOffsets() || (!primary && !hasSecondary())) return;
         setTrackOffset(valueMs, primary);
         updateValues();
     }
@@ -72,6 +77,7 @@ final class SubtitleOffsetPanel {
         boolean linked = hasSecondary() && binding.linkOffsets.isChecked();
         long deltaMs = valueMs - (primary ? previous.primaryMs : previous.secondaryMs);
         SubtitleOffsets next = SubtitleOffsetUtil.shift(previous, deltaMs, primary || linked, !primary || linked);
+        if (!canMutateOffsets.getAsBoolean()) return;
         if (next != null) player.setSubtitleOffsets(next);
         else Notify.show(R.string.subtitle_offset_limit);
     }
@@ -92,7 +98,7 @@ final class SubtitleOffsetPanel {
     }
 
     void reset() {
-        if (!supportsTrackOffsets()) return;
+        if (!canMutateOffsets.getAsBoolean() || !supportsTrackOffsets()) return;
         if (!hasSecondary()) {
             resetTrackOffsets(true, false);
             return;
@@ -110,7 +116,7 @@ final class SubtitleOffsetPanel {
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_both)
         };
         resetDialog = new MaterialAlertDialogBuilder(binding.getRoot().getContext()).setTitle(R.string.subtitle_offset_reset).setItems(choices, (dialog, which) -> {
-            if (tvScope != null && resetDialog != dialog) return;
+            if (!canMutateOffsets.getAsBoolean() || (tvScope != null && resetDialog != dialog)) return;
             if (tvScope != null && (player.isEmpty() ||
                     !tvScope.take(player.getPlayer(), player.getPlaybackId(), player.getPlaybackAttempt(), player.getSubtitleSelectionRevision()))) {
                 bind();
@@ -121,7 +127,7 @@ final class SubtitleOffsetPanel {
         }).setNegativeButton(R.string.dialog_negative, null).create();
         resetDialog.setOnDismissListener(dialog -> {
             if (tvScope != null) tvScope.close();
-            resetDialog = null;
+            if (resetDialog == dialog) resetDialog = null;
         });
         resetDialog.show();
     }
@@ -131,14 +137,17 @@ final class SubtitleOffsetPanel {
     }
 
     private void resetTrackOffsets(boolean primary, boolean secondary) {
-        if (!supportsTrackOffsets()) return;
+        if (!canMutateOffsets.getAsBoolean() || !supportsTrackOffsets()) return;
         SubtitleOffsets previous = player.getSubtitleOffsets();
+        if (!canMutateOffsets.getAsBoolean()) return;
         player.setSubtitleOffsets(new SubtitleOffsets(primary ? 0 : previous.primaryMs, secondary ? 0 : previous.secondaryMs));
         updateValues();
     }
 
     void release() {
-        if (resetDialog != null) resetDialog.dismiss();
+        AlertDialog retiring = resetDialog;
+        resetDialog = null;
+        if (retiring != null) retiring.dismiss();
     }
 
     private boolean hasSecondary() {

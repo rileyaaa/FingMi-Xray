@@ -25,6 +25,33 @@
             android:layout_height="wrap_content"
             android:text="@string/subtitle_reset" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/subtitleResetAdjust"
+            style="@style/PlaybackDialogAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="subtitle-reset-adjust"
+            android:text="@string/subtitle_reset"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/subtitleResetOffset"
+            style="@style/PlaybackDialogAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="subtitle-reset-offset"
+            android:text="@string/subtitle_reset"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/subtitleResetAdvanced"
+            style="@style/PlaybackDialogAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:tag="subtitle-reset-advanced"
+            android:text="@string/subtitle_reset"
+            android:visibility="gone" />
+
     </androidx.appcompat.widget.LinearLayoutCompat>
 
     <com.google.android.material.button.MaterialButtonToggleGroup

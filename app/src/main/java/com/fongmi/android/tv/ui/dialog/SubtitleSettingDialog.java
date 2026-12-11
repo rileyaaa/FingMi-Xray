@@ -59,7 +59,7 @@ public final class SubtitleSettingDialog {
             panel = null;
             if (player == null) return;
             PlaybackActivity activity = (PlaybackActivity) requireActivity();
-            panel = new SubtitleSettingPanel(binding, activity.getPlaybackSubtitleView(), player, fontSelector);
+            panel = new SubtitleSettingPanel(this, binding, activity.getPlaybackSubtitleView(), player, fontSelector, this::dismissAllowingStateLoss);
             panel.bind();
         }
 
@@ -88,6 +88,7 @@ public final class SubtitleSettingDialog {
         private final ExternalFontSelector fontSelector = ExternalFontSelector.forSubtitles(this, this::onFontSelected);
         private DialogSubtitleSettingBinding binding;
         private SubtitleSettingPanel panel;
+        private boolean retiredTrackView;
 
         @Override
         protected int getWidth() {
@@ -101,18 +102,33 @@ public final class SubtitleSettingDialog {
 
         @Override
         protected void initView() {
+            retiredTrackView = false;
             PlaybackDialogFocus.preferCheckedChips(binding.getRoot());
             PlaybackDialog.observe(this, this::bindPlayer);
         }
 
         private void bindPlayer(PlayerManager player) {
+            if (retiredTrackView) return;
+            if (Util.isLeanback() && panel != null) {
+                retireTrackView();
+                return;
+            }
             if (panel != null) panel.release();
             fontSelector.release();
             panel = null;
             if (player == null) return;
             PlaybackActivity activity = (PlaybackActivity) requireActivity();
-            panel = new SubtitleSettingPanel(binding, activity.getPlaybackSubtitleView(), player, fontSelector);
+            panel = new SubtitleSettingPanel(this, binding, activity.getPlaybackSubtitleView(), player, fontSelector, this::retireTrackView);
             panel.bind();
+        }
+
+        private void retireTrackView() {
+            if (retiredTrackView) return;
+            retiredTrackView = true;
+            if (panel != null) panel.release();
+            fontSelector.release();
+            panel = null;
+            dismissAllowingStateLoss();
         }
 
         private void onFontSelected(@Nullable ExternalFont.Item font) {

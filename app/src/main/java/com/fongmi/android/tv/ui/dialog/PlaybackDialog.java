@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.Observer;
@@ -58,6 +59,39 @@ final class PlaybackDialog {
 
     static boolean isCurrentPlayer(Fragment fragment, PlayerManager player) {
         return player != null && fragment.isAdded() && ((PlaybackActivity) fragment.requireActivity()).getPlaybackPlayerState().getValue() == player;
+    }
+
+    static TrackSelectionGuard captureTrackSelection(Fragment fragment, PlayerManager player) {
+        boolean tv = Util.isLeanback();
+        boolean optical = tv && player.isOpticalTrackPlayback();
+        return new TrackSelectionGuard(fragment, player, tv, optical, tv && !optical ? player.captureTrackSelectionScope() : null);
+    }
+
+    static TrackSelectionGuard captureSubtitleSettings(Fragment fragment, PlayerManager player) {
+        boolean tv = Util.isLeanback();
+        boolean optical = tv && player.isOpticalTrackPlayback();
+        return new TrackSelectionGuard(fragment, player, tv, optical, tv && !optical ? player.captureSubtitleSettingsScope() : null);
+    }
+
+    record TrackSelectionGuard(Fragment fragment, PlayerManager player, boolean tv, boolean optical,
+                               @Nullable PlayerManager.TrackSelectionScope scope) {
+        boolean isCurrent() {
+            if (!isCurrentPlayer(fragment, player)) return false;
+            if (!tv) return true;
+            if (fragment.getView() == null || player.isReleased()) return false;
+            if (optical) return player.isOpticalTrackPlayback();
+            return ownsNativeSettingsView() && player.isCurrentTrackSelectionScope(scope);
+        }
+
+        boolean isSettingsCurrent() {
+            if (!tv || optical) return isCurrent();
+            return ownsNativeSettingsView() && player.isCurrentSubtitleSettingsScope(scope);
+        }
+
+        boolean ownsNativeSettingsView() {
+            return isCurrentPlayer(fragment, player) && fragment.getView() != null &&
+                    ((PlaybackActivity) fragment.requireActivity()).ownsNativeTrackSelection(player);
+        }
     }
 
     static boolean usesSideSheet(FragmentActivity activity) {

@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.player;
 
 import android.net.Uri;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -136,6 +137,7 @@ public class PlayerManager implements ParseCallback {
     private Player player;
     private String playbackId;
     private long playbackAttempt;
+    private long trackSelectionGeneration;
     private long subtitleSelectionRevision;
     @Nullable private PlaySpec translatedTrackSpec;
     @Nullable private Track originalPrimarySubtitle;
@@ -321,9 +323,76 @@ public class PlayerManager implements ParseCallback {
 
     public void updateKey(String oldKey, String newKey) {
         if (spec == null || !oldKey.equals(spec.getKey())) return;
+        if (!oldKey.equals(newKey)) trackSelectionGeneration++;
         spec.setKey(newKey);
         MediaItem current = player.getCurrentMediaItem();
         if (current != null) player.replaceMediaItem(player.getCurrentMediaItemIndex(), current.buildUpon().setMediaId(newKey).build());
+    }
+
+    public boolean isOpticalTrackPlayback() {
+        if (player == null) return false;
+        DiscMenuController menu = getDiscMenuController();
+        MediaItem item = player.getCurrentMediaItem();
+        return (menu != null && menu.isNavigationPlayback()) ||
+                (item != null && OpticalPlaybackAdmission.optical(item, IsoDiscPreparation.isIso(item)));
+    }
+
+    @Nullable
+    public TrackSelectionScope captureTrackSelectionScope() {
+        return initTrack ? captureSubtitleSettingsScope() : null;
+    }
+
+    @Nullable
+    public TrackSelectionScope captureSubtitleSettingsScope() {
+        if (Looper.myLooper() != Looper.getMainLooper() || player == null || engine == null || spec == null ||
+                parseJob != null || browsePreparing || playbackId == null ||
+                player.getPlaybackState() == Player.STATE_IDLE || isOpticalTrackPlayback()) return null;
+        MediaItem item = player.getCurrentMediaItem();
+        String key = spec.getKey();
+        if (TextUtils.isEmpty(key) || item == null || item.localConfiguration == null || !key.equals(item.mediaId)) return null;
+        return new TrackSelectionScope(this, player, spec, key, item.localConfiguration.uri, playbackId, playbackAttempt, trackSelectionGeneration);
+    }
+
+    public long getSubtitleSettingsGeneration() {
+        return trackSelectionGeneration;
+    }
+
+    public boolean isCurrentTrackSelectionScope(@Nullable TrackSelectionScope scope) {
+        return initTrack && isCurrentSubtitleSettingsScope(scope);
+    }
+
+    public boolean isCurrentSubtitleSettingsScope(@Nullable TrackSelectionScope scope) {
+        if (scope == null || Looper.myLooper() != Looper.getMainLooper() || scope.manager != this ||
+                engine == null || player != scope.player || spec != scope.spec || parseJob != null || browsePreparing ||
+                !Objects.equals(playbackId, scope.playbackId) || playbackAttempt != scope.attempt ||
+                trackSelectionGeneration != scope.selectionGeneration || !scope.key.equals(spec.getKey()) ||
+                player.getPlaybackState() == Player.STATE_IDLE || isOpticalTrackPlayback()) return false;
+        MediaItem current = player.getCurrentMediaItem();
+        return current != null && current.localConfiguration != null && scope.key.equals(current.mediaId) &&
+                scope.uri.equals(current.localConfiguration.uri);
+    }
+
+    public static final class TrackSelectionScope {
+        private final PlayerManager manager;
+        private final Player player;
+        private final PlaySpec spec;
+        private final String key;
+        private final Uri uri;
+        private final String playbackId;
+        private final long attempt;
+        private final long selectionGeneration;
+
+        private TrackSelectionScope(PlayerManager manager, Player player, PlaySpec spec, String key, Uri uri,
+                String playbackId, long attempt, long selectionGeneration) {
+            this.manager = manager;
+            this.player = player;
+            this.spec = spec;
+            this.key = key;
+            this.uri = uri;
+            this.playbackId = playbackId;
+            this.attempt = attempt;
+            this.selectionGeneration = selectionGeneration;
+        }
     }
 
     public List<Danmaku> getDanmakus() {
@@ -543,6 +612,7 @@ public class PlayerManager implements ParseCallback {
     private void onDolbyVisionOutputApplied(@DolbyVisionOutputPolicy.Mode int policy, boolean reloaded) {
         OutputSetting.putDolbyVisionOutputPolicy(policy);
         if (!reloaded) return;
+        trackSelectionGeneration++; // This native reload does not call beginPlaybackAttempt().
         initTrack = false;
         trackSelectionRestorer.clear();
         if (player.getPlaybackState() == Player.STATE_BUFFERING) App.post(runnable, Constant.TIMEOUT_PLAY);
@@ -1422,20 +1492,32 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
+        setSecondarySubtitleSelection(selection, null);
+    }
+
+    public void setScopedSecondarySubtitleSelection(TrackSelectionScope scope, @Nullable TrackSelectionOverride selection) {
+        if (isCurrentTrackSelectionScope(scope)) setSecondarySubtitleSelection(selection, scope);
+    }
+
+    private void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection, @Nullable TrackSelectionScope scope) {
         if (engine == null) return;
         if (spec != null && !spec.getTranslatedSubtitles().isEmpty()) rememberOriginalSubtitles();
         SubtitleSelectionState state = getSubtitleSelectionState();
         TrackSelectionOverride previous = state.requestedSecondarySelection == null ? state.activeSecondarySelection : state.requestedSecondarySelection;
         clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
         if (!Objects.equals(previous, selection)) invalidateSubtitleTranslationSelection();
+        if (scope != null && !isCurrentTrackSelectionScope(scope)) return;
         engine.setSecondarySubtitleSelection(selection);
+        if (scope != null && !isCurrentTrackSelectionScope(scope)) return;
         updateSubtitleOutputVisibility();
+        if (scope != null && !isCurrentTrackSelectionScope(scope)) return;
+        String key = scope == null ? getKey() : scope.key;
         if (selection == null) {
-            Track.delete(getKey(), C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
+            Track.delete(key, C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
             return;
         }
         Track track = TrackUtil.fromSelection(player.getCurrentTracks(), selection, Track.ROLE_SECONDARY);
-        if (track != null) track.key(getKey()).save();
+        if (track != null) track.key(key).save();
     }
 
     public void sendDanmaku(String text) {
