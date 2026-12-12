@@ -6,8 +6,17 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.parser.EpgParser;
 import com.fongmi.android.tv.utils.Formatters;
 import com.github.catvod.utils.Json;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonSyntaxException;
+import com.google.gson.TypeAdapter;
 import com.google.gson.annotations.SerializedName;
+import com.google.gson.reflect.TypeToken;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import com.google.gson.stream.JsonWriter;
 
+import java.io.IOException;
+import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -33,12 +42,75 @@ public class Epg {
     public static Epg objectFrom(String str, String key, String date, ZoneId zoneId) {
         if (!Json.isObj(str)) return EpgParser.getEpg(str, key, date, zoneId);
         try {
-            Epg item = App.gson().fromJson(str, Epg.class);
+            Epg item;
+            boolean recovered = false;
+            try {
+                item = App.gson().fromJson(str, Epg.class);
+            } catch (JsonSyntaxException badRow) {
+                item = recoverRows(str);
+                recovered = true;
+            }
             item.setTime(zoneId);
+            // A failed response must not replace a cached day or prevent a retry.
+            if (recovered && (item.getList().isEmpty() || (date != null && !item.equal(date)))) return new Epg();
             item.setKey(key);
             return item;
         } catch (Exception e) {
             return new Epg();
+        }
+    }
+
+    private static Epg recoverRows(String str) {
+        // Only replace the programme list reader, never the envelope's typed reader.
+        var type = TypeToken.getParameterized(List.class, EpgData.class).getType();
+        return App.gson().newBuilder().registerTypeAdapter(type, new ProgrammeReader()).create().fromJson(str, Epg.class);
+    }
+
+    private static final class ProgrammeReader extends TypeAdapter<List<EpgData>> {
+        private boolean seen;
+
+        @Override
+        public List<EpgData> read(JsonReader in) throws IOException {
+            if (seen || in.peek() != JsonToken.BEGIN_ARRAY) throw new JsonSyntaxException("Expected one programme list");
+            seen = true;
+            List<EpgData> valid = new ArrayList<>();
+            in.beginArray();
+            while (in.hasNext()) {
+                if (in.peek() != JsonToken.BEGIN_OBJECT) {
+                    in.skipValue();
+                    continue;
+                }
+                String row = readRow(in);
+                try {
+                    valid.add(App.gson().fromJson(row, EpgData.class));
+                } catch (JsonSyntaxException ignored) {
+                    // The complete row was consumed. The next programme remains independent.
+                }
+            }
+            in.endArray();
+            return valid;
+        }
+
+        private String readRow(JsonReader in) throws IOException {
+            // Preserve repeated names and the normal numeric reader, buffering only one row.
+            TypeAdapter<JsonElement> value = App.gson().getAdapter(JsonElement.class);
+            StringWriter buffer = new StringWriter();
+            try (JsonWriter out = new JsonWriter(buffer)) {
+                in.beginObject();
+                out.beginObject();
+                while (in.hasNext()) {
+                    out.name(in.nextName());
+                    value.write(out, value.read(in));
+                }
+                in.endObject();
+                out.endObject();
+            }
+            return buffer.toString();
+        }
+
+        @Override
+        public void write(JsonWriter out, List<EpgData> value) {
+            throw new UnsupportedOperationException("Read only");
         }
     }
 
