@@ -210,7 +210,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.group.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (mGroupAdapter.getItemCount() > 0) onChildSelected(child, mGroup = mGroupAdapter.get(position));
+                if (position >= 0 && position < mGroupAdapter.getItemCount()) onChildSelected(child, mGroup = mGroupAdapter.get(position));
             }
         });
     }
@@ -357,7 +357,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         boolean change = mBinding.group.getSelectedPosition() != position;
         if (change) mBinding.group.setSelectedPosition(position);
         if (change) mChannelAdapter.addAll(mGroup.getChannel());
-        mBinding.channel.setSelectedPosition(mGroup.getPosition());
+        setChannelPosition(mGroup.getPosition());
+    }
+
+    private void setChannelPosition(int position) {
+        int size = mChannelAdapter.getItemCount();
+        if (size > 0) mBinding.channel.setSelectedPosition(Math.max(0, Math.min(position, size - 1)));
     }
 
     private void onChildSelected(@Nullable RecyclerView.ViewHolder child, Group group) {
@@ -602,7 +607,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.channel.setVisibility(View.VISIBLE);
         mBinding.group.setVisibility(View.VISIBLE);
         mBinding.epgData.setVisibility(View.GONE);
-        mBinding.channel.requestFocus();
+        if (mChannelAdapter.getItemCount() > 0) mBinding.channel.requestFocus();
+        else if (mGroupAdapter.getItemCount() > 0) mBinding.group.requestFocus();
     }
 
     @Override
@@ -725,7 +731,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (mGroup.isHidden()) return false;
         boolean exist = Keep.exist(item.getName());
         Notify.show(exist ? R.string.keep_del : R.string.keep_add);
-        if (exist) delKeep(item);
+        // Keep the old rows until the KEEP event so focus can follow the channel, not its index.
+        if (exist) Keep.delete(item.getName());
         else addKeep(item);
         RefreshEvent.keep();
         return true;
@@ -737,18 +744,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void addKeep(Channel item) {
-        getKeep().add(item);
         Keep keep = new Keep();
         keep.setKey(item.getName());
         keep.setType(1);
         keep.save();
-    }
-
-    private void delKeep(Channel item) {
-        if (mGroup.isKeep()) mChannelAdapter.remove(item);
-        if (mChannelAdapter.getItemCount() == 0) mBinding.group.requestFocus();
-        getKeep().getChannel().remove(item);
-        Keep.delete(item.getName());
     }
 
     private void setInfo() {
@@ -964,7 +963,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void renderGroupChannels(Group group) {
         mChannelAdapter.addAll(setWidth(group).getChannel());
-        mBinding.channel.setSelectedPosition(Math.max(group.getPosition(), 0));
+        setChannelPosition(group.getPosition());
     }
 
     @Override
@@ -1072,9 +1071,33 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void refreshKeeps() {
         if (mGroupAdapter.getItemCount() == 0 || !getKeep().isKeep()) return;
-        getKeep().getChannel().clear();
+        Group keep = getKeep();
+        List<Channel> rows = keep.getChannel();
+        // The channel being watched and the row under the remote can differ.
+        boolean playing = mChannel != null && mChannel.getGroup() == keep;
+        int saved = keep.getPosition();
+        Channel current = saved >= 0 && saved < rows.size() ? rows.get(saved) : null;
+        boolean focused = mGroup == keep && mBinding.channel.hasFocus();
+        int cursor = mGroup == keep ? mBinding.channel.getSelectedPosition() : -1;
+        Channel anchor = cursor >= 0 && cursor < mChannelAdapter.getItemCount() ? mChannelAdapter.get(cursor) : null;
+
+        rows.clear();
         LiveConfig.get().applyKeepsToGroups(mGroupAdapter.unmodifiableList());
-        if (mGroup != null && mGroup.isKeep()) mChannelAdapter.addAll(getKeep().getChannel());
+        int selected = playing ? rows.indexOf(mChannel) : -1;
+        if (selected >= 0) rows.get(selected).setSelected(true);
+        else selected = rows.indexOf(current);
+        int fallback = playing ? Math.max(saved, 0) : saved;
+        keep.setPosition(selected >= 0 ? selected : Math.min(fallback, rows.size() - 1));
+        if (mGroup != keep) return;
+        mChannelAdapter.addAll(rows);
+        if (mGroup != keep) return;
+        if (rows.isEmpty()) {
+            if (focused) mBinding.group.requestFocus();
+            return;
+        }
+        int target = rows.indexOf(anchor);
+        if (target < 0) target = cursor >= 0 ? cursor : keep.getPosition();
+        setChannelPosition(target);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
