@@ -42,7 +42,9 @@ public class LiveApi {
     @NonNull
     public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId) {
         for (int offset = -1; offset <= 1; offset++) fetchEpgDay(item, zoneId, offset);
-        return item.getData(zoneId).selected();
+        synchronized (item) {
+            return item.getData(zoneId).selected();
+        }
     }
 
     @NonNull
@@ -103,8 +105,26 @@ public class LiveApi {
 
     private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset) {
         String date = LocalDate.now(zoneId).plusDays(offset).format(Formatters.DATE);
-        String url = item.getEpg().replace("{date}", date);
-        boolean need = url.startsWith("http") && item.getDataList().stream().noneMatch(epg -> epg.equal(date));
-        if (need) item.setData(Epg.objectFrom(OkHttp.string(url), item.getTvgId(), date, zoneId));
+        String source = item.getEpg();
+        String key = item.getTvgId();
+        synchronized (item) {
+            if (!source.startsWith("http") || hasDay(item, date)) return;
+        }
+        Epg day = Epg.objectFrom(OkHttp.string(source.replace("{date}", date)), key, date, zoneId);
+        if (!day.equal(date) || !key.equals(day.getKey())) return;
+        // The source or cached day can change while the response is in flight.
+        synchronized (item) {
+            if (!source.equals(item.getEpg()) || !key.equals(item.getTvgId())) return;
+            // An in-flight response may fill an empty day, never replace existing programmes.
+            for (Epg cached : item.getDataList()) {
+                if (!cached.equal(date)) continue;
+                if (!key.equals(cached.getKey()) || !cached.getList().isEmpty() || day.getList().isEmpty()) return;
+            }
+            item.setData(day);
+        }
+    }
+
+    private static boolean hasDay(Channel item, String date) {
+        return item.getDataList().stream().anyMatch(epg -> epg.equal(date));
     }
 }

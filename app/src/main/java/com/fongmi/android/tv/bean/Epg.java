@@ -50,9 +50,11 @@ public class Epg {
                 item = recoverRows(str);
                 recovered = true;
             }
+            if (date != null && !item.equal(date)) return new Epg();
+            // Only an explicit empty programme array can confirm an empty requested day.
+            boolean emptyDay = item.list != null && item.list.isEmpty();
             item.setTime(zoneId);
-            // A failed response must not replace a cached day or prevent a retry.
-            if (recovered && (item.getList().isEmpty() || (date != null && !item.equal(date)))) return new Epg();
+            if (item.getList().isEmpty() && (recovered || (date != null && !emptyDay))) return new Epg();
             item.setKey(key);
             return item;
         } catch (Exception e) {
