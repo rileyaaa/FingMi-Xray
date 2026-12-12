@@ -30,13 +30,15 @@ final class SubtitleOffsetPanel {
     private final PlayerManager player;
     private final BooleanSupplier canMutateOffsets;
     private final BooleanSupplier showMutableOffsets;
+    private final boolean exactTvLabels;
     private AlertDialog resetDialog;
 
-    SubtitleOffsetPanel(ViewSubtitleOffsetBinding binding, PlayerManager player, BooleanSupplier canMutateOffsets, BooleanSupplier showMutableOffsets) {
+    SubtitleOffsetPanel(ViewSubtitleOffsetBinding binding, PlayerManager player, BooleanSupplier canMutateOffsets, BooleanSupplier showMutableOffsets, boolean exactTvLabels) {
         this.binding = binding;
         this.player = player;
         this.canMutateOffsets = canMutateOffsets;
         this.showMutableOffsets = showMutableOffsets;
+        this.exactTvLabels = exactTvLabels;
     }
 
     void bind() {
@@ -90,7 +92,13 @@ final class SubtitleOffsetPanel {
 
     private void updateValue(ViewSettingSliderBinding item, long valueMs) {
         SliderUtil.setValue(item.slider, valueMs);
-        item.value.setText(format(valueMs));
+        String label = format(valueMs);
+        item.value.setText(label);
+        // The TV slider keeps its 100 ms grid, but reports the actual accepted offset.
+        if (exactTvLabels) {
+            item.slider.setLabelFormatter(value -> value == item.slider.getValue() ? label : format(value));
+            item.slider.postInvalidate();
+        }
     }
 
     private String format(float valueMs) {

@@ -81,7 +81,7 @@ final class SubtitleSettingPanel implements Player.Listener {
                 ? new InitialStyleOnly(source, player.getKey(), player.getPlaybackId(), player.getPlaybackAttempt(),
                         player.getSubtitleSettingsGeneration()) : null;
         this.fontSelector = fontSelector;
-        this.offsetPanel = new SubtitleOffsetPanel(binding.offset, player, this::requirePlaybackPanel, this::isTrackSettingsCurrent);
+        this.offsetPanel = new SubtitleOffsetPanel(binding.offset, player, this::requirePlaybackPanel, this::isTrackSettingsCurrent, usesFixedReset());
     }
 
     void bind() {
