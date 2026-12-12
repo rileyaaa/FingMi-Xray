@@ -36,6 +36,7 @@ public class LiveParser {
     private static final Pattern TVG_URL = Pattern.compile(".*tvg-url=\"(.?|.+?)\".*");
     private static final Pattern TVG_ID = Pattern.compile(".*tvg-id=\"(.?|.+?)\".*");
     private static final Pattern URL_TVG = Pattern.compile(".*url-tvg=\"(.?|.+?)\".*");
+    private static final Pattern PLAIN_EPG = Pattern.compile("\"[^\"]*\"|(?:^#EXTM3U[:,]?|\\s)(?:[xX]-)?(?:tvg-url|url-tvg)=(?!\"\\s*\")(\\S+)");
     private static final Pattern GROUP = Pattern.compile(".*group-title=\"(.?|.+?)\".*");
     private static final Pattern LEGACY_NAME = Pattern.compile(".*,(.+?)$");
 
@@ -97,9 +98,13 @@ public class LiveParser {
         return quote == 0 ? "" : extract(line, LEGACY_NAME);
     }
 
-    private static String extract(String line, String... keywords) {
-        String[] splits = line.split(" ");
-        for (String split : splits) for (String keyword : keywords) if (split.contains(keyword)) return split.split("=")[1].replace("\"", "");
+    private static String extractPlainEpg(String line) {
+        Matcher matcher = PLAIN_EPG.matcher(line);
+        while (matcher.find()) {
+            if (matcher.group(1) == null) continue; // Skip quoted text from other attributes.
+            String value = matcher.group(1).replace("\"", "");
+            if (!value.isEmpty()) return value;
+        }
         return "";
     }
 
@@ -148,6 +153,7 @@ public class LiveParser {
     }
 
     private static void m3u(Live live, String text) {
+        if (text.startsWith("\uFEFF#EXTM3U")) text = text.substring(1);
         Setting setting = Setting.create();
         Catchup catchup = Catchup.create();
         Channel channel = Channel.create("");
@@ -162,7 +168,7 @@ public class LiveParser {
                 catchup.setReplace(extract(line, CATCHUP_REPLACE));
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, TVG_URL).replace("\"", ""));
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, URL_TVG).replace("\"", ""));
-                if (live.getEpg().isEmpty()) live.setEpg(extract(line, "tvg-url=", "url-tvg="));
+                if (live.getEpg().isEmpty()) live.setEpg(extractPlainEpg(line));
             } else if (line.startsWith("#EXTINF:")) {
                 Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
                 channel = group.find(Channel.create(extractName(line)));
