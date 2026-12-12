@@ -5,6 +5,7 @@ import com.fingmi593.tv.TvNetworkRecovery;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -302,6 +303,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     protected void onServiceConnected() {
         mVod.onPlaybackServiceReady();
         TvNetworkRecovery.ownerReady(this);
+    }
+
+    @Override
+    public void onServiceDisconnected(ComponentName name) {
+        if (mInput != null) mInput.cancelSeek();
+        super.onServiceDisconnected(name);
+    }
+
+    @Override
+    protected void onPlaybackBindingReplaced() {
+        if (mInput != null) mInput.cancelSeek();
+        super.onPlaybackBindingReplaced();
     }
 
     @Override
@@ -1596,15 +1609,19 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mVod.selectParse(item);
     }
 
+    private boolean hasNativeController() {
+        return controller() != null && isNativePlaybackCurrent();
+    }
+
     private void onPaused() {
         mInput.cancelSeek();
-        if (pauseWebPlayback()) return;
+        if (!isBindingOwner() || pauseWebPlayback() || !hasNativeController()) return;
         controller().pause();
     }
 
     private void onPlay() {
         mInput.cancelSeek();
-        if (resumeWebPlayback()) return;
+        if (!isBindingOwner() || resumeWebPlayback() || !hasNativeController()) return;
         if (mHistory != null && isEnded() && !isDiscMenuActive() && !isIsoPlaybackOngoing()) controller().seekTo(mVod.openingPositionMs());
         if (!player().isEmpty() && isIdle()) controller().prepare();
         if (isEnded() && isIsoPlaybackOngoing()) controller().setPlayWhenReady(true);
@@ -1613,18 +1630,19 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private boolean isPlayingForControls() {
         if (isWebPlaybackActive()) return isWebPlaybackPlaying();
+        if (controller() == null) return false;
         return player().isPlaying() || ((isDiscMenuActive() || (isEnded() && isIsoPlaybackOngoing())) && controller().getPlayWhenReady());
     }
 
     private boolean onSeekBack() {
         mInput.cancelSeek();
-        controller().seekBack();
+        if (hasNativeController()) controller().seekBack();
         return true;
     }
 
     private boolean onSeekForward() {
         mInput.cancelSeek();
-        controller().seekForward();
+        if (hasNativeController()) controller().seekForward();
         return true;
     }
 
@@ -1673,6 +1691,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public boolean canSeek() {
+        if (isWebPlaybackActive()) return isBindingOwner() && canTrackActivePlaybackProgress();
+        return isPlaybackCurrent() && controller() != null && controller().isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);
+    }
+
+    @Override
     public void onSeeking(long time) {
         hideProgress();
         mBinding.widget.center.setVisibility(View.VISIBLE);
@@ -1718,6 +1742,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onKeyCenter() {
+        if (!isBindingOwner()) return;
         if (isPlayingForControls()) onPaused();
         else if (!isWebPlaybackActive() && player().isEmpty()) onRefresh();
         else onPlay();
