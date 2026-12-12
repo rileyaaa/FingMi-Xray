@@ -88,14 +88,18 @@ public class Epg {
 
     private void setTime(ZoneId zoneId) {
         setList(new ArrayList<>(new LinkedHashSet<>(getList())));
-        for (EpgData item : getList()) setTime(item, zoneId);
+        getList().removeIf(item -> item == null || !applyTime(item, zoneId));
     }
 
-    private void setTime(EpgData item, ZoneId zoneId) {
-        item.setStartTime(parseEpgTime(getDate().concat(item.getStart()), zoneId));
-        item.setEndTime(parseEpgTime(getDate().concat(item.getEnd()), zoneId));
+    private boolean applyTime(EpgData item, ZoneId zoneId) {
+        Long start = parseEpgTime(getDate().concat(item.getStart()), zoneId);
+        Long end = parseEpgTime(getDate().concat(item.getEnd()), zoneId);
+        if (start == null || end == null) return false;
+        item.setStartTime(start);
+        item.setEndTime(end);
         if (item.getEndTime() < item.getStartTime()) item.checkDay(zoneId);
         item.trans();
+        return true;
     }
 
     public EpgData getEpgData() {
@@ -120,12 +124,12 @@ public class Epg {
         return -1;
     }
 
-    private long parseEpgTime(String source, ZoneId zoneId) {
+    private Long parseEpgTime(String source, ZoneId zoneId) {
         try {
             var fmt = source.length() > 16 ? Formatters.EPG_DT_LONG : Formatters.EPG_DT_SHORT;
             return LocalDateTime.parse(source, fmt).atZone(zoneId).toInstant().toEpochMilli();
         } catch (Exception ignored) {
-            return 0L;
+            return null;
         }
     }
 }
