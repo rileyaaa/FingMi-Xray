@@ -37,12 +37,64 @@ public class LiveParser {
     private static final Pattern TVG_ID = Pattern.compile(".*tvg-id=\"(.?|.+?)\".*");
     private static final Pattern URL_TVG = Pattern.compile(".*url-tvg=\"(.?|.+?)\".*");
     private static final Pattern GROUP = Pattern.compile(".*group-title=\"(.?|.+?)\".*");
-    private static final Pattern NAME = Pattern.compile(".*,(.+?)$");
+    private static final Pattern LEGACY_NAME = Pattern.compile(".*,(.+?)$");
 
     private static String extract(String line, Pattern pattern) {
         Matcher matcher = pattern.matcher(line.trim());
         if (matcher.matches()) return matcher.group(1).trim();
         return "";
+    }
+
+    private static int skipSpaces(String line, int i) {
+        while (i < line.length() && Character.isWhitespace(line.charAt(i))) i++;
+        return i;
+    }
+
+    private static boolean endsQuotedValue(String line, int i) {
+        if (i == line.length() || line.charAt(i) == ',') return true;
+        if (!Character.isWhitespace(line.charAt(i))) return false;
+        // In legacy "Kids' Choice, West" metadata, whitespace after an apostrophe
+        // is not a boundary unless a separator, end of line or another key follows.
+        int start = skipSpaces(line, i);
+        if (start == line.length() || line.charAt(start) == ',') return true;
+        i = start;
+        while (i < line.length()) {
+            char ch = line.charAt(i);
+            if (ch == ',' || ch == '"' || ch == '\'') return false;
+            if (ch == '=' || Character.isWhitespace(ch)) break;
+            i++;
+        }
+        if (i == start) return false;
+        i = skipSpaces(line, i);
+        return i < line.length() && line.charAt(i) == '=';
+    }
+
+    private static String extractName(String line) {
+        char quote = 0;
+        boolean valueStart = false;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (quote != 0) {
+                // Quoted values may contain escaped or doubled quotes and apostrophes.
+                if (ch == '\\' && i + 1 < line.length()) {
+                    i++;
+                } else if (ch == quote) {
+                    char next = i + 1 < line.length() ? line.charAt(i + 1) : ' ';
+                    if (next == quote) i++;
+                    else if (endsQuotedValue(line, i + 1)) quote = 0;
+                }
+            } else if (ch == ',') {
+                return line.substring(i + 1).trim();
+            } else if (ch == '"' || (ch == '\'' && valueStart)) {
+                // Single quotes are tolerated only at the start of a legacy attribute value.
+                quote = ch;
+                valueStart = false;
+            } else if (!Character.isWhitespace(ch)) {
+                valueStart = ch == '=';
+            }
+        }
+        // A truncated quoted header has no reliable separator. Preserve its previous parsing.
+        return quote == 0 ? "" : extract(line, LEGACY_NAME);
     }
 
     private static String extract(String line, String... keywords) {
@@ -113,7 +165,7 @@ public class LiveParser {
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, "tvg-url=", "url-tvg="));
             } else if (line.startsWith("#EXTINF:")) {
                 Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
-                channel = group.find(Channel.create(extract(line, NAME)));
+                channel = group.find(Channel.create(extractName(line)));
                 channel.setUa(extract(line, HTTP_USER_AGENT));
                 channel.setTvgName(extract(line, TVG_NAME));
                 channel.setNumber(extract(line, TVG_CHNO));
