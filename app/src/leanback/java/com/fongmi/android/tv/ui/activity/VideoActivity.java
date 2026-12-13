@@ -398,7 +398,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.flag.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (mFlagAdapter.getItemCount() > 0) onItemClick(mFlagAdapter.get(position));
+                if (child == null || position < 0 || position >= mFlagAdapter.getItemCount()) return;
+                if (child.getBindingAdapterPosition() == position) onItemClick(mFlagAdapter.get(position));
             }
         });
         mBinding.episode.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
@@ -410,7 +411,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.array.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (mEpisodeAdapter.getItemCount() > 20 && position > 1) mBinding.episode.setSelectedPosition((position - 2) * 20);
+                if (child == null || position < 2 || child.getBindingAdapterPosition() != position) return;
+                int count = mEpisodeAdapter.getItemCount();
+                if (count > 20 && position - 2 <= (count - 1) / 20) mBinding.episode.setSelectedPosition((position - 2) * 20);
             }
         });
     }
@@ -944,6 +947,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void setQualityVisible(boolean visible) {
         mBinding.quality.setVisibility(visible ? View.VISIBLE : View.GONE);
         setR2Callback();
+    }
+
+    @Override
+    public boolean canSelectQuality(Result result) {
+        return mVod != null && mVod.isCurrentResult(result);
     }
 
     @Override

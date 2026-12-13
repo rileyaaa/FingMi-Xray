@@ -22,6 +22,10 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.ViewHold
 
     public interface OnClickListener {
 
+        default boolean canSelectQuality(Result result) {
+            return true;
+        }
+
         void onItemClick(Result result);
     }
 
@@ -47,8 +51,13 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.ViewHold
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.binding.text.setText(result.getUrl().n(position));
-        holder.binding.text.setOnClickListener(v -> onItemClick(position));
+        Result displayed = result;
+        holder.binding.text.setText(displayed.getUrl().n(position));
+        holder.binding.text.setOnClickListener(v -> {
+            int row = holder.getBindingAdapterPosition();
+            if (displayed == result && row == position && row >= 0 && row < getItemCount()
+                    && listener.canSelectQuality(displayed)) onItemClick(row);
+        });
         holder.binding.text.setSelected(result.getUrl().getPosition() == position);
     }
 

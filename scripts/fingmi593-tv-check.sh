@@ -28,6 +28,7 @@ host)
     python3 -I scripts/vod-source-ownership-check/check-detail-delivery.py
     python3 -I scripts/vod-source-ownership-check/check-source-identity.py
     python3 -I scripts/vod-source-ownership-check/check-tv-retire.py
+    python3 -I scripts/vod-source-ownership-check/check-tv-controls.py
     python3 -I scripts/standby-recovery-check/check-entrypoints.py .
     python3 -I scripts/standby-recovery-check/check-tv-updates.py
     python3 -I scripts/standby-recovery-check/check-network-refresh.py
