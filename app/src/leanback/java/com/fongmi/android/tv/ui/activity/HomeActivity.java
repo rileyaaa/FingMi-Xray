@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.activity;
 
 import com.fingmi593.policy.WarmResume;
 import com.fingmi593.tv.TvNetworkRecovery;
+import com.fingmi593.tv.TvRendererLifecycle;
 
 import android.annotation.SuppressLint;
 import android.app.SearchManager;
@@ -221,8 +222,9 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void onNetworkPermissionResult(boolean allGranted) {
+        if (isFinishing() || isDestroyed()) return;
         PermissionUtil.requestNotify(this);
-        if (allGranted) DLNARendererService.start(this);
+        TvRendererLifecycle.permission(this, allGranted, DLNARendererService::start, DLNARendererService::stop);
         initConfig();
         setTitle();
         setLogo();
@@ -595,7 +597,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     public static void releaseResources() {
         if (isRunning() || PlaybackService.isRunning()) return;
-        DLNARendererService.stop(App.get());
+        TvRendererLifecycle.release();
         LiveConfig.get().clear();
         VodConfig.get().destroy();
         OkHttp.get().clear();

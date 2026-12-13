@@ -31,6 +31,7 @@ host)
     python3 -I scripts/standby-recovery-check/check-image-wake.py
     python3 -I scripts/standby-recovery-check/check-home-controls.py
     python3 -I scripts/standby-recovery-check/check-home-reload.py
+    python3 -I scripts/standby-recovery-check/check-tv-renderer.py
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py
     ;;

@@ -1,4 +1,4 @@
-TV Home wake and source-switch regressions: navigation, history, content delivery, deferred API recovery.
+TV standby: verify Home network return, delayed image failures and permission-bound renderer wake.
 bridge-and-editor
 host-framework
 gradle-components

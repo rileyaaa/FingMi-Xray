@@ -20,8 +20,9 @@ run=(python3 -I "$noinet")
 prod="$root/tv-extension/src/main/java/com/fingmi593/policy"
 harness="$root/tv-extension/src/test/java/com/fingmi593/policy/PolicyContract.java"
 adapter="$root/app/src/leanback/java/com/fingmi593/tv/TvNetworkRecovery.java"
+renderer="$root/app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java"
 "${run[@]}" "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$platform" \
-  -d "$work/prod" "$prod/"*.java "$harness" "$adapter"
+  -d "$work/prod" "$prod/"*.java "$harness" "$adapter" "$renderer"
 "${run[@]}" "$jdk/bin/java" -cp "$work/prod" com.fingmi593.policy.PolicyContract
 mapfile -t standins < <(find "$here/framework-fixture" -type f -name '*.java' | LC_ALL=C sort)
 "${run[@]}" "$jdk/bin/javac" --release 17 -encoding UTF-8 -Xlint:all,-classfile -Werror -cp "$work/prod" \

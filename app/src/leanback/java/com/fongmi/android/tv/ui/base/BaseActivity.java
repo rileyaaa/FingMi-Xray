@@ -15,6 +15,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.fingmi593.tv.TvRendererLifecycle;
 import com.fongmi.android.tv.ui.custom.CustomWallView;
 import com.fongmi.android.tv.utils.Util;
 
@@ -116,7 +117,32 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        TvRendererLifecycle.started(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        TvRendererLifecycle.resumed(this);
+    }
+
+    @Override
+    protected void onPause() {
+        TvRendererLifecycle.paused(this);
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        TvRendererLifecycle.stopped(this);
+        super.onStop();
+    }
+
+    @Override
     protected void onDestroy() {
+        TvRendererLifecycle.destroyed(this);
         EventBus.getDefault().unregister(this);
         super.onDestroy();
     }

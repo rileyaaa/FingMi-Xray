@@ -75,8 +75,8 @@ public class DLNARendererService extends AndroidUpnpServiceImpl implements Servi
     private Object dlnaOwner;
     private boolean bound;
 
-    public static void start(Context context) {
-        context.startService(new Intent(context, DLNARendererService.class));
+    public static boolean start(Context context) {
+        return context.startService(new Intent(context, DLNARendererService.class)) != null;
     }
 
     public static void stop(Context context) {
