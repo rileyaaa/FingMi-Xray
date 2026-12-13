@@ -47,6 +47,12 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 - Display edits keep the same manually pinned share identity; a new chosen link clears the previous draft pin. Clear only the separately stored verified fingerprint on explicit confirmation; rules/toggles and link remain. In-link certificate settings are not silently edited. A legacy unpinned connection still cannot use the placeholder reserved for offline validation. Does not yet attest or revoke an already running TLS session.
 - The ordinary `Server.getPageAddress` endpoint is cleartext LAN HTTP. Same-origin remote UI checks are not encryption or proof of phone ownership. There is no implemented key-bearing QR or LAN upload in this candidate. Any future phone route needs verified peer identity, transport/payload confidentiality, bounded session and stale-ack rejection without the host exposing existing credentials; genuine phone↔TV test required. TV-side paste is not a replacement claim.
 
+### Leanback live favorites: retaining a selected line
+
+When a favorite is removed, the TV rebuilds its rows but the player can still own a previous row instance. Keep the exact playing line on its replacement, including later manual line changes. If sources reorder, follow the full raw line rather than reusing the old offset. Do not replace the player owner, change a different row, or rewrite stored playback state when the favorites list is edited.
+
+Run `python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py` with JDK 17+. The host check exercises the production row rebuild, line-selection, save and restore methods (16 combinations plus stale-owner, duplicate and missing-line controls). Android views, adapters and the database are in-memory substitutes. It does not verify Room on device, the remote control or actual playback.
+
 ### Input-independent Android wake checks
 
 The display receiver is registered only for a resumed Leanback activity. If `SCREEN_ON` arrives before Android reports interactive, the three bounded checks are unchanged. After they drain, either a [default-network callback](https://github.com/rileyaaa/FingMi-Xray/commit/d1f552e1b1407bd82012734f10c86c1095356974) or the current activity’s successful configuration / playback binding callback can confirm the same pending wake. The latter matters when Wi-Fi never changes. Neither hint starts another polling loop. Screen off, detachment or confirmed wake clears the signal; without a later event the fallback cannot run.

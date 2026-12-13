@@ -976,6 +976,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void renderLineSelection(Channel channel, boolean show) {
+        if (channel != null && channel == mChannel) syncKeepLine(channel);
         if (show) showInfo();
         else setInfo();
     }
@@ -1069,6 +1070,24 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         }
     }
 
+    // A KEEP rebuild replaces the rows, not the channel owned by the player.
+    // Follow its line without replacing that owner or modifying source channels.
+    private static void syncKeepLine(Channel playing) {
+        Group group = playing.getGroup();
+        if (group == null || !group.isKeep()) return;
+        int pos = group.getPosition();
+        if (pos < 0 || pos >= group.getChannel().size()) return;
+        Channel row = group.getChannel().get(pos);
+        if (row == playing || !row.equals(playing)) return;
+        int index = playing.getIndex();
+        if (index < 0 || index >= playing.getUrls().size()) return;
+        String line = playing.getUrls().get(index);
+        if (line == null || line.isEmpty()) return;
+        List<String> lines = row.getUrls();
+        if (index >= lines.size() || !line.equals(lines.get(index))) index = lines.indexOf(line);
+        if (index >= 0) row.setIndex(index);
+    }
+
     private void refreshKeeps() {
         if (mGroupAdapter.getItemCount() == 0 || !getKeep().isKeep()) return;
         Group keep = getKeep();
@@ -1088,6 +1107,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         else selected = rows.indexOf(current);
         int fallback = playing ? Math.max(saved, 0) : saved;
         keep.setPosition(selected >= 0 ? selected : Math.min(fallback, rows.size() - 1));
+        if (playing) syncKeepLine(mChannel);
         if (mGroup != keep) return;
         mChannelAdapter.addAll(rows);
         if (mGroup != keep) return;
