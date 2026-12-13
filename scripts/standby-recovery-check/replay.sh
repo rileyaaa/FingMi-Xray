@@ -36,7 +36,7 @@ JAVA_HOME="$jdk" "${run[@]}" "$sdk/build-tools/37.0.0/d8" --release --min-api 24
   --classpath "$work/prod" --output "$work/dex" "$work/adapter.jar"
 sha256sum "$work/dex/classes.dex"
 for v in 24 37; do
-  for scenario in ordinary standby screen-live screen-vod idle-live idle-vod short-live short-vod back-live back-vod handover teardown late-bind loss-grace loss-last observer-late terminal-between terminal-silent pause-threshold pause-short pause-switch pause-after-wake replace-threshold replace-short replace-switch links-late links-cosmetic links-unavailable loss-unreported power-hint first-registration late-wake-ready late-wake-cancelled late-wake-network; do
+  for scenario in ordinary standby screen-live screen-vod idle-live idle-vod short-live short-vod back-live back-vod handover teardown late-bind loss-grace loss-last observer-late terminal-between terminal-silent pause-threshold pause-short pause-switch pause-after-wake replace-threshold replace-short replace-switch links-late links-cosmetic links-unavailable family-home family-live family-vod loss-unreported power-hint first-registration late-wake-ready late-wake-cancelled late-wake-network; do
     "${run[@]}" "$jdk/bin/java" -Dfixture.sdk="$v" -cp "$work/prod:$work/test" StandbyContract "$scenario"
   done
 done

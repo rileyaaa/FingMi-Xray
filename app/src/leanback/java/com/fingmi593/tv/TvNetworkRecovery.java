@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -20,6 +21,8 @@ import com.fingmi593.policy.NetworkObservation;
 import com.fingmi593.policy.ScreenWake;
 import com.fingmi593.policy.WarmResume;
 
+import java.net.Inet4Address;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.Set;
 import java.util.TreeSet;
@@ -288,7 +291,17 @@ public final class TvNetworkRecovery {
                 defaults.add(route.getDestination()+":"+(gateway==null ? "" : gateway.getHostAddress()));
             }
         }
-        return new NetworkObservation.Shape(dns,defaults,property.getInterfaceName());
+        // DHCP and temporary privacy addresses rotate on a healthy link. Keep
+        // family availability only, not the addresses or their enumeration order.
+        boolean ipv4 = false, ipv6 = false;
+        for (LinkAddress link : property.getLinkAddresses()) {
+            InetAddress address = link.getAddress();
+            if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                    || address.isLinkLocalAddress() || address.isMulticastAddress()) continue;
+            if (address instanceof Inet4Address) ipv4 = true;
+            if (address instanceof Inet6Address) ipv6 = true;
+        }
+        return new NetworkObservation.Shape(dns,defaults,property.getInterfaceName(),ipv4,ipv6);
     }
 
     private static void begin(boolean back) {

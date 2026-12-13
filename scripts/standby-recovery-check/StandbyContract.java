@@ -30,7 +30,7 @@ public final class StandbyContract {
             routes.add(new RouteInfo(true,new IpPrefix("0.0.0.0/0"),ip(169,254,1,1)));
             routes.add(new RouteInfo(false,new IpPrefix("203.0.113.0/24"),ip(192,0,2,5)));
         }
-        return new LinkProperties(reverse?List.of(b,a):List.of(a,b),routes,"net-fixture");
+        return new LinkProperties(reverse?List.of(b,a):List.of(a,b),routes,"net-fixture",List.of(new LinkAddress(ip(192,0,2,10))));
     }
     private static void to(long ms){Looper.to(ms);}
     private static void exact(String... expected){check(calls.equals(List.of(expected)),"exact observable recovery order");}
@@ -282,6 +282,43 @@ public final class StandbyContract {
         check(Looper.queued()==0&&probes.equals(List.of(550L,delivery)),"no additional callbacks or polling");
     }
 
+    private static InetAddress v6(int high,int low,int tail) throws Exception {
+        byte[] addr=new byte[16];
+        addr[0]=(byte)high; addr[1]=(byte)low; addr[15]=(byte)tail;
+        if(high==0x20) {addr[2]=0x0d; addr[3]=(byte)0xb8;}
+        return InetAddress.getByAddress(addr);
+    }
+
+    private static void addresses(long when, InetAddress... addrs) throws Exception {
+        to(when);
+        var base=shape(2,false,false);
+        var values=Arrays.stream(addrs).map(LinkAddress::new).toList();
+        cm.links=new LinkProperties(base.getDnsServers(),base.getRoutes(),base.getInterfaceName(),values);
+        cm.callback.onLinkPropertiesChanged(WIFI,cm.links);
+        to(when);
+    }
+
+    private static void familyChanged(WarmResume.Surface surface) throws Exception {
+        first(surface,"owner");
+        var a=ip(192,0,2,15);
+        var b=v6(0x20,1,1);
+        var c=v6(0x20,1,2);
+        addresses(100,a,ip(169,254,1,1),ip(127,0,0,1),v6(0xfe,0x80,3),v6(0,0,0),v6(0,0,1),v6(0xff,2,4));
+        to(500); exact(); // DHCP renewal and unusable local addresses
+        addresses(510,a,b);
+        addresses(600,c,a,b);
+        to(859); exact();
+        to(860); exact("owner@860:1");
+        to(870); cm.links=null; cm.callback.onLinkPropertiesChanged(WIFI,null); to(870);
+        addresses(880,c,a);
+        to(1500); exact("owner@860:1");
+        addresses(1600,c,ip(169,254,1,1),ip(224,0,0,1),ip(0,0,0,0),ip(127,0,0,2));
+        to(1950); exact("owner@860:1","owner@1950:1");
+        addresses(2000,a);
+        to(2350); exact("owner@860:1","owner@1950:1","owner@2350:1");
+        check(probes.equals(List.of(860L,1950L,2350L)),"usable family changes, not IP churn");
+    }
+
     private static void linksLate() throws Exception {
         var a=first(HOME,"home");
         to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
@@ -453,6 +490,9 @@ public final class StandbyContract {
             case "pause-after-wake"->completedWakeThenPause();
             case "terminal-between"->terminalReturn(true);
             case "terminal-silent"->terminalReturn(false);
+            case "family-home"->familyChanged(HOME);
+            case "family-live"->familyChanged(LIVE);
+            case "family-vod"->familyChanged(VIDEO);
             case "links-late"->linksLate();
             case "links-cosmetic"->linksCosmetic();
             case "links-unavailable"->linksUnavailable();

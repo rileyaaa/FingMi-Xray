@@ -7,7 +7,10 @@ import java.util.TreeSet;
 
 /** Comparable identity for the default network and its non-cosmetic DNS/route fields. */
 public final class NetworkObservation<T> {
-    public record Shape(Set<String> dns,Set<String> defaultRoutes,String label) {
+    public record Shape(Set<String> dns,Set<String> defaultRoutes,String label,boolean ipv4,boolean ipv6) {
+        public Shape(Set<String> dns,Set<String> defaultRoutes,String label) {
+            this(dns,defaultRoutes,label,false,false);
+        }
         public Shape {
             dns=Collections.unmodifiableSet(new TreeSet<>(dns));
             defaultRoutes=Collections.unmodifiableSet(new TreeSet<>(defaultRoutes));
