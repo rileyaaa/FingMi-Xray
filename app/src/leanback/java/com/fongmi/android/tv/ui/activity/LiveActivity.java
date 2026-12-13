@@ -417,7 +417,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         int position = mGroupAdapter.indexOf(mGroup);
         boolean change = mBinding.group.getSelectedPosition() != position;
         if (change) mBinding.group.setSelectedPosition(position);
-        if (change) mChannelAdapter.addAll(mGroup.getChannel());
+        if (change) {
+            mChannelAdapter.addAll(mGroup.getChannel());
+            setSelected();
+        }
         setChannelPosition(mGroup.getPosition());
     }
 
@@ -435,7 +438,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setSelected() {
-        mChannelAdapter.setSelected(mChannel);
+        mChannelAdapter.setSelected(mChannel != null && mChannel.getGroup() == mGroup ? mChannel : null);
     }
 
     private void checkPlay() {
@@ -1130,6 +1133,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void renderGroupChannels(Group group) {
         mChannelAdapter.addAll(setWidth(group).getChannel());
+        setSelected();
         setChannelPosition(group.getPosition());
     }
 

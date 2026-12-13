@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -45,13 +46,13 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         return mItems.get(position);
     }
 
-    public void setSelected(Channel selected) {
+    public void setSelected(@Nullable Channel selected) {
         for (int i = 0; i < mItems.size(); i++) updateSelection(i, selected);
     }
 
-    private void updateSelection(int position, Channel selected) {
+    private void updateSelection(int position, @Nullable Channel selected) {
         Channel item = mItems.get(position);
-        boolean shouldSelect = selected.equals(item);
+        boolean shouldSelect = selected != null && selected.equals(item);
         if (item.isSelected() == shouldSelect) return;
         item.setSelected(shouldSelect);
         notifyItemChanged(position, Boolean.TRUE);

@@ -32,6 +32,7 @@ def projection():
     live = common / "bean/Live.java"
     controller = common / "playback/live/LivePlaybackController.java"
     groups = ui.parents[1] / "adapter/GroupAdapter.java"
+    channels = ui.parents[1] / "adapter/ChannelAdapter.java"
     config = common / "api/config/LiveConfig.java"
     symbol = re.search(r'public static final String SYMBOL = ".*?";',
                        (common / "db/AppDatabase.java").read_text(encoding="utf-8"))[0]
@@ -89,7 +90,7 @@ class FavoriteLines {
         static Group create(String name,boolean pass) {return new Group(name);}
         boolean isKeep() {return name.equals("Favorites");}
 """ + methods(group, "getName", "getChannel", "getPosition", "setPosition", "current", "find", "add",
-              "getPass", "isHidden", "equals") + """
+              "getPass", "isHidden", "equals", "isEmpty", "skip") + """
     }
     record Keep(String getKey) {
         static List<Keep> entries;
@@ -120,12 +121,15 @@ class FavoriteLines {
         Live getHome() {return home;}
 """ + methods(config, "applyKeepsToGroups", "setKeep", "findKeepPosition","findByChannelNumber") + """
     }
-    static class Adapter<T> {
-        List<T> items=List.of();
-        int getItemCount(){return items.size();}
-        T get(int i){return items.get(i);}
-        void addAll(List<T> rows){items=List.copyOf(rows);}
-        List<T> unmodifiableList(){return items;}
+    static class Adapter {
+        final List<Channel> mItems=new ArrayList<>();
+        void notifyDataSetChanged(){}
+        void notifyItemChanged(int i,Boolean payload){}
+""" + methods(channels, "addAll","getItemCount","get","setSelected","updateSelection") + """
+    }
+    static class LiveSetting {
+        static boolean across;
+        static boolean isAcross(){return across;}
     }
     static class View {
         static final int GONE=8;
@@ -155,7 +159,7 @@ class FavoriteLines {
               "indexOf", "unmodifiableList") + """
     }
     Groups mGroupAdapter=new Groups();
-    Adapter<Channel> mChannelAdapter=new Adapter<>();
+    Adapter mChannelAdapter=new Adapter();
     Group mGroup;
     Channel mChannel;
     static String disk;
@@ -173,6 +177,7 @@ class FavoriteLines {
     final FavoriteLines host=this,state=this;
     Group active;
     void setGroup(Group g){active=g;}
+    Group getGroup(){return active;}
     Group setWidth(Group g){return g;}
     static class PassDialog {
         static int opened;
@@ -183,8 +188,9 @@ class FavoriteLines {
     int count;
     Runnable mR4;
     static class App {static void removeCallbacks(Runnable r){}}
-""" + methods(controller,"selectGroup") + methods(ui,r"onItemClick(?=\(Group )",
-              "renderGroupSelection","renderGroupChannels","resetPass","onFind",r"setPosition(?=\(int\[\])") + """
+""" + methods(controller,"selectGroup","prevChannel","nextChannel","moveChannel","moveGroup","wrap") + methods(ui,r"onItemClick(?=\(Group )",
+              "getGroupCount","getGroupPosition","getGroup","setSelected",
+              "renderGroupSelection","renderGroupChannels","resetPass","onFind","setPosition") + """
     Epg schedule(Channel item){return new Epg();}
     void showEpg(Channel item){epg=item;}
 """ + methods(ui,r"onItemClick(?=\(Channel )","onLongClick","isKept","onKeep",
@@ -611,6 +617,50 @@ class FavoriteLines {
             else check(picked==null && epg==active,"refreshed favorite should keep its guide");
         }
     }
+    boolean crossGroup(boolean duplicate,boolean forward,boolean across,boolean detour,int size){
+        var source=new Group("Local");
+        var target=new Group(duplicate?"Local":"World");
+        var skip=new Group("Favorites");
+        skip.getChannel().add(channel("Ignored","ignore"));
+        for(int i=0;i<size;i++) {
+            source.getChannel().add(channel("Station"+i,"first"+i));
+            target.getChannel().add(channel("Station"+i,"other"+i));
+        }
+        int start=forward?size-1:0, end=forward?0:size-1;
+        source.setPosition(start);
+        target.setPosition(start);
+        var sections=detour ? List.of(skip,forward?target:source,new Group("Empty"),forward?source:target)
+                            : List.of(skip,forward?source:target,forward?target:source);
+        mGroupAdapter.addAll(sections);
+        LiveSetting.across=across;
+        onItemClick(source);
+        if(forward)nextChannel(); else prevChannel();
+        var destination=across?target:source;
+        return picked==destination.getChannel().get(end) && active==destination && mGroup==destination
+                && getGroup(getGroupPosition())==destination && destination.getPosition()==end
+                && (!across || mBinding.channel.cursor==end && mChannelAdapter.get(end)==picked);
+    }
+    boolean highlight(boolean delayed,boolean same,boolean previouslySelected,boolean rebuilt){
+        var source=new Group("Local");
+        var target=same?source:new Group("Local");
+        var row=channel("Station","first");
+        source.getChannel().add(row);
+        source.setPosition(0);
+        mChannel=source.current();
+        if(rebuilt)source.getChannel().set(0,channel("Station","first"));
+        if(!same)target.getChannel().add(channel("Station","second"));
+        var visible=target.getChannel().get(0);
+        visible.setSelected(previouslySelected);
+        mGroupAdapter.addAll(same?List.of(source):List.of(source,target));
+        onItemClick(target);
+        if(delayed)setSelected(); // queued activity callback can run after focus changes
+        if(mChannelAdapter.get(0)!=visible || visible.isSelected()!=same) return false;
+        if(!same){
+            setPosition(); // reopening the drawer returns focus to the playing section
+            return mChannelAdapter.get(0)==source.getChannel().get(0) && mChannelAdapter.get(0).isSelected();
+        }
+        return true;
+    }
     void browseFavorite(boolean playingHidden,boolean browsingHidden,boolean kept) {
         Group playing=new Group("Sports"), browsing=new Group("Sports");
         if(playingHidden)playing.pass="fixture";
@@ -703,7 +753,14 @@ class FavoriteLines {
         }
         Keep.kept=true;
         System.out.println("TV_LIVE_KEEP_ACTIONS "+actions+"/8 JVM_ONLY");
-        if(scenarios!=35||actions!=8) throw new AssertionError("channel click regression");
+        int crossing=0,marked=0;
+        for(boolean a:List.of(true,false))for(boolean b:List.of(true,false))
+            for(boolean c:List.of(true,false))for(boolean d:List.of(true,false)){
+                for(int size:List.of(1,3))if(new FavoriteLines().crossGroup(a,b,c,d,size))crossing++;
+                if(new FavoriteLines().highlight(a,b,c,d))marked++;
+            }
+        System.out.println("TV_LIVE_GROUP_TRANSITION "+crossing+"/32 markers="+marked+"/16 JVM_ONLY");
+        if(scenarios!=35||actions!=8||crossing!=32||marked!=16) throw new AssertionError("channel click regression");
         int passed=0;
         for (int mode=0;mode<7;mode++) {
             try {new FavoriteLines().groupClick(mode);passed++;}

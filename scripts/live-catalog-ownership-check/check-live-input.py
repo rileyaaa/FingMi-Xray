@@ -367,7 +367,9 @@ class LiveTimer {
         });
         for(boolean play:List.of(false,true))check("catalog highlight play="+play,()->{
             Activity a=new Activity();
-            a.renderGroupChannels(a.mGroup);a.renderChannelSelection(a.mChannel);
+            Channel first=a.mChannel;
+            a.mChannel=null; // initially binding rows precedes the first selection callback
+            a.renderGroupChannels(a.mGroup);a.renderChannelSelection(first);
             App.advance(99);expect(!a.mChannel.isSelected());
             a.resetAdapter();
             a.mGroup=new Group();a.renderGroupChannels(a.mGroup);
