@@ -146,7 +146,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mResult = Result.empty();
         mClock = Clock.create(mBinding.clock);
         mBinding.progressLayout.showProgress();
-        Updater.get().start(this, false);
+        Updater.get().checkInstalledModules();
         setRecyclerView();
         setViewModel();
         setAdapter();

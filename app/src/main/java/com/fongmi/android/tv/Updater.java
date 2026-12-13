@@ -16,6 +16,7 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.RuntimeInstaller;
 import com.fongmi.android.tv.utils.UpdatePackage;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.Download;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.PackageAbi;
@@ -61,11 +62,16 @@ public class Updater {
         return Loader.INSTANCE;
     }
 
+    public void checkInstalledModules() {
+        if (modulesChecked) return;
+        modulesChecked = true;
+        Task.execute(this::checkModules);
+    }
+
     public void start(FragmentActivity activity, boolean force) {
-        if (!force && !modulesChecked) {
-            modulesChecked = true;
-            Task.execute(this::checkModules);
-        }
+        // Leanback is a separately installed fork. Runtime modules are not app updates.
+        if (Util.isLeanback()) return;
+        if (!force) checkInstalledModules();
         if (force) {
             Notify.show(R.string.update_check);
             Setting.putUpdate(true);
@@ -199,6 +205,7 @@ public class Updater {
     }
 
     public void onConfirm(View view) {
+        if (Util.isLeanback()) return;
         if (downloading) {
             onPause(view);
             return;
@@ -258,6 +265,7 @@ public class Updater {
     }
 
     public void success(File file) {
+        if (Util.isLeanback()) return;
         downloading = false;
         paused = false;
         ready = file;

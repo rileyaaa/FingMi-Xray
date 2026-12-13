@@ -26,6 +26,7 @@ host)
     python3 -I scripts/live-catalog-ownership-check/check-live-commit.py
     python3 -I scripts/live-catalog-ownership-check/check-live-artwork.py
     python3 -I scripts/standby-recovery-check/check-entrypoints.py .
+    python3 -I scripts/standby-recovery-check/check-tv-updates.py
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py
     ;;
