@@ -22,6 +22,7 @@ host)
     python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py
     python3 -I scripts/live-catalog-ownership-check/check-epg-rows.py
     python3 -I scripts/live-catalog-ownership-check/check-live-input.py
+    python3 -I scripts/live-catalog-ownership-check/check-live-artwork.py
     python3 -I scripts/standby-recovery-check/check-entrypoints.py .
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py

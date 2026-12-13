@@ -25,6 +25,7 @@ import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
@@ -106,6 +107,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private List<Group> mHides;
     private Group mGroup;
     private Channel mChannel;
+    private CustomTarget<Drawable> mArtworkTarget;
     private String mPlaybackKey;
     private int count;
 
@@ -716,18 +718,41 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         this.count = 0;
     }
 
+    private void clearArtwork() {
+        CustomTarget<Drawable> previous = mArtworkTarget;
+        if (previous == null) return;
+        mArtworkTarget = null;
+        mBinding.player.setDefaultArtwork(null);
+        if (!isDestroyed()) Glide.with(this).clear(previous);
+    }
+
     private void setArtwork() {
-        ImgUtil.load(this, mChannel.getLogo(), new CustomTarget<>() {
+        clearArtwork();
+        if (isFinishing() || isDestroyed()) return;
+        // Request identity also handles returning to the same Channel (A → B → A).
+        mArtworkTarget = new CustomTarget<>() {
+            private void show(@Nullable Drawable drawable) {
+                if (mArtworkTarget == this && !isFinishing() && !isDestroyed()) {
+                    mBinding.player.setDefaultArtwork(drawable);
+                }
+            }
+
             @Override
             public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-                mBinding.player.setDefaultArtwork(resource);
+                show(resource);
             }
 
             @Override
             public void onLoadFailed(@Nullable Drawable errorDrawable) {
-                mBinding.player.setDefaultArtwork(errorDrawable);
+                show(errorDrawable);
             }
-        });
+
+            @Override
+            public void onLoadCleared(@Nullable Drawable placeholder) {
+                if (mArtworkTarget == this) mBinding.player.setDefaultArtwork(null);
+            }
+        };
+        ImgUtil.load(this, mChannel.getLogo(), mArtworkTarget);
     }
 
     @Override
@@ -1031,6 +1056,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void resetAdapter() {
+        clearArtwork();
         mBinding.control.action.line.setVisibility(View.GONE);
         mBinding.widget.title.setText("");
         mBinding.widget.subtitle.setText("");
