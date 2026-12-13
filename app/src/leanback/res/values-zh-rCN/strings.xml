@@ -1,4 +1,4 @@
-<resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 
     <!-- Home -->
     <string name="home_vod">点播</string>
@@ -11,7 +11,7 @@
     <string name="home_recommend">更新推荐</string>
 
     <!-- Collect -->
-    <string name="collect_result">“<xliff:g name="name">%s</xliff:g>”的搜索结果</string>
+    <string name="collect_result">“<xliff:g id="name">%s</xliff:g>”的搜索结果</string>
 
     <string name="dialog_action_site_searchable">设置可搜索站源</string>
     <string name="dialog_action_site_changeable">设置可换源站源</string>

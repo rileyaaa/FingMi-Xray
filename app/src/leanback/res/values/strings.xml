@@ -1,4 +1,4 @@
-<resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 
     <!-- Home -->
     <string name="home_vod">Vod</string>
@@ -11,7 +11,7 @@
     <string name="home_recommend">Recommend</string>
 
     <!-- Collect -->
-    <string name="collect_result">Search results for <xliff:g name="name">%s</xliff:g></string>
+    <string name="collect_result">Search results for <xliff:g id="name">%s</xliff:g></string>
 
     <string name="dialog_action_site_searchable">Choose searchable sites</string>
     <string name="dialog_action_site_changeable">Choose switchable sites</string>

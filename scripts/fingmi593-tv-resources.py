@@ -37,16 +37,19 @@ def check_launcher(src):
 
 
 def check_titles(src):
-    # Unknown XLIFF namespaces are only a warning to aapt2. Require both
-    # real arguments in every shipped locale, not a formatting opt-out.
+    # AAPT2 warns on the wrong XLIFF namespace but can still exit zero.
+    # Keep the actual title/search arguments, not a formatting opt-out.
     for folder in ("values", "values-zh-rCN", "values-zh-rTW"):
-        xml = ET.parse(src / "main/res" / folder / "strings.xml")
-        title = xml.find("string[@name='detail_title']")
-        if title is None or title.get("formatted") == "false":
-            raise ValueError(f"{folder}: missing formatted detail_title")
-        fields = title.findall("{urn:oasis:names:tc:xliff:document:1.2}g")
-        if sorted(field.text or "" for field in fields) != ["%1$s", "%2$s"]:
-            raise ValueError(f"{folder}: invalid detail_title arguments")
+        for layer, name, count in (("main", "detail_title", 2), ("leanback", "collect_result", 1)):
+            path = src / layer / "res" / folder / "strings.xml"
+            title = ET.parse(path).find(f"string[@name='{name}']")
+            if title is None or title.get("formatted") == "false":
+                raise ValueError(f"{path}: missing formatted {name}")
+            fields = title.findall("{urn:oasis:names:tc:xliff:document:1.2}g")
+            expected = [f"%{i + 1}$s" for i in range(count)]
+            actual = sorted(field.text or "" for field in fields)
+            if actual != expected and not (count == 1 and actual == ["%s"]):
+                raise ValueError(f"{path}: invalid {name} arguments")
 
 
 def flat_names(res):
