@@ -34,6 +34,8 @@ def projection():
         recovery.extend(("deferPlaybackInstall", "canResumePosition"))
     slots = ["sameAiring"] if "boolean sameAiring(" in (base / "bean/EpgData.java").read_text() else []
     extra = ["schedule"] if "private Epg schedule(" in activity.read_text(encoding="utf-8") else []
+    formatters = (base / "utils/Formatters.java").read_text(encoding="utf-8")
+    fields = re.findall(r"(?m)^    public static final DateTimeFormatter (?:DATE|EPG_DT_SHORT|EPG_DT_LONG) = .+;$", formatters)
     return """
 import java.util.*;
 import java.time.*;
@@ -42,16 +44,18 @@ class TvEpgRows {
     @interface Nullable {}
     @interface NonNull {}
     static class TextUtils { static boolean isEmpty(String s) { return s==null || s.isEmpty(); } }
-    static class Formatters { static final DateTimeFormatter DATE=DateTimeFormatter.ISO_LOCAL_DATE; }
+    static class Formatters {""" + "\n".join(fields) + """}
     static class EpgData {
         String title, start, end; boolean selected; long startTime,endTime;
+        void trans(){}
 """ + methods(base / "bean/EpgData.java", "getTitle", "getStart", "getEnd", "getStartTime", "getEndTime",
-              "isSelected", "setSelected", "isInRange", "equals", "hashCode", *slots) + """
+              "isSelected", "setSelected", "isInRange", "setStartTime", "setEndTime", "checkDay", "equals", "hashCode", *slots) + """
     }
     static class Epg {
         String key,date; List<EpgData> list;
 """ + methods(base / "bean/Epg.java", "create", "getKey", "setKey", "getDate", "setDate", "equal",
-              "getList", "setList", "getEpgData", "getSelected", "getInRange", "selected") + """
+              "getList", "setList", "getEpgData", "getSelected", "getInRange", "selected",
+              "setTime", "applyTime", "parseEpgTime") + """
     }
     record Group() {String getName(){return "G";}}
     static class Channel {
@@ -259,6 +263,42 @@ class TvEpgRows {
                 "play next from requested row "+timing+" republish="+republish);
         }
     }
+    void sameStart() {
+        var guide=day(3,-1,0);
+        guide.list.get(0).start="11:00";
+        guide.list.get(0).end="12:00";
+        var expected=List.of(guide.list.get(1),guide.list.get(2),guide.list.get(0));
+        guide.setTime(getZoneId());
+        check(guide.list.equals(expected),"provider ordering within the same slot");
+    }
+    void sourceOrder(String order) {
+        var owner=channel("order");
+        var guide=day(0,-1,0);
+        var rows=new EpgData[4];
+        for(int i=0;i<4;i++){
+            EpgData row=rows[i]=new EpgData();
+            row.title="Slot"+i;
+            row.start=(10+i)+(i%2==0?":00":":00:00");
+            row.end=(11+i)+":00";
+        }
+        for(char n:order.toCharArray())guide.list.add(rows[n-'0']);
+        guide.list.add(rows[1]);
+        guide.list.add(new EpgData());
+        guide.setTime(getZoneId()); // production JSON row finalizer, before caching
+        check(guide.list.equals(Arrays.asList(rows)),"guide row order "+order);
+        // Centre the same four parsed instants on the current programme regardless of test time.
+        long delta=System.currentTimeMillis()-rows[2].startTime-60000;
+        for(var row:rows){row.startTime+=delta;row.endTime+=delta;}
+        owner.setData(guide);
+        renderChannelSelection(owner);
+        mLive.state.setChannel(owner);
+        mLive.state.setPlayingRequest(LivePlayRequest.catchup(owner,rows[0],300),"prior");
+        showEpg(owner);
+        mLive.playbackEnded();
+        check(mLive.requests==1 && mLive.last.isCatchup() && mLive.last.getCatchupData()==rows[1]
+                && mLive.last.getPosition()==C.TIME_UNSET,"ended replay should play next chronological slot "+order);
+        check(getCurrentEpgData(owner)==rows[2],"current programme "+order);
+    }
     void terminalReplay(String mode,boolean session) {
         Channel owner=channel("terminal");
         Epg guide=day(1,0,0);
@@ -399,6 +439,9 @@ class TvEpgRows {
             TimeZone.setDefault(TimeZone.getTimeZone(zone));
             new TvEpgRows().run();
             new TvEpgRows().midnightReplay();
+            new TvEpgRows().sameStart();
+            for(String order:List.of("0123","3210","0213","1032","2301","3012"))
+                new TvEpgRows().sourceOrder(order);
             for(String timing:List.of("untouched","queued","delivered","changing","missing"))
                 for(boolean republish:List.of(false,true))if(republish || !timing.equals("missing"))
                     new TvEpgRows().replayEnd(timing,republish);

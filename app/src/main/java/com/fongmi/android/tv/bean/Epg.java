@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 
@@ -163,6 +164,8 @@ public class Epg {
     private void setTime(ZoneId zoneId) {
         setList(new ArrayList<>(new LinkedHashSet<>(getList())));
         getList().removeIf(item -> item == null || !applyTime(item, zoneId));
+        // TV replay advances by index. Match XMLTV order and preserve ties from the provider.
+        getList().sort(Comparator.comparingLong(EpgData::getStartTime));
     }
 
     private boolean applyTime(EpgData item, ZoneId zoneId) {
