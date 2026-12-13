@@ -249,10 +249,13 @@ public class LiveParser {
             if (split.length > 1 && live.getGroups().isEmpty()) live.getGroups().add(Group.create());
             if (split.length > 1 && split[1].contains("://")) {
                 Group group = live.getGroups().get(live.getGroups().size() - 1);
-                Channel channel = group.find(Channel.create(split[0]));
+                Channel channel = null;
                 Setting row = setting.forRow();
                 for (String url : split[1].split("#")) {
                     String[] parts = url.split("\\|", 2);
+                    // Empty # alternatives and header-only fields are not playback lines.
+                    if (parts[0].trim().isEmpty()) continue;
+                    if (channel == null) channel = group.find(Channel.create(split[0]));
                     if (parts.length > 1) row.headers(parts[1]);
                     channel.getUrls().add(parts[0]);
                     row.copy(channel);

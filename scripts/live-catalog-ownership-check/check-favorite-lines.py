@@ -363,6 +363,46 @@ class FavoriteLines {
         System.out.println("TV_TXT_ROW_HEADERS "+valid+"/6 JVM_ONLY");
         check(valid==6,"misassigned row metadata");
     }
+    void txtEmptyAlternatives() throws Exception {
+        String one="https://tv.invalid/one", two="https://tv.invalid/two", label="|X-Label=https://tv.invalid/art";
+        int passed=0,total=0;
+        for(String mode:List.of("leading","middle","spaces","trailing","pipe","header","orphan","empty","good","mixed")){
+            Live feed=LiveConfig.get().home=new Live();
+            Keep.entries=List.of(new Keep("NoStream"));
+            String row=switch(mode){
+                case "leading" -> "#"+one+"#"+two;
+                case "middle" -> one+"###"+two;
+                case "spaces" -> "  #"+one+"# \\t #"+two;
+                case "trailing" -> one+"#"+two+"##";
+                case "pipe" -> label+"#"+one+"#"+two;
+                case "header" -> one+"#"+two+label;
+                case "mixed" -> one+"#local";
+                default -> one+"#"+two;
+            };
+            feed.raw="News,#genre#\\n";
+            if(mode.equals("orphan")||mode.equals("empty"))feed.raw+="NoStream,"+label+"\\n";
+            if(!mode.equals("empty"))feed.raw+="One,"+row;
+            parse(feed);
+            var groups=feed.getGroups();
+            total++;
+            if(mode.equals("empty")){
+                if(groups.isEmpty())passed++;
+                continue;
+            }
+            mGroupAdapter.clear();
+            mGroupAdapter.addAll(groups);
+            picked=null;
+            setPosition(LiveConfig.get().findKeepPosition(groups));
+            if(picked!=null && picked.getCurrent().equals(one)
+                    && disk.equals("News"+AppDatabase.SYMBOL+"One"+AppDatabase.SYMBOL+one)
+                    && groups.get(0).getChannel().isEmpty() && groups.get(1).getChannel().size()==1
+                    && picked.getUrls().equals(List.of(one,mode.equals("mixed")?"local":two))
+                    && picked.getHeaders().equals(mode.equals("header")?Map.of("X-Label","https://tv.invalid/art"):Map.of()))passed++;
+            else System.out.println("FAIL TXT alternative "+mode);
+        }
+        System.out.println("TV_TXT_EMPTY_ALTERNATIVES "+passed+"/"+total+" JVM_ONLY");
+        check(passed==total,"missing source became selectable");
+    }
     void mixedTxtLines() {
         var cfg=LiveConfig.get();
         String marker=AppDatabase.SYMBOL, base="https://tv.invalid/live";
@@ -803,6 +843,7 @@ class FavoriteLines {
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();
+            new FavoriteLines().txtEmptyAlternatives();
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
