@@ -44,7 +44,10 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     }
 
     public int indexOf(Group item) {
-        return mItems.indexOf(item);
+        // Group.equals compares only label and size. A rebound catalog can
+        // have both in common with a detached row that still has a listener.
+        for (int i = 0; i < mItems.size(); i++) if (mItems.get(i) == item) return i;
+        return -1;
     }
 
     public List<Group> unmodifiableList() {

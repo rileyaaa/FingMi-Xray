@@ -757,6 +757,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onItemClick(Group item) {
+        if (item == null || isFinishing() || isDestroyed() || mGroupAdapter.indexOf(item) < 0) return;
         mLive.selectGroup(item);
         if (!item.isKeep() || ++count < 5 || mHides.isEmpty()) return;
         PassDialog.create().show(this);

@@ -30,6 +30,8 @@ def projection():
     channel = common / "bean/Channel.java"
     group = common / "bean/Group.java"
     live = common / "bean/Live.java"
+    controller = common / "playback/live/LivePlaybackController.java"
+    groups = ui.parents[1] / "adapter/GroupAdapter.java"
     config = common / "api/config/LiveConfig.java"
     symbol = re.search(r'public static final String SYMBOL = ".*?";',
                        (common / "db/AppDatabase.java").read_text(encoding="utf-8"))[0]
@@ -61,7 +63,7 @@ class FavoriteLines {
         Group(String name) {this.name=name;}
         boolean isKeep() {return name.equals("Favorites");}
 """ + methods(group, "getName", "getChannel", "getPosition", "setPosition", "current", "find", "add",
-              "getPass", "isHidden") + """
+              "getPass", "isHidden", "equals") + """
     }
     record Keep(String getKey) {
         static List<Keep> entries;
@@ -98,7 +100,22 @@ class FavoriteLines {
     }
     static class Binding {View channel=new View(), group=new View();}
     Binding mBinding=new Binding();
-    Adapter<Group> mGroupAdapter=new Adapter<>();
+    @interface NonNull {}
+    static class ViewHolder {
+        final ViewHolder binding=this,name=this;
+        java.util.function.Consumer<Object> click;
+        ViewHolder getRoot(){return this;}
+        void setText(String name){}
+        void setOnClickListener(java.util.function.Consumer<Object> c){click=c;}
+    }
+    class Groups {
+        final FavoriteLines mListener=FavoriteLines.this;
+        final List<Group> mItems=new ArrayList<>();
+        void notifyDataSetChanged(){}
+""" + methods(groups, "onBindViewHolder", "getItemCount", "get", "addAll", "clear",
+              "indexOf", "unmodifiableList") + """
+    }
+    Groups mGroupAdapter=new Groups();
     Adapter<Channel> mChannelAdapter=new Adapter<>();
     Group mGroup;
     Channel mChannel;
@@ -111,8 +128,24 @@ class FavoriteLines {
     void selectChannel(Channel item){picked=item; LiveConfig.get().setKeep(item);}
     void hideUI(){}
     void addKeep(Channel item){Keep.changes++;}
-    boolean isFinishing(){return false;}
-    boolean isDestroyed(){return false;}
+    boolean finishing,destroyed;
+    boolean isFinishing(){return finishing;}
+    boolean isDestroyed(){return destroyed;}
+    final FavoriteLines host=this,state=this;
+    Group active;
+    void setGroup(Group g){active=g;}
+    Group setWidth(Group g){return g;}
+    static class PassDialog {
+        static int opened;
+        static PassDialog create(){return new PassDialog();}
+        void show(Object owner){opened++;}
+    }
+    final List<Group> mHides=List.of(new Group("user-hidden"));
+    int count;
+    Runnable mR4;
+    static class App {static void removeCallbacks(Runnable r){}}
+""" + methods(controller,"selectGroup") + methods(ui,r"onItemClick(?=\(Group )",
+              "renderGroupSelection","renderGroupChannels","resetPass") + """
     Epg schedule(Channel item){return new Epg();}
     void showEpg(Channel item){epg=item;}
 """ + methods(ui,r"onItemClick(?=\(Channel )","onLongClick","isKept","onKeep",
@@ -292,6 +325,42 @@ class FavoriteLines {
             check("unchanged".equals(disk) && picked==null,"model replaced before view update");
         }
     }
+    void groupClick(int mode) {
+        var prior=new Group("Sports");
+        var current=new Group("Sports");
+        prior.getChannel().add(channel("News","old"));
+        current.getChannel().add(channel("News","current"));
+        mGroupAdapter.addAll(List.of(prior));
+        var previous=new ViewHolder();
+        mGroupAdapter.onBindViewHolder(previous,0);
+        mGroupAdapter.clear();
+        if(mode==0){
+            previous.click.accept(null);
+            check(active==null && mChannelAdapter.getItemCount()==0,"old group after reset");
+            return;
+        }
+        mGroupAdapter.addAll(List.of(mode==1?prior:new Group("other"), current));
+        var now=new ViewHolder();
+        mGroupAdapter.onBindViewHolder(now,1);
+        if(mode==1 || mode==2) {
+            now.click.accept(null);
+            check(active==current && mBinding.group.cursor==1,"duplicate group stole focus");
+            if(mode==2)previous.click.accept(null);
+            check(active==current && mChannelAdapter.get(0)==current.getChannel().get(0),"old group restored");
+        } else if(mode==3 || mode==4){
+            finishing=mode==3;destroyed=mode==4;
+            now.click.accept(null);
+            check(active==null,"retired activity opened a group");
+        } else {
+            var favorites=new Group("Favorites");
+            mGroupAdapter.addAll(List.of(favorites));
+            mGroupAdapter.onBindViewHolder(now,0);
+            PassDialog.opened=0;
+            if(mode==5)mGroupAdapter.addAll(List.of(new Group("Favorites")));
+            for (int i=0;i<5;i++)now.click.accept(null);
+            check(PassDialog.opened==(mode==5?0:1),"favorite press count");
+        }
+    }
     public static void main(String[] args) {
         int pass=0;
         for (int mask=0;mask<16;mask++) {
@@ -315,6 +384,13 @@ class FavoriteLines {
         }
         System.out.println("TV_LIVE_CHANNEL_CLICKS "+scenarios+"/25 JVM_ONLY");
         if(scenarios!=25) throw new AssertionError("channel click regression");
+        int passed=0;
+        for (int mode=0;mode<7;mode++) {
+            try {new FavoriteLines().groupClick(mode);passed++;}
+            catch(AssertionError e){System.out.println("FAIL group "+mode+" "+e.getMessage());}
+        }
+        System.out.println("TV_LIVE_GROUP_CLICKS "+passed+"/7 JVM_ONLY");
+        if (passed!=7) throw new AssertionError("group click regression");
     }
 }
 """
