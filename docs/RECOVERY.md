@@ -87,9 +87,11 @@ Leanback selection now compares the clicked channel object with the current mode
 
 ### Editor replacement boundaries
 
-The TV editor rejects an over-limit insertion or selection replacement as a whole. It keeps the previous text and shows a neutral message, rather than accepting a potentially valid prefix of the link, fingerprint or channel rules. Existing drafts are populated before checking edits; the platform single-line length cap must not shorten an existing long link. The native check, trust decision, offline preview and save controls are unchanged.
+The TV editor refuses a genuinely oversized edit as a whole. A complete replacement of a link or fingerprint can include outer copy/paste whitespace if the entire normalized value fits. Never take a prefix, trim a partial selection or reinterpret channel rules. Apply the input filter only after restoring the original text. Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a UTF-8 JDK 21 for 37 edit checks and 35 padded cases. This is a controlled filter callback, not an Android keyboard test.
 
-Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a UTF-8 Java 21 runtime. It exercises the production field method against controlled input-filter callbacks (34 host checks), not Android IME event splitting. The explicit clipboard path still requires a single plain-text share and validates the complete source before applying it.
+The editor keeps the display label in saved shares. For a legacy VMess Base64 QR only, the [bridge input](../tv-extension/src/main/java/com/fingmi593/policy/DraftInput.java) omits the literal `#` and display label because the [pinned converter](../native-bridge/bridge/compat.go) decodes the QR before stripping fragments. Preview, save validation, trust evaluation and playback handoff use the same mapping. URI-style VMess and the other schemes keep their original query text and labels. An encoded `%23` is not a fragment delimiter.
+
+The host [clipboard replay](../scripts/settings-trust-save-check/host/EditorOwnerContract.java) includes seven historical QR shapes and four encoded URIs with added Unicode labels, outer whitespace, label and source changes, preview, cancellation, replacement and save. It checks the real editor methods and service-bound link expression against a controlled clipboard, in-memory store, JDK Base64 and synthetic receipts. This checks bytes at the Java handoff, not native conversion, Binder delivery or a connection.
 
 ### Live source handoff
 

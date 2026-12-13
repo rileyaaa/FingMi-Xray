@@ -172,8 +172,9 @@ public final class TvXraySettings {
             String message;
             try {
                 new ChannelRules(snapshot.groups(),snapshot.channels(),snapshot.builtin());
-                Bridge.checkOptions(snapshot.link(),snapshot.pin(),snapshot.udp(),snapshot.fragment());
-                boolean needsTrust=Bridge.needsCertificateTrust(snapshot.link(),snapshot.pin());
+                String bridgeLink=DraftInput.bridgeShare(snapshot.link());
+                Bridge.checkOptions(bridgeLink,snapshot.pin(),snapshot.udp(),snapshot.fragment());
+                boolean needsTrust=Bridge.needsCertificateTrust(bridgeLink,snapshot.pin());
                 if (save && needsTrust && keepPreviousUntilTrusted(store,snapshot)) {
                     message="尚未確認憑證指紋。草稿保留在這裡，確認後再儲存；原設定未變更。";
                 } else {
@@ -209,7 +210,7 @@ public final class TvXraySettings {
         // Leave the store's existing, separately confirmed reset rule in charge for this share.
         if (DraftInput.needsPinReset(saved.link(),saved.pin(),draft.link(),draft.pin())) return false;
         // Offline trust eligibility only, not a claim that the prior endpoint can be reached.
-        return !Bridge.needsCertificateTrust(saved.link(),saved.pin());
+        return !Bridge.needsCertificateTrust(DraftInput.bridgeShare(saved.link()),saved.pin());
     }
 
     private static void clear(SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
@@ -273,6 +274,20 @@ public final class TvXraySettings {
         field.setFilters(new InputFilter[]{(source, start, end, dest, from, to) -> {
             int room = length - (dest.length() - (to - from));
             if (start == end || end - start <= room) return null;
+            // A copied full field can include a line ending or surrounding spaces.
+            // Only the whole validated value may replace it; never trim a partial edit.
+            if (hide && from == 0 && to == dest.length() && end - start <= 2 * length) {
+                CharSequence whole = source.subSequence(start, end);
+                try {
+                    if (length == DraftInput.LIMIT) return DraftInput.singleShare(whole);
+                    if (length == 64) {
+                        String normalized = DraftInput.fingerprint(whole.toString());
+                        if (!normalized.isEmpty()) return normalized;
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Keep the existing selection and report the rejected paste.
+                }
+            }
             status.setText(title + "內容過長，本次輸入未套用。");
             return dest.subSequence(from, to);
         }});

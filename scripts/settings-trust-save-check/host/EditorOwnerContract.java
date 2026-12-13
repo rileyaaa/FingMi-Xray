@@ -98,6 +98,66 @@ public final class EditorOwnerContract {
         latest.close();
         System.out.println("TV_EDITOR_OWNER " + passed + "/" + total + " JVM; in-memory store and synthetic bridge");
         if (passed != total) throw new AssertionError("inactive editor action");
+        clipboard();
+    }
+
+    private static void clipboard() {
+        int count=0,qr=0,passed=0;
+        var plain=new ClipDescription(true);
+        for(String fixture:fixtures()){
+            boolean legacy=fixture.startsWith("vmess://")&&!fixture.contains("@");
+            if(legacy)qr++;
+            String display=fixture+"#客廳 電視 📺 @ Taipei";
+            String expected=legacy?fixture:display;
+            String paste=" \r\n　"+Character.toUpperCase(display.charAt(0))+display.substring(1)+"\t\u00A0";
+            String pin="ab".repeat(32);
+            for(String action:new String[]{"save","inspect","cancel","replaced"}){
+                count++;
+                var prior=new TvXrayStore.Value(fixture,pin,"local","room",true,false,true);
+                var store=new TvXrayStore();
+                store.value=prior;
+                var editor=new EditorProjection(prior);
+                editor.paste(new ClipData(1,plain,paste,null,null));
+                if(!editor.link.text.equals(display)||!editor.pin.text.equals(pin)||store.writes!=0)
+                    throw new AssertionError("label edit changed draft identity");
+                Bridge.expectedWire=expected;
+                Bridge.checked=Bridge.trusted=null;
+                editor.draft(!action.equals("inspect"), store);
+                if(action.equals("cancel"))Bridge.whileChecking=editor::detach;
+                if(action.equals("replaced"))new EditorProjection(prior);
+                work().run();
+                ui();
+                boolean save=action.equals("save");
+                boolean current=!action.equals("replaced");
+                boolean receipt=current ? expected.equals(Bridge.checked)&&expected.equals(Bridge.trusted)
+                        : Bridge.checked==null&&Bridge.trusted==null;
+                boolean durable=save ? store.writes==1&&store.value.link().equals(display)&&store.value.pin().equals(pin)
+                        &&serviceInput(store.value).equals(expected) : store.writes==0&&store.value.equals(prior);
+                if(receipt&&durable)passed++;
+                editor.close();
+            }
+        }
+        Bridge.expectedWire=null;
+        if(qr!=7 || count!=44)throw new AssertionError("incomplete import probes");
+        var prior=new TvXrayStore.Value(TrustWitness.NORMAL,"12".repeat(32),"","",false,false,false);
+        var editor=new EditorProjection(prior);
+        for(var clip:new ClipData[]{new ClipData(2,plain,prior.link(),null,null),
+                new ClipData(1,new ClipDescription(false),prior.link(),null,null),
+                new ClipData(1,plain,prior.link(),new Object(),null),
+                new ClipData(1,plain,prior.link(),null,new Object()),
+                new ClipData(1,plain,prior.link()+"\n"+prior.link(),null,null)}){
+            count++;
+            try{editor.paste(clip);throw new AssertionError("unsupported clipboard item");}
+            catch(IllegalArgumentException refused){
+                if(editor.link.text.equals(prior.link())&&editor.pin.text.equals(prior.pin()))passed++;
+            }
+        }
+        editor.paste(new ClipData(1,plain,fixtures()[0],null,null));
+        count++;
+        if(editor.pin.length()==0)passed++;
+        editor.close();
+        System.out.println("TV_CLIPBOARD_HANDOFF "+passed+"/"+count+" JVM; synthetic clipboard, store and bridge, no JNI");
+        if(passed!=count)throw new AssertionError("clipboard handoff");
     }
 
     // Nested host fixtures cannot replace the production store or the Android witness.

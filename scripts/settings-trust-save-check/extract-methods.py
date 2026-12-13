@@ -1,14 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Project the real editor control flow onto controlled Android/JNI receipt boundaries.
-import pathlib,re,sys
+import json,pathlib,re,sys
 repo,target=sys.argv[1:3]
 host_import = 'import com.fingmi593.tv.EditorOwnerContract.*;\n' if sys.argv[3:] == ['--host-owner'] else ''
 p="app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java"
 text=(pathlib.Path(repo)/p).read_text()
 def method(n):
-    return re.search(rf"(?ms)^    private static (?:void|boolean) {n}\(.*?^    \}}",text)[0]
+    return re.search(rf"(?ms)^    private static (?:void|boolean|String) {n}\(.*?^    \}}",text)[0]
 if "retireOnDetach(editor, scroll);" not in text:
     raise ValueError("editor detached-window hook is missing")
+pipe=(pathlib.Path(repo)/p).with_name("TvPlaybackPipe.java").read_text()
+wire, = re.findall(r"input\.putString\(TvXrayService\.LINK,(.*)\);",pipe)
+# Only the pinned synthetic QR and percent-encoded samples go through this host probe.
+fixtures=json.loads((pathlib.Path(repo)/"native-bridge/bridge/testdata/shares.json").read_text())
+cases=[row["link"] for row in fixtures if row["link"].startswith("vmess://") or
+       row["id"] in {"trojan-transport-ws","trojan-password-fake%252Bpassword","vless-transport-grpc"}]
+watch=text[text.index("        link.addTextChangedListener("):text.index("        retireOnDetach(editor, scroll);")]
 pathlib.Path(target).write_text("""package com.fingmi593.tv;
 import com.fingmi593.policy.*;
 import java.util.*;
@@ -29,6 +36,26 @@ import java.util.*;
         link.setText(value.link());pin.setText(value.pin());
         groups.setText(value.groups());channels.setText(value.channels());
         builtin.setChecked(value.builtin());udp.setChecked(value.udp());fragment.setChecked(value.fragment());
+        var current=value;
+"""+watch+"""
+    }
+    static String[] fixtures(){return new String[]{"""+",".join(json.dumps(c) for c in cases)+"""};}
+    static String serviceInput(TvXrayStore.Value config){return """+wire+""";}
+    void paste(ClipData clip){activity.clip=clip;link.setText(clipboardShare(activity));}
+    static class Context { static final String CLIPBOARD_SERVICE="clipboard"; }
+    record ClipboardManager(ClipData getPrimaryClip) {}
+    record ClipDescription(boolean plain) {
+        static final String MIMETYPE_TEXT_PLAIN="text/plain";
+        boolean hasMimeType(String type){return plain&&MIMETYPE_TEXT_PLAIN.equals(type);}
+    }
+    record ClipData(int getItemCount,ClipDescription getDescription,String getText,Object getUri,Object getIntent){
+        ClipData getItemAt(int i){if(i!=0)throw new AssertionError();return this;}
+    }
+    record Editable(String value){@Override public String toString(){return value;}}
+    interface TextWatcher {
+        void beforeTextChanged(CharSequence s,int start,int count,int after);
+        void onTextChanged(CharSequence s,int start,int before,int count);
+        void afterTextChanged(Editable editable);
     }
     void detach(){dialog.showing=false;root.detach();}
     void close(){detach();EPOCH.close(editor);}
@@ -52,13 +79,20 @@ import java.util.*;
         void detach(){if(listener!=null)listener.onViewDetachedFromWindow(this);}
     }
     static final class Activity {
+        ClipData clip;
+        Object getSystemService(String name){return new ClipboardManager(clip);}
         boolean finishing,destroyed;
         boolean isFinishing(){return finishing;}
         boolean isDestroyed(){return destroyed;}
     }
     static final class AlertDialog {boolean showing=true,enabled=true; boolean isShowing(){return showing;} }
     static class TextView extends View { String text=""; String getText(){return text;} void setText(String text){this.text=text;} }
-    static final class EditText extends TextView {}
+    static final class EditText extends TextView {
+        TextWatcher watcher;
+        void addTextChangedListener(TextWatcher w){watcher=w;}
+        int length(){return text.length();}
+        @Override void setText(String next){super.setText(next);if(watcher!=null)watcher.afterTextChanged(new Editable(text));}
+    }
     static final class CheckBox extends View {boolean value;boolean isChecked(){return value;}void setChecked(boolean b){value=b;}}
     static final class Dispatch {
         final ArrayDeque<Runnable> queue=new ArrayDeque<>();
@@ -70,20 +104,29 @@ import java.util.*;
         static Runnable whileChecking;
         static Runnable onTrustReadyProfileCheck;
         static int checks;
+        static String expectedWire, checked, trusted;
         static void checkOptions(String link,String pin,boolean udp,boolean fragment){
             checks++;
             Runnable r=whileChecking; whileChecking=null;
             if(r!=null)r.run(); // controlled system event while the real worker awaits native receipt
+            if(expectedWire!=null){
+                checked=link;
+                // A legacy QR goes to Base64 before fragment parsing in the pinned converter.
+                if(link.startsWith("vmess://")&&!expectedWire.contains("@"))Base64.getDecoder().decode(link.substring(8));
+                if(!link.equals(expectedWire))throw new IllegalArgumentException("unexpected fixture");
+                return;
+            }
             if(link.equals(TrustWitness.BAD_NATIVE)) throw new IllegalArgumentException("controlled native rejection");
             if(!link.equals(TrustWitness.NORMAL)&&!link.equals(TrustWitness.OTHER)&&!link.equals(TrustWitness.OLD)
                 &&!link.equals(TrustWitness.OLD_LABEL)) throw new AssertionError("unsupported synthetic witness");
         }
         static boolean needsCertificateTrust(String link,String pin){
+            if(expectedWire!=null)trusted=link;
             if (onTrustReadyProfileCheck != null && link.equals(TrustWitness.NORMAL)) {
                 Runnable r=onTrustReadyProfileCheck; onTrustReadyProfileCheck=null; r.run();
             }
             return (link.equals(TrustWitness.OLD)||link.equals(TrustWitness.OLD_LABEL))&&pin.isEmpty();
         }
     }
-"""+method("retireOnDetach")+"\n"+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
+"""+method("clipboardShare")+"\n"+method("retireOnDetach")+"\n"+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
     method("keepPreviousUntilTrusted")+"\n"+"}\n")

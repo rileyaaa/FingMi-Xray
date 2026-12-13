@@ -17,6 +17,7 @@ import android.os.SystemClock;
 import androidx.media3.common.MediaItem;
 import androidx.media3.datasource.DataSpec;
 
+import com.fingmi593.policy.DraftInput;
 import com.fingmi593.policy.PlaybackOwnership;
 import com.fongmi.android.tv.player.media.OpticalPlaybackAdmission;
 import com.fongmi.android.tv.player.media.PlaybackNetworkScope;
@@ -216,7 +217,7 @@ public final class TvPlaybackPipe {
             service=new Messenger(binder);
             Bundle input=new Bundle();
             input.putLong(TvXrayService.OWNER,token);
-            input.putString(TvXrayService.LINK,config.link());
+            input.putString(TvXrayService.LINK,DraftInput.bridgeShare(config.link()));
             input.putString(TvXrayService.PIN,config.pin());
             input.putBoolean(TvXrayService.UDP,config.udp());
             input.putBoolean(TvXrayService.FRAGMENT,config.fragment());

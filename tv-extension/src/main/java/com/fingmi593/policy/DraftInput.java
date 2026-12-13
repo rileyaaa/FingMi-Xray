@@ -37,6 +37,16 @@ public final class DraftInput {
         return protocol+text.substring(separator);
     }
 
+    /** For validated drafts only. Keep labels in the editor and persisted share.
+     * The bridge decodes legacy VMess QR data before it removes URI fragments. */
+    public static String bridgeShare(String link) {
+        if (!link.startsWith("vmess://")) return link;
+        int label = link.indexOf('#');
+        if (label < 0) return link;
+        int at = link.indexOf('@');
+        return at >= 0 && at < label ? link : link.substring(0, label);
+    }
+
     public static String fingerprint(String input) {
         String value=withoutOuterSpace(input);
         if (!value.isEmpty() && !value.matches("[0-9a-fA-F]{64}"))
