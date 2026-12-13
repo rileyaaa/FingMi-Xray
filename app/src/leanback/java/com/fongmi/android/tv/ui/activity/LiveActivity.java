@@ -1046,6 +1046,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void renderChannelSelection(Channel channel) {
+        if (channel != mChannel) cancelLiveInput();
         App.post(mR0, 100);
         mChannel = channel;
         setArtwork();
@@ -1076,6 +1077,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void resetAdapter() {
+        cancelLiveInput();
         clearArtwork();
         mBinding.control.action.line.setVisibility(View.GONE);
         mBinding.widget.title.setText("");

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Leanback key-up -> real delayed callbacks -> service/owner change.
+"""Leanback key-up -> real delayed callbacks -> service/owner or channel change.
 Input code, timer values and Activity transitions are production source. The
 Handler, views, player, service and controller are deterministic host doubles.
 """
@@ -12,6 +12,7 @@ src = Path(__file__).resolve().parents[2] / "app/src"
 tv = src / "leanback/java/com/fongmi/android/tv/ui"
 base = src / "main/java/com/fongmi/android/tv"
 live = tv / "activity/LiveActivity.java"
+navigation = base / "playback/live/LivePlaybackController.java"
 playback = base / "ui/activity/PlaybackActivity.java"
 
 
@@ -81,7 +82,8 @@ class LiveTimer {
     static class ComponentName {}
     static class View {
         static final int VISIBLE=0,GONE=8;
-        final View widget=this,digital=this;
+        final View widget=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this;
+        void clear(){}
         int visibility=GONE;
         void setText(String n) {}
         void setVisibility(int v){visibility=v;}
@@ -94,7 +96,7 @@ class LiveTimer {
         PlaybackService player(){return this;}
         long getPosition(){return 60000;} long getDuration(){return 90000;}
         void seekTo(long position){lastSeek=position;}
-        void play(){}
+        void play(){} void prepareForReplacement(){}
         long lastSeek;
     }
     static class Playback {
@@ -117,6 +119,41 @@ class LiveTimer {
     static class LiveConfig {
         static LiveConfig get(){return new LiveConfig();}
         String findByChannelNumber(String n, Object list){return n;}
+        void setKeep(Channel c){}
+    }
+    static class LiveSetting {
+        static boolean isInvert(){return false;} static boolean isAcross(){return false;}
+    }
+    record Channel(int index) {}
+    static class Group {
+        List<Channel> rows=List.of(new Channel(0),new Channel(1));
+        int index;
+        int getPosition(){return index;}
+        void setPosition(int i){index=i;}
+        List<Channel> getChannel(){return rows;}
+        boolean isEmpty(){return rows.isEmpty();}
+        Channel current(){return rows.get(index);}
+    }
+    static class LivePlayRequest {
+        boolean matches(Channel c){return false;} boolean isCatchup(){return false;}
+        static LivePlayRequest live(Channel c,long unused){return new LivePlayRequest();}
+    }
+    static class C {static long TIME_UNSET;}
+    static class Navigation {
+        final Activity host;
+        final Navigation state=this;
+        Navigation(Activity host){this.host=host;}
+        Group getGroup(){return host.mGroup;}
+        Channel active;
+        void setChannel(Channel ch){active=ch;}
+        Channel getChannel(){return active;}
+        LivePlayRequest getActiveRequest(){return null;}
+        void moveGroup(int delta){throw new AssertionError();}
+        boolean restorePlaybackIfNeeded(){throw new AssertionError();}
+        final Navigation dataSource=this;
+        void setPendingRequest(LivePlayRequest request){}
+        void getUrl(LivePlayRequest request){}
+""" + methods(navigation,"moveChannel","prevChannel","nextChannel","selectChannel","wrap","requestLive","requestPlayback") + """
     }
     static class Source {static Source get(){return new Source();} void exit(){}}
     static class PlayerSetting {static boolean isBackgroundOff(){return true;}}
@@ -124,7 +161,14 @@ class LiveTimer {
         final LiveInput mInput=LiveInput.create(new Context(),this);
         final Activity fingmiPipe=this,mClock=this,mGroupAdapter=this;
         final View mBinding=new View();
-        Runnable mR0,mR1,mR2,mR3,mR4;
+        Runnable mR0=()->{},mR1,mR2,mR3,mR4;
+        Group mGroup=new Group();
+        Channel mChannel=mGroup.current();
+        final Navigation mLive=new Navigation(this);
+        final View mChannelAdapter=new View(),mEpgDataAdapter=new View(),mHides=new View();
+        boolean isPlaybackServiceReady(){return true;}
+        void onCatchupRequested(){} void showProgress(){}
+        void showInfo(){} void setArtwork(){} void clearArtwork(){} void clear(){}
         void stop(){} void release(){} void retireLiveSource(){} void hideCenter(){}
         List<?> unmodifiableList(){return List.of();}
         String number="";
@@ -133,7 +177,8 @@ class LiveTimer {
         void prevLine(){line--;} void nextLine(boolean force){line++;}
         public boolean canHandleKeyEvent(){return true;}
         public void onSeeking(long dt){} public void onKeyCenter(){}
-        public void onMenu(){} public void onKeyUp(){} public void onKeyDown(){}
+        public void onMenu(){}
+""" + methods(live,"onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
         void key(int code){
@@ -191,6 +236,24 @@ class LiveTimer {
                 expect(a.line==direction && a.mService.lastSeek==0);
             });
         }
+        for(int code:List.of(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_CHANNEL_DOWN,
+                              KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_MEDIA_NEXT)) {
+            for(boolean append:List.of(false,true))check("numeric -> change "+code+" -> append="+append,()->{
+                Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.key(code);
+                expect(a.mChannel.index()==1);
+                if(append)a.key(KeyEvent.KEYCODE_NUMPAD_0+6);
+                App.advance(2000);
+                expect(a.number.equals(append?"6":"") && a.mBinding.visibility==View.GONE);
+            });
+        }
+        check("catalog reset",()->{
+            Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.resetAdapter();
+            App.advance(2000);expect(a.number.isEmpty() && a.mBinding.visibility==View.GONE);
+        });
+        check("same channel renders again",()->{
+            Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.renderChannelSelection(a.mChannel);
+            a.key(KeyEvent.KEYCODE_0+6);App.advance(2000);expect(a.number.equals("46"));
+        });
         check("new digit after resume",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);
             App.advance(2000);expect(a.number.equals("6"));

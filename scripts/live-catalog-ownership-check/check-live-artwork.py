@@ -60,7 +60,7 @@ class LiveArtwork {
     boolean destroyed, finishing;
     boolean isDestroyed() {return destroyed;}
     boolean isFinishing() {return finishing;}
-    void showInfo() {}
+    void showInfo() {} void cancelLiveInput() {}
 """ + "\n".join(fields + [method(name) for name in names]) + """
     static int total, good;
     void expect(Drawable d) {

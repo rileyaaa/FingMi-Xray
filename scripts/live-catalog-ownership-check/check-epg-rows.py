@@ -89,7 +89,7 @@ class TvEpgRows {
     boolean isFinishing(){return finishing;} boolean isDestroyed(){return destroyed;}
     boolean isWebPlaybackActive(){return web;}
     Object getNavigationCallback(){return this;}
-    void setWidth(Epg day){} void setArtwork(){} void showInfo(){}
+    void setWidth(Epg day){} void setArtwork(){} void showInfo(){} void cancelLiveInput(){}
 """ + methods(base / "ui/activity/PlaybackActivity.java", "player", "isPlaybackCurrent", "isBindingOwner",
               "isOwner", "getActivePlaybackPosition") + "\n" + methods(
         activity, "renderChannelSelection", "getPlayerPosition", "getPlaybackKey", "showEpg",
