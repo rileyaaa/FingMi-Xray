@@ -616,6 +616,8 @@ class Catalog {
     site_vm, "handleError(TaskType type, MutableLiveData<Result> liveData, Throwable error)") + """
         }
         static class HomeScreen {
+            boolean isFinishing(){return false;}
+            boolean isDestroyed(){return false;}
             SiteViewModel mViewModel;
             Result mResult;
             int drawn;

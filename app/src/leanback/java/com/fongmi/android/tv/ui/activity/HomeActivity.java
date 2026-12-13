@@ -104,6 +104,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private SiteViewModel mViewModel;
     private Intent pendingAction;
     private boolean actionReady;
+    private boolean backgroundedByBack;
     private BooleanSupplier retryHomeConfig;
     private BooleanSupplier returnedHomeLoad;
     private Result mResult;
@@ -206,7 +207,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void onResult(Result result) {
-        if (!mViewModel.hasCurrentHomeResult()) return;
+        if (isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()) return;
         clearRecommendations();
         addVideo(mResult = result);
         Cache.clear().put(result);
@@ -426,6 +427,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
+        if (isFinishing() || isDestroyed()) return;
         switch (event.type()) {
             case VOD:
                 RefreshEvent.history();
@@ -436,13 +438,15 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 setFunc();
                 break;
             case BOOT:
-                LiveActivity.start(this);
+                // This is a playlist's auto-open request, not a new user command.
+                if (!backgroundedByBack) LiveActivity.start(this);
                 break;
         }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
+        if (isFinishing() || isDestroyed()) return;
         switch (event.getType()) {
             case HOME:
                 getVideo();
@@ -460,12 +464,14 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onHomeContent(RefreshEvent.HomeContent event) {
+        if (isFinishing() || isDestroyed()) return;
         Site site = getHome();
         if (event.matchesSite(site.getKey())) mViewModel.refreshHomeContent(site);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onServerEvent(ServerEvent event) {
+        if (isFinishing() || isDestroyed()) return;
         switch (event.type()) {
             case SEARCH:
                 SearchActivity.start(this, event.text());
@@ -478,19 +484,29 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onCastEvent(CastEvent event) {
-        if (VodConfig.get().getConfig().equals(event.config())) VideoActivity.cast(this, event.history());
-        else VodConfig.load(event.config(), getCallback(event));
+        if (isFinishing() || isDestroyed()) return;
+        if (!castIfSelected(event)) VodConfig.load(event.config(), getCallback(event));
+    }
+
+    private boolean castIfSelected(CastEvent event) {
+        if (!VodConfig.get().getConfig().equals(event.config())) return false;
+        VideoActivity.cast(this, event.history());
+        return true;
     }
 
     private Callback getCallback(CastEvent event) {
         return new Callback() {
             @Override
             public void success() {
-                onCastEvent(event);
+                if (isFinishing() || isDestroyed()) return;
+                // A depot can resolve to another configuration. Never recursively
+                // reload its parent or cast this history into the replacement.
+                if (!castIfSelected(event)) Notify.show(R.string.error_config_get);
             }
 
             @Override
             public void error(String msg) {
+                if (isFinishing() || isDestroyed()) return;
                 Notify.show(msg);
             }
         };
@@ -573,6 +589,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onResume() {
         super.onResume();
+        backgroundedByBack = false;
         mClock.start();
         TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, this::canRecoverHome, this::recoverHome,
                 () -> returnedHomeLoad != null && returnedHomeLoad.getAsBoolean());
@@ -611,8 +628,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             mBinding.recycler.scrollToPosition(0);
         } else {
             TvNetworkRecovery.ordinaryBack(this);
-            if (PlaybackService.isRunning()) Util.moveToBackground(this);
-            else super.onBackInvoked();
+            if (PlaybackService.isRunning()) {
+                backgroundedByBack = true;
+                Util.moveToBackground(this);
+            } else super.onBackInvoked();
         }
     }
 
