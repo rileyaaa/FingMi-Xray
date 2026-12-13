@@ -131,6 +131,7 @@ standby)
         exit 2
     fi
     bash scripts/standby-recovery-check/replay.sh "$JAVA_HOME" "$ANDROID_HOME" "$work/replay"
+    python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
     ;;
 *) echo 'Usage: bash scripts/fingmi593-tv-check.sh host|http|inputs|node|standby' >&2; exit 2 ;;
 esac

@@ -1,4 +1,4 @@
-Cross-check 593 owned TV source closure at da508d45, including media admission + compiled CatVod + exact bridge.
+Exercise TV source resources plus live-list and delayed-input regressions through c1f9e5ab.
 bridge-and-editor
 host-framework
 gradle-components
