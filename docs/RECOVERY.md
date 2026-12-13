@@ -47,6 +47,12 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 - Display edits keep the same manually pinned share identity; a new chosen link clears the previous draft pin. Clear only the separately stored verified fingerprint on explicit confirmation; rules/toggles and link remain. In-link certificate settings are not silently edited. A legacy unpinned connection still cannot use the placeholder reserved for offline validation. Does not yet attest or revoke an already running TLS session.
 - The ordinary `Server.getPageAddress` endpoint is cleartext LAN HTTP. Same-origin remote UI checks are not encryption or proof of phone ownership. There is no implemented key-bearing QR or LAN upload in this candidate. Any future phone route needs verified peer identity, transport/payload confidentiality, bounded session and stale-ack rejection without the host exposing existing credentials; genuine phone↔TV test required. TV-side paste is not a replacement claim.
 
+### Editor replacement boundaries
+
+The TV editor rejects an over-limit insertion or selection replacement as a whole. It keeps the previous text and shows a neutral message, rather than accepting a potentially valid prefix of the link, fingerprint or channel rules. Existing drafts are populated before checking edits; the platform single-line length cap must not shorten an existing long link. The native check, trust decision, offline preview and save controls are unchanged.
+
+Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a UTF-8 Java 21 runtime. It exercises the production field method against controlled input-filter callbacks (34 host checks), not Android IME event splitting. The explicit clipboard path still requires a single plain-text share and validates the complete source before applying it.
+
 ### First-line TXT channel rules
 
 A TXT file signature can survive in the first station name or group. Ignore one leading U+FEFF in comparison keys only; never edit the playlist, rule text, stored group, station, URL or bookmark. Embedded and trailing U+FEFF stay literal. This is not a migration between previously saved BOM and non-BOM lists.

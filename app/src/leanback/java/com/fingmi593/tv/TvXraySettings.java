@@ -45,10 +45,11 @@ public final class TvXraySettings {
         form.setOrientation(LinearLayout.VERTICAL);
         int dp = (int) (24 * host.getResources().getDisplayMetrics().density);
         form.setPadding(dp, 0, dp, 0);
-        EditText link = field(host, form, "Xray 分享連結", current.link(), 16384, true);
-        EditText pin = field(host, form, "已確認的憑證 SHA-256（舊節點需要時）", current.pin(), 64, true);
-        EditText groups = field(host, form, "直播自訂分組", current.groups(), 4096, false);
-        EditText channels = field(host, form, "直播自訂頻道", current.channels(), 4096, false);
+        TextView status = new TextView(host);
+        EditText link = field(host, form, status, "Xray 分享連結", current.link(), DraftInput.LIMIT, true);
+        EditText pin = field(host, form, status, "已確認的憑證 SHA-256（舊節點需要時）", current.pin(), 64, true);
+        EditText groups = field(host, form, status, "直播自訂分組", current.groups(), 4096, false);
+        EditText channels = field(host, form, status, "直播自訂頻道", current.channels(), 4096, false);
         CheckBox builtin = option(host, form, "使用內建清單", current.builtin());
         CheckBox udp = option(host, form, "支援 UDP", current.udp());
         CheckBox fragment = option(host, form, "TLS 分段", current.fragment());
@@ -57,7 +58,6 @@ public final class TvXraySettings {
         Button resetPin = button(host,form,"清除已儲存的憑證指紋");
         View[] controls = {link,pin,groups,channels,builtin,udp,fragment,paste,inspect,resetPin};
 
-        TextView status = new TextView(host);
         status.setText(switch(initial.state()) {
             case ABSENT -> "尚未儲存設定。";
             case READY -> "已有設定；尚未驗證實際播放。";
@@ -229,7 +229,7 @@ public final class TvXraySettings {
         return button;
     }
 
-    private static EditText field(Activity host, LinearLayout form, String title, String value, int length, boolean hide) {
+    private static EditText field(Activity host, LinearLayout form, TextView status, String title, String value, int length, boolean hide) {
         TextView label = new TextView(host);
         label.setText(title);
         form.addView(label);
@@ -237,10 +237,20 @@ public final class TvXraySettings {
         field.setSingleLine(hide);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 | (hide ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_MULTI_LINE));
-        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(length)});
         field.setSaveEnabled(false);
         if (android.os.Build.VERSION.SDK_INT >= 26) field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        // A single-line EditText can install its own shorter LengthFilter.
+        // Restore the verified stored text intact before limiting new edits.
+        field.setFilters(new InputFilter[0]);
         field.setText(value);
+        // A prefix can itself be valid (e.g. the first 64 digits of a longer
+        // fingerprint). Refuse the entire edit, including selection replacement.
+        field.setFilters(new InputFilter[]{(source, start, end, dest, from, to) -> {
+            int room = length - (dest.length() - (to - from));
+            if (start == end || end - start <= room) return null;
+            status.setText(title + "內容過長，本次輸入未套用。");
+            return dest.subSequence(from, to);
+        }});
         form.addView(field);
         return field;
     }
