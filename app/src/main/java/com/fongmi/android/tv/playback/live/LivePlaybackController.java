@@ -246,12 +246,18 @@ public class LivePlaybackController {
         if (count <= 1) return;
         Group current = state.getGroup();
         int position = host.getGroupPosition();
+        // Focus can still point to the previous section between two remote presses.
+        if (position < 0 || position >= count || host.getGroup(position) != current) {
+            position = 0;
+            while (position < count && host.getGroup(position) != current) position++;
+            if (position == count) return;
+        }
         for (int i = 0; i < count; i++) {
             position = wrap(position + delta, count);
             Group target = host.getGroup(position);
-            if (target == current) return;
             if (target.skip() || target.isEmpty()) continue;
             target.setPosition(delta > 0 ? 0 : target.getChannel().size() - 1);
+            if (target == current) return; // Wrap locally when no other section is playable.
             state.setGroup(target);
             host.renderGroupSelection(target);
             host.renderGroupChannels(target);

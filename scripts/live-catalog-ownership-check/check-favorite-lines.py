@@ -722,6 +722,32 @@ class FavoriteLines {
             else check(picked==null && epg==active,"refreshed favorite should keep its guide");
         }
     }
+    boolean border(boolean forward,boolean single,boolean keepPopulated,int cursor){
+        var keep=new Group("Favorites");
+        if(keepPopulated)keep.getChannel().add(channel("Saved","kept"));
+        var source=new Group("Local");
+        var left=new Group("Local");
+        var right=new Group("Local");
+        for(int i=0;i<3;i++){
+            source.getChannel().add(channel("Station"+i,"first"+i));
+            left.getChannel().add(channel("Station"+i,"left"+i));
+            right.getChannel().add(channel("Station"+i,"right"+i));
+        }
+        int start=forward?2:0, end=forward?0:2;
+        source.setPosition(start);
+        mGroupAdapter.addAll(single?List.of(keep,source):List.of(keep,left,source,right));
+        LiveSetting.across=true;
+        LiveConfig.get().home=new Live();
+        onItemClick(source);
+        // Leanback can still report NO_POSITION or the previous category.
+        if(cursor!=-2)mBinding.group.cursor=cursor;
+        if(forward)nextChannel();else prevChannel();
+        var target=single?source:forward?right:left;
+        var expected=target.getChannel().get(end);
+        return picked==expected && active==target && target.getPosition()==end
+                && (single || source.getPosition()==start)
+                && disk.equals("Local"+AppDatabase.SYMBOL+expected.getName()+AppDatabase.SYMBOL+expected.getCurrent());
+    }
     boolean crossGroup(boolean duplicate,boolean forward,boolean across,boolean detour,int size){
         var source=new Group("Local");
         var target=new Group(duplicate?"Local":"World");
@@ -860,6 +886,14 @@ class FavoriteLines {
         }
         Keep.kept=true;
         System.out.println("TV_LIVE_KEEP_ACTIONS "+actions+"/8 JVM_ONLY");
+        int borders=0,totalBorders=0;
+        for(boolean forward:List.of(true,false))for(boolean single:List.of(true,false))
+            for(boolean kept:List.of(true,false))for(int cursor:new int[]{-2,-1,0,1,2,3,5}){
+                if(new FavoriteLines().border(forward,single,kept,cursor))borders++;
+                totalBorders++;
+            }
+        System.out.println("TV_LIVE_BORDER "+borders+"/"+totalBorders+" JVM_ONLY");
+        if(borders!=totalBorders)throw new AssertionError("end of group stopped or jumped");
         int crossing=0,marked=0;
         for(boolean a:List.of(true,false))for(boolean b:List.of(true,false))
             for(boolean c:List.of(true,false))for(boolean d:List.of(true,false)){
