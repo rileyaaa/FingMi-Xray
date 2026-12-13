@@ -72,6 +72,42 @@ public final class StandbyContract {
         check(probes.equals(List.of(15650L)),"no readiness/refresh gating synchronous re-entry");
         check(cm.registered==3&&cm.unregistered==2,"ordinary re-entry uses existing process with one registration");
     }
+    private static void playerToHome(WarmResume.Surface target,String transition) throws Exception {
+        var home=first(HOME,"home");
+        to(10); TvNetworkRecovery.paused(home);
+        var player=new Activity(cm,power);
+        to(20); resume(player,target,"player");
+        to(50);
+        boolean screen=transition.equals("screen"), idle=transition.equals("idle");
+        boolean ordinary=transition.equals("back");
+        if (screen) off(player);
+        else {
+            if (ordinary) TvNetworkRecovery.ordinaryBack(player);
+            TvNetworkRecovery.paused(player);
+        }
+        long at=50+(idle?90000:transition.equals("short")?89999:100);
+        to(at);
+        if (screen) on(player);
+        else resume(player,target,"player");
+        String playback="player@"+(at+350)+":1", refreshed="home@"+(at+2050)+":1";
+        to(at+400);
+        if (screen || idle || ordinary) exact(playback); else exact();
+        TvNetworkRecovery.paused(player);
+        to(at+500); ready=false; resume(home,HOME,"home");
+        to(at+900); ready=true; TvNetworkRecovery.ownerReady(home);
+        to(at+2050);
+        // Playback only retires idle media connections. The Home API/Spider
+        // must reset independently after a real wake even on unchanged Wi-Fi.
+        if (screen || idle) exact(playback,refreshed);
+        else if (ordinary) exact(playback);
+        else exact();
+        TvNetworkRecovery.ownerReady(home);
+        TvNetworkRecovery.paused(home);
+        to(at+2100); resume(home,HOME,"home");
+        to(at+20000);
+        check(probes.equals(screen || idle ? List.of(at+350,at+850,at+2050)
+                : ordinary ? List.of(at+350) : List.of()),"single deferred Home recovery, no synthetic network change");
+    }
     private static void standbyLate() throws Exception{
         var a=first(LIVE,"live");
         to(232); off(a);
@@ -394,6 +430,14 @@ public final class StandbyContract {
         switch(args[0]){
             case "ordinary"->ordinary();
             case "standby"->standbyLate();
+            case "screen-live"->playerToHome(LIVE,"screen");
+            case "screen-vod"->playerToHome(VIDEO,"screen");
+            case "idle-live"->playerToHome(LIVE,"idle");
+            case "idle-vod"->playerToHome(VIDEO,"idle");
+            case "short-live"->playerToHome(LIVE,"short");
+            case "short-vod"->playerToHome(VIDEO,"short");
+            case "back-live"->playerToHome(LIVE,"back");
+            case "back-vod"->playerToHome(VIDEO,"back");
             case "handover"->networkHandover();
             case "teardown"->teardown();
             case "late-bind"->exhaustedBinding();

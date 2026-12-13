@@ -221,8 +221,9 @@ public final class TvNetworkRecovery {
             backgroundAt = -1;
             backgroundSurface = null;
             wakeAt = SystemClock.elapsedRealtime();
+            POLICY.displayWoke();
             observe(false);
-            begin(true);
+            begin(false);
         }
     }
 

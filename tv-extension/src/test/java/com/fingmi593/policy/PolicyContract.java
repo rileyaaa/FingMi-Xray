@@ -81,6 +81,24 @@ public class PolicyContract {
         var firstHome = independent.enter(HOME, 200, false);
         check(firstHome != null && firstHome.trigger()==WarmResume.Trigger.NETWORK_REPLACED, "Home reset remains owed after Live");
         check(independent.finish(firstHome,false) && independent.enter(HOME,300,false)!=null, "Home readiness denial does not consume epoch");
+        var sleeping = new WarmResume(90_000);
+        sleeping.networkChanged(7);
+        sleeping.enter(HOME, 100, false);
+        sleeping.leave(HOME, 110);
+        sleeping.enter(LIVE, 120, false);
+        sleeping.leave(LIVE, 125);
+        sleeping.displayWoke();
+        var resumedPlayer = sleeping.enter(LIVE, 130, false);
+        check(resumedPlayer != null && sleeping.finish(resumedPlayer, true), "same-network player wake");
+        check(sleeping.enter(VIDEO, 135, false) == null, "Home debt does not interrupt a second player");
+        var owed = sleeping.enter(HOME, 140, false);
+        check(owed != null && owed.trigger() == WarmResume.Trigger.WARM_REENTRY && owed.networkEpoch() == 7,
+                "Home wake does not synthesize a network replacement");
+        check(sleeping.finish(owed, false), "Home not yet ready");
+        check(sleeping.enter(LIVE, 145, false) == null, "Home deferral stays on Home");
+        var retried = sleeping.enter(HOME, 150, false);
+        check(retried != null && sleeping.finish(retried, true) && sleeping.enter(HOME, 160, false) == null,
+                "only a successful Home callback discharges this wake");
         var screen = new ScreenWake();
         screen.attach(7,true);
         check(screen.isInteractive() && screen.observe(7,true)==ScreenWake.Change.NONE, "cold resumed display doesn't synthesize a wake");
