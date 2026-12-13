@@ -246,6 +246,61 @@ public final class StandbyContract {
         check(probes.equals(List.of(2950L))&&Looper.queued()==0,"eligible Back re-entry is admitted once, by the current receiver");
     }
 
+    private static Activity delayedWake(WarmResume.Surface surface,String owner) throws Exception {
+        var a=first(surface,owner);
+        to(100); off(a);
+        to(200); a.screen(Intent.ACTION_SCREEN_ON); // power state still lags the broadcast
+        to(400); TvNetworkRecovery.ownerReady(a);
+        to(1400); exact();
+        check(Looper.queued()==0&&probes.isEmpty(),"the bounded power checks drained without a false refresh");
+        return a;
+    }
+
+    private static void lateWakeReady() throws Exception {
+        var a=delayedWake(LIVE,"live");
+        to(1500); power.interactive=true;
+        TvNetworkRecovery.ownerReady(new Activity(cm,power));
+        to(2000); exact();
+        check(Looper.queued()==0,"a stale owner cannot confirm the pending wake");
+        // No fresh network callback on unchanged Wi-Fi. Service binding is the only new event.
+        TvNetworkRecovery.ownerReady(a);
+        TvNetworkRecovery.ownerReady(a);
+        to(2349); exact();
+        to(2350); exact("live@2350:1");
+        TvNetworkRecovery.ownerReady(a);
+        cm.callback.onCapabilitiesChanged(WIFI,new NetworkCapabilities());
+        to(20000); exact("live@2350:1");
+        check(probes.equals(List.of(2350L))&&Looper.queued()==0,"only one recovery even after a late network hint");
+    }
+
+    private static void lateWakeCancelled() throws Exception {
+        var a=delayedWake(VIDEO,"video");
+        to(1500); off(a);
+        to(1600); power.interactive=true; // never saw another SCREEN_ON
+        TvNetworkRecovery.ownerReady(a);
+        cm.callback.onAvailable(WIFI);
+        to(5000); exact();
+        check(probes.isEmpty()&&Looper.queued()==0,"power alone cannot revive a cancelled wake");
+        on(a);
+        to(5350); exact("video@5350:1");
+        TvNetworkRecovery.paused(a);
+        TvNetworkRecovery.ownerReady(a);
+        to(20000); exact("video@5350:1");
+        check(Looper.queued()==0,"detached owner remains silent");
+    }
+
+    private static void lateWakeNetwork() throws Exception {
+        var a=delayedWake(HOME,"home");
+        to(1500); power.interactive=true;
+        cm.active=ETHERNET;
+        cm.callback.onAvailable(ETHERNET);
+        to(1500); TvNetworkRecovery.ownerReady(a);
+        to(1849); exact();
+        to(1850); exact("home@1850:2");
+        to(20000); exact("home@1850:2");
+        check(probes.equals(List.of(1850L))&&Looper.queued()==0,"network confirmation coalesces with late ready");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
@@ -259,6 +314,9 @@ public final class StandbyContract {
             case "loss-unreported"->missingLostCallback();
             case "power-hint"->transientInteractiveHint();
             case "first-registration"->firstRegistrationWithoutScreenOn();
+            case "late-wake-ready"->lateWakeReady();
+            case "late-wake-cancelled"->lateWakeCancelled();
+            case "late-wake-network"->lateWakeNetwork();
             default->throw new AssertionError(args[0]);
         }
         System.out.println("JAVA_BOUNDARY "+args[0]+" API="+Build.VERSION.SDK_INT+" assertions="+checks+" callbacks="+calls+" probes="+probes);

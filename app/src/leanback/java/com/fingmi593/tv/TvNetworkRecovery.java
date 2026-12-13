@@ -110,7 +110,8 @@ public final class TvNetworkRecovery {
 
     /** A real configuration or playback binding completion may resume an expired foreground ticket. */
     public static void ownerReady(Activity activity) {
-        if (current == activity && !activity.isFinishing() && !activity.isDestroyed()) begin(false);
+        if (current != activity || activity.isFinishing() || activity.isDestroyed()) return;
+        if (!confirmLateWake(registration)) begin(false);
     }
 
     /** True only for the same attached TV owner with independently observed default-network loss. */
@@ -215,14 +216,18 @@ public final class TvNetworkRecovery {
         }
     }
 
+    // Both a current owner's binding/configuration and a network signal can arrive
+    // after the bounded screen checks. Neither establishes a wake without SCREEN_ON.
+    private static boolean confirmLateWake(int token) {
+        if (!pendingWakeSignal || pendingScreen != null || SCREEN.isInteractive()) return false;
+        afterWake(token, SCREEN_WAKE_RECHECKS);
+        return SCREEN.isInteractive();
+    }
+
     private static void changed(int token) {
         MAIN.post(() -> {
             if (registration != token || current == null) return;
-            // A late wake may be confirmed by a network event without re-arming screen polling.
-            if (pendingWakeSignal && pendingScreen == null && !SCREEN.isInteractive() && isInteractive()) {
-                afterWake(token,SCREEN_WAKE_RECHECKS);
-                return;
-            }
+            if (confirmLateWake(token)) return;
             observe(true);
             if (initialInteractivePending) begin(false);
         });
