@@ -16,6 +16,7 @@ channels = tv / "adapter/ChannelAdapter.java"
 navigation = base / "playback/live/LivePlaybackController.java"
 pipe = src / "leanback/java/com/fingmi593/tv/TvPlaybackPipe.java"
 playback = base / "ui/activity/PlaybackActivity.java"
+browser = base / "ui/custom/BrowserWebView.java"
 
 
 def methods(path, *names):
@@ -89,7 +90,9 @@ class LiveTimer {
 """ + nested(tv/"custom/SeekInput.java") + nested(tv/"custom/LiveInput.java") + """
     static class ComponentName {}
     static class View {
-        static final int VISIBLE=0,GONE=8;
+        static final int VISIBLE=0,INVISIBLE=4,GONE=8;
+        final View player=this, decoder=this, speed=this, scale=this, text=this, audio=this, video=this;
+        void setPlayer(PlaybackService ignored){}
         final View widget=this,message=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this,channel=this;
         void setSelectedPosition(int p){}
         void clear(){}
@@ -122,9 +125,19 @@ class LiveTimer {
         PlaybackService mController=mService;
         String mPlaybackKey="live";
         boolean playbackReplaced;
-        boolean webActive, webPlaying, resumeWebPlaybackOnResume;
+        boolean playbackActive, webPlaying, resumeWebPlaybackOnResume;
+        boolean released, playbackPaused, awaitingPlaybackStart;
+        String previousPlaybackUrl, requestedPlaybackUrl, lastUrl;
+        static final String BLANK="about:blank";
+        static class Player {static final int STATE_IDLE=1;}
+        int loadGeneration,pageGeneration,webPlaybackState;
+        void hideCustomView(){} void setVisibility(int visibility){}
+        void reportChallenge(boolean on){} void resetPlaybackState(){webPlaying=false;}
+        void stopLoading(){} void loadUrl(String url){lastUrl=url;}
+        View getSeekView(){return new View();}
+        void onWebPlaybackChanged(boolean active){}
         int webPauses, webPlays;
-        boolean isPlaybackActive(){return webActive;}
+""" + methods(browser,"isPlaybackActive","stopPlayback","clearPlaybackRequest") + """
         boolean isVideoPlaying(){return webPlaying;}
         void pauseVideo(){webPauses++;}
         Object getNavigationCallback(){return this;}
@@ -134,13 +147,16 @@ class LiveTimer {
         long getActivePlaybackPosition(){return 60000;}
         long getActivePlaybackDuration(){return 90000;}
         void seekVideo(long position){throw new AssertionError();}
-        void resumeVideo(){if(!webActive)throw new AssertionError(); webPlays++;}
+        void resumeVideo(){if(!playbackActive)throw new AssertionError(); webPlays++;}
 """ + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
         "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","isWebPlaybackPlaying",
-        "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
+        "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
     }
     static class PlaybackAction {
         static void showSpeedHint(View v,float f){}
+        static void setWebPlaybackMode(boolean active,View... views){}
+        static void setPlaybackMode(PlaybackService s,View v){expect(s.bound);}
+        static void setTracks(PlaybackService s,View... views){expect(s.bound);}
 """ + speed_step + "\n" + methods(action,"adjustSpeed","toggleSpeed").replace(
         "PlayerManager ", "PlaybackService ").replace("TextView ","View ") + """
     }
@@ -248,7 +264,8 @@ class LiveTimer {
         boolean finishing,destroyed;
         boolean isFinishing(){return finishing;}
         boolean isDestroyed(){return destroyed;}
-        void getLive(){loaded++;}
+        boolean activeWhenLoading;
+        void getLive(){activeWhenLoading=isWebPlaybackActive();loaded++;}
         void hideControl(){}
         void restorePlaybackKey(String key){expect(key==null);}
         void renderPlaybackMetadata(MediaMetadata data){throw new AssertionError();}
@@ -267,7 +284,8 @@ class LiveTimer {
         public void onMenu(){}
 """ + methods(live,"onAction","checkPlay","onPlay","onPaused",
               "onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
-              "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","setLive","isPlaybackServiceReady","onReclaim") + """
+              "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","setLive","isPlaybackServiceReady","onReclaim",
+              "onWebPlaybackChanged","setPlaybackMode","setTrackVisible") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
         void key(int code){
@@ -392,7 +410,7 @@ class LiveTimer {
                         " web="+web+" op="+op,()->{
                     Activity a=new Activity();
                     PlaybackService original=a.mService;
-                    a.webActive=web;
+                    a.playbackActive=web;
                     a.webPlaying=web&&playing;
                     original.playing=web?!playing:playing;
                     if(event.equals("pending"))a.mController=null;
@@ -425,7 +443,7 @@ class LiveTimer {
                         case "pending" -> a.mController=null;
                         case "replaced" -> {a.playbackReplaced=true;original.bound=false;}
                         case "wrongKey" -> a.mPlaybackKey="other";
-                        case "web" -> a.webActive=true;
+                        case "web" -> a.playbackActive=true;
                     }
                     if(op==0)expect(vod?v.onSpeedLong():l.onSpeedLong());
                     else if(vod){if(op==1)v.onSpeedAdd();else v.onSpeedSub();}
@@ -453,6 +471,24 @@ class LiveTimer {
             Activity a=new Activity();a.setLive(new Live());
             expect(a.fingmiPipe.stops==1 && a.loaded==1);
         });
+        for(String event:List.of("normal","lost","replaced","destroy","finish","null")){
+            for(boolean active:List.of(false,true))check("catalog web "+event+" active="+active,()->{
+                Activity a=new Activity();
+                PlaybackService original=a.mService;
+                a.playbackActive=a.webPlaying=a.resumeWebPlaybackOnResume=active;
+                a.finishing=event.equals("finish");a.destroyed=event.equals("destroy");
+                boolean accepted=!a.finishing && !a.destroyed && !event.equals("null");
+                if(accepted)a.transition(event);
+                a.setLive(event.equals("null")?null:new Live());
+                expect(!a.activeWhenLoading && a.loaded==(accepted?1:0));
+                expect(a.isWebPlaybackActive()==(active && !accepted));
+                expect(a.resumeWebPlaybackOnResume==(active && !accepted));
+                int stops=accepted && active?1:0;
+                expect(a.loadGeneration==stops && a.pageGeneration==stops);
+                expect(stops==0?a.lastUrl==null:"about:blank".equals(a.lastUrl));
+                expect(original.stops==(event.equals("normal")?1:0));
+            });
+        }
         check("new digit after resume",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);
             App.advance(2000);expect(a.number.equals("6"));

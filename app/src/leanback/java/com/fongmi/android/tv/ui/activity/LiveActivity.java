@@ -1145,6 +1145,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (item == null || isFinishing() || isDestroyed()) return;
         if (item.isSelected()) item.getGroups().clear();
         LiveConfig.get().setHome(item);
+        stopWebPlayback();
         if (isBindingOwner()) {
             player().reset();
             player().clear();
@@ -1245,7 +1246,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     protected void onWebPlaybackChanged(boolean active) {
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video);
-        if (!active) {
+        if (!active && isBindingOwner()) {
             setPlaybackMode();
             setTrackVisible();
         }
