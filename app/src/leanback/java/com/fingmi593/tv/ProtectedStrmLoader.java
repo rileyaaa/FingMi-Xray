@@ -55,7 +55,7 @@ final class ProtectedStrmLoader {
             }
             @Override public void onResponse(Call call,Response response) {
                 Resolution accepted;
-                try (Response ignored=response) {
+                try (response) {
                     HttpUrl media=ProtectedStrmReader.read(pointer,response,
                             () -> !call.isCanceled() && stillOwned.getAsBoolean());
                     boolean crossed=!sameOrigin(pointer,media) || !sameOrigin(response.request().url(),media);

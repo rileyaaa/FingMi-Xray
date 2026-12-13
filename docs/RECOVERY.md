@@ -47,6 +47,20 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 - Display edits keep the same manually pinned share identity; a new chosen link clears the previous draft pin. Clear only the separately stored verified fingerprint on explicit confirmation; rules/toggles and link remain. In-link certificate settings are not silently edited. A legacy unpinned connection still cannot use the placeholder reserved for offline validation. Does not yet attest or revoke an already running TLS session.
 - The ordinary `Server.getPageAddress` endpoint is cleartext LAN HTTP. Same-origin remote UI checks are not encryption or proof of phone ownership. There is no implemented key-bearing QR or LAN upload in this candidate. Any future phone route needs verified peer identity, transport/payload confidentiality, bounded session and stale-ack rejection without the host exposing existing credentials; genuine phone↔TV test required. TV-side paste is not a replacement claim.
 
+### TV acceptance replay (not a release gate)
+
+The legacy branch evidence is the requirements ledger above. Run `bash scripts/fingmi593-tv-check.sh MODE` from a full checkout. None of these modes downloads anything, assembles a production APK, signs a package, or validates real playback.
+
+| Mode | Verified by this gate | Still separate |
+|---|---|---|
+| `host` | 44 single-share drafts, policy/overlap/standby state, editor boundaries, line persistence, live admission, STRM consumers, source entry points and negative preflight tests | Native conversion, actual player, Room, IME, boot and Hisense sleep/wake |
+| `http` | Production scoped requests and protected STRM reader/loader with the three checksum-locked JVM JARs in `FINGMI_TEST_DEPS`; synthetic responses only | Actual network requests, device storage and TV playback |
+| `inputs` | The six Stage 28 Maven files and internal hook/tvbus archive integrity | The remaining AGP graph and external matched Media3 and MPV playback inputs |
+| `node` | C++17 Android API 24 Node bridge link, architecture, runtime dependency and ELF segment alignment for both ABIs | Final native library set, packaging and device load. A runner-only r30/3.31.5 link is diagnostic, not the earlier r28c/3.22.1 combination |
+| `standby` | Existing pinned SDK 37.0 adapter compilation, D8 and host event replay; fails closed if the required platform or build tools are not installed | Full product integration and physical testing |
+
+The read-only workflow runs only on an explicit change to `.ac/fingmi593-tv-check` on this branch. It does not install SDKs, upload artifacts, or supply project credentials. The `http` check is local, not part of that job. Isolated implementation checks and a successful workflow do **not** establish a complete candidate.
+
 ### Editor replacement boundaries
 
 The TV editor rejects an over-limit insertion or selection replacement as a whole. It keeps the previous text and shows a neutral message, rather than accepting a potentially valid prefix of the link, fingerprint or channel rules. Existing drafts are populated before checking edits; the platform single-line length cap must not shorten an existing long link. The native check, trust decision, offline preview and save controls are unchanged.

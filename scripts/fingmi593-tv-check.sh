@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Local/CI partial gates only. No network fetches, Android install, signing or publication.
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "$0")/.."
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+case "${1:-}" in
+host)
+    policy=tv-extension/src/main/java/com/fingmi593/policy
+    testdir=tv-extension/src/test/java/com
+    live=app/src/main/java/com/fongmi/android/tv/playback/live
+    java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -encoding UTF-8 \
+        -Xlint:all,-classfile,-options -Werror -proc:none -d "$work/classes" \
+        "$policy/"*.java "$testdir/fingmi593/policy/"*.java "$live/LiveSourceAdmission.java" \
+        "$testdir/fongmi/android/tv/playback/live/LiveSourceAdmissionContract.java"
+    java -cp "$work/classes" com.fingmi593.policy.PolicyContract
+    java -cp "$work/classes" com.fongmi.android.tv.playback.live.LiveSourceAdmissionContract
+    python3 -I scripts/fingmi593-draft-fixtures.py | java -cp "$work/classes" com.fingmi593.policy.DraftFixtureContract
+    java scripts/Fingmi593StrmWiring.java
+    python3 -I scripts/settings-trust-save-check/check-editor-limits.py
+    python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py
+    python3 -I scripts/standby-recovery-check/check-entrypoints.py .
+    python3 -I -B scripts/test-fingmi593-media-preflight.py
+    python3 -I -B scripts/test-fingmi593-official-agp.py
+    ;;
+http)
+    : "${FINGMI_TEST_DEPS:?Set to a local directory of the three pinned JARs}"
+    deps="$(realpath -e -- "$FINGMI_TEST_DEPS")"
+    (cd -- "$deps" && sha256sum -c - <<'SUM'
+4039527bd1f2e40b66e20b0e52c689cf56074b938ea02678141495f5160f1047  okhttp-jvm-5.5.1.jar
+b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be  okio-jvm-3.18.1.jar
+263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8  kotlin-stdlib-2.1.21.jar
+SUM
+    )
+    cp="$deps/okhttp-jvm-5.5.1.jar:$deps/okio-jvm-3.18.1.jar:$deps/kotlin-stdlib-2.1.21.jar"
+    tv=app/src/leanback/java/com/fingmi593/tv
+    java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -encoding UTF-8 \
+        -Xlint:all,-classfile,-options -Werror -proc:none -d "$work/classes" -cp "$cp" \
+        tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java \
+        "$tv/"{ScopedHttpRequests,ProtectedStrmReader,ProtectedStrmLoader}.java \
+        tv-extension/src/test/java/com/fingmi593/tv/{ScopedHttpRequests,ProtectedStrm,ProtectedStrmLoader}Contract.java
+    for contract in ScopedHttpRequestsContract ProtectedStrmContract ProtectedStrmLoaderContract; do
+        java -cp "$work/classes:$cp" "com.fingmi593.tv.$contract"
+    done
+    ;;
+inputs)
+    python3 -I -B - <<'PY'
+from pathlib import Path
+import runpy
+from zipfile import ZipFile
+
+gate = runpy.run_path("scripts/fingmi593-official-agp.py")
+entries = gate["read_lock"]((Path("scripts") / gate["LOCK_NAME"]).read_bytes())
+# Stage 28 supplies these six files only; do not mark the entire AGP graph present.
+need = {("com.android.tools:" + part + ":32.5.3", ext)
+        for part in ("repository", "sdklib", "sdk-common") for ext in ("jar", "pom")}
+checked, missing = gate["inspect"](Path("m2"), {key: entries[key] for key in need})
+if missing or checked.keys() != need:
+    raise SystemExit("Incomplete Maven intake")
+print("MAVEN_INPUTS 6/6: byte count and SHA-256 checked; not plugin resolution")
+for archive in ("hook-release.aar", "tvbus-release.aar"):
+    with ZipFile(Path("app/libs") / archive) as f:
+        if "classes.jar" not in f.namelist() or f.testzip() is not None:
+            raise SystemExit("Broken inherited AAR: " + archive)
+print("INHERITED_AARS 2/2: zip integrity only, not the external Media3/MPV inputs")
+PY
+    ;;
+node)
+    : "${ANDROID_HOME:?Preinstalled Android SDK root required}"
+    ndk="$ANDROID_HOME/ndk/28.2.13676358"
+    cmake="$ANDROID_HOME/cmake/3.22.1/bin"
+    if [[ ! -x "$cmake/cmake" || ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
+        # Same C++17 source, independent link probe on a stock Ubuntu runner.
+        # Do not change the app's Gradle settings or claim the historical toolchain.
+        ndk="$ANDROID_HOME/ndk/30.0.16248370"
+        cmake="$ANDROID_HOME/cmake/3.31.5/bin"
+        echo 'NODE_DIAGNOSTIC: NDK r30 / CMake 3.31.5, not the historical r28c / 3.22.1 link'
+    fi
+    if [[ ! -x "$cmake/cmake" || ! -x "$cmake/ninja" || ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
+        echo 'BLOCKED_NODE: missing preinstalled NDK or CMake' >&2
+        exit 2
+    fi
+    sha256sum -c - <<'SUM'
+2c591838e691f3d0f18f4c5e4232a75f467a08cea33d8637aa6ea5a8d47bc416  nodejs/src/main/jniLibs/arm64-v8a/libnode.so
+e9a2f2e6489398fb8968134f75ed385e27563ff2c56ec614b224d354e298511b  nodejs/src/main/jniLibs/armeabi-v7a/libnode.so
+SUM
+    for abi in armeabi-v7a arm64-v8a; do
+        "$cmake/cmake" -S nodejs/src/main/cpp -B "$work/$abi" -G Ninja \
+            -DCMAKE_MAKE_PROGRAM="$cmake/ninja" -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17
+        "$cmake/cmake" --build "$work/$abi" --target nodebridge
+        so="$work/$abi/libnodebridge.so"
+        if [[ $abi = arm64-v8a ]]; then arch=AArch64; else arch=ARM; fi
+        readelf -h "$so" | grep -E "Machine:[[:space:]]+$arch[[:space:]]*$"
+        readelf -d "$so" | grep -F '(NEEDED)' | grep -F '[libnode.so]'
+        readelf -lW "$so" | awk '$1=="LOAD" {count++;if($NF!="0x4000")bad=1} END {exit bad||!count}'
+        sha256sum "$so"
+        echo "NODE_LINK $abi API24 16KiB; not an installed runtime"
+    done
+    ;;
+standby)
+    : "${ANDROID_HOME:?Preinstalled Android SDK root required}"
+    jar="$ANDROID_HOME/platforms/android-37.0/android.jar"
+    if [[ ! -f $jar || ! -x $ANDROID_HOME/build-tools/37.0.0/d8 ]]; then
+        echo 'BLOCKED_STANDBY_DEX: pinned API 37.0 or Build Tools 37.0.0 absent. Installed platforms:'
+        ls -1 "$ANDROID_HOME/platforms"
+        exit 2
+    fi
+    bash scripts/standby-recovery-check/replay.sh "$JAVA_HOME" "$ANDROID_HOME" "$work/replay"
+    ;;
+*) echo 'Usage: bash scripts/fingmi593-tv-check.sh host|http|inputs|node|standby' >&2; exit 2 ;;
+esac

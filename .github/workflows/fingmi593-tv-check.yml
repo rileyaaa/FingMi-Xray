@@ -1,0 +1,38 @@
+name: TV 593 partial acceptance (no APK)
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-tv-check']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        id: checkout
+        with:
+          persist-credentials: false
+      - name: JVM drafts, policy, favorites, live admission and preflight contracts
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash scripts/fingmi593-tv-check.sh host
+      - name: Six Maven inputs and inherited Android archives
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: bash scripts/fingmi593-tv-check.sh inputs
+      - name: Compile and inspect the Node bridge for ARMv7 and ARM64
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: bash scripts/fingmi593-tv-check.sh node
+      - name: API 37.0 standby adapter DEX (preinstalled SDK only)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash scripts/fingmi593-tv-check.sh standby
