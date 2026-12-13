@@ -106,6 +106,11 @@ abstract class BaseConfig {
     }
 
     public void load(Callback callback) {
+        loadWithNetworkNotice(callback, null);
+    }
+
+    /** Optional transport notice on the UI queue, owned by the same load as its error callback. */
+    public void loadWithNetworkNotice(Callback callback, Runnable disconnected) {
         synchronized (loadLock) {
             int id = taskId.incrementAndGet();
             NoticeLoad attempt = noticeLoad();
@@ -113,7 +118,7 @@ abstract class BaseConfig {
                 cancelLoad();
                 future.cancel(true);
             }
-            future = Task.submit(() -> loadConfig(id, config, callback, attempt));
+            future = Task.submit(() -> loadConfig(id, config, callback, attempt, disconnected));
         }
         callback.start();
     }
@@ -127,7 +132,7 @@ abstract class BaseConfig {
         }
     }
 
-    private void loadConfig(int id, Config config, Callback callback, NoticeLoad attempt) {
+    private void loadConfig(int id, Config config, Callback callback, NoticeLoad attempt, Runnable disconnected) {
         try {
             Server.get().start();
             OkHttp.cancel(getTag());
@@ -139,6 +144,11 @@ abstract class BaseConfig {
             e.printStackTrace();
             if (taskId.get() != id) return;
             App.post(() -> {
+                if (taskId.get() != id) return;
+                if (disconnected != null && (e instanceof java.net.UnknownHostException
+                        || e instanceof SocketTimeoutException || e instanceof java.net.SocketException)) {
+                    disconnected.run();
+                }
                 if (taskId.get() == id) callback.error(TextUtils.isEmpty(config.getUrl()) ? "" : Notify.getError(R.string.error_config_get, e));
             });
         }

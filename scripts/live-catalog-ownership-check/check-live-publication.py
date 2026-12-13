@@ -184,6 +184,8 @@ class Catalog {
         boolean binding=true, active, pending, retained;
         boolean isBindingOwner(){return binding;}
         boolean hasActivePlaybackSession(){return active;}
+        // The preceding configuration fetch is exercised by check-home-reload.py.
+        boolean retryInitialConfig(){return false;}
         boolean retrySamePlaybackAfterWake(){return false;}
         boolean idleWithoutErrorFallback(){return false;}
         void refresh(){}

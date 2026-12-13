@@ -87,7 +87,9 @@ Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a
 
 ### Live source handoff
 
-For Live, a completed DNS, socket or socket-read timeout failure before any channel was selected can retry through the next eligible foreground network recovery. Only the same unchanged direct HTTP(S) feed qualifies. An edit, new request, restored groups, retained selection, pending playback, active player or retired screen prevents a duplicate. Successful empty/locked results, scheduler timeouts, plugin, TLS and parser errors do not arm a retry. The publication replay drives the registered wake callback with inert fixtures; it does not exercise a real network, TV or player.
+There are two distinct Live fetches. If the TV has not loaded its **outer configuration** yet, a direct HTTP(S) DNS/socket failure before any selectable source exists arms one retry at the next foreground recovery. A new load (even for the same URL), cancel, edit, restored source or playback supersedes it. [Configuration replay](../scripts/standby-recovery-check/check-home-reload.py) uses the real load completion gate and the TV network adapter, with API 24 and 37 JVM doubles. It does not install a keepalive or open any endpoints.
+
+For the **selected Live feed**, a completed DNS, socket or socket-read timeout failure before any channel was selected can retry through the next eligible foreground network recovery. Only the same unchanged direct HTTP(S) feed qualifies. An edit, new request, restored groups, retained selection, pending playback, active player or retired screen prevents a duplicate. Successful empty/locked results, scheduler timeouts, plugin, TLS and parser errors do not arm a retry. The publication replay drives the registered wake callback with inert fixtures; it does not exercise a real network, TV or player.
 
 Late Live configuration completions no longer restart parsing or the traffic timer on an exiting or destroyed Activity. A failed configuration switch still restores the previous global selection, without reaching into the retired UI. JVM replay drives the real callback and teardown methods; it does not model Android process death.
 

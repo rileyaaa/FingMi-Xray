@@ -84,6 +84,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, EpgDataAdapter.OnClickListener, LiveInput.Listener, CustomLiveListView.Callback, PassListener, ConfigListener, LiveListener, LivePlaybackHost {
 
@@ -93,6 +94,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private final LiveSourceAdmission.Owner liveSources = new LiveSourceAdmission.Owner();
     private LivePlaybackController mLive;
     private Live mRouteCatalog;
+    private BooleanSupplier retryLiveConfig;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
     private EpgDataAdapter mEpgDataAdapter;
@@ -295,8 +297,29 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void checkLive() {
-        if (isEmpty()) LiveConfig.get().init().load(getCallback());
+        if (isEmpty()) loadInitialConfig(LiveConfig.get().init());
         else getLive();
+    }
+
+    private void loadInitialConfig(LiveConfig source) {
+        Config selected = source.getConfig();
+        String address = selected.getUrl();
+        retryLiveConfig = null;
+        source.loadWithNetworkNotice(getCallback(), () -> {
+            if (isFinishing() || isDestroyed() || address == null) return;
+            if (!address.regionMatches(true, 0, "https://", 0, 8)
+                    && !address.regionMatches(true, 0, "http://", 0, 7)) return;
+            BooleanSupplier owner = source.currentLoad(selected);
+            retryLiveConfig = () -> owner.getAsBoolean() && address.equals(selected.getUrl()) && LiveConfig.isEmpty();
+        });
+    }
+
+    private boolean retryInitialConfig() {
+        BooleanSupplier retry = retryLiveConfig;
+        retryLiveConfig = null;
+        if (retry == null || !retry.getAsBoolean() || mLive.hasPlaybackSelection() || hasActivePlaybackSession()) return false;
+        loadInitialConfig(LiveConfig.get());
+        return true;
     }
 
     private Callback getCallback() {
@@ -1422,6 +1445,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 () -> {
                     ImgUtil.resetNetworkFailures();
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
+                    if (mChannel == null && retryInitialConfig()) return;
                     if (mLive.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
                     if (mChannel != null && !hasActivePlaybackSession()) mLive.refresh();
                     else if (mChannel == null && mViewModel.takeCatalogRetry(getHome())

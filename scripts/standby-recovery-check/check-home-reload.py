@@ -9,6 +9,7 @@ here = Path(__file__).resolve().parent
 root = here.parents[1]
 tv = root / "app/src/leanback/java"
 home = (tv / "com/fongmi/android/tv/ui/activity/HomeActivity.java").read_text(encoding="utf-8")
+live = (tv / "com/fongmi/android/tv/ui/activity/LiveActivity.java").read_text(encoding="utf-8")
 base = (root / "app/src/main/java/com/fongmi/android/tv/api/config/BaseConfig.java").read_text(encoding="utf-8")
 
 
@@ -31,6 +32,11 @@ def project():
     for sig in ("getHome()", "getCallback()", "onConfigReady()", "onResume()", "onPause()", "canRecoverHome()", "recoverHome()"):
         if sig in home:
             owned += method(home, sig) + "\n"
+    live_owned = "".join(x + "\n" for x in live.splitlines() if "private BooleanSupplier retryLiveConfig" in x)
+    for sig in ("checkLive()", "getCallback()", "onResume()", "onPause()", "loadInitialConfig(LiveConfig source)",
+                "retryInitialConfig()"):
+        if sig in live:
+            live_owned += method(live, sig).replace("com.github.catvod.net.OkHttp.", "OkHttp.") + "\n"
     return """
 import android.app.Activity;
 import android.content.Intent;
@@ -71,10 +77,11 @@ class HomeActivity extends Activity {
         static void finish(){work.remove().run(); Looper.to(Looper.now());}
     }
     static int api, refresh, shows, attempts;
+    static boolean liveTest;
     static class ImgUtil { static void resetNetworkFailures(){} }
     static class OkHttp {
         static void cancel(String tag){}
-        static void refreshForegroundNetwork(boolean home){if(!home) throw new AssertionError(); api++;}
+        static void refreshForegroundNetwork(boolean home){if(home==liveTest) throw new AssertionError(); api++;}
     }
     static class Config {
         String url="https://example.invalid/vod";
@@ -102,6 +109,109 @@ class HomeActivity extends Activity {
         }
 """ + load + """
     }
+    // Before the per-channel catalogue exists a TV may still be loading the
+    // outer live configuration. Keep real BaseConfig submission and delivery.
+    static class LiveConfig extends VodConfig {
+        static final LiveConfig instance=new LiveConfig();
+        static LiveConfig get(){return instance;}
+        static boolean isEmpty(){return !instance.available;}
+        LiveConfig init(){return this;}
+        Config getConfig(){return config;}
+        boolean available;
+        Throwable failure;
+        @Override void load(Config c) throws Throwable {
+            attempts++;
+            if(failure!=null)throw failure;
+            available=true;
+        }
+    }
+    static class LiveScreen extends Activity {
+        LiveScreen(){super(HomeActivity.cm,HomeActivity.power);}
+        LiveScreen mLive=this, mViewModel=this;
+        Object mChannel;
+        boolean selected,active,bound=true;
+        int parsed;
+        boolean isEmpty(){return true;}
+        void getLive(){parsed++;}
+        boolean isBindingOwner(){return bound;}
+        boolean idleWithoutErrorFallback(){return false;}
+        boolean retrySamePlaybackAfterWake(){return false;}
+        boolean hasActivePlaybackSession(){return active;}
+        boolean hasPlaybackSelection(){return selected;}
+        void refresh(){}
+        boolean takeCatalogRetry(Object x){return false;}
+        Object getHome(){return null;}
+""" + live_owned + """
+    }
+    static void runLive(String name){
+        liveTest=true;
+        var a=new LiveScreen();
+        var live=LiveConfig.get();
+        var source=live.config=new Config();
+        live.failure=switch(name) {
+            case "ssl" -> new javax.net.ssl.SSLHandshakeException("fixture");
+            case "parser" -> new IllegalArgumentException("fixture");
+            case "io" -> new IOException("fixture");
+            case "timeout" -> new SocketTimeoutException();
+            case "route" -> new java.net.NoRouteToHostException();
+            case "ok" -> null;
+            default -> new java.net.UnknownHostException();
+        };
+        switch(name){
+            case "file" -> source.url="file:///example";
+            case "empty" -> source.url="";
+            case "upper" -> source.url="HTTP://example.invalid/live";
+            case "null" -> source.url=null;
+        }
+        if(!name.equals("return"))cm.active=new Network(1);
+        a.onResume();a.checkLive();Task.finish();
+        require(a.parsed==(name.equals("ok")?1:0),"delivery");
+        switch(name){
+            case "replacement" -> live.config=new Config();
+            case "edit" -> source.url="https://example.invalid/changed";
+            case "cancel" -> live.cancel();
+            case "manual" -> live.load(new Callback());
+            case "available" -> live.available=true;
+            case "channel" -> a.mChannel=source;
+            case "selected" -> a.selected=true;
+            case "active" -> a.active=true;
+            case "unbound" -> a.bound=false;
+        }
+        switch(name){
+            case "cold" -> {}
+            case "sleep" -> {
+                power.interactive=false; a.screen(Intent.ACTION_SCREEN_OFF);
+                power.interactive=true; a.screen(Intent.ACTION_SCREEN_ON);
+            }
+            case "long","short" -> {
+                a.onPause();Looper.to(name.equals("long")?90000:89999);a.onResume();
+            }
+            default -> network(2);
+        }
+        if(name.equals("pause"))a.onPause();
+        if(name.equals("destroy"))a.destroyed=true;
+        if(name.equals("finish"))a.finishing=true;
+        Looper.to(Looper.now()+349);
+        require(api==0 && attempts==1,"early");
+        Looper.to(Looper.now()+6500);
+        if(name.equals("manual")){
+            require(Task.work.size()==1 && !Task.work.getFirst().isCancelled(),"lost manual load");
+            Task.finish();
+        }
+        boolean expected=Set.of("return","change","sleep","long","upper","repeat","timeout","route").contains(name);
+        require(Task.work.size()==(expected?1:0),name+" retries="+Task.work.size());
+        if(expected){
+            if(!name.equals("repeat"))live.failure=null;
+            Task.finish();
+            require(a.parsed==(live.failure==null?1:0) && attempts==2,"wrong loaded feed");
+        }
+        Looper.to(Looper.now()+30000);
+        require(Task.work.isEmpty(),"unbounded retry");
+        if(name.equals("repeat")){
+            network(3);Looper.to(Looper.now()+350);
+            require(Task.work.size()==1,"no retry on later network");
+        }
+    }
     boolean actionReady;
     void showContent(){shows++;}
     void consumeAction(){}
@@ -117,6 +227,7 @@ class HomeActivity extends Activity {
     }
     static void require(boolean b,String msg){if(!b) throw new AssertionError(msg);}
     public static void main(String[] args){
+        if(args[0].startsWith("live:")){runLive(args[0].substring(5));return;}
         var a=new HomeActivity();
         var vod=VodConfig.get();
         var source=vod.config=new Config();
@@ -196,10 +307,12 @@ def main():
     sources.append(tv / "com/fingmi593/tv/TvNetworkRecovery.java")
     cases = ("return replace sleep long late repeat cold short local empty ok-empty ready available "
              "pause destroy finish replaced edited cancel manual pending missing-url upper swap-late pause-resume").split()
+    live_cases = ("return change sleep long upper repeat timeout route ssl io parser ok cold short file empty null "
+                  "replacement edit cancel manual available channel selected active unbound pause destroy finish").split()
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
-        # Permit only the projected Home to subclass the normally final test double.
+        # Permit only the projected screens to subclass the normally final test double.
         for src in sorted((here / "framework-fixture").rglob("*.java")):
             if src.name == "Activity.java":
                 body = src.read_text().replace("public final class Activity", "public class Activity")
@@ -221,13 +334,14 @@ public class BaseLoader {
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "17", "-target", "17",
                         "-Xlint:all,-classfile,-options", "-Werror", "-proc:none", "-d", out, *sources], check=True)
         for sdk in (24, 37):
-            for case in cases:
+            for case in cases + ["live:" + x for x in live_cases]:
                 result = subprocess.run(["java", "-Dfixture.sdk=" + str(sdk), "-cp", out, "HomeActivity", case],
                                         capture_output=True, text=True)
                 if result.returncode:
-                    failures.append((sdk, case, result.stderr.splitlines()[:1]))
-    total = len(cases) * 2
-    print(f"TV_HOME_RELOAD {total-len(failures)}/{total} JVM fixture SDK24+37; Android/HTTP NOT_RUN")
+                    failures.append((sdk, case, [x for x in result.stderr.splitlines() if "AssertionError" in x][:1] or result.stderr.splitlines()[:1]))
+    for prefix, name, total in [("", "HOME", len(cases)*2), ("live:", "LIVE_CONFIG", len(live_cases)*2)]:
+        count = sum(case.startswith("live:") == bool(prefix) for _,case,_ in failures)
+        print(f"TV_{name}_RELOAD {total-count}/{total} JVM fixture SDK24+37; Android/HTTP NOT_RUN")
     if failures:
         raise SystemExit(str(failures))
 
