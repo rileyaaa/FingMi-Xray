@@ -9,6 +9,10 @@ for name in "${tests[@]}"; do bash -n "scripts/$name-check/replay.sh"; done
 case "$*" in
     --source-only) ;;
     --runner)
+        if [[ ${FINGMI_CENTRAL_LIMIT:-} == 1 ]]; then
+            echo 'HOST_BLOCKED prior Gradle step hit Maven Central HTTP 429; no follow-up downloads or checks' >&2
+            exit 75
+        fi
         : "${RUNNER_TEMP:?Require isolated scratch}"
         : "${JAVA_HOME:?Require JDK21}"
         : "${ANDROID_HOME:?Require preinstalled SDK37.0}"
@@ -56,15 +60,20 @@ pins = {
 }
 
 def open_fixture(url, name):
-    try:
-        return urlopen(url, timeout=75)
-    except HTTPError as error:
-        if not url.startswith(central) or error.geturl() != url or error.code not in (404, 502, 503, 504):
-            raise
-        error.close()
-        print(f"FIXTURE_RETRY {name} HTTP {error.code}; same Central URL once", flush=True)
-    sleep(5)
-    return urlopen(url, timeout=75)
+    for attempt in range(2):
+        try:
+            return urlopen(url, timeout=75)
+        except HTTPError as error:
+            wait = (error.headers or {}).get("Retry-After")
+            if error.code == 429 or wait is not None:
+                delay = f"{wait}s" if wait and wait.isascii() and wait.isdigit() and len(wait) <= 9 else "unspecified"
+                print(f"FIXTURE_BACKOFF {name} HTTP {error.code}; wait={delay}; no retry", flush=True)
+                raise
+            if attempt or not url.startswith(central) or error.geturl() != url or error.code not in (404, 502, 503, 504):
+                raise
+            error.close()
+            print(f"FIXTURE_RETRY {name} HTTP {error.code}; same Central URL once", flush=True)
+        sleep(5)
 
 
 replays = [Path(f"scripts/{test}-check/replay.sh").read_text() for test in sys.argv[3:]]

@@ -88,7 +88,18 @@ run_gradle() {
 # A previously resolved buildSrc POM returned a transient not-found on Central.
 # Retry only that metadata miss, once, without switching repository or version.
 log="$work/gradle.log"
-run_gradle 2>&1 | tee "$log" || {
+run_logged_gradle() {
+    local status
+    run_gradle "$@" 2>&1 | tee "$log" && return 0
+    status=$?
+    # The independent fixture step otherwise asks the same Central host again immediately.
+    if [[ ${GITHUB_ACTIONS:-} == true && -n ${GITHUB_ENV:-} ]] &&
+       grep -Eq "Could not (GET|HEAD) 'https://repo[.]maven[.]apache[.]org/maven2/[^']+'[.] Received status code 429 " "$log"; then
+        echo 'FINGMI_CENTRAL_LIMIT=1' >> "$GITHUB_ENV"
+    fi
+    return "$status"
+}
+run_logged_gradle || {
     status=$?
     if [[ $1 != --components ]] ||
        ! grep -Fq "Execution failed for task ':buildSrc:compileGroovy'" "$log" ||
@@ -99,7 +110,7 @@ run_gradle 2>&1 | tee "$log" || {
     fi
     echo 'COMPONENTS_RETRY buildSrc commons-compress 1.28.0 metadata; same Gradle inputs, once'
     sleep 5
-    run_gradle --refresh-dependencies
+    run_logged_gradle --refresh-dependencies
 }
 if [[ $1 == --runner ]]; then
     echo 'PREBUILD_593 returned without an approved media set; inspect the pre-build dependency' >&2

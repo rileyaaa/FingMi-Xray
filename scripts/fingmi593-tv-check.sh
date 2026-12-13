@@ -43,6 +43,7 @@ host)
     python3 -I scripts/standby-recovery-check/check-tv-loader-retirement.py
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py
+    python3 -I -B scripts/test-fingmi593-central.py
     ;;
 http)
     : "${FINGMI_TEST_DEPS:?Set to a local directory of the three pinned JARs}"
