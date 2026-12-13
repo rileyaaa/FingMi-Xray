@@ -61,6 +61,8 @@ class FavoriteLines {
         List<Channel> channel;
         int position=-1;
         Group(String name) {this.name=name;}
+        static Group create() {return new Group("Source");}
+        static Group create(String name,boolean pass) {return new Group(name);}
         boolean isKeep() {return name.equals("Favorites");}
 """ + methods(group, "getName", "getChannel", "getPosition", "setPosition", "current", "find", "add",
               "getPass", "isHidden", "equals") + """
@@ -74,9 +76,22 @@ class FavoriteLines {
     }
     static class Live {
         String keep;
+        List<Group> groups=new ArrayList<>();
+        List<Group> getGroups(){return groups;}
+        boolean isPass(){return false;}
         void save() {disk=keep;}
 """ + methods(live, "keep", "setKeep", "getKeep") + """
     }
+    // No headers or directives in these TXT rows; exercise the production URL splitting.
+    static class Setting {
+        static Setting create(){return new Setting();}
+        boolean find(String line){return false;}
+        void check(String line){throw new AssertionError();}
+        void clear(){}
+        void headers(String value){throw new AssertionError();}
+        void copy(Channel channel){}
+    }
+""" + methods(common / "api/parser/LiveParser.java","txt") + """
     static class LiveConfig {
         static LiveConfig instance=new LiveConfig();
         static LiveConfig get() {return instance;}
@@ -257,6 +272,45 @@ class FavoriteLines {
         renderLineSelection(old,false);
         check(row.getIndex()==1,"non-favorites group was modified");
     }
+    void mixedTxtLines() {
+        var cfg=LiveConfig.get();
+        String marker=AppDatabase.SYMBOL, base="https://tv.invalid/live";
+        int valid=0;
+        for (String broken:List.of("$","$","$$","$label")) {
+            var source=cfg.home=new Live();
+            txt(source,"News,"+broken+"#"+base+"$backup#"+base+"2$other$extra");
+            var group=source.getGroups().get(0);
+            group.setPosition(0);
+            var row=group.current();
+            check(row.getUrls().size()==3,"lost TXT alternatives");
+            var groups=List.of(new Group("Favorites"),group);
+            String prefix="Source"+marker+"News"+marker;
+            source.setKeep(prefix+base);
+            try {
+                check(Arrays.equals(cfg.findKeepPosition(groups),new int[]{1,0}),"wrong group");
+                check(row.getIndex()==1 && row.getCurrent().equals(base),"lost backup selection");
+                cfg.setKeep(group.current());
+                check((prefix+base).equals(disk),"backup bookmark changed");
+                valid++;
+            } catch(IndexOutOfBoundsException ex){System.out.println("FAIL TXT restore: "+ex);}
+            row.setIndex(0);
+            try {
+                check(row.getCurrent().isEmpty(),"label without URL is not playable");
+                cfg.setKeep(group.current());
+                check(prefix.equals(disk),"malformed source has nonempty bookmark");
+                valid++;
+            } catch(IndexOutOfBoundsException ex){System.out.println("FAIL TXT select: "+ex);}
+            row.getUrls().set(0,base+"0");
+            row.setIndex(base+"2");
+            check(row.getIndex()==2 && row.getCurrent().equals(base+"2"),"multiple labels");
+            row.setDrm(new Drm());
+            check(row.getCurrent().equals(base+"2$other$extra"),"modified DRM input");
+            row.setIndex(base+"$backup");
+            check(row.getIndex()==1,"full line mismatch");
+        }
+        System.out.println("TV_MIXED_TXT_LINES "+valid+"/8 JVM_ONLY");
+        if(valid!=8) throw new AssertionError("TXT label-only alternatives");
+    }
     void savedLine() {
         var cfg=LiveConfig.get();
         var group=new Group("Favorites");
@@ -374,6 +428,7 @@ class FavoriteLines {
         if (pass==16) {
             new FavoriteLines().controls();
             new FavoriteLines().savedLine();
+            new FavoriteLines().mixedTxtLines();
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");

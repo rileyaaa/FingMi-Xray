@@ -304,7 +304,7 @@ public class Channel {
     public void setIndex(String line) {
         for (int i = 0; i < getUrls().size(); i++) {
             String url = getUrls().get(i);
-            if (url.equals(line) || (url.contains("$") && line.equals(url.split("\\$")[0]))) {
+            if (url.equals(line) || (url.contains("$") && line.equals(url.split("\\$", 2)[0]))) {
                 setIndex(i);
                 break;
             }
@@ -342,7 +342,7 @@ public class Channel {
     public String getCurrent() {
         if (getUrls().isEmpty()) return "";
         String url = getUrls().get(getIndex());
-        return (getDrm() != null) ? url : url.split("\\$")[0];
+        return (getDrm() != null) ? url : url.split("\\$", 2)[0];
     }
 
     public boolean isOnly() {
