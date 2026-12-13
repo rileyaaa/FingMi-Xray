@@ -47,7 +47,13 @@ class RendererReplay {
     static class PackageManager { static final int PERMISSION_GRANTED=0; }
     static class PowerManager {
         boolean interactive=true;
-        boolean isInteractive(){return interactive;}
+        int failures;
+        boolean denied;
+        boolean isInteractive(){
+            if(denied)throw new SecurityException("power unavailable");
+            if(failures>0){failures--;throw new IllegalStateException("sample failed");}
+            return interactive;
+        }
     }
     static class Intent {
         static final String ACTION_SCREEN_OFF="off",ACTION_SCREEN_ON="on";
@@ -63,14 +69,18 @@ class RendererReplay {
     abstract static class BroadcastReceiver {public abstract void onReceive(Context c,Intent intent);}
     static final PowerManager power = new PowerManager();
     static final Context app = new Context();
-    static boolean allowed=true, reject, unavailable;
+    static boolean allowed=true, reject, unavailable, grantUnavailable;
     static int starts, stops, attempts;
     static class Context {
         static final int RECEIVER_NOT_EXPORTED=4;
         BroadcastReceiver listener;
         Context getApplicationContext(){return app;}
         <T> T getSystemService(Class<T> type){return type.cast(power);}
-        int checkSelfPermission(String p){if(!"lan".equals(p))throw new AssertionError(); return allowed?0:-1;}
+        int checkSelfPermission(String p){
+            if(!"lan".equals(p))throw new AssertionError();
+            if(grantUnavailable)throw new IllegalStateException("permission lookup unavailable");
+            return allowed?0:-1;
+        }
         Object startService(Intent intent){
             attempts++;
             if(reject) throw new IllegalStateException("OS refused start");
@@ -219,6 +229,30 @@ class RendererReplay {
         h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
         h.onPause(); h.onStop(); h.onDestroy(); power.interactive=true; Looper.to(21600);
         check(app.listener==null && starts==before && Looper.queued()==0,"no-delayed-start-after-owner-retires");
+        before=starts; power.failures=2;
+        h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
+        Looper.to(22199); check(starts==before,"grant-no-start-without-power");
+        Looper.to(22200); check(starts==before+1 && Looper.queued()==0,"grant-sample-recovered");
+        screen(false); power.failures=1; screen(true); h.onPause();
+        Looper.to(22450); check(starts==before+1 && starts==stops && Looper.queued()==0,"power-failure-paused");
+        power.failures=100;
+        h.onResume(); Looper.to(25000);
+        check(starts==before+1 && power.failures==96 && Looper.queued()==0,"bounded-power-outage");
+        power.failures=0; power.denied=true;
+        screen(false); screen(true);
+        check(starts==before+1 && Looper.queued()==0,"no-poll-on-denied-power");
+        power.denied=false; h.onPause(); h.onResume();
+        check(starts==before+2,"fresh-foreground-after-power-outage");
+        if(Build.VERSION.SDK_INT>=37){
+            grantUnavailable=true; h.onResume();
+            check(starts==stops && Looper.queued()==0,"retire-on-unknown-grant");
+            screen(false); screen(true);
+            check(starts==before+2 && Looper.queued()==0,"unknown-grant-never-starts");
+            grantUnavailable=false; h.onPause(); h.onResume();
+            check(starts==before+3,"granted-and-interactive-again");
+        }
+        h.onPause(); h.onStop(); h.onDestroy();
+        check(starts==stops && app.listener==null && Looper.queued()==0,"power-owner-retired");
         if(Build.VERSION.SDK_INT>=37){
             h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
             allowed=false; h.onResume();

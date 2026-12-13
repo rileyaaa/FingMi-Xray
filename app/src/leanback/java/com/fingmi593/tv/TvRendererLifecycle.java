@@ -88,6 +88,15 @@ public final class TvRendererLifecycle {
         update(0);
     }
 
+    private static boolean localNetworkGranted() {
+        if (Build.VERSION.SDK_INT < 37) return true;
+        try {
+            return app.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+        } catch (RuntimeException unavailable) {
+            return false; // Do not rely on a past grant when Android cannot confirm it.
+        }
+    }
+
     private static void update(int wakeChecks) {
         if (app == null) return;
         if (homes.isEmpty() || started.isEmpty()) {
@@ -107,14 +116,23 @@ public final class TvRendererLifecycle {
             return;
         }
         if (receiver == null) observeScreen();
-        if (Build.VERSION.SDK_INT >= 37 && app.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+        if (!localNetworkGranted()) {
+            cancelWake();
             stopIfRequested();
             return;
         }
         if (requested || screenOff || resumed.isEmpty()) return;
-        PowerManager power = app.getSystemService(PowerManager.class);
-        if (power == null) return;
-        if (!power.isInteractive()) {
+        boolean interactive = false;
+        try {
+            PowerManager power = app.getSystemService(PowerManager.class);
+            interactive = power != null && power.isInteractive();
+        } catch (SecurityException denied) {
+            cancelWake();
+            return;
+        } catch (RuntimeException unavailable) {
+            // Keep the renderer stopped; allow only the existing bounded wake checks.
+        }
+        if (!interactive) {
             // SCREEN_ON can precede onResume or the permission result while power still lags.
             if (wakeChecks > 0 && pendingWake == null) {
                 pendingWake = () -> {
