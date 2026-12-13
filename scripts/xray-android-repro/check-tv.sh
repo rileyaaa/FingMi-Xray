@@ -7,8 +7,8 @@ export LC_ALL=C TZ=UTC
 cd -- "$(dirname -- "$0")/../.."
 here="$PWD/scripts/xray-android-repro"
 case "$*" in
-    --source-only|--runner) ;;
-    *) echo "usage: $0 --source-only|--runner" >&2; exit 2 ;;
+    --source-only|--runner|--go-handoff) ;;
+    *) echo "usage: $0 --source-only|--runner|--go-handoff" >&2; exit 2 ;;
 esac
 (cd native-bridge && sha256sum -c "$here/native-source.sha256")
 python3 -I - <<'PY'
@@ -38,13 +38,15 @@ PY
 if [[ $1 == --source-only ]]; then exit 0; fi
 
 : "${JAVA_HOME:?JDK 21 required}"
-: "${ANDROID_HOME:?Preinstalled Android SDK required}"
 : "${RUNNER_TEMP:?Isolated runner scratch required}"
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
-sdk="$ANDROID_HOME/platforms/android-37.0/android.jar"
-tools="$ANDROID_HOME/build-tools/37.0.0"
-[[ -x "$tools/d8" && -x "$tools/dexdump" && -d "$ANDROID_NDK_HOME/toolchains" && -f "$sdk" ]] ||
-    { echo 'BLOCKED_BRIDGE: preinstalled SDK37.0, build tools 37.0.0 or NDK r30 missing' >&2; exit 2; }
+if [[ $1 == --runner ]]; then
+    : "${ANDROID_HOME:?Preinstalled Android SDK required}"
+    export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+    sdk="$ANDROID_HOME/platforms/android-37.0/android.jar"
+    tools="$ANDROID_HOME/build-tools/37.0.0"
+    [[ -x "$tools/d8" && -x "$tools/dexdump" && -d "$ANDROID_NDK_HOME/toolchains" && -f "$sdk" ]] ||
+        { echo 'BLOCKED_BRIDGE: preinstalled SDK37.0, build tools 37.0.0 or NDK r30 missing' >&2; exit 2; }
+fi
 work=$(mktemp -d "$RUNNER_TEMP/fingmi593-bridge.XXXXXXXX")
 cleanup() {
     if [[ -d "$work/modcache" ]]; then
@@ -54,6 +56,27 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$work/intake" "$work/dex"
+# Prepare the Java evidence before any tooling fetch. Only synthetic data is exported.
+if [[ $1 == --go-handoff ]]; then
+    launcher="$PWD/scripts/mpv-surface-probe/progressive-host-no-inet.py"
+    isolated=(python3 -I "$launcher")
+    policy=tv-extension/src/main/java/com/fingmi593/policy
+    editor=scripts/settings-trust-save-check
+    mkdir "$work/module"
+    while read -r _ source; do
+        cp --parents -- "$source" "$work/module/"
+    done < <(sed 's|  \./|  native-bridge/|' "$here/native-source.sha256")
+    staged="$work/module/native-bridge"
+    (cd "$staged" && sha256sum -c --status "$here/native-source.sha256")
+    cp "$here/clipboard_test.go" "$staged/bridge/"
+    python3 -I "$editor/extract-methods.py" . "$work/EditorProjection.java" --host-owner
+    "${isolated[@]}" "$JAVA_HOME/bin/java" -m jdk.compiler/com.sun.tools.javac.Main \
+        -source 17 -target 17 -encoding UTF-8 -Xlint:all,-classfile,-options -Werror -proc:none \
+        -d "$work/classes" "$policy/"{SettingsEpoch,ChannelRules,BuiltInStations,DraftInput}.java \
+        "$work/EditorProjection.java" "$editor/host/EditorOwnerContract.java"
+    "${isolated[@]}" "$JAVA_HOME/bin/java" -Dfile.encoding=UTF-8 -cp "$work/classes" \
+        com.fingmi593.tv.EditorOwnerContract --synthetic-handoff "$staged/bridge/testdata/clipboard.tsv"
+fi
 # The only networked Go commands run outside the checkout with a copy of
 # go.mod/go.sum. Never request the local project as a remote module.
 cp native-bridge/go.{mod,sum} "$work/intake/"
@@ -79,6 +102,17 @@ go version
 )
 cmp native-bridge/go.mod "$work/intake/go.mod"
 cmp native-bridge/go.sum "$work/intake/go.sum"
+
+# Stop here for the Go-only check. The original table and native sources stay locked;
+# the extra test and the Java-generated sidecar exist only in the staged module.
+if [[ $1 == --go-handoff ]]; then
+    export GOPROXY=off
+    cd "$staged"
+    "${isolated[@]}" "$goroot/bin/go" test -mod=readonly -buildvcs=false -count=1 -timeout=3m \
+        -v -run '^(TestShares|TestTVClipboard)$' ./bridge
+    sha256sum -c --status "$here/native-source.sha256"
+    exit 0
+fi
 
 # The generated Android modules directly require every selected module.
 # go list -m all only gets .info for some graph leaves (e.g. cel.dev/expr).

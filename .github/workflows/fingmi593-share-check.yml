@@ -1,0 +1,24 @@
+name: TV 593 clipboard to Go (no Android)
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-share-check']
+permissions:
+  contents: read
+jobs:
+  share:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check synthetic TV editor output with the pinned Go converter
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          bash scripts/xray-android-repro/check-tv.sh --go-handoff

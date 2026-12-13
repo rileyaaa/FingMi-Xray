@@ -93,6 +93,8 @@ The editor keeps the display label in saved shares. For a legacy VMess Base64 QR
 
 The host [clipboard replay](../scripts/settings-trust-save-check/host/EditorOwnerContract.java) includes seven historical QR shapes and four encoded URIs with added Unicode labels, outer whitespace, label and source changes, preview, cancellation, replacement and save. It checks the real editor methods and service-bound link expression against a controlled clipboard, in-memory store, JDK Base64 and synthetic receipts. This checks bytes at the Java handoff, not native conversion, Binder delivery or a connection.
 
+The independent [Go handoff check](../.github/workflows/fingmi593-share-check.yml) runs only on an explicit edit of `.ac/fingmi593-share-check` on this branch. It uses the same signed Go 1.27.5 intake and the same source and module locks as the ARM bridge build. The host editor exports only its synthetic service inputs to a temporary file. Under the socket-denying host fixture, Go runs the original 44-case table plus 11 labelled Java handoffs, checking Core schema, trust result and outbound equality to the original fixture. No Android SDK, Maven, Gradle, JNI, listener, signing or release step is involved.
+
 ### Live source handoff
 
 TV VOD controls reject stale or detached holders and validate quality ownership before changing the selection. The shared URL value model handles an empty or incomplete quality row without indexing -1 before episode resolution or player error handling. The host test exercises the actual URL converter and VOD request path with local arrays, not provider traffic or a playback engine.

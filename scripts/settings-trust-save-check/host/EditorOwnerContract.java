@@ -6,7 +6,7 @@ import com.fingmi593.policy.ChannelRules;
 
 /** Host-only companion to extract-methods.py. No device, JNI, preferences or network. */
 public final class EditorOwnerContract {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws java.io.IOException {
         int passed = 0, total = 0;
         for (boolean builtin : new boolean[]{false, true})
             for (String mode : new String[]{"save", "inspect", "clear", "reset"})
@@ -98,10 +98,15 @@ public final class EditorOwnerContract {
         latest.close();
         System.out.println("TV_EDITOR_OWNER " + passed + "/" + total + " JVM; in-memory store and synthetic bridge");
         if (passed != total) throw new AssertionError("inactive editor action");
-        clipboard();
+        String pairs = clipboard();
+        if (args.length == 2 && args[0].equals("--synthetic-handoff")) {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(args[1]), pairs,
+                    java.nio.file.StandardOpenOption.CREATE_NEW);
+        } else if (args.length != 0) throw new IllegalArgumentException("unexpected handoff mode");
     }
 
-    private static void clipboard() {
+    private static String clipboard() {
+        var pairs=new StringBuilder();
         int count=0,qr=0,passed=0;
         var plain=new ClipDescription(true);
         for(String fixture:fixtures()){
@@ -134,6 +139,9 @@ public final class EditorOwnerContract {
                 boolean durable=save ? store.writes==1&&store.value.link().equals(display)&&store.value.pin().equals(pin)
                         &&serviceInput(store.value).equals(expected) : store.writes==0&&store.value.equals(prior);
                 if(receipt&&durable)passed++;
+                if(save && receipt && durable) {
+                    pairs.append(fixture).append('\t').append(serviceInput(store.value)).append('\n');
+                }
                 editor.close();
             }
         }
@@ -158,6 +166,7 @@ public final class EditorOwnerContract {
         editor.close();
         System.out.println("TV_CLIPBOARD_HANDOFF "+passed+"/"+count+" JVM; synthetic clipboard, store and bridge, no JNI");
         if(passed!=count)throw new AssertionError("clipboard handoff");
+        return pairs.toString();
     }
 
     // Nested host fixtures cannot replace the production store or the Android witness.
