@@ -1094,12 +1094,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onRepeat() {
+        if (!isNativePlaybackCurrent()) return;
         player().setRepeatOne(!player().isRepeatOne());
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
     }
 
     @Override
     public void onRepeatModeChanged(int repeatMode) {
+        if (!isNativePlaybackCurrent()) return;
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
     }
 
@@ -1159,6 +1161,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onReplay() {
+        if (!isBindingOwner()) return;
+        // Empty players must still reach the controller's retry path after a failed load.
+        if (!isWebPlaybackActive() && !isPlaybackCurrent() && player().hasPlaySpec()) return;
         mVod.replay();
     }
 
@@ -1169,6 +1174,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onOpening() {
+        if (!isNativePlaybackCurrent()) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetOpening(position, duration)) setOpening(position);
@@ -1197,6 +1203,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onEnding() {
+        if (!isNativePlaybackCurrent()) return;
         long position = player().getPosition();
         long duration = player().getDuration();
         if (player().canSetEnding(position, duration)) setEnding(duration - position);
@@ -1603,8 +1610,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (event.getType() == RefreshEvent.Type.DETAIL) mVod.requestDetail();
         else if (event.getType() == RefreshEvent.Type.PLAYER) mVod.refresh();
         else if (event.getType() == RefreshEvent.Type.KEEP) checkKeepImg();
-        else if (event.getType() == RefreshEvent.Type.SUBTITLE) player().setSub(Sub.from(event.getPath()));
-        else if (event.getType() == RefreshEvent.Type.DANMAKU) player().setDanmaku(Danmaku.from(event.getPath()));
+        else if (event.getType() == RefreshEvent.Type.SUBTITLE && isNativePlaybackCurrent()) player().setSub(Sub.from(event.getPath()));
+        else if (event.getType() == RefreshEvent.Type.DANMAKU && isNativePlaybackCurrent()) player().setDanmaku(Danmaku.from(event.getPath()));
     }
 
     @Override

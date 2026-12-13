@@ -99,6 +99,8 @@ class LiveTimer {
         final View reset=this,replay=this,repeat=this,danmaku=this,edition=this,chapter=this,opening=this,ending=this;
         void setPlayer(PlaybackService ignored){}
         final View widget=this,message=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this,channel=this;
+        boolean selected;
+        void setSelected(boolean value){selected=value;}
         void setSelectedPosition(int p){}
         void clear(){}
         int visibility=GONE;
@@ -113,7 +115,19 @@ class LiveTimer {
         boolean ownsBinding(Object callback){return bound;}
         boolean canSeek(){return seekable;}
         boolean isCommandAvailable(int command){return seekable;}
-        String getKey(){return "live";}
+        boolean hasSpec=true,repeating;
+        long replayed=-1;
+        int subs,comments;
+        boolean hasPlaySpec(){return hasSpec;}
+        boolean isEmpty(){return !hasSpec;}
+        String getKey(){return hasSpec?"live":null;}
+        void setRepeatOne(boolean value){repeating=value;}
+        boolean isRepeatOne(){return repeating;}
+        boolean canSetOpening(long position,long duration){return true;}
+        boolean canSetEnding(long position,long duration){return true;}
+        void replay(long position){replayed=position;}
+        void setSub(Sub sub){subs++;}
+        void setDanmaku(Danmaku dan){comments++;}
         PlaybackService player(){return this;}
         long getPosition(){return 60000;} long getDuration(){return 90000;}
         void seekTo(long position){lastSeek=position;}
@@ -165,7 +179,7 @@ class LiveTimer {
 """ + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
         "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","isWebPlaybackPlaying",
         "getActivePlaybackPosition","getActivePlaybackDuration","canTrackActivePlaybackProgress",
-        "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo",
+        "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","replayWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo",
         "releaseWebView","onServiceDisconnected").replace("BrowserWebView current", "Playback current").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
     }
     static class PlaybackAction {
@@ -184,6 +198,42 @@ class LiveTimer {
     static class VideoSpeed extends Playback {
         final View mBinding=new View();
 """ + methods(live.with_name("VideoActivity.java"),"onSpeedAdd","onSpeedSub","onSpeedLong") + """
+    }
+
+    static class RefreshEvent {
+        enum Type {DETAIL,PLAYER,KEEP,SUBTITLE,DANMAKU}
+        final Type type;
+        RefreshEvent(Type type){this.type=type;}
+        Type getType(){return type;}
+        String getPath(){return "local";}
+    }
+    static class Sub {static Sub from(String name){return new Sub();}}
+    static class Danmaku {static Danmaku from(String name){return new Danmaku();}}
+    static class VideoButtons extends Playback {
+        final View mBinding=new View();
+        long opening=-1,ending=-1;
+        int reloads,details,keeps;
+        boolean redirected;
+        boolean isRedirect(){return redirected;}
+        void checkKeepImg(){keeps++;}
+        void setOpening(long position){opening=position;}
+        void setEnding(long position){ending=position;}
+        String getHistoryKey(){return mPlaybackKey;}
+        final Control mVod=new Control();
+        class Control {
+            final VideoButtons host=VideoButtons.this;
+            static class State {State getHistory(){return this;}void setPosition(long value){}}
+            State state=new State();
+            void requestDetail(){details++;}
+            void refresh(){reloads++;}
+            boolean isResolvedPlayback(){return false;}
+            boolean isPlaybackResolutionFailed(){return false;}
+            void reloadPlayback(){throw new AssertionError();}
+            long startPositionMs(){return 1300;}
+""" + methods(base/"playback/vod/VodPlaybackController.java","replay") + """
+        }
+""" + methods(live.with_name("VideoActivity.java"),"getPlaybackKey","onOpening","onEnding","onRepeat",
+              "onRepeatModeChanged","onReplay","isPlayerEmpty","replay","onRefreshEvent") + """
     }
     static class VideoWeb extends Playback implements VodInput.Listener {
         final View mBinding=new View();
@@ -346,6 +396,46 @@ class LiveTimer {
     }
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
+        for(String event:List.of("normal","pending","lost","replaced","wrongKey","reclaim","web","empty")){
+            for(String operation:List.of("opening","ending","repeat","repeatMode","replay","subtitle","danmaku")){
+                check("VOD "+operation+" "+event,()->{
+                    VideoButtons a=new VideoButtons(); PlaybackService service=a.mService;
+                    switch(event){
+                        case "lost" -> a.onServiceDisconnected(new ComponentName());
+                        case "pending" -> a.mController=null;
+                        case "replaced" -> service.bound=false;
+                        case "wrongKey" -> a.mPlaybackKey="other";
+                        case "reclaim" -> a.playbackReplaced=true;
+                        case "web" -> a.playbackActive=true;
+                        case "empty" -> service.hasSpec=false;
+                    }
+                    boolean nativeCurrent=event.equals("normal")||event.equals("pending");
+                    switch(operation){
+                        case "opening" -> {a.onOpening();expect(a.opening==(nativeCurrent?60000:-1));}
+                        case "ending" -> {a.onEnding();expect(a.ending==(nativeCurrent?30000:-1));}
+                        case "repeat" -> {a.onRepeat();expect(service.repeating==nativeCurrent&&a.mBinding.selected==nativeCurrent);}
+                        case "repeatMode" -> {service.repeating=true;a.onRepeatModeChanged(1);expect(a.mBinding.selected==nativeCurrent);}
+                        case "replay" -> {
+                            a.onReplay();expect(service.replayed==(nativeCurrent?1300:-1));
+                            expect(a.webSeek==(event.equals("web")?1300:-1)&&a.webPlays==(event.equals("web")?1:0));
+                            expect(a.reloads==(event.equals("empty")?1:0));
+                        }
+                        case "subtitle","danmaku" -> {
+                            boolean sub=operation.equals("subtitle");
+                            a.onRefreshEvent(new RefreshEvent(sub?RefreshEvent.Type.SUBTITLE:RefreshEvent.Type.DANMAKU));
+                            expect(service.subs==(nativeCurrent&&sub?1:0)&&service.comments==(nativeCurrent&&!sub?1:0));
+                        }
+                    }
+                });
+            }
+        }
+        for(boolean redirect:List.of(false,true))check("VOD metadata events detached "+redirect,()->{
+            VideoButtons a=new VideoButtons();a.redirected=redirect;
+            a.onServiceDisconnected(new ComponentName());
+            for(RefreshEvent.Type type:List.of(RefreshEvent.Type.DETAIL,RefreshEvent.Type.KEEP))
+                a.onRefreshEvent(new RefreshEvent(type));
+            expect(a.details==(redirect?0:1)&&a.keeps==(redirect?0:1));
+        });
         for(String event:List.of("normal","lost","rebound","replaced","restored","stop","destroy")){
             for(int direction:List.of(-1,1))check(event+" seek "+direction,()->{
                 Activity a=new Activity();
