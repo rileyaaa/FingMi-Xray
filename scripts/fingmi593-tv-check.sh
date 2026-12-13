@@ -55,7 +55,7 @@ entries = gate["read_lock"]((Path("scripts") / gate["LOCK_NAME"]).read_bytes())
 # Stage 28 supplies these six files only; do not mark the entire AGP graph present.
 need = {("com.android.tools:" + part + ":32.5.3", ext)
         for part in ("repository", "sdklib", "sdk-common") for ext in ("jar", "pom")}
-checked, missing = gate["inspect"](Path("m2"), {key: entries[key] for key in need})
+checked, missing = gate["inspect"](Path("m2").absolute(), {key: entries[key] for key in need})
 if missing or checked.keys() != need:
     raise SystemExit("Incomplete Maven intake")
 print("MAVEN_INPUTS 6/6: byte count and SHA-256 checked; not plugin resolution")
