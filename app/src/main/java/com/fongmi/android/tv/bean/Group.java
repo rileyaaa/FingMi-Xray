@@ -26,6 +26,8 @@ public class Group {
     @SerializedName("pass")
     private String pass;
 
+    // Provider groups may use the same translated label. Only our own row is mutable as Favorites.
+    private transient boolean keep;
     private boolean selected;
     private int position;
     private int width;
@@ -52,7 +54,9 @@ public class Group {
     }
 
     public static Group create(@StringRes int resId) {
-        return new Group(ResUtil.getString(resId));
+        Group group = new Group(ResUtil.getString(resId));
+        group.keep = resId == R.string.keep;
+        return group;
     }
 
     public static Group create(String name, boolean pass) {
@@ -119,7 +123,7 @@ public class Group {
     }
 
     public boolean isKeep() {
-        return getName().equals(ResUtil.getString(R.string.keep));
+        return keep;
     }
 
     public boolean isEmpty() {

@@ -80,18 +80,16 @@ class FavoriteLines {
         *[prefix + field for field in ("Catchup", "Referer", "TvgName", "Header", "Origin", "Format", "Parse",
             "Click", "TvgId", "Logo", "Show", "Drm", "Epg", "Ua") for prefix in ("get", "set")]) + """
     }
+    @interface StringRes {}
+    static class ResUtil {
+        static String favorite="Favorites";
+        static String getString(int id){return id==R.string.keep?favorite:"Source";}
+    }
     static class Group {
-        String name, pass;
-        List<Channel> channel;
-        int position=-1;
-        Group(String name) {this.name=name;}
         Group trans() {return this;}
-        static Group create() {return new Group("Source");}
-        static Group create(int id) {return new Group("Favorites");}
-        static Group create(String name,boolean pass) {return new Group(name);}
-        boolean isKeep() {return name.equals("Favorites");}
-""" + methods(group, "getName", "getChannel", "getPosition", "setPosition", "current", "find", "add",
-              "getPass", "isHidden", "equals", "isEmpty", "skip") + """
+""" + "\n".join(re.findall(r"(?m)^    private [\w<>, .]+;$", group.read_text(encoding="utf-8"))) + "\n" + methods(
+        group, "Group", "create", "parse", "setPass", "setName", "isKeep", "getName", "getChannel",
+        "getPosition", "setPosition", "current", "find", "add", "getPass", "isHidden", "equals", "isEmpty", "skip") + """
     }
     record Keep(String getKey) {
         static List<Keep> entries;
@@ -170,7 +168,7 @@ class FavoriteLines {
     Channel mChannel;
     static String disk;
     static class Notify { static void show(int message){} }
-    static class R { static class string { static int keep, keep_add, keep_del; } }
+    static class R { static class string { static int keep=1, keep_add, keep_del, setting_live; } }
     static class RefreshEvent { static void keep(){} }
     FavoriteLines mLive=this;
     Channel picked,epg;
@@ -217,7 +215,7 @@ class FavoriteLines {
         return row;
     }
     void exercise(boolean merged, boolean browse, boolean changeLine, boolean reorder) {
-        var favorites=new Group("Favorites");
+        var favorites=Group.create(R.string.keep);
         var one=new Group("A");
         var two=new Group("B");
         var groups=List.of(favorites,one,two);
@@ -264,7 +262,7 @@ class FavoriteLines {
         check(favorites.current().getCurrent().equals(mChannel.getCurrent()),"reopened line changed");
     }
     void controls() {
-        var group=new Group("Favorites");
+        var group=Group.create(R.string.keep);
         var old=channel("A","line1","line2","line2");
         var row=channel("A","line1","line2","line2");
         group.getChannel().add(row);
@@ -304,7 +302,15 @@ class FavoriteLines {
         mChannel=null;
         renderLineSelection(null,false);
         mChannel=old;
-        group.name="Source";
+        ResUtil.favorite="收藏";
+        renderLineSelection(old,false);
+        check(row.getIndex()==0,"a locale change detached the generated favorites group");
+        ResUtil.favorite="Favorites";
+        var provider=new Group("Source");
+        provider.getChannel().add(row);
+        provider.setPosition(0);
+        old.group(provider);
+        row.setIndex(1);
         renderLineSelection(old,false);
         check(row.getIndex()==1,"non-favorites group was modified");
     }
@@ -362,6 +368,36 @@ class FavoriteLines {
         }
         System.out.println("TV_TXT_ROW_HEADERS "+valid+"/6 JVM_ONLY");
         check(valid==6,"misassigned row metadata");
+    }
+    boolean providerGroup(boolean m3u,boolean kept,String label,int mode) throws Exception {
+        ResUtil.favorite=label;
+        String section=mode==3?"News":label;
+        var feed=LiveConfig.get().home=new Live();
+        String url="https://tv.invalid/one", other="https://tv.invalid/two";
+        String one=m3u?"#EXTINF:-1 group-title=\\""+section+"\\",One\\n"+url:section+",#genre#\\nOne,"+url;
+        String two=m3u?"#EXTINF:-1 group-title=\\"Other\\",Two\\n"+other:"Other,#genre#\\nTwo,"+other;
+        feed.raw=(m3u?"#EXTM3U\\n":"")+(mode==2?two+"\\n":"")+one+(mode==1?"\\n"+two:"");
+        Keep.entries=kept?List.of(new Keep("One")):List.of();
+        parse(feed);
+        var groups=feed.getGroups();
+        int size=mode==1||mode==2?3:2;
+        if(groups.size()!=size || !groups.get(0).isKeep())return false;
+        int index=mode==2?2:1;
+        var provider=groups.get(index);
+        if(provider.isKeep() || !provider.getName().equals(section) || provider.skip())return false;
+        var source=provider.getChannel().get(0);
+        parse(feed); // retained feed, including an empty generated group
+        if(groups.size()!=size || groups.get(index)!=provider || !groups.get(0).isKeep())return false;
+        if(groups.get(0).getChannel().size()!=(kept?1:0))return false;
+        mGroupAdapter.addAll(groups);
+        setPosition(LiveConfig.get().findKeepPosition(groups));
+        if(picked!=groups.get(1).getChannel().get(0))return false;
+        mChannel=picked;
+        Keep.entries=kept?List.of():List.of(new Keep("One"));
+        refreshKeeps();
+        var favorites=groups.get(0).getChannel();
+        return favorites.size()==(kept?0:1) && (kept || favorites.get(0)!=source && favorites.get(0).getCurrent().equals(url))
+              && provider.getChannel().size()==1 && provider.getChannel().get(0)==source && source.getCurrent().equals(url);
     }
     void catalogSeparators() throws Exception {
         String one="https://tv.invalid/one", two="https://tv.invalid/two";
@@ -443,7 +479,7 @@ class FavoriteLines {
             group.setPosition(0);
             var row=group.current();
             check(row.getUrls().size()==3,"lost TXT alternatives");
-            var groups=List.of(new Group("Favorites"),group);
+            var groups=List.of(Group.create(R.string.keep),group);
             String prefix="Source"+marker+"News"+marker;
             source.setKeep(prefix+base);
             try {
@@ -507,7 +543,7 @@ class FavoriteLines {
                 if(expected.get(i).equals(actual.get(i))) passed++;
                 else System.out.println("FAIL backup "+mode+" "+i+" got="+actual.get(i));
             }
-            feed.getGroups().add(0,new Group("Favorites"));
+            feed.getGroups().add(0,Group.create(R.string.keep));
             mGroupAdapter.clear();
             mGroupAdapter.addAll(feed.getGroups());
             picked=null;
@@ -591,7 +627,7 @@ class FavoriteLines {
                         +"#EXTINF:-1 group-title=\\"A\\",Beta\\nhttps://tv.invalid/beta";
                 var catalog=LiveConfig.get().home=new Live();
                 text(catalog,String.join("\\n","#EXTM3U",first?fixed:auto,first?auto:fixed));
-                catalog.getGroups().add(0,new Group("Favorites"));
+                catalog.getGroups().add(0,Group.create(R.string.keep));
                 mGroupAdapter.clear();
                 mGroupAdapter.addAll(catalog.getGroups());
                 int expected=0;
@@ -652,7 +688,7 @@ class FavoriteLines {
                 txt(reopened,prefix+"A,#genre#\\n"+extra+other+"\\n"+current);
                 var groups=reopened.getGroups();
                 apply(reopened);
-                groups.add(0,new Group("Favorites"));
+                groups.add(0,Group.create(R.string.keep));
                 if(drm) for (var group:groups) for (var c:group.getChannel()) c.setDrm(new Drm());
                 int[] pos=cfg.findKeepPosition(groups);
                 boolean gone=mode.equals("missing")||mode.equals("changedLabel")&&drm;
@@ -677,7 +713,7 @@ class FavoriteLines {
     }
     void savedLine() {
         var cfg=LiveConfig.get();
-        var group=new Group("Favorites");
+        var group=Group.create(R.string.keep);
         var groups=List.of(group,new Group("Source"));
         String base="https://tv.invalid/video?line=2";
         String marker=AppDatabase.SYMBOL;
@@ -753,7 +789,7 @@ class FavoriteLines {
     }
     boolean leaveBrowse(boolean forward,boolean across,boolean stale,int mode) {
         var playing=new Group("Local");
-        var keep=new Group("Favorites");
+        var keep=Group.create(R.string.keep);
         var browsing=mode==0 ? playing : mode==1 ? keep : new Group(mode==2 ? "News" : "Local");
         for(int i=0;i<3;i++){
             playing.getChannel().add(channel("Station"+i,"main"+i));
@@ -779,7 +815,7 @@ class FavoriteLines {
                 && disk.equals("Local"+AppDatabase.SYMBOL+expected.getName()+AppDatabase.SYMBOL+expected.getCurrent());
     }
     boolean border(boolean forward,boolean single,boolean keepPopulated,int cursor){
-        var keep=new Group("Favorites");
+        var keep=Group.create(R.string.keep);
         if(keepPopulated)keep.getChannel().add(channel("Saved","kept"));
         var source=new Group("Local");
         var left=new Group("Local");
@@ -807,7 +843,7 @@ class FavoriteLines {
     boolean crossGroup(boolean duplicate,boolean forward,boolean across,boolean detour,int size){
         var source=new Group("Local");
         var target=new Group(duplicate?"Local":"World");
-        var skip=new Group("Favorites");
+        var skip=Group.create(R.string.keep);
         skip.getChannel().add(channel("Ignored","ignore"));
         for(int i=0;i<size;i++) {
             source.getChannel().add(channel("Station"+i,"first"+i));
@@ -896,11 +932,11 @@ class FavoriteLines {
             now.click.accept(null);
             check(active==null,"retired activity opened a group");
         } else {
-            var favorites=new Group("Favorites");
+            var favorites=Group.create(R.string.keep);
             mGroupAdapter.addAll(List.of(favorites));
             mGroupAdapter.onBindViewHolder(now,0);
             PassDialog.opened=0;
-            if(mode==5)mGroupAdapter.addAll(List.of(new Group("Favorites")));
+            if(mode==5)mGroupAdapter.addAll(List.of(Group.create(R.string.keep)));
             for (int i=0;i<5;i++)now.click.accept(null);
             check(PassDialog.opened==(mode==5?0:1),"favorite press count");
         }
@@ -930,6 +966,13 @@ class FavoriteLines {
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
+        int ownership=0;
+        for(String label:List.of("收藏","Keep"))for(boolean m3u:List.of(true,false))
+            for(boolean kept:List.of(true,false))for(int mode=0;mode<4;mode++)
+                if(new FavoriteLines().providerGroup(m3u,kept,label,mode))ownership++;
+        ResUtil.favorite="Favorites";
+        System.out.println("TV_FAVORITES_ORIGIN "+ownership+"/32 JVM_ONLY");
+        if(ownership!=32)throw new AssertionError("provider group mistaken for local favorites");
         int scenarios=0;
         for (int cursor : new int[]{-1,0,1,2,9}) for(int mode=0;mode<7;mode++) {
             try {new FavoriteLines().clicks(cursor,mode);scenarios++;}

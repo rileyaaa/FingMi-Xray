@@ -147,6 +147,8 @@ In a TXT catalog, explicit group directives continue to supply defaults. A row's
 
 ### Leanback live favorites: retaining a selected line
 
+Provider groups called `收藏` or `Keep` retain their stations. Only the app-created Favorites group is rebuilt after a favorite changes. Its marker is not part of the input format or persisted state. Existing saved selections use a group label, station name and URL, so two otherwise identical rows still cannot be distinguished on disk.
+
 Dismissing the channel drawer after browsing another section restores the playing section for both the TV controls and the controller. The host replay sends the next or previous command before any Leanback callback, with an empty Favorites section or another group, including sections with identical labels. Device key timing remains unverified.
 
 When a favorite is removed, the TV rebuilds its rows but the player can still own a previous row instance. Keep the exact playing line on its replacement, including later manual line changes. If sources reorder, follow the full raw line rather than reusing the old offset. Do not replace the player owner, change a different row, or rewrite stored playback state when the favorites list is edited.
