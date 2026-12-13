@@ -204,11 +204,12 @@ public class LiveParser {
             if (split.length > 1 && split[1].contains("://")) {
                 Group group = live.getGroups().get(live.getGroups().size() - 1);
                 Channel channel = group.find(Channel.create(split[0]));
+                Setting row = setting.forRow();
                 for (String url : split[1].split("#")) {
                     String[] parts = url.split("\\|", 2);
-                    if (parts.length > 1) setting.headers(parts[1]);
+                    if (parts.length > 1) row.headers(parts[1]);
                     channel.getUrls().add(parts[0]);
-                    setting.copy(channel);
+                    row.copy(channel);
                 }
             }
         }
@@ -261,6 +262,23 @@ public class LiveParser {
             else if (line.startsWith("#KODIPROP:inputstream.adaptive.manifest_type")) format(line);
             else if (line.startsWith("#KODIPROP:inputstream.adaptive.stream_headers")) headers(line);
             else if (line.startsWith("#KODIPROP:inputstream.adaptive.common_headers")) headers(line);
+        }
+
+        // TXT directives apply to following rows, but inline options belong to one row only.
+        private Setting forRow() {
+            Setting row = create();
+            row.ua = ua;
+            row.parse = parse;
+            row.click = click;
+            row.format = format;
+            row.origin = origin;
+            row.referer = referer;
+            row.key = key;
+            row.type = type;
+            row.forceKey = forceKey;
+            row.header.putAll(header);
+            row.drmHeader.putAll(drmHeader);
+            return row;
         }
 
         private Setting copy(Channel channel) {

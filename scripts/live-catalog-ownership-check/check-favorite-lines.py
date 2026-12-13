@@ -44,7 +44,19 @@ class FavoriteLines {
     static class Auth { static class Context {} }
     static class Timeshift {}
     static class Catchup {}
-    static class Drm {}
+    static class Drm {
+        static Drm create(String key,String type,Map<String,String> headers,boolean forceKey){throw new AssertionError();}
+    }
+    static class Json {
+        static Object parse(String value){throw new AssertionError();}
+        static Map<String,String> toMap(Object value){throw new AssertionError();}
+    }
+    static class ClearKey {
+        static Object objectFrom(String value){throw new AssertionError();}
+        static Object get(String value){throw new AssertionError();}
+    }
+    static class MimeTypes {static final String APPLICATION_MPD="dash",APPLICATION_M3U8="hls";}
+    static class HttpHeaders {static final String USER_AGENT="User-Agent", ORIGIN="Origin", REFERER="Referer";}
     static class Epg {List<?> getList(){return List.of(0);}}
     static class TextUtils { static boolean isEmpty(String s) {return s==null || s.isEmpty();} }
     static class AppDatabase {""" + symbol + """}
@@ -52,7 +64,7 @@ class FavoriteLines {
 """ + "\n".join(fields) + "\n" + methods(
         channel, "Channel", "create", "copy", "getName", "setName", "getNumber", "setNumber", "getUrls",
         "setUrls", "getIndex", "setIndex", "getGroup", "setGroup", "group", "equals", "hashCode", "getCurrent",
-        "setSelected", "isSelected", "switchLine", "getDataList", "setDataList",
+        "setSelected", "isSelected", "switchLine", "getDataList", "setDataList", "getHeaders",
         *[prefix + field for field in ("Catchup", "Referer", "TvgName", "Header", "Origin", "Format", "Parse",
             "Click", "TvgId", "Logo", "Show", "Drm", "Epg", "Ua") for prefix in ("get", "set")]) + """
     }
@@ -82,16 +94,9 @@ class FavoriteLines {
         void save() {disk=keep;}
 """ + methods(live, "keep", "setKeep", "getKeep") + """
     }
-    // No headers or directives in these TXT rows; exercise the production URL splitting.
-    static class Setting {
-        static Setting create(){return new Setting();}
-        boolean find(String line){return false;}
-        void check(String line){throw new AssertionError();}
-        void clear(){}
-        void headers(String value){throw new AssertionError();}
-        void copy(Channel channel){}
-    }
-""" + methods(common / "api/parser/LiveParser.java","txt") + """
+""" + methods(common / "api/parser/LiveParser.java","txt") + "\n" + re.search(
+        r"(?ms)^    private static class Setting \{.*?^    \}",
+        (common / "api/parser/LiveParser.java").read_text(encoding="utf-8"))[0] + """
     static class LiveConfig {
         static LiveConfig instance=new LiveConfig();
         static LiveConfig get() {return instance;}
@@ -272,6 +277,41 @@ class FavoriteLines {
         renderLineSelection(old,false);
         check(row.getIndex()==1,"non-favorites group was modified");
     }
+    void txtHeaders() {
+        String config="#KODIPROP:inputstream.adaptive.stream_headers=";
+        var source=new Live();
+        txt(source,String.join("\\n",
+            "A,#genre#",
+            "ua=Fixture",
+            config+"X-Base=one&X-Variant=default",
+            "A1,https://tv.invalid/01|X-Variant=red&X-Only=first#https://tv.invalid/02",
+            "A2,https://tv.invalid/03",
+            "A3,https://tv.invalid/04|X-Variant=blue",
+            config+"X-Base=two",
+            "A4,https://tv.invalid/05",
+            "B,#genre#",
+            "B1,https://tv.invalid/06|X-Variant=green",
+            "B2,https://tv.invalid/07"));
+        var a=source.getGroups().get(0).getChannel();
+        var b=source.getGroups().get(1).getChannel();
+        check(a.size()==4 && b.size()==2,"changed TXT row count");
+        check(a.get(0).getUrls().size()==2,"lost backup");
+        var actual=List.of(a.get(0),a.get(1),a.get(2),a.get(3),b.get(0),b.get(1));
+        var expected=List.of(
+            Map.of("User-Agent","Fixture","X-Base","one","X-Variant","red","X-Only","first"),
+            Map.of("User-Agent","Fixture","X-Base","one","X-Variant","default"),
+            Map.of("User-Agent","Fixture","X-Base","one","X-Variant","blue"),
+            Map.of("User-Agent","Fixture","X-Base","two","X-Variant","default"),
+            Map.of("X-Variant","green"),
+            Map.of());
+        int valid=0;
+        for(int i=0;i<actual.size();i++){
+            if(actual.get(i).getHeaders().equals(expected.get(i)))valid++;
+            else System.out.println("FAIL TXT headers: "+actual.get(i).getName()+" "+actual.get(i).getHeaders());
+        }
+        System.out.println("TV_TXT_ROW_HEADERS "+valid+"/6 JVM_ONLY");
+        check(valid==6,"misassigned row metadata");
+    }
     void mixedTxtLines() {
         var cfg=LiveConfig.get();
         String marker=AppDatabase.SYMBOL, base="https://tv.invalid/live";
@@ -429,6 +469,7 @@ class FavoriteLines {
             new FavoriteLines().controls();
             new FavoriteLines().savedLine();
             new FavoriteLines().mixedTxtLines();
+            new FavoriteLines().txtHeaders();
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
