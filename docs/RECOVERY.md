@@ -57,6 +57,8 @@ The recovery timer samples the default network **and** its meaningful DNS and ro
 
 For a terminal network error after a completed wake refresh, a missing default network can return between the first loss sample and the adapter's second observation. If Wi-Fi is already back, the adapter re-arms the owed foreground ticket without depending on another network callback. If it is still offline, the ordinary loss grace remains in control. Neither case extends the original 12-second admission window. The host checks `terminal-between` and `terminal-silent` exercise the adapter callbacks, not a real player retry.
 
+If `SCREEN_OFF` precedes a delayed Activity pause, the adapter and the policy both count from the first observed suspension. Duplicate off broadcasts cannot move the start. The same-surface long-background gate still requires at least 90 seconds; confirmation of an earlier wake resets that clock before a later task switch.
+
 The default-network monitor still preserves the last known DNS shape across a temporary null LinkProperties read. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, keepalive, background service start, forced restart or Media3 stub was added. **Evidence boundary:** JVM framework fixtures cover the event ordering; Android broadcast delivery, physical Hisense wake, native playback (`NATIVE NOT_RUN`) and actual DLNA/service recovery remain unverified.
 
 ### MPV surface retirement at the Media3 view boundary

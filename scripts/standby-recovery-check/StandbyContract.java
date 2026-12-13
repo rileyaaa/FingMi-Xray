@@ -191,6 +191,34 @@ public final class StandbyContract {
         System.out.println("FIX_LOSS_WITHOUT_CALLBACK last_attempt_offline=0 same_network_rearmed=1");
     }
 
+    private static void delayedPause(long idle, WarmResume.Surface target,boolean admitted) throws Exception {
+        var a=first(VIDEO,"video");
+        to(100); off(a);
+        to(60100); off(a); // duplicate broadcasts must not restart the idle clock
+        to(80100); TvNetworkRecovery.paused(a);
+        to(100+idle);
+        power.interactive=true; cm.active=null;
+        var current=target==VIDEO?a:new Activity(cm,power);
+        resume(current,target,"resumed");
+        check(TvNetworkRecovery.deferTerminalNetworkError(current)==admitted,
+            "terminal window uses first observed suspend and only the returning surface");
+        to(200+idle); cm.active=WIFI; cm.callback.onAvailable(WIFI);
+        to(550+idle); exact("resumed@"+(550+idle)+":1");
+        to(12101+idle); cm.active=null;
+        check(!TvNetworkRecovery.deferTerminalNetworkError(current),"terminal window remains bounded");
+        check(Looper.queued()==0,"no work beyond the foreground recovery");
+    }
+
+    private static void completedWakeThenPause() throws Exception {
+        var a=first(LIVE,"live");
+        to(100); off(a);
+        to(90100); on(a);
+        to(90450); exact("live@90450:1");
+        to(91000); TvNetworkRecovery.paused(a);
+        to(91100); cm.active=null; resume(a,LIVE,"short");
+        check(!TvNetworkRecovery.deferTerminalNetworkError(a),"completed screen cycle cannot lengthen a later task switch");
+    }
+
     private static void terminalReturn(boolean betweenSamples) throws Exception {
         var a=first(LIVE,"live");
         to(100); off(a);
@@ -366,6 +394,10 @@ public final class StandbyContract {
             case "loss-grace"->graceOffline();
             case "loss-last"->graceLast();
             case "observer-late"->observerLate();
+            case "pause-threshold"->delayedPause(90000,VIDEO,true);
+            case "pause-short"->delayedPause(89999,VIDEO,false);
+            case "pause-switch"->delayedPause(90000,LIVE,false);
+            case "pause-after-wake"->completedWakeThenPause();
             case "terminal-between"->terminalReturn(true);
             case "terminal-silent"->terminalReturn(false);
             case "links-late"->linksLate();

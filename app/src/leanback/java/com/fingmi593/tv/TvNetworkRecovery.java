@@ -95,7 +95,9 @@ public final class TvNetworkRecovery {
         if (current != activity) return;
         long now = SystemClock.elapsedRealtime();
         POLICY.leave(currentSurface, now);
-        backgroundAt = now;
+        // A TV can dispatch onPause long after SCREEN_OFF. Keep the same
+        // start time as the recovery policy until the display actually wakes.
+        if (backgroundAt < 0) backgroundAt = now;
         backgroundSurface = currentSurface;
         unregister();
         recovery = null;
@@ -182,8 +184,10 @@ public final class TvNetworkRecovery {
                     pendingWakeSignal = false;
                     if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
                     pendingScreen=null;
-                    if(SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED)
-                        POLICY.leave(currentSurface,SystemClock.elapsedRealtime());
+                    if(SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED) {
+                        backgroundAt = SystemClock.elapsedRealtime();
+                        POLICY.leave(currentSurface,backgroundAt);
+                    }
                 } else if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                     clearInitialInteractive();
                     if (!SCREEN.isInteractive()) pendingWakeSignal = true;
@@ -212,6 +216,7 @@ public final class TvNetworkRecovery {
         }
         if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {
             pendingWakeSignal = false;
+            backgroundAt = -1;
             wakeAt = SystemClock.elapsedRealtime();
             observe(false);
             begin(true);
