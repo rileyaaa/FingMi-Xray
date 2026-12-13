@@ -5,6 +5,7 @@ import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -82,7 +83,7 @@ class VodFallbackPolicy {
         Vod item = state.removeFirstSource();
         host.renderSources(state.getSources());
         host.showSwitchSource(item);
-        state.addFailedId(host.getVodId());
+        state.addFailedId(host.getVodKey(), host.getVodId());
         state.setSelectFirstSource(false);
         controller.fallbackSource(item);
     }
@@ -99,8 +100,11 @@ class VodFallbackPolicy {
     }
 
     private boolean mismatch(Vod item) {
-        if (host.getVodId().equals(item.getId())) return true;
-        if (state.hasFailedId(item.getId())) return true;
+        // TV catalogue IDs are site-local. Without both keys, keep the conservative ID-only rule.
+        String site = Util.isLeanback() && !item.getId().isEmpty() ? item.getSiteKey() : "";
+        String current = host.getVodKey();
+        if (host.getVodId().equals(item.getId()) && (site.isEmpty() || current.isEmpty() || site.equals(current))) return true;
+        if (state.hasFailedId(site, item.getId())) return true;
         if (state.isAutoFallback()) return !item.getName().equals(state.getSearchKeyword());
         return !item.getName().contains(state.getSearchKeyword());
     }

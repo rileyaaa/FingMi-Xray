@@ -1,4 +1,4 @@
-TV standby and Live catalogue: delayed power at attach, empty and locked feeds, initial transport recovery.
+TV source recovery and VOD delivery: initial Live settings, retained detail, cross-site fallback.
 bridge-and-editor
 host-framework
 gradle-components

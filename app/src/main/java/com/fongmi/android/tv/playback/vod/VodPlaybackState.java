@@ -11,13 +11,15 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Vod;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class VodPlaybackState {
 
-    private final Set<String> failedIds;
+    private final Map<String, Set<String>> failedSitesById;
     private final List<Vod> sources;
     private final List<Flag> flags;
     private VodPlayRequest pendingRequest;
@@ -36,7 +38,7 @@ public class VodPlaybackState {
     private boolean builtin;
 
     public VodPlaybackState() {
-        this.failedIds = new HashSet<>();
+        this.failedSitesById = new HashMap<>();
         this.sources = new ArrayList<>();
         this.flags = new ArrayList<>();
         this.quality = Result.empty();
@@ -46,7 +48,7 @@ public class VodPlaybackState {
     }
 
     public void reset() {
-        failedIds.clear();
+        failedSitesById.clear();
         sources.clear();
         flags.clear();
         clearPlayRequest();
@@ -64,12 +66,13 @@ public class VodPlaybackState {
         builtin = false;
     }
 
-    void addFailedId(String id) {
-        if (id != null && !id.isEmpty()) failedIds.add(id);
+    void addFailedId(String site, String id) {
+        if (id != null && !id.isEmpty()) failedSitesById.computeIfAbsent(id, key -> new HashSet<>()).add(site);
     }
 
-    boolean hasFailedId(String id) {
-        return id != null && failedIds.contains(id);
+    boolean hasFailedId(String site, String id) {
+        Set<String> failed = failedSitesById.get(id);
+        return failed != null && (site.isEmpty() || failed.contains("") || failed.contains(site));
     }
 
     List<Vod> getSources() {

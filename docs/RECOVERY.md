@@ -87,6 +87,8 @@ Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a
 
 ### Live source handoff
 
+TV VOD fallback identifies the current and failed entries by site and item ID, so another known site with the same local ID can still supply an exact-title fallback or a manual search result. Unknown sites retain conservative ID-only matching. `scripts/vod-source-ownership-check/check-source-identity.py` exercises production fallback and state on the host with synthetic results, not a live provider or Android UI.
+
 On the TV, a replacement VOD request can reuse the same site and item but carry another episode or history. Retire the previous detail delivery, including deferred service and retained observer data, and check source ownership before applying an external title. The [detail projection](../scripts/vod-source-ownership-check/check-detail-delivery.py) exercises the real intent and detail methods with simulated UI queues and workers. It does not exercise a live provider, Android service or player.
 
 There are two distinct Live fetches. If the TV has not loaded its **outer configuration** yet, a direct HTTP(S) DNS/socket failure before any selectable source exists arms one retry at the next foreground recovery. A new load (even for the same URL), cancel, edit, restored source or playback supersedes it. [Configuration replay](../scripts/standby-recovery-check/check-home-reload.py) uses the real load completion gate and the TV network adapter, with API 24 and 37 JVM doubles. It does not install a keepalive or open any endpoints.
