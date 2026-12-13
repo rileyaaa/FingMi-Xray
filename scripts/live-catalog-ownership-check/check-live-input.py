@@ -116,7 +116,10 @@ class LiveTimer {
     static class DanmakuSetting {static boolean isLoad(){return true;}}
     static class ViewGroup {void removeView(Playback ignored){}}
     static class PlaybackService {
-        int nativeControls;
+        int nativeControls, next;
+        void dispatchNext(){next++;}
+        String documentId="A";
+        String getDocumentId(){return hasSpec ? documentId : null;}
         boolean bound=true,seekable=true;
         boolean ownsBinding(Object callback){return bound;}
         boolean canSeek(){return seekable;}
@@ -152,7 +155,19 @@ class LiveTimer {
         void prepareForReplacement(){prepared++;}
         long lastSeek;
     }
+    record Intent(String end,int pos) {
+        Intent getExtras(){return this;}
+        String getString(String key,String fallback){return "end_by".equals(key)?end:fallback;}
+        int getInt(String key,int fallback){return "position".equals(key)?pos:fallback;}
+    }
+    static class PlaybackIntent {
+""" + methods(base/"playback/PlaybackIntent.java","onExternalResult").replace("LongConsumer","java.util.function.LongConsumer") + """
+    }
     static class Playback {
+        static final int RESULT_OK=-1;
+        int launches;
+        public void onChoose(){if(hasPlaybackSource())launches++;}
+        protected void onActivityResult(int code,int result,Intent data){}
         PlaybackService mService=new PlaybackService();
         PlaybackService mController=mService;
         String mPlaybackKey="live";
@@ -187,7 +202,7 @@ class LiveTimer {
         void seekVideo(long position){if(!playbackActive)throw new AssertionError(); webSeek=position;}
         void resumeVideo(){if(!playbackActive)throw new AssertionError(); webPlays++;}
 """ + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
-        "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","isWebPlaybackPlaying",
+        "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","hasPlaybackSource","isWebPlaybackPlaying",
         "getActivePlaybackPosition","getActivePlaybackDuration","canTrackActivePlaybackProgress",
         "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","replayWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo",
         "releaseWebView","onServiceDisconnected").replace("BrowserWebView current", "Playback current").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
@@ -229,6 +244,26 @@ class LiveTimer {
         final View mBinding=new View();
         long opening=-1,ending=-1;
         int reloads,details,keeps;
+        boolean finishing,destroyed;
+        boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
+        private String externalDocumentId;
+""" + methods(live.with_name("VideoActivity.java"),"onChoose","ownsExternalResult","onActivityResult") + """
+        void switchOwner(String step){
+            switch(step){
+                case "finishing" -> finishing=true;
+                case "destroyed" -> destroyed=true;
+                case "disconnect" -> onServiceDisconnected(new ComponentName());
+                case "pendingController" -> mController=null;
+                case "replaced" -> playbackReplaced=true;
+                case "otherBinding" -> mService.bound=false;
+                case "otherTitle" -> mPlaybackKey="next-title";
+                case "newEpisode" -> mService.documentId="B";
+                case "cleared" -> mService.hasSpec=false;
+                case "web" -> playbackActive=true;
+                case "unseekable" -> mService.seekable=false;
+            }
+        }
         boolean redirected;
         boolean isRedirect(){return redirected;}
         void checkKeepImg(){keeps++;}
@@ -905,6 +940,52 @@ class LiveTimer {
                 else if(!closing.equals("none"))((Playback)a).releaseWebView(closing.equals("destroy"));
                 App.advance(250);
                 expect(a.mService.lastSeek==0 && a.webSeek==(closing.equals("none")?42000+direction*10000:-1));
+            });
+        }
+        for(String step:List.of("valid","finishing","destroyed","disconnect","pendingController",
+                "replaced","otherBinding","otherTitle","newEpisode","cleared","web","unseekable")){
+            boolean current=step.equals("valid")||step.equals("pendingController")||step.equals("unseekable");
+            for(boolean next:List.of(false,true))check("external TV player return "+next+" "+step,()->{
+                VideoButtons a=new VideoButtons();PlaybackService service=a.mService;
+                a.onChoose();expect(a.launches==1);
+                a.switchOwner(step);
+                a.onActivityResult(1001,-1,new Intent(next?"playback_completion":"user",3400));
+                App.advance(0);
+                expect(service.lastSeek==(!next&&current&&!step.equals("unseekable")?3400:0));
+                expect(service.next==(next&&current?1:0));
+            });
+            check("external TV player queued completion "+step,()->{
+                VideoButtons a=new VideoButtons();PlaybackService service=a.mService;
+                a.onChoose();a.onActivityResult(1001,-1,new Intent("playback_completion",0));
+                expect(service.next==0);
+                a.switchOwner(step);App.advance(0);expect(service.next==(current?1:0));
+            });
+            check("external TV player launch "+step,()->{
+                VideoButtons a=new VideoButtons();a.switchOwner(step);a.onChoose();
+                expect(a.launches==(current||step.equals("newEpisode")?1:0));
+            });
+        }
+        check("external TV player intervening chooser",()->{
+            VideoButtons a=new VideoButtons();
+            a.onChoose();a.onActivityResult(1001,-1,new Intent("playback_completion",0));
+            a.onChoose();App.advance(0);
+            expect(a.mService.next==0);
+            a.onActivityResult(1001,-1,new Intent("user",839));expect(a.mService.lastSeek==839);
+        });
+        for(String gate:List.of("missing","negative","null","cancel","unrelated","duplicate")){
+            check("external TV player receipt "+gate,()->{
+                VideoButtons a=new VideoButtons();
+                if(!gate.equals("missing"))a.onChoose();
+                switch(gate){
+                    case "cancel" -> a.onActivityResult(1001,0,null);
+                    case "null" -> a.onActivityResult(1001,-1,null);
+                    case "negative" -> a.onActivityResult(1001,-1,new Intent("user",-4));
+                    case "unrelated" -> a.onActivityResult(700,-1,new Intent("user",104));
+                    case "duplicate" -> a.onActivityResult(1001,-1,new Intent("user",932));
+                }
+                expect(a.mService.lastSeek==(gate.equals("duplicate")?932:0));
+                a.onActivityResult(1001,-1,new Intent("playback_completion",0));App.advance(0);
+                expect(a.mService.next==(gate.equals("unrelated")?1:0));
             });
         }
         check("new digit after resume",()->{

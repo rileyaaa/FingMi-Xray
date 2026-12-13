@@ -134,6 +134,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private boolean fullscreen;
     private boolean webFullscreen;
     private boolean externalPlaybackCompleted;
+    private String externalDocumentId;
     private boolean useParse;
 
     public static void push(FragmentActivity activity, String text) {
@@ -1826,9 +1827,30 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public void onChoose() {
+        if (isFinishing() || isDestroyed() || !isNativePlaybackCurrent() || !hasPlaybackSource()) return;
+        // The title key can survive an episode change; the native PlaySpec does not.
+        externalDocumentId = player().getDocumentId();
+        if (externalDocumentId != null) super.onChoose();
+    }
+
+    private boolean ownsExternalResult(String documentId) {
+        return documentId != null && !isFinishing() && !isDestroyed() && isNativePlaybackCurrent()
+                && documentId.equals(player().getDocumentId());
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK && requestCode == 1001) PlaybackIntent.onExternalResult(data, service()::dispatchNext, controller()::seekTo);
+        if (requestCode != 1001) return;
+        String documentId = externalDocumentId;
+        externalDocumentId = null;
+        if (resultCode != RESULT_OK || !ownsExternalResult(documentId)) return;
+        PlaybackIntent.onExternalResult(data, () -> {
+            if (externalDocumentId == null && ownsExternalResult(documentId)) service().dispatchNext();
+        }, position -> {
+            if (position >= 0 && player().canSeek()) player().seekTo(position);
+        });
     }
 
     @Override
