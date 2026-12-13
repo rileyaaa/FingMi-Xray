@@ -43,7 +43,7 @@ class TvEpgRows {
     static class Epg {
         String key,date; List<EpgData> list;
 """ + methods(base / "bean/Epg.java", "create", "getKey", "setKey", "getDate", "setDate", "equal",
-              "getList", "setList", "getEpgData", "getSelected", "selected") + """
+              "getList", "setList", "getEpgData", "getSelected", "getInRange", "selected") + """
     }
     static class Group {}
     static class Channel {
@@ -81,6 +81,8 @@ class TvEpgRows {
         void onEpgChanged(EpgData data){metadata=data;}
     }
     static class VM { ZoneId getZoneId(){return ZoneId.systemDefault();} }
+    VM host=new VM();
+""" + methods(base / "playback/live/LivePlaybackController.java", "getCurrentEpgData", "getNextEpgData") + """
     Group mGroup=new Group(); Channel mChannel;
     VM mViewModel=new VM(); Live mLive=new Live();
     Binding mBinding=new Binding(); Adapter mEpgDataAdapter=new Adapter(); Runnable mR0;
@@ -106,10 +108,51 @@ class TvEpgRows {
         }
         return day;
     }
+    static void complete(Thread writer) {
+        try { writer.join(3000); }
+        catch (InterruptedException e) { throw new AssertionError(e); }
+        if (writer.isAlive()) throw new AssertionError("schedule writer stalled");
+    }
+
+    // Publish XMLTV in the middle of the real Channel.getData day lookup.
+    // The writer cannot finish until the controller lets go of the channel.
+    void overlap(boolean nextProgram) {
+        Channel c=channel("overlap");
+        Epg initial=day(2,0,0), replacement=day(1,0,0);
+        EpgData old=initial.list.get(1), fresh=replacement.list.get(0);
+        old.startTime=fresh.startTime=System.currentTimeMillis()-30000;
+        old.endTime=fresh.endTime=System.currentTimeMillis()+30000;
+        Thread reader=Thread.currentThread();
+        Thread writer=new Thread(() -> bindEpg(c,Map.of(replacement.date,replacement)));
+        Epg probe=new Epg() {
+            boolean first=true;
+            @Override public boolean equal(String date) {
+                if (Thread.currentThread()==reader && first) {
+                    first=false;
+                    writer.start();
+                    if (!Thread.holdsLock(c)) complete(writer);
+                }
+                return super.equal(date);
+            }
+        };
+        probe.date=initial.date; probe.key=initial.key; probe.list=initial.list;
+        c.setData(probe);
+        EpgData got=null;
+        try {
+            got=nextProgram?getNextEpgData(c):getCurrentEpgData(c);
+        } catch(ConcurrentModificationException changed) {
+            System.err.println("concurrent day replacement, next="+nextProgram);
+        }
+        complete(writer);
+        check(got==old && getCurrentEpgData(c)==fresh,"old or new day intact, next="+nextProgram);
+    }
+
     boolean xmlLocked;
     static int total,bad;
     static void check(boolean ok,String name){total++;if(!ok){bad++;System.out.println("FAIL "+name);}}
     void run(){
+        overlap(false);
+        overlap(true);
         Channel a=channel("A"),b=channel("B");
         Epg first=day(1,0,0),next=day(3,2,0);
         a.setData(first); b.setData(next);

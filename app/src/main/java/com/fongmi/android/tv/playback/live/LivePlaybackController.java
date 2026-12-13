@@ -262,18 +262,26 @@ public class LivePlaybackController {
     @Nullable
     private EpgData getNextEpgData(Channel channel) {
         if (channel == null) return null;
-        Epg epg = channel.getData(host.getZoneId());
-        int current = epg.getInRange();
-        int position = epg.getSelected() + 1;
-        return position <= current && position > 0 && position < epg.getList().size() ? epg.getList().get(position) : null;
+        var zone = host.getZoneId();
+        // Hold the same monitor as the XMLTV and JSON publishers while
+        // choosing a row. getData() also walks adjacent days at midnight.
+        synchronized (channel) {
+            Epg epg = channel.getData(zone);
+            int current = epg.getInRange();
+            int position = epg.getSelected() + 1;
+            return position <= current && position > 0 && position < epg.getList().size() ? epg.getList().get(position) : null;
+        }
     }
 
     @Nullable
     private EpgData getCurrentEpgData(Channel channel) {
         if (channel == null) return null;
-        Epg epg = channel.getData(host.getZoneId()).selected();
-        int position = epg.getSelected();
-        return position >= 0 && position < epg.getList().size() ? epg.getList().get(position) : null;
+        var zone = host.getZoneId();
+        synchronized (channel) {
+            Epg epg = channel.getData(zone).selected();
+            int position = epg.getSelected();
+            return position >= 0 && position < epg.getList().size() ? epg.getList().get(position) : null;
+        }
     }
 
     private MediaMetadata publishPlaybackMetadata(@Nullable EpgData liveData) {
