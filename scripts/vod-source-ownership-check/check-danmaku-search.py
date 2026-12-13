@@ -3,12 +3,16 @@
 No socket, Android framework, credentials or external client in this projection.
 """
 from pathlib import Path
+import os
 import re
+import sys
 import subprocess
 import tempfile
 
 main = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/android/tv"
 dialog = (main / "ui/dialog/DanmakuSearchDialog.java").read_text()
+video = (main.parents[5] / "leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java").read_text()
+media = (main / "playback/vod/VodPlaybackMedia.java").read_text()
 api = (main / "api/DanmakuApi.java").read_text()
 callback = (main / "impl/ApiCallback.java").read_text()
 
@@ -24,6 +28,7 @@ import java.util.concurrent.atomic.*;
 import java.util.function.*;
 class Search {
     @interface NonNull {}
+    @interface Nullable {}
     static class App {
         static final ArrayDeque<Runnable> tasks=new ArrayDeque<>();
         static void post(Runnable r){tasks.add(r);}
@@ -45,6 +50,7 @@ class Search {
         static String getEffectiveApiUrl(){return endpoint;}
         static boolean isLoad(){return true;}
         static boolean isAuto(){return true;}
+        static boolean isSpiderFirst(){return true;}
     }
     static class Response implements AutoCloseable {
         String string(){return "fixture";}
@@ -116,6 +122,8 @@ class Search {
         boolean isEmpty(){return false;}
         MediaMetadata getMetadata(){return new MediaMetadata();}
         void setDanmaku(Danmaku item){chosen++;}
+        void addDanmaku(Danmaku item){added++;}
+        int added;
         int chosen;
     }
     final Search binding=this;
@@ -173,6 +181,89 @@ class Search {
         if(action.equals("abandon")||action.equals("unbind"))valid &= first.cancelled;
         return valid;
     }
+    static class VodConfig {
+        static final VodConfig instance=new VodConfig();
+        static VodConfig get(){return instance;}
+        VodConfig getSite(String key){return this;}
+        boolean disabled;
+        int getDanmaku(){return disabled?0:1;}
+    }
+    static class Episode {String getName(){return "3";}}
+    static class Result {
+        boolean spider;
+        String getKey(){return "fixture";}
+        List<Danmaku> getDanmaku(){return spider?List.of(new Danmaku()):List.of();}
+    }
+    static class History {String getVodName(){return "A";}}
+    static class ExternalPlayback {
+        static void apply(Result result,Object intent){}
+        static long takePosition(Object intent,long p){return p;}
+    }
+    static class VodPlaybackMedia {
+""" + media[media.index("    public static void searchDanmaku("):].replace("okhttp3.Call.", "Call.") + """
+    static class Screen {
+        final Screen mVod=this,fingmiPipe=this,mInput=this,mBinding=this,video=this;
+        final PlayerManager player=new PlayerManager();
+        final Client client=new Client();
+        Result current;
+        boolean protectedRoute,bound=true,canPlay=true,admitted=true;
+        Consumer<Call.Factory> receipt;
+        Object resolvedIdentity(){return current;}
+        boolean prefers(Object id,boolean auto){return protectedRoute;}
+        Screen captureResolvedSource(Result result){return isCurrentResult(result)?this:null;}
+        boolean owns(Result item){return isCurrentResult(item);}
+        boolean isCurrentResult(Result result){return result==current;}
+        boolean isBindingOwner(){return bound;}
+        boolean isNativePlaybackCurrent(){return bound;}
+        Object getIntent(){return null;}
+        PlayerManager player(){return player;}
+        void cancelSeek(){} void stopWebPlayback(){} void stop(){}
+        void scopedPlaybackBlocked(){} void resetPlaybackForError(String msg){}
+        void discardIfInstalledFactory(Call.Factory calls){}
+        boolean canAttachScopedHttpPlayback(Result result,boolean parse){return canPlay;}
+        Screen getSite(){return this;}long getTimeout(){return 1;}String getHistoryKey(){return "fixture";}
+        void open(Consumer<Call.Factory> ready,Runnable failed,Runnable reset){receipt=ready;}
+        boolean startWebPlayback(Object view,Result result){return false;}
+        void startPlayer(String key,Result r,boolean parse,long timeout,long pos,MediaMetadata meta){player.scope=null;}
+        boolean startScopedVodPlayback(String key,Result r,long timeout,long pos,MediaMetadata meta,Call.Factory calls,Screen lease){
+            if(!admitted||!bound||!lease.owns(r))return false;
+            player.scope=calls;return true;
+        }
+""" + "\n".join(l.replace("okhttp3.Call.","Call.") for l in video.splitlines() if l.strip().endswith(" pendingComments;") and "private " in l) + "\n" + \
+    "\n".join(method(video,n).replace("okhttp3.Call.","Call.") for n in ["loadDanmaku","startPlayback"]) + """
+    }
+    static boolean automatic(boolean scoped,boolean get,String action){
+        DanmakuApi.cancelAutomaticSearch();sent.clear();
+        DanmakuSetting.endpoint="https://fixture.invalid/comments"+(get?"/{name}/{episode}":"");
+        VodConfig.get().disabled=action.equals("disabled");
+        var x=new Screen();x.protectedRoute=scoped;
+        var result=new Result();x.current=result;
+        result.spider=action.equals("append");
+        x.loadDanmaku(result,new History(),new Episode());
+        boolean before=sent.isEmpty();
+        x.admitted=!action.equals("refused");
+        x.canPlay=!action.equals("unsupported");
+        x.startPlayback(result,false,0,new MediaMetadata());
+        if(scoped){
+            if(action.equals("routeLost"))x.bound=false;
+            if(action.equals("replaced"))x.current=new Result();
+            if(x.receipt!=null)x.receipt.accept(x.client);
+            if(!before)return false;
+            if(Set.of("refused","unsupported","routeLost","replaced").contains(action))return sent.isEmpty();
+        }
+        if(action.equals("disabled"))return sent.isEmpty();
+        if(sent.size()!=1)return false;
+        var sentCall=sent.get(0);
+        if(sentCall.owner!=(scoped?x.client:OkHttp.ordinary))return false;
+        sentCall.finish(!action.equals("error"));
+        if(action.equals("stale"))x.current=new Result();
+        if(action.equals("handoff"))x.player.scope=new Client();
+        if(action.equals("lost"))x.bound=false;
+        if(action.equals("cancel"))DanmakuApi.cancelAutomaticSearch();
+        App.drain();
+        return x.player.added==(result.spider?1:0)&&x.player.chosen==(action.equals("normal")?1:0)
+          &&sentCall.cancelled==action.equals("cancel");
+    }
     public static void main(String[] args){
         int ok=0,total=0;
         for(boolean scoped:List.of(false,true))for(boolean get:List.of(false,true))
@@ -180,7 +271,74 @@ class Search {
                 total++;if(exercise(scoped,get,event))ok++;
             }
         System.out.printf("TV_COMMENT_SEARCH %d/%d JVM manual GET/POST; synthetic queues only%n",ok,total);
-        if(ok!=total)System.exit(1);
+        int good=0,count=0;
+        for(boolean scoped:List.of(false,true))for(boolean get:List.of(false,true))
+            for(String event:List.of("normal","error","disabled","append","stale","lost","handoff","cancel",
+                    "refused","unsupported","routeLost","replaced")){
+                if(!scoped&&Set.of("refused","unsupported","routeLost","replaced").contains(event))continue;
+                count++;if(automatic(scoped,get,event))good++;
+            }
+        System.out.printf("TV_COMMENT_AUTO %d/%d JVM activation, failure, delayed ownership%n",good,count);
+        if(ok!=total||good!=count)System.exit(1);
+    }
+}
+"""
+
+# The pinned HTTP gate also compiles the real Call/Request and form builder.
+# Only the in-memory factory implements enqueue. No DNS, socket or player.
+cp = []
+if len(sys.argv) == 2:
+    cp = ["-cp", sys.argv[1]]
+    http = (main.parents[7] / "catvod/src/main/java/com/github/catvod/net/OkHttp.java").read_text()
+    source = "import okhttp3.*;\n" + source[:source.index("    static class Response implements")] + """
+    static class OkHttp {
+        static Call newCall(String address, String tag) {throw new AssertionError("direct GET");}
+        static Call newCall(String address, Object body, String tag) {throw new AssertionError("direct POST");}
+""" + method(http,"toBody") + """
+    }
+""" + callback[callback.index("public record ApiCallback"):] + "\n    static " + \
+    api[api.index("public final class DanmakuApi"):] + """
+    public static void main(String[] args) throws Exception {
+        int passed=0;
+        for(boolean auto:List.of(false,true))for(boolean get:List.of(false,true)) {
+            var seen=new ArrayList<Request>();
+            var sent=new AtomicInteger();
+            var cancelled=new AtomicInteger();
+            Call.Factory recorder=request -> {
+                seen.add(request);
+                return (Call)java.lang.reflect.Proxy.newProxyInstance(Call.class.getClassLoader(),new Class<?>[]{Call.class},
+                    (obj, method, params) -> switch(method.getName()){
+                        case "enqueue" -> {sent.incrementAndGet();yield null;}
+                        case "cancel" -> {cancelled.incrementAndGet();yield null;}
+                        default -> throw new AssertionError(method.getName());
+                    });
+            };
+            String base="https://fixture.invalid/comments";
+            DanmakuSetting.endpoint=base+(get?"/{name}/{episode}":"");
+            var manual=new DanmakuApi();
+            String title=get?"A":"A &B+";
+            if(auto)DanmakuApi.searchInPlayback(title,"3",recorder,x->{});
+            else manual.search(title,"3",recorder,x->{},e->{});
+            if(sent.get()!=1||seen.size()!=1||cancelled.get()!=0)throw new AssertionError("wrong call count");
+            var req=seen.get(0);
+            if(!(req.tag() instanceof String tag)||!tag.startsWith("DanmakuApi"))throw new AssertionError("tag");
+            if(get){
+                if(!req.method().equals("GET")||req.body()!=null||
+                    !req.url().toString().equals(base+"/encoded-converted-A/encoded-converted-3"))
+                    throw new AssertionError("GET path");
+            }else{
+                if(!req.method().equals("POST")||!req.url().toString().equals(base)||!(req.body() instanceof FormBody form))
+                    throw new AssertionError("POST");
+                var data=new okio.Buffer();
+                form.writeTo(data);
+                if(!Set.of(data.readUtf8().split("&")).equals(Set.of("name=converted-A+%26B%2B","episode=converted-3")))
+                    throw new AssertionError("POST fields");
+            }
+            for(int i=0;i<2;i++)if(auto)DanmakuApi.cancelAutomaticSearch();else manual.cancel();
+            if(cancelled.get()!=1)throw new AssertionError("cancel");
+            passed++;
+        }
+        System.out.printf("TV_COMMENT_REQUEST %d/4 real OkHttp construction; fake transport, URI and conversion%n",passed);
     }
 }
 """
@@ -189,5 +347,5 @@ with tempfile.TemporaryDirectory() as tmp:
     out = Path(tmp)
     path = out / "Search.java"
     path.write_text(source, encoding="utf-8")
-    subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-d", out, path], check=True)
-    subprocess.run(["java", "-cp", out, "Search"], check=True)
+    subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", *cp, "-d", out, path], check=True)
+    subprocess.run(["java", "-cp", str(out) + (os.pathsep + cp[-1] if cp else ""), "Search"], check=True)

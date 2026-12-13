@@ -59,6 +59,7 @@ SUM
         tv-extension/src/main/java/com/fingmi593/policy/RemoteMediaAddress.java \
         "$tv/"{ScopedHttpRequests,ProtectedStrmReader,ProtectedStrmLoader}.java \
         tv-extension/src/test/java/com/fingmi593/tv/{ScopedHttpRequests,ProtectedStrm,ProtectedStrmLoader}Contract.java
+    python3 -I scripts/vod-source-ownership-check/check-danmaku-search.py "$cp"
     for contract in ScopedHttpRequestsContract ProtectedStrmContract ProtectedStrmLoaderContract; do
         java -cp "$work/classes:$cp" "com.fingmi593.tv.$contract"
     done

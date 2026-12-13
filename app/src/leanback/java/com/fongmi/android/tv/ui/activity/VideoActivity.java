@@ -112,6 +112,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private ActivityVideoBinding mBinding;
     private VideoViewModel mViewModel;
+    private java.util.function.BiConsumer<Result, okhttp3.Call.Factory> pendingComments;
     private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
     private VodPlaybackController mVod;
     private FlagAdapter mFlagAdapter;
@@ -665,6 +666,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata) {
+        var comments = pendingComments;
+        pendingComments = null;
         mInput.cancelSeek();
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
@@ -676,8 +679,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             long position=startPositionMs, timeout=getSite().getTimeout();
             String key=getHistoryKey();
             fingmiPipe.open(calls -> {
-                if (!startScopedVodPlayback(key, result, timeout, position, metadata, calls, lease))
+                if (!startScopedVodPlayback(key, result, timeout, position, metadata, calls, lease)) {
                     fingmiPipe.discardIfInstalledFactory(calls);
+                } else if (comments != null) comments.accept(result, calls);
             }, () -> {
                 if (isBindingOwner() && lease.owns(result)) scopedPlaybackBlocked();
             }, () -> {
@@ -713,7 +717,26 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void loadDanmaku(Result result, History history, Episode episode) {
-        VodPlaybackMedia.searchDanmaku(result, history, episode, () -> isNativePlaybackCurrent() && mVod.isCurrentResult(result), player()::setDanmaku, player()::addDanmaku);
+        pendingComments = null;
+        if (!isBindingOwner()) return;
+        DanmakuApi.cancelAutomaticSearch();
+        if (!fingmiPipe.prefers(mVod.resolvedIdentity(), false)) {
+            VodPlaybackMedia.searchDanmaku(result, history, episode,
+                    () -> isNativePlaybackCurrent() && mVod.isCurrentResult(result) && player().getScopedPlaybackCalls() == null,
+                    player()::setDanmaku, player()::addDanmaku);
+            return;
+        }
+        // The controller renders episode metadata before starting the player.
+        // Wait for this exact request's installed media client, not the previous one.
+        var lease = mVod.captureResolvedSource(result);
+        if (lease == null) return;
+        pendingComments = (candidate, calls) -> {
+            if (calls == null || !lease.owns(candidate) || !isNativePlaybackCurrent()
+                    || player().getScopedPlaybackCalls() != calls) return;
+            VodPlaybackMedia.searchDanmaku(result, history, episode,
+                    () -> isNativePlaybackCurrent() && lease.owns(result) && player().getScopedPlaybackCalls() == calls,
+                    player()::setDanmaku, player()::addDanmaku, calls);
+        };
     }
 
     @Override

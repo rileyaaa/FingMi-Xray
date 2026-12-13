@@ -41,7 +41,11 @@ public final class DanmakuApi {
     }
 
     public static void search(String name, String episode, Consumer<Danmaku> found) {
-        AUTOMATIC.search(name, episode, items -> items.stream().findFirst().ifPresent(found), error -> {});
+        searchInPlayback(name, episode, null, found);
+    }
+
+    public static void searchInPlayback(String name, String episode, Call.Factory scope, Consumer<Danmaku> found) {
+        AUTOMATIC.search(name, episode, scope, items -> items.stream().findFirst().ifPresent(found), error -> {});
     }
 
     public void cancel() {

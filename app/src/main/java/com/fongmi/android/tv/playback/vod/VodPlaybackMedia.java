@@ -42,9 +42,14 @@ public final class VodPlaybackMedia {
     }
 
     public static void searchDanmaku(Result result, History history, Episode episode, BooleanSupplier isCurrent, Consumer<Danmaku> set, Consumer<Danmaku> add) {
+        searchDanmaku(result, history, episode, isCurrent, set, add, null);
+    }
+
+    public static void searchDanmaku(Result result, History history, Episode episode, BooleanSupplier isCurrent,
+                                     Consumer<Danmaku> set, Consumer<Danmaku> add, @Nullable okhttp3.Call.Factory scope) {
         if (!DanmakuApi.canSearch()) return;
         if (VodConfig.get().getSite(result.getKey()).getDanmaku() == 0) return;
-        DanmakuApi.search(history.getVodName(), episode.getName(), danmaku -> {
+        DanmakuApi.searchInPlayback(history.getVodName(), episode.getName(), scope, danmaku -> {
             if (!isCurrent.getAsBoolean()) return;
             if (DanmakuSetting.isSpiderFirst() && !result.getDanmaku().isEmpty()) add.accept(danmaku);
             else set.accept(danmaku);

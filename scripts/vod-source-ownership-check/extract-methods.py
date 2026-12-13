@@ -41,6 +41,7 @@ final class Custody {
     final Host host=new Host();
     final Controller mVod=new Controller();
     final TvPlaybackPipe fingmiPipe=new TvPlaybackPipe();
+    java.util.function.BiConsumer<Result,Call.Factory> pendingComments;
     final Service mService=new Service();
     final Input mInput=new Input();
     final Clock mClock=new Clock();
