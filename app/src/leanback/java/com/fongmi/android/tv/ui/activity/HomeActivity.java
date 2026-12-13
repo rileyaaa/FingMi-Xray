@@ -598,11 +598,13 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     public static void releaseResources() {
         if (isRunning() || PlaybackService.isRunning()) return;
         TvRendererLifecycle.release();
+        LiveConfig.get().cancel();
+        WallConfig.get().cancel();
         LiveConfig.get().clear();
         VodConfig.get().destroy();
         OkHttp.get().clear();
         Source.get().exit();
+        NodeRuntime.get().releaseIfUnused(); // Also cancels the VOD load.
         Server.get().stop();
-        NodeRuntime.get().releaseIfUnused();
     }
 }

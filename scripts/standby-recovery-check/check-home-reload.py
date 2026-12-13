@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Leanback failed initial catalogue load + actual recovery adapter under JVM fixture clocks."""
+"""Leanback catalogue, Back and exit cases. Real adapter and host queues, no Android or sockets."""
 from pathlib import Path
 import re
 import subprocess
@@ -10,7 +10,11 @@ root = here.parents[1]
 tv = root / "app/src/leanback/java"
 home = (tv / "com/fongmi/android/tv/ui/activity/HomeActivity.java").read_text(encoding="utf-8")
 live = (tv / "com/fongmi/android/tv/ui/activity/LiveActivity.java").read_text(encoding="utf-8")
-base = (root / "app/src/main/java/com/fongmi/android/tv/api/config/BaseConfig.java").read_text(encoding="utf-8")
+common = root / "app/src/main/java/com/fongmi/android/tv"
+base = (common / "api/config/BaseConfig.java").read_text(encoding="utf-8")
+server = (common / "server/Server.java").read_text(encoding="utf-8")
+node = (common / "api/node/NodeRuntime.java").read_text(encoding="utf-8")
+parent = (tv / "com/fongmi/android/tv/ui/base/BaseActivity.java").read_text(encoding="utf-8")
 
 
 def method(src, signature):
@@ -22,14 +26,15 @@ def method(src, signature):
 
 def project():
     # Real load submission, cancellation, UI completion filtering and Leanback lifecycle.
-    # No network, Android classes, external player, or synchronously running worker thread.
+    # The blocked exits use a real worker parked on Server.start; the Nano listener records only.
     load = base[base.index("    private final AtomicInteger taskId"):base.index("    protected abstract String getTag")]
     load += base[base.index("    @FunctionalInterface"):base.index("    public synchronized void ensureLoaded")]
     load += base[base.index("    public void load(Callback"):base.index("    protected JsonArray fetchArray")]
     if "BooleanSupplier currentLoad(" in base and "BooleanSupplier currentLoad(" not in load:
         load += method(base, "currentLoad(Config selected)")
     owned = "".join(x + "\n" for x in home.splitlines() if "private BooleanSupplier retryHomeConfig" in x)
-    for sig in ("getHome()", "getCallback()", "onConfigReady()", "onResume()", "onPause()", "canRecoverHome()", "recoverHome()"):
+    for sig in ("isRunning()", "onBackInvoked()", "onDestroy()", "releaseResources()",
+                "getHome()", "getCallback()", "onConfigReady()", "onResume()", "onPause()", "canRecoverHome()", "recoverHome()"):
         if sig in home:
             owned += method(home, sig) + "\n"
     live_owned = "".join(x + "\n" for x in live.splitlines() if "private BooleanSupplier retryLiveConfig" in x)
@@ -51,7 +56,13 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
-class HomeActivity extends Activity {
+class BaseActivity extends Activity {
+    BaseActivity(ConnectivityManager cm,PowerManager power){super(cm,power);}
+    void finish(){finishing=true;}
+    protected void onDestroy(){destroyed=true;}
+""" + method(parent, "onBackInvoked()") + """
+}
+class HomeActivity extends BaseActivity {
     static final ConnectivityManager cm = new ConnectivityManager();
     static final PowerManager power = new PowerManager();
     HomeActivity(){super(cm,power);}
@@ -66,13 +77,50 @@ class HomeActivity extends Activity {
         static void show(String s){}
     }
     static class R { static class string { static int error_config_get; } }
-    static class Server { static Server get(){return new Server();} void start(){} }
+    static int starts,stops,background,exits,nodeClears,backup,teardown,apiClears;
+    static int instanceCount=1;
+    static class PlaybackService {static boolean active;static boolean isRunning(){return active;}}
+    static class Source {static Source get(){return new Source();}void exit(){exits++;}}
+    static class TvRendererLifecycle {static void release(){teardown++;}}
+    static class BackupManager {static void backup(){backup++;}}
+    static class Util {static void moveToBackground(Activity a){background++;}}
+    static class Proxy {static void set(int port){}}
+    static class LogSession {static LogSession get(){return new LogSession();}void stop(){}}
+    static class Nano {
+        Nano(int port, Server owner){}
+        void start(int timeout){starts++;}
+        void stop(){stops++;}
+    }
+    static class Server {
+        static final Server server=new Server();
+        static Server get(){return server;}
+        volatile Nano nano;
+        PlaybackService service;
+""" + method(server,"start()") + method(server,"start(int port)") + method(server,"stop()") + """
+    }
+    static class NodeRuntime {
+        static NodeRuntime get(){return new NodeRuntime();}
+        void clear(){nodeClears++;}
+""" + method(node,"releaseIfUnused()") + method(node,"clearIfUnused()") + """
+    }
+    final HomeActivity mBinding=this,progressLayout=this,mPresenter=this,recycler=this;
+    boolean changing,progress,deleting;
+    int position;
+    boolean isChangingConfigurations(){return changing;}
+    boolean isProgress(){return progress;}
+    boolean isDelete(){return deleting;}
+    void setHistoryDelete(boolean on){deleting=on;}
+    int getSelectedPosition(){return position;}
+    void scrollToPosition(int value){position=value;}
     static class App {
         static final Handler h = new Handler(Looper.getMainLooper());
         static void post(Runnable r){ h.post(r); }
     }
     static class Task {
         static final ArrayDeque<FutureTask<Void>> work = new ArrayDeque<>();
+        static final ArrayDeque<Runnable> cleanup = new ArrayDeque<>();
+        static void execute(Runnable r){cleanup.add(r);}
+        static void drain(){while(!cleanup.isEmpty())cleanup.remove().run();}
         static Future<?> submit(Runnable r){var f = new FutureTask<Void>(r,null); work.add(f); return f;}
         static void finish(){work.remove().run(); Looper.to(Looper.now());}
     }
@@ -80,6 +128,8 @@ class HomeActivity extends Activity {
     static boolean liveTest;
     static class ImgUtil { static void resetNetworkFailures(){} }
     static class OkHttp {
+        static OkHttp get(){return new OkHttp();}
+        void clear(){apiClears++;}
         static void cancel(String tag){}
         static void refreshForegroundNetwork(boolean home){if(home==liveTest) throw new AssertionError(); api++;}
     }
@@ -94,6 +144,7 @@ class HomeActivity extends Activity {
     static class VodConfig {
         static final VodConfig one=new VodConfig();
         static VodConfig get(){return one;}
+        void destroy(){home=new Site(true);}
         Site home = new Site(true);
         Site getHome(){return home;}
         Config getSelectedConfig(){return config;}
@@ -114,6 +165,7 @@ class HomeActivity extends Activity {
     static class LiveConfig extends VodConfig {
         static final LiveConfig instance=new LiveConfig();
         static LiveConfig get(){return instance;}
+        void clear(){available=false;}
         static boolean isEmpty(){return !instance.available;}
         LiveConfig init(){return this;}
         Config getConfig(){return config;}
@@ -124,6 +176,55 @@ class HomeActivity extends Activity {
             if(failure!=null)throw failure;
             available=true;
         }
+    }
+    static class WallConfig extends VodConfig {
+        static final WallConfig instance=new WallConfig();
+        static WallConfig get(){return instance;}
+    }
+    static void exit(String name) throws InterruptedException {
+        HomeActivity a=new HomeActivity();
+        cm.active=new Network(1);a.onResume();
+        // Intermediate Back actions must not exit or request a fresh start.
+        a.progress=true;a.onBackInvoked();a.progress=false;
+        a.deleting=true;a.onBackInvoked();
+        a.position=2;a.onBackInvoked();
+        require(shows==1&&!a.deleting&&a.position==0&&!a.finishing&&background==0,"not yet exiting");
+        boolean blocked=name.startsWith("blocked-");
+        boolean playing=name.equals("playing");
+        boolean dispose=blocked||name.startsWith("queued-");
+        PlaybackService.active=playing;
+        if(name.equals("changing"))a.changing=true;
+        if(name.equals("other"))instanceCount++;
+        Server server=Server.get();
+        server.start();
+        VodConfig selected=name.endsWith("-wall")?WallConfig.get():
+                name.endsWith("-live")?LiveConfig.get():VodConfig.get();
+        selected.config=new Config();selected.fail=false;
+        Thread worker=null;
+        synchronized(server){
+            selected.load(new Callback());
+            if(blocked){
+                worker=new Thread(Task.work.remove());
+                worker.setDaemon(true);
+                worker.start();
+                long start=System.nanoTime();
+                while(worker.getState()!=Thread.State.BLOCKED && System.nanoTime()-start<5_000_000_000L)
+                    Thread.sleep(1);
+                require(worker.getState()==Thread.State.BLOCKED,"worker never reached the server lock");
+            }
+            if(!a.changing)a.onBackInvoked();
+            a.onPause();
+            if(!playing)a.onDestroy();
+            require(background==(playing?1:0) && a.finishing==(!playing&&!a.changing),"wrong Back route");
+        }
+        if(blocked){worker.join(5000);require(!worker.isAlive(),"worker stuck on exit");}
+        else Task.finish();
+        Task.drain();
+        require(starts==1 && stops==(dispose?1:0) && (server.nano==null)==dispose,
+                "listener after Back: starts="+starts+" stops="+stops);
+        require(attempts==(dispose?0:1),"wrong load owner: "+attempts);
+        int n=dispose?1:0;
+        require(exits==n&&nodeClears==n&&teardown==n&&apiClears==n&&backup==n,"cleanup lost or premature");
     }
     static class LiveScreen extends Activity {
         LiveScreen(){super(HomeActivity.cm,HomeActivity.power);}
@@ -228,7 +329,8 @@ class HomeActivity extends Activity {
         cm.active=new Network(id); cm.callback.onAvailable(cm.active); Looper.to(Looper.now());
     }
     static void require(boolean b,String msg){if(!b) throw new AssertionError(msg);}
-    public static void main(String[] args){
+    public static void main(String[] args) throws InterruptedException {
+        if(args[0].startsWith("exit:")){exit(args[0].substring(5));return;}
         if(args[0].startsWith("live:")){runLive(args[0].substring(5));return;}
         var a=new HomeActivity();
         var vod=VodConfig.get();
@@ -311,6 +413,7 @@ def main():
              "pause destroy finish replaced edited cancel manual pending missing-url upper swap-late pause-resume").split()
     live_cases = ("return change sleep long upper repeat timeout route ssl io parser ok cold short file empty null "
                   "replacement edit cancel manual available channel selected active unbound pause destroy finish").split()
+    exits = ("queued-live queued-wall queued-vod blocked-live blocked-wall blocked-vod playing changing other").split()
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
@@ -336,13 +439,15 @@ public class BaseLoader {
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "17", "-target", "17",
                         "-Xlint:all,-classfile,-options", "-Werror", "-proc:none", "-d", out, *sources], check=True)
         for sdk in (24, 37):
-            for case in cases + ["live:" + x for x in live_cases]:
+            for case in cases + ["live:" + x for x in live_cases] + ["exit:" + x for x in exits]:
                 result = subprocess.run(["java", "-Dfixture.sdk=" + str(sdk), "-cp", out, "HomeActivity", case],
-                                        capture_output=True, text=True)
+                                        capture_output=True, text=True, timeout=20)
                 if result.returncode:
                     failures.append((sdk, case, [x for x in result.stderr.splitlines() if "AssertionError" in x][:1] or result.stderr.splitlines()[:1]))
-    for prefix, name, total in [("", "HOME", len(cases)*2), ("live:", "LIVE_CONFIG", len(live_cases)*2)]:
-        count = sum(case.startswith("live:") == bool(prefix) for _,case,_ in failures)
+    for prefix, name, total in [("", "HOME", len(cases)*2), ("live:", "LIVE_CONFIG", len(live_cases)*2),
+                                ("exit:", "HOME_EXIT", len(exits)*2)]:
+        count = sum((case.startswith(prefix) if prefix else ":" not in case)
+                    for _,case,_ in failures)
         print(f"TV_{name}_RELOAD {total-count}/{total} JVM fixture SDK24+37; Android/HTTP NOT_RUN")
     if failures:
         raise SystemExit(str(failures))

@@ -134,8 +134,16 @@ abstract class BaseConfig {
 
     private void loadConfig(int id, Config config, Callback callback, NoticeLoad attempt, Runnable disconnected) {
         try {
-            Server.get().start();
-            OkHttp.cancel(getTag());
+            Server server = Server.get();
+            synchronized (server) {
+                // A cancelled worker may already be waiting on the listener during exit.
+                if (taskId.get() != id) return;
+                server.start();
+            }
+            synchronized (loadLock) {
+                if (taskId.get() != id) return;
+                OkHttp.cancel(getTag());
+            }
             Runnable showNotice = attempt.load(config, () -> taskId.get() == id);
             if (taskId.get() != id) return;
             completeLoad(id, config, callback, showNotice);
