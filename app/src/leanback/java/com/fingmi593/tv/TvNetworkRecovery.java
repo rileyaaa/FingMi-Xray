@@ -185,8 +185,13 @@ public final class TvNetworkRecovery {
     }
 
     private static boolean isInteractive() {
-        PowerManager power=current==null ? null : current.getSystemService(PowerManager.class);
-        return power!=null && power.isInteractive();
+        try {
+            PowerManager power = current == null ? null : current.getSystemService(PowerManager.class);
+            return power != null && power.isInteractive();
+        } catch (RuntimeException unavailable) {
+            // A binder failure cannot confirm a wake or authorize work on this sample.
+            return false;
+        }
     }
 
     private static void observeScreen(int token) {
@@ -348,7 +353,9 @@ public final class TvNetworkRecovery {
     }
 
     private static void begin() {
-        if (current != null && (initialInteractivePending || SCREEN.isInteractive()) && isInteractive())
+        // A confirmed screen can owe recovery even if the next power read fails.
+        // renew() samples power before touching the owner and has bounded retries.
+        if (current != null && (SCREEN.isInteractive() || (initialInteractivePending && isInteractive())))
             enterInteractive(false);
     }
 

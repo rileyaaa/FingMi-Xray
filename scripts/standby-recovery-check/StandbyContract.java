@@ -640,6 +640,70 @@ public final class StandbyContract {
         check(calls.size()==delivered&&Looper.queued()==0,"no repeat recovery or remaining task");
     }
 
+    private static void powerUnavailable(String phase) throws Exception {
+        if(phase.equals("cold")) power.failures=2;
+        var a=first(LIVE,"live");
+        to(100);
+        switch(phase){
+            case "cold" -> {
+                to(10000); exact();
+                check(probes.isEmpty(),"a recovered cold power sample is not a wake");
+                cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET);
+                to(10350); exact("live@10350:2");
+            }
+            case "attach" -> {
+                TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+                power.failures=2;
+                resume(a,LIVE,"live");
+                to(649); exact();
+                to(650); exact("live@650:1");
+            }
+            case "wake" -> {
+                off(a); power.interactive=true; power.failures=1;
+                a.screen(Intent.ACTION_SCREEN_ON);
+                to(649); exact();
+                to(650); exact("live@650:1");
+            }
+            case "ticket","owner" -> {
+                ready=!phase.equals("owner");
+                off(a); on(a);
+                if(ready){
+                    power.failures=1;
+                    to(1649); exact(); check(probes.isEmpty(),"no refresh probe on missing power");
+                    to(1650); exact("live@1650:1");
+                }else{
+                    to(7000); exact(); ready=true; power.failures=1;
+                    TvNetworkRecovery.ownerReady(a);
+                    to(8549); exact(); to(8550); exact("live@8550:1");
+                }
+            }
+            default -> {
+                cm.active=ETHERNET;
+                power.failures=phase.equals("limit")?100:1;
+                power.denied=phase.equals("denied");
+                cm.callback.onAvailable(ETHERNET); to(100); exact();
+                if(phase.equals("cancel")) TvNetworkRecovery.paused(a);
+                to(1649); exact();
+                check(probes.isEmpty(),"no early power probe");
+                to(10000);
+                if(phase.equals("change")){
+                    exact("live@1650:2");
+                }else{
+                    exact();
+                    check(probes.isEmpty(),"no refresh without confirmed power and a current owner");
+                    if(phase.equals("limit")||phase.equals("denied")){
+                        check(Looper.queued()==0,"bounded retries only");
+                        power.failures=0; power.denied=false;
+                        TvNetworkRecovery.ownerReady(a); to(10350); exact("live@10350:2");
+                    }
+                }
+            }
+        }
+        int delivered=calls.size();
+        to(30000);
+        check(calls.size()==delivered && Looper.queued()==0,"no power polling or duplicate wake");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
@@ -705,6 +769,15 @@ public final class StandbyContract {
             case "sample-screen"->sampler("screen");
             case "sample-exhaust"->sampler("exhaust");
             case "sample-denied"->sampler("denied");
+            case "power-error-attach"->powerUnavailable("attach");
+            case "power-error-change"->powerUnavailable("change");
+            case "power-error-wake"->powerUnavailable("wake");
+            case "power-error-ticket"->powerUnavailable("ticket");
+            case "power-error-cancel"->powerUnavailable("cancel");
+            case "power-error-limit"->powerUnavailable("limit");
+            case "power-error-denied"->powerUnavailable("denied");
+            case "power-error-cold"->powerUnavailable("cold");
+            case "power-error-owner"->powerUnavailable("owner");
             default->throw new AssertionError(args[0]);
         }
         System.out.println("JAVA_BOUNDARY "+args[0]+" API="+Build.VERSION.SDK_INT+" assertions="+checks+" callbacks="+calls+" probes="+probes);
