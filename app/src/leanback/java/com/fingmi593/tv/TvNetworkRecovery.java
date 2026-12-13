@@ -50,7 +50,7 @@ public final class TvNetworkRecovery {
     private static BooleanSupplier ready;
     private static long epoch;
     private static int registration;
-    private static Runnable pendingLoss;
+    private static Runnable pendingLoss, pendingSample;
     private static long wakeAt = -1;
     private static boolean pendingWakeSignal;
     private static boolean initialInteractivePending, initialBack;
@@ -68,10 +68,10 @@ public final class TvNetworkRecovery {
         recovery = refresh;
         ready = isReady;
         manager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
-        observe(false);
         final int token = ++registration;
         boolean interactive = isInteractive();
         SCREEN.attach(token,interactive);
+        observeHint(false);
         initialInteractivePending = !interactive;
         observeScreen(token);
         if (manager != null) {
@@ -157,6 +157,7 @@ public final class TvNetworkRecovery {
         ++registration;
         SCREEN.detach();
         cancelLoss();
+        cancelSample();
         if (pendingScreen!=null) {
             MAIN.removeCallbacks(pendingScreen);
             pendingScreen=null;
@@ -197,6 +198,7 @@ public final class TvNetworkRecovery {
                 if(!SCREEN.active(token) || registration!=token || current==null) return;
                 if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     clearInitialInteractive();
+                    cancelSample();
                     pendingWakeSignal = false;
                     if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
                     pendingScreen=null;
@@ -237,7 +239,7 @@ public final class TvNetworkRecovery {
             backgroundSurface = null;
             wakeAt = SystemClock.elapsedRealtime();
             POLICY.displayWoke();
-            observe(false);
+            observeHint(false);
             enterInteractive(false);
         }
     }
@@ -254,21 +256,51 @@ public final class TvNetworkRecovery {
         MAIN.post(() -> {
             if (registration != token || current == null) return;
             if (confirmLateWake(token)) return;
-            observe(true);
+            observeHint(true);
             if (initialInteractivePending) begin();
         });
+    }
+
+    // Lifecycle and network callbacks run on the UI thread. A failed framework
+    // sample is neither proof of a lost network nor permission to refresh.
+    private static void observeHint(boolean run) {
+        try {
+            observe(run);
+        } catch (SecurityException denied) {
+            cancelSample();
+        } catch (RuntimeException unavailable) {
+            // With no prior default, initial attachment is not a handover.
+            if (pendingSample != null || !SCREEN.isInteractive() || (!run && NETWORK.network() == null)) return;
+            int token = registration;
+            pendingSample = () -> {
+                pendingSample = null;
+                if (registration != token || current == null || current.isDestroyed()
+                        || current.isFinishing() || !SCREEN.isInteractive()) return;
+                try { observe(true); }
+                catch (RuntimeException ignored) { /* Wait for another actual signal. */ }
+            };
+            MAIN.postDelayed(pendingSample, STABILITY[0]);
+        }
+    }
+
+    private static void cancelSample() {
+        if (pendingSample == null) return;
+        MAIN.removeCallbacks(pendingSample);
+        pendingSample = null;
     }
 
     private static Network observe(boolean run) {
         if (manager == null) return null;
         Network available = manager.getActiveNetwork();
+        var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
+        cancelSample();
         if (run && available == null && NETWORK.network() != null) {
             if (pendingLoss == null) {
                 int token = registration;
                 pendingLoss = () -> {
                     pendingLoss = null;
                     if (registration != token || current == null) return;
-                    observe(false);
+                    observeHint(false);
                     begin();
                 };
                 MAIN.postDelayed(pendingLoss, 850);
@@ -279,7 +311,6 @@ public final class TvNetworkRecovery {
         // recovery may have exhausted its last attempt while the network was absent.
         boolean returnedDuringLoss = available != null && pendingLoss != null;
         if (available != null) cancelLoss();
-        var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
         boolean changed=NETWORK.submit(available,links);
         if (changed) POLICY.networkChanged(++epoch);
         if (run && (changed || returnedDuringLoss)) begin();

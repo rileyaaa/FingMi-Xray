@@ -13,12 +13,18 @@ public final class ConnectivityManager {
     public int registered,unregistered;
     // Model a return between two synchronous samples, with no callback in between.
     public Network afterNextRead;
+    public int activeFailures,linkFailures,activeReads;
+    public boolean denied;
     public Network getActiveNetwork(){
+        activeReads++;
+        if(denied)throw new SecurityException("denied sample");
+        if(activeFailures>0){activeFailures--;throw new IllegalStateException("network unavailable");}
         Network sample=active;
         if(afterNextRead!=null) {active=afterNextRead;afterNextRead=null;}
         return sample;
     }
     public LinkProperties getLinkProperties(Network network){
+        if(linkFailures>0){linkFailures--;throw new IllegalStateException("links unavailable");}
         if(!network.equals(active)) throw new AssertionError("non-default network sampled");
         return links;
     }

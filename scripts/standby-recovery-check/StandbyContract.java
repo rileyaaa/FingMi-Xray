@@ -563,6 +563,83 @@ public final class StandbyContract {
         check(probes.equals(List.of(1850L))&&Looper.queued()==0,"network confirmation coalesces with late ready");
     }
 
+    private static void sampler(String phase) throws Exception {
+        if(phase.equals("first"))cm.activeFailures=1;
+        var a=first(HOME,"home");
+        to(100);
+        switch(phase){
+            case "first" -> {
+                to(5000); exact();
+                check(probes.isEmpty(),"no synthetic recovery upon missing cold sample");
+            }
+            case "short" -> {
+                TvNetworkRecovery.paused(a);
+                cm.active=ETHERNET; cm.linkFailures=1;
+                resume(a,HOME,"home");
+                to(799); exact();
+                to(800); exact("home@800:2");
+            }
+            case "resume" -> {
+                TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+                cm.linkFailures=1;
+                resume(a,HOME,"home");
+                to(449); exact();
+                to(450); exact("home@450:1");
+            }
+            case "wake" -> {
+                off(a); cm.activeFailures=1; on(a);
+                to(449); exact();
+                to(450); exact("home@450:1");
+            }
+            case "loss","lost-switch" -> {
+                cm.active=null; cm.callback.onLost(WIFI); to(100);
+                boolean switched=phase.equals("lost-switch");
+                to(900); cm.active=switched?ETHERNET:WIFI; cm.linkFailures=1;
+                to(1649); exact();
+                if(switched){to(1650);exact("home@1650:2");}
+                else check(probes.isEmpty(),"failed sample was not an observed loss");
+            }
+            default -> {
+                int reads=cm.activeReads;
+                if(phase.equals("links")){
+                    cm.links=shape(5,false,false); cm.linkFailures=1;
+                    cm.callback.onLinkPropertiesChanged(WIFI,cm.links);
+                }else{
+                    cm.active=ETHERNET; cm.activeFailures=phase.equals("exhaust")?3:1;
+                    cm.denied=phase.equals("denied");
+                    cm.callback.onAvailable(ETHERNET);
+                }
+                to(100); exact();
+                switch(phase){
+                    case "duplicate" -> {
+                        to(150); cm.callback.onAvailable(ETHERNET);
+                        to(499); exact(); to(500); exact("home@500:2");
+                        check(cm.activeReads==reads+3,"good notification retires the extra sample");
+                    }
+                    case "cancel","screen" -> {
+                        if(phase.equals("cancel"))TvNetworkRecovery.paused(a); else off(a);
+                        to(10000); exact();
+                        check(cm.activeReads==reads+1,"no delayed reads for a retired surface");
+                    }
+                    case "exhaust","denied" -> {
+                        to(10000); exact();
+                        check(cm.activeReads==reads+(cm.denied?1:2),"permission or sample failure cannot poll");
+                        cm.denied=false; cm.activeFailures=0;
+                        cm.callback.onAvailable(ETHERNET);
+                        to(10350); exact("home@10350:2");
+                    }
+                    default -> {
+                        to(799); exact();
+                        to(800); exact("home@800:"+cm.active.networkId());
+                    }
+                }
+            }
+        }
+        int delivered=calls.size();
+        to(30000);
+        check(calls.size()==delivered&&Looper.queued()==0,"no repeat recovery or remaining task");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
@@ -615,6 +692,19 @@ public final class StandbyContract {
             case "late-wake-ready"->lateWakeReady();
             case "late-wake-cancelled"->lateWakeCancelled();
             case "late-wake-network"->lateWakeNetwork();
+            case "sample-first"->sampler("first");
+            case "sample-short"->sampler("short");
+            case "sample-resume"->sampler("resume");
+            case "sample-wake"->sampler("wake");
+            case "sample-loss"->sampler("loss");
+            case "sample-lost-switch"->sampler("lost-switch");
+            case "sample-network"->sampler("network");
+            case "sample-links"->sampler("links");
+            case "sample-duplicate"->sampler("duplicate");
+            case "sample-cancel"->sampler("cancel");
+            case "sample-screen"->sampler("screen");
+            case "sample-exhaust"->sampler("exhaust");
+            case "sample-denied"->sampler("denied");
             default->throw new AssertionError(args[0]);
         }
         System.out.println("JAVA_BOUNDARY "+args[0]+" API="+Build.VERSION.SDK_INT+" assertions="+checks+" callbacks="+calls+" probes="+probes);
