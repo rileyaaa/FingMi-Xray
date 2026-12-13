@@ -182,7 +182,7 @@ final class Custody {
         void discardIfInstalledFactory(Call.Factory expected){
             if(active!=null&&active.factory==expected){discarded++;stop();}
         }
-"""+ "\n".join(method(pipe,n) for n in ["prefers","toggle"])+"""
+"""+ "\n".join(method(pipe,n) for n in ["clearManualSelection","prefers","toggle"])+"""
         class Start {
             final PlaybackOwnership.Ticket ticket;
             final Consumer<Call.Factory> ready;
