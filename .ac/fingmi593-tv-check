@@ -1,2 +1,2 @@
-Include public module metadata and pinned tests for offline Android binding after bc5bd518.
+Include the complete Go graph for Android binding, plus TV EPG row regressions after 18ec9ecc.
 bridge-and-editor

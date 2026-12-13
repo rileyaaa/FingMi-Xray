@@ -72,12 +72,34 @@ go version
     # which need .info metadata and the checksummed test dependencies.
     mapfile -t pinned < <(awk '$2 !~ /\/go\.mod$/ {print $1 "@" $2}' go.sum)
     go mod download "${pinned[@]}"
-    go list -mod=readonly -m -json all > "$work/modules.json"
     GOPROXY=off go mod verify
-    echo "BRIDGE_INTAKE ${#pinned[@]} checksummed archives plus module metadata"
+    echo "BRIDGE_INTAKE ${#pinned[@]} checksummed archives"
 )
 cmp native-bridge/go.mod "$work/intake/go.mod"
 cmp native-bridge/go.sum "$work/intake/go.sum"
+
+# The generated Android modules directly require every selected module.
+# go list -m all only gets .info for some graph leaves (e.g. cel.dev/expr).
+# Populate their .mod files using a disposable, signed full-graph download.
+# Never feed its extended go.sum back to the project or offline binder.
+mkdir "$work/graph"
+cp native-bridge/go.{mod,sum} "$work/graph/"
+(
+    cd "$work/graph"
+    go mod download all
+    export GOPROXY=off
+    go mod verify
+    go list -mod=readonly -m -f '{{if .Version}}{{.GoMod}}{{end}}' all > paths
+    count=0
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        [[ -s "$path" ]] || { echo 'Missing selected Go module descriptor' >&2; exit 2; }
+        count=$((count + 1))
+    done < paths
+    ((count > 0))
+    echo "BRIDGE_GRAPH $count selected public descriptors"
+)
+cmp native-bridge/go.mod "$work/graph/go.mod"
 
 bash "$here/replay.sh" "$GOMODCACHE/cache/download" "$work/rebuilt"
 echo 'NATIVE_CHECK 44/44 synthetic imports plus rejection cases (host Go); exact AAR + source receipt'
