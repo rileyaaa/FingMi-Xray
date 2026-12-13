@@ -1314,7 +1314,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void showControl(View view) {
-        mInput.cancelSeek();
+        mInput.cancelControls();
         updateDiscMenuVisibility();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         view.requestFocus();
@@ -1552,7 +1552,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
-        mInput.cancelSeek();
+        mInput.cancelControls();
         if (tag instanceof VodPlayRequest request) mVod.onPreloadTransition(request, oldPositionMs, oldDurationMs);
     }
 
@@ -1742,14 +1742,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         boolean discMenuShortcut = keyCode == KeyEvent.KEYCODE_MEDIA_TOP_MENU || keyCode == KeyEvent.KEYCODE_TV_CONTENTS_MENU;
         boolean discMenuNavigation = keyCode != KeyEvent.KEYCODE_MENU && isFullscreen() && isGone(mBinding.control.getRoot());
         if ((discMenuShortcut || discMenuNavigation) && dispatchDiscMenuKey(event)) {
-            mInput.cancelSeek();
+            mInput.cancelControls();
             hideControl();
             return true;
         }
         if (isFullscreen() && KeyUtil.isMenuKey(event)) onToggle();
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
         if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
-        if (isFullscreen() && isGone(mBinding.control.getRoot()) && service() != null && mInput.onKeyEvent(event)) return true;
+        if (isFullscreen() && isGone(mBinding.control.getRoot()) && isBindingOwner() && mInput.onKeyEvent(event)) return true;
         if (KeyUtil.isMediaFastForward(event)) return onSeekForward();
         if (KeyUtil.isMediaRewind(event)) return onSeekBack();
         return super.dispatchKeyEvent(event);

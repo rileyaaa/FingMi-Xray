@@ -6,13 +6,16 @@ import android.view.MotionEvent;
 
 import com.fongmi.android.tv.utils.KeyUtil;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public final class VodInput extends SeekInput<VodInput.Listener> {
 
+    private record RemoteKey(int device, int code) {}
+
+    private final Map<RemoteKey, Long> presses = new HashMap<>();
+    private RemoteKey speedKey;
     private boolean fullscreen;
-    private int centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-    private long centerKeyDownTime;
-    private int speedKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-    private long speedKeyDownTime;
 
     public static VodInput create(Context context, Listener listener) {
         return new VodInput(context, listener);
@@ -34,7 +37,8 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
     }
 
     public void cancelControls() {
-        centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        presses.clear();
+        speedKey = null;
         cancelSeek();
         finishSpeedPress();
     }
@@ -51,33 +55,32 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
 
     private void handleKeyEvent(KeyEvent event) {
         if (onSeekKey(event)) return;
-        if (KeyUtil.isActionUp(event) && KeyUtil.isUpKey(event)) {
-            // An UP arriving after handoff must not open the next title's controls,
-            // or end a new speed press that started on that title.
-            if (event.getKeyCode() == speedKeyCode && event.getDownTime() == speedKeyDownTime) finishSpeedPress();
-            else if (!isSpeedPressActive()) listener.onKeyUp();
-        } else if (KeyUtil.isActionUp(event) && KeyUtil.isDownKey(event)) {
-            listener.onKeyDown();
-        } else if (KeyUtil.isEnterKey(event)) {
-            onCenterKey(event);
-        } else if (event.isLongPress() && KeyUtil.isUpKey(event) && !isSpeedPressActive()) {
-            beginSpeedPress();
-            if (isSpeedPressActive()) {
-                speedKeyCode = event.getKeyCode();
-                speedKeyDownTime = event.getDownTime();
+        RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode());
+        long time = event.getDownTime();
+        if (KeyUtil.isActionDown(event)) {
+            if (event.getRepeatCount() == 0) {
+                // A new DOWN can replace a press whose UP was consumed by another view.
+                if (key.equals(speedKey)) {
+                    speedKey = null;
+                    finishSpeedPress();
+                }
+                presses.put(key, time);
             }
-        }
-    }
-
-    private void onCenterKey(KeyEvent event) {
-        if (KeyUtil.isActionDown(event) && event.getRepeatCount() == 0) {
-            centerKeyCode = event.getKeyCode();
-            centerKeyDownTime = event.getDownTime();
-        } else if (KeyUtil.isActionUp(event)) {
-            boolean ownsPress = centerKeyCode == event.getKeyCode() && centerKeyDownTime == event.getDownTime();
-            if (!ownsPress) return;
-            centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-            if (!event.isCanceled()) listener.onKeyCenter();
+            // A first long-press repeat may arrive after the title or binding changed.
+            if (event.isLongPress() && KeyUtil.isUpKey(event) && !isSpeedPressActive()
+                    && Long.valueOf(time).equals(presses.get(key))) {
+                beginSpeedPress();
+                if (isSpeedPressActive()) speedKey = key;
+            }
+        } else if (KeyUtil.isActionUp(event) && presses.remove(key, time)) {
+            if (key.equals(speedKey)) {
+                speedKey = null;
+                finishSpeedPress(); // Canceled releases still restore the old speed.
+            } else if (!event.isCanceled()) {
+                if (KeyUtil.isEnterKey(event)) listener.onKeyCenter();
+                else if (KeyUtil.isDownKey(event)) listener.onKeyDown();
+                else if (!isSpeedPressActive()) listener.onKeyUp();
+            }
         }
     }
 

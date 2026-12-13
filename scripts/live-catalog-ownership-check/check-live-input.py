@@ -54,7 +54,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 class LiveTimer {
     static class KeyEvent {
-        static final int KEYCODE_UNKNOWN=0, KEYCODE_0=7, KEYCODE_9=16,
+        static final int KEYCODE_UNKNOWN=0, KEYCODE_0=7, KEYCODE_9=16, KEYCODE_MEDIA_TOP_MENU=300, KEYCODE_TV_CONTENTS_MENU=301,
             KEYCODE_NUMPAD_0=144,KEYCODE_NUMPAD_9=153,ACTION_DOWN=0,ACTION_UP=1;
         int code,action;
         KeyEvent(int c,int a){code=c;action=a;}
@@ -173,6 +173,7 @@ class LiveTimer {
         boolean isVideoPlaying(){return webPlaying;}
         void pauseVideo(){webPauses++;}
         Object getNavigationCallback(){return this;}
+        boolean dispatchKeyEvent(KeyEvent e){return false;}
         void onPause(){} void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
         boolean initialized=true;
         Object pendingResume;
@@ -255,12 +256,32 @@ class LiveTimer {
         final Pipe fingmiPipe=new Pipe();
         final VodInput mInput=VodInput.create(new Context(),this);
         int panels,centers;
-        public void onKeyUp(){panels++;} public void onKeyDown(){} public void onKeyCenter(){centers++;}
+        public void onKeyUp(){panels++;} public void onKeyDown(){panels++;} public void onKeyCenter(){centers++;}
         boolean isFinishing(){return false;}
         void showProgress(){}
         void press(int code,int action,boolean held,long time){
             KeyEvent key=new KeyEvent(code,action);key.held=held;key.time=time;
             expect(mInput.onKeyEvent(key));
+        }
+        static class VodPlayRequest {}
+        final VideoWeb mVod=this;
+        void onPreloadTransition(VodPlayRequest request,long was,long duration){transitions++;}
+        int transitions;
+        void updateDiscMenuVisibility(){} void setR1Callback(){}
+        View mFocus2;
+        boolean isFullscreen(){return true;}
+        boolean isVisible(View v){return v.visibility==View.VISIBLE;}
+        boolean isGone(View v){return v.visibility==View.GONE;}
+        boolean dispatchDiscMenuKey(KeyEvent e){return e.getKeyCode()==KeyEvent.KEYCODE_MEDIA_TOP_MENU;}
+        View getCurrentFocus(){return mBinding;}
+        void onToggle(){if(isGone(mBinding.panel))showControl(mBinding);else hideControl();}
+        boolean onSeekForward(){throw new AssertionError();}boolean onSeekBack(){throw new AssertionError();}
+        Runnable mR1;
+        {mBinding.panel=new View();}
+        void remote(int code,int action,int device,long time,boolean repeat,boolean cancel){
+            KeyEvent e=new KeyEvent(code,action);
+            e.device=device;e.time=time;e.held=repeat;e.canceled=cancel;
+            expect(mInput.onKeyEvent(e));
         }
         void hold(long ms){
             press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_DOWN,false,ms);
@@ -272,6 +293,8 @@ class LiveTimer {
                 case "replaced" -> {onPlaybackBindingReplaced();mService.bound=false;playbackReplaced=true;}
                 case "pause" -> onPause();
                 case "windowed" -> mInput.setFullscreen(false);
+                case "controls" -> showControl(mBinding);
+                case "preload" -> {onPreloadTransition((Object)new VodPlayRequest(),25,30);expect(transitions==1);}
                 case "next" -> onPlaybackRequested();
                 case "web" -> {playbackActive=true;onWebPlaybackChanged(true);}
                 default -> throw new AssertionError();
@@ -280,7 +303,8 @@ class LiveTimer {
         public void onSeeking(long delta){} void hideCenter(){}
 """ + methods(live.with_name("VideoActivity.java"),"onWebPlaybackChanged","setPlaybackMode","setTrackVisible",
               "setMediaOptionVisible","onServiceDisconnected","canSeek","onSeekEnd","onSeekCancel",
-              "onSpeedPressStart","onSpeedPressEnd","onPlaybackBindingReplaced","onPause","onPlaybackRequested") + """
+              "onSpeedPressStart","onSpeedPressEnd","onPlaybackBindingReplaced","onPause","onPlaybackRequested",
+              "showControl","hideControl","onPreloadTransition","dispatchKeyEvent") + """
     }
     static class Live {
         final List<Group> groups=new ArrayList<>(List.of(new Group()));
@@ -495,6 +519,71 @@ class LiveTimer {
             a.raw(d+4,0,2,12,false);a.raw(d+8,0,2,13,false);
             a.raw(d+4,1,2,12,false);a.raw(d+8,1,2,13,false);
             App.advance(2000);expect(a.number.equals("48"));
+        });
+        for(String mode:List.of("panel","disc","replaced","normal"))check("VOD dispatch "+mode,()->{
+            VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);a.mService.playing=true;
+            a.mService.bound=!mode.equals("replaced");
+            int up=KeyEvent.KEYCODE_DPAD_UP;
+            a.dispatchKeyEvent(new KeyEvent(up,0));
+            KeyEvent held=new KeyEvent(up,0);held.held=true;a.dispatchKeyEvent(held);
+            if(mode.equals("replaced")){
+                a.mService.bound=true;
+            }else{
+                expect(a.mService.speed==2f);
+                if(mode.equals("panel"))a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MENU,1));
+                if(mode.equals("disc"))a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MEDIA_TOP_MENU,0));
+                if(!mode.equals("normal"))expect(a.mService.speed==1f&&!a.mInput.isSpeedPressActive());
+            }
+            a.dispatchKeyEvent(new KeyEvent(up,1));
+            expect(a.mService.speed==1f&&!a.mInput.isSpeedPressActive()&&a.panels==0);
+        });
+        // The first long-press repeat can arrive *after* an episode or screen changed.
+        for(String event:List.of("lost","replaced","pause","windowed","next","web","preload","controls")){
+            for(int code:List.of(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_ENTER)){
+                for(boolean repeat:List.of(false,true))check("VOD early "+event+" key="+code+" repeat="+repeat,()->{
+                    VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);a.mService.playing=true;
+                    a.press(code,KeyEvent.ACTION_DOWN,false,12);
+                    a.change(event);
+                    if(a.mService==null||!a.mService.bound)a.mService=a.mController=new PlaybackService();
+                    a.mService.playing=true;
+                    a.playbackReplaced=false;a.playbackActive=false;a.mInput.setFullscreen(true);
+                    if(repeat)a.press(code,KeyEvent.ACTION_DOWN,true,12);
+                    expect(a.mService.speed==1f&&!a.mInput.isSpeedPressActive());
+                    a.press(code,KeyEvent.ACTION_UP,false,12);
+                    expect(a.panels==0&&a.centers==0);
+                    a.press(code,KeyEvent.ACTION_DOWN,false,43);
+                    a.press(code,KeyEvent.ACTION_UP,false,43);
+                    expect(a.panels+a.centers==1);
+                });
+            }
+        }
+        for(int code:List.of(KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_CHANNEL_DOWN,KeyEvent.KEYCODE_NUMPAD_ENTER)){
+            for(String mode:List.of("cancel","otherDevice","duplicate","otherPress","stray"))check("VOD "+mode+" "+code,()->{
+                VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);a.mService.playing=true;
+                if(!mode.equals("stray"))a.remote(code,0,1,125,false,false);
+                if(mode.equals("otherDevice"))a.remote(code,1,2,125,false,false);
+                if(mode.equals("otherPress"))a.remote(code,1,1,124,false,false);
+                expect(a.panels+a.centers==0);
+                a.remote(code,1,1,125,false,mode.equals("cancel"));
+                if(mode.equals("duplicate"))a.remote(code,1,1,125,false,false);
+                expect(a.panels+a.centers==(mode.equals("cancel")||mode.equals("stray")?0:1));
+            });
+        }
+        for(String mode:List.of("otherDevice","cancel","controls","replacement"))check("VOD running boost "+mode,()->{
+            VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);a.mService.playing=true;
+            a.hold(87);expect(a.mInput.isSpeedPressActive()&&a.mService.speed==2f);
+            int up=KeyEvent.KEYCODE_DPAD_UP;
+            switch(mode){
+                case "otherDevice" -> {
+                    a.remote(up,1,3,87,false,false);
+                    expect(a.mService.speed==2f);
+                    a.remote(up,1,2,87,false,false);
+                }
+                case "cancel" -> a.remote(up,1,2,87,false,true);
+                case "controls" -> a.change("controls"); // panel now consumes the release
+                case "replacement" -> a.remote(up,0,2,119,false,false);
+            }
+            expect(!a.mInput.isSpeedPressActive()&&a.mService.speed==1f&&a.panels==0);
         });
         for(String event:List.of("lost","replaced","pause","windowed","next","web")){
             check("VOD held speed "+event,()->{
