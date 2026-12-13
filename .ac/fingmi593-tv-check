@@ -1,4 +1,4 @@
-Validate TV update boundaries, retained live requests and VOD in one component batch; bounded Central retries only.
+Integrated TV wake resolver, retained catalog and VOD manual source reset checks.
 bridge-and-editor
 host-framework
 gradle-components

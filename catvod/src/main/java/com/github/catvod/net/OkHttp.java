@@ -47,7 +47,7 @@ public class OkHttp {
         return Loader.INSTANCE;
     }
 
-    public static OkDns dns() {
+    public static synchronized OkDns dns() {
         if (get().dns != null) return get().dns;
         return get().dns = new OkDns();
     }
@@ -67,12 +67,12 @@ public class OkHttp {
         return get().authInterceptor = new AuthInterceptor();
     }
 
-    public static OkAuthenticator authenticator() {
+    public static synchronized OkAuthenticator authenticator() {
         if (get().authenticator != null) return get().authenticator;
         return get().authenticator = new OkAuthenticator(selector());
     }
 
-    public static OkProxySelector selector() {
+    public static synchronized OkProxySelector selector() {
         if (get().selector != null) return get().selector;
         return get().selector = new OkProxySelector();
     }
@@ -258,14 +258,10 @@ public class OkHttp {
             OkHttp state = get();
             oldApi = homeRecovery ? state.client : null;
             oldPlayer = state.player;
-            // Keep preferences, but retire stale DNS mirrors, authenticator and selector.
-            if (state.dns != null) state.dns.clear();
-            state.dns = null;
-            if (homeRecovery) {
-                state.selector = null;
-                state.authenticator = null;
-                state.client = null;
-            }
+            // A foreground refresh is not a configuration reload. Keep the
+            // resolver and selection rules shared by current and future clients.
+            if (state.dns != null) state.dns.renewTransport();
+            if (homeRecovery) state.client = null;
             state.player = null;
         }
         if (oldApi != null) { cancelAll(oldApi); oldApi.connectionPool().evictAll(); }
