@@ -55,6 +55,8 @@ The [host replay](../scripts/standby-recovery-check/StandbyContract.java) covers
 
 The recovery timer samples the default network **and** its meaningful DNS and route identity before refreshing. This prevents two refreshes when the same Wi-Fi network already changed DNS but Android's link callback is still queued. The `links-late`, `links-cosmetic` and `links-unavailable` scenarios also distinguish this change from a reorder or a temporarily unavailable link snapshot.
 
+For a terminal network error after a completed wake refresh, a missing default network can return between the first loss sample and the adapter's second observation. If Wi-Fi is already back, the adapter re-arms the owed foreground ticket without depending on another network callback. If it is still offline, the ordinary loss grace remains in control. Neither case extends the original 12-second admission window. The host checks `terminal-between` and `terminal-silent` exercise the adapter callbacks, not a real player retry.
+
 The default-network monitor still preserves the last known DNS shape across a temporary null LinkProperties read. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, keepalive, background service start, forced restart or Media3 stub was added. **Evidence boundary:** JVM framework fixtures cover the event ordering; Android broadcast delivery, physical Hisense wake, native playback (`NATIVE NOT_RUN`) and actual DLNA/service recovery remain unverified.
 
 ### MPV surface retirement at the Media3 view boundary

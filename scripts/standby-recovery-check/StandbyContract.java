@@ -191,6 +191,27 @@ public final class StandbyContract {
         System.out.println("FIX_LOSS_WITHOUT_CALLBACK last_attempt_offline=0 same_network_rearmed=1");
     }
 
+    private static void terminalReturn(boolean betweenSamples) throws Exception {
+        var a=first(LIVE,"live");
+        to(100); off(a);
+        to(200); on(a);
+        to(550); exact("live@550:1");
+        to(700); cm.active=null;
+        if (betweenSamples) cm.afterNextRead=WIFI;
+        check(TvNetworkRecovery.deferTerminalNetworkError(a),"independent loss inside the terminal wake window");
+        if (!betweenSamples) {
+            to(800); cm.active=WIFI; // no loss or availability callback; loss grace observes the return
+        }
+        long delivery=betweenSamples?1050L:1900L;
+        to(delivery-1); exact("live@550:1");
+        to(delivery); exact("live@550:1","live@"+delivery+":1");
+        cm.callback.onCapabilitiesChanged(WIFI,new NetworkCapabilities());
+        to(12201); cm.active=null;
+        check(!TvNetworkRecovery.deferTerminalNetworkError(a),"late link return cannot extend the original wake window");
+        to(20000); exact("live@550:1","live@"+delivery+":1");
+        check(Looper.queued()==0&&probes.equals(List.of(550L,delivery)),"no additional callbacks or polling");
+    }
+
     private static void linksLate() throws Exception {
         var a=first(HOME,"home");
         to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
@@ -345,6 +366,8 @@ public final class StandbyContract {
             case "loss-grace"->graceOffline();
             case "loss-last"->graceLast();
             case "observer-late"->observerLate();
+            case "terminal-between"->terminalReturn(true);
+            case "terminal-silent"->terminalReturn(false);
             case "links-late"->linksLate();
             case "links-cosmetic"->linksCosmetic();
             case "links-unavailable"->linksUnavailable();

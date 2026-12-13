@@ -11,7 +11,13 @@ public final class ConnectivityManager {
     public LinkProperties links;
     public NetworkCallback callback;
     public int registered,unregistered;
-    public Network getActiveNetwork(){return active;}
+    // Model a return between two synchronous samples, with no callback in between.
+    public Network afterNextRead;
+    public Network getActiveNetwork(){
+        Network sample=active;
+        if(afterNextRead!=null) {active=afterNextRead;afterNextRead=null;}
+        return sample;
+    }
     public LinkProperties getLinkProperties(Network network){
         if(!network.equals(active)) throw new AssertionError("non-default network sampled");
         return links;

@@ -127,7 +127,9 @@ public final class TvNetworkRecovery {
                 // A platform power hint alone, without an observed screen-off, is not a wake receipt.
                 return false;
             }
-            observe(true);
+            // Wi-Fi can already be back on the second sample. With no identity
+            // change and no pending loss grace, there may be no callback to re-arm us.
+            if (observe(true) != null) begin(false);
             return true;
         } catch (RuntimeException ignored) {
             return false;
