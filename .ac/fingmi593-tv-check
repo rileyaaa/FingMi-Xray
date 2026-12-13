@@ -1,4 +1,5 @@
-Exercise verified inputs and actual non-app Gradle modules after e44bedd8. Full app remains blocked by custom media inputs.
+Cross-check 593 owned TV source closure at da508d45, including media admission + compiled CatVod + exact bridge.
 bridge-and-editor
 host-framework
 gradle-components
+combined-dex

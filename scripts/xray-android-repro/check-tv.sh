@@ -167,3 +167,9 @@ for owned in tv/TvXraySettings tv/TvXrayStore tv/TvXrayService policy/DraftInput
 done
 sha256sum "$work/dex/classes.dex"
 echo 'EDITOR_DEX API37.0/min24 settings, storage, service and policy; no APK or device'
+
+# Same-run handoff only, after the exact bridge and both ABI receipts.
+if [[ ${FINGMI_STAGE_BRIDGE:-} == 1 ]]; then
+    mkdir -m 700 "$RUNNER_TEMP/fingmi593-owned"
+    install -m 600 "$aar" "$RUNNER_TEMP/fingmi593-owned/bridge.aar"
+fi

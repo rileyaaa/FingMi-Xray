@@ -9,36 +9,30 @@ cd -- "$(dirname -- "$0")/.."
 
 temp="$(mktemp -d)"
 trap 'rm -rf -- "$temp"' EXIT
-sdk="$ANDROID_HOME/platforms/android-37.0/android.jar"
+source scripts/fingmi593-owned-inputs.sh
 tools="$ANDROID_HOME/build-tools/37.0.0"
-unzip -p "$FINGMI_AAR" classes.jar > "$temp/native-classes.jar"
-okhttp="$FINGMI_TEST_DEPS/okhttp-jvm-5.5.1.jar"
-stdlib="$FINGMI_TEST_DEPS/kotlin-stdlib-2.1.21.jar"
-okio="$FINGMI_TEST_DEPS/okio-jvm-3.18.1.jar"
-tv=app/src/leanback/java/com/fingmi593/tv
-mapfile -t sources < <(find tv-extension/src/main -type f -name '*.java' | LC_ALL=C sort)
 mkdir "$temp/dex"
-"$JAVA_HOME/bin/javac" --release 21 -encoding UTF-8 \
-  -cp "$sdk:$temp/native-classes.jar:$okhttp:$stdlib:$okio" -d "$temp/classes" \
-  "${sources[@]}" "$tv"/{TvXraySettings,TvXrayStore,TvXrayService,TvPlaybackPipe,ScopedHttpRequests,TvNetworkRecovery,ProtectedStrmReader,ProtectedStrmLoader}.java \
-  app/src/main/java/com/fongmi/android/tv/playback/live/LiveSourceAdmission.java
+"$JAVA_HOME/bin/javac" --release 21 -proc:none -encoding UTF-8 \
+  -cp "$sdk:$deps" -d "$temp/classes" "${sources[@]}"
 "$JAVA_HOME/bin/jar" --create --file "$temp/owned-java.jar" -C "$temp/classes" .
-"$tools/d8" --release --min-api 24 --lib "$sdk" \
-  --classpath "$temp/native-classes.jar" --classpath "$okhttp" --classpath "$stdlib" --classpath "$okio" \
+classpath=()
+for lib in "${libs[@]}"; do classpath+=(--classpath "$lib"); done
+"$tools/d8" --release --min-api 24 --lib "$sdk" "${classpath[@]}" \
   --output "$temp/dex" "$temp/owned-java.jar"
 "$tools/dexdump" "$temp/dex/classes.dex" > "$temp/dex-classes.txt"
-python3 -B - "$temp/dex/classes.dex" "$temp/dex-classes.txt" <<'PY'
+python3 -I -B - "$temp/dex/classes.dex" "$temp/dex-classes.txt" "${sources[@]}" <<'PY'
 import hashlib
 from pathlib import Path
+import re
 import sys
 
 dex = Path(sys.argv[1]).read_bytes()
 symbols = Path(sys.argv[2]).read_text()
-expected = ("tv/TvNetworkRecovery", "tv/TvXraySettings", "tv/TvXrayStore", "tv/TvXrayService", "tv/TvPlaybackPipe", "tv/ProtectedStrmReader", "tv/ProtectedStrmLoader",
-            "policy/ScreenWake", "policy/NetworkObservation", "policy/DraftInput", "policy/SettingWrites")
-for suffix in expected:
-    assert f"Lcom/fingmi593/{suffix};" in symbols, suffix
-assert "Lcom/fongmi/android/tv/playback/live/LiveSourceAdmission;" in symbols
-assert dex[:4] == b"dex\n" and "com/fingmi593/policy/PolicyContract;" not in symbols
-print("PASS_593_ISOLATED_DEX_MIN24 SDK37, NOT_APK; bytes", len(dex), "sha256", hashlib.sha256(dex).hexdigest())
+classes = set(re.findall(r"Class descriptor\s*:\s*'L([^']+);'", symbols))
+expected = {str(Path(p).with_suffix("")).split("/java/", 1)[1] for p in sys.argv[3:]}
+missing = expected - classes
+if missing or not classes or not dex.startswith(b"dex\n") or any(name.endswith("Contract") for name in classes):
+    raise SystemExit(f"Incomplete or contaminated TV DEX: missing {sorted(missing)}")
+print("PASS_593_ISOLATED_DEX_MIN24 SDK37, NOT_APK; definitions", len(expected),
+      "bytes", len(dex), "sha256", hashlib.sha256(dex).hexdigest())
 PY

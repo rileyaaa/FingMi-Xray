@@ -120,3 +120,12 @@ if (( ${#failed[@]} )); then
     exit 1
 fi
 echo '10/10 controlled host checks; no product playback, hardware Keystore or UI validation'
+
+# These use the same verified bytes, not a second media download. The real
+# app still requires a different, independently approved media receipt.
+python3 -I -B scripts/test-fingmi593-media-snapshot.py "$work/common.aar"
+if [[ ${FINGMI_CHECK_OWNED:-} == 1 ]]; then
+    export FINGMI_AAR="$RUNNER_TEMP/fingmi593-owned/bridge.aar" FINGMI_TEST_DEPS="$work"
+    bash scripts/fingmi593-jvm.sh
+    bash scripts/fingmi593-owned-dex.sh
+fi

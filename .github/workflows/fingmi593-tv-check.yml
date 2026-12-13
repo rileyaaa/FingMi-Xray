@@ -23,6 +23,12 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
+          if grep -Fxq 'combined-dex' .ac/fingmi593-tv-check; then
+            for marker in bridge-and-editor host-framework gradle-components; do
+              grep -Fxq "$marker" .ac/fingmi593-tv-check || exit 2
+            done
+            if grep -Fxq gradle-prebuild .ac/fingmi593-tv-check; then exit 2; fi
+          fi
           bash scripts/fingmi593-tv-check.sh host
       - name: Six Maven inputs and inherited Android archives
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -47,19 +53,10 @@ jobs:
           if grep -Fxq 'bridge-and-editor' .ac/fingmi593-tv-check; then
             export JAVA_HOME="$JAVA_HOME_21_X64"
             export PATH="$JAVA_HOME/bin:$PATH"
+            if grep -Fxq 'combined-dex' .ac/fingmi593-tv-check; then export FINGMI_STAGE_BRIDGE=1; fi
             bash scripts/xray-android-repro/check-tv.sh --runner
           else
             bash scripts/xray-android-repro/check-tv.sh --source-only
-          fi
-      - name: Controlled TV storage, playback ownership and HTTP fixtures
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        run: |
-          if grep -Fxq 'host-framework' .ac/fingmi593-tv-check; then
-            export JAVA_HOME="$JAVA_HOME_21_X64"
-            export PATH="$JAVA_HOME/bin:$PATH"
-            bash scripts/fingmi593-framework.sh --runner
-          else
-            bash scripts/fingmi593-framework.sh --source-only
           fi
       - name: Optional Gradle module checks or explicit TV pre-build (app requires media inputs)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -74,4 +71,15 @@ jobs:
             bash scripts/fingmi593-prebuild.sh --components
           else
             bash scripts/fingmi593-prebuild.sh --inputs-only
+          fi
+      - name: TV fixtures and optional combined production source DEX (no APK)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          if grep -Fxq 'host-framework' .ac/fingmi593-tv-check; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            if grep -Fxq 'combined-dex' .ac/fingmi593-tv-check; then export FINGMI_CHECK_OWNED=1; fi
+            bash scripts/fingmi593-framework.sh --runner
+          else
+            bash scripts/fingmi593-framework.sh --source-only
           fi

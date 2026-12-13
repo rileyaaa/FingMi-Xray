@@ -9,16 +9,10 @@ cd -- "$(dirname -- "$0")/.."
 
 temp="$(mktemp -d)"
 trap 'rm -rf -- "$temp"' EXIT
-unzip -p "$FINGMI_AAR" classes.jar > "$temp/classes.jar"
-[ -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]
-deps="$FINGMI_TEST_DEPS/okhttp-jvm-5.5.1.jar:$FINGMI_TEST_DEPS/kotlin-stdlib-2.1.21.jar:$FINGMI_TEST_DEPS/okio-jvm-3.18.1.jar"
-mapfile -t sources < <(find tv-extension/src -type f -name '*.java' | LC_ALL=C sort)
-tv=app/src/leanback/java/com/fingmi593/tv
-"$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 \
-    -cp "$ANDROID_HOME/platforms/android-37.0/android.jar:$temp/classes.jar:$deps" -d "$temp/java" \
-    "${sources[@]}" "$tv/TvXraySettings.java" "$tv/TvXrayStore.java" "$tv/TvXrayService.java" \
-    "$tv/TvPlaybackPipe.java" "$tv/ScopedHttpRequests.java" "$tv/TvNetworkRecovery.java" "$tv/ProtectedStrmReader.java" "$tv/ProtectedStrmLoader.java" \
-    app/src/main/java/com/fongmi/android/tv/playback/live/LiveSourceAdmission.java
+source scripts/fingmi593-owned-inputs.sh
+mapfile -t tests < <(find tv-extension/src/test -type f -name '*.java' | LC_ALL=C sort)
+"$JAVA_HOME/bin/javac" --release 17 -proc:none -encoding UTF-8 \
+    -cp "$sdk:$deps" -d "$temp/java" "${sources[@]}" "${tests[@]}"
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.policy.PolicyContract
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.tv.ScopedHttpRequestsContract
 "$JAVA_HOME/bin/java" -cp "$temp/java:$deps" com.fingmi593.tv.ProtectedStrmContract
