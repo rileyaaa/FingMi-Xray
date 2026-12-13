@@ -104,6 +104,11 @@ GO
 go build -trimpath -o "$stage/bin/" golang.org/x/mobile/cmd/gobind golang.org/x/mobile/cmd/gomobile
 export PATH="$stage/bin:$PATH"
 go test -count=1 "$module/bridge"
+# Pinned gomobile ignores a failed graph query and leaves an empty go.mod.
+# Fail at the original lookup instead, with the actual absent module name.
+for target in arm arm64; do
+  GOOS=android GOARCH="$target" go list -m -json all >/dev/null
+done
 gomobile bind -target=android/arm,android/arm64 -androidapi 24 -javapkg=com.fingmi593 \
   -trimpath '-ldflags=-checklinkname=0 -s -w -buildid= -extldflags=-Wl,-z,max-page-size=16384,--pack-dyn-relocs=android' \
   -o "$stage/result/bridge.aar" "$module/bridge"

@@ -67,8 +67,14 @@ export PATH="$goroot/bin:$JAVA_HOME/bin:$PATH" GOTOOLCHAIN=local
 go version
 (
     cd "$work/intake"
-    go mod download
+    # A no-argument download only populates the immediate graph. gomobile
+    # additionally lists the full Go graph and tidies its generated modules,
+    # which need .info metadata and the checksummed test dependencies.
+    mapfile -t pinned < <(awk '$2 !~ /\/go\.mod$/ {print $1 "@" $2}' go.sum)
+    go mod download "${pinned[@]}"
+    go list -mod=readonly -m -json all > "$work/modules.json"
     GOPROXY=off go mod verify
+    echo "BRIDGE_INTAKE ${#pinned[@]} checksummed archives plus module metadata"
 )
 cmp native-bridge/go.mod "$work/intake/go.mod"
 cmp native-bridge/go.sum "$work/intake/go.sum"
