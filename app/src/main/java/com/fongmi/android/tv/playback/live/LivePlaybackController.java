@@ -199,8 +199,10 @@ public class LivePlaybackController {
     }
 
     public boolean isResolvedCatchup() {
-        LivePlayRequest request = state.getPlayingRequest();
-        return request != null && request.isCatchup();
+        // The Live menu toggles the selection that refresh() will request,
+        // even while its URL is pending and the previous player is visible.
+        LivePlayRequest request = state.getActiveRequest();
+        return request != null && request.isCatchup() && request.matches(state.getChannel());
     }
 
     public void prevChannel() {

@@ -10,6 +10,8 @@ main = src / "main/java/com/fongmi/android/tv"
 live = main / "playback/live"
 tv = src / "leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java"
 base = main / "ui/activity/PlaybackActivity.java"
+pipe = src / "leanback/java/com/fingmi593/tv/TvPlaybackPipe.java"
+policy = src.parents[1] / "tv-extension/src/main/java/com/fingmi593/policy"
 
 
 def extract(path, *names):
@@ -18,7 +20,7 @@ def extract(path, *names):
         return "static " + source[source.index("public "):]
     chunks = []
     for name in names:
-        hits = re.findall(r"(?ms)^    (?:public|private|protected) [^\n]*?\b" + name +
+        hits = re.findall(r"(?ms)^    (?:public|private|protected) [^{}\n]*?\b" + name +
                           r"\([^\{]*?\) \{.*?^    \}", source)
         if len(hits) != 1:
             raise ValueError((path, name, len(hits)))
@@ -34,6 +36,9 @@ factory = model[model.index("    public LivePlaybackController createPlaybackCon
 resolver = model[model.index("    private void getUrl(LivePlayRequest request,"):
                  model.index("    @Override\n    public void cancelUrl()")]
 
+screen = tv.read_text(encoding="utf-8")
+toggle = screen.split("mBinding.control.action.fingmiXray.setOnClickListener(view -> {",1)[1].split("        });",1)[0]
+identity = next(line for line in screen.splitlines() if "private Object fingmiLiveIdentity()" in line)
 service = main / "service/PlaybackService.java"
 callback_src = base.read_text(encoding="utf-8")
 cb_start = callback_src.index("        public void onError(String msg)", callback_src.index("private final PlaybackService.PlayerCallback mPlayerCallback"))
@@ -50,7 +55,9 @@ import java.util.function.Function;
 class LiveCommit {
     @interface Nullable {} @interface NonNull {}
     record Group(String getName) {}
-    record Channel(Group getGroup, int getIndex) {}
+    record Channel(Group getGroup, int getIndex) {
+        String getName(){return "TVBS";} String getShow(){return "line 2";}
+    }
     record EpgData() {}
     record MediaMetadata() {}
     record Url(String v) {String uri(){return v;}}
@@ -118,7 +125,7 @@ class LiveCommit {
 """ + extract(live / "LivePlaybackController.java", "onPlaybackResult", "cannotApply",
               "applyPlaybackResult", "startResolvedPlayback","onPlaybackServiceReady",
               "syncPlaybackMetadata","restorePlaybackIfNeeded","selectChannel","refresh",
-              "requestLive","requestCatchup","requestPlayback","reset","playbackEnded","playbackError",*ui_gates) + """
+              "requestLive","requestCatchup","requestPlayback","reset","playbackEnded","playbackError","isResolvedCatchup",*ui_gates) + """
     }
     interface Factory {}
     record PlaySpec(String getKey, Factory calls) {
@@ -408,6 +415,58 @@ class LiveCommit {
         return a.vm.submitted==2 && next!=null && next!=first && next.isCatchup() &&
             next.getCatchupData()==row && next.getPosition()==target;
     }
+    static class TvXrayStore {
+        enum State {READY,DAMAGED}
+        record Value(String groups,String channels,boolean builtin){}
+        record Read(State state,Value value){}
+        final Value settings;
+        TvXrayStore(Value value){settings=value;}
+        Read read(){return new Read(State.READY,settings);}
+    }
+    static class Rules {
+        Object overrideOwner;
+        Boolean overrideEnabled;
+        TvXrayStore.Value host;
+        void stop(){}
+        void discardUncommittedPointer(){}
+""" + extract(pipe,"clearManualSelection","toggle","automaticLive","prefers") + """
+    }
+    static class Menu {
+        final Rules fingmiPipe=new Rules();
+        final LiveSourceAdmission.Owner liveSources=new LiveSourceAdmission.Owner();
+        final LivePlaybackController mLive=new Activity().model;
+        final Channel mChannel=new Channel(new Group("news"),1);
+""" + extract(tv,"fingmiGroup","fingmiIdentity","captureLiveSource","retireLiveSource","fingmiLiveAuto") + identity + """
+        void click(){
+""" + toggle + """
+        }
+        boolean test(String rule,boolean oldReplay,boolean selectedReplay,boolean manual,boolean otherLine){
+            fingmiPipe.host=new TvXrayStore.Value(rule.equals("group")?"News":"",
+                switch(rule){case "custom" -> "tvbs";case "display" -> "line*";case "both" -> "TVBS,TVBS";default -> "";},
+                rule.equals("builtin") || rule.equals("both"));
+            var row=new EpgData();
+            var state=mLive.state;
+            state.setChannel(mChannel);
+            state.setPlayingRequest(oldReplay?LivePlayRequest.catchup(mChannel,row,8):LivePlayRequest.live(mChannel,0),"old");
+            var request=otherLine?LivePlayRequest.catchup(new Channel(mChannel.getGroup(),0),row,481):
+                selectedReplay?LivePlayRequest.catchup(mChannel,row,481):LivePlayRequest.live(mChannel,0);
+            state.setPendingRequest(request);
+            var initial=captureLiveSource(request);
+            boolean automatic=!selectedReplay && !rule.equals("none");
+            if(initial.protectsRemotePointer()!=(automatic && !otherLine))return false;
+            if(manual)fingmiPipe.toggle(fingmiLiveIdentity(),automatic);
+            for(int click=1;click<=2;click++){
+                click();
+                var next=state.getPendingRequest();
+                if(initial.isCurrent() || next==request || next.isCatchup()!=selectedReplay)return false;
+                if(selectedReplay && (next.getCatchupData()!=row || next.getPosition()!=481))return false;
+                initial=captureLiveSource(next);
+                if(initial.protectsRemotePointer()!=(automatic ^ manual ^ (click==1)))return false;
+                request=next;
+            }
+            return true;
+        }
+    }
     static boolean sourceFailure(boolean same,boolean replay,String phase,String failure){
         Activity a=new Activity();
         String key="https://fixture.invalid/choice";
@@ -572,6 +631,16 @@ class LiveCommit {
                     else failures.merge(phase+"-"+fault,1,Integer::sum);
                 }
         System.out.println("TV_LIVE_FAILURE_EVENTS "+passed+"/"+total+" JVM; service callback and stale player");
+        passed=total=0;
+        for(String rule:List.of("none","custom","display","group","builtin","both"))
+            for(boolean old:List.of(false,true))for(boolean replay:List.of(false,true))for(boolean manual:List.of(false,true))
+                    for(boolean otherLine:List.of(false,true)){
+                if(replay && otherLine)continue;
+                total++;
+                if(new Menu().test(rule,old,replay,manual,otherLine))passed++;
+                else failures.merge(rule+" old="+old+" next="+replay,1,Integer::sum);
+            }
+        System.out.println("TV_LIVE_MANUAL_TOGGLE "+passed+"/"+total+" JVM; real user action, local rule inputs only");
         if(!failures.isEmpty())throw new AssertionError(failures);
     }
 }
@@ -581,5 +650,5 @@ with tempfile.TemporaryDirectory() as temp:
     src = Path(temp) / "LiveCommit.java"
     src.write_text(code, encoding="utf-8")
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-encoding", "UTF-8",
-                    "-d", temp, str(src)], check=True)
+                    "-d", temp, str(src),str(policy / "ChannelRules.java"),str(policy / "BuiltInStations.java")], check=True)
     subprocess.run(["java", "-cp", temp, "LiveCommit"], check=True)
