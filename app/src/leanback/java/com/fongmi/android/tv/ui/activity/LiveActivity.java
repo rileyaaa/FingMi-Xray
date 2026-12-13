@@ -92,6 +92,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
     private final LiveSourceAdmission.Owner liveSources = new LiveSourceAdmission.Owner();
     private LivePlaybackController mLive;
+    private Live mRouteCatalog;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
     private EpgDataAdapter mEpgDataAdapter;
@@ -271,6 +272,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onLiveParsed(Live live) {
+        // Different feeds can have identical display, group and station names.
+        // Only a refresh of this same feed keeps a per-station manual choice.
+        if (mRouteCatalog != live) fingmiPipe.clearManualSelection();
+        mRouteCatalog = live;
         mViewModel.parseXml(live);
         setGroup(live);
         setWidth(live);
@@ -1145,6 +1150,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             player().clear();
             player().stop();
         }
+        fingmiPipe.stop();
         resetAdapter();
         hideControl();
         mLive.reset();

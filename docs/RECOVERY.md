@@ -85,6 +85,12 @@ The TV editor rejects an over-limit insertion or selection replacement as a whol
 
 Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a UTF-8 Java 21 runtime. It exercises the production field method against controlled input-filter callbacks (34 host checks), not Android IME event splitting. The explicit clipboard path still requires a single plain-text share and validates the complete source before applying it.
 
+### Live source handoff
+
+A regular Live HTTP start used to compare its new key with the player's old key while waiting for the selected transport. That rejected both the first item and replacement channels. [The ownership replay](../scripts/live-catalog-ownership-check/check-live-commit.py) uses the actual Live request/result, controller resolution, Activity commit and player key methods. It went from 18/84 to 84/84: install only an active request with the current binding, reject a late outcome even for the same URL, retain the previous key when declined, and do not change routes mid-resolution. Player, service and media are doubles, not real playback.
+
+Changing catalogs stops the prior TV pipe immediately, even when parsing takes time or fails. A manual per-station override survives a same-feed refresh, but cannot follow the same group and station label into another feed. Stored custom and preset settings do not change. [The key and source replay](../scripts/live-catalog-ownership-check/check-live-input.py) covers both manual directions and the old-pipe boundary with controlled views and service. No Android Binder or device claim.
+
 ### First-line TXT channel rules
 
 A TXT file signature can survive in the first station name or group. Ignore one leading U+FEFF in comparison keys only; never edit the playlist, rule text, stored group, station, URL or bookmark. Embedded and trailing U+FEFF stay literal. This is not a migration between previously saved BOM and non-BOM lists.

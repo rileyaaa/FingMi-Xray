@@ -52,11 +52,13 @@ public final class TvPlaybackPipe {
 
     public TvPlaybackPipe(Activity host) { this.host=host; }
 
+    public void clearManualSelection() {
+        overrideOwner=null;
+        overrideEnabled=null;
+    }
+
     public boolean prefers(Object identity, boolean automatic) {
-        if (!java.util.Objects.equals(overrideOwner,identity)) {
-            overrideOwner=null;
-            overrideEnabled=null;
-        }
+        if (!java.util.Objects.equals(overrideOwner,identity)) clearManualSelection();
         return overrideEnabled == null ? automatic : overrideEnabled;
     }
 

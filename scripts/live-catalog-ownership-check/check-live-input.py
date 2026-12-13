@@ -14,6 +14,7 @@ base = src / "main/java/com/fongmi/android/tv"
 live = tv / "activity/LiveActivity.java"
 channels = tv / "adapter/ChannelAdapter.java"
 navigation = base / "playback/live/LivePlaybackController.java"
+pipe = src / "leanback/java/com/fingmi593/tv/TvPlaybackPipe.java"
 playback = base / "ui/activity/PlaybackActivity.java"
 
 
@@ -44,6 +45,9 @@ def projection():
     events = "\n".join(f"static final int {name}={i};" for i, name in enumerate(codes, 50))
     optional = [name for name in ("onServiceDisconnected", "cancelLiveInput")
                 if f"void {name}(" in live.read_text(encoding="utf-8")]
+    pipe_methods = ["toggle", "prefers"]
+    if "void clearManualSelection(" in pipe.read_text(encoding="utf-8"):
+        pipe_methods.append("clearManualSelection")
     return """
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -152,6 +156,16 @@ class LiveTimer {
         final List<Group> groups=new ArrayList<>(List.of(new Group()));
         List<Group> getGroups(){return groups;}
         boolean isSelected(){return true;}
+        // Live.equals uses only the display name. Both feeds have the same name.
+        @Override public boolean equals(Object o){return o instanceof Live;}
+        @Override public int hashCode(){return 1;}
+    }
+    static class Pipe {
+        Object overrideOwner;
+        Boolean overrideEnabled;
+        int stops;
+        void stop(){stops++;}
+""" + methods(pipe,*pipe_methods) + """
     }
     static class LiveConfig {
         static Live latest;
@@ -214,7 +228,14 @@ class LiveTimer {
     static class PlayerSetting {static boolean isBackgroundOff(){return true;}}
     static class Activity extends Playback implements LiveInput.Listener {
         final LiveInput mInput=LiveInput.create(new Context(),this);
-        final Activity fingmiPipe=this,mClock=this,mGroupAdapter=this;
+        final Pipe fingmiPipe=new Pipe();
+        final Activity mClock=this,mGroupAdapter=this,mViewModel=this;
+        Live mRouteCatalog;
+        final Object station=List.of("group","station");
+        boolean automatic,selected;
+        void parseXml(Live feed){}
+        void setGroup(Live feed){selected=fingmiPipe.prefers(station,automatic);}
+        void setWidth(Live feed){}
         final View mBinding=new View();
         Runnable mR0=this::setSelected,mR1,mR2,mR3,mR4;
         Group mGroup=new Group();
@@ -246,7 +267,7 @@ class LiveTimer {
         public void onMenu(){}
 """ + methods(live,"onAction","checkPlay","onPlay","onPaused",
               "onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
-              "renderGroupChannels","setChannelPosition","setSelected","setLive","isPlaybackServiceReady","onReclaim") + """
+              "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","setLive","isPlaybackServiceReady","onReclaim") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
         void key(int code){
@@ -413,6 +434,25 @@ class LiveTimer {
                     expect(original.speed==(active?(op==0?2f:1f+op*0.25f):1f));
                 });
         }
+        for (boolean same:List.of(false,true)) for (boolean automatic:List.of(false,true)) {
+            for (boolean manual:List.of(false,true)) check("catalog same="+same+" automatic="+automatic+" manual="+manual,()->{
+                Activity a=new Activity();
+                Live first=new Live(),second=same?first:new Live();
+                a.automatic=automatic;
+                a.onLiveParsed(first);
+                expect(a.selected==automatic);
+                if(manual)a.fingmiPipe.toggle(a.station,automatic);
+                boolean before=manual?!automatic:automatic;
+                expect(a.fingmiPipe.prefers(a.station,automatic)==before);
+                a.setLive(second);
+                a.onLiveParsed(second);
+                expect(a.selected==(same?before:automatic));
+            });
+        }
+        check("retire the previous pipe before the catalog is ready",()->{
+            Activity a=new Activity();a.setLive(new Live());
+            expect(a.fingmiPipe.stops==1 && a.loaded==1);
+        });
         check("new digit after resume",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);
             App.advance(2000);expect(a.number.equals("6"));

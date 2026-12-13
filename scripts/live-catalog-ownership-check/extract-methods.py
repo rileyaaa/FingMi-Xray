@@ -13,7 +13,7 @@ def method(text,name):
 tv="app/src/leanback/java/com/fingmi593/tv/"
 pipe=read(tv+"TvPlaybackPipe.java")
 activity=read("app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java")
-pipeSrc="\n".join(method(pipe,n) for n in ["prefers","toggle","automaticLive"])
+pipeSrc="\n".join(method(pipe,n) for n in ["clearManualSelection","prefers","toggle","automaticLive"])
 (out/"CatalogPipe.java").write_text("""package com.fingmi593.tv;
 import android.content.Context;
 final class CatalogPipe {
