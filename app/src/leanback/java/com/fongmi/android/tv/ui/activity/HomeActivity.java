@@ -553,6 +553,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void recoverHome() {
         if (!canRecoverHome()) return;
+        ImgUtil.resetNetworkFailures();
         OkHttp.refreshForegroundNetwork(true);
         com.fongmi.android.tv.api.loader.BaseLoader.get().clear();
         // An initial HTTP failure has no Site to refresh. Only a real foreground ticket retries it.

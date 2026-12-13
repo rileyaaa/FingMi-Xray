@@ -1407,6 +1407,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         super.onResume();
         TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, () -> mLive != null && isBindingOwner(),
                 () -> {
+                    ImgUtil.resetNetworkFailures();
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
                     if (mLive.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
                     if (mChannel != null && !hasActivePlaybackSession()) mLive.refresh();

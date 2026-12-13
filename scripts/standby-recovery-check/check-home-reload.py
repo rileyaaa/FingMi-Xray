@@ -71,6 +71,7 @@ class HomeActivity extends Activity {
         static void finish(){work.remove().run(); Looper.to(Looper.now());}
     }
     static int api, refresh, shows, attempts;
+    static class ImgUtil { static void resetNetworkFailures(){} }
     static class OkHttp {
         static void cancel(String tag){}
         static void refreshForegroundNetwork(boolean home){if(!home) throw new AssertionError(); api++;}

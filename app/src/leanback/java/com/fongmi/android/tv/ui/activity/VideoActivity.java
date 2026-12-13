@@ -1778,6 +1778,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onResume();
         TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> mVod != null && isBindingOwner(),
                 () -> {
+                    ImgUtil.resetNetworkFailures();
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
                     if (mVod.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
                     if (!hasActivePlaybackSession()) mVod.refresh();

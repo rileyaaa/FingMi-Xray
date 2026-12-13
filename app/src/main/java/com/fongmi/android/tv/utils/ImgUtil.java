@@ -48,7 +48,16 @@ public class ImgUtil {
     private static final int MAX_DATA_URI_LENGTH = 8 * 1024 * 1024;
     private static final Pattern IMAGE_MIME = Pattern.compile("image/[a-z0-9.+-]+");
     private static final Set<String> failed = Collections.synchronizedSet(new HashSet<>());
+    private static volatile long failureEpoch;
     private static final Cache<String, Image> CACHE = CacheBuilder.newBuilder().maximumWeight(MAX_CACHE_SIZE).weigher((String key, Image value) -> value.data().length).build();
+
+    /** Allow the next visible bind to retry; do not discard valid images or locally cached data. */
+    public static void resetNetworkFailures() {
+        synchronized (failed) {
+            failureEpoch++;
+            failed.clear();
+        }
+    }
 
     public static void logo(ImageView view) {
         try {
@@ -167,11 +176,15 @@ public class ImgUtil {
     }
 
     private static RequestListener<Drawable> getListener(String text, String url, ImageView view, boolean vod) {
+        long epoch = failureEpoch;
         return new RequestListener<>() {
             @Override
             public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
+                synchronized (failed) {
+                    if (epoch != failureEpoch) return true;
+                    failed.add(url);
+                }
                 view.setImageDrawable(getTextDrawable(text, vod));
-                failed.add(url);
                 return true;
             }
 
