@@ -41,6 +41,7 @@ def projection():
     return """
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.function.Consumer;
 import java.util.regex.*;
 class FavoriteLines {
     @interface Nullable {}
@@ -387,6 +388,54 @@ class FavoriteLines {
         System.out.println("TV_MIXED_TXT_LINES "+valid+"/8 JVM_ONLY");
         if(valid!=8) throw new AssertionError("TXT label-only alternatives");
     }
+    void m3uBackups() {
+        String quoted=" tvg-chno=\\"0072\\" tvg-id=\\"fixture.guide\\" tvg-name=\\"Station, East\\" tvg-logo=\\"icon-one\\"";
+        String replacement=" tvg-chno=\\"0035\\" tvg-id=\\"new.guide\\" tvg-name=\\"Station B\\" tvg-logo=\\"icon-two\\"";
+        String group="#EXTINF:-1 group-title=\\"A\\"";
+        String both="https://tv.invalid/";
+        int passed=0,total=0;
+        for (String mode:List.of("absent","partial","empty","replace","firstMissing","repeated")) {
+            String second=switch(mode){
+                case "partial" -> " tvg-logo=\\"icon-two\\"";
+                case "empty" -> " tvg-chno=\\"\\" tvg-id=\\"\\" tvg-name=\\"\\" tvg-logo=\\"\\"";
+                case "replace" -> replacement;
+                case "firstMissing" -> quoted;
+                default -> "";
+            };
+            var feed=LiveConfig.get().home=new Live();
+            String more=mode.equals("repeated")?"\\n"+group+",News\\n"+both+"third":"";
+            text(feed,String.join("\\n","#EXTM3U",
+                 group+(mode.equals("firstMissing")?"":quoted)+",News",both+"primary",
+                 group+second+",News",both+"backup"+more,
+                 group+",Next",both+"other"));
+            var rows=feed.getGroups().get(0).getChannel();
+            var news=rows.get(0);
+            check(rows.size()==2 && news.getUrls().equals(mode.equals("repeated")
+                ? List.of(both+"primary",both+"backup",both+"third")
+                : List.of(both+"primary",both+"backup")),"merged backup sequence");
+            boolean empty=mode.equals("empty"), changed=mode.equals("replace");
+            String no=empty?"001":changed?"0035":"0072";
+            var actual=List.of(news.getNumber(),news.getTvgId(),news.getTvgName(),news.getLogo());
+            var expected=List.of(no,empty?"News":changed?"new.guide":"fixture.guide",
+                    empty?"News":changed?"Station B":"Station, East",
+                    empty?"":changed||mode.equals("partial")?"icon-two":"icon-one");
+            for(int i=0;i<actual.size();i++){
+                total++;
+                if(expected.get(i).equals(actual.get(i))) passed++;
+                else System.out.println("FAIL backup "+mode+" "+i+" got="+actual.get(i));
+            }
+            feed.getGroups().add(0,new Group("Favorites"));
+            mGroupAdapter.clear();
+            mGroupAdapter.addAll(feed.getGroups());
+            picked=null;
+            onFind(Integer.toString(Integer.parseInt(no)));
+            if(picked==news) passed++;
+            total++;
+            check(rows.get(1).getTvgId().equals("Next") && rows.get(1).getLogo().isEmpty(),"metadata leaked");
+        }
+        System.out.println("TV_M3U_BACKUP_FIELDS "+passed+"/"+total+" JVM_ONLY");
+        check(passed==total,"backup row cleared existing station data");
+    }
     void numericCatalog() {
         int pass=0, total=0, reachable=0;
         for (String assigned:List.of("1","0001","+1","2","099","","0","7.2","4294967297")) {
@@ -603,6 +652,7 @@ class FavoriteLines {
             new FavoriteLines().savedLine();
             new FavoriteLines().catalogRestore();
             new FavoriteLines().numericCatalog();
+            new FavoriteLines().m3uBackups();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();

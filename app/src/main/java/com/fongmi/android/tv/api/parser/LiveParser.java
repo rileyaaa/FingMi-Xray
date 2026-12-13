@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,6 +47,13 @@ public class LiveParser {
         Matcher matcher = pattern.matcher(line.trim());
         if (matcher.matches()) return matcher.group(1).trim();
         return "";
+    }
+
+    // A secondary EXTINF row can add a line without redefining the station.
+    // Distinguish an omitted field from a deliberately empty quoted value.
+    private static void extract(String line, Pattern pattern, Consumer<String> set) {
+        Matcher matcher = pattern.matcher(line.trim());
+        if (matcher.matches()) set.accept(matcher.group(1).trim());
     }
 
     private static int skipSpaces(String line, int i) {
@@ -194,10 +202,10 @@ public class LiveParser {
                 Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
                 channel = group.find(Channel.create(extractName(line)));
                 channel.setUa(extract(line, HTTP_USER_AGENT));
-                channel.setTvgName(extract(line, TVG_NAME));
-                channel.setNumber(extract(line, TVG_CHNO));
-                channel.setLogo(extract(line, TVG_LOGO));
-                channel.setTvgId(extract(line, TVG_ID));
+                extract(line, TVG_NAME, channel::setTvgName);
+                extract(line, TVG_CHNO, channel::setNumber);
+                extract(line, TVG_LOGO, channel::setLogo);
+                extract(line, TVG_ID, channel::setTvgId);
                 Catchup unknown = Catchup.create();
                 unknown.setType(extract(line, CATCHUP));
                 unknown.setSource(extract(line, CATCHUP_SOURCE));
