@@ -35,15 +35,22 @@ def projection():
     config = common / "api/config/LiveConfig.java"
     symbol = re.search(r'public static final String SYMBOL = ".*?";',
                        (common / "db/AppDatabase.java").read_text(encoding="utf-8"))[0]
+    parser = common / "api/parser/LiveParser.java"
+    patterns = re.findall(r"(?m)^    private static final Pattern .+;$", parser.read_text(encoding="utf-8"))
     fields = re.findall(r"(?m)^    private [\w<>, .]+;$", channel.read_text(encoding="utf-8"))
     return """
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.regex.*;
 class FavoriteLines {
     @interface Nullable {}
     static class Auth { static class Context {} }
     static class Timeshift {}
-    static class Catchup {}
+    static class Catchup {
+        static Catchup create(){return new Catchup();}
+        static Catchup decide(Catchup local,Catchup shared){return local;}
+        void setType(String value){} void setSource(String value){} void setReplace(String value){}
+    }
     static class Drm {
         static Drm create(String key,String type,Map<String,String> headers,boolean forceKey){throw new AssertionError();}
     }
@@ -91,22 +98,24 @@ class FavoriteLines {
         static List<Keep> getLive() {return entries;}
     }
     static class Live {
-        String keep;
+        String keep,epg="";
+        String getEpg(){return epg;} void setEpg(String value){epg=value;}
         List<Group> groups=new ArrayList<>();
         List<Group> getGroups(){return groups;}
         boolean isPass(){return false;}
         void save() {disk=keep;}
-""" + methods(live, "keep", "setKeep", "getKeep") + """
+""" + methods(live, r"find(?=\(Group )", "keep", "setKeep", "getKeep") + """
     }
-""" + methods(common / "api/parser/LiveParser.java","txt","apply") + "\n" + re.search(
+""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text","m3u","extract","extractName",
+        "skipSpaces","endsQuotedValue","extractPlainEpg") + "\n" + re.search(
         r"(?ms)^    private static class Setting \{.*?^    \}",
-        (common / "api/parser/LiveParser.java").read_text(encoding="utf-8"))[0] + """
+        parser.read_text(encoding="utf-8"))[0] + """
     static class LiveConfig {
         static LiveConfig instance=new LiveConfig();
         static LiveConfig get() {return instance;}
         Live home=new Live();
         Live getHome() {return home;}
-""" + methods(config, "applyKeepsToGroups", "setKeep", "findKeepPosition") + """
+""" + methods(config, "applyKeepsToGroups", "setKeep", "findKeepPosition","findByChannelNumber") + """
     }
     static class Adapter<T> {
         List<T> items=List.of();
@@ -116,13 +125,16 @@ class FavoriteLines {
         List<T> unmodifiableList(){return items;}
     }
     static class View {
+        static final int GONE=8;
+        void setVisibility(int v){}
         int cursor;
         boolean hasFocus(){return true;}
         void requestFocus(){}
         int getSelectedPosition(){return cursor;}
         void setSelectedPosition(int p){cursor=p;}
     }
-    static class Binding {View channel=new View(), group=new View();}
+    static class Binding {final Binding widget=this; View channel=new View(), group=new View(), digital=new View();}
+    boolean isBindingOwner(){return true;}
     Binding mBinding=new Binding();
     @interface NonNull {}
     static class ViewHolder {
@@ -169,7 +181,7 @@ class FavoriteLines {
     Runnable mR4;
     static class App {static void removeCallbacks(Runnable r){}}
 """ + methods(controller,"selectGroup") + methods(ui,r"onItemClick(?=\(Group )",
-              "renderGroupSelection","renderGroupChannels","resetPass") + """
+              "renderGroupSelection","renderGroupChannels","resetPass","onFind",r"setPosition(?=\(int\[\])") + """
     Epg schedule(Channel item){return new Epg();}
     void showEpg(Channel item){epg=item;}
 """ + methods(ui,r"onItemClick(?=\(Channel )","onLongClick","isKept","onKeep",
@@ -375,6 +387,45 @@ class FavoriteLines {
         System.out.println("TV_MIXED_TXT_LINES "+valid+"/8 JVM_ONLY");
         if(valid!=8) throw new AssertionError("TXT label-only alternatives");
     }
+    void numericCatalog() {
+        int pass=0, total=0, reachable=0;
+        for (String assigned:List.of("1","0001","+1","2","099","","0","7.2","4294967297")) {
+            int n;
+            try {n=Integer.parseInt(assigned);} catch(NumberFormatException ignored){n=-1;}
+            for (boolean first:List.of(false,true)) for (boolean split:List.of(false,true)) {
+                String fixed="#EXTINF:-1 group-title=\\""+(split?"B":"A")+"\\""
+                        +(assigned.isEmpty() ? "" : " tvg-chno=\\""+assigned+"\\"")
+                        +",Fixed\\nhttps://tv.invalid/fixed";
+                String auto="#EXTINF:-1 group-title=\\"A\\",Alpha\\nhttps://tv.invalid/alpha\\n"
+                        +"#EXTINF:-1 group-title=\\"A\\",Beta\\nhttps://tv.invalid/beta";
+                var catalog=LiveConfig.get().home=new Live();
+                text(catalog,String.join("\\n","#EXTM3U",first?fixed:auto,first?auto:fixed));
+                catalog.getGroups().add(0,new Group("Favorites"));
+                mGroupAdapter.clear();
+                mGroupAdapter.addAll(catalog.getGroups());
+                int expected=0;
+                for(var section:catalog.getGroups())for(var row:section.getChannel()){
+                    boolean explicit=row.getName().equals("Fixed")&&!assigned.isEmpty();
+                    if(explicit && n<0) {
+                        check(row.getNumber().equals(assigned),"non-numeric labels must stay verbatim");
+                        continue;
+                    }
+                    if(!explicit && ++expected==n) expected++;
+                    int number=explicit?n:expected;
+                    String display=explicit?assigned:String.format(Locale.getDefault(),"%03d",number);
+                    picked=null;
+                    onFind(Integer.toString(Integer.parseInt(row.getNumber())));
+                    if(picked==row && active==section) reachable++;
+                    picked=null;
+                    onFind(Integer.toString(number));
+                    if(picked==row && row.getNumber().equals(display) && active==section) pass++;
+                    total++;
+                }
+            }
+        }
+        System.out.println("TV_LIVE_NUMERIC_CATALOG "+pass+"/"+total+" reachable="+reachable+"/"+total+" JVM_ONLY");
+        check(pass==total && reachable==total,"an auto-assigned number shadowed another station");
+    }
     void catalogRestore() {
         var cfg=LiveConfig.get();
         String first="https://tv.invalid/first", main="https://tv.invalid/main";
@@ -551,6 +602,7 @@ class FavoriteLines {
             new FavoriteLines().controls();
             new FavoriteLines().savedLine();
             new FavoriteLines().catalogRestore();
+            new FavoriteLines().numericCatalog();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();

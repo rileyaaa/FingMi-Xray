@@ -17,7 +17,9 @@ import com.github.catvod.utils.Json;
 import com.google.common.net.HttpHeaders;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -143,10 +145,29 @@ public class LiveParser {
     }
 
     private static void apply(Live live) {
+        // The TV keypad looks up integers across all groups. Reserve provider numbers
+        // first, including later sections and zero-padded labels such as 0001.
+        Set<Integer> reserved = new HashSet<>();
+        for (Group group : live.getGroups()) {
+            for (Channel channel : group.getChannel()) {
+                String label = channel.getNumber();
+                if (label.isEmpty()) continue;
+                try {
+                    reserved.add(Integer.parseInt(label));
+                } catch (NumberFormatException ignored) {
+                    // Keep non-numeric labels verbatim, as in Group.find(int).
+                }
+            }
+        }
         int number = 0;
         for (Group group : live.getGroups()) {
             for (Channel channel : group.trans().getChannel()) {
-                if (channel.getNumber().isEmpty()) channel.setNumber(++number);
+                if (channel.getNumber().isEmpty()) {
+                    do {
+                        number++;
+                    } while (reserved.contains(number));
+                    channel.setNumber(number);
+                }
                 channel.trans().live(live);
             }
         }
