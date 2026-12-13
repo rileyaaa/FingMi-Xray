@@ -393,6 +393,59 @@ public final class StandbyContract {
             "a false power sample neither retires the ticket nor adds a polling loop");
     }
 
+    private static void attachPowerChange(WarmResume.Surface surface,boolean cancel) throws Exception {
+        var previous=first(surface,"previous");
+        to(100); TvNetworkRecovery.ordinaryBack(previous); TvNetworkRecovery.paused(previous);
+        to(200); power.dropAfterNextSample=true;
+        var a=new Activity(cm,power); resume(a,surface,"reentry");
+        check(!power.interactive,"power changed after the initial attach sample");
+        to(550); exact();
+        check(probes.isEmpty(),"no readiness probe during the power gap");
+        if(cancel) TvNetworkRecovery.paused(a);
+        to(700); power.interactive=true;
+        TvNetworkRecovery.ownerReady(a);
+        to(1749); exact();
+        if(cancel) {
+            to(9000); exact();
+            check(probes.isEmpty() && Looper.queued()==0,"detached Back must not refresh");
+        } else {
+            to(1750); exact("reentry@1750:1");
+            TvNetworkRecovery.ownerReady(a); to(9000); exact("reentry@1750:1");
+            check(probes.equals(List.of(1750L)) && Looper.queued()==0,"one eligible foreground return");
+        }
+    }
+
+    private static void wakePowerChange(boolean delayedAttach) throws Exception {
+        if(delayedAttach) {
+            warmReturn(false); // initial Back check is pending
+            to(300);
+            power.interactive=true; power.dropAfterNextSample=true;
+            to(400); // first delayed sample is positive; power then lags again
+        } else {
+            var a=first(LIVE,"live");
+            to(100); off(a); to(400);
+            power.interactive=true; power.dropAfterNextSample=true;
+            a.screen(Intent.ACTION_SCREEN_ON);
+        }
+        to(750); exact();
+        check(!power.interactive && probes.isEmpty(),"never refresh while power is unavailable");
+        to(800); power.interactive=true;
+        to(1949); exact();
+        to(1950); exact((delayedAttach?"back":"live")+"@1950:1");
+        check(probes.equals(List.of(1950L)) && Looper.queued()==0,"one bounded stability retry");
+    }
+
+    private static void coldPowerChange() throws Exception {
+        power.dropAfterNextSample=true;
+        first(HOME,"cold");
+        to(800); exact();
+        check(!power.interactive && probes.isEmpty(),"no synthetic recovery on a cold attach");
+        power.interactive=true; cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET);
+        to(1149); exact();
+        to(1150); exact("cold@1150:2");
+        check(probes.equals(List.of(1150L)),"replacement belongs to the initialized foreground");
+    }
+
     private static void attachLag(WarmResume.Surface surface,String owner) throws Exception {
         var a=first(surface,owner);
         to(100); TvNetworkRecovery.paused(a);
@@ -545,6 +598,13 @@ public final class StandbyContract {
             case "links-unavailable"->linksUnavailable();
             case "loss-unreported"->missingLostCallback();
             case "power-hint"->transientInteractiveHint();
+            case "power-home"->attachPowerChange(HOME,false);
+            case "power-live"->attachPowerChange(LIVE,false);
+            case "power-vod"->attachPowerChange(VIDEO,false);
+            case "power-cancel"->attachPowerChange(LIVE,true);
+            case "power-cold"->coldPowerChange();
+            case "power-wake"->wakePowerChange(false);
+            case "power-late"->wakePowerChange(true);
             case "attach-home"->attachLag(HOME,"home");
             case "attach-live"->attachLag(LIVE,"live");
             case "attach-vod"->attachLag(VIDEO,"vod");

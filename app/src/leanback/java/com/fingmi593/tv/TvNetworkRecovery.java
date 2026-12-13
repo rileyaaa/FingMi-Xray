@@ -91,7 +91,8 @@ public final class TvNetworkRecovery {
             wakeAt = now;
         backgroundAt = -1;
         backgroundSurface = null;
-        begin(back);
+        if (interactive) enterInteractive(back);
+        else initialBack = back;
         // SCREEN_ON may precede registration. Recheck a delayed power sample only
         // for this foreground attachment, without synthesizing a wake broadcast.
         if (initialInteractivePending && receiverOwner == activity) afterWake(token, 0);
@@ -124,7 +125,7 @@ public final class TvNetworkRecovery {
     /** A real configuration or playback binding completion may resume an expired foreground ticket. */
     public static void ownerReady(Activity activity) {
         if (current != activity || activity.isFinishing() || activity.isDestroyed()) return;
-        if (!confirmLateWake(registration)) begin(false);
+        if (!confirmLateWake(registration)) begin();
     }
 
     /** True only for the same attached TV owner with independently observed default-network loss. */
@@ -142,7 +143,7 @@ public final class TvNetworkRecovery {
             }
             // Wi-Fi can already be back on the second sample. With no identity
             // change and no pending loss grace, there may be no callback to re-arm us.
-            if (observe(true) != null) begin(false);
+            if (observe(true) != null) begin();
             return true;
         } catch (RuntimeException ignored) {
             return false;
@@ -227,7 +228,7 @@ public final class TvNetworkRecovery {
             return;
         }
         if (initialInteractivePending) {
-            begin(false); // Keep ordinary Back / long idle eligibility, not displayWoke on cold start.
+            enterInteractive(false); // Keep ordinary Back / long idle eligibility, not displayWoke on cold start.
             return;
         }
         if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {
@@ -237,7 +238,7 @@ public final class TvNetworkRecovery {
             wakeAt = SystemClock.elapsedRealtime();
             POLICY.displayWoke();
             observe(false);
-            begin(false);
+            enterInteractive(false);
         }
     }
 
@@ -254,7 +255,7 @@ public final class TvNetworkRecovery {
             if (registration != token || current == null) return;
             if (confirmLateWake(token)) return;
             observe(true);
-            if (initialInteractivePending) begin(false);
+            if (initialInteractivePending) begin();
         });
     }
 
@@ -268,7 +269,7 @@ public final class TvNetworkRecovery {
                     pendingLoss = null;
                     if (registration != token || current == null) return;
                     observe(false);
-                    begin(false);
+                    begin();
                 };
                 MAIN.postDelayed(pendingLoss, 850);
             }
@@ -281,7 +282,7 @@ public final class TvNetworkRecovery {
         var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
         boolean changed=NETWORK.submit(available,links);
         if (changed) POLICY.networkChanged(++epoch);
-        if (run && (changed || returnedDuringLoss)) begin(false);
+        if (run && (changed || returnedDuringLoss)) begin();
         return available;
     }
 
@@ -315,17 +316,23 @@ public final class TvNetworkRecovery {
         return new NetworkObservation.Shape(dns,defaults,property.getInterfaceName(),ipv4,ipv6);
     }
 
-    private static void begin(boolean back) {
+    private static void begin() {
+        if (current != null && (initialInteractivePending || SCREEN.isInteractive()) && isInteractive())
+            enterInteractive(false);
+    }
+
+    // Use the sample that confirmed this attachment or wake. A second, lagging
+    // sample here would discard the event. renew() still checks power before work.
+    private static void enterInteractive(boolean back) {
         if (current == null) return;
         if (initialInteractivePending) {
             // First attachment may miss SCREEN_ON. Establish a foreground baseline, not a wake receipt.
-            initialBack |= back;
             if (receiverOwner != current || !SCREEN.active(registration)
-                    || current.isFinishing() || current.isDestroyed() || !isInteractive()) return;
+                    || current.isFinishing() || current.isDestroyed()) return;
             SCREEN.attach(registration, true);
-            back = initialBack;
+            back |= initialBack;
             clearInitialInteractive();
-        } else if (!SCREEN.isInteractive() || !isInteractive()) return;
+        } else if (!SCREEN.isInteractive()) return;
         WarmResume.Ticket ticket = POLICY.enter(currentSurface, SystemClock.elapsedRealtime(), back);
         if (ticket != null) MAIN.postDelayed(() -> renew(ticket, 0), STABILITY[0]);
     }
