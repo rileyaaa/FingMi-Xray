@@ -276,7 +276,9 @@ public class LivePlaybackController {
         if (data != null && selectEpg(data)) return;
         data = getCurrentEpgData(channel);
         if (data != null) host.renderEpgSelection(data);
-        refresh();
+        // The live player ended with no eligible next programme. A refresh
+        // would re-submit the just-finished replay and its terminal offset.
+        requestLive();
     }
 
     private void requestLive() {
