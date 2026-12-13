@@ -1,4 +1,4 @@
-<resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 
     <!-- App -->
     <string name="app_name">影視</string>
@@ -6,17 +6,17 @@
     <!-- Live -->
     <string name="live_pass">密碼</string>
     <string name="live_refresh">刷新</string>
-    <string name="live_line">來源 <xliff:g name="name">%s</xliff:g></string>
+    <string name="live_line">來源 <xliff:g id="name">%s</xliff:g></string>
 
     <!-- Detail -->
-    <string name="detail_title"><xliff:g name="name">%s</xliff:g>：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_site">站源：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_year">年份：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_area">地區：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_type">類型：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_director">導演：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_actor">演員：<xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_content">簡介：<xliff:g name="name">%s</xliff:g></string>
+    <string name="detail_title"><xliff:g id="first">%1$s</xliff:g>：<xliff:g id="second">%2$s</xliff:g></string>
+    <string name="detail_site">站源：<xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_year">年份：<xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_area">地區：<xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_type">類型：<xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_director">導演：<xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_actor">演員：<xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_content">簡介：<xliff:g id="name">%s</xliff:g></string>
     <string name="detail_desc">簡介</string>
 
     <!-- Keep -->
@@ -39,7 +39,7 @@
     <string name="play_forward">→</string>
     <string name="play_backward">←</string>
     <string name="play_speed">倍速</string>
-    <string name="play_speed_hint">倍速 <xliff:g name="speed">%1$s</xliff:g></string>
+    <string name="play_speed_hint">倍速 <xliff:g id="speed">%1$s</xliff:g></string>
     <string name="play_reset">刷新</string>
     <string name="play_replay">重播</string>
     <string name="play_timer">定時</string>
@@ -59,8 +59,8 @@
     <string name="play_track_video">視軌</string>
     <string name="play_forward_hint">已切換正序播放</string>
     <string name="play_backward_hint">已切換倒序播放</string>
-    <string name="play_switch_flag">正在切換線路至「<xliff:g name="name">%s</xliff:g>」</string>
-    <string name="play_switch_site">正在切換站源至「<xliff:g name="name">%s</xliff:g>」</string>
+    <string name="play_switch_flag">正在切換線路至「<xliff:g id="name">%s</xliff:g>」</string>
+    <string name="play_switch_site">正在切換站源至「<xliff:g id="name">%s</xliff:g>」</string>
 
     <!-- Playback Setting -->
     <string name="setting_tab_offset">偏移</string>
@@ -255,7 +255,7 @@
     <!-- Parse -->
     <string name="parse">解析</string>
     <string name="parse_god">超級解析</string>
-    <string name="parse_from">解析來自：<xliff:g name="name">%s</xliff:g></string>
+    <string name="parse_from">解析來自：<xliff:g id="name">%s</xliff:g></string>
 
     <!-- Push -->
     <string name="local">本地</string>
@@ -418,12 +418,12 @@
     <string name="error_video_effect_drm">DRM 影片不支援畫質設定</string>
     <string name="error_video_effect_tunnel">Tunnel 模式下不支援畫質設定</string>
     <string name="error_video_effect_dolby_vision_passthrough">杜比視界直通不支援畫質設定</string>
-    <string name="error_play_tvbus">錯誤代碼：<xliff:g name="name">%s</xliff:g></string>
+    <string name="error_play_tvbus">錯誤代碼：<xliff:g id="name">%s</xliff:g></string>
     <string name="error_detail">暫無播放資料</string>
     <string name="error_empty">這裡什麼都沒有 👀</string>
 
     <!-- Update -->
-    <string name="update_version">發現新版本 <xliff:g name="name">%s</xliff:g></string>
+    <string name="update_version">發現新版本 <xliff:g id="name">%s</xliff:g></string>
     <string name="update_check">正在檢查更新…</string>
     <string name="update_confirm">更新</string>
     <string name="update_background">背景下載</string>

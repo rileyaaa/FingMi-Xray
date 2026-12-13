@@ -36,6 +36,19 @@ def check_launcher(src):
         raise ValueError("Incomplete adaptive TV banner")
 
 
+def check_titles(src):
+    # Unknown XLIFF namespaces are only a warning to aapt2. Require both
+    # real arguments in every shipped locale, not a formatting opt-out.
+    for folder in ("values", "values-zh-rCN", "values-zh-rTW"):
+        xml = ET.parse(src / "main/res" / folder / "strings.xml")
+        title = xml.find("string[@name='detail_title']")
+        if title is None or title.get("formatted") == "false":
+            raise ValueError(f"{folder}: missing formatted detail_title")
+        fields = title.findall("{urn:oasis:names:tc:xliff:document:1.2}g")
+        if sorted(field.text or "" for field in fields) != ["%1$s", "%2$s"]:
+            raise ValueError(f"{folder}: invalid detail_title arguments")
+
+
 def flat_names(res):
     files = [p for p in res.glob("*/*") if p.is_file()]
     expected = set()
@@ -51,8 +64,10 @@ def flat_names(res):
 def check_archive(path, expected):
     with ZipFile(path) as archive:
         entries = archive.infolist()
-        if len(entries) != len(expected) or set(archive.namelist()) != expected:
-            raise ValueError("Compiled entries do not match tracked resource inputs")
+        actual = set(archive.namelist())
+        if len(entries) != len(expected) or actual != expected:
+            raise ValueError(f"{path.name}: {len(entries)} compiled entries, expected {len(expected)}; "
+                             f"missing {sorted(expected - actual)[:5]}, extra {sorted(actual - expected)[:5]}")
         if any(not entry.file_size for entry in entries) or archive.testzip() is not None:
             raise ValueError("Empty or invalid compiled resource")
 
@@ -64,6 +79,7 @@ def main(tools):
         raise ValueError("Expected pinned Build Tools 37.0.0 aapt2")
     src = root / "app/src"
     check_launcher(src)
+    check_titles(src)
     with TemporaryDirectory() as temp:
         for layer in ("main", "leanback"):
             res = src / layer / "res"

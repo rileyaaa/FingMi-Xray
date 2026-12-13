@@ -1,4 +1,4 @@
-Exercise TV source resources plus live-list and delayed-input regressions through c1f9e5ab.
+Check positional resource formats and TV service reactivation through 3561269b.
 bridge-and-editor
 host-framework
 gradle-components

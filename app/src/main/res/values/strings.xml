@@ -1,4 +1,4 @@
-<resources xmlns:xliff="http://schemas.android.com/apk/res-auto">
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 
     <!-- App -->
     <string name="app_name">TV</string>
@@ -6,17 +6,17 @@
     <!-- Live -->
     <string name="live_pass">Pass</string>
     <string name="live_refresh">Refresh</string>
-    <string name="live_line">Line <xliff:g name="name">%s</xliff:g></string>
+    <string name="live_line">Line <xliff:g id="name">%s</xliff:g></string>
 
     <!-- Detail -->
-    <string name="detail_title"><xliff:g name="name">%s</xliff:g> : <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_site">Site: <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_year">Year: <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_area">Area: <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_type">Type: <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_director">Director: <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_actor">Actor: <xliff:g name="name">%s</xliff:g></string>
-    <string name="detail_content">Summary: <xliff:g name="name">%s</xliff:g></string>
+    <string name="detail_title"><xliff:g id="first">%1$s</xliff:g> : <xliff:g id="second">%2$s</xliff:g></string>
+    <string name="detail_site">Site: <xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_year">Year: <xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_area">Area: <xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_type">Type: <xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_director">Director: <xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_actor">Actor: <xliff:g id="name">%s</xliff:g></string>
+    <string name="detail_content">Summary: <xliff:g id="name">%s</xliff:g></string>
     <string name="detail_desc">Summary</string>
 
     <!-- Keep -->
@@ -39,7 +39,7 @@
     <string name="play_forward">→</string>
     <string name="play_backward">←</string>
     <string name="play_speed">Speed</string>
-    <string name="play_speed_hint">Speed <xliff:g name="speed">%1$s</xliff:g></string>
+    <string name="play_speed_hint">Speed <xliff:g id="speed">%1$s</xliff:g></string>
     <string name="play_reset">Reset</string>
     <string name="play_replay">Replay</string>
     <string name="play_timer">Timer</string>
@@ -59,8 +59,8 @@
     <string name="play_track_video">Video</string>
     <string name="play_forward_hint">Normal play switched</string>
     <string name="play_backward_hint">Reverse play switched</string>
-    <string name="play_switch_flag">Switching flag to <xliff:g name="name">%s</xliff:g></string>
-    <string name="play_switch_site">Switching site to <xliff:g name="name">%s</xliff:g></string>
+    <string name="play_switch_flag">Switching flag to <xliff:g id="name">%s</xliff:g></string>
+    <string name="play_switch_site">Switching site to <xliff:g id="name">%s</xliff:g></string>
 
     <!-- Playback Setting -->
     <string name="setting_tab_offset">Offset</string>
@@ -255,7 +255,7 @@
     <!-- Parse -->
     <string name="parse">Parse</string>
     <string name="parse_god">Super</string>
-    <string name="parse_from">Parse from: <xliff:g name="name">%s</xliff:g></string>
+    <string name="parse_from">Parse from: <xliff:g id="name">%s</xliff:g></string>
 
     <!-- Push -->
     <string name="local">Local</string>
@@ -421,12 +421,12 @@
     <string name="error_video_effect_drm">Video settings are unavailable for DRM video</string>
     <string name="error_video_effect_tunnel">Video settings are unavailable in tunnel mode</string>
     <string name="error_video_effect_dolby_vision_passthrough">Video settings are unavailable for Dolby Vision passthrough</string>
-    <string name="error_play_tvbus">Error code: <xliff:g name="name">%s</xliff:g></string>
+    <string name="error_play_tvbus">Error code: <xliff:g id="name">%s</xliff:g></string>
     <string name="error_detail">No play data</string>
     <string name="error_empty">Nothing here 👀</string>
 
     <!-- Update -->
-    <string name="update_version">New version <xliff:g name="name">%s</xliff:g></string>
+    <string name="update_version">New version <xliff:g id="name">%s</xliff:g></string>
     <string name="update_check">Checking for updates…</string>
     <string name="update_confirm">Update</string>
     <string name="update_background">Download in background</string>
