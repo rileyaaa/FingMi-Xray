@@ -203,7 +203,7 @@ class DetailHandoff {
         void detailLoaded(Vod item){host.rendered.add(item.name);}
         final VodController fallbackPolicy=this;
         void emptyDetail(){}
-        void saveCurrentHistory(){}
+        void saveCurrentHistory(){host.saveHistory(false);}
         void showMissingEpisode(Object history,int msg){throw new AssertionError();}
 """ + methods(control, "onDetailResult","reset","checkId","requestDetail","detailEmpty",
               "switchSource","selectSource","fallbackSource","ownsHistory") + """
@@ -227,9 +227,35 @@ class DetailHandoff {
         final Runnable mR4=this::showEmpty;
         final EmptyPanel progressLayout=new EmptyPanel();
         class EmptyPanel {void showContent(){} void showEmpty(){rendered.add("timeout");}}
-        Screen player(){return this;}
-        void reset(){}
-        void stop(){}
+        class PlayerService {
+            boolean bound=true;
+            int resets,stops,clears;
+            String key=getHistoryKey();
+            boolean ownsBinding(Object cb){return bound && cb==Screen.this;}
+            PlayerService player(){return this;}
+            String getKey(){return key;}
+            void reset(){resets++;}
+            void stop(){stops++;}
+            void clear(){clears++;key=null;}
+        }
+        PlayerService mService,mController;
+        boolean playbackReplaced,webActive,resumeWebPlaybackOnResume;
+        int webStops,webPlaybackState;
+        static class Player {static final int STATE_IDLE=1;}
+        static class View {static final int VISIBLE=0;}
+        Screen webView=this;
+        boolean isPlaybackActive(){return webActive;}
+        void stopPlayback(){webActive=false;webStops++;}
+        Object getNavigationCallback(){return this;}
+        Screen getSeekView(){return this;}
+        void setPlayer(Object p){} void setVisibility(int i){} void onWebPlaybackChanged(boolean on){}
+""" + methods(player,"player","isBindingOwner","isPlaybackCurrent","isOwner","isWebPlaybackActive",
+              "stopWebPlayback","syncSeekPlayer").replace("PlayerManager ","PlayerService ") + """
+""" + methods(activity,"getPlaybackKey", *(["retireVodSource"] if "void retireVodSource(" in activity else [])) + """
+        int saves;
+        boolean savedWeb;
+        String savedKey;
+        Screen(){mService=mController=new PlayerService();}
         void scrollTo(int x,int y){}
         void setCallback(Object cb){}
         void putPic(Intent i,String pic){}
@@ -243,7 +269,9 @@ class DetailHandoff {
         void setIntent(Intent next){intent=next;}
         boolean canDispatch(){return ready;}
         void cancelSeek(){}
-        void saveHistory(boolean flag){}
+        void saveHistory(boolean flag){
+            saves++;savedWeb=webActive;savedKey=getHistoryKey();
+        }
         void renderFallbackName(String s){}
         void updateNavigationKey(){}
         void showDetailMessage(String msg){}
@@ -315,10 +343,44 @@ class DetailHandoff {
         boolean first=tv.rendered.equals(ignore?List.of("timeout"):List.of())&&workers.size()==(pending?1:0);
         App.advance(gap);
         workers.clear();App.drain();
-        boolean replacesPlayer=replace.equals("manual")||replace.equals("auto");
+        boolean replacesPlayer=pending||replace.equals("newDeadline");
         return first && tv.fingmiPipe.stops==(replacesPlayer?1:0)
                 && tv.rendered.equals(ignore||replace.equals("newDeadline")?List.of("timeout"):List.of())
                 && App.delayed.isEmpty();
+    }
+    static boolean retire(String choice,String binding,boolean web) {
+        Screen tv=new Screen();
+        tv.bind();
+        tv.resume();
+        tv.webActive=web;
+        String before=tv.getHistoryKey();
+        var nativePlayer=tv.mService;
+        if(binding.equals("different"))nativePlayer.key="other-source";
+        if(binding.equals("replaced"))nativePlayer.bound=false;
+        if(binding.equals("lost"))tv.mService=tv.mController=null;
+        try{
+            switch(choice){
+                case "ignored"->tv.onNewIntent(new Intent("A","same",""));
+                case "empty"->tv.onNewIntent(new Intent("","empty",""));
+                case "other"->tv.onNewIntent(new Intent("B","next",""));
+                case "history","playId"->tv.onNewIntent(new Intent("A","different",choice));
+                case "manual"->tv.mVod.selectSource(new Vod());
+                case "auto"->tv.mVod.fallbackSource(new Vod());
+            }
+            // No replacement response has arrived. The old page or player
+            // must not continue while an empty or failed source is loading.
+            boolean changed=!choice.equals("ignored") && !choice.equals("empty");
+            int nativeStops=changed && !web && binding.equals("owner")?1:0;
+            return workers.size()==(changed?1:0)
+                    && tv.saves==(changed?1:0) && (!changed || (tv.savedWeb==web && before.equals(tv.savedKey)))
+                    && tv.fingmiPipe.stops==(changed?1:0) && tv.webStops==(changed && web?1:0)
+                    && tv.webActive==(web && !changed)
+                    && nativePlayer.resets==nativeStops && nativePlayer.stops==nativeStops
+                    && nativePlayer.clears==nativeStops;
+        } catch(NullPointerException lostService){
+            System.out.println("lost playback service: "+choice+" "+binding);
+            return false;
+        } finally {workers.clear();App.drain();}
     }
     static void publish(Screen tv,String title) {
         History h=new History(tv.getHistoryKey(),title,title+"-poster");
@@ -403,7 +465,15 @@ class DetailHandoff {
                 if(keep(change,saved,entry))kept++;else System.err.println("STALE_KEEP "+change+" "+saved+" "+entry);
             }
         System.out.println("TV_VOD_KEEP "+kept+"/"+bookmarks+" JVM; detail, button and service");
-        if(ok!=total||passed!=deadlines||kept!=bookmarks)System.exit(1);
+        int handoffs=0,retired=0;
+        for(String choice:List.of("ignored","empty","other","history","playId","manual","auto"))
+            for(String binding:List.of("owner","different","replaced","lost"))for(boolean web:List.of(false,true)){
+                handoffs++;
+                if(retire(choice,binding,web))retired++;
+                else System.err.println("STALE_MEDIA "+choice+" "+binding+" web="+web);
+            }
+        System.out.println("TV_VOD_SOURCE_RETIRE "+retired+"/"+handoffs+" JVM; before replacement detail");
+        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs)System.exit(1);
     }
 }
 """

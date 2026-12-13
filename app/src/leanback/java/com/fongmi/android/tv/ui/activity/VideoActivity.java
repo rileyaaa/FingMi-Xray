@@ -325,9 +325,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onNewIntent(intent);
         if (TextUtils.isEmpty(intent.getStringExtra("id")) || (isSameVideo(intent) && !intent.hasExtra("history") && TextUtils.isEmpty(intent.getStringExtra("playId")))) return;
         onDetailFallbackCancelled();
-        mInput.cancelSeek();
         externalPlaybackCompleted = false;
         saveHistory(true);
+        retireVodSource();
         mVod.reset();
         setIntent(intent);
         renderFallbackName(getName());
@@ -588,10 +588,23 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         showProgress();
     }
 
+    // Capture history first and retire before changing the Intent: the old
+    // history key identifies our player while the next detail is unresolved.
+    private void retireVodSource() {
+        mInput.cancelSeek();
+        mClock.setCallback(null);
+        if (!stopWebPlayback() && isPlaybackCurrent()) {
+            player().reset();
+            player().stop();
+            player().clear();
+        }
+        fingmiPipe.stop();
+    }
+
     @Override
     public void prepareSource(Vod item) {
         onDetailFallbackCancelled();
-        mInput.cancelSeek();
+        retireVodSource();
         ExternalPlayback.clearOptions(getIntent());
         getIntent().putExtra("key", item.getSiteKey());
         getIntent().putExtra("id", item.getId());
@@ -599,11 +612,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (!item.getPlayId().isEmpty()) getIntent().removeExtra("mark");
         putPic(getIntent(), item.getPic());
         mBinding.scroll.scrollTo(0, 0);
-        mClock.setCallback(null);
         updateNavigationKey();
-        player().reset();
-        player().stop();
-        fingmiPipe.stop();
     }
 
     @Override
