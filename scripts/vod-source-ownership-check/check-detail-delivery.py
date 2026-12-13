@@ -178,6 +178,8 @@ class DetailHandoff {
     static class Screen extends Parent {
         final VideoViewModel vm=new VideoViewModel();
         final VodController mVod=new VodController(this,vm);
+        static class Pipe {int stops;void stop(){stops++;}}
+        final Pipe fingmiPipe=new Pipe();
         final Screen mInput=this,mBinding=this,mClock=this,scroll=this;
         final Runnable mR4=this::showEmpty;
         final EmptyPanel progressLayout=new EmptyPanel();
@@ -270,7 +272,9 @@ class DetailHandoff {
         boolean first=tv.rendered.equals(ignore?List.of("timeout"):List.of())&&workers.size()==(pending?1:0);
         App.advance(gap);
         workers.clear();App.drain();
-        return first && tv.rendered.equals(ignore||replace.equals("newDeadline")?List.of("timeout"):List.of())
+        boolean replacesPlayer=replace.equals("manual")||replace.equals("auto");
+        return first && tv.fingmiPipe.stops==(replacesPlayer?1:0)
+                && tv.rendered.equals(ignore||replace.equals("newDeadline")?List.of("timeout"):List.of())
                 && App.delayed.isEmpty();
     }
     public static void main(String[] args) {

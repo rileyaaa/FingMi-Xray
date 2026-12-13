@@ -308,12 +308,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void onServiceDisconnected(ComponentName name) {
         if (mInput != null) mInput.cancelSeek();
+        fingmiPipe.stop();
         super.onServiceDisconnected(name);
     }
 
     @Override
     protected void onPlaybackBindingReplaced() {
         if (mInput != null) mInput.cancelSeek();
+        fingmiPipe.stop();
         super.onPlaybackBindingReplaced();
     }
 
@@ -597,6 +599,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         updateNavigationKey();
         player().reset();
         player().stop();
+        fingmiPipe.stop();
     }
 
     @Override
@@ -613,12 +616,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mInput.cancelSeek();
         if (!isBindingOwner()) return;
         stopPlaybackForRefresh(episodeTransition);
+        fingmiPipe.stop();
         mClock.setCallback(null);
     }
 
     @Override
     public void resetPlaybackForError(String msg) {
         PlaybackReset.afterError(player(), () -> mClock.setCallback(null));
+        fingmiPipe.stop();
         showError(msg);
     }
 

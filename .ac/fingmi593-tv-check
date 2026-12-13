@@ -1,4 +1,4 @@
-TV source recovery and VOD delivery: initial Live settings, retained detail, cross-site fallback.
+TV source handoff: quick search, source identity, replay and terminal media retirement.
 bridge-and-editor
 host-framework
 gradle-components

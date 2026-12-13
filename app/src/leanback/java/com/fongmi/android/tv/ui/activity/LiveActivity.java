@@ -175,6 +175,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void onServiceDisconnected(ComponentName name) {
         cancelLiveInput();
+        retireLiveSource();
+        fingmiPipe.stop();
         super.onServiceDisconnected(name);
     }
 
@@ -967,6 +969,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mInput.cancelSeek();
         stopWebPlayback();
         stopPlayer();
+        fingmiPipe.stop();
     }
 
     private static String fingmiGroup(Channel channel) {
@@ -1089,6 +1092,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void resetPlaybackForError(String msg) {
         PlaybackReset.afterError(player());
+        fingmiPipe.stop();
         showError(msg);
     }
 
