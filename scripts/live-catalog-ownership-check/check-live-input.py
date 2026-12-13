@@ -172,6 +172,7 @@ class LiveTimer {
         final List<Group> groups=new ArrayList<>(List.of(new Group()));
         List<Group> getGroups(){return groups;}
         boolean isSelected(){return true;}
+        boolean isEmpty(){return false;}
         // Live.equals uses only the display name. Both feeds have the same name.
         @Override public boolean equals(Object o){return o instanceof Live;}
         @Override public int hashCode(){return 1;}
@@ -251,6 +252,7 @@ class LiveTimer {
         Live mRouteCatalog;
         final Object station=List.of("group","station");
         boolean automatic,selected;
+        Live getHome(){return LiveConfig.latest;}
         void parseXml(Live feed){}
         void setGroup(Live feed){selected=fingmiPipe.prefers(station,automatic);}
         void setWidth(Live feed){}
@@ -459,6 +461,7 @@ class LiveTimer {
                 Activity a=new Activity();
                 Live first=new Live(),second=same?first:new Live();
                 a.automatic=automatic;
+                LiveConfig.latest=first;
                 a.onLiveParsed(first);
                 expect(a.selected==automatic);
                 if(manual)a.fingmiPipe.toggle(a.station,automatic);

@@ -1,12 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Deterministic parse completion vs next TV selection. No Android or network."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 src = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/android/tv"
 model = (src / "model/LiveViewModel.java").read_text(encoding="utf-8")
 runner = (src / "model/ViewModelTaskRunner.java").read_text(encoding="utf-8")
+
+
+tv = Path(__file__).resolve().parents[2] / "app/src/leanback/java/com/fongmi/android/tv/ui"
+activity = (tv / "activity/LiveActivity.java").read_text(encoding="utf-8")
+adapter = (tv / "adapter/GroupAdapter.java").read_text(encoding="utf-8")
+
+
+def method(text, signature):
+    match = re.search(r"^    [^\n]* " + re.escape(signature) + r" \{.*?^    \}", text, re.M | re.S)
+    if not match:
+        raise ValueError(signature)
+    return match.group()
 
 
 def section(start, end):
@@ -70,9 +83,43 @@ class Catalog {
     static class LivePlayRequest {}
     static class Epg {}
     static class Notify { static String getError(Throwable t) { return t.getMessage(); } }
+    record Group(String name, boolean hidden) {
+        boolean isHidden() { return hidden; }
+        void setPosition(int unused) {}
+        Group current() { return this; }
+    }
     record Live(String name, ZoneId zone) {
+        boolean isEmpty() { return name.isEmpty() || name.equals("empty"); }
+        List<Group> getGroups() {
+            if (name.equals("empty") || name.equals("none")) return List.of();
+            return List.of(new Group("keep",false), new Group("station",false), new Group("extra",true));
+        }
         Live() { this("empty", ZoneId.of("UTC")); }
         ZoneId getZoneId() { return zone; }
+    }
+    static class LiveConfig {
+        static final LiveConfig INSTANCE = new LiveConfig();
+        static LiveConfig get() { return INSTANCE; }
+        Live home;
+        Live getHome() { return home; }
+        int[] findKeepPosition(List<Group> visible) { return new int[]{1,0}; }
+    }
+    static class Screen {
+        Screen mViewModel=this, mLive=this, mGroupAdapter=this, fingmiPipe=this, mBinding=this, group=this;
+        Group mGroup;
+        Live mRouteCatalog;
+        int xmlRequests, selections, clears;
+        List<Group> mItems=new ArrayList<>(), mHides=new ArrayList<>();
+        void parseXml(Live live) { xmlRequests++; }
+        void clearManualSelection() { clears++; }
+        void selectGroup(Group g) {}
+        void selectChannel(Group g) { selections++; }
+        void setSelectedPosition(int unused) {}
+        void notifyDataSetChanged() {}
+        void setWidth(Live live) {}
+""" + method(activity, "getHome()") + method(activity, "onLiveParsed(Live live)") + method(
+    activity, "setGroup(Live live)") + method(activity, "setPosition(int[] position)") + method(
+    adapter, "addAll(List<Group> items)") + method(adapter, "getItemCount()") + method(adapter, "get(int position)") + """
     }
     static class LiveApi {
         static void parse(Live item) {
@@ -111,6 +158,36 @@ class Catalog {
         }) && vm.error.posted.equals(next.equals("error") ? List.of("old error") : List.of())
            && vm.zoneId.equals(next.equals("new") ? second.zone() : initial);
     }
+    // Recreated observers see the last delivered value before the pending parse.
+    // A cancelled-worker test cannot catch this: the old publication was valid.
+    static boolean retained(String name, String mode) {
+        LiveViewModel vm = new LiveViewModel();
+        Screen tv = new Screen();
+        Live old = new Live(name, ZoneId.of("UTC"));
+        Live next = switch (mode) {
+            case "refresh" -> old;
+            case "error", "blank" -> new Live(mode, old.zone());
+            default -> new Live(name, old.zone()); // same displayed name, different identity
+        };
+        LiveConfig.get().home = old;
+        vm.parse(old);
+        workers.remove().run(); drain();
+        LiveConfig.get().home = next;
+        vm.parse(next);
+        tv.onLiveParsed(vm.live.posted.get(0));
+        boolean refresh = old == next;
+        boolean staleIgnored = refresh || (tv.mRouteCatalog == null && tv.selections == 0 && tv.clears == 0
+                && tv.xmlRequests == 0 && tv.mHides.isEmpty() && tv.mItems.isEmpty());
+        workers.remove().run(); drain();
+        if (vm.live.posted.size() == 2) tv.onLiveParsed(vm.live.posted.get(1));
+        if (!staleIgnored) return false;
+        if (mode.equals("error")) return tv.mRouteCatalog == null && !vm.error.posted.isEmpty();
+        if (mode.equals("blank")) return tv.mRouteCatalog != null && tv.mRouteCatalog.name().equals("empty")
+                && tv.selections == 0 && tv.mHides.isEmpty();
+        int count = name.equals("none") ? 0 : 1;
+        return tv.mRouteCatalog == next && tv.clears == 1 && tv.mItems.size() == count*2
+                && tv.mHides.size() == count && tv.selections == (refresh ? 2 : 1)*count;
+    }
     public static void main(String[] args) {
         // A single healthy load still waits for UI delivery. Other task
         // families retain their original direct callback delivery.
@@ -134,7 +211,15 @@ class Catalog {
                     else System.err.println("FAIL "+old+" -> "+next+" "+timing);
                 }
         System.out.println("TV_CATALOG_DELIVERY "+pass+"/"+total+" JVM; task completion vs UI queue");
-        if (total!=pass) System.exit(1);
+        int ok=0, n=0;
+        for (String name:List.of("station", "", "none"))
+            for (String mode:List.of("refresh","replace","error","blank")) {
+                n++;
+                if (retained(name,mode)) ok++;
+                else System.err.println("RETAINED_FAIL ["+name+"] "+mode);
+            }
+        System.out.println("TV_CATALOG_REATTACH "+ok+"/"+n+" JVM; delivered replay vs pending selection");
+        if (total!=pass || ok!=n) System.exit(1);
     }
 }
 """

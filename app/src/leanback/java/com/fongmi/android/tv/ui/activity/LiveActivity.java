@@ -272,6 +272,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onLiveParsed(Live live) {
+        // A recreated observer can replay the last completed feed while the
+        // new one is still loading. Preserve the empty parse-error placeholder.
+        if (live != getHome() && (!live.isEmpty() || !live.getGroups().isEmpty())) return;
         // Different feeds can have identical display, group and station names.
         // Only a refresh of this same feed keeps a per-station manual choice.
         if (mRouteCatalog != live) fingmiPipe.clearManualSelection();
@@ -316,6 +319,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setGroup(Live live) {
+        mHides.clear();
         List<Group> items = new ArrayList<>();
         for (Group group : live.getGroups()) (group.isHidden() ? mHides : items).add(group);
         mGroupAdapter.addAll(items);
