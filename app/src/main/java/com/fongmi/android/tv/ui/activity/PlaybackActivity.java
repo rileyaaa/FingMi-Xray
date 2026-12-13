@@ -475,6 +475,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return isOwner() && isBindingOwner() && !isWebPlaybackActive();
     }
 
+    /** Only player callbacks are filtered here. Direct admission failures still reach onError. */
+    protected boolean acceptsPlayerFailure() { return true; }
+
+    protected void onScopedPlaybackStarting() {
+    }
+
     protected boolean supportsTerminalNetworkRecovery() { return false; }
 
     protected boolean canDeferTerminalNetworkError() { return false; }
@@ -851,6 +857,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         PlaySpec spec = PlaySpec.from(result,key,meta).setEnding(endingDurationMs())
                 .setInitialSpeed(initialPlaybackSpeed()).scopedCalls(calls);
         player().clearPreload();
+        onScopedPlaybackStarting();
         player().start(spec,timeout,position);
         return true;
     }
@@ -1296,12 +1303,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
         @Override
         public void onError(String msg) {
-            if (isNativePlaybackOwner()) PlaybackActivity.this.onError(msg);
+            if (isNativePlaybackOwner() && acceptsPlayerFailure()) PlaybackActivity.this.onError(msg);
         }
 
         @Override
         public boolean supportsNetworkWakeRetry() {
-            return supportsTerminalNetworkRecovery() && isNativePlaybackCurrent() && !isFinishing() && !isDestroyed();
+            return supportsTerminalNetworkRecovery() && isNativePlaybackCurrent() && acceptsPlayerFailure() && !isFinishing() && !isDestroyed();
         }
 
         @Override
@@ -1319,6 +1326,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         @Override
         public boolean onRefresh() {
             if (!isNativePlaybackOwner()) return false;
+            if (!acceptsPlayerFailure()) {
+                // handleRefreshError set a retry flag on the outgoing player.
+                // Clear it before it can rewrite the next item's cache headers.
+                player().reset();
+                return true;
+            }
             boolean handled = PlaybackActivity.this.onRefresh();
             updatePlaybackPlayerState();
             return handled;

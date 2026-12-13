@@ -205,7 +205,8 @@ final class Custody {
         }
     }
 """+ "\n".join(method(a,n) for n in ["isOwner","isBindingOwner","stopPlaybackForRefresh",
-                "canAttachScopedHttpPlayback","startScopedHttpPlayback","getPlaybackError","scopedPlaybackBlocked"])+"\n"+finger+"\n"+
+                "canAttachScopedHttpPlayback","startScopedHttpPlayback","onScopedPlaybackStarting",
+                "getPlaybackError","scopedPlaybackBlocked"])+"\n"+finger+"\n"+
     (re.search(r"(?ms)^    protected boolean startScopedVodPlayback\(.*?^    \}",a)[0]
           .replace("com.fongmi.android.tv.playback.vod.VodPlaybackController.ResolvedSource","Controller.ResolvedSource")+"\n" if fixed else "")+
     "\n".join(method(v,n) for n in ["startPlayback","onPlaybackRequested","stopVideoPlayback"])+"\n}\n".replace("",""))

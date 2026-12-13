@@ -34,6 +34,12 @@ factory = model[model.index("    public LivePlaybackController createPlaybackCon
 resolver = model[model.index("    private void getUrl(LivePlayRequest request,"):
                  model.index("    @Override\n    public void cancelUrl()")]
 
+service = main / "service/PlaybackService.java"
+callback_src = base.read_text(encoding="utf-8")
+cb_start = callback_src.index("        public void onError(String msg)", callback_src.index("private final PlaybackService.PlayerCallback mPlayerCallback"))
+cb_end = callback_src.index("        public void onPlayerRebuild",cb_start)
+callbacks = callback_src[cb_start:cb_end].replace("@Override","").replace("PlaybackActivity.this","Activity.this")
+install = ["onScopedPlaybackStarting","acceptsPlayerFailure"] if "void onScopedPlaybackStarting(" in tv.read_text() else []
 ui_gates = ("deferPlaybackInstall", "canResumePosition") if "void deferPlaybackInstall(" in (live / "LivePlaybackController.java").read_text() else ()
 code = """
 import java.util.*;
@@ -103,6 +109,8 @@ class LiveCommit {
         int programmes,channels;
         void playNextProgram(){programmes++;}
         void nextChannel(){channels++;}
+        int fallbacks;
+        void fallbackAfterError(){fallbacks++;}
         void redirectPush(String s){throw new AssertionError();}
         void failPlayback(String s){throw new AssertionError();}
         EpgData getEpgData(LivePlayRequest r){return null;}
@@ -110,7 +118,7 @@ class LiveCommit {
 """ + extract(live / "LivePlaybackController.java", "onPlaybackResult", "cannotApply",
               "applyPlaybackResult", "startResolvedPlayback","onPlaybackServiceReady",
               "syncPlaybackMetadata","restorePlaybackIfNeeded","selectChannel","refresh",
-              "requestLive","requestCatchup","requestPlayback","reset","playbackEnded",*ui_gates) + """
+              "requestLive","requestCatchup","requestPlayback","reset","playbackEnded","playbackError",*ui_gates) + """
     }
     interface Factory {}
     record PlaySpec(String getKey, Factory calls) {
@@ -119,6 +127,12 @@ class LiveCommit {
         PlaySpec scopedCalls(Factory factory){return new PlaySpec(getKey,factory);}
     }
     static class App {static void removeCallbacks(Runnable r){}}
+    static class PlaybackException {}
+    static class Lifecycle {enum State { RESUMED }}
+    static class Service {
+        final List<Activity.PlayerCallback> playerCallbacks=new ArrayList<>();
+""" + extract(service,"onError","onRefresh","onNetworkWakeRetryExpired","networkWakeOwner").replace("PlayerCallback callback","Activity.PlayerCallback callback") + """
+    }
     static class Player {
         static final int EVENT_MEDIA_ITEM_TRANSITION=1, EVENT_TIMELINE_CHANGED=2,
             EVENT_POSITION_DISCONTINUITY=3, EVENT_PLAYBACK_STATE_CHANGED=4,
@@ -128,6 +142,10 @@ class LiveCommit {
             boolean contains(int value){return event==value;}
             boolean containsAny(int... values){for(int val:values)if(contains(val))return true;return false;}
         }
+        Service callback=new Service();
+        Player engine=this;
+        String getErrorMessage(PlaybackException e){return "offline";}
+        Runnable atStart=()->{};
         int status=STATE_READY;
         boolean navigationPlaybackOngoing,isLive,refreshAttempted;
         Player player=this,networkWakeRetry=this,timeshift=this;
@@ -140,9 +158,9 @@ class LiveCommit {
         Player getDiscMenuState(){return this;}
         PlaySpec spec; int starts;
         long getPosition(){return 14321;}
-        void start(PlaySpec item,long timeout,long position){spec=item;starts++;}
+        void start(PlaySpec item,long timeout,long position){spec=item;starts++;atStart.run();}
         void clearPreload(){}
-""" + extract(main / "player/PlayerManager.java","getKey","hasPlaySpec","prepareForReplacement","reset","isLive") + """
+""" + extract(main / "player/PlayerManager.java","getKey","hasPlaySpec","prepareForReplacement","reset","isLive","handleRefreshError") + """
     }
     record Pending(Consumer<Factory> ready, Runnable failed, Runnable reset) {}
     interface PointerResult {void finish(String target, Map<String,String> headers, boolean crossed);}
@@ -192,6 +210,7 @@ class LiveCommit {
         Activity(){this(new LiveViewModel());}
         Activity(LiveViewModel vm) {
             this.vm=vm;
+            player.callback.playerCallbacks.add(new PlayerCallback());
             model=vm.createPlaybackController(this,r->{
                 retireLiveSource();
                 return liveSources.replace(fingmiPipe.selected);
@@ -223,18 +242,27 @@ class LiveCommit {
         Player player(){return player;}
         Activity getHome(){return this;} long getTimeout(){return 20;}
         void cancelSeek(){} void stopWebPlayback(){}
-        void scopedPlaybackBlocked(){rejected++;}
+        void scopedPlaybackBlocked(){rejected++;block();}
+        boolean supportsTerminalNetworkRecovery(){return true;}
+""" + extract(base,"scopedPlaybackBlocked").replace("scopedPlaybackBlocked()","block()") + """
         Object fingmiLiveIdentity(){return this;} boolean fingmiLiveAuto(){return true;}
         String getPlaybackError(Result r){return null;}
         long endingDurationMs(){return 0;} Float initialPlaybackSpeed(){return null;}
         void updateNavigationKey(String key){navigation=key;}
-        void onError(String msg){rejected++;}
+        class PlayerCallback {
+""" + callbacks + """
+        }
+        void updatePlaybackPlayerState(){}
+        boolean isFinishing(){return false;} boolean isDestroyed(){return false;}
+        Activity getLifecycle(){return this;} Activity getCurrentState(){return this;}
+        boolean isAtLeast(Lifecycle.State state){return true;}
+        boolean canDeferTerminalNetworkError(){return true;}
         boolean startWebPlayback(Result r){return false;}
         void startPlayer(String key,Result r,boolean parse,long timeout,long position,MediaMetadata data){direct++;}
 """ + extract(tv,"getPlaybackKey","startPlayback","startHeldLivePointer","retireLiveSource","getPlayerPosition",
-              "hasPlaybackSession","restorePlaybackKey","preparePlaybackForRefresh","isPlayerLive","onPlaybackEnded").replace("com.fongmi.android.tv.player.extractor.Strm","Strm").replace(
+              "hasPlaybackSession","restorePlaybackKey","preparePlaybackForRefresh","isPlayerLive","onPlaybackEnded","onError","onRefresh",*install).replace("com.fongmi.android.tv.player.extractor.Strm","Strm").replace(
               "com.github.catvod.utils.Auth.Context.NONE","null") + \
-    extract(base,"onEvents","isNativePlaybackCurrent","isOwner","isBindingOwner","isPlaybackCurrent","isWebPlaybackActive","hasActivePlaybackSession",
+    extract(base,"onEvents","isNativePlaybackCurrent","isNativePlaybackOwner","isOwner","isBindingOwner","isPlaybackCurrent","isWebPlaybackActive","hasActivePlaybackSession",
             "getActivePlaybackPosition","canAttachScopedHttpPlayback","startScopedHttpPlayback",
             "commitScopedHttpPlayback","startScopedLivePointerPlayback").replace("okhttp3.Call.Factory","Factory").replace(
             "com.fongmi.android.tv.playback.live.LiveSourceAdmission","LiveSourceAdmission") + """
@@ -380,6 +408,54 @@ class LiveCommit {
         return a.vm.submitted==2 && next!=null && next!=first && next.isCatchup() &&
             next.getCatchupData()==row && next.getPosition()==target;
     }
+    static boolean sourceFailure(boolean same,boolean replay,String phase,String failure){
+        Activity a=new Activity();
+        String key="https://fixture.invalid/choice";
+        a.mPlaybackKey=same?key:"https://fixture.invalid/old";
+        a.player.spec=new PlaySpec(a.mPlaybackKey,null);
+        Service callback=a.player.callback;
+        Object old=callback.networkWakeOwner();
+        if(old==null)return false;
+        if(phase.equals("direct"))a.fingmiPipe.selected=false;
+        LivePlayRequest req=a.begin(replay);
+        Runnable fire=()->{
+            switch(failure){
+                case "error" -> callback.onError("old");
+                case "refresh" -> a.player.handleRefreshError(new PlaybackException());
+                case "timeout" -> callback.onNetworkWakeRetryExpired(old,"offline");
+            }
+        };
+        if(!phase.equals("extracting") && !phase.equals("direct")){
+            var result=new Result(key);
+            if(phase.equals("pointer"))result.held=a.liveSources.current();
+            a.model.onPlaybackResult(new PlaybackResult<>(req,result));
+            var open=a.fingmiPipe.next;
+            if(phase.equals("lost"))a.bound=false;
+            if(phase.equals("starting"))a.player.atStart=fire;
+            if(phase.equals("declined")){
+                open.failed().run();
+                return a.rejected==1 && a.resets==1 && a.model.fallbacks==1 && a.vm.submitted==1;
+            }
+            if(phase.equals("starting") || phase.equals("active") || phase.equals("pointer"))open.ready().accept(new Factory(){});
+        }
+        if(!phase.equals("starting"))fire.run();
+        boolean current=phase.equals("active") || phase.equals("starting");
+        if(!current && failure.equals("refresh") && !phase.equals("lost")){
+            // A failed refresh normally sets refreshAttempted. That flag changes
+            // the next PlaySpec's cache headers if it leaks into startMediaItem.
+            if(phase.equals("direct")){
+                a.deliver(req,key);
+                return a.direct==1 && !a.player.refreshAttempted && a.vm.submitted==1;
+            }
+            if(phase.equals("extracting"))a.deliver(req,key);
+            if(phase.equals("pointer"))a.fingmiPipe.parsed.finish("https://fixture.invalid/media",Map.of(),false);
+            else a.fingmiPipe.next.ready().accept(new Factory(){});
+            if(a.player.starts!=1 || a.player.refreshAttempted)return false;
+        }
+        int changes=current && !failure.equals("refresh") ? 1:0;
+        return a.resets==changes && a.model.fallbacks==changes &&
+            a.vm.submitted==(current && failure.equals("refresh")?2:1);
+    }
     static boolean ended(boolean live,boolean same,boolean catchup,String phase){
         var a=new Activity();
         String key=phase.equals("declined")?"https://fixture.invalid/disc.iso":"https://fixture.invalid/new";
@@ -486,6 +562,16 @@ class LiveCommit {
                     else failures.merge("end "+phase,1,Integer::sum);
                 }
         System.out.println("TV_LIVE_MEDIA_END "+passed+"/"+total+" JVM; actual events and synthetic media states");
+        passed=total=0;
+        for(boolean same:List.of(false,true))for(boolean replay:List.of(false,true))
+            for(String phase:List.of("extracting","direct","opening","pointer","lost","starting","active","declined"))
+                for(String fault:List.of("error","refresh","timeout")){
+                    if(phase.equals("declined") && !fault.equals("error"))continue;
+                    total++;
+                    if(sourceFailure(same,replay,phase,fault))passed++;
+                    else failures.merge(phase+"-"+fault,1,Integer::sum);
+                }
+        System.out.println("TV_LIVE_FAILURE_EVENTS "+passed+"/"+total+" JVM; service callback and stale player");
         if(!failures.isEmpty())throw new AssertionError(failures);
     }
 }

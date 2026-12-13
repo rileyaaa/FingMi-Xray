@@ -603,6 +603,17 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
+    protected boolean acceptsPlayerFailure() {
+        return mLive != null && mLive.canResumePosition();
+    }
+
+    @Override
+    protected void onScopedPlaybackStarting() {
+        // After admission, but before start() can report a synchronous player error.
+        mLive.deferPlaybackInstall(false);
+    }
+
+    @Override
     protected void onError(String msg) {
         mLive.playbackError(msg);
     }
@@ -1037,7 +1048,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 if (!startScopedHttpPlayback(key, result, timeout, position, metadata, calls, lease)) {
                     mPlaybackKey = previousKey;
                     fingmiPipe.discardIfInstalledFactory(calls);
-                } else if (lease.isCurrent()) mLive.deferPlaybackInstall(false);
+                }
             }, () -> {
                 if (lease.isCurrent() && isBindingOwner()) scopedPlaybackBlocked();
             }, () -> {
@@ -1084,7 +1095,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                         if (!startScopedLivePointerPlayback(pointer,result,timeout,position,metadata,calls,held)) {
                             mPlaybackKey=previousKey;
                             fingmiPipe.discardIfInstalledFactory(calls);
-                        } else if (held.isCurrent()) mLive.deferPlaybackInstall(false);
+                        }
                     },rejected);
         },rejected,() -> {
             if (held.isCurrent() && isBindingOwner()) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");
