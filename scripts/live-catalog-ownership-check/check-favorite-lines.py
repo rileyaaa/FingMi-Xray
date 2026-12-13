@@ -94,8 +94,10 @@ class FavoriteLines {
     record Keep(String getKey) {
         static List<Keep> entries;
         static int changes;
-        static boolean exist(String key) {return true;}
-        static void delete(String key) {changes++;}
+        static String saved;
+        static boolean kept=true;
+        static boolean exist(String key) {return kept;}
+        static void delete(String key) {saved=key;changes++;}
         static List<Keep> getLive() {return entries;}
     }
     static class Live {
@@ -164,7 +166,7 @@ class FavoriteLines {
     Channel picked,epg;
     void selectChannel(Channel item){picked=item; LiveConfig.get().setKeep(item);}
     void hideUI(){}
-    void addKeep(Channel item){Keep.changes++;}
+    void addKeep(Channel item){Keep.saved=item.getName();Keep.changes++;}
     boolean finishing,destroyed;
     boolean isFinishing(){return finishing;}
     boolean isDestroyed(){return destroyed;}
@@ -599,7 +601,36 @@ class FavoriteLines {
             group.getChannel().set(1,old);
             onItemClick(old);
             check("unchanged".equals(disk) && picked==null,"model replaced before view update");
+        }else if(mode==5 || mode==6){
+            var other=new Group("A");
+            other.getChannel().addAll(List.of(channel("A","oldA"),old,channel("C","oldC")));
+            mChannel=old.group(mode==5?other:group);
+            active.setSelected(true);
+            onItemClick(active);
+            if(mode==5) check(picked==active && epg==null,"same section label opened the other guide");
+            else check(picked==null && epg==active,"refreshed favorite should keep its guide");
         }
+    }
+    void browseFavorite(boolean playingHidden,boolean browsingHidden,boolean kept) {
+        Group playing=new Group("Sports"), browsing=new Group("Sports");
+        if(playingHidden)playing.pass="fixture";
+        if(browsingHidden)browsing.pass="fixture";
+        playing.getChannel().add(channel("Running","one"));
+        browsing.getChannel().add(channel("Focused","two"));
+        playing.setPosition(0);
+        mChannel=playing.current();
+        mGroupAdapter.addAll(List.of(playing,browsing));
+        onItemClick(browsing);
+        check(mGroup==browsing && mChannel.getGroup()==playing,"focused group did not change");
+        Keep.changes=0;Keep.saved=null;Keep.kept=kept;
+        boolean visible=Objects.equals(isKept(),playingHidden?null:Boolean.valueOf(kept));
+        boolean toggled=onKeep();
+        boolean changed=Keep.changes==(playingHidden?0:1) && Objects.equals(Keep.saved,playingHidden?null:"Running");
+        Keep.changes=0;Keep.saved=null;
+        boolean row=onLongClick(browsing.getChannel().get(0));
+        check(row!=browsingHidden && Keep.changes==(browsingHidden?0:1)
+                && Objects.equals(Keep.saved,browsingHidden?null:"Focused"),"row favorite follows focused group");
+        check(visible && toggled!=playingHidden && changed,"media command followed focused group");
     }
     void groupClick(int mode) {
         var prior=new Group("Sports");
@@ -660,12 +691,19 @@ class FavoriteLines {
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
         int scenarios=0;
-        for (int cursor : new int[]{-1,0,1,2,9}) for(int mode=0;mode<5;mode++) {
+        for (int cursor : new int[]{-1,0,1,2,9}) for(int mode=0;mode<7;mode++) {
             try {new FavoriteLines().clicks(cursor,mode);scenarios++;}
             catch(AssertionError e){System.out.println("FAIL cursor="+cursor+" case="+mode+" "+e.getMessage());}
         }
-        System.out.println("TV_LIVE_CHANNEL_CLICKS "+scenarios+"/25 JVM_ONLY");
-        if(scenarios!=25) throw new AssertionError("channel click regression");
+        System.out.println("TV_LIVE_CHANNEL_CLICKS "+scenarios+"/35 JVM_ONLY");
+        int actions=0;
+        for(boolean a:List.of(false,true))for(boolean b:List.of(false,true))for(boolean kept:List.of(false,true)){
+            try{new FavoriteLines().browseFavorite(a,b,kept);actions++;}
+            catch(AssertionError error){System.out.println("FAIL playing="+a+" browsing="+b+" kept="+kept+" "+error.getMessage());}
+        }
+        Keep.kept=true;
+        System.out.println("TV_LIVE_KEEP_ACTIONS "+actions+"/8 JVM_ONLY");
+        if(scenarios!=35||actions!=8) throw new AssertionError("channel click regression");
         int passed=0;
         for (int mode=0;mode<7;mode++) {
             try {new FavoriteLines().groupClick(mode);passed++;}

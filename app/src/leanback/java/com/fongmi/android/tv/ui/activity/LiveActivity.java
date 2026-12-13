@@ -540,12 +540,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
         @Override
         public Boolean isKept() {
-            return mChannel == null || mGroup == null || mGroup.isHidden() ? null : Keep.exist(mChannel.getName());
+            Group playing = mChannel == null ? null : mChannel.getGroup();
+            return mGroup == null || playing == null || playing.isHidden() ? null : Keep.exist(mChannel.getName());
         }
 
         @Override
         public boolean onKeep() {
-            return isKept() != null && toggleKeep(mChannel);
+            return mChannel != null && toggleKeep(mChannel, mChannel.getGroup());
         }
 
         @Override
@@ -673,7 +674,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void showEpg(Channel item) {
-        if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
+        if (mChannel == null || mGroup == null || mChannel.getGroup() != mGroup || !mChannel.equals(item)) return;
         Epg epg = schedule(mChannel);
         if (epg.getList().isEmpty()) return;
         // A cached channel can be opened before its asynchronous refresh arrives.
@@ -840,7 +841,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     public void onItemClick(Channel item) {
         int position = currentChannelRow(item);
         if (position < 0) return;
-        if (!schedule(item).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) {
+        if (!schedule(item).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup() == mGroup) {
             showEpg(item);
         } else {
             mGroup.setPosition(position);
@@ -851,13 +852,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean onLongClick(Channel item) {
-        return currentChannelRow(item) >= 0 && toggleKeep(item);
+        return currentChannelRow(item) >= 0 && toggleKeep(item, mGroup);
     }
 
     // A media-session command refers to the playing channel, even if its
     // original favorite row has been rebuilt or the user browsed elsewhere.
-    private boolean toggleKeep(Channel item) {
-        if (isFinishing() || isDestroyed() || mGroup == null || mGroup.isHidden()) return false;
+    private boolean toggleKeep(Channel item, Group owner) {
+        if (isFinishing() || isDestroyed() || mGroup == null || owner == null || owner.isHidden()) return false;
         boolean exist = Keep.exist(item.getName());
         Notify.show(exist ? R.string.keep_del : R.string.keep_add);
         // Keep the old rows until the KEEP event so focus can follow the channel, not its index.

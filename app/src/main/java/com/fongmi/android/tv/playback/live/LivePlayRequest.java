@@ -15,6 +15,7 @@ public final class LivePlayRequest {
     private final String group;
     private final long position;
     private final int line;
+    private final String source;
 
     private LivePlayRequest(@NonNull Channel channel, @Nullable EpgData data, long position) {
         this.channel = channel;
@@ -22,6 +23,9 @@ public final class LivePlayRequest {
         this.group = channel.getGroup() == null ? "" : channel.getGroup().getName();
         this.position = position;
         this.line = channel.getIndex();
+        // A feed may repeat both the section and the station label. Snapshot the
+        // selected source before a row rebuild or in-place catalog change.
+        this.source = channel.getCurrent();
     }
 
     public static LivePlayRequest live(@NonNull Channel channel, long position) {
@@ -57,10 +61,13 @@ public final class LivePlayRequest {
 
     public boolean matches(@Nullable Channel current) {
         String currentGroup = current == null || current.getGroup() == null ? "" : current.getGroup().getName();
-        return channel.equals(current) && group.equals(currentGroup) && line == current.getIndex();
+        return channel.equals(current) && group.equals(currentGroup) && line == current.getIndex()
+                && Objects.equals(source, current.getCurrent());
     }
 
     public boolean matches(@Nullable LivePlayRequest request) {
-        return request != null && channel.equals(request.channel) && group.equals(request.group) && line == request.line && position == request.position && Objects.equals(data, request.data);
+        return request != null && channel.equals(request.channel) && group.equals(request.group)
+                && line == request.line && Objects.equals(source, request.source)
+                && position == request.position && Objects.equals(data, request.data);
     }
 }

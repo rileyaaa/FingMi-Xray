@@ -9,5 +9,6 @@ public final class Channel {
     public String getShow(){return show;}
     public Group getGroup(){return group;}
     public void setGroup(Group group){this.group=group;}
+    public String getCurrent(){return "https://fixture.invalid/catalog";}
     public int getIndex(){return 0;}
 }

@@ -59,11 +59,14 @@ class LiveCommit {
         final Group group;
         final int index;
         final String name,number,show;
+        List<String> urls=new ArrayList<>(List.of("https://fixture.invalid/one$A","https://fixture.invalid/alt"));
+        Object getDrm(){return null;}
         Channel(Group group,int index){this(group,index,"TVBS","001");}
         Channel(Group group,int index,String name,String number){
             this.group=group;this.index=index;this.name=name;this.number=number;show="line 2";
         }
-""" + extract(main / "bean/Channel.java","getGroup","getIndex","getName","getNumber","getShow","equals","hashCode") + """
+""" + extract(main / "bean/Channel.java","getGroup","getIndex","getName","getNumber","getShow","equals","hashCode",
+              "getUrls",r"getCurrent(?=\(\))",r"getCurrent(?=\(int )") + """
     }
     record EpgData() {}
     record MediaMetadata() {}
@@ -328,6 +331,37 @@ class LiveCommit {
         return a.player.starts==0 && a.direct==0 && Objects.equals(a.navigation,prior)
             && Objects.equals(a.mPlaybackKey,prior) && a.fingmiPipe.discarded==(failure?0:1)
             && a.rejected==(action.equals("currentError")?1:0);
+    }
+    static boolean sameLabel(boolean replay,boolean scoped,boolean installed,String mode) {
+        var a=new Activity();
+        a.fingmiPipe.selected=scoped;
+        var original=a.begin(replay);
+        String oldKey="https://fixture.invalid/oldPlayer";
+        if(installed){
+            a.deliver(original,oldKey);
+            if(scoped)a.fingmiPipe.next.ready().accept(new Factory(){});
+            else a.player.spec=new PlaySpec(oldKey,null);
+            if(!a.hasPlaybackSession()) throw new AssertionError("no old player");
+        }
+        var prior=original.getChannel();
+        var next=mode.equals("mutated")?prior:new Channel(new Group("local"),0);
+        boolean changed=mode.equals("other")||mode.equals("mutated");
+        if(changed) next.urls.set(0,"https://fixture.invalid/other$A");
+        if(mode.equals("relabel")) next.urls.set(0,"https://fixture.invalid/one$B");
+        var simulated=replay ? LivePlayRequest.catchup(next,original.getCatchupData(),0) : LivePlayRequest.live(next,0);
+        boolean matches=original.matches(simulated);
+        a.model.selectChannel(next);
+        if(a.model.state.getChannel()!=next)return false;
+        if(!changed) return matches && a.vm.submitted==1 && a.model.state.getActiveRequest()==original;
+        var fresh=a.model.state.getPendingRequest();
+        if(a.vm.submitted!=2 || fresh==null || fresh==original || fresh.getChannel()!=next || fresh.isCatchup())return false;
+        a.deliver(original,"https://fixture.invalid/late");
+        if(a.model.state.getPendingRequest()!=fresh)return false;
+        String key="https://fixture.invalid/newPlayer";
+        a.deliver(fresh,key);
+        if(scoped)a.fingmiPipe.next.ready().accept(new Factory(){});
+        return !matches && a.model.state.getPlayingRequest()==fresh && a.model.state.getPendingRequest()==null
+            && key.equals(a.mPlaybackKey) && a.rejected==0;
     }
     static boolean retry(String event, boolean selected, boolean catchup, boolean earlyWorker, boolean bindFirst) {
         var a=new Activity();
@@ -613,6 +647,14 @@ class LiveCommit {
                     else failures.merge(action,1,Integer::sum);
                 }
         System.out.println("TV_LIVE_SOURCE_COMMIT "+passed+"/"+total+" JVM; first, replacement, replay, stale and decline");
+        passed=total=0;
+        for(boolean replay:List.of(false,true))for(boolean scoped:List.of(false,true))
+            for(boolean installed:List.of(false,true))for(String mode:List.of("same","other","mutated","relabel")){
+                total++;
+                if(sameLabel(replay,scoped,installed,mode))passed++;
+                else failures.merge("same label "+mode,1,Integer::sum);
+            }
+        System.out.println("TV_LIVE_ROW_SOURCE "+passed+"/"+total+" JVM; same labels, changed source, retained screen and stale completion");
         passed=total=0;
         for(String event:List.of("same","recreate","twice","reset","change"))
             for(boolean selected:List.of(false,true))for(boolean catchup:List.of(false,true))

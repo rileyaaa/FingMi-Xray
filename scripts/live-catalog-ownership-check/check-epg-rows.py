@@ -53,11 +53,12 @@ class TvEpgRows {
 """ + methods(base / "bean/Epg.java", "create", "getKey", "setKey", "getDate", "setDate", "equal",
               "getList", "setList", "getEpgData", "getSelected", "getInRange", "selected") + """
     }
-    static class Group {String getName(){return "G";}}
+    record Group() {String getName(){return "G";}}
     static class Channel {
         boolean hasCatchup(){return true;}
         boolean isRtsp(){return false;}
         int getIndex(){return 0;}
+        String getCurrent(){return "https://fixture.invalid/guide";}
         Group group; String name,number,tvgId,tvgName,epg; boolean epgFromLive; List<Epg> dataList;
 """ + methods(base / "bean/Channel.java", "getName", "getNumber", "getTvgId", "getTvgName", "getEpg",
               "getGroup", "hasEpgOverride", "getData", "getDataList", "setData", "equals", "hashCode") + """
@@ -304,6 +305,11 @@ class TvEpgRows {
         check(old!=current && old.equals(current),"equal labels, distinct request targets");
         mLive.state.setChannel(a);renderChannelSelection(a);onEpgLoaded(first);showEpg(a);
         check(mEpgDataAdapter.get(0)==old && mBinding.epgData.position==0,"first day");
+        mGroup=new Group(); // Same provider label and size, different section.
+        mBinding.epgData.visible=View.GONE;
+        showEpg(channel("A"));
+        check(mBinding.epgData.visible==View.GONE,"equal sections must not open another row's guide");
+        mGroup=a.getGroup();
         mLive.state.setChannel(b);renderChannelSelection(b);
         showEpg(b); // B is cached; its worker has not delivered yet.
         check(mEpgDataAdapter.getItemCount()==3 && mEpgDataAdapter.get(0)==current &&
