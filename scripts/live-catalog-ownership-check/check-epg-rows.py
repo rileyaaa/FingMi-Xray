@@ -26,6 +26,10 @@ def methods(path, *names):
 
 
 def projection():
+    controller = base / "playback/live/LivePlaybackController.java"
+    recovery = ["restoreCatchupSelection"] if "void restoreCatchupSelection(" in controller.read_text() else []
+    if "void selectGuideItem(" in controller.read_text():
+        recovery.append("selectGuideItem")
     extra = ["schedule"] if "private Epg schedule(" in activity.read_text(encoding="utf-8") else []
     return """
 import java.util.*;
@@ -81,20 +85,24 @@ class TvEpgRows {
     }
     static class C { static final long TIME_UNSET=-1; }
     static class Web { long getVideoPosition(){return 456;} }
-    static class Live {
+    static class MediaMetadata {}
+    static public class LivePlaybackState""" + (base / "playback/live/LivePlaybackState.java").read_text().split(
+        "public class LivePlaybackState", 1)[1] + """
+    class Live extends Catchup {
         EpgData selected,metadata; long position;
-        void selectEpg(EpgData item,long p){selected=item;position=p;}
+        public boolean selectEpg(EpgData item,long p){
+            selected=item;position=p;return super.selectEpg(item,p);
+        }
         void onEpgChanged(EpgData data){metadata=data;}
     }
     static public final class LivePlayRequest""" + (base / "playback/live/LivePlayRequest.java").read_text().split(
         "public final class LivePlayRequest", 1)[1] + """
     class Catchup {
         final TvEpgRows host=TvEpgRows.this;
-        final Catchup state=this;
-        Channel getChannel(){return mChannel;}
+        final LivePlaybackState state=new LivePlaybackState();
         LivePlayRequest last;
         void requestPlayback(LivePlayRequest request,boolean progress){last=request;}
-""" + methods(base / "playback/live/LivePlaybackController.java", "selectEpg", "requestCatchup") + """
+""" + methods(controller, "selectEpg", "requestCatchup", *recovery) + """
     }
     static class VM { ZoneId getZoneId(){return ZoneId.systemDefault();} }
     VM host=new VM();
@@ -180,7 +188,7 @@ class TvEpgRows {
         owner.setData(yesterday);owner.setData(today);
         renderChannelSelection(owner);showEpg(owner);
         check(before.equals(after) && mEpgDataAdapter.getItemCount()==2,"same show spans two midnights");
-        Catchup controller=new Catchup();
+        Catchup controller=new Catchup();controller.state.setChannel(owner);
         controller.selectEpg(before,100);
         check(before.isSelected() && !after.isSelected() && mEpgDataAdapter.updated==1,"only earlier date selected");
         check(controller.last.getCatchupData()==before && controller.last.getPosition()==C.TIME_UNSET,"previous airing from start");
@@ -197,6 +205,47 @@ class TvEpgRows {
         renderEpgSelection(copy);
         check(!before.isSelected() && !after.isSelected(),"different end time not the same airing");
     }
+    void refreshReplay(boolean pending) {
+        Channel owner=channel("owner");
+        Epg original=day(2,0,0), revised=day(2,0,0);
+        long now=System.currentTimeMillis();
+        for (Epg d: List.of(original,revised)){
+            d.list.get(0).startTime=now-60000; d.list.get(0).endTime=now+60000;
+            d.list.get(1).startTime=now-180000; d.list.get(1).endTime=now-60000;
+        }
+        owner.setData(original);renderChannelSelection(owner);
+        mLive.state.setChannel(owner);
+        EpgData playing=original.list.get(1);
+        LivePlayRequest active=LivePlayRequest.catchup(owner,playing,7);
+        if(pending)mLive.state.setPendingRequest(active);else mLive.state.setPlayingRequest(active,"test");
+        original.selected();
+        showEpg(owner);
+        check(mBinding.epgData.position==1 && playing.isSelected(),"cached guide follows replay");
+        owner.setData(revised);
+        onEpgLoaded(revised.selected());
+        EpgData live=revised.list.get(0), repeat=revised.list.get(1);
+        check(!live.isSelected() && repeat.isSelected(),"refreshed guide follows replay");
+        revised.selected(); // LiveApi worker has recomputed now-playing; UI post still queued.
+        onItemClick(repeat);
+        check(mLive.last.getCatchupData()==repeat && mLive.last.getPosition()==(pending?7:123),"preserve current replay position");
+        revised.selected();
+        onItemClick(live);
+        check(mLive.last.getCatchupData()==live && mLive.last.getPosition()==C.TIME_UNSET,"different row starts from beginning");
+        mLive.state.setPendingRequest(LivePlayRequest.live(owner,0));
+        onEpgLoaded(revised.selected());
+        check(live.isSelected() && !repeat.isSelected(),"pending live outranks old replay");
+        onItemClick(live);
+        check(mLive.last.getPosition()==C.TIME_UNSET,"pending live cannot donate position");
+        Channel another=channel("owner");
+        mLive.state.setPendingRequest(LivePlayRequest.catchup(another,playing,7));
+        onEpgLoaded(revised.selected());
+        check(live.isSelected() && !repeat.isSelected(),"same-named replacement cannot inherit request");
+        mLive.state.setChannel(another);
+        mLive.last=null; onItemClick(live);
+        check(mLive.last==null,"stale guide not allowed to select a different channel");
+        mLive.state.setChannel(owner);mLive.state.clearPlayback();onEpgLoaded(revised.selected());
+        check(live.isSelected() && !repeat.isSelected(),"unowned live default");
+    }
     void run(){
         overlap(false);
         overlap(true);
@@ -205,9 +254,9 @@ class TvEpgRows {
         a.setData(first); b.setData(next);
         EpgData old=first.list.get(0),current=next.list.get(0);
         check(old!=current && old.equals(current),"equal labels, distinct request targets");
-        renderChannelSelection(a);onEpgLoaded(first);showEpg(a);
+        mLive.state.setChannel(a);renderChannelSelection(a);onEpgLoaded(first);showEpg(a);
         check(mEpgDataAdapter.get(0)==old && mBinding.epgData.position==0,"first day");
-        renderChannelSelection(b);
+        mLive.state.setChannel(b);renderChannelSelection(b);
         showEpg(b); // B is cached; its worker has not delivered yet.
         check(mEpgDataAdapter.getItemCount()==3 && mEpgDataAdapter.get(0)==current &&
               mBinding.epgData.position==2,"warm switch never shows A rows at B position");
@@ -261,6 +310,8 @@ class TvEpgRows {
             TimeZone.setDefault(TimeZone.getTimeZone(zone));
             new TvEpgRows().run();
             new TvEpgRows().midnightReplay();
+            new TvEpgRows().refreshReplay(true);
+            new TvEpgRows().refreshReplay(false);
         }
         System.out.printf("TV_EPG_OWNER %d/%d JVM checks%n",total-bad,total);
         if(bad!=0)throw new AssertionError(bad);

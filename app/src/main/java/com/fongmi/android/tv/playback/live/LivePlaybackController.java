@@ -119,6 +119,27 @@ public class LivePlaybackController {
         else nextChannel();
     }
 
+    /** Leanback guide refreshes mark the current time even during catch-up. */
+    public void restoreCatchupSelection(Channel channel) {
+        if (channel == null || state.getChannel() != channel) return;
+        LivePlayRequest active = state.getActiveRequest();
+        if (active == null || !active.isCatchup() || active.getChannel() != channel || !active.matches(channel)) return;
+        host.renderEpgSelection(active.getCatchupData());
+    }
+
+    public void selectGuideItem(Channel channel, EpgData item, long position) {
+        if (channel == null || state.getChannel() != channel) return;
+        // A refresh may have recomputed the live row before the UI callback.
+        restoreCatchupSelection(channel);
+        LivePlayRequest pending = state.getPendingRequest();
+        if (pending != null) {
+            // The player still reports the previous programme while resolving a URL.
+            position = pending.isCatchup() && pending.getChannel() == channel && pending.matches(channel)
+                    ? pending.getPosition() : C.TIME_UNSET;
+        }
+        selectEpg(item, position);
+    }
+
     public void onEpgChanged(EpgData data) {
         if (state.getChannel() != null && state.getPendingRequest() == null) publishPlaybackMetadata(data);
     }

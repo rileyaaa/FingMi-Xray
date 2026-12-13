@@ -667,6 +667,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (epg.getList().isEmpty()) return;
         // A cached channel can be opened before its asynchronous refresh arrives.
         mEpgDataAdapter.addAll(epg.getList());
+        mLive.restoreCatchupSelection(mChannel);
         setWidth(epg);
         mBinding.epgData.setSelectedPosition(Math.max(0, epg.getSelected()));
         mBinding.epgData.setVisibility(View.VISIBLE);
@@ -862,7 +863,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         // An old RecyclerView listener may hold a different row with the same labels.
         for (EpgData row : schedule(mChannel).getList()) {
             if (row != item) continue;
-            mLive.selectEpg(item, getPlayerPosition());
+            mLive.selectGuideItem(mChannel, item, getPlayerPosition());
             return;
         }
     }
@@ -893,6 +894,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         // different channel can share this tvg-id; read only our own rows.
         Epg active = schedule(mChannel);
         mEpgDataAdapter.addAll(active.getList());
+        mLive.restoreCatchupSelection(mChannel);
         mLive.onEpgChanged(active.getEpgData());
         setWidth(active);
     }
