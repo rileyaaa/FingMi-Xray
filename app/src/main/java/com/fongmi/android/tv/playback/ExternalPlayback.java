@@ -23,6 +23,7 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.Sniffer;
 import com.fongmi.android.tv.utils.UrlUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.UriUtil;
 
 import java.util.HashMap;
@@ -66,9 +67,15 @@ public final class ExternalPlayback {
         }
     }
 
+    // A singleTop TV Home can receive another action before permission or file resolution returns.
+    public static boolean ownsRequest(Activity activity, Intent source) {
+        return !Util.isLeanback() || (!activity.isFinishing() && !activity.isDestroyed() && activity.getIntent() == source);
+    }
+
     private static void openFile(FragmentActivity activity, Uri uri, Intent source, Consumer<String> onLive) {
         if (ContentResolver.SCHEME_FILE.equalsIgnoreCase(uri.getScheme())) {
             PermissionUtil.requestFile(activity, granted -> {
+                if (!ownsRequest(activity, source)) return;
                 if (granted) startFile(activity, uri, source, onLive);
                 else finishForwarded(activity, source);
             });
@@ -88,7 +95,7 @@ public final class ExternalPlayback {
     }
 
     private static void finishForwarded(Activity activity, Intent source) {
-        if (source.getBooleanExtra(FORWARD_RESULT, false)) activity.finish();
+        if (ownsRequest(activity, source) && source.getBooleanExtra(FORWARD_RESULT, false)) activity.finish();
     }
 
     private static void openText(FragmentActivity activity, String text, Intent source) {

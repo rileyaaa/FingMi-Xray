@@ -2,6 +2,7 @@
 """Lease a history row to its visible configuration; dispatch Down during layout.
 Compiles actual Leanback listener, Home handlers and History.delete. The views,
 adapter and database are local recording doubles, not a device or a Room test.
+Replays restoration, permission decisions and late external file callbacks too.
 """
 from pathlib import Path
 import re
@@ -20,7 +21,7 @@ keys = (base / "utils/KeyUtil.java").read_text(encoding="utf-8")
 def methods(source, *patterns):
     result = []
     for pattern in patterns:
-        matches = re.findall(r"(?ms)^    (?:public|private) (?:static )?\w+ " +
+        matches = re.findall(r"(?ms)^    (?:public|private|protected) (?:static )?\w+ " +
                              pattern + r" \{.*?^    \}", source)
         if len(matches) != 1:
             raise ValueError((pattern, len(matches)))
@@ -198,6 +199,168 @@ class HomeControls {
 """
 
 
+
+def action_project():
+    external = (base / "playback/ExternalPlayback.java").read_text(encoding="utf-8")
+    def emit(source, names):
+        return methods(source, *(name + r"\([^\n]*\)" for name in names))
+    ownership = emit(external, ["ownsRequest"]) if "boolean ownsRequest(" in external else ""
+    return """
+import java.util.*;
+import java.util.function.*;
+class HomeActions {
+    @interface NonNull {}
+    static class Intent {
+        static final String ACTION_SEND="SEND",ACTION_SEARCH="SEARCH",ACTION_VIEW="VIEW";
+        final String action;
+        final boolean forward;
+        final Uri uri;
+        Intent(String a,boolean f,Uri u){action=a;forward=f;uri=u;}
+        Intent(Intent src){this(src.action,src.forward,src.uri);}
+        Intent(Activity a,Class<?> cls){this("launch",false,null);}
+        String getAction(){return action;}
+        String getType(){return "";}
+        String getStringExtra(String key){return "query";}
+        boolean getBooleanExtra(String key,boolean fallback){return forward;}
+        Intent putExtra(String key,boolean b){return this;}
+        Intent setDataAndType(Uri u,String t){return this;}
+    }
+    record Uri(String getScheme,boolean playlist){}
+    static class Bundle {
+        boolean handled;
+        void putBoolean(String key,boolean v){handled=v;}
+        boolean getBoolean(String key){return handled;}
+    }
+    static class Activity {
+        boolean finishing,destroyed;
+        Intent current;
+        int finishes,launches,forwards,searches,results;
+        protected void onNewIntent(Intent intent){}
+        protected void onSaveInstanceState(Bundle out){}
+        protected void onActivityResult(int req,int result,Intent data){}
+        void setResult(int result,Intent data){results++;}
+        void setIntent(Intent value){current=value;}
+        Intent getIntent(){return current;}
+        boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
+        void finish(){finishes++;finishing=true;}
+        void startActivity(Intent player){launches++;}
+        void startActivityForResult(Intent i,int code){if(code!=1002)throw new AssertionError();forwards++;}
+    }
+    static class FragmentActivity extends Activity {}
+    static class Util {static boolean isLeanback(){return true;}}
+    static class SearchManager {static final String QUERY="q";}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
+    static class SearchActivity {static void start(Activity a,String keyword){a.searches++;}}
+    static class LiveActivity {static void start(Activity a){a.launches++;}}
+    static class Notify {static void show(String s){notices++;}}
+    static class PermissionUtil {
+        static void requestFile(Activity a,Consumer<Boolean> f){permission=f;}
+    }
+    static class ContentResolver {static final String SCHEME_FILE="file";}
+    static class FileChooser {
+        static boolean isFileSource(Uri u){return true;}
+        static boolean isLiveSource(Intent i){return i.uri.playlist();}
+        static boolean persistReadPermission(Intent i,Uri u){persists++;return true;}
+        static void getFileUri(Uri u,Consumer<Uri> f,Runnable fail){file=f;failure=fail;reads++;}
+    }
+    static class FileUtil {static String getDisplayName(Uri u){return "fixture";}}
+    static class UrlUtil {static String toLocalUrl(Uri u){return "local";}}
+    static class SiteApi {static final String LOCAL="test";}
+    static class ExternalPlayback {
+        static final String FORWARD_RESULT="forward";
+        static final int REQUEST_CODE=1002;
+        static Uri getSourceUri(Intent i){opens++;return i.uri;}
+        static void openSharedText(Activity a,Intent i){throw new AssertionError();}
+        static void openText(Activity a,String s,Intent i){throw new AssertionError();}
+        static void start(Activity a,String k,String id,String name,Intent source){
+            launch(a,new Intent(source),source.getBooleanExtra(FORWARD_RESULT,false));
+        }
+""" + emit(external, ["open","openFile","startFile","finishForwarded","launch"]) + ownership + """
+    }
+    static class Config {static Config find(String s,int t){finds++;return new Config();}}
+    static class Callback {public void success(){}public void error(String s){}}
+    static class LiveConfig {
+        static void load(Config c, Callback done){loads++;callback=done;}
+        static boolean isEmpty(){return false;}
+    }
+    static class HomeActivity extends FragmentActivity {
+        static final String STATE_ACTION_HANDLED="handled";
+        Intent pendingAction;
+        boolean actionReady;
+        Activity getActivity(){return this;}
+        void showContent(){}
+        void restore(Bundle savedInstanceState){
+""" + next(s for s in home.splitlines() if "STATE_ACTION_HANDLED" in s and "pendingAction = getIntent()" in s) + """
+        }
+""" + emit(home, ["onNewIntent","onSaveInstanceState","onActivityResult","checkAction",
+                  "onConfigReady","consumeAction","loadLive"]) + """
+    }
+    static Consumer<Boolean> permission;
+    static Consumer<Uri> file;
+    static Runnable failure;
+    static Callback callback;
+    static int persists,opens,reads,finds,loads,notices,total,passed;
+    static void check(boolean b){if(!b)throw new AssertionError();}
+    static void scenario(String action,boolean forward,String when,String retire,boolean ok){
+        permission=null;file=null;failure=null;callback=null;persists=opens=reads=finds=loads=notices=0;
+        boolean playlist=!when.equals("video");
+        Uri u=new Uri(when.equals("grant")||!playlist?"file":"content",playlist);
+        Intent source=new Intent(action,forward,u);
+        HomeActivity a=new HomeActivity();a.setIntent(source);a.restore(null);
+        Bundle before=new Bundle();a.onSaveInstanceState(before);check(!before.handled);
+        HomeActivity b=new HomeActivity();b.setIntent(source);b.restore(before);
+        b.onConfigReady();b.consumeAction();
+        if(when.equals("config"))file.accept(u);
+        var oldGrant=permission;var oldFile=file;var oldFailure=failure;var oldLoad=callback;
+        switch(retire){
+            case "search" -> b.onNewIntent(new Intent(Intent.ACTION_SEARCH,false,null));
+            case "same" -> b.onNewIntent(new Intent(source));
+            case "finish" -> b.finishing=true;
+            case "destroy" -> b.destroyed=true;
+        }
+        boolean active=retire.equals("current");
+        switch(when){
+            case "grant","video" -> oldGrant.accept(ok);
+            case "resolve" -> {if(ok)oldFile.accept(u);else oldFailure.run();}
+            case "config" -> {if(ok)oldLoad.success();else oldLoad.error("fixture");}
+        }
+        check(b.searches==(retire.equals("search")?1:0));
+        check(reads==(u.getScheme().equals("content")?(retire.equals("same")?2:1):active&&when.equals("grant")&&ok?1:0));
+        check(finds==loads && loads==(when.equals("config")||active&&when.equals("resolve")&&ok?1:0));
+        check(persists==(!playlist&&active&&ok?1:0));
+        check(b.launches==(active&&ok&&(!playlist||when.equals("config"))&&!forward?1:0));
+        check(b.forwards==(active&&ok&&(!playlist||when.equals("config"))&&forward?1:0));
+        check(b.finishes==(active&&!ok&&forward?1:0));
+        check(notices==(active&&!ok&&when.equals("config")?1:0));
+        Bundle after=new Bundle();b.onSaveInstanceState(after);check(after.handled);
+        HomeActivity c=new HomeActivity();c.setIntent(source);c.restore(after);c.onConfigReady();
+        check(opens==(retire.equals("same")?2:1));
+        check(c.pendingAction==null&&c.launches==0&&c.forwards==0&&c.searches==0);
+        if(b.forwards==1){
+            b.onActivityResult(101,1,source);check(b.results==0&&b.finishes==0);
+            b.onActivityResult(1002,1,source);check(b.results==1&&b.finishes==1);
+        }
+    }
+    public static void main(String[] args){
+        for(String action:List.of(Intent.ACTION_SEND,Intent.ACTION_VIEW))
+        for(boolean forward:List.of(false,true))
+        for(String when:List.of("video","grant","resolve","config"))
+        for(String retire:List.of("current","search","same","finish","destroy"))
+        for(boolean ok:List.of(false,true)){
+            total++;
+            try{scenario(action,forward,when,retire,ok);passed++;}
+            catch(AssertionError | RuntimeException e){
+                System.out.println("FAIL "+action+"/"+forward+"/"+when+"/"+retire+"/"+ok+" "+e.getStackTrace()[1]);
+            }
+        }
+        System.out.println("TV_HOME_EXTERNAL "+passed+"/"+total+" host only");
+        if(passed!=total)System.exit(1);
+    }
+}
+"""
+
+
 with tempfile.TemporaryDirectory() as temp:
     work = Path(temp)
     source = work / "HomeControls.java"
@@ -205,3 +368,6 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none",
                     "-d", str(work), str(source)], check=True)
     subprocess.run(["java", "-cp", str(work), "HomeControls"], check=True)
+    source = work / "HomeActions.java"
+    source.write_text(action_project(), encoding="utf-8")
+    subprocess.run(["java", str(source)], check=True)
