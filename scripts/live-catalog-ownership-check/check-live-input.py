@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Leanback key-up -> real delayed callbacks -> service/owner change.
+Input code, timer values and Activity transitions are production source. The
+Handler, views, player, service and controller are deterministic host doubles.
+"""
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+src = Path(__file__).resolve().parents[2] / "app/src"
+tv = src / "leanback/java/com/fongmi/android/tv/ui"
+base = src / "main/java/com/fongmi/android/tv"
+live = tv / "activity/LiveActivity.java"
+playback = base / "ui/activity/PlaybackActivity.java"
+
+
+def methods(path, *names):
+    java = path.read_text(encoding="utf-8")
+    chunks = []
+    for name in names:
+        hits = re.findall(r"(?ms)^    (?:public |protected |private )?(?:static |final )?[\w<>]+ "
+                          + name + r"\([^\n]*\) \{.*?^    \}", java)
+        if not hits:
+            raise ValueError((path.name, name))
+        chunks.extend(hits)
+    return "\n".join(chunks)
+
+
+def nested(path):
+    java = path.read_text(encoding="utf-8")
+    return "static " + java[java.index("public "):]
+
+
+def projection():
+    keys = nested(base / 'utils/KeyUtil.java')
+    codes = sorted(set(re.findall(r"KeyEvent\.(KEYCODE_\w+)", keys)) -
+                   {"KEYCODE_0", "KEYCODE_9", "KEYCODE_NUMPAD_0", "KEYCODE_NUMPAD_9"})
+    events = "\n".join(f"static final int {name}={i};" for i, name in enumerate(codes, 50))
+    optional = [name for name in ("onServiceDisconnected", "cancelLiveInput")
+                if f"void {name}(" in live.read_text(encoding="utf-8")]
+    return """
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+class LiveTimer {
+    static class KeyEvent {
+        static final int KEYCODE_UNKNOWN=0, KEYCODE_0=7, KEYCODE_9=16,
+            KEYCODE_NUMPAD_0=144,KEYCODE_NUMPAD_9=153,ACTION_DOWN=0,ACTION_UP=1;
+        int code,action;
+        KeyEvent(int c,int a){code=c;action=a;}
+        int getAction(){return action;} int getKeyCode(){return code;}
+        int getRepeatCount(){return 0;} int getDeviceId(){return 2;}
+        long getDownTime(){return 42;} boolean isLongPress(){return false;}
+        boolean isCanceled(){return false;}
+""" + events + "\n}" + nested(base/"Constant.java") + keys + """
+    static class Context {}
+    static class BaseInput<T> {
+        interface Listener {}
+        final T listener;
+        long seekTime;
+        BaseInput(Context c,T l){listener=l;}
+""" + methods(base/"ui/custom/BaseInput.java","offsetSeekTime","consumeSeekTime","resetSeekTime") + """
+    }
+    static class App {
+        static final App app = new App(); static App get(){return app;}
+        final Handler handler=new Handler();
+        static class Handler {
+            void post(Runnable r){postDelayed(r,0);}
+            void postDelayed(Runnable r,long delay){queue.put(r,delay);}
+            void removeCallbacks(Runnable r){queue.remove(r);}
+        }
+        static final Map<Runnable,Long> queue=new LinkedHashMap<>();
+        static void advance(long ms){
+            for (Runnable r: new ArrayList<>(queue.keySet())) {
+                if (queue.get(r)<=ms) {queue.remove(r);r.run();}
+            }
+        }
+""" + methods(base/"App.java","post","removeCallbacks") + """
+    }
+""" + nested(tv/"custom/SeekInput.java") + nested(tv/"custom/LiveInput.java") + """
+    static class ComponentName {}
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        final View widget=this,digital=this;
+        int visibility=GONE;
+        void setText(String n) {}
+        void setVisibility(int v){visibility=v;}
+    }
+    static class PlaybackService {
+        boolean bound=true,seekable=true;
+        boolean ownsBinding(Object callback){return bound;}
+        boolean canSeek(){return seekable;}
+        String getKey(){return "live";}
+        PlaybackService player(){return this;}
+        long getPosition(){return 60000;} long getDuration(){return 90000;}
+        void seekTo(long position){lastSeek=position;}
+        void play(){}
+        long lastSeek;
+    }
+    static class Playback {
+        PlaybackService mService=new PlaybackService();
+        PlaybackService mController=mService;
+        String mPlaybackKey="live";
+        boolean playbackReplaced;
+        boolean isWebPlaybackActive(){return false;}
+        Object getNavigationCallback(){return this;}
+        void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
+        void onServiceDisconnected(ComponentName c){mController=null;mService=null;}
+        Playback webView=this;
+        long getActivePlaybackPosition(){return 60000;}
+        long getActivePlaybackDuration(){return 90000;}
+        void seekVideo(long position){throw new AssertionError();}
+        void resumeVideo(){throw new AssertionError();}
+""" + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
+        "isBindingOwner","isPlaybackCurrent","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
+    }
+    static class LiveConfig {
+        static LiveConfig get(){return new LiveConfig();}
+        String findByChannelNumber(String n, Object list){return n;}
+    }
+    static class Source {static Source get(){return new Source();} void exit(){}}
+    static class PlayerSetting {static boolean isBackgroundOff(){return true;}}
+    static class Activity extends Playback implements LiveInput.Listener {
+        final LiveInput mInput=LiveInput.create(new Context(),this);
+        final Activity fingmiPipe=this,mClock=this,mGroupAdapter=this;
+        final View mBinding=new View();
+        Runnable mR0,mR1,mR2,mR3,mR4;
+        void stop(){} void release(){} void retireLiveSource(){} void hideCenter(){}
+        List<?> unmodifiableList(){return List.of();}
+        String number="";
+        void setPosition(String n){number=n;}
+        int line;
+        void prevLine(){line--;} void nextLine(boolean force){line++;}
+        public boolean canHandleKeyEvent(){return true;}
+        public void onSeeking(long dt){} public void onKeyCenter(){}
+        public void onMenu(){} public void onKeyUp(){} public void onKeyDown(){}
+""" + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
+             "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
+        void key(int code){
+            mInput.onKeyEvent(new KeyEvent(code,0));
+            mInput.onKeyEvent(new KeyEvent(code,1));
+        }
+        void transition(String event){
+            switch(event) {
+                case "lost" -> onServiceDisconnected(new ComponentName());
+                case "rebound" -> { onServiceDisconnected(new ComponentName()); mService=mController=new PlaybackService(); }
+                case "replaced" -> {onPlaybackBindingReplaced(); playbackReplaced=true;mService.bound=false;}
+                case "restored" -> {onPlaybackBindingReplaced(); playbackReplaced=false;}
+                case "stop" -> onStop();
+                case "destroy" -> onDestroy();
+                case "normal" -> {}
+                default -> throw new AssertionError(event);
+            }
+        }
+    }
+    static int count,pass;
+    static void check(String name,Runnable test){
+        count++;
+        App.queue.clear();
+        try{test.run();pass++;}catch(AssertionError|NullPointerException e){
+            System.out.println("FAIL "+name+" "+e.getClass().getSimpleName());
+        }
+    }
+    static void expect(boolean b){if(!b)throw new AssertionError();}
+    public static void main(String[] args){
+        for(String event:List.of("normal","lost","rebound","replaced","restored","stop","destroy")){
+            for(int direction:List.of(-1,1))check(event+" seek "+direction,()->{
+                Activity a=new Activity();
+                int key=direction<0?KeyEvent.KEYCODE_DPAD_LEFT:KeyEvent.KEYCODE_DPAD_RIGHT;
+                a.key(key);App.advance(249);expect(a.mService.lastSeek==0);
+                a.transition(event);App.advance(250);
+                expect(a.line==0 && (a.mController==null || a.mController.lastSeek==
+                       (event.equals("normal")?60000+10000*direction:0)));
+            });
+            check(event+" digit",()->{
+                Activity a=new Activity();
+                a.key(KeyEvent.KEYCODE_0+3);a.key(KeyEvent.KEYCODE_NUMPAD_0+9);
+                App.advance(1999);expect(a.number.isEmpty() && a.mBinding.visibility==View.VISIBLE);
+                a.transition(event);App.advance(2000);
+                expect(a.number.equals(event.equals("normal")?"39":"") && a.mBinding.visibility==View.GONE);
+            });
+        }
+        for (int direction:List.of(-1,1)) {
+            int key=direction<0?KeyEvent.KEYCODE_DPAD_LEFT:KeyEvent.KEYCODE_DPAD_RIGHT;
+            check("pending controller "+direction,()->{
+                Activity a=new Activity();a.mController=null;a.key(key);App.advance(250);
+                expect(a.line==0 && a.mService.lastSeek==0);
+            });
+            check("live-only line "+direction,()->{
+                Activity a=new Activity();a.mService.seekable=false;a.key(key);App.advance(250);
+                expect(a.line==direction && a.mService.lastSeek==0);
+            });
+        }
+        check("new digit after resume",()->{
+            Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);
+            App.advance(2000);expect(a.number.equals("6"));
+        });
+        System.out.println("TV_LIVE_KEY_TIMERS "+pass+"/"+count+" JVM only");
+        if (pass!=count) System.exit(1);
+    }
+}
+"""
+
+
+with tempfile.TemporaryDirectory() as temp:
+    work = Path(temp)
+    source = work / "LiveTimer.java"
+    source.write_text(projection(), encoding="utf-8")
+    subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none",
+                    "-d", str(work), str(source)], check=True)
+    subprocess.run(["java", "-cp", str(work), "LiveTimer"], check=True)

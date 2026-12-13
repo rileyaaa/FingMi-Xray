@@ -4,6 +4,7 @@ import com.fingmi593.policy.WarmResume;
 import com.fingmi593.tv.TvNetworkRecovery;
 
 import android.annotation.SuppressLint;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
@@ -158,6 +159,18 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     protected void onServiceConnected() {
         mLive.onPlaybackServiceReady();
         TvNetworkRecovery.ownerReady(this);
+    }
+
+    private void cancelLiveInput() {
+        if (mInput == null) return;
+        mInput.cancelPendingInput();
+        mBinding.widget.digital.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onServiceDisconnected(ComponentName name) {
+        cancelLiveInput();
+        super.onServiceDisconnected(name);
     }
 
     @Override
@@ -1206,7 +1219,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
         if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
-        if (service() != null && mInput.onKeyEvent(event)) return true;
+        if (isBindingOwner() && mInput.onKeyEvent(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -1222,7 +1235,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean canSeek() {
-        return player().canSeek();
+        return isPlaybackCurrent() && player().canSeek() && (isWebPlaybackActive() || controller() != null);
     }
 
     @Override
@@ -1234,12 +1247,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void onFind(String number) {
         mBinding.widget.digital.setVisibility(View.GONE);
-        setPosition(LiveConfig.get().findByChannelNumber(number, mGroupAdapter.unmodifiableList()));
+        if (isBindingOwner()) setPosition(LiveConfig.get().findByChannelNumber(number, mGroupAdapter.unmodifiableList()));
     }
 
     @Override
     public void onSeeking(long time) {
-        if (!player().canSeek()) return;
+        if (!canSeek()) return;
         hideProgress();
         mBinding.widget.center.setVisibility(View.VISIBLE);
         setSeekPreviewTime(mBinding.widget.duration, mBinding.widget.position, time);
@@ -1271,12 +1284,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onKeyLeft() {
-        prevLine();
+        if (isBindingOwner() && !player().canSeek()) prevLine();
     }
 
     @Override
     public void onKeyRight() {
-        nextLine(true);
+        if (isBindingOwner() && !player().canSeek()) nextLine(true);
     }
 
     @Override
@@ -1336,7 +1349,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onStop() {
-        mInput.cancelSeek();
+        cancelLiveInput();
         super.onStop();
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }
@@ -1359,6 +1372,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onPlaybackBindingReplaced() {
+        cancelLiveInput();
         retireLiveSource();
         fingmiPipe.stop();
     }
@@ -1367,7 +1381,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     protected void onDestroy() {
         retireLiveSource();
         fingmiPipe.stop();
-        mInput.cancelSeek();
+        cancelLiveInput();
         mClock.release();
         if (isBindingOwner() && isOwner()) Source.get().exit();
         App.removeCallbacks(mR0, mR1, mR2, mR3, mR4);

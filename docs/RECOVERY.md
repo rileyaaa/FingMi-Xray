@@ -49,17 +49,21 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 
 ### TV acceptance replay (not a release gate)
 
-The legacy branch evidence is the requirements ledger above. Run `bash scripts/fingmi593-tv-check.sh MODE` from a full checkout. None of these modes downloads anything, assembles a production APK, signs a package, or validates real playback.
+The legacy branch evidence is the requirements ledger above. Run `bash scripts/fingmi593-tv-check.sh MODE` from a full checkout. These local modes do not download anything unless `node --runner-exact` is explicitly selected in a hosted runner. They do not assemble a production APK, sign a package, or validate real playback.
 
 | Mode | Verified by this gate | Still separate |
 |---|---|---|
-| `host` | 44 single-share drafts, policy/overlap/standby state, editor boundaries, line persistence, current EPG row ownership, live admission, STRM consumers, source entry points and negative preflight tests | Native conversion, actual player, Room, IME, boot and Hisense sleep/wake |
+| `host` | 44 single-share drafts, policy/overlap/standby state, editor boundaries, line persistence, current EPG row ownership, delayed TV remote seek/channel selection, live admission, STRM consumers, source entry points and negative preflight tests | Native conversion, actual player, Room, IME, boot and Hisense sleep/wake |
 | `http` | Production scoped requests and protected STRM reader/loader with the three checksum-locked JVM JARs in `FINGMI_TEST_DEPS`; synthetic responses only | Actual network requests, device storage and TV playback |
 | `inputs` | The six Stage 28 Maven files and internal hook/tvbus archive integrity | The remaining AGP graph and external matched Media3 and MPV playback inputs |
 | `node` | C++17 Android API 24 Node bridge link, architecture, runtime dependency and ELF segment alignment for both ABIs | Final native library set, packaging and device load. A runner-only r30/3.31.5 link is diagnostic, not the earlier r28c/3.22.1 combination |
 | `standby` | Existing pinned SDK 37.0 adapter compilation, D8 and host event replay; fails closed if the required platform or build tools are not installed | Full product integration and physical testing |
 
 The read-only workflow runs only on an explicit change to `.ac/fingmi593-tv-check` on this branch. It does not download Android platforms, upload artifacts, or supply project credentials. The optional `host-framework` signal replays catalog, trust, clear/restart, network wake, subtitle reset, VOD ownership, optical admission and `http` contracts using pinned stock libraries and controlled fixtures (test JDK21, not the Gradle daemon). A literal `bridge-and-editor` line in that signal additionally requests the [bridge + editor gate](../scripts/xray-android-repro/check-tv.sh): stage the official verified Go 1.27.5 toolchain and checksummed public modules (including the transitive graph in disposable storage), rebuild the pinned project using a local-only module proxy, check the exact existing Android library receipts and ARM ELF headers, then compile the real TV settings, store, service and policy against that library and SDK 37.0 to min24 DEX. Without that line only the bridge source lock is checked. The separate `gradle-prebuild` signal requests only NDK r28c and CMake 3.22.1 through the runner’s SDK manager if absent (no license acceptance or fallback), logs the 15-file official Maven input canary, runs the existing isolated Gradle media refusal tests, then requests the actual TV policy compile, Node native debug build and Leanback debug pre-build under the project’s unchanged JetBrains 21 daemon criteria (logs and validates the daemon JVM, Gradle SDK downloads disabled). Missing external playback AARs must remain a blocker, not a passing build. Neither reaches the TV player, device, or a live account. Isolated implementation checks and a successful workflow do **not** establish a complete candidate.
+
+### Live remote-control deadlines
+
+[The host key replay](../scripts/live-catalog-ownership-check/check-live-input.py) exercises Leanback `LiveInput` and `SeekInput`, delayed App callbacks and the Activity handoff methods. With controlled scheduler, player, service, controller and views, the original passed 9/26; disconnects or a pending controller could dereference null, and stale 250 ms seeks or 2 s channel numbers could act on a replacement. The revised code cancels both pending inputs on owner replacement, disconnect, stop or destroy, preserves normal left/right switching for unseekable broadcasts and passes 26/26. A cold/slow binding, time-shift and actual DPAD input still need a TV.
 
 ### Editor replacement boundaries
 

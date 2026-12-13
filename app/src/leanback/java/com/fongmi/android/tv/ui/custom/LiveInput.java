@@ -54,6 +54,12 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
         else listener.onKeyRight();
     }
 
+    public void cancelPendingInput() {
+        cancelSeek();
+        App.removeCallbacks(findChannel);
+        channelNumber.setLength(0);
+    }
+
     private void appendChannelDigit(int keyCode) {
         if (channelNumber.length() >= 4) return;
         channelNumber.append(getNumber(keyCode));
