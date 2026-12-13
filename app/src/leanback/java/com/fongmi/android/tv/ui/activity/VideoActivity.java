@@ -308,14 +308,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
-        if (mInput != null) mInput.cancelSeek();
         fingmiPipe.stop();
         super.onServiceDisconnected(name);
+        if (mInput != null) mInput.cancelControls();
     }
 
     @Override
     protected void onPlaybackBindingReplaced() {
-        if (mInput != null) mInput.cancelSeek();
+        if (mInput != null) mInput.cancelControls();
         fingmiPipe.stop();
         super.onPlaybackBindingReplaced();
     }
@@ -584,14 +584,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onPlaybackRequested() {
-        mInput.cancelSeek();
+        mInput.cancelControls();
         showProgress();
     }
 
     // Capture history first and retire before changing the Intent: the old
     // history key identifies our player while the next detail is unresolved.
     private void retireVodSource() {
-        mInput.cancelSeek();
+        mInput.cancelControls();
         mClock.setCallback(null);
         if (!stopWebPlayback() && isPlaybackCurrent()) {
             player().reset();
@@ -626,7 +626,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void stopVideoPlayback(boolean episodeTransition) {
-        mInput.cancelSeek();
+        mInput.cancelControls();
         if (!isBindingOwner()) return;
         stopPlaybackForRefresh(episodeTransition);
         fingmiPipe.stop();
@@ -1632,7 +1632,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onWebPlaybackChanged(boolean active) {
-        if (mInput != null) mInput.cancelSeek();
+        if (mInput != null) mInput.cancelControls();
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.reset, mBinding.control.action.replay, mBinding.control.action.repeat, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, mBinding.control.action.danmaku, mBinding.control.action.edition, mBinding.control.action.chapter, mBinding.control.action.opening, mBinding.control.action.ending);
         if (active) return;
         mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
@@ -1782,13 +1782,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public boolean onSpeedPressStart() {
-        if (!player().isPlaying()) return false;
+        if (!isNativePlaybackCurrent() || !player().isPlaying()) return false;
         return PlaybackAction.startSpeedPress(player(), mBinding.widget.message);
     }
 
     @Override
     public void onSpeedPressEnd() {
-        PlaybackAction.endSpeedPress(player(), mBinding.widget.message);
+        if (isNativePlaybackCurrent()) PlaybackAction.endSpeedPress(player(), mBinding.widget.message);
+        else PlaybackAction.hideSpeedHint(mBinding.widget.message);
     }
 
     @Override
@@ -1852,6 +1853,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onPause() {
+        if (mInput != null) mInput.cancelControls();
         if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
         TvNetworkRecovery.paused(this);
         super.onPause();

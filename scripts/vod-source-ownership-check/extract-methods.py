@@ -112,7 +112,7 @@ final class Custody {
     static class Preloader {void clear(){}}
     static class Fallback {void playbackError(){}}
     static class ExternalPlayback {static void apply(Result r,Object i){} static long takePosition(Object i,long p){return p;}}
-    static class Input {void cancelSeek(){}}
+    static class Input {void cancelSeek(){} void cancelControls(){}}
     static class Clock {void setCallback(Object c){}}
     static class Binding {final Object video=new Object();}
     static class Site {long getTimeout(){return 15000;}}

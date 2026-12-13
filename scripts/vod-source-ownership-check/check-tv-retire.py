@@ -82,7 +82,7 @@ public class Retire {
         void bind(Service s){mService=s;s.claimBinding(this,this::onPlaybackReplaced);}
         NavigationCallback getNavigationCallback(){return this;}
         PlayerManager player(){return player;}
-        void cancelSeek(){} void setCallback(Object cb){} void setValue(Object value){}
+        void cancelSeek(){} void cancelControls(){} void setCallback(Object cb){} void setValue(Object value){}
         void detachPlayerView(){} Screen getSeekView(){return this;} void setPlayer(Object value){}
         boolean isInPictureInPictureMode(){return false;} void finish(){}
         void showError(String msg){errors++;}

@@ -60,7 +60,9 @@ class LiveTimer {
         KeyEvent(int c,int a){code=c;action=a;}
         int getAction(){return action;} int getKeyCode(){return code;}
         int getRepeatCount(){return 0;} int getDeviceId(){return 2;}
-        long getDownTime(){return 42;} boolean isLongPress(){return false;}
+        long time=42;
+        boolean held;
+        long getDownTime(){return time;} boolean isLongPress(){return held;}
         boolean isCanceled(){return false;}
 """ + events + "\n}" + nested(base/"Constant.java") + keys + """
     static class Context {}
@@ -134,6 +136,9 @@ class LiveTimer {
         int resets,clears,stops,prepared,pauses,plays;
         float speed=1.0f;
         float getSpeed(){return speed;}
+        float speedBeforePress=Float.NaN;
+        boolean applySpeed(float value){speed=value;return true;}
+""" + methods(base/"player/PlayerManager.java","startSpeedPress","endSpeedPress","clearSpeedPressState") + """
         float setSpeed(float value){return speed=value;}
         float toggleSpeed(){return speed=2.0f;}
         boolean playing;
@@ -164,7 +169,7 @@ class LiveTimer {
         boolean isVideoPlaying(){return webPlaying;}
         void pauseVideo(){webPauses++;}
         Object getNavigationCallback(){return this;}
-        void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
+        void onPause(){} void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
         boolean initialized=true;
         Object pendingResume;
         Playback playbackPlayerState=this;
@@ -182,13 +187,19 @@ class LiveTimer {
         "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","replayWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo",
         "releaseWebView","onServiceDisconnected").replace("BrowserWebView current", "Playback current").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
     }
+    static class SpeedSetting {static float getLongPress(){return 2f;}}
+    static class TvNetworkRecovery {
+        static void ordinaryBack(Playback a){} static void paused(Playback a){}
+    }
     static class PlaybackAction {
+        static void setSpeedHint(View v,float speed){v.visibility=View.VISIBLE;}
+        static void hideSpeedHint(View v){v.visibility=View.GONE;}
         static void showSpeedHint(View v,float f){}
         static void setWebPlaybackMode(boolean active,View... views){}
         static void setPlaybackMode(PlaybackService s,View v){expect(s.bound);s.nativeControls++;}
         static void setTracks(PlaybackService s,View... views){expect(s.bound);s.nativeControls++;}
         static void setMediaOptions(PlaybackService s,View... views){expect(s.bound);s.nativeControls++;}
-""" + speed_step + "\n" + methods(action,"adjustSpeed","toggleSpeed").replace(
+""" + speed_step + "\n" + methods(action,"adjustSpeed","toggleSpeed","startSpeedPress","endSpeedPress").replace(
         "PlayerManager ", "PlaybackService ").replace("TextView ","View ") + """
     }
     static class LiveSpeed extends Playback {
@@ -239,11 +250,33 @@ class LiveTimer {
         final View mBinding=new View();
         final Pipe fingmiPipe=new Pipe();
         final VodInput mInput=VodInput.create(new Context(),this);
-        public boolean onSpeedPressStart(){throw new AssertionError();}
-        public void onSpeedPressEnd(){} public void onKeyUp(){} public void onKeyDown(){} public void onKeyCenter(){}
+        int panels,centers;
+        public void onKeyUp(){panels++;} public void onKeyDown(){} public void onKeyCenter(){centers++;}
+        boolean isFinishing(){return false;}
+        void showProgress(){}
+        void press(int code,int action,boolean held,long time){
+            KeyEvent key=new KeyEvent(code,action);key.held=held;key.time=time;
+            expect(mInput.onKeyEvent(key));
+        }
+        void hold(long ms){
+            press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_DOWN,false,ms);
+            press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_DOWN,true,ms);
+        }
+        void change(String event) {
+            switch(event){
+                case "lost" -> onServiceDisconnected(new ComponentName());
+                case "replaced" -> {onPlaybackBindingReplaced();mService.bound=false;playbackReplaced=true;}
+                case "pause" -> onPause();
+                case "windowed" -> mInput.setFullscreen(false);
+                case "next" -> onPlaybackRequested();
+                case "web" -> {playbackActive=true;onWebPlaybackChanged(true);}
+                default -> throw new AssertionError();
+            }
+        }
         public void onSeeking(long delta){} void hideCenter(){}
 """ + methods(live.with_name("VideoActivity.java"),"onWebPlaybackChanged","setPlaybackMode","setTrackVisible",
-              "setMediaOptionVisible","onServiceDisconnected","canSeek","onSeekEnd","onSeekCancel") + """
+              "setMediaOptionVisible","onServiceDisconnected","canSeek","onSeekEnd","onSeekCancel",
+              "onSpeedPressStart","onSpeedPressEnd","onPlaybackBindingReplaced","onPause","onPlaybackRequested") + """
     }
     static class Live {
         final List<Group> groups=new ArrayList<>(List.of(new Group()));
@@ -396,6 +429,46 @@ class LiveTimer {
     }
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
+        for(String event:List.of("lost","replaced","pause","windowed","next","web")){
+            check("VOD held speed "+event,()->{
+                VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);
+                PlaybackService first=a.mService;first.playing=true;first.speed=1.25f;
+                a.hold(12);expect(first.speed==2f&&a.mInput.isSpeedPressActive());
+                a.change(event);
+                expect(!a.mInput.isSpeedPressActive()&&a.mBinding.visibility==View.GONE);
+                if(!event.equals("lost")&&!event.equals("web"))expect(first.speed==1.25f);
+                a.mService=a.mController=new PlaybackService();a.mService.playing=true;
+                a.playbackReplaced=false;a.playbackActive=false;a.mInput.setFullscreen(true);
+                a.press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_UP,false,12);
+                expect(a.panels==0&&a.mService.speed==1f);
+                a.hold(35);expect(a.mService.speed==2f);
+                a.press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_UP,false,12);
+                expect(a.mService.speed==2f&&a.mInput.isSpeedPressActive());
+                a.press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_UP,false,35);
+                expect(a.panels==0&&a.mService.speed==1f);
+                a.press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_DOWN,false,44);
+                a.press(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.ACTION_UP,false,44);
+                expect(a.panels==1);
+            });
+            check("VOD center "+event,()->{
+                VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);
+                a.press(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_DOWN,false,12);
+                a.change(event);a.mInput.setFullscreen(true);
+                a.press(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_UP,false,12);
+                expect(a.centers==0);
+                a.press(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_DOWN,false,35);
+                a.press(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_UP,false,12);
+                a.press(KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.ACTION_UP,false,35);
+                expect(a.centers==1);
+            });
+        }
+        for(String event:List.of("lost","replaced","wrongKey","web","paused"))check("VOD refuses speed "+event,()->{
+            VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);
+            PlaybackService first=a.mService;first.playing=!event.equals("paused");
+            if(event.equals("wrongKey"))a.mPlaybackKey="other";
+            else if(!event.equals("paused"))a.change(event);
+            a.hold(12);expect(!a.mInput.isSpeedPressActive()&&first.speed==1f);
+        });
         for(String event:List.of("normal","pending","lost","replaced","wrongKey","reclaim","web","empty")){
             for(String operation:List.of("opening","ending","repeat","repeatMode","replay","subtitle","danmaku")){
                 check("VOD "+operation+" "+event,()->{

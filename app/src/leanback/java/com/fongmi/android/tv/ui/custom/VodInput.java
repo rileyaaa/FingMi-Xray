@@ -11,6 +11,8 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
     private boolean fullscreen;
     private int centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private long centerKeyDownTime;
+    private int speedKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private long speedKeyDownTime;
 
     public static VodInput create(Context context, Listener listener) {
         return new VodInput(context, listener);
@@ -27,8 +29,14 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
     }
 
     public void setFullscreen(boolean fullscreen) {
-        if (!fullscreen) cancelSeek();
+        if (!fullscreen) cancelControls();
         this.fullscreen = fullscreen;
+    }
+
+    public void cancelControls() {
+        centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+        cancelSeek();
+        finishSpeedPress();
     }
 
     private boolean isSupportedKey(KeyEvent event) {
@@ -44,14 +52,20 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
     private void handleKeyEvent(KeyEvent event) {
         if (onSeekKey(event)) return;
         if (KeyUtil.isActionUp(event) && KeyUtil.isUpKey(event)) {
-            if (isSpeedPressActive()) finishSpeedPress();
-            else listener.onKeyUp();
+            // An UP arriving after handoff must not open the next title's controls,
+            // or end a new speed press that started on that title.
+            if (event.getKeyCode() == speedKeyCode && event.getDownTime() == speedKeyDownTime) finishSpeedPress();
+            else if (!isSpeedPressActive()) listener.onKeyUp();
         } else if (KeyUtil.isActionUp(event) && KeyUtil.isDownKey(event)) {
             listener.onKeyDown();
         } else if (KeyUtil.isEnterKey(event)) {
             onCenterKey(event);
-        } else if (event.isLongPress() && KeyUtil.isUpKey(event)) {
+        } else if (event.isLongPress() && KeyUtil.isUpKey(event) && !isSpeedPressActive()) {
             beginSpeedPress();
+            if (isSpeedPressActive()) {
+                speedKeyCode = event.getKeyCode();
+                speedKeyDownTime = event.getDownTime();
+            }
         }
     }
 
@@ -61,8 +75,9 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
             centerKeyDownTime = event.getDownTime();
         } else if (KeyUtil.isActionUp(event)) {
             boolean ownsPress = centerKeyCode == event.getKeyCode() && centerKeyDownTime == event.getDownTime();
+            if (!ownsPress) return;
             centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-            if (ownsPress && !event.isCanceled()) listener.onKeyCenter();
+            if (!event.isCanceled()) listener.onKeyCenter();
         }
     }
 

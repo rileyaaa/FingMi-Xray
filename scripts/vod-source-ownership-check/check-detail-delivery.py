@@ -268,7 +268,7 @@ class DetailHandoff {
         Intent getIntent(){return intent;}
         void setIntent(Intent next){intent=next;}
         boolean canDispatch(){return ready;}
-        void cancelSeek(){}
+        void cancelSeek(){} void cancelControls(){}
         void saveHistory(boolean flag){
             saves++;savedWeb=webActive;savedKey=getHistoryKey();
         }
