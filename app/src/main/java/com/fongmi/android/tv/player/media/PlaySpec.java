@@ -29,6 +29,7 @@ public class PlaySpec {
 
     private Map<String, String> headers;
     private final List<Danmaku> danmakus;
+    private final java.util.Set<Uri> pickedDanmaku = new java.util.HashSet<>();
     private MediaMetadata metadata;
     private List<Sub> subs;
     private final List<MediaItem.SubtitleConfiguration> translatedSubtitles = new ArrayList<>();
@@ -236,6 +237,18 @@ public class PlaySpec {
 
     private void clearForcedSubtitles() {
         for (Sub sub : subs) if (sub.isForced()) sub.setFlag(C.SELECTION_FLAG_AUTOSELECT);
+    }
+
+    public void selectPickedDanmaku(String name, Uri uri) {
+        if (uri == null) return;
+        // Only explicit system-picker documents, and only for this PlaySpec.
+        if ("content".equalsIgnoreCase(uri.getScheme()) || "file".equalsIgnoreCase(uri.getScheme()))
+            pickedDanmaku.add(uri);
+        selectDanmaku(Danmaku.from(name, uri.toString()));
+    }
+
+    public boolean isPickedDanmaku(Uri uri) {
+        return pickedDanmaku.contains(uri);
     }
 
     public void selectDanmaku(Danmaku item) {

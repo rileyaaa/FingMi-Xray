@@ -318,6 +318,11 @@ public class PlayerManager implements ParseCallback {
         return spec != null ? spec.getUrl() : null;
     }
 
+    @Nullable
+    public okhttp3.Call.Factory getScopedPlaybackCalls() {
+        return spec == null ? null : spec.getScopedCalls();
+    }
+
     public String getKey() {
         return spec != null ? spec.getKey() : null;
     }
@@ -2189,6 +2194,16 @@ public class PlayerManager implements ParseCallback {
         Danmaku item = spec != null ? spec.getSelectedDanmaku() : null;
         Uri uri = item == null ? null : item.getUri();
         return timeshift.isReplaying() && LiveDanmaku.isLive(uri) ? null : uri;
+    }
+
+    public void setPickedDanmaku(String name, Uri uri) {
+        if (spec == null) return;
+        spec.selectPickedDanmaku(name, uri);
+        notifyDanmakuSourceChanged();
+    }
+
+    public boolean isPickedDanmaku(Uri uri) {
+        return spec != null && spec.isPickedDanmaku(uri);
     }
 
     public void setDanmaku(Danmaku item) {

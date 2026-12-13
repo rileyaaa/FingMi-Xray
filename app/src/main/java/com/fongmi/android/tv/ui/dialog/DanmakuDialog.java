@@ -129,7 +129,7 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
         if (pendingDanmaku == null || !PlaybackDialog.isCurrentPlayer(this, player)) return;
         Uri uri = pendingDanmaku;
         pendingDanmaku = null;
-        player.setDanmaku(Danmaku.from(FileUtil.getDisplayName(uri), uri.toString()));
+        player.setPickedDanmaku(FileUtil.getDisplayName(uri), uri);
         dismiss();
     }
 

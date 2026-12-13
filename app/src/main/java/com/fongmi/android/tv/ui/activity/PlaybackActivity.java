@@ -101,6 +101,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private final ActivityResultLauncher<Intent> subtitleExport = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onSubtitleExportResult);
     @Nullable private PendingSubtitleExport pendingSubtitleExport;
+    @Nullable private okhttp3.Call.Factory danmakuScope;
     private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController();
     private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::onDanmakuState);
     private final List<ServiceReadyObserver<?>> serviceReadyObservers = new ArrayList<>();
@@ -1072,7 +1073,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void detachPlayerView() {
-        liveDanmaku.setDataSource(null);
+        clearDanmakuSource();
         PlayerView playerView = getPlayerView();
         if (mService != null) player().unbindPlayerView(playerView);
         playerView.setPlayer(null);
@@ -1125,7 +1126,31 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         setDanmakuSource(player().getSelectedDanmakuUri());
     }
 
+    private void clearDanmakuSource() {
+        liveDanmaku.setDataSource(null);
+        if (danmakuScope != null) {
+            danmakuController.setDataSource(null);
+            danmakuController.setOkHttpClient(OkHttp.player());
+            danmakuScope = null;
+        }
+    }
+
     private void setDanmakuSource(@Nullable Uri uri) {
+        okhttp3.Call.Factory scope = player().getScopedPlaybackCalls();
+        if (danmakuScope != scope) {
+            // The new route can reuse the previous URI. Retire it before changing clients.
+            liveDanmaku.setDataSource(null);
+            danmakuController.setDataSource(null);
+            if (scope instanceof okhttp3.OkHttpClient owned) danmakuController.setOkHttpClient(owned);
+            else if (scope == null) danmakuController.setOkHttpClient(OkHttp.player());
+            danmakuScope = scope;
+        }
+        if (scope != null && uri != null) {
+            // Spider subscriptions cannot accept the player client; never send them directly.
+            String scheme = uri.getScheme();
+            if (!(scope instanceof okhttp3.OkHttpClient) || getPlayerView().getPlayer() == null ||
+                    !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme) || player().isPickedDanmaku(uri))) uri = null;
+        }
         boolean live = LiveDanmaku.isLive(uri);
         liveDanmaku.setDataSource(live && getPlayerView().getPlayer() != null ? uri : null);
         danmakuController.setDataSource(live ? null : uri);
@@ -1392,7 +1417,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
-        liveDanmaku.setDataSource(null);
+        clearDanmakuSource();
         releaseController();
         playbackPlayerState.setValue(null);
         pendingResume = null;
