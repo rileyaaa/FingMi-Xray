@@ -43,9 +43,7 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
 
     private void updateSelection(int position, EpgData selected) {
         EpgData item = mItems.get(position);
-        // The guide may show yesterday's overnight slot and tonight's repeat together.
-        boolean shouldSelect = selected.equals(item) && selected.getStartTime() == item.getStartTime()
-                && selected.getEndTime() == item.getEndTime();
+        boolean shouldSelect = selected.sameAiring(item);
         if (item.isSelected() == shouldSelect) return;
         item.setSelected(shouldSelect);
         notifyItemChanged(position, Boolean.TRUE);

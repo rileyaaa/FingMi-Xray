@@ -313,7 +313,20 @@ public class LivePlaybackController {
         synchronized (channel) {
             Epg epg = channel.getData(zone);
             int current = epg.getInRange();
-            int position = epg.getSelected() + 1;
+            int selected = epg.getSelected();
+            LivePlayRequest active = state.getPlayingRequest();
+            if (active != null && active.isCatchup()) {
+                // Publishing a new guide also recomputes the live highlight. Its UI
+                // callback may not have restored the replay row when playback ends.
+                if (active.getChannel() != channel || !active.matches(channel)) return null;
+                selected = -1;
+                for (int i = 0; i < epg.getList().size(); i++) {
+                    if (!active.getCatchupData().sameAiring(epg.getList().get(i))) continue;
+                    selected = i;
+                    break;
+                }
+            }
+            int position = selected + 1;
             return position <= current && position > 0 && position < epg.getList().size() ? epg.getList().get(position) : null;
         }
     }

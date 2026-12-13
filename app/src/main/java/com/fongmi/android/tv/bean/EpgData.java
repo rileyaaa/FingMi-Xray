@@ -79,6 +79,12 @@ public class EpgData {
         this.endTime = endTime;
     }
 
+    /** Wall-clock labels repeat across days. Do not conflate distinct airings. */
+    public boolean sameAiring(@Nullable EpgData item) {
+        return item != null && equals(item) && getStartTime() == item.getStartTime()
+                && getEndTime() == item.getEndTime();
+    }
+
     public boolean isInRange() {
         return isInRange(System.currentTimeMillis());
     }
