@@ -91,6 +91,8 @@ TV VOD quick search publishes the complete ordered list of results for the curre
 
 TV VOD fallback identifies the current and failed entries by site and item ID, so another known site with the same local ID can still supply an exact-title fallback or a manual search result. Unknown sites retain conservative ID-only matching. `scripts/vod-source-ownership-check/check-source-identity.py` exercises production fallback and state on the host with synthetic results, not a live provider or Android UI.
 
+On a TV source switch, the saved episode, quality, parser selection, pending play, skip and published metadata from the previous provider are detached after saving its history. Search results and failed-source ownership remain valid. The JVM replay exercises the actual wake entry and service callback in both orders before replacement detail, and a later refresh after new episodes are available. It observes requests at the playback boundary; network transport and rendering are not exercised.
+
 A valid TV title or source switch retires the previous detail fallback timer before starting the next request. Identical ignored Intents keep the current timeout; a fresh search gets its own ten seconds. The detail handoff replay covers both controls with a simulated clock.
 
 On the TV, a replacement VOD request can reuse the same site and item but carry another episode or history. Retire the previous detail delivery, including deferred service and retained observer data, and check source ownership before applying an external title. The [detail projection](../scripts/vod-source-ownership-check/check-detail-delivery.py) exercises the real intent and detail methods with simulated UI queues and workers. It does not exercise a live provider, Android service or player.

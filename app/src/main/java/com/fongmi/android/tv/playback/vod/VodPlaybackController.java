@@ -18,6 +18,7 @@ import com.fongmi.android.tv.playback.PlaybackResult;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SourceUrl;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Trans;
 
 import java.util.ArrayList;
@@ -384,7 +385,12 @@ public class VodPlaybackController {
         state.setAutoFallback(autoFallback);
         saveCurrentHistory();
         preloader.clear();
-        state.clearPlayRequest();
+        if (Util.isLeanback()) {
+            // Wake and service callbacks may arrive before the replacement
+            // detail. Never submit an old episode with the new site's key.
+            state.clearSourceState();
+            clearSkipState();
+        } else state.clearPlayRequest();
         host.prepareSource(item);
         requestDetail();
     }

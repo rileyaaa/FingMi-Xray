@@ -46,14 +46,18 @@ class FallbackIdentity {
     @interface Nullable {}
     static class C {static final long TIME_UNSET=-1;}
     static class MediaMetadata {}
-    static class History {}
-    static class Episode {}
-    static class Flag {
+    record History(String getEpisodeUrl) {}
+    record Episode(String name) {}
+    record Flag(List<Episode> getEpisodes) {
         boolean isSelected(){return false;}
         int getPosition(){return 0;}
-        List<Episode> getEpisodes(){return List.of();}
     }
-    static class VodPlayRequest {
+    static class Source {static boolean isBuiltin(String id){return false;}}
+    static class SourceUrl {static boolean isResolved(String id){return id.equals("resolved");}}
+    record VodPlayRequest(String site,Episode episode,int quality) {
+        static VodPlayRequest create(String key,Flag f,Episode e,boolean builtin,int quality,long start){
+            return new VodPlayRequest(key,e,quality);
+        }
         boolean matches(String key,Flag flag,Episode episode){return false;}
     }
     record Result(List<Vod> getList){
@@ -80,6 +84,7 @@ class FallbackIdentity {
     static class MoreExecutors {static Executor directExecutor(){return Runnable::run;}}
     static class Constant {static final int TIMEOUT_SEARCH=1;}
     static class SiteApi {
+        static final String PUSH="push";
         static Result searchContent(Site site,String keyword,boolean quick,String page){
             return Result.list(List.of(new Vod(site.key(),"7",keyword)));
         }
@@ -142,7 +147,26 @@ class FallbackIdentity {
         final List<Vod> mItems=new ArrayList<>();
 """ + area(adapter,"    public void addAll","    @NonNull") + """
     }
-    static class VodPlaybackHost {
+    static class Root {protected void onResume(){}}
+    static class ImgUtil {static void resetNetworkFailures(){}}
+    static class OkHttp {static void refreshForegroundNetwork(boolean cancel){}}
+    static class WarmResume {enum Surface {VIDEO}}
+    static class TvNetworkRecovery {
+        static void resumed(Root root,WarmResume.Surface surface,BooleanSupplier current,Runnable callback){
+            if(current.getAsBoolean())callback.run();
+        }
+    }
+    static class VodPlaybackHost extends Root {
+        boolean playing;
+        int metadata;
+        boolean isBindingOwner(){return active;}
+        boolean hasActivePlaybackSession(){return playing;}
+        boolean hasPlaybackSession(){return playing;}
+        boolean retrySamePlaybackAfterWake(){throw new AssertionError("site is changeable");}
+        void stopPlaybackForRefresh(){}
+        void renderPlaybackMetadata(MediaMetadata m){metadata++;}
+        void onPlaybackRequested(){}
+""" + methods(activity,"onResume").replace("com.github.catvod.net.OkHttp.", "OkHttp.") + """
         Vod current;
         final QuickAdapter mQuickAdapter=new QuickAdapter();
         final VodPlaybackHost mBinding=this,quick=this,part=this;
@@ -182,9 +206,22 @@ class FallbackIdentity {
             this.host=host;this.state=state;
         }
         void selectFlag(Flag flag){}
-        void clear(){}
+        final VodPlaybackController historyPolicy=this,dataSource=this;
+        final List<VodPlayRequest> requests=new ArrayList<>();
+        Object activeSkip;
+        boolean manualEndingTriggered;
+        int savedRequests;
+        void clear(){state.clearPreload();}
         void saveCurrentHistory(){}
-        void requestDetail(){}
+        void update(Result result){}
+        void updateEpisode(History history,Flag flag,Episode episode){}
+        void publishPlaybackMetadata(Episode episode){}
+        void detailContent(String key,String id,boolean builtin){}
+        void requestSavedEpisode(History history){savedRequests++;}
+        void playerContent(VodPlayRequest request){requests.add(request);}
+        void restorePlaybackSelection(VodPlayRequest previous){}
+""" + methods(control,"requestDetail","refresh","reloadPlayback","requestSelectedEpisode","requestPlayer",
+              "clearSkipState","onPlaybackServiceReady","idleWithoutErrorFallback","isResolvedPlayback") + """
 """ + methods(control,"onSearchResult","selectSource","fallbackSource","switchSource","manualSwitchSource") + """
 """ + methods(control,"selectQuickSource") + """
     }
@@ -319,6 +356,56 @@ class FallbackIdentity {
         }
         System.out.println("TV_VOD_QUICK_CLICK "+(ok-priorOk)+"/"+(total-priorTotal)+" JVM; stale, duplicate and next");
     }
+    static void wake(){
+        int priorOk=ok,priorTotal=total;
+        Util.tv=true;
+        VodConfig.providers=List.of();
+        for(boolean auto:List.of(true,false))for(boolean saved:List.of(true,false))
+            for(boolean connected:List.of(true,false))for(boolean active:List.of(true,false)){
+                Trial t=new Trial("A","7");
+                var ep=new Episode("old");
+                var req=new VodPlayRequest("A",ep,3);
+                t.state.setFlags(List.of(new Flag(List.of(ep))));
+                t.state.setPlayingRequest(req);
+                t.state.setPlaybackMetadata(new MediaMetadata());
+                t.state.setHistory(new History(saved?"resolved":"normal"));
+                t.state.setQualityPosition(3);t.state.setUseParse(true);
+                t.state.setQuality(Result.list(List.of(t.host.current)));
+                t.state.beginPreload(req);
+                t.controller.activeSkip=ep;t.controller.manualEndingTriggered=true;
+                var b=new Vod("B","7","Show");var c=new Vod("C","7","Show");
+                t.policy.search("Show",auto);
+                t.policy.onSearchResult(Result.list(List.of(b,c)));
+                if(!auto)t.host.onItemClick(b);
+                String tag=auto+" "+saved+" "+connected+" "+active;
+                check(t.host.current==b&&t.state.isDetailRequested("B","7")&&t.state.getSources().equals(List.of(c))
+                        &&t.state.isAutoFallback()==auto&&t.state.getSearchKeyword().equals("Show"),"source "+tag);
+                check(!t.state.hasEpisode()&&t.state.getHistory()==null&&t.state.getActiveRequest()==null
+                        &&t.state.getQuality().getList().isEmpty()&&!t.state.isUseParse()&&t.state.getPreload()==null
+                        &&t.controller.activeSkip==null&&!t.controller.manualEndingTriggered,"reset "+tag);
+                t.host.playing=active;
+                if(connected)t.controller.onPlaybackServiceReady();
+                t.host.onResume();
+                if(!connected)t.controller.onPlaybackServiceReady();
+                check(t.controller.requests.isEmpty()&&t.controller.savedRequests==0,"old request "+tag);
+                check(t.host.metadata==0,"old metadata "+tag);
+                var next=new Episode("new");
+                t.state.setFlags(List.of(new Flag(List.of(next))));
+                t.state.setHistory(new History("normal"));
+                t.host.playing=false;
+                t.host.onResume();
+                check(t.controller.requests.equals(List.of(new VodPlayRequest("B",next,0))),"new request "+tag);
+            }
+        Util.tv=false;
+        var mobile=new Trial("M","8");
+        var old=new Episode("mobile");
+        mobile.state.setFlags(List.of(new Flag(List.of(old))));
+        mobile.state.setPlayingRequest(new VodPlayRequest("M",old,1));
+        mobile.controller.selectSource(new Vod("X","1","Show"));
+        check(mobile.state.getEpisode()==old&&mobile.state.getPlayingRequest()==null,"mobile unchanged");
+        Util.tv=true;
+        System.out.println("TV_VOD_SOURCE_WAKE "+(ok-priorOk)+"/"+(total-priorTotal)+" JVM; old and replacement episode");
+    }
     public static void main(String[] args) {
         for(boolean tv:List.of(true,false))for(boolean auto:List.of(true,false)){
             Util.tv=tv;
@@ -353,6 +440,7 @@ class FallbackIdentity {
         System.out.println("TV_VOD_SOURCE_IDENTITY "+ok+"/"+total+" JVM; manual, auto, failed and reset");
         deliveries();
         clicks();
+        wake();
         if(ok!=total)System.exit(1);
     }
 }

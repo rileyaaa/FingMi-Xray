@@ -151,6 +151,7 @@ class DetailHandoff {
         Object getHistory(){return null;}
         void setAutoFallback(boolean x){}
         void clearPlayRequest(){}
+        void clearSourceState(){reset();}
         boolean isBuiltin(){return false;}
         void reset(){detailKey=detailId="";}
 """ + methods(state,"isDetailRequested","setDetailRequest") + """

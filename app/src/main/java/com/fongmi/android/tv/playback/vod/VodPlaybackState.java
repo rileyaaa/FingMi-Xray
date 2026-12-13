@@ -50,6 +50,13 @@ public class VodPlaybackState {
     public void reset() {
         failedSitesById.clear();
         sources.clear();
+        searchKeyword = "";
+        selectFirstSource = false;
+        autoFallback = false;
+        clearSourceState();
+    }
+
+    void clearSourceState() {
         flags.clear();
         clearPlayRequest();
         playbackMetadata = null;
@@ -58,10 +65,7 @@ public class VodPlaybackState {
         history = null;
         detailKey = "";
         detailId = "";
-        searchKeyword = "";
         qualityPosition = 0;
-        selectFirstSource = false;
-        autoFallback = false;
         useParse = false;
         builtin = false;
     }
