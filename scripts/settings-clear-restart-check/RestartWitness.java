@@ -266,6 +266,37 @@ public final class RestartWitness {
                 check(unchanged(p, previous), "restored ciphertext and preferences on disk");
                 verifyRules(store, true);
             }
+            case "rules-retry-unchanged", "rules-retry-throwing" -> {
+                verifyRules(store, true);
+                var original = Map.copyOf(p.memory);
+                p.outcomes.addAll(List.of(Commit.FALSE_AFTER_MEMORY,
+                        scenario.endsWith("unchanged") ? Commit.FALSE_UNCHANGED : Commit.THROW_UNCHANGED));
+                check(rejected(() -> store.saveValidated(rules(false)), "PREFERENCES_UNCONFIRMED"),
+                        "first write and its rollback both failed");
+                check(!p.memory.equals(original) && new Preferences().memory.equals(original)
+                                && store.read().state() == TvXrayStore.State.DAMAGED,
+                        "memory contains the rejected draft, not the confirmed preferences");
+                var second = new TvXrayStore(p.context());
+                p.outcomes.addAll(List.of(Commit.FALSE_AFTER_MEMORY, Commit.CONFIRMED));
+                check(rejected(() -> second.saveValidated(rules(false)), "PREFERENCES_RESTORED"),
+                        "second failure got a successful rollback");
+                check(unchanged(p, original), "a failed retry must not persist a previously rejected draft");
+                verifyRules(second, true);
+            }
+            case "rules-check-after-retry" -> verifyRules(store, true);
+            case "clear-retry-unchanged", "clear-retry-throwing" -> {
+                check(ready(store), "seed recovered");
+                p.outcomes.addAll(List.of(Commit.CONFIRMED, Commit.FALSE_AFTER_MEMORY,
+                        scenario.endsWith("unchanged") ? Commit.FALSE_UNCHANGED : Commit.THROW_UNCHANGED));
+                check(rejected(store::clear, "PREFERENCES_UNCONFIRMED"), "marker retirement and rollback failed");
+                var original = Map.copyOf(new Preferences().memory);
+                check(!p.memory.containsKey(PENDING) && Boolean.TRUE.equals(original.get(PENDING))
+                                && !Files.exists(aliasFile), "durable intent outlives in-memory retirement");
+                var second = new TvXrayStore(p.context());
+                p.outcomes.addAll(List.of(Commit.FALSE_AFTER_MEMORY, Commit.CONFIRMED));
+                check(rejected(second::clear, "PREFERENCES_RESTORED"), "failed clear retry rolled back");
+                check(unchanged(p, original) && pending(second), "failed retry cannot erase the durable clear intent");
+            }
             case "rules-off" -> {
                 verifyRules(store, true);
                 store.saveValidated(rules(false));

@@ -30,6 +30,18 @@ mkdir "$cohort/blank" "$cohort/rules"
 for step in rules-on rules-rollback rules-off rules-reopen; do
   invoke "$candidate" "$step" rules
 done
+# A second failed operation must roll back to the last durable state, not
+# the rejected in-process edit from the first failed rollback.
+for mode in unchanged throwing; do
+  mkdir "$cohort/rules-$mode" "$cohort/clear-$mode"
+  invoke "$candidate" rules-on "rules-$mode"
+  invoke "$candidate" "rules-retry-$mode" "rules-$mode"
+  invoke "$candidate" rules-check-after-retry "rules-$mode"
+  invoke "$old" seed "clear-$mode"
+  invoke "$candidate" "clear-retry-$mode" "clear-$mode"
+  invoke "$candidate" check-pending-no-key "clear-$mode"
+  invoke "$candidate" retry "clear-$mode"
+done
 invoke "$candidate" read-old healthy
 invoke "$candidate" healthy-clear healthy
 invoke "$candidate" blank-clear blank

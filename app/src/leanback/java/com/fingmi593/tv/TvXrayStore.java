@@ -64,7 +64,10 @@ final class TvXrayStore {
         }
     }
 
-    private static boolean unconfirmed; // guarded; prevents in-memory uncommitted data from starting a route.
+    // The next edit may be admitted by a different store over the same preferences.
+    // Never let a failed in-memory draft become that edit's rollback target.
+    private record RollbackValues(Object ciphertext, Object iv, Object clearPending) {}
+    private static RollbackValues unconfirmedRollback; // guarded, retained only after a double failure
     private static boolean clearIncomplete; // guarded; durable clear intent survives a failed in-memory rollback.
     private static final String KEY = "fingmi_tv_593_xray_v1";
     private static final String RECORD = "record", IV = "iv", CLEAR_PENDING = "clear_pending";
@@ -87,7 +90,7 @@ final class TvXrayStore {
             try {
                 // A durable marker also fences playback after the process is restarted.
                 if (clearIncomplete || prefs.contains(CLEAR_PENDING)) return new Read(State.DAMAGED, Value.empty(), true);
-                if (unconfirmed) return new Read(State.DAMAGED, Value.empty());
+                if (unconfirmedRollback != null) return new Read(State.DAMAGED, Value.empty());
                 boolean body = prefs.contains(RECORD), iv = prefs.contains(IV);
                 if (!body && !iv) return new Read(State.ABSENT, Value.empty());
                 if (!body || !iv) return new Read(State.DAMAGED, Value.empty());
@@ -147,23 +150,28 @@ final class TvXrayStore {
     }
 
     private void commitRecordEdit(SharedPreferences.Editor preferred) {
-        // Preserve the exact types in a damaged record or clear marker on rollback.
-        var previous=prefs.getAll();
-        Object oldCiphertext=copyPreference(previous.get(RECORD)), oldIv=copyPreference(previous.get(IV));
-        Object oldClearPending=copyPreference(previous.get(CLEAR_PENDING));
-        var result=SettingWrites.attempt(preferred::commit, () -> {
-            var rollback=prefs.edit();
-            restorePreference(rollback, RECORD, oldCiphertext);
-            restorePreference(rollback, IV, oldIv);
-            restorePreference(rollback, CLEAR_PENDING, oldClearPending);
+        RollbackValues prior = rollbackValues();
+        var result = SettingWrites.attempt(preferred::commit, () -> {
+            var rollback = prefs.edit();
+            restorePreference(rollback, RECORD, prior.ciphertext());
+            restorePreference(rollback, IV, prior.iv());
+            restorePreference(rollback, CLEAR_PENDING, prior.clearPending());
             return rollback.commit();
         });
-        if(result==SettingWrites.Outcome.CONFIRMED) {unconfirmed=false;return;}
-        if(result==SettingWrites.Outcome.UNCONFIRMED) {
-            unconfirmed=true;
+        if (result == SettingWrites.Outcome.UNCONFIRMED) {
+            unconfirmedRollback = prior;
             retireMedia();
+            throw new IllegalStateException("PREFERENCES_UNCONFIRMED");
         }
-        throw new IllegalStateException(result==SettingWrites.Outcome.RESTORED ? "PREFERENCES_RESTORED" : "PREFERENCES_UNCONFIRMED");
+        unconfirmedRollback = null;
+        if (result == SettingWrites.Outcome.RESTORED) throw new IllegalStateException("PREFERENCES_RESTORED");
+    }
+
+    private RollbackValues rollbackValues() {
+        if (unconfirmedRollback != null) return unconfirmedRollback;
+        var previous = prefs.getAll();
+        return new RollbackValues(copyPreference(previous.get(RECORD)), copyPreference(previous.get(IV)),
+                copyPreference(previous.get(CLEAR_PENDING)));
     }
 
     private static Object copyPreference(Object value) {
