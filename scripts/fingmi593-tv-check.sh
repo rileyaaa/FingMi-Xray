@@ -132,6 +132,21 @@ standby)
         ls -1 "$ANDROID_HOME/platforms"
         exit 2
     fi
+    # Record preinstalled execution prerequisites, not an emulator pass.
+    # Never provision an image, change KVM permissions or contact an adb device.
+    python3 -I -B - "$ANDROID_HOME" <<'PY'
+from pathlib import Path
+import os
+import sys
+sdk = Path(sys.argv[1])
+images = [p for p in (sdk / "system-images").glob("android-*/*/x86_64/system.img")
+          if p.is_file() and p.stat().st_size > 0]
+print("TV_ART_PREREQUISITES",
+      "emulator=" + str(os.access(sdk / "emulator/emulator", os.X_OK)),
+      "adb=" + str(os.access(sdk / "platform-tools/adb", os.X_OK)),
+      "kvm_rw=" + str(os.access("/dev/kvm", os.R_OK | os.W_OK)),
+      "x86_64_images=" + str(len(images)), "ART_NOT_RUN")
+PY
     bash scripts/standby-recovery-check/replay.sh "$JAVA_HOME" "$ANDROID_HOME" "$work/replay"
     python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
     ;;

@@ -24,7 +24,12 @@ for case in healthy start-stop before-delete after-delete failed-delete noop-del
   mkdir "$cohort/$case"
   invoke "$old" seed "$case"
 done
-mkdir "$cohort/blank"
+mkdir "$cohort/blank" "$cohort/rules"
+# A fresh JVM per step: saved preset/custom union -> failed toggle and
+# rollback -> successful custom-only edit -> re-open without rewriting.
+for step in rules-on rules-rollback rules-off rules-reopen; do
+  invoke "$candidate" "$step" rules
+done
 invoke "$candidate" read-old healthy
 invoke "$candidate" healthy-clear healthy
 invoke "$candidate" blank-clear blank

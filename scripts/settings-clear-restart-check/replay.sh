@@ -23,7 +23,7 @@ tv="$root/app/src/leanback/java/com/fingmi593/tv"
 policy="$root/tv-extension/src/main/java/com/fingmi593/policy"
 compile() {
   python3 -I "$no_inet" "$jdk/bin/javac" --release 17 -encoding UTF-8 -cp "$platform" -d "$1" \
-    "$2" "$policy/"{DraftInput,SettingWrites}.java "$here/RestartWitness.java"
+    "$2" "$policy/"{DraftInput,SettingWrites,ChannelRules,BuiltInStations}.java "$here/RestartWitness.java"
 }
 compile "$work/candidate" "$tv/TvXrayStore.java"
 old="$work/candidate"

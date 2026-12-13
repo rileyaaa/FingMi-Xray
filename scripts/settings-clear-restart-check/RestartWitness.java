@@ -6,6 +6,9 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 
+import com.fingmi593.policy.ChannelRules;
+import com.fingmi593.policy.DraftInput;
+
 import java.io.*;
 import java.lang.reflect.Proxy;
 import java.nio.channels.Channels;
@@ -207,6 +210,27 @@ public final class RestartWitness {
                 && (Boolean) read.getClass().getDeclaredMethod("clearPending").invoke(read);
     }
 
+    private static TvXrayStore.Value rules(boolean on) {
+        return new TvXrayStore.Value(DraftInput.singleShare("  " + ONLY_FIXTURE_LINK + "\r\n"), "",
+                "  自訂， 自訂　\r\n測試", "\uFEFFPrivate-*， TVBS \r\n tvbs", on, true, false);
+    }
+
+    private static void verifyRules(TvXrayStore store, boolean on) {
+        var read = store.read();
+        var saved = read.value();
+        check(read.state() == TvXrayStore.State.READY && saved.equals(rules(on)), "exact raw profile after restart");
+        var rules = new ChannelRules(saved.groups(), saved.channels(), saved.builtin());
+        for (String area : List.of("ViuTV", "澳视澳门", "台視"))
+            check(rules.decide("", area, "", false).selected() == on, "stored regional opt-in");
+        check(!rules.decide("", "CCTV-1", "", false).selected(), "no implicit mainland selection");
+        check(rules.decide("測試", "", "", false).customGroup(), "stored custom group");
+        check(rules.decide("", "", "PRIVATE-7", false).customChannel(), "stored custom alias");
+        var overlap = rules.decide("自訂", "TVBS", "", false);
+        check(overlap.customChannel() && overlap.customGroup() && overlap.builtIn() == on && overlap.selected(),
+                "one choice for overlapping rules");
+        check(!rules.decide("自訂", "TVBS", "", true).selected(), "catch-up excluded");
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 2) throw new IllegalArgumentException("scenario and owned scratch directory required");
         String optionalHostProperties = System.getenv("TV_XRAY_WITNESS_HOST_PROPERTIES");
@@ -228,6 +252,29 @@ public final class RestartWitness {
                 check(p.editor().putString("unrelated", "preserve").commit(), "fixture canary durable");
                 store.saveValidated(VALUE);
                 check(ready(store) && Files.exists(aliasFile), "historical production writer persisted exact fields");
+            }
+            case "rules-on" -> {
+                check(store.read().state() == TvXrayStore.State.ABSENT, "new fixture");
+                store.saveValidated(rules(true));
+                verifyRules(store, true);
+            }
+            case "rules-rollback" -> {
+                verifyRules(store, true);
+                var previous = Map.copyOf(p.memory);
+                p.outcomes.addAll(List.of(Commit.FALSE_AFTER_MEMORY, Commit.CONFIRMED));
+                check(rejected(() -> store.saveValidated(rules(false)), "PREFERENCES_RESTORED"), "failed opt-out restored");
+                check(unchanged(p, previous), "restored ciphertext and preferences on disk");
+                verifyRules(store, true);
+            }
+            case "rules-off" -> {
+                verifyRules(store, true);
+                store.saveValidated(rules(false));
+                verifyRules(store, false);
+            }
+            case "rules-reopen" -> {
+                var previous = Map.copyOf(p.memory);
+                verifyRules(store, false);
+                check(unchanged(p, previous), "read did not rewrite rules");
             }
             case "read-old" -> {
                 var data = Map.copyOf(p.memory);

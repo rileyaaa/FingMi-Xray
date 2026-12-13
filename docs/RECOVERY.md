@@ -91,6 +91,10 @@ A regular Live HTTP start used to compare its new key with the player's old key 
 
 Changing catalogs stops the prior TV pipe immediately, even when parsing takes time or fails. A manual per-station override survives a same-feed refresh, but cannot follow the same group and station label into another feed. Stored custom and preset settings do not change. [The key and source replay](../scripts/live-catalog-ownership-check/check-live-input.py) covers both manual directions and the old-pipe boundary with controlled views and service. No Android Binder or device claim.
 
+The current/next programme selectors now read the schedule under the same channel monitor as JSON and XMLTV writes. [The EPG replay](../scripts/live-catalog-ownership-check/check-epg-rows.py) replaces a cached day during the real controller lookup. Both selectors could throw a concurrent modification error in all three test time zones (60/66 before, 66/66 after).
+
+[Profile restart tests](../scripts/settings-clear-restart-check/scenarios.sh) add four fresh JVMs over one scratch profile: save custom and built-in rules, interrupt an opt-out write with a recoverable failure, opt out and re-open. The production store, Android JSON classes and AES/GCM run with test key custody and preference storage, never an actual user profile. The standby step separately reports preinstalled runner Android runtime prerequisites. SDK compilation, DEX and Android framework classes in a host JVM are **not** ART, an installed package, Keystore, TV IME or physical standby tests.
+
 ### First-line TXT channel rules
 
 A TXT file signature can survive in the first station name or group. Ignore one leading U+FEFF in comparison keys only; never edit the playlist, rule text, stored group, station, URL or bookmark. Embedded and trailing U+FEFF stay literal. This is not a migration between previously saved BOM and non-BOM lists.

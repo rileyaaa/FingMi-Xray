@@ -1,4 +1,4 @@
-Verify Leanback search formats and the combined TV controls and ABI checks through 050e9702.
+Check TV catalog publication, live handoff, EPG updates, profile restarts and installed ART prerequisites through ddc6091.
 bridge-and-editor
 host-framework
 gradle-components
