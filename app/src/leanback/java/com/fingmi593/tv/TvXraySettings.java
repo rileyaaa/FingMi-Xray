@@ -36,6 +36,7 @@ public final class TvXraySettings {
     private TvXraySettings() {}
 
     public static void open(Activity host) {
+        if (host.isFinishing() || host.isDestroyed()) return;
         var editor = EPOCH.openEditor();
         TvXrayStore store = new TvXrayStore(host);
         TvXrayStore.Read initial = store.read();
@@ -92,7 +93,7 @@ public final class TvXraySettings {
         dlg.setOnDismissListener(dialog -> EPOCH.close(editor));
         dlg.setOnShowListener(e -> {
             paste.setOnClickListener(v -> {
-                if (!dlg.isShowing() || host.isDestroyed()) return;
+                if (!editorVisible(host, dlg)) return;
                 try {
                     link.setText(clipboardShare(host));
                     status.setText("已帶入草稿，尚未儲存。");
@@ -104,18 +105,30 @@ public final class TvXraySettings {
                     link,pin,groups,channels,builtin,udp,fragment));
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> checkDraft(true,editor,dlg,host,store,status,controls,
                     link,pin,groups,channels,builtin,udp,fragment));
-            resetPin.setOnClickListener(v -> new AlertDialog.Builder(host)
+            resetPin.setOnClickListener(v -> {
+                if (!editorVisible(host, dlg)) return;
+                new AlertDialog.Builder(host)
                     .setMessage("只清除已儲存的手動指紋，保留連結、直播規則及其他選項。連結自帶的憑證設定不變。")
                     .setNegativeButton("取消",null)
                     .setPositiveButton("清除指紋",(d,w) -> clear(editor,dlg,host,store,status,controls,
-                            false,link,pin,groups,channels,builtin,udp,fragment)).show());
-            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> new AlertDialog.Builder(host)
+                            false,link,pin,groups,channels,builtin,udp,fragment)).show();
+            });
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                if (!editorVisible(host, dlg)) return;
+                new AlertDialog.Builder(host)
                     .setMessage("清除已儲存的連結、憑證及直播規則？")
                     .setNegativeButton("取消",null)
                     .setPositiveButton("全部清除",(d,w) -> clear(editor,dlg,host,store,status,controls,
-                            true,link,pin,groups,channels,builtin,udp,fragment)).show());
+                            true,link,pin,groups,channels,builtin,udp,fragment)).show();
+            });
         });
         dlg.show();
+    }
+
+    // Android may deliver a button callback before the queued dismiss notice.
+    // Never admit a new editor action from a detached or retiring window.
+    private static boolean editorVisible(Activity host, AlertDialog dialog) {
+        return dialog.isShowing() && !host.isFinishing() && !host.isDestroyed();
     }
 
     private static String clipboardShare(Activity host) {
@@ -131,6 +144,7 @@ public final class TvXraySettings {
     private static void checkDraft(boolean save,SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
                                    TextView status,View[] controls,EditText link,EditText pin,EditText groups,EditText channels,
                                    CheckBox builtin,CheckBox udp,CheckBox fragment) {
+        if (!editorVisible(host, dialog)) return;
         TvXrayStore.Value snapshot;
         try {
             snapshot=new TvXrayStore.Value(DraftInput.singleShare(link.getText()),DraftInput.fingerprint(pin.getText().toString()),
@@ -169,7 +183,7 @@ public final class TvXraySettings {
             }
             String show=message;
             MAIN.post(() -> {
-                if(!EPOCH.current(operation) || !dialog.isShowing() || host.isDestroyed()) return;
+                if(!EPOCH.current(operation) || !editorVisible(host, dialog)) return;
                 status.setText(show);
                 setEnabled(true,dialog,controls);
             });
@@ -191,6 +205,7 @@ public final class TvXraySettings {
     private static void clear(SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
                               TextView status,View[] controls,boolean all,EditText link,EditText pin,EditText groups,EditText channels,
                               CheckBox builtin,CheckBox udp,CheckBox fragment) {
+        if (!editorVisible(host, dialog)) return;
         var operation=EPOCH.begin(editor);
         if(operation==null) return;
         setEnabled(false,dialog,controls);
@@ -205,7 +220,7 @@ public final class TvXraySettings {
             } catch(Exception | LinkageError rejected) {accepted=false;}
             boolean result=accepted;
             MAIN.post(() -> {
-                if(!EPOCH.current(operation) || !dialog.isShowing() || host.isDestroyed()) return;
+                if(!EPOCH.current(operation) || !editorVisible(host, dialog)) return;
                 if(result && changed[0]) {
                     pin.setText("");
                     if(all) {

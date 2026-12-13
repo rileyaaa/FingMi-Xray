@@ -36,7 +36,7 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 
 ## Checked route and ownership boundaries
 
-- Settings results are coupled to the active editor and its exact latest operation, not an equal share string. Old editor, earlier retry and dismissed editor cannot commit; duplicate acknowledgements cannot write twice.
+- Settings results are coupled to the active editor and its exact latest operation, not an equal share string. Old editor, earlier retry and dismissed editor cannot commit; duplicate acknowledgements cannot write twice. Before the dismiss listener runs, a hidden dialog or a finishing/destroyed Activity must also refuse new draft and confirmation callbacks. An accepted write can finish before the screen retires without updating a dead window. The [host editor replay](../scripts/settings-trust-save-check/host/EditorOwnerContract.java) uses synthetic bridge and storage boundaries; it also checks that saved custom selections and the built-in switch remain independent. It does not test the Android keystore.
 - HTTP/media follows a maximum of five checked GET/HEAD redirects through the same owned scope. A private/literal-reserved target, HTTPS downgrade, URL user-info and stale ownership fail closed; cross-origin follow-ups discard cookie, Authorization and related origin headers while keeping a requested Range. These are synthetic message tests, not true DNS/HTTP or player behavior.
 - DRM, unsupported RTSP/RTSPT, resolver work, ordinary non-proxy LAN/local routing, controlled legacy certificate enrollment and shutdown/recovery remain real product items, not covered by those Java contracts.
 

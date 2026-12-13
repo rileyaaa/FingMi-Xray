@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Project the real editor control flow onto controlled Android/JNI receipt boundaries.
 import pathlib,re,sys
-repo,target=sys.argv[1:]
+repo,target=sys.argv[1:3]
+host_import = 'import com.fingmi593.tv.EditorOwnerContract.*;\n' if sys.argv[3:] == ['--host-owner'] else ''
 p="app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java"
 text=(pathlib.Path(repo)/p).read_text()
 def method(n):
@@ -9,7 +10,7 @@ def method(n):
 pathlib.Path(target).write_text("""package com.fingmi593.tv;
 import com.fingmi593.policy.*;
 import java.util.*;
-final class EditorProjection {
+"""+host_import+"""final class EditorProjection {
     private static final SettingsEpoch EPOCH=new SettingsEpoch();
     private static final Dispatch STORE=new Dispatch(), MAIN=new Dispatch();
     final SettingsEpoch.Editor editor;
@@ -34,7 +35,11 @@ final class EditorProjection {
     static void ui(){while(!MAIN.queue.isEmpty()) MAIN.queue.removeFirst().run();}
     static void setEnabled(boolean enabled,AlertDialog d,View[] controls){d.enabled=enabled;}
     static class View {}
-    static final class Activity { boolean isDestroyed(){return false;} }
+    static final class Activity {
+        boolean finishing,destroyed;
+        boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
+    }
     static final class AlertDialog {boolean showing=true,enabled=true; boolean isShowing(){return showing;} }
     static class TextView extends View { String text=""; String getText(){return text;} void setText(String text){this.text=text;} }
     static final class EditText extends TextView {}
@@ -64,5 +69,5 @@ final class EditorProjection {
             return (link.equals(TrustWitness.OLD)||link.equals(TrustWitness.OLD_LABEL))&&pin.isEmpty();
         }
     }
-"""+method("checkDraft")+"\n"+method("clear")+"\n"+
+"""+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
     method("keepPreviousUntilTrusted")+"\n"+"}\n")
