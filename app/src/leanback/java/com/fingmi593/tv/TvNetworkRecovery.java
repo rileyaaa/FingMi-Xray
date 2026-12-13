@@ -91,14 +91,19 @@ public final class TvNetworkRecovery {
         begin(back);
     }
 
+    // A TV may delay onPause until after a replacement Activity resumes.
+    // Record the first suspension while its owner is still current.
+    private static void suspendCurrent() {
+        if (backgroundAt < 0) {
+            backgroundAt = SystemClock.elapsedRealtime();
+            backgroundSurface = currentSurface;
+        }
+        POLICY.leave(currentSurface, backgroundAt);
+    }
+
     public static void paused(Activity activity) {
         if (current != activity) return;
-        long now = SystemClock.elapsedRealtime();
-        POLICY.leave(currentSurface, now);
-        // A TV can dispatch onPause long after SCREEN_OFF. Keep the same
-        // start time as the recovery policy until the display actually wakes.
-        if (backgroundAt < 0) backgroundAt = now;
-        backgroundSurface = currentSurface;
+        suspendCurrent();
         unregister();
         recovery = null;
         ready = null;
@@ -184,10 +189,7 @@ public final class TvNetworkRecovery {
                     pendingWakeSignal = false;
                     if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
                     pendingScreen=null;
-                    if(SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED) {
-                        backgroundAt = SystemClock.elapsedRealtime();
-                        POLICY.leave(currentSurface,backgroundAt);
-                    }
+                    if (SCREEN.observe(token,false)==ScreenWake.Change.SUSPENDED) suspendCurrent();
                 } else if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                     clearInitialInteractive();
                     if (!SCREEN.isInteractive()) pendingWakeSignal = true;
@@ -217,6 +219,7 @@ public final class TvNetworkRecovery {
         if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {
             pendingWakeSignal = false;
             backgroundAt = -1;
+            backgroundSurface = null;
             wakeAt = SystemClock.elapsedRealtime();
             observe(false);
             begin(true);

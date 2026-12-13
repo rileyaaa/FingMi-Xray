@@ -191,15 +191,21 @@ public final class StandbyContract {
         System.out.println("FIX_LOSS_WITHOUT_CALLBACK last_attempt_offline=0 same_network_rearmed=1");
     }
 
-    private static void delayedPause(long idle, WarmResume.Surface target,boolean admitted) throws Exception {
+    private static void delayedPause(long idle, WarmResume.Surface target, boolean replaceFirst, boolean admitted) throws Exception {
         var a=first(VIDEO,"video");
         to(100); off(a);
         to(60100); off(a); // duplicate broadcasts must not restart the idle clock
-        to(80100); TvNetworkRecovery.paused(a);
+        to(80100); if (!replaceFirst) TvNetworkRecovery.paused(a);
         to(100+idle);
         power.interactive=true; cm.active=null;
-        var current=target==VIDEO?a:new Activity(cm,power);
+        var current=target==VIDEO&&!replaceFirst?a:new Activity(cm,power);
         resume(current,target,"resumed");
+        if (replaceFirst) {
+            TvNetworkRecovery.paused(a); // late callback from the previous instance
+            check(a.receiver==null && current.receiver!=null && cm.registered==2 && cm.unregistered==1,
+                "replacement owns the only active registration");
+            check(!TvNetworkRecovery.deferTerminalNetworkError(a),"old instance cannot defer a replacement error");
+        }
         check(TvNetworkRecovery.deferTerminalNetworkError(current)==admitted,
             "terminal window uses first observed suspend and only the returning surface");
         to(200+idle); cm.active=WIFI; cm.callback.onAvailable(WIFI);
@@ -394,9 +400,12 @@ public final class StandbyContract {
             case "loss-grace"->graceOffline();
             case "loss-last"->graceLast();
             case "observer-late"->observerLate();
-            case "pause-threshold"->delayedPause(90000,VIDEO,true);
-            case "pause-short"->delayedPause(89999,VIDEO,false);
-            case "pause-switch"->delayedPause(90000,LIVE,false);
+            case "pause-threshold"->delayedPause(90000,VIDEO,false,true);
+            case "pause-short"->delayedPause(89999,VIDEO,false,false);
+            case "pause-switch"->delayedPause(90000,LIVE,false,false);
+            case "replace-threshold"->delayedPause(90000,VIDEO,true,true);
+            case "replace-short"->delayedPause(89999,VIDEO,true,false);
+            case "replace-switch"->delayedPause(90000,LIVE,true,false);
             case "pause-after-wake"->completedWakeThenPause();
             case "terminal-between"->terminalReturn(true);
             case "terminal-silent"->terminalReturn(false);
