@@ -1081,15 +1081,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onSpeedAdd() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
+        if (isNativePlaybackCurrent()) PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
     }
 
     private void onSpeedSub() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
+        if (isNativePlaybackCurrent()) PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
     }
 
     private boolean onSpeedLong() {
-        PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
+        if (isNativePlaybackCurrent()) PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
         return true;
     }
 

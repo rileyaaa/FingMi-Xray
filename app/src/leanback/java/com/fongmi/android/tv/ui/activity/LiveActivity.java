@@ -393,7 +393,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void checkPlay() {
-        if (isWebPlaybackPlaying() || player().isPlaying()) onPaused();
+        if (!isBindingOwner()) return;
+        if (isWebPlaybackActive() ? isWebPlaybackPlaying() : player().isPlaying()) onPaused();
         else onPlay();
     }
 
@@ -422,15 +423,15 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onSpeedAdd() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
+        if (isNativePlaybackCurrent()) PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
     }
 
     private void onSpeedSub() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
+        if (isNativePlaybackCurrent()) PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
     }
 
     private boolean onSpeedLong() {
-        PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
+        if (isNativePlaybackCurrent()) PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
         return true;
     }
 
@@ -1253,14 +1254,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void onPaused() {
         mInput.cancelSeek();
-        if (pauseWebPlayback()) return;
-        controller().pause();
+        if (!isBindingOwner() || pauseWebPlayback()) return;
+        if (isNativePlaybackCurrent() && controller() != null) controller().pause();
     }
 
     private void onPlay() {
         mInput.cancelSeek();
-        if (resumeWebPlayback()) return;
-        controller().play();
+        if (!isBindingOwner() || resumeWebPlayback()) return;
+        if (isNativePlaybackCurrent() && controller() != null) controller().play();
     }
 
     private View getFocus2() {

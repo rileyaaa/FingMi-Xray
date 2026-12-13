@@ -35,6 +35,9 @@ def nested(path):
 
 
 def projection():
+    action = base / "playback/PlaybackAction.java"
+    speed_step = next(line for line in action.read_text(encoding="utf-8").splitlines()
+                      if " float SPEED_ADJUSTMENT =" in line)
     keys = nested(base / 'utils/KeyUtil.java')
     codes = sorted(set(re.findall(r"KeyEvent\.(KEYCODE_\w+)", keys)) -
                    {"KEYCODE_0", "KEYCODE_9", "KEYCODE_NUMPAD_0", "KEYCODE_NUMPAD_9"})
@@ -83,7 +86,7 @@ class LiveTimer {
     static class ComponentName {}
     static class View {
         static final int VISIBLE=0,GONE=8;
-        final View widget=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this,channel=this;
+        final View widget=this,message=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this,channel=this;
         void setSelectedPosition(int p){}
         void clear(){}
         int visibility=GONE;
@@ -98,8 +101,15 @@ class LiveTimer {
         PlaybackService player(){return this;}
         long getPosition(){return 60000;} long getDuration(){return 90000;}
         void seekTo(long position){lastSeek=position;}
-        int resets,clears,stops,prepared;
-        void play(){} void reset(){resets++;} void clear(){clears++;} void stop(){stops++;}
+        int resets,clears,stops,prepared,pauses,plays;
+        float speed=1.0f;
+        float getSpeed(){return speed;}
+        float setSpeed(float value){return speed=value;}
+        float toggleSpeed(){return speed=2.0f;}
+        boolean playing;
+        boolean isPlaying(){return playing;}
+        void pause(){pauses++;}
+        void play(){plays++;} void reset(){resets++;} void clear(){clears++;} void stop(){stops++;}
         void prepareForReplacement(){prepared++;}
         long lastSeek;
     }
@@ -108,7 +118,11 @@ class LiveTimer {
         PlaybackService mController=mService;
         String mPlaybackKey="live";
         boolean playbackReplaced;
-        boolean isWebPlaybackActive(){return false;}
+        boolean webActive, webPlaying, resumeWebPlaybackOnResume;
+        int webPauses, webPlays;
+        boolean isPlaybackActive(){return webActive;}
+        boolean isVideoPlaying(){return webPlaying;}
+        void pauseVideo(){webPauses++;}
         Object getNavigationCallback(){return this;}
         void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
         void onServiceDisconnected(ComponentName c){mController=null;mService=null;}
@@ -116,9 +130,23 @@ class LiveTimer {
         long getActivePlaybackPosition(){return 60000;}
         long getActivePlaybackDuration(){return 90000;}
         void seekVideo(long position){throw new AssertionError();}
-        void resumeVideo(){throw new AssertionError();}
+        void resumeVideo(){if(!webActive)throw new AssertionError(); webPlays++;}
 """ + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
-        "isBindingOwner","isPlaybackCurrent","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
+        "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","isWebPlaybackPlaying",
+        "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
+    }
+    static class PlaybackAction {
+        static void showSpeedHint(View v,float f){}
+""" + speed_step + "\n" + methods(action,"adjustSpeed","toggleSpeed").replace(
+        "PlayerManager ", "PlaybackService ").replace("TextView ","View ") + """
+    }
+    static class LiveSpeed extends Playback {
+        final View mBinding=new View();
+""" + methods(live,"onSpeedAdd","onSpeedSub","onSpeedLong") + """
+    }
+    static class VideoSpeed extends Playback {
+        final View mBinding=new View();
+""" + methods(live.with_name("VideoActivity.java"),"onSpeedAdd","onSpeedSub","onSpeedLong") + """
     }
     static class Live {
         final List<Group> groups=new ArrayList<>(List.of(new Group()));
@@ -216,7 +244,8 @@ class LiveTimer {
         public boolean canHandleKeyEvent(){return true;}
         public void onSeeking(long dt){} public void onKeyCenter(){}
         public void onMenu(){}
-""" + methods(live,"onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
+""" + methods(live,"onAction","checkPlay","onPlay","onPaused",
+              "onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
               "renderGroupChannels","setChannelPosition","setSelected","setLive","isPlaybackServiceReady","onReclaim") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
@@ -335,6 +364,54 @@ class LiveTimer {
                 if(!parseFirst)a.mLive.selectChannel(loaded.current());
                 expect(a.mService.prepared==1 && a.mLive.requests==1);
             });
+        }
+        for (String event:List.of("normal", "lost", "pending", "replaced", "wrongKey")) {
+            for (boolean playing:List.of(false,true)) for (boolean web:List.of(false,true)) {
+                for (String op:List.of("button","play","pause")) check("control "+event+" playing="+playing+
+                        " web="+web+" op="+op,()->{
+                    Activity a=new Activity();
+                    PlaybackService original=a.mService;
+                    a.webActive=web;
+                    a.webPlaying=web&&playing;
+                    original.playing=web?!playing:playing;
+                    if(event.equals("pending"))a.mController=null;
+                    else if(event.equals("wrongKey"))a.mPlaybackKey="other";
+                    else a.transition(event);
+                    switch(op){
+                        case "button" -> a.onAction();
+                        case "play" -> a.onPlay();
+                        case "pause" -> a.onPaused();
+                    }
+                    boolean owned=!event.equals("lost") && !event.equals("replaced");
+                    boolean nativeOK=!web && event.equals("normal");
+                    boolean pause=op.equals("button")?playing:op.equals("pause");
+                    expect(original.pauses==(nativeOK && pause?1:0));
+                    expect(original.plays==(nativeOK && !pause?1:0));
+                    expect(a.webPauses==(owned && web && pause?1:0));
+                    expect(a.webPlays==(owned && web && !pause?1:0));
+                });
+            }
+        }
+        for (String event:List.of("normal", "lost", "pending", "replaced", "wrongKey", "web")) {
+            for (boolean vod:List.of(false,true)) for (int op:List.of(-1,0,1))
+                check("speed "+event+" vod="+vod+" op="+op,()->{
+                    LiveSpeed l=new LiveSpeed();
+                    VideoSpeed v=new VideoSpeed();
+                    Playback a=vod?v:l;
+                    PlaybackService original=a.mService;
+                    switch(event){
+                        case "lost" -> a.onServiceDisconnected(new ComponentName());
+                        case "pending" -> a.mController=null;
+                        case "replaced" -> {a.playbackReplaced=true;original.bound=false;}
+                        case "wrongKey" -> a.mPlaybackKey="other";
+                        case "web" -> a.webActive=true;
+                    }
+                    if(op==0)expect(vod?v.onSpeedLong():l.onSpeedLong());
+                    else if(vod){if(op==1)v.onSpeedAdd();else v.onSpeedSub();}
+                    else {if(op==1)l.onSpeedAdd();else l.onSpeedSub();}
+                    boolean active=event.equals("normal")||event.equals("pending");
+                    expect(original.speed==(active?(op==0?2f:1f+op*0.25f):1f));
+                });
         }
         check("new digit after resume",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);
