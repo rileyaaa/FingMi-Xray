@@ -33,6 +33,22 @@ site = (src / 'bean/Site.java').read_text(encoding='utf-8')
 home = (tv / 'activity/HomeActivity.java').read_text(encoding='utf-8')
 
 
+base_activity = (tv / "base/BaseActivity.java").read_text(encoding="utf-8")
+video = (tv / "activity/VideoActivity.java").read_text(encoding="utf-8")
+
+
+def ticker(owner, code, timer):
+    return f"""
+    static class {owner} extends StatusScreen {{
+        Runnable tick() {{ return {timer}; }}
+        void runTick() {{ setTraffic(); }}
+        void show() {{ showProgress(); }}
+        void hide() {{ hideProgress(); }}
+    """ + "\n".join(method(code, name+"()") for name in (
+        "showProgress", "hideProgress", "setTraffic", "onStart")) + method(
+        code[code.index("    protected void onStop()"):], "onStop()") + "\n    }"
+
+
 # Keep the real task id checks, constructor, publication methods and onCleared.
 # Futures, Handler/LiveData delivery, parse results and lifecycle are doubles.
 java = """
@@ -57,10 +73,11 @@ class Catalog {
         static final int VISIBLE=0,GONE=8;
         int visibility=GONE;String value="";
         View getRoot(){return this;}
+        int getVisibility(){return visibility;}
         void setText(String s){value=s;}
         void setVisibility(int v){visibility=v;}
     }
-    static class Traffic {static void reset(){} static void setSpeed(Object view){}}
+    static class Traffic {static int updates;static void reset(){} static void setSpeed(Object view){updates++;}}
     static class PlaybackAction {static void hideSpeedHint(Object view){}}
     static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
     static class MutableLiveData<T> {
@@ -154,7 +171,26 @@ class Catalog {
         Live getHome() { return home; }
         int[] findKeepPosition(List<Group> visible) { return new int[]{1,0}; }
     }
+    static class Lifecycle {
+        enum State { CREATED, STARTED;
+            boolean isAtLeast(State rank){ return ordinal()>=rank.ordinal(); }
+        }
+        State state=State.STARTED;
+        State getCurrentState(){return state;}
+    }
+    static class PlayerSetting {
+        static boolean background;
+        static boolean isBackgroundOff(){return !background;}
+    }
     static class Parent {
+        Lifecycle lifecycle=new Lifecycle();
+        Lifecycle getLifecycle(){return lifecycle;}
+        protected void onStart(){}
+        protected void onStop(){}
+""" + method(base_activity,"isVisible(View view)") + (
+    method(base_activity,"canUpdateTraffic(View progress)") if "canUpdateTraffic(" in base_activity else ""
+) + """
+
         boolean destroyed, finishing;
         protected void onResume(){}
         protected void onDestroy(){destroyed=true;}
@@ -460,6 +496,72 @@ class Catalog {
         System.out.println("TV_CATALOG_CONFIG_OWNER "+pass+"/"+n+" JVM; delayed initial load and replacement rollback");
         return pass==n;
     }
+    static abstract class StatusScreen extends Parent {
+        StatusScreen mBinding=this,mClock=this,mInput=this;
+        Screen.Progress progress=new Screen.Progress();
+        Runnable mR2=this::runTick, mR3=this::runTick;
+        abstract Runnable tick();
+        abstract void runTick();
+        abstract void show();
+        abstract void hide();
+        StatusScreen stop(){return this;}
+        void start(){} void saveHistory(boolean ignored){}
+        void hideError(){} void hideCenter(){} void cancelLiveInput(){} void cancelSeek(){}
+    }
+""" + ticker("LiveStatus", activity, "mR2") + ticker("VideoStatus", video, "mR3") + """
+    static boolean lifecycle(StatusScreen screen,String mode){
+        Runnable tick=screen.tick();
+        Runnable unrelated=()->{};
+        App.timers.clear();App.post(unrelated,1000);
+        Traffic.updates=0;
+        boolean ok=true;
+        if(mode.equals("beforeStart"))screen.lifecycle.state=Lifecycle.State.CREATED;
+        if(!mode.equals("late"))screen.show();
+        if(mode.equals("beforeStart"))ok=!App.timers.contains(tick);
+        if(!mode.equals("late") && !mode.equals("beforeStart")){
+            ok&=App.timers.remove(tick);
+            tick.run();
+            ok&=Traffic.updates==1 && App.timers.contains(tick);
+        }
+        if(mode.equals("active")){
+            screen.hide();
+            return ok && App.timers.equals(Set.of(unrelated));
+        }
+        if(!mode.equals("beforeStart")){
+            screen.lifecycle.state=Lifecycle.State.CREATED;
+            screen.onStop();
+        }
+        if(mode.equals("late"))screen.show();
+        if(mode.equals("done"))screen.hide();
+        int last=Traffic.updates;
+        ok&=!App.timers.contains(tick);
+        tick.run(); // an already-dequeued event must not restart the loop
+        ok&=Traffic.updates==last && !App.timers.contains(tick);
+        screen.onStart();
+        screen.lifecycle.state=Lifecycle.State.STARTED;
+        if(!mode.equals("done")){
+            ok&=App.timers.remove(tick);
+            tick.run();
+            ok&=Traffic.updates==last+1 && App.timers.contains(tick);
+            screen.hide();
+        }
+        ok&=!App.timers.contains(tick);
+        tick.run();
+        return ok && App.timers.equals(Set.of(unrelated));
+    }
+    static boolean traffic(){
+        int pass=0,n=0;
+        for(boolean background:List.of(true,false))for(String mode:List.of("buffering","beforeStart","late","done","active"))
+            for(var screen:List.of(new LiveStatus(),new VideoStatus())){
+                PlayerSetting.background=background;
+                n++;
+                if(lifecycle(screen,mode))pass++;
+                else System.err.println("TV_TRAFFIC_FAIL "+screen.getClass().getSimpleName()+" "+mode+" background="+background);
+            }
+        App.timers.clear();
+        System.out.println("TV_TRAFFIC_LIFETIME "+pass+"/"+n+" JVM; stopped and visible, no device");
+        return n==pass;
+    }
     static class HomeFlow {
         static class Util { static boolean tv=true; static boolean isLeanback(){return tv;} }
         static class Notify {
@@ -613,7 +715,7 @@ class Catalog {
                 else System.err.println("RETAINED_FAIL ["+name+"] "+mode);
             }
         System.out.println("TV_CATALOG_REATTACH "+ok+"/"+n+" JVM; delivered replay vs pending selection");
-        if (!HomeFlow.exercise() || !catalogOutcomes() || !wakeCatalog() || !callbackLifetime() || total!=pass || ok!=n) System.exit(1);
+        if (!HomeFlow.exercise() || !catalogOutcomes() || !wakeCatalog() || !callbackLifetime() || !traffic() || total!=pass || ok!=n) System.exit(1);
     }
 }
 """

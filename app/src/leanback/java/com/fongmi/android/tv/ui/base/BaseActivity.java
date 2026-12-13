@@ -12,6 +12,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -63,6 +64,10 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     protected boolean isVisible(View view) {
         return view.getVisibility() == View.VISIBLE;
+    }
+
+    protected boolean canUpdateTraffic(View progress) {
+        return !isFinishing() && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) && isVisible(progress);
     }
 
     protected boolean isGone(View view) {

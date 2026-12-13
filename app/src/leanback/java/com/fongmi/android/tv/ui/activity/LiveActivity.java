@@ -702,7 +702,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     public void showProgress() {
         hideCenter();
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mR2, 0);
+        if (canUpdateTraffic(mBinding.progress.getRoot())) App.post(mR2, 0);
         hideError();
     }
 
@@ -756,6 +756,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setTraffic() {
+        if (!canUpdateTraffic(mBinding.progress.getRoot())) return;
         Traffic.setSpeed(mBinding.progress.traffic);
         App.post(mR2, 1000);
     }
@@ -1495,12 +1496,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
+        if (isVisible(mBinding.progress.getRoot())) App.post(mR2, 0);
     }
 
     @Override
     protected void onStop() {
         cancelLiveInput();
         super.onStop();
+        App.removeCallbacks(mR2);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }
 

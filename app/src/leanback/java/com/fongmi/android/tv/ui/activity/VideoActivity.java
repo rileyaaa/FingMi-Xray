@@ -1263,7 +1263,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void showProgress() {
         hideCenter();
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mR3, 0);
+        if (canUpdateTraffic(mBinding.progress.getRoot())) App.post(mR3, 0);
         hideError();
     }
 
@@ -1316,6 +1316,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setTraffic() {
+        if (!canUpdateTraffic(mBinding.progress.getRoot())) return;
         Traffic.setSpeed(mBinding.progress.traffic);
         App.post(mR3, 1000);
     }
@@ -1842,12 +1843,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
+        if (isVisible(mBinding.progress.getRoot())) App.post(mR3, 0);
     }
 
     @Override
     protected void onStop() {
         mInput.cancelSeek();
         super.onStop();
+        App.removeCallbacks(mR3);
         saveHistory(false);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }

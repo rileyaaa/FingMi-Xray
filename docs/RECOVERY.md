@@ -161,6 +161,8 @@ Run `python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py` wi
 
 ### Input-independent Android wake checks
 
+Live and VOD stop sampling the progress indicator’s traffic speed while the Activity is stopped. A late progress notification can still update its visibility for the next foreground, but it cannot leave a one-second loop running. Restart resumes the indicator only while loading. This is UI work, independent of playback, background audio and network recovery. The host check drives both Activity methods against a synthetic lifecycle and handler queue.
+
 The display receiver is registered only for a resumed Leanback activity. If `SCREEN_ON` arrives before Android reports interactive, the three bounded checks are unchanged. After they drain, either a [default-network callback](https://github.com/rileyaaa/FingMi-Xray/commit/d1f552e1b1407bd82012734f10c86c1095356974) or the current activity’s successful configuration / playback binding callback can confirm the same pending wake. The latter matters when Wi-Fi never changes. Neither hint starts another polling loop. Screen off, detachment or confirmed wake clears the signal; without a later event the fallback cannot run.
 
 Screen-on can also happen **before** an Activity is attached. When its first interactive sample is false the current registered owner can now confirm the foreground baseline on the same three bounded checks, even on unchanged Wi-Fi with no later callbacks. This preserves ordinary Back and long-idle eligibility but is **not** a synthetic wake on cold start. A real screen-off or owner change cancels the checks. Six `attach-*` simulations cover Home, Live, VOD, Back, cold-start network replacement and cancellation at SDK 24/37.
