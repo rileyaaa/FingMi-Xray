@@ -13,7 +13,7 @@ jobs:
       && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
       && !github.event.created && !github.event.deleted && !github.event.forced
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         id: checkout
@@ -36,3 +36,13 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           bash scripts/fingmi593-tv-check.sh standby
+      - name: Pinned Go bridge ARMv7 and ARM64, TV settings and service DEX
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          if grep -Fxq 'bridge-and-editor' .ac/fingmi593-tv-check; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            bash scripts/xray-android-repro/check-tv.sh --runner
+          else
+            bash scripts/xray-android-repro/check-tv.sh --source-only
+          fi
