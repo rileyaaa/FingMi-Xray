@@ -498,7 +498,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
         @Override
         public boolean onKeep() {
-            return isKept() != null && onLongClick(mChannel);
+            return isKept() != null && toggleKeep(mChannel);
         }
 
         @Override
@@ -764,12 +764,26 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         resetPass();
     }
 
+    // The adapter captures the item in the row listener. Leanback focus may
+    // still point to another row (or NO_POSITION) when the user clicks.
+    private int currentChannelRow(Channel item) {
+        if (item == null || mGroup == null || isFinishing() || isDestroyed()) return -1;
+        List<Channel> rows = mGroup.getChannel();
+        int count = Math.min(rows.size(), mChannelAdapter.getItemCount());
+        for (int i = 0; i < count; i++) {
+            if (rows.get(i) == item && mChannelAdapter.get(i) == item) return i;
+        }
+        return -1;
+    }
+
     @Override
     public void onItemClick(Channel item) {
+        int position = currentChannelRow(item);
+        if (position < 0) return;
         if (!schedule(item).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) {
             showEpg(item);
-        } else if (mGroup != null) {
-            mGroup.setPosition(mBinding.channel.getSelectedPosition());
+        } else {
+            mGroup.setPosition(position);
             mLive.selectChannel(item.group(mGroup));
             hideUI();
         }
@@ -777,7 +791,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean onLongClick(Channel item) {
-        if (mGroup.isHidden()) return false;
+        return currentChannelRow(item) >= 0 && toggleKeep(item);
+    }
+
+    // A media-session command refers to the playing channel, even if its
+    // original favorite row has been rebuilt or the user browsed elsewhere.
+    private boolean toggleKeep(Channel item) {
+        if (isFinishing() || isDestroyed() || mGroup == null || mGroup.isHidden()) return false;
         boolean exist = Keep.exist(item.getName());
         Notify.show(exist ? R.string.keep_del : R.string.keep_add);
         // Keep the old rows until the KEEP event so focus can follow the channel, not its index.

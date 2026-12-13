@@ -14,6 +14,9 @@ ui = root / "leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java"
 
 def methods(path, *names):
     java = path.read_text(encoding="utf-8")
+    if "onKeep" in names:
+        cb = java.split("private final PlaybackService.NavigationCallback mNavigationCallback = ", 1)[1].split("\n    };", 1)[0]
+        java += "\n" + "\n".join(line[4:] for line in cb.splitlines())
     chunks = []
     for name in names:
         match = re.findall(r"(?ms)^    (?:public|private) [^\n]*?\b" + name + r"\([^\n]*\) \{.*?^    \}", java)
@@ -40,7 +43,7 @@ class FavoriteLines {
     static class Timeshift {}
     static class Catchup {}
     static class Drm {}
-    static class Epg {}
+    static class Epg {List<?> getList(){return List.of(0);}}
     static class TextUtils { static boolean isEmpty(String s) {return s==null || s.isEmpty();} }
     static class AppDatabase {""" + symbol + """}
     static class Channel {
@@ -62,6 +65,9 @@ class FavoriteLines {
     }
     record Keep(String getKey) {
         static List<Keep> entries;
+        static int changes;
+        static boolean exist(String key) {return true;}
+        static void delete(String key) {changes++;}
         static List<Keep> getLive() {return entries;}
     }
     static class Live {
@@ -97,6 +103,21 @@ class FavoriteLines {
     Group mGroup;
     Channel mChannel;
     static String disk;
+    static class Notify { static void show(int message){} }
+    static class R { static class string { static int keep_add, keep_del; } }
+    static class RefreshEvent { static void keep(){} }
+    FavoriteLines mLive=this;
+    Channel picked,epg;
+    void selectChannel(Channel item){picked=item; LiveConfig.get().setKeep(item);}
+    void hideUI(){}
+    void addKeep(Channel item){Keep.changes++;}
+    boolean isFinishing(){return false;}
+    boolean isDestroyed(){return false;}
+    Epg schedule(Channel item){return new Epg();}
+    void showEpg(Channel item){epg=item;}
+""" + methods(ui,r"onItemClick(?=\(Channel )","onLongClick","isKept","onKeep",
+              *[n for n in ("currentChannelRow", "toggleKeep") if n+"(" in ui.read_text()]) + """
+
     void showInfo(){}
     void setInfo(){}
 """ + methods(ui, "getKeep", "setChannelPosition", "renderLineSelection", "refreshKeeps") + (
@@ -232,6 +253,45 @@ class FavoriteLines {
             check(Arrays.equals(cfg.findKeepPosition(groups),new int[]{1,0}),"incomplete bookmark must fall back");
         }
     }
+    void clicks(int cursor, int mode) {
+        var group=new Group("A");
+        var old=channel("B","prior");
+        var active=channel("B","new");
+        group.getChannel().addAll(List.of(channel("A","first"),active,channel("C","last")));
+        group.setPosition(0);
+        mGroup=group;
+        mBinding.channel.cursor=cursor;
+        mChannelAdapter.addAll(group.getChannel());
+        Keep.changes=0;
+        disk="unchanged";
+        if(mode==0){
+            onItemClick(active);
+            check(picked==active && group.getPosition()==1 && group.current()==active,
+                  "playback, cursor and bookmark disagree");
+            check(disk.endsWith(AppDatabase.SYMBOL+"new"),"wrong line saved");
+            active.setSelected(true);mChannel=active;picked=null;
+            onItemClick(active);
+            check(epg==active && picked==null,"active EPG click");
+            check(onLongClick(active) && Keep.changes==1,"valid long click lost");
+        }else if(mode==1){
+            onItemClick(old);
+            check("unchanged".equals(disk) && picked==null && group.getPosition()==0,"detached row played");
+            check(!onLongClick(old) && Keep.changes==0,"detached row removed a favorite");
+        }else if(mode==2){
+            mGroup=new Group("replacement");
+            mGroup.getChannel().add(old);
+            onItemClick(active);
+            check(picked==null && "unchanged".equals(disk),"stale adapter played into a new group");
+            check(!onLongClick(active) && Keep.changes==0,"stale group wrote favorite");
+        }else if(mode==3){
+            mChannel=old.group(group);
+            check(onKeep() && Keep.changes==1,"service Keep event must use the playing channel");
+        }else if(mode==4){
+            group.getChannel().set(1,old);
+            onItemClick(old);
+            check("unchanged".equals(disk) && picked==null,"model replaced before view update");
+        }
+    }
     public static void main(String[] args) {
         int pass=0;
         for (int mask=0;mask<16;mask++) {
@@ -248,6 +308,13 @@ class FavoriteLines {
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
+        int scenarios=0;
+        for (int cursor : new int[]{-1,0,1,2,9}) for(int mode=0;mode<5;mode++) {
+            try {new FavoriteLines().clicks(cursor,mode);scenarios++;}
+            catch(AssertionError e){System.out.println("FAIL cursor="+cursor+" case="+mode+" "+e.getMessage());}
+        }
+        System.out.println("TV_LIVE_CHANNEL_CLICKS "+scenarios+"/25 JVM_ONLY");
+        if(scenarios!=25) throw new AssertionError("channel click regression");
     }
 }
 """
