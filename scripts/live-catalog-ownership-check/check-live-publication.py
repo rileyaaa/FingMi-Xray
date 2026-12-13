@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Deterministic parse completion vs next TV selection. No Android or network."""
+"""Deterministic catalog and Home publication vs next TV selection. No Android or network."""
 from pathlib import Path
 import re
 import subprocess
@@ -22,9 +22,14 @@ def method(text, signature):
     return match.group()
 
 
-def section(start, end):
-    offset = model.index(start)
-    return model[offset:model.index(end, offset)]
+def section(start, end, source=model):
+    offset = source.index(start)
+    return source[offset:source.index(end, offset)]
+
+
+site_vm = (src / 'model/SiteViewModel.java').read_text(encoding='utf-8')
+site = (src / 'bean/Site.java').read_text(encoding='utf-8')
+home = (tv / 'activity/HomeActivity.java').read_text(encoding='utf-8')
 
 
 # Keep the real task id checks, constructor, publication methods and onCleared.
@@ -43,7 +48,11 @@ class Catalog {
     static class MutableLiveData<T> {
         final List<T> posted = new ArrayList<>();
         T pending;
-        void setValue(T item) { if (item != null) posted.add(item); }
+        Consumer<T> observe;
+        void setValue(T item) {
+            if (item != null) posted.add(item);
+            if (observe != null) observe.accept(item);
+        }
         void postValue(T item) {
             if (pending == null) App.post(() -> { setValue(pending); pending = null; });
             pending = item;
@@ -188,6 +197,128 @@ class Catalog {
         return tv.mRouteCatalog == next && tv.clears == 1 && tv.mItems.size() == count*2
                 && tv.mHides.size() == count && tv.selections == (refresh ? 2 : 1)*count;
     }
+    static class HomeFlow {
+        static class Util { static boolean tv=true; static boolean isLeanback(){return tv;} }
+        static class Notify {
+            static int warnings;
+            static String getError(Throwable t){return t.getMessage();}
+            static void show(String text){warnings++;}
+        }
+        static class TextUtils {static boolean isEmpty(String s){return s==null || s.isEmpty();}}
+        static class Site {
+            String key, name;
+            Site(String key){this.key=this.name=key;}
+""" + method(site, "getKey()") + method(site,"getName()") + method(site,"isEmpty()") + method(
+    site,"equals(@Nullable Object obj)").replace("@Nullable ","") + """
+        }
+        static class VodConfig {
+            static final VodConfig INSTANCE=new VodConfig();
+            static VodConfig get(){return INSTANCE;}
+            Site home;
+            Site getHome(){return home==null?new Site(""):home;}
+        }
+        static class Constant {static long TIMEOUT_VOD=1;}
+        static class Result {
+            int code;
+            Result(int code){this.code=code;}
+            int getCode(){return code;}
+            static Result empty(){return new Result(0);}
+            static Result error(String message){return new Result(1);}
+        }
+        static class SiteApi {
+            static String outcome;
+            static Result homeContent(Site site){
+                if (outcome.equals("error")) throw new IllegalStateException("fixture"){
+                    public void printStackTrace(){}
+                };
+                return new Result(outcome.equals("rejected") ? 1 : 0);
+            }
+        }
+        static class RefreshEvent {
+            static int category;
+            static void homeContentLoaded(String siteKey,Result value){category++;}
+        }
+        static class Cache {
+            static int writes;
+            static Cache clear(){return new Cache();}
+            void put(Result r){writes++;}
+        }
+        static class ViewModelSearchRunner {}
+        static class SiteViewModel {
+            enum TaskType {RESULT, ACTION}
+""" + section("    private final MutableLiveData","    public LiveData",site_vm) + section(
+    "    public void homeContent()", "    public void categoryContent",site_vm) + method(
+    site_vm, "handleError(TaskType type, MutableLiveData<Result> liveData, Throwable error)") + """
+        }
+        static class HomeScreen {
+            SiteViewModel mViewModel;
+            Result mResult;
+            int drawn;
+            void addVideo(Result r){drawn++;}
+            void clearRecommendations(){}
+""" + method(home,"getHome()") + method(home,"onResult(Result result)") + """
+        }
+        static boolean afterSwitch(String mode,String outcome,boolean refresh,boolean tv){
+            Util.tv=tv;
+            Site original=new Site("same");
+            VodConfig.get().home=mode.equals("empty")?null:original;
+            SiteViewModel vm=new SiteViewModel();HomeScreen screen=new HomeScreen();
+            screen.mViewModel=vm;
+            SiteApi.outcome=outcome;Notify.warnings=Cache.writes=RefreshEvent.category=0;
+            vm.result.observe=r->{
+                if(tv)screen.onResult(r);
+                if(mode.equals("during"))VodConfig.get().home=new Site("same");
+            };
+            if(refresh)vm.refreshHomeContent(original);
+            else vm.homeContent();
+            if(!mode.equals("worker"))workers.remove().run();
+            boolean stale=List.of("worker","ui","other","cleared").contains(mode);
+            if(stale)VodConfig.get().home=mode.equals("cleared")?null:
+                    new Site(mode.equals("other")?"different":"same");
+            if(mode.equals("worker"))workers.remove().run();
+            drain();
+            boolean admitted=!tv || !stale,ok=outcome.equals("ok");
+            int values=admitted && (!refresh || ok)?1:0;
+            return vm.result.posted.size()==values && screen.drawn==(tv?values:0) && Cache.writes==screen.drawn
+                && Notify.warnings==(admitted && outcome.equals("error")?1:0)
+                && RefreshEvent.category==(refresh && admitted && ok && (!tv || !mode.equals("during"))?1:0);
+        }
+        static boolean replay(String selection,String outcome){
+            Util.tv=true;Site original=new Site("same");
+            VodConfig.get().home=original;
+            SiteViewModel vm=new SiteViewModel();HomeScreen screen=new HomeScreen();
+            screen.mViewModel=vm;Cache.writes=0;SiteApi.outcome=outcome;
+            vm.homeContent();workers.remove().run();drain();
+            Result retained=vm.result.posted.get(0);
+            if(!selection.equals("same"))VodConfig.get().home=new Site(selection.equals("other")?"new":"same");
+            if(selection.equals("pending"))vm.homeContent();
+            screen.onResult(retained);
+            boolean valid=screen.drawn==(selection.equals("same")?1:0) && Cache.writes==screen.drawn;
+            vm.result.observe=screen::onResult;
+            if(!selection.equals("pending"))vm.homeContent();
+            SiteApi.outcome="ok";workers.remove().run();drain();
+            return valid && screen.mResult==vm.result.posted.get(1) && Cache.writes==screen.drawn;
+        }
+        static boolean exercise(){
+            int n=0,passed=0;
+            for(String outcome:List.of("ok","rejected","error")){
+                for(String mode:List.of("same","ui","worker","other","cleared","during","empty"))
+                for(boolean refresh:List.of(false,true))for(boolean tv:List.of(false,true)){
+                    if(refresh && mode.equals("empty"))continue;
+                    n++;
+                    if(afterSwitch(mode,outcome,refresh,tv))passed++;
+                    else System.err.println("HOME_FAIL "+mode+" "+outcome+" refresh="+refresh+" tv="+tv);
+                }
+                for(String selection:List.of("same","same-key","other","pending")){
+                    n++;
+                    if(replay(selection,outcome))passed++;
+                    else System.err.println("HOME_REPLAY_FAIL "+selection+" "+outcome);
+                }
+            }
+            System.out.println("TV_HOME_CONTENT "+passed+"/"+n+" JVM; site ownership, saved result and notification");
+            return n==passed;
+        }
+    }
     public static void main(String[] args) {
         // A single healthy load still waits for UI delivery. Other task
         // families retain their original direct callback delivery.
@@ -219,7 +350,7 @@ class Catalog {
                 else System.err.println("RETAINED_FAIL ["+name+"] "+mode);
             }
         System.out.println("TV_CATALOG_REATTACH "+ok+"/"+n+" JVM; delivered replay vs pending selection");
-        if (total!=pass || ok!=n) System.exit(1);
+        if (!HomeFlow.exercise() || total!=pass || ok!=n) System.exit(1);
     }
 }
 """

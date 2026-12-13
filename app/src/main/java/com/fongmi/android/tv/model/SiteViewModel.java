@@ -12,6 +12,7 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.Util;
 
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +27,7 @@ public class SiteViewModel extends ViewModel {
     private final ViewModelTaskRunner<TaskType> tasks;
     private final ViewModelSearchRunner searches;
     private boolean loadingHome;
+    private Site publishedHome;
 
     public SiteViewModel() {
         result = new MutableLiveData<>();
@@ -55,6 +57,7 @@ public class SiteViewModel extends ViewModel {
     }
 
     public void homeContent() {
+        publishedHome = null;
         loadingHome = true;
         loadHomeContent(VodConfig.get().getHome(), false);
     }
@@ -64,19 +67,36 @@ public class SiteViewModel extends ViewModel {
     }
 
     private void loadHomeContent(Site site, boolean notifyCategories) {
-        tasks.execute(TaskType.RESULT, Constant.TIMEOUT_VOD, () -> SiteApi.homeContent(site), value -> onHomeContent(site.getKey(), value, notifyCategories), this::handleHomeError);
+        tasks.execute(TaskType.RESULT, Constant.TIMEOUT_VOD, () -> SiteApi.homeContent(site),
+                value -> onHomeContent(site, value, notifyCategories), error -> handleHomeError(site, error));
     }
 
-    private void onHomeContent(String siteKey, Result value, boolean notifyCategories) {
+    private boolean currentHome(Site site) {
+        if (!Util.isLeanback()) return true;
+        // Sites from different configurations can have equal keys. An unset
+        // home is represented by a fresh empty Site on each read.
+        Site selected = VodConfig.get().getHome();
+        return site == selected || (site.isEmpty() && selected.isEmpty());
+    }
+
+    public boolean hasCurrentHomeResult() {
+        return publishedHome != null && currentHome(publishedHome);
+    }
+
+    private void onHomeContent(Site site, Result value, boolean notifyCategories) {
+        if (!currentHome(site)) return;
         boolean success = value.getCode() == 0;
         if (!loadingHome && !success) return;
         loadingHome = false;
+        if (Util.isLeanback()) publishedHome = site;
         result.setValue(value);
-        if (notifyCategories && success) RefreshEvent.homeContentLoaded(siteKey, value);
+        if (notifyCategories && success && currentHome(site)) RefreshEvent.homeContentLoaded(site.getKey(), value);
     }
 
-    private void handleHomeError(Throwable error) {
+    private void handleHomeError(Site site, Throwable error) {
+        if (!currentHome(site)) return;
         MutableLiveData<Result> output = loadingHome ? result : null;
+        if (loadingHome && Util.isLeanback()) publishedHome = site;
         loadingHome = false;
         handleError(TaskType.RESULT, output, error);
     }

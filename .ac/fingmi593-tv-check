@@ -1,4 +1,4 @@
-Integrated TV wake resolver, retained catalog and VOD manual source reset checks.
+TV Home wake and source-switch regressions: navigation, history, content delivery, deferred API recovery.
 bridge-and-editor
 host-framework
 gradle-components

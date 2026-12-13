@@ -129,6 +129,8 @@ After an observed screen wake or a long background stay (at least 90 seconds), a
 
 The [Home controls replay](../scripts/standby-recovery-check/check-home-controls.py) covers TV remote navigation before the first row is attached and stale history clicks after a configuration change, resize or empty refresh. It projects the actual Home and presenter handlers against view, adapter and database doubles, not Room or a TV.
 
+[Home content delivery](../scripts/live-catalog-ownership-check/check-live-publication.py) validates the current Leanback site, not just its key, before applying a queued response or replaying retained recommendations. The test covers a replacement with the same site key, removed configuration, re-entry before a newer response, late errors and a site switch during category notification. Its worker and UI queues are deterministic host doubles. This does not verify actual plugin behavior or network traffic.
+
 The default-network monitor still preserves the last known DNS shape across a temporary null LinkProperties read. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, keepalive, background service start, forced restart or Media3 stub was added. **Evidence boundary:** JVM framework fixtures cover the event ordering; Android broadcast delivery, physical Hisense wake, native playback (`NATIVE NOT_RUN`) and actual DLNA/service recovery remain unverified.
 
 ### MPV surface retirement at the Media3 view boundary

@@ -201,6 +201,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void onResult(Result result) {
+        if (!mViewModel.hasCurrentHomeResult()) return;
         clearRecommendations();
         addVideo(mResult = result);
         Cache.clear().put(result);
