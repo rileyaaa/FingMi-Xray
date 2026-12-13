@@ -33,6 +33,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 class TvEpgRows {
     @interface Nullable {}
+    @interface NonNull {}
     static class TextUtils { static boolean isEmpty(String s) { return s==null || s.isEmpty(); } }
     static class Formatters { static final DateTimeFormatter DATE=DateTimeFormatter.ISO_LOCAL_DATE; }
     static class EpgData {
@@ -45,8 +46,11 @@ class TvEpgRows {
 """ + methods(base / "bean/Epg.java", "create", "getKey", "setKey", "getDate", "setDate", "equal",
               "getList", "setList", "getEpgData", "getSelected", "getInRange", "selected") + """
     }
-    static class Group {}
+    static class Group {String getName(){return "G";}}
     static class Channel {
+        boolean hasCatchup(){return true;}
+        boolean isRtsp(){return false;}
+        int getIndex(){return 0;}
         Group group; String name,number,tvgId,tvgName,epg; boolean epgFromLive; List<Epg> dataList;
 """ + methods(base / "bean/Channel.java", "getName", "getNumber", "getTvgId", "getTvgName", "getEpg",
               "getGroup", "hasEpgOverride", "getData", "getDataList", "setData", "equals", "hashCode") + """
@@ -55,7 +59,9 @@ class TvEpgRows {
     static class Adapter {
         List<EpgData> mItems=new ArrayList<>();
         void notifyDataSetChanged(){}
-""" + methods(tv / "adapter/EpgDataAdapter.java", "get", "addAll", "clear", "getItemCount") + """
+        int updated;
+        void notifyItemChanged(int index,Object payload){updated++;}
+""" + methods(tv / "adapter/EpgDataAdapter.java", "get", "addAll", "clear", "getItemCount", "setSelected", "updateSelection") + """
     }
     static class View {
         static final int VISIBLE=0,GONE=8; int visible=GONE,position=-2;
@@ -80,6 +86,16 @@ class TvEpgRows {
         void selectEpg(EpgData item,long p){selected=item;position=p;}
         void onEpgChanged(EpgData data){metadata=data;}
     }
+    static public final class LivePlayRequest""" + (base / "playback/live/LivePlayRequest.java").read_text().split(
+        "public final class LivePlayRequest", 1)[1] + """
+    class Catchup {
+        final TvEpgRows host=TvEpgRows.this;
+        final Catchup state=this;
+        Channel getChannel(){return mChannel;}
+        LivePlayRequest last;
+        void requestPlayback(LivePlayRequest request,boolean progress){last=request;}
+""" + methods(base / "playback/live/LivePlaybackController.java", "selectEpg", "requestCatchup") + """
+    }
     static class VM { ZoneId getZoneId(){return ZoneId.systemDefault();} }
     VM host=new VM();
 """ + methods(base / "playback/live/LivePlaybackController.java", "getCurrentEpgData", "getNextEpgData") + """
@@ -94,7 +110,7 @@ class TvEpgRows {
     void setWidth(Epg day){} void setArtwork(){} void showInfo(){} void cancelLiveInput(){}
 """ + methods(base / "ui/activity/PlaybackActivity.java", "player", "isPlaybackCurrent", "isBindingOwner",
               "isOwner", "getActivePlaybackPosition") + "\n" + methods(
-        activity, "renderChannelSelection", "getPlayerPosition", "getPlaybackKey", "showEpg",
+        activity, "renderChannelSelection", "renderEpgSelection", "getPlayerPosition", "getPlaybackKey", "showEpg",
         "onEpgLoaded", r"onItemClick(?=\(EpgData )", *extra) + """
 
     Channel channel(String id) {
@@ -150,6 +166,37 @@ class TvEpgRows {
     boolean xmlLocked;
     static int total,bad;
     static void check(boolean ok,String name){total++;if(!ok){bad++;System.out.println("FAIL "+name);}}
+    void midnightReplay(){
+        Channel owner=channel("midnight");
+        Epg yesterday=day(1,-1,-1), today=day(1,-1,0);
+        EpgData before=yesterday.list.get(0), after=today.list.get(0);
+        ZoneId zone=ZoneId.systemDefault();
+        LocalDate date=LocalDate.now(zone);
+        before.start=after.start="23:30"; before.end=after.end="00:30";
+        before.startTime=date.minusDays(1).atTime(23,30).atZone(zone).toInstant().toEpochMilli();
+        before.endTime=date.atTime(0,30).atZone(zone).toInstant().toEpochMilli();
+        after.startTime=date.atTime(23,30).atZone(zone).toInstant().toEpochMilli();
+        after.endTime=date.plusDays(1).atTime(0,30).atZone(zone).toInstant().toEpochMilli();
+        owner.setData(yesterday);owner.setData(today);
+        renderChannelSelection(owner);showEpg(owner);
+        check(before.equals(after) && mEpgDataAdapter.getItemCount()==2,"same show spans two midnights");
+        Catchup controller=new Catchup();
+        controller.selectEpg(before,100);
+        check(before.isSelected() && !after.isSelected() && mEpgDataAdapter.updated==1,"only earlier date selected");
+        check(controller.last.getCatchupData()==before && controller.last.getPosition()==C.TIME_UNSET,"previous airing from start");
+        controller.selectEpg(after,200);
+        check(!before.isSelected() && after.isSelected() && mEpgDataAdapter.updated==3,"only later date selected");
+        check(controller.last.getCatchupData()==after && controller.last.getPosition()==C.TIME_UNSET,"no resume from other date");
+        controller.selectEpg(after,300);
+        check(controller.last.getPosition()==300 && mEpgDataAdapter.updated==3,"same airing may resume");
+        EpgData copy=day(1,-1,0).list.get(0);
+        copy.start=before.start;copy.end=before.end;copy.startTime=before.startTime;copy.endTime=before.endTime;
+        renderEpgSelection(copy);
+        check(before.isSelected() && !after.isSelected(),"equivalent replacement row");
+        copy.endTime++;
+        renderEpgSelection(copy);
+        check(!before.isSelected() && !after.isSelected(),"different end time not the same airing");
+    }
     void run(){
         overlap(false);
         overlap(true);
@@ -213,6 +260,7 @@ class TvEpgRows {
         for(String zone:List.of("UTC","Asia/Taipei","America/New_York")){
             TimeZone.setDefault(TimeZone.getTimeZone(zone));
             new TvEpgRows().run();
+            new TvEpgRows().midnightReplay();
         }
         System.out.printf("TV_EPG_OWNER %d/%d JVM checks%n",total-bad,total);
         if(bad!=0)throw new AssertionError(bad);
