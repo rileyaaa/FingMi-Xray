@@ -7,6 +7,8 @@ p="app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java"
 text=(pathlib.Path(repo)/p).read_text()
 def method(n):
     return re.search(rf"(?ms)^    private static (?:void|boolean) {n}\(.*?^    \}}",text)[0]
+if "retireOnDetach(editor, scroll);" not in text:
+    raise ValueError("editor detached-window hook is missing")
 pathlib.Path(target).write_text("""package com.fingmi593.tv;
 import com.fingmi593.policy.*;
 import java.util.*;
@@ -15,6 +17,7 @@ import java.util.*;
     private static final Dispatch STORE=new Dispatch(), MAIN=new Dispatch();
     final SettingsEpoch.Editor editor;
     final Activity activity=new Activity();
+    final View root=new View();
     final AlertDialog dialog=new AlertDialog();
     final EditText link=new EditText(),pin=new EditText(),groups=new EditText(),channels=new EditText();
     final CheckBox builtin=new CheckBox(), udp=new CheckBox(), fragment=new CheckBox();
@@ -22,11 +25,13 @@ import java.util.*;
     final View[] controls={};
     EditorProjection(TvXrayStore.Value value){
         editor=EPOCH.openEditor();
+        retireOnDetach(editor, root);
         link.setText(value.link());pin.setText(value.pin());
         groups.setText(value.groups());channels.setText(value.channels());
         builtin.setChecked(value.builtin());udp.setChecked(value.udp());fragment.setChecked(value.fragment());
     }
-    void close(){dialog.showing=false;EPOCH.close(editor);}
+    void detach(){dialog.showing=false;root.detach();}
+    void close(){detach();EPOCH.close(editor);}
     void draft(boolean save,TvXrayStore store){checkDraft(save,editor,dialog,activity,store,status,controls,link,pin,groups,channels,builtin,udp,fragment);}
     void confirmPinReset(TvXrayStore store){clear(editor,dialog,activity,store,status,controls,false,link,pin,groups,channels,builtin,udp,fragment);}
     void confirmClear(TvXrayStore store){clear(editor,dialog,activity,store,status,controls,true,link,pin,groups,channels,builtin,udp,fragment);}
@@ -34,7 +39,18 @@ import java.util.*;
     static boolean hasWork(){return !STORE.queue.isEmpty();}
     static void ui(){while(!MAIN.queue.isEmpty()) MAIN.queue.removeFirst().run();}
     static void setEnabled(boolean enabled,AlertDialog d,View[] controls){d.enabled=enabled;}
-    static class View {}
+    static class View {
+        interface OnAttachStateChangeListener {
+            void onViewAttachedToWindow(View view);
+            void onViewDetachedFromWindow(View view);
+        }
+        OnAttachStateChangeListener listener;
+        void addOnAttachStateChangeListener(OnAttachStateChangeListener value) {
+            listener=value;
+            value.onViewAttachedToWindow(this);
+        }
+        void detach(){if(listener!=null)listener.onViewDetachedFromWindow(this);}
+    }
     static final class Activity {
         boolean finishing,destroyed;
         boolean isFinishing(){return finishing;}
@@ -69,5 +85,5 @@ import java.util.*;
             return (link.equals(TrustWitness.OLD)||link.equals(TrustWitness.OLD_LABEL))&&pin.isEmpty();
         }
     }
-"""+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
+"""+method("retireOnDetach")+"\n"+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
     method("keepPreviousUntilTrusted")+"\n"+"}\n")

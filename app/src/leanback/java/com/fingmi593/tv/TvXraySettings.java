@@ -90,6 +90,7 @@ public final class TvXraySettings {
             }
         });
 
+        retireOnDetach(editor, scroll);
         dlg.setOnDismissListener(dialog -> EPOCH.close(editor));
         dlg.setOnShowListener(e -> {
             paste.setOnClickListener(v -> {
@@ -123,6 +124,15 @@ public final class TvXraySettings {
             });
         });
         dlg.show();
+    }
+
+    // Retire queued work as soon as the window is removed. The dismiss listener
+    // may run later, after a worker has already finished checking the old draft.
+    private static void retireOnDetach(SettingsEpoch.Editor editor, View root) {
+        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {}
+            @Override public void onViewDetachedFromWindow(View view) { EPOCH.close(editor); }
+        });
     }
 
     // Android may deliver a button callback before the queued dismiss notice.

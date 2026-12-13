@@ -63,6 +63,39 @@ public final class EditorOwnerContract {
                     && editor.channels.getText().equals("News")) passed++;
             editor.close();
         }
+        for (String mode : new String[]{"queued", "checking", "clear", "reset", "inspect"}) {
+            total++;
+            var editor = new EditorProjection(new TvXrayStore.Value(
+                    TrustWitness.NORMAL, "", "", "News", false, false, false));
+            var store = new TvXrayStore();
+            int checks = Bridge.checks;
+            switch (mode) {
+                case "clear" -> editor.confirmClear(store);
+                case "reset" -> editor.confirmPinReset(store);
+                case "inspect" -> editor.draft(false, store);
+                default -> editor.draft(true, store);
+            }
+            boolean inCheck = mode.equals("checking");
+            if (inCheck) Bridge.whileChecking = editor::detach;
+            else editor.detach();
+            work().run(); // complete before the asynchronous dismiss notice
+            ui();
+            if (store.writes == 0 && Bridge.checks == checks + (inCheck ? 1 : 0)) passed++;
+            else System.out.println("FAIL detached editor " + mode);
+            editor.close();
+        }
+        total++;
+        var input = new TvXrayStore.Value(TrustWitness.NORMAL, "", "", "News", true, false, false);
+        var oldEditor = new EditorProjection(input);
+        var latest = new EditorProjection(input);
+        var store = new TvXrayStore();
+        latest.draft(true, store);
+        oldEditor.detach();
+        oldEditor.close();
+        work().run();
+        ui();
+        if (store.writes == 1 && latest.dialog.enabled && input.equals(store.value)) passed++;
+        latest.close();
         System.out.println("TV_EDITOR_OWNER " + passed + "/" + total + " JVM; in-memory store and synthetic bridge");
         if (passed != total) throw new AssertionError("inactive editor action");
     }
