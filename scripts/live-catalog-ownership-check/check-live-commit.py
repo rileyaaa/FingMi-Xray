@@ -26,11 +26,20 @@ def extract(path, *names):
     return "\n".join(chunks)
 
 
+# The TV factory captures a per-screen admission while the ViewModel
+# playback state outlives a recreated screen. Keep those real boundaries.
+model = (main / "model/LiveViewModel.java").read_text(encoding="utf-8")
+factory = model[model.index("    public LivePlaybackController createPlaybackController(LivePlaybackHost host,"):
+                model.index("    public void parse(")]
+resolver = model[model.index("    private void getUrl(LivePlayRequest request,"):
+                 model.index("    @Override\n    public void cancelUrl()")]
+
 code = """
 import java.util.*;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 class LiveCommit {
     @interface Nullable {} @interface NonNull {}
     record Group(String getName) {}
@@ -50,16 +59,46 @@ class LiveCommit {
     static class TextUtils {static boolean isEmpty(String v){return v==null || v.isEmpty();}}
 """ + extract(live / "LivePlayRequest.java") + extract(live / "LiveSourceAdmission.java") + \
     extract(live / "LivePlaybackState.java") + extract(main / "playback/PlaybackResult.java") + """
-    static class Resolution {
-        final LivePlaybackState state=new LivePlaybackState();
+    static class C { static final long TIME_UNSET=-1; }
+    static class LiveConfig {
+        static final LiveConfig config=new LiveConfig();
+        static LiveConfig get(){return config;}
+        void setKeep(Channel channel){}
+    }
+""" + extract(live / "LiveDataSource.java") + """
+    static class LiveViewModel {
+        final LivePlaybackState playbackState = new LivePlaybackState();
+        enum TaskType { URL }
+        int submitted;
+        Runnable worker;
+        List<PlaybackResult<LivePlayRequest>> pendingUi=new ArrayList<>();
+        Result getUrlResult(LivePlayRequest r,LiveSourceAdmission.Ticket t){
+            return new Result("https://fixture.invalid/new");
+        }
+        void postUrl(LivePlayRequest r, Result result){pendingUi.add(new PlaybackResult<>(r,result));}
+        void handleUrlError(LivePlayRequest r,Throwable t){throw new AssertionError(t);}
+        void cancelUrl(){worker=null;}
+        void execute(TaskType type,Callable<Result> job,Consumer<Result> done,Consumer<Throwable> fail){
+            submitted++;
+            worker=()->{try {done.accept(job.call());}catch(Exception e){fail.accept(e);}};
+        }
+""" + factory.replace("LivePlaybackHost host", "Activity host") + resolver + """
+    }
+    static class LivePlaybackController {
+        final LivePlaybackState state;
+        final LiveDataSource dataSource;
         final Activity host;
-        Resolution(Activity host){this.host=host;}
+        LivePlaybackController(Activity host,LiveDataSource dataSource,LivePlaybackState state){
+            this.host=host;this.dataSource=dataSource;this.state=state;
+        }
         void redirectPush(String s){throw new AssertionError();}
         void failPlayback(String s){throw new AssertionError();}
         EpgData getEpgData(LivePlayRequest r){return null;}
         MediaMetadata publishPlaybackMetadata(EpgData d){return new MediaMetadata();}
 """ + extract(live / "LivePlaybackController.java", "onPlaybackResult", "cannotApply",
-              "applyPlaybackResult", "startResolvedPlayback") + """
+              "applyPlaybackResult", "startResolvedPlayback","onPlaybackServiceReady",
+              "syncPlaybackMetadata","restorePlaybackIfNeeded","selectChannel","refresh",
+              "requestLive","requestCatchup","requestPlayback","reset") + """
     }
     interface Factory {}
     record PlaySpec(String getKey, Factory calls) {
@@ -80,6 +119,7 @@ class LiveCommit {
         boolean selected=true;
         boolean prefers(Object id,boolean auto){return selected;}
         void stop(){stopped++;}
+        void discardUncommittedPointer(){}
         void open(Consumer<Factory> ready, Runnable failed){next=new Pending(ready,failed);}
         void discardIfInstalledFactory(Factory f){discarded++;}
     }
@@ -104,7 +144,25 @@ class LiveCommit {
         }
     }
     static class Activity {
-        final Resolution model = new Resolution(this);
+        final LiveViewModel vm;
+        final LivePlaybackController model;
+        Activity(){this(new LiveViewModel());}
+        Activity(LiveViewModel vm) {
+            this.vm=vm;
+            model=vm.createPlaybackController(this,r->{
+                retireLiveSource();
+                return liveSources.replace(fingmiPipe.selected);
+            },this::retireLiveSource);
+        }
+        boolean isPlaybackServiceReady(){return bound;}
+        void restorePlaybackKey(String key){}
+        void renderPlaybackMetadata(MediaMetadata data){}
+        void renderChannelSelection(Channel c){}
+        void preparePlaybackForRefresh(){}
+        void onCatchupRequested(){}
+        void showProgress(){}
+        boolean hasPlaybackSession(){return false;}
+        long getPlayerPosition(){return 0;}
         final Pipe fingmiPipe = new Pipe();
         final LiveSourceAdmission.Owner liveSources=new LiveSourceAdmission.Owner();
         final Set<Integer> discMenuHeldKeys=new HashSet<>();
@@ -130,7 +188,7 @@ class LiveCommit {
         void startHeldLivePointer(Result r,long p,MediaMetadata m,LiveSourceAdmission.Ticket held){
             throw new AssertionError("not a pointer");
         }
-""" + extract(tv,"getPlaybackKey","startPlayback").replace("com.fongmi.android.tv.player.extractor.Strm","Strm") + \
+""" + extract(tv,"getPlaybackKey","startPlayback","retireLiveSource").replace("com.fongmi.android.tv.player.extractor.Strm","Strm") + \
     extract(base,"isOwner","isBindingOwner","canAttachScopedHttpPlayback","startScopedHttpPlayback",
             "commitScopedHttpPlayback").replace("okhttp3.Call.Factory","Factory").replace(
             "com.fongmi.android.tv.playback.live.LiveSourceAdmission","LiveSourceAdmission") + """
@@ -138,8 +196,7 @@ class LiveCommit {
             var ch=new Channel(new Group("local"),0);
             var request=catchup?LivePlayRequest.catchup(ch,new EpgData(),0):LivePlayRequest.live(ch,0);
             model.state.setChannel(ch);
-            model.state.setPendingRequest(request);
-            liveSources.replace(fingmiPipe.selected);
+            model.requestPlayback(request,!catchup);
             return request;
         }
         void deliver(LivePlayRequest req, String key){
@@ -179,6 +236,57 @@ class LiveCommit {
             && Objects.equals(a.mPlaybackKey,prior) && a.fingmiPipe.discarded==(failure?0:1)
             && a.rejected==(action.equals("currentError")?1:0);
     }
+    static boolean retry(String event, boolean selected, boolean catchup, boolean earlyWorker, boolean bindFirst) {
+        var a=new Activity();
+        var vm=a.vm;
+        a.fingmiPipe.selected=selected;
+        Channel channel=new Channel(new Group("local"),0);
+        vm.playbackState.setChannel(channel);
+        var row=new EpgData();
+        if(catchup)a.model.requestCatchup(row,38000);else a.model.requestLive();
+        var original=vm.playbackState.getPendingRequest();
+        Runnable worker=vm.worker;
+        if(earlyWorker)worker.run();
+        boolean same=event.equals("same");
+        if(!same)a.retireLiveSource();
+        var b=same?a:new Activity(vm);
+        if(event.equals("twice")) b=new Activity(vm);
+        b.fingmiPipe.selected=selected;
+        boolean changed=event.equals("change");
+        if(event.equals("reset"))b.model.reset();
+        if(changed)b.model.selectChannel(new Channel(new Group("changed"),1));
+        if(same) b.model.onPlaybackServiceReady();
+        if(!earlyWorker)worker.run();
+        for(var item:vm.pendingUi)b.model.onPlaybackResult(item);
+        vm.pendingUi.clear();
+        if(same) {
+            return vm.submitted==1 && vm.playbackState.getPendingRequest()==null &&
+                (selected?b.fingmiPipe.next!=null:b.direct==1);
+        }
+        if(b.direct!=0 || b.rejected!=0 || b.fingmiPipe.next!=null)return false;
+        if(event.equals("reset")){
+            b.model.onPlaybackServiceReady();
+            return vm.submitted==1 && vm.playbackState.getPendingRequest()==null;
+        }
+        // A retained catalog can be replayed before binding, or after it.
+        var restored=changed?new Channel(new Group("changed"),1):new Channel(new Group("local"),0);
+        if(!bindFirst){b.bound=false;b.model.selectChannel(restored);b.bound=true;}
+        b.model.onPlaybackServiceReady();
+        if(bindFirst)b.model.selectChannel(restored);
+        b.model.onPlaybackServiceReady();
+        LivePlayRequest resumed=vm.playbackState.getPendingRequest();
+        boolean replay=catchup && !changed;
+        if(resumed==original || resumed==null || vm.submitted!=2 || !resumed.matches(restored) ||
+           resumed.isCatchup()!=replay || resumed.getPosition()!=(replay?38000:C.TIME_UNSET) ||
+           (replay && resumed.getCatchupData()!=row))return false;
+        b.deliver(original,"https://fixture.invalid/late");
+        if(b.direct!=0 || b.rejected!=0 || b.fingmiPipe.next!=null)return false;
+        vm.worker.run();
+        if(vm.pendingUi.size()!=1)return false;
+        b.model.onPlaybackResult(vm.pendingUi.remove(0));
+        return vm.playbackState.getPlayingRequest()==resumed && vm.playbackState.getPendingRequest()==null &&
+            b.rejected==0 && (selected?b.fingmiPipe.next!=null && b.direct==0:b.direct==1);
+    }
     public static void main(String[] args) {
         int passed=0,total=0;
         Map<String,Integer> failures=new TreeMap<>();
@@ -191,6 +299,15 @@ class LiveCommit {
                     else failures.merge(action,1,Integer::sum);
                 }
         System.out.println("TV_LIVE_SOURCE_COMMIT "+passed+"/"+total+" JVM; first, replacement, replay, stale and decline");
+        passed=total=0;
+        for(String event:List.of("same","recreate","twice","reset","change"))
+            for(boolean selected:List.of(false,true))for(boolean catchup:List.of(false,true))
+                for(boolean early:List.of(false,true))for(boolean first:List.of(false,true)){
+                    total++;
+                    if(retry(event,selected,catchup,early,first))passed++;
+                    else failures.merge(event,1,Integer::sum);
+                }
+        System.out.println("TV_LIVE_PENDING_OWNER "+passed+"/"+total+" JVM; service, retained screen and UI races");
         if(!failures.isEmpty())throw new AssertionError(failures);
     }
 }

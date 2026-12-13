@@ -1,4 +1,4 @@
-Check TV catalog publication, live handoff, EPG updates, profile restarts and installed ART prerequisites through ddc6091.
+Re-run the component batch with the revised VOD witness, web catalog transition and retained TV request tests.
 bridge-and-editor
 host-framework
 gradle-components

@@ -137,7 +137,15 @@ public class LivePlaybackController {
         syncPlaybackMetadata();
         if (restorePlaybackIfNeeded()) return;
         LivePlayRequest request = state.getActiveRequest();
-        if (state.getChannel() != null && (request == null || !request.matches(state.getChannel()))) requestLive();
+        if (state.getChannel() == null) return;
+        if (request == null || !request.matches(state.getChannel())) {
+            requestLive();
+        } else if (state.getPendingRequest() != null && !dataSource.ownsPendingUrl(request)) {
+            // The ViewModel survived, but the old screen retired its extraction.
+            // Re-admit this selection just once, keeping the requested replay offset.
+            if (request.isCatchup()) requestCatchup(request.getCatchupData(), request.getPosition());
+            else requestLive();
+        }
     }
 
     private void syncPlaybackMetadata() {
@@ -305,6 +313,7 @@ public class LivePlaybackController {
     private boolean cannotApply(PlaybackResult<LivePlayRequest> playback) {
         LivePlayRequest pending = state.getPendingRequest();
         LivePlayRequest request = playback.request();
-        return pending == null || pending != request || !request.matches(state.getChannel());
+        return pending == null || pending != request || !request.matches(state.getChannel())
+                || !dataSource.ownsPendingUrl(request);
     }
 }

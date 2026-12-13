@@ -10,5 +10,6 @@ public final class Result {
     public Map<String,String> getHeader(){return headers;}
     public boolean needParse(){return false;} public Object getDrm(){return null;}
     public String getFormat(){return null;}
+    public com.fongmi.android.tv.playback.live.LiveSourceAdmission.Ticket getHeldRemoteStrm(){return null;}
     public boolean hasMsg(){return false;} public String getMsg(){return "";}
 }

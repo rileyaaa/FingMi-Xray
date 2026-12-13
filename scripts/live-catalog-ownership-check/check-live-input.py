@@ -236,6 +236,8 @@ class LiveTimer {
         final Navigation dataSource=this;
         int requests;
         void getUrl(LivePlayRequest request){requests++;}
+        boolean ownsPendingUrl(LivePlayRequest request){return true;}
+        boolean requestCatchup(Object data,long position){throw new AssertionError();}
         void cancelUrl(){}
 """ + methods(navigation,"moveChannel","prevChannel","nextChannel","selectChannel","wrap","requestLive","requestPlayback",
              "reset","refresh","onPlaybackServiceReady","restorePlaybackIfNeeded","syncPlaybackMetadata") + """

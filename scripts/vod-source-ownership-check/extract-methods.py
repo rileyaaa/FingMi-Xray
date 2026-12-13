@@ -7,7 +7,7 @@ fixed=True
 def read(p):
     return (pathlib.Path(repo)/p).read_text()
 def method(t,n):
-    matches=list(re.finditer(rf"(?ms)^    (?:public|private|protected) [^\n]*?\b{n}\([^\n]*\) \{{.*?^    \}}",t))
+    matches=list(re.finditer(rf"(?ms)^    (?:public|private|protected) [^\n]*?\b{n}\([^;{{}}]*\) \{{.*?^    \}}",t))
     if len(matches)!=1: raise ValueError((n,len(matches)))
     return matches[0].group()
 p="app/src/main/java/com/fongmi/android/tv/"

@@ -31,7 +31,15 @@ class Witness {
         var updated=remote("shared-address","episode-1-refreshed");
         b.resolve(same,updated);
         c(b.mVod.isCurrentResult(updated)&&b.fingmiPipe.opened==1,"this result is current and opened scoped transport");
-        c(!b.startScopedHttpPlayback("synthetic-series",updated,15000,17,MediaMetadata.EMPTY,OWNED_FACTORY),"unchanged generic old-key gate even with an eligible Vod result");
+        var live=new com.fongmi.android.tv.playback.live.LiveSourceAdmission.Owner();
+        var lease=live.replace(true);
+        c(!b.startScopedHttpPlayback("synthetic-series",updated,15000,17,MediaMetadata.EMPTY,OWNED_FACTORY,lease),
+                "a VOD history key cannot admit this result as the live URL");
+        c(!b.startScopedHttpPlayback(updated.getRealUrl(),updated,15000,17,MediaMetadata.EMPTY,OWNED_FACTORY,null),
+                "a URL without its live ticket cannot replace a pending VOD commit");
+        live.retire();
+        c(!b.startScopedHttpPlayback(updated.getRealUrl(),updated,15000,17,MediaMetadata.EMPTY,OWNED_FACTORY,lease),
+                "a retired live ticket cannot replace a pending VOD commit");
         c(b.fingmiPipe.active.deliver(OWNED_FACTORY),"exact active pipe acknowledged current scoped factory");
         if(fixed) {
             c(b.player().starts.size()==2&&b.player().spec.factory==OWNED_FACTORY&&b.fingmiPipe.discarded==0,

@@ -80,12 +80,23 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     public LivePlaybackController createPlaybackController(LivePlaybackHost host,
             Function<LivePlayRequest,LiveSourceAdmission.Ticket> admission,Runnable retireSource) {
         LiveDataSource routed=new LiveDataSource() {
+            private LivePlayRequest pending;
+            private LiveSourceAdmission.Ticket ticket;
+
+            @Override public boolean ownsPendingUrl(LivePlayRequest request) {
+                return pending == request && ticket != null && ticket.isCurrent();
+            }
+
             @Override public void getUrl(LivePlayRequest request) {
                 // Capture scope before this leaves the UI thread; never consult a
                 // later channel or rule decision from within the background extractor.
-                LiveViewModel.this.getUrl(request,admission.apply(request));
+                pending = request;
+                ticket = admission.apply(request);
+                LiveViewModel.this.getUrl(request, ticket);
             }
             @Override public void cancelUrl() {
+                pending = null;
+                ticket = null;
                 retireSource.run();
                 LiveViewModel.this.cancelUrl();
             }

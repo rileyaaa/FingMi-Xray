@@ -39,7 +39,7 @@ sed 's/^package com.fongmi.android.tv.player;/package com.fongmi.android.tv.play
 mapfile -t model < <(find "$here/model-fixture" -name '*.java' | LC_ALL=C sort)
 run=(python3 -I "$prior/progressive-host-no-inet.py")
 "${run[@]}" "$jdk/bin/javac" --release 21 -encoding UTF-8 -cp "$platform:$deps" -d "$work/classes" \
-  "$main/playback/vod/"{VodPlaybackState,VodPlayRequest}.java "$policy/"{PlaybackOwnership,RemoteMediaAddress}.java \
+  "$main/playback/live/LiveSourceAdmission.java" "$main/playback/vod/"{VodPlaybackState,VodPlayRequest}.java "$policy/"{PlaybackOwnership,RemoteMediaAddress}.java \
   "$main/player/media/"{OpticalPlaybackAdmission,PlaybackNetworkScope,ConcatenatingUrl}.java \
   "$catvod/"{Auth,Crypto}.java "$work/src/"*.java "${model[@]}" "$here/Witness.java"
 "${run[@]}" "$jdk/bin/java" -Xcheck:jni -cp "$work/classes:$media/android-all.jar:$deps" \

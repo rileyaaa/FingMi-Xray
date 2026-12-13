@@ -80,8 +80,12 @@ public class Fingmi593StrmWiring {
                 "production extractor and admission classify with same Android URI");
         var tvFactory=methods.get("LiveViewModel.java:createPlaybackController").stream().filter(m -> m.getParameters().size()==3)
                 .findFirst().orElseThrow();
-        check(code(tvFactory).contains("LiveViewModel.this.getUrl(request,admission.apply(request))") &&
-              code(tvFactory).contains("retireSource.run()"),"route captured before enqueue and canceled with its owner");
+        var routed=code(tvFactory);
+        check(routed.contains("pending=request;ticket=admission.apply(request);LiveViewModel.this.getUrl(request,ticket);"),
+                "capture the screen's actual route before enqueue");
+        check(routed.contains("returnpending==request&&ticket!=null&&ticket.isCurrent();") &&
+                routed.contains("pending=null;ticket=null;retireSource.run();LiveViewModel.this.cancelUrl();"),
+                "current request and owner required; cancellation retires both");
         var start=methods.get("LiveActivity.java:startPlayback").get(0).getBody().getStatements();
         check(code(start.get(0)).contains("result.getHeldRemoteStrm()") && start.get(1) instanceof IfTree,
                 "held pointer identified before mutating playback keys");
