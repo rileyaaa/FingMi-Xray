@@ -17,6 +17,17 @@ public class PolicyContract {
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
             check(!new ChannelRules("", "", false).decide("", "TVBS", "", false).selected(), "OFF empty");
             check(new ChannelRules("", "", true).decide("", "TVBS", "", false).builtIn(), "ON only catalog");
+            var marked = new ChannelRules("News", "TVBS,TVBS", true);
+            var first = marked.decide("\uFEFFNews", "\uFEFFTVBS", "", false);
+            check(first.customGroup() && first.customChannel() && first.builtIn(), "TXT signature, all three reasons");
+            check(!marked.decide("News", "\uFEFFTVBS", "", true).selected(), "catch-up still excluded");
+            check(!marked.decide("", "TV\uFEFFBS", "", false).selected(), "embedded marker is literal");
+            check(!marked.decide("", "TVBS\uFEFF", "", false).selected(), "trailing marker is literal");
+            check(!marked.decide("", "\uFEFFTVBS Asia", "", false).selected(), "no substring expansion");
+            check(!marked.decide("", "\uFEFFCCTV-1", "", false).selected(), "no mainland addition");
+            check(new ChannelRules("\uFEFFNews", "", false).decide("news", "", "", false).customGroup(), "pasted group list");
+            check(new ChannelRules("", "\uFEFFTVBS", false).decide("", "", "tvbs", false).customChannel(), "pasted channel list");
+            check(!new ChannelRules("", "", false).decide("", "\uFEFFTVBS", "", false).selected(), "OFF remains empty");
             var custom = new ChannelRules("Preferred", "user*,TvBs;literal", false);
             check(custom.decide("", "user station", "", false).customChannel(), "OFF custom");
             check(!custom.decide("", "TVBS", "", false).selected(), "OFF no built-in");

@@ -34,7 +34,9 @@ public final class ChannelRules {
 
     static String key(String text) {
         if (text == null) return "";
-        int first = 0, last = text.length();
+        // TXT may retain a file signature in its first group or station name.
+        // Normalize only the comparison key, never the persisted channel or rule.
+        int first = text.startsWith("\uFEFF") ? 1 : 0, last = text.length();
         while (first < last && pad(text.charAt(first))) first++;
         while (last > first && pad(text.charAt(last - 1))) last--;
         return text.substring(first, last).toLowerCase(Locale.ROOT);

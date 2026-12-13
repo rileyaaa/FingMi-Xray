@@ -47,6 +47,12 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 - Display edits keep the same manually pinned share identity; a new chosen link clears the previous draft pin. Clear only the separately stored verified fingerprint on explicit confirmation; rules/toggles and link remain. In-link certificate settings are not silently edited. A legacy unpinned connection still cannot use the placeholder reserved for offline validation. Does not yet attest or revoke an already running TLS session.
 - The ordinary `Server.getPageAddress` endpoint is cleartext LAN HTTP. Same-origin remote UI checks are not encryption or proof of phone ownership. There is no implemented key-bearing QR or LAN upload in this candidate. Any future phone route needs verified peer identity, transport/payload confidentiality, bounded session and stale-ack rejection without the host exposing existing credentials; genuine phone↔TV test required. TV-side paste is not a replacement claim.
 
+### First-line TXT channel rules
+
+A TXT file signature can survive in the first station name or group. Ignore one leading U+FEFF in comparison keys only; never edit the playlist, rule text, stored group, station, URL or bookmark. Embedded and trailing U+FEFF stay literal. This is not a migration between previously saved BOM and non-BOM lists.
+
+Host checks: the policy contract covers custom and preset overlap, pasted rules, catch-up and exact-name exclusions. A separate replay of 300 catalog spellings across 9,600 decisions went from 7,800 to 9,600 correct. The TXT replay using production parsing, Keep insertion, selection, request and immediate save methods changed 28/32 to 32/32 matching decisions with all 64 stored keys unchanged (in-memory DAO, not Room or physical TV).
+
 ### Leanback live favorites: retaining a selected line
 
 When a favorite is removed, the TV rebuilds its rows but the player can still own a previous row instance. Keep the exact playing line on its replacement, including later manual line changes. If sources reorder, follow the full raw line rather than reusing the old offset. Do not replace the player owner, change a different row, or rewrite stored playback state when the favorites list is edited.
