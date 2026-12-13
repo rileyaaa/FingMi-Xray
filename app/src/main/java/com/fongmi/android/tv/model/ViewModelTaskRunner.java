@@ -32,6 +32,11 @@ final class ViewModelTaskRunner<T extends Enum<T>> {
     }
 
     <R> void execute(T type, long timeoutMs, Callable<R> callable, Consumer<R> onSuccess, Consumer<Throwable> onError) {
+        execute(type, timeoutMs, callable, onSuccess, onError, callbackExecutor);
+    }
+
+    <R> void execute(T type, long timeoutMs, Callable<R> callable, Consumer<R> onSuccess,
+                     Consumer<Throwable> onError, Executor delivery) {
         AtomicInteger taskId = Objects.requireNonNull(taskIds.get(type));
         int currentId = taskId.incrementAndGet();
         ListenableFuture<?> old = futures.get(type);
@@ -46,7 +51,7 @@ final class ViewModelTaskRunner<T extends Enum<T>> {
                     if (error instanceof CancellationException) return;
                     if (taskId.get() == currentId) onError.accept(error);
                 }
-        ), callbackExecutor);
+        ), delivery);
     }
 
     void cancel(T type) {

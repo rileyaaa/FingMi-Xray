@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import androidx.media3.common.C;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.LiveApi;
 import com.fongmi.android.tv.bean.Channel;
@@ -94,13 +95,15 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     public void parse(Live item) {
         error.setValue(null);
-        execute(TaskType.LIVE, () -> {
+        // Recheck the task id on the UI queue itself. A newer selection
+        // can arrive after parsing completes but before a queued postValue.
+        tasks.execute(TaskType.LIVE, TaskType.LIVE.timeout, () -> {
             LiveApi.parse(item);
             return item;
         }, result -> {
             setTimeZone(result);
-            live.postValue(result);
-        }, this::handleParseError);
+            live.setValue(result);
+        }, this::handleParseError, App::post);
     }
 
     public void parseXml(Live item) {
@@ -141,8 +144,8 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     private void handleParseError(Throwable t) {
         String message = Notify.getError(t);
-        if (message != null) error.postValue(message);
-        else live.postValue(new Live());
+        if (message != null) error.setValue(message);
+        else live.setValue(new Live());
     }
 
     private void handleUrlError(LivePlayRequest request, Throwable t) {

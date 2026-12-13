@@ -21,6 +21,7 @@ host)
     python3 -I scripts/settings-trust-save-check/check-editor-limits.py
     python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py
     python3 -I scripts/live-catalog-ownership-check/check-epg-rows.py
+    python3 -I scripts/live-catalog-ownership-check/check-live-publication.py
     python3 -I scripts/live-catalog-ownership-check/check-live-input.py
     python3 -I scripts/live-catalog-ownership-check/check-live-artwork.py
     python3 -I scripts/standby-recovery-check/check-entrypoints.py .
