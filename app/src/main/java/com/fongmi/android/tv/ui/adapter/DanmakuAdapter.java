@@ -36,8 +36,9 @@ public class DanmakuAdapter extends RecyclerView.Adapter<DanmakuAdapter.ViewHold
 
     public DanmakuAdapter addAll(List<Danmaku> items) {
         if (items == null || items.isEmpty()) return this;
+        int start = mItems.size();
         mItems.addAll(items);
-        notifyItemRangeInserted(0, mItems.size());
+        notifyItemRangeInserted(start, items.size());
         return this;
     }
 
@@ -60,6 +61,7 @@ public class DanmakuAdapter extends RecyclerView.Adapter<DanmakuAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Danmaku item = mItems.get(position);
+        holder.boundItem = item;
         holder.binding.text.setText(item.getName());
         holder.binding.text.setSelected(item.isSelected());
     }
@@ -67,6 +69,7 @@ public class DanmakuAdapter extends RecyclerView.Adapter<DanmakuAdapter.ViewHold
     public class ViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
         private final AdapterDanmakuBinding binding;
+        private Danmaku boundItem;
 
         public ViewHolder(@NonNull AdapterDanmakuBinding binding) {
             super(binding.getRoot());
@@ -76,7 +79,9 @@ public class DanmakuAdapter extends RecyclerView.Adapter<DanmakuAdapter.ViewHold
 
         @Override
         public void onClick(View view) {
-            listener.onItemClick(mItems.get(getLayoutPosition()));
+            int position = getBindingAdapterPosition();
+            if (position < 0 || position >= mItems.size() || mItems.get(position) != boundItem) return;
+            listener.onItemClick(boundItem);
         }
     }
 }

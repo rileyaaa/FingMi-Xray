@@ -74,7 +74,13 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
     private void bindPlayer(PlayerManager player) {
         this.player = player;
         if (player == null) return;
-        DanmakuAdapter adapter = new DanmakuAdapter(this);
+        var displayed = new PlaybackDialog.DocumentTarget();
+        displayed.begin(this, player);
+        DanmakuAdapter adapter = new DanmakuAdapter(item -> {
+            if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+            if (displayed.consume(player)) onItemClick(item);
+            else bindPlayer(player);
+        });
         binding.recycler.setAdapter(adapter.addAll(player.getDanmakus()));
         binding.recycler.scrollToPosition(adapter.getSelected());
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
