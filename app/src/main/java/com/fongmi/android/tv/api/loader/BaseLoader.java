@@ -2,11 +2,13 @@ package com.fongmi.android.tv.api.loader;
 
 import android.net.Uri;
 import android.text.TextUtils;
+import android.util.Log;
 
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.Proxy;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderNull;
@@ -16,12 +18,16 @@ import com.github.catvod.utils.Task;
 
 import org.json.JSONObject;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import dalvik.system.DexClassLoader;
@@ -105,8 +111,28 @@ public class BaseLoader {
         Throwable failure = null;
         for (SpiderLoader loader : previous) failure = clearLoader(loader, failure);
         for (SpiderLoader loader : retired) failure = destroyLoader(loader, failure);
+        if (failure == null) return;
+        if (Util.isLeanback() && recoverableRetirement(failure)) {
+            // Do not expose third-party exception messages (possible source URLs) or crash a worker.
+            Log.w("TV", "Previous source cleanup failed");
+            return;
+        }
         if (failure instanceof RuntimeException error) throw error;
         if (failure instanceof Error error) throw error;
+    }
+
+    // The first plugin failure can mask a second, fatal error aggregated by another loader.
+    private static boolean recoverableRetirement(Throwable failure) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        ArrayDeque<Throwable> pending = new ArrayDeque<>();
+        pending.add(failure);
+        while (!pending.isEmpty()) {
+            Throwable next = pending.remove();
+            if (!seen.add(next)) continue;
+            if (!(next instanceof RuntimeException || next instanceof LinkageError || next instanceof AssertionError)) return false;
+            Collections.addAll(pending, next.getSuppressed());
+        }
+        return true;
     }
 
     private Throwable clearLoader(SpiderLoader loader, Throwable failure) {

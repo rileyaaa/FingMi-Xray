@@ -1,4 +1,4 @@
-TV standby: verify Home network return, delayed image failures and permission-bound renderer wake.
+TV wake batch: address family changes, power lag across resume/grant and isolated source teardown.
 bridge-and-editor
 host-framework
 gradle-components
