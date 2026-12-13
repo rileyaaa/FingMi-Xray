@@ -23,12 +23,22 @@ activity = section(main / "ui/activity/PlaybackActivity.java", "private boolean 
 ordered(activity, "allowedOwner) return false", "OpticalPlaybackAdmission.optical(", "Notify.show(OpticalPlaybackAdmission.BLOCKED_MESSAGE);",
         "return false;", "onError(", "updateNavigationKey", "player().start(", "return true;")
 assert "IsoDiscPreparation.isIso(pick)" in activity and "MediaItem.Builder().setUri" in activity
-for activity_name in ("LiveActivity", "VideoActivity"):
-    s = (lean / f"ui/activity/{activity_name}.java").read_text()
-    ordered(s, "if (!startScopedHttpPlayback(", "fingmiPipe.discardIfInstalledFactory(calls);")
-    if activity_name == "LiveActivity":
-        ordered(s, "mPlaybackKey=pointer;", "if (!startScopedLivePointerPlayback(",
-                "mPlaybackKey=previousKey;", "fingmiPipe.discardIfInstalledFactory(calls);")
+# Live direct, Live deferred and VOD have separate ownership contracts.
+# Check inside the corresponding method; a discard in a later callback
+# does not make the first launch safe.
+live = lean / "ui/activity/LiveActivity.java"
+direct = section(live, "public void startPlayback(", "private void startHeldLivePointer(")
+ordered(direct, "if (!startScopedHttpPlayback(", "fingmiPipe.discardIfInstalledFactory(calls);")
+held = section(live, "private void startHeldLivePointer(", "private boolean startWebPlayback(")
+ordered(held, "mPlaybackKey=pointer;", "if (!startScopedLivePointerPlayback(",
+        "mPlaybackKey=previousKey;", "fingmiPipe.discardIfInstalledFactory(calls);")
+vod = section(lean / "ui/activity/VideoActivity.java", "public void startPlayback(", "public boolean preloadPlayback(")
+ordered(vod, "mVod.captureResolvedSource(result);", "if (lease == null || !isBindingOwner()) return;",
+        "if (!startScopedVodPlayback(key, result, timeout, position, metadata, calls, lease))",
+        "fingmiPipe.discardIfInstalledFactory(calls);", "if (isBindingOwner() && lease.owns(result))")
+vod_commit = section(main / "ui/activity/PlaybackActivity.java", "protected boolean startScopedVodPlayback(",
+                     "protected boolean startScopedLivePointerPlayback(")
+ordered(vod_commit, "if (lease == null || !lease.owns(result)) return false;", "return commitScopedHttpPlayback(")
 
 pm = section(main / "player/PlayerManager.java", "private void startMediaItem(", "private void prepareMediaStart(")
 ordered(pm, "spec.getScopedCalls() != null", "OpticalPlaybackAdmission.decide(", "browseItemReady = false", "App.removeCallbacks(runnable);",

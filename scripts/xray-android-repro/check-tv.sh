@@ -120,6 +120,7 @@ mkdir "$work/projection"
     } > go.mod
     cp "$work/graph/go.sum" .
     go list -mod=mod -m -json all > "$work/projected.json"
+    go mod download all
     go mod graph > "$work/projected-edges"
     export GOPROXY=off
     go mod verify
@@ -127,14 +128,16 @@ mkdir "$work/projection"
     cmp "$work/projected-edges" "$work/verified-edges"
     go list -mod=readonly -m -f '{{if .Version}}{{.Path}} {{.Version}}{{end}}' all |
         sed '/^$/d' | sort > selected
-    # Pruning may expose extra metadata-only leaves, but no original pin
-    # may disappear or be changed by the temporary graph.
-    sort "$work/public-requires" > pinned
+    # MVS on this throwaway graph may advance previously pruned descriptors
+    # (e.g. go-spew). They are not requirements of the source. Compare all
+    # locked application requirements, not the temporary graph's leaves.
+    awk '$2 ~ /^v/ {print $1, $2}' "$work/intake/go.mod" | sort -u > pinned
+    test "$(wc -l < pinned)" = 56
     comm -23 pinned selected > displaced
     if [[ -s displaced ]]; then cat displaced >&2; exit 2; fi
     # Sentinel edge pruned by the application but required by gobind.
     grep -Fxq 'github.com/go-logr/stdr@v1.2.2 github.com/go-logr/logr@v1.2.2' "$work/verified-edges"
-    echo "BRIDGE_GRAPH_DIRECT $(wc -l < selected) versions, $(wc -l < "$work/verified-edges") offline edges"
+    echo "BRIDGE_GRAPH_DIRECT $(wc -l < selected) versions, $(wc -l < "$work/verified-edges") offline edges; all 56 project pins unchanged"
 )
 
 bash "$here/replay.sh" "$GOMODCACHE/cache/download" "$work/rebuilt"

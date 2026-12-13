@@ -30,7 +30,7 @@ jobs:
       - name: Compile and inspect the Node bridge for ARMv7 and ARM64
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: |
-          if grep -Fxq 'gradle-prebuild' .ac/fingmi593-tv-check; then
+          if grep -Exq 'gradle-(prebuild|components)' .ac/fingmi593-tv-check; then
             bash scripts/fingmi593-tv-check.sh node --runner-exact
           else
             bash scripts/fingmi593-tv-check.sh node
@@ -61,13 +61,17 @@ jobs:
           else
             bash scripts/fingmi593-framework.sh --source-only
           fi
-      - name: Optional real Gradle pre-build (blocked until media inputs are approved)
+      - name: Optional Gradle module checks or explicit TV pre-build (app requires media inputs)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: |
           if grep -Fxq 'gradle-prebuild' .ac/fingmi593-tv-check; then
             export JAVA_HOME="$JAVA_HOME_21_X64"
             export PATH="$JAVA_HOME/bin:$PATH"
             bash scripts/fingmi593-prebuild.sh --runner
+          elif grep -Fxq 'gradle-components' .ac/fingmi593-tv-check; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            bash scripts/fingmi593-prebuild.sh --components
           else
             bash scripts/fingmi593-prebuild.sh --inputs-only
           fi

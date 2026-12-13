@@ -11,8 +11,8 @@ grep -Fxq 'toolchainVersion=21' gradle/gradle-daemon-jvm.properties
 [[ ! -e local.properties && ! -L local.properties ]] || { echo 'Use a clean checkout' >&2; exit 2; }
 case "$*" in
     --inputs-only) echo 'GRADLE_SOURCE_LOCK 9.7.1, daemon JBR21; no Gradle execution'; exit 0 ;;
-    --runner) ;;
-    *) echo "usage: $0 --inputs-only|--runner" >&2; exit 2 ;;
+    --runner|--components) ;;
+    *) echo "usage: $0 --inputs-only|--runner|--components" >&2; exit 2 ;;
 esac
 : "${JAVA_HOME:?JDK 21 required}"
 : "${RUNNER_TEMP:?Isolated runner scratch required}"
@@ -72,10 +72,19 @@ gradle.settingsEvaluated {
     }
 }
 GRADLE
-echo 'PREBUILD_593 TV policy, native modules and :app:preLeanbackDebugBuild; no SDK download or assembly'
+tasks=(:tv-extension:classes :nodejs:externalNativeBuildDebug)
+if [[ $1 == --runner ]]; then
+    tasks+=(:app:preLeanbackDebugBuild)
+else
+    tasks+=(:{catvod,chaquo,nodejs,quickjs,thunder}:compileDebugJavaWithJavac)
+    echo 'COMPONENTS_ONLY: app media gate remains blocked; no app task, APK or player verification'
+fi
+echo "PREBUILD_593 ${tasks[*]}; no SDK download or assembly"
 "$work/guard/tool/gradle-9.7.1/bin/gradle" --no-daemon --console=plain \
     --no-build-cache --no-configuration-cache --max-workers=2 \
-    -Pandroid.builder.sdkDownload=false --init-script "$work/receipt.gradle" --continue \
-    :tv-extension:classes :nodejs:externalNativeBuildDebug :app:preLeanbackDebugBuild
-echo 'PREBUILD_593 returned without an approved media set; inspect the pre-build dependency' >&2
-exit 1
+    -Pandroid.builder.sdkDownload=false --init-script "$work/receipt.gradle" --continue "${tasks[@]}"
+if [[ $1 == --runner ]]; then
+    echo 'PREBUILD_593 returned without an approved media set; inspect the pre-build dependency' >&2
+    exit 1
+fi
+echo 'COMPONENTS_ONLY compile passed; not an app build'

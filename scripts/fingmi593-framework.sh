@@ -33,6 +33,8 @@ google = "https://dl.google.com/dl/android/maven2/"
 pins = {
     "android-all.jar": (central, "org.robolectric", "android-all", "14-robolectric-10818077",
                         "6be2218c6a53fe3c57bc22ebdc723edcb7270a8a6f187545708aa5c0ed813977"),
+    "exoplayer.aar": (google, "androidx.media3", "media3-exoplayer", "1.11.1",
+                      "588592baec110837c33ce0c82bb76464203e6b0621177bbe5d88779001a6f1ed"),
     "common.aar": (google, "androidx.media3", "media3-common", "1.11.1",
                    "50813cf219c7c93ed8a32a750891ca6d1280729ecf7a90c49567adacd67ef31b"),
     "datasource.aar": (google, "androidx.media3", "media3-datasource", "1.11.1",
@@ -51,6 +53,10 @@ pins = {
                                 "263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8"),
 }
 replays = [Path(f"scripts/{test}-check/replay.sh").read_text() for test in sys.argv[3:]]
+replays.extend(Path(path).read_text() for path in (
+    "scripts/exo-preload-check/run-admission.sh",
+    "scripts/mpv-surface-probe/compile-owned-java-android.sh",
+))
 for name, (origin, group, artifact, version, expected) in pins.items():
     if not any(expected in script for script in replays):
         raise SystemExit(f"Unpinned fixture {name}")
@@ -97,8 +103,20 @@ if FINGMI_TEST_DEPS="$work" bash scripts/fingmi593-tv-check.sh http; then
 else
     failed+=(http)
 fi
+if bash scripts/exo-preload-check/run-admission.sh "$JAVA_HOME" "$ANDROID_HOME/platforms/android-37.0/android.jar" \
+    "$work/common.aar" "$work/exoplayer.aar" "$work/android-all.jar" "$guava" "$work"; then
+    echo 'HOST_OK stock-exo-preload'
+else
+    failed+=(stock-exo-preload)
+fi
+if bash scripts/mpv-surface-probe/compile-owned-java-android.sh "$JAVA_HOME" "$ANDROID_HOME" \
+    "$work/common.aar" "$work/datasource.aar" "$work" "$guava" "$work/mpv-api24"; then
+    echo 'HOST_OK owned-mpv-jni-dex'
+else
+    failed+=(owned-mpv-jni-dex)
+fi
 if (( ${#failed[@]} )); then
     echo "HOST_FAILURE ${failed[*]}" >&2
     exit 1
 fi
-echo '8/8 controlled host replays; no product playback, hardware Keystore or UI validation'
+echo '10/10 controlled host checks; no product playback, hardware Keystore or UI validation'

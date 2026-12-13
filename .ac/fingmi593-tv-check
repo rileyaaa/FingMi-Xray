@@ -1,4 +1,4 @@
-Validate public graph projection, actual toolchain requirements and TV framework gates after cfcdf151.
+Exercise verified inputs and actual non-app Gradle modules after e44bedd8. Full app remains blocked by custom media inputs.
 bridge-and-editor
 host-framework
-gradle-prebuild
+gradle-components

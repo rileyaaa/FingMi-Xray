@@ -84,7 +84,13 @@ node)
                 --install "${missing[@]}" </dev/null
         fi
         grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*28\.2\.13676358$' "$ndk/source.properties"
-        "$cmake/cmake" --version | grep -Fx 'cmake version 3.22.1'
+        # SDK manager's CMake build may report its Android git suffix.
+        if [[ -r "$cmake/../source.properties" ]]; then
+            grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*3\.22\.1$' "$cmake/../source.properties"
+        else
+            grep -Fq 'path="cmake;3.22.1"' "$cmake/../package.xml"
+        fi
+        "$cmake/cmake" --version | grep -E '^cmake version 3\.22\.1(-[[:alnum:].-]+)?$'
         echo 'NODE_EXACT: NDK r28c / CMake 3.22.1'
     elif [[ ! -x "$cmake/cmake" || ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
         # Same C++17 source, independent link probe on a stock Ubuntu runner.

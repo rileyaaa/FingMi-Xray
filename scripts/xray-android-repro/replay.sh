@@ -121,6 +121,7 @@ cmp go.sum "$stage/binder.sum"
   printf '%s\n' \
     '5fb718ac5965513d7c275f4d1cb8be03f7ad2483fda8b6ad46d9ac1d88d116f6  bridge.aar' \
     'c201992d81a55c1293bc6f644799ce2caf675a247ae4ff57ded19543acbce2ae  bridge-sources.jar' > SHA256SUMS
+  sha256sum bridge.aar bridge-sources.jar
   sha256sum -c SHA256SUMS
 )
 mv -T --no-clobber -- "$stage/result" "$out"
