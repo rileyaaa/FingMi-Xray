@@ -340,9 +340,21 @@ public class Channel {
     }
 
     public String getCurrent() {
-        if (getUrls().isEmpty()) return "";
-        String url = getUrls().get(getIndex());
+        return getCurrent(getIndex());
+    }
+
+    private String getCurrent(int index) {
+        if (index < 0 || index >= getUrls().size()) return "";
+        String url = getUrls().get(index);
+        if (url == null) return "";
         return (getDrm() != null) ? url : url.split("\\$", 2)[0];
+    }
+
+    public int findSavedLine(String line) {
+        for (int i = 0; i < getUrls().size(); i++) {
+            if (line.equals(getCurrent(i))) return i;
+        }
+        return -1;
     }
 
     public boolean isOnly() {

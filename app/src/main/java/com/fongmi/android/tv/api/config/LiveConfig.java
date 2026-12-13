@@ -209,17 +209,38 @@ public class LiveConfig extends BaseConfig {
         // Only the group and channel delimiters are structural. The line may contain @@@.
         String[] splits = getHome().getKeep().split(AppDatabase.SYMBOL, 3);
         if (splits.length < 3 || splits[2].isEmpty()) return new int[]{1, 0};
+        boolean unnamed = splits[1].isEmpty();
+        int[] chosen = null;
+        int savedLine = -1;
         for (int i = 0; i < items.size(); i++) {
             Group group = items.get(i);
-            if (group.getName().equals(splits[0])) {
-                int j = group.find(splits[1]);
-                if (j != -1) {
-                    group.getChannel().get(j).setIndex(splits[2]);
+            if (!group.getName().equals(splits[0])) continue;
+            // Preserve Group.find's last-row priority but prefer the actual saved line
+            // over a same-named station in an earlier section of a refreshed catalog.
+            List<Channel> rows = group.getChannel();
+            for (int j = rows.size() - 1; j >= 0; j--) {
+                Channel row = rows.get(j);
+                if (!row.getName().equals(splits[1])) continue;
+                int line = row.findSavedLine(splits[2]);
+                if (line == -1) {
+                    if (!unnamed && chosen == null) chosen = new int[]{i, j};
+                } else if (!unnamed) {
+                    row.setIndex(line);
                     return new int[]{i, j};
+                } else {
+                    // Generated station numbers can move. Only a unique URL identifies
+                    // an unnamed row, and a failed lookup must not modify any row.
+                    if (chosen != null) return new int[]{1, 0};
+                    chosen = new int[]{i, j};
+                    savedLine = line;
                 }
             }
         }
-        return new int[]{1, 0};
+        if (chosen == null) return new int[]{1, 0};
+        Channel row = items.get(chosen[0]).getChannel().get(chosen[1]);
+        if (unnamed) row.setIndex(savedLine);
+        else row.setIndex(splits[2]); // legacy raw line labels or changed URLs
+        return chosen;
     }
 
     public int[] findByChannelNumber(String number, List<Group> items) {

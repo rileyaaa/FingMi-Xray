@@ -61,9 +61,12 @@ class FavoriteLines {
     static class TextUtils { static boolean isEmpty(String s) {return s==null || s.isEmpty();} }
     static class AppDatabase {""" + symbol + """}
     static class Channel {
+        Channel trans() {return this;}
+        void live(Live source) {}
 """ + "\n".join(fields) + "\n" + methods(
         channel, "Channel", "create", "copy", "getName", "setName", "getNumber", "setNumber", "getUrls",
         "setUrls", "getIndex", "setIndex", "getGroup", "setGroup", "group", "equals", "hashCode", "getCurrent",
+        *(["findSavedLine"] if "findSavedLine(" in channel.read_text(encoding="utf-8") else []),
         "setSelected", "isSelected", "switchLine", "getDataList", "setDataList", "getHeaders",
         *[prefix + field for field in ("Catchup", "Referer", "TvgName", "Header", "Origin", "Format", "Parse",
             "Click", "TvgId", "Logo", "Show", "Drm", "Epg", "Ua") for prefix in ("get", "set")]) + """
@@ -73,6 +76,7 @@ class FavoriteLines {
         List<Channel> channel;
         int position=-1;
         Group(String name) {this.name=name;}
+        Group trans() {return this;}
         static Group create() {return new Group("Source");}
         static Group create(String name,boolean pass) {return new Group(name);}
         boolean isKeep() {return name.equals("Favorites");}
@@ -94,7 +98,7 @@ class FavoriteLines {
         void save() {disk=keep;}
 """ + methods(live, "keep", "setKeep", "getKeep") + """
     }
-""" + methods(common / "api/parser/LiveParser.java","txt") + "\n" + re.search(
+""" + methods(common / "api/parser/LiveParser.java","txt","apply") + "\n" + re.search(
         r"(?ms)^    private static class Setting \{.*?^    \}",
         (common / "api/parser/LiveParser.java").read_text(encoding="utf-8"))[0] + """
     static class LiveConfig {
@@ -371,6 +375,64 @@ class FavoriteLines {
         System.out.println("TV_MIXED_TXT_LINES "+valid+"/8 JVM_ONLY");
         if(valid!=8) throw new AssertionError("TXT label-only alternatives");
     }
+    void catalogRestore() {
+        var cfg=LiveConfig.get();
+        String first="https://tv.invalid/first", main="https://tv.invalid/main";
+        String target="https://tv.invalid/alt"+AppDatabase.SYMBOL+"news";
+        int valid=0, total=0;
+        for (String name:List.of("", "News")) for (boolean drm:List.of(false,true))
+            for (String mode:List.of("same","reorder","duplicateGroup","changedLabel","missing","ambiguous","renamed")){
+                total++;
+                var home=cfg.home=new Live();
+                String row=name+","+main+"#"+target+"$HD";
+                String other=name.isEmpty() ? ","+first : "Other,"+first;
+                txt(home,String.join("\\n","A,#genre#",other,row));
+                var original=home.getGroups().get(0);
+                apply(home);
+                original.setPosition(1);
+                var active=original.current();
+                if(drm)active.setDrm(new Drm());
+                active.setIndex(1);
+                cfg.setKeep(active);
+                String saved=disk;
+                check(saved.equals("A"+AppDatabase.SYMBOL+name+AppDatabase.SYMBOL+target+(drm?"$HD":"")),"bookmark encoding");
+                var reopened=cfg.home=new Live();
+                reopened.setKeep(saved);
+                String current=switch(mode){
+                    case "changedLabel" -> row.replace("$HD","$UHD");
+                    case "missing" -> name+","+main;
+                    case "renamed" -> "OtherStation,"+main+"#"+target+"$HD";
+                    default -> row;
+                };
+                boolean repeat=mode.equals("duplicateGroup")||mode.equals("ambiguous");
+                String prefix=repeat ? "A,#genre#\\n"+(mode.equals("ambiguous")?row:name+","+first)+"\\n" : "";
+                String extra=mode.equals("reorder") ? "Inserted,"+first+"0\\n" : "";
+                txt(reopened,prefix+"A,#genre#\\n"+extra+other+"\\n"+current);
+                var groups=reopened.getGroups();
+                apply(reopened);
+                groups.add(0,new Group("Favorites"));
+                if(drm) for (var group:groups) for (var c:group.getChannel()) c.setDrm(new Drm());
+                int[] pos=cfg.findKeepPosition(groups);
+                boolean gone=mode.equals("missing")||mode.equals("changedLabel")&&drm;
+                boolean ambiguous=mode.equals("ambiguous");
+                boolean fallback=mode.equals("renamed")||name.isEmpty()&&(ambiguous||gone);
+                int i=repeat&&!ambiguous?2:1;
+                int j=fallback||ambiguous?0:mode.equals("reorder")?2:1;
+                int k=fallback||gone?0:1;
+                var dest=groups.get(i).getChannel().get(j);
+                boolean ok=Arrays.equals(pos,new int[]{i,j}) && dest.getIndex()==k;
+                for (var group:groups) for (var c:group.getChannel()) if (c!=dest && c.getIndex()!=0) ok=false;
+                if(ok && !fallback && !gone) {
+                    groups.get(i).setPosition(j);
+                    cfg.setKeep(groups.get(i).current());
+                    ok=saved.equals(disk);
+                }
+                if(ok) valid++;
+                else System.out.println("FAIL catalog "+name+" drm="+drm+" "+mode+" got="+Arrays.toString(pos)+" line="+dest.getIndex());
+            }
+        System.out.println("TV_LIVE_CATALOG_RESTORE "+valid+"/"+total+" JVM_ONLY");
+        check(valid==total,"wrong channel after reopening catalog");
+    }
     void savedLine() {
         var cfg=LiveConfig.get();
         var group=new Group("Favorites");
@@ -488,6 +550,7 @@ class FavoriteLines {
         if (pass==16) {
             new FavoriteLines().controls();
             new FavoriteLines().savedLine();
+            new FavoriteLines().catalogRestore();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();
