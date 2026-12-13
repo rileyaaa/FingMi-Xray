@@ -25,6 +25,8 @@ esac
 python3 -I - "$1" "${work:-}" "${tests[@]}" <<'PY'
 from hashlib import sha256
 from pathlib import Path
+from time import sleep
+from urllib.error import HTTPError
 from urllib.request import urlopen
 import sys
 
@@ -52,6 +54,19 @@ pins = {
     "kotlin-stdlib-2.1.21.jar": (central, "org.jetbrains.kotlin", "kotlin-stdlib", "2.1.21",
                                 "263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8"),
 }
+
+def open_fixture(url, name):
+    try:
+        return urlopen(url, timeout=75)
+    except HTTPError as error:
+        if not url.startswith(central) or error.geturl() != url or error.code not in (404, 502, 503, 504):
+            raise
+        error.close()
+        print(f"FIXTURE_RETRY {name} HTTP {error.code}; same Central URL once", flush=True)
+    sleep(5)
+    return urlopen(url, timeout=75)
+
+
 replays = [Path(f"scripts/{test}-check/replay.sh").read_text() for test in sys.argv[3:]]
 replays.extend(Path(path).read_text() for path in (
     "scripts/exo-preload-check/run-admission.sh",
@@ -66,7 +81,8 @@ for name, (origin, group, artifact, version, expected) in pins.items():
     url = origin + "/".join((group.replace(".", "/"), artifact, version, file))
     digest = sha256()
     limit = 200 << 20
-    with urlopen(url, timeout=75) as resp, (Path(sys.argv[2]) / name).open("xb") as out:
+    print(f"FIXTURE_CHECK {name}", flush=True)
+    with open_fixture(url, name) as resp, (Path(sys.argv[2]) / name).open("xb") as out:
         if resp.status != 200 or resp.geturl() != url:
             raise SystemExit(f"Wrong archive origin for {name}")
         while chunk := resp.read(1 << 20):

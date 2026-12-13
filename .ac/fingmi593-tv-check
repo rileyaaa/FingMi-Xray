@@ -1,4 +1,4 @@
-Re-run the component batch with the revised VOD witness, web catalog transition and retained TV request tests.
+Validate TV update boundaries, retained live requests and VOD in one component batch; bounded Central retries only.
 bridge-and-editor
 host-framework
 gradle-components

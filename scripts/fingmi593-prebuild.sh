@@ -80,9 +80,27 @@ else
     echo 'COMPONENTS_ONLY: app media gate remains blocked; no app task, APK or player verification'
 fi
 echo "PREBUILD_593 ${tasks[*]}; no SDK download or assembly"
-"$work/guard/tool/gradle-9.7.1/bin/gradle" --no-daemon --console=plain \
-    --no-build-cache --no-configuration-cache --max-workers=2 \
-    -Pandroid.builder.sdkDownload=false --init-script "$work/receipt.gradle" --continue "${tasks[@]}"
+run_gradle() {
+    "$work/guard/tool/gradle-9.7.1/bin/gradle" --no-daemon --console=plain \
+        --no-build-cache --no-configuration-cache --max-workers=2 \
+        -Pandroid.builder.sdkDownload=false --init-script "$work/receipt.gradle" --continue "$@" "${tasks[@]}"
+}
+# A previously resolved buildSrc POM returned a transient not-found on Central.
+# Retry only that metadata miss, once, without switching repository or version.
+log="$work/gradle.log"
+run_gradle 2>&1 | tee "$log" || {
+    status=$?
+    if [[ $1 != --components ]] ||
+       ! grep -Fq "Execution failed for task ':buildSrc:compileGroovy'" "$log" ||
+       ! grep -Fq 'Could not find org.apache.commons:commons-compress:1.28.0.' "$log" ||
+       ! grep -Fxq '       - https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.pom' "$log" ||
+       grep -Eiq '401|403|429|forbidden|unauthorized|certificate|permission denied' "$log"; then
+        exit "$status"
+    fi
+    echo 'COMPONENTS_RETRY buildSrc commons-compress 1.28.0 metadata; same Gradle inputs, once'
+    sleep 5
+    run_gradle --refresh-dependencies
+}
 if [[ $1 == --runner ]]; then
     echo 'PREBUILD_593 returned without an approved media set; inspect the pre-build dependency' >&2
     exit 1
