@@ -20,6 +20,7 @@ import com.fongmi.android.tv.playback.live.LivePlaybackHost;
 import com.fongmi.android.tv.playback.live.LivePlaybackState;
 import com.fongmi.android.tv.playback.live.LiveSourceAdmission;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.Util;
 
 import java.time.ZoneId;
 import java.util.concurrent.Callable;
@@ -105,6 +106,9 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     }
 
     public void parse(Live item) {
+        // A recreated TV screen observes after initView. Do not replay a completed
+        // catalogue (including an anonymous failure) while its replacement loads.
+        if (Util.isLeanback()) live.setValue(null);
         error.setValue(null);
         // Recheck the task id on the UI queue itself. A newer selection
         // can arrive after parsing completes but before a queued postValue.
@@ -155,7 +159,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     private void handleParseError(Throwable t) {
         String message = Notify.getError(t);
-        if (message != null) error.setValue(message);
+        if (message != null && (!Util.isLeanback() || !message.trim().isEmpty())) error.setValue(message);
         else live.setValue(new Live());
     }
 

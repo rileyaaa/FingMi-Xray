@@ -272,6 +272,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onLiveParsed(Live live) {
+        if (live == null) return; // Replacement is pending, not an empty result.
         // A recreated observer can replay the last completed feed while the
         // new one is still loading. Preserve the empty parse-error placeholder.
         if (live != getHome() && (!live.isEmpty() || !live.getGroups().isEmpty())) return;
@@ -323,6 +324,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         List<Group> items = new ArrayList<>();
         for (Group group : live.getGroups()) (group.isHidden() ? mHides : items).add(group);
         mGroupAdapter.addAll(items);
+        if (items.size() <= 1) {
+            // No initial playback will dismiss the progress / traffic loop.
+            // The Keep row may be the sole visible row until a group is unlocked.
+            if (mHides.isEmpty()) showError(getString(live == getHome() ? R.string.error_empty : R.string.error_config_get));
+            else hideProgress();
+            return;
+        }
         setPosition(LiveConfig.get().findKeepPosition(items));
     }
 

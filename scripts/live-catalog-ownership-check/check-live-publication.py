@@ -44,12 +44,32 @@ import java.util.function.Consumer;
 class Catalog {
     static final Queue<Runnable> ui = new ArrayDeque<>();
     static final Queue<Runnable> workers = new ArrayDeque<>();
-    static class App { static void post(Runnable r) { ui.add(r); } }
+    static class App {
+        static void post(Runnable r) { ui.add(r); }
+        static final Set<Runnable> timers=new HashSet<>();
+        static void post(Runnable r,long delay){timers.add(r);}
+        static void removeCallbacks(Runnable r){timers.remove(r);}
+    }
+    static class Util {static boolean tv=true;static boolean isLeanback(){return tv;}}
+    static class R {static class string {static final int live_refresh=1,error_empty=2,error_config_get=3;}}
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        int visibility=GONE;String value="";
+        View getRoot(){return this;}
+        void setText(String s){value=s;}
+        void setVisibility(int v){visibility=v;}
+    }
+    static class Traffic {static void reset(){} static void setSpeed(Object view){}}
+    static class PlaybackAction {static void hideSpeedHint(Object view){}}
+    static class TextUtils {static boolean isEmpty(String s){return s==null||s.isEmpty();}}
     static class MutableLiveData<T> {
         final List<T> posted = new ArrayList<>();
-        T pending;
+        T pending, latest;
+        boolean initialized;
         Consumer<T> observe;
         void setValue(T item) {
+            initialized=true;
+            latest=item;
             if (item != null) posted.add(item);
             if (observe != null) observe.accept(item);
         }
@@ -98,9 +118,11 @@ class Catalog {
         Group current() { return this; }
     }
     record Live(String name, ZoneId zone) {
+        String getName(){return name;}
         boolean isEmpty() { return name.isEmpty() || name.equals("empty"); }
         List<Group> getGroups() {
             if (name.equals("empty") || name.equals("none")) return List.of();
+            if (name.equals("hidden")) return List.of(new Group("keep",false),new Group("locked",true));
             return List.of(new Group("keep",false), new Group("station",false), new Group("extra",true));
         }
         Live() { this("empty", ZoneId.of("UTC")); }
@@ -109,6 +131,7 @@ class Catalog {
     static class LiveConfig {
         static final LiveConfig INSTANCE = new LiveConfig();
         static LiveConfig get() { return INSTANCE; }
+        static boolean isOnly(){return false;}
         Live home;
         Live getHome() { return home; }
         int[] findKeepPosition(List<Group> visible) { return new int[]{1,0}; }
@@ -118,6 +141,16 @@ class Catalog {
         Group mGroup;
         Live mRouteCatalog;
         int xmlRequests, selections, clears;
+        Screen control=this, action=this, widget=this;
+        static class Progress extends View { View traffic=new View(); }
+        Progress progress=new Progress();
+        View home=new View(), error=new View(), message=new View(), text=new View();
+        final Runnable mR2=this::setTraffic;
+        LiveViewModel model;
+        void parse(Live item){model.parse(item);}
+        String getString(int id){return "label-"+id;}
+        void hideCenter(){}
+        void resetPlaybackForError(String msg){showError(msg);}
         List<Group> mItems=new ArrayList<>(), mHides=new ArrayList<>();
         void parseXml(Live live) { xmlRequests++; }
         void clearManualSelection() { clears++; }
@@ -126,7 +159,9 @@ class Catalog {
         void setSelectedPosition(int unused) {}
         void notifyDataSetChanged() {}
         void setWidth(Live live) {}
-""" + method(activity, "getHome()") + method(activity, "onLiveParsed(Live live)") + method(
+""" + "".join(method(activity,s) for s in ["getLive()","showProgress()","hideProgress()","setTraffic()",
+                                          "showError(String text)","hideError()","onLoadErrorObserved(String msg)"]
+             ) + method(activity, "getHome()") + method(activity, "onLiveParsed(Live live)") + method(
     activity, "setGroup(Live live)") + method(activity, "setPosition(int[] position)") + method(
     adapter, "addAll(List<Group> items)") + method(adapter, "getItemCount()") + method(adapter, "get(int position)") + """
     }
@@ -134,6 +169,8 @@ class Catalog {
         static void parse(Live item) {
             if (item.name().equals("error")) throw new IllegalStateException("old error");
             if (item.name().equals("blank")) throw new IllegalStateException();
+            if (item.name().equals("noMessage")) throw new IllegalStateException("");
+            if (item.name().equals("spaces")) throw new IllegalStateException("  ");
         }
     }
     static class Constant { static long TIMEOUT_LIVE=1,TIMEOUT_EPG=1,TIMEOUT_XML=1,TIMEOUT_PARSE_LIVE=1; }
@@ -196,6 +233,60 @@ class Catalog {
         int count = name.equals("none") ? 0 : 1;
         return tv.mRouteCatalog == next && tv.clears == 1 && tv.mItems.size() == count*2
                 && tv.mHides.size() == count && tv.selections == (refresh ? 2 : 1)*count;
+    }
+    static boolean emptyCatalog(String mode, boolean recreate) {
+        var tv=new Screen();
+        var vm=tv.model=new LiveViewModel();
+        var next=new Live(mode,ZoneId.of("UTC"));
+        if(recreate) {
+            // The prior failure was delivered before this Activity was created.
+            vm.parse(new Live("blank",next.zone()));
+            workers.remove().run(); drain();
+        }
+        LiveConfig.get().home=next;
+        tv.getLive();
+        vm.live.observe=tv::onLiveParsed;
+        vm.error.observe=tv::onLoadErrorObserved;
+        if(vm.live.initialized)tv.onLiveParsed(vm.live.latest);
+        boolean ok=tv.mRouteCatalog==null && tv.progress.visibility==View.VISIBLE && App.timers.contains(tv.mR2);
+        if(App.timers.remove(tv.mR2))tv.mR2.run();
+        if(!App.timers.contains(tv.mR2))ok=false;
+        workers.remove().run();drain();
+        if(mode.equals("healthy"))ok&=tv.selections==1 && tv.error.visibility==View.GONE;
+        else {
+            ok&=tv.selections==0 && tv.progress.visibility==View.GONE && !App.timers.contains(tv.mR2);
+            if(mode.equals("hidden"))ok&=tv.mHides.size()==1 && tv.error.visibility==View.GONE;
+            else ok&=tv.error.visibility==View.VISIBLE && !tv.text.value.isEmpty();
+        }
+        if(!mode.equals("healthy")){
+            LiveConfig.get().home=new Live("recovered",next.zone());
+            tv.getLive();
+            ok&=tv.progress.visibility==View.VISIBLE && tv.error.visibility==View.GONE && tv.selections==0;
+            workers.remove().run();drain();
+            ok&=tv.selections==1 && tv.mHides.size()==1 && tv.mRouteCatalog==LiveConfig.get().home;
+        }
+        App.removeCallbacks(tv.mR2);
+        return ok;
+    }
+    static boolean catalogOutcomes(){
+        Util.tv=false;
+        var phone=new LiveViewModel();
+        var original=new Live("healthy",ZoneId.of("UTC"));
+        phone.parse(original);workers.remove().run();drain();
+        phone.parse(new Live("noMessage",original.zone()));
+        if(phone.live.latest!=original)throw new AssertionError("changed non-TV retained data");
+        workers.remove().run();drain();
+        if(!"".equals(phone.error.latest)||phone.live.latest!=original)throw new AssertionError("changed non-TV error");
+        Util.tv=true;
+        int total=0,passed=0;
+        for(String name:List.of("healthy","none","hidden","error","blank","noMessage","spaces"))
+            for(boolean recreate:List.of(false,true)){
+                total++;
+                if(emptyCatalog(name,recreate))passed++;
+                else System.err.println("CATALOG_OUTCOME_FAIL "+name+" recreate="+recreate);
+            }
+        System.out.println("TV_CATALOG_FINAL "+passed+"/"+total+" JVM; empty, locked, error, normal and replay");
+        return passed==total;
     }
     static class HomeFlow {
         static class Util { static boolean tv=true; static boolean isLeanback(){return tv;} }
@@ -350,7 +441,7 @@ class Catalog {
                 else System.err.println("RETAINED_FAIL ["+name+"] "+mode);
             }
         System.out.println("TV_CATALOG_REATTACH "+ok+"/"+n+" JVM; delivered replay vs pending selection");
-        if (!HomeFlow.exercise() || total!=pass || ok!=n) System.exit(1);
+        if (!HomeFlow.exercise() || !catalogOutcomes() || total!=pass || ok!=n) System.exit(1);
     }
 }
 """
