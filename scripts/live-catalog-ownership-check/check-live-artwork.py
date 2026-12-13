@@ -44,7 +44,7 @@ class LiveArtwork {
         static Glide with(LiveArtwork host) { return new Glide(); }
         void clear(CustomTarget<Drawable> target) { target.onLoadCleared(null); }
     }
-    static class App { static void post(Runnable r,int delay){} }
+    static class App { static void post(Runnable r,int delay){} static void removeCallbacks(Runnable r){} }
     static class View {
         static final int GONE=8;
         View control=this, action=this, line=this, widget=this, title=this, subtitle=this,player=this;

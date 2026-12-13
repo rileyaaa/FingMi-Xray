@@ -12,6 +12,7 @@ src = Path(__file__).resolve().parents[2] / "app/src"
 tv = src / "leanback/java/com/fongmi/android/tv/ui"
 base = src / "main/java/com/fongmi/android/tv"
 live = tv / "activity/LiveActivity.java"
+channels = tv / "adapter/ChannelAdapter.java"
 navigation = base / "playback/live/LivePlaybackController.java"
 playback = base / "ui/activity/PlaybackActivity.java"
 
@@ -82,7 +83,8 @@ class LiveTimer {
     static class ComponentName {}
     static class View {
         static final int VISIBLE=0,GONE=8;
-        final View widget=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this;
+        final View widget=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this,channel=this;
+        void setSelectedPosition(int p){}
         void clear(){}
         int visibility=GONE;
         void setText(String n) {}
@@ -124,7 +126,20 @@ class LiveTimer {
     static class LiveSetting {
         static boolean isInvert(){return false;} static boolean isAcross(){return false;}
     }
-    record Channel(int index) {}
+    static class Channel {
+        int id;
+        boolean selected;
+        Channel(int index){id=index;}
+        int index(){return id;}
+        boolean isSelected(){return selected;}
+        void setSelected(boolean v){selected=v;}
+    }
+    static class ChannelAdapter {
+        final List<Channel> mItems = new ArrayList<>();
+        void notifyDataSetChanged(){}
+        void notifyItemChanged(int i, boolean changed){}
+""" + methods(channels,"addAll","clear","getItemCount","setSelected","updateSelection") + """
+    }
     static class Group {
         List<Channel> rows=List.of(new Channel(0),new Channel(1));
         int index;
@@ -161,11 +176,13 @@ class LiveTimer {
         final LiveInput mInput=LiveInput.create(new Context(),this);
         final Activity fingmiPipe=this,mClock=this,mGroupAdapter=this;
         final View mBinding=new View();
-        Runnable mR0=()->{},mR1,mR2,mR3,mR4;
+        Runnable mR0=this::setSelected,mR1,mR2,mR3,mR4;
         Group mGroup=new Group();
         Channel mChannel=mGroup.current();
         final Navigation mLive=new Navigation(this);
-        final View mChannelAdapter=new View(),mEpgDataAdapter=new View(),mHides=new View();
+        final ChannelAdapter mChannelAdapter=new ChannelAdapter();
+        Group setWidth(Group g){return g;}
+        final View mEpgDataAdapter=new View(),mHides=new View();
         boolean isPlaybackServiceReady(){return true;}
         void onCatchupRequested(){} void showProgress(){}
         void showInfo(){} void setArtwork(){} void clearArtwork(){} void clear(){}
@@ -178,7 +195,8 @@ class LiveTimer {
         public boolean canHandleKeyEvent(){return true;}
         public void onSeeking(long dt){} public void onKeyCenter(){}
         public void onMenu(){}
-""" + methods(live,"onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh") + """
+""" + methods(live,"onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
+              "renderGroupChannels","setChannelPosition","setSelected") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
         void key(int code){
@@ -253,6 +271,16 @@ class LiveTimer {
         check("same channel renders again",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.renderChannelSelection(a.mChannel);
             a.key(KeyEvent.KEYCODE_0+6);App.advance(2000);expect(a.number.equals("46"));
+        });
+        for(boolean play:List.of(false,true))check("catalog highlight play="+play,()->{
+            Activity a=new Activity();
+            a.renderGroupChannels(a.mGroup);a.renderChannelSelection(a.mChannel);
+            App.advance(99);expect(!a.mChannel.isSelected());
+            a.resetAdapter();
+            a.mGroup=new Group();a.renderGroupChannels(a.mGroup);
+            if(play)a.renderChannelSelection(a.mGroup.current());
+            App.advance(100);
+            expect(a.mGroup.current().isSelected()==play);
         });
         check("new digit after resume",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);

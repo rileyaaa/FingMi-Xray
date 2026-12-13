@@ -1078,6 +1078,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void resetAdapter() {
+        App.removeCallbacks(mR0);
         cancelLiveInput();
         clearArtwork();
         mBinding.control.action.line.setVisibility(View.GONE);
