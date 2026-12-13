@@ -87,6 +87,8 @@ Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a
 
 ### Live source handoff
 
+TV VOD controls reject stale or detached holders and validate quality ownership before changing the selection. The shared URL value model handles an empty or incomplete quality row without indexing -1 before episode resolution or player error handling. The host test exercises the actual URL converter and VOD request path with local arrays, not provider traffic or a playback engine.
+
 TV favorites use the active detail's history object and key. During a source, catalog or episode-intent handoff, button and media-session actions decline until the replacement history is attached; stale metadata cannot overwrite the saved title or artwork. JVM tests use a memory store, not Android Room.
 
 The Leanback media owner retires on terminal player error, explicit playback stop, VOD source replacement and service handoff/loss. Preparing the next Live selection does not stop the current item early. The host replay checks both pending and acknowledged owners, including Live held pointers; the Android Binder and player lifecycle still need device validation.

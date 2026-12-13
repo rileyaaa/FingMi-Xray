@@ -9,6 +9,12 @@ root = Path(__file__).resolve().parents[2]
 base = root / "app/src/main/java/com/fongmi/android/tv"
 lean = root / "app/src/leanback/java/com/fongmi/android/tv/ui"
 video = (lean / "activity/VideoActivity.java").read_text()
+url = (base / "bean/Url.java").read_text()
+value = (base / "bean/Value.java").read_text()
+adapter_src = (base / "gson/UrlAdapter.java").read_text()
+request = (base / "playback/vod/VodPlayRequest.java").read_text()
+playback = (base / "playback/PlaybackResult.java").read_text()
+result = (base / "bean/Result.java").read_text()
 control = (base / "playback/vod/VodPlaybackController.java").read_text()
 
 
@@ -45,20 +51,64 @@ import java.util.function.*;
 class Controls {
     @interface NonNull {}
     @interface Nullable {}
-    record Flag(String getShow){boolean isSelected(){return false;}}
+    record Flag(String getShow){
+        String getFlag(){return getShow;} boolean isSelected(){return false;}
+    }
     record Episode(String getName){
         boolean isSelected(){return false;}
         String getDesc(){return "";}
+        String getUrl(){return getName;}
     }
-    record Result(Url getUrl){}
+    static class TextUtils {
+        static boolean isEmpty(String s){return s==null||s.isEmpty();}
+        static boolean equals(String a,String b){return Objects.equals(a,b);}
+    }
+    static class C {static final long TIME_UNSET=-1;}
+    static class Source {static boolean isPush(String value){return value.startsWith("push://");}}
+    static class Result {
+        String flag,msg;
+        Url url;
+        List<Episode> resolvedEpisodes;
+        Result(Url url){this.url=url;}
+        int getCode(){return 0;}
+""" + methods(result,"getFlag","getUrl","getResolvedEpisodes","hasMsg","getMsg","setUrl") + """
+    }
+    static class Value {
+        String n,v;
+        Value(String value){this("",value);}
+        Value(String name,String value){n=name;v=value;}
+        Value trans(){return this;}
+""" + methods(value,"create","getN","getV","setV") + """
+    }
     static class Url {
-        final List<String> values;
+        List<Value> values;
         int position;
-        Url(int size){values=Collections.nCopies(size,"quality");}
-        int getPosition(){return position;}
-        void set(int value){position=Math.min(value,values.size()-1);}
-        List<String> getValues(){return values;}
-        String n(int pos){return values.get(pos);}
+        Url(){}
+        Url(int size){for(int i=0;i<size;i++)add("q"+i,"item"+i);}
+""" + methods(url,"create","getValues","getPosition") + url[url.index("    public String v()"):] + """
+    record Cell(String getAsString){}
+    static class JsonArray extends ArrayList<Cell>{}
+""" + methods(adapter_src,"convert") + """
+""" + playback[playback.index("public record PlaybackResult"):] + """
+    static """ + request[request.index("public final class VodPlayRequest"):] + """
+    static class Delivery {
+        Delivery state=this,host=this;
+        VodPlayRequest request;
+        Episode episode=new Episode("test");
+        String delivered;
+        boolean isHostFinishing(){return false;}
+        VodPlayRequest getPendingRequest(){return request;}
+        Episode findEpisode(VodPlayRequest req){return episode;}
+        void redirectPush(String target){delivered="redirect";}
+        void resolveEpisodes(Result result,VodPlayRequest req){delivered="episodes";}
+        void applyPlaybackState(Result r,VodPlayRequest req){}
+        void renderPlaybackResult(Result r,Episode ep){}
+        long startPositionMs(){return 0;}
+        void startPlayback(Result r,long start,Episode ep){delivered=r.getUrl().v();}
+        final Delivery preloader=this;
+        void update(Result result){}
+""" + methods(control,"onPlaybackResult","cannotApply","applyPlaybackResult") + """
+""" + control[control.index("    private boolean redirectPush(Result"):control.index("    public void redirectPush(String")] + """
     }
     static class RecyclerView {
         static class ViewHolder {
@@ -164,6 +214,34 @@ class Controls {
         };
         return c.chosen==null && c.current.getUrl().position==0 && c.quality.result.getUrl().position==0;
     }
+    static boolean resolved(int cells,int pos,boolean episodes){
+        var c=new Controls();
+        var data=new JsonArray();
+        for(int i=0;i<cells;i++)data.add(new Cell((i%2==0?"q":"item")+(i/2)));
+        var delivery=new Delivery();
+        var item=new Result(c.convert(data));
+        if(episodes)item.resolvedEpisodes=List.of(delivery.episode);
+        var req=VodPlayRequest.create("site",new Flag("test"),delivery.episode,false,pos,C.TIME_UNSET);
+        delivery.request=req;
+        try{
+            delivery.onPlaybackResult(new PlaybackResult<>(req,item));
+            int index=Math.max(0,Math.min(pos,cells/2-1));
+            String expected=episodes?"episodes":cells<2?"":"item"+index;
+            return expected.equals(delivery.delivered)&&item.getUrl().getPosition()==index;
+        }catch(IndexOutOfBoundsException error){return false;}
+    }
+    static boolean invalid(int pos,boolean missing){
+        var item=new Result(new Url(2));
+        var url=item.getUrl();
+        if(missing)url.getValues().set(1,null);
+        url.position=pos;
+        try{
+            if(!url.v().isEmpty()||!url.n(pos).isEmpty())return false;
+            item.setUrl("updated");
+            return item.getUrl().v().equals("updated")&&url.v(0).equals("item0")
+                    &&(missing||url.v(1).equals("item1"));
+        }catch(IndexOutOfBoundsException|NullPointerException error){return false;}
+    }
     public static void main(String[] args) {
         int total=0,ok=0,clicks=0,passed=0;
         for(int count:List.of(0,1,2,20,21,40,41,120))
@@ -179,7 +257,18 @@ class Controls {
                 if(click(row,event))passed++;else System.err.println("STALE_ROW "+row+" "+event);
             }
         System.out.printf("TV_VOD_ROWS focus=%d/%d click=%d/%d JVM%n",ok,total,passed,clicks);
-        if(ok!=total||passed!=clicks)System.exit(1);
+        int checks=0,matches=0;
+        for(int cells=0;cells<=9;cells++)for(int position:List.of(Integer.MIN_VALUE,-1,0,1,2,6,Integer.MAX_VALUE))
+            for(boolean episodes:List.of(false,true)){
+                checks++;
+                if(resolved(cells,position,episodes))matches++;
+            }
+        for(int pos:List.of(Integer.MIN_VALUE,-1,1,2,Integer.MAX_VALUE)){
+            checks++;
+            if(invalid(pos,pos==1))matches++;
+        }
+        System.out.printf("TV_VOD_URLS %d/%d JVM; empty, odd, resolved and malformed quality rows%n",matches,checks);
+        if(ok!=total||passed!=clicks||matches!=checks)System.exit(1);
     }
 }
 """

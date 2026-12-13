@@ -46,12 +46,18 @@ public class Url {
         return v(getPosition());
     }
 
+    private Value valueAt(int position) {
+        return position < 0 || position >= getValues().size() ? null : getValues().get(position);
+    }
+
     public String v(int position) {
-        return position >= getValues().size() ? "" : getValues().get(position).getV();
+        Value item = valueAt(position);
+        return item == null ? "" : item.getV();
     }
 
     public String n(int position) {
-        return position >= getValues().size() ? "" : getValues().get(position).getN();
+        Value item = valueAt(position);
+        return item == null ? "" : item.getN();
     }
 
     public Url add(String v) {
@@ -65,13 +71,17 @@ public class Url {
     }
 
     public Url replace(String url) {
-        if (getValues().isEmpty()) add(url);
-        else getValues().get(getPosition()).setV(url);
+        Value item = valueAt(getPosition());
+        if (item == null) {
+            position = getValues().size();
+            add(url);
+        } else item.setV(url);
         return this;
     }
 
     public Url set(int position) {
-        this.position = Math.min(position, getValues().size() - 1);
+        // Empty and incomplete quality lists have no selectable negative index.
+        this.position = Math.max(0, Math.min(position, getValues().size() - 1));
         return this;
     }
 
