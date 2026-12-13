@@ -72,6 +72,8 @@ go version
     # which need .info metadata and the checksummed test dependencies.
     mapfile -t pinned < <(awk '$2 !~ /\/go\.mod$/ {print $1 "@" $2}' go.sum)
     go mod download "${pinned[@]}"
+    # verify walks historical go.mod edges as well as the selected archives.
+    go list -mod=readonly -m -json all > "$work/modules.json"
     GOPROXY=off go mod verify
     echo "BRIDGE_INTAKE ${#pinned[@]} checksummed archives"
 )

@@ -1,2 +1,3 @@
-Include the complete Go graph for Android binding, plus TV EPG row regressions after 18ec9ecc.
+Check Go graph closure and real TV pre-build inputs after d83cce78; never package or sign.
 bridge-and-editor
+gradle-prebuild
