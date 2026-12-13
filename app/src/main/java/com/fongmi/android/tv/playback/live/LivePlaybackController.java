@@ -114,7 +114,9 @@ public class LivePlaybackController {
     }
 
     public void playbackEnded() {
-        if (state.getPendingRequest() != null) return;
+        // The outgoing player can still end after URL resolution but before
+        // the new player attaches. It must not advance the new selection.
+        if (state.getPendingRequest() != null || state.isAwaitingPlayer()) return;
         if (host.isPlayerLive()) playNextProgram();
         else nextChannel();
     }
