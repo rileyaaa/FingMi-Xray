@@ -6,14 +6,24 @@ public final class SubtitleSearchPage {
 
     private final List<SubtitleSearchItem> items;
     private final int nextOffset;
+    private final List<Integer> rawIds;
 
-    private SubtitleSearchPage(List<SubtitleSearchItem> items, int nextOffset) {
+    private SubtitleSearchPage(List<SubtitleSearchItem> items, int nextOffset, List<Integer> rawIds) {
+        this.rawIds = List.copyOf(rawIds);
         this.items = items;
         this.nextOffset = nextOffset;
     }
 
     public static SubtitleSearchPage from(List<SubtitleSearchItem> items, int nextOffset) {
-        return new SubtitleSearchPage(items, nextOffset);
+        return from(items, nextOffset, List.of());
+    }
+
+    public static SubtitleSearchPage from(List<SubtitleSearchItem> items, int nextOffset, List<Integer> rawIds) {
+        return new SubtitleSearchPage(items, nextOffset, rawIds);
+    }
+
+    public List<Integer> getRawIds() {
+        return rawIds;
     }
 
     public static SubtitleSearchPage empty() {

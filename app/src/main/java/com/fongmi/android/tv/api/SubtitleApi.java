@@ -8,6 +8,7 @@ import com.fongmi.android.tv.impl.ApiCallback;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting.Option;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting.Service;
 import com.fongmi.android.tv.utils.SubtitleArchive;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.Download;
 import com.github.catvod.net.NetOptions;
 import com.github.catvod.net.OkHttp;
@@ -44,6 +45,7 @@ public final class SubtitleApi {
     private final String tag = SubtitleApi.class.getSimpleName() + NEXT_TAG.incrementAndGet();
     private final AtomicInteger requestId = new AtomicInteger();
     private final OkHttpClient playback;
+    private final Set<List<Integer>> seenAssrtPages = new HashSet<>();
     private Download download;
 
     public SubtitleApi() {
@@ -80,7 +82,15 @@ public final class SubtitleApi {
 
     private void searchSource(int id, Option option, SubtitleQuery query, int pos, SearchBatch batch) {
         Service service = option.service();
-        Consumer<SubtitleSearchPage> success = page -> batch.onPage(service, page);
+        boolean remember = service == Service.ASSRT && Util.isLeanback();
+        if (remember && pos == 0) seenAssrtPages.clear();
+        Consumer<SubtitleSearchPage> success = page -> {
+            if (remember && !page.getRawIds().isEmpty() && !seenAssrtPages.add(page.getRawIds())) {
+                batch.onPage(service, SubtitleSearchPage.from(page.getItems(), 0));
+            } else {
+                batch.onPage(service, page);
+            }
+        };
         Consumer<Exception> error = e -> batch.onError(service);
         switch (service) {
             case ASSRT -> enqueueAssrt(id, AssrtSource.search(option, query.title(), pos), AssrtMirrorSource.search(query.title(), pos), success, error);

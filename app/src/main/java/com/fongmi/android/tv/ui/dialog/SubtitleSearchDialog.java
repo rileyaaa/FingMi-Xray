@@ -379,19 +379,26 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
 
     private void appendSearchPage(List<SubtitleSearchItem> items) {
         if (items.isEmpty()) return;
-        if (offsets.isEmpty()) {
+        boolean tv = Util.isLeanback();
+        if (!tv && offsets.isEmpty()) {
             adapter.addAll(items);
             return;
         }
-        Map<Service, Set<String>> urls = new EnumMap<>(Service.class);
-        for (SubtitleSearchItem item : adapter.getItems()) if (item.hasUrl()) addSearchUrl(urls, item);
+        Map<Service, Set<String>> seen = new EnumMap<>(Service.class);
+        for (SubtitleSearchItem item : adapter.getItems()) addSearchRow(seen, item, tv);
         List<SubtitleSearchItem> page = new ArrayList<>();
-        for (SubtitleSearchItem item : items) if (!item.hasUrl() || addSearchUrl(urls, item)) page.add(item);
+        for (SubtitleSearchItem item : items) if (addSearchRow(seen, item, tv)) page.add(item);
         adapter.addAll(page);
     }
 
-    private boolean addSearchUrl(Map<Service, Set<String>> urls, SubtitleSearchItem item) {
-        return urls.computeIfAbsent(item.getService(), service -> new HashSet<>()).add(item.getUrl());
+    private boolean addSearchRow(Map<Service, Set<String>> seen, SubtitleSearchItem item, boolean tv) {
+        Service service = item.getService();
+        if (service == null) return true;
+        String key;
+        if (item.hasUrl()) key = "url:" + item.getUrl();
+        else if (tv && service == Service.ASSRT && item.getId() > 0) key = "id:" + item.getId();
+        else return true;
+        return seen.computeIfAbsent(service, ignored -> new HashSet<>()).add(key);
     }
 
     private void showSearchResults() {

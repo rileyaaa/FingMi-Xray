@@ -41,7 +41,10 @@ final class AssrtSource {
     private static SubtitleSearchPage parseSearch(String text, int pos) throws IOException {
         List<AssrtResponse.Subtitle> subtitles = parse(text).getSubtitles();
         List<SubtitleSearchItem> items = subtitles.stream().map(AssrtSource::searchItem).filter(Objects::nonNull).toList();
-        return SubtitleSearchPage.from(items, subtitles.size() >= PAGE_SIZE ? pos + subtitles.size() : 0);
+        if (subtitles.size() < PAGE_SIZE) return SubtitleSearchPage.from(items, 0);
+        // A provider can ignore the offset even when every returned file was filtered out.
+        List<Integer> ids = subtitles.stream().map(AssrtResponse.Subtitle::getId).sorted().toList();
+        return SubtitleSearchPage.from(items, pos + subtitles.size(), ids);
     }
 
     private static List<SubtitleSearchItem> parseDetail(String text) throws IOException {
