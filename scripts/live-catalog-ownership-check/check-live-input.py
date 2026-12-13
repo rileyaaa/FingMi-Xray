@@ -98,7 +98,9 @@ class LiveTimer {
         PlaybackService player(){return this;}
         long getPosition(){return 60000;} long getDuration(){return 90000;}
         void seekTo(long position){lastSeek=position;}
-        void play(){} void prepareForReplacement(){}
+        int resets,clears,stops,prepared;
+        void play(){} void reset(){resets++;} void clear(){clears++;} void stop(){stops++;}
+        void prepareForReplacement(){prepared++;}
         long lastSeek;
     }
     static class Playback {
@@ -118,7 +120,14 @@ class LiveTimer {
 """ + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
         "isBindingOwner","isPlaybackCurrent","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
     }
+    static class Live {
+        final List<Group> groups=new ArrayList<>(List.of(new Group()));
+        List<Group> getGroups(){return groups;}
+        boolean isSelected(){return true;}
+    }
     static class LiveConfig {
+        static Live latest;
+        void setHome(Live item){latest=item;}
         static LiveConfig get(){return new LiveConfig();}
         String findByChannelNumber(String n, Object list){return n;}
         void setKeep(Channel c){}
@@ -129,7 +138,9 @@ class LiveTimer {
     static class Channel {
         int id;
         boolean selected;
+        Group group;
         Channel(int index){id=index;}
+        Group getGroup(){return group;}
         int index(){return id;}
         boolean isSelected(){return selected;}
         void setSelected(boolean v){selected=v;}
@@ -147,28 +158,29 @@ class LiveTimer {
         void setPosition(int i){index=i;}
         List<Channel> getChannel(){return rows;}
         boolean isEmpty(){return rows.isEmpty();}
-        Channel current(){return rows.get(index);}
+        Channel current(){Channel c=rows.get(index);c.group=this;return c;}
     }
-    static class LivePlayRequest {
-        boolean matches(Channel c){return false;} boolean isCatchup(){return false;}
-        static LivePlayRequest live(Channel c,long unused){return new LivePlayRequest();}
+    @interface Nullable {}
+    static class MediaMetadata {}
+""" + nested(navigation.with_name("LivePlaybackState.java")) + """
+    record LivePlayRequest(Channel owner) {
+        boolean matches(Channel c){return c==owner;} boolean isCatchup(){return false;}
+        static LivePlayRequest live(Channel c,long unused){return new LivePlayRequest(c);}
+        static LivePlayRequest catchup(Channel c,Object data,long time){throw new AssertionError();}
+        Object getCatchupData(){return null;} long getPosition(){return 0;}
     }
     static class C {static long TIME_UNSET;}
     static class Navigation {
         final Activity host;
-        final Navigation state=this;
-        Navigation(Activity host){this.host=host;}
-        Group getGroup(){return host.mGroup;}
-        Channel active;
-        void setChannel(Channel ch){active=ch;}
-        Channel getChannel(){return active;}
-        LivePlayRequest getActiveRequest(){return null;}
+        final LivePlaybackState state=new LivePlaybackState();
+        Navigation(Activity host){this.host=host;state.setChannel(host.mChannel);}
         void moveGroup(int delta){throw new AssertionError();}
-        boolean restorePlaybackIfNeeded(){throw new AssertionError();}
         final Navigation dataSource=this;
-        void setPendingRequest(LivePlayRequest request){}
-        void getUrl(LivePlayRequest request){}
-""" + methods(navigation,"moveChannel","prevChannel","nextChannel","selectChannel","wrap","requestLive","requestPlayback") + """
+        int requests;
+        void getUrl(LivePlayRequest request){requests++;}
+        void cancelUrl(){}
+""" + methods(navigation,"moveChannel","prevChannel","nextChannel","selectChannel","wrap","requestLive","requestPlayback",
+             "reset","refresh","onPlaybackServiceReady","restorePlaybackIfNeeded","syncPlaybackMetadata") + """
     }
     static class Source {static Source get(){return new Source();} void exit(){}}
     static class PlayerSetting {static boolean isBackgroundOff(){return true;}}
@@ -183,7 +195,16 @@ class LiveTimer {
         final ChannelAdapter mChannelAdapter=new ChannelAdapter();
         Group setWidth(Group g){return g;}
         final View mEpgDataAdapter=new View(),mHides=new View();
-        boolean isPlaybackServiceReady(){return true;}
+        int loaded;
+        boolean finishing,destroyed;
+        boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
+        void getLive(){loaded++;}
+        void hideControl(){}
+        void restorePlaybackKey(String key){expect(key==null);}
+        void renderPlaybackMetadata(MediaMetadata data){throw new AssertionError();}
+        boolean hasPlaybackSession(){return false;}
+        long getPlayerPosition(){return 0;}
         void onCatchupRequested(){} void showProgress(){}
         void showInfo(){} void setArtwork(){} void clearArtwork(){} void clear(){}
         void stop(){} void release(){} void retireLiveSource(){} void hideCenter(){}
@@ -196,7 +217,7 @@ class LiveTimer {
         public void onSeeking(long dt){} public void onKeyCenter(){}
         public void onMenu(){}
 """ + methods(live,"onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
-              "renderGroupChannels","setChannelPosition","setSelected") + """
+              "renderGroupChannels","setChannelPosition","setSelected","setLive","isPlaybackServiceReady","onReclaim") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
         void key(int code){
@@ -282,6 +303,39 @@ class LiveTimer {
             App.advance(100);
             expect(a.mGroup.current().isSelected()==play);
         });
+        for(String event:List.of("normal","lost","replaced","destroy","finish")) {
+            for(boolean parseFirst:List.of(false,true))check("reload "+event+" parse first="+parseFirst,()->{
+                Activity a=new Activity();
+                PlaybackService original=a.mService;
+                Live source=new Live();
+                LiveConfig.latest=null;
+                a.finishing=event.equals("finish");a.destroyed=event.equals("destroy");
+                if(!a.finishing && !a.destroyed)a.transition(event);
+                a.setLive(source);
+                if(a.finishing || a.destroyed){
+                    expect(a.loaded==0 && LiveConfig.latest==null && source.groups.size()==1 && original.stops==0);
+                    return;
+                }
+                expect(a.loaded==1 && LiveConfig.latest==source && source.groups.isEmpty());
+                int changes=event.equals("normal")?1:0;
+                expect(original.resets==changes && original.clears==changes && original.stops==changes);
+                Group loaded=new Group();
+                if(parseFirst)a.mLive.selectChannel(loaded.current());
+                expect(a.mLive.requests==(parseFirst?changes:0));
+                if(!event.equals("normal")){
+                    expect(original.prepared==0);
+                    if(event.equals("replaced")){
+                        original.bound=true;
+                        a.onReclaim();
+                    }else{
+                        a.mService=a.mController=new PlaybackService();
+                        a.mLive.onPlaybackServiceReady();
+                    }
+                }
+                if(!parseFirst)a.mLive.selectChannel(loaded.current());
+                expect(a.mService.prepared==1 && a.mLive.requests==1);
+            });
+        }
         check("new digit after resume",()->{
             Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+4);a.onStop();a.key(KeyEvent.KEYCODE_0+6);
             App.advance(2000);expect(a.number.equals("6"));

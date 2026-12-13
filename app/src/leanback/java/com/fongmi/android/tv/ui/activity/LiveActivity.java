@@ -886,7 +886,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean isPlaybackServiceReady() {
-        return service() != null;
+        return isBindingOwner();
     }
 
     @Override
@@ -1122,11 +1122,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void setLive(Live item) {
+        if (item == null || isFinishing() || isDestroyed()) return;
         if (item.isSelected()) item.getGroups().clear();
         LiveConfig.get().setHome(item);
-        player().reset();
-        player().clear();
-        player().stop();
+        if (isBindingOwner()) {
+            player().reset();
+            player().clear();
+            player().stop();
+        }
         resetAdapter();
         hideControl();
         mLive.reset();
