@@ -455,6 +455,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onDetailObserved(VodDetailResult result) {
+        if (result == null || !result.matches(getVodKey(), getVodId())) return;
         ExternalPlayback.applyTitle(result.result(), getIntent());
         mVod.onDetailResult(result);
     }

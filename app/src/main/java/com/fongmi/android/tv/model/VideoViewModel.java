@@ -3,6 +3,7 @@ package com.fongmi.android.tv.model;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.bean.Result;
@@ -14,6 +15,7 @@ import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
 import com.fongmi.android.tv.playback.vod.VodPlaybackState;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.Util;
 
 public class VideoViewModel extends SiteViewModel implements VodDataSource {
 
@@ -54,6 +56,17 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
 
     @Override
     public void detailContent(String key, String id, boolean builtin) {
+        if (Util.isLeanback()) {
+            // The same title may be requested with a new history or episode.
+            // Retire any deferred service delivery, then check the task id on
+            // the UI queue, not before posting a stale result to that queue.
+            detail.setValue(null);
+            requestTasks.execute(TaskType.DETAIL, Constant.TIMEOUT_VOD,
+                    () -> new VodDetailResult(key, id, SiteApi.detailContent(key, id, builtin)),
+                    detail::setValue, error -> detail.setValue(new VodDetailResult(key, id, handleError(error))),
+                    App::post);
+            return;
+        }
         requestTasks.execute(
                 TaskType.DETAIL,
                 Constant.TIMEOUT_VOD,
