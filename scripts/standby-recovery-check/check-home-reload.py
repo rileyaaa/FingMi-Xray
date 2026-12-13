@@ -14,6 +14,8 @@ common = root / "app/src/main/java/com/fongmi/android/tv"
 base = (common / "api/config/BaseConfig.java").read_text(encoding="utf-8")
 server = (common / "server/Server.java").read_text(encoding="utf-8")
 node = (common / "api/node/NodeRuntime.java").read_text(encoding="utf-8")
+site_vm = (common / "model/SiteViewModel.java").read_text(encoding="utf-8")
+vod = (common / "api/config/VodConfig.java").read_text(encoding="utf-8")
 parent = (tv / "com/fongmi/android/tv/ui/base/BaseActivity.java").read_text(encoding="utf-8")
 
 
@@ -32,11 +34,16 @@ def project():
     load += base[base.index("    public void load(Callback"):base.index("    protected JsonArray fetchArray")]
     if "BooleanSupplier currentLoad(" in base and "BooleanSupplier currentLoad(" not in load:
         load += method(base, "currentLoad(Config selected)")
-    owned = "".join(x + "\n" for x in home.splitlines() if "private BooleanSupplier retryHomeConfig" in x)
+    owned = "".join(x + "\n" for x in home.splitlines() if any(
+        name in x for name in ("private BooleanSupplier retryHomeConfig", "private BooleanSupplier returnedHomeLoad",
+                               "private static boolean homeReleased")))
     for sig in ("isRunning()", "onBackInvoked()", "onDestroy()", "releaseResources()",
-                "getHome()", "getCallback()", "onConfigReady()", "onResume()", "onPause()", "canRecoverHome()", "recoverHome()"):
+                "initConfig()", "getVideo()", "onResult(Result result)", "onConfigEvent(ConfigEvent event)",
+                "onRefreshEvent(RefreshEvent event)", "getHome()", "getCallback()", "onConfigReady()", "onResume()", "onPause()", "canRecoverHome()", "recoverHome()"):
         if sig in home:
             owned += method(home, sig) + "\n"
+    if "ConfigEvent.vod();" not in method(vod, "postEvent()"):
+        raise ValueError("review the VOD publication path")
     live_owned = "".join(x + "\n" for x in live.splitlines() if "private BooleanSupplier retryLiveConfig" in x)
     for sig in ("checkLive()", "getCallback()", "onResume()", "onPause()", "loadInitialConfig(LiveConfig source)",
                 "retryInitialConfig()"):
@@ -83,7 +90,7 @@ class HomeActivity extends BaseActivity {
     static class Source {static Source get(){return new Source();}void exit(){exits++;}}
     static class TvRendererLifecycle {static void release(){teardown++;}}
     static class BackupManager {static void backup(){backup++;}}
-    static class Util {static void moveToBackground(Activity a){background++;}}
+    static class Util {static boolean isLeanback(){return true;} static void moveToBackground(Activity a){background++;}}
     static class Proxy {static void set(int port){}}
     static class LogSession {static LogSession get(){return new LogSession();}void stop(){}}
     static class Nano {
@@ -131,7 +138,12 @@ class HomeActivity extends BaseActivity {
         static OkHttp get(){return new OkHttp();}
         void clear(){apiClears++;}
         static void cancel(String tag){}
-        static void refreshForegroundNetwork(boolean home){if(home==liveTest) throw new AssertionError(); api++;}
+        static boolean failFirst;
+        static void refreshForegroundNetwork(boolean home){
+            if(home==liveTest)throw new AssertionError();
+            if(failFirst){failFirst=false;throw new IllegalStateException("inert transport failure");}
+            api++;
+        }
     }
     static class Config {
         String url="https://example.invalid/vod";
@@ -140,7 +152,34 @@ class HomeActivity extends BaseActivity {
         void update(){}
         String getNotice(){return null;}
     }
-    record Site(boolean isEmpty){}
+    record Site(boolean isEmpty){String getKey(){return "same";}}
+    record Result(int getCode,List<String> getList) {
+        static Result empty(){return new Result(0,List.of());}
+    }
+    static class Cache {
+        static Cache clear(){return new Cache();}
+        void put(Result result){}
+    }
+    static class LiveActivity {static void start(HomeActivity a){throw new AssertionError("auto start");}}
+    static HomeActivity subscribed;
+    record ConfigEvent(Type type) {
+        enum Type {VOD,COMMON,BOOT}
+        static void vod(){
+            if(subscribed!=null)App.post(()->subscribed.onConfigEvent(new ConfigEvent(Type.VOD)));
+        }
+    }
+    record RefreshEvent(Type getType) {
+        enum Type {HOME,HISTORY,SIZE}
+        static void home(){subscribed.onRefreshEvent(new RefreshEvent(Type.HOME));}
+        static void history(){subscribed.onRefreshEvent(new RefreshEvent(Type.HISTORY));}
+        static void homeContentLoaded(String key,Result result){}
+    }
+    static int initial,firstPool=-1;
+    Result mResult=Result.empty();
+    List<String> mAdapter=new ArrayList<>();
+    void setTitle(){} void setFunc(){} void setLogo(){} void getHistory(){} void getHistory(boolean b){}
+    void clearRecommendations(){mAdapter.clear();}
+    void addVideo(Result r){mAdapter.addAll(r.getList());}
     static class VodConfig {
         static final VodConfig one=new VodConfig();
         static VodConfig get(){return one;}
@@ -149,10 +188,15 @@ class HomeActivity extends BaseActivity {
         Site getHome(){return home;}
         Config getSelectedConfig(){return config;}
         String getTag(){return "VOD";}
-        void postEvent(){}
+        VodConfig init(){return this;}
+        void postEvent(){ConfigEvent.vod();}
         boolean fail=true;
         void load(Config c) throws Throwable {
             attempts++;
+            if(subscribed!=null && this==one){
+                if(firstPool<0)firstPool=api;
+                if(!fail)home=new Site(false);
+            }
             if (fail) throw new IOException("inert offline fixture") {
                 private static final long serialVersionUID=1L;
                 @Override public void printStackTrace(){}
@@ -168,6 +212,7 @@ class HomeActivity extends BaseActivity {
         void clear(){available=false;}
         static boolean isEmpty(){return !instance.available;}
         LiveConfig init(){return this;}
+        void load(){} // synchronized Live configuration follows VOD in this fixture
         Config getConfig(){return config;}
         boolean available;
         Throwable failure;
@@ -320,16 +365,129 @@ class HomeActivity extends BaseActivity {
     void consumeAction(){}
     static class Clock {void start(){} void stop(){}}
     Clock mClock = new Clock();
-    static class SiteViewModel {
-        void refreshHomeContent(Site site){if(site.isEmpty()) throw new AssertionError(); refresh++;}
+    class SiteViewModel {
+        Site publishedHome,pending;
+        boolean loadingHome;
+        class Output {void setValue(Result r){HomeActivity.this.onResult(r);}}
+        final Output result=new Output();
+        void loadHomeContent(Site site,boolean renew){
+            if(renew)refresh++;
+            else initial++;
+            pending=site;
+        }
+""" + "\n".join(method(site_vm, sig) for sig in (
+        "homeContent()", "refreshHomeContent(Site site)", "currentHome(Site site)",
+        "hasCurrentHomeResult()", "onHomeContent(Site site, Result value, boolean notifyCategories)")) + """
     }
     SiteViewModel mViewModel = new SiteViewModel();
 """ + owned + """
+    static LinkProperties links(int last){
+        try{
+            var resolver=java.net.InetAddress.getByAddress(new byte[]{(byte)192,0,2,(byte)last});
+            return new LinkProperties(List.of(resolver),List.of(),"wifi");
+        }catch(java.net.UnknownHostException e){throw new AssertionError(e);}
+    }
+    static void returning(String name){
+        boolean cold=name.equals("cold"),playing=name.equals("playing"),overlap=name.equals("overlap");
+        var old=new HomeActivity();
+        var vod=VodConfig.get();
+        vod.config=new Config();
+        cm.active=new Network(1);
+        cm.links=links(3);
+        HomeActivity a;
+        if(cold)a=old;
+        else {
+            old.onResume();
+            Server.get().start();
+            if(name.equals("debt"))network(2);
+            if(name.equals("prior-wake")){
+                power.interactive=false;old.screen(Intent.ACTION_SCREEN_OFF);
+                power.interactive=true;old.screen(Intent.ACTION_SCREEN_ON);
+            }
+            PlaybackService.active=playing;
+            if(overlap)instanceCount++;
+            if(!name.equals("normal"))old.onBackInvoked();
+            old.onPause();
+            if(!playing)old.onDestroy();
+            Task.drain();
+            boolean disposed=!playing&&!overlap;
+            require((Server.get().nano==null)==disposed && stops==(disposed?1:0)
+                     && teardown==stops&&nodeClears==stops&&apiClears==stops,"owner release");
+            if(playing){
+                require(background==1 && !old.finishing,"active service Back");
+                vod.home=new Site(false);old.onResume();Looper.to(350);
+                require(refresh==1&&initial==0&&stops==0,"existing Home still recovers");return;
+            }
+            if(!overlap)instanceCount++;
+            a=new HomeActivity();
+            Looper.to(name.equals("long")?90000:name.equals("short")?89999:20);
+            if(name.equals("switch"))cm.active=new Network(2);
+            if(name.equals("dark"))power.interactive=false;
+        }
+        long base=Looper.now();
+        subscribed=a;
+        vod.fail=name.equals("failed");
+        boolean late=name.equals("late-grant");
+        if(late)a.onResume();
+        OkHttp.failFirst=name.equals("pool-failure");
+        if(name.equals("first-sample"))cm.activeFailures=1;
+        a.initConfig();
+        if(!late)a.onResume();
+        if(name.equals("dark"))power.interactive=true;
+        if(name.equals("slow-config"))Looper.to(base+800);
+        if(name.equals("expired"))Looper.to(base+5400);
+        Task.finish();
+        require(initial==1&&attempts==1&&a.actionReady,"initial load missing");
+        Site first=a.mViewModel.pending;
+        if(!name.equals("busy")&&!vod.fail){
+            Result result=new Result(name.equals("error")?1:0,name.equals("empty")?List.of():List.of("visible"));
+            a.mViewModel.onHomeContent(first,result,false);
+            require(a.mResult==result,"current result lost");
+        }
+        switch(name){
+            case "source" -> vod.config=new Config();
+            case "site" -> vod.home=new Site(false);
+            case "edit" -> vod.config.url="https://example.invalid/updated";
+            case "cancel" -> vod.cancel();
+            case "again" -> vod.load(new Callback());
+            case "playing-late" -> PlaybackService.active=true;
+            case "second-home" -> instanceCount++;
+            case "changed" -> network(2);
+            case "links-gone" -> cm.links=null;
+            case "dns" -> cm.links=links(7);
+            case "link-error" -> cm.linkFailures=1;
+            case "power-error" -> power.failures=1;
+            case "silent" -> cm.active=new Network(2);
+            case "flap" -> {cm.active=null;cm.callback.onLost(new Network(1));Looper.to(base+25);network(1);}
+            case "screen" -> {
+                power.interactive=false;a.screen(Intent.ACTION_SCREEN_OFF);
+                power.interactive=true;a.screen(Intent.ACTION_SCREEN_ON);
+            }
+            case "pause" -> {a.onPause();a.onResume();}
+        }
+        boolean skip=Set.of("fast","short","slow-config","later-outage").contains(name);
+        boolean noTicket=cold||name.equals("normal");
+        Looper.to(base+7000);
+        int expected=skip||noTicket||vod.fail?0:1;
+        require(refresh==expected && com.fongmi.android.tv.api.loader.BaseLoader.resets==(vod.fail?1:expected),
+                "initial="+initial+" recovery="+refresh+" pool at load="+firstPool);
+        if(skip)require(api==1 && firstPool==1 && a.mAdapter.contains("visible"),"not fresh at first load");
+        if(name.equals("pool-failure"))require(firstPool==0 && api==1,"refresh did not fall back");
+        if(Set.of("long","late-grant","overlap","debt","prior-wake").contains(name))require(firstPool==0,"early rotation");
+        if(noTicket)require(api==0,"cold/ordinary creation");
+        if(vod.fail)require(Task.work.size()==1,"HTTP retry lost");
+        if(name.equals("later-outage")){
+            network(3);Looper.to(base+8000);
+            require(refresh==1&&api==2,"next genuine loss swallowed");
+        }
+        require(starts==(cold||overlap?1:2)&&Server.get().nano!=null,"listener not restored");
+    }
     static void network(int id) {
         cm.active=new Network(id); cm.callback.onAvailable(cm.active); Looper.to(Looper.now());
     }
     static void require(boolean b,String msg){if(!b) throw new AssertionError(msg);}
     public static void main(String[] args) throws InterruptedException {
+        if(args[0].startsWith("back:")){returning(args[0].substring(5));return;}
         if(args[0].startsWith("exit:")){exit(args[0].substring(5));return;}
         if(args[0].startsWith("live:")){runLive(args[0].substring(5));return;}
         var a=new HomeActivity();
@@ -413,6 +571,9 @@ def main():
              "pause destroy finish replaced edited cancel manual pending missing-url upper swap-late pause-resume").split()
     live_cases = ("return change sleep long upper repeat timeout route ssl io parser ok cold short file empty null "
                   "replacement edit cancel manual available channel selected active unbound pause destroy finish").split()
+    returns = ("cold normal playing overlap fast short long slow-config late-grant failed empty error busy source site "
+               "edit cancel again playing-late second-home switch changed silent flap dark screen prior-wake "
+               "pause debt later-outage pool-failure expired first-sample link-error power-error links-gone dns").split()
     exits = ("queued-live queued-wall queued-vod blocked-live blocked-wall blocked-vod playing changing other").split()
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -439,13 +600,13 @@ public class BaseLoader {
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "17", "-target", "17",
                         "-Xlint:all,-classfile,-options", "-Werror", "-proc:none", "-d", out, *sources], check=True)
         for sdk in (24, 37):
-            for case in cases + ["live:" + x for x in live_cases] + ["exit:" + x for x in exits]:
+            for case in cases + ["live:" + x for x in live_cases] + ["exit:" + x for x in exits] + ["back:" + x for x in returns]:
                 result = subprocess.run(["java", "-Dfixture.sdk=" + str(sdk), "-cp", out, "HomeActivity", case],
                                         capture_output=True, text=True, timeout=20)
                 if result.returncode:
                     failures.append((sdk, case, [x for x in result.stderr.splitlines() if "AssertionError" in x][:1] or result.stderr.splitlines()[:1]))
     for prefix, name, total in [("", "HOME", len(cases)*2), ("live:", "LIVE_CONFIG", len(live_cases)*2),
-                                ("exit:", "HOME_EXIT", len(exits)*2)]:
+                                ("exit:", "HOME_EXIT", len(exits)*2), ("back:", "HOME_BACK", len(returns)*2)]:
         count = sum((case.startswith(prefix) if prefix else ":" not in case)
                     for _,case,_ in failures)
         print(f"TV_{name}_RELOAD {total-count}/{total} JVM fixture SDK24+37; Android/HTTP NOT_RUN")

@@ -89,6 +89,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private static final String STATE_ACTION_HANDLED = "action_handled";
     private static volatile int instanceCount;
+    private static boolean homeReleased;
 
     public static boolean isRunning() {
         return instanceCount > 0;
@@ -104,6 +105,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private Intent pendingAction;
     private boolean actionReady;
     private BooleanSupplier retryHomeConfig;
+    private BooleanSupplier returnedHomeLoad;
     private Result mResult;
     private Clock mClock;
 
@@ -237,7 +239,30 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void initConfig() {
-        VodConfig.get().init().load(getCallback());
+        // After a real Back teardown the Spider has already been retired. Start the
+        // first request on fresh transports, not on the previous Home's idle sockets.
+        boolean returning = homeReleased && instanceCount == 1 && !PlaybackService.isRunning()
+                && TvNetworkRecovery.isQuickHomeReturn();
+        homeReleased = false;
+        returnedHomeLoad = null;
+        if (returning) {
+            try {
+                ImgUtil.resetNetworkFailures();
+                OkHttp.refreshForegroundNetwork(true);
+            } catch (RuntimeException | LinkageError unavailable) {
+                returning = false; // The normal bounded foreground recovery must still run.
+            }
+        }
+        VodConfig vod = VodConfig.get().init();
+        Config source = vod.getSelectedConfig();
+        vod.load(getCallback());
+        if (returning && source != null && source.getUrl() != null) {
+            String url = source.getUrl();
+            BooleanSupplier current = vod.currentLoad(source);
+            returnedHomeLoad = () -> instanceCount == 1 && !PlaybackService.isRunning() && actionReady
+                    && current.getAsBoolean() && url.equals(source.getUrl()) && mViewModel.hasCurrentHomeResult()
+                    && mResult.getCode() == 0 && !mResult.getList().isEmpty();
+        }
         LiveConfig.get().init().load();
         WallConfig.get().init();
     }
@@ -257,6 +282,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             @Override
             public void error(String msg) {
                 if (isDestroyed() || isFinishing()) return;
+                returnedHomeLoad = null;
                 if (url != null && (url.regionMatches(true, 0, "https://", 0, 8) || url.regionMatches(true, 0, "http://", 0, 7))) {
                     BooleanSupplier sameLoad = VodConfig.get().currentLoad(source);
                     retryHomeConfig = () -> sameLoad.getAsBoolean() && url.equals(source.getUrl());
@@ -548,7 +574,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     protected void onResume() {
         super.onResume();
         mClock.start();
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, this::canRecoverHome, this::recoverHome);
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, this::canRecoverHome, this::recoverHome,
+                () -> returnedHomeLoad != null && returnedHomeLoad.getAsBoolean());
     }
 
     private boolean canRecoverHome() {
@@ -568,6 +595,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onPause() {
+        returnedHomeLoad = null;
         TvNetworkRecovery.paused(this);
         super.onPause();
         mClock.stop();
@@ -608,5 +636,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         Source.get().exit();
         NodeRuntime.get().releaseIfUnused(); // Also cancels the VOD load.
         Server.get().stop();
+        homeReleased = true;
     }
 }

@@ -49,6 +49,7 @@ public final class TvNetworkRecovery {
     private static Runnable pendingScreen;
     private static Runnable recovery;
     private static BooleanSupplier ready;
+    private static BooleanSupplier returnedHome;
     private static long epoch;
     private static int registration;
     private static Runnable pendingLoss, pendingSample;
@@ -62,10 +63,21 @@ public final class TvNetworkRecovery {
 
     private TvNetworkRecovery() {}
 
+    public static boolean isQuickHomeReturn() {
+        return exitedByBack == WarmResume.Surface.HOME && current == null
+                && POLICY.quickHomeReturn(SystemClock.elapsedRealtime());
+    }
+
     public static void resumed(Activity activity, WarmResume.Surface surface, BooleanSupplier isReady, Runnable refresh) {
+        resumed(activity, surface, isReady, refresh, null);
+    }
+
+    public static void resumed(Activity activity, WarmResume.Surface surface, BooleanSupplier isReady, Runnable refresh,
+                               BooleanSupplier newHomePublished) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         if (current != null && current != activity) POLICY.leave(currentSurface, SystemClock.elapsedRealtime());
         unregister();
+        if (surface == WarmResume.Surface.HOME && isQuickHomeReturn()) returnedHome = newHomePublished;
         if (interruptedOwner.get() != activity) interruptedOwner.clear();
         current = activity;
         currentSurface = surface;
@@ -74,6 +86,7 @@ public final class TvNetworkRecovery {
         manager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
         final int token = ++registration;
         boolean interactive = isInteractive();
+        if (!interactive) returnedHome = null;
         SCREEN.attach(token,interactive);
         observeHint(false);
         initialInteractivePending = !interactive;
@@ -161,6 +174,7 @@ public final class TvNetworkRecovery {
     }
 
     private static void unregister() {
+        returnedHome = null;
         wakeAt = -1;
         pendingWakeSignal = false;
         clearInitialInteractive();
@@ -212,6 +226,7 @@ public final class TvNetworkRecovery {
             @Override public void onReceive(Context context,Intent intent) {
                 if(!SCREEN.active(token) || registration!=token || current==null) return;
                 if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    returnedHome = null;
                     clearInitialInteractive();
                     cancelSample();
                     pendingWakeSignal = false;
@@ -282,8 +297,10 @@ public final class TvNetworkRecovery {
         try {
             observe(run);
         } catch (SecurityException denied) {
+            returnedHome = null;
             cancelSample();
         } catch (RuntimeException unavailable) {
+            returnedHome = null;
             // With no prior default, initial attachment is not a handover.
             if (pendingSample != null || !SCREEN.isInteractive() || (!run && NETWORK.network() == null)) return;
             int token = registration;
@@ -308,6 +325,7 @@ public final class TvNetworkRecovery {
         if (manager == null) return null;
         Network available = manager.getActiveNetwork();
         var links = available == null ? null : linkIdentity(manager.getLinkProperties(available));
+        if (links == null) returnedHome = null;
         cancelSample();
         if (run && available == null && NETWORK.network() != null) {
             if (pendingLoss == null) {
@@ -327,7 +345,10 @@ public final class TvNetworkRecovery {
         boolean returnedDuringLoss = available != null && pendingLoss != null;
         if (available != null) cancelLoss();
         boolean changed=NETWORK.submit(available,links);
-        if (changed) POLICY.networkChanged(++epoch);
+        if (changed) {
+            returnedHome = null;
+            POLICY.networkChanged(++epoch);
+        }
         if (run && (changed || returnedDuringLoss)) begin();
         return available;
     }
@@ -399,6 +420,7 @@ public final class TvNetworkRecovery {
             return;
         }
         if (!isInteractive()) {
+            returnedHome = null;
             // A power sample may lag a warm return; it is not a screen-off broadcast.
             retry(ticket, attempt);
             return;
@@ -414,10 +436,15 @@ public final class TvNetworkRecovery {
             }
             // Host callbacks apply source/player-specific recovery; the Android adapter owns timing only.
             if (POLICY.accepts(ticket) && recovery != null) {
-                recovery.run();
+                // Consume at most the duplicate Back refresh, never a wake or a new network.
+                BooleanSupplier published = returnedHome;
+                returnedHome = null;
+                if (ticket.trigger() != WarmResume.Trigger.WARM_REENTRY || published == null
+                        || !published.getAsBoolean()) recovery.run();
                 if (POLICY.finish(ticket, true)) interruptedOwner.clear();
             }
         } catch (RuntimeException | LinkageError ignored) {
+            returnedHome = null;
             retry(ticket, attempt);
         }
     }
@@ -426,6 +453,7 @@ public final class TvNetworkRecovery {
         if (attempt + 1 < STABILITY.length) {
             MAIN.postDelayed(() -> renew(ticket, attempt + 1), STABILITY[attempt + 1]);
         } else {
+            returnedHome = null;
             POLICY.finish(ticket, false); // leave recovery pending for next bounded foreground opportunity
         }
     }

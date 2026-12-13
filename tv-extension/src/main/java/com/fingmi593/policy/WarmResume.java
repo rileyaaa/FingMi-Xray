@@ -42,6 +42,12 @@ public final class WarmResume {
         active = null;
     }
 
+    /** Only a short, debt-free return may reuse work done by a brand new Home. */
+    public synchronized boolean quickHomeReturn(long now) {
+        return initialized && !foreground && visible == Surface.HOME && now >= leftAt && now - leftAt < longIdleMs
+                && !needsRecovery && !homeWakePending && networkEpoch == recoveredHomeEpoch;
+    }
+
     public synchronized Ticket enter(Surface surface, long monotonicMs, boolean ordinaryBackReentry) {
         return enter(surface, monotonicMs, ordinaryBackReentry, false);
     }
