@@ -1036,6 +1036,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 }
             }, () -> {
                 if (lease.isCurrent() && isBindingOwner()) scopedPlaybackBlocked();
+            }, () -> {
+                if (lease.isCurrent() && isBindingOwner()) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");
             });
             return;
         }
@@ -1080,7 +1082,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                             fingmiPipe.discardIfInstalledFactory(calls);
                         }
                     },rejected);
-        },rejected);
+        },rejected,() -> {
+            if (held.isCurrent() && isBindingOwner()) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");
+        });
     }
 
     private boolean startWebPlayback(Result result) {

@@ -80,18 +80,22 @@ public final class TvPlaybackPipe {
         catch(IllegalArgumentException invalid){return true;}
     }
 
-    public void open(Consumer<Call.Factory> ready, Runnable failed) {
+    public void open(Consumer<Call.Factory> ready, Runnable failed, Runnable onReset) {
+        var epoch=TvXrayStore.mediaEpoch();
         TvXrayStore.Read stored=new TvXrayStore(host).read();
-        if(stored.state()==TvXrayStore.State.READY) start(stored.value(),ready,failed);
+        if(!epoch.current()) {stop();onReset.run();}
+        else if(stored.state()==TvXrayStore.State.READY) start(epoch,stored.value(),ready,failed,onReset);
         else {stop();failed.run();}
     }
 
-    public void start(TvXrayStore.Value config, Consumer<Call.Factory> ready, Runnable failed) {
+    private void start(TvXrayStore.MediaEpoch epoch,TvXrayStore.Value config,
+                       Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
         stop();
         long token=SERIAL.updateAndGet(previous -> Math.max(previous+1,SystemClock.elapsedRealtimeNanos()));
         var ticket=policy.begin(PlaybackOwnership.Route.XRAY,false);
-        Start start=new Start(ticket,token,config,ready,failed);
+        Start start=new Start(epoch,ticket,token,config,ready,failed,onReset);
         active=start;
+        if (!epoch.register(start.retired)) { stop(); onReset.run(); return; }
         try {
             if (!host.bindService(new Intent(host,TvXrayService.class),start,Context.BIND_AUTO_CREATE)) {
                 start.fail();
@@ -175,6 +179,9 @@ public final class TvPlaybackPipe {
     }
 
     final class Start implements ServiceConnection {
+        private final TvXrayStore.MediaEpoch epoch;
+        private final Runnable retired=this::profileRetired;
+        private final Runnable onReset;
         private final PlaybackOwnership.Ticket ticket;
         private final long token;
         private final TvXrayStore.Value config;
@@ -186,11 +193,23 @@ public final class TvPlaybackPipe {
         private Messenger service;
         private OkHttpClient media;
 
-        Start(PlaybackOwnership.Ticket ticket,long token,TvXrayStore.Value config,Consumer<Call.Factory> ready,Runnable failed) {
+        Start(TvXrayStore.MediaEpoch epoch,PlaybackOwnership.Ticket ticket,long token,TvXrayStore.Value config,
+              Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
+            this.epoch=epoch;this.onReset=onReset;
             this.ticket=ticket;this.token=token;this.config=config;this.ready=ready;this.failed=failed;
         }
 
-        private boolean owns() { return active==this && policy.owns(ticket) && !host.isDestroyed() && !host.isFinishing(); }
+        private boolean owns() { return epoch.current() && active==this && policy.owns(ticket) && !host.isDestroyed() && !host.isFinishing(); }
+
+        private void profileRetired() {
+            open.set(false);
+            main.post(() -> {
+                if(active!=this)return;
+                boolean notify=!host.isDestroyed()&&!host.isFinishing();
+                TvPlaybackPipe.this.stop();
+                if(notify)onReset.run(); // never treat a deliberate reset as a retryable playback error
+            });
+        }
 
         @Override public void onServiceConnected(ComponentName n, IBinder binder) {
             if(!owns())return;
@@ -227,7 +246,7 @@ public final class TvPlaybackPipe {
                     .addInterceptor(scoped)
                     .addNetworkInterceptor(scoped::checkNetwork)
                     .build();
-            open.set(true);
+            if(!epoch.activate(open))return true;
             if(policy.acknowledgeProxy(ticket,true))ready.accept(media);
             else close();
             return true;
@@ -245,6 +264,7 @@ public final class TvPlaybackPipe {
 
         private void close() {
             open.set(false);
+            epoch.unregister(retired);
             main.removeCallbacks(timeout);
             if (media!=null) { media.dispatcher().cancelAll(); media.connectionPool().evictAll(); }
             if (service!=null) {

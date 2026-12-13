@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -24,6 +25,45 @@ import javax.crypto.spec.GCMParameterSpec;
 /** TV-local authenticated record. No node, pin or raw rule text leaves the application. */
 final class TvXrayStore {
     private static final Object GUARD = new Object();
+    // Profile revocation only; no profile or context is stored here. Never wait on
+    // Keystore I/O while closing a player on the UI thread.
+    private static final Object MEDIA_LOCK = new Object();
+    private static volatile MediaEpoch playback = new MediaEpoch();
+
+    static MediaEpoch mediaEpoch() { return playback; }
+
+    static final class MediaEpoch {
+        private final Set<Runnable> listeners = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+        boolean current() { return this == playback; }
+
+        boolean register(Runnable listener) {
+            synchronized (MEDIA_LOCK) { return current() && listeners.add(listener); }
+        }
+
+        void unregister(Runnable listener) {
+            synchronized (MEDIA_LOCK) { listeners.remove(listener); }
+        }
+
+        boolean activate(AtomicBoolean gate) {
+            synchronized (MEDIA_LOCK) {
+                if (!current()) return false;
+                gate.set(true);
+                return true;
+            }
+        }
+    }
+
+    private static void retireMedia() {
+        synchronized (MEDIA_LOCK) {
+            MediaEpoch old = playback;
+            playback = new MediaEpoch();
+            // Listeners only close an atomic gate and enqueue UI-thread cleanup.
+            for (Runnable listener : old.listeners) listener.run();
+            old.listeners.clear();
+        }
+    }
+
     private static boolean unconfirmed; // guarded; prevents in-memory uncommitted data from starting a route.
     private static boolean clearIncomplete; // guarded; durable clear intent survives a failed in-memory rollback.
     private static final String KEY = "fingmi_tv_593_xray_v1";
@@ -91,6 +131,7 @@ final class TvXrayStore {
             Read prior=read();
             if (prior.state()!=State.READY || prior.value().pin().isEmpty()) return false;
             write(prior.value().withoutPin());
+            retireMedia();
             return true;
         }
     }
@@ -118,7 +159,10 @@ final class TvXrayStore {
             return rollback.commit();
         });
         if(result==SettingWrites.Outcome.CONFIRMED) {unconfirmed=false;return;}
-        if(result==SettingWrites.Outcome.UNCONFIRMED) unconfirmed=true;
+        if(result==SettingWrites.Outcome.UNCONFIRMED) {
+            unconfirmed=true;
+            retireMedia();
+        }
         throw new IllegalStateException(result==SettingWrites.Outcome.RESTORED ? "PREFERENCES_RESTORED" : "PREFERENCES_UNCONFIRMED");
     }
 
@@ -146,6 +190,7 @@ final class TvXrayStore {
             // A retry is explicit and idempotent, even if the alias is already gone.
             commitRecordEdit(prefs.edit().remove(RECORD).remove(IV).putBoolean(CLEAR_PENDING, true));
             clearIncomplete = true;
+            retireMedia();
             try {
                 KeyStore store=KeyStore.getInstance("AndroidKeyStore");
                 store.load(null);

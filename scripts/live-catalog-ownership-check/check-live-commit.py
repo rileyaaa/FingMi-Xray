@@ -112,7 +112,7 @@ class LiveCommit {
         void clearPreload(){}
 """ + extract(main / "player/PlayerManager.java","getKey") + """
     }
-    record Pending(Consumer<Factory> ready, Runnable failed) {}
+    record Pending(Consumer<Factory> ready, Runnable failed, Runnable reset) {}
     static class Pipe {
         Pending next;
         int discarded,stopped;
@@ -120,7 +120,7 @@ class LiveCommit {
         boolean prefers(Object id,boolean auto){return selected;}
         void stop(){stopped++;}
         void discardUncommittedPointer(){}
-        void open(Consumer<Factory> ready, Runnable failed){next=new Pending(ready,failed);}
+        void open(Consumer<Factory> ready, Runnable failed, Runnable reset){next=new Pending(ready,failed,reset);}
         void discardIfInstalledFactory(Factory f){discarded++;}
     }
     static class UriUtil {
@@ -169,7 +169,8 @@ class LiveCommit {
         final Activity mInput=this;
         final Player player=new Player();
         boolean bound=true;
-        int rejected,direct;
+        int rejected,direct,resets;
+        void resetPlaybackForError(String msg){resets++;}
         String navigation,mPlaybackKey;
         Activity mService=this;
         boolean ownsBinding(Object listener){return bound;}
@@ -220,12 +221,17 @@ class LiveCommit {
         Pending old=a.fingmiPipe.next;
         if(old==null || a.direct!=0)return false;
         switch(action) {
-            case "swap", "swapError" -> a.begin(catchup);
+            case "swap", "swapError", "swapReset" -> a.begin(catchup);
             case "sameURL" -> a.deliver(a.begin(catchup),key);
-            case "retire", "retireError" -> a.liveSources.retire();
-            case "lost", "lostError" -> a.bound=false;
+            case "retire", "retireError", "retireReset" -> a.liveSources.retire();
+            case "lost", "lostError", "lostReset" -> a.bound=false;
         }
         Factory media=new Factory(){};
+        if(action.endsWith("Reset")){
+            old.reset().run();
+            return a.resets==(action.equals("currentReset")?1:0) && a.rejected==0 &&
+                a.direct==0 && a.player.starts==0 && Objects.equals(a.navigation,prior);
+        }
         boolean failure=action.endsWith("Error");
         if(failure)old.failed().run();
         else old.ready().accept(media);
@@ -293,7 +299,8 @@ class LiveCommit {
         for(String prior:new String[]{null,"https://fixture.invalid/old","https://fixture.invalid/selected"})
             for(boolean catchup:List.of(false,true))
                 for(String action:List.of("ready","currentError","swap","sameURL","swapError","lost","lostError",
-                        "retire","retireError","disc","ordinary","staleResult","lateOn","lateOff")) {
+                        "retire","retireError","currentReset","swapReset","retireReset","lostReset",
+                        "disc","ordinary","staleResult","lateOn","lateOff")) {
                     total++;
                     if(test(prior,action,catchup))passed++;
                     else failures.merge(action,1,Integer::sum);

@@ -680,6 +680,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                     fingmiPipe.discardIfInstalledFactory(calls);
             }, () -> {
                 if (isBindingOwner() && lease.owns(result)) scopedPlaybackBlocked();
+            }, () -> {
+                if (isBindingOwner() && lease.owns(result)) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");
             });
             return;
         }

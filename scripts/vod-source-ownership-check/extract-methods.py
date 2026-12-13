@@ -67,6 +67,7 @@ final class Custody {
         events.add("error:"+(state.getPendingRequest()==null?"current":"pending-"+state.getPendingRequest().getId()));
         mVod.playbackError(msg);
     }
+    void resetPlaybackForError(String msg){host.resetPlaybackForError(msg);}
     void skipEpisode(){stopVideoPlayback(true);}
     void rotateBinding(){mService.owns=false;}
     void select(VodPlayRequest request){
@@ -173,7 +174,11 @@ final class Custody {
         Boolean overrideEnabled;
         Start active;
         int discarded,opened;
-        void open(Consumer<Call.Factory> ready,Runnable failed){
+        final class Epoch{boolean current(){return true;}}
+        final Epoch epoch=new Epoch();
+        Runnable reset;
+        void open(Consumer<Call.Factory> ready,Runnable failed,Runnable onReset){
+            reset=onReset;
             stop();
             active=new Start(policy.begin(PlaybackOwnership.Route.XRAY,false),ready,failed);
             opened++;

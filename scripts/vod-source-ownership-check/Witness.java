@@ -103,6 +103,20 @@ class Witness {
         c(ce.events.contains("error:current")&&ce.events.contains("reset")&&ce.player().starts.size()==1,
             "current failure is still reported and does not silently start a direct fallback");
 
+        for(String event:List.of("current","ownerGone","newEpisode")) {
+            var v=new Custody();
+            v.select(a);v.resolve(a,remote("same-url","original"));
+            v.fingmiPipe.toggle(v.mVod.resolvedIdentity(),false);
+            var current=item(1);v.select(current);v.resolve(current,remote("same-url","current"));
+            Runnable reset=v.fingmiPipe.reset;
+            if(event.equals("ownerGone"))v.rotateBinding();
+            if(event.equals("newEpisode"))v.select(item(2));
+            reset.run();
+            c(v.events.contains("reset")==event.equals("current") &&
+                v.events.stream().noneMatch(s->s.startsWith("error:")) && v.player().starts.size()==1,
+                "profile retirement only terminates the owning request without retry: "+event);
+        }
+
         var localDirect=new Custody();
         localDirect.select(a);localDirect.resolve(a,local());
         c(localDirect.player().spec.url.startsWith("file:")&&localDirect.player().spec.factory==null,"local direct file unchanged");
