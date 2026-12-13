@@ -347,8 +347,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         int recommendIndex = getRecommendIndex();
         boolean exist = recommendIndex - historyIndex == 2;
         if (renew) mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
-        if ((items.isEmpty() && exist) || (renew && exist)) mAdapter.removeItems(historyIndex, 1);
-        if ((!items.isEmpty() && !exist) || (renew && exist)) mAdapter.add(historyIndex, new ListRow(mHistoryAdapter));
+        if (items.isEmpty() || (mHistoryAdapter.size() > 0 && ((History) mHistoryAdapter.get(0)).getCid() != items.get(0).getCid())) {
+            mPresenter.setDelete(false);
+        }
+        if (exist && (items.isEmpty() || renew)) mAdapter.removeItems(historyIndex, 1);
+        if (!items.isEmpty() && (!exist || renew)) mAdapter.add(historyIndex, new ListRow(mHistoryAdapter));
         mHistoryAdapter.setItems(items, new BaseDiffCallback<History>());
     }
 
@@ -357,9 +360,9 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mHistoryAdapter.notifyArrayItemRangeChanged(0, mHistoryAdapter.size());
     }
 
-    private void clearHistory() {
+    private void clearHistory(int cid) {
         mAdapter.removeItems(getHistoryIndex(), 1);
-        History.clear(VodConfig.getCid());
+        History.clear(cid);
         mPresenter.setDelete(false);
         mHistoryAdapter.clear();
     }
@@ -473,6 +476,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     @Override
+    public boolean isCurrentHistory(HistoryPresenter source, History item) {
+        return source == mPresenter && item.getCid() == VodConfig.getCid() && mHistoryAdapter.indexOf(item) >= 0;
+    }
+
+    @Override
     public void onItemClick(History item) {
         VideoActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
     }
@@ -486,8 +494,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     @Override
-    public boolean onLongClick() {
-        if (mPresenter.isDelete()) clearHistory();
+    public boolean onLongClick(History item) {
+        if (mPresenter.isDelete()) clearHistory(item.getCid());
         else setHistoryDelete(true);
         return true;
     }
@@ -510,7 +518,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyUtil.isMenuKey(event)) showDialog();
-        if (KeyUtil.isActionDown(event) & KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title) return mBinding.recycler.getChildAt(0).requestFocus();
+        if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title) {
+            View row = mBinding.recycler.getChildAt(0);
+            if (row != null) return row.requestFocus();
+        }
         return super.dispatchKeyEvent(event);
     }
 

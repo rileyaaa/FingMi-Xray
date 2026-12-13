@@ -27,11 +27,13 @@ public class HistoryPresenter extends Presenter {
 
     public interface OnClickListener {
 
+        boolean isCurrentHistory(HistoryPresenter source, History item);
+
         void onItemClick(History item);
 
         void onItemDelete(History item);
 
-        boolean onLongClick();
+        boolean onLongClick(History item);
     }
 
     private void setLayoutSize() {
@@ -50,8 +52,9 @@ public class HistoryPresenter extends Presenter {
     }
 
     private void setClickListener(View root, History item) {
-        root.setOnLongClickListener(view -> listener.onLongClick());
+        root.setOnLongClickListener(view -> !listener.isCurrentHistory(this, item) || listener.onLongClick(item));
         root.setOnClickListener(view -> {
+            if (!listener.isCurrentHistory(this, item)) return;
             if (isDelete()) listener.onItemDelete(item);
             else listener.onItemClick(item);
         });
