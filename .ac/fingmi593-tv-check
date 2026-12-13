@@ -1,3 +1,4 @@
-Check Go graph closure and real TV pre-build inputs after d83cce78; never package or sign.
+Validate public graph projection, actual toolchain requirements and TV framework gates after cfcdf151.
 bridge-and-editor
+host-framework
 gradle-prebuild

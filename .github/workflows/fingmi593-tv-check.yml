@@ -29,7 +29,12 @@ jobs:
         run: bash scripts/fingmi593-tv-check.sh inputs
       - name: Compile and inspect the Node bridge for ARMv7 and ARM64
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        run: bash scripts/fingmi593-tv-check.sh node
+        run: |
+          if grep -Fxq 'gradle-prebuild' .ac/fingmi593-tv-check; then
+            bash scripts/fingmi593-tv-check.sh node --runner-exact
+          else
+            bash scripts/fingmi593-tv-check.sh node
+          fi
       - name: API 37.0 standby adapter DEX (preinstalled SDK only)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: |
@@ -45,6 +50,16 @@ jobs:
             bash scripts/xray-android-repro/check-tv.sh --runner
           else
             bash scripts/xray-android-repro/check-tv.sh --source-only
+          fi
+      - name: Controlled TV storage, playback ownership and HTTP fixtures
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          if grep -Fxq 'host-framework' .ac/fingmi593-tv-check; then
+            export JAVA_HOME="$JAVA_HOME_21_X64"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            bash scripts/fingmi593-framework.sh --runner
+          else
+            bash scripts/fingmi593-framework.sh --source-only
           fi
       - name: Optional real Gradle pre-build (blocked until media inputs are approved)
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}

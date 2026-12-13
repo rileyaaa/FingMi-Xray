@@ -89,6 +89,7 @@ cp native-bridge/go.{mod,sum} "$work/graph/"
 (
     cd "$work/graph"
     go mod download all
+    go list -m -f '{{if .Version}}{{.Path}} {{.Version}}{{end}}' all | sed '/^$/d' > "$work/public-requires"
     export GOPROXY=off
     go mod verify
     go list -mod=readonly -m -f '{{if .Version}}{{.GoMod}}{{end}}' all > paths
@@ -102,6 +103,39 @@ cp native-bridge/go.{mod,sum} "$work/graph/"
     echo "BRIDGE_GRAPH $count selected public descriptors"
 )
 cmp native-bridge/go.mod "$work/graph/go.mod"
+
+# An indirect version that is pruned in the application can be required by
+# the generated gobind go.mod. Mirror gomobile's parseModuleVersions for the
+# PUBLIC graph: every selected version becomes a direct requirement. This
+# pulls older, unselected go.mod files through the authenticated public
+# proxy without ever sending the project's private module name. No tidy or
+# extra sums are applied to the checked-in graph or to the offline binder.
+mkdir "$work/projection"
+(
+    cd "$work/projection"
+    {
+        printf 'module gobind\n\ngo 1.27.5\n\nrequire (\n'
+        cat "$work/public-requires"
+        printf ')\n'
+    } > go.mod
+    cp "$work/graph/go.sum" .
+    go list -mod=mod -m -json all > "$work/projected.json"
+    go mod graph > "$work/projected-edges"
+    export GOPROXY=off
+    go mod verify
+    go mod graph > "$work/verified-edges"
+    cmp "$work/projected-edges" "$work/verified-edges"
+    go list -mod=readonly -m -f '{{if .Version}}{{.Path}} {{.Version}}{{end}}' all |
+        sed '/^$/d' | sort > selected
+    # Pruning may expose extra metadata-only leaves, but no original pin
+    # may disappear or be changed by the temporary graph.
+    sort "$work/public-requires" > pinned
+    comm -23 pinned selected > displaced
+    if [[ -s displaced ]]; then cat displaced >&2; exit 2; fi
+    # Sentinel edge pruned by the application but required by gobind.
+    grep -Fxq 'github.com/go-logr/stdr@v1.2.2 github.com/go-logr/logr@v1.2.2' "$work/verified-edges"
+    echo "BRIDGE_GRAPH_DIRECT $(wc -l < selected) versions, $(wc -l < "$work/verified-edges") offline edges"
+)
 
 bash "$here/replay.sh" "$GOMODCACHE/cache/download" "$work/rebuilt"
 echo 'NATIVE_CHECK 44/44 synthetic imports plus rejection cases (host Go); exact AAR + source receipt'

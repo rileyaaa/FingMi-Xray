@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local/CI partial gates only. No network fetches, Android install, signing or publication.
+# Local/CI partial gates only. Only node --runner-exact may install pinned runner tools. No app install, signing or publication.
 set -euo pipefail
 umask 077
 cd -- "$(dirname -- "$0")/.."
@@ -71,7 +71,21 @@ node)
     : "${ANDROID_HOME:?Preinstalled Android SDK root required}"
     ndk="$ANDROID_HOME/ndk/28.2.13676358"
     cmake="$ANDROID_HOME/cmake/3.22.1/bin"
-    if [[ ! -x "$cmake/cmake" || ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
+    if [[ ${2:-} == --runner-exact ]]; then
+        : "${RUNNER_TEMP:?Require isolated runner}"
+        missing=()
+        [[ -f "$ndk/source.properties" ]] || missing+=('ndk;28.2.13676358')
+        [[ -x "$cmake/cmake" ]] || missing+=('cmake;3.22.1')
+        if (( ${#missing[@]} )); then
+            # Only use pre-authorized SDK manager packages. Never answer
+            # a license prompt, change SDK platforms or fall back here.
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+                --install "${missing[@]}" </dev/null
+        fi
+        grep -E '^Pkg\.Revision[[:space:]]*=[[:space:]]*28\.2\.13676358$' "$ndk/source.properties"
+        "$cmake/cmake" --version | grep -Fx 'cmake version 3.22.1'
+        echo 'NODE_EXACT: NDK r28c / CMake 3.22.1'
+    elif [[ ! -x "$cmake/cmake" || ! -f "$ndk/build/cmake/android.toolchain.cmake" ]]; then
         # Same C++17 source, independent link probe on a stock Ubuntu runner.
         # Do not change the app's Gradle settings or claim the historical toolchain.
         ndk="$ANDROID_HOME/ndk/30.0.16248370"

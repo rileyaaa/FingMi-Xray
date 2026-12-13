@@ -62,9 +62,20 @@ bash scripts/test-fingmi593-media-gradle.sh "$zip" "$work/guard"
 # The real build still uses the repository's own plugin resolution and
 # JetBrains 21 daemon criteria. Do not substitute fixture dependencies.
 export GRADLE_USER_HOME="$work/product-home"
-echo 'PREBUILD_593 starting :app:preLeanbackDebugBuild; no SDK download or assembly'
+cat > "$work/receipt.gradle" <<'GRADLE'
+gradle.settingsEvaluated {
+    def vendor = System.getProperty("java.vendor")
+    def version = System.getProperty("java.version")
+    println("PREBUILD_JVM ${vendor} ${version}")
+    if (!vendor.contains("JetBrains") || JavaVersion.current() != JavaVersion.VERSION_21) {
+        throw new GradleException("A genuine JetBrains 21 daemon is required")
+    }
+}
+GRADLE
+echo 'PREBUILD_593 TV policy, native modules and :app:preLeanbackDebugBuild; no SDK download or assembly'
 "$work/guard/tool/gradle-9.7.1/bin/gradle" --no-daemon --console=plain \
     --no-build-cache --no-configuration-cache --max-workers=2 \
-    -Pandroid.builder.sdkDownload=false :app:preLeanbackDebugBuild
+    -Pandroid.builder.sdkDownload=false --init-script "$work/receipt.gradle" --continue \
+    :tv-extension:classes :nodejs:externalNativeBuildDebug :app:preLeanbackDebugBuild
 echo 'PREBUILD_593 returned without an approved media set; inspect the pre-build dependency' >&2
 exit 1
