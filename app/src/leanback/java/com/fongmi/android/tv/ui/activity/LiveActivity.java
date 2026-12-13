@@ -525,7 +525,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void showUI() {
         if (isVisible(mBinding.recycler) || mGroupAdapter.getItemCount() == 0) return;
-        mInput.cancelSeek();
+        cancelLiveInput();
         mBinding.recycler.setVisibility(View.VISIBLE);
         setPosition();
         setUITimer();
@@ -725,7 +725,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void showControl(View view) {
-        mInput.cancelSeek();
+        cancelLiveInput();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         mBinding.widget.top.setVisibility(View.VISIBLE);
         App.post(view::requestFocus, 25);
@@ -1497,6 +1497,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onPause() {
+        cancelLiveInput();
         if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
         TvNetworkRecovery.paused(this);
         super.onPause();

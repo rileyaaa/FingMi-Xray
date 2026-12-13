@@ -59,11 +59,12 @@ class LiveTimer {
         int code,action;
         KeyEvent(int c,int a){code=c;action=a;}
         int getAction(){return action;} int getKeyCode(){return code;}
-        int getRepeatCount(){return 0;} int getDeviceId(){return 2;}
+        int device=2; int getRepeatCount(){return held?1:0;} int getDeviceId(){return device;}
         long time=42;
         boolean held;
         long getDownTime(){return time;} boolean isLongPress(){return held;}
-        boolean isCanceled(){return false;}
+        boolean canceled;
+        boolean isCanceled(){return canceled;}
 """ + events + "\n}" + nested(base/"Constant.java") + keys + """
     static class Context {}
     static class MotionEvent {}
@@ -99,6 +100,9 @@ class LiveTimer {
         static final int VISIBLE=0,INVISIBLE=4,GONE=8;
         final View player=this, decoder=this, speed=this, scale=this, text=this, audio=this, video=this;
         final View reset=this,replay=this,repeat=this,danmaku=this,edition=this,chapter=this,opening=this,ending=this;
+        View top=this,recycler=this,panel=this;
+        View getRoot(){return panel;}
+        void requestFocus(){}
         void setPlayer(PlaybackService ignored){}
         final View widget=this,message=this,digital=this,control=this,action=this,line=this,title=this,subtitle=this,channel=this;
         boolean selected;
@@ -393,9 +397,20 @@ class LiveTimer {
         void setPosition(String n){number=n;}
         int line;
         void prevLine(){line--;} void nextLine(boolean force){line++;}
-        public boolean canHandleKeyEvent(){return true;}
-        public void onSeeking(long dt){} public void onKeyCenter(){}
-        public void onMenu(){}
+        {mBinding.panel=new View();mBinding.recycler=new View();mBinding.top=new View();}
+        boolean isVisible(View view){return view.visibility==View.VISIBLE;}
+        boolean isGone(View view){return view.visibility==View.GONE;}
+        void hideEpg(){} void hideInfo(){} void setUITimer(){} void setR1Callback(){}
+        int getItemCount(){return 2;}
+        View getFocus2(){return mBinding;}
+        void setPosition(){}
+        public void onSeeking(long dt){}
+        void raw(int key,int action,int device,long when,boolean canceled){
+            KeyEvent e=new KeyEvent(key,action);
+            e.time=when;e.device=device;e.canceled=canceled;
+            mInput.onKeyEvent(e);
+        }
+""" + methods(live,"onPause","canHandleKeyEvent","onKeyCenter","onMenu","showControl","showUI") + """
 """ + methods(live,"onAction","checkPlay","onPlay","onPaused",
               "onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
               "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","setLive","isPlaybackServiceReady","onReclaim",
@@ -409,6 +424,7 @@ class LiveTimer {
         void transition(String event){
             switch(event) {
                 case "lost" -> onServiceDisconnected(new ComponentName());
+                case "pause" -> onPause();
                 case "rebound" -> { onServiceDisconnected(new ComponentName()); mService=mController=new PlaybackService(); }
                 case "replaced" -> {onPlaybackBindingReplaced(); playbackReplaced=true;mService.bound=false;}
                 case "restored" -> {onPlaybackBindingReplaced(); playbackReplaced=false;}
@@ -429,6 +445,57 @@ class LiveTimer {
     }
     static void expect(boolean b){if(!b)throw new AssertionError();}
     public static void main(String[] args){
+        for(int code:List.of(KeyEvent.KEYCODE_0+3,KeyEvent.KEYCODE_NUMPAD_0+3,KeyEvent.KEYCODE_DPAD_CENTER)){
+            boolean enter=code==KeyEvent.KEYCODE_DPAD_CENTER;
+            for(String step:List.of("normal","pause","rebound","restored","stop","canceled","differentDevice","wrongDownTime")){
+                check("Live key release "+step+" "+code,()->{
+                    Activity a=new Activity();
+                    a.raw(code,0,2,32,false);
+                    if(step.equals("differentDevice")||step.equals("wrongDownTime")){
+                        a.raw(code,1,step.equals("differentDevice")?3:2,step.equals("wrongDownTime")?31:32,false);
+                        expect(a.mBinding.recycler.visibility==View.GONE&&a.mBinding.visibility==View.GONE);
+                    } else if(!step.equals("canceled"))a.transition(step);
+                    a.raw(code,1,2,32,step.equals("canceled"));
+                    App.advance(2000);
+                    boolean valid=step.equals("normal")||step.equals("differentDevice")||step.equals("wrongDownTime");
+                    expect(a.number.equals(!enter&&valid?"3":""));
+                    expect(a.mBinding.recycler.visibility==(enter&&valid?View.VISIBLE:View.GONE));
+                    if(!valid){
+                        a.raw(code,0,2,71,false);
+                        a.raw(code,1,2,32,false);
+                        a.raw(code,1,2,71,false);
+                        App.advance(2000);
+                        expect(enter?a.mBinding.recycler.visibility==View.VISIBLE:a.number.equals("3"));
+                    }
+                });
+            }
+        }
+        for(String step:List.of("pause","panel","drawer","normal")){
+            check("Live digit deadline "+step,()->{
+                Activity a=new Activity();a.key(KeyEvent.KEYCODE_0+1);App.advance(1999);
+                switch(step){
+                    case "pause" -> a.onPause();
+                    case "drawer" -> a.key(KeyEvent.KEYCODE_DPAD_CENTER);
+                    case "panel" -> a.key(KeyEvent.KEYCODE_MENU);
+                }
+                App.advance(2000);
+                expect(a.number.equals(step.equals("normal")?"1":"")&&a.mBinding.visibility==View.GONE);
+            });
+        }
+        check("Live held center opens controls only",()->{
+            Activity a=new Activity();int key=KeyEvent.KEYCODE_DPAD_CENTER;
+            a.raw(key,0,2,51,false);
+            KeyEvent press=new KeyEvent(key,0);press.held=true;press.time=51;
+            a.mInput.onKeyEvent(press);expect(a.mBinding.panel.visibility==View.VISIBLE);
+            a.mBinding.panel.visibility=View.GONE;
+            a.raw(key,1,2,51,false);expect(a.mBinding.recycler.visibility==View.GONE);
+        });
+        check("Live overlapping digits",()->{
+            Activity a=new Activity();int d=KeyEvent.KEYCODE_0;
+            a.raw(d+4,0,2,12,false);a.raw(d+8,0,2,13,false);
+            a.raw(d+4,1,2,12,false);a.raw(d+8,1,2,13,false);
+            App.advance(2000);expect(a.number.equals("48"));
+        });
         for(String event:List.of("lost","replaced","pause","windowed","next","web")){
             check("VOD held speed "+event,()->{
                 VideoWeb a=new VideoWeb();a.mInput.setFullscreen(true);

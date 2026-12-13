@@ -77,6 +77,8 @@ The optional `combined-dex` marker requires `bridge-and-editor`, `gradle-compone
 
 ### Live remote-control deadlines
 
+TV channel digits and OK/Enter are committed on release only for matching device, key and press time. Pausing or opening the drawer or controls cancels any queued number, so it cannot unexpectedly change the channel under the menu. The input replay covers overlapping digits, a long OK press, canceled keys and a delayed release arriving during a newer press.
+
 [The host key replay](../scripts/live-catalog-ownership-check/check-live-input.py) exercises Leanback `LiveInput` and `SeekInput`, delayed App callbacks and the Activity handoff methods. With controlled scheduler, player, service, controller and views, the original passed 9/26; disconnects or a pending controller could dereference null, and stale 250 ms seeks or 2 s channel numbers could act on a replacement. The revised code cancels both pending inputs on owner replacement, disconnect, stop or destroy, preserves normal left/right switching for unseekable broadcasts and passes 26/26. A cold/slow binding, time-shift and actual DPAD input still need a TV.
 
 TV web playback now checks the active page’s own position and duration for left/right seeking, not the stopped native player. An unseekable broadcast keeps line switching; closing the page cancels any delayed key commit before a native item can inherit it. The key replay includes 36 web cases with controlled playback state and no actual WebView.

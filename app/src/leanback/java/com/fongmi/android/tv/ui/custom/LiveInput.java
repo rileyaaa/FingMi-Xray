@@ -6,10 +6,16 @@ import android.view.KeyEvent;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.utils.KeyUtil;
 
+import java.util.HashMap;
+import java.util.Map;
+
 public final class LiveInput extends SeekInput<LiveInput.Listener> {
 
     private static final int CHANNEL_NUMBER_TIMEOUT_MS = 2000;
 
+    private record RemoteKey(int device, int code) {}
+
+    private final Map<RemoteKey, Long> presses = new HashMap<>();
     private final StringBuilder channelNumber;
 
     private final Runnable findChannel = this::findChannel;
@@ -39,12 +45,23 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
             listener.onKeyUp();
         } else if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event)) {
             listener.onKeyDown();
-        } else if (KeyUtil.isActionUp(event) && KeyUtil.isDigitKey(event)) {
-            appendChannelDigit(event.getKeyCode());
-        } else if (KeyUtil.isActionUp(event) && KeyUtil.isEnterKey(event)) {
-            listener.onKeyCenter();
-        } else if (KeyUtil.isMenuKey(event) || (event.isLongPress() && KeyUtil.isEnterKey(event))) {
+        } else if (KeyUtil.isDigitKey(event) || KeyUtil.isEnterKey(event)) {
+            handleReleaseKey(event);
+        } else if (KeyUtil.isMenuKey(event) && !event.isCanceled()) {
             listener.onMenu();
+        }
+    }
+
+    // Releases are valid only for presses admitted by this screen. Overlapping
+    // digits must still work and a stale release must not erase a newer press.
+    private void handleReleaseKey(KeyEvent event) {
+        RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode());
+        if (KeyUtil.isActionDown(event)) {
+            if (event.getRepeatCount() == 0) presses.put(key, event.getDownTime());
+            if (event.isLongPress() && KeyUtil.isEnterKey(event) && presses.remove(key, event.getDownTime())) listener.onMenu();
+        } else if (KeyUtil.isActionUp(event) && presses.remove(key, event.getDownTime()) && !event.isCanceled()) {
+            if (KeyUtil.isDigitKey(event)) appendChannelDigit(event.getKeyCode());
+            else listener.onKeyCenter();
         }
     }
 
@@ -55,6 +72,7 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     }
 
     public void cancelPendingInput() {
+        presses.clear();
         cancelSeek();
         App.removeCallbacks(findChannel);
         channelNumber.setLength(0);

@@ -130,7 +130,8 @@ class HomeActivity extends Activity {
         LiveScreen mLive=this, mViewModel=this;
         Object mChannel;
         boolean selected,active,bound=true;
-        int parsed;
+        int parsed, inputCancellations;
+        void cancelLiveInput(){inputCancellations++;}
         boolean isEmpty(){return true;}
         void getLive(){parsed++;}
         boolean isBindingOwner(){return bound;}
@@ -189,6 +190,7 @@ class HomeActivity extends Activity {
             default -> network(2);
         }
         if(name.equals("pause"))a.onPause();
+        require(a.inputCancellations==(Set.of("pause","long","short").contains(name)?1:0),"live input not retired on pause");
         if(name.equals("destroy"))a.destroyed=true;
         if(name.equals("finish"))a.finishing=true;
         Looper.to(Looper.now()+349);
