@@ -55,8 +55,15 @@ import java.util.function.Function;
 class LiveCommit {
     @interface Nullable {} @interface NonNull {}
     record Group(String getName) {}
-    record Channel(Group getGroup, int getIndex) {
-        String getName(){return "TVBS";} String getShow(){return "line 2";}
+    static class Channel {
+        final Group group;
+        final int index;
+        final String name,number,show;
+        Channel(Group group,int index){this(group,index,"TVBS","001");}
+        Channel(Group group,int index,String name,String number){
+            this.group=group;this.index=index;this.name=name;this.number=number;show="line 2";
+        }
+""" + extract(main / "bean/Channel.java","getGroup","getIndex","getName","getNumber","getShow","equals","hashCode") + """
     }
     record EpgData() {}
     record MediaMetadata() {}
@@ -435,10 +442,30 @@ class LiveCommit {
         final Rules fingmiPipe=new Rules();
         final LiveSourceAdmission.Owner liveSources=new LiveSourceAdmission.Owner();
         final LivePlaybackController mLive=new Activity().model;
-        final Channel mChannel=new Channel(new Group("news"),1);
+        final Channel mChannel;
+        Menu(){this(new Channel(new Group("news"),1));}
+        Menu(Channel item){mChannel=item;}
 """ + extract(tv,"fingmiGroup","fingmiIdentity","captureLiveSource","retireLiveSource","fingmiLiveAuto") + identity + """
         void click(){
 """ + toggle + """
+        }
+        boolean numbered(boolean automatic,String mode) {
+            fingmiPipe.host=new TvXrayStore.Value(automatic?"news,other":"","",false);
+            mLive.state.setChannel(mChannel);
+            mLive.state.setPendingRequest(LivePlayRequest.live(mChannel,0));
+            click();
+            if(captureLiveSource(mLive.state.getPendingRequest()).protectsRemotePointer()==automatic)return false;
+            Channel next=switch(mode) {
+                case "same" -> mChannel;
+                case "line" -> new Channel(mChannel.getGroup(),0,"","001");
+                case "number" -> new Channel(mChannel.getGroup(),1,"","002");
+                case "named" -> new Channel(mChannel.getGroup(),1,"001","001");
+                case "group" -> new Channel(new Group("other"),1,"","001");
+                case "blank" -> new Channel(mChannel.getGroup(),1,"","");
+                default -> throw new AssertionError();
+            };
+            boolean retain=mode.equals("same")||mode.equals("line");
+            return captureLiveSource(LivePlayRequest.live(next,0)).protectsRemotePointer()==(automatic ^ retain);
         }
         boolean test(String rule,boolean oldReplay,boolean selectedReplay,boolean manual,boolean otherLine){
             fingmiPipe.host=new TvXrayStore.Value(rule.equals("group")?"News":"",
@@ -641,6 +668,14 @@ class LiveCommit {
                 else failures.merge(rule+" old="+old+" next="+replay,1,Integer::sum);
             }
         System.out.println("TV_LIVE_MANUAL_TOGGLE "+passed+"/"+total+" JVM; real user action, local rule inputs only");
+        passed=total=0;
+        for(boolean automatic:List.of(true,false))for(String mode:List.of("same","line","number","named","group","blank")){
+            total++;
+            var first=new Channel(new Group("news"),1,"",mode.equals("blank")?"":"001");
+            if(new Menu(first).numbered(automatic,mode))passed++;
+            else failures.merge("unnamed "+mode,1,Integer::sum);
+        }
+        System.out.println("TV_LIVE_NUMBERED "+passed+"/"+total+" JVM; actual row identity and handoff");
         if(!failures.isEmpty())throw new AssertionError(failures);
     }
 }
