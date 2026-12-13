@@ -277,6 +277,26 @@ class FavoriteLines {
         renderLineSelection(old,false);
         check(row.getIndex()==1,"non-favorites group was modified");
     }
+    void txtDirectives() {
+        var source=new Live();
+        txt(source,String.join("\\n",
+            "A,#genre#",
+            "ua=Fixture",
+            "#KODIPROP:inputstream.adaptive.common_headers=X-List=local,https://tv.invalid/catalog",
+            "origin local,https://tv.invalid/01",
+            "ua Plus,https://tv.invalid/02?ua=label",
+            "origin UHD=1,https://tv.invalid/04",
+            "News,https://tv.invalid/03"));
+        var channels=source.getGroups().get(0).getChannel();
+        int passed=0;
+        if(channels.size()==4) passed++;
+        for(String name:List.of("origin local","ua Plus","origin UHD=1","News")){
+            var channel=channels.stream().filter(item->item.getName().equals(name)).findFirst().orElse(null);
+            if(channel!=null && channel.getHeaders().equals(Map.of("User-Agent","Fixture","X-List","local,https://tv.invalid/catalog"))) passed++;
+        }
+        System.out.println("TV_TXT_DIRECTIVES "+passed+"/5 JVM_ONLY");
+        check(passed==5,"parsed a setting as a station or a station as a setting");
+    }
     void txtHeaders() {
         String config="#KODIPROP:inputstream.adaptive.stream_headers=";
         var source=new Live();
@@ -470,6 +490,7 @@ class FavoriteLines {
             new FavoriteLines().savedLine();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
+            new FavoriteLines().txtDirectives();
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");

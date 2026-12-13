@@ -197,7 +197,11 @@ public class LiveParser {
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
             String[] split = line.split(",", 2);
-            if (setting.find(line)) setting.check(line);
+            // A station name can start with "ua" or "origin"; its URL is not a directive.
+            if (setting.txtDirective(split[0])) {
+                setting.check(line);
+                continue;
+            }
             if (line.contains("#genre#")) setting.clear();
             if (line.contains("#genre#")) live.getGroups().add(Group.create(split[0], live.isPass()));
             if (split.length > 1 && live.getGroups().isEmpty()) live.getGroups().add(Group.create());
@@ -240,6 +244,16 @@ public class LiveParser {
 
         private boolean find(String line) {
             return line.startsWith("ua") || line.startsWith("parse") || line.startsWith("click") || line.startsWith("header") || line.startsWith("format") || line.startsWith("origin") || line.startsWith("referer") || line.startsWith("forceKey") || line.startsWith("#EXTHTTP:") || line.startsWith("#EXTVLCOPT:") || line.startsWith("#KODIPROP:");
+        }
+
+        private boolean txtDirective(String field) {
+            if (field.startsWith("#")) return find(field);
+            int separator = field.indexOf('=');
+            if (separator < 0) return false;
+            return switch (field.substring(0, separator)) {
+                case "ua", "parse", "click", "header", "format", "origin", "referer", "forceKey" -> true;
+                default -> false;
+            };
         }
 
         private void check(String line) {
