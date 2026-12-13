@@ -49,7 +49,7 @@ class Catalog {
         static void post(Runnable r) { ui.add(r); }
         static final Set<Runnable> timers=new HashSet<>();
         static void post(Runnable r,long delay){timers.add(r);}
-        static void removeCallbacks(Runnable r){timers.remove(r);}
+        static void removeCallbacks(Runnable... items){for(Runnable r:items)timers.remove(r);}
     }
     static class Util {static boolean tv=true;static boolean isLeanback(){return tv;}}
     static class R {static class string {static final int live_refresh=1,error_empty=2,error_config_get=3;}}
@@ -81,14 +81,14 @@ class Catalog {
     }
     static class MoreExecutors { static Executor directExecutor() { return Runnable::run; } }
     interface ListenableFuture<T> { boolean cancel(boolean interrupt); }
-    record Callback<T>(Consumer<T> success, Consumer<Throwable> failure) {}
+    record FutureDone<T>(Consumer<T> success, Consumer<Throwable> failure) {}
     static class FluentFuture<T> implements ListenableFuture<T> {
         final Callable<T> job;
         boolean done;
         FluentFuture(Callable<T> job) { this.job = job; }
         static <R> FluentFuture<R> from(FluentFuture<R> task) { return task; }
         public boolean cancel(boolean interrupt) { return !done; }
-        void addCallback(Callback<T> callback, Executor executor) {
+        void addCallback(FutureDone<T> callback, Executor executor) {
             workers.add(() -> {
                 // Even cancelled work can race completion; the production
                 // generation check, not this double, must reject stale delivery.
@@ -104,15 +104,26 @@ class Catalog {
     }
     static class Task {
         static <T> FluentFuture<T> submit(Callable<T> job, long timeout) { return new FluentFuture<>(job); }
-        static <T> Callback<T> callback(Consumer<T> success, Consumer<Throwable> fail) {
-            return new Callback<>(success, fail);
+        static <T> FutureDone<T> callback(Consumer<T> success, Consumer<Throwable> fail) {
+            return new FutureDone<>(success, fail);
         }
     }
     static class LivePlaybackState { void reset() {} }
     static class PlaybackResult<T> {}
     static class LivePlayRequest {}
     static class Epg {}
-    static class Notify { static String getError(Throwable t) { return t.getMessage(); } }
+    static class Notify {
+        static int warnings;
+        static void show(String msg){warnings++;}
+        static String getError(Throwable t) { return t.getMessage(); }
+    }
+    static class Callback {
+        public void start(){}
+        public void success(){}
+        public void error(String msg){}
+    }
+    record Config(){}
+    static class Source {static Source get(){return new Source();}void exit(){}}
     record Group(String name, boolean hidden) {
         boolean isHidden() { return hidden; }
         void setPosition(int unused) {}
@@ -137,11 +148,19 @@ class Catalog {
         static final LiveConfig INSTANCE = new LiveConfig();
         static LiveConfig get() { return INSTANCE; }
         static boolean isOnly(){return false;}
+        Config restored;
+        static void load(Config config,Callback cb){get().restored=config;}
         Live home;
         Live getHome() { return home; }
         int[] findKeepPosition(List<Group> visible) { return new int[]{1,0}; }
     }
-    static class Parent { protected void onResume(){} }
+    static class Parent {
+        boolean destroyed, finishing;
+        protected void onResume(){}
+        protected void onDestroy(){destroyed=true;}
+        boolean isDestroyed(){return destroyed;}
+        boolean isFinishing(){return finishing;}
+    }
     static class WarmResume {enum Surface {LIVE}}
     static class ImgUtil {static void resetNetworkFailures(){}}
     static class OkHttp {static void refreshForegroundNetwork(boolean unused){}}
@@ -153,7 +172,14 @@ class Catalog {
         }
     }
     static class Screen extends Parent {
-        Runnable wake;
+        Runnable wake, mR0, mR1, mR3, mR4;
+        Screen mClock=this;
+        void retireLiveSource(){}
+        void stop(){}
+        void release(){}
+        void cancelLiveInput(){}
+        boolean isOwner(){return true;}
+        void setLive(Live item){throw new AssertionError("unexpected replacement");}
         Object mChannel;
         boolean binding=true, active, pending, retained;
         boolean isBindingOwner(){return binding;}
@@ -193,7 +219,8 @@ class Catalog {
         void setSelectedPosition(int unused) {}
         void notifyDataSetChanged() {}
         void setWidth(Live live) {}
-""" + "".join(method(activity,s) for s in ["getLive()","showProgress()","hideProgress()","setTraffic()",
+""" + "".join(method(activity,s) for s in ["getCallback()","getCallback(Config config)","onDestroy()",
+                                          "getLive()","showProgress()","hideProgress()","setTraffic()",
                                           "showError(String text)","hideError()","onLoadErrorObserved(String msg)"]
              ) + method(activity, "getHome()") + method(activity, "onLiveParsed(Live live)") + method(
     activity, "setGroup(Live live)") + method(activity, "setPosition(int[] position)") + method(
@@ -397,6 +424,40 @@ class Catalog {
         System.out.println("TV_CATALOG_WAKE "+pass+"/"+n+" JVM; foreground callback, initial feed and active ownership");
         return n==pass;
     }
+    static boolean callbackLifetime(){
+        int n=0,pass=0;
+        for(String outcome:List.of("ok","error","rollback"))
+            for(String state:List.of("live","finishing","destroyed","recreated")){
+                var screen=new Screen();
+                var model=screen.model=new LiveViewModel();
+                var config=new Config();
+                LiveConfig.get().restored=null;
+                LiveConfig.get().home=new Live("station",ZoneId.of("UTC"));
+                var callback=outcome.equals("rollback")?screen.getCallback(config):screen.getCallback();
+                Notify.warnings=0;
+                callback.start();
+                App.post(()->{if(outcome.equals("ok"))callback.success();else callback.error("offline");});
+                if(state.equals("finishing"))screen.finishing=true;
+                if(state.equals("destroyed") || state.equals("recreated")){
+                    if(state.equals("destroyed"))model.onCleared();
+                    screen.onDestroy();
+                }
+                drain();
+                boolean active=state.equals("live"), parse=active && outcome.equals("ok");
+                boolean rollback=outcome.equals("rollback");
+                boolean ok=workers.size()==(parse?1:0) && Notify.warnings==(active&&!parse?1:0)
+                        && LiveConfig.get().restored==(rollback?config:null);
+                if(App.timers.remove(screen.mR2))screen.mR2.run();
+                if(!state.equals("finishing"))ok&=App.timers.contains(screen.mR2)==parse;
+                while(!workers.isEmpty())workers.remove().run();
+                drain();App.removeCallbacks(screen.mR2);
+                n++;
+                if(ok)pass++;
+                else System.err.println("CATALOG_CONFIG_OWNER_FAIL "+outcome+" "+state);
+            }
+        System.out.println("TV_CATALOG_CONFIG_OWNER "+pass+"/"+n+" JVM; delayed initial load and replacement rollback");
+        return pass==n;
+    }
     static class HomeFlow {
         static class Util { static boolean tv=true; static boolean isLeanback(){return tv;} }
         static class Notify {
@@ -550,7 +611,7 @@ class Catalog {
                 else System.err.println("RETAINED_FAIL ["+name+"] "+mode);
             }
         System.out.println("TV_CATALOG_REATTACH "+ok+"/"+n+" JVM; delivered replay vs pending selection");
-        if (!HomeFlow.exercise() || !catalogOutcomes() || !wakeCatalog() || total!=pass || ok!=n) System.exit(1);
+        if (!HomeFlow.exercise() || !catalogOutcomes() || !wakeCatalog() || !callbackLifetime() || total!=pass || ok!=n) System.exit(1);
     }
 }
 """

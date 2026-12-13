@@ -303,11 +303,15 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         return new Callback() {
             @Override
             public void success() {
+                // A completed config may outlive this Activity. Starting getLive
+                // after teardown also starts a traffic timer nobody can retire.
+                if (isFinishing() || isDestroyed()) return;
                 getLive();
             }
 
             @Override
             public void error(String msg) {
+                if (isFinishing() || isDestroyed()) return;
                 Notify.show(msg);
             }
         };
@@ -1146,6 +1150,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             @Override
             public void error(String msg) {
                 LiveConfig.load(config, new Callback());
+                if (isFinishing() || isDestroyed()) return;
                 Notify.show(msg);
                 hideProgress();
             }
