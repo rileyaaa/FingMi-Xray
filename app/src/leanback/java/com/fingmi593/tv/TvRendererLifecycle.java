@@ -25,6 +25,7 @@ public final class TvRendererLifecycle {
     private static final Set<Activity> started = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Set<Activity> resumed = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final int WAKE_CHECKS = 3;
     private static Runnable pendingWake;
     private static Context app;
     private static Predicate<Context> start;
@@ -44,7 +45,7 @@ public final class TvRendererLifecycle {
         } else {
             homes.remove(home);
         }
-        update();
+        update(granted ? WAKE_CHECKS : 0);
     }
 
     public static void started(Activity page) {
@@ -53,8 +54,8 @@ public final class TvRendererLifecycle {
     }
 
     public static void resumed(Activity page) {
-        if (started.contains(page)) resumed.add(page);
-        update();
+        boolean firstResume = started.contains(page) && resumed.add(page);
+        update(firstResume ? WAKE_CHECKS : 0);
     }
 
     public static void paused(Activity page) {
@@ -114,13 +115,13 @@ public final class TvRendererLifecycle {
         PowerManager power = app.getSystemService(PowerManager.class);
         if (power == null) return;
         if (!power.isInteractive()) {
-            // Some TVs deliver SCREEN_ON before the power service reports interactive.
+            // SCREEN_ON can precede onResume or the permission result while power still lags.
             if (wakeChecks > 0 && pendingWake == null) {
                 pendingWake = () -> {
                     pendingWake = null;
                     update(wakeChecks - 1);
                 };
-                main.postDelayed(pendingWake, 200L * (4 - wakeChecks));
+                main.postDelayed(pendingWake, 200L * (WAKE_CHECKS + 1 - wakeChecks));
             }
             return;
         }
@@ -153,7 +154,7 @@ public final class TvRendererLifecycle {
                     stopIfRequested();
                 } else if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
                     screenOff = false;
-                    update(3);
+                    update(WAKE_CHECKS);
                 }
             }
         };

@@ -192,6 +192,39 @@ class RendererReplay {
         check(starts==before && Looper.queued()==0,"bounded-recheck");
         h.onPause(); h.onStop(); h.onDestroy();
         check(app.listener==null && starts==stops,"late-retirement");
+        // A television may report SCREEN_ON while the visible application's resume is pending.
+        h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
+        screen(false); h.onPause(); before=starts;
+        if(app.listener!=null)app.listener.onReceive(app,new Intent("on"));
+        Looper.to(15250);
+        check(starts==before && Looper.queued()==0,"wake-before-resume");
+        h.onResume(); Looper.to(15500);
+        check(starts==before,"resumed-still-dark");
+        power.interactive=true; Looper.to(16800);
+        check(starts==before+1 && Looper.queued()==0,"power-after-resume");
+        h.onPause(); h.onStop(); h.onDestroy();
+        check(app.listener==null && starts==stops,"reentry-retired");
+        // No screen broadcast was observable until the permission callback.
+        power.interactive=false; before=starts;
+        h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
+        Looper.to(17200); check(starts==before,"grant-while-dark");
+        power.interactive=true; Looper.to(18400);
+        check(starts==before+1 && Looper.queued()==0,"power-after-grant");
+        screen(false); h.onPause(); h.onResume(); before=starts;
+        power.interactive=true; Looper.to(20000);
+        check(starts==before && Looper.queued()==0,"explicit-screen-off-wins");
+        h.onPause(); h.onStop(); h.onDestroy();
+        check(app.listener==null && starts==stops,"grant-owner-retired");
+        power.interactive=false; before=starts;
+        h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
+        h.onPause(); h.onStop(); h.onDestroy(); power.interactive=true; Looper.to(21600);
+        check(app.listener==null && starts==before && Looper.queued()==0,"no-delayed-start-after-owner-retires");
+        if(Build.VERSION.SDK_INT>=37){
+            h=new HomeActivity(); h.checkPermission(); h.onStart(); h.onResume(); h.deliver.accept(true);
+            allowed=false; h.onResume();
+            check(starts==stops,"duplicate-resume-rechecks-permission");
+            h.onPause(); h.onStop(); h.onDestroy();
+        }
         System.out.println("TV_RENDERER API="+args[0]+" "+(checked-failed)+"/"+checked+"; JVM only, DLNA NOT_RUN");
         if(failed!=0)System.exit(1);
     }
