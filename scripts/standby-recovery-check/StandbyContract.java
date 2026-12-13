@@ -280,6 +280,69 @@ public final class StandbyContract {
         check(!TvNetworkRecovery.deferTerminalNetworkError(a),"late link return cannot extend the original wake window");
         to(20000); exact("live@550:1","live@"+delivery+":1");
         check(Looper.queued()==0&&probes.equals(List.of(550L,delivery)),"no additional callbacks or polling");
+        suspendedTerminal(a,betweenSamples?LIVE:VIDEO,betweenSamples);
+    }
+
+    private static void suspendedTerminal(Activity prior,WarmResume.Surface surface,boolean between) {
+        TvNetworkRecovery.paused(prior);
+        int passed=0;
+        for(String mode:List.of("normal","power-lag","ready-late","different","handoff","expiry","expired","no-error")){
+            long at=Looper.now()+100;
+            int before=calls.size(),samples=probes.size();
+            var a=new Activity(cm,power);
+            cm.active=WIFI;
+            power.interactive=true;
+            ready=true;
+            resume(a,surface,"original");
+            to(at);
+            off(a);
+            cm.active=null;
+            if(!mode.equals("no-error")){
+                if(between)cm.afterNextRead=WIFI;
+                check(TvNetworkRecovery.deferTerminalNetworkError(a),"error observed after SCREEN_OFF before onPause");
+            }
+            var old=cm.callback;
+            to(at+50);
+            TvNetworkRecovery.paused(a);
+            // Return before a loss callback or a SCREEN_ON broadcast can reach the old registration.
+            long reenter=at+(mode.equals("expired")?12010:mode.equals("expiry")?11900:300);
+            to(reenter);
+            cm.active=WIFI;
+            power.interactive=!mode.equals("power-lag");
+            ready=!mode.equals("ready-late");
+            Activity current=mode.equals("different")?new Activity(cm,power):a;
+            resume(current,surface,mode);
+            old.onLost(WIFI);
+            to(reenter+100);
+            power.interactive=true;
+            if(mode.equals("handoff")){
+                current=new Activity(cm,power);
+                resume(current,surface,"replacement");
+                TvNetworkRecovery.paused(a);
+            }
+            to(reenter+5200);
+            ready=true;
+            TvNetworkRecovery.ownerReady(current);
+            to(reenter+6000);
+            TvNetworkRecovery.ownerReady(current);
+            cm.callback.onAvailable(WIFI);
+            to(reenter+6500);
+            long delay=switch(mode){
+                case "normal" -> 350;
+                case "power-lag" -> 550;
+                case "ready-late" -> 5550;
+                default -> 0;
+            };
+            boolean ok=delay==0?calls.size()==before&&samples==probes.size():
+                calls.subList(before,calls.size()).equals(List.of(mode+"@"+(reenter+delay)+":1"));
+            cm.active=null;
+            check(!TvNetworkRecovery.deferTerminalNetworkError(current),"short reattach opens no new error window");
+            check(Looper.queued()==0,"no additional callback after a short reattach");
+            if(ok)passed++;else System.err.println("FAIL suspended "+surface+" "+mode+" calls="+calls.subList(before,calls.size()));
+            TvNetworkRecovery.paused(current);
+        }
+        System.out.println("TV_SUSPENDED_ERROR "+surface+" "+passed+"/8 API="+Build.VERSION.SDK_INT);
+        check(passed==8,"same owner reattachment with a deferred network error");
     }
 
     private static InetAddress v6(int high,int low,int tail) throws Exception {

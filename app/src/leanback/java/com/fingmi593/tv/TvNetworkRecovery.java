@@ -21,6 +21,7 @@ import com.fingmi593.policy.NetworkObservation;
 import com.fingmi593.policy.ScreenWake;
 import com.fingmi593.policy.WarmResume;
 
+import java.lang.ref.WeakReference;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
@@ -52,6 +53,8 @@ public final class TvNetworkRecovery {
     private static int registration;
     private static Runnable pendingLoss, pendingSample;
     private static long wakeAt = -1;
+    private static WeakReference<Activity> interruptedOwner = new WeakReference<>(null);
+    private static long interruptedUntil;
     private static boolean pendingWakeSignal;
     private static boolean initialInteractivePending, initialBack;
     private static long backgroundAt = -1;
@@ -63,6 +66,7 @@ public final class TvNetworkRecovery {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         if (current != null && current != activity) POLICY.leave(currentSurface, SystemClock.elapsedRealtime());
         unregister();
+        if (interruptedOwner.get() != activity) interruptedOwner.clear();
         current = activity;
         currentSurface = surface;
         recovery = refresh;
@@ -144,6 +148,12 @@ public final class TvNetworkRecovery {
             // Wi-Fi can already be back on the second sample. With no identity
             // change and no pending loss grace, there may be no callback to re-arm us.
             if (observe(true) != null) begin();
+            // SCREEN_OFF may reach us before onPause. A quick reattach can miss both
+            // SCREEN_ON and the same Wi-Fi returning while the receiver is detached.
+            if (!SCREEN.isInteractive() && interruptedOwner.get() != activity) {
+                interruptedOwner = new WeakReference<>(activity);
+                interruptedUntil = now + TERMINAL_WAKE_WINDOW;
+            }
             return true;
         } catch (RuntimeException ignored) {
             return false;
@@ -371,13 +381,23 @@ public final class TvNetworkRecovery {
             back |= initialBack;
             clearInitialInteractive();
         } else if (!SCREEN.isInteractive()) return;
-        WarmResume.Ticket ticket = POLICY.enter(currentSurface, SystemClock.elapsedRealtime(), back);
+        long now = SystemClock.elapsedRealtime();
+        WarmResume.Ticket ticket = POLICY.enter(currentSurface, now, back, hasInterruptedRetry(now));
         if (ticket != null) MAIN.postDelayed(() -> renew(ticket, 0), STABILITY[0]);
+    }
+
+    private static boolean hasInterruptedRetry(long now) {
+        if (now >= interruptedUntil) interruptedOwner.clear();
+        return current != null && interruptedOwner.get() == current;
     }
 
     private static void renew(WarmResume.Ticket ticket, int attempt) {
         if (!POLICY.accepts(ticket) || current == null || current.isDestroyed() || current.isFinishing()) return;
         if (!SCREEN.isInteractive()) return;
+        if (ticket.trigger() == WarmResume.Trigger.OWNER_RETRY && !hasInterruptedRetry(SystemClock.elapsedRealtime())) {
+            POLICY.finish(ticket, false);
+            return;
+        }
         if (!isInteractive()) {
             // A power sample may lag a warm return; it is not a screen-off broadcast.
             retry(ticket, attempt);
@@ -395,7 +415,7 @@ public final class TvNetworkRecovery {
             // Host callbacks apply source/player-specific recovery; the Android adapter owns timing only.
             if (POLICY.accepts(ticket) && recovery != null) {
                 recovery.run();
-                POLICY.finish(ticket, true);
+                if (POLICY.finish(ticket, true)) interruptedOwner.clear();
             }
         } catch (RuntimeException | LinkageError ignored) {
             retry(ticket, attempt);

@@ -3,7 +3,7 @@ package com.fingmi593.policy;
 /** Tracks eligibility only. The host controls UI refresh and cancellable network recovery. */
 public final class WarmResume {
     public enum Surface { HOME, LIVE, VIDEO }
-    public enum Trigger { NETWORK_REPLACED, WARM_REENTRY, LONG_BACKGROUND }
+    public enum Trigger { NETWORK_REPLACED, WARM_REENTRY, LONG_BACKGROUND, OWNER_RETRY }
     public record Ticket(long serial, long networkEpoch, Surface surface, Trigger trigger) {}
     private final long longIdleMs;
     private boolean initialized, foreground, needsRecovery, homeWakePending;
@@ -43,6 +43,11 @@ public final class WarmResume {
     }
 
     public synchronized Ticket enter(Surface surface, long monotonicMs, boolean ordinaryBackReentry) {
+        return enter(surface, monotonicMs, ordinaryBackReentry, false);
+    }
+
+    /** An owner-specific retry is not a network change or a global recovery debt. */
+    public synchronized Ticket enter(Surface surface, long monotonicMs, boolean ordinaryBackReentry, boolean ownerRetry) {
         if (!initialized) {
             initialized = foreground = true;
             recoveredEpoch = recoveredHomeEpoch = networkEpoch;
@@ -59,7 +64,11 @@ public final class WarmResume {
         // A Live/VOD player may complete its own pool recovery while Home's API/Spider is still waiting.
         boolean homeNetworkChanged = surface == Surface.HOME && networkEpoch != recoveredHomeEpoch;
         boolean homePending = homeNetworkChanged || (surface == Surface.HOME && homeWakePending);
-        if (active != null || (!needsRecovery && !homePending)) return null;
+        if (active != null) return null;
+        if (!needsRecovery && !homePending) {
+            if (!ownerRetry) return null;
+            return active = new Ticket(++serial, networkEpoch, surface, Trigger.OWNER_RETRY);
+        }
         Trigger trigger = homeNetworkChanged || networkEpoch != recoveredEpoch ? Trigger.NETWORK_REPLACED
                 : longIdle ? Trigger.LONG_BACKGROUND : Trigger.WARM_REENTRY;
         return active = new Ticket(++serial, networkEpoch, surface, trigger);
