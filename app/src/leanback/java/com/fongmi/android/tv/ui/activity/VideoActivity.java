@@ -1616,13 +1616,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onWebPlaybackChanged(boolean active) {
+        if (mInput != null) mInput.cancelSeek();
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.reset, mBinding.control.action.replay, mBinding.control.action.repeat, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, mBinding.control.action.danmaku, mBinding.control.action.edition, mBinding.control.action.chapter, mBinding.control.action.opening, mBinding.control.action.ending);
-        if (!active) {
-            setPlaybackMode();
-            setTrackVisible();
-            setMediaOptionVisible();
-            mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
-        }
+        if (active) return;
+        mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
+        // Teardown can release a page after its native service was lost or replaced.
+        if (!isBindingOwner()) return;
+        setPlaybackMode();
+        setTrackVisible();
+        setMediaOptionVisible();
     }
 
     @Override
