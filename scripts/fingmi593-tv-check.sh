@@ -20,6 +20,7 @@ host)
     java scripts/Fingmi593StrmWiring.java
     python3 -I scripts/settings-trust-save-check/check-editor-limits.py
     python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py
+    python3 -I scripts/live-catalog-ownership-check/check-epg-rows.py
     python3 -I scripts/standby-recovery-check/check-entrypoints.py .
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py

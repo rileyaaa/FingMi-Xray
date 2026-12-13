@@ -261,8 +261,10 @@ public class EpgParser {
 
     private static boolean bindEpg(Channel channel, Map<String, Epg> dateMap) {
         if (dateMap == null || channel.hasEpgOverride()) return false;
-        dateMap.values().forEach(channel::setData);
-        channel.getDataList().sort(Comparator.comparing(Epg::getDate));
+        synchronized (channel) {
+            dateMap.values().forEach(channel::setData);
+            channel.getDataList().sort(Comparator.comparing(Epg::getDate));
+        }
         return true;
     }
 

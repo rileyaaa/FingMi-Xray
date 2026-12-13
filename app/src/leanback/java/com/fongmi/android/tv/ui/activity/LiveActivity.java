@@ -592,10 +592,21 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.control.action.playPause.setText(isPlaying ? R.string.pause : R.string.play);
     }
 
+    private Epg schedule(Channel channel) {
+        synchronized (channel) {
+            return channel.getData(mViewModel.getZoneId());
+        }
+    }
+
     @Override
     public void showEpg(Channel item) {
-        if (mChannel == null || mChannel.getData(mViewModel.getZoneId()).getList().isEmpty() || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
-        mBinding.epgData.setSelectedPosition(mChannel.getData(mViewModel.getZoneId()).getSelected());
+        if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
+        Epg epg = schedule(mChannel);
+        if (epg.getList().isEmpty()) return;
+        // A cached channel can be opened before its asynchronous refresh arrives.
+        mEpgDataAdapter.addAll(epg.getList());
+        setWidth(epg);
+        mBinding.epgData.setSelectedPosition(Math.max(0, epg.getSelected()));
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
@@ -717,7 +728,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onItemClick(Channel item) {
-        if (!item.getData(mViewModel.getZoneId()).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) {
+        if (!schedule(item).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) {
             showEpg(item);
         } else if (mGroup != null) {
             mGroup.setPosition(mBinding.channel.getSelectedPosition());
@@ -740,7 +751,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onItemClick(EpgData item) {
-        mLive.selectEpg(item, player().getPosition());
+        if (mChannel == null || item == null || isFinishing() || isDestroyed()) return;
+        if (isWebPlaybackActive() ? !isBindingOwner() : !isPlaybackCurrent()) return;
+        // An old RecyclerView listener may hold a different row with the same labels.
+        for (EpgData row : schedule(mChannel).getList()) {
+            if (row != item) continue;
+            mLive.selectEpg(item, getPlayerPosition());
+            return;
+        }
     }
 
     private void addKeep(Channel item) {
@@ -765,10 +783,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void onEpgLoaded(Epg epg) {
         if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
-        EpgData data = epg.getEpgData();
-        mEpgDataAdapter.addAll(epg.getList());
-        mLive.onEpgChanged(data);
-        setWidth(epg);
+        // The worker publishes after filling the cache. A queued post for a
+        // different channel can share this tvg-id; read only our own rows.
+        Epg active = schedule(mChannel);
+        mEpgDataAdapter.addAll(active.getList());
+        mLive.onEpgChanged(active.getEpgData());
+        setWidth(active);
     }
 
     private void onXmlParsed(boolean success) {
