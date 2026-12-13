@@ -134,6 +134,11 @@ public class VodPlaybackController {
         applyPlaybackResult(playback.result(), playback.request());
     }
 
+    /** The screen may still show the previous title while a new detail request is in flight. */
+    public boolean ownsHistory(History history) {
+        return history != null && history == state.getHistory() && host.getHistoryKey().equals(history.getKey());
+    }
+
     public boolean isCurrentResult(Result result) {
         return !host.isHostFinishing() && state.getPendingRequest() == null && state.getQuality() == result;
     }

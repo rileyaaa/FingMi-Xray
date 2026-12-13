@@ -1028,13 +1028,19 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         ContentDialog.create().content(mBinding.content.getTag().toString()).show(this);
     }
 
-    private void onKeep() {
+    private boolean canKeep() {
+        return mVod != null && mVod.ownsHistory(mHistory);
+    }
+
+    private boolean onKeep() {
+        if (!canKeep()) return false;
         Keep keep = Keep.find(getHistoryKey());
         Notify.show(keep != null ? R.string.keep_del : R.string.keep_add);
         if (keep != null) keep.delete();
         else createKeep();
         checkKeepImg();
         RefreshEvent.keep();
+        return true;
     }
 
     private void onVideo() {
@@ -1342,6 +1348,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void updateKeep() {
+        if (!canKeep()) return;
         Keep keep = Keep.find(getHistoryKey());
         if (keep != null) {
             keep.setVodName(mHistory.getVodName());
@@ -1354,14 +1361,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
         @Override
         public Boolean isKept() {
-            return mHistory == null ? null : Keep.find(getHistoryKey()) != null;
+            return canKeep() ? Keep.find(getHistoryKey()) != null : null;
         }
 
         @Override
         public boolean onKeep() {
-            if (mHistory == null) return false;
-            VideoActivity.this.onKeep();
-            return true;
+            return VideoActivity.this.onKeep();
         }
 
         @Override

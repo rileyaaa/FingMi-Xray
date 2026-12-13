@@ -87,6 +87,8 @@ Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a
 
 ### Live source handoff
 
+TV favorites use the active detail's history object and key. During a source, catalog or episode-intent handoff, button and media-session actions decline until the replacement history is attached; stale metadata cannot overwrite the saved title or artwork. JVM tests use a memory store, not Android Room.
+
 The Leanback media owner retires on terminal player error, explicit playback stop, VOD source replacement and service handoff/loss. Preparing the next Live selection does not stop the current item early. The host replay checks both pending and acknowledged owners, including Live held pointers; the Android Binder and player lifecycle still need device validation.
 
 TV VOD quick search publishes the complete ordered list of results for the current query. Deliveries queued by a previous query are checked again on the main queue. An empty provider cannot erase the other providers, and the Quick list consumes a snapshot instead of appending repeated rows after each automatic switch. A TV quick selection consumes just the bound row before switching. Duplicate clicks or callbacks from the replaced query are ignored even if site and title match again. This is opt-in for Leanback playback only; ordinary search and mobile keep the individual-result contract. The source-identity replay includes simulated posting, service unavailability, reattachment and replacement searches. Focus and rendering on a real television still require a device.

@@ -19,6 +19,8 @@ state = (base / "playback/vod/VodPlaybackState.java").read_text()
 external = (base / "playback/ExternalPlayback.java").read_text()
 player = (base / "ui/activity/PlaybackActivity.java").read_text()
 activity = (lean / "ui/activity/VideoActivity.java").read_text()
+service = (base / "service/PlaybackService.java").read_text()
+navigation = re.sub(r"(?m)^    ", "", activity[activity.index("private final PlaybackService.NavigationCallback"):])
 
 
 def methods(source, *names):
@@ -99,9 +101,13 @@ class DetailHandoff {
         String getSiteKey(){return "alt";}
         String getId(){return "B";}
         String getPic(){return "";}
+        String getName(){return name;}
         String getPlayId(){return "";}
     }
-    static class R {static class string {static final int error_episode_not_found=1;}}
+    static class R {
+        static class string {static final int error_episode_not_found=1,keep_del=2,keep_add=3;}
+        static class drawable {static final int ic_detail_keep_off=0,ic_detail_keep_on=1;}
+    }
     record Result(Vod item,String message){
         static Result empty(){return new Result(null,"");}
         static Result error(String msg){return new Result(null,msg);}
@@ -110,7 +116,7 @@ class DetailHandoff {
         String getMsg(){return message;}
         Vod getVod(){return item;}
     }
-    static class Notify {static String getError(Throwable t){return t.getMessage();}}
+    static class Notify {static void show(int id){} static String getError(Throwable t){return t.getMessage();}}
     static class SiteApi {
         static final String PUSH="push";
         static Result next;
@@ -145,16 +151,44 @@ class DetailHandoff {
         void stopSearch(){}
 """ + methods(model, "detailContent", "cancelContent", "handleError") + """
     }
+    record History(String getKey,String getVodName,String getVodPic){}
+    static class AppDatabase {static final String SYMBOL="::";}
+    static class VodConfig {static int cid=7;static int getCid(){return cid;}}
+    static class Keep {
+        static final Map<String,Keep> saved=new HashMap<>();
+        static Keep find(String key){return saved.get(key);}
+        String key,name,pic;
+        void setKey(String s){key=s;} void setCid(int c){}
+        void setVodName(String n){name=n;} void setVodPic(String p){pic=p;}
+        void setSiteName(String name){} void setCreateTime(long ms){}
+        void save(){saved.put(key,this);} void delete(){saved.remove(key);}
+    }
+    static class RefreshEvent {static int changes;static void keep(){changes++;}}
+    interface Controls {Boolean isKept();boolean onKeep();}
+    record Owner(Controls owner){}
+    interface BrowsePlayback {Boolean isKept();boolean toggleKeep();}
+    static class Service {
+        final Owner navigation;
+        Service(Screen tv){navigation=new Owner(tv.controls);}
+        boolean canDispatchNavigation(){return true;}
+        BrowsePlayback getBrowsePlayback(){return null;}
+""" + methods(service,"getKeepState","toggleKeep") + """
+    }
     static class State {
         String detailKey="",detailId="";
         void setBuiltin(boolean x){}
-        Object getHistory(){return null;}
+        final List<Object> flags=new ArrayList<>(),failedSitesById=new ArrayList<>(),sources=new ArrayList<>();
+        Object playbackMetadata;
+        Result quality;
+        History history;
+        String searchKeyword;
+        int qualityPosition;
+        boolean selectFirstSource,autoFallback,useParse,builtin;
+        void clearPreload(){}
         void setAutoFallback(boolean x){}
         void clearPlayRequest(){}
-        void clearSourceState(){reset();}
         boolean isBuiltin(){return false;}
-        void reset(){detailKey=detailId="";}
-""" + methods(state,"isDetailRequested","setDetailRequest") + """
+""" + methods(state,"isDetailRequested","setDetailRequest","getHistory","setHistory","reset","clearSourceState") + """
     }
     static class VodController {
         final Screen host;
@@ -172,10 +206,19 @@ class DetailHandoff {
         void saveCurrentHistory(){}
         void showMissingEpisode(Object history,int msg){throw new AssertionError();}
 """ + methods(control, "onDetailResult","reset","checkId","requestDetail","detailEmpty",
-              "switchSource","selectSource","fallbackSource") + """
+              "switchSource","selectSource","fallbackSource","ownsHistory") + """
     }
     static class Parent {protected void onNewIntent(Intent intent){}}
     static class Screen extends Parent {
+        History mHistory;
+        final Controls controls=new Controls(){
+""" + methods(navigation,"isKept","onKeep").replace("VideoActivity.this", "Screen.this") + """
+        };
+        final Screen keep=this,video=this;
+        Screen getSite(){return this;}
+        void requestFocus(){} void renderArtwork(String pic){} void setText(Vod v){}
+        void setCompoundDrawablesWithIntrinsicBounds(int i,int x,int y,int z){}
+""" + methods(activity,"getHistoryKey","canKeep","onKeep","updateKeep","createKeep","checkKeepImg","renderDetail") + """
         final VideoViewModel vm=new VideoViewModel();
         final VodController mVod=new VodController(this,vm);
         static class Pipe {int stops;void stop(){stops++;}}
@@ -183,7 +226,7 @@ class DetailHandoff {
         final Screen mInput=this,mBinding=this,mClock=this,scroll=this;
         final Runnable mR4=this::showEmpty;
         final EmptyPanel progressLayout=new EmptyPanel();
-        class EmptyPanel {void showEmpty(){rendered.add("timeout");}}
+        class EmptyPanel {void showContent(){} void showEmpty(){rendered.add("timeout");}}
         Screen player(){return this;}
         void reset(){}
         void stop(){}
@@ -277,6 +320,50 @@ class DetailHandoff {
                 && tv.rendered.equals(ignore||replace.equals("newDeadline")?List.of("timeout"):List.of())
                 && App.delayed.isEmpty();
     }
+    static void publish(Screen tv,String title) {
+        History h=new History(tv.getHistoryKey(),title,title+"-poster");
+        tv.mVod.state.setHistory(h);
+        var v=new Vod();v.setName(title);tv.renderDetail(v,h);
+    }
+    static boolean keep(String change,boolean saved,String entry) {
+        Keep.saved.clear();RefreshEvent.changes=0;VodConfig.cid=7;
+        var tv=new Screen();var service=new Service(tv);
+        tv.bind();tv.resume();
+        if(!change.equals("initial"))publish(tv,"old");
+        switch(change) {
+            case "manual"->tv.mVod.selectSource(new Vod());
+            case "auto"->tv.mVod.fallbackSource(new Vod());
+            case "intent"->tv.onNewIntent(new Intent("B","next",""));
+            case "history","playId"->tv.onNewIntent(new Intent("A","old",change));
+            case "catalog"->VodConfig.cid=8;
+            case "newOwner"->tv.mVod.state.setHistory(new History(tv.getHistoryKey(),"new","new-poster"));
+        }
+        String key=tv.getHistoryKey();
+        if(saved){
+            Keep book=new Keep();book.setKey(key);book.setVodName("prior");
+            book.setVodPic("prior-poster");book.save();
+        }
+        boolean guarded;
+        try {
+            Boolean status=service.getKeepState();
+            boolean accepted=false;
+            switch(entry) {
+                case "button"->tv.onKeep();
+                case "notification"->accepted=service.toggleKeep();
+                case "metadata"->tv.updateKeep();
+            }
+            Keep book=Keep.find(key);
+            guarded=status==null && !accepted && RefreshEvent.changes==0
+                    && (saved ? book!=null&&book.name.equals("prior")&&book.pic.equals("prior-poster") : book==null);
+        } catch(NullPointerException stale){guarded=false;}
+        workers.clear();App.drain();App.delayed.clear();
+        publish(tv,"new");
+        boolean updated=service.getKeepState()==saved
+                && (!saved || Keep.find(key).name.equals("new")&&Keep.find(key).pic.equals("new-poster"));
+        boolean toggled=service.toggleKeep() && service.getKeepState()!=saved;
+        tv.onKeep();
+        return guarded&&updated&&toggled&&service.getKeepState()==saved&&RefreshEvent.changes==2;
+    }
     public static void main(String[] args) {
         int total=0,ok=0;
         for(String result:List.of("success","empty","error"))
@@ -309,7 +396,14 @@ class DetailHandoff {
             if(timeout(select,gap))passed++;else System.err.println("STALE_TIMEOUT "+select+" "+gap);
         }
         System.out.println("TV_VOD_DEADLINE "+passed+"/"+deadlines+" JVM; Intent and source handoff");
-        if(ok!=total||passed!=deadlines)System.exit(1);
+        int bookmarks=0,kept=0;
+        for(String change:List.of("initial","manual","auto","intent","history","playId","catalog","newOwner"))
+            for(boolean saved:List.of(false,true))for(String entry:List.of("button","notification","metadata")){
+                bookmarks++;
+                if(keep(change,saved,entry))kept++;else System.err.println("STALE_KEEP "+change+" "+saved+" "+entry);
+            }
+        System.out.println("TV_VOD_KEEP "+kept+"/"+bookmarks+" JVM; detail, button and service");
+        if(ok!=total||passed!=deadlines||kept!=bookmarks)System.exit(1);
     }
 }
 """
