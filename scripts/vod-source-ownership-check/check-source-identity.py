@@ -7,6 +7,7 @@ import tempfile
 
 base = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/android/tv/playback/vod"
 state = (base / "VodPlaybackState.java").read_text()
+control = (base / "VodPlaybackController.java").read_text()
 policy = (base / "VodFallbackPolicy.java").read_text()
 
 main = base.parent.parent
@@ -146,7 +147,11 @@ class FallbackIdentity {
         final QuickAdapter mQuickAdapter=new QuickAdapter();
         final VodPlaybackHost mBinding=this,quick=this,part=this;
         final List<Vod> rendered=mQuickAdapter.mItems;
-        VodFallbackPolicy mVod;
+        VodPlaybackController mVod;
+        int switches;
+        void prepareSource(Vod item){switches++;current=item;}
+""" + area(activity, "    public void onItemClick(Vod item)", "\n    }") + """
+    }
         int visibility=View.GONE;
         boolean active=true;
         boolean canDispatch(){return active;}
@@ -170,9 +175,18 @@ class FallbackIdentity {
     }
     static class VodPlaybackController {
         final VodPlaybackHost host;
-        VodPlaybackController(VodPlaybackHost host){this.host=host;}
+        final VodPlaybackState state;
+        final VodPlaybackController preloader=this;
+        VodFallbackPolicy fallbackPolicy;
+        VodPlaybackController(VodPlaybackHost host,VodPlaybackState state){
+            this.host=host;this.state=state;
+        }
         void selectFlag(Flag flag){}
-        void fallbackSource(Vod item){host.current=item;}
+        void clear(){}
+        void saveCurrentHistory(){}
+        void requestDetail(){}
+""" + methods(control,"onSearchResult","selectSource","fallbackSource","switchSource","manualSwitchSource") + """
+""" + methods(control,"selectQuickSource") + """
     }
 
     static """ + state[state.index("public class VodPlaybackState"):] + """
@@ -187,10 +201,13 @@ class FallbackIdentity {
         final VodPlaybackHost host=new VodPlaybackHost();
         final VodPlaybackState state=new VodPlaybackState();
         final VodDataSource model=new VodDataSource();
-        final VodFallbackPolicy policy=new VodFallbackPolicy(
-            new VodPlaybackController(host),state,host,model);
+        final VodPlaybackController controller=new VodPlaybackController(host,state);
+        final VodFallbackPolicy policy=new VodFallbackPolicy(controller,state,host,model);
 
-        Trial(String key,String id){host.current=new Vod(key,id,"Show");host.mVod=policy;host.attach(model);}
+        Trial(String key,String id){
+            host.current=new Vod(key,id,"Show");controller.fallbackPolicy=policy;
+            host.mVod=controller;host.attach(model);
+        }
         boolean accepts(Vod row,boolean automatic){
             policy.search("Show",automatic);
             policy.onSearchResult(new Result(List.of(row)));
@@ -258,6 +275,50 @@ class FallbackIdentity {
         }
         System.out.println("TV_VOD_SOURCE_DELIVERY "+(ok-priorOk)+"/"+(total-priorTotal)+" JVM; search to QuickAdapter");
     }
+    static void clicks(){
+        int priorOk=ok,priorTotal=total;
+        Util.tv=true;
+        VodConfig.providers=List.of(new Site("A",true),new Site("B",true),new Site("C",true));
+        for(boolean reconnect:List.of(false,true))for(int index:List.of(0,1,2)){
+            Trial t=new Trial("X","8");
+            t.host.active=!reconnect;
+            t.policy.search("Show",false);
+            while(!workers.isEmpty())workers.remove().run();
+            drain();t.host.resume();
+            var left=new ArrayList<>(t.host.rendered);
+            var clicked=left.remove(index);
+            t.host.onItemClick(clicked);
+            check(t.host.current==clicked&&t.host.rendered.equals(left)&&t.state.getSources().equals(left),"consume "+index);
+            t.host.onItemClick(clicked);
+            check(t.host.switches==1,"double tap "+index);
+            t.controller.manualSwitchSource();
+            check(t.host.current==left.remove(0)&&t.host.rendered.equals(left),"next after click "+index);
+            workers.clear();drain();
+        }
+        for(boolean reconnect:List.of(true,false))for(boolean committed:List.of(true,false)){
+            Trial t=new Trial("X","8");
+            t.policy.search("Show",false);
+            while(!workers.isEmpty())workers.remove().run();
+            drain();
+            var stale=t.host.rendered.get(0);
+            t.host.active=!reconnect;
+            t.policy.search("Show",false);
+            if(committed){
+                while(!workers.isEmpty())workers.remove().run();
+                drain();t.host.resume();
+            }
+            t.host.onItemClick(stale);
+            check(t.host.switches==0&&t.host.current.getSiteKey().equals("X"),"obsolete click "+reconnect+" "+committed);
+            if(!committed){
+                while(!workers.isEmpty())workers.remove().run();
+                drain();t.host.resume();
+            }
+            var current=t.host.rendered.get(0);
+            t.host.onItemClick(current);
+            check(t.host.switches==1&&current!=stale&&t.host.current==current,"current click");
+        }
+        System.out.println("TV_VOD_QUICK_CLICK "+(ok-priorOk)+"/"+(total-priorTotal)+" JVM; stale, duplicate and next");
+    }
     public static void main(String[] args) {
         for(boolean tv:List.of(true,false))for(boolean auto:List.of(true,false)){
             Util.tv=tv;
@@ -291,6 +352,7 @@ class FallbackIdentity {
         }
         System.out.println("TV_VOD_SOURCE_IDENTITY "+ok+"/"+total+" JVM; manual, auto, failed and reset");
         deliveries();
+        clicks();
         if(ok!=total)System.exit(1);
     }
 }

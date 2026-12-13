@@ -1604,7 +1604,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onItemClick(Vod item) {
-        mVod.selectSource(item);
+        mVod.selectQuickSource(item);
     }
 
     @Override

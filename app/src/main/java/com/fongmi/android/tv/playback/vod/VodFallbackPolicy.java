@@ -44,6 +44,7 @@ class VodFallbackPolicy {
         state.setSearchKeyword(keyword);
         state.setAutoFallback(autoFallback);
         state.setSelectFirstSource(autoFallback);
+        if (Util.isLeanback()) state.getSources().clear();
         host.onSearchStarted(keyword);
         dataSource.searchContent(getSearchableSites(), keyword, true);
     }

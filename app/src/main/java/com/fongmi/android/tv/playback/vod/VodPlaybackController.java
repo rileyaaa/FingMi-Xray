@@ -364,6 +364,14 @@ public class VodPlaybackController {
         host.renderFlags(state.getFlags());
     }
 
+    public void selectQuickSource(Vod item) {
+        // The TV adapter binds a row object, not a site-independent item ID.
+        // A click can already be queued when this list is replaced.
+        if (!state.getSources().removeIf(row -> row == item)) return;
+        host.renderSources(state.getSources());
+        selectSource(item);
+    }
+
     public void selectSource(Vod item) {
         switchSource(item, false);
     }
