@@ -82,6 +82,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 public class HomeActivity extends BaseActivity implements CustomTitleView.Listener, VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
 
@@ -101,6 +102,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private SiteViewModel mViewModel;
     private Intent pendingAction;
     private boolean actionReady;
+    private BooleanSupplier retryHomeConfig;
     private Result mResult;
     private Clock mClock;
 
@@ -239,17 +241,29 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private Callback getCallback() {
+        Config source = VodConfig.get().getSelectedConfig();
+        String url = source == null ? null : source.getUrl();
+        retryHomeConfig = null;
         return new Callback() {
             @Override
             public void success() {
-                onConfigReady();
+                if (isDestroyed() || isFinishing()) return;
+                if (!actionReady) onConfigReady();
                 TvNetworkRecovery.ownerReady(HomeActivity.this);
             }
 
             @Override
             public void error(String msg) {
-                Notify.show(msg);
-                onConfigReady();
+                if (isDestroyed() || isFinishing()) return;
+                if (url != null && (url.regionMatches(true, 0, "https://", 0, 8) || url.regionMatches(true, 0, "http://", 0, 7))) {
+                    BooleanSupplier sameLoad = VodConfig.get().currentLoad(source);
+                    retryHomeConfig = () -> sameLoad.getAsBoolean() && url.equals(source.getUrl());
+                }
+                if (!actionReady) {
+                    Notify.show(msg);
+                    onConfigReady();
+                }
+                TvNetworkRecovery.ownerReady(HomeActivity.this);
             }
         };
     }
@@ -530,12 +544,21 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     protected void onResume() {
         super.onResume();
         mClock.start();
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, () -> mViewModel != null && getHome() != null && !getHome().isEmpty(),
-                () -> {
-                    OkHttp.refreshForegroundNetwork(true);
-                    com.fongmi.android.tv.api.loader.BaseLoader.get().clear();
-                    mViewModel.refreshHomeContent(getHome());
-                });
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.HOME, this::canRecoverHome, this::recoverHome);
+    }
+
+    private boolean canRecoverHome() {
+        return mViewModel != null && (!getHome().isEmpty() || (retryHomeConfig != null && retryHomeConfig.getAsBoolean()));
+    }
+
+    private void recoverHome() {
+        if (!canRecoverHome()) return;
+        OkHttp.refreshForegroundNetwork(true);
+        com.fongmi.android.tv.api.loader.BaseLoader.get().clear();
+        // An initial HTTP failure has no Site to refresh. Only a real foreground ticket retries it.
+        Site site = getHome();
+        if (!site.isEmpty()) mViewModel.refreshHomeContent(site);
+        else if (retryHomeConfig != null && retryHomeConfig.getAsBoolean()) VodConfig.get().load(getCallback());
     }
 
     @Override

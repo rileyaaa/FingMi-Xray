@@ -29,6 +29,7 @@ host)
     python3 -I scripts/standby-recovery-check/check-tv-updates.py
     python3 -I scripts/standby-recovery-check/check-network-refresh.py
     python3 -I scripts/standby-recovery-check/check-home-controls.py
+    python3 -I scripts/standby-recovery-check/check-home-reload.py
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py
     ;;

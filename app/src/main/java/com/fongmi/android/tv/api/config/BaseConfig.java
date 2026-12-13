@@ -99,6 +99,12 @@ abstract class BaseConfig {
         OkHttp.dns().addAll(hosts);
     }
 
+    /** Capture the owner of a delivered callback, including cancellation or a reload of the same source. */
+    public final BooleanSupplier currentLoad(Config selected) {
+        int id = taskId.get();
+        return () -> config == selected && taskId.get() == id;
+    }
+
     public void load(Callback callback) {
         synchronized (loadLock) {
             int id = taskId.incrementAndGet();
