@@ -42,7 +42,17 @@ import java.util.function.Consumer;
 class DetailHandoff {
     static final Queue<Runnable> ui=new ArrayDeque<>(), workers=new ArrayDeque<>();
     static class App {
+        static final Map<Runnable,Long> delayed=new HashMap<>();
+        static long clock;
         static void post(Runnable task){ui.add(task);}
+        static void post(Runnable task,long millis){delayed.put(task,clock+millis);}
+        static void removeCallbacks(Runnable task){delayed.remove(task);}
+        static void advance(long delta){
+            clock+=delta;
+            for(var task:List.copyOf(delayed.keySet()))if(delayed.get(task)<=clock){
+                delayed.remove(task);task.run();
+            }
+        }
         static void drain(){while(!ui.isEmpty())ui.remove().run();}
     }
     static class MoreExecutors {static Executor directExecutor(){return Runnable::run;}}
@@ -83,7 +93,15 @@ class DetailHandoff {
         static boolean equals(String a,String b){return Objects.equals(a,b);}
         static boolean isEmpty(String s){return s==null||s.isEmpty();}
     }
-    static class Vod {String name="source";void setName(String title){name=title;}}
+    static class Vod {
+        String name="source";
+        void setName(String title){name=title;}
+        String getSiteKey(){return "alt";}
+        String getId(){return "B";}
+        String getPic(){return "";}
+        String getPlayId(){return "";}
+    }
+    static class R {static class string {static final int error_episode_not_found=1;}}
     record Result(Vod item,String message){
         static Result empty(){return new Result(null,"");}
         static Result error(String msg){return new Result(null,msg);}
@@ -110,12 +128,14 @@ class DetailHandoff {
             values.put("key","site");values.put("id",id);values.put(ExternalPlayback.TITLE,title);
             if(!extra.isEmpty())values.put(extra,"rev");
         }
+        void putExtra(String name,String value){values.put(name,value);}
+        void removeExtra(String name){values.remove(name);}
         boolean hasExtra(String name){return values.containsKey(name);}
         String getStringExtra(String name){return values.get(name);}
     }
     static class ExternalPlayback {
-        static final String TITLE="title";
-""" + methods(external, "applyTitle") + """
+        static final String TITLE="title",HEADERS="headers",SUBTITLE="sub",POSITION="pos";
+""" + methods(external, "applyTitle","clearOptions") + """
     }
 """ + detail[detail.index("public record VodDetailResult"):] + """
     static class VideoViewModel {
@@ -128,6 +148,9 @@ class DetailHandoff {
     static class State {
         String detailKey="",detailId="";
         void setBuiltin(boolean x){}
+        Object getHistory(){return null;}
+        void setAutoFallback(boolean x){}
+        void clearPlayRequest(){}
         boolean isBuiltin(){return false;}
         void reset(){detailKey=detailId="";}
 """ + methods(state,"isDetailRequested","setDetailRequest") + """
@@ -143,14 +166,30 @@ class DetailHandoff {
         void clear(){}
         void clearSkipState(){}
         void detailLoaded(Vod item){host.rendered.add(item.name);}
-        void detailEmpty(boolean finish){host.rendered.add(finish?"failed":"empty");}
-""" + methods(control, "onDetailResult","reset","checkId","requestDetail") + """
+        final VodController fallbackPolicy=this;
+        void emptyDetail(){}
+        void saveCurrentHistory(){}
+        void showMissingEpisode(Object history,int msg){throw new AssertionError();}
+""" + methods(control, "onDetailResult","reset","checkId","requestDetail","detailEmpty",
+              "switchSource","selectSource","fallbackSource") + """
     }
     static class Parent {protected void onNewIntent(Intent intent){}}
     static class Screen extends Parent {
         final VideoViewModel vm=new VideoViewModel();
         final VodController mVod=new VodController(this,vm);
-        final Screen mInput=this;
+        final Screen mInput=this,mBinding=this,mClock=this,scroll=this;
+        final Runnable mR4=this::showEmpty;
+        final EmptyPanel progressLayout=new EmptyPanel();
+        class EmptyPanel {void showEmpty(){rendered.add("timeout");}}
+        Screen player(){return this;}
+        void reset(){}
+        void stop(){}
+        void scrollTo(int x,int y){}
+        void setCallback(Object cb){}
+        void putPic(Intent i,String pic){}
+        boolean isFromCollect(){return false;}
+        void finishVod(){rendered.add("failed");}
+        void renderEmptyDetail(){rendered.add("empty");}
         final List<String> rendered=new ArrayList<>();
         boolean externalPlaybackCompleted,ready;
         Intent intent=new Intent("A","first","");
@@ -166,7 +205,9 @@ class DetailHandoff {
         void bind(){observer=new ServiceReadyObserver<>(this::onDetailObserved);vm.detail.attach(observer);}
         void resume(){ready=true;observer.dispatch();}
 """ + methods(activity,"onNewIntent","onDetailObserved","getKey","getId","getName",
-              "getVodKey","getVodId","isSameVideo","checkId") + """
+              "getVodKey","getVodId","isSameVideo","checkId","getVodName","getVodPlayId",
+              "showEmpty","onDetailFallbackScheduled","onDetailFallbackCancelled","onSearchResult",
+              "prepareSource") + """
 """ + player[player.index("    private final class ServiceReadyObserver"):].rsplit("\n}",1)[0] + """
     }
     static boolean replay(String outcome,String timing,String select){
@@ -202,6 +243,35 @@ class DetailHandoff {
         tv.onNewIntent(new Intent("A","ignored",""));
         return workers.isEmpty() && tv.rendered.equals(List.of(result));
     }
+    static boolean timeout(String replace,int gap){
+        var tv=new Screen();
+        tv.bind();tv.resume();
+        tv.intent.putExtra("name","old");
+        tv.mVod.detailEmpty(false);
+        App.advance(gap);
+        switch(replace){
+            case "ignored"->tv.onNewIntent(new Intent("A","ignored",""));
+            case "blank"->tv.onNewIntent(new Intent("","blank",""));
+            case "other"->tv.onNewIntent(new Intent("B","next",""));
+            case "history","playId"->tv.onNewIntent(new Intent("A","new",replace));
+            case "manual"->tv.mVod.selectSource(new Vod());
+            case "auto"->tv.mVod.fallbackSource(new Vod());
+            case "resolved"->tv.onSearchResult();
+            case "newDeadline"->{
+                var intent=new Intent("search://other","next","");
+                intent.putExtra("name","new");
+                tv.onNewIntent(intent);
+            }
+        }
+        boolean ignore=List.of("ignored","blank","noAction").contains(replace);
+        boolean pending=List.of("other","history","playId","manual","auto").contains(replace);
+        App.advance(10000-gap);
+        boolean first=tv.rendered.equals(ignore?List.of("timeout"):List.of())&&workers.size()==(pending?1:0);
+        App.advance(gap);
+        workers.clear();App.drain();
+        return first && tv.rendered.equals(ignore||replace.equals("newDeadline")?List.of("timeout"):List.of())
+                && App.delayed.isEmpty();
+    }
     public static void main(String[] args) {
         int total=0,ok=0;
         for(String result:List.of("success","empty","error"))
@@ -226,7 +296,15 @@ class DetailHandoff {
                 else System.err.println("HEALTHY_DETAIL "+tv+" "+now+" "+result);
             }
         System.out.println("TV_VOD_DETAIL_OWNER "+ok+"/"+total+" JVM; Intent, worker, service and retained data");
-        if(ok!=total)System.exit(1);
+        int deadlines=0,passed=0;
+        Util.tv=true;
+        for(String select:List.of("ignored","blank","other","history","playId","manual","auto",
+                "noAction","resolved","newDeadline"))for(int gap:List.of(1,5000,9999)){
+            deadlines++;
+            if(timeout(select,gap))passed++;else System.err.println("STALE_TIMEOUT "+select+" "+gap);
+        }
+        System.out.println("TV_VOD_DEADLINE "+passed+"/"+deadlines+" JVM; Intent and source handoff");
+        if(ok!=total||passed!=deadlines)System.exit(1);
     }
 }
 """
