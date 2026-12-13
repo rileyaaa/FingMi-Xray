@@ -147,6 +147,8 @@ In a TXT catalog, explicit group directives continue to supply defaults. A row's
 
 ### Leanback live favorites: retaining a selected line
 
+Dismissing the channel drawer after browsing another section restores the playing section for both the TV controls and the controller. The host replay sends the next or previous command before any Leanback callback, with an empty Favorites section or another group, including sections with identical labels. Device key timing remains unverified.
+
 When a favorite is removed, the TV rebuilds its rows but the player can still own a previous row instance. Keep the exact playing line on its replacement, including later manual line changes. If sources reorder, follow the full raw line rather than reusing the old offset. Do not replace the player owner, change a different row, or rewrite stored playback state when the favorites list is edited.
 
 The existing `group@@@channel@@@line` bookmark stays unchanged on disk. On read, only the first two delimiters split the record, so `@@@` inside the saved line no longer selects a shorter URL sharing its prefix. If the catalog repeats a section and station name, prefer the row containing the saved line. When all its URLs change, keep the previous named-row fallback. An unnamed station can only be recovered from a single matching row in the saved section, not from an auto-assigned number that changes with catalog order. An ambiguous or missing unnamed entry leaves all line indices untouched. Empty and incomplete records still use the existing fallback. This does not resolve ambiguous group or channel names containing the delimiter.

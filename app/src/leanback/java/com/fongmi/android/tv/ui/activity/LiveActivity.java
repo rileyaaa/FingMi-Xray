@@ -230,7 +230,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.group.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (position >= 0 && position < mGroupAdapter.getItemCount()) onChildSelected(child, mGroup = mGroupAdapter.get(position));
+                if (position >= 0 && position < mGroupAdapter.getItemCount()) onChildSelected(child, mGroupAdapter.get(position));
             }
         });
     }
@@ -413,15 +413,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void setPosition() {
         if (mChannel == null) return;
-        mGroup = mChannel.getGroup();
-        int position = mGroupAdapter.indexOf(mGroup);
-        boolean change = mBinding.group.getSelectedPosition() != position;
-        if (change) mBinding.group.setSelectedPosition(position);
-        if (change) {
-            mChannelAdapter.addAll(mGroup.getChannel());
-            setSelected();
-        }
-        setChannelPosition(mGroup.getPosition());
+        Group playing = mChannel.getGroup();
+        int position = mGroupAdapter.indexOf(playing);
+        if (position < 0) return;
+        // Restore the controller as well as the drawer. Leanback's child callback
+        // may arrive after the next channel key, or not at all for a hidden row.
+        if (mGroup != playing || mBinding.group.getSelectedPosition() != position) mLive.selectGroup(playing);
+        else setChannelPosition(playing.getPosition());
     }
 
     private void setChannelPosition(int position) {

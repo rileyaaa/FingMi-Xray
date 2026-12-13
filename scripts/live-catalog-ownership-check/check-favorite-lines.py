@@ -751,6 +751,33 @@ class FavoriteLines {
             else check(picked==null && epg==active,"refreshed favorite should keep its guide");
         }
     }
+    boolean leaveBrowse(boolean forward,boolean across,boolean stale,int mode) {
+        var playing=new Group("Local");
+        var keep=new Group("Favorites");
+        var browsing=mode==0 ? playing : mode==1 ? keep : new Group(mode==2 ? "News" : "Local");
+        for(int i=0;i<3;i++){
+            playing.getChannel().add(channel("Station"+i,"main"+i));
+            if(mode>1)browsing.getChannel().add(channel("Station"+i,"other"+i));
+        }
+        playing.setPosition(1);
+        if(mode>1)browsing.setPosition(1);
+        mGroupAdapter.addAll(mode>1?List.of(keep,playing,browsing):List.of(keep,playing));
+        LiveConfig.get().home=new Live();
+        LiveSetting.across=across;
+        mChannel=playing.current();
+        onItemClick(playing);
+        onItemClick(browsing);
+        if(stale)mBinding.group.cursor=1;
+        // Back/timeout restores focus; no follow-up Leanback callback before the next remote press.
+        setPosition();
+        var shown=mChannelAdapter.getItemCount()==3 && mChannelAdapter.get(1)==mChannel;
+        if(forward)nextChannel();else prevChannel();
+        int index=forward?2:0;
+        var expected=playing.getChannel().get(index);
+        return shown && active==playing && mGroup==playing && picked==expected
+                && playing.getPosition()==index && (mode<=1 || browsing.getPosition()==1)
+                && disk.equals("Local"+AppDatabase.SYMBOL+expected.getName()+AppDatabase.SYMBOL+expected.getCurrent());
+    }
     boolean border(boolean forward,boolean single,boolean keepPopulated,int cursor){
         var keep=new Group("Favorites");
         if(keepPopulated)keep.getChannel().add(channel("Saved","kept"));
@@ -924,6 +951,13 @@ class FavoriteLines {
             }
         System.out.println("TV_LIVE_BORDER "+borders+"/"+totalBorders+" JVM_ONLY");
         if(borders!=totalBorders)throw new AssertionError("end of group stopped or jumped");
+        int restored=0;
+        for(boolean forward:List.of(true,false))for(boolean across:List.of(true,false))
+            for(boolean stale:List.of(true,false))for(int mode=0;mode<4;mode++){
+                if(new FavoriteLines().leaveBrowse(forward,across,stale,mode))restored++;
+            }
+        System.out.println("TV_LIVE_AFTER_BROWSE "+restored+"/32 JVM_ONLY");
+        if(restored!=32)throw new AssertionError("drawer and channel navigation disagree");
         int crossing=0,marked=0;
         for(boolean a:List.of(true,false))for(boolean b:List.of(true,false))
             for(boolean c:List.of(true,false))for(boolean d:List.of(true,false)){
