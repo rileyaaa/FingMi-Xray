@@ -38,6 +38,9 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     private final ViewModelTaskRunner<TaskType> tasks;
     private final LivePlaybackState playbackState;
     private volatile ZoneId zoneId;
+    // Main-thread only. A completed first fetch is distinct from an empty catalogue.
+    private Live failedCatalog;
+    private String failedAddress;
 
     public LiveViewModel() {
         this.epg = new MutableLiveData<>();
@@ -108,6 +111,9 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     public void parse(Live item) {
         // A recreated TV screen observes after initView. Do not replay a completed
         // catalogue (including an anonymous failure) while its replacement loads.
+        failedCatalog = null;
+        failedAddress = null;
+        String address = Util.isLeanback() && item != null && item.getApi().isEmpty() ? item.getUrl() : "";
         if (Util.isLeanback()) live.setValue(null);
         error.setValue(null);
         // Recheck the task id on the UI queue itself. A newer selection
@@ -118,7 +124,29 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         }, result -> {
             setTimeZone(result);
             live.setValue(result);
-        }, this::handleParseError, App::post);
+        }, failure -> {
+            // Don't retry parse errors, TLS failures, plugins or a timed-out task
+            // that could still be changing the groups on its worker.
+            if ((address.startsWith("https://") || address.startsWith("http://"))
+                    && (failure instanceof java.net.UnknownHostException
+                    || failure instanceof java.net.SocketTimeoutException
+                    || failure instanceof java.net.SocketException)) {
+                failedCatalog = item;
+                failedAddress = address;
+            }
+            handleParseError(failure);
+        }, App::post);
+    }
+
+    public boolean takeCatalogRetry(Live item) {
+        // Consume even on a mismatch: an edit, a restored list or a different
+        // owner must never re-arm a previous failure on a later wake.
+        Live failed = failedCatalog;
+        String address = failedAddress;
+        failedCatalog = null;
+        failedAddress = null;
+        return item != null && item == failed && item.getUrl().equals(address)
+                && item.getApi().isEmpty() && item.getGroups().isEmpty();
     }
 
     public void parseXml(Live item) {
@@ -180,6 +208,8 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     @Override
     protected void onCleared() {
         tasks.cancelAll();
+        failedCatalog = null;
+        failedAddress = null;
         playbackState.reset();
     }
 

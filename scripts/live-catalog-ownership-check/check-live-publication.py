@@ -13,6 +13,7 @@ runner = (src / "model/ViewModelTaskRunner.java").read_text(encoding="utf-8")
 tv = Path(__file__).resolve().parents[2] / "app/src/leanback/java/com/fongmi/android/tv/ui"
 activity = (tv / "activity/LiveActivity.java").read_text(encoding="utf-8")
 adapter = (tv / "adapter/GroupAdapter.java").read_text(encoding="utf-8")
+controller = (src / "playback/live/LivePlaybackController.java").read_text(encoding="utf-8")
 
 
 def method(text, signature):
@@ -117,11 +118,15 @@ class Catalog {
         void setPosition(int unused) {}
         Group current() { return this; }
     }
+    static final Map<Live,String> urls=new IdentityHashMap<>(), plugins=new IdentityHashMap<>();
+    static final Set<Live> loaded=Collections.newSetFromMap(new IdentityHashMap<>());
     record Live(String name, ZoneId zone) {
+        String getUrl(){return urls.getOrDefault(this,"https://catalog.invalid/example");}
+        String getApi(){return plugins.getOrDefault(this,"");}
         String getName(){return name;}
         boolean isEmpty() { return name.isEmpty() || name.equals("empty"); }
         List<Group> getGroups() {
-            if (name.equals("empty") || name.equals("none")) return List.of();
+            if (name.equals("empty") || (name.equals("none") && !loaded.contains(this))) return List.of();
             if (name.equals("hidden")) return List.of(new Group("keep",false),new Group("locked",true));
             return List.of(new Group("keep",false), new Group("station",false), new Group("extra",true));
         }
@@ -136,7 +141,36 @@ class Catalog {
         Live getHome() { return home; }
         int[] findKeepPosition(List<Group> visible) { return new int[]{1,0}; }
     }
-    static class Screen {
+    static class Parent { protected void onResume(){} }
+    static class WarmResume {enum Surface {LIVE}}
+    static class ImgUtil {static void resetNetworkFailures(){}}
+    static class OkHttp {static void refreshForegroundNetwork(boolean unused){}}
+    static class TvNetworkRecovery {
+        // Drive the registered callback. The platform signal adapter is tested separately.
+        static void resumed(Screen tv,WarmResume.Surface surface,java.util.function.BooleanSupplier owns,Runnable r) {
+            if(surface!=WarmResume.Surface.LIVE)throw new AssertionError();
+            tv.wake=()->{if(owns.getAsBoolean())r.run();};
+        }
+    }
+    static class Screen extends Parent {
+        Runnable wake;
+        Object mChannel;
+        boolean binding=true, active, pending, retained;
+        boolean isBindingOwner(){return binding;}
+        boolean hasActivePlaybackSession(){return active;}
+        boolean retrySamePlaybackAfterWake(){return false;}
+        boolean idleWithoutErrorFallback(){return false;}
+        void refresh(){}
+        Screen state=this;
+        Object getChannel(){return retained?this:null;}
+        Object getActiveRequest(){return pending?this:null;}
+""" + method(activity,"onResume()").replace("com.github.catvod.net.OkHttp.", "OkHttp.") + (
+    method(controller,"hasPlaybackSelection()") if "public boolean hasPlaybackSelection()" in controller else ""
+) + (
+    "    boolean takeCatalogRetry(Live item){return model.takeCatalogRetry(item);}"
+    if "public boolean takeCatalogRetry(Live item)" in model else ""
+) + """
+
         Screen mViewModel=this, mLive=this, mGroupAdapter=this, fingmiPipe=this, mBinding=this, group=this;
         Group mGroup;
         Live mRouteCatalog;
@@ -166,7 +200,9 @@ class Catalog {
     adapter, "addAll(List<Group> items)") + method(adapter, "getItemCount()") + method(adapter, "get(int position)") + """
     }
     static class LiveApi {
-        static void parse(Live item) {
+        static Exception nextFailure;
+        static void parse(Live item) throws Exception {
+            if(nextFailure!=null){Exception e=nextFailure;nextFailure=null;throw e;}
             if (item.name().equals("error")) throw new IllegalStateException("old error");
             if (item.name().equals("blank")) throw new IllegalStateException();
             if (item.name().equals("noMessage")) throw new IllegalStateException("");
@@ -287,6 +323,79 @@ class Catalog {
             }
         System.out.println("TV_CATALOG_FINAL "+passed+"/"+total+" JVM; empty, locked, error, normal and replay");
         return passed==total;
+    }
+    static boolean restoredCatalog(String mode) {
+        var screen=new Screen();
+        var vm=screen.model=new LiveViewModel();
+        Util.tv=!mode.equals("mobile");
+        var item=new Live(mode.equals("locked")?"hidden":"none", ZoneId.of("UTC"));
+        LiveConfig.get().home=item;
+        if(mode.equals("plugin"))plugins.put(item,"reader");
+        if(mode.equals("local"))urls.put(item,"file:///example");
+        if(mode.equals("http"))urls.put(item,"http://catalog.invalid/example");
+        LiveApi.nextFailure=switch(mode){
+            case "empty","locked"->null;
+            case "ssl"->new javax.net.ssl.SSLHandshakeException("synthetic");
+            case "io"->new java.io.IOException();
+            case "format"->new IllegalStateException();
+            case "taskTimeout"->new TimeoutException();
+            case "readTimeout"->new java.net.SocketTimeoutException();
+            case "route"->new java.net.NoRouteToHostException();
+            case "connect"->new java.net.ConnectException();
+            case "socket"->new java.net.SocketException();
+            default->new java.net.UnknownHostException();
+        };
+        vm.live.observe=screen::onLiveParsed;
+        vm.error.observe=screen::onLoadErrorObserved;
+        screen.getLive();screen.onResume();
+        workers.remove().run();
+        if(mode.equals("stale")) {
+            // A delivered failure must still belong to the current task, even for the same item.
+            screen.getLive();workers.remove().run();
+        }
+        drain();
+        boolean ok=workers.isEmpty() && screen.progress.visibility==View.GONE;
+        switch(mode) {
+            case "edited"->urls.put(item,"https://catalog.invalid/changed");
+            case "pluginChanged"->plugins.put(item,"reader");
+            case "replaced"->LiveConfig.get().home=new Live(item.name(),item.zone());
+            case "loaded"->loaded.add(item);
+            case "cleared"->vm.onCleared();
+            case "selected"->screen.mChannel=item;
+            case "retained"->screen.retained=true;
+            case "pending"->screen.pending=true;
+            case "active"->screen.active=true;
+            case "unbound"->screen.binding=false;
+            case "manual"->screen.getLive();
+        }
+        boolean eligible=List.of("dns","readTimeout","route","connect","socket","http").contains(mode);
+        boolean dispatch=eligible||mode.equals("manual");
+        screen.wake.run();screen.wake.run();
+        ok&=workers.size()==(dispatch?1:0) && screen.progress.visibility==(dispatch?View.VISIBLE:View.GONE);
+        if(dispatch)loaded.add(item);
+        while(!workers.isEmpty())workers.remove().run();
+        drain();
+        ok&=screen.selections==(dispatch?1:0) && (!dispatch || screen.mRouteCatalog==item);
+        loaded.remove(item);urls.remove(item);plugins.remove(item);LiveConfig.get().home=item;
+        screen.wake.run();
+        ok&=workers.isEmpty(); // success must disarm the prior failure
+        while(!workers.isEmpty())workers.remove().run();
+        drain();
+        App.removeCallbacks(screen.mR2);
+        Util.tv=true;
+        return ok;
+    }
+    static boolean wakeCatalog() {
+        int n=0,pass=0;
+        for(String mode:List.of("dns","readTimeout","route","connect","socket","http","ssl","io","format",
+                "taskTimeout","empty","locked","plugin","local","stale","edited","pluginChanged","replaced",
+                "loaded","cleared","selected","retained","pending","active","unbound","manual","mobile")){
+            n++;
+            if(restoredCatalog(mode))pass++;
+            else System.err.println("CATALOG_WAKE_FAIL "+mode);
+        }
+        System.out.println("TV_CATALOG_WAKE "+pass+"/"+n+" JVM; foreground callback, initial feed and active ownership");
+        return n==pass;
     }
     static class HomeFlow {
         static class Util { static boolean tv=true; static boolean isLeanback(){return tv;} }
@@ -441,7 +550,7 @@ class Catalog {
                 else System.err.println("RETAINED_FAIL ["+name+"] "+mode);
             }
         System.out.println("TV_CATALOG_REATTACH "+ok+"/"+n+" JVM; delivered replay vs pending selection");
-        if (!HomeFlow.exercise() || !catalogOutcomes() || total!=pass || ok!=n) System.exit(1);
+        if (!HomeFlow.exercise() || !catalogOutcomes() || !wakeCatalog() || total!=pass || ok!=n) System.exit(1);
     }
 }
 """

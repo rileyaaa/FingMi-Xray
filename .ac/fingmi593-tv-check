@@ -1,4 +1,4 @@
-TV wake batch: address family changes, power lag across resume/grant and isolated source teardown.
+TV standby and Live catalogue: delayed power at attach, empty and locked feeds, initial transport recovery.
 bridge-and-editor
 host-framework
 gradle-components

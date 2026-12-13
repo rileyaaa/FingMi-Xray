@@ -1419,6 +1419,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);
                     if (mLive.idleWithoutErrorFallback() && retrySamePlaybackAfterWake()) return;
                     if (mChannel != null && !hasActivePlaybackSession()) mLive.refresh();
+                    else if (mChannel == null && mViewModel.takeCatalogRetry(getHome())
+                            && !mLive.hasPlaybackSelection() && !hasActivePlaybackSession()) getLive();
                 });
     }
 
