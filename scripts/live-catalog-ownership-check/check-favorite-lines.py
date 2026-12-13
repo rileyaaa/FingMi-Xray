@@ -19,7 +19,7 @@ def methods(path, *names):
         java += "\n" + "\n".join(line[4:] for line in cb.splitlines())
     chunks = []
     for name in names:
-        match = re.findall(r"(?ms)^    (?:public|private) [^\n]*?\b" + name + r"\([^\n]*\) \{.*?^    \}", java)
+        match = re.findall(r"(?ms)^    (?:public|private) [^\n]*?\b" + name + r"\([^\n]*\)(?: throws Exception)? \{.*?^    \}", java)
         if not match:
             raise ValueError((path.name, name))
         chunks.extend(match)
@@ -87,6 +87,7 @@ class FavoriteLines {
         Group(String name) {this.name=name;}
         Group trans() {return this;}
         static Group create() {return new Group("Source");}
+        static Group create(int id) {return new Group("Favorites");}
         static Group create(String name,boolean pass) {return new Group(name);}
         boolean isKeep() {return name.equals("Favorites");}
 """ + methods(group, "getName", "getChannel", "getPosition", "setPosition", "current", "find", "add",
@@ -102,7 +103,8 @@ class FavoriteLines {
         static List<Keep> getLive() {return entries;}
     }
     static class Live {
-        String keep,epg="";
+        String keep,epg="",raw;
+        Live recent(){return this;}
         String getEpg(){return epg;} void setEpg(String value){epg=value;}
         List<Group> groups=new ArrayList<>();
         List<Group> getGroups(){return groups;}
@@ -110,10 +112,14 @@ class FavoriteLines {
         void save() {disk=keep;}
 """ + methods(live, r"find(?=\(Group )", "keep", "setKeep", "getKeep") + """
     }
-""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text","m3u","extract","extractName",
+""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text",r"m3u(?:Station)?","extract","extractName",
         "skipSpaces","endsQuotedValue","extractPlainEpg") + "\n" + re.search(
         r"(?ms)^    private static class Setting \{.*?^    \}",
         parser.read_text(encoding="utf-8"))[0] + """
+    static class LiveParser {
+        static void start(Live item){text(item,item.raw);}
+    }
+""" + methods(common / "api/LiveApi.java", "parse") + """
     static class LiveConfig {
         static LiveConfig instance=new LiveConfig();
         static LiveConfig get() {return instance;}
@@ -164,7 +170,7 @@ class FavoriteLines {
     Channel mChannel;
     static String disk;
     static class Notify { static void show(int message){} }
-    static class R { static class string { static int keep_add, keep_del; } }
+    static class R { static class string { static int keep, keep_add, keep_del; } }
     static class RefreshEvent { static void keep(){} }
     FavoriteLines mLive=this;
     Channel picked,epg;
@@ -444,6 +450,65 @@ class FavoriteLines {
         System.out.println("TV_M3U_BACKUP_FIELDS "+passed+"/"+total+" JVM_ONLY");
         check(passed==total,"backup row cleared existing station data");
     }
+    void m3uIncomplete() throws Exception {
+        String prefix="#EXTINF:-1 group-title=\\"News\\"";
+        String lost=prefix+" tvg-chno=\\"1\\",Unfinished";
+        String other="#EXTINF:-1 group-title=\\"Missing\\",Unfinished";
+        String option="#EXTVLCOPT:http-user-agent=Unfinished";
+        String primary=prefix+" tvg-id=\\"guide.one\\",One";
+        String next=prefix+",Two";
+        String one="https://tv.invalid/one", two="https://tv.invalid/two", backup="https://tv.invalid/backup";
+        int passed=0,total=0;
+        for(String mode:List.of("first","other","last","duplicate","options","pipe","comments","backup","multiple","empty")){
+            var feed=LiveConfig.get().home=new Live();
+            Keep.entries=List.of(new Keep("Unfinished"));
+            var lines=new ArrayList<>(List.of("#EXTM3U"));
+            if(mode.equals("first")) lines.add(lost);
+            if(mode.equals("other")) lines.add(other);
+            if(mode.equals("pipe")) lines.addAll(List.of(lost,"|X-Label=https://tv.invalid/label"));
+            if(!mode.equals("empty")){
+                lines.add(primary);
+                if(mode.equals("comments")) lines.addAll(List.of("", "# note", "#EXTVLCOPT:http-user-agent=Valid"));
+                lines.add(one);
+                if(mode.equals("duplicate")) lines.add(prefix+" tvg-id=\\"wrong\\" tvg-chno=\\"8\\",One");
+                if(mode.equals("options")) lines.addAll(List.of(lost,option,"# comment"));
+                if(mode.equals("backup")) lines.addAll(List.of(prefix+",One",backup));
+                if(mode.equals("multiple")) lines.add(backup);
+                lines.addAll(List.of(next,two));
+            }
+            if(mode.equals("last") || mode.equals("empty")) lines.addAll(List.of(lost,option));
+            feed.raw=String.join("\\n",lines);
+            parse(feed);
+            var groups=feed.getGroups();
+            total++;
+            if(mode.equals("empty")){
+                if(groups.isEmpty())passed++;
+                else System.out.println("FAIL incomplete "+mode+" groups="+groups.size());
+                continue;
+            }
+            mGroupAdapter.clear();
+            mGroupAdapter.addAll(groups);
+            picked=null;
+            setPosition(LiveConfig.get().findKeepPosition(groups));
+            boolean started=picked!=null && picked.getCurrent().equals(one)
+                    && disk.equals("News"+AppDatabase.SYMBOL+"One"+AppDatabase.SYMBOL+one);
+            picked=null;
+            onFind("1");
+            boolean direct=picked!=null && picked.getCurrent().equals(one);
+            var rows=groups.get(groups.size()-1).getChannel();
+            var a=rows.get(0);
+            var b=rows.get(rows.size()-1);
+            boolean combined=mode.equals("backup") || mode.equals("multiple");
+            if(started && direct && groups.size()==2 && groups.get(0).isEmpty() && rows.size()==2
+                    && a.getTvgId().equals("guide.one") && a.getUrls().equals(combined?List.of(one,backup):List.of(one))
+                    && a.getUa().equals(mode.equals("comments")?"Valid":"")
+                    && b.getCurrent().equals(two) && b.getNumber().equals("002") && b.getHeaders().isEmpty()) passed++;
+            else System.out.println("FAIL incomplete "+mode+" started="+started+" direct="+direct
+                    +" rows="+rows.size()+" guide="+a.getTvgId()+" nextUA="+b.getUa());
+        }
+        System.out.println("TV_M3U_ADMISSION "+passed+"/"+total+" JVM_ONLY");
+        check(passed==total,"incomplete M3U station reached TV catalog");
+    }
     void numericCatalog() {
         int pass=0, total=0, reachable=0;
         for (String assigned:List.of("1","0001","+1","2","099","","0","7.2","4294967297")) {
@@ -718,7 +783,7 @@ class FavoriteLines {
             check(PassDialog.opened==(mode==5?0:1),"favorite press count");
         }
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         int pass=0;
         for (int mask=0;mask<16;mask++) {
             try {
@@ -734,6 +799,7 @@ class FavoriteLines {
             new FavoriteLines().catalogRestore();
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
+            new FavoriteLines().m3uIncomplete();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();

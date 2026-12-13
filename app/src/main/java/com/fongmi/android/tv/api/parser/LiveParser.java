@@ -186,6 +186,7 @@ public class LiveParser {
         Setting setting = Setting.create();
         Catchup catchup = Catchup.create();
         Channel channel = Channel.create("");
+        String pending = null;
         text = text.replace("\r\n", "\n").replace("\r", "");
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
@@ -199,25 +200,37 @@ public class LiveParser {
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, URL_TVG).replace("\"", ""));
                 if (live.getEpg().isEmpty()) live.setEpg(extractPlainEpg(line));
             } else if (line.startsWith("#EXTINF:")) {
-                Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
-                channel = group.find(Channel.create(extractName(line)));
-                channel.setUa(extract(line, HTTP_USER_AGENT));
-                extract(line, TVG_NAME, channel::setTvgName);
-                extract(line, TVG_CHNO, channel::setNumber);
-                extract(line, TVG_LOGO, channel::setLogo);
-                extract(line, TVG_ID, channel::setTvgId);
-                Catchup unknown = Catchup.create();
-                unknown.setType(extract(line, CATCHUP));
-                unknown.setSource(extract(line, CATCHUP_SOURCE));
-                unknown.setReplace(extract(line, CATCHUP_REPLACE));
-                channel.setCatchup(Catchup.decide(unknown, catchup));
+                // Do not publish or change a station until the entry has a stream.
+                if (pending != null) setting.clear();
+                pending = line;
             } else if (!line.startsWith("#") && line.contains("://")) {
                 String[] parts = line.split("\\|", 2);
+                if (!parts[0].contains("://")) continue;
+                if (pending != null) {
+                    channel = m3uStation(live, pending, catchup);
+                    pending = null;
+                }
                 if (parts.length > 1) setting.headers(parts[1]);
                 channel.getUrls().add(parts[0]);
                 setting.copy(channel).clear();
             }
         }
+    }
+
+    private static Channel m3uStation(Live live, String line, Catchup catchup) {
+        Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
+        Channel channel = group.find(Channel.create(extractName(line)));
+        channel.setUa(extract(line, HTTP_USER_AGENT));
+        extract(line, TVG_NAME, channel::setTvgName);
+        extract(line, TVG_CHNO, channel::setNumber);
+        extract(line, TVG_LOGO, channel::setLogo);
+        extract(line, TVG_ID, channel::setTvgId);
+        Catchup unknown = Catchup.create();
+        unknown.setType(extract(line, CATCHUP));
+        unknown.setSource(extract(line, CATCHUP_SOURCE));
+        unknown.setReplace(extract(line, CATCHUP_REPLACE));
+        channel.setCatchup(Catchup.decide(unknown, catchup));
+        return channel;
     }
 
     private static void txt(Live live, String text) {
