@@ -72,6 +72,7 @@ public class SubtitleAdapter extends RecyclerView.Adapter<SubtitleAdapter.ViewHo
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         SubtitleSearchItem item = mItems.get(position);
+        holder.boundItem = item;
         Service service = item.getService();
         String text = item.getText();
         if (showSource && service != null) text = holder.itemView.getResources().getString(service.label) + " · " + text;
@@ -82,6 +83,7 @@ public class SubtitleAdapter extends RecyclerView.Adapter<SubtitleAdapter.ViewHo
     public class ViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
         private final AdapterSubtitleBinding binding;
+        private SubtitleSearchItem boundItem;
 
         public ViewHolder(@NonNull AdapterSubtitleBinding binding) {
             super(binding.getRoot());
@@ -92,7 +94,8 @@ public class SubtitleAdapter extends RecyclerView.Adapter<SubtitleAdapter.ViewHo
         @Override
         public void onClick(View view) {
             int position = getBindingAdapterPosition();
-            if (position != RecyclerView.NO_POSITION) listener.onItemClick(mItems.get(position));
+            if (position < 0 || position >= mItems.size() || mItems.get(position) != boundItem) return;
+            listener.onItemClick(boundItem);
         }
     }
 }

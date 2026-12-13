@@ -113,7 +113,11 @@ class Search {
     static class ViewPlaybackSearchBinding {
         final Text keyword=new Text(),episode=new Text();
     }
-    static class PlaybackDialog {static boolean isCurrentPlayer(Search x,PlayerManager player){return player!=null;}}
+    static class PlaybackDialog {
+        // The HTTP subtitle gate projects the shared PlaybackDialog and Activity guards.
+        static boolean ownsSearchPlayback(Search x,PlayerManager p){return p!=null&&!p.isEmpty()&&x.owner;}
+    }
+    boolean owner=true;
     static class PlayerManager {
         String id="program";
         Call.Factory scope;
@@ -158,6 +162,7 @@ class Search {
         first.finish(!action.equals("failure"));
         switch(action){
             case "route"->p.scope=new Client();
+            case "preempted"->x.owner=false;
             case "direct"->{if(scoped)p.scope=null;else p.scope=new Client();}
             case "title"->p.id="replacement";
             case "unbind"->x.bindPlayer(null);
@@ -165,9 +170,10 @@ class Search {
             case "abandon"->x.api.cancel();
         }
         App.drain();
-        if(action.equals("ok")||action.equals("lateClick")){
+        if(action.equals("ok")||action.equals("lateClick")||action.equals("lostClick")){
             if(x.adapter.size()!=1||x.ready!=1)return false;
             if(action.equals("lateClick"))p.scope=new Client();
+            if(action.equals("lostClick"))x.owner=false;
             x.onItemClick(x.adapter.get(0));
             return valid && p.chosen==(action.equals("ok")?1:0);
         }
@@ -267,7 +273,7 @@ class Search {
     public static void main(String[] args){
         int ok=0,total=0;
         for(boolean scoped:List.of(false,true))for(boolean get:List.of(false,true))
-            for(String event:List.of("ok","failure","second","title","unbind","abandon","route","direct","lateClick")){
+            for(String event:List.of("ok","failure","second","title","unbind","abandon","route","direct","lateClick","lostClick","preempted")){
                 total++;if(exercise(scoped,get,event))ok++;
             }
         System.out.printf("TV_COMMENT_SEARCH %d/%d JVM manual GET/POST; synthetic queues only%n",ok,total);

@@ -62,6 +62,13 @@ final class PlaybackDialog {
         return player != null && fragment.isAdded() && ((PlaybackActivity) fragment.requireActivity()).getPlaybackPlayerState().getValue() == player;
     }
 
+    static boolean ownsSearchPlayback(Fragment fragment, PlayerManager player) {
+        if (!isCurrentPlayer(fragment, player) || player.isEmpty()) return false;
+        // During a TV handoff LiveData can still publish the old player until the next resume.
+        return !Util.isLeanback() || (fragment.getView() != null &&
+                ((PlaybackActivity) fragment.requireActivity()).ownsNativeTrackSelection(player));
+    }
+
     // A retained manager may already own another episode when the chooser returns.
     // Persist only the PlaySpec's opaque identity, never the media URL or its client.
     static final class DocumentTarget {

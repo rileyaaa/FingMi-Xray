@@ -212,7 +212,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
     }
 
     private boolean checkSearchPlayback() {
-        if (!PlaybackDialog.isCurrentPlayer(this, player) || player.isEmpty()) return false;
+        if (!PlaybackDialog.ownsSearchPlayback(this, player)) return false;
         if (isCurrentPlayback()) return true;
         clearResults();
         bindSearchInputs();

@@ -489,7 +489,7 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     }
 
     private boolean hasSearchPlayback() {
-        return PlaybackDialog.isCurrentPlayer(this, player) && !player.isEmpty();
+        return PlaybackDialog.ownsSearchPlayback(this, player);
     }
 
     private boolean isCurrentPlayback() {

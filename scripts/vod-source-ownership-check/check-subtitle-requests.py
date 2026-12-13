@@ -11,6 +11,8 @@ root = Path(__file__).resolve().parents[2]
 base = root / "app/src/main/java/com/fongmi/android/tv"
 api = (base / "api/SubtitleApi.java").read_text()
 dialog = (base / "ui/dialog/SubtitleSearchDialog.java").read_text()
+owner = (base / "ui/dialog/PlaybackDialog.java").read_text()
+screen = (base / "ui/activity/PlaybackActivity.java").read_text()
 
 
 def method(src, name):
@@ -76,13 +78,40 @@ class Subtitles {
         String id="first";
         Call.Factory getScopedPlaybackCalls(){return calls;}
         String getPlaybackId(){return id;}
+        boolean released;
+        boolean isReleased(){return released;}
         boolean isEmpty(){return false;}
         MediaMetadata getMetadata(){return null;}
     }
     static class MediaMetadata {String title;}
     static class SubtitleQuery {static String episodeInput(String s){return s;}}
     static class VodPlaybackMedia {static String episodeLabel(MediaMetadata data){return "";}}
-    static class PlaybackDialog {static boolean isCurrentPlayer(Subtitles s,PlayerManager p){return p!=null;}}
+    static class Util {static boolean tv=true;static boolean isLeanback(){return tv;}}
+    static class PlaybackActivity {
+        boolean initialized=true,destroyed,finishing,web,playbackReplaced,bound=true,key=true;
+        Object mService=this;
+        PlayerManager published,actual;
+        PlaybackActivity getPlaybackPlayerState(){return this;}
+        PlayerManager getValue(){return published;}
+        PlayerManager player(){return actual;}
+        boolean isBindingOwner(){return bound;}
+        boolean isOwner(){return key;}
+        boolean isWebPlaybackActive(){return web;}
+        boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
+""" + "\n".join(method(screen,n) for n in ("isNativePlaybackCurrent","isPlaybackCurrent","ownsNativeTrackSelection")) + """
+    }
+    static class PlaybackDialog {
+""" + "\n".join(m.replace("Fragment fragment","Subtitles fragment") for m in re.findall(
+    r"(?ms)^    static boolean (?:isCurrentPlayer|ownsSearchPlayback)\(.*?^    \}",owner)) + """
+    }
+    Object view=this;
+    boolean added=true;
+    boolean isAdded(){return added;}
+    Object getView(){return view;}
+    final PlaybackActivity host=new PlaybackActivity();
+    PlaybackActivity requireActivity(){return host;}
+    Subtitles(){host.published=host.actual=player;}
     final PlayerManager player=new PlayerManager();
     String playbackId;int reset;
     void clearSearch(){reset++;api.cancel();}
@@ -137,6 +166,32 @@ class Subtitles {
         }
         throw new AssertionError(action);
     }
+    static boolean overlap(boolean scoped,boolean tv,String state){
+        Util.tv=tv;
+        var s=new Subtitles();
+        s.player.calls=scoped?makeClient():null;
+        s.bindSearchInputs();
+        // LiveData may still point to the original manager during unbind/wake.
+        switch(state){
+            case "ok" -> {}
+            case "release" -> s.player.released=true;
+            case "closing" -> s.host.finishing=true;
+            case "destroy" -> s.host.destroyed=true;
+            case "lost" -> s.host.mService=null;
+            case "binding" -> s.host.bound=false;
+            case "replaced" -> s.host.playbackReplaced=true;
+            case "web" -> s.host.web=true;
+            case "view" -> s.view=null;
+            case "reinit" -> s.host.initialized=false;
+            case "handoff" -> s.host.actual=new PlayerManager();
+            case "key" -> s.host.key=false;
+            case "detach" -> s.added=false;
+            case "unpublish" -> s.host.published=null;
+            default -> throw new AssertionError(state);
+        }
+        boolean expected=state.equals("ok")||(!tv&&!state.equals("detach")&&!state.equals("unpublish"));
+        return s.hasSearchPlayback()==expected && s.checkSearchPlayback()==expected;
+    }
     static boolean strict(int status)throws Exception{
         var scoped=makeClient();
         var strict=new SubtitleApi(scoped).strictClient();
@@ -164,7 +219,16 @@ class Subtitles {
         int protectedCount=0;
         for(int status:new int[]{200,301,302,303,307,308,404})if(strict(status))protectedCount++;
         System.out.printf("TV_SUBTITLE_STRICT %d/7 real OkHttp interceptor chain; synthetic responses only%n",protectedCount);
-        if(ok!=total||protectedCount!=7)System.exit(1);
+        int owned=0,cases=0;
+        for(boolean scoped:List.of(false,true))for(boolean tv:List.of(false,true))
+            for(String state:List.of("ok","release","closing","destroy","lost","binding","replaced","web",
+                    "view","reinit","handoff","key","detach","unpublish")){
+                cases++;
+                if(overlap(scoped,tv,state))owned++;
+                else System.err.println("FAIL subtitle ownership tv="+tv+" scoped="+scoped+" "+state);
+            }
+        System.out.printf("TV_SUBTITLE_OWNER %d/%d projected TV/phone controls, stale LiveData, NO_SOCKETS%n",owned,cases);
+        if(ok!=total||protectedCount!=7||owned!=cases)System.exit(1);
     }
 }
 """

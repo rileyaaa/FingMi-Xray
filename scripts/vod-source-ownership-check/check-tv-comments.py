@@ -12,6 +12,7 @@ screen = (main / "ui/activity/PlaybackActivity.java").read_text()
 spec = (main / "player/media/PlaySpec.java").read_text()
 dialog = (main / "ui/dialog/DanmakuDialog.java").read_text()
 rows = (main / "ui/adapter/DanmakuAdapter.java").read_text()
+subs = (main / "ui/adapter/SubtitleAdapter.java").read_text()
 tracks = (main / "ui/dialog/TrackDialog.java").read_text()
 binding = (main / "ui/dialog/PlaybackDialog.java").read_text()
 manager = (main / "player/PlayerManager.java").read_text()
@@ -106,12 +107,16 @@ class Sidecar {
         void setVisibility(int n){}
         void setSelected(boolean x){}
         void setText(String x){}
+        View getResources(){return this;}
+        String getString(int label){return "provider";}
         Object getContext(){return null;}
     }
     static class ViewGroup extends View{}
     static class LayoutInflater{static Object from(Object ctx){return null;}}
     static class RecyclerView extends View {
+        static final int NO_POSITION=-1;
         static abstract class Adapter<T>{
+            void notifyItemRangeChanged(int index,int n){}
             int start,size;
             void notifyItemRangeInserted(int index,int n){start=index;size=n;}
             void notifyItemRangeRemoved(int index,int n){}
@@ -134,6 +139,15 @@ class Sidecar {
         View text=new View();
         View getRoot(){return text;}
     }
+    static class AdapterSubtitleBinding extends AdapterDanmakuBinding {
+        static AdapterSubtitleBinding inflate(Object i,Object p,boolean a){return new AdapterSubtitleBinding();}
+    }
+    enum Service {ASSRT;int label;}
+    record SubtitleSearchItem(String name){
+        Service getService(){return Service.ASSRT;}
+        String getText(){return name;}
+    }
+    static """ + subs[subs.index("public class SubtitleAdapter "):] + """
     static class TextUtils {static boolean isEmpty(String s){return false;}}
     static class DanmakuSetting {static String getEffectiveApiUrl(){return "";}}
     static """ + rows[rows.index("public class DanmakuAdapter "):] + """
@@ -295,6 +309,33 @@ class Sidecar {
         if(step.equals("rebind"))return m.notifications==1&&m.spec.getSelectedDanmaku()==m.spec.danmakus.get(1);
         return step.equals("same")?m.notifications==1&&Danmaku.chosen==item:m.notifications==0;
     }
+    static boolean subtitleRow(boolean showSource,String mode){
+        var clicked=new ArrayList<SubtitleSearchItem>();
+        var adapter=new SubtitleAdapter(clicked::add);
+        var original=new SubtitleSearchItem("title");
+        var replacement=new SubtitleSearchItem("title");
+        adapter.setShowSource(showSource);
+        adapter.setItems(List.of(original));
+        var holder=adapter.onCreateViewHolder(new ViewGroup(),0);
+        adapter.onBindViewHolder(holder,0);
+        switch(mode){
+            case "valid" -> {}
+            case "append" -> adapter.addAll(List.of(replacement));
+            case "swapped" -> adapter.setItems(List.of(replacement));
+            case "empty" -> adapter.clear();
+            case "detached" -> holder.bound=-1;
+            case "end" -> holder.bound=1;
+            case "moved" -> {adapter.addAll(List.of(replacement));holder.bound=1;}
+            case "rebound" -> {adapter.setItems(List.of(replacement));adapter.onBindViewHolder(holder,0);}
+            default -> throw new AssertionError(mode);
+        }
+        holder.onClick(null);
+        return switch(mode){
+            case "valid","append" -> clicked.size()==1&&clicked.get(0)==original;
+            case "rebound" -> clicked.size()==1&&clicked.get(0)==replacement;
+            default -> clicked.isEmpty();
+        };
+    }
     public static void main(String[] args) {
         var a=new okhttp3.OkHttpClient();
         var b=new okhttp3.OkHttpClient();
@@ -354,7 +395,14 @@ class Sidecar {
             for(String step:List.of("rebuilt","switch","shared","equal","same","dead","unbound","invalid","cleared","newRows","rebind"))
                 if(toggle(scoped,step))rows++;
         System.out.printf("TV_COMMENT_ROWS %d/22 JVM real adapter and dialog; no Android RecyclerView%n",rows);
-        if(ok!=total||good!=n||rows!=22)System.exit(1);
+        int captions=0;
+        for(boolean source:List.of(false,true))
+            for(String mode:List.of("valid","append","swapped","empty","detached","end","moved","rebound")){
+                try{if(subtitleRow(source,mode))captions++;}
+                catch(IndexOutOfBoundsException ex){System.err.println("FAIL old subtitle row "+mode);}
+            }
+        System.out.printf("TV_SUBTITLE_ROWS %d/16 JVM real adapter; no Android RecyclerView%n",captions);
+        if(ok!=total||good!=n||rows!=22||captions!=16)System.exit(1);
     }
 }
 """
