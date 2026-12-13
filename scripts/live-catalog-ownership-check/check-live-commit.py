@@ -34,6 +34,7 @@ factory = model[model.index("    public LivePlaybackController createPlaybackCon
 resolver = model[model.index("    private void getUrl(LivePlayRequest request,"):
                  model.index("    @Override\n    public void cancelUrl()")]
 
+ui_gates = ("deferPlaybackInstall", "canResumePosition") if "void deferPlaybackInstall(" in (live / "LivePlaybackController.java").read_text() else ()
 code = """
 import java.util.*;
 import java.util.concurrent.Callable;
@@ -47,13 +48,21 @@ class LiveCommit {
     record EpgData() {}
     record MediaMetadata() {}
     record Url(String v) {String uri(){return v;}}
-    record Result(String getRealUrl) {
+    static class Result {
+        String getRealUrl;
+        LiveSourceAdmission.Ticket held;
+        Result(String url){getRealUrl=url;}
+        String getRealUrl(){return getRealUrl;}
+        Map<String,String> getHeader(){return Map.of();}
+        void replaceHeaders(Map<String,String> headers){}
+        void setUrl(String address){getRealUrl=address;}
+        void setAuth(Object option){}
         boolean hasPosition(){return false;} long getPosition(){return 0;}
         boolean hasMsg(){return false;} String getMsg(){return "";}
         Url getUrl(){return new Url(getRealUrl);}
         Object getFormat(){return null;} Object getDrm(){return null;}
         boolean needParse(){return false;}
-        LiveSourceAdmission.Ticket getHeldRemoteStrm(){return null;}
+        LiveSourceAdmission.Ticket getHeldRemoteStrm(){return held;}
     }
     static class Source {static boolean isPush(String v){return false;}}
     static class TextUtils {static boolean isEmpty(String v){return v==null || v.isEmpty();}}
@@ -98,7 +107,7 @@ class LiveCommit {
 """ + extract(live / "LivePlaybackController.java", "onPlaybackResult", "cannotApply",
               "applyPlaybackResult", "startResolvedPlayback","onPlaybackServiceReady",
               "syncPlaybackMetadata","restorePlaybackIfNeeded","selectChannel","refresh",
-              "requestLive","requestCatchup","requestPlayback","reset") + """
+              "requestLive","requestCatchup","requestPlayback","reset",*ui_gates) + """
     }
     interface Factory {}
     record PlaySpec(String getKey, Factory calls) {
@@ -108,12 +117,21 @@ class LiveCommit {
     }
     static class Player {
         PlaySpec spec; int starts;
+        long getPosition(){return 14321;}
         void start(PlaySpec item,long timeout,long position){spec=item;starts++;}
         void clearPreload(){}
-""" + extract(main / "player/PlayerManager.java","getKey") + """
+""" + extract(main / "player/PlayerManager.java","getKey","hasPlaySpec") + """
     }
     record Pending(Consumer<Factory> ready, Runnable failed, Runnable reset) {}
+    interface PointerResult {void finish(String target, Map<String,String> headers, boolean crossed);}
     static class Pipe {
+        PointerResult parsed;
+        Runnable parseFailed;
+        void resolveHeldPointer(Factory factory,String url,Map<String,String> headers,
+            java.util.function.BooleanSupplier owns,PointerResult done,Runnable failed){
+            if(!owns.getAsBoolean())throw new AssertionError("stale resolver");
+            parsed=done;parseFailed=failed;
+        }
         Pending next;
         int discarded,stopped;
         boolean selected=true;
@@ -145,7 +163,10 @@ class LiveCommit {
     }
     static class Activity {
         final LiveViewModel vm;
-        final LivePlaybackController model;
+        final LivePlaybackController model,mLive;
+        boolean playbackReplaced;
+        record Web(boolean isPlaybackActive) {long getVideoPosition(){return 21321;}}
+        Web webView;
         Activity(){this(new LiveViewModel());}
         Activity(LiveViewModel vm) {
             this.vm=vm;
@@ -153,16 +174,14 @@ class LiveCommit {
                 retireLiveSource();
                 return liveSources.replace(fingmiPipe.selected);
             },this::retireLiveSource);
+            mLive=model;
         }
         boolean isPlaybackServiceReady(){return bound;}
-        void restorePlaybackKey(String key){}
         void renderPlaybackMetadata(MediaMetadata data){}
         void renderChannelSelection(Channel c){}
         void preparePlaybackForRefresh(){}
         void onCatchupRequested(){}
         void showProgress(){}
-        boolean hasPlaybackSession(){return false;}
-        long getPlayerPosition(){return 0;}
         final Pipe fingmiPipe = new Pipe();
         final LiveSourceAdmission.Owner liveSources=new LiveSourceAdmission.Owner();
         final Set<Integer> discMenuHeldKeys=new HashSet<>();
@@ -186,12 +205,12 @@ class LiveCommit {
         void onError(String msg){rejected++;}
         boolean startWebPlayback(Result r){return false;}
         void startPlayer(String key,Result r,boolean parse,long timeout,long position,MediaMetadata data){direct++;}
-        void startHeldLivePointer(Result r,long p,MediaMetadata m,LiveSourceAdmission.Ticket held){
-            throw new AssertionError("not a pointer");
-        }
-""" + extract(tv,"getPlaybackKey","startPlayback","retireLiveSource").replace("com.fongmi.android.tv.player.extractor.Strm","Strm") + \
-    extract(base,"isOwner","isBindingOwner","canAttachScopedHttpPlayback","startScopedHttpPlayback",
-            "commitScopedHttpPlayback").replace("okhttp3.Call.Factory","Factory").replace(
+""" + extract(tv,"getPlaybackKey","startPlayback","startHeldLivePointer","retireLiveSource","getPlayerPosition",
+              "hasPlaybackSession","restorePlaybackKey").replace("com.fongmi.android.tv.player.extractor.Strm","Strm").replace(
+              "com.github.catvod.utils.Auth.Context.NONE","null") + \
+    extract(base,"isOwner","isBindingOwner","isPlaybackCurrent","isWebPlaybackActive","hasActivePlaybackSession",
+            "getActivePlaybackPosition","canAttachScopedHttpPlayback","startScopedHttpPlayback",
+            "commitScopedHttpPlayback","startScopedLivePointerPlayback").replace("okhttp3.Call.Factory","Factory").replace(
             "com.fongmi.android.tv.playback.live.LiveSourceAdmission","LiveSourceAdmission") + """
         LivePlayRequest begin(boolean catchup) {
             var ch=new Channel(new Group("local"),0);
@@ -293,6 +312,75 @@ class LiveCommit {
         return vm.playbackState.getPlayingRequest()==resumed && vm.playbackState.getPendingRequest()==null &&
             b.rejected==0 && (selected?b.fingmiPipe.next!=null && b.direct==0:b.direct==1);
     }
+    static boolean playhead(String prior,String phase,boolean web) {
+        var a=new Activity();
+        String key="https://fixture.invalid/selected";
+        if(prior!=null)a.player.spec=new PlaySpec(prior,null);
+        a.navigation=a.mPlaybackKey=prior;
+        if(web)a.webView=new Activity.Web(true);
+        Channel channel=new Channel(new Group("guide"),0);
+        a.model.state.setChannel(channel);
+        var row=new EpgData();
+        a.model.requestCatchup(row,38000);
+        LivePlayRequest first=a.model.state.getPendingRequest();
+        if(!phase.equals("pending"))a.deliver(first,key);
+        Pending opening=a.fingmiPipe.next;
+        if(phase.equals("sameScreen")){
+            a.model.onPlaybackServiceReady();
+            return a.vm.submitted==1 && a.model.state.getPendingRequest()==null && a.fingmiPipe.next==opening;
+        }
+        if(phase.equals("accepted")||phase.equals("acceptedRebind")){
+            a.webView=null; // real scoped entry stops the previous web playback
+            opening.ready().accept(new Factory(){});
+            if(a.player.starts!=1)return false;
+        }
+        if(phase.equals("handoff")||phase.equals("acceptedRebind")){
+            a.retireLiveSource();
+            var b=new Activity(a.vm);
+            b.player.spec=a.player.spec;
+            b.model.onPlaybackServiceReady();
+            if(phase.equals("acceptedRebind"))return a.vm.submitted==1 && key.equals(b.navigation) &&
+                b.model.state.getPendingRequest()==null;
+            a=b;
+        } else {
+            a.model.refresh();
+        }
+        LivePlayRequest next=a.model.state.getPendingRequest();
+        if(opening!=null && !phase.startsWith("accepted")){
+            opening.ready().accept(new Factory(){});
+            if(a.player.starts!=0)return false;
+        }
+        long target=phase.equals("accepted")?14321:38000;
+        return a.vm.submitted==2 && next!=null && next!=first && next.isCatchup() &&
+            next.getCatchupData()==row && next.getPosition()==target;
+    }
+    static boolean pointerInstall(String prior,String event){
+        var a=new Activity();
+        String pointer="https://fixture.invalid/source.strm";
+        if(prior!=null)a.player.spec=new PlaySpec(prior,null);
+        a.navigation=a.mPlaybackKey=prior;
+        var req=a.begin(false);
+        var result=new Result(pointer);
+        result.held=a.liveSources.current();
+        a.model.onPlaybackResult(new PlaybackResult<>(req,result));
+        Pending opening=a.fingmiPipe.next;
+        if(opening==null || a.hasPlaybackSession())return false;
+        if(event.equals("lateOpen"))a.retireLiveSource();
+        Factory attached=new Factory(){};
+        opening.ready().accept(attached);
+        if(event.equals("lateOpen"))return a.player.starts==0 && a.fingmiPipe.parsed==null && a.fingmiPipe.discarded==1;
+        if(a.fingmiPipe.parsed==null || a.hasPlaybackSession())return false;
+        switch(event){
+            case "replace" -> a.begin(true);
+            case "retire" -> a.retireLiveSource();
+            case "lost" -> a.bound=false;
+        }
+        if(event.equals("reject"))a.fingmiPipe.parseFailed.run();
+        else a.fingmiPipe.parsed.finish("https://fixture.invalid/"+(event.equals("disc")?"disc.iso":"movie"),Map.of(),false);
+        if(event.equals("ready"))return a.player.starts==1 && a.hasPlaybackSession() && pointer.equals(a.navigation)
+            && pointer.equals(a.mPlaybackKey) && a.player.spec.calls()==attached;
+        return a.player.starts==0 && !a.hasPlaybackSession() && Objects.equals(a.mPlaybackKey,prior);
+    }
     public static void main(String[] args) {
         int passed=0,total=0;
         Map<String,Integer> failures=new TreeMap<>();
@@ -315,6 +403,23 @@ class LiveCommit {
                     else failures.merge(event,1,Integer::sum);
                 }
         System.out.println("TV_LIVE_PENDING_OWNER "+passed+"/"+total+" JVM; service, retained screen and UI races");
+        passed=total=0;
+        for(String prior:new String[]{null,"https://fixture.invalid/old","https://fixture.invalid/selected"})
+            for(boolean web:List.of(false,true))
+                for(String phase:List.of("pending","opening","sameScreen","handoff","accepted","acceptedRebind")){
+                    total++;
+                    if(playhead(prior,phase,web))passed++;
+                    else failures.merge(phase,1,Integer::sum);
+                }
+        System.out.println("TV_LIVE_PLAYHEAD "+passed+"/"+total+" JVM; extraction, install, refresh and handoff");
+        passed=total=0;
+        for(String prior:new String[]{null,"https://fixture.invalid/old","https://fixture.invalid/source.strm"})
+            for(String event:List.of("ready","replace","retire","lateOpen","lost","disc","reject")){
+                total++;
+                if(pointerInstall(prior,event))passed++;
+                else failures.merge("pointer "+event,1,Integer::sum);
+            }
+        System.out.println("TV_LIVE_POINTER_INSTALL "+passed+"/"+total+" JVM; synthetic resolver and player");
         if(!failures.isEmpty())throw new AssertionError(failures);
     }
 }

@@ -12,6 +12,7 @@ public class LivePlaybackState {
     private LivePlayRequest playingRequest;
     private MediaMetadata playbackMetadata;
     private String playbackKey;
+    private boolean awaitingPlayer;
     private Channel channel;
     private Group group;
 
@@ -26,6 +27,7 @@ public class LivePlaybackState {
         playingRequest = null;
         playbackMetadata = null;
         playbackKey = null;
+        awaitingPlayer = false;
     }
 
     Group getGroup() {
@@ -67,7 +69,16 @@ public class LivePlaybackState {
     void setPlayingRequest(LivePlayRequest playingRequest, String playbackKey) {
         this.playingRequest = playingRequest;
         this.playbackKey = playbackKey;
+        this.awaitingPlayer = false;
         this.pendingRequest = null;
+    }
+
+    boolean isAwaitingPlayer() {
+        return awaitingPlayer;
+    }
+
+    void setAwaitingPlayer(boolean awaitingPlayer) {
+        this.awaitingPlayer = awaitingPlayer;
     }
 
     @Nullable

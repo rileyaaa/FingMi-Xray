@@ -30,6 +30,8 @@ def projection():
     recovery = ["restoreCatchupSelection"] if "void restoreCatchupSelection(" in controller.read_text() else []
     if "void selectGuideItem(" in controller.read_text():
         recovery.append("selectGuideItem")
+    if "boolean canResumePosition(" in controller.read_text():
+        recovery.extend(("deferPlaybackInstall", "canResumePosition"))
     extra = ["schedule"] if "private Epg schedule(" in activity.read_text(encoding="utf-8") else []
     return """
 import java.util.*;
@@ -205,7 +207,7 @@ class TvEpgRows {
         renderEpgSelection(copy);
         check(!before.isSelected() && !after.isSelected(),"different end time not the same airing");
     }
-    void refreshReplay(boolean pending) {
+    void refreshReplay(boolean pending,boolean opening) {
         Channel owner=channel("owner");
         Epg original=day(2,0,0), revised=day(2,0,0);
         long now=System.currentTimeMillis();
@@ -218,6 +220,7 @@ class TvEpgRows {
         EpgData playing=original.list.get(1);
         LivePlayRequest active=LivePlayRequest.catchup(owner,playing,7);
         if(pending)mLive.state.setPendingRequest(active);else mLive.state.setPlayingRequest(active,"test");
+        if(opening)mLive.deferPlaybackInstall(true);
         original.selected();
         showEpg(owner);
         check(mBinding.epgData.position==1 && playing.isSelected(),"cached guide follows replay");
@@ -227,7 +230,7 @@ class TvEpgRows {
         check(!live.isSelected() && repeat.isSelected(),"refreshed guide follows replay");
         revised.selected(); // LiveApi worker has recomputed now-playing; UI post still queued.
         onItemClick(repeat);
-        check(mLive.last.getCatchupData()==repeat && mLive.last.getPosition()==(pending?7:123),"preserve current replay position");
+        check(mLive.last.getCatchupData()==repeat && mLive.last.getPosition()==(pending||opening?7:123),"preserve current replay position");
         revised.selected();
         onItemClick(live);
         check(mLive.last.getCatchupData()==live && mLive.last.getPosition()==C.TIME_UNSET,"different row starts from beginning");
@@ -310,8 +313,9 @@ class TvEpgRows {
             TimeZone.setDefault(TimeZone.getTimeZone(zone));
             new TvEpgRows().run();
             new TvEpgRows().midnightReplay();
-            new TvEpgRows().refreshReplay(true);
-            new TvEpgRows().refreshReplay(false);
+            new TvEpgRows().refreshReplay(true,false);
+            new TvEpgRows().refreshReplay(false,true);
+            new TvEpgRows().refreshReplay(false,false);
         }
         System.out.printf("TV_EPG_OWNER %d/%d JVM checks%n",total-bad,total);
         if(bad!=0)throw new AssertionError(bad);

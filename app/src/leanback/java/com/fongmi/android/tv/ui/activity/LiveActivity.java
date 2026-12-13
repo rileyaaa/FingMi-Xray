@@ -930,7 +930,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean hasPlaybackSession() {
-        return mPlaybackKey != null && hasActivePlaybackSession();
+        return mPlaybackKey != null && mLive.canResumePosition() && hasActivePlaybackSession();
     }
 
     @Override
@@ -1007,6 +1007,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     public void startPlayback(Result result, long position, MediaMetadata metadata) {
         LiveSourceAdmission.Ticket held=result.getHeldRemoteStrm();
         if (held!=null) {
+            mLive.deferPlaybackInstall(true);
             if (!held.isCurrent() || !isBindingOwner()) return;
             mInput.cancelSeek();
             startHeldLivePointer(result,position,metadata,held);
@@ -1016,6 +1017,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         LiveSourceAdmission.Ticket lease = liveSources.current();
         boolean selected = fingmiPipe.prefers(fingmiLiveIdentity(), fingmiLiveAuto());
         if (selected || (lease != null && lease.protectsRemotePointer())) {
+            mLive.deferPlaybackInstall(true);
             if (!isBindingOwner()) return;
             stopWebPlayback();
             // A settings change during extraction must not silently downgrade
@@ -1035,7 +1037,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 if (!startScopedHttpPlayback(key, result, timeout, position, metadata, calls, lease)) {
                     mPlaybackKey = previousKey;
                     fingmiPipe.discardIfInstalledFactory(calls);
-                }
+                } else if (lease.isCurrent()) mLive.deferPlaybackInstall(false);
             }, () -> {
                 if (lease.isCurrent() && isBindingOwner()) scopedPlaybackBlocked();
             }, () -> {
@@ -1082,7 +1084,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                         if (!startScopedLivePointerPlayback(pointer,result,timeout,position,metadata,calls,held)) {
                             mPlaybackKey=previousKey;
                             fingmiPipe.discardIfInstalledFactory(calls);
-                        }
+                        } else if (held.isCurrent()) mLive.deferPlaybackInstall(false);
                     },rejected);
         },rejected,() -> {
             if (held.isCurrent() && isBindingOwner()) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");

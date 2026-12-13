@@ -127,13 +127,22 @@ public class LivePlaybackController {
         host.renderEpgSelection(active.getCatchupData());
     }
 
+    /** A resolved URL may still be waiting for the TV media client to attach. */
+    public void deferPlaybackInstall(boolean waiting) {
+        state.setAwaitingPlayer(waiting);
+    }
+
+    public boolean canResumePosition() {
+        return state.getPendingRequest() == null && !state.isAwaitingPlayer();
+    }
+
     public void selectGuideItem(Channel channel, EpgData item, long position) {
         if (channel == null || state.getChannel() != channel) return;
         // A refresh may have recomputed the live row before the UI callback.
         restoreCatchupSelection(channel);
-        LivePlayRequest pending = state.getPendingRequest();
-        if (pending != null) {
-            // The player still reports the previous programme while resolving a URL.
+        LivePlayRequest pending = state.getActiveRequest();
+        if (pending != null && !canResumePosition()) {
+            // The previous player can still report a position through extraction and install.
             position = pending.isCatchup() && pending.getChannel() == channel && pending.matches(channel)
                     ? pending.getPosition() : C.TIME_UNSET;
         }
@@ -158,7 +167,7 @@ public class LivePlaybackController {
     }
 
     public void onPlaybackServiceReady() {
-        host.restorePlaybackKey(state.getPlaybackKey());
+        if (!state.isAwaitingPlayer()) host.restorePlaybackKey(state.getPlaybackKey());
         syncPlaybackMetadata();
         if (restorePlaybackIfNeeded()) return;
         LivePlayRequest request = state.getActiveRequest();
@@ -182,6 +191,7 @@ public class LivePlaybackController {
         if (state.getPendingRequest() != null) return false;
         LivePlayRequest request = state.getPlayingRequest();
         if (request == null || !request.matches(state.getChannel()) || host.hasPlaybackSession()) return false;
+        if (state.isAwaitingPlayer() && dataSource.ownsPendingUrl(request)) return false;
         refresh();
         return true;
     }
