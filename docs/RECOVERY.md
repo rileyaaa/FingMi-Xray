@@ -51,6 +51,8 @@ Status **policy** means an isolated local contract, not Android wiring. **open**
 
 When a favorite is removed, the TV rebuilds its rows but the player can still own a previous row instance. Keep the exact playing line on its replacement, including later manual line changes. If sources reorder, follow the full raw line rather than reusing the old offset. Do not replace the player owner, change a different row, or rewrite stored playback state when the favorites list is edited.
 
+The existing `group@@@channel@@@line` bookmark stays unchanged on disk. On read, only the first two delimiters split the record, so `@@@` inside the saved line no longer selects a shorter URL sharing its prefix. Empty and incomplete records still use the existing fallback. This does not resolve ambiguous group or channel names containing the delimiter.
+
 Run `python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py` with JDK 17+. The host check exercises the production row rebuild, line-selection, save and restore methods (16 combinations plus stale-owner, duplicate and missing-line controls). Android views, adapters and the database are in-memory substitutes. It does not verify Room on device, the remote control or actual playback.
 
 ### Input-independent Android wake checks

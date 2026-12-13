@@ -206,8 +206,9 @@ public class LiveConfig extends BaseConfig {
     }
 
     public int[] findKeepPosition(List<Group> items) {
-        String[] splits = getHome().getKeep().split(AppDatabase.SYMBOL);
-        if (splits.length < 3) return new int[]{1, 0};
+        // Only the group and channel delimiters are structural. The line may contain @@@.
+        String[] splits = getHome().getKeep().split(AppDatabase.SYMBOL, 3);
+        if (splits.length < 3 || splits[2].isEmpty()) return new int[]{1, 0};
         for (int i = 0; i < items.size(); i++) {
             Group group = items.get(i);
             if (group.getName().equals(splits[0])) {

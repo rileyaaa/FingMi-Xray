@@ -203,6 +203,35 @@ class FavoriteLines {
         renderLineSelection(old,false);
         check(row.getIndex()==1,"non-favorites group was modified");
     }
+    void savedLine() {
+        var cfg=LiveConfig.get();
+        var group=new Group("Favorites");
+        var groups=List.of(group,new Group("Source"));
+        String base="https://tv.invalid/video?line=2";
+        String marker=AppDatabase.SYMBOL;
+        for (String extra:List.of(marker+"west",marker,marker+"west"+marker+"again","&n=1")) {
+            String url=base+extra;
+            var row=channel("News",base,url+"$backup");
+            group.getChannel().clear();
+            group.getChannel().add(row);
+            group.setPosition(0);
+            row.setIndex(1);
+            cfg.setKeep(group.current());
+            String saved=disk;
+            row.setIndex(0);
+            cfg.home=new Live();
+            cfg.home.setKeep(saved);
+            int[] pos=cfg.findKeepPosition(groups);
+            check(pos[0]==0 && pos[1]==0,"lost favorite row");
+            check(row.getIndex()==1,"truncated saved line: expected "+url+", got "+row.getCurrent());
+            cfg.setKeep(group.current());
+            check(saved.equals(disk),"round trip changed the stored key");
+        }
+        for (String broken:List.of("","Favorites","Favorites"+marker+"News","Favorites"+marker+"News"+marker)) {
+            cfg.home.setKeep(broken);
+            check(Arrays.equals(cfg.findKeepPosition(groups),new int[]{1,0}),"incomplete bookmark must fall back");
+        }
+    }
     public static void main(String[] args) {
         int pass=0;
         for (int mask=0;mask<16;mask++) {
@@ -213,7 +242,10 @@ class FavoriteLines {
                 System.out.println("FAIL case="+mask+" "+ex.getMessage());
             }
         }
-        if (pass==16) new FavoriteLines().controls();
+        if (pass==16) {
+            new FavoriteLines().controls();
+            new FavoriteLines().savedLine();
+        }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
     }
