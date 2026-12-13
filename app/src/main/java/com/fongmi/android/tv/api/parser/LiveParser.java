@@ -184,13 +184,16 @@ public class LiveParser {
     }
 
     private static void m3u(Live live, String text) {
-        if (text.startsWith("\uFEFF#EXTM3U")) text = text.substring(1);
+        if (text.startsWith("\uFEFF")) text = text.substring(1);
         Setting setting = Setting.create();
         Catchup catchup = Catchup.create();
         Channel channel = Channel.create("");
         String pending = null;
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
+            // A URL inside an indented directive or comment is not a stream.
+            int start = skipSpaces(line, 0);
+            if (start > 0 && line.startsWith("#", start)) line = line.substring(start);
             if (setting.find(line)) {
                 setting.check(line);
             } else if (line.startsWith("#EXTM3U")) {

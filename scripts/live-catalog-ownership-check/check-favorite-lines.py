@@ -555,6 +555,39 @@ class FavoriteLines {
         System.out.println("TV_M3U_BACKUP_FIELDS "+passed+"/"+total+" JVM_ONLY");
         check(passed==total,"backup row cleared existing station data");
     }
+    void m3uIndented() throws Exception {
+        String guide="https://tv.invalid/guide.xml",one="https://tv.invalid/one",two="https://tv.invalid/two";
+        int total=0,passed=0;
+        for(String indent:List.of(""," ","\\t"," \\t  ")) for(String part:List.of("header","station","note","options","all")){
+            var feed=LiveConfig.get().home=new Live();
+            Keep.entries=List.of();
+            boolean all=part.equals("all");
+            feed.raw=String.join("\\n",
+                    "\\uFEFF"+(all || part.equals("header")?indent:"")+"#EXTM3U url-tvg=\\""+guide+"\\"",
+                    "#EXTINF:-1 group-title=\\"News\\",One",
+                    (all || part.equals("note")?indent:"")+"# see https://tv.invalid/info",
+                    one,
+                    (all || part.equals("station")?indent:"")+"#EXTINF:-1 group-title=\\"News\\" tvg-logo=\\"https://tv.invalid/icon\\",Two",
+                    (all || part.equals("options")?indent:"")+"#EXTVLCOPT:http-user-agent=Second",
+                    two);
+            parse(feed);
+            mGroupAdapter.clear();
+            mGroupAdapter.addAll(feed.getGroups());
+            picked=null;
+            setPosition(LiveConfig.get().findKeepPosition(feed.getGroups()));
+            boolean started=picked!=null && picked.getUrls().equals(List.of(one)) && picked.getCurrent().equals(one)
+                    && picked.getUa().isEmpty() && disk.equals("News"+AppDatabase.SYMBOL+"One"+AppDatabase.SYMBOL+one);
+            picked=null;
+            onFind("2");
+            total++;
+            if(started && feed.getEpg().equals(guide) && picked!=null && picked.getName().equals("Two")
+                    && picked.getUrls().equals(List.of(two)) && picked.getUa().equals("Second")
+                    && picked.getLogo().equals("https://tv.invalid/icon"))passed++;
+            else System.out.println("FAIL indented "+part+" indent="+indent.length());
+        }
+        System.out.println("TV_M3U_DIRECTIVE_BOUNDARY "+passed+"/"+total+" JVM_ONLY");
+        check(passed==total,"indented comment or directive became a stream");
+    }
     void m3uIncomplete() throws Exception {
         String prefix="#EXTINF:-1 group-title=\\"News\\"";
         String lost=prefix+" tvg-chno=\\"1\\",Unfinished";
@@ -958,6 +991,7 @@ class FavoriteLines {
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
             new FavoriteLines().m3uIncomplete();
+        new FavoriteLines().m3uIndented();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();
