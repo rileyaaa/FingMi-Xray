@@ -53,6 +53,8 @@ The display receiver is registered only for a resumed Leanback activity. If `SCR
 
 The [host replay](../scripts/standby-recovery-check/StandbyContract.java) covers a late current owner, cancelled wake and network-first handoff. The previous adapter missed the same-network owner case on both API fixtures; the updated adapter passed all 14 scenarios on each (24 and 37). These deterministic JVM simulations do not verify framework delivery, actual media playback or Hisense firmware.
 
+The recovery timer samples the default network **and** its meaningful DNS and route identity before refreshing. This prevents two refreshes when the same Wi-Fi network already changed DNS but Android's link callback is still queued. The `links-late`, `links-cosmetic` and `links-unavailable` scenarios also distinguish this change from a reorder or a temporarily unavailable link snapshot.
+
 The default-network monitor still preserves the last known DNS shape across a temporary null LinkProperties read. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, keepalive, background service start, forced restart or Media3 stub was added. **Evidence boundary:** JVM framework fixtures cover the event ordering; Android broadcast delivery, physical Hisense wake, native playback (`NATIVE NOT_RUN`) and actual DLNA/service recovery remain unverified.
 
 ### MPV surface retirement at the Media3 view boundary

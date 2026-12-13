@@ -233,8 +233,8 @@ public final class TvNetworkRecovery {
         });
     }
 
-    private static void observe(boolean run) {
-        if (manager == null) return;
+    private static Network observe(boolean run) {
+        if (manager == null) return null;
         Network available = manager.getActiveNetwork();
         if (run && available == null && NETWORK.network() != null) {
             if (pendingLoss == null) {
@@ -247,7 +247,7 @@ public final class TvNetworkRecovery {
                 };
                 MAIN.postDelayed(pendingLoss, 850);
             }
-            return;
+            return null;
         }
         // A quick return to the same Network is not a new epoch, but an existing
         // recovery may have exhausted its last attempt while the network was absent.
@@ -257,6 +257,7 @@ public final class TvNetworkRecovery {
         boolean changed=NETWORK.submit(available,links);
         if (changed) POLICY.networkChanged(++epoch);
         if (run && (changed || returnedDuringLoss)) begin(false);
+        return available;
     }
 
     private static void cancelLoss() {
@@ -304,18 +305,10 @@ public final class TvNetworkRecovery {
         }
         try {
             if (ready == null || !ready.getAsBoolean()) { retry(ticket, attempt); return; }
-            // NETWORK defers transient loss to coalesce handovers; it is not a liveness check.
-            Network available = manager == null ? null : manager.getActiveNetwork();
-            if (available == null) {
-                // The loss callback might not have arrived. Record the grace even in this timer,
-                // so a return to the same Network can re-arm a ticket that is about to expire.
-                observe(true);
-                if (POLICY.accepts(ticket)) retry(ticket, attempt);
-                return;
-            }
-            if (!available.equals(NETWORK.network())) {
-                // A platform callback may be queued after this timer. Retire the old epoch first.
-                observe(true);
+            // A queued callback can lag a default-network or DNS/route change on the
+            // same Network. Recheck the full identity before spending this ticket.
+            // observe() also arms loss grace when onLost has not arrived yet.
+            if (observe(true) == null) {
                 if (POLICY.accepts(ticket)) retry(ticket, attempt);
                 return;
             }

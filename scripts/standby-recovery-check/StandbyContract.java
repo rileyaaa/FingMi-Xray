@@ -191,6 +191,40 @@ public final class StandbyContract {
         System.out.println("FIX_LOSS_WITHOUT_CALLBACK last_attempt_offline=0 same_network_rearmed=1");
     }
 
+    private static void linksLate() throws Exception {
+        var a=first(HOME,"home");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); resume(a,HOME,"back");
+        to(500); cm.links=shape(3,false,false); // same Network, new DNS, callback still queued
+        to(550);
+        to(600); cm.callback.onLinkPropertiesChanged(WIFI,cm.links); to(600);
+        to(10000); exact("back@900:1");
+        check(probes.equals(List.of(550L,900L)),"only the stable DNS epoch refreshes Home");
+    }
+
+    private static void linksCosmetic() throws Exception {
+        var a=first(VIDEO,"video");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); resume(a,VIDEO,"back");
+        to(500); cm.links=shape(2,true,true);
+        to(550); exact("back@550:1");
+        to(600); cm.callback.onLinkPropertiesChanged(WIFI,cm.links); to(600);
+        to(10000); exact("back@550:1");
+        check(probes.equals(List.of(550L)),"cosmetic changes cannot delay the original ticket");
+    }
+
+    private static void linksUnavailable() throws Exception {
+        var a=first(LIVE,"live");
+        to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
+        to(200); resume(a,LIVE,"back");
+        to(500); cm.links=null;
+        to(550); exact("back@550:1");
+        to(600); cm.links=shape(3,false,false);
+        cm.callback.onLinkPropertiesChanged(WIFI,cm.links); to(600);
+        to(10000); exact("back@550:1","back@950:1");
+        check(probes.equals(List.of(550L,950L)),"temporary absence must not erase the last known DNS");
+    }
+
     private static void observerLate() throws Exception{
         var a=first(VIDEO,"video");
         to(100); TvNetworkRecovery.ordinaryBack(a); TvNetworkRecovery.paused(a);
@@ -311,6 +345,9 @@ public final class StandbyContract {
             case "loss-grace"->graceOffline();
             case "loss-last"->graceLast();
             case "observer-late"->observerLate();
+            case "links-late"->linksLate();
+            case "links-cosmetic"->linksCosmetic();
+            case "links-unavailable"->linksUnavailable();
             case "loss-unreported"->missingLostCallback();
             case "power-hint"->transientInteractiveHint();
             case "first-registration"->firstRegistrationWithoutScreenOn();
