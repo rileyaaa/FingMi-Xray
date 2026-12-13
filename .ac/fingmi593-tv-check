@@ -1,4 +1,4 @@
-TV danmaku ownership, source transitions and search request construction.
+TV marker: subtitle paging, Live replay and guide handoff, TXT row isolation and Central backoff.
 bridge-and-editor
 host-framework
 gradle-components
