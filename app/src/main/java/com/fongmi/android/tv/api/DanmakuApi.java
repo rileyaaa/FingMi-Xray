@@ -16,9 +16,11 @@ import com.github.catvod.utils.Trans;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import okhttp3.Call;
+import okhttp3.Request;
 import okhttp3.Response;
 
 public final class DanmakuApi {
@@ -28,6 +30,7 @@ public final class DanmakuApi {
 
     private final String tag = DanmakuApi.class.getSimpleName() + NEXT_TAG.incrementAndGet();
     private final AtomicInteger requestId = new AtomicInteger();
+    private final AtomicReference<Call> pending = new AtomicReference<>();
 
     public static boolean canSearch() {
         return DanmakuSetting.isLoad() && DanmakuSetting.isAuto() && !TextUtils.isEmpty(DanmakuSetting.getEffectiveApiUrl());
@@ -43,38 +46,52 @@ public final class DanmakuApi {
 
     public void cancel() {
         requestId.incrementAndGet();
-        OkHttp.cancel(tag);
+        // Scoped players have their own dispatchers. Never cancel unrelated player traffic.
+        Call current = pending.getAndSet(null);
+        if (current != null) current.cancel();
     }
 
     public void search(String name, String episode, Consumer<List<Danmaku>> success, Consumer<Exception> error) {
+        search(name, episode, null, success, error);
+    }
+
+    public void search(String name, String episode, Call.Factory scope, Consumer<List<Danmaku>> success, Consumer<Exception> error) {
         cancel();
         int id = requestId.get();
         Call call;
         try {
-            call = newCall(name, episode);
+            call = newCall(name, episode, scope);
         } catch (IllegalArgumentException e) {
             ApiCallback.post(id, requestId, () -> error.accept(new IOException(ResUtil.getString(R.string.error_play_url), e)));
             return;
         }
-        call.enqueue(new ApiCallback<>(id, requestId, response -> Danmaku.arrayFrom(read(response)), success, error));
+        pending.set(call);
+        call.enqueue(new ApiCallback<>(id, requestId, response -> Danmaku.arrayFrom(read(response)), items -> {
+            if (pending.compareAndSet(call, null)) success.accept(items);
+        }, exception -> {
+            if (pending.compareAndSet(call, null)) error.accept(exception);
+        }));
     }
 
-    private Call newCall(String name, String episode) {
+    private Call newCall(String name, String episode, Call.Factory scope) {
         name = Trans.t2s(name);
         episode = Trans.t2s(episode);
         String url = DanmakuSetting.getEffectiveApiUrl();
-        return url.contains("{name}") || url.contains("{episode}") ? getCall(url, name, episode) : postCall(url, name, episode);
+        return url.contains("{name}") || url.contains("{episode}") ? getCall(url, name, episode, scope) : postCall(url, name, episode, scope);
     }
 
-    private Call getCall(String url, String name, String episode) {
-        return OkHttp.newCall(url.replace("{name}", Uri.encode(name)).replace("{episode}", Uri.encode(episode)), tag);
+    private Call getCall(String url, String name, String episode, Call.Factory scope) {
+        String address = url.replace("{name}", Uri.encode(name)).replace("{episode}", Uri.encode(episode));
+        if (scope == null) return OkHttp.newCall(address, tag);
+        return scope.newCall(new Request.Builder().url(address).tag(tag).build());
     }
 
-    private Call postCall(String url, String name, String episode) {
+    private Call postCall(String url, String name, String episode, Call.Factory scope) {
         ArrayMap<String, String> params = new ArrayMap<>();
         params.put("name", name);
         params.put("episode", episode);
-        return OkHttp.newCall(url, OkHttp.toBody(params), tag);
+        if (scope == null) return OkHttp.newCall(url, OkHttp.toBody(params), tag);
+        return scope.newCall(new Request.Builder().url(url).post(OkHttp.toBody(params)).tag(tag).build());
     }
 
     private static String read(Response response) throws IOException {

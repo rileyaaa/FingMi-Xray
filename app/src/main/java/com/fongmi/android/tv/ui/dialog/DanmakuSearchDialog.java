@@ -46,6 +46,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
     private DialogDanmakuSearchBinding binding;
     private PlayerManager player;
     private String playbackId;
+    private okhttp3.Call.Factory playbackCalls;
     private boolean inputsInitialized;
 
     public DanmakuSearchDialog() {
@@ -116,13 +117,14 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
             inputsInitialized = false;
         }
         this.player = player;
-        if (player == null) return;
+        if (player == null) { playbackCalls = null; return; }
         if (!inputsInitialized) bindSearchInputs();
         else checkSearchPlayback();
     }
 
     private void bindSearchInputs() {
         playbackId = player.getPlaybackId();
+        playbackCalls = player.getScopedPlaybackCalls();
         MediaMetadata metadata = player.getMetadata();
         ViewPlaybackSearchBinding searchBar = binding.searchBar;
         searchBar.keyword.setText(metadata == null ? null : metadata.title);
@@ -187,7 +189,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
         Util.hideKeyboard(binding.searchBar.keyword);
         adapter.clear();
         showProgress();
-        api.search(keyword, episode, this::onSuccess, this::onError);
+        api.search(keyword, episode, playbackCalls, this::onSuccess, this::onError);
     }
 
     @Override
@@ -218,7 +220,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
     }
 
     private boolean isCurrentPlayback() {
-        return Objects.equals(playbackId, player.getPlaybackId());
+        return Objects.equals(playbackId, player.getPlaybackId()) && playbackCalls == player.getScopedPlaybackCalls();
     }
 
     private void clearResults() {
@@ -234,6 +236,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
         adapter.clear();
         binding = null;
         player = null;
+        playbackCalls = null;
         super.onDestroyView();
     }
 }
