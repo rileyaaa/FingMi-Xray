@@ -43,11 +43,25 @@ public final class SubtitleApi {
 
     private final String tag = SubtitleApi.class.getSimpleName() + NEXT_TAG.incrementAndGet();
     private final AtomicInteger requestId = new AtomicInteger();
+    private final OkHttpClient playback;
     private Download download;
+
+    public SubtitleApi() {
+        this(null);
+    }
+
+    public SubtitleApi(OkHttpClient playback) {
+        this.playback = playback;
+    }
+
+    public boolean usesPlayback(Call.Factory calls) {
+        return playback == calls;
+    }
 
     public void cancel() {
         requestId.incrementAndGet();
-        OkHttp.cancel(tag);
+        if (playback == null) OkHttp.cancel(tag);
+        else OkHttp.cancel(playback, tag);
         cancelDownload();
     }
 
@@ -152,6 +166,7 @@ public final class SubtitleApi {
         download = task;
         SubtitleDownloadCallback callback = new SubtitleDownloadCallback(this, task, id, item, success, error);
         if (needsDownloadKey(item)) task.resume(false).start(request -> newStrictCall(request, AUTH_DOWNLOAD_TIMEOUT), callback);
+        else if (playback != null) task.start(playback, callback);
         else task.start(callback);
     }
 
@@ -166,11 +181,26 @@ public final class SubtitleApi {
         return requestId.get();
     }
 
-    private Call newStrictCall(Request request, int timeout) {
+    private OkHttpClient strictClient() {
+        if (playback != null) {
+            // Intercept before the outer media handler can follow a redirect.
+            // Keep the playback dispatcher, platform trust and scope guards.
+            return playback.newBuilder().followRedirects(false).followSslRedirects(false)
+                    .addInterceptor(chain -> {
+                        Response response = chain.proceed(chain.request());
+                        if (!response.isRedirect()) return response;
+                        response.close();
+                        throw new IOException("Subtitle lookup redirect refused");
+                    }).build();
+        }
         OkHttpClient strict = Strict.CLIENT;
-        OkHttpClient client = OkHttp.client().newBuilder().followSslRedirects(false)
+        return OkHttp.client().newBuilder().followSslRedirects(false)
                 .sslSocketFactory(strict.sslSocketFactory(), strict.x509TrustManager())
                 .hostnameVerifier(strict.hostnameVerifier()).build();
+    }
+
+    private Call newStrictCall(Request request, int timeout) {
+        OkHttpClient client = strictClient();
         Request tagged = request.newBuilder().tag(NetOptions.class, NO_REDIRECT).tag(tag).build();
         Call call = client.newCall(tagged);
         call.timeout().timeout(timeout, TimeUnit.SECONDS);

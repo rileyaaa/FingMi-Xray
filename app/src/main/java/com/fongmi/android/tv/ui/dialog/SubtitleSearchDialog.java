@@ -57,7 +57,7 @@ import java.util.Set;
 
 public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements SubtitleAdapter.OnClickListener {
 
-    private final SubtitleApi api = new SubtitleApi();
+    private SubtitleApi api = new SubtitleApi();
     private final ArrayDeque<State> states;
     private final SubtitleAdapter adapter;
     private final CustomScroller scroller;
@@ -188,6 +188,12 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     }
 
     private void bindSearchInputs() {
+        var calls = player.getScopedPlaybackCalls();
+        if (!api.usesPlayback(calls)) {
+            api.cancel();
+            if (calls != null && !(calls instanceof okhttp3.OkHttpClient)) return;
+            api = new SubtitleApi((okhttp3.OkHttpClient) calls);
+        }
         playbackId = player.getPlaybackId();
         MediaMetadata metadata = player.getMetadata();
         setKeyword(metadata == null ? null : metadata.title);
@@ -480,7 +486,7 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     }
 
     private boolean isCurrentPlayback() {
-        return Objects.equals(playbackId, player.getPlaybackId());
+        return Objects.equals(playbackId, player.getPlaybackId()) && api.usesPlayback(player.getScopedPlaybackCalls());
     }
 
     private void clearSearch() {
@@ -512,6 +518,7 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
         binding.recycler.removeOnScrollListener(scroller);
         binding.recycler.setAdapter(null);
         resetSearch();
+        api = new SubtitleApi();
         binding = null;
         player = null;
         super.onDestroyView();
