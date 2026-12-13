@@ -302,13 +302,8 @@ public class Channel {
     }
 
     public void setIndex(String line) {
-        for (int i = 0; i < getUrls().size(); i++) {
-            String url = getUrls().get(i);
-            if (url.equals(line) || (url.contains("$") && line.equals(url.split("\\$", 2)[0]))) {
-                setIndex(i);
-                break;
-            }
-        }
+        int saved = findSavedLine(line);
+        if (saved >= 0) setIndex(saved);
     }
 
     public boolean isSelected() {
@@ -351,8 +346,12 @@ public class Channel {
     }
 
     public int findSavedLine(String line) {
-        for (int i = 0; i < getUrls().size(); i++) {
-            if (line.equals(getCurrent(i))) return i;
+        if (TextUtils.isEmpty(line)) return -1;
+        // Current bookmarks use getCurrent(); older ones can include a raw line label.
+        // For DRM the entire value is the URL, never a prefix before a dollar sign.
+        List<String> lines = getUrls();
+        for (int i = 0; i < lines.size(); i++) {
+            if (line.equals(lines.get(i)) || line.equals(getCurrent(i))) return i;
         }
         return -1;
     }
@@ -376,10 +375,14 @@ public class Channel {
     }
 
     public String getLine() {
-        if (getUrls().size() <= 1) return "";
-        String[] sp = getUrls().get(getIndex()).split("\\$");
+        List<String> lines = getUrls();
+        int selectedLine = getIndex();
+        if (lines.size() <= 1 || selectedLine < 0 || selectedLine >= lines.size()) return "";
+        String url = lines.get(selectedLine);
+        if (TextUtils.isEmpty(url)) return "";
+        String[] sp = url.split("\\$");
         if (sp.length > 1 && !sp[1].isEmpty()) return sp[1];
-        return ResUtil.getString(R.string.live_line, getIndex() + 1);
+        return ResUtil.getString(R.string.live_line, selectedLine + 1);
     }
 
     public Channel group(Group group) {

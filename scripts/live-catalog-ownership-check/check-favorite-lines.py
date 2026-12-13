@@ -74,7 +74,7 @@ class FavoriteLines {
         void live(Live source) {}
 """ + "\n".join(fields) + "\n" + methods(
         channel, "Channel", "create", "copy", "getName", "setName", "getNumber", "setNumber", "getUrls",
-        "setUrls", "getIndex", "setIndex", "getGroup", "setGroup", "group", "equals", "hashCode", "getCurrent",
+        "setUrls", "getIndex", "setIndex", "getGroup", "setGroup", "group", "equals", "hashCode", "getCurrent", "getLine",
         *(["findSavedLine"] if "findSavedLine(" in channel.read_text(encoding="utf-8") else []),
         "setSelected", "isSelected", "switchLine", "getDataList", "setDataList", "getHeaders",
         *[prefix + field for field in ("Catchup", "Referer", "TvgName", "Header", "Origin", "Format", "Parse",
@@ -83,6 +83,7 @@ class FavoriteLines {
     @interface StringRes {}
     static class ResUtil {
         static String favorite="Favorites";
+        static String getString(int id,int n){return id==R.string.live_line?"Line "+n:"Unknown";}
         static String getString(int id){return id==R.string.keep?favorite:"Source";}
     }
     static class Group {
@@ -168,7 +169,7 @@ class FavoriteLines {
     Channel mChannel;
     static String disk;
     static class Notify { static void show(int message){} }
-    static class R { static class string { static int keep=1, keep_add, keep_del, setting_live; } }
+    static class R { static class string { static int keep=1, live_line=2, keep_add, keep_del, setting_live; } }
     static class RefreshEvent { static void keep(){} }
     FavoriteLines mLive=this;
     Channel picked,epg;
@@ -744,6 +745,71 @@ class FavoriteLines {
         System.out.println("TV_LIVE_CATALOG_RESTORE "+valid+"/"+total+" JVM_ONLY");
         check(valid==total,"wrong channel after reopening catalog");
     }
+    void legacyAndStaleLines() {
+        int pass=0,total=0;
+        var cfg=LiveConfig.get();
+        String alt="https://tv.invalid/a"+AppDatabase.SYMBOL+"b", raw=alt+"$HD";
+        for(String name:List.of("News",""))for(boolean drm:List.of(false,true))
+            for(String saved:List.of(raw,alt))for(boolean duplicate:List.of(false,true)) {
+                total++;
+                var a=new Group("A");
+                var b=new Group("A");
+                var decoy=channel(name,"other");
+                var active=channel(name,"main",raw);
+                if (drm) active.setDrm(new Drm());
+                if (duplicate) a.getChannel().add(decoy);
+                a.getChannel().add(channel("Other","first"));
+                b.getChannel().add(active);
+                cfg.home=new Live();
+                cfg.home.setKeep("A"+AppDatabase.SYMBOL+name+AppDatabase.SYMBOL+saved);
+                var pos=cfg.findKeepPosition(List.of(Group.create(R.string.keep),a,b));
+                // A DRM suffix belongs to the URL. Never recover a different DRM URL by its prefix.
+                boolean missing=drm && saved.equals(alt);
+                int group=missing && (name.isEmpty()||duplicate)?1:2;
+                int line=missing?0:1;
+                if(Arrays.equals(pos,new int[]{group,0}) && active.getIndex()==line && decoy.getIndex()==0)pass++;
+                else System.out.println("FAIL legacy nameless="+name.isEmpty()+" drm="+drm+" raw="+saved.equals(raw)
+                        +" duplicate="+duplicate+" pos="+Arrays.toString(pos)+" selected="+active.getIndex());
+            }
+        for(int index:new int[]{-1,0,1,2,3,99}) {
+            total++;
+            var active=channel("News","old");
+            active.setUrls(Arrays.asList(null,raw,"plain"));
+            active.index=index; // hot-reloaded list can be shorter than the previous selection
+            String label=index==1?"HD":index==2?"Line 3":"";
+            try {
+                if(active.getLine().equals(label) && active.getIndex()==index)pass++;
+            } catch(RuntimeException error){System.out.println("FAIL stale index="+index+" "+error);}
+        }
+        for(String saved:List.of(raw,alt,"gone")){
+            total++;
+            var a=new Group("A");
+            var active=channel("News","old");
+            active.setUrls(Arrays.asList(null,raw,"plain"));
+            active.setIndex(2);
+            a.getChannel().add(active);
+            cfg.home=new Live();
+            cfg.home.setKeep("A"+AppDatabase.SYMBOL+"News"+AppDatabase.SYMBOL+saved);
+            try {
+                var pos=cfg.findKeepPosition(List.of(Group.create(R.string.keep),a));
+                if(Arrays.equals(pos,new int[]{1,0}) && active.getIndex()==(saved.equals("gone")?2:1))pass++;
+            } catch(RuntimeException error){System.out.println("FAIL null alternative "+error);}
+        }
+        for(boolean drm:List.of(false,true))for(String saved:Arrays.asList(raw,alt,null,"","gone")){
+            total++;
+            var active=channel("News","old");
+            active.setUrls(Arrays.asList(null,raw,"plain"));
+            active.setIndex(2);
+            if(drm)active.setDrm(new Drm());
+            boolean match=raw.equals(saved)||(!drm&&alt.equals(saved));
+            try{
+                active.setIndex(saved);
+                if(active.getIndex()==(match?1:2))pass++;
+            } catch(RuntimeException error){System.out.println("FAIL direct line restore "+error);}
+        }
+        System.out.println("TV_LIVE_LEGACY_LINES "+pass+"/"+total+" JVM_ONLY");
+        check(pass==total,"legacy or stale line");
+    }
     void savedLine() {
         var cfg=LiveConfig.get();
         var group=Group.create(R.string.keep);
@@ -986,6 +1052,7 @@ class FavoriteLines {
         }
         if (pass==16) {
             new FavoriteLines().controls();
+            new FavoriteLines().legacyAndStaleLines();
             new FavoriteLines().savedLine();
             new FavoriteLines().catalogRestore();
             new FavoriteLines().numericCatalog();

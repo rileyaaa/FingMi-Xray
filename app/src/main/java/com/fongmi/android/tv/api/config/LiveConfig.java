@@ -237,9 +237,7 @@ public class LiveConfig extends BaseConfig {
             }
         }
         if (chosen == null) return new int[]{1, 0};
-        Channel row = items.get(chosen[0]).getChannel().get(chosen[1]);
-        if (unnamed) row.setIndex(savedLine);
-        else row.setIndex(splits[2]); // legacy raw line labels or changed URLs
+        if (unnamed) items.get(chosen[0]).getChannel().get(chosen[1]).setIndex(savedLine);
         return chosen;
     }
 
