@@ -92,6 +92,9 @@ public final class TvNetworkRecovery {
         backgroundAt = -1;
         backgroundSurface = null;
         begin(back);
+        // SCREEN_ON may precede registration. Recheck a delayed power sample only
+        // for this foreground attachment, without synthesizing a wake broadcast.
+        if (initialInteractivePending && receiverOwner == activity) afterWake(token, 0);
     }
 
     // A TV may delay onPause until after a replacement Activity resumes.
@@ -171,6 +174,10 @@ public final class TvNetworkRecovery {
     }
 
     private static void clearInitialInteractive() {
+        if (initialInteractivePending && pendingScreen != null) {
+            MAIN.removeCallbacks(pendingScreen);
+            pendingScreen = null;
+        }
         initialInteractivePending = false;
         initialBack = false;
     }
@@ -217,6 +224,10 @@ public final class TvNetworkRecovery {
                 pendingScreen=() -> afterWake(token,attempt+1);
                 MAIN.postDelayed(pendingScreen,200L*(attempt+1));
             }
+            return;
+        }
+        if (initialInteractivePending) {
+            begin(false); // Keep ordinary Back / long idle eligibility, not displayWoke on cold start.
             return;
         }
         if(SCREEN.observe(token,true)==ScreenWake.Change.WOKE) {

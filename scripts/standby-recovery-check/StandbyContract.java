@@ -393,6 +393,53 @@ public final class StandbyContract {
             "a false power sample neither retires the ticket nor adds a polling loop");
     }
 
+    private static void attachLag(WarmResume.Surface surface,String owner) throws Exception {
+        var a=first(surface,owner);
+        to(100); TvNetworkRecovery.paused(a);
+        power.interactive=false; // SCREEN_ON happened before onResume; no receiver was attached
+        to(90100); resume(a,surface,owner); TvNetworkRecovery.ownerReady(a);
+        to(90350); exact(); check(probes.isEmpty(),"not interactive yet");
+        power.interactive=true; // no new network signal or binding event on the same Wi-Fi
+        to(91049); exact();
+        to(91050); exact(owner+"@91050:1");
+        to(95000); exact(owner+"@91050:1");
+        check(probes.equals(List.of(91050L))&&Looper.queued()==0,"one bounded foreground confirmation");
+    }
+
+    private static void attachGuards() throws Exception {
+        var a=warmReturn(false);
+        to(300); TvNetworkRecovery.paused(a); power.interactive=true;
+        to(3000); exact();
+        check(Looper.queued()==0 && probes.isEmpty(),"no prior owner on delayed power return");
+        power.interactive=false;
+        to(3100); resume(a,HOME,"dark"); off(a); power.interactive=true;
+        to(6000); exact();
+        check(Looper.queued()==0 && probes.isEmpty(),"cannot override explicit SCREEN_OFF");
+        on(a); to(6350); exact("dark@6350:1");
+        check(probes.equals(List.of(6350L)),"real screen-on still restores once");
+    }
+
+    private static void attachBack() throws Exception {
+        var a=warmReturn(false);
+        to(300); power.interactive=true;
+        to(749); exact();
+        to(750); exact("back@750:1");
+        to(1600); TvNetworkRecovery.ownerReady(a); cm.callback.onAvailable(WIFI);
+        to(3000); exact("back@750:1");
+        check(probes.equals(List.of(750L))&&Looper.queued()==0,"Back eligibility survives first noninteractive sample");
+    }
+
+    private static void attachCold() throws Exception {
+        power.interactive=false;
+        var a=first(HOME,"cold");
+        to(100); power.interactive=true;
+        to(1800); exact();
+        check(Looper.queued()==0 && probes.isEmpty(),"no synthetic recovery on cold attach");
+        cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET);
+        to(2150); exact("cold@2150:2");
+        check(probes.equals(List.of(2150L)),"new network is not mistaken for cold baseline");
+    }
+
     private static void firstRegistrationWithoutScreenOn() throws Exception {
         var a=warmReturn(false); // missed SCREEN_ON before the receiver existed; no simulated replay
         to(2600); exact();
@@ -498,6 +545,12 @@ public final class StandbyContract {
             case "links-unavailable"->linksUnavailable();
             case "loss-unreported"->missingLostCallback();
             case "power-hint"->transientInteractiveHint();
+            case "attach-home"->attachLag(HOME,"home");
+            case "attach-live"->attachLag(LIVE,"live");
+            case "attach-vod"->attachLag(VIDEO,"vod");
+            case "attach-back"->attachBack();
+            case "attach-cold"->attachCold();
+            case "attach-cancel"->attachGuards();
             case "first-registration"->firstRegistrationWithoutScreenOn();
             case "late-wake-ready"->lateWakeReady();
             case "late-wake-cancelled"->lateWakeCancelled();
