@@ -83,6 +83,8 @@ class TvEpgRows {
     static class App { static void post(Runnable r,long delay){} }
     static class PlayerManager {
         int reads;
+        boolean live=true;
+        boolean isLive(){return live;}
         long getPosition(){reads++; return 123;}
         String getKey(){return "owned";}
     }
@@ -105,7 +107,6 @@ class TvEpgRows {
     }
     static public final class LivePlayRequest""" + (base / "playback/live/LivePlayRequest.java").read_text().split(
         "public final class LivePlayRequest", 1)[1] + """
-    boolean isPlayerLive(){return true;}
     boolean activeSession=true;
     boolean hasActivePlaybackSession(){return activeSession;}
     static class LiveConfig {
@@ -121,11 +122,12 @@ class TvEpgRows {
         final TvEpgRows host=TvEpgRows.this;
         final LivePlaybackState state=new LivePlaybackState();
         LivePlayRequest last;
-        int requests;
-        void nextChannel(){throw new AssertionError("unexpected channel change");}
+        int requests,changes;
+        boolean allowChange;
+        void nextChannel(){if(!allowChange)throw new AssertionError("unexpected channel change");changes++;}
         void requestPlayback(LivePlayRequest request,boolean progress){last=request;requests++;}
 """ + methods(controller, "selectEpg", "requestCatchup","playNextProgram","playbackEnded","refresh","requestLive",
-              "getCurrentEpgData","getNextEpgData",*recovery) + """
+              "getCurrentEpgData","getNextEpgData","isResolvedCatchup",*recovery) + """
     }
     static class VM { ZoneId getZoneId(){return ZoneId.systemDefault();} }
     EpgData getNextEpgData(Channel c){return ((Catchup)mLive).getNextEpgData(c);}
@@ -141,7 +143,7 @@ class TvEpgRows {
     void setWidth(Epg day){} void setArtwork(){} void showInfo(){} void cancelLiveInput(){}
 """ + methods(base / "ui/activity/PlaybackActivity.java", "player", "isPlaybackCurrent", "isBindingOwner",
               "isOwner", "getActivePlaybackPosition") + "\n" + methods(
-        activity, "renderChannelSelection", "renderEpgSelection", "getPlayerPosition", "hasPlaybackSession", "getPlaybackKey", "showEpg",
+        activity, "isPlayerLive", "renderChannelSelection", "renderEpgSelection", "getPlayerPosition", "hasPlaybackSession", "getPlaybackKey", "showEpg",
         "onEpgLoaded", r"onItemClick(?=\(EpgData )", *extra) + """
 
     Channel channel(String id) {
@@ -228,7 +230,8 @@ class TvEpgRows {
         renderEpgSelection(copy);
         check(!before.isSelected() && !after.isSelected(),"different end time not the same airing");
     }
-    void replayEnd(String timing,boolean republish){
+    void replayEnd(String timing,boolean republish,boolean timeline){
+        mService.manager.live=timeline;
         Channel owner=channel("replay");
         Epg original=day(5,1,0), fresh=republish?day(5,-1,0):original;
         long now=System.currentTimeMillis();
@@ -299,7 +302,8 @@ class TvEpgRows {
                 && mLive.last.getPosition()==C.TIME_UNSET,"ended replay should play next chronological slot "+order);
         check(getCurrentEpgData(owner)==rows[2],"current programme "+order);
     }
-    void terminalReplay(String mode,boolean session) {
+    void terminalReplay(String mode,boolean session,boolean timeline) {
+        mService.manager.live=timeline;
         Channel owner=channel("terminal");
         Epg guide=day(1,0,0);
         EpgData airing=guide.list.get(0);
@@ -311,6 +315,7 @@ class TvEpgRows {
         mLive.state.setChannel(owner);
         activeSession=session;
         boolean live=mode.equals("live");
+        mLive.allowChange=live && !timeline;
         mLive.state.setPlayingRequest(live?LivePlayRequest.live(owner,C.TIME_UNSET)
                 :LivePlayRequest.catchup(owner,airing,500),"terminal");
         showEpg(owner);
@@ -318,13 +323,15 @@ class TvEpgRows {
         if(mode.equals("attaching"))mLive.deferPlaybackInstall(true);
         if(mode.equals("refresh"))mLive.refresh();
         else mLive.playbackEnded();
-        if(mode.equals("attaching")) {
+        if(live && !timeline){
+            check(mLive.changes==1 && mLive.requests==0,"ordinary finite playlist advances to its next channel");
+        } else if(mode.equals("attaching")) {
             check(mLive.requests==0 && mLive.last==null,"pending install must not advance");
         } else if(mode.equals("refresh")) {
             check(mLive.requests==1 && mLive.last.isCatchup() && mLive.last.getCatchupData()==airing
                     && mLive.last.getPosition()==(session?123:500),"explicit refresh preserves the replay");
         } else {
-            check(mLive.requests==1 && !mLive.last.isCatchup() && mLive.last.getPosition()==C.TIME_UNSET
+            check(mLive.requests==1 && mLive.last!=null && !mLive.last.isCatchup() && mLive.last.getPosition()==C.TIME_UNSET
                    && mLive.last.getChannel()==owner,"end of live guide should use live source "+mode+" session="+session);
         }
     }
@@ -444,9 +451,10 @@ class TvEpgRows {
                 new TvEpgRows().sourceOrder(order);
             for(String timing:List.of("untouched","queued","delivered","changing","missing"))
                 for(boolean republish:List.of(false,true))if(republish || !timing.equals("missing"))
-                    new TvEpgRows().replayEnd(timing,republish);
+                    for(boolean timeline:List.of(true,false))new TvEpgRows().replayEnd(timing,republish,timeline);
             for(String mode:List.of("last","empty","gap","attaching","refresh","live"))
-                for(boolean session:List.of(true,false))new TvEpgRows().terminalReplay(mode,session);
+                for(boolean session:List.of(true,false))for(boolean timeline:List.of(true,false))
+                    new TvEpgRows().terminalReplay(mode,session,timeline);
             new TvEpgRows().refreshReplay(true,false);
             new TvEpgRows().refreshReplay(false,true);
             new TvEpgRows().refreshReplay(false,false);

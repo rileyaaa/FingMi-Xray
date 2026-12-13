@@ -598,12 +598,13 @@ class LiveCommit {
         a.state(Player.STATE_ENDED);
         a.state(Player.STATE_ENDED);
         int expected=phase.equals("installed")?1:0;
-        if(a.model.programmes!=(live?expected:0) || a.model.channels!=(live?0:expected))return false;
+        boolean guide=live || catchup;
+        if(a.model.programmes!=(guide?expected:0) || a.model.channels!=(guide?0:expected))return false;
         if(phase.equals("oldThenNew")){
             a.fingmiPipe.next.ready().accept(new Factory(){});
             a.state(Player.STATE_READY);
             a.state(Player.STATE_ENDED);
-            return a.model.programmes==(live?1:0) && a.model.channels==(live?0:1);
+            return a.model.programmes==(guide?1:0) && a.model.channels==(guide?0:1);
         }
         return true;
     }

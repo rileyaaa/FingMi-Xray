@@ -939,7 +939,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean isPlayerLive() {
-        return player().isLive();
+        // LivePlaybackController uses this hook for end-of-item routing.
+        // A finite catch-up file still belongs to the station's TV guide.
+        return mLive.isResolvedCatchup() || player().isLive();
     }
 
     @Override
