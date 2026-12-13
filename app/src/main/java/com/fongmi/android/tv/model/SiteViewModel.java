@@ -10,10 +10,12 @@ import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.Util;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -26,10 +28,16 @@ public class SiteViewModel extends ViewModel {
 
     private final ViewModelTaskRunner<TaskType> tasks;
     private final ViewModelSearchRunner searches;
+    private final boolean collectVideoSources;
     private boolean loadingHome;
     private Site publishedHome;
 
     public SiteViewModel() {
+        this(false);
+    }
+
+    SiteViewModel(boolean collectVideoSources) {
+        this.collectVideoSources = collectVideoSources;
         result = new MutableLiveData<>();
         search = new MutableLiveData<>();
         action = new MutableLiveData<>();
@@ -118,7 +126,20 @@ public class SiteViewModel extends ViewModel {
     }
 
     public void searchContent(List<Site> sites, String keyword, boolean quick) {
-        searches.start(sites, site -> new SearchTask(site, keyword, quick, "1"), search::postValue);
+        if (!collectVideoSources) {
+            searches.start(sites, site -> new SearchTask(site, keyword, quick, "1"), search::postValue);
+            return;
+        }
+        // ServiceReadyObserver and LiveData can retain only one value. Publish
+        // a complete snapshot so queued sites and a trailing empty site cannot
+        // erase earlier choices. The runner checks ownership on the UI queue.
+        search.setValue(Result.empty());
+        List<Vod> sources = new ArrayList<>();
+        searches.start(sites, site -> new SearchTask(site, keyword, quick, "1"), batch -> {
+            if (batch == null || batch.getList().isEmpty()) return;
+            sources.addAll(batch.getList());
+            search.setValue(Result.list(new ArrayList<>(sources)));
+        }, App::post);
     }
 
     private void execute(TaskType type, MutableLiveData<Result> liveData, Callable<Result> callable) {
@@ -134,6 +155,7 @@ public class SiteViewModel extends ViewModel {
 
     public void stopSearch() {
         searches.stop();
+        if (collectVideoSources) search.setValue(Result.empty());
     }
 
     @Override

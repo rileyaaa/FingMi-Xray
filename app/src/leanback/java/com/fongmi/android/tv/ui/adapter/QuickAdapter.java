@@ -32,6 +32,19 @@ public class QuickAdapter extends RecyclerView.Adapter<QuickAdapter.ViewHolder> 
         notifyItemRangeInserted(start, items.size());
     }
 
+    public void replaceSources(List<Vod> items) {
+        // Retain the focused prefix when another provider completes. Vod.equals
+        // only compares IDs and cannot distinguish same-ID titles across sites.
+        int shared = 0;
+        while (shared < mItems.size() && shared < items.size() && mItems.get(shared) == items.get(shared)) shared++;
+        int removed = mItems.size() - shared;
+        if (removed > 0) {
+            mItems.subList(shared, mItems.size()).clear();
+            notifyItemRangeRemoved(shared, removed);
+        }
+        if (shared < items.size()) addAll(items.subList(shared, items.size()));
+    }
+
     public void remove(int position) {
         mItems.remove(position);
         notifyItemRemoved(position);

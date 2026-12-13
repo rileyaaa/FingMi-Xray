@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Run the real VOD state and fallback policy with inert search results on a JVM."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -8,10 +9,37 @@ base = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/andro
 state = (base / "VodPlaybackState.java").read_text()
 policy = (base / "VodFallbackPolicy.java").read_text()
 
+main = base.parent.parent
+lean = main.parents[5] / "leanback/java/com/fongmi/android/tv"
+player = (main / "ui/activity/PlaybackActivity.java").read_text()
+site = (main / "model/SiteViewModel.java").read_text()
+video = (main / "model/VideoViewModel.java").read_text()
+runner = (main / "model/ViewModelSearchRunner.java").read_text()
+activity = (lean / "ui/activity/VideoActivity.java").read_text()
+adapter = (lean / "ui/adapter/QuickAdapter.java").read_text()
+
+
+def area(source, start, end):
+    return source[source.index(start):source.index(end, source.index(start))]
+
+
+def methods(source, *names):
+    result = []
+    for name in names:
+        found = re.findall(r"(?ms)^    (?:public |private |protected |static )*[\w<>]+ "
+                           + re.escape(name) + r"\([^\n]*?\) \{.*?^    \}", source)
+        if not found:
+            raise ValueError(name)
+        result.extend(found)
+    return "\n".join(result)
+
 
 def project():
     return """
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.*;
 
 class FallbackIdentity {
     @interface Nullable {}
@@ -28,31 +56,115 @@ class FallbackIdentity {
         boolean matches(String key,Flag flag,Episode episode){return false;}
     }
     record Result(List<Vod> getList){
+        static Result list(List<Vod> rows){return new Result(rows);}
         static Result empty(){return new Result(List.of());}
     }
     record Vod(String getSiteKey,String getId,String getName) {}
-    record Site(boolean isChangeable,boolean isSearchable) {}
+    record Site(String key,boolean isQuickSearch) {
+        boolean isChangeable(){return true;}
+        boolean isSearchable(){return true;}
+    }
     static class VodConfig {
         static VodConfig get(){return new VodConfig();}
-        List<Site> getSites(){return List.of();}
+        static List<Site> providers=List.of();
+        List<Site> getSites(){return providers;}
     }
     static class Util {
         static boolean tv;
         static boolean isLeanback(){return tv;}
     }
-    static class VodDataSource {
-        void searchContent(List<Site> sites,String keyword,boolean quick){}
+    static final Queue<Runnable> workers=new ArrayDeque<>(),ui=new ArrayDeque<>();
+    static class App {static void post(Runnable r){ui.add(r);}}
+    static void drain(){while(!ui.isEmpty())ui.remove().run();}
+    static class MoreExecutors {static Executor directExecutor(){return Runnable::run;}}
+    static class Constant {static final int TIMEOUT_SEARCH=1;}
+    static class SiteApi {
+        static Result searchContent(Site site,String keyword,boolean quick,String page){
+            return Result.list(List.of(new Vod(site.key(),"7",keyword)));
+        }
+    }
+    static class ListenableFuture<T> extends FutureTask<T>{
+        ListenableFuture(Callable<T> task){super(task);}
+        @Override public boolean cancel(boolean interrupt){return false;} // finish even if stopped
+    }
+    static class Task {
+        static <T> ListenableFuture<T> submitLarge(Callable<T> task,long timeout){return new ListenableFuture<>(task);}
+        static <T> Consumer<T> callback(Consumer<T> ok){return ok;}
+    }
+    static class Futures {
+        static <T> void addCallback(ListenableFuture<T> f,Consumer<T> ok,Executor delivery){
+            workers.add(()->{
+                f.run();
+                try{T v=f.get();delivery.execute(()->ok.accept(v));}
+                catch(Exception e){throw new AssertionError(e);}
+            });
+        }
+    }
+    static class ViewModelTaskRunner<T>{
+        ViewModelTaskRunner(Class<T> type,Executor... exec){}
+    }
+    static class VodDetailResult{}
+    static class PlaybackResult<T>{}
+    interface Observer<T>{void onChanged(T next);}
+    static class MutableLiveData<T>{
+        T value,pending;
+        boolean queued,initialized;
+        Observer<T> observer;
+        void postValue(T next){
+            pending=next;if(queued)return;queued=true;
+            App.post(()->{T n=pending;queued=false;pending=null;setValue(n);});
+        }
+        void setValue(T next){initialized=true;value=next;if(observer!=null)observer.onChanged(next);}
+        void attach(Observer<T> listener){observer=listener;if(initialized)observer.onChanged(value);}
+    }
+    static """ + runner[runner.index("final class ViewModelSearchRunner"):] + """
+    static class SiteViewModel {
+""" + area(site,"    private final MutableLiveData","    public LiveData") + area(
+    site,"    public void searchContent(List","    private void execute") + methods(site,"stopSearch") + """
+""" + site[site.index("    private record SearchTask"):].rsplit("\n}",1)[0] + """
+        void observe(Observer<Result> observer){search.attach(observer);}
+    }
+    static class VodDataSource extends SiteViewModel {
+        enum TaskType {DETAIL,PLAYBACK,PRELOAD}
+""" + area(video,"    private final MutableLiveData","    public LiveData").replace(
+    "public VideoViewModel()", "public VodDataSource()") + """
+    }
+    static class View {static final int GONE=8,VISIBLE=0;}
+    static class AdapterBase {
+        public int getItemCount(){return 0;}
+        void notifyDataSetChanged(){}
+        void notifyItemRangeInserted(int index,int count){}
+        void notifyItemRangeRemoved(int index,int count){}
+        void notifyItemRemoved(int index){}
+    }
+    static class QuickAdapter extends AdapterBase {
+        final List<Vod> mItems=new ArrayList<>();
+""" + area(adapter,"    public void addAll","    @NonNull") + """
     }
     static class VodPlaybackHost {
         Vod current;
-        List<Vod> rendered=List.of();
+        final QuickAdapter mQuickAdapter=new QuickAdapter();
+        final VodPlaybackHost mBinding=this,quick=this,part=this;
+        final List<Vod> rendered=mQuickAdapter.mItems;
+        VodFallbackPolicy mVod;
+        int visibility=View.GONE;
+        boolean active=true;
+        boolean canDispatch(){return active;}
+        void setVisibility(int v){visibility=v;}
+        void setTag(String tag){}
+        ServiceReadyObserver<Result> listener;
+        void attach(SiteViewModel model){
+            listener=new ServiceReadyObserver<>(this::onSearchObserved);
+            model.observe(listener);
+        }
+        void resume(){active=true;listener.dispatch();}
         String getVodKey(){return current.getSiteKey();}
         String getVodId(){return current.getId();}
         String getVodName(){return current.getName();}
         boolean isSiteChangeable(){return true;}
-        void onSearchStarted(String keyword){rendered=List.of();}
         void onSearchResult(){}
-        void renderSources(List<Vod> rows){rendered=List.copyOf(rows);}
+""" + methods(activity,"onSearchStarted","renderSources","onSearchObserved") + """
+""" + player[player.index("    private final class ServiceReadyObserver"):].rsplit("\n}",1)[0] + """
         void showSwitchSource(Vod item){}
         void showSwitchLine(Flag flag){}
     }
@@ -74,10 +186,11 @@ class FallbackIdentity {
     static class Trial {
         final VodPlaybackHost host=new VodPlaybackHost();
         final VodPlaybackState state=new VodPlaybackState();
+        final VodDataSource model=new VodDataSource();
         final VodFallbackPolicy policy=new VodFallbackPolicy(
-            new VodPlaybackController(host),state,host,new VodDataSource());
+            new VodPlaybackController(host),state,host,model);
 
-        Trial(String key,String id){host.current=new Vod(key,id,"Show");}
+        Trial(String key,String id){host.current=new Vod(key,id,"Show");host.mVod=policy;host.attach(model);}
         boolean accepts(Vod row,boolean automatic){
             policy.search("Show",automatic);
             policy.onSearchResult(new Result(List.of(row)));
@@ -88,6 +201,63 @@ class FallbackIdentity {
         }
     }
 
+    static void deliveries(){
+        int priorOk=ok,priorTotal=total;
+        Util.tv=true;
+        Site a=new Site("A",true),b=new Site("B",true),c=new Site("C",true),empty=new Site("D",false);
+        for(boolean auto:List.of(true,false))for(boolean ready:List.of(true,false))
+            for(boolean burst:List.of(true,false))for(boolean emptyLast:List.of(true,false)){
+                VodConfig.providers=emptyLast?List.of(a,b,c,empty):List.of(a,b,c);
+                Trial t=new Trial("X","8");
+                t.host.active=ready;
+                t.policy.search("Show",auto);
+                while(!workers.isEmpty()){workers.remove().run();if(!burst)drain();}
+                drain();t.host.resume();
+                List<Vod> expected=new ArrayList<>();
+                if(!auto)expected.add(new Vod("A","7","Show"));
+                expected.add(new Vod("B","7","Show"));expected.add(new Vod("C","7","Show"));
+                String tag="burst="+burst+" ready="+ready+" auto="+auto+" empty="+emptyLast;
+                check(t.host.current.getSiteKey().equals(auto?"A":"X"),"first "+tag);
+                check(t.host.rendered.equals(expected)&&t.state.getSources().equals(expected),"list "+tag);
+                t.policy.manualSwitchSource();
+                check(t.host.current.equals(expected.remove(0))&&t.host.rendered.equals(expected),"next "+tag);
+                t.host.attach(t.model);t.host.resume();
+                check(t.host.rendered.equals(expected),"reattach "+tag);
+                t.model.stopSearch();
+                check(t.host.rendered.isEmpty()&&!t.state.hasSources()&&t.host.visibility==View.GONE,"stop "+tag);
+                workers.clear();drain();
+            }
+        for(String timing:List.of("worker","posted","deferred","painted"))
+            for(boolean stop:List.of(true,false))for(boolean auto:List.of(true,false)){
+                VodConfig.providers=List.of(a);
+                Trial t=new Trial("X","8");
+                t.host.active=!timing.equals("deferred");
+                t.policy.search("Show",false);
+                if(!timing.equals("worker"))workers.remove().run();
+                if(timing.equals("deferred")||timing.equals("painted"))drain();
+                if(stop){t.model.stopSearch();t.state.reset();}
+                else {VodConfig.providers=List.of(b);t.policy.search("Show",auto);}
+                if(timing.equals("worker"))workers.remove().run();
+                drain();t.host.resume();t.host.attach(t.model);
+                String tag="timing="+timing+" stop="+stop+" auto="+auto;
+                check(t.host.current.getSiteKey().equals("X")&&t.host.rendered.isEmpty()&&!t.state.hasSources(),"old "+tag);
+                if(!stop){
+                    workers.remove().run();drain();
+                    Vod expected=new Vod("B","7","Show");
+                    check(auto?t.host.current.equals(expected):t.host.rendered.equals(List.of(expected)),"replacement "+tag);
+                }
+            }
+        for(boolean tv:List.of(false,true)){
+            Util.tv=tv;
+            SiteViewModel model=tv?new SiteViewModel():new VodDataSource();
+            List<Result> received=new ArrayList<>();
+            model.observe(received::add);model.searchContent(List.of(a,b),"Show",true);
+            while(!workers.isEmpty())workers.remove().run();
+            drain();model.stopSearch();
+            check(received.equals(List.of(Result.list(List.of(new Vod("B","7","Show"))))),"non-TV or regular search");
+        }
+        System.out.println("TV_VOD_SOURCE_DELIVERY "+(ok-priorOk)+"/"+(total-priorTotal)+" JVM; search to QuickAdapter");
+    }
     public static void main(String[] args) {
         for(boolean tv:List.of(true,false))for(boolean auto:List.of(true,false)){
             Util.tv=tv;
@@ -120,6 +290,7 @@ class FallbackIdentity {
             check(!test.accepts(new Vod("C","","Show"),auto),"both IDs missing");
         }
         System.out.println("TV_VOD_SOURCE_IDENTITY "+ok+"/"+total+" JVM; manual, auto, failed and reset");
+        deliveries();
         if(ok!=total)System.exit(1);
     }
 }

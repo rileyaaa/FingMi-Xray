@@ -26,6 +26,7 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
     private final VodPlaybackState playbackState;
 
     public VideoViewModel() {
+        super(Util.isLeanback());
         detail = new MutableLiveData<>();
         preload = new MutableLiveData<>();
         playback = new MutableLiveData<>();

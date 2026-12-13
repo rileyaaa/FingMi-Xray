@@ -160,7 +160,7 @@ class DetailHandoff {
         final VideoViewModel dataSource;
         final State state=new State();
         final VodController preloader=this;
-        final String SEARCH_PREFIX="search://";
+""" + next(line for line in control.splitlines() if "String SEARCH_PREFIX =" in line) + """
         VodController(Screen screen,VideoViewModel vm){host=screen;dataSource=vm;}
         String resolveVodId(){return host.getVodId();}
         void clear(){}
@@ -258,7 +258,7 @@ class DetailHandoff {
             case "auto"->tv.mVod.fallbackSource(new Vod());
             case "resolved"->tv.onSearchResult();
             case "newDeadline"->{
-                var intent=new Intent("search://other","next","");
+                var intent=new Intent(VodController.SEARCH_PREFIX+"other","next","");
                 intent.putExtra("name","new");
                 tv.onNewIntent(intent);
             }

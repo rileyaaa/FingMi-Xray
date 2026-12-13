@@ -87,6 +87,8 @@ Run `python3 -I scripts/settings-trust-save-check/check-editor-limits.py` with a
 
 ### Live source handoff
 
+TV VOD quick search publishes the complete ordered list of results for the current query. Deliveries queued by a previous query are checked again on the main queue. An empty provider cannot erase the other providers, and the Quick list consumes a snapshot instead of appending repeated rows after each automatic switch. This is opt-in for Leanback playback only; ordinary search and mobile keep the individual-result contract. The source-identity replay includes simulated posting, service unavailability, reattachment and replacement searches. Focus and rendering on a real television still require a device.
+
 TV VOD fallback identifies the current and failed entries by site and item ID, so another known site with the same local ID can still supply an exact-title fallback or a manual search result. Unknown sites retain conservative ID-only matching. `scripts/vod-source-ownership-check/check-source-identity.py` exercises production fallback and state on the host with synthetic results, not a live provider or Android UI.
 
 A valid TV title or source switch retires the previous detail fallback timer before starting the next request. Identical ignored Intents keep the current timeout; a fresh search gets its own ten seconds. The detail handoff replay covers both controls with a simulated clock.

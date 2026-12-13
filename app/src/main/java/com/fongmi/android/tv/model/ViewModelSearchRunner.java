@@ -11,6 +11,7 @@ import com.google.common.util.concurrent.MoreExecutors;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -27,9 +28,13 @@ final class ViewModelSearchRunner {
     }
 
     void start(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult) {
+        start(sites, taskFactory, onResult, MoreExecutors.directExecutor());
+    }
+
+    void start(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult, Executor delivery) {
         int current = nextEpoch();
         cancelFutures();
-        sites.forEach(site -> execute(taskFactory.apply(site), current, onResult));
+        sites.forEach(site -> execute(taskFactory.apply(site), current, onResult, delivery));
     }
 
     void stop() {
@@ -46,13 +51,13 @@ final class ViewModelSearchRunner {
         futures.clear();
     }
 
-    private void execute(Callable<Result> callable, int current, Consumer<Result> onResult) {
+    private void execute(Callable<Result> callable, int current, Consumer<Result> onResult, Executor delivery) {
         ListenableFuture<Result> future = Task.submitLarge(callable, Constant.TIMEOUT_SEARCH);
         futures.add(future);
         Futures.addCallback(future, Task.callback(
                 result -> {
                     if (epoch.get() == current) onResult.accept(result);
                 }
-        ), MoreExecutors.directExecutor());
+        ), delivery);
     }
 }
