@@ -28,7 +28,14 @@ assert "IsoDiscPreparation.isIso(pick)" in activity and "MediaItem.Builder().set
 # does not make the first launch safe.
 live = lean / "ui/activity/LiveActivity.java"
 direct = section(live, "public void startPlayback(", "private void startHeldLivePointer(")
-ordered(direct, "if (!startScopedHttpPlayback(", "fingmiPipe.discardIfInstalledFactory(calls);")
+ordered(direct, "LiveSourceAdmission.Ticket lease = liveSources.current();", "if (!isBindingOwner()) return;",
+        "String previousKey = mPlaybackKey;", "mPlaybackKey = key;", "if (!startScopedHttpPlayback(",
+        "mPlaybackKey = previousKey;", "fingmiPipe.discardIfInstalledFactory(calls);",
+        "if (lease.isCurrent() && isBindingOwner()) scopedPlaybackBlocked();")
+live_commit = section(main / "ui/activity/PlaybackActivity.java", "protected boolean startScopedHttpPlayback(",
+                      "protected boolean startScopedVodPlayback(")
+ordered(live_commit, "!lease.isCurrent()", "!lease.protectsRemotePointer()", "result.getHeldRemoteStrm() != null",
+        "!key.equals(result.getRealUrl())", "return false;", "return commitScopedHttpPlayback(")
 held = section(live, "private void startHeldLivePointer(", "private boolean startWebPlayback(")
 ordered(held, "mPlaybackKey=pointer;", "if (!startScopedLivePointerPlayback(",
         "mPlaybackKey=previousKey;", "fingmiPipe.discardIfInstalledFactory(calls);")

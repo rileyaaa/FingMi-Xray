@@ -964,21 +964,35 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             return;
         }
         mInput.cancelSeek();
-        mPlaybackKey = result.getRealUrl();
-        if(fingmiPipe.prefers(fingmiLiveIdentity(),fingmiLiveAuto())) {
+        LiveSourceAdmission.Ticket lease = liveSources.current();
+        boolean selected = fingmiPipe.prefers(fingmiLiveIdentity(), fingmiLiveAuto());
+        if (selected || (lease != null && lease.protectsRemotePointer())) {
+            if (!isBindingOwner()) return;
             stopWebPlayback();
-            if(!canAttachScopedHttpPlayback(result,false)
+            // A settings change during extraction must not silently downgrade
+            // a protected request, or retrofit protection after extraction.
+            if (!selected || lease == null || !lease.protectsRemotePointer()
+                    || !canAttachScopedHttpPlayback(result, false)
                     || com.fongmi.android.tv.player.extractor.Strm.isRemotePointer(result.getUrl().uri())) {
-                fingmiPipe.stop();scopedPlaybackBlocked();return;
+                fingmiPipe.stop();
+                scopedPlaybackBlocked();
+                return;
             }
-            String key=mPlaybackKey;
-            long timeout=getHome().getTimeout();
+            String key = result.getRealUrl();
+            long timeout = getHome().getTimeout();
             fingmiPipe.open(calls -> {
-                if (!startScopedHttpPlayback(key,result,timeout,position,metadata,calls))
+                String previousKey = mPlaybackKey;
+                mPlaybackKey = key;
+                if (!startScopedHttpPlayback(key, result, timeout, position, metadata, calls, lease)) {
+                    mPlaybackKey = previousKey;
                     fingmiPipe.discardIfInstalledFactory(calls);
-            }, this::scopedPlaybackBlocked);
+                }
+            }, () -> {
+                if (lease.isCurrent() && isBindingOwner()) scopedPlaybackBlocked();
+            });
             return;
         }
+        mPlaybackKey = result.getRealUrl();
         fingmiPipe.stop();
         if (startWebPlayback(result)) return;
         startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);

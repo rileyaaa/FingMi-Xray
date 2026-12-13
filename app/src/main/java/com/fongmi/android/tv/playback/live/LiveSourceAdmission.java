@@ -17,6 +17,7 @@ public final class LiveSourceAdmission {
             return ticket;
         }
 
+        public Ticket current() { return current; }
         public void retire() { current=null; }
     }
 

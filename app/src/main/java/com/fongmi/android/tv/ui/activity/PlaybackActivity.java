@@ -804,8 +804,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
     }
 
-    protected boolean startScopedHttpPlayback(String key, Result result, long timeout, long position, MediaMetadata meta, okhttp3.Call.Factory calls) {
-        return commitScopedHttpPlayback(key,result,timeout,position,meta,calls,isOwner());
+    protected boolean startScopedHttpPlayback(String key, Result result, long timeout, long position, MediaMetadata meta,
+            okhttp3.Call.Factory calls, com.fongmi.android.tv.playback.live.LiveSourceAdmission.Ticket lease) {
+        // The previous player has no key on first start and an old key on a
+        // switch. Only the current TV request may install its pending media.
+        if (lease == null || !lease.isCurrent() || !lease.protectsRemotePointer()
+                || result.getHeldRemoteStrm() != null || !key.equals(result.getRealUrl())) return false;
+        return commitScopedHttpPlayback(key,result,timeout,position,meta,calls,true);
     }
 
     protected boolean startScopedVodPlayback(String key, Result result, long timeout, long position,

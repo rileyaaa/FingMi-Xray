@@ -23,6 +23,7 @@ host)
     python3 -I scripts/live-catalog-ownership-check/check-epg-rows.py
     python3 -I scripts/live-catalog-ownership-check/check-live-publication.py
     python3 -I scripts/live-catalog-ownership-check/check-live-input.py
+    python3 -I scripts/live-catalog-ownership-check/check-live-commit.py
     python3 -I scripts/live-catalog-ownership-check/check-live-artwork.py
     python3 -I scripts/standby-recovery-check/check-entrypoints.py .
     python3 -I -B scripts/test-fingmi593-media-preflight.py
