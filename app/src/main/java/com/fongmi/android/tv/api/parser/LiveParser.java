@@ -142,6 +142,8 @@ public class LiveParser {
 
     public static void text(Live live, String text) {
         if (!live.getGroups().isEmpty()) return;
+        // A bare CR separates rows too; deleting it splices stations and their URLs.
+        text = text.replace("\r\n", "\n").replace('\r', '\n');
         if (M3U.matcher(text).find()) m3u(live, text);
         else txt(live, text);
         apply(live);
@@ -187,7 +189,6 @@ public class LiveParser {
         Catchup catchup = Catchup.create();
         Channel channel = Channel.create("");
         String pending = null;
-        text = text.replace("\r\n", "\n").replace("\r", "");
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
             if (setting.find(line)) {
@@ -235,7 +236,6 @@ public class LiveParser {
 
     private static void txt(Live live, String text) {
         Setting setting = Setting.create();
-        text = text.replace("\r\n", "\n").replace("\r", "");
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
             String[] split = line.split(",", 2);

@@ -363,6 +363,35 @@ class FavoriteLines {
         System.out.println("TV_TXT_ROW_HEADERS "+valid+"/6 JVM_ONLY");
         check(valid==6,"misassigned row metadata");
     }
+    void catalogSeparators() throws Exception {
+        String one="https://tv.invalid/one", two="https://tv.invalid/two";
+        int passed=0,total=0;
+        for(boolean m3u:List.of(true,false))for(String separator:List.of("\\n","\\r\\n","\\r","mixed")){
+            var feed=LiveConfig.get().home=new Live();
+            Keep.entries=List.of();
+            String stanza="#EXTINF:-1 group-title=\\"News\\",";
+            var lines=m3u ? List.of("#EXTM3U",stanza+"One",one,stanza+"Two",two)
+                          : List.of("News,#genre#","One,"+one,"Two,"+two);
+            StringBuilder raw=new StringBuilder();
+            for(int i=0;i<lines.size();i++)
+                raw.append(lines.get(i)).append(separator.equals("mixed")?List.of("\\r\\n","\\r","\\n").get(i%3):separator);
+            feed.raw=raw.toString();
+            parse(feed);
+            total++;
+            var groups=feed.getGroups();
+            if(groups.size()!=2 || groups.get(1).getChannel().size()!=2)continue;
+            mGroupAdapter.clear();mGroupAdapter.addAll(groups);
+            picked=null;
+            setPosition(LiveConfig.get().findKeepPosition(groups));
+            if(picked==null || !one.equals(picked.getCurrent()))continue;
+            picked=null;
+            onFind("2");
+            if(picked!=null && two.equals(picked.getCurrent())
+                    && disk.equals("News"+AppDatabase.SYMBOL+"Two"+AppDatabase.SYMBOL+two))passed++;
+        }
+        System.out.println("TV_CATALOG_SEPARATORS "+passed+"/"+total+" JVM_ONLY");
+        check(passed==total,"line break merged adjacent channel records");
+    }
     void txtEmptyAlternatives() throws Exception {
         String one="https://tv.invalid/one", two="https://tv.invalid/two", label="|X-Label=https://tv.invalid/art";
         int passed=0,total=0;
@@ -870,6 +899,7 @@ class FavoriteLines {
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();
             new FavoriteLines().txtEmptyAlternatives();
+            new FavoriteLines().catalogSeparators();
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");
