@@ -30,6 +30,8 @@ public class PlaySpec {
     private Map<String, String> headers;
     private final List<Danmaku> danmakus;
     private final java.util.Set<Uri> pickedDanmaku = new java.util.HashSet<>();
+    // Only allocate an opaque handoff ID if a local document picker needs it.
+    private transient String documentId;
     private MediaMetadata metadata;
     private List<Sub> subs;
     private final List<MediaItem.SubtitleConfiguration> translatedSubtitles = new ArrayList<>();
@@ -237,6 +239,11 @@ public class PlaySpec {
 
     private void clearForcedSubtitles() {
         for (Sub sub : subs) if (sub.isForced()) sub.setFlag(C.SELECTION_FLAG_AUTOSELECT);
+    }
+
+    public String getDocumentId() {
+        if (documentId == null) documentId = java.util.UUID.randomUUID().toString();
+        return documentId;
     }
 
     public void selectPickedDanmaku(String name, Uri uri) {

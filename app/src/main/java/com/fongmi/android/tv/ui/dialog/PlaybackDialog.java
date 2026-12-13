@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.content.res.ColorStateList;
+import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -59,6 +60,33 @@ final class PlaybackDialog {
 
     static boolean isCurrentPlayer(Fragment fragment, PlayerManager player) {
         return player != null && fragment.isAdded() && ((PlaybackActivity) fragment.requireActivity()).getPlaybackPlayerState().getValue() == player;
+    }
+
+    // A retained manager may already own another episode when the chooser returns.
+    // Persist only the PlaySpec's opaque identity, never the media URL or its client.
+    static final class DocumentTarget {
+        private String expected;
+
+        boolean begin(Fragment fragment, PlayerManager player) {
+            if (!isCurrentPlayer(fragment, player)) return false;
+            if (!Util.isLeanback()) return true;
+            expected = player.getDocumentId();
+            return expected != null;
+        }
+
+        boolean consume(PlayerManager player) {
+            String previous = expected;
+            expected = null;
+            return !Util.isLeanback() || previous != null && previous.equals(player.getDocumentId());
+        }
+
+        void restore(@Nullable Bundle state) {
+            if (state != null) expected = state.getString("documentTarget");
+        }
+
+        void save(Bundle state) {
+            if (expected != null) state.putString("documentTarget", expected);
+        }
     }
 
     static TrackSelectionGuard captureTrackSelection(Fragment fragment, PlayerManager player) {

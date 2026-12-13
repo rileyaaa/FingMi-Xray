@@ -55,6 +55,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     private PlayerManager player;
     @Nullable private PinnedRows pinnedRows;
     @Nullable private Player translationSource;
+    private final PlaybackDialog.DocumentTarget picker = new PlaybackDialog.DocumentTarget();
     private Uri pendingSubtitle;
     private int type;
 
@@ -76,6 +77,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        picker.restore(savedInstanceState);
         type = requireArguments().getInt("type");
         if (savedInstanceState != null) pendingSubtitle = savedInstanceState.getParcelable("subtitle");
     }
@@ -83,6 +85,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        picker.save(outState);
         outState.putParcelable("subtitle", pendingSubtitle);
     }
 
@@ -224,7 +227,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void onChoose(View view) {
-        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+        if (!picker.begin(this, player)) return;
         FileChooser.from(launcher).show(new String[]{MimeTypes.APPLICATION_SUBRIP, MimeTypes.TEXT_SSA, MimeTypes.TEXT_VTT, MimeTypes.APPLICATION_TTML, "audio/*", "text/*", "application/octet-stream"});
         player.pause();
     }
@@ -356,6 +359,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         if (pendingSubtitle == null || !PlaybackDialog.isCurrentPlayer(this, player)) return;
         Uri uri = pendingSubtitle;
         pendingSubtitle = null;
+        if (!picker.consume(player)) return;
         player.setSub(Sub.from(FileUtil.getDisplayName(uri), uri.toString()));
         dismiss();
     }

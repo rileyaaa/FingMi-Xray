@@ -2196,6 +2196,11 @@ public class PlayerManager implements ParseCallback {
         return timeshift.isReplaying() && LiveDanmaku.isLive(uri) ? null : uri;
     }
 
+    @Nullable
+    public String getDocumentId() {
+        return spec == null || isReleased() ? null : spec.getDocumentId();
+    }
+
     public void setPickedDanmaku(String name, Uri uri) {
         if (spec == null) return;
         spec.selectPickedDanmaku(name, uri);

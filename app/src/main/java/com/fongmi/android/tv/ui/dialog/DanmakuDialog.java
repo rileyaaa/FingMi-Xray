@@ -30,6 +30,7 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
 
     private DialogDanmakuBinding binding;
     private PlayerManager player;
+    private final PlaybackDialog.DocumentTarget picker = new PlaybackDialog.DocumentTarget();
     private Uri pendingDanmaku;
 
     public static DanmakuDialog create() {
@@ -46,12 +47,14 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        picker.restore(savedInstanceState);
         if (savedInstanceState != null) pendingDanmaku = savedInstanceState.getParcelable("danmaku");
     }
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        picker.save(outState);
         outState.putParcelable("danmaku", pendingDanmaku);
     }
 
@@ -100,7 +103,7 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
     }
 
     private void onChoose(View view) {
-        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+        if (!picker.begin(this, player)) return;
         FileChooser.from(launcher).show(new String[]{"text/*"});
         player.pause();
     }
@@ -129,6 +132,7 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
         if (pendingDanmaku == null || !PlaybackDialog.isCurrentPlayer(this, player)) return;
         Uri uri = pendingDanmaku;
         pendingDanmaku = null;
+        if (!picker.consume(player)) return;
         player.setPickedDanmaku(FileUtil.getDisplayName(uri), uri);
         dismiss();
     }

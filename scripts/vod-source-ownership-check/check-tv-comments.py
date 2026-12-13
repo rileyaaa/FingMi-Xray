@@ -11,12 +11,29 @@ main = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/andro
 screen = (main / "ui/activity/PlaybackActivity.java").read_text()
 spec = (main / "player/media/PlaySpec.java").read_text()
 dialog = (main / "ui/dialog/DanmakuDialog.java").read_text()
+tracks = (main / "ui/dialog/TrackDialog.java").read_text()
+binding = (main / "ui/dialog/PlaybackDialog.java").read_text()
 manager = (main / "player/PlayerManager.java").read_text()
 live = (main / "player/LiveDanmaku.java").read_text()
 
 
 def method(text, name):
     return re.search(rf"(?ms)^    (?:public|private|protected) [^\n]*?\b{name}\([^;{{}}]*\) \{{.*?^    \}}", text)[0]
+
+
+def picker(src, name):
+    fields = "\n".join(l for l in src.splitlines() if "private Uri pending" in l or "PlaybackDialog.DocumentTarget " in l)
+    actions = "\n".join(method(src,n) for n in ["onCreate", "onSaveInstanceState", "onChoose", "set"+name, "applyPending"+name])
+    return f"""
+    static class {name}Dialog extends Fragment {{
+        {fields}
+        {actions}
+        Fragment create(){{return new {name}Dialog();}}
+        void choose(){{onChoose(null);}}
+        void accept(Uri uri){{set{name}(uri);}}
+        void drain(){{applyPending{name}();}}
+    }}
+    """
 
 
 source = """
@@ -68,22 +85,66 @@ class Sidecar {
         final okhttp3.Call.Factory scope;
         PlaySpec(okhttp3.Call.Factory scope){this.scope=scope;}
         okhttp3.Call.Factory getScopedCalls(){return scope;}
-""" + "\n".join(l for l in spec.splitlines() if "Set<Uri> pickedDanmaku =" in l) + "\n" + \
+""" + "\n".join(l for l in spec.splitlines() if "Set<Uri> pickedDanmaku =" in l or "String documentId;" in l) + "\n" + \
+    (method(spec,"getDocumentId") if "getDocumentId(" in spec else "") + \
     "\n".join(method(spec,n) for n in ["selectPickedDanmaku","selectDanmaku","isPickedDanmaku"]) + """
     }
     static class FileUtil { static String getDisplayName(Uri uri){return "chosen";} }
-    static class PlaybackDialog { static boolean isCurrentPlayer(Sidecar screen,PlayerManager p){return true;} }
-    Uri pendingDanmaku;
-    void dismiss(){}
-""" + method(dialog,"applyPendingDanmaku") + """
+    @interface NonNull {}
+    static class View {}
+    static class Util {static boolean tv;static boolean isLeanback(){return tv;}}
+    static class FileChooser {
+        int launches;
+        static FileChooser from(FileChooser f){return f;}
+        void show(String[] mimeTypes){launches++;}
+    }
+    static class MimeTypes {static String APPLICATION_SUBRIP="",TEXT_SSA="",TEXT_VTT="",APPLICATION_TTML="";}
+    static class Bundle extends HashMap<String,Object> {
+        int getInt(String key){return 1;}
+        void putParcelable(String key, Uri uri){put(key,uri);}
+        Uri getParcelable(String key){return (Uri)get(key);}
+        void putString(String key,String s){put(key,s);}
+        String getString(String key){return (String)get(key);}
+    }
+    static class PlaybackActivity {
+        PlayerManager current;
+        PlaybackActivity getPlaybackPlayerState(){return this;}
+        PlayerManager getValue(){return current;}
+    }
+    abstract static class Fragment {
+        final PlaybackActivity host=new PlaybackActivity();
+        FileChooser launcher=new FileChooser();
+        int type;boolean dismissed;
+        PlayerManager player;
+        PlaybackActivity requireActivity(){return host;}
+        boolean isAdded(){return true;}
+        void bind(PlayerManager p){host.current=player=p;}
+        Bundle requireArguments(){return new Bundle();}
+        public void onCreate(Bundle b){}
+        public void onSaveInstanceState(Bundle b){}
+        void dismiss(){dismissed=true;}
+        abstract Fragment create();
+        abstract void choose();
+        abstract void accept(Uri uri);
+        abstract void drain();
+    }
+    static class PlaybackDialog {
+""" + re.search(r"(?ms)^    static boolean isCurrentPlayer\(.*?^    \}",binding)[0] + \
+    (re.search(r"(?ms)^    static final class DocumentTarget \{.*?^    \}",binding)[0] if "class DocumentTarget" in binding else "") + \
+    "\n    }\n" + picker(dialog,"Danmaku") + picker(tracks,"Subtitle") + """
+    static class Sub {static Sub from(String name,String url){return new Sub();}}
     static class PlayerManager {
         PlaySpec spec;
+        Object player=new Object();
+        void pause(){}
+        void setSub(Sub value){notifications++;}
         Uri selected;
         Uri getSelectedDanmakuUri(){return selected;}
         void unbindPlayerView(PlayerView v){}
         int notifications;
         void notifyDanmakuSourceChanged(){notifications++;}
-""" + "\n".join(method(manager,n) for n in ["getScopedPlaybackCalls","isPickedDanmaku","setPickedDanmaku"]) + """
+""" + (method(manager,"getDocumentId") if "getDocumentId(" in manager else "") + \
+    "\n".join(method(manager,n) for n in ["isReleased","getScopedPlaybackCalls","isPickedDanmaku","setPickedDanmaku"]) + """
     }
     static class ComponentName {}
     boolean initialized=true;
@@ -115,6 +176,39 @@ class Sidecar {
         return liveDanmaku.value==null && Objects.equals(danmakuController.uri,uri)
                 && (uri==null||danmakuController.running==OkHttp.player());
     }
+    static boolean exercise(Fragment sheet,boolean tv,boolean scoped,String step) {
+        Util.tv=tv;
+        var m=new PlayerManager();
+        var calls=scoped?new okhttp3.OkHttpClient():null;
+        m.spec=new PlaySpec(calls);
+        if(step.equals("empty"))m.spec=null;
+        if(step.equals("released"))m.player=null;
+        sheet.bind(m);
+        sheet.onCreate(null);
+        sheet.choose();
+        if(Set.of("empty","released").contains(step))return sheet.launcher.launches==(tv?0:1);
+        if(sheet.launcher.launches!=1)return false;
+        if(step.equals("cancel"))return m.notifications==0;
+        var uri=new Uri("content");
+        boolean queued=step.startsWith("queued");
+        if(queued){sheet.bind(null);sheet.accept(uri);}
+        if(step.contains("save")){
+            var out=new Bundle();sheet.onSaveInstanceState(out);
+            sheet=sheet.create();sheet.onCreate(out);
+        }
+        boolean changed=step.contains("new");
+        if(changed)m.spec=new PlaySpec(calls);
+        if(step.contains("gone"))m.player=null;
+        if(step.contains("service")){
+            m=new PlayerManager();m.spec=new PlaySpec(calls);
+        }
+        sheet.bind(m);
+        if(!queued)sheet.accept(uri);
+        sheet.drain();
+        sheet.drain();
+        boolean allow=!tv||!(changed||step.contains("gone")||step.contains("service"));
+        return sheet.dismissed==allow&&m.notifications==(allow?1:0);
+    }
     public static void main(String[] args) {
         var a=new okhttp3.OkHttpClient();
         var b=new okhttp3.OkHttpClient();
@@ -141,8 +235,8 @@ class Sidecar {
         for(String scheme:List.of("content","file","spider")){
             var x=new Sidecar();var uri=new Uri(scheme);
             boolean valid=x.choose(a,uri);
-            x.pendingDanmaku=uri;
-            x.applyPendingDanmaku();
+            Util.tv=true;
+            var picker=new DanmakuDialog();picker.bind(x.player);picker.choose();picker.accept(uri);
             x.syncDanmakuSource();
             boolean file=!scheme.equals("spider");
             valid &= x.player.notifications==1 && x.liveDanmaku.starts==0;
@@ -160,7 +254,16 @@ class Sidecar {
             total++;if(valid)ok++;
         }
         System.out.printf("TV_DANMAKU_SCOPE %d/%d host; client selection, handoff and retirement; no HTTP%n",ok,total);
-        if(ok!=total)System.exit(1);
+        int good=0,n=0;
+        for(boolean tv:List.of(false,true))for(boolean scope:List.of(false,true))
+            for(boolean subtitle:List.of(false,true))
+                for(String step:List.of("current","new","gone","service","save","save-new","save-service","queued",
+                    "queued-new","queued-save","queued-save-new","queued-save-service","cancel","empty","released")){
+                    n++;
+                    if(exercise(subtitle?new SubtitleDialog():new DanmakuDialog(),tv,scope,step))good++;
+                }
+        System.out.printf("TV_LOCAL_DOCUMENT %d/%d JVM chooser, unbound, rebind, restore and replacement%n",good,n);
+        if(ok!=total||good!=n)System.exit(1);
     }
 }
 """
