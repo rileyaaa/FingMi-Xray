@@ -1319,6 +1319,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onWebPlaybackChanged(boolean active) {
+        // A delayed seek belongs to the player which handled the key press.
+        if (mInput != null) mInput.cancelSeek();
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video);
         if (!active && isBindingOwner()) {
             setPlaybackMode();
@@ -1382,9 +1384,15 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         return isGone(mBinding.recycler) && isGone(mBinding.control.getRoot());
     }
 
+    private boolean canSeekSource() {
+        // The native player is cleared when the page takes over.
+        return isWebPlaybackActive() ? canTrackActivePlaybackProgress() : player().canSeek();
+    }
+
     @Override
     public boolean canSeek() {
-        return isPlaybackCurrent() && player().canSeek() && (isWebPlaybackActive() || controller() != null);
+        boolean ready = isWebPlaybackActive() ? isBindingOwner() : isPlaybackCurrent() && controller() != null;
+        return ready && canSeekSource();
     }
 
     @Override
@@ -1433,12 +1441,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onKeyLeft() {
-        if (isBindingOwner() && !player().canSeek()) prevLine();
+        if (isBindingOwner() && !canSeekSource()) prevLine();
     }
 
     @Override
     public void onKeyRight() {
-        if (isBindingOwner() && !player().canSeek()) nextLine(true);
+        if (isBindingOwner() && !canSeekSource()) nextLine(true);
     }
 
     @Override

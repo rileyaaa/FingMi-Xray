@@ -44,8 +44,8 @@ def projection():
     codes = sorted(set(re.findall(r"KeyEvent\.(KEYCODE_\w+)", keys)) -
                    {"KEYCODE_0", "KEYCODE_9", "KEYCODE_NUMPAD_0", "KEYCODE_NUMPAD_9"})
     events = "\n".join(f"static final int {name}={i};" for i, name in enumerate(codes, 50))
-    optional = [name for name in ("onServiceDisconnected", "cancelLiveInput")
-                if f"void {name}(" in live.read_text(encoding="utf-8")]
+    optional = [name for name in ("onServiceDisconnected", "cancelLiveInput", "canSeekSource")
+                if re.search(r"\b(?:void|boolean) " + name + r"\(",live.read_text(encoding="utf-8"))]
     pipe_methods = ["toggle", "prefers"]
     if "void clearManualSelection(" in pipe.read_text(encoding="utf-8"):
         pipe_methods.append("clearManualSelection")
@@ -144,12 +144,14 @@ class LiveTimer {
         void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
         void onServiceDisconnected(ComponentName c){mController=null;mService=null;}
         Playback webView=this;
-        long getActivePlaybackPosition(){return 60000;}
-        long getActivePlaybackDuration(){return 90000;}
-        void seekVideo(long position){throw new AssertionError();}
+        long webPosition=42000,webDuration=92000,webSeek=-1;
+        long getVideoPosition(){return webPosition;}
+        long getVideoDuration(){return webDuration;}
+        void seekVideo(long position){if(!playbackActive)throw new AssertionError(); webSeek=position;}
         void resumeVideo(){if(!playbackActive)throw new AssertionError(); webPlays++;}
 """ + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
         "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","isWebPlaybackPlaying",
+        "getActivePlaybackPosition","getActivePlaybackDuration","canTrackActivePlaybackProgress",
         "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
     }
     static class PlaybackAction {
@@ -228,7 +230,7 @@ class LiveTimer {
         static LivePlayRequest catchup(Channel c,Object data,long time){throw new AssertionError();}
         Object getCatchupData(){return null;} long getPosition(){return 0;}
     }
-    static class C {static long TIME_UNSET;}
+    static class C {static long TIME_UNSET=-1;}
     static class Navigation {
         final Activity host;
         final LivePlaybackState state=new LivePlaybackState();
@@ -347,6 +349,34 @@ class LiveTimer {
                 expect(a.line==direction && a.mService.lastSeek==0);
             });
         }
+        for(int direction:List.of(-1,1))for(boolean nativeSeek:List.of(false,true))
+            for(String action:List.of("normal","pending","durationMissing","end","lost","stopped","owner","closed","durationLost")){
+                check("web seek "+action+" native="+nativeSeek+" direction="+direction,()->{
+                    Activity a=new Activity();
+                    PlaybackService original=a.mService;
+                    original.seekable=nativeSeek;
+                    a.playbackActive=true;
+                    if(action.equals("pending"))a.mController=null;
+                    if(action.equals("durationMissing"))a.webDuration=-1;
+                    if(action.equals("end"))a.webPosition=86000;
+                    a.key(direction<0?KeyEvent.KEYCODE_DPAD_LEFT:KeyEvent.KEYCODE_DPAD_RIGHT);
+                    App.advance(249);
+                    expect(a.webSeek==-1 && original.lastSeek==0);
+                    switch(action){
+                        case "lost" -> a.transition("lost");
+                        case "stopped" -> a.transition("stop");
+                        case "owner" -> a.transition("replaced");
+                        case "closed" -> a.stopWebPlayback();
+                        case "durationLost" -> a.webDuration=-1;
+                    }
+                    App.advance(250);
+                    boolean seek=List.of("normal","pending","end").contains(action);
+                    long target=seek?Math.min(a.webDuration,a.webPosition+direction*10000):-1;
+                    expect(a.line==(action.equals("durationMissing")?direction:0));
+                    expect(original.lastSeek==0 && a.webSeek==target);
+                    expect(a.webPlays==(seek && target<a.webDuration?1:0));
+                });
+            }
         for(int code:List.of(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_CHANNEL_DOWN,
                               KeyEvent.KEYCODE_PAGE_UP,KeyEvent.KEYCODE_MEDIA_NEXT)) {
             for(boolean append:List.of(false,true))check("numeric -> change "+code+" -> append="+append,()->{

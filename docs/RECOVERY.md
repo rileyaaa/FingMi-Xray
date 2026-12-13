@@ -79,6 +79,8 @@ The optional `combined-dex` marker requires `bridge-and-editor`, `gradle-compone
 
 [The host key replay](../scripts/live-catalog-ownership-check/check-live-input.py) exercises Leanback `LiveInput` and `SeekInput`, delayed App callbacks and the Activity handoff methods. With controlled scheduler, player, service, controller and views, the original passed 9/26; disconnects or a pending controller could dereference null, and stale 250 ms seeks or 2 s channel numbers could act on a replacement. The revised code cancels both pending inputs on owner replacement, disconnect, stop or destroy, preserves normal left/right switching for unseekable broadcasts and passes 26/26. A cold/slow binding, time-shift and actual DPAD input still need a TV.
 
+TV web playback now checks the active page’s own position and duration for left/right seeking, not the stopped native player. An unseekable broadcast keeps line switching; closing the page cancels any delayed key commit before a native item can inherit it. The key replay includes 36 web cases with controlled playback state and no actual WebView.
+
 Leanback selection now compares the clicked channel object with the current model and visible row, not the previous focus index. Queued taps and long presses on retired rows are ignored while the media-session Keep action still addresses the playing channel. The [host row tests](../scripts/live-catalog-ownership-check/check-favorite-lines.py) went from 6/25 to 25/25 click cases. [Artwork tests](../scripts/live-catalog-ownership-check/check-live-artwork.py) went from 56/132 to 132/132 across delayed success/failure, cache hits, source resets and A → B → A. Glide, RecyclerView and TV display still need device verification.
 
 ### Editor replacement boundaries
