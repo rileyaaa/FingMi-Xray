@@ -32,6 +32,10 @@ c++ -std=c++17 -O2 -Wall -Wextra -Werror -shared -fPIC -Wl,--no-undefined \
   -include "$out/jni/com_fingmi593_tv_MpvOpenSession.h" -include "$out/jni/com_fingmi593_tv_MpvOwnedBridge.h" \
   "$here/session.cpp" "$probe/"{MpvAndroidOwnedBinding,MpvOwnedBridgeJni}.cpp "$out/jni.o" \
   -L"$prefix/lib" -lmpv -L"$ff/linux-host" -lffmpeg -pthread -o "$out/libfingmi593-open-session.so"
+cd "$out"
+{ printf 'header:'; cat "$mp/fixtures/lower.wav"; printf 'other-assets:'; cat "$mp/fixtures/upper.wav"; printf ':trailer'; } > packed-media
 env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
   python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
-    -cp "$out/classes:$cp" com.fingmi593.tv.OpenSessionHostCheck
+    -cp "$out/classes:$cp" com.fingmi593.tv.OpenSessionHostCheck packed-media \
+    "$(stat -c %s "$mp/fixtures/lower.wav")" "$(stat -c %s "$mp/fixtures/upper.wav")"
+python3 -I "$here/../fingmi593-mpv-open-fixtures.py" verify "$out"

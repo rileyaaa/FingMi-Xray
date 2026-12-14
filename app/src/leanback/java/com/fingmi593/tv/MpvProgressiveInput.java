@@ -6,6 +6,8 @@ import androidx.media3.datasource.DataSpec;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -14,7 +16,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * One owned progressive byte stream for a future libmpv stream callback cookie. Only the
- * app-supplied source and immutable DataSpec are used, never a URI passed back by mpv.
+ * app-supplied DataSpec or an already open bounded local descriptor, never a URI from mpv.
  * All operations except cancel are serialized by the demux owner; this is not an engine.
  */
 final class MpvProgressiveInput implements AutoCloseable {
@@ -46,6 +48,8 @@ final class MpvProgressiveInput implements AutoCloseable {
 
     private final Provider provider;
     private final DataSpec original;
+    private final FileChannel borrowed;
+    private final long localOffset;
     // Nonblocking, no-throw read of the already owned session/media generation.
     private final BooleanSupplier ownerCurrent;
     private final boolean maySeek;
@@ -62,6 +66,8 @@ final class MpvProgressiveInput implements AutoCloseable {
     MpvProgressiveInput(Provider provider, DataSpec request, BooleanSupplier ownerCurrent, boolean maySeek) {
         this.provider = Objects.requireNonNull(provider);
         this.original = Objects.requireNonNull(request);
+        this.borrowed = null;
+        this.localOffset = 0;
         this.ownerCurrent = Objects.requireNonNull(ownerCurrent);
         this.maySeek = maySeek && !request.isFlagSet(DataSpec.FLAG_ALLOW_GZIP);
         if (request.httpMethod != DataSpec.HTTP_METHOD_GET || request.httpBody != null) {
@@ -75,6 +81,37 @@ final class MpvProgressiveInput implements AutoCloseable {
         total = request.length;
     }
 
+    /**
+     * Read a selected local asset without resolving a path or reopening a content URI.
+     * Borrow only a seekable regular-file channel from the owner, never an HTTP response
+     * or a pipe. The owner keeps it open until the worker's final native join. Multiple
+     * ranges can share a descriptor; no callback moves its position or closes a sibling.
+     */
+    static MpvProgressiveInput borrowLocal(FileChannel channel, long start, long length,
+                                           BooleanSupplier owner) throws IOException {
+        Objects.requireNonNull(channel);
+        Objects.requireNonNull(owner);
+        if (!owner.getAsBoolean() || start < 0 || length <= 0) throw rejected();
+        long size;
+        try {
+            size = channel.size();
+        } catch (IOException | RuntimeException unavailable) {
+            throw rejected();
+        }
+        if (start > size || length > size - start || !owner.getAsBoolean()) throw rejected();
+        return new MpvProgressiveInput(channel, start, length, owner);
+    }
+
+    private MpvProgressiveInput(FileChannel channel, long start, long length, BooleanSupplier owner) {
+        provider = null;
+        original = null;
+        borrowed = channel;
+        localOffset = start;
+        ownerCurrent = owner;
+        maySeek = true;
+        total = length;
+    }
+
     // The initial MPV seek(0) probe happens before its cancel callback is installed.
     // These declarations never acquire the provider or resolve an unknown length.
     // Even a mistakenly shared Java object may belong to at most one native stream.
@@ -84,15 +121,17 @@ final class MpvProgressiveInput implements AutoCloseable {
 
     boolean belongsTo(BooleanSupplier owner) { return ownerCurrent == owner; }
 
-    boolean stillOwned() { return !closed && !cancelled.get() && ownerCurrent.getAsBoolean(); }
+    boolean stillOwned() {
+        return !closed && !cancelled.get() && (borrowed == null || borrowed.isOpen()) && ownerCurrent.getAsBoolean();
+    }
 
     boolean claimForNative() {
         return maySubmitToNative() && nativeClaimed.compareAndSet(false, true);
     }
 
-    long declaredSize() { return original.length; }
+    long declaredSize() { return borrowed != null ? total : original.length; }
 
-    boolean declaredSeekable() { return maySeek && original.length != C.LENGTH_UNSET; }
+    boolean declaredSeekable() { return maySeek && declaredSize() != C.LENGTH_UNSET; }
 
     void open() throws IOException {
         checkCurrent();
@@ -139,10 +178,12 @@ final class MpvProgressiveInput implements AutoCloseable {
         if (total != C.LENGTH_UNSET) count = (int) Math.min(count, total - position);
         try {
             Cursor cursor = active.get();
-            if (cursor == null || count <= 0) throw rejected();
+            if ((cursor == null && borrowed == null) || count <= 0) throw rejected();
             final int received;
             try {
-                received = cursor.source.read(staged, 0, count);
+                received = borrowed != null
+                        ? borrowed.read(ByteBuffer.wrap(staged, 0, count), localOffset + position)
+                        : cursor.source.read(staged, 0, count);
             } finally {
                 // A blocked source can return data after abort; never copy it to the callback.
                 checkCurrent();
@@ -184,6 +225,11 @@ final class MpvProgressiveInput implements AutoCloseable {
 
     private long openAt(long delta, long length) throws IOException {
         checkCurrent();
+        if (borrowed != null) {
+            if (borrowed.size() < localOffset + total) throw rejected();
+            checkCurrent();
+            return length;
+        }
         // Uses the original URI, flags, key, customData and request headers, including on seek.
         long start = Math.addExact(original.position, delta);
         long absolute = Math.addExact(original.uriPositionOffset, start);
@@ -225,7 +271,7 @@ final class MpvProgressiveInput implements AutoCloseable {
 
     private void checkCurrent() throws IOException {
         if (cancelled.get() || !ownerCurrent.getAsBoolean()) throw new InterruptedIOException("Media input retired");
-        if (closed) throw rejected();
+        if (closed || (borrowed != null && !borrowed.isOpen())) throw rejected();
     }
 
     private IOException retireAfterFailure() {

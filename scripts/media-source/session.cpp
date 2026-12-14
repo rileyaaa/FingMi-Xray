@@ -28,7 +28,13 @@ bool setup(mpv_handle *p, jobject output) {
         mpv_set_option(p, "wid", MPV_FORMAT_INT64, &window) < 0) return false;
 #else
     // Real Linux libmpv initialization, without an Android window or an output device.
-    if (!output || !fingmi593::configureProbe(p, "libmpv", fingmi593::verifiedScriptlessProducer, "pcm"))
+    if (!output || !fingmi593::configureProbe(p, "libmpv", fingmi593::verifiedScriptlessProducer, "pcm") ||
+        mpv_set_option_string(p, "ao-pcm-file", "edl-output.wav") < 0 ||
+        mpv_set_option_string(p, "ao-pcm-waveheader", "yes") < 0 ||
+        mpv_set_option_string(p, "audio-format", "s16") < 0 ||
+        mpv_set_option_string(p, "audio-samplerate", "48000") < 0 ||
+        mpv_set_option_string(p, "audio-channels", "mono") < 0 ||
+        mpv_set_option_string(p, "audio-display", "no") < 0)
         return false;
 #endif
     return mpv_set_option_string(p, "autoload-files", "no") >= 0 &&

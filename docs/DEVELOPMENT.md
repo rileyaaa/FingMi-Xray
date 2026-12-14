@@ -577,3 +577,18 @@ call Gradle. No old media verification gates or application selection change.
   proof of the proprietary motion renderer, APK, installation or real-device
   playback. The Android producer separately checks header/export equality,
   seven library dependencies for each ABI, the shared decoder bytes and DEX.
+
+### TV 593 local range handoff into the open session
+
+- A playback worker may now borrow bounded regular-file ranges from an
+  **already opened** local channel. The caller retains the descriptor through
+  the native join. Absolute reads never change a sibling's cursor or close
+  another asset. No path string, URL resolver or extra network route was added.
+- `scripts/media-source/test-session.sh` now also passes two slices of one
+  synthetic packed file to the App's real `MpvOwnedBridge.Edl` and JNI.
+  The no-INET host run checked request/playlist readiness, audio and terminal
+  events, clipped 600 ms per segment, and decoded 57,599 mono PCM samples at
+  48 kHz, 437 Hz then 877 Hz. It rejects duplicate submission, malformed
+  ranges, closed handles, cancelled and retired owners, and truncated data.
+  The host-only PCM sink isn't compiled on Android. The descriptor path is
+  available to the owner, not yet selected by an Android UI.

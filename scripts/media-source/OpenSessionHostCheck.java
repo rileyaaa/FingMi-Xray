@@ -1,6 +1,10 @@
 package com.fingmi593.tv;
 
+import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.nio.channels.FileChannel;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Linux lifecycle checks with the real JNI, FFmpeg VM registry and libmpv. Not a display test. */
@@ -45,6 +49,94 @@ public final class OpenSessionHostCheck {
         return retained;
     }
 
+    private static void localPlayback(Path file, long first, long second) throws Exception {
+        var alive = new AtomicBoolean(true);
+        java.util.function.BooleanSupplier owner = alive::get;
+        try (var channel = FileChannel.open(file)) {
+            channel.position(5);
+            for (var bad : new long[][]{{-1, first}, {0, 0}, {0, Long.MAX_VALUE},
+                    {Long.MAX_VALUE, 1}, {channel.size() - 4, 5}}) {
+                try {
+                    MpvProgressiveInput.borrowLocal(channel, bad[0], bad[1], owner);
+                    throw new AssertionError("Invalid file range accepted");
+                } catch (IOException expected) { }
+            }
+            try (var other = FileChannel.open(file)) {
+                var stale = MpvProgressiveInput.borrowLocal(other, 7, first, owner);
+                other.close();
+                check(!stale.stillOwned() && !stale.maySubmitToNative());
+                try {
+                    stale.open();
+                    throw new AssertionError("Closed channel reopened");
+                } catch (IOException expected) { }
+            }
+            var cursor = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+            cursor.open();
+            var bytes = new byte[8];
+            check(cursor.seek(first - 2) == first - 2);
+            check(cursor.read(bytes, 0, bytes.length) == 2 && cursor.read(bytes, 0, bytes.length) == 0);
+            check(cursor.seek(0) == 0 && cursor.read(bytes, 0, 4) == 4 && bytes[0] == 'R' && bytes[3] == 'F');
+            cursor.cancel();
+            try {
+                cursor.read(bytes, 0, 4);
+                throw new AssertionError("Retired file range read");
+            } catch (IOException expected) { }
+            cursor.close();
+            check(channel.isOpen() && channel.position() == 5);
+            var one = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+            var two = MpvProgressiveInput.borrowLocal(channel, 7 + first + 13, second, owner);
+            try (var session = MpvOpenSession.open(new Object())) {
+                var bridge = session.player();
+                var item = new MpvOwnedBridge.Edl(new MpvProgressiveInput[]{one, two}, new long[]{600, 600}, owner);
+                check(bridge.loadEdl(item, 1) >= 0);
+                check(bridge.loadEdl(item, 2) < 0);
+                boolean loaded = false, output = false, finished = false, ready = false;
+                long until = System.nanoTime() + 8_000_000_000L;
+                while (!finished && System.nanoTime() < until) {
+                    int event = bridge.pollOwnedEvent(50);
+                    check(event >= 0);
+                    if (bridge.readyEntry(1) > 0) ready = true;
+                    check(bridge.readyEntry(2) == 0);
+                    if (event == 8) loaded = true;
+                    if (event == 18) output = true;
+                    if (event == 7) finished = true;
+                }
+                check(loaded && output && finished && ready && bridge.readyEntry(1) == 0);
+            }
+            check(channel.isOpen() && channel.position() == 5);
+            var retired = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+            retired.open();
+            alive.set(false);
+            bytes[0] = 7;
+            try {
+                retired.read(bytes, 0, bytes.length);
+                throw new AssertionError("Read after retirement");
+            } catch (IOException expected) { }
+            check(bytes[0] == 7 && !retired.maySubmitToNative());
+            retired.close();
+            try {
+                MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+                throw new AssertionError("Stale owner accepted");
+            } catch (IOException expected) { }
+        }
+        var temp = java.nio.file.Files.createTempFile(Path.of("."), "truncated-", ".media");
+        try (var cut = FileChannel.open(temp, java.nio.file.StandardOpenOption.READ,
+                java.nio.file.StandardOpenOption.WRITE, java.nio.file.StandardOpenOption.DELETE_ON_CLOSE)) {
+            check(cut.write(java.nio.ByteBuffer.wrap(new byte[16])) == 16);
+            var before = MpvProgressiveInput.borrowLocal(cut, 7, 9, () -> true);
+            before.open();
+            cut.truncate(7);
+            try {
+                before.read(new byte[4], 0, 4);
+                throw new AssertionError("Truncated asset became clean EOF");
+            } catch (IOException expected) {
+                check(expected.getCause() == null && "Media input unavailable".equals(expected.getMessage()));
+            }
+            check(!before.stillOwned() && cut.isOpen());
+        }
+        System.out.println("APP_LOCAL_EDL shared descriptor, bounded seek, owner revocation, loaded, audio and EOF");
+    }
+
     public static void main(String[] args) throws Exception {
         for (int i = 0; i < 6; ++i) {
             var ref = cycle();
@@ -54,6 +146,7 @@ public final class OpenSessionHostCheck {
             }
             check(ref.get() == null);
         }
+        localPlayback(Path.of(args[0]), Long.parseLong(args[1]), Long.parseLong(args[2]));
         System.out.println("OPEN_MPV_LIFETIME 12 real handles, 6/6 pairs, worker/close/global refs (Linux only)");
     }
 }
