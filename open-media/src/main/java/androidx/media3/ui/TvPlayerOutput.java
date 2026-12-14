@@ -43,6 +43,18 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
         return next;
     }
 
+    /** Translation follows the same aspect frame, independently of primary/secondary selection. */
+    public void addSubtitleView(SubtitleView extra) {
+        if (extra == host.getSubtitleView() || extra.getParent() != null)
+            throw new IllegalArgumentException("Subtitle layer already attached");
+        extra.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        frame.addView(extra, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    public void removeSubtitleView(SubtitleView extra) {
+        if (extra.getParent() == frame && extra != host.getSubtitleView()) frame.removeView(extra);
+    }
+
     public void bind(Player next, boolean texture) {
         if (player != next) {
             if (player != null) player.removeListener(this);

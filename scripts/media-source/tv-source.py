@@ -278,6 +278,11 @@ def comments(src):
     return output(src)
 
 
+def overlay(src):
+    src = one(src, "previous.removeSubtitleView(current);", OUTPUT + "previous).removeSubtitleView(current);")
+    return one(src, "view.addSubtitleView(captions);", OUTPUT + "view).addSubtitleView(captions);")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -287,6 +292,7 @@ def stage(dest):
     changed = {app / "App.java": mpv_app,
                EXO / "ExoCommand.java": command,
                app / "ui/activity/PlaybackActivity.java": comments,
+               app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,

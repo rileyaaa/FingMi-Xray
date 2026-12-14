@@ -1060,3 +1060,27 @@ Session regression: 22,245 host checks over 4,096 ownership, replacement and ava
 
 Converted the six TV brightness/contrast/saturation/gamma/hue/sharpen values using the pinned mpv 0.41.0 video/csputils.c scale, read and wrote the six named properties on the adopted handle, checked the readback, queued changes on the existing playback worker and preserved them across coalesced seeks. Unrelated and expired render tickets cannot write the session. Android export guards now require the additional typed method.
 Offline Linux libmpv with an actual media timeline and a 750 ms seek read back approximately [-20, 80, -50, -33.3333, -100, 0.8], then reset all six to neutral. The worker separately applied Vivid and reset after 501 seek requests. The host generated 28 JNI declarations. No claim about Android rendering pixels or HDR, or about the eventual App facade being complete.
+
+### Open TV 593 | caption controls on the stock UI source
+
+Run 49215933323 compiled both ABIs, 27/27 session JNI and 337 XML resources;
+the DLNA and binding closure admitted 733 Java units, 18 missing Media3 imports
+and 3842 diagnostics. The App did NOT pass. It requires non-stock caption controls.
+
+Produce a separate UI AAR from AndroidX Media3 UI 1.11.1's Apache-2.0
+[sources](https://dl.google.com/dl/android/maven2/androidx/media3/media3-ui/1.11.1/media3-ui-1.11.1-sources.jar)
+(SHA-256 2abea5e2d78f123206a552d99fffd93a54a5c923d78c42416cc5d1d69193c901)
+and the immutable Google binary/resource and license pins in ffmpeg.lock. Rebuild
+the four Java owners with retained notices, seven class identities and one new
+per-plane metrics helper. No official APK inputs. Use the derivative instead of
+the stock JAR in the separate App diagnostic; neither combine them nor change
+the original-release receipt. For offline checks include ui-sources.jar in --extras.
+
+Canvas text and bitmap geometry move together; scale preserves unset text sizes;
+only bitmap RGB gets brightness. Zero outline skips the hairline path. Live
+translation appends/removes its own layer in the same TV content frame. TV settings
+and all XML remain unchanged. New defaults (2dp) are based on the public painter,
+not a claim about proprietary dimensions. Host checks: 4606 metrics assertions,
+34 changed/missing TV binding negatives, four generated source syntax checks,
+three invalid class-set rejections. Full host session/MPV, dual cues, seek, track
+and PCM checks passed. Android compilation of this change and display on TV pending.

@@ -27,6 +27,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../../mpvplayer/video/MpvVideoEqualizer.java" \
   "$text/../../mpvplayer/MpvConfigFileInspector.java" "$here/MpvFontsCheck.java" \
   "$text/../../mpvplayer/MpvLibrary.java" "$here/MpvBundledCheck.java" \
+  "$here/TvCaptionMetrics.java" "$here/TvCaptionMetricsCheck.java" \
   "$text/../VideoTransform.java" "$text/../../ui/TvSurfaceBinding.java" "$here/TvSurfaceCheck.java" \
   "$text/../../ui/TvSeekWindow.java" "$here/TvSeekWindowCheck.java" \
   "$text/../../ui/danmaku/"{Danmaku,DanmakuXml,DanmakuLanes}.java "$here/DanmakuCheck.java" \
@@ -45,6 +46,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.MpvFontsCheck "$out/conf-fonts"
 java -cp "$out/classes:$cp" androidx.media3.ui.TvSeekWindowCheck
 java -cp "$out/classes:$cp" androidx.media3.ui.TvSurfaceCheck
+java -cp "$out/classes:$cp" androidx.media3.ui.TvCaptionMetricsCheck
 java -cp "$out/classes:$cp" androidx.media3.ui.danmaku.DanmakuCheck
 java -cp "$out/classes:$cp" androidx.media3.exoplayer.ChapterCatalogCheck
 java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.TranscriptCheck

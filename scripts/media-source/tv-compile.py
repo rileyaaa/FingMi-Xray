@@ -56,7 +56,7 @@ def add_aar(body, target, classes):
     return add_classes(data, target, classes)
 
 
-def google_inputs(base, extras, out, classes):
+def google_inputs(base, extras, out, classes, sdk):
     libs = []
     seen = set()
     for lock, required, source in ((HERE / "ffmpeg.lock", STANDARD, base),
@@ -80,7 +80,11 @@ def google_inputs(base, extras, out, classes):
                     data = response.read(16 * 1024 * 1024)
             else:
                 data = (source / Path(name).name).read_bytes()
-            libs.append(add_aar(checked(data, pin, name), out / (key + ".jar"), classes))
+            data = checked(data, pin, name)
+            if key == "ui":
+                captions = runpy.run_path(str(HERE / "tv-captions.py"))
+                data = captions["build"](base, extras, out, sdk, data)
+            libs.append(add_aar(data, out / (key + ".jar"), classes))
     require(seen == STANDARD | EXTRA and len(libs) == len(seen) + 1, "Incomplete compiler inputs")
     for file, pin in VENDORED.items():
         body = checked((REPO / "app/libs" / file).read_bytes(), pin, file)
@@ -218,7 +222,7 @@ def main():
     args.add_argument("producer", type=Path, help="This job's verified external open producer output")
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
-    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock and app-binding.lock inputs")
+    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock and ui-sources.jar inputs")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -227,7 +231,7 @@ def main():
     out = root / "app-check"
     out.mkdir(mode=0o700)
     classes = set()
-    libs = google_inputs(root / "audio/inputs/google", opt.extras, out, classes)
+    libs = google_inputs(root / "audio/inputs/google", opt.extras, out, classes, sdk)
     libs.extend(app_inputs(opt.extras, out, classes))
     libs.extend(open_inputs(root, out, classes))
     libs.extend([sdk, MPV["compile_guava"](sdk)])
