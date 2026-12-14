@@ -72,7 +72,7 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
             "androidx/media3/exoplayer/text/SubtitleTranscriptSession",
             "androidx/media3/exoplayer/audio/ExoAudioEffectController",
-            "androidx/media3/common/PlayerTransferState",
+            "androidx/media3/common/TvPlayerTransferState",
             "androidx/media3/common/HandoffWindow",
             "androidx/media3/common/CatchUpWindow",
             "androidx/media3/common/TimeshiftTimeline",
@@ -242,8 +242,8 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/effect/VideoAdjustment$Builder",
                          "androidx/media3/effect/VideoAdjustmentController$Filter",
                          "androidx/media3/effect/VideoAdjustmentController$Program",
-                         "androidx/media3/common/PlayerTransferState$PlaybackSettings",
-                         "androidx/media3/common/PlayerTransferState$PlaybackSettings$Deferred",
+                         "androidx/media3/common/TvPlayerTransferState$PlaybackSettings",
+                         "androidx/media3/common/TvPlayerTransferState$PlaybackSettings$Deferred",
                          "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
                          "androidx/media3/exoplayer/text/PublicationQueue$Request",
                          "androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput",
@@ -253,7 +253,8 @@ def compile_owner(root, google, sdk):
     require(set(captions) == {key + ".class" for key in expected}, "Wrong open subtitle classes")
     for jar in deps:
         with ZipFile(jar) as api:
-            require(set(captions).isdisjoint(api.namelist()), "Duplicate subtitle classes in " + jar.name)
+            duplicates = sorted(set(captions).intersection(api.namelist()))
+            require(not duplicates, f"Duplicate open classes in {jar.name}: {duplicates}")
     (root / "fingmi593-text.jar").write_bytes(archive(captions))
     (root / "existing-app.jar").write_bytes(archive(blobs))
     if sdk:

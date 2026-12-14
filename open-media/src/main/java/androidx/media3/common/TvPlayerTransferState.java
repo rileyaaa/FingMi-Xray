@@ -4,8 +4,8 @@ import androidx.media3.common.text.SubtitleOffsets;
 import java.util.function.Consumer;
 
 /** Captures controls only, not player-local TrackGroups, media clients or surfaces. */
-public final class PlayerTransferState {
-    private PlayerTransferState() {}
+public final class TvPlayerTransferState {
+    private TvPlayerTransferState() {}
 
     public static final class PlaybackSettings {
         private final PlaybackParameters speed;

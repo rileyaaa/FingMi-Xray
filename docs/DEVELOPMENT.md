@@ -994,3 +994,7 @@ Public variant: replace private Exo picture controls with one GLES 2.0 pass over
 ### Open TV | absolute channel time and relative catch-up stream time
 
 The App and MediaSession share a rolling, seekable live timeline. Preserve original channel identity and the requested timestamp through a late resolution or an engine restart; do not add the stream position to the moving lower edge. Clamp short buffers, expired requests, negative offsets and overflow. Inactive channels and ad playback keep the original state. Host: both new classes compiled against the actual AndroidX Media3 1.11.1 common API and 4,018 window operations passed, including 1,000 independent window movements. No request to a live catch-up provider, session transport or TV claim.
+
+### Open 593 | keep Google's PlayerTransferState intact
+
+The paired build at b13d1d2 rejected a duplicate in common.jar before the app phase. The official 1.11.1 class already owns this name; its API is not the fork's PlaybackSettings. Use a TV-specific carrier and only redirect the public-source-set binding. Keep the binary overlap check hard and list offending names. Host checks: all 76 open Java owners disjoint from 19 locked/checked class inputs, including Google's original PlayerTransferState; new owner compiled against common.jar, 2,048 delayed command cases; 408 staged units parsed, six targeted files, 402 byte-preserved, 12 negative anchor cases. This changes neither the original TV source set nor Google jars. The full type-check and actual packaging remain separate gates.

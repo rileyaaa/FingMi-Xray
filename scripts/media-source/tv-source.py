@@ -156,6 +156,8 @@ def media_source(src):
 
 
 def manager(src):
+    src = one(src, "import androidx.media3.common.PlayerTransferState.PlaybackSettings;",
+              "import androidx.media3.common.TvPlayerTransferState.PlaybackSettings;")
     return one(src, "player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? manager.getSubtitleOffsets() : null",
                "manager.supportsSubtitleOffsets() ? manager.getSubtitleOffsets() : null")
 

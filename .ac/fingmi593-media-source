@@ -1,1 +1,1 @@
-Verify 593 stream detection, hands-off playback transfer, track controls and TV video effects against the whole public App diagnostic.
+Verify TV transfer without shadowing public PlayerTransferState and test rolling catch-up against locked dependencies.
