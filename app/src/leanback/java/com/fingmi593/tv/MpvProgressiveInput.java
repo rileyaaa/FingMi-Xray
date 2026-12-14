@@ -121,6 +121,9 @@ final class MpvProgressiveInput implements AutoCloseable {
 
     boolean belongsTo(BooleanSupplier owner) { return ownerCurrent == owner; }
 
+    // Playback ownership is distinct from a demuxer closing a stream at normal EOF.
+    boolean ownerCurrent() { return ownerCurrent.getAsBoolean(); }
+
     boolean stillOwned() {
         return !closed && !cancelled.get() && (borrowed == null || borrowed.isOpen()) && ownerCurrent.getAsBoolean();
     }

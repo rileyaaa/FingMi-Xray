@@ -139,6 +139,8 @@ final class MpvOwnedBridge implements AutoCloseable {
             totalMs = total;
         }
 
+        boolean ownerCurrent() { return owner.getAsBoolean(); }
+
         private boolean maySubmit() {
             if (!owner.getAsBoolean()) return false;
             for (var part : parts) if (!part.maySubmitToNative()) return false;
@@ -356,6 +358,14 @@ final class MpvOwnedBridge implements AutoCloseable {
         return owned != 0 && waitMillis >= 0 && waitMillis <= 100 ? nativePollEvent(owned, waitMillis) : -4;
     }
 
+    /** Exclusive, single-item pump: only a clean EOF is surfaced as END_FILE. */
+    int pollPlaybackEvent(long request, int waitMillis) {
+        requireWorker(worker);
+        if (owned == 0 || request != lastRequest || request <= 0 || waitMillis < 0 || waitMillis > 100)
+            return INVALID_PARAMETER;
+        return nativePlaybackEvent(owned, request, waitMillis);
+    }
+
     int stop(long request) {
         requireWorker(worker);
         if (owned == 0) return UNINITIALIZED;
@@ -407,6 +417,7 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native long[] nativeClock(long owned, long request, long entry);
     private static native boolean nativePause(long owned, long request, long entry, boolean paused);
     private static native boolean nativeSeek(long owned, long request, long entry, long positionMs);
+    private static native int nativePlaybackEvent(long owned, long request, int waitMillis);
     private static native int nativePollEvent(long owned, int waitMillis);
     private static native long nativeBeginResumeFence(long owned, long request, long entry);
     private static native int nativeReadResumeFence(long owned, long ticket);

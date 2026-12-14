@@ -1,0 +1,106 @@
+package com.fingmi593.tv;
+
+import androidx.media3.common.C;
+import androidx.media3.common.text.SubtitleOffsets;
+import java.nio.channels.FileChannel;
+import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+
+public final class PlaybackWorkerCheck {
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError();
+    }
+
+    private static MpvPlaybackWorker.Snapshot until(MpvPlaybackWorker worker,
+                                                     Predicate<MpvPlaybackWorker.Snapshot> match)
+            throws InterruptedException {
+        long start = System.nanoTime();
+        while (System.nanoTime() - start < 8_000_000_000L) {
+            var s = worker.snapshot();
+            if (match.test(s)) return s;
+            if (s.phase() == MpvPlaybackWorker.Phase.FAILED || s.phase() == MpvPlaybackWorker.Phase.ENDED)
+                throw new AssertionError("Unexpected terminal: " + s);
+            Thread.sleep(5);
+        }
+        throw new AssertionError("Not ready: " + worker.snapshot());
+    }
+
+    private static MpvOwnedBridge.Edl parts(FileChannel channel, long first, long second,
+                                            BooleanSupplier owner) throws Exception {
+        var list = new MpvProgressiveInput[5];
+        for (int i = 0; i < list.length; ++i)
+            list[i] = i % 2 == 0 ? MpvProgressiveInput.borrowLocal(channel, 7, first, owner)
+                    : MpvProgressiveInput.borrowLocal(channel, 7 + first + 13, second, owner);
+        return new MpvOwnedBridge.Edl(list, new long[]{600, 600, 600, 600, 600}, owner);
+    }
+
+    public static void main(String[] args) throws Exception {
+        long first = Long.parseLong(args[1]), second = Long.parseLong(args[2]);
+        var active = new AtomicBoolean(true);
+        BooleanSupplier owner = active::get;
+        try (var channel = FileChannel.open(Path.of(args[0]))) {
+            var source = parts(channel, first, second, owner);
+            var shortInput = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+            try (var worker = MpvPlaybackWorker.prepare(new Object(), shortInput, C.TIME_UNSET, true)) {
+                check(worker.awaitRelease(8, TimeUnit.SECONDS));
+                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
+                java.nio.file.Files.move(Path.of("edl-output.wav"), Path.of("short.wav"));
+            }
+            try (var longClip = FileChannel.open(Path.of("long.wav"))) {
+                var single = MpvProgressiveInput.borrowLocal(longClip, 0, longClip.size(), owner);
+                try (var worker = MpvPlaybackWorker.prepare(new Object(), single, C.TIME_UNSET, false)) {
+                    var firstClock = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+                    check(firstClock.clock().paused() && firstClock.clock().durationMs() == 4000);
+                    try (var duplicate = MpvPlaybackWorker.prepare(new Object(), single, 0, false)) {
+                        check(duplicate.awaitRelease(5, TimeUnit.SECONDS));
+                        check(duplicate.snapshot().phase() == MpvPlaybackWorker.Phase.FAILED);
+                    }
+                    check(worker.pause(false) && worker.awaitRelease(8, TimeUnit.SECONDS));
+                    check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
+                }
+            }
+            // Never treat a failed demux as EOF, even when there is a native END_FILE.
+            var bad = MpvProgressiveInput.borrowLocal(channel, 0, 7, owner);
+            try (var worker = MpvPlaybackWorker.prepare(new Object(), bad, C.TIME_UNSET, true)) {
+                check(worker.awaitRelease(8, TimeUnit.SECONDS));
+                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.FAILED && !worker.pause(false));
+            }
+            try (var current = MpvPlaybackWorker.prepare(new Object(), source, 100, false)) {
+                var opened = until(current, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+                check(opened.clock().paused() && Math.abs(opened.clock().positionMs() - 100) <= 20);
+                active.set(false);
+                check(current.snapshot().clock() == null && !current.pause(false));
+                active.set(true); // revocation cannot get undone by a later power/network callback
+                check(current.awaitRelease(5, TimeUnit.SECONDS) && !current.seek(1));
+                check(current.snapshot().phase() == MpvPlaybackWorker.Phase.RETIRED);
+            }
+            var closed = MpvPlaybackWorker.prepare(new Object(), parts(channel, first, second, owner), 0, false);
+            closed.close();
+            closed.close();
+            check(closed.awaitRelease(5, TimeUnit.SECONDS));
+            check(closed.snapshot().phase() == MpvPlaybackWorker.Phase.RETIRED);
+            try (var worker = MpvPlaybackWorker.prepare(new Object(), parts(channel, first, second, owner),
+                    C.TIME_UNSET, false)) {
+                var opened = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+                check(opened.clock().paused() && opened.clock().durationMs() == 3000);
+                check(!worker.seek(-1) && !worker.seek(3000) && !worker.seek(Long.MAX_VALUE));
+                check(!worker.setSubtitleOffsets(new SubtitleOffsets(Long.MIN_VALUE, 0)));
+                var values = new SubtitleOffsets(-41, 27);
+                check(worker.setSubtitleOffsets(values));
+                for (int i = 0; i < 500; ++i) check(worker.seek(1200 + i));
+                check(worker.seek(750));
+                var applied = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY &&
+                        Math.abs(s.clock().positionMs() - 750) <= 10 && values.equals(s.offsets()));
+                check(applied.clock().paused() && worker.pause(false));
+                check(worker.awaitRelease(8, TimeUnit.SECONDS));
+                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
+                check(!worker.pause(true) && !worker.seek(0) && !worker.setSubtitleOffsets(SubtitleOffsets.ZERO));
+                System.out.println("OPEN_WORKER single EOF + duplicate isolation, failed demux, revocation, immediate close, coalesced 501 seeks, EOF: " + applied);
+            }
+            check(channel.isOpen() && channel.position() == 0);
+        }
+    }
+}

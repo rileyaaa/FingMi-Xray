@@ -1,0 +1,178 @@
+package com.fingmi593.tv;
+
+import androidx.media3.common.C;
+import androidx.media3.common.text.SubtitleOffsets;
+
+import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+/**
+ * One progressive item (or EDL), one output lease, one event pump. The UI consumes
+ * immutable snapshots only; do not recycle an instance for a new item or Surface.
+ */
+final class MpvPlaybackWorker implements AutoCloseable {
+    enum Phase { PREPARING, READY, SEEKING, ENDED, RETIRED, FAILED }
+    record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets) { }
+    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets) { }
+    private interface Submit { int start(MpvOwnedBridge player); }
+
+    // Pinned libmpv client.h values. The native poll rejects bad END_FILE receipts.
+    private static final int END_FILE = 7, FILE_LOADED = 8, SEEK = 20, PLAYBACK_RESTART = 21;
+    private static final long REQUEST = 1L;
+    private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
+    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null);
+    private final CountDownLatch released = new CountDownLatch(1);
+    private final BooleanSupplier owner;
+    private volatile boolean retiring;
+    private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null);
+    private Changes pending = EMPTY;
+
+    static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs, boolean playWhenReady) {
+        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady);
+    }
+
+    static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs, boolean playWhenReady) {
+        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady);
+    }
+
+    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady) {
+        Objects.requireNonNull(surface);
+        this.owner = Objects.requireNonNull(owner);
+        Thread pump = new Thread(() -> run(surface, submit, playWhenReady), "FingMi-MPV");
+        pump.start();
+    }
+
+    private boolean current() {
+        if (retiring) return false;
+        try {
+            if (owner.getAsBoolean()) return !retiring;
+        } catch (RuntimeException unavailable) {
+            // A released source/session may no longer answer an ownership query.
+        }
+        retiring = true;
+        return false;
+    }
+
+    Snapshot snapshot() {
+        var value = state;
+        return current() ? value : new Snapshot(Phase.RETIRED, null, null);
+    }
+
+    private boolean controllable() {
+        return current() && (state.phase == Phase.READY || state.phase == Phase.SEEKING);
+    }
+
+    // Bounded coalescing: no queue can outlive this item's lease.
+    synchronized boolean pause(boolean value) {
+        if (!controllable()) return false;
+        pending = new Changes(pending.seekMs, value, pending.offsets);
+        return true;
+    }
+
+    synchronized boolean seek(long positionMs) {
+        if (!controllable()) return false;
+        var info = state.clock;
+        if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
+                (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return false;
+        pending = new Changes(positionMs, pending.pause, pending.offsets);
+        return true;
+    }
+
+    synchronized boolean setSubtitleOffsets(SubtitleOffsets values) {
+        if (!controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
+                values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return false;
+        pending = new Changes(pending.seekMs, pending.pause, values);
+        return true;
+    }
+
+    private synchronized Changes take() {
+        var commands = pending;
+        pending = EMPTY;
+        return commands;
+    }
+
+    /** Nonblocking. The owner retains the output and borrowed assets until released. */
+    @Override public void close() { retiring = true; }
+
+    boolean awaitRelease(long timeout, TimeUnit unit) throws InterruptedException {
+        return released.await(timeout, unit);
+    }
+
+    private void run(Object surface, Submit submit, boolean playWhenReady) {
+        Phase result = Phase.FAILED;
+        try {
+            if (!current()) return;
+            try (var session = MpvOpenSession.open(surface, !playWhenReady)) {
+                if (!current()) return;
+                if (submit.start(session.player()) >= 0) result = play(session, playWhenReady);
+            }
+        } catch (RuntimeException | LinkageError failed) {
+            result = Phase.FAILED;
+        } finally {
+            state = new Snapshot(current() ? result : Phase.RETIRED, null, null);
+            released.countDown();
+        }
+    }
+
+    private Phase play(MpvOpenSession session, boolean started) {
+        var player = session.player();
+        MpvOwnedBridge.RenderTicket ticket = null;
+        boolean loaded = false, decoded = false;
+        boolean seeking = false, sawSeek = false, restarted = false;
+        long since = System.nanoTime(), sampled = since;
+        while (current()) {
+            int event = player.pollPlaybackEvent(REQUEST, 20);
+            if (!current()) break;
+            if (event < 0) return Phase.FAILED;
+            // A short item can have reached the output and retired the demux lease
+            // before the worker obtains a clock. Never publish a fabricated ticket.
+            if (event == END_FILE) return decoded && started ? Phase.ENDED : Phase.FAILED;
+            if (event == FILE_LOADED) loaded = true;
+            if (event == PLAYBACK_RESTART && loaded) decoded = true;
+            if (event == SEEK && seeking) sawSeek = true;
+            if (event == PLAYBACK_RESTART && (!seeking || sawSeek)) restarted = true;
+            long now = System.nanoTime();
+            if (ticket == null || seeking) {
+                if (now - since >= TIMEOUT_NS) return Phase.FAILED;
+                // Accept only an actual PLAYBACK_RESTART, not the command reply.
+                if (!restarted) continue;
+                var rendered = player.renderTicket(REQUEST);
+                var clock = player.clock(rendered);
+                if (clock == null) continue;
+                if (ticket != null && ticket.entry != rendered.entry) return Phase.FAILED;
+                ticket = rendered;
+                seeking = sawSeek = restarted = false;
+                state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket));
+                sampled = now;
+            }
+            Changes change = take();
+            if (!current()) break;
+            if (change.offsets != null && !session.setSubtitleOffsets(ticket, change.offsets)) return Phase.FAILED;
+            if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
+            if (change.seekMs != C.TIME_UNSET) {
+                if (!player.seek(ticket, change.seekMs)) return Phase.FAILED;
+                // A combined seek + play starts only once the seek's restart has arrived.
+                if (Boolean.FALSE.equals(change.pause)) {
+                    synchronized (this) {
+                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets);
+                    }
+                }
+                seeking = true;
+                sawSeek = restarted = false;
+                since = now;
+                state = new Snapshot(Phase.SEEKING, state.clock, state.offsets);
+            } else if (change != EMPTY || now - sampled >= 200_000_000L) {
+                if (Boolean.FALSE.equals(change.pause)) {
+                    if (!player.pause(ticket, false)) return Phase.FAILED;
+                    started = true;
+                }
+                var clock = player.clock(ticket);
+                if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket));
+                sampled = now;
+            }
+        }
+        return Phase.RETIRED;
+    }
+}

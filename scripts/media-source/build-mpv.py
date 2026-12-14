@@ -100,14 +100,20 @@ def compile_owner(root, google, sdk):
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
                     "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
-                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java",
+                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java",
                     *(APP / (key + ".java") for key in BRIDGE),
                     *(src / (key + ".java") for key in keys)], check=True)
     blobs = {p.relative_to(classes).as_posix(): p.read_bytes() for p in classes.rglob("*.class")}
     name = OWNER + "MpvOpenSession.class"
     # The App owns the other classes. Only the new lifecycle component belongs to the AAR.
     require(name in blobs and all(OWNER + k + ".class" in blobs for k in BRIDGE), "Missing App bridge")
-    (root / "classes.jar").write_bytes(archive({name: blobs.pop(name)}))
+    worker = OWNER + "MpvPlaybackWorker"
+    session = {name: blobs.pop(name)}
+    for key in list(blobs):
+        if key == worker + ".class" or key.startswith(worker + "$"):
+            session[key] = blobs.pop(key)
+    require(worker + ".class" in session and worker + "$Snapshot.class" in session, "Missing MPV playback worker")
+    (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
     expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State"}
     require(set(captions) == {key + ".class" for key in expected}, "Wrong open subtitle classes")
@@ -177,7 +183,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 19, "Expected exactly 19 native methods")
+    require(len(sources) == 20, "Expected exactly 20 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -207,13 +213,13 @@ def bundle(root, ff, ndk, sdk, deps):
                     "--output", dex, classes, root / "existing-app.jar", root / "fingmi593-text.jar"], check=True)
     data = (dex / "classes.dex").read_bytes()
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
-            for key in (*BRIDGE, "MpvOpenSession")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
+            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
     require(all(("L" + key + ";").encode() in data for key in (READER, *ADAPTERS)), "Subtitle loader DEX mismatch")
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=19/19 each; closure=7 each;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=20/20 each; closure=7 each;", out.name, len(blob), sha(blob))
 
 
 def main():

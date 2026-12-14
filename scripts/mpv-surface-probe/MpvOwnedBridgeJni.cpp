@@ -184,6 +184,27 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeTerminate(JNIEnv *, jclass, jlong han
 }
 
 #ifdef FM593_OPEN_SESSION
+extern "C" JNIEXPORT jint JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativePlaybackEvent(JNIEnv *, jclass, jlong handle, jlong request, jint ms) {
+    if (request <= 0 || ms < 0 || ms > 100) return MPV_ERROR_INVALID_PARAMETER;
+    auto *owned = decode<fm593_mpv_owned>(handle);
+    // END_FILE consumption retires this receipt. Capture its identity before waiting.
+    const auto before = fm593_mpv_ready_owned(owned, static_cast<uint64_t>(request));
+    const auto *event = fm593_mpv_wait_owned(owned, ms / 1000.0);
+    if (!event || event->event_id == MPV_EVENT_SHUTDOWN || event->event_id == MPV_EVENT_QUEUE_OVERFLOW)
+        return MPV_ERROR_UNINITIALIZED;
+    if (event->event_id == MPV_EVENT_COMMAND_REPLY &&
+            event->reply_userdata == static_cast<uint64_t>(request) && event->error < 0)
+        return event->error;
+    if (event->event_id == MPV_EVENT_END_FILE) {
+        auto end = static_cast<const mpv_event_end_file *>(event->data);
+        if (!end || before <= 0 || before != end->playlist_entry_id ||
+                end->reason != MPV_END_FILE_REASON_EOF || end->error < 0)
+            return MPV_ERROR_LOADING_FAILED;
+    }
+    return static_cast<jint>(event->event_id);
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_fingmi593_tv_MpvOwnedBridge_nativeClock(JNIEnv *env, jclass, jlong handle, jlong request, jlong entry) {
     fm593_clock state{};

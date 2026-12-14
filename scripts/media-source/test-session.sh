@@ -21,7 +21,7 @@ cmp "$ff/linux-host/libffmpeg.so" "$mp/ffmpeg/linux-host/libffmpeg.so"
 cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
-  "$here/MpvOpenSession.java" "$here/OpenSessionHostCheck.java" "$timing" \
+  "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
@@ -55,7 +55,8 @@ env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
   python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
     -cp "$out/classes:$cp" com.fingmi593.tv.OpenSessionHostCheck "$out/packed-media" \
     "$(stat -c %s "$mp/fixtures/lower.wav")" "$(stat -c %s "$mp/fixtures/upper.wav")" seek
-python3 -I -B - "$here/../fingmi593-mpv-open-fixtures.py" <<'PY'
+verify_seek() {
+python3 -I -B - "$here/../fingmi593-mpv-open-fixtures.py" "$1" <<'PY'
 import array, runpy, sys, wave
 with wave.open("edl-output.wav", "rb") as f:
     assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)
@@ -66,5 +67,29 @@ assert 107400 <= len(data) <= 108600, len(data)
 tone = runpy.run_path(sys.argv[1])["estimate"]
 frequencies = [round(tone(data, start, start + 300)) for start in (50, 550, 1150, 1750)]
 assert all(abs(actual - target) < 20 for actual, target in zip(frequencies, [880, 440, 880, 440])), frequencies
-print(f"OPEN_MPV_AFTER_SEEK {len(data)} samples {frequencies} Hz")
+print(f"{sys.argv[2]} {len(data)} samples {frequencies} Hz")
 PY
+}
+verify_seek OPEN_MPV_AFTER_SEEK
+
+mkdir "$out/worker"
+cd "$out/worker"
+python3 -I -B - "$mp/fixtures/lower.wav" <<'PY'
+import sys, wave
+with wave.open(sys.argv[1]) as src, wave.open("long.wav", "wb") as dst:
+    dst.setparams(src.getparams())
+    dst.writeframes(src.readframes(src.getnframes()) * 4)
+PY
+env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
+  python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
+    -cp "$out/classes:$cp" com.fingmi593.tv.PlaybackWorkerCheck "$out/packed-media" \
+    "$(stat -c %s "$mp/fixtures/lower.wav")" "$(stat -c %s "$mp/fixtures/upper.wav")"
+python3 -I -B - "$mp/fixtures/lower.wav" <<'PY'
+import sys, wave
+with wave.open("short.wav") as src, wave.open(sys.argv[1]) as original:
+    assert src.getnchannels() == 1 and src.getsampwidth() == 2 and src.getframerate() == 48000
+    assert src.getnframes() == original.getnframes() == 48000
+    assert src.readframes(48000) == original.readframes(48000)
+    print("OPEN_WORKER_SHORT", src.getnframes(), "samples; no clock fabricated after demux retirement")
+PY
+verify_seek OPEN_WORKER_AFTER_SEEK

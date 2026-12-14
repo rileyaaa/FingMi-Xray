@@ -656,3 +656,25 @@ call Gradle. No old media verification gates or application selection change.
 - Source component only. Parsing on Android, display on a Surface, transcript
   navigation and TV playback still need integration. No official media input
   receipt, signature or APK is produced by this verification.
+
+#### Background session event owner for progressive input and EDL
+
+- MpvPlaybackWorker owns one selected item and one Surface until terminal
+  native join. A consumer requests release without joining on the main
+  thread; borrowed assets stay alive until awaitRelease succeeds off the UI.
+  Read the lifetime from the exact prepared source, not a new predicate.
+  Do not install a second MPV event consumer or reuse a worker for a new item.
+- Use the requested initial play state. A one-second input in the Linux PCM
+  sink could finish demux before the first clock, and forcing pause first
+  yielded zero samples. Direct playback now produced all 48,000 samples with
+  identical bytes. No ready clock is synthesized. Only a matching accepted
+  playlist entry, file load, playback restart and actual clean EOF with play
+  requested are treated as normal completion. A paused tiny input that ends
+  without a usable clock fails rather than reporting successful playback.
+- Host JNI: duplicate submission left the first long item playable; a failed
+  demux did not look like completion. Immediate close and owner loss retired
+  the worker. A 501-command burst ended at the final 750 ms target with
+  -41/+27 ms subtitles. Output: 107,999 samples, 880/437/880/440 Hz. Six
+  further runs passed. The Android producer now checks 20 exported methods
+  against both generated headers. This extends the open build components;
+  the full Media3 Player, Android output and TV App are not asserted here.
