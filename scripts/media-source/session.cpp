@@ -46,11 +46,25 @@ Capture *capture(jlong value) {
     return reinterpret_cast<Capture *>(static_cast<uintptr_t>(value));
 }
 
-bool setup(mpv_handle *p, jobject output, bool paused, int mode) {
+bool matches(mpv_handle *p, const char *option, const char *expected) {
+    char *value = mpv_get_property_string(p, option);
+    bool same = value && !std::strcmp(value, expected);
+    mpv_free(value);
+    return same;
+}
+
+bool setup(mpv_handle *p, jobject output, bool paused, int mode, bool next, bool passthrough,
+           int dolby, const char *directory) {
+    if (dolby < 0 || dolby > 2 || (dolby == 1 && !next)) return false;
+    // vf=format can remove DV metadata before composition; gpu-next can render it.
+    // Neither is a guarantee the sink will accept direct Dolby Vision output.
+    const char *metadata = dolby == 2 ? "format=dolbyvision=no" : "";
+    const char *spdif = passthrough ? "ac3,eac3,dts,dts-hd,truehd" : "";
+    const char *cache = *directory ? "yes" : "no";
 #ifdef __ANDROID__
     int64_t window = bits(output);
     // mpv/video/out/android_common.c converts WinID back to the Java Surface on its VO thread.
-    if (!fingmi593::configureProbe(p, "gpu", fingmi593::verifiedScriptlessProducer, "audiotrack") ||
+    if (!fingmi593::configureProbe(p, next ? "gpu-next" : "gpu", fingmi593::verifiedScriptlessProducer, "audiotrack") ||
         mpv_set_option_string(p, "gpu-api", "opengl") < 0 ||
         mpv_set_option_string(p, "gpu-context", "android") < 0 ||
         mpv_set_option(p, "wid", MPV_FORMAT_INT64, &window) < 0) return false;
@@ -67,18 +81,40 @@ bool setup(mpv_handle *p, jobject output, bool paused, int mode) {
         mpv_set_option_string(p, "audio-display", "no") < 0)
         return false;
 #endif
-    return fingmi593_decoder_setup(p, mode) &&
+    return mpv_set_option_string(p, "audio-spdif", spdif) >= 0 &&
+           (!*metadata || mpv_set_option_string(p, "vf", metadata) >= 0) &&
+           mpv_set_option_string(p, "gpu-shader-cache", cache) >= 0 &&
+           (!*directory || mpv_set_option_string(p, "gpu-shader-cache-dir", directory) >= 0) &&
+           fingmi593_decoder_setup(p, mode) &&
            mpv_set_option_string(p, "pause", paused ? "yes" : "no") >= 0 &&
            mpv_set_option_string(p, "autoload-files", "no") >= 0 &&
            mpv_set_option_string(p, "terminal", "no") >= 0 && mpv_initialize(p) >= 0 &&
-           fingmi593_decoder_ready(p, mode);
+           fingmi593_decoder_ready(p, mode) &&
+#ifdef __ANDROID__
+           matches(p, "options/vo", next ? "gpu-next" : "gpu") &&
+           matches(p, "options/gpu-api", "opengl") &&
+           matches(p, "options/gpu-context", "android") &&
+#endif
+           matches(p, "options/audio-spdif", spdif) &&
+           matches(p, "options/vf", metadata) &&
+           matches(p, "options/gpu-shader-cache", cache) &&
+           matches(p, "options/gpu-shader-cache-dir", directory);
 }
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fingmi593_tv_MpvOpenSession_nativePrepare(
-        JNIEnv *env, jclass, jobject surface, jlongArray lease, jboolean paused, jint mode) {
-    if (!surface || !lease || env->GetArrayLength(lease) != 3) return JNI_FALSE;
+        JNIEnv *env, jclass, jobject surface, jlongArray lease, jboolean paused, jint mode,
+        jboolean next, jboolean passthrough, jint dolby, jbyteArray shaderDirectory) {
+    if (!surface || !lease || !shaderDirectory || env->GetArrayLength(lease) != 3) return JNI_FALSE;
+    jsize length = env->GetArrayLength(shaderDirectory);
+    char path[4096] = {};
+    if (length < 0 || length >= static_cast<jsize>(sizeof(path))) return JNI_FALSE;
+    if (length) {
+        env->GetByteArrayRegion(shaderDirectory, 0, length, reinterpret_cast<jbyte *>(path));
+        if (env->ExceptionCheck() || path[0] != '/' || length < 2 || std::memchr(path, 0, length))
+            return JNI_FALSE;
+    }
 #ifdef __ANDROID__
     jclass type = env->FindClass("android/view/Surface");
     if (!type || !env->IsInstanceOf(surface, type)) return JNI_FALSE;
@@ -91,7 +127,8 @@ Java_com_fingmi593_tv_MpvOpenSession_nativePrepare(
     mpv_handle *p = mpv_create();
     std::unique_ptr<Capture> reader(p ? new(std::nothrow) Capture(p) : nullptr);
     if (reader && !reader->tap) reader.reset();
-    if (p && setup(p, ref, paused == JNI_TRUE, mode)) {
+    if (reader && setup(p, ref, paused == JNI_TRUE, mode, next == JNI_TRUE,
+                        passthrough == JNI_TRUE, dolby, path)) {
         const jlong values[] = {bits(p), bits(ref), bits(reader.get())};
         env->SetLongArrayRegion(lease, 0, 3, values);
         if (!env->ExceptionCheck()) {

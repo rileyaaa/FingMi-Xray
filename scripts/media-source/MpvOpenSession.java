@@ -3,6 +3,7 @@ package com.fingmi593.tv;
 import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
+import androidx.media3.mpvplayer.MpvAndroidOptions;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.audio.PlaybackPcmCapture;
@@ -43,13 +44,19 @@ final class MpvOpenSession implements AutoCloseable {
     }
 
     static MpvOpenSession open(Object surface, boolean startPaused, MpvDecoderMode mode) {
-        Objects.requireNonNull(surface);
-        androidx.media3.mpvplayer.MpvLibrary.requireBundled();
-        return new MpvOpenSession(surface, startPaused, Objects.requireNonNull(mode));
+        return open(surface, startPaused, mode, MpvAndroidOptions.DEFAULT);
     }
 
-    private MpvOpenSession(Object surface, boolean startPaused, MpvDecoderMode mode) {
-        if (!nativePrepare(surface, lease, startPaused, mode.nativeCode())) throw new IllegalStateException("Cannot open MPV output");
+    static MpvOpenSession open(Object surface, boolean startPaused, MpvDecoderMode mode, MpvAndroidOptions options) {
+        Objects.requireNonNull(surface);
+        androidx.media3.mpvplayer.MpvLibrary.requireBundled();
+        return new MpvOpenSession(surface, startPaused, Objects.requireNonNull(mode), Objects.requireNonNull(options));
+    }
+
+    private MpvOpenSession(Object surface, boolean startPaused, MpvDecoderMode mode, MpvAndroidOptions options) {
+        if (!nativePrepare(surface, lease, startPaused, mode.nativeCode(), options.useGpuNext(),
+                options.audioPassthroughEnabled, options.dolbyVisionOutputPolicy, options.shaderDirectoryUtf8()))
+            throw new IllegalStateException("Cannot open MPV output");
         try {
             var offer = new MpvOwnedBridge.Initialization(lease[0]);
             try {
@@ -276,7 +283,8 @@ final class MpvOpenSession implements AutoCloseable {
         if (worker != Thread.currentThread()) throw new IllegalStateException("Wrong MPV worker");
     }
 
-    private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused, int mode);
+    private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused, int mode,
+                                                 boolean next, boolean passthrough, int dolby, byte[] shaderDirectory);
     private static native void nativeRelease(long unadopted, long globalSurface, long tap);
     private static native byte[][] nativeChapterTitles(long tap, long[] startsUs);
     private static native boolean nativeCaptionStyle(long tap, byte[][] options, boolean write);

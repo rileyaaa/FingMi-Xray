@@ -27,6 +27,7 @@ cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
+  "$text/../DolbyVisionOutputPolicy.java" "$text/../../mpvplayer/MpvAndroidOptions.java" \
   "$text/../DecoderMode.java" "$text/../MediaChapter.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
   "$text/SubtitleFontFile.java" "$text/../../mpvplayer/MpvSubtitleOptions.java" \
   "$text/../../mpvplayer/video/MpvVideoEqualizer.java" \

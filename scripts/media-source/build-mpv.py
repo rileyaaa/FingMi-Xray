@@ -60,7 +60,6 @@ ADAPTERS = ("androidx/media3/common/VideoTransform",
             "androidx/media3/exoplayer/trackselection/CaptionChoice",
             "androidx/media3/exoplayer/text/SecondaryTextOutput",
             "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector",
-            "androidx/media3/common/DolbyVisionOutputPolicy",
             "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController",
             "androidx/media3/exoplayer/DecoderMode",
             "androidx/media3/exoplayer/DecoderSelection",
@@ -183,6 +182,8 @@ def compile_owner(root, google, sdk):
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary",
                                                        "androidx/media3/mpvplayer/MpvConfigFileInspector", TEXT + "SubtitleFontFile",
+                                                       "androidx/media3/common/DolbyVisionOutputPolicy",
+                                                       "androidx/media3/mpvplayer/MpvAndroidOptions",
                                                        "androidx/media3/mpvplayer/MpvSubtitleOptions",
                                                        "androidx/media3/mpvplayer/video/MpvVideoEqualizer"]
     if sdk:
@@ -214,7 +215,9 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 item Player")
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {"androidx/media3/mpvplayer/MpvSubtitleOptions$Builder",
+    expected = set(keys) | {"androidx/media3/mpvplayer/MpvAndroidOptions$Builder",
+                            "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
+                            "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder",
                             "androidx/media3/common/MediaChapter$Provider",
                             "androidx/media3/exoplayer/text/TranscriptBuffer$Budget",
                             "androidx/media3/exoplayer/text/TranscriptBuffer$Row",
@@ -283,7 +286,6 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/effect/VideoAdjustmentController$Program",
                          "androidx/media3/common/TvPlayerTransferState$PlaybackSettings",
                          "androidx/media3/common/TvPlayerTransferState$PlaybackSettings$Deferred",
-                         "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
                          "androidx/media3/exoplayer/text/PublicationQueue$Request",
                          "androidx/media3/exoplayer/text/MatroskaSubtitleFileReader$Presentation",
                          "androidx/media3/exoplayer/text/EmbeddedWindows$Sink",
@@ -456,7 +458,8 @@ def bundle(root, ff, ndk, sdk, deps):
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
             for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
-    require(all(("L" + key + ";").encode() in data for key in (READER, *HISTORY, *PCM, *ADAPTERS)), "Subtitle loader DEX mismatch")
+    require(all(("L" + key + ";").encode() in data for key in (READER, *HISTORY, *PCM, *ADAPTERS,
+                "androidx/media3/common/DolbyVisionOutputPolicy", "androidx/media3/mpvplayer/MpvAndroidOptions")), "Subtitle loader DEX mismatch")
     for token in ("prepareTimeline", "bindTimeline", "Landroidx/media3/mpvplayer/MpvEdl$Builder;",
                   "Lcom/fongmi/android/tv/player/media/ConcatenatingUrl;", "handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
                   "getSubtitleSelectionState", "handleSetPlaybackParameters", "nativeTracks", "nativeChapterTitles",

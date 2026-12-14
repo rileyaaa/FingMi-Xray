@@ -3,6 +3,7 @@ package com.fingmi593.tv;
 import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
+import androidx.media3.mpvplayer.MpvAndroidOptions;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import android.os.Handler;
 import android.os.Looper;
@@ -186,7 +187,12 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
 
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvProgressiveInput source,
                                  long startMs, boolean play, MpvDecoderMode mode) {
-        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode));
+        return prepare(item, surface, source, startMs, play, mode, MpvAndroidOptions.DEFAULT);
+    }
+
+    static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvProgressiveInput source,
+                                 long startMs, boolean play, MpvDecoderMode mode, MpvAndroidOptions options) {
+        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode, options));
     }
 
     static MpvItemPlayer prepareTimeline(MediaItem item, Surface surface, BooleanSupplier owner,
@@ -209,7 +215,12 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
 
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvOwnedBridge.Edl source,
                                  long startMs, boolean play, MpvDecoderMode mode) {
-        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode));
+        return prepare(item, surface, source, startMs, play, mode, MpvAndroidOptions.DEFAULT);
+    }
+
+    static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvOwnedBridge.Edl source,
+                                 long startMs, boolean play, MpvDecoderMode mode, MpvAndroidOptions options) {
+        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode, options));
     }
 
     private MpvItemPlayer(MediaItem media, boolean play, Supplier<MpvPlaybackWorker> start) {

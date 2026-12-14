@@ -3,6 +3,7 @@ package com.fingmi593.tv;
 import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
+import androidx.media3.mpvplayer.MpvAndroidOptions;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaChapter;
@@ -87,7 +88,12 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs,
                                      boolean playWhenReady, MpvDecoderMode mode) {
-        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady, mode, startMs);
+        return prepare(surface, input, startMs, playWhenReady, mode, MpvAndroidOptions.DEFAULT);
+    }
+
+    static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs,
+                                     boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options) {
+        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady, mode, options, startMs);
     }
 
     static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs, boolean playWhenReady) {
@@ -96,14 +102,20 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs,
                                      boolean playWhenReady, MpvDecoderMode mode) {
-        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode, startMs);
+        return prepare(surface, item, startMs, playWhenReady, mode, MpvAndroidOptions.DEFAULT);
     }
 
-    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady, MpvDecoderMode mode, long startMs) {
+    static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs,
+                                     boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options) {
+        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode, options, startMs);
+    }
+
+    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options, long startMs) {
         Objects.requireNonNull(surface);
         this.owner = Objects.requireNonNull(owner);
         Objects.requireNonNull(mode);
-        Thread pump = new Thread(() -> run(surface, submit, playWhenReady, mode, startMs), "FingMi-MPV");
+        Objects.requireNonNull(options);
+        Thread pump = new Thread(() -> run(surface, submit, playWhenReady, mode, options, startMs), "FingMi-MPV");
         pump.start();
     }
 
@@ -254,11 +266,11 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return released.await(timeout, unit);
     }
 
-    private void run(Object surface, Submit submit, boolean playWhenReady, MpvDecoderMode mode, long startMs) {
+    private void run(Object surface, Submit submit, boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options, long startMs) {
         Phase result = Phase.FAILED;
         try {
             if (!current()) return;
-            try (var session = MpvOpenSession.open(surface, !playWhenReady, mode)) {
+            try (var session = MpvOpenSession.open(surface, !playWhenReady, mode, options)) {
                 if (!current()) return;
                 if (submit.start(session.player()) >= 0) {
                     session.seekStart(startMs);
