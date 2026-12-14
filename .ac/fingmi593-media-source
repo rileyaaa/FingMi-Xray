@@ -1,1 +1,1 @@
-TV 593 combined verification: clear SDR FFmpeg Exo renderer on both ABIs with Annex B, seek PCM and dual transcript lifetime.
+Verify dual ABI open TV decoder selection, Android motion controller and FFmpeg video graph including 60/120 Hz during playback.

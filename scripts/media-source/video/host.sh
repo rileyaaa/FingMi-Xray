@@ -4,6 +4,7 @@ set -euo pipefail
 umask 077
 test "$#" -eq 4
 here=$(cd -- "$(dirname -- "$0")" && pwd)
+media="$here/../../../open-media/src/main/java/androidx/media3"
 ff=$(realpath -e "$1")
 google=$(realpath -e "$2")
 jdk=$(realpath -e "$3")
@@ -11,7 +12,9 @@ mkdir "$4"
 cd -- "$4"
 cp="$google/common.jar:$google/decoder.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -source 17 -target 17 -Xlint:-options -encoding UTF-8 \
-  -h jni -d classes -classpath "$cp" "$here/"{TvVideoFrames,TvVideoDecoder,TvMotion,TvVideoCheck}.java
+  -h jni -d classes -classpath "$cp" "$here/"{TvVideoFrames,TvVideoDecoder,TvMotion,TvVideoCheck,DecoderSelectionCheck}.java \
+  "$media/common/"{DecoderMode,DolbyVisionOutputPolicy}.java "$media/exoplayer/"{DecoderMode,DecoderSelection}.java
+java -cp classes androidx.media3.exoplayer.DecoderSelectionCheck
 cc -O2 -std=c17 -fPIC -fvisibility=hidden -shared -Wall -Wextra -Werror -Wno-unused-parameter \
    -I"$jdk" -I"$jdk/linux" -Ijni -I"$ff/ffmpeg-8.1.4" -I"$ff/linux-host" "$here/video-session.c" \
    -Wl,--no-undefined -L"$ff/linux-host" -lffmpeg -o libfingmi593-video.so

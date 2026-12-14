@@ -914,3 +914,16 @@ On host a 25 Hz Annex B H.264 clip at a 12-hour offset produced 37 frames @60
 (33 absent from all source frames), 73 @120 capped to 72x48, and 16 exact frames
 after disabling. The host test uses the real CPU decoder, not device scheduling;
 UI command routing and real-time frame budget remain distinct.
+
+### Open TV | Exo decoder selection and motion controller
+Audio/video use separate AUTO, hardware, software and FFmpeg preferences.
+A specific platform lane is eligible only when it matches the selected mode;
+the normal lane stays as fallback. Only clear, supported formats can prefer
+FFmpeg. Playback and preload selection share a single invalidation owner.
+The output policy prefers DV or a base layer through real Media3 candidates;
+there is no promise of Dolby support on a particular TV. Requested frame
+retention uses platform detached/placeholder codec continuity, not a replica
+of private SurfaceControl rendering. The host passes 256 routing cases and
+rollback checks plus the real decoder graph. Runtime UI changes and final
+Android integration require separate verification. Nothing here replaces
+the matching-original receipt or enables distribution.

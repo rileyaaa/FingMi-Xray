@@ -33,6 +33,13 @@ READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
 ADAPTERS = (TEXT + "SubtitleSelectionState",
+            "androidx/media3/common/DolbyVisionOutputPolicy",
+            "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController",
+            "androidx/media3/exoplayer/DecoderMode",
+            "androidx/media3/exoplayer/DecoderSelection",
+            "androidx/media3/exoplayer/trackselection/DecodeTrackSelector",
+            "androidx/media3/exoplayer/DecoderManager",
+            "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory",
             "androidx/media3/exoplayer/text/SubtitleTrackInfo",
             "androidx/media3/exoplayer/text/SubtitleTranscript",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
@@ -111,7 +118,8 @@ def compile_owner(root, google, sdk):
     headers.mkdir()
     deps = [google / (key + ".jar") for key in ("common", "datasource", "annotation")]
     if sdk:
-        deps.extend([google / "exoplayer.jar", google / "extractor.jar", compile_guava(sdk)])
+        deps.extend([google / "exoplayer.jar", google / "extractor.jar", google / "decoder.jar",
+                     root / "audio/classes.jar", compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
@@ -159,7 +167,14 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput",
+        expected.update(["androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$Update",
+                         "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$OutputState",
+                         "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$FormatSupport",
+                         "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Lane",
+                         "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Sink",
+                         "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$PlatformVideo",
+                         "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
+                         "androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput",
                          "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory$RecordingParser",
                          "androidx/media3/common/util/TrackSelectionRestorer$Selection",
                          "androidx/media3/mpvplayer/MpvEdl$Builder"])
