@@ -257,7 +257,21 @@ final class MpvOwnedBridge implements AutoCloseable {
     }
 
     /** Snapshot on the owning worker. An unknown duration is normal for live media. */
-    record Clock(long positionMs, long durationMs, boolean paused, boolean seekable) { }
+    record Clock(long positionMs, long durationMs, boolean paused, boolean seekable, float speed, float pitch) { }
+
+    static boolean validRate(float speed, float pitch) {
+        // The TV SpeedSetting slider is 0.1..5.0; libmpv accepts independent pitch.
+        return speed >= 0.1f && speed <= 5f && pitch >= 0.01f && pitch <= 100f;
+    }
+
+    boolean rate(RenderTicket source, float speed, float pitch) {
+        if (!current(source) || !validRate(speed, pitch)) return false;
+        try {
+            return nativeRate(owned, source.request, source.entry, speed, pitch) && current(source);
+        } catch (UnsatisfiedLinkError oldOwner) {
+            return false;
+        }
+    }
 
     boolean current(RenderTicket source) {
         requireWorker(worker);
@@ -268,8 +282,9 @@ final class MpvOwnedBridge implements AutoCloseable {
         if (!current(source)) return null;
         try {
             long[] state = nativeClock(owned, source.request, source.entry);
-            return state != null && state.length == 4 && current(source)
-                    ? new Clock(state[0], state[1] < 0 ? C.TIME_UNSET : state[1], state[2] != 0, state[3] != 0)
+            return state != null && state.length == 6 && current(source)
+                    ? new Clock(state[0], state[1] < 0 ? C.TIME_UNSET : state[1], state[2] != 0, state[3] != 0,
+                            Float.intBitsToFloat((int) state[4]), Float.intBitsToFloat((int) state[5]))
                     : null;
         } catch (UnsatisfiedLinkError oldOwner) {
             return null;
@@ -415,6 +430,7 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native boolean nativeSetSubtitlePresentation(long owned, long request, long entry, long primaryMs,
                                                                 long secondaryMs, boolean primary, boolean secondary);
     private static native long[] nativeClock(long owned, long request, long entry);
+    private static native boolean nativeRate(long owned, long request, long entry, float speed, float pitch);
     private static native boolean nativePause(long owned, long request, long entry, boolean paused);
     private static native boolean nativeSeek(long owned, long request, long entry, long positionMs);
     private static native int nativePlaybackEvent(long owned, long request, int waitMillis);

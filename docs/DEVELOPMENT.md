@@ -701,3 +701,17 @@ call Gradle. No old media verification gates or application selection change.
 - Previous [component run 49193437905](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49193437905)
   at fe88c52 verified the subtitle loader, 19 native exports per ABI and 7
   libraries per ABI. Do not reuse that result for this 20-method revision.
+
+### Open item speed and pitch
+
+- The single-item MPV session now carries Media3 speed and pitch through the
+  same owner, queue and live-entry guards as seek. Rate and pitch are read back
+  before acknowledging; an expired ticket cannot change another item. The
+  command envelope follows TV `SpeedSetting` (0.1–5.0x); this does not implement
+  skip-silence or connect the full upstream engine selector.
+- `scripts/media-source/test-session.sh` on the local Linux build exercised all
+  eight presets, the slider minimum, restore to normal, and two independent 2x
+  passes on four seconds of 48 kHz PCM. Across the initial and three repeated
+  worker runs each pass decoded 96,000 samples. Three analysis windows measured
+  437 Hz at 1x pitch and 877 Hz at 2x pitch. Native Android expects 21 methods
+  after this revision; this host test is not an Android playback or APK result.

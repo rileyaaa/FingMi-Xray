@@ -8,6 +8,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.SimpleBasePlayer;
 import androidx.media3.common.text.SubtitleOffsets;
 
@@ -117,7 +118,7 @@ final class MpvItemPlayer extends SimpleBasePlayer {
         var commands = new Player.Commands.Builder().addAll(Player.COMMAND_GET_TIMELINE,
                 Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_RELEASE);
         if (status == Player.STATE_BUFFERING || status == Player.STATE_READY) commands.add(Player.COMMAND_STOP);
-        if (ready) commands.add(Player.COMMAND_PLAY_PAUSE);
+        if (ready) commands.addAll(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SET_SPEED_AND_PITCH);
         if (seekable) commands.add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);
         var entry = new MediaItemData.Builder(identity).setMediaItem(media).setIsSeekable(seekable);
         if (clock != null) lastClock = clock;
@@ -129,6 +130,8 @@ final class MpvItemPlayer extends SimpleBasePlayer {
                 .setPlaybackState(status).setIsLoading(status == Player.STATE_BUFFERING)
                 .setPlayWhenReady(clock == null ? status == Player.STATE_BUFFERING && initialPlay : !clock.paused(),
                         Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);
+        if (timing != null)
+            state.setPlaybackParameters(new PlaybackParameters(timing.speed(), timing.pitch()));
         if (sample.phase() == MpvPlaybackWorker.Phase.FAILED) state.setPlayerError(failure);
         if (status == Player.STATE_ENDED && timing != null)
             state.setContentPositionMs(timing.durationMs() >= 0 ? timing.durationMs() : timing.positionMs());
@@ -141,6 +144,10 @@ final class MpvItemPlayer extends SimpleBasePlayer {
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean play) {
         return queued(worker.pause(!play));
+    }
+
+    @Override protected ListenableFuture<?> handleSetPlaybackParameters(PlaybackParameters parameters) {
+        return queued(worker.rate(parameters.speed, parameters.pitch));
     }
 
     @Override protected ListenableFuture<?> handleSeek(int index, long positionMs, int command) {

@@ -440,9 +440,33 @@ bool fm593_clock_read(fm593_mpv_owned *own, uint64_t request, int64_t entry, fm5
     clock.duration_ms = read_time(own->handle, "duration");
     if (clock.position_ms < 0 || mpv_get_property(own->handle, "pause", MPV_FORMAT_FLAG, &pause) < 0 ||
             mpv_get_property(own->handle, "seekable", MPV_FORMAT_FLAG, &seekable) < 0) return false;
+    if (mpv_get_property(own->handle, "speed", MPV_FORMAT_DOUBLE, &clock.speed) < 0 ||
+            mpv_get_property(own->handle, "pitch", MPV_FORMAT_DOUBLE, &clock.pitch) < 0 ||
+            !(clock.speed > 0 && clock.speed <= 100 && clock.pitch > 0 && clock.pitch <= 100)) return false;
     clock.paused = pause != 0;
     clock.seekable = seekable != 0;
     return playback_current(own, request, entry);
+}
+
+bool fm593_rate(fm593_mpv_owned *own, uint64_t request, int64_t entry, float speed, float pitch) noexcept {
+    if (!(speed >= 0.1f && speed <= 5 && pitch >= 0.01f && pitch <= 100) ||
+            !playback_current(own, request, entry)) return false;
+    double previous_speed = 0, previous_pitch = 0;
+    if (mpv_get_property(own->handle, "speed", MPV_FORMAT_DOUBLE, &previous_speed) < 0 ||
+            mpv_get_property(own->handle, "pitch", MPV_FORMAT_DOUBLE, &previous_pitch) < 0) return false;
+    auto update = [&](const char *key, double value) {
+        double actual = 0;
+        return playback_current(own, request, entry) &&
+               mpv_set_property(own->handle, key, MPV_FORMAT_DOUBLE, &value) >= 0 &&
+               mpv_get_property(own->handle, key, MPV_FORMAT_DOUBLE, &actual) >= 0 &&
+               std::abs(actual - value) < 0.000001;
+    };
+    // Float 0.01 is just below the corresponding double bound in mpv.
+    if (update("speed", speed) && update("pitch", pitch == 0.01f ? 0.01 : pitch) &&
+            playback_current(own, request, entry)) return true;
+    update("pitch", previous_pitch);
+    update("speed", previous_speed);
+    return false;
 }
 
 bool fm593_pause(fm593_mpv_owned *own, uint64_t request, int64_t entry, bool paused) noexcept {

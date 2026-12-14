@@ -173,6 +173,8 @@ public final class OpenSessionHostCheck {
                     check(clock.paused() && clock.positionMs() <= 20);
                     var other = unrelated.player();
                     check(other.clock(ticket) == null && !other.pause(ticket, false) && !other.seek(ticket, 5));
+                    check(!other.rate(ticket, 2, 1) && !bridge.rate(ticket, 0, 1));
+                    check(!bridge.rate(ticket, 1, Float.NaN) && !bridge.rate(ticket, 6, 1));
                     check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
                             && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
                     var visibility = new MpvOwnedBridge.SubtitlePresentation(0, 0, false, true);
@@ -204,6 +206,7 @@ public final class OpenSessionHostCheck {
             check(finished && resumed && ticket != null);
             check(session.getSubtitleOffsets(ticket) == null && !session.setSubtitleOffsets(ticket, SubtitleOffsets.ZERO));
             check(bridge.clock(ticket) == null && !bridge.seek(ticket, 0) && !bridge.pause(ticket, true));
+            check(!bridge.rate(ticket, 2, 1));
         }
         System.out.println("OPEN_MPV_SEEK paused 0 -> 750ms, resume through EOF, refused wrong owner and expired ticket");
     }

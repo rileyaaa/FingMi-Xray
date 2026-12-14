@@ -15,14 +15,15 @@ import java.util.function.BooleanSupplier;
 final class MpvPlaybackWorker implements AutoCloseable {
     enum Phase { PREPARING, READY, SEEKING, ENDED, RETIRED, FAILED }
     record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets, long confirmed) { }
-    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, long sequence) { }
+    private record Rate(float speed, float pitch) { }
+    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, Rate rate, long sequence) { }
     private interface Submit { int start(MpvOwnedBridge player); }
 
     // Pinned libmpv client.h values. The native poll rejects bad END_FILE receipts.
     private static final int END_FILE = 7, FILE_LOADED = 8, SEEK = 20, PLAYBACK_RESTART = 21;
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
-    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, 0);
+    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, 0);
     private final CountDownLatch released = new CountDownLatch(1);
     private final BooleanSupplier owner;
     private volatile boolean retiring;
@@ -69,7 +70,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     // settles superseded requests too. Only commands in this lease can issue receipts.
     synchronized long pause(boolean value) {
         if (requested == Long.MAX_VALUE || !controllable()) return 0;
-        pending = new Changes(pending.seekMs, value, pending.offsets, ++requested);
+        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, ++requested);
         return requested;
     }
 
@@ -78,14 +79,20 @@ final class MpvPlaybackWorker implements AutoCloseable {
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
                 (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return 0;
-        pending = new Changes(positionMs, pending.pause, pending.offsets, ++requested);
+        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, ++requested);
         return requested;
     }
 
     synchronized long setSubtitleOffsets(SubtitleOffsets values) {
         if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
                 values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, values, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, ++requested);
+        return requested;
+    }
+
+    synchronized long rate(float speed, float pitch) {
+        if (requested == Long.MAX_VALUE || !controllable() || !MpvOwnedBridge.validRate(speed, pitch)) return 0;
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), ++requested);
         return requested;
     }
 
@@ -157,6 +164,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (!current()) break;
             if (change.offsets != null && !session.setSubtitleOffsets(ticket, change.offsets)) return Phase.FAILED;
             if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
+            if (change.rate != null && !player.rate(ticket, change.rate.speed, change.rate.pitch)) return Phase.FAILED;
             if (change.seekMs != C.TIME_UNSET) {
                 if (!player.seek(ticket, change.seekMs)) return Phase.FAILED;
                 // A combined seek + play starts only once the seek's restart has arrived.
@@ -164,7 +172,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 if (Boolean.FALSE.equals(change.pause)) {
                     seekReceipt = 0;
                     synchronized (this) {
-                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets,
+                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate,
                                 Math.max(change.sequence, pending.sequence));
                     }
                 }

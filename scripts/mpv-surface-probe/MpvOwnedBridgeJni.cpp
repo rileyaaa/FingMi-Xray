@@ -1,6 +1,7 @@
 #include "MpvAndroidOwnedBinding.h"
 
 #include <array>
+#include <cstring>
 #include <limits>
 
 namespace {
@@ -210,10 +211,24 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeClock(JNIEnv *env, jclass, jlong hand
     fm593_clock state{};
     if (request <= 0 || !fm593_clock_read(decode<fm593_mpv_owned>(handle), request, entry, state))
         return nullptr;
-    jlong values[] = {state.position_ms, state.duration_ms, state.paused, state.seekable};
-    auto result = env->NewLongArray(4);
-    if (result) env->SetLongArrayRegion(result, 0, 4, values);
+    auto rate_bits = [](float value) -> jlong {
+        uint32_t bits{};
+        static_assert(sizeof(bits) == sizeof(value));
+        std::memcpy(&bits, &value, sizeof(bits));
+        return bits;
+    };
+    jlong values[] = {state.position_ms, state.duration_ms, state.paused, state.seekable,
+                      rate_bits(state.speed), rate_bits(state.pitch)};
+    auto result = env->NewLongArray(6);
+    if (result) env->SetLongArrayRegion(result, 0, 6, values);
     return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeRate(
+        JNIEnv *, jclass, jlong handle, jlong request, jlong entry, jfloat speed, jfloat pitch) {
+    return request > 0 && fm593_rate(decode<fm593_mpv_owned>(handle), request, entry, speed, pitch)
+            ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

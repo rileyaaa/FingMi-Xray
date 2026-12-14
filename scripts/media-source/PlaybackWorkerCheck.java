@@ -62,6 +62,30 @@ public final class PlaybackWorkerCheck {
                     check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
                 }
             }
+            for (int pitch : new int[] {1, 2}) {
+                try (var longClip = FileChannel.open(Path.of("long.wav"))) {
+                    var clip = MpvProgressiveInput.borrowLocal(longClip, 0, longClip.size(), owner);
+                    try (var worker = MpvPlaybackWorker.prepare(new Object(), clip, C.TIME_UNSET, false)) {
+                        var opened = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+                        check(opened.clock().speed() == 1 && opened.clock().pitch() == 1);
+                        check(worker.rate(0.01f, 1) == 0 && worker.rate(Float.NaN, 1) == 0);
+                        check(worker.rate(1, 0) == 0 && worker.rate(1, Float.POSITIVE_INFINITY) == 0);
+                        for (float value : new float[] {0.1f, 0.5f, 0.8f, 1, 1.2f, 1.5f, 2, 3, 5, 1}) {
+                            long seq = worker.rate(value, 1);
+                            check(seq > 0);
+                            var seen = until(worker, s -> s.confirmed() == seq);
+                            check(seen.clock().speed() == value && seen.clock().pitch() == 1 && seen.clock().paused());
+                        }
+                        check(worker.rate(2, pitch) == 11);
+                        check(worker.seek(0) == 12);
+                        var ready = until(worker, s -> s.confirmed() == 12);
+                        check(ready.clock().speed() == 2 && ready.clock().pitch() == pitch);
+                        check(worker.pause(false) == 13 && worker.awaitRelease(8, TimeUnit.SECONDS));
+                        check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED && worker.rate(1, 1) == 0);
+                        java.nio.file.Files.move(Path.of("edl-output.wav"), Path.of("rate" + pitch + ".wav"));
+                    }
+                }
+            }
             // Never treat a failed demux as EOF, even when there is a native END_FILE.
             var bad = MpvProgressiveInput.borrowLocal(channel, 0, 7, owner);
             try (var worker = MpvPlaybackWorker.prepare(new Object(), bad, C.TIME_UNSET, true)) {

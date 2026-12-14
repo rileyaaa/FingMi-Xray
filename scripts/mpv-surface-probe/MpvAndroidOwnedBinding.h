@@ -81,8 +81,10 @@ extern "C" FM593_MPV_EXPORT void fm593_mpv_terminate_owned(fm593_mpv_owned *owne
 struct fm593_clock {
     int64_t position_ms, duration_ms;
     bool paused, seekable;
+    double speed, pitch;
 };
 bool fm593_clock_read(fm593_mpv_owned *, uint64_t, int64_t, fm593_clock &) noexcept;
+bool fm593_rate(fm593_mpv_owned *, uint64_t, int64_t, float, float) noexcept;
 bool fm593_pause(fm593_mpv_owned *, uint64_t, int64_t, bool) noexcept;
 bool fm593_seek(fm593_mpv_owned *, uint64_t, int64_t, int64_t) noexcept;
 #endif

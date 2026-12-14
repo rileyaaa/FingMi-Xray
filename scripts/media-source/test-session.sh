@@ -93,3 +93,17 @@ with wave.open("short.wav") as src, wave.open(sys.argv[1]) as original:
     print("OPEN_WORKER_SHORT", src.getnframes(), "samples; no clock fabricated after demux retirement")
 PY
 verify_seek OPEN_WORKER_AFTER_SEEK
+python3 -I -B - "$here/../fingmi593-mpv-open-fixtures.py" <<'PY'
+import array, runpy, sys, wave
+tone = runpy.run_path(sys.argv[1])["estimate"]
+for pitch in (1, 2):
+    with wave.open(f"rate{pitch}.wav", "rb") as f:
+        assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)
+        data = array.array("h", f.readframes(f.getnframes()))
+    if sys.byteorder != "little":
+        data.byteswap()
+    frequencies = [round(tone(data, start, start + 300)) for start in (250, 800, 1300)]
+    print("OPEN_MPV_RATE speed=2 pitch=", pitch, "samples=", len(data), "Hz=", frequencies)
+    assert 90000 <= len(data) <= 101000
+    assert all(abs(actual - pitch * 440) < 20 for actual in frequencies)
+PY
