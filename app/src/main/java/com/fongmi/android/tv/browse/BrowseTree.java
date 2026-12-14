@@ -136,9 +136,14 @@ public class BrowseTree {
         return LiveBrowse.navigate(mediaId, delta);
     }
 
+    public interface LiveGuide {
+        boolean current();
+        @Nullable MediaMetadata load();
+    }
+
     @Nullable
-    public static MediaMetadata loadLiveMetadata(String mediaId) {
-        return LiveBrowse.loadMetadata(mediaId);
+    public static LiveGuide captureLiveGuide(String mediaId) {
+        return LiveBrowse.captureGuide(mediaId);
     }
 
     @Nullable

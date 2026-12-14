@@ -21,9 +21,11 @@ import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.google.common.collect.ImmutableList;
 
+import java.util.ConcurrentModificationException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
 class LiveBrowse {
@@ -71,20 +73,56 @@ class LiveBrowse {
     }
 
     @Nullable
-    static MediaMetadata loadMetadata(String mediaId) {
-        LiveEntry entry = findEntry(mediaId);
+    static BrowseTree.LiveGuide captureGuide(String mediaId) {
+        LiveConfig source = LiveConfig.get();
+        LiveEntry entry = lookupGuide(mediaId);
         if (entry == null) return null;
-        Live live = entry.live;
-        Channel channel = entry.channel;
-        if (channel.getData(live.getZoneId()).getList().isEmpty() && !live.getEpgXml().isEmpty()) LiveApi.parseXml(live);
-        LiveApi.getEpg(channel, live.getZoneId());
-        return metadata(entry.live, channel);
+        return new Guide(mediaId, entry, source.currentLoad(source.getConfig()));
+    }
+
+    // An LC identifier describes a position, not a station. Never reload the catalog to refresh it.
+    @Nullable
+    private static LiveEntry lookupGuide(String mediaId) {
+        try {
+            return findEntry(mediaId, false);
+        } catch (IndexOutOfBoundsException | ConcurrentModificationException changed) {
+            return null;
+        }
+    }
+
+    private record Guide(String id, LiveEntry entry, BooleanSupplier owner) implements BrowseTree.LiveGuide {
+        @Override
+        public boolean current() {
+            if (!owner.getAsBoolean()) return false;
+            LiveEntry selected = lookupGuide(id);
+            return selected != null && selected.live == entry.live && selected.group == entry.group
+                    && selected.channel == entry.channel;
+        }
+
+        @Nullable
+        @Override
+        public MediaMetadata load() {
+            if (!current()) return null;
+            Live live = entry.live;
+            Channel channel = entry.channel;
+            boolean empty;
+            synchronized (channel) {
+                empty = channel.getData(live.getZoneId()).getList().isEmpty();
+            }
+            if (empty && !live.getEpgXml().isEmpty()) LiveApi.parseXml(live);
+            if (!current() || Thread.currentThread().isInterrupted()) return null;
+            LiveApi.getEpg(channel, live.getZoneId());
+            return current() ? metadata(live, channel) : null;
+        }
     }
 
     private static MediaMetadata metadata(Live live, Channel channel) {
-        Epg epg = channel.getData(live.getZoneId());
-        int current = epg.getInRange();
-        EpgData data = current < 0 ? null : epg.getList().get(current);
+        EpgData data;
+        synchronized (channel) {
+            Epg epg = channel.getData(live.getZoneId());
+            int current = epg.getInRange();
+            data = current < 0 ? null : epg.getList().get(current);
+        }
         return MediaItemFactory.buildLiveMetadata(channel.getShow(), data, BrowseTree.artwork(channel.getLogo(), R.drawable.ic_browse_tv)).buildUpon().setIsBrowsable(false).setIsPlayable(true).build();
     }
 
@@ -123,10 +161,15 @@ class LiveBrowse {
 
     @Nullable
     private static LiveEntry findEntry(@NonNull String mediaId) {
+        return findEntry(mediaId, true);
+    }
+
+    @Nullable
+    private static LiveEntry findEntry(@NonNull String mediaId, boolean load) {
         if (!mediaId.startsWith(LIVE_CH)) return null;
         int separator = mediaId.lastIndexOf('|');
         if (separator < LIVE_CH.length()) return null;
-        Live live = liveHome();
+        Live live = load ? liveHome() : LiveConfig.get().getHome();
         Group group = findGroup(live, mediaId.substring(LIVE_CH.length(), separator));
         if (group == null) return null;
         int index;
@@ -141,7 +184,15 @@ class LiveBrowse {
 
     @Nullable
     private static Group findGroup(Live live, String name) {
-        return live.getGroups().stream().filter(group -> !group.isHidden() && group.getName().equals(name)).findFirst().orElse(null);
+        // Browsing lists provider groups. A localized Favorites row is inserted
+        // first and may have the same name; use it only for legacy keep-only IDs.
+        Group saved = null;
+        for (Group group : live.getGroups()) {
+            if (group == null || group.isHidden() || !group.getName().equals(name)) continue;
+            if (!group.isKeep()) return group;
+            if (saved == null) saved = group;
+        }
+        return saved;
     }
 
     @Nullable

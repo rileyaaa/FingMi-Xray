@@ -183,6 +183,8 @@ public class Epg {
         item.setStartTime(start);
         item.setEndTime(end);
         if (item.getEndTime() < item.getStartTime()) item.checkDay(zoneId);
+        // As in XMLTV, an empty interval cannot be the next catch-up request.
+        if (item.getEndTime() <= item.getStartTime()) return false;
         item.trans();
         return true;
     }

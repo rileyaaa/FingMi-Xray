@@ -16,10 +16,10 @@ final class LiveMetadata {
 
     private final PlayerManager player;
     private final BrowseLibrary library;
-    private final Runnable refreshTask = this::refresh;
 
+    private Runnable refreshTask;
     private Future<?> request;
-    private long generation;
+    private volatile long generation;
 
     LiveMetadata(PlayerManager player, BrowseLibrary library) {
         this.player = player;
@@ -30,36 +30,51 @@ final class LiveMetadata {
         cancel();
         MediaItem item = player.getCurrentMediaItem();
         if (item == null || !item.mediaId.startsWith("LC:")) return;
-        long currentGeneration = generation;
+        BrowseTree.LiveGuide guide = BrowseTree.captureLiveGuide(item.mediaId);
+        if (guide != null) start(item.mediaId, generation, guide);
+    }
+
+    private boolean active(String id, long turn, BrowseTree.LiveGuide guide) {
+        if (generation != turn) return false;
+        MediaItem current = player.getCurrentMediaItem();
+        return current != null && id.equals(current.mediaId) && guide.current();
+    }
+
+    private void start(String id, long turn, BrowseTree.LiveGuide guide) {
+        if (generation != turn) return;
+        refreshTask = null;
+        if (!active(id, turn, guide)) return;
         request = Task.submit(() -> {
-            MediaMetadata metadata = loadMetadata(item.mediaId);
-            App.post(() -> onLoaded(item, currentGeneration, metadata));
+            if (generation != turn || Thread.currentThread().isInterrupted()) return;
+            MediaMetadata metadata = loadMetadata(guide);
+            App.post(() -> onLoaded(id, turn, guide, metadata));
         });
     }
 
-    private MediaMetadata loadMetadata(String mediaId) {
+    private MediaMetadata loadMetadata(BrowseTree.LiveGuide guide) {
         try {
-            return BrowseTree.loadLiveMetadata(mediaId);
+            return guide.load();
         } catch (Exception error) {
             Log.w("LiveMetadata", "Unable to load live programme information", error);
             return null;
         }
     }
 
-    private void onLoaded(MediaItem item, long currentGeneration, MediaMetadata metadata) {
-        if (currentGeneration != generation) return;
-        MediaItem current = player.getCurrentMediaItem();
-        if (current == null || !item.mediaId.equals(current.mediaId)) return;
+    private void onLoaded(String id, long turn, BrowseTree.LiveGuide guide, MediaMetadata metadata) {
+        if (!active(id, turn, guide)) return;
         if (metadata != null) player.setMetadata(metadata);
-        String parent = BrowseTree.getLiveGroupId(item.mediaId);
+        String parent = BrowseTree.getLiveGroupId(id);
         if (parent != null) library.notifyChildrenChanged(parent);
         library.notifyChildrenChanged(BrowseTree.LIVE_KEEP);
+        if (!active(id, turn, guide)) return;
+        refreshTask = () -> start(id, turn, guide);
         App.post(refreshTask, 30_000);
     }
 
     void cancel() {
         generation++;
-        App.removeCallbacks(refreshTask);
+        if (refreshTask != null) App.removeCallbacks(refreshTask);
+        refreshTask = null;
         if (request != null) request.cancel(true);
         request = null;
     }

@@ -303,6 +303,38 @@ class TvEpgRows {
         check(mLive.last!=null && mLive.last.isCatchup() && mLive.last.getCatchupData()==next
                 && mLive.last.getPosition()==C.TIME_UNSET,"next programme, not duplicate or live");
     }
+    void emptyReplaySlot(String label) {
+        Channel owner=channel("past");
+        Epg guide=day(4,-1,0);
+        var rows=List.copyOf(guide.list);
+        rows.get(0).end="11:00";
+        rows.get(1).start="11:00";rows.get(1).end=label;
+        rows.get(2).start="11:00";rows.get(2).end="12:00";
+        rows.get(3).start="12:00";rows.get(3).end="13:00";
+        guide.setTime(getZoneId());
+        long delta=System.currentTimeMillis()-rows.get(3).startTime-60000;
+        for(EpgData row:guide.list){row.startTime+=delta;row.endTime+=delta;}
+        owner.setData(guide);
+        renderChannelSelection(owner);
+        mLive.state.setChannel(owner);
+        mLive.state.setPlayingRequest(LivePlayRequest.catchup(owner,rows.get(0),77),"earlier");
+        showEpg(owner);
+        mLive.playbackEnded();
+        check(mEpgDataAdapter.getItemCount()==3,"empty interval not offered for replay");
+        check(mLive.requests==1 && mLive.last.isCatchup() && mLive.last.getCatchupData()==rows.get(2),
+                "no zero-duration catchup request between valid shows");
+    }
+    void durationBoundaries(){
+        Epg guide=day(4,-1,0);
+        var rows=List.copyOf(guide.list);
+        rows.get(0).start="00:00";rows.get(0).end="24:00:00";
+        rows.get(1).start="12:00";rows.get(1).end="12:00:01";
+        rows.get(2).start="23:59:59";rows.get(2).end="00:00";
+        rows.get(3).start="23:59:59";rows.get(3).end="24:00";
+        guide.setTime(getZoneId());
+        check(guide.list.equals(rows),"full day, one second, overnight and explicit next midnight");
+        for(int n=1;n<4;n++)check(rows.get(n).endTime-rows.get(n).startTime==1000,"one-second replay "+n);
+    }
     void overnightClock(){
         var day=day(5,-1,0);
         var rows=List.copyOf(day.list);
@@ -499,6 +531,8 @@ class TvEpgRows {
             new TvEpgRows().midnightReplay();
             new TvEpgRows().sameStart();
             new TvEpgRows().overnightClock();
+            new TvEpgRows().durationBoundaries();
+            for(String end:List.of("11:00","11:00:00"))new TvEpgRows().emptyReplaySlot(end);
             for(boolean seconds:List.of(false,true))for(boolean replaced:List.of(false,true))
                 new TvEpgRows().mixedClock(seconds,replaced);
             for(String order:List.of("0123","3210","0213","1032","2301","3012"))
