@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -145,6 +146,7 @@ public class LiveParser {
     }
 
     public static void start(Live live) throws Exception {
+        requireActive();
         if (!live.getGroups().isEmpty()) return;
         String text = getText(live);
         if (Json.isArray(text)) json(live, text);
@@ -166,26 +168,45 @@ public class LiveParser {
         }
     }
 
+    private static void requireActive() {
+        if (Thread.currentThread().isInterrupted()) throw new CancellationException("Live catalog retired");
+    }
+
+    // Never let an interrupted import leave a nonempty prefix for the next
+    // open to mistake for a complete catalog. Only the header guide and row
+    // parsing policy belong to the scratch object, not the playback settings.
+    private static Live pendingRows(Live live) {
+        Live rows = new Live();
+        rows.setPass(live.isPass());
+        rows.setEpg(live.getEpg());
+        return rows;
+    }
+
     public static void text(Live live, String text) {
+        requireActive();
         if (!live.getGroups().isEmpty()) return;
+        Live rows = pendingRows(live);
         // A bare CR separates rows too; deleting it splices stations and their URLs.
         text = text.replace("\r\n", "\n").replace('\r', '\n');
-        if (M3U.matcher(text).find()) m3u(live, text);
-        else txt(live, text);
-        apply(live);
+        if (M3U.matcher(text).find()) m3u(rows, text);
+        else txt(rows, text);
+        apply(live, rows);
     }
 
     private static void json(Live live, String text) {
-        live.getGroups().addAll(Group.arrayFrom(text));
-        apply(live);
+        requireActive();
+        Live rows = pendingRows(live);
+        rows.getGroups().addAll(Group.arrayFrom(text));
+        apply(live, rows);
     }
 
-    private static void apply(Live live) {
+    private static void apply(Live live, Live rows) {
         // The TV keypad looks up integers across all groups. Reserve provider numbers
         // first, including later sections and zero-padded labels such as 0001.
         Set<Integer> reserved = new HashSet<>();
-        for (Group group : live.getGroups()) {
+        for (Group group : rows.getGroups()) {
             for (Channel channel : group.getChannel()) {
+                requireActive();
                 String label = channel.getNumber();
                 if (label.isEmpty()) continue;
                 try {
@@ -196,16 +217,23 @@ public class LiveParser {
             }
         }
         int number = 0;
-        for (Group group : live.getGroups()) {
+        for (Group group : rows.getGroups()) {
             for (Channel channel : group.trans().getChannel()) {
+                requireActive();
                 if (channel.getNumber().isEmpty()) {
                     do {
                         number++;
                     } while (reserved.contains(number));
                     channel.setNumber(number);
                 }
-                channel.trans().live(live);
+                channel.trans().live(live, rows);
             }
+        }
+        synchronized (live) {
+            requireActive();
+            if (!live.getGroups().isEmpty()) return;
+            if (live.getEpg().isEmpty() && !rows.getEpg().isEmpty()) live.setEpg(rows.getEpg());
+            live.getGroups().addAll(rows.getGroups());
         }
     }
 
@@ -216,7 +244,7 @@ public class LiveParser {
         Channel channel = Channel.create("");
         String pending = null;
         for (String line : text.split("\n")) {
-            if (Thread.interrupted()) break;
+            requireActive();
             // A URL inside an indented directive or comment is not a stream.
             int start = skipSpaces(line, 0);
             if (start > 0 && line.startsWith("#", start)) line = line.substring(start);
@@ -265,7 +293,7 @@ public class LiveParser {
     private static void txt(Live live, String text) {
         Setting setting = Setting.create();
         for (String line : text.split("\n")) {
-            if (Thread.interrupted()) break;
+            requireActive();
             String[] split = line.split(",", 2);
             // A station name can start with "ua" or "origin"; its URL is not a directive.
             if (setting.txtDirective(split[0])) {

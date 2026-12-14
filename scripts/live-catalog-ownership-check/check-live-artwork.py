@@ -7,7 +7,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 java = (root / 'app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java').read_text()
-fields = re.findall(r"^    private CustomTarget<Drawable> mArtworkTarget;", java, re.M)
+fields = re.findall(r"^    private (?:CustomTarget<Drawable> mArtworkTarget|String mArtworkLogo);", java, re.M)
 
 
 def method(name):
@@ -17,7 +17,8 @@ def method(name):
     return found[0]
 
 
-names = ['renderChannelSelection', 'setArtwork', 'resetAdapter']
+names = ['renderChannelSelection', 'setArtwork', 'resetAdapter', 'renderLineSelection',
+         'showInfo', 'setInfo', 'onXmlParsed']
 if 'void clearArtwork(' in java:
     names.append('clearArtwork')
 projection = """
@@ -26,7 +27,16 @@ class LiveArtwork {
     @interface NonNull {} @interface Nullable {}
     interface Transition<T> {}
     record Drawable(String id) {}
-    record Channel(String getLogo) {}
+    static class Channel {
+        String logo;
+        Channel(String logo){this.logo=logo;}
+        String getLogo(){return logo;}
+        String getLine(){return "line";}
+        String getNumber(){return "1";}
+        String getShow(){return "Station";}
+        int getLineVisible(){return View.VISIBLE;}
+        void loadLogo(View widget){widget.logoValue=logo;}
+    }
     static class CustomTarget<T> {
         public void onResourceReady(T d, Transition<? super T> t) {}
         public void onLoadFailed(Drawable d) {}
@@ -34,9 +44,11 @@ class LiveArtwork {
     }
     static class ImgUtil {
         static final List<CustomTarget<Drawable>> calls = new ArrayList<>();
+        static final Map<CustomTarget<Drawable>,String> urls = new IdentityHashMap<>();
         static boolean inline;
         static void load(LiveArtwork host,String logo,CustomTarget<Drawable> target) {
             calls.add(target);
+            urls.put(target,logo);
             if(inline) target.onResourceReady(new Drawable(logo),null);
         }
     }
@@ -46,7 +58,10 @@ class LiveArtwork {
     }
     static class App { static void post(Runnable r,int delay){} static void removeCallbacks(Runnable r){} }
     static class View {
-        static final int GONE=8;
+        static final int GONE=8, VISIBLE=0;
+        View logo=this, play=this, bottom=this, name=this, number=this;
+        String logoValue;
+        void setMaxEms(int i){}
         View control=this, action=this, line=this, widget=this, title=this, subtitle=this,player=this;
         Drawable artwork;
         void setDefaultArtwork(Drawable d) { artwork=d; }
@@ -60,7 +75,12 @@ class LiveArtwork {
     boolean destroyed, finishing;
     boolean isDestroyed() {return destroyed;}
     boolean isFinishing() {return finishing;}
-    void showInfo() {} void cancelLiveInput() {}
+    LiveArtwork mViewModel=this;
+    int epgLoads;
+    void getEpg(Channel c){epgLoads++;}
+    void setR3Callback(){}
+    void syncKeepLine(Channel c){}
+    void cancelLiveInput(){}
 """ + "\n".join(fields + [method(name) for name in names]) + """
     static int total, good;
     void expect(Drawable d) {
@@ -97,6 +117,64 @@ class LiveArtwork {
         deliver(target,now,priorType);
         a.expect(null);
     }
+    static void assertThat(boolean value) {total++;if(value)good++;}
+    static void changedLine(boolean show, int kind, boolean cached, boolean fromXml) {
+        LiveArtwork a=new LiveArtwork();
+        ImgUtil.inline=cached;
+        ImgUtil.calls.clear();
+        Channel row=new Channel(fromXml ? "" : "A");
+        a.renderChannelSelection(row);
+        CustomTarget<Drawable> old=ImgUtil.calls.get(0);
+        Drawable stale=new Drawable("stale"), now=new Drawable("B");
+        if(!cached) deliver(old,stale,0);
+        // One merged Favorites object, but a different line owner or a late XML logo.
+        row.logo="B";
+        if(fromXml) a.onXmlParsed(true);
+        else a.renderLineSelection(row,show);
+        CustomTarget<Drawable> current=ImgUtil.calls.get(ImgUtil.calls.size()-1);
+        assertThat(current!=old && "B".equals(ImgUtil.urls.get(current)));
+        assertThat("B".equals(a.mBinding.logoValue) && a.epgLoads==2);
+        a.expect(cached ? now : null);
+        deliver(old,stale,kind);
+        a.expect(cached ? now : null);
+        if(!cached) deliver(current,now,0);
+        deliver(old,stale,kind);
+        a.expect(now);
+        a.onXmlParsed(true);
+        a.renderLineSelection(row,!show);
+        assertThat(ImgUtil.calls.size()==2 && a.epgLoads==4); // same logo, no restart
+        a.expect(now);
+        row.logo=fromXml?"":"A";
+        a.renderLineSelection(row,show);
+        CustomTarget<Drawable> back=ImgUtil.calls.get(ImgUtil.calls.size()-1);
+        assertThat(back!=old && back!=current && row.logo.equals(ImgUtil.urls.get(back)));
+        deliver(back,new Drawable("returned"),0);
+        deliver(old,stale,kind);
+        deliver(current,now,kind);
+        a.expect(new Drawable("returned"));
+        a.resetAdapter();
+        deliver(back,stale,kind);
+        a.expect(null);
+    }
+    static void ignored(boolean finishing,boolean destroyed) {
+        LiveArtwork a=new LiveArtwork();
+        ImgUtil.inline=true;
+        ImgUtil.calls.clear();
+        Channel row=new Channel("current");
+        a.renderChannelSelection(row);
+        a.finishing=finishing;
+        a.destroyed=destroyed;
+        row.logo="changed";
+        a.onXmlParsed(false);
+        a.renderLineSelection(new Channel("other"),true);
+        a.renderLineSelection(null,false);
+        if(finishing||destroyed) {
+            a.renderLineSelection(row,true);
+            a.onXmlParsed(true);
+        }
+        assertThat(ImgUtil.calls.size()==1 && a.epgLoads==1 && "current".equals(a.mBinding.logoValue));
+        a.expect(new Drawable("current"));
+    }
     public static void main(String[] args) {
         for(int flow=0;flow<3;flow++) for(int old=0;old<3;old++) for(int now=0;now<2;now++)
             exercise(flow,old,now);
@@ -116,6 +194,12 @@ class LiveArtwork {
         a.renderChannelSelection(new Channel("cached")); a.expect(new Drawable("cached"));
         a.renderChannelSelection(new Channel("other")); a.expect(new Drawable("other"));
         System.out.println("TV_LIVE_ARTWORK "+good+"/"+total+" JVM; deferred, cached, reset and ABA");
+        int prior=good, before=total;
+        boolean[] flags={false,true};
+        for(boolean show:flags) for(int old=0;old<3;old++) for(boolean cached:flags)
+            for(boolean xml:flags) changedLine(show,old,cached,xml);
+        for(boolean finishing:flags) for(boolean destroyed:flags) ignored(finishing,destroyed);
+        System.out.println("TV_LINE_ARTWORK "+(good-prior)+"/"+(total-before)+" JVM; line, late XML, retired owner and ABA");
         if(good!=total) System.exit(1);
     }
 }

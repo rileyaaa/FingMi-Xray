@@ -46,6 +46,7 @@ import java.net.URI;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.stream.Collectors;
+import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 import java.util.regex.*;
 class FavoriteLines {
@@ -108,10 +109,16 @@ class FavoriteLines {
 
     static class TextUtils { static boolean isEmpty(String s) {return s==null || s.isEmpty();} }
     static class AppDatabase {""" + symbol + """}
+    // Controlled worker interruptions at actual parser call sites, without a timer.
+    static String stop="";
+    static int remaining;
+    static void checkpoint(String where) {
+        if (where.equals(stop) && --remaining==0) Thread.currentThread().interrupt();
+    }
     static class Channel {
-        Channel trans() {return this;}
+        Channel trans() {checkpoint("apply");return this;}
         void applyAuth(Result result){result.finish=getTvgId();} // station marker, no credentials
-        void live(Live source) {}
+        void live(Live source, Live guide) {}
 """ + "\n".join(fields) + "\n" + methods(
         channel, "result", "isRtsp", "bindFavoriteGuides", "setData", "hasEpgOverride", "appendFavorite", "copyMetadata", "playbackSource",
         "Channel", "create", "copy", "getName", "setName", "getNumber", "setNumber", "getUrls",
@@ -128,6 +135,7 @@ class FavoriteLines {
         static String getString(int id){return id==R.string.keep?favorite:"Source";}
     }
     static class Group {
+        { checkpoint("row"); }
         Group trans() {return this;}
 """ + "\n".join(re.findall(r"(?m)^    private [\w<>, .]+;$", group.read_text(encoding="utf-8"))) + "\n" + methods(
         group, "Group", "create", "parse", "setPass", "setName", "isKeep", "getName", "getChannel",
@@ -148,11 +156,13 @@ class FavoriteLines {
         String getEpg(){return epg;} void setEpg(String value){epg=value;}
         List<Group> groups=new ArrayList<>();
         List<Group> getGroups(){return groups;}
-        boolean isPass(){return false;}
+        boolean pass;
+        boolean isPass(){return pass;}
+        void setPass(boolean value){pass=value;}
         void save() {disk=keep;}
 """ + methods(live, r"find(?=\(Group )", "keep", "setKeep", "getKeep") + """
     }
-""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text",r"m3u(?:Station)?","extract","extractName","attributeName",
+""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text","requireActive","pendingRows",r"m3u(?:Station)?","extract","extractName","attributeName",
         "skipSpaces","endsQuotedValue","parseCatchup") + "\n" + re.search(
         r"(?ms)^    private static class Setting \{.*?^    \}",
         parser.read_text(encoding="utf-8"))[0] + """
@@ -242,6 +252,8 @@ class FavoriteLines {
 """ + methods(ui,r"onItemClick(?=\(Channel )","onLongClick","isKept","onKeep",
               *[n for n in ("currentChannelRow", "toggleKeep") if n+"(" in ui.read_text()]) + """
 
+    String mArtworkLogo;
+    void setArtwork(){mArtworkLogo=mChannel.getLogo();}
     void showInfo(){}
     void setInfo(){}
 """ + methods(ui, "getKeep", "setChannelPosition", "renderLineSelection", "refreshKeeps") + (
@@ -440,6 +452,53 @@ class FavoriteLines {
         var favorites=groups.get(0).getChannel();
         return favorites.size()==(kept?0:1) && (kept || favorites.get(0)!=source && favorites.get(0).getCurrent().equals(url))
               && provider.getChannel().size()==1 && provider.getChannel().get(0)==source && source.getCurrent().equals(url);
+    }
+    void cancelledImport() throws Exception {
+        int clean=0, reopened=0, total=0;
+        var cfg=LiveConfig.get();
+        for(boolean m3u:List.of(false,true)) for(boolean preset:List.of(false,true))
+        for(String where:List.of("before","row","apply")) for(int step:List.of(1,2,3)) {
+            if(where.equals("before") && step!=1)continue;
+            String url="https://tv.invalid/", old=url+"old.xml", guide=url+"new.xml";
+            var feed=cfg.home=new Live();
+            Keep.entries=List.of(new Keep("TVBS"));
+            String original=preset?"configured":"";
+            feed.setEpg(original);
+            String target="Final"+AppDatabase.SYMBOL+"TVBS"+AppDatabase.SYMBOL+url+"new-three";
+            feed.setKeep(target);
+            String list=m3u?String.join("\\n","#EXTM3U url-tvg=\\""+guide+"\\"",
+                    "#EXTINF:-1 group-title=\\"First\\",News",url+"new-one",
+                    "#EXTINF:-1 group-title=\\"Second\\",Weather",url+"new-two",
+                    "#EXTINF:-1 group-title=\\"Final\\",TVBS",url+"new-three")
+                    :String.join("\\n","First,#genre#","News,"+url+"new-one","Second,#genre#",
+                            "Weather,"+url+"new-two","Final,#genre#","TVBS,"+url+"new-three");
+            feed.raw=list.replace("new-", "old-").replace(guide,old);
+            String prior=disk;
+            stop=where;
+            remaining=step;
+            if(where.equals("before"))Thread.currentThread().interrupt();
+            boolean cancelled=false;
+            try { parse(feed); }
+            catch (java.util.concurrent.CancellationException expected) {cancelled=true;}
+            finally {stop="";}
+            boolean preserved=Thread.interrupted();
+            if(cancelled && preserved && feed.getGroups().isEmpty() && feed.getEpg().equals(original)
+                    && feed.getKeep().equals(target) && Objects.equals(prior,disk))clean++;
+            feed.raw=list;
+            parse(feed);
+            var items=feed.getGroups();
+            if(items.size()==4 && items.get(0).isKeep() && items.get(0).getChannel().size()==1) {
+                mGroupAdapter.clear();mGroupAdapter.addAll(items);picked=null;
+                setPosition(cfg.findKeepPosition(items));
+                if(picked==items.get(3).getChannel().get(0) && picked.getCurrent().equals(url+"new-three")
+                        && items.get(0).getChannel().get(0).getCurrent().equals(url+"new-three")
+                        && feed.getEpg().equals(m3u&&!preset?guide:original)
+                        && target.equals(disk)) reopened++;
+            }
+            total++;
+        }
+        System.out.println("TV_IMPORT_INTERRUPTED clean="+clean+"/"+total+" reopen="+reopened+"/"+total+" JVM_ONLY");
+        check(clean==total && reopened==total,"retired parse affected the next catalog");
     }
     void catalogSeparators() throws Exception {
         String one="https://tv.invalid/one", two="https://tv.invalid/two";
@@ -1053,9 +1112,8 @@ class FavoriteLines {
                 var home=cfg.home=new Live();
                 String row=name+","+main+"#"+target+"$HD";
                 String other=name.isEmpty() ? ","+first : "Other,"+first;
-                txt(home,String.join("\\n","A,#genre#",other,row));
+                text(home,String.join("\\n","A,#genre#",other,row));
                 var original=home.getGroups().get(0);
-                apply(home);
                 original.setPosition(1);
                 var active=original.current();
                 if(drm)active.setDrm(new Drm());
@@ -1074,9 +1132,8 @@ class FavoriteLines {
                 boolean repeat=mode.equals("duplicateGroup")||mode.equals("ambiguous");
                 String prefix=repeat ? "A,#genre#\\n"+(mode.equals("ambiguous")?row:name+","+first)+"\\n" : "";
                 String extra=mode.equals("reorder") ? "Inserted,"+first+"0\\n" : "";
-                txt(reopened,prefix+"A,#genre#\\n"+extra+other+"\\n"+current);
+                text(reopened,prefix+"A,#genre#\\n"+extra+other+"\\n"+current);
                 var groups=reopened.getGroups();
-                apply(reopened);
                 groups.add(0,Group.create(R.string.keep));
                 if(drm) for (var group:groups) for (var c:group.getChannel()) c.setDrm(new Drm());
                 int[] pos=cfg.findKeepPosition(groups);
@@ -1425,6 +1482,7 @@ class FavoriteLines {
             new FavoriteLines().txtDirectives();
             new FavoriteLines().txtEmptyAlternatives();
             new FavoriteLines().catalogSeparators();
+            new FavoriteLines().cancelledImport();
         }
         System.out.println("FAVORITE_LINES rows="+pass+"/16 checks="+checks+" JVM_ONLY");
         if (pass!=16) throw new AssertionError("favorite line regression");

@@ -111,6 +111,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private Group mGroup;
     private Channel mChannel;
     private CustomTarget<Drawable> mArtworkTarget;
+    private String mArtworkLogo;
     private String mPlaybackKey;
     private int count;
 
@@ -821,6 +822,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         CustomTarget<Drawable> previous = mArtworkTarget;
         if (previous == null) return;
         mArtworkTarget = null;
+        mArtworkLogo = null;
         mBinding.player.setDefaultArtwork(null);
         if (!isDestroyed()) Glide.with(this).clear(previous);
     }
@@ -828,6 +830,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private void setArtwork() {
         clearArtwork();
         if (isFinishing() || isDestroyed()) return;
+        mArtworkLogo = mChannel.getLogo();
         // Request identity also handles returning to the same Channel (A → B → A).
         mArtworkTarget = new CustomTarget<>() {
             private void show(@Nullable Drawable drawable) {
@@ -851,7 +854,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 if (mArtworkTarget == this) mBinding.player.setDefaultArtwork(null);
             }
         };
-        ImgUtil.load(this, mChannel.getLogo(), mArtworkTarget);
+        ImgUtil.load(this, mArtworkLogo, mArtworkTarget);
     }
 
     @Override
@@ -951,7 +954,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onXmlParsed(boolean success) {
-        if (mChannel != null && success) mViewModel.getEpg(mChannel);
+        if (!success || mChannel == null || isFinishing() || isDestroyed()) return;
+        // XML can fill a missing logo after the station was already selected.
+        if (!mChannel.getLogo().equals(mArtworkLogo)) {
+            setArtwork();
+            mChannel.loadLogo(mBinding.widget.logo);
+        }
+        mViewModel.getEpg(mChannel);
     }
 
     private void stopPlayer() {
@@ -1191,7 +1200,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void renderLineSelection(Channel channel, boolean show) {
-        if (channel != null && channel == mChannel) syncKeepLine(channel);
+        if (channel == null || channel != mChannel || isFinishing() || isDestroyed()) return;
+        syncKeepLine(channel);
+        // A merged favorite can switch providers without changing the Channel object.
+        if (!channel.getLogo().equals(mArtworkLogo)) setArtwork();
         if (show) showInfo();
         else setInfo();
     }
