@@ -12,6 +12,8 @@ public final class Activity extends Context {
     public boolean destroyed,finishing;
     public int serviceReads,serviceFailures,serviceAbsences;
     public boolean serviceDenied;
+    public int receiverAttempts;
+    public boolean receiverDenied,receiverFails;
     public Activity(ConnectivityManager networks,PowerManager power){this.networks=networks; this.power=power;}
     public boolean isDestroyed(){return destroyed;}
     public boolean isFinishing(){return finishing;}
@@ -26,6 +28,9 @@ public final class Activity extends Context {
     @Override public <T> T getSystemService(Class<T> type){return type.cast(power);}
     @Override public Intent registerReceiver(BroadcastReceiver receiver,IntentFilter filter){return registerReceiver(receiver,filter,0);}
     @Override public Intent registerReceiver(BroadcastReceiver receiver,IntentFilter filter,int flags){
+        receiverAttempts++;
+        if(receiverDenied)throw new SecurityException("cannot observe screen");
+        if(receiverFails)throw new IllegalStateException("screen receiver unavailable");
         if(this.receiver!=null || !filter.actions().equals(Set.of(Intent.ACTION_SCREEN_ON,Intent.ACTION_SCREEN_OFF)))
             throw new AssertionError("unexpected resumed receiver/filter");
         this.receiver=receiver; receiverFlags=flags; receiversRegistered++; return null;

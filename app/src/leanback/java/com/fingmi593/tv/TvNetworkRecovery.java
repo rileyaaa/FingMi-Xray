@@ -115,7 +115,8 @@ public final class TvNetworkRecovery {
         else initialBack = back;
         // SCREEN_ON may precede registration. Recheck a delayed power sample only
         // for this foreground attachment, without synthesizing a wake broadcast.
-        if (initialInteractivePending && receiverOwner == activity) afterWake(token, 0);
+        // A failed receiver registration must not disable foreground power samples.
+        if (initialInteractivePending) afterWake(token, 0);
     }
 
     // Some TVs resume before the connectivity service can be looked up. Failure
@@ -482,7 +483,7 @@ public final class TvNetworkRecovery {
         if (current == null) return;
         if (initialInteractivePending) {
             // First attachment may miss SCREEN_ON. Establish a foreground baseline, not a wake receipt.
-            if (receiverOwner != current || !SCREEN.active(registration)
+            if ((receiverOwner != null && receiverOwner != current) || !SCREEN.active(registration)
                     || current.isFinishing() || current.isDestroyed()) return;
             SCREEN.attach(registration, true);
             if (callback == null && !monitorBlocked) attachManager(registration, 0);

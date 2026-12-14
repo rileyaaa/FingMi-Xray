@@ -979,6 +979,52 @@ public final class StandbyContract {
         check(cm.callback==null && cm.registered==cm.unregistered,"balanced staggered registration");
     }
 
+    private static void receiverUnavailable(String phase) throws Exception {
+        boolean cold=phase.equals("cold"), back=phase.equals("back");
+        Activity before=cold ? null : first(VIDEO,"before");
+        if(cold){ cm.active=WIFI; cm.links=shape(2,false,false); }
+        else {
+            to(100);
+            if(back) TvNetworkRecovery.ordinaryBack(before);
+            TvNetworkRecovery.paused(before);
+        }
+        long at=cold || back ? 200 : 90100;
+        to(at);
+        var a=new Activity(cm,power);
+        a.receiverDenied=phase.equals("denied");
+        a.receiverFails=!a.receiverDenied;
+        power.interactive=false;
+        resume(a,VIDEO,"video");
+        check(a.receiver==null && cm.callback!=null,"network observation independent from screen receiver");
+        to(at+100); exact();
+        if(phase.equals("cancel")) TvNetworkRecovery.paused(a);
+        if(phase.equals("finish")) a.finishing=true;
+        if(phase.equals("destroy")) a.destroyed=true;
+        boolean late=phase.equals("owner") || phase.equals("network");
+        if(late) to(at+7000);
+        power.interactive=!phase.equals("asleep");
+        if(phase.equals("owner")) TvNetworkRecovery.ownerReady(a);
+        if(phase.equals("network")) cm.callback.onAvailable(WIFI);
+        if(cold){
+            to(at+2000); exact();
+            check(probes.isEmpty(),"a cold resume cannot become a wake");
+            cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET);
+            to(at+2350); exact("video@2550:2");
+        }else if(phase.equals("cancel") || phase.equals("finish") || phase.equals("destroy") || phase.equals("asleep")){
+            to(at+20000); exact();
+            check(probes.isEmpty(),"no recovery while inactive");
+        }else{
+            long due=at+(late ? 7350 : 550);
+            to(due-1); exact();
+            to(due); exact("video@"+due+":1");
+        }
+        int count=calls.size();
+        to(at+30000);
+        check(calls.size()==count && Looper.queued()==0 && a.receiverAttempts==1,"bounded recovery without new registration");
+        if(!phase.equals("cancel")) TvNetworkRecovery.paused(a);
+        check(cm.callback==null && cm.registered==cm.unregistered && a.receiversUnregistered==0,"no phantom receiver teardown");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "staggered-return"->staggeredManager("return");
@@ -987,6 +1033,16 @@ public final class StandbyContract {
             case "staggered-screen"->staggeredManager("screen");
             case "staggered-exhaust"->staggeredManager("exhaust");
             case "staggered-denied"->staggeredManager("denied");
+            case "receiver-cold"->receiverUnavailable("cold");
+            case "receiver-back"->receiverUnavailable("back");
+            case "receiver-long"->receiverUnavailable("long");
+            case "receiver-owner"->receiverUnavailable("owner");
+            case "receiver-network"->receiverUnavailable("network");
+            case "receiver-denied"->receiverUnavailable("denied");
+            case "receiver-cancel"->receiverUnavailable("cancel");
+            case "receiver-finish"->receiverUnavailable("finish");
+            case "receiver-destroy"->receiverUnavailable("destroy");
+            case "receiver-asleep"->receiverUnavailable("asleep");
             case "ordinary"->ordinary();
             case "live-visit"->liveWindow();
             case "standby"->standbyLate();
