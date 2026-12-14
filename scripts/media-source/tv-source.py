@@ -69,6 +69,8 @@ def session(src):
 
 
 def engine(src):
+    src = one(src, "this.navigation.getPlayer().addListener(listener);",
+              "this.navigation.getPlayer().addListener(listener);\n        this.navigation.observe(listener);")
     src = one(src, "        this.effect.setPlayer(player);", "        this.effect.setPlayer(player, session.audioOutput());")
     src = one(src, "        playerView.setBackendPlayer(player);", "        " + OUTPUT + "playerView).backend(player);")
     src = one(src, "    private void onAudioOutputChanged() {", "    public " + AUDIO + " audioOutput() { return session.audioOutput(); }\n\n    private void onAudioOutputChanged() {")
@@ -181,11 +183,22 @@ def media_source(src):
 
 
 def prefetch(src):
+    src = one(src, "MimeTypes.APPLICATION_OCTET_STREAM", '"application/octet-stream"')
     return one(src, "import androidx.media3.extractor.mkv.MatroskaExtractor.CueIndex;",
                "import androidx.media3.extractor.mkv.CueIndex;")
 
 
 def manager(src):
+    src = one(src, "private final Player.Listener listener = new Player.Listener() {",
+              "private final Player.Listener listener = new DiscMenuController.Listener() {")
+    src = one(src, "return player.getCurrentMediaEditions();",
+              "DiscMenuController owner = getDiscMenuController();\n        return owner == null ? List.of() : owner.editions();")
+    src = one(src, "player.selectEdition(edition);",
+              "DiscMenuController owner = getDiscMenuController();\n        if (owner != null) owner.selectEdition(edition);")
+    src = one(src, "for (MediaEdition edition : player.getCurrentMediaEditions())",
+              "for (MediaEdition edition : manager.getCurrentMediaEditions())")
+    src = one(src, "!player.getDiscMenuState().navigationPlaybackOngoing",
+              "(getDiscMenuController() == null || !getDiscMenuController().isNavigationPlayback())")
     src = one(src, "return player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? player.getTextOffsetMs() : 0;",
               "return supportsSubtitleOffsets() ? getSubtitleOffsets().primaryMs : 0;")
     src = one(src, "if (player.isCommandAvailable(Player.COMMAND_SET_TEXT_OFFSET)) player.setTextOffsetMs(offsetMs);",
@@ -274,7 +287,13 @@ def mpv_selector(src):
     return one(src, "RuntimeModule.MPV.isInstalled()", "MpvLibrary.isAvailable()")
 
 
+def mpv_engine(src):
+    return one(src, "public DiscMenuController getDiscMenuController() {\n        return player;",
+               "public DiscMenuController getDiscMenuController() {\n        return player.disc();")
+
+
 def mpv_util(src):
+    src = one(src, "player.addListener(listener);", "player.addListener(listener);\n        player.disc().observe(listener);")
     # The native producer cannot originate network requests. The actual App
     # DataSource, not a second MPV TLS stack or loopback client, owns each URL.
     src = one(src, """        builder.setProxyUrl("http://127.0.0.1:" + Proxy.getPort() + "/proxy?");
@@ -319,6 +338,21 @@ def command(src):
 
 
 def output(src):
+    src = one(src, "MediaController.Listener, Player.Listener, ServiceConnection",
+              "MediaController.Listener, DiscMenuController.Listener, ServiceConnection")
+    src = one(src, "player().getPlayer().getDiscMenuState()", "discMenu().state()")
+    src = one(src, "onDiscMenuStateChanged(current.getDiscMenuState());", "onDiscMenuStateChanged(discMenuState());")
+    src = one(src, "!current.getDiscMenuState().navigationPlaybackOngoing", "!discMenuState().navigationPlaybackOngoing")
+    # Disc callbacks are now directly delivered by the playback owner, not a private Player.Events flag.
+    src = one(src, "Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_DISC_MENU_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION",
+              "Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION")
+    src = one(src, "getPlayerView().dispatchDiscMenuTouchEvent(event);", OUTPUT + "getPlayerView()).discTouch(event);")
+    for view, count in (("playerView", 1), ("getPlayerView()", 2)):
+        for menu in ("null", "discMenu()"):
+            old = view + ".setDiscMenuController(" + menu + ");"
+            if src.count(old) != count:
+                raise ValueError("Review disc view binding")
+            src = src.replace(old, OUTPUT + view + ").discMenu(" + menu + ", this);")
     if src.count("playerView.setRender(render);") != 1 or src.count("playerView.setPlayer(player);") != 1:
         raise ValueError("Review render ownership")
     # Only the three TV playback layouts opt out of the built-in video layer.
@@ -374,6 +408,7 @@ def stage(dest):
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                app / "ui/dialog/AudioSettingPanel.java": panel,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,
+               EXO.parent / "mpv/MpvPlayerEngine.java": mpv_engine,
                EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
                EXO.parent / "subtitle/PrefetchedAudioSubtitleTranslation.java": prefetch,

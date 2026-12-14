@@ -2,6 +2,9 @@ package androidx.media3.ui;
 
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import androidx.media3.common.DiscMenuController;
+import androidx.media3.common.DiscMenuState;
 import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
@@ -15,7 +18,7 @@ import androidx.media3.common.VideoTransform;
  * The three Leanback layouts deliberately inflate PlayerView with surface_type=none.
  * Supply one replaceable video layer below its shutter, preserving subtitles, overlays and controls.
  */
-public final class TvPlayerOutput extends FrameLayout implements Player.Listener, TvSurfaceBinding.Link<Player, View> {
+public final class TvPlayerOutput extends FrameLayout implements DiscMenuController.Listener, TvSurfaceBinding.Link<Player, View> {
     private final PlayerView host;
     private final AspectRatioFrameLayout frame;
     private final TvSurfaceBinding<Player, View> binding = new TvSurfaceBinding<>(this);
@@ -23,6 +26,64 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
     private Player player, backend;
     private View surface;
     private TextView debug;
+    private DiscMenuController disc;
+    private DiscMenuController.Listener activity;
+    private TextView picker;
+    private int first, rows;
+
+    public void discMenu(DiscMenuController value, DiscMenuController.Listener owner) {
+        if (disc != null) {
+            disc.detach(this);
+            disc.detach(activity);
+        }
+        disc = value;
+        activity = value == null ? null : owner;
+        if (disc != null) {
+            disc.observe(this);
+            disc.observe(owner);
+        }
+        onDiscMenuStateChanged(value == null ? DiscMenuState.EMPTY : value.state());
+    }
+
+    @Override public void onDiscMenuStateChanged(DiscMenuState state) {
+        if (disc == null || state.phase != DiscMenuState.PHASE_ACTIVE) {
+            if (picker != null) picker.setVisibility(GONE);
+            return;
+        }
+        if (picker == null) {
+            picker = new TextView(getContext());
+            picker.setTextColor(Color.WHITE);
+            picker.setBackgroundColor(0xdb101010);
+            picker.setTextSize(19);
+            picker.setGravity(Gravity.CENTER);
+            picker.setIncludeFontPadding(false);
+            host.addView(picker, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        }
+        var entries = disc.editions();
+        rows = Math.min(9, entries.size());
+        first = Math.min(entries.size() - rows, Math.max(0, state.cursor - rows / 2));
+        StringBuilder lines = new StringBuilder();
+        for (int i = first; i < first + rows; i++) {
+            if (i != first) lines.append('\n');
+            var row = entries.get(i);
+            lines.append(i == state.cursor ? "  ▶ " : "     ").append(row.label)
+                    .append(row.selected ? "  ✓  " : "     ");
+        }
+        picker.setText(lines);
+        picker.bringToFront();
+        picker.setVisibility(VISIBLE);
+    }
+
+    public void discTouch(MotionEvent event) {
+        if (picker == null || !picker.isShown() || disc == null || !disc.isActive() || picker.getHeight() <= 0) return;
+        int[] origin = new int[2];
+        picker.getLocationOnScreen(origin);
+        float x = event.getRawX() - origin[0], y = event.getRawY() - origin[1];
+        if (x < 0 || x >= picker.getWidth() || y < 0 || y >= picker.getHeight()) return;
+        DiscMenuController active = disc;
+        if (active.position(first + (int) (y * rows / picker.getHeight())) && active == disc &&
+                event.getActionMasked() == MotionEvent.ACTION_UP) active.sendAction("select");
+    }
 
     private TvPlayerOutput(PlayerView host, AspectRatioFrameLayout frame) {
         super(host.getContext());
@@ -78,6 +139,7 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
     }
 
     public void unbind() {
+        discMenu(null, null);
         if (player != null) player.removeListener(this);
         binding.bind(null, null, false);
         backend = null;

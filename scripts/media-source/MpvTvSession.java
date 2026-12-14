@@ -17,6 +17,7 @@ import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.mpvplayer.MpvAndroidOptions;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.mpvplayer.MpvSubtitleOptions;
@@ -39,6 +40,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private final MpvTvOutput output = new MpvTvOutput(slot, this::surfaceChanged);
     private final ListenableFutureTask<Void> drained = ListenableFutureTask.create(() -> null);
     private final Handler ui;
+    private final IsoNavigationPlayerController navigation;
     private final Runnable pulse = this::refresh;
     private MpvAndroidOptions options;
     private MpvDecoderMode decoder;
@@ -61,6 +63,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     public MpvTvSession(DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
         super(Objects.requireNonNull(Looper.myLooper()));
         ui = new Handler(getApplicationLooper());
+        navigation = new IsoNavigationPlayerController(this);
         next = Objects.requireNonNull(input);
         this.decoder = Objects.requireNonNull(decoder);
         this.options = Objects.requireNonNull(options);
@@ -147,6 +150,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         schedule();
     }
 
+    public final IsoNavigationPlayerController disc() { return navigation; }
+
     public final void setDiscDataSourceFactory(DataSource.Factory next) {
         verifyApplicationThread();
         this.next = Objects.requireNonNull(next);
@@ -185,7 +190,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
             throw new IllegalArgumentException("Invalid playback position");
         detach(false);
         media = incoming;
-        active = next;
+        active = navigation.prepareInput(incoming, next);
         identity = new Object();
         position = start;
         offsets = SubtitleOffsets.ZERO;
@@ -218,6 +223,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         prepared = false;
         ui.removeCallbacks(pulse);
         detach(false);
+        navigation.close();
         output.clear(null);
         surface = null;
         media = null;

@@ -33,6 +33,10 @@ READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
 ADAPTERS = ("androidx/media3/common/VideoTransform",
+            "androidx/media3/datasource/ProgressiveIsoCache",
+            "androidx/media3/datasource/IsoUri",
+            "androidx/media3/exoplayer/iso/IsoDiscPreparation",
+            "androidx/media3/exoplayer/iso/IsoNavigationPlayerController",
             "androidx/media3/mpvplayer/MpvPlayer",
             "androidx/media3/exoplayer/audio/TvAudioOutput",
             "androidx/media3/ui/TvSurfaceBinding",
@@ -184,6 +188,7 @@ def compile_owner(root, google, sdk):
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
                                                       "androidx/media3/common/MediaEdition", "androidx/media3/datasource/DiscVolume",
+                                                      "androidx/media3/common/DiscMenuState", "androidx/media3/common/DiscMenuController",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary",
                                                        "androidx/media3/mpvplayer/MpvConfigFileInspector", TEXT + "SubtitleFontFile",
                                                        "androidx/media3/common/DolbyVisionOutputPolicy",
@@ -219,7 +224,8 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 owner " + owner_type)
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {"androidx/media3/datasource/DiscVolume$Part", "androidx/media3/datasource/DiscVolume$Title",
+    expected = set(keys) | {"androidx/media3/common/DiscMenuController$Listener", "androidx/media3/common/DiscMenuController$OpenResult",
+                            "androidx/media3/datasource/DiscVolume$Part", "androidx/media3/datasource/DiscVolume$Title",
                             "androidx/media3/datasource/DiscVolume$Blocks", "androidx/media3/mpvplayer/MpvAndroidOptions$Builder",
                             "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
                             "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder",
@@ -238,7 +244,8 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/mpvplayer/MpvPlayer$1",
+        expected.update(["androidx/media3/datasource/ProgressiveIsoCache$TitleSource",
+                         "androidx/media3/mpvplayer/MpvPlayer$1",
                          "androidx/media3/mpvplayer/MpvPlayer$AudioPassthroughChange",
                          "androidx/media3/mpvplayer/MpvPlayer$Builder", "androidx/media3/mpvplayer/MpvPlayer$Update",
                          "androidx/media3/mpvplayer/MpvPlayer$VideoOutputOption",
@@ -426,7 +433,9 @@ def build_disc(root, ndk, deps):
                     root / "inputs/pycdlib.whl", fixtures], check=True)
     classes = os.pathsep.join(map(str, [root / "classes", *deps]))
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes,
-                    "-d", disc / "test", HERE / "DiscVolumeCheck.java"], check=True)
+                    "-d", disc / "test", HERE / "DiscVolumeCheck.java", HERE / "DiscMenuCheck.java"], check=True)
+    subprocess.run(["java", "-cp", str(disc / "test") + os.pathsep + classes,
+                    "androidx.media3.common.DiscMenuCheck"], check=True)
     subprocess.run(["java", "-Xcheck:jni", "-cp", str(disc / "test") + os.pathsep + classes,
                     "androidx.media3.datasource.DiscVolumeCheck", disc / "linux-host/libfingmi593-disc.so",
                     fixtures], check=True)

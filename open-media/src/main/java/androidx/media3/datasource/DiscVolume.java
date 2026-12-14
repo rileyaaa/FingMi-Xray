@@ -27,7 +27,6 @@ public final class DiscVolume implements AutoCloseable {
     private static final Pattern BD = Pattern.compile("[0-9]{5}\\.m2ts", Pattern.CASE_INSENSITIVE);
     private static final Pattern DVD = Pattern.compile("VTS_[0-9]{2}_[1-9]\\.VOB", Pattern.CASE_INSENSITIVE);
     private static final int SECTOR = 2048;
-    private final Thread worker = Thread.currentThread();
     private final Blocks source;
     private final long bytes;
     private final byte[] packets = new byte[61440]; // 30 DVD sectors or 320 M2TS packets
@@ -72,10 +71,12 @@ public final class DiscVolume implements AutoCloseable {
         boolean ready = false;
         try {
             if (nativeContract() != 0x05930102) throw invalid();
-            disc.image = disc.nativeOpen(length / SECTOR);
-            if (disc.image == 0) throw invalid();
-            disc.scan(true);
-            if (disc.titles.isEmpty()) disc.scan(false);
+            synchronized (disc) {
+                disc.image = disc.nativeOpen(length / SECTOR);
+                if (disc.image == 0) throw invalid();
+                disc.scan(true);
+                if (disc.titles.isEmpty()) disc.scan(false);
+            }
             if (disc.titles.isEmpty()) throw invalid();
             for (Title title : disc.titles.values()) {
                 if (selected == -1 ? disc.current == null || title.length > disc.current.length :
@@ -115,7 +116,7 @@ public final class DiscVolume implements AutoCloseable {
         }
     }
 
-    public List<MediaEdition> editions() {
+    public synchronized List<MediaEdition> editions() {
         check();
         ArrayList<MediaEdition> list = new ArrayList<>();
         for (Title title : titles.values())
@@ -123,9 +124,9 @@ public final class DiscVolume implements AutoCloseable {
         return Collections.unmodifiableList(list);
     }
 
-    public long size() { check(); return current.length; }
+    public synchronized long size() { check(); return current.length; }
 
-    public int read(long position, byte[] target, int offset, int length) throws IOException {
+    public synchronized int read(long position, byte[] target, int offset, int length) throws IOException {
         check();
         if (position < 0 || position > size() || target == null || length < 0 ||
                 offset < 0 || offset > target.length - length) throw invalid();
@@ -185,7 +186,7 @@ public final class DiscVolume implements AutoCloseable {
 
     @SuppressWarnings("unused") // called by the bounded libudfread callback on this thread
     private int readBlocks(long position, byte[] output, int count) throws IOException {
-        if (Thread.currentThread() != worker || position < 0 || position % SECTOR != 0 ||
+        if (!Thread.holdsLock(this) || position < 0 || position % SECTOR != 0 ||
                 count < SECTOR || count % SECTOR != 0 || count > 65536 || position > bytes - count ||
                 output.length < count) throw invalid();
         source.readFully(position, output, count);
@@ -193,11 +194,10 @@ public final class DiscVolume implements AutoCloseable {
     }
 
     private void check() {
-        if (Thread.currentThread() != worker || image == 0) throw new IllegalStateException("Inactive disc worker");
+        if (image == 0) throw new IllegalStateException("Inactive disc worker");
     }
 
-    @Override public void close() {
-        if (Thread.currentThread() != worker) throw new IllegalStateException("Wrong disc worker");
+    @Override public synchronized void close() {
         if (image != 0) {
             nativeClose(image);
             image = 0;
