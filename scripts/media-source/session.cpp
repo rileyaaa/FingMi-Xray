@@ -370,6 +370,29 @@ Java_com_fingmi593_tv_MpvOpenSession_nativePlaybackFilter(
     return verified ? JNI_TRUE : JNI_FALSE;
 }
 
+// Only the owning worker can touch this handle. One open session has exactly one input.
+// Read back the actual MPV clock adjustment before acknowledging a slider change.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeAudioDelay(
+        JNIEnv *, jclass, jlong value, jlong ms, jboolean write) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || ms < -10000 || ms > 10000) return INT64_MIN;
+    auto *handle = reader->owner;
+    auto read = [handle](double &seconds) {
+        return mpv_get_property(handle, "audio-delay", MPV_FORMAT_DOUBLE, &seconds) >= 0 &&
+            std::isfinite(seconds) && std::abs(seconds) <= 10.0;
+    };
+    double previous;
+    if (!read(previous)) return INT64_MIN;
+    if (write != JNI_TRUE) return std::llround(previous * 1000.0);
+    double seconds = static_cast<double>(ms) / 1000.0;
+    if (mpv_set_property(handle, "audio-delay", MPV_FORMAT_DOUBLE, &seconds) < 0) return INT64_MIN;
+    double actual;
+    if (read(actual) && std::llround(actual * 1000.0) == ms) return ms;
+    (void)mpv_set_property(handle, "audio-delay", MPV_FORMAT_DOUBLE, &previous);
+    return INT64_MIN;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fingmi593_tv_MpvOpenSession_nativeVideoEqualizer(
         JNIEnv *env, jclass, jlong value, jdoubleArray options, jboolean write) {

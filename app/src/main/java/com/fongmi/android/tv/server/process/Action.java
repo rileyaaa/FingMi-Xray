@@ -43,6 +43,10 @@ public class Action implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         Map<String, String> params = session.getParms();
         String param = params.get("do");
+        // Older phone pages treat any HTTP 2xx as a TV-side draft receipt.
+        // No authenticated TV draft handoff is available on this endpoint.
+        if ("xray".equals(param) || "xrayLiveRules".equals(param))
+            return Nano.error(Response.Status.CONFLICT, "Phone import unavailable. Edit the draft on the TV.");
         if ("sync".equals(param)) return onSync(params);
         if ("refresh".equals(param)) return onRefresh(params);
         if (!TextUtils.isEmpty(param)) doJob(param, params);

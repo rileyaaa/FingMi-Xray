@@ -7,6 +7,7 @@ import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
+import androidx.media3.exoplayer.audio.TvAudioOutput;
 
 import com.fingmi593.tv.MpvTvSession;
 import com.google.common.util.concurrent.Futures;
@@ -20,7 +21,7 @@ import java.util.function.Consumer;
 import java.util.Objects;
 
 /** TV-facing Player. An output change is complete only when the new worker is ready. */
-public final class MpvPlayer extends MpvTvSession {
+public final class MpvPlayer extends MpvTvSession implements TvAudioOutput.Offset {
     public static final int VIDEO_EFFECTS_UNAVAILABLE = 0, VIDEO_EFFECTS_SUPPORTED = 1,
             VIDEO_EFFECTS_UNSUPPORTED_DIRECT_DOLBY_VISION_OUTPUT = 2;
 

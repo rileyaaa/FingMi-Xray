@@ -230,6 +230,13 @@ public final class PlaybackWorkerCheck {
                 var opened = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
                 long original = opened.clock().durationMs();
                 check(opened.clock().seekable() && original >= 3500);
+                check(worker.audioOffsetMs() == 0 && worker.setAudioOffsetMs(10001) == 0 &&
+                        worker.setAudioOffsetMs(-10001) == 0);
+                synchronized (worker) {
+                    check(worker.setAudioOffsetMs(-100) > 0 && worker.audioOffsetMs() == -100);
+                    check(worker.setAudioOffsetMs(worker.audioOffsetMs() + 300) > 0 && worker.audioOffsetMs() == 200);
+                    check(worker.pause(true) > 0);
+                }
                 var shifts = new SubtitleOffsets(37, -115);
                 long seq = worker.setSubtitleOffsets(shifts);
                 check(seq > 0);
@@ -238,7 +245,7 @@ public final class PlaybackWorkerCheck {
                     var display = new MpvPlaybackWorker.Visible((n & 1) != 0, (n & 2) != 0);
                     worker.visibility(display.main(), display.second());
                     var actual = until(worker, s -> display.equals(worker.appliedVisibility()));
-                    check(actual.clock().paused() && shifts.equals(actual.offsets()));
+                    check(actual.clock().paused() && shifts.equals(actual.offsets()) && worker.audioOffsetMs() == 200);
                 }
                 for (int fps : new int[]{60, 120, 0}) {
                     var motion = new MpvPlaybackWorker.Filter(true, new int[]{fps});
@@ -266,15 +273,24 @@ public final class PlaybackWorkerCheck {
                 check(worker.window(original) == original);
                 worker.ending(original - 600);
                 check(worker.window(original) == 600 && worker.seek(600) == 0);
-                long moved = worker.seek(200);
+                long moved;
+                synchronized (worker) {
+                    check(worker.audioOffsetMs() == 200 && worker.setAudioOffsetMs(-115) > 0);
+                    moved = worker.seek(200);
+                }
                 check(moved > 0);
                 check(until(worker, s -> s.confirmed() == moved).clock().paused());
+                check(worker.audioOffsetMs() == -115);
+                long reset = worker.setAudioOffsetMs(0);
+                check(reset > 0 && until(worker, s -> s.confirmed() == reset).clock().paused());
+                check(worker.audioOffsetMs() == 0);
                 worker.ending(0);
                 check(worker.window(original) == original);
                 worker.ending(original - 600);
                 check(worker.pause(false) > 0 && worker.awaitRelease(5, TimeUnit.SECONDS));
                 check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.TRIMMED);
-                check(worker.seek(0) == 0 && channel.isOpen());
+                check(worker.seek(0) == 0 && channel.isOpen() && worker.setAudioOffsetMs(100) == 0);
+                System.out.println("OPEN_MPV_CLOCK coalesced remote steps +200ms, captions/filters retained, seek -115ms, reset, retired");
             }
         }
         System.out.println("OPEN_MPV_ENDING actual paced render, trim 600ms, independent visibility 4/4, +37/-115ms retained");

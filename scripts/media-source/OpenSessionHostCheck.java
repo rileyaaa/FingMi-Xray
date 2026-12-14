@@ -187,6 +187,13 @@ public final class OpenSessionHostCheck {
                     check(!bridge.rate(ticket, 1, Float.NaN) && !bridge.rate(ticket, 6, 1));
                     check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
                             && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
+                    check(session.audioOffsetMs(ticket) == 0);
+                    check(unrelated.audioOffsetMs(ticket) == Long.MIN_VALUE && !unrelated.setAudioOffsetMs(ticket, 100));
+                    for (long delay : new long[]{-10000, 10000, 37, 0, -115}) {
+                        check(session.setAudioOffsetMs(ticket, delay) && session.audioOffsetMs(ticket) == delay);
+                    }
+                    for (long invalid : new long[]{Long.MIN_VALUE, -10001, 10001, Long.MAX_VALUE})
+                        check(!session.setAudioOffsetMs(ticket, invalid) && session.audioOffsetMs(ticket) == -115);
                     check(!unrelated.videoEqualizer(ticket, tint));
                     check(unrelated.videoEqualizer(ticket) == null);
                     check(session.videoEqualizer(ticket, tint));
@@ -227,6 +234,9 @@ public final class OpenSessionHostCheck {
                     check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
                     check(new MpvOwnedBridge.SubtitlePresentation(80, -72, false, true)
                             .equals(bridge.subtitlePresentation(ticket.request, ticket.entry)));
+                    check(session.audioOffsetMs(ticket) == -115);
+                    check(session.setAudioOffsetMs(ticket, 0) && session.audioOffsetMs(ticket) == 0);
+                    System.out.println("OPEN_MPV_AUDIO_OFFSET real MPV ±10s, +37/-115ms, 4 bounds, foreign lease, seek, reset");
                     String[] captions = session.subtitleOptions(ticket);
                     System.out.println("OPEN_MPV_CAPTIONS after seek " + java.util.Arrays.toString(captions));
                     check(captions.length == 16 && Double.parseDouble(captions[0]) == 192.5 &&

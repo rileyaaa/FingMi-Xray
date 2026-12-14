@@ -72,6 +72,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private MpvSubtitleOptions style;
     private MpvVideoEqualizer equalizer = MpvVideoEqualizer.DEFAULT;
     private SubtitleOffsets offsets = SubtitleOffsets.ZERO;
+    private long audioOffsetMs;
 
     public MpvTvSession(DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
         super(Objects.requireNonNull(Looper.myLooper()));
@@ -124,6 +125,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (!rate.equals(PlaybackParameters.DEFAULT)) item.handleSetPlaybackParameters(rate);
                 if (style != null) item.setSubtitleOptions(style);
                 if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
+                if (audioOffsetMs != 0) item.setAudioOffsetMs(audioOffsetMs);
                 if (!offsets.equals(SubtitleOffsets.ZERO)) item.setSubtitleOffsets(offsets);
             }
             if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) prepared = false;
@@ -137,6 +139,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
 
     private void detach(boolean savePosition) {
         var previous = item;
+        if (initialized) audioOffsetMs = previous.getAudioOffsetMs();
         item = null;
         captions = null;
         opening = initialized = false;
@@ -362,6 +365,18 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     public final long getUntrimmedDurationMs() {
         verifyApplicationThread();
         return item == null ? C.TIME_UNSET : item.originalDurationMs();
+    }
+
+    public final long getAudioOffsetMs() {
+        verifyApplicationThread();
+        return initialized ? item.getAudioOffsetMs() : audioOffsetMs;
+    }
+
+    public final void setAudioOffsetMs(long value) {
+        verifyApplicationThread();
+        if (released || value < -10000 || value > 10000) return;
+        if (initialized) item.setAudioOffsetMs(value);
+        else audioOffsetMs = value;
     }
 
     public final SubtitleOffsets getSubtitleOffsets() {
