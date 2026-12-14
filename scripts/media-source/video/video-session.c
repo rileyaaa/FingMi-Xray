@@ -13,17 +13,20 @@
 
 #define EXPORT_(name) Java_androidx_media3_decoder_ffmpeg_TvVideoFrames_##name
 #define SURFACE_MAX 8192
+#include "video-motion.h"
 
 typedef struct {
     AVCodecContext *codec;
     AVFrame *frame;
     AVPacket *pkt;
     struct SwsContext *copy;
+    TvMotion motion;
     int pending;
 } TvDecoder;
 
 static void release_session(TvDecoder *ctx) {
     if (!ctx) return;
+    motion_clear(&ctx->motion);
     avcodec_free_context(&ctx->codec);
     av_frame_free(&ctx->frame);
     av_packet_free(&ctx->pkt);
@@ -81,11 +84,11 @@ JNIEXPORT jint JNICALL EXPORT_(send)(JNIEnv *env, jclass cls, jlong ptr, jobject
     return result == AVERROR(EAGAIN) ? 0 : result < 0 ? result : 1;
 }
 
-JNIEXPORT jint JNICALL EXPORT_(receive)(JNIEnv *env, jclass cls, jlong ptr, jlongArray metadata) {
+JNIEXPORT jint JNICALL EXPORT_(receive)(JNIEnv *env, jclass cls, jlong ptr, jlongArray metadata, jint fps, jint cap) {
     TvDecoder *ctx = (TvDecoder *)(intptr_t)ptr;
     if (!ctx || ctx->pending || !metadata || (*env)->GetArrayLength(env, metadata) != 4) return AVERROR(EINVAL);
     AVFrame *frame = ctx->frame;
-    int result = avcodec_receive_frame(ctx->codec, frame);
+    int result = motion_receive(&ctx->motion, ctx->codec, frame, fps, cap);
     if (result == AVERROR(EAGAIN)) return 0;
     if (result == AVERROR_EOF) return -1;
     if (result < 0 || frame->width < 1 || frame->height < 1 || frame->width > SURFACE_MAX ||
@@ -197,6 +200,7 @@ JNIEXPORT jboolean JNICALL EXPORT_(present)(JNIEnv *env, jclass cls, jobject tar
 JNIEXPORT void JNICALL EXPORT_(flush)(JNIEnv *env, jclass cls, jlong ptr) {
     TvDecoder *ctx = (TvDecoder *)(intptr_t)ptr;
     if (ctx) {
+        motion_clear(&ctx->motion);
         avcodec_flush_buffers(ctx->codec);
         av_frame_unref(ctx->frame);
         ctx->pending = 0;

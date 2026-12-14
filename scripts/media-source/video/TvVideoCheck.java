@@ -97,6 +97,76 @@ public final class TvVideoCheck {
         }
     }
 
+    private void motion() throws Exception {
+        try (var in = new DataInputStream(new FileInputStream("h264.annexb"));
+             var frames = new TvVideoFrames("video/avc", List.of(in.readNBytes(in.readInt())))) {
+            Packet[] queue = new Packet[16];
+            for (int i = 0; i < queue.length; i++) {
+                long pts = in.readLong();
+                int size = in.readInt();
+                queue[i] = new Packet(pts, ByteBuffer.allocateDirect(size).put(in.readNBytes(size)).flip());
+            }
+            long origin = 43_201_123_456L;
+            for (int fps : new int[]{60, 120, 0}) {
+                int width = fps == 120 ? 72 : W, height = fps == 120 ? 48 : H;
+                int size = width * height * 3 / 2;
+                ByteBuffer pixels = ByteBuffer.allocateDirect(size);
+                byte[] bytes = new byte[size];
+                frames.motion(fps, fps == 120 ? 48 : 480);
+                int sent = 0, got = 0, unique = 0;
+                for (int loop = 0; ; loop++) {
+                    check(loop < 240);
+                    if (sent < queue.length) {
+                        Packet p = queue[sent];
+                        if (frames.offer(p.data(), p.pts() + origin)) sent++;
+                    } else if (sent == queue.length && frames.offer(null, 0)) sent++;
+                    int status = frames.poll();
+                    if (status == TvVideoFrames.END) break;
+                    if (status == TvVideoFrames.INPUT) continue;
+                    long expected = origin + Math.round(got * 1_000_000.0 / (fps == 0 ? 25 : fps));
+                    if (frames.timeUs() != expected || frames.width() != width || frames.height() != height)
+                        throw new AssertionError(fps + " index=" + got + " got=" + frames.timeUs() + " expected=" + expected);
+                    frames.copy(pixels.clear());
+                    pixels.get(bytes);
+                    if (fps == 60) {
+                        int same = 0;
+                        for (int i = 0; i < 16; ++i)
+                            if (Arrays.equals(bytes, 0, BYTES, reference, i * BYTES, (i+1)*BYTES)) same++;
+                        if (same == 0) unique++;
+                    }
+                    if (fps == 0) check(Arrays.equals(bytes, 0, BYTES, reference, got * BYTES, (got+1)*BYTES));
+                    got++;
+                }
+                if (got != (fps == 0 ? 16 : fps * 3 / 5 + 1)) throw new AssertionError(fps + " frames=" + got);
+                if (fps == 60) check(unique > 0);
+                System.out.println("OPEN_MOTION " + fps + " Hz " + width + "x" + height + " frames=" + got +
+                        (fps == 60 ? " distinct interpolated=" + unique : "") + " exact timestamps, flush and EOS");
+                frames.reset();
+                origin += 1_234_567;
+            }
+        }
+    }
+
+    private static void policy() {
+        int[] selections = {0};
+        var first = new TvMotion(0, 480, () -> selections[0]++);
+        var second = new TvMotion(120, 540, null);
+        check(first.effective(-1, -1, -1) == 0);
+        first.select(60);
+        check(first.effective(59.94f, 1280, 720) == 60 && first.effective(60, 1280, 720) == 0);
+        first.select(120);
+        check(first.effective(60, 1280, 720) == 120 && first.effective(25, 30, 50) == 0);
+        check(selections[0] == 1);
+        first.select(0);
+        check(selections[0] == 2 && second.targetFps() == 120);
+        try { first.select(30); throw new AssertionError(); }
+        catch (IllegalArgumentException good) { check(first.targetFps() == 0); }
+        var failed = new TvMotion(60, 480, () -> { throw new IllegalStateException(); });
+        try { failed.select(0); throw new AssertionError(); }
+        catch (IllegalStateException good) { check(failed.targetFps() == 60); }
+        System.out.println("OPEN_MOTION_POLICY no source downsampling; per-owner and rollback OK");
+    }
+
     private static void color() {
         // Odd dimensions, padded RGBA destination. Keep the three padding pixels untouched.
         int width = 7, height = 5;
@@ -117,5 +187,7 @@ public final class TvVideoCheck {
         new TvVideoCheck("h264").exercise("video/avc", "h264.annexb");
         new TvVideoCheck("hevc").exercise("video/hevc", "hevc.annexb");
         color();
+        policy();
+        new TvVideoCheck("h264").motion();
     }
 }

@@ -13,6 +13,7 @@ import java.util.ArrayDeque;
 final class TvVideoDecoder implements Decoder<DecoderInputBuffer, VideoDecoderOutputBuffer, DecoderException> {
     private final TvVideoFrames frames;
     private final Format format;
+    private final TvMotion motion;
     private final DecoderInputBuffer input =
             new DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_DIRECT);
     private final ArrayDeque<VideoDecoderOutputBuffer> pool = new ArrayDeque<>();
@@ -20,8 +21,9 @@ final class TvVideoDecoder implements Decoder<DecoderInputBuffer, VideoDecoderOu
     private boolean loaned, waiting, draining, done, closed;
     private int mode = C.VIDEO_OUTPUT_MODE_NONE;
 
-    TvVideoDecoder(Format format) throws DecoderException {
+    TvVideoDecoder(Format format, TvMotion motion) throws DecoderException {
         this.format = format;
+        this.motion = motion;
         frames = new TvVideoFrames(format.sampleMimeType, format.initializationData);
         for (int i = 0; i < 3; i++) pool.add(new VideoDecoderOutputBuffer(this::recycle));
     }
@@ -63,6 +65,7 @@ final class TvVideoDecoder implements Decoder<DecoderInputBuffer, VideoDecoderOu
 
     @Override public synchronized VideoDecoderOutputBuffer dequeueOutputBuffer() throws DecoderException {
         if (closed || done || pool.isEmpty()) return null;
+        frames.motion(motion.effective(format.frameRate, format.width, format.height), motion.heightLimit);
         int status = frames.poll();
         if (waiting) {
             submit();

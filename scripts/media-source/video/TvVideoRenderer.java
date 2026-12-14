@@ -15,12 +15,20 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener;
 
 /** Exo software fallback for clear SDR only. Prefer platform codecs for HDR and secure output. */
 public final class TvVideoRenderer extends DecoderVideoRenderer {
-    private TvVideoDecoder active;
+    private volatile TvVideoDecoder active;
+    public final TvMotion motion;
     private int mode = C.VIDEO_OUTPUT_MODE_NONE;
 
     public TvVideoRenderer(long joinMs, Handler handler, VideoRendererEventListener listener, int threshold) {
-        super(joinMs, handler, listener, threshold);
+        this(joinMs, handler, listener, threshold, new TvMotion(0, 480, null));
     }
+
+    public TvVideoRenderer(long joinMs, Handler handler, VideoRendererEventListener listener, int threshold, TvMotion motion) {
+        super(joinMs, handler, listener, threshold);
+        this.motion = java.util.Objects.requireNonNull(motion);
+    }
+
+    public boolean isDecoding() { return active != null; }
 
     @Override public String getName() { return "FingMi-FFmpeg-video"; }
 
@@ -40,7 +48,7 @@ public final class TvVideoRenderer extends DecoderVideoRenderer {
     @Override protected TvVideoDecoder createDecoder(Format format, CryptoConfig crypto) throws DecoderException {
         if (crypto != null || format.cryptoType != C.CRYPTO_TYPE_NONE || format.drmInitData != null)
             throw new DecoderException("Requires a secure MediaCodec path");
-        active = new TvVideoDecoder(format);
+        active = new TvVideoDecoder(format, motion);
         active.outputMode(mode);
         return active;
     }

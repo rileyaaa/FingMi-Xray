@@ -112,7 +112,7 @@ def compile_java(work, sdk):
     if sdk:
         libs.append(sdk)
     units = java_sources(src, work / "src", sdk is not None)
-    units.extend(HERE / "video" / (key + ".java") for key in ("TvVideoFrames", "TvVideoDecoder"))
+    units.extend(HERE / "video" / (key + ".java") for key in ("TvVideoFrames", "TvVideoDecoder", "TvMotion"))
     if sdk:
         units.append(HERE / "video/TvVideoRenderer.java")
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-source", "17", "-target", "17",
@@ -168,7 +168,8 @@ def video_library(work, sdk, abi):
     require(len(required) == 7 and required == exported, "TV FFmpeg JNI mismatch " + abi)
     require({"libffmpeg.so", "libandroid.so"} <= deps <= {"libffmpeg.so", "libandroid.so", "libc.so",
                 "libm.so", "libdl.so"}, "Unexpected TV video dependencies " + repr(deps))
-    for symbol in ("avcodec_receive_frame", "avcodec_send_packet", "ANativeWindow_fromSurface",
+    for symbol in ("avcodec_receive_frame", "avcodec_send_packet", "avfilter_graph_config", "av_buffersink_get_frame",
+                   "av_buffersrc_add_frame_flags", "ANativeWindow_fromSurface",
                    "ANativeWindow_unlockAndPost", "ANativeWindow_release"):
         require(symbol in elf, "Missing video dependency: " + symbol)
     data = output.read_bytes()
@@ -213,7 +214,7 @@ def bundle(work, sdk, deps):
         require(data.startswith(b"dex\n") and
                 all(("L" + PACKAGE + name + ";").encode() in data
                     for name in ("FfmpegAudioDecoder", "FfmpegAudioRenderer", "FfmpegLibrary",
-                                 "TvVideoFrames", "TvVideoDecoder", "TvVideoRenderer")), "DEX surface")
+                                 "TvVideoFrames", "TvVideoDecoder", "TvVideoRenderer", "TvMotion")), "DEX surface")
     out = work / "fingmi593-ffmpeg-audio-open.aar"
     out.write_bytes(result)
     print("OPEN_AUDIO_AAR ARMv7+ARM64 DEX=API24", out.name, len(result), sha256(result).hexdigest())

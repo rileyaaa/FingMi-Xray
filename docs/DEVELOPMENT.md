@@ -904,3 +904,13 @@ and timestamp matches (H.264, HEVC, VP9, plus both Annex B variants; 16 frames
 twice with a mid-GOP reset per variant). The separate 7x5 RGBA test covers padded
 rows. See scripts/media-source/video/host.sh. Android ABI, Surface output, device
 timing and final player wiring are separate acceptance gates.
+
+### Open TV | FFmpeg motion on the video path
+Per-playback TvMotion controls a native minterpolate (motion compensated) graph.
+PTS are rebased at first frame, reset on seek and bounded across discontinuities;
+the look-ahead sample never extends playback duration. The lower-resolution path
+resizes before interpolation. Source cadence at/above the target bypasses MCI.
+On host a 25 Hz Annex B H.264 clip at a 12-hour offset produced 37 frames @60
+(33 absent from all source frames), 73 @120 capped to 72x48, and 16 exact frames
+after disabling. The host test uses the real CPU decoder, not device scheduling;
+UI command routing and real-time frame budget remain distinct.

@@ -11,6 +11,7 @@ final class TvVideoFrames implements AutoCloseable {
     private static final int MAX_INIT = 4 * 1024 * 1024;
     private final long[] info = new long[4]; // width, height, presentation us, colorspace
     private long handle;
+    private int rate, heightLimit = 480;
     private boolean held, draining, ended;
 
     TvVideoFrames(String mime, List<byte[]> init) throws DecoderException {
@@ -64,11 +65,18 @@ final class TvVideoFrames implements AutoCloseable {
         return true;
     }
 
+    synchronized void motion(int fps, int maxHeight) {
+        if ((fps != 0 && fps != 60 && fps != 120) || maxHeight < 32 || maxHeight > 1080)
+            throw new IllegalArgumentException("Unsupported TV motion parameters");
+        rate = fps;
+        heightLimit = maxHeight;
+    }
+
     synchronized int poll() throws DecoderException {
         long token = live();
         if (ended) return END;
         if (held) return READY;
-        int status = receive(token, info);
+        int status = receive(token, info, rate, heightLimit);
         if (status == READY) held = true;
         else if (status == END && draining) ended = true;
         else if (status != INPUT) throw new DecoderException("FFmpeg video receive failed: " + status);
@@ -105,7 +113,7 @@ final class TvVideoFrames implements AutoCloseable {
 
     private static native long open(int codec, byte[] init);
     private static native int send(long nativeContext, ByteBuffer data, int offset, int size, long ptsUs);
-    private static native int receive(long nativeContext, long[] metadata);
+    private static native int receive(long nativeContext, long[] metadata, int fps, int cap);
     private static native boolean copyPixels(long nativeContext, ByteBuffer pixels);
     private static native boolean present(Object target, ByteBuffer pixels, int width, int height, int color);
     private static native void flush(long nativeContext);
