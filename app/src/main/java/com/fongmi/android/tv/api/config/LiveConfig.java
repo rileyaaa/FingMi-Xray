@@ -212,8 +212,15 @@ public class LiveConfig extends BaseConfig {
         boolean unnamed = splits[1].isEmpty();
         int[] chosen = null;
         int savedLine = -1;
-        for (int i = 0; i < items.size(); i++) {
+        // The generated first row can share a provider's title, but its merged
+        // station may carry another provider's headers and EPG. Try it last:
+        // a line found only there still wins over a mere provider name match.
+        int first = !items.isEmpty() && items.get(0).isKeep() ? 1 : 0;
+        for (int offset = 0; offset < items.size(); offset++) {
+            int i = (first + offset) % items.size();
             Group group = items.get(i);
+            // The generated copy is not a second independent unnamed station.
+            if (unnamed && chosen != null && group.isKeep()) continue;
             if (!group.getName().equals(splits[0])) continue;
             // Preserve Group.find's last-row priority but prefer the actual saved line
             // over a same-named station in an earlier section of a refreshed catalog.

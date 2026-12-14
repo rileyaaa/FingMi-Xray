@@ -822,6 +822,67 @@ class FavoriteLines {
         System.out.println("TV_LIVE_NUMERIC_CATALOG "+pass+"/"+total+" reachable="+reachable+"/"+total+" JVM_ONLY");
         check(pass==total && reachable==total,"an auto-assigned number shadowed another station");
     }
+
+    void favoriteBookmarkOwner() throws Exception {
+        var cfg=LiveConfig.get();
+        String url="https://tv.invalid/", target=url+"b@@@west";
+        int ok=0,total=0;
+        for(String label:List.of("收藏","Keep","Live|#2"))for(boolean collides:List.of(false,true))
+        for(String mode:List.of("source","stale","legacy","favorite","removed","anon","ambiguous","second")){
+            ResUtil.favorite=label;
+            String heading=collides?label:"Group";
+            String name=mode.equals("anon")||mode.equals("ambiguous")?"":"News";
+            String entry="#EXTINF:-1 group-title=\\""+heading+"\\" tvg-id=\\"guideB\\" http-user-agent=\\"source-B\\","+name;
+            String lists=String.join("\\n","#EXTM3U",
+                "#EXTINF:-1 group-title=\\"Other\\" tvg-id=\\"guideA\\" http-user-agent=\\"source-A\\",News",url+"a",
+                entry,url+"b",entry,target+"$HD");
+            Keep.entries=List.of(new Keep("News"),new Keep(""));
+            var initial=cfg.home=new Live();
+            initial.raw=lists;
+            parse(initial);
+            boolean favorite=mode.equals("favorite")||mode.equals("removed");
+            var owner=initial.getGroups().get(favorite?0:2);
+            owner.setPosition(name.isEmpty()?1:0);
+            var previous=owner.current();
+            if(!favorite&&!name.isEmpty())previous.setIndex(1);
+            cfg.setKeep(previous);
+            String saved=disk;
+            if(mode.equals("legacy"))saved+="$HD";
+            var fresh=cfg.home=new Live();
+            fresh.raw=mode.equals("removed")?lists.replace(heading+"\\" tvg-id","Renamed\\" tvg-id"):lists;
+            if(mode.equals("stale"))fresh.raw=lists.replace(target,url+"new");
+            fresh.setKeep(saved);
+            parse(fresh);
+            var groups=fresh.getGroups();
+            if(mode.equals("second")||mode.equals("ambiguous")){
+                var earlier=new Group(heading);
+                earlier.getChannel().add(channel(name,url+"c",name.isEmpty()?target:url+"d"));
+                groups.add(2,earlier);
+            }
+            int[] pos=cfg.findKeepPosition(groups);
+            mGroupAdapter.clear();
+            mGroupAdapter.addAll(groups);
+            picked=null;
+            setPosition(pos);
+            var dest=groups.get(pos[0]).getChannel().get(pos[1]);
+            boolean fallback=mode.equals("ambiguous");
+            int group=fallback?1:favorite?0:mode.equals("second")?3:2;
+            boolean a=favorite||fallback;
+            boolean pass=pos[0]==group && pos[1]==(mode.equals("anon")?1:0)
+                    && picked==dest && picked.getGroup()==groups.get(group) && mBinding.group.getSelectedPosition()==group
+                    && picked.getHeaders().equals(Map.of("User-Agent",a?"source-A":"source-B"))
+                    && dest.getUa().equals(a?"source-A":"source-B") && dest.getTvgId().equals(a?"guideA":"guideB")
+                    && dest.getCurrent().equals(a?url+"a":mode.equals("stale")?url+"b":target);
+            for(var g:groups)for(var c:g.getChannel())if(c!=dest && c.getIndex()!=0)pass=false;
+            if(pass) ok++;
+            else if(label.equals("收藏")) System.out.println("FAIL bookmark "+mode+" collision="+collides+" group/row="
+                    +Arrays.toString(pos)+" owner="+dest.getUa());
+            total++;
+        }
+        ResUtil.favorite="Favorites";
+        System.out.println("TV_BOOKMARK_OWNER "+ok+"/"+total+" JVM_ONLY");
+        check(ok==total,"station bookmark lost its provider");
+    }
     void catalogRestore() {
         var cfg=LiveConfig.get();
         String first="https://tv.invalid/first", main="https://tv.invalid/main";
@@ -1190,6 +1251,7 @@ class FavoriteLines {
             new FavoriteLines().legacyAndStaleLines();
             new FavoriteLines().savedLine();
             new FavoriteLines().catalogRestore();
+            new FavoriteLines().favoriteBookmarkOwner();
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
             new FavoriteLines().m3uIdentity();
