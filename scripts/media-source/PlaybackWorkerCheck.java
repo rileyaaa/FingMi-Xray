@@ -1,5 +1,6 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
 import androidx.media3.common.C;
@@ -263,7 +264,13 @@ public final class PlaybackWorkerCheck {
                 check(worker.videoEqualizer(MpvVideoEqualizer.DEFAULT) == 504);
                 until(worker, s -> s.confirmed() == 504);
                 check(MpvVideoEqualizer.DEFAULT.equals(worker.appliedEqualizer()));
-                check(worker.pause(false) == 505);
+                var style = new MpvSubtitleOptions.Builder().setSecondaryVerticalOffset(-100).setScale(.5)
+                        .setBitmapSubtitleBrightness(2).setCustomStyle(-1, 0, 2, 0x88000000, 1, 6.25f).build();
+                check(worker.subtitleOptions(style) == 505);
+                until(worker, s -> s.confirmed() == 505);
+                check(worker.appliedCaptions() == style);
+                check(worker.subtitleOptions(null) == 0);
+                check(worker.pause(false) == 506);
                 check(worker.awaitRelease(8, TimeUnit.SECONDS));
                 check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
                 check(worker.pause(true) == 0 && worker.seek(0) == 0 && worker.setSubtitleOffsets(SubtitleOffsets.ZERO) == 0);

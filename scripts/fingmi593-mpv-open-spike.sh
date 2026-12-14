@@ -74,6 +74,9 @@ if [[ "$android_audio" == 1 ]]; then
   patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$audio_patch"
 fi
 if [[ "$pcm_tap" == 1 ]]; then
+  caption_patch=mpv-surface-probe/mpv-v0.41.0-tv-captions.patch
+  (cd -- "$here"; sha256sum -- "$caption_patch") >> "$b/MPV_SOURCE_PATCH_SHA256SUMS"
+  patch --batch --forward --fuzz=0 -p1 -d "$b/src/mpv-0.41.0" < "$here/$caption_patch"
   pcm_patch=mpv-surface-probe/mpv-v0.41.0-postclip-pcm.patch
   (cd -- "$here"; sha256sum -- "$pcm_patch" \
     mpv-surface-probe/fingmi593_pcm_tap.{c,h}) >> "$b/MPV_SOURCE_PATCH_SHA256SUMS"

@@ -242,3 +242,78 @@ Java_com_fingmi593_tv_MpvOpenSession_nativeVideoEqualizer(
     }
     return JNI_TRUE;
 }
+
+namespace {
+struct OwnedOption {
+    char *value = nullptr;
+    ~OwnedOption() { if (value) mpv_free(value); }
+};
+
+bool same_caption_field(int index, const char *expected, const char *actual) {
+    if (!actual || !expected) return false;
+    if (index > 3 && index != 9 && index != 10 && index != 14 && index != 15)
+        return std::strcmp(expected, actual) == 0;
+    char *end1 = nullptr, *end2 = nullptr;
+    double a = std::strtod(expected, &end1), b = std::strtod(actual, &end2);
+    return end1 != expected && end2 != actual && !*end1 && !*end2 &&
+        std::isfinite(a) && std::isfinite(b) && std::abs(a - b) < 0.001;
+}
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeCaptionStyle(
+        JNIEnv *env, jclass, jlong value, jobjectArray options, jboolean write) {
+    static constexpr const char *names[] = {
+        "options/sub-pos", "options/secondary-sub-pos", "options/sub-scale",
+        "options/sub-bitmap-brightness", "options/sub-ass-override", "options/secondary-sub-ass-override",
+        "options/sub-color", "options/sub-back-color", "options/sub-outline-color",
+        "options/sub-outline-size", "options/sub-shadow-offset", "options/sub-border-style",
+        "options/sub-font", "options/sub-fonts-dir", "options/sub-font-size", "options/sub-margin-y"
+    };
+    constexpr int count = sizeof(names) / sizeof(names[0]);
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || !options || env->GetArrayLength(options) != count) return JNI_FALSE;
+    auto *handle = reader->owner;
+    OwnedOption previous[count];
+    std::unique_ptr<char[]> next[count];
+    for (int i = 0; i < count; ++i) {
+        previous[i].value = mpv_get_property_string(handle, names[i]);
+        if (!previous[i].value) return JNI_FALSE;
+        if (write == JNI_TRUE) {
+            auto bytes = static_cast<jbyteArray>(env->GetObjectArrayElement(options, i));
+            if (env->ExceptionCheck() || !bytes) return JNI_FALSE;
+            jsize size = env->GetArrayLength(bytes);
+            if (size > 4096) return JNI_FALSE;
+            next[i].reset(new (std::nothrow) char[size + 1]);
+            if (!next[i]) return JNI_FALSE;
+            env->GetByteArrayRegion(bytes, 0, size, reinterpret_cast<jbyte *>(next[i].get()));
+            env->DeleteLocalRef(bytes);
+            if (env->ExceptionCheck() || std::memchr(next[i].get(), 0, size)) return JNI_FALSE;
+            next[i][size] = 0;
+        } else {
+            auto length = std::strlen(previous[i].value);
+            if (length > 4096) return JNI_FALSE;
+            auto bytes = env->NewByteArray(static_cast<jsize>(length));
+            if (!bytes) return JNI_FALSE;
+            env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(length),
+                                    reinterpret_cast<const jbyte *>(previous[i].value));
+            if (env->ExceptionCheck()) return JNI_FALSE;
+            env->SetObjectArrayElement(options, i, bytes);
+            env->DeleteLocalRef(bytes);
+            if (env->ExceptionCheck()) return JNI_FALSE;
+        }
+    }
+    if (write != JNI_TRUE) return JNI_TRUE;
+    for (int i = 0; i < count; ++i) {
+        if (same_caption_field(i, next[i].get(), previous[i].value)) continue;
+        OwnedOption active;
+        if (mpv_set_property_string(handle, names[i], next[i].get()) >= 0)
+            active.value = mpv_get_property_string(handle, names[i]);
+        if (!same_caption_field(i, next[i].get(), active.value)) {
+            for (int j = i; j >= 0; --j)
+                (void)mpv_set_property_string(handle, names[j], previous[j].value);
+            return JNI_FALSE;
+        }
+    }
+    return JNI_TRUE;
+}

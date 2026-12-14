@@ -1,5 +1,6 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
 import androidx.media3.common.text.SubtitleOffsets;
@@ -160,6 +161,11 @@ public final class OpenSessionHostCheck {
             check(bridge.clock(null) == null && !bridge.pause(null, false) && !bridge.seek(null, 10));
             check(bridge.loadEdl(item, 1) >= 0);
             MpvOwnedBridge.RenderTicket ticket = null;
+            var style = new MpvSubtitleOptions.Builder().setPosition(100).setVerticalOffset(-92.5)
+                    .setSecondarySubtitlePosition(100).setSecondaryVerticalOffset(87)
+                    .setScale(1.75).setBitmapSubtitleBrightness(1.6).setFontFamily("雙軌字型 🎬")
+                    .setCustomStyle(0xE0FFFF00, 0x66010203, 1, 0xFF00FFFF, 2.75f, 4f)
+                    .setSecondaryAssStyleOverride(true).build();
             var tint = MpvVideoEqualizer.fromSdrAdjustments(-.2f, 1.8f, .5f, .5f, -180, .8f);
             boolean jumped = false, resumed = false, finished = false;
             long deadline = System.nanoTime() + 8_000_000_000L;
@@ -183,6 +189,8 @@ public final class OpenSessionHostCheck {
                     check(!unrelated.videoEqualizer(ticket, tint));
                     check(unrelated.videoEqualizer(ticket) == null);
                     check(session.videoEqualizer(ticket, tint));
+                    check(!unrelated.subtitleOptions(ticket, style) && unrelated.subtitleOptions(ticket) == null);
+                    check(session.subtitleOptions(ticket, style));
                     var visibility = new MpvOwnedBridge.SubtitlePresentation(0, 0, false, true);
                     check(bridge.setSubtitlePresentation(ticket.request, ticket.entry, visibility));
                     check(SubtitleOffsets.ZERO.equals(session.getSubtitleOffsets(ticket)));
@@ -203,6 +211,19 @@ public final class OpenSessionHostCheck {
                     check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
                     check(new MpvOwnedBridge.SubtitlePresentation(80, -72, false, true)
                             .equals(bridge.subtitlePresentation(ticket.request, ticket.entry)));
+                    String[] captions = session.subtitleOptions(ticket);
+                    System.out.println("OPEN_MPV_CAPTIONS after seek " + java.util.Arrays.toString(captions));
+                    check(captions.length == 16 && Double.parseDouble(captions[0]) == 192.5 &&
+                            Double.parseDouble(captions[1]) == 13 && Double.parseDouble(captions[2]) == 1.75 &&
+                            Double.parseDouble(captions[3]) == 1.6 && "force".equals(captions[4]) &&
+                            "force".equals(captions[5]) && "#E0FFFF00".equals(captions[6]) &&
+                            "#66010203".equals(captions[7]) && "#FF00FFFF".equals(captions[8]) &&
+                            Double.parseDouble(captions[9]) == 2.75 && Double.parseDouble(captions[10]) == 0 &&
+                            "background-box".equals(captions[11]) && "雙軌字型 🎬".equals(captions[12]) &&
+                            captions[13].isEmpty() && Math.abs(Double.parseDouble(captions[14]) - 33.12) < .001 &&
+                            Integer.parseInt(captions[15]) == 29);
+                    check(session.subtitleOptions(ticket, new MpvSubtitleOptions.Builder().build()));
+                    check(Double.parseDouble(session.subtitleOptions(ticket)[3]) == 1);
                     var values = session.videoEqualizer(ticket);
                     check(values != null && Math.abs(values[0] + 20) < 0.00001 &&
                             Math.abs(values[1] - 80) < 0.00001 && values[2] == -50 &&
@@ -221,6 +242,7 @@ public final class OpenSessionHostCheck {
             check(session.getSubtitleOffsets(ticket) == null && !session.setSubtitleOffsets(ticket, SubtitleOffsets.ZERO));
             check(bridge.clock(ticket) == null && !bridge.seek(ticket, 0) && !bridge.pause(ticket, true));
             check(!bridge.rate(ticket, 2, 1));
+            check(session.subtitleOptions(ticket) == null && !session.subtitleOptions(ticket, style));
             check(session.videoEqualizer(ticket) == null && !session.videoEqualizer(ticket, tint));
         }
         System.out.println("OPEN_MPV_SEEK paused 0 -> 750ms, resume through EOF, refused wrong owner and expired ticket");

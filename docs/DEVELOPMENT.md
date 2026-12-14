@@ -1084,3 +1084,30 @@ not a claim about proprietary dimensions. Host checks: 4606 metrics assertions,
 34 changed/missing TV binding negatives, four generated source syntax checks,
 three invalid class-set rejections. Full host session/MPV, dual cues, seek, track
 and PCM checks passed. Android compilation of this change and display on TV pending.
+
+### Open TV 593 | subtitle positions and colors on the native MPV lease
+
+The TV stores primary offsets down to -100% and secondary positions up to
+200%; the pinned mpv v0.41.0 rejected positions above 150. Build a local
+source variant with an explicit 0..200 range and a 0.5..2 bitmap-brightness
+option in the bitmap decoder. Preserve alpha before palette premultiplication.
+The patch travels in the same license/source receipt as the other mpv changes.
+
+The App's generated source resolves system colors with SubtitleSetting.
+Feed 16 fixed fields through the session ticket, not a command line or
+user-selected option names. The worker coalesces updates with seeks and
+doesn't report the style as applied before successful readback. Use the
+selected family's directory, not a guessed numeric face lookup. MPV has one
+back color (shadow vs box) and family-based selection, so raised/depressed
+system edges, mixed box/shadow colors and collection-face fidelity still need
+visual comparison. The separate TV Player facade and actual TV pixels are
+not certified here.
+
+Offline: rebuild pinned libmpv with --host-only and all session switches,
+run test-session.sh with that input. The real API returned primary 192.5,
+secondary 13, scale 1.75, bitmap 1.6, ARGB colors, UTF-8 family, 33.12px
+reference size and 29px margin after a 750ms EDL seek, reset successfully,
+and rejected retired or unrelated tickets. Secondary 200 and a 2x bitmap
+preset also confirmed on the worker. Tested 917504 decoded palette entries,
+67 host classes, 29 native declarations and 38 staged-owner negatives.
+Android link, presentation and the complete App remain separate gates.

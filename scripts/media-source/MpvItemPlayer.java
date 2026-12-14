@@ -1,5 +1,6 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
 import androidx.media3.mpvplayer.MpvDecoderMode;
@@ -381,6 +382,16 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     MpvVideoEqualizer getVideoEqualizer() { return worker.appliedEqualizer(); }
+
+    ListenableFuture<?> setSubtitleOptions(MpvSubtitleOptions options) {
+        verifyApplicationThread();
+        return queued(worker.subtitleOptions(options));
+    }
+
+    MpvSubtitleOptions getSubtitleOptions() {
+        verifyApplicationThread();
+        return worker.appliedCaptions();
+    }
 
     ListenableFuture<?> setSubtitleOffsets(SubtitleOffsets offsets) {
         verifyApplicationThread();

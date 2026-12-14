@@ -43,7 +43,7 @@ ADAPTERS = ("androidx/media3/common/VideoTransform",
             "androidx/media3/ui/danmaku/DanmakuPlayerViewController",
             "androidx/media3/ui/TvSeekWindow", "androidx/media3/ui/PlayerSeekView",
             "androidx/media3/exoplayer/TvChapters", "androidx/media3/exoplayer/ChapterCatalog",
-            TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
+            TEXT + "SubtitleSelectionState",
             "androidx/media3/common/util/AndroidFontConfig",
             "androidx/media3/exoplayer/libass/LibassFontFile",
             "androidx/media3/exoplayer/libass/LibassConfiguration",
@@ -182,7 +182,8 @@ def compile_owner(root, google, sdk):
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary",
-                                                       "androidx/media3/mpvplayer/MpvConfigFileInspector",
+                                                       "androidx/media3/mpvplayer/MpvConfigFileInspector", TEXT + "SubtitleFontFile",
+                                                       "androidx/media3/mpvplayer/MpvSubtitleOptions",
                                                        "androidx/media3/mpvplayer/video/MpvVideoEqualizer"]
     if sdk:
         keys.extend(ADAPTERS)
@@ -213,7 +214,8 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 item Player")
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {"androidx/media3/common/MediaChapter$Provider",
+    expected = set(keys) | {"androidx/media3/mpvplayer/MpvSubtitleOptions$Builder",
+                            "androidx/media3/common/MediaChapter$Provider",
                             "androidx/media3/exoplayer/text/TranscriptBuffer$Budget",
                             "androidx/media3/exoplayer/text/TranscriptBuffer$Row",
                             "androidx/media3/exoplayer/text/TranscriptLoads$Reader",
@@ -419,7 +421,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 28, "Expected exactly 28 native methods")
+    require(len(sources) == 29, "Expected exactly 29 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -465,7 +467,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=28/28 each; closure=7 each + Exo video and caption;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=29/29 each; closure=7 each + Exo video and caption;", out.name, len(blob), sha(blob))
 
 
 def main():

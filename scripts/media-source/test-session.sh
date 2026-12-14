@@ -17,6 +17,10 @@ mkdir "$5"
 out=$(realpath -e -- "$5")
 mkdir "$out/compiled-config" "$out/classes" "$out/jni"
 prefix="$mp/linux-host/prefix"
+sed -n '/^static uint32_t tv_channel(/,/^\/\/ Initialize sub from/{ /^\/\//d; p; }' \
+  "$mp/src/mpv-0.41.0/sub/sd_lavc.c" > "$out/palette.h"
+cc -std=c17 -O2 -I"$out" "$here/tv-palette.c" -o "$out/palette"
+"$out/palette"
 for feature in LUA JAVASCRIPT CPLUGINS; do grep -Fxq "#define HAVE_$feature 0" "$mp/linux-host/mpv/config.h"; done
 cmp "$ff/linux-host/libffmpeg.so" "$mp/ffmpeg/linux-host/libffmpeg.so"
 cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
@@ -24,6 +28,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
   "$text/../DecoderMode.java" "$text/../MediaChapter.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
+  "$text/SubtitleFontFile.java" "$text/../../mpvplayer/MpvSubtitleOptions.java" \
   "$text/../../mpvplayer/video/MpvVideoEqualizer.java" \
   "$text/../../mpvplayer/MpvConfigFileInspector.java" "$here/MpvFontsCheck.java" \
   "$text/../../mpvplayer/MpvLibrary.java" "$here/MpvBundledCheck.java" \

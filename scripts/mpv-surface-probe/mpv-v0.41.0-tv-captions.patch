@@ -1,0 +1,43 @@
+--- a/options/options.h
++++ b/options/options.h
+@@ -115 +115,2 @@
+-    bool sub_gray;
++    bool sub_gray;
++    float sub_bitmap_brightness;
+--- a/options/options.c
++++ b/options/options.c
+@@ -311 +311,3 @@
+-        {"sub-gray", OPT_BOOL(sub_gray)},
++        {"sub-gray", OPT_BOOL(sub_gray)},
++        {"sub-bitmap-brightness", OPT_FLOAT(sub_bitmap_brightness), M_RANGE(0.5, 2.0),
++         .flags = UPDATE_SUB_HARD},
+@@ -363 +365,2 @@
+-        .sub_scale = 1,
++        .sub_scale = 1,
++        .sub_bitmap_brightness = 1.0f,
+@@ -380,2 +383,2 @@
+-        {"sub-pos", OPT_FLOAT(sub_pos[0]), M_RANGE(0.0, 150.0)},
+-        {"secondary-sub-pos", OPT_FLOAT(sub_pos[1]), M_RANGE(0.0, 150.0)},
++        {"sub-pos", OPT_FLOAT(sub_pos[0]), M_RANGE(0.0, 200.0)},
++        {"secondary-sub-pos", OPT_FLOAT(sub_pos[1]), M_RANGE(0.0, 200.0)},
+--- a/sub/sd_lavc.c
++++ b/sub/sd_lavc.c
+@@ -177 +177,7 @@
+-static void convert_pal(uint32_t *colors, size_t count, bool gray)
++static uint32_t tv_channel(uint32_t sample, float brightness)
++{
++    uint32_t scaled = (uint32_t)(sample * brightness + 0.5f);
++    return scaled > 255 ? 255 : scaled;
++}
++
++static void convert_pal(uint32_t *colors, size_t count, bool gray, float brightness)
+@@ -186 +192,5 @@
+-            r = g = b = (r + g + b) / 3;
++            r = g = b = (r + g + b) / 3;
++        // FingMi 593: adjust RGB before premultiplication. Keep palette alpha.
++        b = tv_channel(b, brightness);
++        g = tv_channel(g, brightness);
++        r = tv_channel(r, brightness);
+@@ -295 +305 @@
+-        convert_pal(pal, 256, opts->sub_gray);
++        convert_pal(pal, 256, opts->sub_gray, opts->sub_bitmap_brightness);

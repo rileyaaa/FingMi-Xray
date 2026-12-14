@@ -1,5 +1,6 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.MpvSubtitleOptions;
 import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
 
 import androidx.media3.mpvplayer.MpvDecoderMode;
@@ -29,7 +30,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
     record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets,
                     MpvTrackSnapshot tracks, long confirmed) { }
     private record Rate(float speed, float pitch) { }
-    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, Rate rate, Selection choice, MpvVideoEqualizer equalizer, long sequence) { }
+    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, Rate rate, Selection choice, MpvVideoEqualizer equalizer,
+                           MpvSubtitleOptions captions, long sequence) { }
     private record Selection(MpvTrackSnapshot from, int audio, int primary, int secondary) { }
     private interface Submit { int start(MpvOwnedBridge player); }
 
@@ -38,7 +40,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             PROPERTY_CHANGE = 22;
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
-    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, null, 0);
+    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, null, null, 0);
     private final PlaybackPcmCapture capture = new PlaybackPcmCapture();
     private volatile Object period;
     private final CountDownLatch released = new CountDownLatch(1);
@@ -156,7 +158,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     // settles superseded requests too. Only commands in this lease can issue receipts.
     synchronized long pause(boolean value) {
         if (requested == Long.MAX_VALUE || !controllable()) return 0;
-        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, pending.choice, pending.equalizer, ++requested);
+        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, ++requested);
         return requested;
     }
 
@@ -165,22 +167,33 @@ final class MpvPlaybackWorker implements AutoCloseable {
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
                 (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return 0;
-        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, pending.choice, pending.equalizer, ++requested);
+        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, ++requested);
         return requested;
     }
 
     synchronized long setSubtitleOffsets(SubtitleOffsets values) {
         if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
                 values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, pending.choice, pending.equalizer, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, pending.choice, pending.equalizer, pending.captions, ++requested);
         return requested;
     }
+
+    private volatile MpvSubtitleOptions appliedCaptions;
+
+    synchronized long subtitleOptions(MpvSubtitleOptions value) {
+        if (requested == Long.MAX_VALUE || value == null || !controllable()) return 0;
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
+                pending.equalizer, value, ++requested);
+        return requested;
+    }
+
+    MpvSubtitleOptions appliedCaptions() { return controllable() ? appliedCaptions : null; }
 
     private volatile MpvVideoEqualizer appliedEqualizer;
 
     synchronized long videoEqualizer(MpvVideoEqualizer value) {
         if (requested == Long.MAX_VALUE || value == null || !controllable()) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice, value, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice, value, pending.captions, ++requested);
         return requested;
     }
 
@@ -188,7 +201,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     synchronized long rate(float speed, float pitch) {
         if (requested == Long.MAX_VALUE || !controllable() || !MpvOwnedBridge.validRate(speed, pitch)) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), pending.choice, pending.equalizer, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), pending.choice, pending.equalizer, pending.captions, ++requested);
         return requested;
     }
 
@@ -219,7 +232,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         }
         if (!audioMatch || !mainMatch || !secondMatch) return 0;
         pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate,
-                new Selection(from, audio, primary, secondary), pending.equalizer, ++requested);
+                new Selection(from, audio, primary, secondary), pending.equalizer, pending.captions, ++requested);
         return requested;
     }
 
@@ -320,6 +333,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
             if (change.rate != null && !player.rate(ticket, change.rate.speed, change.rate.pitch)) return Phase.FAILED;
             // Unsupported output adjustments must not stop an otherwise playable item.
+            if (change.captions != null && session.subtitleOptions(ticket, change.captions))
+                appliedCaptions = change.captions;
             if (change.equalizer != null) appliedEqualizer = session.videoEqualizer(ticket, change.equalizer)
                     ? change.equalizer : null;
             if (change.choice != null) {
@@ -339,7 +354,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 if (Boolean.FALSE.equals(change.pause)) {
                     seekReceipt = 0;
                     synchronized (this) {
-                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate, pending.choice, pending.equalizer,
+                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions,
                                 Math.max(change.sequence, pending.sequence));
                     }
                 }

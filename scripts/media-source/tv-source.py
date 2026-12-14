@@ -215,6 +215,14 @@ def mpv_selector(src):
 
 
 def mpv_util(src):
+    src = one(src, "            builder.setSystemCaptionStyle();",
+              """            CaptionStyleCompat system = SubtitleSetting.getStyle();
+            builder.setCustomStyle(system.foregroundColor, system.backgroundColor,
+                    system.edgeType, system.edgeColor, system.edgeWidth, system.shadowOffset);""")
+    src = one(src, "        builder.setPosition(100.0);",
+              """        builder.setLayout(SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION,
+                SUBTITLE_BOTTOM_MARGIN);
+        builder.setPosition(100.0);""")
     # The dedicated legacy module health check in ModuleViewModel still owns
     # loadRuntime(). Never route the bundled player to an external module.
     src = one(src, """        if (RuntimeModule.MPV.isInstalled()) return true;
