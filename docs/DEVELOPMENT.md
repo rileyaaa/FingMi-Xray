@@ -678,3 +678,26 @@ call Gradle. No old media verification gates or application selection change.
   further runs passed. The Android producer now checks 20 exported methods
   against both generated headers. This extends the open build components;
   the full Media3 Player, Android output and TV App are not asserted here.
+
+#### Media3 control handoff for an owned open item
+
+- The separate [AndroidX SimpleBasePlayer](https://developer.android.com/reference/androidx/media3/common/SimpleBasePlayer)
+  implementation in scripts/media-source/MpvItemPlayer.java holds one App
+  MediaItem, selected progressive source or prepared EDL, and a fixed,
+  caller-owned Surface. It never opens the MediaItem URI. This is not the
+  entire custom MpvPlayer and does not replace the TV engine selector.
+- The application looper observes immutable states. Play/pause, valid seeks
+  and paired subtitle offsets use monotonic sequence receipts, not a
+  successful JNI enqueue as a playback result. The worker publishes a
+  completed seek only after a real seek/restart and refreshed clock. A
+  release does not join on the UI thread. Retain the Surface and borrowed
+  assets until output release; cancel pending commands on retirement.
+- In the Linux JNI run and three further bursts, no seek/offset receipt was
+  confirmed initially. After one subtitle change and 501 queued seeks,
+  receipt 502 matched 750 ms and the expected audio sequence before EOF.
+  This tests the worker. The Android producer compiles the actual item
+  player against the pinned Media3 classes and checks API 24 DEX. It does
+  not attest Android looper/listener or on-device presentation behavior.
+- Previous [component run 49193437905](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49193437905)
+  at fe88c52 verified the subtitle loader, 19 native exports per ABI and 7
+  libraries per ABI. Do not reuse that result for this 20-method revision.

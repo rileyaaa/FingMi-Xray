@@ -45,7 +45,7 @@ public final class PlaybackWorkerCheck {
             var source = parts(channel, first, second, owner);
             var shortInput = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
             try (var worker = MpvPlaybackWorker.prepare(new Object(), shortInput, C.TIME_UNSET, true)) {
-                check(worker.awaitRelease(8, TimeUnit.SECONDS));
+                check(worker.awaitRelease(8, TimeUnit.SECONDS) && worker.released());
                 check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
                 java.nio.file.Files.move(Path.of("edl-output.wav"), Path.of("short.wav"));
             }
@@ -58,7 +58,7 @@ public final class PlaybackWorkerCheck {
                         check(duplicate.awaitRelease(5, TimeUnit.SECONDS));
                         check(duplicate.snapshot().phase() == MpvPlaybackWorker.Phase.FAILED);
                     }
-                    check(worker.pause(false) && worker.awaitRelease(8, TimeUnit.SECONDS));
+                    check(worker.pause(false) > 0 && worker.awaitRelease(8, TimeUnit.SECONDS));
                     check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
                 }
             }
@@ -66,15 +66,15 @@ public final class PlaybackWorkerCheck {
             var bad = MpvProgressiveInput.borrowLocal(channel, 0, 7, owner);
             try (var worker = MpvPlaybackWorker.prepare(new Object(), bad, C.TIME_UNSET, true)) {
                 check(worker.awaitRelease(8, TimeUnit.SECONDS));
-                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.FAILED && !worker.pause(false));
+                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.FAILED && worker.pause(false) == 0);
             }
             try (var current = MpvPlaybackWorker.prepare(new Object(), source, 100, false)) {
                 var opened = until(current, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
                 check(opened.clock().paused() && Math.abs(opened.clock().positionMs() - 100) <= 20);
                 active.set(false);
-                check(current.snapshot().clock() == null && !current.pause(false));
+                check(current.snapshot().clock() == null && current.pause(false) == 0);
                 active.set(true); // revocation cannot get undone by a later power/network callback
-                check(current.awaitRelease(5, TimeUnit.SECONDS) && !current.seek(1));
+                check(current.awaitRelease(5, TimeUnit.SECONDS) && current.seek(1) == 0);
                 check(current.snapshot().phase() == MpvPlaybackWorker.Phase.RETIRED);
             }
             var closed = MpvPlaybackWorker.prepare(new Object(), parts(channel, first, second, owner), 0, false);
@@ -85,19 +85,21 @@ public final class PlaybackWorkerCheck {
             try (var worker = MpvPlaybackWorker.prepare(new Object(), parts(channel, first, second, owner),
                     C.TIME_UNSET, false)) {
                 var opened = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
-                check(opened.clock().paused() && opened.clock().durationMs() == 3000);
-                check(!worker.seek(-1) && !worker.seek(3000) && !worker.seek(Long.MAX_VALUE));
-                check(!worker.setSubtitleOffsets(new SubtitleOffsets(Long.MIN_VALUE, 0)));
+                check(opened.clock().paused() && opened.clock().durationMs() == 3000 && opened.confirmed() == 0);
+                check(!worker.released());
+                check(worker.seek(-1) == 0 && worker.seek(3000) == 0 && worker.seek(Long.MAX_VALUE) == 0);
+                check(worker.setSubtitleOffsets(new SubtitleOffsets(Long.MIN_VALUE, 0)) == 0);
                 var values = new SubtitleOffsets(-41, 27);
-                check(worker.setSubtitleOffsets(values));
-                for (int i = 0; i < 500; ++i) check(worker.seek(1200 + i));
-                check(worker.seek(750));
+                check(worker.setSubtitleOffsets(values) == 1);
+                for (int i = 0; i < 500; ++i) check(worker.seek(1200 + i) == 2 + i);
+                long finalSeek = worker.seek(750);
+                check(finalSeek == 502);
                 var applied = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY &&
-                        Math.abs(s.clock().positionMs() - 750) <= 10 && values.equals(s.offsets()));
-                check(applied.clock().paused() && worker.pause(false));
+                        s.confirmed() == finalSeek && Math.abs(s.clock().positionMs() - 750) <= 10 && values.equals(s.offsets()));
+                check(applied.clock().paused() && worker.pause(false) == 503);
                 check(worker.awaitRelease(8, TimeUnit.SECONDS));
                 check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
-                check(!worker.pause(true) && !worker.seek(0) && !worker.setSubtitleOffsets(SubtitleOffsets.ZERO));
+                check(worker.pause(true) == 0 && worker.seek(0) == 0 && worker.setSubtitleOffsets(SubtitleOffsets.ZERO) == 0);
                 System.out.println("OPEN_WORKER single EOF + duplicate isolation, failed demux, revocation, immediate close, coalesced 501 seeks, EOF: " + applied);
             }
             check(channel.isOpen() && channel.position() == 0);

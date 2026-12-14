@@ -14,20 +14,21 @@ import java.util.function.BooleanSupplier;
  */
 final class MpvPlaybackWorker implements AutoCloseable {
     enum Phase { PREPARING, READY, SEEKING, ENDED, RETIRED, FAILED }
-    record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets) { }
-    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets) { }
+    record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets, long confirmed) { }
+    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, long sequence) { }
     private interface Submit { int start(MpvOwnedBridge player); }
 
     // Pinned libmpv client.h values. The native poll rejects bad END_FILE receipts.
     private static final int END_FILE = 7, FILE_LOADED = 8, SEEK = 20, PLAYBACK_RESTART = 21;
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
-    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null);
+    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, 0);
     private final CountDownLatch released = new CountDownLatch(1);
     private final BooleanSupplier owner;
     private volatile boolean retiring;
-    private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null);
+    private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, 0);
     private Changes pending = EMPTY;
+    private long requested;
 
     static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs, boolean playWhenReady) {
         return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady);
@@ -57,34 +58,35 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     Snapshot snapshot() {
         var value = state;
-        return current() ? value : new Snapshot(Phase.RETIRED, null, null);
+        return current() ? value : new Snapshot(Phase.RETIRED, null, null, 0);
     }
 
     private boolean controllable() {
         return current() && (state.phase == Phase.READY || state.phase == Phase.SEEKING);
     }
 
-    // Bounded coalescing: no queue can outlive this item's lease.
-    synchronized boolean pause(boolean value) {
-        if (!controllable()) return false;
-        pending = new Changes(pending.seekMs, value, pending.offsets);
-        return true;
+    // A positive receipt means queued, not completed. A later confirmed snapshot
+    // settles superseded requests too. Only commands in this lease can issue receipts.
+    synchronized long pause(boolean value) {
+        if (requested == Long.MAX_VALUE || !controllable()) return 0;
+        pending = new Changes(pending.seekMs, value, pending.offsets, ++requested);
+        return requested;
     }
 
-    synchronized boolean seek(long positionMs) {
-        if (!controllable()) return false;
+    synchronized long seek(long positionMs) {
+        if (requested == Long.MAX_VALUE || !controllable()) return 0;
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
-                (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return false;
-        pending = new Changes(positionMs, pending.pause, pending.offsets);
-        return true;
+                (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return 0;
+        pending = new Changes(positionMs, pending.pause, pending.offsets, ++requested);
+        return requested;
     }
 
-    synchronized boolean setSubtitleOffsets(SubtitleOffsets values) {
-        if (!controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
-                values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return false;
-        pending = new Changes(pending.seekMs, pending.pause, values);
-        return true;
+    synchronized long setSubtitleOffsets(SubtitleOffsets values) {
+        if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
+                values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
+        pending = new Changes(pending.seekMs, pending.pause, values, ++requested);
+        return requested;
     }
 
     private synchronized Changes take() {
@@ -95,6 +97,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     /** Nonblocking. The owner retains the output and borrowed assets until released. */
     @Override public void close() { retiring = true; }
+
+    boolean released() { return released.getCount() == 0; }
 
     boolean awaitRelease(long timeout, TimeUnit unit) throws InterruptedException {
         return released.await(timeout, unit);
@@ -111,7 +115,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         } catch (RuntimeException | LinkageError failed) {
             result = Phase.FAILED;
         } finally {
-            state = new Snapshot(current() ? result : Phase.RETIRED, null, null);
+            state = new Snapshot(current() ? result : Phase.RETIRED, null, null, 0);
             released.countDown();
         }
     }
@@ -121,6 +125,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         MpvOwnedBridge.RenderTicket ticket = null;
         boolean loaded = false, decoded = false;
         boolean seeking = false, sawSeek = false, restarted = false;
+        long confirmed = 0, seekReceipt = 0;
         long since = System.nanoTime(), sampled = since;
         while (current()) {
             int event = player.pollPlaybackEvent(REQUEST, 20);
@@ -143,8 +148,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 if (clock == null) continue;
                 if (ticket != null && ticket.entry != rendered.entry) return Phase.FAILED;
                 ticket = rendered;
+                if (seeking && seekReceipt > 0) confirmed = seekReceipt;
                 seeking = sawSeek = restarted = false;
-                state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket));
+                state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), confirmed);
                 sampled = now;
             }
             Changes change = take();
@@ -154,22 +160,26 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (change.seekMs != C.TIME_UNSET) {
                 if (!player.seek(ticket, change.seekMs)) return Phase.FAILED;
                 // A combined seek + play starts only once the seek's restart has arrived.
+                seekReceipt = change.sequence;
                 if (Boolean.FALSE.equals(change.pause)) {
+                    seekReceipt = 0;
                     synchronized (this) {
-                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets);
+                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets,
+                                Math.max(change.sequence, pending.sequence));
                     }
                 }
                 seeking = true;
                 sawSeek = restarted = false;
                 since = now;
-                state = new Snapshot(Phase.SEEKING, state.clock, state.offsets);
+                state = new Snapshot(Phase.SEEKING, state.clock, state.offsets, confirmed);
             } else if (change != EMPTY || now - sampled >= 200_000_000L) {
                 if (Boolean.FALSE.equals(change.pause)) {
                     if (!player.pause(ticket, false)) return Phase.FAILED;
                     started = true;
                 }
+                if (change != EMPTY) confirmed = change.sequence;
                 var clock = player.clock(ticket);
-                if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket));
+                if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), confirmed);
                 sampled = now;
             }
         }
