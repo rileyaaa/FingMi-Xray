@@ -197,6 +197,7 @@ def diagnostic(units, libs, out, classes):
           "reportSHA256", digest(report.read_bytes()), flush=True)
     # Emit symbol locations only; never source lines, literals or error arguments.
     kinds, namespaces, missing = Counter(), Counter(), {}
+    unresolved_sites, first_location = Counter(), {}
     for line in records:
         code = re.search(r"compiler\.err\.([\w.]+)", line)
         if code:
@@ -208,10 +209,16 @@ def diagnostic(units, libs, out, classes):
         ref = re.search(r"kindname\.(method|var|class|interface|constructor), ([\w$]+)", line)
         if where and ref and "androidx.media3." in line:
             missing.setdefault(ref.group(2), where.group(1))
+        if where and ref:
+            key = ref.group(1), ref.group(2)
+            unresolved_sites[key] += 1
+            first_location.setdefault(key, where.group(1))
     print("OPEN_TV_JAVAC_GROUPS", kinds.most_common(20), flush=True)
     print("OPEN_TV_MISSING_PACKAGES", namespaces.most_common(40), flush=True)
     for symbol, where in sorted(missing.items())[:120]:
         print("OPEN_TV_MEDIA_SYMBOL", symbol, where)
+    for (kind, name), count in unresolved_sites.most_common(120):
+        print("OPEN_TV_APP_SYMBOL", kind, name, count, first_location[(kind, name)])
     if result.returncode != 0:
         raise SystemExit("BLOCKED_TV_APP: Java type check failed; no APK or signing")
     print("OPEN_TV_JAVA_ONLY no resource link, packaging, device or signing claim")
@@ -222,7 +229,7 @@ def main():
     args.add_argument("producer", type=Path, help="This job's verified external open producer output")
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
-    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock and ui-sources.jar inputs")
+    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock, app-androidx.lock and ui-sources.jar inputs")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -234,11 +241,13 @@ def main():
     libs = google_inputs(root / "audio/inputs/google", opt.extras, out, classes, sdk)
     libs.extend(app_inputs(opt.extras, out, classes))
     libs.extend(open_inputs(root, out, classes))
-    libs.extend([sdk, MPV["compile_guava"](sdk)])
+    libs.append(sdk)
     # Official generator outputs are only for this separate attribution gate.
     bindings = runpy.run_path(str(HERE / "tv-bindings.py"))
     generated, runtime = bindings["generate"](root / "audio/inputs/google/ui.aar", opt.extras, out, classes)
     libs.extend(runtime)
+    # Resolve Android/Room/Glide as one App graph. SDK tools' Guava must not shadow it.
+    libs = runpy.run_path(str(HERE / "tv-androidx.py"))["resolve"](libs, opt.extras, out, classes)
     diagnostic(app_units(root / "tv-sources") + generated, libs, out, classes)
 
 

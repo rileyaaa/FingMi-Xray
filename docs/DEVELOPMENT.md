@@ -1111,3 +1111,22 @@ and rejected retired or unrelated tickets. Secondary 200 and a 2x bitmap
 preset also confirmed on the worker. Tested 917504 decoded palette entries,
 67 host classes, 29 native declarations and 38 staged-owner negatives.
 Android link, presentation and the complete App remain separate gates.
+
+### Open TV 593 | lock the App's Android library compile graph
+
+The producer SDK Guava API and selected Android App Guava must not be mixed.
+Apply the separate App classpath once, selecting one Android annotation and
+Kotlin runtime from verified candidates; preserve the producer inputs on disk.
+See scripts/media-source/app-androidx.lock for all 78 binaries, Maven origins,
+versions, owner aliases, POM digests and license IDs. This is the Java/API
+classpath only; it does not imply Android resource linking, annotation processing
+or the complete transitive runtime graph. Missing or changed graphs fail closed.
+
+Offline integration: 11110 classes loaded, javac probes for the real
+AndroidX/Room/Leanback/Glide APIs passed; bad pins, missing, duplicate,
+older API shadow, stray Guava and Central backoff rejected. All 733 units
+attributed against real libraries without the Android platform/producer;
+Fragment, Lifecycle, Leanback, Room, AppCompat, Glide, event bus and NanoHTTPD
+package errors gone. That host-only run is deliberately not an SDK success.
+The next batched SDK diagnostic also covers the caption UI, MPV 29 JNI
+declarations, surface and video controls. No release, signing or APK.
