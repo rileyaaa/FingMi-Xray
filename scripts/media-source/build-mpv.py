@@ -30,7 +30,13 @@ PCM = tuple("androidx/media3/common/audio/" + key for key in (
     "TimedPcmBuffer", "Pcm16MonoConverter", "AudioPcmSource", "PlaybackPcmCapture", "BufferedPlaybackPcmCapture"
 )) + ("androidx/media3/exoplayer/audio/CapturingAudioProcessor", "androidx/media3/exoplayer/audio/PcmEffectProcessor")
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
+HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
+    "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
 ADAPTERS = (TEXT + "SubtitleSelectionState",
+            "androidx/media3/exoplayer/text/SubtitleTrackInfo",
+            "androidx/media3/exoplayer/text/SubtitleTranscript",
+            "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
+            "androidx/media3/exoplayer/text/SubtitleTranscriptSession",
             "androidx/media3/exoplayer/audio/ExoAudioEffectController",
             "androidx/media3/common/util/TrackChoice",
             "androidx/media3/common/util/TrackSelectionMatcher",
@@ -109,7 +115,7 @@ def compile_owner(root, google, sdk):
     cp = deps + ([sdk] if sdk else [])
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
-    keys = [TEXT + key for key in TEXT_TYPES] + [READER, *PCM, "androidx/media3/common/DecoderMode",
+    keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode"]
     if sdk:
         keys.extend(ADAPTERS)
@@ -140,7 +146,12 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 item Player")
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State",
+    expected = set(keys) | {"androidx/media3/exoplayer/text/TranscriptBuffer$Budget",
+                            "androidx/media3/exoplayer/text/TranscriptBuffer$Row",
+                            "androidx/media3/exoplayer/text/TranscriptLoads$Reader",
+                            "androidx/media3/exoplayer/text/TranscriptLoads$Slot",
+                            "androidx/media3/exoplayer/text/TranscriptSources$Binding",
+                            TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State",
                             "androidx/media3/common/audio/TimedPcmBuffer$Chunk",
                             "androidx/media3/common/audio/AudioEffectParameters$Builder",
                             "androidx/media3/common/audio/PcmSoundStage$Band",
@@ -148,7 +159,9 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/common/util/TrackSelectionRestorer$Selection",
+        expected.update(["androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput",
+                         "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory$RecordingParser",
+                         "androidx/media3/common/util/TrackSelectionRestorer$Selection",
                          "androidx/media3/mpvplayer/MpvEdl$Builder"])
     require(set(captions) == {key + ".class" for key in expected}, "Wrong open subtitle classes")
     for jar in deps:
@@ -249,7 +262,7 @@ def bundle(root, ff, ndk, sdk, deps):
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
             for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
-    require(all(("L" + key + ";").encode() in data for key in (READER, *PCM, *ADAPTERS)), "Subtitle loader DEX mismatch")
+    require(all(("L" + key + ";").encode() in data for key in (READER, *HISTORY, *PCM, *ADAPTERS)), "Subtitle loader DEX mismatch")
     for token in ("prepareTimeline", "bindTimeline", "Landroidx/media3/mpvplayer/MpvEdl$Builder;",
                   "Lcom/fongmi/android/tv/player/media/ConcatenatingUrl;", "handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
                   "getSubtitleSelectionState", "handleSetPlaybackParameters", "nativeTracks",

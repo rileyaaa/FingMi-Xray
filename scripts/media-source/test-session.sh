@@ -32,7 +32,9 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../audio/"{AudioChannelMode,AudioEffectParameters,PcmSoundStage,Pcm16MonoConverter,TimedPcmBuffer,AudioPcmSource,PlaybackPcmCapture,BufferedPlaybackPcmCapture}.java \
   "$text/../../exoplayer/audio/"{CapturingAudioProcessor,PcmEffectProcessor}.java "$here/DecodedSpeechCheck.java" \
   "$text/../util/"{TrackChoice,TrackRestoreQueue}.java "$here/TrackChoiceCheck.java" \
+  "$text/../../exoplayer/text/"{TranscriptBuffer,TranscriptLoads,TranscriptSources}.java "$here/TranscriptCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
+java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.TranscriptCheck
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.EdlFormatCheck
 java -cp "$out/classes:$cp" androidx.media3.common.util.TrackChoiceCheck
 java -cp "$out/classes:$cp" androidx.media3.common.audio.AudioEffectCheck

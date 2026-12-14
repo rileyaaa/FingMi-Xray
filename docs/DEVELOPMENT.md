@@ -869,3 +869,16 @@ The producer verifies their symbols, imports and paired configuration on
 both ABIs. AV1 here is a hardware candidate, not a bundled software decoder.
 This is not proof of support on any specific TV or a test of decoder changes
 during playback. Device playback and the complete application remain separate.
+
+### TV transcript ownership on the open profile
+`scripts/media-source/test-session.sh` now executes `TranscriptCheck`. Parser history
+is explicitly PARTIAL, not an entire-file translation source. It shares a 20,000-row,
+2 Mi-character budget per source; a replay of the same cue does not charge twice.
+Equal starts on separate layers remain distinct. A preload with the same title, URI
+or item ID cannot claim another source's history. Whole-file requests use the App's
+own selected loader and original MIME, not Media3's decoded-cues MIME. Two slots,
+explicit retry after error, and invalidation on retirement/replacement prevent a
+late completion from publishing to the next item. Ten repeat JVM runs at 64 MiB
+passed alongside the host worker/PCM regressions. The Android-facing parser, source
+binding and Player callbacks still require the SDK build. No assertion of full
+container timestamps, dynamic addition or complete APK behavior.
