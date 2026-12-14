@@ -5,6 +5,7 @@ import android.os.Looper;
 import android.view.Surface;
 
 import androidx.media3.common.C;
+import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
@@ -215,6 +216,8 @@ final class MpvItemPlayer extends SimpleBasePlayer {
         }
     }
 
+    public PlaybackPcmCapture getPlaybackPcmCapture() { return worker.capture(); }
+
     private void refresh() {
         var sample = worker.snapshot();
         boolean terminal = switch (sample.phase()) {
@@ -230,6 +233,11 @@ final class MpvItemPlayer extends SimpleBasePlayer {
         }
         // Future completion can re-enter through a Player listener.
         if (!closing) invalidateState();
+        if (!closing && !terminal) {
+            var timeline = getCurrentTimeline();
+            int index = getCurrentPeriodIndex();
+            if (index >= 0 && index < timeline.getPeriodCount()) worker.bindPeriod(timeline.getUidOfPeriod(index));
+        }
         // A terminal transition can race this refresh. Drain only on its own sample.
         if (terminal && worker.released()) drained.run();
         else schedule();

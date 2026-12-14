@@ -1,6 +1,7 @@
 package com.fingmi593.tv;
 
 import androidx.media3.common.C;
+import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.text.SubtitleOffsets;
 
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
@@ -32,6 +33,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
     private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, 0);
+    private final PlaybackPcmCapture capture = new PlaybackPcmCapture();
+    private volatile Object period;
     private final CountDownLatch released = new CountDownLatch(1);
     private final BooleanSupplier owner;
     private volatile boolean retiring;
@@ -173,6 +176,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
     /** Nonblocking. The owner retains the output and borrowed assets until released. */
     @Override public void close() { retiring = true; }
 
+    PlaybackPcmCapture capture() { return capture; }
+    void bindPeriod(Object periodUid) { period = Objects.requireNonNull(periodUid); }
+
     boolean released() { return released.getCount() == 0; }
 
     boolean awaitRelease(long timeout, TimeUnit unit) throws InterruptedException {
@@ -190,7 +196,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
         } catch (RuntimeException | LinkageError failed) {
             result = Phase.FAILED;
         } finally {
-            state = new Snapshot(current() ? result : Phase.RETIRED, null, null, null, 0);
+            if (!current()) result = Phase.RETIRED;
+            if (result != Phase.ENDED) capture.changeOutput(PlaybackPcmCapture.Status.PENDING);
+            state = new Snapshot(result, null, null, null, 0);
             released.countDown();
         }
     }
@@ -210,7 +218,12 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (event < 0) return Phase.FAILED;
             // A short item can have reached the output and retired the demux lease
             // before the worker obtains a clock. Never publish a fabricated ticket.
-            if (event == END_FILE) return decoded && started ? Phase.ENDED : Phase.FAILED;
+            if (event == END_FILE) {
+                if (!decoded || !started) return Phase.FAILED;
+                // pollPlaybackEvent already matched entry, reason and native result.
+                session.feedAudio(ticket, tracks, capture, period, this::current, true);
+                return Phase.ENDED;
+            }
             if (event == FILE_LOADED) loaded = true;
             if (event == PROPERTY_CHANGE || event == FILE_LOADED || event == PLAYBACK_RESTART) tracksDirty = true;
             if (event == PLAYBACK_RESTART && loaded) decoded = true;
@@ -239,6 +252,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
             }
             Changes change = take();
             if (!current()) break;
+            if (change.seekMs != C.TIME_UNSET || change.choice != null || change.pause != null || change.rate != null)
+                session.resetAudio(capture);
             if (change.offsets != null && !session.setSubtitleOffsets(ticket, change.offsets)) return Phase.FAILED;
             if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
             if (change.rate != null && !player.rate(ticket, change.rate.speed, change.rate.pitch)) return Phase.FAILED;
@@ -284,6 +299,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), tracks, confirmed);
                 sampled = now;
             }
+            if (!seeking && period != null && !state.clock.paused())
+                session.feedAudio(ticket, tracks, capture, period, this::current, false);
         }
         return Phase.RETIRED;
     }

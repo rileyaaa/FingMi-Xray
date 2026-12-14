@@ -811,3 +811,24 @@ the actual subscription and app capture owner; it also rejects a stale
 writer, competing client and a repeated drain. The processor compiles
 against the pinned Media3 classes; the actual Android AudioSink and active
 Android effect chain still require a device/runtime check.
+
+#### MPV session → speech subscription
+
+The open player now binds its current Media3 period to the existing patched
+MPV playback tap. Only one reader owns a session; the playback worker drains
+the small native ring into the consumer's timestamped queue. Track changes,
+seeks, output changes, subscriber replacement and retirement invalidate old
+receipts. No microphone or additional media connection is opened. A live
+subscription observes future decoded frames, not an already-buffered prefix.
+
+The clocked Linux pass in `scripts/media-source/test-session.sh` caught MPV
+emptying track-list before natural END_FILE, which previously erased the
+remaining stream. The fix keeps only the native-sealed, same-entry, same-period
+subscription until the worker also confirms a successful END_FILE. In the
+four-second synthetic MKV the first audio measured 440.6 Hz. Pausing,
+changing to audio 2, seeking to 1.2 s and replacing the subscriber gave a
+fresh 879.9–880.2 Hz stream through the final 3.939 s packet with one drain,
+including in four repeat runs under JNI checking. These are decoded packets,
+not a recording of rendered speakers. Linux uses a paced null audio device;
+Android still configures AudioTrack. Not a TV/ART, translation-service or full
+application result.

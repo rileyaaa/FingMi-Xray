@@ -2,6 +2,7 @@
 # Host test of the same Session, App bridge and JNI lease; no Android output or transport claim.
 set -euo pipefail
 umask 077
+unset FINGMI593_TEST_REALTIME_AUDIO
 test $# == 5 || { echo 'usage: test-session.sh FFMPEG_RESULT MPV_RESULT GOOGLE_CLASSES JDK21_INCLUDE NEW_OUT' >&2; exit 2; }
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 probe=$(realpath "$here/../mpv-surface-probe")
@@ -23,7 +24,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
-  "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
+  "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/audio/"{AudioSubtitleCaptureScope,AudioSubtitlePcmInput}.java \
   "$text/../audio/"{Pcm16MonoConverter,TimedPcmBuffer,AudioPcmSource,PlaybackPcmCapture,BufferedPlaybackPcmCapture}.java \
@@ -141,3 +142,6 @@ tones = [sum(a <= 0 < b for a, b in zip(values[start:start + 8000], values[start
 assert all(abs(tone - 880) <= 12 for tone in tones), tones
 print("OPEN_PCM MPV audio 2 -> 16 kHz mono; Hz=", tones)
 PY
+env -u LD_PRELOAD FINGMI593_TEST_REALTIME_AUDIO=1 LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" \
+    timeout 20s python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni \
+    -Djava.library.path="$out" -cp "$out/classes:$cp" com.fingmi593.tv.NativeCaptureCheck
