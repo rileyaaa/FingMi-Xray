@@ -94,7 +94,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private final LiveSourceAdmission.Owner liveSources = new LiveSourceAdmission.Owner();
     private LivePlaybackController mLive;
     private Live mRouteCatalog;
-    private BooleanSupplier retryLiveConfig;
+    private BooleanSupplier retryLiveConfig, pendingLiveConfig, pendingLiveCatalog;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
     private EpgDataAdapter mEpgDataAdapter;
@@ -287,6 +287,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mViewModel.parseXml(live);
         setGroup(live);
         setWidth(live);
+        initialCatalogDelivered();
     }
 
     private void onPlaybackObserved(PlaybackResult<LivePlayRequest> result) {
@@ -296,6 +297,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private void onLoadErrorObserved(String msg) {
         if (msg == null || msg.isEmpty()) return;
         resetPlaybackForError(msg);
+        initialCatalogDelivered();
     }
 
     private void checkLive() {
@@ -306,14 +308,32 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private void loadInitialConfig(LiveConfig source) {
         Config selected = source.getConfig();
         String address = selected.getUrl();
-        retryLiveConfig = null;
+        boolean remote = address != null && (address.regionMatches(true, 0, "https://", 0, 8)
+                || address.regionMatches(true, 0, "http://", 0, 7));
+        retryLiveConfig = pendingLiveConfig = null;
         source.loadWithNetworkNotice(getCallback(), () -> {
-            if (isFinishing() || isDestroyed() || address == null) return;
-            if (!address.regionMatches(true, 0, "https://", 0, 8)
-                    && !address.regionMatches(true, 0, "http://", 0, 7)) return;
+            if (isFinishing() || isDestroyed() || !remote) return;
             BooleanSupplier owner = source.currentLoad(selected);
             retryLiveConfig = () -> owner.getAsBoolean() && address.equals(selected.getUrl()) && LiveConfig.isEmpty();
         });
+        if (remote) {
+            BooleanSupplier owner = source.currentLoad(selected);
+            pendingLiveConfig = () -> owner.getAsBoolean() && address.equals(selected.getUrl());
+        }
+    }
+
+    // The playback binding can be ready before an initial HTTP error reaches
+    // the UI. Do not consume the sole renewal before that request settles.
+    private boolean canRecoverLive() {
+        if (mLive == null || !isBindingOwner()) return false;
+        if (mChannel != null || mLive.hasPlaybackSelection() || hasActivePlaybackSession()) return true;
+        return (pendingLiveConfig == null || !pendingLiveConfig.getAsBoolean())
+                && (pendingLiveCatalog == null || !pendingLiveCatalog.getAsBoolean());
+    }
+
+    private void initialConfigDelivered() {
+        pendingLiveConfig = null;
+        TvNetworkRecovery.ownerReady(this);
     }
 
     private boolean retryInitialConfig() {
@@ -331,21 +351,38 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 // A completed config may outlive this Activity. Starting getLive
                 // after teardown also starts a traffic timer nobody can retire.
                 if (isFinishing() || isDestroyed()) return;
+                initialConfigDelivered();
                 getLive();
             }
 
             @Override
             public void error(String msg) {
                 if (isFinishing() || isDestroyed()) return;
+                initialConfigDelivered();
                 Notify.show(msg);
             }
         };
     }
 
     private void getLive() {
-        mBinding.control.action.home.setText(LiveConfig.isOnly() ? getString(R.string.live_refresh) : getHome().getName());
-        mViewModel.parse(getHome());
+        Live item = getHome();
+        mBinding.control.action.home.setText(LiveConfig.isOnly() ? getString(R.string.live_refresh) : item.getName());
+        // A JSON config may name a second, independently fetched catalogue.
+        // Wait only for a direct remote list that the ViewModel can retry.
+        String address = item.getUrl();
+        pendingLiveCatalog = null;
+        if (item.getApi().isEmpty() && item.getGroups().isEmpty()
+                && (address.startsWith("https://") || address.startsWith("http://"))) {
+            pendingLiveCatalog = () -> getHome() == item && address.equals(item.getUrl()) && item.getApi().isEmpty();
+        }
+        mViewModel.parse(item);
         showProgress();
+    }
+
+    private void initialCatalogDelivered() {
+        if (pendingLiveCatalog == null) return;
+        pendingLiveCatalog = null;
+        TvNetworkRecovery.ownerReady(this);
     }
 
     private void setGroup(Live live) {
@@ -1488,7 +1525,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     protected void onResume() {
         super.onResume();
-        TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, () -> mLive != null && isBindingOwner(),
+        TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, this::canRecoverLive,
                 () -> {
                     ImgUtil.resetNetworkFailures();
                     com.github.catvod.net.OkHttp.refreshForegroundNetwork(false);

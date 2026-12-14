@@ -49,7 +49,7 @@ def project():
         raise ValueError("review the VOD publication path")
     live_owned = "".join(x + "\n" for x in live.splitlines() if "private BooleanSupplier retryLiveConfig" in x)
     for sig in ("checkLive()", "getCallback()", "onResume()", "onPause()", "loadInitialConfig(LiveConfig source)",
-                "retryInitialConfig()"):
+                "retryInitialConfig()", "canRecoverLive()", "initialConfigDelivered()"):
         if sig in live:
             live_owned += method(live, sig).replace("com.github.catvod.net.OkHttp.", "OkHttp.") + "\n"
     return """
@@ -330,6 +330,48 @@ class HomeActivity extends BaseActivity {
         Object getHome(){return null;}
 """ + live_owned + """
     }
+    static void runLateLive(String name) {
+        liveTest=true;
+        var a=new LiveScreen();
+        var live=LiveConfig.get();
+        var source=live.config=new Config();
+        live.failure=switch(name){
+            case "ssl" -> new javax.net.ssl.SSLHandshakeException("fixture");
+            case "ok" -> null;
+            default -> new java.net.UnknownHostException();
+        };
+        cm.active=new Network(1);
+        a.checkLive();a.onResume();
+        if(!name.equals("cold"))network(2);
+        if(name.equals("second"))network(3);
+        if(name.equals("pause"))a.onPause();
+        if(name.equals("active"))a.active=true;
+        if(name.equals("selected"))a.selected=true;
+        if(name.equals("channel"))a.mChannel=source;
+        if(name.equals("cancel"))live.cancel();
+        if(name.equals("edit"))source.url="https://example.invalid/new";
+        if(name.equals("manual"))live.load(new Callback());
+        if(name.equals("finish"))a.finishing=true;
+        boolean late=name.equals("late")||name.equals("second");
+        Looper.to(late?7000:400);
+        require(Task.work.size()==(name.equals("manual")?2:1),"original request retired prematurely");
+        Task.finish();
+        if(name.equals("manual")){
+            require(!Task.work.getFirst().isCancelled(),"manual replacement cancelled");Task.finish();
+        }
+        Looper.to(Looper.now()+6000);
+        boolean retry=late||name.equals("during")||name.equals("repeat");
+        require(Task.work.size()==(retry?1:0),name+" retries="+Task.work.size());
+        if(retry){
+            live.failure=name.equals("repeat")?new java.net.UnknownHostException():null;
+            Task.finish();
+            require(attempts==2&&api==1&&a.parsed==(live.failure==null?1:0),"wrong retry result");
+        }
+        if(name.equals("ok"))require(a.parsed==1,"newly loaded feed missing");
+        if(name.equals("pause")||name.equals("finish"))require(api==0,"refresh while inactive");
+        Looper.to(60000);
+        require(Task.work.isEmpty()&&Looper.queued()==0,"continued retries after a single recovery");
+    }
     static void runLive(String name){
         liveTest=true;
         var a=new LiveScreen();
@@ -598,6 +640,7 @@ class HomeActivity extends BaseActivity {
     }
     static void require(boolean b,String msg){if(!b) throw new AssertionError(msg);}
     public static void main(String[] args) throws InterruptedException {
+        if(args[0].startsWith("late:")){runLateLive(args[0].substring(5));return;}
         if(args[0].startsWith("event:")){events(args[0].substring(6));return;}
         if(args[0].startsWith("back:")){returning(args[0].substring(5));return;}
         if(args[0].startsWith("exit:")){exit(args[0].substring(5));return;}
@@ -684,13 +727,15 @@ def main():
              "pause destroy finish replaced edited cancel manual pending missing-url upper swap-late pause-resume").split()
     live_cases = ("early-return early-change early-same return change sleep long upper repeat timeout route ssl io parser ok cold short file empty null "
                   "replacement edit cancel manual available channel selected active unbound pause destroy finish").split()
+    late = "during late second repeat cold ssl ok active selected channel cancel edit manual pause finish".split()
     events = ("foreground scroll paused playing-back playing-return leaving leaving-paused destroyed cast-ok cast-fail cast-depot "
               "cast-changed cast-exit-ok cast-exit-fail").split()
     returns = ("cold normal playing overlap fast short long slow-config late-grant failed empty error busy source site "
                "edit cancel again playing-late second-home switch changed silent flap dark screen prior-wake "
                "pause debt later-outage pool-failure expired first-sample link-error power-error links-gone dns").split()
     exits = ("queued-live queued-wall queued-vod blocked-live blocked-wall blocked-vod playing changing other").split()
-    suites = [("", "HOME", cases), ("live:", "LIVE_CONFIG", live_cases), ("exit:", "HOME_EXIT", exits),
+    suites = [("", "HOME", cases), ("live:", "LIVE_CONFIG", live_cases), ("late:", "LIVE_LATE", late),
+              ("exit:", "HOME_EXIT", exits),
               ("back:", "HOME_BACK", returns), ("event:", "HOME_EVENT", events)]
     failures = []
     with tempfile.TemporaryDirectory() as tmp:

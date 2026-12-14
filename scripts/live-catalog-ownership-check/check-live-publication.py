@@ -202,9 +202,10 @@ class Catalog {
     static class OkHttp {static void refreshForegroundNetwork(boolean unused){}}
     static class TvNetworkRecovery {
         // Drive the registered callback. The platform signal adapter is tested separately.
+        static void ownerReady(Screen tv){if(tv.waiting)tv.wake.run();}
         static void resumed(Screen tv,WarmResume.Surface surface,java.util.function.BooleanSupplier owns,Runnable r) {
             if(surface!=WarmResume.Surface.LIVE)throw new AssertionError();
-            tv.wake=()->{if(owns.getAsBoolean())r.run();};
+            tv.wake=()->{tv.waiting=!owns.getAsBoolean();if(!tv.waiting)r.run();};
         }
     }
     static class Screen extends Parent {
@@ -217,10 +218,11 @@ class Catalog {
         boolean isOwner(){return true;}
         void setLive(Live item){throw new AssertionError("unexpected replacement");}
         Object mChannel;
-        boolean binding=true, active, pending, retained;
+        boolean binding=true, active, pending, retained, waiting;
         boolean isBindingOwner(){return binding;}
         boolean hasActivePlaybackSession(){return active;}
         // The preceding configuration fetch is exercised by check-home-reload.py.
+        java.util.function.BooleanSupplier pendingLiveConfig, pendingLiveCatalog;
         boolean retryInitialConfig(){return false;}
         boolean retrySamePlaybackAfterWake(){return false;}
         boolean idleWithoutErrorFallback(){return false;}
@@ -228,7 +230,8 @@ class Catalog {
         Screen state=this;
         Object getChannel(){return retained?this:null;}
         Object getActiveRequest(){return pending?this:null;}
-""" + method(activity,"onResume()").replace("com.github.catvod.net.OkHttp.", "OkHttp.") + (
+""" + method(activity, "canRecoverLive()") + method(activity, "initialConfigDelivered()") + method(
+    activity, "initialCatalogDelivered()") + method(activity,"onResume()").replace("com.github.catvod.net.OkHttp.", "OkHttp.") + (
     method(controller,"hasPlaybackSelection()") if "public boolean hasPlaybackSelection()" in controller else ""
 ) + (
     "    boolean takeCatalogRetry(Live item){return model.takeCatalogRetry(item);}"
@@ -389,7 +392,7 @@ class Catalog {
         System.out.println("TV_CATALOG_FINAL "+passed+"/"+total+" JVM; empty, locked, error, normal and replay");
         return passed==total;
     }
-    static boolean restoredCatalog(String mode) {
+    static boolean restoredCatalog(String mode, boolean late) {
         var screen=new Screen();
         var vm=screen.model=new LiveViewModel();
         Util.tv=!mode.equals("mobile");
@@ -401,6 +404,8 @@ class Catalog {
         LiveApi.nextFailure=switch(mode){
             case "empty","locked"->null;
             case "ssl"->new javax.net.ssl.SSLHandshakeException("synthetic");
+            case "named"->new java.net.UnknownHostException("non-empty error");
+            case "second"->new java.net.ConnectException("first");
             case "io"->new java.io.IOException();
             case "format"->new IllegalStateException();
             case "taskTimeout"->new TimeoutException();
@@ -413,13 +418,14 @@ class Catalog {
         vm.live.observe=screen::onLiveParsed;
         vm.error.observe=screen::onLoadErrorObserved;
         screen.getLive();screen.onResume();
+        if(late)screen.wake.run(); // one simulated handover before UI delivery
         workers.remove().run();
         if(mode.equals("stale")) {
             // A delivered failure must still belong to the current task, even for the same item.
             screen.getLive();workers.remove().run();
         }
-        drain();
-        boolean ok=workers.isEmpty() && screen.progress.visibility==View.GONE;
+        if(!late)drain();
+        boolean ok=late || (workers.isEmpty() && screen.progress.visibility==View.GONE);
         switch(mode) {
             case "edited"->urls.put(item,"https://catalog.invalid/changed");
             case "pluginChanged"->plugins.put(item,"reader");
@@ -433,13 +439,19 @@ class Catalog {
             case "unbound"->screen.binding=false;
             case "manual"->screen.getLive();
         }
-        boolean eligible=List.of("dns","readTimeout","route","connect","socket","http").contains(mode);
+        boolean eligible=List.of("dns","readTimeout","route","connect","socket","http","named","second").contains(mode);
         boolean dispatch=eligible||mode.equals("manual");
-        screen.wake.run();screen.wake.run();
+        if(late)drain();
+        else{screen.wake.run();screen.wake.run();}
         ok&=workers.size()==(dispatch?1:0) && screen.progress.visibility==(dispatch?View.VISIBLE:View.GONE);
-        if(dispatch)loaded.add(item);
+        if(mode.equals("second"))LiveApi.nextFailure=new java.net.UnknownHostException("again");
+        else if(dispatch)loaded.add(item);
         while(!workers.isEmpty())workers.remove().run();
         drain();
+        if(mode.equals("second")){
+            boolean passed=ok && workers.isEmpty() && screen.selections==0 && screen.progress.visibility==View.GONE;
+            App.removeCallbacks(screen.mR2);return passed;
+        }
         ok&=screen.selections==(dispatch?1:0) && (!dispatch || screen.mRouteCatalog==item);
         loaded.remove(item);urls.remove(item);plugins.remove(item);LiveConfig.get().home=item;
         screen.wake.run();
@@ -456,8 +468,15 @@ class Catalog {
                 "taskTimeout","empty","locked","plugin","local","stale","edited","pluginChanged","replaced",
                 "loaded","cleared","selected","retained","pending","active","unbound","manual","mobile")){
             n++;
-            if(restoredCatalog(mode))pass++;
+            if(restoredCatalog(mode,false))pass++;
             else System.err.println("CATALOG_WAKE_FAIL "+mode);
+        }
+        for(String mode:List.of("dns","named","readTimeout","route","connect","socket","http","second",
+                "ssl","io","format","taskTimeout","empty","locked","plugin","local","edited","pluginChanged",
+                "replaced","loaded","selected","retained","pending","active","manual")){
+            n++;
+            if(restoredCatalog(mode,true))pass++;
+            else System.err.println("CATALOG_LATE_FAIL "+mode);
         }
         System.out.println("TV_CATALOG_WAKE "+pass+"/"+n+" JVM; foreground callback, initial feed and active ownership");
         return n==pass;

@@ -210,6 +210,7 @@ class LiveTimer {
     static class SpeedSetting {static float getLongPress(){return 2f;}}
     static class TvNetworkRecovery {
         static void ordinaryBack(Playback a){} static void paused(Playback a){}
+        static void ownerReady(Playback a){throw new AssertionError("no pending catalogue");}
     }
     static class PlaybackAction {
         static void setSpeedHint(View v,float speed){v.visibility=View.VISIBLE;}
@@ -423,6 +424,7 @@ class LiveTimer {
         final Pipe fingmiPipe=new Pipe();
         final Activity mClock=this,mGroupAdapter=this,mViewModel=this;
         Live mRouteCatalog;
+        java.util.function.BooleanSupplier pendingLiveCatalog;
         final Object station=List.of("group","station");
         boolean automatic,selected;
         Live getHome(){return LiveConfig.latest;}
@@ -472,7 +474,7 @@ class LiveTimer {
 """ + methods(live,"onPause","canHandleKeyEvent","onKeyCenter","onMenu","showControl","showUI") + """
 """ + methods(live,"onAction","checkPlay","onPlay","onPaused",
               "onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
-              "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","setLive","isPlaybackServiceReady","onReclaim",
+              "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","initialCatalogDelivered","setLive","isPlaybackServiceReady","onReclaim",
               "onWebPlaybackChanged","setPlaybackMode","setTrackVisible") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """
