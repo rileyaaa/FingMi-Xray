@@ -1,0 +1,310 @@
+package com.fingmi593.tv;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Surface;
+
+import androidx.media3.common.C;
+import androidx.media3.common.MediaChapter;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.common.SimpleBasePlayer;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.audio.PlaybackPcmCapture;
+import androidx.media3.common.text.SubtitleOffsets;
+import androidx.media3.common.text.SubtitleSelectionState;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.mpvplayer.MpvAndroidOptions;
+import androidx.media3.mpvplayer.MpvDecoderMode;
+import androidx.media3.mpvplayer.MpvSubtitleOptions;
+import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
+
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.common.util.concurrent.ListenableFutureTask;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * One TV Media3 player remains attached across tunes while every occurrence
+ * receives a fresh worker and input. All public state is owned by the app Looper.
+ */
+public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provider {
+    private final MpvPlaybackSlot slot = new MpvPlaybackSlot();
+    private final MpvTvOutput output = new MpvTvOutput(slot, this::surfaceChanged);
+    private final ListenableFutureTask<Void> drained = ListenableFutureTask.create(() -> null);
+    private final Handler ui;
+    private final Runnable pulse = this::refresh;
+    private MpvAndroidOptions options;
+    private MpvDecoderMode decoder;
+    private DataSource.Factory next, active;
+    private MpvItemPlayer item;
+    private MediaItem media;
+    private Surface surface;
+    private Object identity;
+    private long position = C.TIME_UNSET;
+    private boolean play, prepared, released, opening, initialized;
+    private PlaybackException failure;
+    private PlaybackParameters rate = PlaybackParameters.DEFAULT;
+    private TrackSelectionParameters selection = TrackSelectionParameters.DEFAULT;
+    private MpvSubtitleOptions style;
+    private MpvVideoEqualizer equalizer = MpvVideoEqualizer.DEFAULT;
+    private SubtitleOffsets offsets = SubtitleOffsets.ZERO;
+
+    public MpvTvSession(DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
+        super(Objects.requireNonNull(Looper.myLooper()));
+        ui = new Handler(getApplicationLooper());
+        next = Objects.requireNonNull(input);
+        this.decoder = Objects.requireNonNull(decoder);
+        this.options = Objects.requireNonNull(options);
+    }
+
+    private void schedule() {
+        ui.removeCallbacks(pulse);
+        if (!ui.postDelayed(pulse, 40)) {
+            slot.close();
+            drained.cancel(false);
+        }
+    }
+
+    private void refresh() {
+        if (released) {
+            if (output.drain() && !slot.draining()) drained.run();
+            else schedule();
+            return;
+        }
+        boolean again = !output.drain();
+        if (opening) {
+            try {
+                var worker = slot.poll();
+                if (worker != null) {
+                    item = MpvItemPlayer.attach(media, identity, play, worker);
+                    opening = false;
+                }
+            } catch (IOException | RuntimeException | LinkageError rejected) {
+                slot.retire();
+                opening = prepared = false;
+                failure = new PlaybackException("Unavailable MPV media input", null,
+                        PlaybackException.ERROR_CODE_IO_UNSPECIFIED);
+            }
+        }
+        if (item != null) {
+            State snapshot = item.getState();
+            if (snapshot.playbackState == STATE_READY && !initialized) {
+                initialized = true;
+                if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
+                item.restorePreferences(selection);
+                if (!rate.equals(PlaybackParameters.DEFAULT)) item.handleSetPlaybackParameters(rate);
+                if (style != null) item.setSubtitleOptions(style);
+                if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
+                if (!offsets.equals(SubtitleOffsets.ZERO)) item.setSubtitleOffsets(offsets);
+            }
+            if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) prepared = false;
+            else again = true;
+        }
+        // Listener delivery may stop, release or replace this occurrence.
+        invalidateState();
+        if (!released && (again || opening || slot.draining())) schedule();
+    }
+
+    private void detach(boolean savePosition) {
+        var previous = item;
+        item = null;
+        opening = initialized = false;
+        if (previous != null) {
+            if (savePosition && previous.getPlaybackState() == STATE_READY &&
+                    previous.isCurrentMediaItemSeekable())
+                position = Math.max(0, previous.getCurrentPosition());
+            previous.release();
+        }
+        slot.retire();
+        if (slot.draining()) schedule();
+    }
+
+    private void tune() {
+        if (released || !prepared || media == null || surface == null || !surface.isValid()) return;
+        failure = null;
+        String uri = Objects.requireNonNull(media.localConfiguration).uri.toString();
+        slot.tune(surface, uri, new MpvTvInput(active), position, play, decoder, options);
+        opening = true;
+        schedule();
+    }
+
+    private void surfaceChanged(Surface target) {
+        if (released) return;
+        detach(true);
+        surface = target;
+        tune();
+        schedule();
+    }
+
+    public final void setDiscDataSourceFactory(DataSource.Factory next) {
+        verifyApplicationThread();
+        this.next = Objects.requireNonNull(next);
+    }
+
+    @Override protected State getState() {
+        var commands = new Commands.Builder().addAll(COMMAND_SET_MEDIA_ITEM, COMMAND_PLAY_PAUSE,
+                COMMAND_GET_TIMELINE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_SET_VIDEO_SURFACE,
+                COMMAND_PREPARE, COMMAND_STOP, COMMAND_RELEASE, COMMAND_SET_SPEED_AND_PITCH,
+                COMMAND_SET_TRACK_SELECTION_PARAMETERS);
+        if (item != null) {
+            var state = item.getState();
+            commands.addAll(state.availableCommands);
+            return state.buildUpon().setAvailableCommands(commands.build())
+                    .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).build();
+        }
+        var state = new State.Builder().setAvailableCommands(commands.build())
+                .setPlaybackState(prepared && media != null ? STATE_BUFFERING : STATE_IDLE)
+                .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                .setIsLoading(prepared && media != null).setPlaybackParameters(rate)
+                .setTrackSelectionParameters(selection).setPlayerError(failure);
+        if (media != null) state.setPlaylist(List.of(new MediaItemData.Builder(identity)
+                .setMediaItem(media).build())).setCurrentMediaItemIndex(0)
+                .setContentPositionMs(position == C.TIME_UNSET ? 0 : position);
+        return state.build();
+    }
+
+    @Override protected ListenableFuture<?> handleSetMediaItems(List<MediaItem> items, int index, long start) {
+        if (items.size() > 1 || (index != C.INDEX_UNSET && index != 0))
+            throw new IllegalArgumentException("One TV item at a time");
+        MediaItem incoming = items.isEmpty() ? null : items.get(0);
+        if (incoming != null && (incoming.localConfiguration == null ||
+                incoming.localConfiguration.uri.toString().isBlank()))
+            throw new IllegalArgumentException("Missing MPV media input");
+        if (start != C.TIME_UNSET && (start < 0 || start >= 1L << 42))
+            throw new IllegalArgumentException("Invalid playback position");
+        detach(false);
+        media = incoming;
+        active = next;
+        identity = new Object();
+        position = start;
+        offsets = SubtitleOffsets.ZERO;
+        failure = null;
+        if (media == null) prepared = false;
+        tune();
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handlePrepare() {
+        if (!prepared && media != null) {
+            detach(false);
+            prepared = true;
+            failure = null;
+            tune();
+        }
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleStop() {
+        prepared = false;
+        detach(true);
+        failure = null;
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleRelease() {
+        released = true;
+        prepared = false;
+        ui.removeCallbacks(pulse);
+        detach(false);
+        output.clear(null);
+        surface = null;
+        media = null;
+        next = active = null;
+        slot.close();
+        refresh();
+        return drained;
+    }
+
+    @Override protected ListenableFuture<?> handleSetVideoOutput(Object target) {
+        output.attach(target);
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleClearVideoOutput(Object expected) {
+        output.clear(expected);
+        return Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean value) {
+        play = value;
+        return initialized ? item.handleSetPlayWhenReady(value) : Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleSetPlaybackParameters(PlaybackParameters value) {
+        rate = value;
+        return initialized ? item.handleSetPlaybackParameters(value) : Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleSetTrackSelectionParameters(TrackSelectionParameters value) {
+        // Never carry item-specific MPV track groups to another channel.
+        if (value.overrides.isEmpty()) selection = value;
+        return initialized ? item.handleSetTrackSelectionParameters(value) : Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleSeek(int index, long ms, int command) {
+        return item == null ? Futures.immediateCancelledFuture() : item.handleSeek(index, ms, command);
+    }
+
+    public final PlaybackPcmCapture getPlaybackPcmCapture() { return slot.capture(); }
+
+    @Override public final List<MediaChapter> getCurrentMediaChapters() {
+        verifyApplicationThread();
+        return item == null ? List.of() : item.getCurrentMediaChapters();
+    }
+
+    @Override public final boolean selectChapter(MediaChapter value) {
+        verifyApplicationThread();
+        return item != null && item.selectChapter(value);
+    }
+
+    public final MpvDecoderMode getVideoDecoderMode() { return decoder; }
+
+    public final void setVideoDecoderMode(MpvDecoderMode mode) {
+        verifyApplicationThread();
+        if (decoder != Objects.requireNonNull(mode)) {
+            decoder = mode;
+            if (prepared) { detach(true); tune(); }
+        }
+    }
+
+    public final void setVideoEqualizer(MpvVideoEqualizer value) {
+        verifyApplicationThread();
+        equalizer = Objects.requireNonNull(value);
+        if (initialized) item.setVideoEqualizer(value);
+    }
+
+    public final void setSubtitleOptions(MpvSubtitleOptions value) {
+        verifyApplicationThread();
+        style = Objects.requireNonNull(value);
+        if (initialized) item.setSubtitleOptions(value);
+    }
+
+    public final SubtitleOffsets getSubtitleOffsets() {
+        verifyApplicationThread();
+        var result = initialized ? item.getSubtitleOffsets() : null;
+        return result == null ? offsets : result;
+    }
+
+    public final void setSubtitleOffsets(SubtitleOffsets value) {
+        verifyApplicationThread();
+        offsets = Objects.requireNonNull(value);
+        if (initialized) item.setSubtitleOffsets(value);
+    }
+
+    public final SubtitleSelectionState getSubtitleSelectionState() {
+        verifyApplicationThread();
+        return item == null ? SubtitleSelectionState.EMPTY : item.getSubtitleSelectionState();
+    }
+
+    public final ListenableFuture<?> setSecondaryTextTrackSelectionOverride(TrackSelectionOverride value) {
+        verifyApplicationThread();
+        return item == null ? Futures.immediateCancelledFuture() : item.setSecondaryTextTrackSelectionOverride(value);
+    }
+}

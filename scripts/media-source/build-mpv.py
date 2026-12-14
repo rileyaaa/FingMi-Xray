@@ -178,7 +178,8 @@ def compile_owner(root, google, sdk):
                      google / "exoplayer-hls.jar", google / "transformer.jar", google / "muxer.jar",
                      root / "audio/classes.jar", compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
-    players = [HERE / "MpvItemPlayer.java"] if sdk else []
+    owner_types = ("MpvItemPlayer", "MpvTvInput", "MpvTvOutput", "MpvTvSession")
+    players = [HERE / (name + ".java") for name in owner_types] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary",
@@ -191,7 +192,7 @@ def compile_owner(root, google, sdk):
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
                     "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
-                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java", HERE / "MpvPlaybackSlot.java", *players,
+                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java", HERE / "MpvPlaybackSlot.java", HERE / "MpvReadWindow.java", *players,
                     CONCAT, PROBE / "MpvTrackSnapshot.java",
                     *(APP / (key + ".java") for key in BRIDGE),
                     *(src / (key + ".java") for key in keys)], check=True)
@@ -202,18 +203,18 @@ def compile_owner(root, google, sdk):
     worker = OWNER + "MpvPlaybackWorker"
     session = {name: blobs.pop(name)}
     for key in list(blobs):
-        if any(key == root + ".class" or key.startswith(root + "$") for root in (worker, OWNER + "MpvPlaybackSlot")):
+        if any(key == root + ".class" or key.startswith(root + "$") for root in (worker, OWNER + "MpvPlaybackSlot", OWNER + "MpvReadWindow")):
             session[key] = blobs.pop(key)
     require(worker + ".class" in session and worker + "$Snapshot.class" in session, "Missing MPV playback worker")
     tracks = "com/fongmi/android/tv/probe/MpvTrackSnapshot"
     for key in (tracks + ".class", tracks + "$Track.class"):
         session[key] = blobs.pop(key)
-    if sdk:
-        item = OWNER + "MpvItemPlayer"
+    for owner_type in owner_types if sdk else ():
+        item = OWNER + owner_type
         for key in list(blobs):
             if key == item + ".class" or key.startswith(item + "$"):
                 session[key] = blobs.pop(key)
-        require(item + ".class" in session, "Missing open Media3 item Player")
+        require(item + ".class" in session, "Missing open Media3 owner " + owner_type)
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
     expected = set(keys) | {"androidx/media3/mpvplayer/MpvAndroidOptions$Builder",
@@ -459,7 +460,7 @@ def bundle(root, ff, ndk, sdk, deps):
                     "--output", dex, classes, root / "existing-app.jar", root / "fingmi593-text.jar"], check=True)
     data = (dex / "classes.dex").read_bytes()
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
-            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvPlaybackSlot", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
+            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvPlaybackSlot", "MpvItemPlayer", "MpvReadWindow", "MpvTvInput", "MpvTvOutput", "MpvTvSession")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
     require(all(("L" + key + ";").encode() in data for key in (READER, *HISTORY, *PCM, *ADAPTERS,
                 "androidx/media3/common/DolbyVisionOutputPolicy", "androidx/media3/mpvplayer/MpvAndroidOptions")), "Subtitle loader DEX mismatch")

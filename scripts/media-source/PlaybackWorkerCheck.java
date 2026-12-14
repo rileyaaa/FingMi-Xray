@@ -167,6 +167,52 @@ public final class PlaybackWorkerCheck {
         }
     }
 
+    private static void readWindows() throws Exception {
+        var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            for (int i = 0; i < 60; i++) {
+                var entered = new java.util.concurrent.CountDownLatch(1);
+                var window = new MpvReadWindow();
+                var running = pool.submit(() -> {
+                    try {
+                        window.run(() -> {
+                            entered.countDown();
+                            try {
+                                Thread.sleep(5000);
+                                throw new AssertionError("Did not retire read");
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                throw new java.io.InterruptedIOException();
+                            }
+                        });
+                        return false;
+                    } catch (java.io.InterruptedIOException expected) {
+                        check(!Thread.currentThread().isInterrupted());
+                        var successor = new MpvReadWindow();
+                        return successor.run(() -> { window.abort(); return 100; }) == 100;
+                    }
+                });
+                check(entered.await(5, TimeUnit.SECONDS));
+                try { window.run(() -> 0); throw new AssertionError("Overlapping read"); }
+                catch (IOException expected) { }
+                window.abort();
+                check(running.get(5, TimeUnit.SECONDS));
+                try { window.run(() -> 0); throw new AssertionError("Reused retired window"); }
+                catch (java.io.InterruptedIOException expected) { }
+            }
+            var obsolete = new MpvReadWindow();
+            check(obsolete.run(() -> 7) == 7);
+            obsolete.abort();
+            check(!Thread.currentThread().isInterrupted());
+            Thread.currentThread().interrupt();
+            try {
+                new MpvReadWindow().run(() -> 0);
+                throw new AssertionError("Accepted already interrupted reader");
+            } catch (java.io.InterruptedIOException expected) { check(Thread.interrupted()); }
+        } finally { pool.shutdownNow(); }
+        System.out.println("OPEN_MPV_READ 60 blocked reads, overlap/reuse, successor on same thread and pre-interruption");
+    }
+
     private static MpvPlaybackWorker started(MpvPlaybackSlot slot) throws Exception {
         long begin = System.nanoTime();
         while (System.nanoTime() - begin < 8_000_000_000L) {
@@ -244,6 +290,7 @@ public final class PlaybackWorkerCheck {
             try (var channel = FileChannel.open(Path.of(args[0]))) { retune(channel, first, second); }
             return;
         }
+        readWindows();
         selectTracks(owner);
         try (var channel = FileChannel.open(Path.of(args[0]))) {
             timelineFailures(channel, first, owner);

@@ -40,7 +40,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../../exoplayer/text/"{EmbeddedAss,EmbeddedWindows}.java "$here/EmbeddedSubtitleCheck.java" \
   "$text/../../exoplayer/ChapterCatalog.java" "$here/ChapterCatalogCheck.java" \
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
-  "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/MpvPlaybackSlot.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
+  "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/MpvPlaybackSlot.java" "$here/MpvReadWindow.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/audio/"{AudioSubtitleCaptureScope,AudioSubtitlePcmInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectBands.java" "$here/AudioEffectCheck.java" \

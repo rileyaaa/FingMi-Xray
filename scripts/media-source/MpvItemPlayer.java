@@ -50,7 +50,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     private static final AtomicLong NEXT_ITEM = new AtomicLong();
     private final long trackNamespace = NEXT_ITEM.incrementAndGet();
     private final MediaItem media;
-    private final Object identity = new Object();
+    private final Object identity;
     private final Handler ui;
     private final MpvPlaybackWorker worker;
     private final ArrayDeque<Pending> waiting = new ArrayDeque<>();
@@ -223,8 +223,17 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode, options));
     }
 
+    static MpvItemPlayer attach(MediaItem item, Object identity, boolean play, MpvPlaybackWorker active) {
+        return new MpvItemPlayer(item, identity, play, () -> Objects.requireNonNull(active));
+    }
+
     private MpvItemPlayer(MediaItem media, boolean play, Supplier<MpvPlaybackWorker> start) {
+        this(media, new Object(), play, start);
+    }
+
+    private MpvItemPlayer(MediaItem media, Object identity, boolean play, Supplier<MpvPlaybackWorker> start) {
         super(Objects.requireNonNull(Looper.myLooper()));
+        this.identity = Objects.requireNonNull(identity);
         this.media = Objects.requireNonNull(media);
         initialPlay = play;
         ui = new Handler(getApplicationLooper());
@@ -320,7 +329,16 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
                 .setPlaybackState(status).setIsLoading(status == Player.STATE_BUFFERING)
                 .setPlayWhenReady(clock == null ? status == Player.STATE_BUFFERING && initialPlay : !clock.paused(),
                         Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);
-        if (displayed != null) state.setTrackSelectionParameters(displayed.parameters);
+        if (displayed != null) {
+            state.setTrackSelectionParameters(displayed.parameters);
+            for (var track : displayed.source.tracks) {
+                if (track.type == MpvTrackSnapshot.VIDEO && (track.flags & 1) != 0 &&
+                        track.width > 0 && track.height > 0) {
+                    state.setVideoSize(new androidx.media3.common.VideoSize(track.width, track.height));
+                    break;
+                }
+            }
+        }
         if (timing != null)
             state.setPlaybackParameters(new PlaybackParameters(timing.speed(), timing.pitch()));
         if (sample.phase() == MpvPlaybackWorker.Phase.FAILED) state.setPlayerError(failure);
@@ -335,6 +353,42 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean play) {
         return queued(worker.pause(!play));
+    }
+
+    void restorePreferences(TrackSelectionParameters preferences) {
+        var catalog = displayed;
+        if (catalog == null || catalog.source != worker.snapshot().tracks()) return;
+        var request = catalog.parameters.buildUpon();
+        boolean changed = false;
+        for (int kind : new int[] { C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT }) {
+            if (kind == C.TRACK_TYPE_TEXT && preferences.disabledTrackTypes.contains(kind)) {
+                request.setTrackTypeDisabled(kind, true);
+                changed = true;
+                continue;
+            }
+            var wanted = kind == C.TRACK_TYPE_AUDIO ? preferences.preferredAudioMimeTypes
+                    : preferences.preferredTextLanguages;
+            TrackSelectionOverride chosen = null;
+            int best = Integer.MAX_VALUE;
+            for (var group : catalog.tracks.getGroups()) {
+                if (group.getType() != kind || !catalog.choices.containsKey(group.getMediaTrackGroup())) continue;
+                var format = group.getTrackFormat(0);
+                String name = kind == C.TRACK_TYPE_AUDIO ? format.sampleMimeType : format.language;
+                if (name == null) continue;
+                int pos = wanted.indexOf(name);
+                if (pos < 0 || pos > best || (pos == best && !group.isTrackSelected(0))) continue;
+                best = pos;
+                chosen = new TrackSelectionOverride(group.getMediaTrackGroup(), 0);
+            }
+            if (chosen != null) {
+                request.setTrackTypeDisabled(kind, false).setOverrideForType(chosen);
+                changed = true;
+            }
+        }
+        if (changed) {
+            var value = request.build();
+            if (!catalog.parameters.equals(value)) handleSetTrackSelectionParameters(value);
+        }
     }
 
     @Override protected ListenableFuture<?> handleSetTrackSelectionParameters(TrackSelectionParameters parameters) {
