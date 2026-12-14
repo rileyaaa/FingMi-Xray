@@ -25,6 +25,7 @@ LOCK = HERE / "mpv.lock"
 OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
+PCM = ("androidx/media3/common/audio/TimedPcmBuffer", "androidx/media3/common/audio/Pcm16MonoConverter")
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 ADAPTERS = (TEXT + "SubtitleSelectionState",
             "androidx/media3/common/util/TrackChoice",
@@ -104,7 +105,7 @@ def compile_owner(root, google, sdk):
     cp = deps + ([sdk] if sdk else [])
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
-    keys = [TEXT + key for key in TEXT_TYPES] + [READER]
+    keys = [TEXT + key for key in TEXT_TYPES] + [READER, *PCM]
     if sdk:
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
@@ -134,7 +135,8 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 item Player")
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State"}
+    expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State",
+                            "androidx/media3/common/audio/TimedPcmBuffer$Chunk"}
     if sdk:
         expected.update(["androidx/media3/common/util/TrackSelectionRestorer$Selection",
                          "androidx/media3/mpvplayer/MpvEdl$Builder"])
@@ -237,7 +239,7 @@ def bundle(root, ff, ndk, sdk, deps):
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
             for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
-    require(all(("L" + key + ";").encode() in data for key in (READER, *ADAPTERS)), "Subtitle loader DEX mismatch")
+    require(all(("L" + key + ";").encode() in data for key in (READER, *PCM, *ADAPTERS)), "Subtitle loader DEX mismatch")
     for token in ("prepareTimeline", "bindTimeline", "Landroidx/media3/mpvplayer/MpvEdl$Builder;",
                   "Lcom/fongmi/android/tv/player/media/ConcatenatingUrl;", "handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
                   "getSubtitleSelectionState", "handleSetPlaybackParameters", "nativeTracks",

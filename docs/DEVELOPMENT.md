@@ -784,3 +784,18 @@ last seek at 750 ms. This exercises real local input, not HTTP, HLS or TV UI.
 on f21fe86 verified the preceding track adapter, both Android ABIs, all 23
 JNI bindings per ABI, seven linked libraries each and DEX with minimum 24.
 The new timeline and saved-selection changes postdate that Android build.
+
+#### Open PCM input for TV audio translation
+
+TimedPcmBuffer owns a per-capture, time-indexed, bounded copy of the playback
+PCM. It preserves the audio processor's read position and fails visibly on
+capacity exhaustion rather than losing old samples. Pcm16MonoConverter
+downmixes linear PCM, uses bounded windowed-sinc resampling for rate changes
+and emits signed 16-bit little-endian samples, preserving fractional clock
+phase across chunk boundaries. The host test feeds the selected second
+voice decoded by actual Linux MPV through the app's AudioSubtitlePcmInput,
+queue and encoder: 187 packets, 192,000 source samples to 64,000 mono samples
+at 16 kHz, 880 Hz in four windows. Also checked stale captures, duplicate end,
+overflow, 11 sample representations, 16 rate pairs, byte-identical packet
+splits and rejection of a 12 kHz alias. No microphone, online transcription,
+Android sink or live translation service was exercised.

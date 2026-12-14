@@ -25,6 +25,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
+  "$here/../../app/src/main/java/com/fongmi/android/tv/player/audio/"{AudioSubtitleCaptureScope,AudioSubtitlePcmInput}.java \
+  "$text/../audio/"{Pcm16MonoConverter,TimedPcmBuffer}.java "$here/DecodedSpeechCheck.java" \
   "$text/../util/"{TrackChoice,TrackRestoreQueue}.java "$here/TrackChoiceCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.EdlFormatCheck
@@ -108,6 +110,8 @@ tone = runpy.run_path(sys.argv[1])["estimate"]
 with wave.open("selected.wav", "rb") as f:
     assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)
     selected = array.array("h", f.readframes(f.getnframes()))
+with open("selected.pcm", "wb") as source:
+    source.write(selected.tobytes())
 if sys.byteorder != "little":
     selected.byteswap()
 tones = [round(tone(selected, start, start + 300)) for start in (250, 1300, 2350, 3400)]
@@ -123,4 +127,16 @@ for pitch in (1, 2):
     print("OPEN_MPV_RATE speed=2 pitch=", pitch, "samples=", len(data), "Hz=", frequencies)
     assert 90000 <= len(data) <= 101000
     assert all(abs(actual - pitch * 440) < 20 for actual in frequencies)
+PY
+java -cp "$out/classes:$cp" androidx.media3.common.audio.DecodedSpeechCheck selected.pcm speech.pcm
+python3 -I -B - <<'PY'
+import array, sys
+with open('speech.pcm', 'rb') as f:
+    values = array.array('h', f.read())
+if sys.byteorder != 'little':
+    values.byteswap()
+tones = [sum(a <= 0 < b for a, b in zip(values[start:start + 8000], values[start+1:start+8001])) * 2
+         for start in (1600, 17600, 33600, 49600)]
+assert all(abs(tone - 880) <= 12 for tone in tones), tones
+print("OPEN_PCM MPV audio 2 -> 16 kHz mono; Hz=", tones)
 PY
