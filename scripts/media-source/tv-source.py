@@ -155,13 +155,19 @@ def media_source(src):
                "new ContentTypeResolvingMediaSource.Factory(owner -> new DefaultMediaSourceFactory(owner, extractors), dataSource)")
 
 
+def manager(src):
+    return one(src, "player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? manager.getSubtitleOffsets() : null",
+               "manager.supportsSubtitleOffsets() ? manager.getSubtitleOffsets() : null")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
         raise ValueError("Use a new external source directory")
     original = REPO / "app/src/main/java"
     changed = {EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
-               EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source}
+               EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
+               EXO.parent / "PlayerManager.java": manager}
     files = {}
     for path, convert in changed.items():
         files[path] = convert((original / path).read_text())

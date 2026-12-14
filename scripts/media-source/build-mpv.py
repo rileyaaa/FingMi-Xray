@@ -72,6 +72,10 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
             "androidx/media3/exoplayer/text/SubtitleTranscriptSession",
             "androidx/media3/exoplayer/audio/ExoAudioEffectController",
+            "androidx/media3/common/PlayerTransferState",
+            "androidx/media3/common/HandoffWindow",
+            "androidx/media3/common/util/TrackRing",
+            "androidx/media3/common/util/TrackSelectionUtil",
             "androidx/media3/common/util/TrackChoice",
             "androidx/media3/common/util/TrackSelectionMatcher",
             "androidx/media3/common/util/TrackRestoreQueue",
@@ -231,6 +235,8 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Lane",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Sink",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$PlatformVideo",
+                         "androidx/media3/common/PlayerTransferState$PlaybackSettings",
+                         "androidx/media3/common/PlayerTransferState$PlaybackSettings$Deferred",
                          "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
                          "androidx/media3/exoplayer/text/PublicationQueue$Request",
                          "androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput",
@@ -248,8 +254,12 @@ def compile_owner(root, google, sdk):
         classes_path = os.pathsep.join(map(str, [classes, *deps]))
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes_path,
                         "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "ManifestPrefixCheck.java",
+                        HERE / "TrackRingCheck.java", HERE / "HandoffWindowCheck.java",
                         HERE / "PreloadSlotCheck.java",
                         HERE / "PublicationQueueCheck.java", HERE / "DiskPreloadCheck.java"], check=True)
+        for name in ("util.TrackRingCheck", "HandoffWindowCheck"):
+            subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
+                            "androidx.media3.common." + name], check=True)
         for name in ("PlaybackBoundsCheck", "ManifestPrefixCheck", "preload.PreloadSlotCheck", "preload.DiskPreloadCheck"):
             subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                             "androidx.media3.exoplayer.source." + name], check=True)
