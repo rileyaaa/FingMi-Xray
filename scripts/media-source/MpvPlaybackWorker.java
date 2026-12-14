@@ -2,6 +2,9 @@ package com.fingmi593.tv;
 
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaChapter;
+import java.util.List;
+import java.util.ArrayList;
 import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.text.SubtitleOffsets;
 
@@ -41,6 +44,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private volatile boolean retiring;
     private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, null, 0);
     private Changes pending = EMPTY;
+    private volatile List<MediaChapter> chapters = List.of();
+    private int selectedChapter = -1;
     private long requested;
 
     /** Bind a fresh, unopened input for this occurrence only. No native URI/file access. */
@@ -112,6 +117,33 @@ final class MpvPlaybackWorker implements AutoCloseable {
     Snapshot snapshot() {
         var value = state;
         return current() ? value : new Snapshot(Phase.RETIRED, null, null, null, 0);
+    }
+
+    List<MediaChapter> chapters() {
+        return controllable() ? chapters : List.of();
+    }
+
+    synchronized long selectChapter(MediaChapter target) {
+        var current = chapters();
+        if (target == null || target.index >= current.size() || !current.get(target.index).sameEntry(target)) return 0;
+        // Media3 requests millisecond seeks. Round up rather than landing on the preceding chapter.
+        return seek((target.timeUs + 999L) / 1000L);
+    }
+
+    private void markChapter(long positionMs) {
+        int lo = 0, hi = chapters.size();
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if ((chapters.get(mid).timeUs + 999L) / 1000L <= positionMs) lo = mid + 1;
+            else hi = mid;
+        }
+        int selected = lo - 1;
+        if (selected == selectedChapter) return;
+        var next = new ArrayList<>(chapters);
+        if (selectedChapter >= 0) next.set(selectedChapter, next.get(selectedChapter).withSelection(false));
+        if (selected >= 0) next.set(selected, next.get(selected).withSelection(true));
+        selectedChapter = selected;
+        chapters = java.util.Collections.unmodifiableList(next);
     }
 
     private boolean controllable() {
@@ -214,6 +246,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (!current()) result = Phase.RETIRED;
             if (result != Phase.ENDED) capture.changeOutput(PlaybackPcmCapture.Status.PENDING);
             state = new Snapshot(result, null, null, null, 0);
+            chapters = List.of();
             released.countDown();
         }
     }
@@ -253,6 +286,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 var clock = player.clock(rendered);
                 if (clock == null) continue;
                 if (ticket != null && ticket.entry != rendered.entry) return Phase.FAILED;
+                if (ticket == null) chapters = session.chapters(rendered);
+                markChapter(clock.positionMs());
                 ticket = rendered;
                 if (seeking && seekReceipt > 0) confirmed = seekReceipt;
                 seeking = sawSeek = restarted = false;
@@ -312,7 +347,10 @@ final class MpvPlaybackWorker implements AutoCloseable {
                     }
                     tracksDirty = false;
                 }
-                if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), tracks, confirmed);
+                if (clock != null) {
+                    markChapter(clock.positionMs());
+                    state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), tracks, confirmed);
+                }
                 sampled = now;
             }
             if (!seeking && period != null && !state.clock.paused())

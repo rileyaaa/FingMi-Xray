@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.view.Surface;
 
 import androidx.media3.common.C;
+import androidx.media3.common.MediaChapter;
 import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
@@ -359,6 +360,16 @@ final class MpvItemPlayer extends SimpleBasePlayer {
 
     @Override protected ListenableFuture<?> handleSeek(int index, long positionMs, int command) {
         return queued(index == 0 ? worker.seek(positionMs == C.TIME_UNSET ? 0 : positionMs) : 0);
+    }
+
+    public java.util.List<MediaChapter> getCurrentMediaChapters() {
+        verifyApplicationThread();
+        return closing ? java.util.List.of() : worker.chapters();
+    }
+
+    public boolean selectChapter(MediaChapter chapter) {
+        verifyApplicationThread();
+        return !closing && worker.selectChapter(chapter) != 0;
     }
 
     ListenableFuture<?> setSubtitleOffsets(SubtitleOffsets offsets) {

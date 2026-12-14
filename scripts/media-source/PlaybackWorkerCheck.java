@@ -89,6 +89,36 @@ public final class PlaybackWorkerCheck {
                 .mapToInt(x -> x.id).findFirst().orElse(0);
     }
 
+    private static void selectChapters(BooleanSupplier owner) throws Exception {
+        try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
+            androidx.media3.common.MediaChapter old = null;
+            for (int session = 0; session < 2; session++) {
+                var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
+                try (var worker = MpvPlaybackWorker.prepare(new Object(), input, C.TIME_UNSET, false)) {
+                    until(worker, x -> x.phase() == MpvPlaybackWorker.Phase.READY);
+                    var initial = worker.chapters();
+                    check(initial.size() == 3 && initial.get(0).selected && !initial.get(1).selected);
+                    check(initial.get(0).label.equals("開始 🎬") && initial.get(1).label.equals("第二章"));
+                    check(initial.get(1).timeUs == 1250000 && initial.get(2).timeUs == 3000000);
+                    check(worker.selectChapter(old) == 0);
+                    old = initial.get(1);
+                    check(worker.selectChapter(old) == 1);
+                    var moved = until(worker, x -> x.confirmed() == 1);
+                    check(moved.clock().paused() && moved.clock().positionMs() == 1250);
+                    check(worker.chapters().get(1).selected && !worker.chapters().get(0).selected);
+                    check(worker.selectChapter(initial.get(2)) == 2);
+                    until(worker, x -> x.confirmed() == 2);
+                    check(worker.chapters().get(2).selected && !worker.chapters().get(1).selected);
+                    check(worker.seek(100) == 3);
+                    until(worker, x -> x.confirmed() == 3);
+                    check(worker.chapters().get(0).selected);
+                    check(initial.get(0).selected && !initial.get(1).selected);
+                }
+            }
+        }
+        System.out.println("OPEN_MPV_CHAPTERS real Matroska: UTF-8 + emoji, 2 owners, stale rows, 1.25s / 3s seeks and rewind");
+    }
+
     private static void selectTracks(BooleanSupplier owner) throws Exception {
         try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
             var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
@@ -138,6 +168,10 @@ public final class PlaybackWorkerCheck {
         long first = Long.parseLong(args[1]), second = Long.parseLong(args[2]);
         var active = new AtomicBoolean(true);
         BooleanSupplier owner = active::get;
+        if (args.length == 4 && args[3].equals("chapters")) {
+            selectChapters(owner);
+            return;
+        }
         selectTracks(owner);
         try (var channel = FileChannel.open(Path.of(args[0]))) {
             timelineFailures(channel, first, owner);

@@ -23,7 +23,7 @@ cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
-  "$text/../DecoderMode.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
+  "$text/../DecoderMode.java" "$text/../MediaChapter.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
@@ -97,10 +97,34 @@ with wave.open(sys.argv[1]) as src, wave.open("long.wav", "wb") as dst:
     dst.setparams(src.getparams())
     dst.writeframes(src.readframes(src.getnframes()) * 4)
 PY
+cat > chapters.ffmeta <<'CHAPTERS'
+;FFMETADATA1
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=1250
+title=開始 🎬
+[CHAPTER]
+TIMEBASE=1/1000
+START=1250
+END=3000
+title=第二章
+[CHAPTER]
+TIMEBASE=1/1000
+START=3000
+END=4000
+title=結尾
+CHAPTERS
 ffmpeg -v error -nostdin -i long.wav -stream_loop 3 -i "$mp/fixtures/upper.wav" \
-  -i "$mp/fixtures/embedded.ass" -map 0:a -map 1:a -map 2:s -map 2:s -c copy \
+  -i "$mp/fixtures/embedded.ass" -i chapters.ffmeta -map_chapters 3 -map 0:a -map 1:a -map 2:s -map 2:s -c copy \
   -metadata:s:a:1 title=音軌二 -metadata:s:s:0 language=eng -metadata:s:s:1 language=zho \
   -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 default -disposition:s:1 0 dual.mkv
+# The fast PCM file sink can drain the whole last second while paused.
+# Exercise chapter navigation against the same paced host clock used by capture.
+env -u LD_PRELOAD FINGMI593_TEST_REALTIME_AUDIO=1 LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
+  python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
+    -cp "$out/classes:$cp" com.fingmi593.tv.PlaybackWorkerCheck "$out/packed-media" \
+    "$(stat -c %s "$mp/fixtures/lower.wav")" "$(stat -c %s "$mp/fixtures/upper.wav")" chapters
 env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
   python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
     -cp "$out/classes:$cp" com.fingmi593.tv.PlaybackWorkerCheck "$out/packed-media" \

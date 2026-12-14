@@ -5,6 +5,10 @@ import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.audio.PlaybackPcmCapture.Status;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaChapter;
+import java.util.List;
+import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import com.fongmi.android.tv.probe.MpvTrackSnapshot;
 import java.nio.ByteBuffer;
 import java.util.function.BooleanSupplier;
@@ -60,6 +64,20 @@ final class MpvOpenSession implements AutoCloseable {
         requireWorker();
         if (player == null) throw new IllegalStateException("Player already closed");
         return player;
+    }
+
+    List<MediaChapter> chapters(MpvOwnedBridge.RenderTicket ticket) {
+        if (!player().current(ticket)) return List.of();
+        long[] startsUs = new long[4096];
+        byte[][] text = nativeChapterTitles(lease[2], startsUs);
+        if (text == null || text.length == 0 || !player().current(ticket)) return List.of();
+        Object item = new Object();
+        var result = new ArrayList<MediaChapter>(text.length);
+        for (int i = 0; i < text.length; i++) {
+            if (i > 0 && startsUs[i] < startsUs[i - 1]) return List.of();
+            result.add(new MediaChapter(item, i, new String(text[i], StandardCharsets.UTF_8), startsUs[i], false));
+        }
+        return java.util.Collections.unmodifiableList(result);
     }
 
     SubtitleOffsets getSubtitleOffsets(MpvOwnedBridge.RenderTicket ticket) {
@@ -232,6 +250,7 @@ final class MpvOpenSession implements AutoCloseable {
 
     private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused, int mode);
     private static native void nativeRelease(long unadopted, long globalSurface, long tap);
+    private static native byte[][] nativeChapterTitles(long tap, long[] startsUs);
     private static native long nativePcmEnable(long tap, boolean enabled);
     private static native boolean nativePcmSealed(long tap, long epoch);
     private static native int nativePcmRead(long tap, long epoch, long entry, int track, boolean end,

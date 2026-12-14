@@ -3,6 +3,8 @@
 #include "MpvProbeConfig.h"
 #include <cstdint>
 #include <cstdlib>
+#include <cmath>
+#include <cstring>
 #include <memory>
 #include <new>
 #include "fingmi593_pcm_tap.h"
@@ -24,12 +26,13 @@ template<class T> jlong bits(T *p) {
 }
 
 struct Capture {
+    mpv_handle *owner; // Borrowed only until the worker releases the corresponding player.
     mpv_fingmi593_pcm_tap *tap;
     uint32_t epoch = 0;
     uint32_t dropped = 0;
     mpv_fingmi593_pcm_packet packet;
 
-    explicit Capture(mpv_handle *p): tap(mpv_fingmi593_pcm_prepare(p)) {}
+    explicit Capture(mpv_handle *p): owner(p), tap(mpv_fingmi593_pcm_prepare(p)) {}
     ~Capture() {
         if (tap) {
             mpv_fingmi593_pcm_enable(tap, 0);
@@ -151,4 +154,53 @@ Java_com_fingmi593_tv_MpvOpenSession_nativePcmRead(
     if (env->ExceptionCheck()) return -2;
     env->SetByteArrayRegion(copy, 0, out.bytes, reinterpret_cast<const jbyte *>(out.data));
     return !env->ExceptionCheck() && current() ? static_cast<jint>(out.bytes) : -1;
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeChapterTitles(
+        JNIEnv *env, jclass, jlong lease, jlongArray starts) {
+    auto *source = capture(lease);
+    if (!source || !source->owner || !starts) return nullptr;
+    mpv_node value{};
+    if (mpv_get_property(source->owner, "chapter-list", MPV_FORMAT_NODE, &value) < 0)
+        return nullptr;
+    std::unique_ptr<mpv_node, decltype(&mpv_free_node_contents)> release(&value, mpv_free_node_contents);
+    if (value.format != MPV_FORMAT_NODE_ARRAY || !value.u.list || value.u.list->num <= 0 ||
+        value.u.list->num > env->GetArrayLength(starts) || value.u.list->num > 4096) return nullptr;
+    jclass binary = env->FindClass("[B");
+    if (!binary) return nullptr;
+    auto rows = env->NewObjectArray(value.u.list->num, binary, nullptr);
+    env->DeleteLocalRef(binary);
+    if (!rows) return nullptr;
+    size_t total = 0;
+    for (int i = 0; i < value.u.list->num; ++i) {
+        const auto &entry = value.u.list->values[i];
+        if (entry.format != MPV_FORMAT_NODE_MAP || !entry.u.list) return nullptr;
+        const char *title = "";
+        double seconds = -1;
+        const auto &map = *entry.u.list;
+        for (int j = 0; j < map.num; ++j) {
+            auto &field = map.values[j];
+            if (std::strcmp(map.keys[j], "title") == 0 && field.format == MPV_FORMAT_STRING && field.u.string)
+                title = field.u.string;
+            if (std::strcmp(map.keys[j], "time") == 0 && field.format == MPV_FORMAT_DOUBLE)
+                seconds = field.u.double_;
+        }
+        if (!std::isfinite(seconds) || seconds < 0 || seconds >= (1LL << 42) / 1000.0) return nullptr;
+        auto length = std::strlen(title);
+        if (length > 16384 || (total += length) > 1024 * 1024) return nullptr;
+        jlong at = static_cast<jlong>(std::llround(seconds * 1000000.0));
+        env->SetLongArrayRegion(starts, i, 1, &at);
+        if (env->ExceptionCheck()) return nullptr;
+        auto bytes = env->NewByteArray(static_cast<jsize>(length));
+        if (!bytes) return nullptr;
+        if (length != 0) {
+            env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(length), reinterpret_cast<const jbyte *>(title));
+            if (env->ExceptionCheck()) return nullptr;
+        }
+        env->SetObjectArrayElement(rows, i, bytes);
+        env->DeleteLocalRef(bytes);
+        if (env->ExceptionCheck()) return nullptr;
+    }
+    return rows;
 }
