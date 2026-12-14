@@ -18,7 +18,13 @@ HERE = Path(__file__).resolve().parent
 A = runpy.run_path(str(HERE / "tv-assemble.py"))
 O, ROOT = A["O"], A["ROOT"]
 read, sha, require = A["read"], A["sha"], A["require"]
-LOCK = "538c7ecc20da6a1ff70b633c9b04a144129f8ee2f38da0dd2e477c5d4c5f8fcc"
+LOCK = "69a935380c720973e8f35bc9ec0c162762a914e462fc0300245b4aa19ea64ef3"
+EXTRACTOR = "com/github/TeamNewPipe/NewPipeExtractor/v0.26.5/NewPipeExtractor-v0.26.5"
+EXTRACTOR_PIN = "229ee44415608906b6f3485b5b38bb2f98300a53e2217980b24fa93db8292d9c"
+EXTRACTOR_DOC = {
+    "sources": (512084, "693c1e23cfaae77af3693af2441261ab89d55a89b11a35d36ecdec03dbb4e7c8"),
+    "javadoc": (2076753, "f0be525a3f1ccbd07b717070253388d55e0b4fefe6a465517382e25e87986a2f"),
+}
 KOTLIN = "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
 KOTLIN_API = "org.jetbrains.kotlin:kotlin-gradle-plugin-api:2.2.10"
 AGP = "com.android.tools.build:gradle:9.5.3"
@@ -115,6 +121,8 @@ def parse(data):
     jitpack = {url.removeprefix(ORIGINS["jitpack"]) for _, _, url, alias in O["PROJECT"]["pins"]()
                if alias != "@agp"}
     jitpack.update(path.rsplit(".", 1)[0] + ".pom" for path in tuple(jitpack))
+    jitpack.add(EXTRACTOR + ".module")
+    prior[EXTRACTOR + ".module"] = EXTRACTOR_PIN
     for line in data.decode("ascii").splitlines():
         pin, length, repo, path = line.split()
         require(repo in ORIGINS and path not in entries and 0 < int(length) <= (128 << 20)
@@ -235,7 +243,29 @@ def verify_module(key, model):
 
 def aliases(key, model, inventory, resolved):
     base = key.rsplit("/", 1)[0] + "/"
+    extractor = key == EXTRACTOR + ".module"
+    if extractor:
+        require(inventory[key] == (EXTRACTOR_PIN, 4168, "jitpack") and
+                [v["name"] for v in model["variants"]] ==
+                ["apiElements", "runtimeElements", "sourcesElements", "javadocElements"],
+                "Unexpected extractor publication")
     for variant in model["variants"]:
+        if extractor:
+            attr = variant["attributes"]
+            item, = variant["files"]
+            name = variant["name"].removesuffix("Elements")
+            require(item["name"] == item["url"] == "NewPipeExtractor-v0.26.5.jar",
+                    "Unexpected extractor file")
+            if name in EXTRACTOR_DOC:
+                # JitPack publishes both documentation variants under the same filename as
+                # the runtime JAR. Reject any change; they are never binary aliases or inputs.
+                require(attr["org.gradle.category"] == "documentation" and
+                        attr["org.gradle.docstype"] == name and attr["org.gradle.usage"] == "java-runtime" and
+                        (item["size"], item["sha256"]) == EXTRACTOR_DOC[name], "Wrong extractor doc variant")
+                continue
+            require(attr["org.gradle.category"] == "library" and attr["org.gradle.usage"] == "java-" + name and
+                    (item["sha256"], item["size"]) == inventory[EXTRACTOR + ".jar"][:2],
+                    "Unexpected extractor binary")
         for item in variant.get("files", []):
             name, url = item["name"], item["url"]
             require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_+.-]*", name), "Bad module alias: " + name)
@@ -355,6 +385,12 @@ def report_for(report, entries, repository_sha, stock_sha, metadata):
         if group.startswith("leanback"):
             require({f for f in selected.values() if f in stock_sha} == set(stock_sha),
                     "Incomplete Media3 inputs")
+            extractor = "com.github.TeamNewPipe:NewPipeExtractor:v0.26.5"
+            usage = "apiElements" if group == "leanbackCompile" else "runtimeElements"
+            require(selected.get(extractor) == "NewPipeExtractor-v0.26.5.jar" and
+                    any(e.endswith("|" + extractor + "|" + usage) for e in edges) and
+                    all(e.endswith("|" + usage) for e in edges if e.split("|")[2] == extractor),
+                    "Wrong extractor binary or variant: " + group)
             variant = "androidApiElements-published" if group == "leanbackCompile" else "androidRuntimeElements-published"
             # java-base alone can select a desktop JAR in place of the Android AAR.
             # Check both the logical variant and the real selected platform component.

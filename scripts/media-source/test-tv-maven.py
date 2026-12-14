@@ -182,6 +182,12 @@ def test_projection(report, digest, inventory, modules, metadata):
     failed["leanbackCompile"]["artifacts"] = [s for s in failed["leanbackCompile"]["artifacts"]
                                                  if not s.startswith("androidx.media3:media3-container:")]
     reject("missing Media3", report_for, failed, inventory, digest, stock, metadata)
+    failed = deepcopy(actual)
+    probe = failed["leanbackRuntime"]
+    probe["edges"] = [x.replace("|com.github.TeamNewPipe:NewPipeExtractor:v0.26.5|runtimeElements",
+                                "|com.github.TeamNewPipe:NewPipeExtractor:v0.26.5|sourcesElements")
+                      for x in probe["edges"]]
+    reject("documentation selected", report_for, failed, inventory, digest, stock, metadata)
 
 
 if __name__ == "__main__":
@@ -202,7 +208,17 @@ if __name__ == "__main__":
     suspect[key] = ("0" * 64, *items[key][1:])
     reject("wrong module alias digest", M["variant_names"], args.seed.absolute(), suspect)
     metadata = M["missing_metadata"](args.seed.absolute(), items)
-    require(any(name.endswith("/NewPipeExtractor-v0.26.5.module") for name in metadata),
-            "Review changed JitPack publication evidence")
+    require(not metadata, "Missing published metadata")
+    ext = M["EXTRACTOR"] + ".module"
+    require(M["missing_metadata"](args.seed.absolute(), {k: v for k, v in items.items() if k != ext}) == [ext],
+            "Missing extractor publication no longer detected")
+    reject("unapproved extractor", parse, lock.replace(M["EXTRACTOR_PIN"].encode(), b"0" * 64))
+    for i in range(4):
+        model = json.loads(read(args.seed / ext))
+        model["variants"][i]["files"][0]["sha256"] = "0" * 64
+        reject("extractor file " + str(i), M["aliases"], ext, model, items, dict(items))
+    model = json.loads(read(args.seed / ext))
+    model["variants"][2]["attributes"]["org.gradle.category"] = "library"
+    reject("extractor sources treated as binary", M["aliases"], ext, model, items, dict(items))
     test_projection(args.report.absolute(), pin, names, args.modules.absolute(), metadata)
     print("OFFLINE_MAVEN_CONTROLS", len(items), pin)
