@@ -75,3 +75,14 @@ extern "C" FM593_MPV_EXPORT bool fm593_mpv_set_subtitle_presentation(
 
 // Revoke the current lease, then wait for libmpv and all registered callbacks before disposal.
 extern "C" FM593_MPV_EXPORT void fm593_mpv_terminate_owned(fm593_mpv_owned *owned) noexcept;
+
+#ifdef FM593_OPEN_SESSION
+// Only available in the open session. Never accepts property names or command text.
+struct fm593_clock {
+    int64_t position_ms, duration_ms;
+    bool paused, seekable;
+};
+bool fm593_clock_read(fm593_mpv_owned *, uint64_t, int64_t, fm593_clock &) noexcept;
+bool fm593_pause(fm593_mpv_owned *, uint64_t, int64_t, bool) noexcept;
+bool fm593_seek(fm593_mpv_owned *, uint64_t, int64_t, int64_t) noexcept;
+#endif

@@ -137,7 +137,61 @@ public final class OpenSessionHostCheck {
         System.out.println("APP_LOCAL_EDL shared descriptor, bounded seek, owner revocation, loaded, audio and EOF");
     }
 
+    private static void seekPlayback(Path file, long first, long second) throws Exception {
+        var alive = new AtomicBoolean(true);
+        java.util.function.BooleanSupplier owner = alive::get;
+        try (var channel = FileChannel.open(file);
+             var session = MpvOpenSession.open(new Object(), true);
+             var unrelated = MpvOpenSession.open(new Object())) {
+            var bridge = session.player();
+            // PCM's untimed sink buffers up to 65536 samples before output. Keep
+            // both sides of the seek long enough that EOF cannot preempt pause.
+            var parts = new MpvProgressiveInput[5];
+            for (int i = 0; i < parts.length; ++i) {
+                parts[i] = i % 2 == 0 ? MpvProgressiveInput.borrowLocal(channel, 7, first, owner)
+                        : MpvProgressiveInput.borrowLocal(channel, 7 + first + 13, second, owner);
+            }
+            var item = new MpvOwnedBridge.Edl(parts, new long[]{600, 600, 600, 600, 600}, owner);
+            check(bridge.clock(null) == null && !bridge.pause(null, false) && !bridge.seek(null, 10));
+            check(bridge.loadEdl(item, 1) >= 0);
+            MpvOwnedBridge.RenderTicket ticket = null;
+            boolean jumped = false, resumed = false, finished = false;
+            long deadline = System.nanoTime() + 8_000_000_000L;
+            while (!finished && System.nanoTime() < deadline) {
+                int event = bridge.pollOwnedEvent(50);
+                check(event >= 0);
+                if (event == 7) finished = true;
+                if (event != 21) continue; // PLAYBACK_RESTART, after decode is ready
+                if (ticket == null) ticket = bridge.renderTicket(1);
+                var clock = bridge.clock(ticket);
+                System.out.println("OPEN_MPV_CLOCK " + clock);
+                check(clock != null && clock.durationMs() == 3000 && clock.seekable());
+                if (!jumped) {
+                    check(clock.paused() && clock.positionMs() <= 20);
+                    var other = unrelated.player();
+                    check(other.clock(ticket) == null && !other.pause(ticket, false) && !other.seek(ticket, 5));
+                    check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
+                            && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
+                    check(bridge.pause(ticket, true));
+                    check(bridge.seek(ticket, 750));
+                    jumped = true;
+                } else if (!resumed) {
+                    check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
+                    check(bridge.pause(ticket, false));
+                    resumed = true;
+                }
+            }
+            check(finished && resumed && ticket != null);
+            check(bridge.clock(ticket) == null && !bridge.seek(ticket, 0) && !bridge.pause(ticket, true));
+        }
+        System.out.println("OPEN_MPV_SEEK paused 0 -> 750ms, resume through EOF, refused wrong owner and expired ticket");
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length == 4 && "seek".equals(args[3])) {
+            seekPlayback(Path.of(args[0]), Long.parseLong(args[1]), Long.parseLong(args[2]));
+            return;
+        }
         for (int i = 0; i < 6; ++i) {
             var ref = cycle();
             for (int attempt = 0; attempt < 20 && ref.get() != null; ++attempt) {

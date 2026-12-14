@@ -138,7 +138,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 16, "Expected exactly 16 native methods")
+    require(len(sources) == 19, "Expected exactly 19 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -171,7 +171,7 @@ def bundle(root, ff, ndk, sdk, deps):
             for key in (*BRIDGE, "MpvOpenSession")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=16/16 each; closure=7 each;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=19/19 each; closure=7 each;", out.name, len(blob), sha(blob))
 
 
 def main():

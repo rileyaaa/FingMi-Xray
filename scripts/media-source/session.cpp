@@ -18,7 +18,7 @@ template<class T> jlong bits(T *p) {
     return static_cast<jlong>(reinterpret_cast<uintptr_t>(p));
 }
 
-bool setup(mpv_handle *p, jobject output) {
+bool setup(mpv_handle *p, jobject output, bool paused) {
 #ifdef __ANDROID__
     int64_t window = bits(output);
     // mpv/video/out/android_common.c converts WinID back to the Java Surface on its VO thread.
@@ -37,13 +37,15 @@ bool setup(mpv_handle *p, jobject output) {
         mpv_set_option_string(p, "audio-display", "no") < 0)
         return false;
 #endif
-    return mpv_set_option_string(p, "autoload-files", "no") >= 0 &&
+    return mpv_set_option_string(p, "pause", paused ? "yes" : "no") >= 0 &&
+           mpv_set_option_string(p, "autoload-files", "no") >= 0 &&
            mpv_set_option_string(p, "terminal", "no") >= 0 && mpv_initialize(p) >= 0;
 }
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_fingmi593_tv_MpvOpenSession_nativeOpen(JNIEnv *env, jclass, jobject surface, jlongArray lease) {
+Java_com_fingmi593_tv_MpvOpenSession_nativePrepare(
+        JNIEnv *env, jclass, jobject surface, jlongArray lease, jboolean paused) {
     if (!surface || !lease || env->GetArrayLength(lease) != 2) return JNI_FALSE;
 #ifdef __ANDROID__
     jclass type = env->FindClass("android/view/Surface");
@@ -55,7 +57,7 @@ Java_com_fingmi593_tv_MpvOpenSession_nativeOpen(JNIEnv *env, jclass, jobject sur
     jobject ref = env->NewGlobalRef(surface);
     if (!ref) return JNI_FALSE;
     mpv_handle *p = mpv_create();
-    if (p && setup(p, ref)) {
+    if (p && setup(p, ref, paused == JNI_TRUE)) {
         const jlong values[] = {bits(p), bits(ref)};
         env->SetLongArrayRegion(lease, 0, 2, values);
         if (!env->ExceptionCheck()) return JNI_TRUE;

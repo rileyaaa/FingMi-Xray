@@ -340,7 +340,7 @@ constexpr char secondary_delay[] = "file-local-options/secondary-sub-delay";
 constexpr char primary_visibility[] = "file-local-options/sub-visibility";
 constexpr char secondary_visibility[] = "file-local-options/secondary-sub-visibility";
 
-bool subtitle_current(fm593_mpv_owned *own, uint64_t request, int64_t entry) noexcept {
+bool playback_current(fm593_mpv_owned *own, uint64_t request, int64_t entry) noexcept {
     if (!own || entry <= 0 || own->events.ready(request) != entry) return false;
     // Read actual native playback position, not just the most recently dispatched
     // event. On this one-source player no second controller may advance the playlist.
@@ -376,8 +376,8 @@ struct NativeSubtitleOptions {
 extern "C" bool fm593_mpv_get_subtitle_presentation(
         fm593_mpv_owned *owned, uint64_t request, int64_t entry, fm593_mpv_subtitle_presentation *out) noexcept {
     NativeSubtitleOptions raw{};
-    if (!out || !subtitle_current(owned, request, entry) || !raw.read(owned->handle) ||
-            !subtitle_current(owned, request, entry))
+    if (!out || !playback_current(owned, request, entry) || !raw.read(owned->handle) ||
+            !playback_current(owned, request, entry))
         return false;
     *out = {std::llround(raw.main_delay * 1000.0), std::llround(raw.second_delay * 1000.0),
             raw.main_visible != 0, raw.second_visible != 0};
@@ -388,7 +388,7 @@ extern "C" bool fm593_mpv_set_subtitle_presentation(
         fm593_mpv_owned *owned, uint64_t request, int64_t entry,
         const fm593_mpv_subtitle_presentation *value) noexcept {
     if (!value || !subtitle_offset_valid(value->primary_ms) || !subtitle_offset_valid(value->secondary_ms) ||
-            !subtitle_current(owned, request, entry))
+            !playback_current(owned, request, entry))
         return false;
     NativeSubtitleOptions before{};
     if (!before.read(owned->handle)) return false;
@@ -403,15 +403,15 @@ extern "C" bool fm593_mpv_set_subtitle_presentation(
     };
     size_t count = 0;
     for (const auto &option : options) {
-        if (!subtitle_current(owned, request, entry)) break;
+        if (!playback_current(owned, request, entry)) break;
         if (mpv_set_property(owned->handle, option.property, option.format, option.next) < 0) break;
         ++count;
     }
-    if (count == std::size(options) && subtitle_current(owned, request, entry)) return true;
+    if (count == std::size(options) && playback_current(owned, request, entry)) return true;
     // Do not claim an applied value or write rollback into a replacement entry.
     // mpv owns restoration when this file retires. Roll back any partial update
     // best-effort only while the same file is still alive.
-    while (count > 0 && subtitle_current(owned, request, entry)) {
+    while (count > 0 && playback_current(owned, request, entry)) {
         const auto &option = options[--count];
         (void)mpv_set_property(owned->handle, option.property, option.format, option.previous);
     }
@@ -421,3 +421,44 @@ extern "C" bool fm593_mpv_set_subtitle_presentation(
 extern "C" void fm593_mpv_terminate_owned(fm593_mpv_owned *owned) noexcept {
     delete owned;
 }
+
+#ifdef FM593_OPEN_SESSION
+namespace {
+constexpr int64_t max_ms = (1LL << 42) - 1;
+int64_t read_time(mpv_handle *handle, const char *key) noexcept {
+    double value = 0;
+    if (mpv_get_property(handle, key, MPV_FORMAT_DOUBLE, &value) < 0 ||
+            !std::isfinite(value) || value < 0 || value > max_ms / 1000.0) return -1;
+    return std::llround(value * 1000.0);
+}
+}
+
+bool fm593_clock_read(fm593_mpv_owned *own, uint64_t request, int64_t entry, fm593_clock &clock) noexcept {
+    if (!playback_current(own, request, entry)) return false;
+    int pause = 0, seekable = 0;
+    clock.position_ms = read_time(own->handle, "time-pos");
+    clock.duration_ms = read_time(own->handle, "duration");
+    if (clock.position_ms < 0 || mpv_get_property(own->handle, "pause", MPV_FORMAT_FLAG, &pause) < 0 ||
+            mpv_get_property(own->handle, "seekable", MPV_FORMAT_FLAG, &seekable) < 0) return false;
+    clock.paused = pause != 0;
+    clock.seekable = seekable != 0;
+    return playback_current(own, request, entry);
+}
+
+bool fm593_pause(fm593_mpv_owned *own, uint64_t request, int64_t entry, bool paused) noexcept {
+    if (!playback_current(own, request, entry)) return false;
+    int value = paused, actual = -1;
+    return mpv_set_property(own->handle, "pause", MPV_FORMAT_FLAG, &value) >= 0 &&
+           mpv_get_property(own->handle, "pause", MPV_FORMAT_FLAG, &actual) >= 0 &&
+           actual == value && playback_current(own, request, entry);
+}
+
+bool fm593_seek(fm593_mpv_owned *own, uint64_t request, int64_t entry, int64_t ms) noexcept {
+    fm593_clock clock{};
+    if (ms < 0 || ms > max_ms || !fm593_clock_read(own, request, entry, clock) ||
+            !clock.seekable || (clock.duration_ms >= 0 && ms >= clock.duration_ms)) return false;
+    double seconds = ms / 1000.0;
+    return mpv_set_property(own->handle, "time-pos", MPV_FORMAT_DOUBLE, &seconds) >= 0 &&
+           playback_current(own, request, entry);
+}
+#endif

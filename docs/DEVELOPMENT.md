@@ -592,3 +592,21 @@ call Gradle. No old media verification gates or application selection change.
   ranges, closed handles, cancelled and retired owners, and truncated data.
   The host-only PCM sink isn't compiled on Android. The descriptor path is
   available to the owner, not yet selected by an Android UI.
+
+### Open session clock and TV playback commands (source variant only)
+
+- The real App bridge now gates pause, absolute seek and readback on one
+  player, command receipt, playlist entry and live media owner. Native code
+  independently compares the playing entry, including after each operation.
+  The open session can start paused. A queued seek is not completion: wait
+  for `PLAYBACK_RESTART` and re-read the position. There is no raw command
+  string or public native handle. The ordinary owner ABI remains unchanged.
+- Host test: a 3000 ms five-part item starts at 0 ms paused, rejects invalid
+  positions and a second player's ticket, seeks into part 2 at 750 ms while
+  paused, resumes, and invalidates the ticket at EOF. 107,999 mono PCM samples
+  at 48 kHz yielded 880/437/880/440 Hz in order. This longer input avoids
+  exhausting the untimed 65,536-sample PCM buffer before testing pause.
+- Real host JNI headers and symbols agreed on all 19 names; a separate
+  build without the open session exports none of the three extra controls.
+  Android packaging now checks the same 19-method contract. Neither this
+  host replay nor a component AAR qualifies the complete TV application.

@@ -27,7 +27,7 @@ cc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-variable -Werror -fvisibi
   -I"$out/compiled-config" -I"$src" -I"$ff/linux-host" -I"$jdk" -I"$jdk/linux" \
   -c "$src/libavcodec/jni.c" -o "$out/jni.o"
 c++ -std=c++17 -O2 -Wall -Wextra -Werror -shared -fPIC -Wl,--no-undefined \
-  -DFINGMI593_PROVEN_SCRIPTLESS=1 -DFM593_HOST_OWNERSHIP_TEST=1 -DFM593_EXPERIMENTAL_OWNED_AUDIO=1 \
+  -DFINGMI593_PROVEN_SCRIPTLESS=1 -DFM593_OPEN_SESSION=1 -DFM593_HOST_OWNERSHIP_TEST=1 -DFM593_EXPERIMENTAL_OWNED_AUDIO=1 \
   -I"$jdk" -I"$jdk/linux" -I"$src" -I"$ff/linux-host" -I"$prefix/include" -I"$probe" \
   -include "$out/jni/com_fingmi593_tv_MpvOpenSession.h" -include "$out/jni/com_fingmi593_tv_MpvOwnedBridge.h" \
   "$here/session.cpp" "$probe/"{MpvAndroidOwnedBinding,MpvOwnedBridgeJni}.cpp "$out/jni.o" \
@@ -39,3 +39,22 @@ env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
     -cp "$out/classes:$cp" com.fingmi593.tv.OpenSessionHostCheck packed-media \
     "$(stat -c %s "$mp/fixtures/lower.wav")" "$(stat -c %s "$mp/fixtures/upper.wav")"
 python3 -I "$here/../fingmi593-mpv-open-fixtures.py" verify "$out"
+mkdir "$out/seek"
+cd "$out/seek"
+env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
+  python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
+    -cp "$out/classes:$cp" com.fingmi593.tv.OpenSessionHostCheck "$out/packed-media" \
+    "$(stat -c %s "$mp/fixtures/lower.wav")" "$(stat -c %s "$mp/fixtures/upper.wav")" seek
+python3 -I -B - "$here/../fingmi593-mpv-open-fixtures.py" <<'PY'
+import array, runpy, sys, wave
+with wave.open("edl-output.wav", "rb") as f:
+    assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)
+    data = array.array("h", f.readframes(f.getnframes()))
+if sys.byteorder != "little":
+    data.byteswap()
+assert 107400 <= len(data) <= 108600, len(data)
+tone = runpy.run_path(sys.argv[1])["estimate"]
+frequencies = [round(tone(data, start, start + 300)) for start in (50, 550, 1150, 1750)]
+assert all(abs(actual - target) < 20 for actual, target in zip(frequencies, [880, 440, 880, 440])), frequencies
+print(f"OPEN_MPV_AFTER_SEEK {len(data)} samples {frequencies} Hz")
+PY

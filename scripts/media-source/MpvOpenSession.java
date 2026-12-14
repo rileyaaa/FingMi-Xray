@@ -13,13 +13,17 @@ final class MpvOpenSession implements AutoCloseable {
     private MpvOwnedBridge player;
 
     static MpvOpenSession open(Object surface) {
-        Objects.requireNonNull(surface);
-        System.loadLibrary("fingmi593-open-session");
-        return new MpvOpenSession(surface);
+        return open(surface, false);
     }
 
-    private MpvOpenSession(Object surface) {
-        if (!nativeOpen(surface, lease)) throw new IllegalStateException("Cannot open MPV output");
+    static MpvOpenSession open(Object surface, boolean startPaused) {
+        Objects.requireNonNull(surface);
+        System.loadLibrary("fingmi593-open-session");
+        return new MpvOpenSession(surface, startPaused);
+    }
+
+    private MpvOpenSession(Object surface, boolean startPaused) {
+        if (!nativePrepare(surface, lease, startPaused)) throw new IllegalStateException("Cannot open MPV output");
         try {
             var offer = new MpvOwnedBridge.Initialization(lease[0]);
             try {
@@ -60,6 +64,6 @@ final class MpvOpenSession implements AutoCloseable {
         if (worker != Thread.currentThread()) throw new IllegalStateException("Wrong MPV worker");
     }
 
-    private static native boolean nativeOpen(Object surface, long[] lease);
+    private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused);
     private static native void nativeRelease(long unadopted, long globalSurface);
 }

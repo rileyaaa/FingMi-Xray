@@ -254,6 +254,45 @@ final class MpvOwnedBridge implements AutoCloseable {
                 state.primaryVisible, state.secondaryVisible) && readyEntry(request) == entry;
     }
 
+    /** Snapshot on the owning worker. An unknown duration is normal for live media. */
+    record Clock(long positionMs, long durationMs, boolean paused, boolean seekable) { }
+
+    private boolean current(RenderTicket source) {
+        requireWorker(worker);
+        return source != null && source.player == this && source.entry == readyEntry(source.request);
+    }
+
+    Clock clock(RenderTicket source) {
+        if (!current(source)) return null;
+        try {
+            long[] state = nativeClock(owned, source.request, source.entry);
+            return state != null && state.length == 4 && current(source)
+                    ? new Clock(state[0], state[1] < 0 ? C.TIME_UNSET : state[1], state[2] != 0, state[3] != 0)
+                    : null;
+        } catch (UnsatisfiedLinkError oldOwner) {
+            return null;
+        }
+    }
+
+    boolean pause(RenderTicket source, boolean paused) {
+        if (!current(source)) return false;
+        try {
+            return nativePause(owned, source.request, source.entry, paused) && current(source);
+        } catch (UnsatisfiedLinkError oldOwner) {
+            return false;
+        }
+    }
+
+    /** Accepted absolute seek; the event loop must still observe playback restart and the new position. */
+    boolean seek(RenderTicket source, long positionMs) {
+        if (!current(source) || positionMs < 0 || positionMs > MAX_START_MS) return false;
+        try {
+            return nativeSeek(owned, source.request, source.entry, positionMs) && current(source);
+        } catch (UnsatisfiedLinkError oldOwner) {
+            return false;
+        }
+    }
+
     enum ResumeFenceState { PENDING, READY, STALE, STOPPED, TIMED_OUT, FAILED, CLOSED }
 
     static final class ResumeFence {
@@ -365,6 +404,9 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native long[] nativeGetSubtitlePresentation(long owned, long request, long entry);
     private static native boolean nativeSetSubtitlePresentation(long owned, long request, long entry, long primaryMs,
                                                                 long secondaryMs, boolean primary, boolean secondary);
+    private static native long[] nativeClock(long owned, long request, long entry);
+    private static native boolean nativePause(long owned, long request, long entry, boolean paused);
+    private static native boolean nativeSeek(long owned, long request, long entry, long positionMs);
     private static native int nativePollEvent(long owned, int waitMillis);
     private static native long nativeBeginResumeFence(long owned, long request, long entry);
     private static native int nativeReadResumeFence(long owned, long ticket);

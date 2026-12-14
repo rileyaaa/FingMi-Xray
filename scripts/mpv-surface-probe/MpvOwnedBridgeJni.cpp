@@ -182,3 +182,30 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_fingmi593_tv_MpvOwnedBridge_nativeTerminate(JNIEnv *, jclass, jlong handle) {
     fm593_mpv_terminate_owned(decode<fm593_mpv_owned>(handle));
 }
+
+#ifdef FM593_OPEN_SESSION
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeClock(JNIEnv *env, jclass, jlong handle, jlong request, jlong entry) {
+    fm593_clock state{};
+    if (request <= 0 || !fm593_clock_read(decode<fm593_mpv_owned>(handle), request, entry, state))
+        return nullptr;
+    jlong values[] = {state.position_ms, state.duration_ms, state.paused, state.seekable};
+    auto result = env->NewLongArray(4);
+    if (result) env->SetLongArrayRegion(result, 0, 4, values);
+    return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativePause(
+        JNIEnv *, jclass, jlong handle, jlong request, jlong entry, jboolean paused) {
+    return request > 0 && fm593_pause(decode<fm593_mpv_owned>(handle), request, entry, paused == JNI_TRUE)
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeSeek(
+        JNIEnv *, jclass, jlong handle, jlong request, jlong entry, jlong position_ms) {
+    return request > 0 && fm593_seek(decode<fm593_mpv_owned>(handle), request, entry, position_ms)
+            ? JNI_TRUE : JNI_FALSE;
+}
+#endif
