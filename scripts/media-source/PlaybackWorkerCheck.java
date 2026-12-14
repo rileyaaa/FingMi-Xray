@@ -64,18 +64,25 @@ public final class PlaybackWorkerCheck {
                 var swap = until(worker, x -> x.confirmed() == 2).tracks();
                 check(selected(swap, MpvTrackSnapshot.SUBTITLE, 1) == 2);
                 check(selected(swap, MpvTrackSnapshot.SUBTITLE, 8) == 1);
-                check(worker.select(swap, 2, 0, 0) == 3);
-                var muted = until(worker, x -> x.confirmed() == 3).tracks();
+                check(worker.selectPrimary(swap, 2, 0, false) == 3);
+                var promoted = until(worker, x -> x.confirmed() == 3).tracks();
+                check(selected(promoted, MpvTrackSnapshot.SUBTITLE, 1) == 1);
+                check(selected(promoted, MpvTrackSnapshot.SUBTITLE, 8) == 0);
+                check(worker.select(promoted, 2, 1, 2) == 4);
+                var restored = until(worker, x -> x.confirmed() == 4).tracks();
+                check(selected(restored, MpvTrackSnapshot.SUBTITLE, 8) == 2);
+                check(worker.selectPrimary(restored, 2, 1, true) == 5);
+                var muted = until(worker, x -> x.confirmed() == 5).tracks();
                 check(selected(muted, MpvTrackSnapshot.SUBTITLE, 1) == 0);
                 check(selected(muted, MpvTrackSnapshot.SUBTITLE, 8) == 0);
-                check(worker.seek(0) == 4);
-                var ready = until(worker, x -> x.confirmed() == 4);
+                check(worker.seek(0) == 6);
+                var ready = until(worker, x -> x.confirmed() == 6);
                 check(ready.clock().paused() && selected(ready.tracks(), MpvTrackSnapshot.AUDIO, 1) == 2);
-                check(worker.pause(false) == 5 && worker.awaitRelease(8, TimeUnit.SECONDS));
+                check(worker.pause(false) == 7 && worker.awaitRelease(8, TimeUnit.SECONDS));
                 check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
                 check(worker.select(muted, 1, 1, 2) == 0 && worker.snapshot().tracks() == null);
                 java.nio.file.Files.move(Path.of("edl-output.wav"), Path.of("selected.wav"));
-                System.out.println("OPEN_MPV_TRACKS 2 audio + 2 ASS; select, swap, disable, stale list, seek, EOF");
+                System.out.println("OPEN_MPV_TRACKS 2 audio + 2 ASS; select, swap, promote, restore, disable, stale list, seek, EOF");
             }
         }
     }

@@ -748,3 +748,12 @@ call Gradle. No old media verification gates or application selection change.
   the track API and 23 native methods in the resulting DEX/ABIs. For the
   previous revision without speed or track selection, [49194776798](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49194776798)
   built the prior 20-method adapter (API 24), not this revision.
+
+`PlayerManager.setPrimaryTrack` and `TrackUtil.findRestorationOverride`
+distinguish removing only the main text track from disabling the entire text
+type. The first open-item mapping conflated those operations. The corrected
+worker promotes the still-active secondary to main on a main-only deselection,
+while disabling text switches both off. Four local session runs verified the
+actual ASS selection flags before and after swap, promotion, restoration and
+full mute; audio 2 still decoded 192,000 samples after seeking. Android UI
+and the full app remain separate tests.

@@ -102,6 +102,18 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return requested;
     }
 
+    // PlayerManager.setPrimaryTrack supplies an empty text override when the
+    // viewer turns off only the primary. A disabled text type mutes both instead.
+    long selectPrimary(MpvTrackSnapshot from, int audio, int primary, boolean disabled) {
+        if (from == null) return 0;
+        int secondary = 0;
+        for (var item : from.tracks)
+            if (item.type == MpvTrackSnapshot.SUBTITLE && (item.flags & 8) != 0) secondary = item.id;
+        if (disabled) return select(from, audio, 0, 0);
+        if (primary == 0 || primary == secondary) return select(from, audio, secondary, 0);
+        return select(from, audio, primary, secondary);
+    }
+
     synchronized long select(MpvTrackSnapshot from, int audio, int primary, int secondary) {
         if (requested == Long.MAX_VALUE || !controllable() || from == null || from != state.tracks ||
                 audio < 0 || primary < 0 || secondary < 0 || primary != 0 && primary == secondary) return 0;

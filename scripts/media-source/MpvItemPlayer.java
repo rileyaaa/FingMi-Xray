@@ -133,8 +133,12 @@ final class MpvItemPlayer extends SimpleBasePlayer {
                     text = override.trackIndices.isEmpty() ? 0 : track.id;
                 }
             }
-            if (mute) text = 0;
-            return worker.select(source, sound, text, text == 0 || text == secondary ? 0 : secondary);
+            long seq = worker.selectPrimary(source, sound, text, mute);
+            if (seq != 0) {
+                promotionReceipt = seq;
+                promotion = !mute && text == 0 ? captions.activeSecondarySelection : null;
+            }
+            return seq;
         }
     }
 
@@ -285,9 +289,7 @@ final class MpvItemPlayer extends SimpleBasePlayer {
     }
 
     @Override protected ListenableFuture<?> handleSetTrackSelectionParameters(TrackSelectionParameters parameters) {
-        long seq = displayed == null ? 0 : displayed.apply(parameters);
-        if (seq != 0) promotion = null;
-        return queued(seq);
+        return queued(displayed == null ? 0 : displayed.apply(parameters));
     }
 
     SubtitleSelectionState getSubtitleSelectionState() {
