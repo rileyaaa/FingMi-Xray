@@ -27,6 +27,7 @@ def methods(path, *names):
 
 
 def projection():
+    catchup = (common / "bean/Catchup.java").read_text(encoding="utf-8")
     channel = common / "bean/Channel.java"
     group = common / "bean/Group.java"
     live = common / "bean/Live.java"
@@ -41,6 +42,9 @@ def projection():
     fields = re.findall(r"(?m)^    private [\w<>, .]+;$", channel.read_text(encoding="utf-8"))
     return """
 import java.util.*;
+import java.net.URI;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.stream.Collectors;
 import java.util.function.Consumer;
 import java.util.regex.*;
@@ -48,11 +52,9 @@ class FavoriteLines {
     @interface Nullable {}
     static class Auth { static class Context {} }
     static class Timeshift {}
-    static class Catchup {
-        static Catchup create(){return new Catchup();}
-        static Catchup decide(Catchup local,Catchup shared){return local;}
-        void setType(String value){} void setSource(String value){} void setReplace(String value){}
-    }
+    @interface SerializedName { String value(); }
+    record EpgData(long getStartTime,long getEndTime){}
+    static """ + catchup[catchup.index("public class Catchup {"):] + """
     static class Drm {
         static Drm create(String key,String type,Map<String,String> headers,boolean forceKey){throw new AssertionError();}
     }
@@ -112,7 +114,7 @@ class FavoriteLines {
 """ + methods(live, r"find(?=\(Group )", "keep", "setKeep", "getKeep") + """
     }
 """ + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text",r"m3u(?:Station)?","extract","extractName","attributeName",
-        "skipSpaces","endsQuotedValue","extractPlainEpg") + "\n" + re.search(
+        "skipSpaces","endsQuotedValue","parseCatchup") + "\n" + re.search(
         r"(?ms)^    private static class Setting \{.*?^    \}",
         parser.read_text(encoding="utf-8"))[0] + """
     static class LiveParser {
@@ -566,6 +568,80 @@ class FavoriteLines {
         }
         System.out.println("TV_M3U_IDENTITY "+valid+"/"+total+" JVM_ONLY");
         check(valid==total,"group identity lost to a quote, descriptive text or same-name station");
+    }
+    void m3uPlaybackFields() {
+        String source="https://tv.invalid/archive?start={utc:}&end={utcend:}";
+        String guide="https://tv.invalid/one.xml,https://tv.invalid/two.xml";
+        String stream="https://tv.invalid/live";
+        String note="catchup-source=\\"other\\" catchup=\\"append\\" catchup-replace=\\"W,X\\" http-user-agent=\\"Wrong\\"";
+        String fakeGuide="tvg-url=\\"other.xml\\"";
+        int passed=0,total=0;
+        for(String marker:List.of("tvg-url","url-tvg","x-tvg-url","X-url-tvg"))
+        for(String q:List.of("\\"","'"))for(String eq:List.of("="," = "))
+        for(String mode:List.of("normal","suffix","description","similar","unrelated","shared","station","opt","plain")){
+            String header="#EXTM3U "+marker+eq+q+guide+q;
+            String fields=" catchup"+eq+q+"default"+q+" catchup-source"+eq+q+source+q
+                +" catchup-replace"+eq+q+"a,b"+q;
+            String ua=" http-user-agent"+eq+q+"News, West"+q;
+            String title="Station, One", opts="";
+            String row="#EXTINF:-1 group-title=\\"G\\"";
+            if(mode.equals("plain"))header="#EXTM3U:"+marker+"="+guide;
+            if(mode.equals("shared"))header+=fields;
+            else if(!mode.equals("unrelated"))row+=fields;
+            if(!mode.equals("unrelated"))row+=ua;
+            switch(mode){
+                case "suffix" -> title+=" "+note;
+                case "description","unrelated" -> {
+                    header+=" summary='Title "+fakeGuide+" "+note+"'";
+                    row+=" note='Words "+note+"'";
+                }
+                case "similar" -> {
+                    header+=" fake-"+fakeGuide;
+                    row+=" alt-"+note.replace(" "," alt-");
+                }
+                case "station" -> header+=" catchup=\\"append\\" catchup-source=\\"?at={utc:}\\"";
+                case "opt" -> opts="#EXTVLCOPT:http-user-agent=Override\\n";
+            }
+            Live feed=new Live();
+            text(feed,String.join("\\n",header,row+","+title,opts+stream));
+            Channel station=feed.getGroups().get(0).getChannel().get(0);
+            Catchup replay=station.getCatchup();
+            boolean none=mode.equals("unrelated");
+            boolean fieldsOk=none?replay.isEmpty():replay.getType().equals("default")
+                    && replay.getSource().equals(source) && replay.getReplace().equals("a,b")
+                    && replay.format(stream,new EpgData(1_000_000,1_500_000)).equals("https://tv.invalid/archive?start=1000&end=1500");
+            String expectedUa=none?"":mode.equals("opt")?"Override":"News, West";
+            if(fieldsOk && station.getName().equals(title) && station.getUa().equals(expectedUa)
+                    && feed.getEpg().equals(guide) && station.getUrls().equals(List.of(stream)))passed++;
+            else if (total-passed<3)
+                System.out.println("FAIL "+marker+" "+mode+" catchup="+fieldsOk+" ua="+station.getUa().equals(expectedUa)+" guide="+feed.getEpg().equals(guide));
+            total++;
+        }
+        for (String prefix:List.of("#EXTM3U ","#EXTM3U:","#EXTM3U,")) {
+            String raw="https://tv.invalid/one.xml?k=a&v=b,https://tv.invalid/two.xml";
+            for (String key:List.of("url-tvg","X-tvg-url")) {
+                for(String mode:List.of("raw","configured","fallback","broken","unrelated")){
+                    String header=prefix+switch(mode){
+                        case "fallback" -> "tvg-url=\\"\\" url-tvg=\\""+raw+"\\"";
+                        case "broken" -> "summary='unclosed "+key+"=\\"other\\"";
+                        case "unrelated" -> "suffix-"+key+"="+raw;
+                        default -> key+"="+raw;
+                    };
+                    Live feed=new Live();
+                    if(mode.equals("configured"))feed.setEpg("configured");
+                    text(feed,String.join("\\n",header,"#EXTINF:-1,Station",stream));
+                    String expected=switch(mode) {
+                        case "configured" -> "configured";
+                        case "broken","unrelated" -> "";
+                        default -> raw;
+                    };
+                    if(feed.getEpg().equals(expected))passed++;
+                    total++;
+                }
+            }
+        }
+        System.out.println("TV_M3U_PLAYBACK_FIELDS "+passed+"/"+total+" JVM_ONLY");
+        check(passed==total,"misattributed catch-up, user agent or guide");
     }
     void m3uBackups() {
         String quoted=" tvg-chno=\\"0072\\" tvg-id=\\"fixture.guide\\" tvg-name=\\"Station, East\\" tvg-logo=\\"icon-one\\"";
@@ -1117,6 +1193,7 @@ class FavoriteLines {
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
             new FavoriteLines().m3uIdentity();
+            new FavoriteLines().m3uPlaybackFields();
             new FavoriteLines().m3uIncomplete();
             new FavoriteLines().m3uIndented();
             new FavoriteLines().mixedTxtLines();

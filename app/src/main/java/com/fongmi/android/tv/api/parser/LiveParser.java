@@ -28,13 +28,6 @@ import okhttp3.Response;
 public class LiveParser {
 
     private static final Pattern M3U = Pattern.compile("^(?!.*#genre#).*#EXTM3U.*", Pattern.MULTILINE);
-    private static final Pattern HTTP_USER_AGENT = Pattern.compile(".*http-user-agent=\"(.?|.+?)\".*");
-    private static final Pattern CATCHUP_REPLACE = Pattern.compile(".*catchup-replace=\"(.?|.+?)\".*");
-    private static final Pattern CATCHUP_SOURCE = Pattern.compile(".*catchup-source=\"(.?|.+?)\".*");
-    private static final Pattern CATCHUP = Pattern.compile(".*catchup=\"(.?|.+?)\".*");
-    private static final Pattern TVG_URL = Pattern.compile(".*tvg-url=\"(.?|.+?)\".*");
-    private static final Pattern URL_TVG = Pattern.compile(".*url-tvg=\"(.?|.+?)\".*");
-    private static final Pattern PLAIN_EPG = Pattern.compile("\"[^\"]*\"|(?:^#EXTM3U[:,]?|\\s)(?:[xX]-)?(?:tvg-url|url-tvg)=(?!\"\\s*\")(\\S+)");
     private static final Pattern LEGACY_NAME = Pattern.compile(".*,(.+?)$");
 
     private static String extract(String line, Pattern pattern) {
@@ -52,7 +45,12 @@ public class LiveParser {
         while (i > 0 && Character.isWhitespace(line.charAt(i - 1))) i--;
         int end = i;
         while (i > 0 && !Character.isWhitespace(line.charAt(i - 1))) i--;
-        return line.substring(i, end);
+        String key = line.substring(i, end);
+        return switch (key) {
+            case "x-tvg-url", "X-tvg-url" -> "tvg-url";
+            case "x-url-tvg", "X-url-tvg" -> "url-tvg";
+            default -> key;
+        };
     }
 
     private static int skipSpaces(String line, int i) {
@@ -80,6 +78,12 @@ public class LiveParser {
     }
 
     private static String extractName(String line, Map<String, String> fields) {
+        boolean header = line.startsWith("#EXTM3U");
+        if (header) {
+            int start = skipSpaces(line, "#EXTM3U".length());
+            if (start < line.length() && (line.charAt(start) == ':' || line.charAt(start) == ',')) start++;
+            line = line.substring(start);
+        }
         char quote = 0;
         int opening = -1;
         StringBuilder value = new StringBuilder();
@@ -100,13 +104,15 @@ public class LiveParser {
                 } else if (endsQuotedValue(line, i + 1)) {
                     String key = attributeName(line, opening);
                     switch (key) {
-                        case "group-title", "tvg-name", "tvg-chno", "tvg-logo", "tvg-id" -> fields.put(key, value.toString().trim());
+                        case "group-title", "tvg-name", "tvg-chno", "tvg-logo", "tvg-id", "http-user-agent",
+                                "catchup", "catchup-source", "catchup-replace", "tvg-url", "url-tvg" ->
+                                fields.put(key, value.toString().trim());
                     }
                     quote = 0;
                 } else {
                     value.append(ch);
                 }
-            } else if (ch == ',') {
+            } else if (!header && ch == ',') {
                 return line.substring(i + 1).trim();
             } else if (ch == '"' || (ch == '\'' && valueStart)) {
                 // Single quotes are tolerated only at the start of a legacy attribute value.
@@ -114,22 +120,28 @@ public class LiveParser {
                 opening = i;
                 value.setLength(0);
                 valueStart = false;
+            } else if (header && valueStart && !Character.isWhitespace(ch)) {
+                // Legacy plain guide URLs may include query parameters and comma-separated lists.
+                String key = attributeName(line, i);
+                int end = i + 1;
+                while (end < line.length() && !Character.isWhitespace(line.charAt(end))) end++;
+                if (key.equals("tvg-url") || key.equals("url-tvg")) fields.putIfAbsent("plain-epg", line.substring(i, end));
+                i = end - 1;
+                valueStart = false;
             } else if (!Character.isWhitespace(ch)) {
                 valueStart = ch == '=';
             }
         }
         // A truncated quoted header has no reliable separator. Preserve its previous parsing.
-        return quote == 0 ? "" : extract(line, LEGACY_NAME);
+        return header || quote == 0 ? "" : extract(line, LEGACY_NAME);
     }
 
-    private static String extractPlainEpg(String line) {
-        Matcher matcher = PLAIN_EPG.matcher(line);
-        while (matcher.find()) {
-            if (matcher.group(1) == null) continue; // Skip quoted text from other attributes.
-            String value = matcher.group(1).replace("\"", "");
-            if (!value.isEmpty()) return value;
-        }
-        return "";
+    private static Catchup parseCatchup(Map<String, String> fields) {
+        Catchup value = Catchup.create();
+        value.setType(fields.getOrDefault("catchup", ""));
+        value.setSource(fields.getOrDefault("catchup-source", ""));
+        value.setReplace(fields.getOrDefault("catchup-replace", ""));
+        return value;
     }
 
     public static void start(Live live) throws Exception {
@@ -211,12 +223,12 @@ public class LiveParser {
             if (setting.find(line)) {
                 setting.check(line);
             } else if (line.startsWith("#EXTM3U")) {
-                catchup.setType(extract(line, CATCHUP));
-                catchup.setSource(extract(line, CATCHUP_SOURCE));
-                catchup.setReplace(extract(line, CATCHUP_REPLACE));
-                if (live.getEpg().isEmpty()) live.setEpg(extract(line, TVG_URL).replace("\"", ""));
-                if (live.getEpg().isEmpty()) live.setEpg(extract(line, URL_TVG).replace("\"", ""));
-                if (live.getEpg().isEmpty()) live.setEpg(extractPlainEpg(line));
+                Map<String, String> fields = new HashMap<>();
+                extractName(line, fields);
+                catchup = parseCatchup(fields);
+                if (live.getEpg().isEmpty()) live.setEpg(fields.getOrDefault("tvg-url", ""));
+                if (live.getEpg().isEmpty()) live.setEpg(fields.getOrDefault("url-tvg", ""));
+                if (live.getEpg().isEmpty()) live.setEpg(fields.getOrDefault("plain-epg", ""));
             } else if (line.startsWith("#EXTINF:")) {
                 // Do not publish or change a station until the entry has a stream.
                 if (pending != null) setting.clear();
@@ -240,17 +252,13 @@ public class LiveParser {
         String name = extractName(line, fields);
         Group group = live.find(Group.create(fields.getOrDefault("group-title", ""), live.isPass()));
         Channel channel = group.find(Channel.create(name));
-        channel.setUa(extract(line, HTTP_USER_AGENT));
+        channel.setUa(fields.getOrDefault("http-user-agent", ""));
         // A backup URL may omit metadata. Only an explicit empty value clears it.
         if (fields.containsKey("tvg-name")) channel.setTvgName(fields.get("tvg-name"));
         if (fields.containsKey("tvg-chno")) channel.setNumber(fields.get("tvg-chno"));
         if (fields.containsKey("tvg-logo")) channel.setLogo(fields.get("tvg-logo"));
         if (fields.containsKey("tvg-id")) channel.setTvgId(fields.get("tvg-id"));
-        Catchup unknown = Catchup.create();
-        unknown.setType(extract(line, CATCHUP));
-        unknown.setSource(extract(line, CATCHUP_SOURCE));
-        unknown.setReplace(extract(line, CATCHUP_REPLACE));
-        channel.setCatchup(Catchup.decide(unknown, catchup));
+        channel.setCatchup(Catchup.decide(parseCatchup(fields), catchup));
         return channel;
     }
 
