@@ -78,7 +78,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs,
                                      boolean playWhenReady, MpvDecoderMode mode) {
-        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady, mode);
+        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady, mode, startMs);
     }
 
     static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs, boolean playWhenReady) {
@@ -87,14 +87,14 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs,
                                      boolean playWhenReady, MpvDecoderMode mode) {
-        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode);
+        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode, startMs);
     }
 
-    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady, MpvDecoderMode mode) {
+    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady, MpvDecoderMode mode, long startMs) {
         Objects.requireNonNull(surface);
         this.owner = Objects.requireNonNull(owner);
         Objects.requireNonNull(mode);
-        Thread pump = new Thread(() -> run(surface, submit, playWhenReady, mode), "FingMi-MPV");
+        Thread pump = new Thread(() -> run(surface, submit, playWhenReady, mode, startMs), "FingMi-MPV");
         pump.start();
     }
 
@@ -197,13 +197,16 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return released.await(timeout, unit);
     }
 
-    private void run(Object surface, Submit submit, boolean playWhenReady, MpvDecoderMode mode) {
+    private void run(Object surface, Submit submit, boolean playWhenReady, MpvDecoderMode mode, long startMs) {
         Phase result = Phase.FAILED;
         try {
             if (!current()) return;
             try (var session = MpvOpenSession.open(surface, !playWhenReady, mode)) {
                 if (!current()) return;
-                if (submit.start(session.player()) >= 0) result = play(session, playWhenReady);
+                if (submit.start(session.player()) >= 0) {
+                    session.seekStart(startMs);
+                    result = play(session, playWhenReady);
+                }
             }
         } catch (RuntimeException | LinkageError failed) {
             result = Phase.FAILED;
@@ -280,6 +283,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             }
             if (change.seekMs != C.TIME_UNSET) {
                 if (!player.seek(ticket, change.seekMs)) return Phase.FAILED;
+                session.seekStart(change.seekMs);
                 // A combined seek + play starts only once the seek's restart has arrived.
                 seekReceipt = change.sequence;
                 if (Boolean.FALSE.equals(change.pause)) {

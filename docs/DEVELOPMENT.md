@@ -882,3 +882,15 @@ late completion from publishing to the next item. Ten repeat JVM runs at 64 MiB
 passed alongside the host worker/PCM regressions. The Android-facing parser, source
 binding and Player callbacks still require the SDK build. No assertion of full
 container timestamps, dynamic addition or complete APK behavior.
+
+### Owned speech / seek
+Runner #49199967089 reached the second track's monotonic timestamp assertion
+after building both MediaCodec wrappers. Its prior message did not include the
+individual offending timestamps; the exact ordering was not reproduced on the
+host. The old handoff accepted pre-roll, overlapping replay and non-increasing
+starts. New subscriptions retain the explicit launch/seek floor through unpause
+and clip a crossing buffer by complete interleaved samples only. A synthetic
+2048-frame 48 kHz crossing keeps sample 256 at 1,200,000 us. The real dual-MKV
+test now requires 1,200,000 rather than 1,199,000 us and prints exact packet
+data on failure. The complete local worker test and 12 additional 2048-frame
+runs passed; next paired Android CI still required.

@@ -39,7 +39,10 @@ public final class NativeCaptureCheck {
         long last = -1, first = -1;
         for (var chunk = queue.peek(); chunk != null; chunk = queue.peek()) {
             if (first == -1) first = chunk.startUs();
-            check(chunk.startUs() >= minStartUs && chunk.startUs() > last && chunk.endUs() > chunk.startUs());
+            if (chunk.startUs() < minStartUs || chunk.startUs() <= last || chunk.endUs() <= chunk.startUs())
+                throw new AssertionError("Invalid timing first=" + first + ", previous=" + last +
+                        ", current=" + chunk.startUs() + ".." + chunk.endUs() + ", minimum=" + minStartUs +
+                        ", packet=" + packets);
             var samples = ByteBuffer.wrap(chunk.pcm()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
             check(Math.abs(samples.remaining() * 1000000L / 48000 - (chunk.endUs() - chunk.startUs())) <= 1);
             while (samples.hasRemaining()) {
@@ -57,7 +60,28 @@ public final class NativeCaptureCheck {
         check(count >= minimumFrames && Math.abs(actual - hz) <= 15);
     }
 
+    private static void straddling() {
+        // Same 48 kHz, 2048-frame granularity as the runner. An old 1.152 s
+        // frame must not become the new subscriber's first post-1.2 s chunk.
+        var bytes = ByteBuffer.allocate(2048 * 2);
+        for (int i = 0; i < 2048; i++) bytes.putShort((short) i);
+        bytes.flip();
+        check(MpvOpenSession.trimPacket(bytes, 2, 1152000, 1194667, 1200000) == -1);
+        check(bytes.position() == 0);
+        int skipped = MpvOpenSession.trimPacket(bytes, 2, 1194667, 1237334, 1200000);
+        check(skipped == 256 && bytes.getShort() == 256);
+        check(MpvOpenSession.sampleTime(1194667, 1237334, skipped, 2048) == 1200000);
+        var stereo = ByteBuffer.allocate(80);
+        check(MpvOpenSession.trimPacket(stereo, 8, 9000, 10000, 9801) == 9);
+        check(stereo.position() == 72 && stereo.remaining() == 8);
+        check(MpvOpenSession.sampleTime(9000, 10000, 9, 10) == 9900);
+        check(MpvOpenSession.trimPacket(stereo, 8, 9900, 10000, 10000) == -1);
+        check(MpvOpenSession.trimPacket(stereo, 8, 9900, 10000, 0) == 0);
+        System.out.println("OPEN_TAP_FLOOR pre-roll rejected, straddle -> 1200000us, whole sample frames");
+    }
+
     public static void main(String[] args) throws Exception {
+        straddling();
         var period = new Object();
         var initial = new Object();
         var other = new Object();
@@ -91,7 +115,7 @@ public final class NativeCaptureCheck {
             speech.drain(done::incrementAndGet);
             speech.drain(done::incrementAndGet);
             check(done.get() == 1 && tap.ticket() == null);
-            tone(last, other, period, 880, 1199000, 83000);
+            tone(last, other, period, 880, 1200000, 83000);
             check(speech.capture(null) && speech.stream() == null);
         }
     }

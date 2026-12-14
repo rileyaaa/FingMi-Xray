@@ -22,6 +22,7 @@ final class MpvOpenSession implements AutoCloseable {
     private MpvOwnedBridge player;
     private Object audioReceipt, audioPeriod, generation;
     private long epoch, entry;
+    private long requestedStartUs, lastPacketUs = -1, previousEndUs;
     private int selected;
     private final long[] metadata = new long[5];
     private byte[] samples;
@@ -85,6 +86,40 @@ final class MpvOpenSession implements AutoCloseable {
                 next.equals(owner.subtitlePresentation(ticket.request, ticket.entry));
     }
 
+    void seekStart(long ms) {
+        requireWorker();
+        requestedStartUs = ms < 0 ? 0 : Math.multiplyExact(ms, 1000);
+        lastPacketUs = -1;
+        previousEndUs = 0;
+    }
+
+    // MPV can supply decoded pre-roll around an exact seek, even for a fresh
+    // subscription. Skip only whole interleaved samples. Never move the start
+    // timestamp forward without also trimming bytes. Use packet duration (rate
+    // changes affect its media interval), not the wall clock or sample rate.
+    static int trimPacket(ByteBuffer data, int stride, long startUs, long endUs, long minimumUs) {
+        if (stride < 1 || data.remaining() % stride != 0 || startUs < 0 || endUs <= startUs)
+            throw new IllegalArgumentException("Invalid native PCM packet");
+        int frames = data.remaining() / stride;
+        if (frames == 0 || endUs <= minimumUs) return -1;
+        if (startUs >= minimumUs) return 0;
+        // Native post-clip tap bounds the timeline to 10^15 us. Calculate the ceiling
+        // via BigInteger here only for a straddling packet, not on normal reads.
+        var amount = java.math.BigInteger.valueOf(minimumUs - startUs)
+                .multiply(java.math.BigInteger.valueOf(frames));
+        var duration = java.math.BigInteger.valueOf(endUs - startUs);
+        int skip = amount.add(duration).subtract(java.math.BigInteger.ONE).divide(duration).intValue();
+        if (skip >= frames) return -1;
+        data.position(data.position() + skip * stride);
+        return skip;
+    }
+
+    static long sampleTime(long startUs, long endUs, int skip, int frames) {
+        if (skip == 0) return startUs;
+        long duration = endUs - startUs;
+        return startUs + duration / frames * skip + duration % frames * skip / frames;
+    }
+
     private void revoke() {
         if (epoch != 0) nativePcmEnable(lease[2], false);
         epoch = entry = selected = 0;
@@ -140,6 +175,8 @@ final class MpvOpenSession implements AutoCloseable {
                 epoch = nativePcmEnable(lease[2], true);
                 if (epoch == 0) { capture.changeOutput(Status.NATIVE_CAPTURE_UNAVAILABLE); return; }
                 generation = new Object();
+                lastPacketUs = -1;
+                previousEndUs = 0;
                 if (samples == null) samples = new byte[65536];
             }
         }
@@ -156,8 +193,18 @@ final class MpvOpenSession implements AutoCloseable {
             }
             if ((!naturalEnd && !player.current(ticket)) || !current.getAsBoolean()) break;
             int encoding = metadata[0] == 1 ? C.ENCODING_PCM_16BIT : C.ENCODING_PCM_FLOAT;
+            var packet = ByteBuffer.wrap(samples, 0, bytes);
+            int stride = (int) metadata[2] * (encoding == C.ENCODING_PCM_16BIT ? 2 : 4);
+            // Adjacent MKV timestamps can be rounded independently; only discard
+            // already published data if the start actually failed to advance.
+            long floor = metadata[3] <= lastPacketUs ? Math.max(requestedStartUs, previousEndUs) : requestedStartUs;
+            int skip = trimPacket(packet, stride, metadata[3], metadata[4], floor);
+            if (skip < 0) continue;
+            long start = sampleTime(metadata[3], metadata[4], skip, bytes / stride);
             if (!capture.publish(audioReceipt, period, generation, (int) metadata[1], (int) metadata[2], encoding,
-                    ByteBuffer.wrap(samples, 0, bytes), metadata[3], metadata[4])) break;
+                    packet, start, metadata[4])) break;
+            lastPacketUs = start;
+            previousEndUs = metadata[4];
         }
     }
 
