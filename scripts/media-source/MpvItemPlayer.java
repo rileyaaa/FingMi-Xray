@@ -565,7 +565,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
 
     SubtitleOffsets getSubtitleOffsets() {
         verifyApplicationThread();
-        return worker.snapshot().offsets();
+        return worker.subtitleOffsets();
     }
 
     @Override protected ListenableFuture<?> handleStop() {

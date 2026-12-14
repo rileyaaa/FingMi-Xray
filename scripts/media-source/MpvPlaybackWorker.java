@@ -63,7 +63,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private volatile boolean retiring;
     private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, null, 0);
     private Changes pending = new Changes();
-    private long audioReceipt, requestedAudioMs;
+    private long audioReceipt, requestedAudioMs, subtitleReceipt;
+    private SubtitleOffsets requestedOffsets;
     private volatile long appliedAudioMs;
     private volatile List<MediaChapter> chapters = List.of();
     private int selectedChapter = -1;
@@ -290,9 +291,19 @@ final class MpvPlaybackWorker implements AutoCloseable {
     synchronized long setSubtitleOffsets(SubtitleOffsets values) {
         if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
                 values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
-        pending.offsets = values;
-        pending.sequence = ++requested;
-        return requested;
+        requestedOffsets = pending.offsets = values;
+        subtitleReceipt = pending.sequence = ++requested;
+        return subtitleReceipt;
+    }
+
+    /** The TV panel reads both sliders synchronously, even when only one changed.
+     * Keep that pair coherent until this worker confirms it; the renderer and
+     * completion receipts must continue to use the actual native snapshot. */
+    synchronized SubtitleOffsets subtitleOffsets() {
+        Snapshot visible = snapshot();
+        if ((visible.phase == Phase.READY || visible.phase == Phase.SEEKING) &&
+                visible.confirmed < subtitleReceipt) return requestedOffsets;
+        return visible.offsets;
     }
 
     /** One application-generated, plain text document; no arbitrary MPV commands. */

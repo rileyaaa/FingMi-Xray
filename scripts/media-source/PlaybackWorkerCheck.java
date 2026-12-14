@@ -9,6 +9,7 @@ import androidx.media3.common.util.TrackChoiceCheck;
 import androidx.media3.mpvplayer.EdlFormatCheck;
 import java.io.IOException;
 import com.fongmi.android.tv.probe.MpvTrackSnapshot;
+import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
 import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -289,6 +290,27 @@ public final class PlaybackWorkerCheck {
                 long seq = worker.setSubtitleOffsets(shifts);
                 check(seq > 0);
                 until(worker, s -> s.confirmed() == seq);
+                // Hold the consumer between two TV slider updates. Changing secondary
+                // must retain the just-edited primary even before the first receipt.
+                long pair;
+                synchronized (worker) {
+                    var prev = worker.subtitleOffsets();
+                    check(shifts.equals(prev));
+                    check(worker.setSubtitleOffsets(SubtitleOffsetUtil.shift(prev, 100 - prev.primaryMs, true, false)) > seq);
+                    var first = worker.subtitleOffsets();
+                    check(new SubtitleOffsets(100, -115).equals(first));
+                    pair = worker.setSubtitleOffsets(SubtitleOffsetUtil.shift(first, -200 - first.secondaryMs, false, true));
+                    check(pair > seq && new SubtitleOffsets(100, -200).equals(worker.subtitleOffsets()));
+                    check(worker.setSubtitleOffsets(new SubtitleOffsets(0, 300001)) == 0);
+                    check(new SubtitleOffsets(100, -200).equals(worker.subtitleOffsets()));
+                    check(shifts.equals(worker.snapshot().offsets()) && worker.snapshot().confirmed() < pair);
+                }
+                var confirmed = until(worker, s -> s.confirmed() == pair);
+                check(new SubtitleOffsets(100, -200).equals(confirmed.offsets()));
+                check(confirmed.offsets().equals(worker.subtitleOffsets()));
+                long restore = worker.setSubtitleOffsets(shifts);
+                check(restore > pair && shifts.equals(until(worker, s -> s.confirmed() == restore).offsets()));
+                System.out.println("OPEN_MPV_SUBTITLE_PAIR pending 100/-115 -> 100/-200, confirmed, restored 37/-115");
                 for (int n = 0; n < 4; n++) {
                     var display = new MpvPlaybackWorker.Visible((n & 1) != 0, (n & 2) != 0);
                     worker.visibility(display.main(), display.second());
