@@ -8,6 +8,7 @@ build/
 .externalNativeBuild/
 node_modules/
 
+.env
 *.jks
 *.properties
 !runtime/gradle.properties
