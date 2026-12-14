@@ -72,6 +72,8 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
             "androidx/media3/exoplayer/text/SubtitleTranscriptSession",
             "androidx/media3/exoplayer/audio/ExoAudioEffectController",
+            "androidx/media3/exoplayer/hls/HlsClipWindow",
+            "androidx/media3/exoplayer/hls/HlsPlaybackTimeline",
             "androidx/media3/common/TvPlayerTransferState",
             "androidx/media3/common/HandoffWindow",
             "androidx/media3/common/CatchUpWindow",
@@ -154,7 +156,7 @@ def compile_owner(root, google, sdk):
     deps = [google / (key + ".jar") for key in ("common", "datasource", "annotation")]
     if sdk:
         deps.extend([google / "exoplayer.jar", google / "extractor.jar", google / "decoder.jar", google / "ui.jar", google / "effect.jar",
-                     root / "audio/classes.jar", compile_guava(sdk)])
+                     google / "exoplayer-hls.jar", root / "audio/classes.jar", compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
@@ -239,6 +241,10 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Lane",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Sink",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$PlatformVideo",
+                         "androidx/media3/exoplayer/hls/HlsClipWindow$Segments",
+                         "androidx/media3/exoplayer/hls/HlsPlaybackTimeline$Update",
+                         "androidx/media3/exoplayer/hls/HlsPlaybackTimeline$Parts",
+                         "androidx/media3/exoplayer/hls/HlsPlaybackTimeline$Parsers",
                          "androidx/media3/effect/VideoAdjustment$Builder",
                          "androidx/media3/effect/VideoAdjustmentController$Filter",
                          "androidx/media3/effect/VideoAdjustmentController$Program",
@@ -264,12 +270,14 @@ def compile_owner(root, google, sdk):
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes_path,
                         "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "ManifestPrefixCheck.java",
                         HERE / "TrackRingCheck.java", HERE / "HandoffWindowCheck.java", HERE / "CatchUpWindowCheck.java",
-                        HERE / "TvEffectsCheck.java",
+                        HERE / "TvEffectsCheck.java", HERE / "HlsClipWindowCheck.java",
                         looks / "VideoEffectProfile.java", looks / "VideoEffectPreset.java",
                         HERE / "PreloadSlotCheck.java",
                         HERE / "PublicationQueueCheck.java", HERE / "DiskPreloadCheck.java"], check=True)
         subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                         "androidx.media3.effect.TvEffectsCheck", root / "presets"], check=True)
+        subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
+                        "androidx.media3.exoplayer.hls.HlsClipWindowCheck"], check=True)
         for name in ("util.TrackRingCheck", "HandoffWindowCheck", "CatchUpWindowCheck"):
             subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                             "androidx.media3.common." + name], check=True)

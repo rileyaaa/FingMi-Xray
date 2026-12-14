@@ -25,9 +25,9 @@ VENDORED = {
 OPEN = "fingmi593-mpv-session-open.aar"
 AUDIO = MPV["AUDIO"]
 SUPPORT = "fingmi593-text.jar"
-STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect"}
+STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect", "exoplayer-hls"}
 EXTRA = {"session", "database", "datasource-okhttp", "transformer", "muxer",
-         "exoplayer-hls", "exoplayer-dash", "exoplayer-rtsp", "exoplayer-smoothstreaming"}
+         "exoplayer-dash", "exoplayer-rtsp", "exoplayer-smoothstreaming"}
 
 
 def digest(data):

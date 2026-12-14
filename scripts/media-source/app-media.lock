@@ -1,7 +1,6 @@
 bc7a495f10fb9964ffc76c50b3aea7e65af249d1b667af6713945a8dc181577e google/session.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-session/1.11.1/media3-session-1.11.1.aar
 520e6f814e42a7d428db187ac073b453c0fcba0f4f5f4edd1cf33fafd2cfb740 google/database.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-database/1.11.1/media3-database-1.11.1.aar
 e34237025865cc24168fcc9653d52ce66ad92d2cfdd2068e751a919846b76908 google/datasource-okhttp.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-datasource-okhttp/1.11.1/media3-datasource-okhttp-1.11.1.aar
-bd7aeac8dc60b3ee926eddbe05e29f27dc53c81514cae3271b2edab693f34262 google/exoplayer-hls.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-hls/1.11.1/media3-exoplayer-hls-1.11.1.aar
 86cef51c2b7602a1bacd0c172e24fdd562b4601b616b56f3a39bb85ae1b46218 google/transformer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-transformer/1.11.1/media3-transformer-1.11.1.aar
 f68fa5996882a5f08ea0925463bc56e1c2b20ead3f556dadba24686fc4c979f1 google/muxer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-muxer/1.11.1/media3-muxer-1.11.1.aar
 eda5ca5879d1016b2f6cb7a79fd8bef864017a3e62e8ece8c25b3a595373920c google/exoplayer-dash.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-dash/1.11.1/media3-exoplayer-dash-1.11.1.aar

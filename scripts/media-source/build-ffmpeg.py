@@ -105,7 +105,7 @@ def compile_java(work, sdk):
     google = work / "inputs/google"
     classes = work / "classes"
     libs = [google / "annotation.jar"]
-    for name in ("common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect"):
+    for name in ("common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect", "exoplayer-hls"):
         dest = google / (name + ".jar")
         with ZipFile(google / (name + ".aar")) as aar:
             dest.write_bytes(aar.read("classes.jar"))
