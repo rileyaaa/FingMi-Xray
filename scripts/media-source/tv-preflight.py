@@ -4,6 +4,7 @@ The type check re-reads each SHA independently. No partial set, second origin,
 persistent cache, APK or secret is involved.
 """
 import argparse
+from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 import os
 import re
@@ -56,6 +57,26 @@ def plan():
     return items
 
 
+def backoff_receipt(headers, status):
+    # Never echo a raw origin header to the job log or use it to start a retry.
+    hint = (headers or {}).get("Retry-After")
+    if hint is None and status != 429:
+        return ""
+    wait = "unspecified" if hint is None else "unrecognized"
+    if hint is not None:
+        hint = hint.strip()
+        if re.fullmatch(r"[0-9]{1,9}", hint):
+            wait = f"{int(hint)}s"
+        elif len(hint) == 29 and hint.isascii() and hint.endswith(" GMT"):
+            try:
+                canonical = format_datetime(parsedate_to_datetime(hint), usegmt=True)
+                if canonical == hint:
+                    wait = canonical
+            except (ValueError, OverflowError):
+                pass
+    return f"; Retry-After={wait}; no retry"
+
+
 def stage(dest):
     require(not os.environ.get("FINGMI_CENTRAL_LIMIT"), "Central backoff active")
     items = plan()
@@ -68,11 +89,14 @@ def stage(dest):
         for pin, name, url, limit in items:
             try:
                 with fetch(url, timeout=90) as response:
-                    require(response.geturl() == url and response.status == 200 and
-                            response.headers.get("Retry-After") is None, "Unexpected response: " + name)
+                    delay = backoff_receipt(response.headers, response.status)
+                    require(response.geturl() == url and response.status == 200 and not delay,
+                            "Unexpected response: " + name + delay)
                     body = response.read((limit << 20) + 1)
             except HTTPError as exc:
-                raise ValueError(f"Blocked compiler input: {name} HTTP {exc.code}") from None
+                with exc:
+                    delay = backoff_receipt(exc.headers, exc.code)
+                    raise ValueError(f"Blocked compiler input: {name} HTTP {exc.code}{delay}") from None
             except (URLError, TimeoutError) as exc:
                 raise ValueError(f"Unavailable compiler input: {name} {type(exc).__name__}") from None
             require(len(body) <= limit << 20, "Oversized compiler input: " + name)

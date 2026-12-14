@@ -831,11 +831,13 @@ public class VodPlaybackController {
 
     private void mergeFlag(Flag activated, Flag item) {
         Flag target = findFlag(item);
+        boolean reversed = state.getHistory() != null && state.getHistory().isRevSort();
         if (target == null) {
+            if (reversed) reverseEpisodes(item);
             state.getFlags().add(item);
         } else {
             restoreExpandedEpisodes(item);
-            target.mergeEpisodes(item.getEpisodes(), state.getHistory() != null && state.getHistory().isRevSort());
+            target.mergeEpisodes(item.getEpisodes(), reversed);
             if (target.equals(activated)) host.renderEpisodes(target.getEpisodes());
         }
     }

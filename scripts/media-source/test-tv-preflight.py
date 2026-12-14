@@ -19,6 +19,18 @@ paths = [next((root / name for root in sources if (root / name).is_file()), None
 require(all(paths), "Incomplete preflight fixtures")
 
 
+# Untrusted headers must never be copied verbatim into the job log.
+WHEN = "Mon, 14 Dec 2026 20:15:00 GMT"
+BACKOFFS = {
+    "429": (429, None, "unspecified"),
+    "wait": (429, "120", "120s"),
+    "date": (503, WHEN, WHEN),
+    "invalid": (429, "later fixture-value", "unrecognized"),
+    "impossible": (429, "Mon, 31 Feb 2026 20:15:00 GMT", "unrecognized"),
+    "backoff": (200, "60", "60s"),
+}
+
+
 class Offline:
     def __init__(self, scenario):
         self.scenario = scenario
@@ -29,20 +41,24 @@ class Offline:
         self.seen += 1
         require(timeout == 90 and url == items[index][2], "Changed request order or URL")
         mode = self.scenario if index == 1 else "normal"
-        if mode in ("404", "429"):
-            raise HTTPError(url, int(mode), "test", {}, None)
+        status, hint, _ = BACKOFFS.get(mode, (404 if mode == "404" else 200, None, None))
+        headers = {} if hint is None else {"Retry-After": hint}
+        if status != 200:
+            raise HTTPError(url, status, "test", headers, None)
         result = BytesIO(b"damaged" if mode == "damaged" else paths[index].read_bytes())
         result.geturl = lambda: "https://fixture.invalid" if mode == "redirect" else url
         result.status = 200
-        result.headers = {"Retry-After": "60"} if mode == "backoff" else {}
+        result.headers = headers
         return result
 
 
 with tempfile.TemporaryDirectory() as root:
     root = Path(root)
     out = root / "inputs"
-    for mode, reason in (("404", "HTTP 404"), ("429", "HTTP 429"), ("damaged", "SHA-256"),
-                         ("redirect", "response"), ("backoff", "response"), ("limited", "backoff")):
+    failures = {"404": "HTTP 404", "damaged": "SHA-256", "redirect": "response", "limited": "backoff"}
+    failures.update({mode: "response" if status == 200 else f"HTTP {status}"
+                     for mode, (status, _, _) in BACKOFFS.items()})
+    for mode, reason in failures.items():
         fixture = Offline(mode)
         with patch.dict(stage.__globals__, build_opener=lambda _: fixture), patch.dict(
                 os.environ, FINGMI_CENTRAL_LIMIT="1" if mode == "limited" else ""):
@@ -51,6 +67,10 @@ with tempfile.TemporaryDirectory() as root:
             except ValueError as error:
                 require(reason in str(error) and (mode == "limited" or items[1][1] in str(error)),
                         "Missing file or failure detail")
+                if mode in BACKOFFS:
+                    expected = BACKOFFS[mode][2]
+                    require(str(error).endswith(f"; Retry-After={expected}; no retry")
+                            and "fixture-value" not in str(error), "Missing or unsafe backoff receipt")
             else:
                 raise AssertionError("Unverified inputs accepted")
             require(fixture.seen == (0 if mode == "limited" else 2) and not list(root.iterdir()),
@@ -75,4 +95,5 @@ with tempfile.TemporaryDirectory() as root:
         require("Wrong SHA-256" in str(error) and bad.name in str(error), "Inconsistent second check")
     else:
         raise AssertionError("Changed input accepted")
-    print("TV_PREFLIGHT_OFFLINE 122/122 single fetch, DLNA recheck, 7/7 failures stopped")
+    total = len(failures) + 1
+    print(f"TV_PREFLIGHT_OFFLINE 122/122 single fetch, DLNA recheck, {total}/{total} failures stopped")

@@ -40,6 +40,8 @@ def project():
         return (lean / f"ui/adapter/{kind}Adapter.java").read_text()
     arrays = adapter("Array")
     history = (base / "bean/History.java").read_text()
+    episodes = (base / "bean/Episode.java").read_text()
+    flags = (base / "bean/Flag.java").read_text()
     util = (lean / "utils/PartUtil.java").read_text()
     part_init = re.search(r"mPartAdapter = (new PartAdapter\(.*\))\);", activity)[1]
     return """
@@ -202,7 +204,8 @@ class DetailHandoff {
     static class State {
         String detailKey="",detailId="";
         void setBuiltin(boolean x){}
-        final List<Object> flags=new ArrayList<>(),failedSitesById=new ArrayList<>(),sources=new ArrayList<>();
+        final List<Flag> flags=new ArrayList<>();
+        final List<Object> failedSitesById=new ArrayList<>(),sources=new ArrayList<>();
         Object playbackMetadata;
         Result quality;
         History history;
@@ -215,7 +218,8 @@ class DetailHandoff {
         boolean isBuiltin(){return false;}
         Object getPlayingRequest(){return null;}
         Result getQuality(){return quality;}
-""" + methods(state,"isDetailRequested","setDetailRequest","getHistory","setHistory","reset","clearSourceState") + """
+""" + methods(state,"getFlags","setFlags","hasFlags","getFlag","getFlagPosition","getEpisode","hasEpisode",
+              "getRelativeEpisode","isDetailRequested","setDetailRequest","getHistory","setHistory","reset","clearSourceState") + """
     }
     static class VodController {
         final Screen host;
@@ -232,9 +236,13 @@ class DetailHandoff {
 """ + methods(control,"search") + """
         void detailLoaded(Vod item){host.rendered.add(item.name);}
         final VodController fallbackPolicy=this;
-        void reverseEpisode(boolean scroll){}
+        void restoreExpandedEpisodes(Flag item){} // already-expanded synthetic rows only
+        void selectEpisode(Episode item){
+            for(Flag flag:state.getFlags())flag.toggle(flag==state.getFlag(),item);
+        }
         void update(Result quality){throw new AssertionError();}
-""" + methods(control,"setRevSort","setRevPlay") + """
+""" + methods(control,"setRevSort","setRevPlay","reverseEpisode","reverseEpisodes","mergeFlags","mergeFlag",
+              "findFlag","bindFlag","moveEpisode","nextEpisode","prevEpisode") + """
         void emptyDetail(){}
         void saveCurrentHistory(){host.saveHistory(false);}
         void showMissingEpisode(Object history,int msg){throw new AssertionError();}
@@ -260,6 +268,7 @@ class DetailHandoff {
     static class TextView {
         enum BufferType{SPANNABLE}
         Object tag; String text=""; int visibility;
+        void setSelectedPosition(int row){}
         void setText(String value){text=value;}
         void setText(int id){text=Integer.toString(id);}
         void setText(String value,BufferType type){text=value;}
@@ -307,13 +316,24 @@ class DetailHandoff {
 """ + "\n".join(re.findall(r"(?m)^    private int generation;", arrays)) + """
 """ + methods(arrays,"addAll","clear","getItemCount","onBindViewHolder") + """
     }
-    static class Flag {}
-    static class Episode {}
+    static class Flag {
+        String flag="";
+        boolean selected;
+        int position=-1;
+        List<Episode> episodes=new ArrayList<>();
+""" + methods(flags,"getFlag","getEpisodes","isSelected","setSelected","getPosition","setPosition",
+              "toggle","isPositionValid","mergeEpisodes","equals","hashCode") + """
+    }
+    static class Episode {
+        String name="",url="";
+        boolean selected;
+""" + methods(episodes,"getName","getUrl","isSelected","setSelected","deselect","equals","hashCode") + """
+    }
 """ + "\n".join("""
     static class """ + kind + """Rows {
         final List<""" + kind + """> mItems=new ArrayList<>();
         void notifyDataSetChanged(){}
-""" + methods(adapter(kind),"addAll","clear","getItemCount") + """
+""" + methods(adapter(kind),"addAll","clear","getItemCount","getPosition") + """
     }
 """ for kind in ("Episode","Flag")) + """
     static class QualityRows {
@@ -365,8 +385,12 @@ class DetailHandoff {
         final EpisodeRows mEpisodeAdapter=new EpisodeRows();
         final FlagRows mFlagAdapter=new FlagRows();
         final QualityRows mQualityAdapter=new QualityRows();
+        void renderFlagSelection(Flag flag){}
+        void renderQualityVisible(boolean visible){}
+        void showNoNext(boolean reversed){throw new AssertionError();}
+        void showNoPrev(boolean reversed){throw new AssertionError();}
         String getString(int id){return Integer.toString(id);}
-""" + methods(activity,"setArrayAdapter","onRevSort","onRevPlay","setEpisodeAdapter","renderFlags",
+""" + methods(activity,"renderEpisodes","renderReverseEpisodes","setArrayAdapter","onRevSort","onRevPlay","setEpisodeAdapter","renderFlags",
               "setQualityVisible","renderQuality") + """
         void rows(){
             renderFlags(List.of(new Flag()));
@@ -691,6 +715,52 @@ class DetailHandoff {
                     rebound.text.getText().equals(tv.getString(tv.mHistory.getRevPlayText()));
         }finally{workers.clear();App.drain();App.delayed.clear();}
     }
+    static Flag source(String id,int count) {
+        var row=new Flag();row.flag=id;
+        for(int i=1;i<=count;i++){
+            var e=new Episode();e.name=Integer.toString(i);e.url=id+i;row.episodes.add(e);
+        }
+        return row;
+    }
+    static boolean lateSource(boolean descending,boolean backward,boolean history,int size) {
+        var tv=new Screen();tv.bind();tv.resume();publish(tv,"first");
+        try{
+            var c=tv.mVod;var state=c.state;var first=source("a",size);
+            state.setFlags(List.of(first));c.bindFlag(first);
+            int center=size/2;
+            var saved=first.episodes.get(center);
+            c.selectEpisode(saved);tv.mHistory.setRevPlay(backward);
+            if(history){tv.mHistory.setRevSort(descending);if(descending)c.reverseEpisode(true);}
+            else if(descending)tv.onRevSort();
+            // A playback result supplies another source after the initial detail.
+            var supplied=source("b",size);
+            c.mergeFlags(List.of(supplied));
+            if(state.getEpisode()!=saved || !saved.isSelected())return false;
+            var added=state.getFlags().get(1);
+            c.bindFlag(added);
+            var list=tv.mEpisodeAdapter.mItems;
+            if(!list.get(0).name.equals(Integer.toString(descending?size:1)) ||
+                    !list.get(size-1).name.equals(Integer.toString(descending?1:size)))return false;
+            var order=tv.mArrayAdapter.mItems;
+            String page=descending?size+"-"+Math.max(1,size-19):"1-"+Math.min(size,20);
+            if(!order.get(2).equals(page) || !order.get(1).equals(tv.getString(tv.mHistory.getRevPlayText())))return false;
+            c.selectEpisode(list.get(center));c.nextEpisode(true);
+            int index=center+(backward?-1:1);
+            if(!state.getEpisode().name.equals(Integer.toString(descending?size-index:index+1)))return false;
+            c.prevEpisode(true);
+            var selected=state.getEpisode();
+            tv.onRevSort();
+            if(state.getEpisode()!=selected || tv.mEpisodeAdapter.getPosition()!=size-1-center
+                    || tv.mHistory.isRevPlay()!=backward || tv.mHistory.isRevSort()==descending)return false;
+            // Replaying the retained source must not reverse it twice. Later
+            // additions to that same source must keep the selection by identity.
+            c.mergeFlags(List.of(supplied));
+            c.mergeFlags(List.of(source("b",size+2)));
+            if(state.getFlags().size()!=2 || state.getEpisode()!=selected || list.size()!=size+2)return false;
+            for(int i=0;i<list.size();i++)if(!list.get(i).name.equals(Integer.toString(descending?i+1:size+2-i)))return false;
+            return list.get(tv.mEpisodeAdapter.getPosition())==selected;
+        }finally{workers.clear();App.drain();App.delayed.clear();}
+    }
     static boolean focus(String change,boolean attached,boolean shown) {
         var tv=new Screen();tv.bind();tv.resume();publish(tv,"first");tv.rows();
         var row=new View();tv.mFocus1=row;
@@ -817,6 +887,12 @@ class DetailHandoff {
         for(boolean backward:List.of(false,true))for(boolean reuse:List.of(false,true))
             for(int taps:List.of(0,1,2,3))if(direction(backward,reuse,taps))arrows++;
         System.out.println("TV_VOD_DIRECTION "+arrows+"/16 JVM; arrow after toggle, scroll and rebind");
+        int late=0,totalLate=0;
+        for(boolean descending:List.of(false,true))for(boolean backward:List.of(false,true))
+            for(boolean history:List.of(false,true))for(int size:List.of(3,20,21,42)){
+                totalLate++;if(lateSource(descending,backward,history,size))late++;
+            }
+        System.out.println("TV_VOD_LATE_SOURCE "+late+"/"+totalLate+" JVM; sort, saved order, source switch and next/previous");
         int focused=0;
         for(String change:List.of("other","manual","auto","ignored"))
             for(boolean attached:List.of(false,true))for(boolean shown:List.of(false,true))
@@ -833,7 +909,7 @@ class DetailHandoff {
         if(split("  ",List.of()))titles++;
         if(split(null,List.of()))titles++;
         System.out.println("TV_VOD_SEARCH_TITLE "+titles+"/11 JVM; empty, split and malformed titles");
-        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16||arrows!=16)System.exit(1);
+        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16||arrows!=16||late!=totalLate)System.exit(1);
     }
 }
 """
