@@ -74,6 +74,8 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/audio/ExoAudioEffectController",
             "androidx/media3/common/PlayerTransferState",
             "androidx/media3/common/HandoffWindow",
+            "androidx/media3/common/CatchUpWindow",
+            "androidx/media3/common/TimeshiftTimeline",
             "androidx/media3/effect/VideoAdjustment",
             "androidx/media3/effect/VideoAdjustmentController",
             "androidx/media3/common/util/TrackRing",
@@ -260,13 +262,14 @@ def compile_owner(root, google, sdk):
         classes_path = os.pathsep.join(map(str, [classes, *deps]))
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes_path,
                         "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "ManifestPrefixCheck.java",
-                        HERE / "TrackRingCheck.java", HERE / "HandoffWindowCheck.java", HERE / "TvEffectsCheck.java",
+                        HERE / "TrackRingCheck.java", HERE / "HandoffWindowCheck.java", HERE / "CatchUpWindowCheck.java",
+                        HERE / "TvEffectsCheck.java",
                         looks / "VideoEffectProfile.java", looks / "VideoEffectPreset.java",
                         HERE / "PreloadSlotCheck.java",
                         HERE / "PublicationQueueCheck.java", HERE / "DiskPreloadCheck.java"], check=True)
         subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                         "androidx.media3.effect.TvEffectsCheck", root / "presets"], check=True)
-        for name in ("util.TrackRingCheck", "HandoffWindowCheck"):
+        for name in ("util.TrackRingCheck", "HandoffWindowCheck", "CatchUpWindowCheck"):
             subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                             "androidx.media3.common." + name], check=True)
         for name in ("PlaybackBoundsCheck", "ManifestPrefixCheck", "preload.PreloadSlotCheck", "preload.DiskPreloadCheck"):
