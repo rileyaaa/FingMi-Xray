@@ -149,6 +149,20 @@ def engine(src):
 
 
 def media_source(src):
+    # Explicit overrides belong to the entire source (including delayed content
+    # sniffing and concatenated children), not a discarded default factory.
+    src = one(src, "import androidx.media3.common.util.LocalClearKeyLicense;\n", "")
+    src = one(src, """        ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory().setMp4ClearKeys(
+                LocalClearKeyLicense.parse(mediaItem.localConfiguration.drmConfiguration));""",
+              "        ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory();")
+    src = one(src, "    private final DefaultMediaSourceFactory defaultMediaSourceFactory;",
+              """    private final DefaultMediaSourceFactory defaultMediaSourceFactory;
+    private DrmSessionManagerProvider tvDrm;
+    private LoadErrorHandlingPolicy tvErrors;""")
+    for name, slot in (("DrmSessionManagerProvider", "tvDrm"), ("LoadErrorHandlingPolicy", "tvErrors")):
+        arg = name[0].lower() + name[1:]
+        head = "public MediaSource.Factory set" + name + "(@NonNull " + name + " " + arg + ") {"
+        src = one(src, head + "\n        return this;", head + "\n        " + slot + " = " + arg + ";\n        return this;")
     # OpenSidecars re-creates the MediaItem, so each new SubtitleTranscript
     # registers its actual external list. Do not call private mutable hooks.
     src = one(src, "import androidx.media3.exoplayer.source.WrappingMediaSource;\n", "")
@@ -167,10 +181,13 @@ def media_source(src):
                 .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);""",
               """        ExtractorsFactory selectedExtractors = extractorsFactory;
-        return new ContentTypeResolvingMediaSource.Factory(
+        var tvFactory = new ContentTypeResolvingMediaSource.Factory(
                 owner -> new DefaultMediaSourceFactory(owner, selectedExtractors)
                         .setSubtitleParserFactory(subtitleParserFactory), dataSourceFactory)
-                .setTvCueBreakCaptions(subtitleParserFactory);""")
+                .setTvCueBreakCaptions(subtitleParserFactory);
+        if (tvDrm != null) tvFactory.setDrmSessionManagerProvider(tvDrm);
+        if (tvErrors != null) tvFactory.setLoadErrorHandlingPolicy(tvErrors);
+        return tvFactory;""")
     src = one(src, "import androidx.media3.extractor.mkv.MatroskaExtractor;",
               "import androidx.media3.extractor.mkv.CueIndex;")
     src = one(src, "@Nullable MatroskaExtractor.CueIndex cueIndex", "@Nullable CueIndex cueIndex")
@@ -395,7 +412,23 @@ def overlay(src):
     return one(src, "view.addSubtitleView(captions);", OUTPUT + "view).addSubtitleView(captions);")
 
 
+def player_engine(src):
+    # The closed HLS helper affected only engine ownership and speculative preload.
+    # Route manifests and unknown HTTP types to the owner's Media3 loader.
+    src = one(src, "import androidx.media3.exoplayer.hls.CmgConfiguration;",
+              "import androidx.media3.exoplayer.source.TvMediaPolicy;")
+    src = one(src, "return CmgConfiguration.fromMediaUri(spec.getUri()) != null;",
+              """var uri = spec.getUri();
+        return TvMediaPolicy.manifest(uri.getScheme(), uri.getLastPathSegment(), spec.getFormat());""")
+    if src.count("isCmg(") != 3:
+        raise ValueError("Review engine and preload policy together")
+    return src.replace("isCmg(", "requiresManifestOwner(")
+
+
 def media_item(src):
+    src = one(src, "import androidx.media3.common.util.LocalClearKeyLicense;\n", "")
+    src = one(src, "UUID scheme = LocalClearKeyLicense.parse(drm.getKey()).isEmpty() ? drm.getUUID() : C.CLEARKEY_UUID;",
+              "UUID scheme = drm.getUUID();")
     if src.count(".setAdblock(") != 1:
         raise ValueError("Unexpected TV filtering preference")
     return one(src, """                .setMediaMetadata(spec.getMetadata())
@@ -435,6 +468,7 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "model/ModuleViewModel.java": module_health,
+               EXO.parent / "engine/PlayerEngineFactory.java": player_engine,
                EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                app / "ui/activity/PlaybackActivity.java": comments,

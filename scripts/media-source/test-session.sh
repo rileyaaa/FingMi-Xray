@@ -33,6 +33,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../../mpvplayer/video/MpvVideoEqualizer.java" \
   "$text/../../mpvplayer/"{MpvConfigFileInspector,MpvPlayerConfig}.java "$here/MpvFontsCheck.java" "$here/MpvConfigCheck.java" \
   "$text/../../mpvplayer/MpvLibrary.java" "$here/MpvBundledCheck.java" \
+  "$text/../../exoplayer/source/"{TvMediaPolicy,TvCueBreaks}.java "$here/"{TvMediaPolicyCheck,TvCueCheck}.java \
   "$here/TvCaptionMetrics.java" "$here/TvCaptionMetricsCheck.java" \
   "$text/../VideoTransform.java" "$text/../../ui/TvSurfaceBinding.java" "$here/TvSurfaceCheck.java" \
   "$text/../../ui/TvSeekWindow.java" "$here/TvSeekWindowCheck.java" \
@@ -49,6 +50,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../util/"{TrackChoice,TrackRestoreQueue}.java "$here/TrackChoiceCheck.java" \
   "$text/../../exoplayer/text/"{TranscriptBuffer,TranscriptLoads,TranscriptSources}.java "$here/TranscriptCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
+java -cp "$out/classes:$cp" androidx.media3.exoplayer.source.TvMediaPolicyCheck
+java -cp "$out/classes:$cp" androidx.media3.exoplayer.source.TvCueCheck
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.MpvFontsCheck "$out/conf-fonts"
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.MpvConfigCheck "$out/conf-fonts"
 java -cp "$out/classes:$cp" androidx.media3.ui.TvSeekWindowCheck

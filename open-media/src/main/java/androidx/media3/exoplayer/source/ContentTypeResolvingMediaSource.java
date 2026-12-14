@@ -16,7 +16,6 @@ import androidx.media3.exoplayer.upstream.Loader;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
@@ -64,13 +63,11 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
             var local = Objects.requireNonNull(item.localConfiguration);
             boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(item.mediaMetadata.mediaType);
             String scheme = local.uri.getScheme();
-            boolean network = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
             boolean progressive = Util.inferContentTypeForUriAndMimeType(local.uri, local.mimeType) == C.CONTENT_TYPE_OTHER;
             String path = local.uri.getLastPathSegment();
-            boolean probe = network && progressive && (local.mimeType == null || local.mimeType.isEmpty())
-                    && !knownFile(path);
+            boolean probe = progressive && TvMediaPolicy.probe(scheme, path, local.mimeType);
             var policy = errors;
-            var protection = drm;
+            var protection = drm != null ? drm : TvPlatformDrm.local(local.drmConfiguration);
             var captions = hlsCaptions;
             BiFunction<MediaItem, DataSource.Factory, MediaSource.Factory> delegate = (target, data) -> {
                 MediaSource.Factory result = !live && captions != null && TvCueParser.admit(target)
@@ -83,14 +80,6 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
             return new ContentTypeResolvingMediaSource(item, inputs, delegate, probe, live);
         }
 
-        private static boolean knownFile(String path) {
-            if (path == null) return false;
-            return switch (path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT)) {
-                case "mp4", "m4v", "mkv", "webm", "flac", "aac", "m4a", "mp3", "mov", "avi", "wav",
-                     "flv", "ogg", "opus", "iso", "m2ts" -> path.lastIndexOf('.') >= 0;
-                default -> false;
-            };
-        }
     }
 
     private final MediaItem item;
