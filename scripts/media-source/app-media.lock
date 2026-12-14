@@ -4,7 +4,6 @@ e34237025865cc24168fcc9653d52ce66ad92d2cfdd2068e751a919846b76908 google/datasour
 bd7aeac8dc60b3ee926eddbe05e29f27dc53c81514cae3271b2edab693f34262 google/exoplayer-hls.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-hls/1.11.1/media3-exoplayer-hls-1.11.1.aar
 86cef51c2b7602a1bacd0c172e24fdd562b4601b616b56f3a39bb85ae1b46218 google/transformer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-transformer/1.11.1/media3-transformer-1.11.1.aar
 f68fa5996882a5f08ea0925463bc56e1c2b20ead3f556dadba24686fc4c979f1 google/muxer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-muxer/1.11.1/media3-muxer-1.11.1.aar
-aacaf7d4cc410ee0e4fe731a1d1b156d22ce263a45bc6bf17a6dbd6f2182f0ab google/effect.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-effect/1.11.1/media3-effect-1.11.1.aar
 eda5ca5879d1016b2f6cb7a79fd8bef864017a3e62e8ece8c25b3a595373920c google/exoplayer-dash.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-dash/1.11.1/media3-exoplayer-dash-1.11.1.aar
 d7585ab89e958041f803caf4cbd466077289eb7cd3a6d92ddc64f6a727872575 google/exoplayer-rtsp.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-rtsp/1.11.1/media3-exoplayer-rtsp-1.11.1.aar
 00e9716fed7b43d30024c32b79e08e12a5a73e66eb8b236eafd3d5c293fa44e9 google/exoplayer-smoothstreaming.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-smoothstreaming/1.11.1/media3-exoplayer-smoothstreaming-1.11.1.aar

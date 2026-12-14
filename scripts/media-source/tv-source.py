@@ -160,6 +160,20 @@ def manager(src):
                "manager.supportsSubtitleOffsets() ? manager.getSubtitleOffsets() : null")
 
 
+def effects(src):
+    src = one(src, "return player.getVideoEffectsSupport() == ExoPlayer.VIDEO_EFFECTS_SUPPORTED;",
+              "return player != null && VideoAdjustmentController.support(player) == VideoAdjustmentController.SUPPORTED;")
+    return one(src, """        return switch (player.getVideoEffectsSupport()) {
+            case ExoPlayer.VIDEO_EFFECTS_SUPPORTED -> 0;
+            case ExoPlayer.VIDEO_EFFECTS_UNSUPPORTED_DRM -> R.string.error_video_effect_drm;
+            case ExoPlayer.VIDEO_EFFECTS_UNSUPPORTED_TUNNELING -> R.string.error_video_effect_tunnel;""",
+               """        if (player == null) return R.string.error_video_effect_unsupported;
+        return switch (VideoAdjustmentController.support(player)) {
+            case VideoAdjustmentController.SUPPORTED -> 0;
+            case VideoAdjustmentController.DRM -> R.string.error_video_effect_drm;
+            case VideoAdjustmentController.TUNNEL -> R.string.error_video_effect_tunnel;""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -167,7 +181,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     changed = {EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
-               EXO.parent / "PlayerManager.java": manager}
+               EXO.parent / "PlayerManager.java": manager, EXO / "ExoPlayerEffect.java": effects}
     files = {}
     for path, convert in changed.items():
         files[path] = convert((original / path).read_text())

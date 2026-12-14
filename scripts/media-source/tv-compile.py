@@ -25,8 +25,8 @@ VENDORED = {
 OPEN = "fingmi593-mpv-session-open.aar"
 AUDIO = MPV["AUDIO"]
 SUPPORT = "fingmi593-text.jar"
-STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui"}
-EXTRA = {"session", "database", "datasource-okhttp", "transformer", "muxer", "effect",
+STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect"}
+EXTRA = {"session", "database", "datasource-okhttp", "transformer", "muxer",
          "exoplayer-hls", "exoplayer-dash", "exoplayer-rtsp", "exoplayer-smoothstreaming"}
 
 
@@ -110,6 +110,10 @@ def app_units(main):
               len(group), flush=True)
         units.extend(group)
     require(len(set(units)) == len(units), "Repeated source")
+    # JDK 21 Attr can abort in the DLNA transport switch when the upstream
+    # TransportState type is absent. Check that unit last; never omit it or
+    # ignore the exit status. Report attribution, not just source file count.
+    units.sort(key=lambda path: path.name == "DLNAAvTransportImpl.java")
     return units
 
 
@@ -122,12 +126,15 @@ def diagnostic(units, libs, out, classes):
     print("OPEN_TV_MISSING_MEDIA_IMPORT", len(unresolved), sorted(unresolved), flush=True)
     cmd = ["java", "-Duser.language=en", "-Duser.country=US", "-Xmx3072m", "-m",
            "jdk.compiler/com.sun.tools.javac.Main", "-source", "21", "-target", "21",
-           "-encoding", "UTF-8", "-XDrawDiagnostics", "-Xmaxerrs", "100000", "-proc:none",
+           "-encoding", "UTF-8", "-verbose", "-XDdev", "-XDrawDiagnostics", "-Xmaxerrs", "100000", "-proc:none",
            "-cp", os.pathsep.join(map(str, libs)), "-d", out / "classes", *units]
     report = out / "compiler.txt"
     with report.open("xb") as log:
         result = subprocess.run(cmd, cwd=out, stderr=subprocess.STDOUT, stdout=log)
     entries = report.read_text(errors="replace").splitlines()
+    started = [x.strip() for x in entries if re.fullmatch(r"\[checking [\w.$]+\]", x.strip())]
+    print("OPEN_TV_JAVAC_ATTRIBUTION_STARTED", len(started), started[-1:] or "unknown",
+          "jdk-internal" if result.returncode == 4 else "normal", flush=True)
     records = [line for line in entries if "compiler.err." in line]
     print("OPEN_TV_APP_JAVAC_RETURN", result.returncode, "units", len(units), "diagnostics", len(records),
           "reportSHA256", digest(report.read_bytes()), flush=True)
