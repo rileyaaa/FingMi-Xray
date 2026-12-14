@@ -57,6 +57,10 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/DecoderManager",
             "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory",
             "androidx/media3/decoder/ffmpeg/OpenTvRenderers",
+            "androidx/media3/exoplayer/source/EndTrimMediaSource",
+            "androidx/media3/exoplayer/source/PlaybackBounds",
+            "androidx/media3/exoplayer/source/preload/PreloadSlot",
+            "androidx/media3/exoplayer/source/preload/PreloadedMediaItemQueue",
             "androidx/media3/exoplayer/text/SubtitleTrackInfo",
             "androidx/media3/exoplayer/text/SubtitleTranscript",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
@@ -184,7 +188,8 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/exoplayer/libass/LibassFontFile$Face",
+        expected.update(["androidx/media3/exoplayer/source/EndTrimMediaSource$BoundedTimeline",
+                         "androidx/media3/exoplayer/libass/LibassFontFile$Face",
                          "androidx/media3/exoplayer/libass/LibassConfiguration$Builder",
                          "androidx/media3/exoplayer/libass/AssTimeline$Event",
                          "androidx/media3/exoplayer/libass/AssTimeline$Reader",
@@ -222,6 +227,14 @@ def compile_owner(root, google, sdk):
             require(set(captions).isdisjoint(api.namelist()), "Duplicate subtitle classes in " + jar.name)
     (root / "fingmi593-text.jar").write_bytes(archive(captions))
     (root / "existing-app.jar").write_bytes(archive(blobs))
+    if sdk:
+        check = root / "source-check"
+        classes_path = os.pathsep.join(map(str, [classes, *deps]))
+        subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes_path,
+                        "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "PreloadSlotCheck.java"], check=True)
+        for name in ("PlaybackBoundsCheck", "preload.PreloadSlotCheck"):
+            subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
+                            "androidx.media3.exoplayer.source." + name], check=True)
     return deps
 
 
