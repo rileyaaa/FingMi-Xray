@@ -155,10 +155,11 @@ class LiveTimer {
         void prepareForReplacement(){prepared++;}
         long lastSeek;
     }
-    record Intent(String end,int pos) {
+    record Intent(String end,Object pos) {
         Intent getExtras(){return this;}
         String getString(String key,String fallback){return "end_by".equals(key)?end:fallback;}
-        int getInt(String key,int fallback){return "position".equals(key)?pos:fallback;}
+        int getInt(String key,int fallback){return "position".equals(key)&&pos instanceof Integer ms?ms:fallback;}
+        Object get(String key){return "position".equals(key)?pos:null;}
     }
     static class PlaybackIntent {
 """ + methods(base/"playback/PlaybackIntent.java","onExternalResult").replace("LongConsumer","java.util.function.LongConsumer") + """
@@ -969,6 +970,31 @@ class LiveTimer {
                 expect(a.launches==(current||step.equals("newEpisode")?1:0));
             });
         }
+        // Distinguish an explicit zero from a player which returned no timestamp.
+        // The old fixture started at zero and couldn't detect a false rewind.
+        for(String owner:List.of("valid","newEpisode","otherBinding","web","disconnect","unseekable"))
+            for(Object pos:new Object[]{null,0,8,0L,87654L,3_000_000_000L,-1,-1L,"0",3.5,true}) {
+                check("external TV timestamp "+owner+" "+pos+" "+(pos==null?"missing":pos.getClass()),()->{
+                    VideoButtons a=new VideoButtons();PlaybackService original=a.mService;
+                    original.lastSeek=60_000;
+                    a.onChoose();
+                    a.switchOwner(owner);
+                    a.onActivityResult(1001,-1,new Intent("user",pos));
+                    App.advance(0);
+                    long expected=owner.equals("valid")&&(pos instanceof Integer || pos instanceof Long)
+                            && ((Number)pos).longValue()>=0?((Number)pos).longValue():60_000;
+                    expect(original.lastSeek==expected && original.next==0);
+                });
+                check("external TV completion "+owner+" "+pos,()->{
+                    VideoButtons a=new VideoButtons();PlaybackService original=a.mService;
+                    original.lastSeek=60_000;
+                    a.onChoose();
+                    a.onActivityResult(1001,-1,new Intent("playback_completion",pos));
+                    a.switchOwner(owner);
+                    App.advance(0);
+                    expect(original.lastSeek==60_000 && original.next==((owner.equals("valid")||owner.equals("unseekable"))?1:0));
+                });
+            }
         check("external TV player intervening chooser",()->{
             VideoButtons a=new VideoButtons();
             a.onChoose();a.onActivityResult(1001,-1,new Intent("playback_completion",0));

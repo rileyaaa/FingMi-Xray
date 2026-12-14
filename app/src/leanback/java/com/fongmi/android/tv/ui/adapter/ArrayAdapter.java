@@ -21,6 +21,7 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     private final String backward;
     private final String forward;
     private final String reverse;
+    private int generation;
 
     public ArrayAdapter(OnClickListener listener) {
         mListener = listener;
@@ -31,14 +32,14 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     }
 
     public void addAll(List<String> items) {
+        generation++;
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
     }
 
     public void clear() {
-        mItems.clear();
-        notifyDataSetChanged();
+        addAll(List.of());
     }
 
     @Override
@@ -54,11 +55,17 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        // Different episode lists can have identical localized action labels.
+        int owner = generation;
         String text = mItems.get(position);
         holder.binding.text.setText(text);
-        if (text.equals(reverse)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevSort());
-        else if (text.equals(backward) || text.equals(forward)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevPlay(holder.binding.text));
-        else holder.binding.getRoot().setOnClickListener(null);
+        if (text.equals(reverse) || text.equals(backward) || text.equals(forward)) {
+            holder.binding.getRoot().setOnClickListener(view -> {
+                if (owner != generation || holder.getBindingAdapterPosition() != position) return;
+                if (text.equals(reverse)) mListener.onRevSort();
+                else mListener.onRevPlay(holder.binding.text);
+            });
+        } else holder.binding.getRoot().setOnClickListener(null);
     }
 
     public interface OnClickListener {

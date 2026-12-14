@@ -36,6 +36,10 @@ def methods(source, *names):
 
 def project():
     parts = (lean / "ui/adapter/PartAdapter.java").read_text()
+    def adapter(kind):
+        return (lean / f"ui/adapter/{kind}Adapter.java").read_text()
+    arrays = adapter("Array")
+    history = (base / "bean/History.java").read_text()
     util = (lean / "utils/PartUtil.java").read_text()
     part_init = re.search(r"mPartAdapter = (new PartAdapter\(.*\))\);", activity)[1]
     return """
@@ -114,11 +118,14 @@ class DetailHandoff {
     static class R {
         static class string {
             static final int error_episode_not_found=1,keep_del=2,keep_add=3;
+            static final int play_reverse=10,play_forward=11,play_backward=12,play_forward_hint=13,play_backward_hint=14;
             static final int detail_year=4,detail_area=5,detail_type=6,detail_site=7,detail_director=8,detail_actor=9;
         }
         static class drawable {static final int ic_detail_keep_off=0,ic_detail_keep_on=1;}
     }
     record Result(Vod item,String message){
+        Result getUrl(){return this;}
+        List<String> getValues(){return item==null?List.of():List.of("high","low");}
         static Result empty(){return new Result(null,"");}
         static Result error(String msg){return new Result(null,msg);}
         List<Vod> getList(){return item==null?List.of():List.of(item);}
@@ -161,7 +168,15 @@ class DetailHandoff {
         void stopSearch(){}
 """ + methods(model, "detailContent", "cancelContent", "handleError") + """
     }
-    record History(String getKey,String getVodName,String getVodPic){}
+    static class History {
+        final String key,name,pic;
+        boolean revSort,revPlay;
+        History(String k,String n,String p){key=k;name=n;pic=p;}
+        String getKey(){return key;}
+        String getVodName(){return name;}
+        String getVodPic(){return pic;}
+""" + methods(history,"isRevSort","setRevSort","isRevPlay","setRevPlay","getRevPlayText","getRevPlayHint") + """
+    }
     static class AppDatabase {static final String SYMBOL="::";}
     static class VodConfig {static int cid=7;static int getCid(){return cid;}}
     static class Keep {
@@ -198,6 +213,8 @@ class DetailHandoff {
         void setAutoFallback(boolean x){}
         void clearPlayRequest(){}
         boolean isBuiltin(){return false;}
+        Object getPlayingRequest(){return null;}
+        Result getQuality(){return quality;}
 """ + methods(state,"isDetailRequested","setDetailRequest","getHistory","setHistory","reset","clearSourceState") + """
     }
     static class VodController {
@@ -215,6 +232,9 @@ class DetailHandoff {
 """ + methods(control,"search") + """
         void detailLoaded(Vod item){host.rendered.add(item.name);}
         final VodController fallbackPolicy=this;
+        void reverseEpisode(boolean scroll){}
+        void update(Result quality){throw new AssertionError();}
+""" + methods(control,"setRevSort","setRevPlay") + """
         void emptyDetail(){}
         void saveCurrentHistory(){host.saveHistory(false);}
         void showMissingEpisode(Object history,int msg){throw new AssertionError();}
@@ -241,6 +261,7 @@ class DetailHandoff {
         enum BufferType{SPANNABLE}
         Object tag; String text=""; int visibility;
         void setText(String value){text=value;}
+        void setText(int id){text=Integer.toString(id);}
         void setText(String value,BufferType type){text=value;}
         String getText(){return text;}
         void setVisibility(int state){visibility=state;}
@@ -268,13 +289,54 @@ class DetailHandoff {
 """ + "\n".join(re.findall(r"(?m)^    private int generation;", parts)) + """
 """ + methods(parts,"addAll","clear","setNextFocusUp","getItemCount","onBindViewHolder") + """
     }
-    static class Parent {protected void onNewIntent(Intent intent){}}
+    static class OrderRows {
+        static class ViewHolder {
+            final ViewHolder binding=this;
+            final TextView text=new TextView();
+            int row;
+            Consumer<Object> click;
+            int getBindingAdapterPosition(){return row;}
+            ViewHolder getRoot(){return this;}
+            void setOnClickListener(Consumer<Object> handler){click=handler;}
+        }
+        final Screen mListener;
+        final List<String> mItems=new ArrayList<>();
+        final String reverse="10",forward="11",backward="12";
+        OrderRows(Screen tv){mListener=tv;}
+        void notifyDataSetChanged(){}
+""" + "\n".join(re.findall(r"(?m)^    private int generation;", arrays)) + """
+""" + methods(arrays,"addAll","clear","getItemCount","onBindViewHolder") + """
+    }
+    static class Flag {}
+    static class Episode {}
+""" + "\n".join("""
+    static class """ + kind + """Rows {
+        final List<""" + kind + """> mItems=new ArrayList<>();
+        void notifyDataSetChanged(){}
+""" + methods(adapter(kind),"addAll","clear","getItemCount") + """
+    }
+""" for kind in ("Episode","Flag")) + """
+    static class QualityRows {
+        Result result=Result.empty();
+        void notifyDataSetChanged(){}
+""" + methods(adapter("Quality"),"addAll","getItemCount") + """
+    }
+    static class View {
+        static final int VISIBLE=0,GONE=8;
+        boolean attached=true,shown=true;
+        int getVisibility(){return VISIBLE;}
+        boolean isAttachedToWindow(){return attached;}
+        boolean isShown(){return shown && attached;}
+    }
+    static class Parent extends View {protected void onNewIntent(Intent intent){}}
     static class Screen extends Parent {
         History mHistory;
         final Controls controls=new Controls(){
 """ + methods(navigation,"isKept","onKeep").replace("VideoActivity.this", "Screen.this") + """
         };
         final Screen keep=this,video=this;
+        View mFocus1;
+""" + methods(activity,"getFocus1") + """
         record Site(String getName){}
         Site getSite(){return new Site(getKey());}
         void requestFocus(){}
@@ -298,6 +360,24 @@ class DetailHandoff {
         final VodController mVod=new VodController(this,vm);
         final PartAdapter mPartAdapter=""" + part_init + """;
         final TextView part=new TextView();
+        final TextView flag=new TextView(),episode=new TextView(),array=new TextView(),quality=new TextView();
+        final OrderRows mArrayAdapter=new OrderRows(this);
+        final EpisodeRows mEpisodeAdapter=new EpisodeRows();
+        final FlagRows mFlagAdapter=new FlagRows();
+        final QualityRows mQualityAdapter=new QualityRows();
+        String getString(int id){return Integer.toString(id);}
+""" + methods(activity,"setArrayAdapter","onRevSort","onRevPlay","setEpisodeAdapter","renderFlags",
+              "setQualityVisible","renderQuality") + """
+        void rows(){
+            renderFlags(List.of(new Flag()));
+            setEpisodeAdapter(List.of(new Episode(),new Episode()));
+            renderQuality(new Result(new Vod(),""),true);
+        }
+        boolean visibleRows(boolean shown){
+            return List.of(flag,episode,quality,array).stream().allMatch(v->v.visibility==(shown?0:8))
+                    && mFlagAdapter.getItemCount()==(shown?1:0) && mEpisodeAdapter.getItemCount()==(shown?2:0)
+                    && mQualityAdapter.getItemCount()==(shown?2:0) && mArrayAdapter.getItemCount()==(shown?3:0);
+        }
         void setR2Callback(){}
 """ + methods(activity,"setPartAdapter") + """
         static class Pipe {int stops;void stop(){stops++;}}
@@ -321,7 +401,6 @@ class DetailHandoff {
         boolean playbackReplaced,webActive,resumeWebPlaybackOnResume;
         int webStops,webPlaybackState;
         static class Player {static final int STATE_IDLE=1;}
-        static class View {static final int VISIBLE=0,GONE=8;}
         Screen webView=this;
         boolean isPlaybackActive(){return webActive;}
         void stopPlayback(){webActive=false;webStops++;}
@@ -548,6 +627,61 @@ class DetailHandoff {
             return pending && clean && fields.stream().allMatch(v->v.text.contains("active") && v.visibility==0);
         } finally {workers.clear();App.drain();App.delayed.clear();}
     }
+    static boolean order(String change,int button,boolean wasBackward) {
+        var tv=new Screen();tv.bind();tv.resume();publish(tv,"first");
+        var adapter=tv.mArrayAdapter;
+        var held=new OrderRows.ViewHolder();held.row=button;
+        tv.mHistory.setRevPlay(wasBackward);tv.rows();
+        adapter.onBindViewHolder(held,button);
+        var oldClick=held.click;
+        try{
+            boolean replaced=true,allow=false;
+            switch(change){
+                case "other"->tv.onNewIntent(new Intent("B","next",""));
+                case "history","playId"->tv.onNewIntent(new Intent("A","different",change));
+                case "aba"->{tv.onNewIntent(new Intent("B","next",""));tv.onNewIntent(new Intent("A","back",""));}
+                case "manual"->tv.mVod.selectSource(new Vod());
+                case "auto"->tv.mVod.fallbackSource(new Vod());
+                default->{
+                    replaced=false;
+                    switch(change){
+                        case "ignored"->{tv.onNewIntent(new Intent("A","same",""));allow=true;}
+                        case "blank"->{tv.onNewIntent(new Intent("","empty",""));allow=true;}
+                        case "rebind"->tv.rows();
+                        case "detached"->held.row=-1;
+                        case "moved"->held.row=1-button;
+                    }
+                }
+            }
+            boolean pending=tv.visibleRows(!replaced);
+            if(replaced){publish(tv,"next");tv.mHistory.setRevPlay(wasBackward);tv.rows();}
+            var current=tv.mHistory;
+            oldClick.accept(null);
+            boolean state=current.isRevSort()==(allow && button==0)
+                    && current.isRevPlay()==(wasBackward^(allow && button==1));
+            // Same holder and labels in the replacement are valid after a fresh bind.
+            held.row=button;adapter.onBindViewHolder(held,button);
+            held.click.accept(null);
+            boolean valid=current.isRevSort()==(!allow && button==0)
+                    && current.isRevPlay()==(wasBackward^(!allow && button==1));
+            held.row=2;adapter.onBindViewHolder(held,2);
+            return pending && state && valid && tv.visibleRows(true) && held.click==null;
+        }finally{workers.clear();App.drain();App.delayed.clear();}
+    }
+    static boolean focus(String change,boolean attached,boolean shown) {
+        var tv=new Screen();tv.bind();tv.resume();publish(tv,"first");tv.rows();
+        var row=new View();tv.mFocus1=row;
+        try{
+            switch(change) {
+                case "other"->tv.onNewIntent(new Intent("B","next",""));
+                case "ignored"->tv.onNewIntent(new Intent("A","same",""));
+                case "manual"->tv.mVod.selectSource(new Vod());
+                case "auto"->tv.mVod.fallbackSource(new Vod());
+            }
+            row.attached=attached;row.shown=shown;
+            return tv.getFocus1()==(change.equals("ignored") && attached && shown ? row : tv.video);
+        }finally{workers.clear();App.drain();App.delayed.clear();}
+    }
     static boolean words(String change,boolean same) {
         var tv=new Screen();
         tv.bind();tv.resume();
@@ -650,6 +784,17 @@ class DetailHandoff {
         for(String choice:List.of("other","history","playId","aba","ignored","blank","manual","auto"))
             for(boolean same:List.of(false,true))if(words(choice,same))handover++;
         System.out.println("TV_VOD_SEARCH_TERMS "+handover+"/16 JVM; Intent reset, queued click and source fallback");
+        int orders=0,active=0;
+        for(String choice:List.of("other","history","playId","aba","manual","auto","ignored","blank","rebind","detached","moved"))
+            for(int button:List.of(0,1))for(boolean backward:List.of(false,true)){
+                orders++;if(order(choice,button,backward))active++;
+            }
+        System.out.println("TV_VOD_ORDER "+active+"/"+orders+" JVM; source rows, detached and reused order buttons");
+        int focused=0;
+        for(String change:List.of("other","manual","auto","ignored"))
+            for(boolean attached:List.of(false,true))for(boolean shown:List.of(false,true))
+                if(focus(change,attached,shown))focused++;
+        System.out.println("TV_VOD_FOCUS "+focused+"/16 JVM; return from fullscreen to current visible row or video");
         int titles=0;
         for(String name:List.of("(","((","(Pilot)"))if(split(name,List.of(name)))titles++;
         if(split("Title(Ep1)",List.of("Title(Ep1)","Title")))titles++;
@@ -661,7 +806,7 @@ class DetailHandoff {
         if(split("  ",List.of()))titles++;
         if(split(null,List.of()))titles++;
         System.out.println("TV_VOD_SEARCH_TITLE "+titles+"/11 JVM; empty, split and malformed titles");
-        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11)System.exit(1);
+        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16)System.exit(1);
     }
 }
 """

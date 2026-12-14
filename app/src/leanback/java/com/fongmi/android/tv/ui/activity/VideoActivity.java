@@ -613,6 +613,16 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     // A replacement may be slow, fail outright, or omit fields. Only partial
     // updates from the same owner can reuse the current clickable labels.
     private void clearDetailPresentation() {
+        // A new source owns its own episodes, qualities and ordering controls.
+        mArrayAdapter.clear();
+        mEpisodeAdapter.clear();
+        mFlagAdapter.clear();
+        mQualityAdapter.addAll(Result.empty());
+        mBinding.array.setVisibility(View.GONE);
+        mBinding.episode.setVisibility(View.GONE);
+        mBinding.flag.setVisibility(View.GONE);
+        mBinding.quality.setVisibility(View.GONE);
+        mFocus1 = null;
         CustomTarget<Drawable> previous = mArtworkTarget;
         mArtworkTarget = null;
         mBinding.player.setDefaultArtwork(null);
@@ -1761,7 +1771,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private View getFocus1() {
-        return mFocus1 == null || mFocus1.getVisibility() != View.VISIBLE ? mBinding.video : mFocus1;
+        return mFocus1 == null || !mFocus1.isAttachedToWindow() || !mFocus1.isShown() ? mBinding.video : mFocus1;
     }
 
     private View getFocus2() {

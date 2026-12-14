@@ -50,11 +50,16 @@ public final class PlaybackIntent {
 
     public static void onExternalResult(Intent data, Runnable onNext, LongConsumer seekTo) {
         try {
-            if (data == null || data.getExtras() == null) return;
-            long position = data.getExtras().getInt("position", 0);
-            String endBy = data.getExtras().getString("end_by", "");
+            var extras = data == null ? null : data.getExtras();
+            if (extras == null) return;
+            String endBy = extras.getString("end_by", "");
             if ("playback_completion".equals(endBy)) App.post(onNext);
-            if ("user".equals(endBy)) seekTo.accept(position);
+            if (!"user".equals(endBy)) return;
+            // A missing/unsupported timestamp is not an instruction to rewind.
+            Object value = extras.get("position");
+            if (!(value instanceof Integer || value instanceof Long)) return;
+            long position = ((Number) value).longValue();
+            if (position >= 0) seekTo.accept(position);
         } catch (Exception ignored) {
         }
     }
