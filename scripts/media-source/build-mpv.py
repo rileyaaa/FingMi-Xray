@@ -61,6 +61,8 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/source/PlaybackBounds",
             "androidx/media3/exoplayer/source/preload/PreloadSlot",
             "androidx/media3/exoplayer/source/preload/PreloadedMediaItemQueue",
+            "androidx/media3/exoplayer/text/PublicationQueue",
+            "androidx/media3/exoplayer/text/OpenSidecars",
             "androidx/media3/exoplayer/text/SubtitleTrackInfo",
             "androidx/media3/exoplayer/text/SubtitleTranscript",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
@@ -217,6 +219,7 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Sink",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$PlatformVideo",
                          "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
+                         "androidx/media3/exoplayer/text/PublicationQueue$Request",
                          "androidx/media3/exoplayer/text/SubtitleTrackInfo$LiveOutput",
                          "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory$RecordingParser",
                          "androidx/media3/common/util/TrackSelectionRestorer$Selection",
@@ -231,10 +234,13 @@ def compile_owner(root, google, sdk):
         check = root / "source-check"
         classes_path = os.pathsep.join(map(str, [classes, *deps]))
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes_path,
-                        "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "PreloadSlotCheck.java"], check=True)
+                        "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "PreloadSlotCheck.java",
+                        HERE / "PublicationQueueCheck.java"], check=True)
         for name in ("PlaybackBoundsCheck", "preload.PreloadSlotCheck"):
             subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                             "androidx.media3.exoplayer.source." + name], check=True)
+        subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
+                        "androidx.media3.exoplayer.text.PublicationQueueCheck"], check=True)
     return deps
 
 

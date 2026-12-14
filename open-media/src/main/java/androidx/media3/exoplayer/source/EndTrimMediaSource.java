@@ -24,6 +24,8 @@ public final class EndTrimMediaSource extends WrappingMediaSource {
         this.trimMs = Math.max(0, trimMs);
     }
 
+    public long getEndTrimDurationMs() { return trimMs; }
+
     public long getOriginalDurationMs() {
         var state = bounds;
         return state == null ? C.TIME_UNSET : state.originalUs / 1000;

@@ -59,12 +59,69 @@ def session(src):
         if src.count(name + ";") != 2:
             raise ValueError("Unexpected output policy owner: " + name)
         src = one(src, f"preloadManager.{name};\n        player.{name};", f"renderers.{name};")
-    return src
+    return one(src, "    private MediaSource newMediaSource(MediaItem item) {",
+               "    MediaSource newMediaSource(MediaItem item) {")
 
 
 def engine(src):
     for name in ("getSubtitleOffsets()", "setSubtitleOffsets(offsets)"):
         src = one(src, "player." + name, "session.libassPlaybackSession()." + name)
+    owner = "androidx.media3.exoplayer.text.OpenSidecars"
+    src = one(src, "    private EndTrimMediaSource endingSource;",
+              "    private EndTrimMediaSource endingSource;\n    private final " + owner + " sidecars;")
+    src = one(src, "        this.player = session.player();",
+              "        this.player = session.player();\n        this.sidecars = new " + owner +
+              "(player, this::reloadSubtitleSource);")
+    src = one(src, "        subtitles.release();", "        sidecars.close();\n        subtitles.release();")
+    src = one(src, "        subtitles.prepareForNewMedia();",
+              "        sidecars.reset();\n        subtitles.prepareForNewMedia();")
+    for line in ("        ExoPreloadAdmission prior = preloadAdmission;", "        clearPreload();\n        preload.stop();"):
+        src = one(src, "        cancelPendingSubtitleSelection();\n" + line,
+                  "        sidecars.reset();\n" + line)
+    src = one(src, """        return switch (player.getSideloadedSubtitleSupport()) {
+            case DYNAMIC_ADDITION -> addSideloadedSubtitle(sub, onCompleted);
+            case MEDIA_ITEM_CONFIGURATION -> SubtitleAddition.MEDIA_ITEM_CONFIGURATION;
+            case UNAVAILABLE -> SubtitleAddition.REJECTED;
+        };""", """        return sidecarSupported() ? addSideloadedSubtitle(sub, onCompleted)
+                : SubtitleAddition.MEDIA_ITEM_CONFIGURATION;""")
+    src = one(src, "player.addSideloadedSubtitle(subtitle, true, true, group -> onCompleted.accept(group != null))",
+              "sidecars.submit(subtitle, true, selection -> onCompleted.accept(selection != null))")
+    src = one(src, "player.cancelPendingSideloadedSubtitleSelection();", "sidecars.cancelSelection();")
+    src = one(src, "player.canAddSideloadedSubtitle()", "sidecarSupported()")
+    src = one(src, """        return player.addSideloadedSubtitle(subtitle, false, group -> onCompleted.accept(group == null ? null : new TrackSelectionOverride(group, 0)));""",
+              """        return sidecarSupported() && sidecars.submit(subtitle, false, onCompleted::accept);
+    }
+
+    private boolean sidecarSupported() {
+        MediaItem current = player.getCurrentMediaItem();
+        return endingSource != null && !navigation.isStarted() && sidecars.supported() && current != null &&
+                current.localConfiguration != null && com.fongmi.android.tv.player.media.ConcatenatingUrl
+                        .parse(current.localConfiguration.uri.toString()).isEmpty();
+    }
+
+    private boolean reloadSubtitleSource(MediaItem item) {
+        if (!sidecarSupported()) return false;
+        var source = new EndTrimMediaSource(session.newMediaSource(item), endingSource.getEndTrimDurationMs());
+        // Keep any independently reserved next item in the playlist. Build a
+        // new source because replaceMediaItem alone would drop our trim wrapper.
+        int current = player.getCurrentMediaItemIndex();
+        long resume = player.getContentPosition();
+        player.addMediaSource(current + 1, source);
+        try {
+            player.seekTo(current + 1, resume);
+        } catch (RuntimeException failure) {
+            if (player.getCurrentMediaItemIndex() == current && player.getMediaItemAt(current + 1) == item)
+                player.removeMediaItem(current + 1);
+            throw failure;
+        }
+        if (player.getCurrentMediaItem() != item) {
+            if (player.getMediaItemCount() > current + 1 && player.getMediaItemAt(current + 1) == item)
+                player.removeMediaItem(current + 1);
+            return false;
+        }
+        endingSource = source;
+        player.removeMediaItem(current);
+        return true;""")
     return src
 
 
