@@ -767,6 +767,85 @@ public final class StandbyContract {
         check(calls.size()==delivered && Looper.queued()==0,"no power polling or duplicate wake");
     }
 
+    private static void managerUnavailable(String phase) throws Exception {
+        boolean cold=phase.equals("cold");
+        Activity a;
+        if(cold){
+            a=new Activity(cm,power);
+            cm.active=WIFI; cm.links=shape(2,false,false);
+        }else{
+            a=first(LIVE,"before"); to(100); TvNetworkRecovery.paused(a);
+        }
+        boolean idle=phase.equals("missing") || phase.equals("throw");
+        if(idle)to(90100);
+        boolean blocked=phase.equals("denied");
+        a.serviceDenied=blocked;
+        if(phase.equals("missing") || cold)a.serviceAbsences=1;
+        else if(!blocked)a.serviceFailures=phase.equals("exhaust")?99:1;
+        if(!cold&&!idle)cm.active=ETHERNET;
+        if(phase.equals("power"))power.interactive=false;
+        int reads=a.serviceReads;
+        resume(a,LIVE,"live");
+        check(cm.callback==null && !TvNetworkRecovery.deferTerminalNetworkError(a),
+                "unavailable service is not network loss, do not reuse prior manager");
+        switch(phase){
+            case "cold" -> {
+                to(2000); exact();
+                check(probes.isEmpty() && cm.registered==1,"cold service return establishes only a baseline");
+                cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET);
+                to(2350); exact("live@2350:2");
+            }
+            case "missing","throw" -> {
+                to(90449); exact();
+                to(90450); exact("live@90450:1");
+                check(cm.registered==2 && a.serviceReads==reads+2,"recover unchanged network exactly once");
+            }
+            case "screen" -> {
+                to(200); off(a); power.interactive=true; TvNetworkRecovery.ownerReady(a);
+                to(8000); exact();
+                check(a.serviceReads==reads+1 && cm.callback==null,"explicit screen off cancels bind");
+                on(a); to(8350); exact("live@8350:2");
+            }
+            case "power" -> {
+                to(250); power.interactive=true;
+                to(649); exact();
+                to(650); exact("live@650:2");
+            }
+            case "cancel" -> {
+                to(200); TvNetworkRecovery.paused(a);
+                var b=new Activity(cm,power); resume(b,VIDEO,"other"); TvNetworkRecovery.ownerReady(a);
+                to(15000); exact("other@550:2");
+                check(cm.registered==2 && a.serviceReads==reads+1,"old owner cannot bind a second monitor");
+                a=b;
+            }
+            case "exhaust","denied" -> {
+                to(10000); exact();
+                check(Looper.queued()==0 && cm.callback==null && a.serviceReads==reads+(blocked?1:4),
+                        "bounded attachment attempts, never retry denied access");
+                a.serviceFailures=0; a.serviceDenied=false;
+                TvNetworkRecovery.ownerReady(a);
+                to(10350);
+                if(blocked){
+                    exact(); check(cm.callback==null && a.serviceReads==reads+1,"denied until new attachment");
+                    TvNetworkRecovery.paused(a); resume(a,LIVE,"later"); to(10700); exact("later@10700:2");
+                }else exact("live@10350:2");
+            }
+            case "power-lag" -> {
+                power.failures=1;
+                to(450); exact();
+                check(a.serviceReads==reads+1,"wait for power before delayed bind");
+                to(1999); exact(); to(2000); exact("live@2000:2");
+            }
+            case "short" -> {
+                to(799); exact(); to(800); exact("live@800:2");
+            }
+            default -> throw new AssertionError(phase);
+        }
+        to(150000); check(calls.size()==1 && Looper.queued()==0,"no ghost wake or duplicate delivery");
+        TvNetworkRecovery.paused(a);
+        check(cm.callback==null && cm.registered==cm.unregistered,"balanced monitor lifetime");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
@@ -819,6 +898,16 @@ public final class StandbyContract {
             case "late-wake-ready"->lateWakeReady();
             case "late-wake-cancelled"->lateWakeCancelled();
             case "late-wake-network"->lateWakeNetwork();
+            case "manager-cold"->managerUnavailable("cold");
+            case "manager-missing"->managerUnavailable("missing");
+            case "manager-throw"->managerUnavailable("throw");
+            case "manager-short"->managerUnavailable("short");
+            case "manager-cancel"->managerUnavailable("cancel");
+            case "manager-screen"->managerUnavailable("screen");
+            case "manager-power"->managerUnavailable("power");
+            case "manager-power-lag"->managerUnavailable("power-lag");
+            case "manager-exhaust"->managerUnavailable("exhaust");
+            case "manager-denied"->managerUnavailable("denied");
             case "sample-first"->sampler("first");
             case "sample-short"->sampler("short");
             case "sample-resume"->sampler("resume");

@@ -10,10 +10,19 @@ public final class Activity extends Context {
     public BroadcastReceiver receiver;
     public int receiversRegistered,receiversUnregistered,receiverFlags=-1;
     public boolean destroyed,finishing;
+    public int serviceReads,serviceFailures,serviceAbsences;
+    public boolean serviceDenied;
     public Activity(ConnectivityManager networks,PowerManager power){this.networks=networks; this.power=power;}
     public boolean isDestroyed(){return destroyed;}
     public boolean isFinishing(){return finishing;}
-    @Override public Object getSystemService(String name){return CONNECTIVITY_SERVICE.equals(name)?networks:null;}
+    @Override public Object getSystemService(String name){
+        if(!CONNECTIVITY_SERVICE.equals(name))return null;
+        serviceReads++;
+        if(serviceDenied)throw new SecurityException("ConnectivityManager denied");
+        if(serviceFailures>0){serviceFailures--;throw new IllegalStateException("system service not ready");}
+        if(serviceAbsences>0){serviceAbsences--;return null;}
+        return networks;
+    }
     @Override public <T> T getSystemService(Class<T> type){return type.cast(power);}
     @Override public Intent registerReceiver(BroadcastReceiver receiver,IntentFilter filter){return registerReceiver(receiver,filter,0);}
     @Override public Intent registerReceiver(BroadcastReceiver receiver,IntentFilter filter,int flags){

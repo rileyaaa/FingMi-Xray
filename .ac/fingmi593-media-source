@@ -1,1 +1,1 @@
-Verify both ARM players, stock source ownership, typed local controls, subtitle callbacks and full open TV Java receipt (no APK/signing).
+Verify 35 MPV JNI entries, TV gain/delay, three launcher labels, retained wake and phone dispatch; ARM modules + SDK37 app typecheck only, no APK/signing.

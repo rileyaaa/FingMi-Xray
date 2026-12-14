@@ -32,7 +32,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                     MpvTrackSnapshot tracks, long confirmed) { }
     private record Rate(float speed, float pitch) { }
     private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, Rate rate, Selection choice, MpvVideoEqualizer equalizer,
-                           MpvSubtitleOptions captions, Long audioDelayMs, long sequence) { }
+                           MpvSubtitleOptions captions, Long audioDelayMs, Float gain, long sequence) { }
     private record Selection(MpvTrackSnapshot from, int audio, int primary, int secondary) { }
     private interface Submit { int start(MpvOwnedBridge player); }
 
@@ -41,7 +41,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             PROPERTY_CHANGE = 22;
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
-    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, null, null, null, 0);
+    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, null, null, null, null, 0);
     private final PlaybackPcmCapture capture;
     record Visible(boolean main, boolean second) { }
     private volatile Visible requestedVisibility, appliedVisibility;
@@ -196,7 +196,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     // settles superseded requests too. Only commands in this lease can issue receipts.
     synchronized long pause(boolean value) {
         if (requested == Long.MAX_VALUE || !controllable()) return 0;
-        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, ++requested);
+        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -218,7 +218,17 @@ final class MpvPlaybackWorker implements AutoCloseable {
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
                 (info.durationMs() != C.TIME_UNSET && positionMs >= window(info.durationMs()))) return 0;
-        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, ++requested);
+        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
+        return requested;
+    }
+
+    private volatile float appliedGain = 1f;
+    float appliedGain() { return appliedGain; }
+
+    synchronized long gain(float value) {
+        if (requested == Long.MAX_VALUE || !controllable() || !(value >= 0f && value <= 1f)) return 0;
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
+                pending.equalizer, pending.captions, pending.audioDelayMs, value, ++requested);
         return requested;
     }
 
@@ -227,7 +237,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         requestedAudioMs = value;
         audioReceipt = ++requested;
         pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
-                pending.equalizer, pending.captions, value, audioReceipt);
+                pending.equalizer, pending.captions, value, pending.gain, audioReceipt);
         return audioReceipt;
     }
 
@@ -239,7 +249,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     synchronized long setSubtitleOffsets(SubtitleOffsets values) {
         if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
                 values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -284,7 +294,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         sidecarBytes += next.webvtt.length;
         next.receipt = ++requested;
         pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
-                pending.equalizer, pending.captions, pending.audioDelayMs, requested);
+                pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, requested);
         return requested;
     }
 
@@ -353,7 +363,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         if (next.video) videoFilter = next;
         else audioFilter = next;
         pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
-                pending.equalizer, pending.captions, pending.audioDelayMs, ++requested);
+                pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -369,7 +379,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     synchronized long subtitleOptions(MpvSubtitleOptions value) {
         if (requested == Long.MAX_VALUE || value == null || !controllable()) return 0;
         pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
-                pending.equalizer, value, pending.audioDelayMs, ++requested);
+                pending.equalizer, value, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -379,7 +389,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     synchronized long videoEqualizer(MpvVideoEqualizer value) {
         if (requested == Long.MAX_VALUE || value == null || !controllable()) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice, value, pending.captions, pending.audioDelayMs, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice, value, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -387,7 +397,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     synchronized long rate(float speed, float pitch) {
         if (requested == Long.MAX_VALUE || !controllable() || !MpvOwnedBridge.validRate(speed, pitch)) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -418,7 +428,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         }
         if (!audioMatch || !mainMatch || !secondMatch) return 0;
         pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate,
-                new Selection(from, audio, primary, secondary), pending.equalizer, pending.captions, pending.audioDelayMs, ++requested);
+                new Selection(from, audio, primary, secondary), pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain, ++requested);
         return requested;
     }
 
@@ -522,6 +532,10 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (change.offsets != null && !session.setSubtitleOffsets(ticket, change.offsets)) return Phase.FAILED;
             if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
             if (change.rate != null && !player.rate(ticket, change.rate.speed, change.rate.pitch)) return Phase.FAILED;
+            if (change.gain != null) {
+                if (!session.setGain(ticket, change.gain)) return Phase.FAILED;
+                appliedGain = change.gain;
+            }
             // Unsupported output adjustments must not stop an otherwise playable item.
             if (change.audioDelayMs != null && session.setAudioOffsetMs(ticket, change.audioDelayMs))
                 appliedAudioMs = change.audioDelayMs;
@@ -564,7 +578,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 if (Boolean.FALSE.equals(change.pause)) {
                     seekReceipt = 0;
                     synchronized (this) {
-                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs,
+                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, pending.audioDelayMs, pending.gain,
                                 Math.max(change.sequence, pending.sequence));
                     }
                 }

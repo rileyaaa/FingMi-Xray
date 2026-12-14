@@ -1,5 +1,7 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 
+    <string name="app_name">FongMi-Xray</string>
+
     <!-- Home -->
     <string name="home_vod">Vod</string>
     <string name="home_live">Live</string>

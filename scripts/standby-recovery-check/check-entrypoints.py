@@ -19,6 +19,26 @@ base = (main / "api/config/BaseConfig.java").read_text().split("private void com
 assert base.index("App.post(() -> {") < base.index("if (taskId.get() != id) return;") < base.index("callback.success()")
 playback = (main / "ui/activity/PlaybackActivity.java").read_text().split("private void activateService()", 1)[1].split("private void attachPlayerView()", 1)[0]
 assert playback.index("claimBinding()") < playback.index("initService()") < playback.index("onServiceConnected()")
+# The fork has its own TV launcher name. A default-only override would still
+# show the upstream name whenever a localized main resource wins selection.
+android = "{http://schemas.android.com/apk/res/android}"
+main_app = ET.parse(app / "main/AndroidManifest.xml").find("application")
+tv_app = ET.parse(app / "leanback/AndroidManifest.xml").find("application")
+launcher, = [item for item in tv_app.findall("activity")
+             if any(c.get(android + "name") == "android.intent.category.LEANBACK_LAUNCHER"
+                    for c in item.findall("intent-filter/category"))]
+label = launcher.get(android + "label", tv_app.get(android + "label", main_app.get(android + "label")))
+assert label == "@string/app_name"
+qualifiers = {"values", "values-zh-rCN", "values-zh-rTW"}
+for path in (app / "main/res").glob("values*/*.xml"):
+    if ET.parse(path).find("string[@name='app_name']") is not None:
+        qualifiers.add(path.parent.name)
+for qualifier in sorted(qualifiers):
+    values = [node.text for path in (app / "leanback/res" / qualifier).glob("*.xml")
+              for node in ET.parse(path).findall("string[@name='app_name']")]
+    assert values == ["FongMi-Xray"], f"wrong or missing Leanback label: {qualifier}"
+print("TV_LAUNCHER_LABEL_PASS", len(qualifiers), "source qualifiers; installed launcher NOT_RUN")
+
 xml_names = []
 for path in subprocess.check_output(["git", "-C", str(root), "ls-files", "-z"]).decode().split("\0"):
     if not path.endswith("/AndroidManifest.xml"):

@@ -52,7 +52,8 @@ public final class TvNetworkRecovery {
     private static BooleanSupplier returnedHome;
     private static long epoch;
     private static int registration;
-    private static Runnable pendingLoss, pendingSample;
+    private static Runnable pendingLoss, pendingSample, pendingManager;
+    private static boolean managerDenied, networkSampled;
     private static long wakeAt = -1;
     private static WeakReference<Activity> interruptedOwner = new WeakReference<>(null);
     private static long interruptedUntil;
@@ -83,24 +84,13 @@ public final class TvNetworkRecovery {
         currentSurface = surface;
         recovery = refresh;
         ready = isReady;
-        manager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
         final int token = ++registration;
         boolean interactive = isInteractive();
         if (!interactive) returnedHome = null;
         SCREEN.attach(token,interactive);
-        observeHint(false);
+        attachManager(token, 0);
         initialInteractivePending = !interactive;
         observeScreen(token);
-        if (manager != null) {
-            callback = new ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(Network network) { changed(token); }
-                @Override public void onLost(Network network) { changed(token); }
-                @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { changed(token); }
-                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) { changed(token); }
-            };
-            try { manager.registerDefaultNetworkCallback(callback); }
-            catch (RuntimeException ignored) { callback = null; }
-        }
         boolean back = exitedByBack == surface;
         if (back) exitedByBack = null;
         long now = SystemClock.elapsedRealtime();
@@ -113,6 +103,55 @@ public final class TvNetworkRecovery {
         // SCREEN_ON may precede registration. Recheck a delayed power sample only
         // for this foreground attachment, without synthesizing a wake broadcast.
         if (initialInteractivePending && receiverOwner == activity) afterWake(token, 0);
+    }
+
+    // Some TVs resume before the connectivity service can be looked up. Failure
+    // is not a network transition. Bind only for this owner and never poll.
+    private static void attachManager(int token, int attempt) {
+        if (manager != null || managerDenied || pendingManager != null || token != registration
+                || current == null || current.isDestroyed() || current.isFinishing()) return;
+        try {
+            manager = (ConnectivityManager) current.getSystemService(Context.CONNECTIVITY_SERVICE);
+        } catch (SecurityException denied) {
+            managerDenied = true;
+        } catch (RuntimeException unavailable) {
+            // Treat transient framework failure exactly like an absent service.
+        }
+        if (manager == null) {
+            returnedHome = null;
+            if (!managerDenied) retryManager(token, attempt);
+            return;
+        }
+        observeHint(false);
+        callback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) { changed(token); }
+            @Override public void onLost(Network network) { changed(token); }
+            @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { changed(token); }
+            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) { changed(token); }
+        };
+        try { manager.registerDefaultNetworkCallback(callback); }
+        catch (RuntimeException ignored) { callback = null; }
+    }
+
+    private static void retryManager(int token, int attempt) {
+        if (!SCREEN.isInteractive() || attempt >= STABILITY.length) return;
+        pendingManager = () -> {
+            pendingManager = null;
+            if (registration != token || !SCREEN.isInteractive() || current == null
+                    || current.isDestroyed() || current.isFinishing()) return;
+            if (!isInteractive()) {
+                retryManager(token, attempt + 1);
+                return;
+            }
+            attachManager(token, attempt + 1);
+            if (manager != null) begin();
+        };
+        MAIN.postDelayed(pendingManager, STABILITY[attempt]);
+    }
+
+    private static void cancelManagerRetry() {
+        if (pendingManager != null) MAIN.removeCallbacks(pendingManager);
+        pendingManager = null;
     }
 
     // A TV may delay onPause until after a replacement Activity resumes.
@@ -142,7 +181,9 @@ public final class TvNetworkRecovery {
     /** A real configuration or playback binding completion may resume an expired foreground ticket. */
     public static void ownerReady(Activity activity) {
         if (current != activity || activity.isFinishing() || activity.isDestroyed()) return;
-        if (!confirmLateWake(registration)) begin();
+        if (confirmLateWake(registration)) return;
+        if (manager == null && SCREEN.isInteractive() && isInteractive()) attachManager(registration, 0);
+        begin();
     }
 
     /** True only for the same attached TV owner with independently observed default-network loss. */
@@ -180,6 +221,7 @@ public final class TvNetworkRecovery {
         clearInitialInteractive();
         ++registration;
         SCREEN.detach();
+        cancelManagerRetry();
         cancelLoss();
         cancelSample();
         if (pendingScreen!=null) {
@@ -197,6 +239,8 @@ public final class TvNetworkRecovery {
             catch (RuntimeException ignored) { }
         }
         callback = null;
+        manager = null;
+        managerDenied = false;
     }
 
     private static void clearInitialInteractive() {
@@ -229,6 +273,7 @@ public final class TvNetworkRecovery {
                     returnedHome = null;
                     clearInitialInteractive();
                     cancelSample();
+                    cancelManagerRetry();
                     pendingWakeSignal = false;
                     if(pendingScreen!=null) MAIN.removeCallbacks(pendingScreen);
                     pendingScreen=null;
@@ -269,7 +314,8 @@ public final class TvNetworkRecovery {
             backgroundSurface = null;
             wakeAt = SystemClock.elapsedRealtime();
             POLICY.displayWoke();
-            observeHint(false);
+            if (manager == null) attachManager(token, 0);
+            else observeHint(false);
             enterInteractive(false);
         }
     }
@@ -345,10 +391,12 @@ public final class TvNetworkRecovery {
         boolean returnedDuringLoss = available != null && pendingLoss != null;
         if (available != null) cancelLoss();
         boolean changed=NETWORK.submit(available,links);
-        if (changed) {
+        // A delayed first service lookup is the cold baseline, not a handover.
+        if (changed && (networkSampled || run)) {
             returnedHome = null;
             POLICY.networkChanged(++epoch);
         }
+        networkSampled = true;
         if (run && (changed || returnedDuringLoss)) begin();
         return available;
     }
@@ -399,6 +447,7 @@ public final class TvNetworkRecovery {
             if (receiverOwner != current || !SCREEN.active(registration)
                     || current.isFinishing() || current.isDestroyed()) return;
             SCREEN.attach(registration, true);
+            if (manager == null) attachManager(registration, 0);
             back |= initialBack;
             clearInitialInteractive();
         } else if (!SCREEN.isInteractive()) return;

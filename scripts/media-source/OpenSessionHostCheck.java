@@ -187,6 +187,13 @@ public final class OpenSessionHostCheck {
                     check(!bridge.rate(ticket, 1, Float.NaN) && !bridge.rate(ticket, 6, 1));
                     check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
                             && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
+                    check(session.gain(ticket) == 1 && unrelated.gain(ticket) == -1);
+                    check(!unrelated.setGain(ticket, 0));
+                    for (float gain : new float[]{0, 1, 0.337f}) {
+                        check(session.setGain(ticket, gain) && Math.abs(session.gain(ticket) - gain) < 0.000001);
+                    }
+                    for (float invalid : new float[]{-0.01f, 1.01f, Float.NaN, Float.POSITIVE_INFINITY})
+                        check(!session.setGain(ticket, invalid) && Math.abs(session.gain(ticket) - 0.337f) < 0.000001);
                     check(session.audioOffsetMs(ticket) == 0);
                     check(unrelated.audioOffsetMs(ticket) == Long.MIN_VALUE && !unrelated.setAudioOffsetMs(ticket, 100));
                     for (long delay : new long[]{-10000, 10000, 37, 0, -115}) {
@@ -234,6 +241,8 @@ public final class OpenSessionHostCheck {
                     check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
                     check(new MpvOwnedBridge.SubtitlePresentation(80, -72, false, true)
                             .equals(bridge.subtitlePresentation(ticket.request, ticket.entry)));
+                    check(Math.abs(session.gain(ticket) - 0.337f) < 0.000001 && session.setGain(ticket, 1));
+                    System.out.println("OPEN_MPV_GAIN real MPV 0/100/33.7 percent, foreign owner, clamps, persisted through seek");
                     check(session.audioOffsetMs(ticket) == -115);
                     check(session.setAudioOffsetMs(ticket, 0) && session.audioOffsetMs(ticket) == 0);
                     System.out.println("OPEN_MPV_AUDIO_OFFSET real MPV ±10s, +37/-115ms, 4 bounds, foreign lease, seek, reset");

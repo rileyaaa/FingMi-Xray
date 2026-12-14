@@ -370,6 +370,24 @@ Java_com_fingmi593_tv_MpvOpenSession_nativePlaybackFilter(
     return verified ? JNI_TRUE : JNI_FALSE;
 }
 
+// Media3's gain is [0,1]; MPV's software gain is a percentage. Never change the
+// Android stream or system mixer. Do not resume from a handoff with unknown gain.
+extern "C" JNIEXPORT jfloat JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeGain(
+        JNIEnv *, jclass, jlong value, jfloat gain, jboolean write) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || !(gain >= 0 && gain <= 1)) return -1;
+    auto *handle = reader->owner;
+    if (write == JNI_TRUE) {
+        double percent = static_cast<double>(gain) * 100.0;
+        if (mpv_set_property(handle, "volume", MPV_FORMAT_DOUBLE, &percent) < 0) return -1;
+    }
+    double actual;
+    if (mpv_get_property(handle, "volume", MPV_FORMAT_DOUBLE, &actual) < 0 ||
+        !(actual >= 0 && actual <= 100)) return -1;
+    return static_cast<jfloat>(actual / 100.0);
+}
+
 // Only the owning worker can touch this handle. One open session has exactly one input.
 // Read back the actual MPV clock adjustment before acknowledging a slider change.
 extern "C" JNIEXPORT jlong JNICALL

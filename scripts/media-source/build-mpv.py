@@ -472,7 +472,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 34, "Expected exactly 34 native methods")
+    require(len(sources) == 35, "Expected exactly 35 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -515,14 +515,14 @@ def bundle(root, ff, ndk, sdk, deps):
                   "Lcom/fongmi/android/tv/player/media/ConcatenatingUrl;", "handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
                   "getSubtitleSelectionState", "handleSetPlaybackParameters", "nativeTracks", "nativeChapterTitles",
                   "getCurrentMediaChapters", "selectChapter", "Landroidx/media3/common/MediaChapter;",
-                  "nativeAudioDelay", "getAudioOffsetMs", "setAudioOffsetMs",
+                  "nativeGain", "handleSetVolume", "nativeAudioDelay", "getAudioOffsetMs", "setAudioOffsetMs",
                   "nativeSelect", "nativeRate", "Lcom/fongmi/android/tv/probe/MpvTrackSnapshot;"):
         require(token.encode() in data, "Open player DEX missing " + token)
     print("OPEN_MEDIA3_PLAYER_D8 API24 speed/track/secondary", sha(classes.read_bytes()))
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=34/34 each; closure=7 each + Exo video, caption, UDF and 6/6 disc JNI;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=35/35 each; closure=7 each + Exo video, caption, UDF and 6/6 disc JNI;", out.name, len(blob), sha(blob))
 
 
 def main():

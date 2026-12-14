@@ -73,6 +73,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private MpvVideoEqualizer equalizer = MpvVideoEqualizer.DEFAULT;
     private SubtitleOffsets offsets = SubtitleOffsets.ZERO;
     private long audioOffsetMs;
+    private float volume = 1f, unmuteVolume = 1f;
 
     public MpvTvSession(DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
         super(Objects.requireNonNull(Looper.myLooper()));
@@ -118,7 +119,9 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
             State snapshot = item.getState();
             if (snapshot.playbackState == STATE_READY && !initialized) {
                 initialized = true;
-                if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
+                // A player handoff can set volume after prepare(), while the item is opening.
+                // Queue gain before releasing the initial pause, including on surface recovery.
+                if (volume != 1f) item.setGain(volume);
                 item.restorePreferences(selection);
                 captions = item.startCaptions();
                 captions.start(loader, showHistory, automatic, excludeSecondary, selection, extraCaptions);
@@ -127,6 +130,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
                 if (audioOffsetMs != 0) item.setAudioOffsetMs(audioOffsetMs);
                 if (!offsets.equals(SubtitleOffsets.ZERO)) item.setSubtitleOffsets(offsets);
+                if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
             }
             if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) prepared = false;
             else again = true;
@@ -157,7 +161,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (released || !prepared || media == null || surface == null || !surface.isValid()) return;
         failure = null;
         String uri = Objects.requireNonNull(media.localConfiguration).uri.toString();
-        slot.tune(surface, uri, new MpvTvInput(active), position, play, decoder, options);
+        slot.tune(surface, uri, new MpvTvInput(active), position, false, decoder, options);
         opening = true;
         schedule();
     }
@@ -181,14 +185,16 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         var commands = new Commands.Builder().addAll(COMMAND_SET_MEDIA_ITEM, COMMAND_PLAY_PAUSE,
                 COMMAND_GET_TIMELINE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_SET_VIDEO_SURFACE,
                 COMMAND_PREPARE, COMMAND_STOP, COMMAND_RELEASE, COMMAND_SET_SPEED_AND_PITCH,
-                COMMAND_SET_TRACK_SELECTION_PARAMETERS);
+                COMMAND_SET_TRACK_SELECTION_PARAMETERS, COMMAND_GET_VOLUME, COMMAND_SET_VOLUME);
         if (item != null) {
             var state = item.getState();
             commands.addAll(state.availableCommands);
             return state.buildUpon().setAvailableCommands(commands.build())
+                    .setVolume(volume).setUnmuteVolume(unmuteVolume)
                     .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).build();
         }
         var state = new State.Builder().setAvailableCommands(commands.build())
+                .setVolume(volume).setUnmuteVolume(unmuteVolume)
                 .setPlaybackState(prepared && media != null ? STATE_BUFFERING : STATE_IDLE)
                 .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                 .setIsLoading(prepared && media != null).setPlaybackParameters(rate)
@@ -269,6 +275,13 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean value) {
         play = value;
         return initialized ? item.handleSetPlayWhenReady(value) : Futures.immediateVoidFuture();
+    }
+
+    @Override protected ListenableFuture<?> handleSetVolume(float value, int operation) {
+        if (!(value >= 0f && value <= 1f)) throw new IllegalArgumentException("Invalid playback volume");
+        if (value > 0f) unmuteVolume = value;
+        volume = value;
+        return initialized ? item.setGain(value) : Futures.immediateVoidFuture();
     }
 
     @Override protected ListenableFuture<?> handleSetPlaybackParameters(PlaybackParameters value) {
