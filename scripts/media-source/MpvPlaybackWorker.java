@@ -64,6 +64,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, null, 0);
     private Changes pending = new Changes();
     private long audioReceipt, requestedAudioMs, subtitleReceipt;
+    private long requestedSeekMs, requestedSeekSequence;
     private SubtitleOffsets requestedOffsets;
     private volatile long appliedAudioMs;
     private volatile List<MediaChapter> chapters = List.of();
@@ -253,9 +254,21 @@ final class MpvPlaybackWorker implements AutoCloseable {
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
                 (info.durationMs() != C.TIME_UNSET && positionMs >= window(info.durationMs()))) return 0;
-        pending.seekMs = positionMs;
-        pending.sequence = ++requested;
+        requestedSeekMs = pending.seekMs = positionMs;
+        requestedSeekSequence = pending.sequence = ++requested;
         return requested;
+    }
+
+    /** Capture intent for a replacement output only. Never report a queued seek as
+     * a decoded position or complete the old player's outstanding receipt. */
+    synchronized long resumePositionMs() {
+        Snapshot visible = snapshot();
+        if (visible.phase != Phase.READY && visible.phase != Phase.SEEKING) return C.TIME_UNSET;
+        if (visible.confirmed < requestedSeekSequence)
+            return playerTarget(visible.clock, requestedSeekMs);
+        // An automatic loop's native seek has no user target. Do not reuse its old end clock.
+        if (visible.phase == Phase.SEEKING || visible.clock == null) return C.TIME_UNSET;
+        return playerTarget(visible.clock, visible.clock.positionMs());
     }
 
     synchronized long loop(boolean enabled) {

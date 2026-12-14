@@ -150,9 +150,10 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         captions = null;
         opening = initialized = false;
         if (previous != null) {
-            if (savePosition && previous.getPlaybackState() == STATE_READY &&
-                    previous.isCurrentMediaItemSeekable())
-                position = Math.max(0, previous.getCurrentPosition());
+            if (savePosition) {
+                long resume = previous.resumePositionMs();
+                if (resume != C.TIME_UNSET) position = resume;
+            }
             previous.release();
         }
         slot.retire();

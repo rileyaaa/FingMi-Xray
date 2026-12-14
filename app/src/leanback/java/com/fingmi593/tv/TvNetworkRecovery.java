@@ -136,6 +136,9 @@ public final class TvNetworkRecovery {
                 if (!monitorBlocked) retryManager(token, attempt);
                 return;
             }
+            // Service lookup and callback registration can recover at different times.
+            // Give registration its own bounded budget once, never on a registration retry.
+            attempt = 0;
         }
         observeHint(false);
         callback = new ConnectivityManager.NetworkCallback() {

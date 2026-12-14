@@ -479,15 +479,24 @@ public final class PlaybackWorkerCheck {
             check(ready.clock().durationMs() == 4000 && ready.clock().paused() && binds.size() == 4);
             check(last.replayFromEnd(ready.clock(), 0) == C.TIME_UNSET);
             check(last.seekFromPlayer(-1) == 0 && last.seekFromPlayer(Long.MAX_VALUE) == 0);
-            long toDefault = last.seekFromPlayer(C.TIME_UNSET);
+            long toDefault;
+            synchronized (last) {
+                toDefault = last.seekFromPlayer(C.TIME_UNSET);
+                check(last.resumePositionMs() == 0);
+            }
             check(toDefault > 0 && until(last, s -> s.confirmed() == toDefault).clock().positionMs() <= 10);
             last.ending(3400);
-            long forward = last.seekFromPlayer(600);
+            long forward;
+            synchronized (last) {
+                forward = last.seekFromPlayer(600);
+                check(last.resumePositionMs() == 599);
+            }
             check(forward > 0 && until(last, s -> s.confirmed() == forward).clock().positionMs() >= 580);
             long back = last.seekFromPlayer(100);
             check(back > 0 && Math.abs(until(last, s -> s.confirmed() == back).clock().positionMs() - 100) < 20);
             check(last.pause(false) > 0 && last.awaitRelease(4, TimeUnit.SECONDS));
             check(last.snapshot().phase() == MpvPlaybackWorker.Phase.TRIMMED);
+            check(last.resumePositionMs() == C.TIME_UNSET);
             long reopen = last.replayFromEnd(ready.clock(), 250);
             check(reopen == 250 && last.seekFromPlayer(reopen) == 0);
             slot.tune(next, "local:long", input, reopen, false, decoder, options);
@@ -497,7 +506,24 @@ public final class PlaybackWorkerCheck {
             check(last.replayFromEnd(ready.clock(), 0) == C.TIME_UNSET && replay != last);
             System.out.println("OPEN_MPV_REPLAY default seek, end-boundary forward, back, trim, explicit replay at "
                     + clock.positionMs() + " ms, stale worker refused");
+            synchronized (replay) {
+                // Replace a surface before the worker can consume either remote key.
+                check(replay.seekFromPlayer(900) > 0 && replay.seekFromPlayer(1700) > 0);
+                check(replay.seekFromPlayer(-1) == 0 && replay.gain(0.5f) > 0);
+                long resume = replay.resumePositionMs();
+                check(resume == 1700 && replay.snapshot().clock().positionMs() == clock.positionMs());
+                slot.tune(output, "local:long", input, resume, false, decoder, options);
+                check(replay.resumePositionMs() == C.TIME_UNSET);
+            }
+            var replacement = started(slot);
+            check(replay.released() && slot.poll() == replacement);
+            var decoded = until(replacement, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+            check(decoded.clock().paused() && Math.abs(decoded.clock().positionMs() - 1700) < 20);
+            check(replacement.resumePositionMs() == decoded.clock().positionMs() && binds.size() == 6);
+            System.out.println("OPEN_MPV_SEEK_HANDOFF pending 900 -> 1700, rejected -1, new output decoded "
+                    + decoded.clock().positionMs() + " ms; no stale position");
             slot.close();
+            check(replacement.awaitRelease(8, TimeUnit.SECONDS) && replacement.resumePositionMs() == C.TIME_UNSET);
             check(replay.pause(false) == 0 && replay.awaitRelease(8, TimeUnit.SECONDS));
             check(!slot.retaining(next) && slot.poll() == null);
             try {
@@ -506,7 +532,7 @@ public final class PlaybackWorkerCheck {
             } catch (IllegalStateException expected) { check(slot.poll() == null); }
             check(longClip.isOpen() && media.isOpen());
         }
-        System.out.println("OPEN_MPV_RETUNE progressive -> EDL -> same-output progressive, 150 superseded, 4 binds, one PCM capture");
+        System.out.println("OPEN_MPV_RETUNE progressive -> EDL -> same-output progressive, 150 superseded, 6 binds, one PCM capture");
     }
 
     public static void main(String[] args) throws Exception {

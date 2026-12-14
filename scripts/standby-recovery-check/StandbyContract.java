@@ -945,8 +945,48 @@ public final class StandbyContract {
         check(cm.callback==null && cm.registered==cm.unregistered,"release only the attached monitor");
     }
 
+    // A slow service lookup must not spend callback retries before registration even starts.
+    private static void staggeredManager(String phase) throws Exception {
+        var a=first(VIDEO,"before"); to(100); TvNetworkRecovery.paused(a);
+        long at=90100; to(at); cm.active=null;
+        int reads=a.serviceReads, watches=cm.registrationAttempts;
+        a.serviceAbsences=2;
+        cm.registrationFailures=phase.equals("exhaust") ? 99 : 2;
+        cm.failedAfterAttach=phase.equals("after");
+        cm.registrationDenied=phase.equals("denied");
+        resume(a,VIDEO,"video");
+        to(at+1549); exact();
+        check(cm.callback==null && cm.registrationAttempts==watches,"no callback without service");
+        to(at+1550); exact();
+        check(a.serviceReads==reads+3 && cm.registrationAttempts==watches+1,"manager ready, monitor still unavailable");
+        if(phase.equals("cancel")) TvNetworkRecovery.paused(a);
+        if(phase.equals("screen")) off(a);
+        to(at+7000); exact();
+        boolean delivered=phase.equals("return") || phase.equals("after");
+        if(delivered){
+            int attempts=phase.equals("after") ? 4 : 3;
+            check(cm.callback!=null && cm.registrationAttempts==watches+attempts,"monitor needed for late Wi-Fi return");
+            cm.active=WIFI; cm.callback.onAvailable(WIFI);
+            to(at+7349); exact(); to(at+7350); exact("video@97450:1");
+        }else{
+            int limit=phase.equals("exhaust") ? 4 : 1;
+            check(cm.callback==null && cm.registrationAttempts==watches+limit,"no extra or unauthorized monitor");
+        }
+        to(at+20000);
+        check(calls.size()==(delivered ? 1 : 0) && a.serviceReads==reads+3 && Looper.queued()==0,
+                "no service polling or duplicate recovery");
+        if(!phase.equals("cancel")) TvNetworkRecovery.paused(a);
+        check(cm.callback==null && cm.registered==cm.unregistered,"balanced staggered registration");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
+            case "staggered-return"->staggeredManager("return");
+            case "staggered-after"->staggeredManager("after");
+            case "staggered-cancel"->staggeredManager("cancel");
+            case "staggered-screen"->staggeredManager("screen");
+            case "staggered-exhaust"->staggeredManager("exhaust");
+            case "staggered-denied"->staggeredManager("denied");
             case "ordinary"->ordinary();
             case "live-visit"->liveWindow();
             case "standby"->standbyLate();

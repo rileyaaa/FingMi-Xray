@@ -501,6 +501,11 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         return queued(worker.rate(parameters.speed, parameters.pitch));
     }
 
+    long resumePositionMs() {
+        verifyApplicationThread();
+        return closing ? C.TIME_UNSET : worker.resumePositionMs();
+    }
+
     long replayFromEnd(int index, long positionMs) {
         verifyApplicationThread();
         return !closing && index == 0 ? worker.replayFromEnd(lastClock, positionMs) : C.TIME_UNSET;
