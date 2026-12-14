@@ -394,6 +394,29 @@ def overlay(src):
     return one(src, "view.addSubtitleView(captions);", OUTPUT + "view).addSubtitleView(captions);")
 
 
+def module_health(src):
+    # The module screen can validate the installed BD-J payload, not claim that
+    # a disc's Java application can run in the clean, title-only UDF backend.
+    src = one(src, "import androidx.media3.exoplayer.iso.BdjRuntime;\n", "")
+    src = one(src, "module == RuntimeModule.BDJ || module == RuntimeModule.MPV ? R.string.module_environment_ready",
+              "module == RuntimeModule.MPV ? R.string.module_environment_ready")
+    src = one(src, "case BDJ -> BdjRuntime.prepare(getApplication(), signal);",
+              """case BDJ -> {
+                String revision = module.requireRevision();
+                String installed = module.getPackageContext().getApplicationInfo().sourceDir;
+                signal.throwIfCanceled();
+                module.validate(new File(installed));
+                signal.throwIfCanceled();
+                RuntimeModule.refresh();
+                if (!revision.equals(module.requireRevision()) ||
+                        !installed.equals(module.getPackageContext().getApplicationInfo().sourceDir)) {
+                    throw new IOException(getApplication().getString(R.string.module_test_changed));
+                }
+            }""")
+    return one(src, "module == RuntimeModule.BDJ ? BdjRuntime.getStatus(getApplication()).restartRequired : module.isRestartRequired()",
+               "module.isRestartRequired()")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -401,6 +424,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               app / "model/ModuleViewModel.java": module_health,
                EXO / "ExoCommand.java": command,
                app / "ui/activity/PlaybackActivity.java": comments,
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,

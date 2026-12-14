@@ -27,7 +27,7 @@ OPEN = "fingmi593-mpv-session-open.aar"
 AUDIO = MPV["AUDIO"]
 SUPPORT = "fingmi593-text.jar"
 STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect", "exoplayer-hls", "transformer", "muxer"}
-EXTRA = {"session", "database", "datasource-okhttp",
+EXTRA = {"container", "session", "database", "datasource-okhttp",
          "exoplayer-dash", "exoplayer-rtsp", "exoplayer-smoothstreaming"}
 
 
@@ -81,6 +81,9 @@ def google_inputs(base, extras, out, classes, sdk):
             else:
                 data = (source / Path(name).name).read_bytes()
             data = checked(data, pin, name)
+            if key in EXTRA:
+                # Keep the original resources/manifests as well as the diagnostic bytecode.
+                (out / (key + ".aar")).write_bytes(data)
             if key == "ui":
                 captions = runpy.run_path(str(HERE / "tv-captions.py"))
                 data = captions["build"](base, extras, out, sdk, data)
@@ -217,6 +220,8 @@ def diagnostic(units, libs, out, classes, *, event_flags):
         if package:
             namespaces[package.group(1)] += 1
         where = re.match(r"(\w+\.java:\d+:\d+):", line)
+        if where and code and len(records) <= 250:
+            print("OPEN_TV_SITE", where.group(1), code.group(1))
         # Match the requested symbol only, not compiler.misc.location's owner.
         ref = re.search(r"kindname\.(method|variable|var|class|interface|constructor), ([\w$]+)(?=,|$)",
                         line.partition("(compiler.misc.location:")[0])
@@ -268,7 +273,10 @@ def main():
     libs.extend(views)
     libs.append(project["bridge"](Path(os.environ["FINGMI_AAR"]), out, classes))
     flags = runpy.run_path(str(HERE / "tv-event-index.py"))["processor_args"](opt.extras, out, libs)
+    handoff = runpy.run_path(str(HERE / "tv-overlay.py"))
+    before = handoff["receipt"](root, Path(os.environ["FINGMI_AAR"]))
     diagnostic(app_units(root / "tv-sources") + generated, libs, out, classes, event_flags=flags)
+    handoff["seal"](root, Path(os.environ["FINGMI_AAR"]), before)
 
 
 if __name__ == "__main__":

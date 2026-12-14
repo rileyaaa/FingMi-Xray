@@ -1,0 +1,17 @@
+1c99f2c2465f92d12582db858db8eb0c6f31b56cdbf72c20c7be147798690608 media3-common https://dl.google.com/dl/android/maven2/androidx/media3/media3-common/1.11.1/media3-common-1.11.1.module
+a4faec209f581a3c6cd9617c15720944ecf99ded9b1f8de513cd4a683ecb184c media3-container https://dl.google.com/dl/android/maven2/androidx/media3/media3-container/1.11.1/media3-container-1.11.1.module
+be7c65534e7cc505b328243069f98c2390e16505ba371ac70379ff17a04969ab media3-database https://dl.google.com/dl/android/maven2/androidx/media3/media3-database/1.11.1/media3-database-1.11.1.module
+5f97d31680718f917d8a9ce25ccc219423b2c4a2a9cda9977c9ece26da8b79f6 media3-datasource https://dl.google.com/dl/android/maven2/androidx/media3/media3-datasource/1.11.1/media3-datasource-1.11.1.module
+c33206cd2c5bbe3834152240b9552c7bb1120bed9c8e30ffcb5dee40c1295c1e media3-datasource-okhttp https://dl.google.com/dl/android/maven2/androidx/media3/media3-datasource-okhttp/1.11.1/media3-datasource-okhttp-1.11.1.module
+c516ad943296acd895a8125052bc73ec743e53b032c183d33744857c4fdfe7cf media3-decoder https://dl.google.com/dl/android/maven2/androidx/media3/media3-decoder/1.11.1/media3-decoder-1.11.1.module
+c3033a9dffde6fc0d1803f11131bc476e21fe8886119c473994ce9032174c952 media3-effect https://dl.google.com/dl/android/maven2/androidx/media3/media3-effect/1.11.1/media3-effect-1.11.1.module
+a4a419958d5822bf0b217f35b1cce9ca2bd6616650220807ca68570fcf2f0b75 media3-exoplayer https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer/1.11.1/media3-exoplayer-1.11.1.module
+2bc2c3ac93ba1f7f03ac5b8605680d2f88544bd1f3da5269d6a231396a6f907e media3-exoplayer-dash https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-dash/1.11.1/media3-exoplayer-dash-1.11.1.module
+6c93a1be0dda47d7a58c7a0f1cef32b5b9c2581ed386efcfa85fc6f81a7e5442 media3-exoplayer-hls https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-hls/1.11.1/media3-exoplayer-hls-1.11.1.module
+ab561bdcb3957978c0e01d52f1e474658d8ebd344d9f8e61324d7c7af4054a2b media3-exoplayer-rtsp https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-rtsp/1.11.1/media3-exoplayer-rtsp-1.11.1.module
+a62d66fc869f5964682ce71cb8759f0892df339af42b4e90d28031030b4509e4 media3-exoplayer-smoothstreaming https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-smoothstreaming/1.11.1/media3-exoplayer-smoothstreaming-1.11.1.module
+5cc55fdaa74a407f067b010ca9ea3f67351f82a5938393352fad34f4ef6be8a9 media3-extractor https://dl.google.com/dl/android/maven2/androidx/media3/media3-extractor/1.11.1/media3-extractor-1.11.1.module
+00a69a87954bc2ddad70f64f03ea08a592c606c95ddad4c2838e341786a49a03 media3-muxer https://dl.google.com/dl/android/maven2/androidx/media3/media3-muxer/1.11.1/media3-muxer-1.11.1.module
+39036a787c433b288cf6d813f1c8354e7389614dc635c519df4eb9a31837a00a media3-session https://dl.google.com/dl/android/maven2/androidx/media3/media3-session/1.11.1/media3-session-1.11.1.module
+bffa4b76740354225b421473bd8f5a6deb0c2417f0a21a4040f6d5e4a6732ed7 media3-transformer https://dl.google.com/dl/android/maven2/androidx/media3/media3-transformer/1.11.1/media3-transformer-1.11.1.module
+6043eb8c0e42c20ee274d70a73223d498d1f5628f76f0ae9d8267905cc4ed34a media3-ui https://dl.google.com/dl/android/maven2/androidx/media3/media3-ui/1.11.1/media3-ui-1.11.1.module

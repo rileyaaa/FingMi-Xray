@@ -4,3 +4,4 @@ e34237025865cc24168fcc9653d52ce66ad92d2cfdd2068e751a919846b76908 google/datasour
 eda5ca5879d1016b2f6cb7a79fd8bef864017a3e62e8ece8c25b3a595373920c google/exoplayer-dash.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-dash/1.11.1/media3-exoplayer-dash-1.11.1.aar
 d7585ab89e958041f803caf4cbd466077289eb7cd3a6d92ddc64f6a727872575 google/exoplayer-rtsp.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-rtsp/1.11.1/media3-exoplayer-rtsp-1.11.1.aar
 00e9716fed7b43d30024c32b79e08e12a5a73e66eb8b236eafd3d5c293fa44e9 google/exoplayer-smoothstreaming.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-smoothstreaming/1.11.1/media3-exoplayer-smoothstreaming-1.11.1.aar
+930fca2f018f06f1d08c12599f8c97f31eddbd728edee5de06eb53a882f8fc54 google/container.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-container/1.11.1/media3-container-1.11.1.aar
