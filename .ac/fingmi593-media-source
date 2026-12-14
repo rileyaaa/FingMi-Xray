@@ -1,1 +1,1 @@
-Verify the new 593 Matroska/text handoff and real libass canvas JNI on both ARM architectures, including secondary/preload changes.
+Validate public Google UI and shared 593 playback owner, source set, independent clocks and paired ARM builds.

@@ -56,6 +56,7 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/trackselection/DecodeTrackSelector",
             "androidx/media3/exoplayer/DecoderManager",
             "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory",
+            "androidx/media3/decoder/ffmpeg/OpenTvRenderers",
             "androidx/media3/exoplayer/text/SubtitleTrackInfo",
             "androidx/media3/exoplayer/text/SubtitleTranscript",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
@@ -381,6 +382,8 @@ def main():
     ff = root / "audio"
     fetch = ["--inputs", args.inputs] if args.inputs else ["--fetch"]
     subprocess.run(["python3", "-I", "-B", HERE / "build-ffmpeg.py", "combined", ff, *fetch], check=True)
+    subprocess.run(["python3", "-I", "-B", HERE / "tv-source.py", root / "tv-sources"], check=True)
+    subprocess.run(["java", HERE / "TvSourcesCheck.java", root / "tv-sources"], check=True)
     deps = compile_owner(root, ff / "inputs/google", sdk)
     native(root, ff, ndk, src, font)
     bundle(root, ff, ndk, sdk, deps)
