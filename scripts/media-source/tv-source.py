@@ -78,6 +78,8 @@ def engine(src):
     for line in ("        ExoPreloadAdmission prior = preloadAdmission;", "        clearPreload();\n        preload.stop();"):
         src = one(src, "        cancelPendingSubtitleSelection();\n" + line,
                   "        sidecars.reset();\n" + line)
+    src = one(src, "player.setMediaSource(source, startPositionMs);\n        preload.start(player, item);",
+              "player.setMediaSource(source, startPositionMs);\n        preload.start(player, ExoPreloadAdmission.scopedRoute(item) == null ? source.getMediaItem() : item);")
     src = one(src, """        return switch (player.getSideloadedSubtitleSupport()) {
             case DYNAMIC_ADDITION -> addSideloadedSubtitle(sub, onCompleted);
             case MEDIA_ITEM_CONFIGURATION -> SubtitleAddition.MEDIA_ITEM_CONFIGURATION;
@@ -121,6 +123,7 @@ def engine(src):
         }
         endingSource = source;
         player.removeMediaItem(current);
+        preload.start(player, item);
         return true;""")
     return src
 
