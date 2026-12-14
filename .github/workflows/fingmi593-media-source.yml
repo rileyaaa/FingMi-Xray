@@ -1,0 +1,37 @@
+name: TV 593 open media producer
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-media-source']
+permissions:
+  contents: read
+jobs:
+  codec:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build AndroidX FFmpeg audio AAR from pinned upstream sources (no APK)
+        env:
+          JOBS_PER_TARGET: 2
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          dest="$RUNNER_TEMP/open-audio"
+          if ! python3 -I -B scripts/media-source/build-ffmpeg.py android "$dest" --fetch; then
+            for abi in arm64-v8a armeabi-v7a; do
+              for log in "$dest/native/$abi.log" "$dest/native/$abi/configure.log" "$dest/native/$abi/make.log"; do
+                if test -f "$log"; then tail -12 "$log"; fi
+              done
+            done
+            exit 1
+          fi
+          sha256sum "$dest/fingmi593-ffmpeg-audio-open.aar"

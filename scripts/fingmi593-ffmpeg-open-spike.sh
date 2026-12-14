@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Local open-source decoder experiment only: no Gradle, AAR, APK, or release step.
+# Shared source producer. The default still requires both ARM ABIs and the Linux smoke.
+# Narrow host/ARM modes below only build the indicated objects, never a TV APK.
 set -euo pipefail
 umask 077
 export LC_ALL=C
-if [[ $# != 2 || -z ${ANDROID_NDK_HOME:-} ]]; then
+mode=all
+case "${1:-}" in
+  --host-only) mode=host; shift ;;
+  --android-only) mode=android; shift ;;
+esac
+if [[ $# != 2 || ($mode != host && -z ${ANDROID_NDK_HOME:-}) ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-ffmpeg-open-spike.sh <verified source directory> <new output directory>' >&2
   exit 2
 fi
@@ -13,20 +19,28 @@ spdif=${FINGMI593_FFMPEG_SPDIF:-0}
 [[ "$spdif" == 0 || "$spdif" == 1 ]] || exit 2
 [[ "$android_audio" == 0 || "$android_audio" == 1 ]] || exit 2
 case "$profile" in
-  audio|software-video) ;;
+  audio|software-video|tv-decoder) ;;
   *) echo "Unknown FFmpeg proof profile: $profile" >&2; exit 2 ;;
 esac
 mpegts=${FINGMI593_FFMPEG_MPEGTS:-0}
 [[ "$mpegts" == 0 || "$mpegts" == 1 ]] || exit 2
-if [[ "$mpegts" == 1 && "$profile" != software-video ]]; then
+if [[ "$mpegts" == 1 && "$profile" == audio ]]; then
   echo "MPEG-TS witness requires software-video profile" >&2
   exit 2
 fi
 inputs=$(realpath -e -- "$1")
-home=$(realpath -e -- "$ANDROID_NDK_HOME")
-grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$home/source.properties"
-ndk="$home/toolchains/llvm/prebuilt/linux-x86_64/bin"
-for tool in cc ffmpeg gpg make readelf sha256sum; do command -v "$tool" >/dev/null; done
+targets=()
+if [[ "$mode" != host ]]; then
+  targets+=(armeabi-v7a arm64-v8a)
+  home=$(realpath -e -- "$ANDROID_NDK_HOME")
+  grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$home/source.properties"
+  ndk="$home/toolchains/llvm/prebuilt/linux-x86_64/bin"
+fi
+if [[ "$mode" != android ]]; then
+  targets+=(linux-host)
+  for tool in cc ffmpeg; do command -v "$tool" >/dev/null; done
+fi
+for tool in gpg make readelf sha256sum; do command -v "$tool" >/dev/null; done
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 mkdir -- "$2"
 base=$(realpath -e -- "$2")
@@ -76,8 +90,13 @@ build() (
     --enable-parser=ac3,aac,dca,mlp,flac,mpegaudio
     --enable-demuxer=ac3,eac3,aac,dts,truehd,flac,wav,ogg,mp3,mov,matroska
     --enable-filter=minterpolate,format,scale)
-  if [[ "$profile" == software-video ]]; then
+  if [[ "$profile" != audio ]]; then
     flags+=(--enable-decoder=mpeg4,ass,subrip --enable-parser=mpeg4video --enable-demuxer=ass,srt)
+  fi
+  if [[ "$profile" == tv-decoder ]]; then
+    flags+=(--enable-decoder=amrnb,amrwb,pcm_mulaw,pcm_alaw,h264,hevc,vp8,vp9,mpeg1video,mpeg2video,webvtt,dvbsub,pgssub
+      --enable-parser=h264,hevc,vp8,vp9,mpegvideo --enable-demuxer=amr,webvtt,flv
+      --enable-bsf=h264_mp4toannexb,hevc_mp4toannexb)
   fi
   target=
   cross=()
@@ -102,6 +121,11 @@ build() (
   if [[ -n "$target" && "$android_audio" == 1 ]]; then expected_jni=1; fi
   grep -Fxq "#define CONFIG_JNI $expected_jni" config.h
   grep -Fxq "#define CONFIG_SPDIF_MUXER $spdif" config_components.h
+  if [[ "$profile" == tv-decoder ]]; then
+    for codec in AMRNB AMRWB PCM_MULAW PCM_ALAW H264 HEVC VP8 VP9 MPEG1VIDEO MPEG2VIDEO WEBVTT DVBSUB PGSSUB; do
+      grep -Fxq "#define CONFIG_${codec}_DECODER 1" config_components.h || { echo "Unavailable decoder: $codec"; exit 1; }
+    done
+  fi
   make -j"$jobs" >make.log 2>&1
   # Keep FFmpeg's internal ARM tables local so NEON uses valid local PIC relocations.
   objects=(libavformat/libavformat.a libavcodec/libavcodec.a libavfilter/libavfilter.a
@@ -116,7 +140,7 @@ build() (
 )
 
 pids=()
-for abi in armeabi-v7a arm64-v8a linux-host; do
+for abi in "${targets[@]}"; do
   build "$abi" >"$base/$abi.log" 2>&1 &
   pids+=("$!")
 done
@@ -124,11 +148,11 @@ failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 if (( failed )); then echo "FFmpeg build failed; see logs in $base" >&2; exit 1; fi
 
-for mode in armeabi-v7a arm64-v8a linux-host; do
-  grep -Fxq "#define CONFIG_MPEGTS_DEMUXER $mpegts" "$base/$mode/config_components.h"
+for abi in "${targets[@]}"; do
+  grep -Fxq "#define CONFIG_MPEGTS_DEMUXER $mpegts" "$base/$abi/config_components.h"
 done
 printf '%s\n' "$mpegts" > "$base/FFMPEG_MPEGTS"
-if [[ "$mpegts" == 1 ]]; then
+if [[ "$mpegts" == 1 && "$mode" != android ]]; then
   (
     cd -- "$base"
     mkdir mpegts-fixture
@@ -176,8 +200,12 @@ inspect() {
     fi
   done
 }
-inspect armeabi-v7a ELF32 ARM
-inspect arm64-v8a ELF64 AArch64
+if [[ "$mode" != host ]]; then
+  inspect armeabi-v7a ELF32 ARM
+  inspect arm64-v8a ELF64 AArch64
+  (cd -- "$base"; sha256sum {armeabi-v7a,arm64-v8a}/libffmpeg{,JNI}.so | tee SHA256SUMS)
+fi
+if [[ "$mode" != android ]]; then
 (
   cd -- "$base"
   mkdir fixtures
@@ -194,9 +222,13 @@ inspect arm64-v8a ELF64 AArch64
   smoke_args=()
   if [[ "$spdif" == 1 ]]; then smoke_args+=(--spdif); fi
   ./smoke "${smoke_args[@]}" "${cases[@]}" | tee smoke.log
-  sha256sum {armeabi-v7a,arm64-v8a}/libffmpeg{,JNI}.so | tee SHA256SUMS
+  if [[ "$profile" == tv-decoder ]]; then
+    bash "$here/media-source/video-check.sh" "$base"
+  fi
 )
+fi
 printf '%s\n' "$profile" > "$base/PROFILE"
 printf '%s\n' "$android_audio" > "$base/ANDROID_AUDIO_JNI"
 printf '%s\n' "$spdif" > "$base/FFMPEG_SPDIF"
-printf '%s\n' 'PASS: local open decoder prototype only, not a Media3/MPV adoption or APK.'
+printf '%s\n' "$mode" > "$base/TARGETS"
+echo "FFMPEG_SOURCE profile=$profile targets=$mode; not an APK."

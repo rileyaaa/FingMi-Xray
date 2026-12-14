@@ -510,3 +510,30 @@ Exit `0` means the 15 receipt files match; `2` means incomplete; `1` means the i
 [The separate hosted transitive graph probe](https://github.com/rileyaaa/FingMi-Xray/actions/runs/48478851549) used its own verified Temurin 21 and Gradle 9.7.1, not a replacement for the product's JetBrains daemon criteria. It read 49 component records, 97 unresolved dependency edges, and 35 resolved artifacts with 59 file-resolution failures before failing closed; these are distinct counts, not identified missing-file names. The broker verified 100 exact HTTP 200 records; these do not equal 100 usable Gradle inputs. The probe did not apply AGP, execute any dependency JAR, compile the app or export artifacts. One independently verified local metadata blocker is the Kotlin 2.2.10 Gradle 8.13 variant JAR (SHA-256 `bd6b97bd9e563bb57db55a98eaad4306e3f0b39c8a0f9be76e476b22ad51f3b8`); its exact bytes were still not available to the local resolver and it is not identified as one of the three hosted checksum failures.
 
 Neither a complete 15-file receipt nor a successful pre-plugin graph would establish the separate customized 593 Media3/MPV requirement. There is no full Leanback app compile, CI package, signing, device installation test, or APK from this work.
+
+### Public-source audio extension for the custom TV build
+
+The source-backed path is **not** the original 593 producer. The [input lock](../scripts/media-source/ffmpeg.lock)
+records each upstream URL and SHA-256. [Builder](../scripts/media-source/build-ffmpeg.py) uses the signed
+FFmpeg 8.1.4 source, Media3 1.11.1 Java/JNI, and Google's AndroidX annotation-jvm 1.9.1. Media3 sources
+are Apache-2.0; the two one-argument Guava null checks use the Java equivalent, and the optional Checker
+Framework annotation is omitted. Java and JNI method descriptors are checked in both directions, including
+the native callback. The stock experimental video renderer deliberately reports unsupported in this version;
+it is **not** included. The stock audio renderer, consumer keep rules and JNI are included in the Android target.
+
+- Linux: `python3 -I -B scripts/media-source/build-ffmpeg.py host /new/host-output --fetch`.
+  Needs JDK 21, a C build environment, GnuPG and ffmpeg with libx264, libx265 and libvpx-vp9 to make
+  synthetic fixtures only. The dynamically linked source build itself uses **none** of these external
+  encoders. It must decode all 48 test frames against the reference YUV planes, drain delayed B frames,
+  verify six audio formats, AC-3 passthrough, transport-stream packets and the 16 Java codec lookups.
+- Android: `python3 -I -B scripts/media-source/build-ffmpeg.py android /new/android-output --fetch`.
+  Requires an existing Android SDK 37.0 rev. 2, build-tools 37.0.0 and NDK 30.0.16248370. The dedicated
+  branch-marker workflow uses the runner installation and no Gradle, Maven Central, signing or publishing.
+  Each target accepts `--inputs /offline/lock-tree` instead of `--fetch`; the exact same hashes apply.
+- Output `fingmi593-ffmpeg-audio-open.aar` is a distinct **component**. Its ARMv7 and ARM64 unified
+  `libffmpeg.so` are dynamically replaceable (LGPL-2.1-or-later, no GPL/nonfree FFmpeg options).
+  The JNI and the eventual MPV producer must share one NDK C++ runtime. Do not rename it into the
+  official receipt, or treat a DEX or native decode as a TV renderer test. The app gate remains unchanged.
+  MPV integration, custom Media3 surfaces including motion controls, and the complete signed APK are
+  separate work. Before distributing any product also supply corresponding sources, modifications,
+  build recipe and notices for the actual shipped libraries.
