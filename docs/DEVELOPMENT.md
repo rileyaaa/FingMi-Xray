@@ -610,3 +610,26 @@ call Gradle. No old media verification gates or application selection change.
   build without the open session exports none of the three extra controls.
   Android packaging now checks the same 19-method contract. Neither this
   host replay nor a component AAR qualifies the complete TV application.
+
+### Open text bridge and the first paired Android build
+
+- [Paired build 49191186507](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49191186507)
+  verified the **earlier** `93bd301` ARMv7/ARM64 16-method interface and both
+  seven-library closures. The MPV session AAR SHA-256 was
+  `2412fa4ced2a662e99c4e7331fbf816110391dc605e42d8a08fcdecad33f80bb`;
+  the paired audio AAR was
+  `9a577515aa91c8044e319be1681237146eb763073dfa207158e17a0129dd523f`.
+  Only use the pair from the same build. This does not attest a later revision.
+- The open producer now compiles three independent compatibility types under
+  `open-media/src/main/java` to `fingmi593-text.jar`, separate from both
+  native AARs. It checks for conflicts with stock Media3 and D8 references.
+  The original TV `SubtitleOffsetUtil` was compiled unchanged. Against actual
+  host MPV, 37/-115 ms became 80/-72 ms after a linked +43 ms shift, survived
+  the cross-part seek with the two visibility values intact, then reset to
+  zero. An unrelated player, retired item and invalid offsets were refused.
+- Snapshot cues keep microseconds. The [WebVTT](https://www.w3.org/TR/webvtt1/)
+  plain-text writer encodes literal markup and skips blank payload lines so
+  the rest of a multi-line caption is not mistaken for another cue. FFprobe
+  read all three control timings including 100 hours and a sub-ms cue.
+  These control values and export tests do not attest OCR, machine translation
+  or a replacement of the complete transcript/session APIs.

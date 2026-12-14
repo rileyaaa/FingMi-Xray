@@ -257,7 +257,7 @@ final class MpvOwnedBridge implements AutoCloseable {
     /** Snapshot on the owning worker. An unknown duration is normal for live media. */
     record Clock(long positionMs, long durationMs, boolean paused, boolean seekable) { }
 
-    private boolean current(RenderTicket source) {
+    boolean current(RenderTicket source) {
         requireWorker(worker);
         return source != null && source.player == this && source.entry == readyEntry(source.request);
     }

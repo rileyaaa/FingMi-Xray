@@ -1,5 +1,8 @@
 package com.fingmi593.tv;
 
+import androidx.media3.common.text.SubtitleOffsets;
+import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
+
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.channels.FileChannel;
@@ -172,16 +175,34 @@ public final class OpenSessionHostCheck {
                     check(other.clock(ticket) == null && !other.pause(ticket, false) && !other.seek(ticket, 5));
                     check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
                             && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
+                    var visibility = new MpvOwnedBridge.SubtitlePresentation(0, 0, false, true);
+                    check(bridge.setSubtitlePresentation(ticket.request, ticket.entry, visibility));
+                    check(SubtitleOffsets.ZERO.equals(session.getSubtitleOffsets(ticket)));
+                    check(unrelated.getSubtitleOffsets(ticket) == null);
+                    var individual = new SubtitleOffsets(37, -115);
+                    check(!unrelated.setSubtitleOffsets(ticket, individual));
+                    check(session.setSubtitleOffsets(ticket, individual));
+                    var linked = SubtitleOffsetUtil.shift(session.getSubtitleOffsets(ticket), 43, true, true);
+                    check(new SubtitleOffsets(80, -72).equals(linked));
+                    check(session.setSubtitleOffsets(ticket, linked));
+                    check(!session.setSubtitleOffsets(ticket, new SubtitleOffsets(300001, 0)));
+                    check(!session.setSubtitleOffsets(ticket, new SubtitleOffsets(0, -300001)));
+                    check(SubtitleOffsetUtil.shift(linked, Long.MAX_VALUE, true, false) == null);
                     check(bridge.pause(ticket, true));
                     check(bridge.seek(ticket, 750));
                     jumped = true;
                 } else if (!resumed) {
                     check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
+                    check(new MpvOwnedBridge.SubtitlePresentation(80, -72, false, true)
+                            .equals(bridge.subtitlePresentation(ticket.request, ticket.entry)));
+                    check(session.setSubtitleOffsets(ticket, SubtitleOffsets.ZERO));
+                    System.out.println("OPEN_SUBTITLE real dual timing and visibility retained across EDL seek");
                     check(bridge.pause(ticket, false));
                     resumed = true;
                 }
             }
             check(finished && resumed && ticket != null);
+            check(session.getSubtitleOffsets(ticket) == null && !session.setSubtitleOffsets(ticket, SubtitleOffsets.ZERO));
             check(bridge.clock(ticket) == null && !bridge.seek(ticket, 0) && !bridge.pause(ticket, true));
         }
         System.out.println("OPEN_MPV_SEEK paused 0 -> 750ms, resume through EOF, refused wrong owner and expired ticket");

@@ -1,5 +1,7 @@
 package com.fingmi593.tv;
 
+import androidx.media3.common.text.SubtitleOffsets;
+
 import java.util.Objects;
 
 /**
@@ -41,6 +43,30 @@ final class MpvOpenSession implements AutoCloseable {
         requireWorker();
         if (player == null) throw new IllegalStateException("Player already closed");
         return player;
+    }
+
+    SubtitleOffsets getSubtitleOffsets(MpvOwnedBridge.RenderTicket ticket) {
+        var owner = player();
+        if (!owner.current(ticket)) return null;
+        var state = owner.subtitlePresentation(ticket.request, ticket.entry);
+        return state == null ? null : new SubtitleOffsets(state.primaryMs(), state.secondaryMs());
+    }
+
+    boolean setSubtitleOffsets(MpvOwnedBridge.RenderTicket ticket, SubtitleOffsets values) {
+        Objects.requireNonNull(values);
+        var owner = player();
+        if (!owner.current(ticket)) return false;
+        var old = owner.subtitlePresentation(ticket.request, ticket.entry);
+        if (old == null) return false;
+        final MpvOwnedBridge.SubtitlePresentation next;
+        try {
+            next = new MpvOwnedBridge.SubtitlePresentation(values.primaryMs, values.secondaryMs,
+                    old.primaryVisible(), old.secondaryVisible());
+        } catch (IllegalArgumentException invalidTiming) {
+            return false;
+        }
+        return owner.setSubtitlePresentation(ticket.request, ticket.entry, next) &&
+                next.equals(owner.subtitlePresentation(ticket.request, ticket.entry));
     }
 
     @Override public void close() {

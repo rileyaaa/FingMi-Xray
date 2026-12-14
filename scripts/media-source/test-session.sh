@@ -6,6 +6,8 @@ test $# == 5 || { echo 'usage: test-session.sh FFMPEG_RESULT MPV_RESULT GOOGLE_C
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 probe=$(realpath "$here/../mpv-surface-probe")
 app="$here/../../app/src/leanback/java/com/fingmi593/tv"
+text="$here/../../open-media/src/main/java/androidx/media3/common/text"
+timing="$here/../../app/src/main/java/com/fongmi/android/tv/utils/SubtitleOffsetUtil.java"
 ff=$(realpath -e -- "$1")
 mp=$(realpath -e -- "$2")
 google=$(realpath -e -- "$3")
@@ -19,7 +21,13 @@ cmp "$ff/linux-host/libffmpeg.so" "$mp/ffmpeg/linux-host/libffmpeg.so"
 cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
-  "$here/MpvOpenSession.java" "$here/OpenSessionHostCheck.java"
+  "$here/MpvOpenSession.java" "$here/OpenSessionHostCheck.java" "$timing" \
+  "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java"
+java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
+ffprobe -v error -protocol_whitelist file -select_streams s:0 -show_entries packet=pts,duration -of csv=p=0 \
+  "$out/captions.vtt" > "$out/decoded-pts.csv"
+diff -u <(printf '%s\n' 37,204 250,1 360000123,1000) "$out/decoded-pts.csv"
+echo 'OPEN_SUBTITLE WebVTT 3/3 timings read by ffprobe'
 # Host FFmpeg lacks a JavaVM registry. Compile only that upstream C unit from our signed source.
 src="$ff/ffmpeg-8.1.4"
 printf '%s\n' '#define CONFIG_JNI 1' > "$out/compiled-config/config.h"
