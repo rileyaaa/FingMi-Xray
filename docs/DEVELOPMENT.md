@@ -537,3 +537,43 @@ it is **not** included. The stock audio renderer, consumer keep rules and JNI ar
   MPV integration, custom Media3 surfaces including motion controls, and the complete signed APK are
   separate work. Before distributing any product also supply corresponding sources, modifications,
   build recipe and notices for the actual shipped libraries.
+
+### Open TV MPV session and shared decoder (separate source build, not official media admission)
+
+The TV source alternative uses the [exact public inputs](../scripts/media-source/mpv.lock)
+alongside the [FFmpeg and AndroidX pins](../scripts/media-source/ffmpeg.lock). Its
+two AARs are a pair, not replacements for the names or receipts of FongMi's
+private AARs. From the repository root, with the stated Linux, JDK 21 and
+preinstalled Android toolchain and the distribution FFmpeg CLI for fixture
+generation, run `python3 -I -B scripts/media-source/build-mpv.py /new/outside/checkout --fetch`.
+For offline inputs use `--inputs DIR` with the FFmpeg lock tree and the MPV
+lock files under `DIR/mpv`. Both outputs are private intermediate build inputs;
+there is no publish or signing step. The branch-only marker Action does not
+call Gradle. No old media verification gates or application selection change.
+
+- mpv 0.41.0 (GPL-2.0-or-later), libplacebo 7.351.0 (LGPL-2.1), glad
+  73db193 (MIT and generator notices), libass 0.17.5 (ISC), FriBidi 1.0.18
+  (LGPL), HarfBuzz 12.3.2 (MIT-style), FreeType 2.15.0 (FTL), and the
+  NDK r30 C++ runtime. The components link the exact FFmpeg 8.1.4 from the
+  accompanying audio AAR. Keep license files, source trees, unmodified upstream
+  archives, patches and build scripts together for any subsequent distribution.
+  Meson, Ninja, Jinja, MarkupSafe, the DejaVu test font and the optional Linux
+  Vulkan headers are build/test inputs, not shipped. The Linux-only producer uses
+  `--host-only` explicitly and cannot create a binding receipt or any Android output.
+- The new source session registers the current Java VM, checks a Surface, binds
+  Android/EGL and AudioTrack, and hands off a single initialized player to
+  `MpvOwnedBridge`. Only that worker can close it. The output reference survives
+  cancellation and native termination. No command accepts an external URL.
+  The open-session AAR includes only the session class, not another copy of the
+  App bridge. The separate session mode requires the extended decoder profile,
+  all four native capabilities, scriptless builds and the full native cohort.
+- Host proof: two real EDL segments (57,600 PCM samples in order), 15 Libass
+  active frames, MPEG-4 control plus embedded ASS and external ASS/SRT before,
+  during and after captions. The real Java bridge with generated JNI headers
+  opened 12 native handles and checked six pairs for independent retirement,
+  wrong-worker rejection, idempotent close and release of JNI global references.
+  Host mode exercises lifetimes, not Android display or AudioTrack.
+- This is **not** a Media3 MPV Player facade, an activation of the TV player, or
+  proof of the proprietary motion renderer, APK, installation or real-device
+  playback. The Android producer separately checks header/export equality,
+  seven library dependencies for each ABI, the shared decoder bytes and DEX.

@@ -3,16 +3,21 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C
-if [[ $# != 4 || -z ${ANDROID_NDK_HOME:-} ]]; then
+host=0
+if [[ "${1:-}" == --host-only ]]; then host=1; shift; fi
+if [[ $# != 4 || ($host != 1 && -z ${ANDROID_NDK_HOME:-}) ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-mpv-open-spike.sh <source inputs> <verified FFmpeg result> <trusted Libass result> <new output directory>' >&2
   exit 2
 fi
 inputs=$(realpath -e -- "$1")
 prior=$(realpath -e -- "$2")
 ass=$(realpath -e -- "$3")
-r=$(realpath -e -- "$ANDROID_NDK_HOME")
-grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$r/source.properties"
-ndk="$r/toolchains/llvm/prebuilt/linux-x86_64/bin"
+r=
+if [[ "$host" == 0 ]]; then
+  r=$(realpath -e -- "$ANDROID_NDK_HOME")
+  grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$r/source.properties"
+  ndk="$r/toolchains/llvm/prebuilt/linux-x86_64/bin"
+fi
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 jobs=${JOBS_PER_TARGET:-3}
 host_egl=${FINGMI593_MPV_HOST_EGL:-0}
@@ -99,8 +104,17 @@ cp -- "$prior/sources/ffmpeg-8.1.4.tar.xz" "$f/"
   echo '8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac  ffmpeg-8.1.4.tar.xz' | sha256sum -c
   tar --no-same-owner --no-same-permissions -xJf ffmpeg-8.1.4.tar.xz
 )
-cp -R "$ndk/../sysroot/usr/include/"{vulkan,vk_video} "$b/vulkan-include/"
-modes=(armeabi-v7a arm64-v8a linux-host)
+if [[ "$host" == 1 ]]; then
+  modes=(linux-host)
+  file=Vulkan-Headers-v1.4.321.tar.gz
+  cp -- "$inputs/$file" "$b/source-inputs/"
+  printf '%s  %s\n' e3865307e665f6a4ac4f7bbca7b3ba95e4191c7f8adf9f04b084ef514a2454e9 "$b/source-inputs/$file" | sha256sum -c
+  tar --no-same-owner --no-same-permissions -xzf "$b/source-inputs/$file" -C "$b/vulkan-include" --strip-components=2 \
+    Vulkan-Headers-2cd90f9d20df57eac214c148f3aed885372ddcfe/include/{vulkan,vk_video}
+else
+  cp -R "$ndk/../sysroot/usr/include/"{vulkan,vk_video} "$b/vulkan-include/"
+  modes=(armeabi-v7a arm64-v8a linux-host)
+fi
 for mode in "${modes[@]}"; do
   mkdir -p "$f/$mode/libavutil"
   cp -- "$prior/$mode/libavutil/"{avconfig.h,ffversion.h} "$f/$mode/libavutil/"
@@ -286,6 +300,10 @@ if grep -Eq 'undefined symbol|not found' "$b/linux-link-receipt"; then exit 1; f
 "$b/smoke" "$b/fixtures/lower.wav" "$b/fixtures/upper.wav" "$b/fixtures/edl-output.wav"
 python3 "$here/fingmi593-mpv-open-fixtures.py" verify "$b/fixtures"
 "$b/smoke" "$b/fixtures/embedded.mkv"
+if [[ "$host" == 1 ]]; then
+  echo "MPV_HOST_ONLY; no Android artifacts or cohort"
+  exit 0
+fi
 (
   cd -- "$b"
   sha256sum {armeabi-v7a,arm64-v8a}/prefix/lib/{libass.so,libmpv.so,libplacebo.so} | tee SHA256SUMS

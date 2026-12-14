@@ -124,13 +124,14 @@ def compile_java(work, sdk):
     return libs[:-1] if sdk else libs
 
 
-def producer(work, sdk):
+def producer(work, sdk, combined=False):
     env = dict(os.environ, FINGMI593_FFMPEG_PROFILE="tv-decoder", FINGMI593_FFMPEG_SPDIF="1",
                FINGMI593_FFMPEG_MPEGTS="1", FINGMI593_ANDROID_AUDIO="1")
     if sdk:
         env["ANDROID_NDK_HOME"] = str(sdk.parents[2] / "ndk/30.0.16248370")
+    modes = [] if combined else ["--android-only" if sdk else "--host-only"]
     subprocess.run(["bash", HERE.parent / "fingmi593-ffmpeg-open-spike.sh",
-                    "--android-only" if sdk else "--host-only", work / "inputs/open", work / "native"],
+                    *modes, work / "inputs/open", work / "native"],
                    env=env, check=True)
 
 
@@ -186,7 +187,7 @@ def bundle(work, sdk, deps):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["host", "android"])
+    parser.add_argument("mode", choices=["host", "android", "combined"])
     parser.add_argument("work", type=Path, help="New output directory")
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--inputs", type=Path, help="Offline directory containing the exact lock tree")
@@ -195,16 +196,16 @@ def main():
     work = args.work.resolve()
     work.mkdir(mode=0o700)
     sdk = None
-    if args.mode == "android":
+    if args.mode in ("android", "combined"):
         sdk = Path(os.environ["ANDROID_HOME"]).resolve() / "platforms/android-37.0/android.jar"
         checked(sdk.read_bytes(), SDK, "Android SDK 37 rev. 2")
     snapshot(args.inputs, work / "inputs")
     deps = compile_java(work, sdk)
-    producer(work, sdk)
+    producer(work, sdk, args.mode == "combined")
+    if args.mode in ("host", "combined"):
+        host_verify(work)
     if sdk:
         bundle(work, sdk, deps)
-    else:
-        host_verify(work)
 
 
 if __name__ == "__main__":

@@ -3,16 +3,23 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C
-if [[ $# != 4 || -z ${ANDROID_NDK_HOME:-} ]]; then
+host=0
+if [[ "${1:-}" == --host-only ]]; then host=1; shift; fi
+if [[ $# != 4 || ($host != 1 && -z ${ANDROID_NDK_HOME:-}) ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-ass-open-spike.sh <source directory> <prior FFmpeg result> <DejaVuSans.ttf> <new output directory>' >&2
   exit 2
 fi
 inp=$(realpath -e -- "$1")
 f=$(realpath -e -- "$2")
 font=$(realpath -e -- "$3")
-ndk_home=$(realpath -e -- "$ANDROID_NDK_HOME")
-grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$ndk_home/source.properties"
-ndk="$ndk_home/toolchains/llvm/prebuilt/linux-x86_64/bin"
+modes=(linux-host)
+ndk_home=
+if [[ "$host" == 0 ]]; then
+  modes=(armeabi-v7a arm64-v8a linux-host)
+  ndk_home=$(realpath -e -- "$ANDROID_NDK_HOME")
+  grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*30[.]0[.]16248370[[:space:]]*$' "$ndk_home/source.properties"
+  ndk="$ndk_home/toolchains/llvm/prebuilt/linux-x86_64/bin"
+fi
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 jobs=${JOBS_PER_TARGET:-3}
 [[ "$jobs" =~ ^[1-9][0-9]?$ ]]
@@ -58,7 +65,7 @@ cp -- "$prior/sources/ffmpeg-8.1.4.tar.xz" "$f/"
 PINS
   tar --no-same-owner --no-same-permissions -xJf ffmpeg-8.1.4.tar.xz
 )
-for mode in armeabi-v7a arm64-v8a linux-host; do
+for mode in "${modes[@]}"; do
   mkdir -p "$f/$mode/libavutil"
   cp -- "$prior/$mode/libavutil/avconfig.h" "$f/$mode/libavutil/avconfig.h"
   (
@@ -154,7 +161,6 @@ CROSS
   fi
 )
 pids=()
-modes=(armeabi-v7a arm64-v8a linux-host)
 for abi in "${modes[@]}"; do
   compile "$abi" >"$out_root/$abi.log" 2>&1 &
   pids+=("$!")
@@ -168,6 +174,10 @@ for i in "${!pids[@]}"; do
 done
 if (( failed )); then exit 1; fi
 cat "$out_root/linux-host.log"
+if [[ "$host" == 1 ]]; then
+  echo "LIBASS_HOST_ONLY; no Android artifacts"
+  exit 0
+fi
 (
   cd -- "$out_root"
   sha256sum {armeabi-v7a,arm64-v8a}/libfingmi593-assprobe.so | tee SHA256SUMS

@@ -1,0 +1,200 @@
+"""Build a paired open TV MPV session against our FFmpeg extension. Not an upstream replacement receipt."""
+import argparse
+import hashlib
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tarfile
+from zipfile import ZipFile
+
+HERE = Path(__file__).resolve().parent
+SCRIPTS = HERE.parent
+APP = SCRIPTS.parent / "app/src/leanback/java/com/fingmi593/tv"
+PROBE = SCRIPTS / "mpv-surface-probe"
+FF = runpy.run_path(str(HERE / "build-ffmpeg.py"))
+archive, checked, require = FF["archive"], FF["checked"], FF["require"]
+ABIS = FF["ABIS"]
+FONT = "fonts-dejavu-core_2.37-8_all.deb"
+LOCK = HERE / "mpv.lock"
+OWNER = "com/fingmi593/tv/"
+SESSION = "libfingmi593-open-session.so"
+AUDIO = "fingmi593-ffmpeg-audio-open.aar"
+LIBS = {"libmpv.so", "libass.so", "libplacebo.so", "libc++_shared.so", SESSION}
+BRIDGE = ("MpvOwnedBridge", "MpvProgressiveInput")
+NOTICE = b"""FingMi 5.9.3 source-built session and modified mpv, not an official AAR.
+Based on mpv 0.41.0 (GPL-2.0-or-later); see Copyright and all source patches.
+Includes libplacebo, glad, libass, HarfBuzz, FriBidi and FreeType.
+Portions of this software are copyright (c) 1996-2026 The FreeType Project
+(www.freetype.org). All rights reserved.
+This AAR requires the paired open FFmpeg extension and the App owner classes.
+This is a private build input. Do not distribute without corresponding sources and notices.
+"""
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def inputs(root, source):
+    dest = root / "inputs"
+    dest.mkdir()
+    for line in LOCK.read_text().splitlines():
+        pin, name, url = line.split()
+        require(re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in {".", ".."}, name)
+        if source:
+            body = (source / name).read_bytes()
+        else:
+            body = subprocess.check_output(["curl", "-q", "--proto", "=https", "--proto-redir", "=https",
+                                            "--fail", "--silent", "--show-error", "--location",
+                                            "--max-time", "120", "--max-filesize", "32000000", url])
+        (dest / name).write_bytes(checked(body, pin, name))
+    # Read one pinned fixture from Debian's public package; never install it or ship its font.
+    raw = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", dest / FONT])
+    with tarfile.open(fileobj=BytesIO(raw)) as pkg:
+        data = pkg.extractfile("./usr/share/fonts/truetype/dejavu/DejaVuSans.ttf").read()
+    font = root / "DejaVuSans.ttf"
+    font.write_bytes(checked(data, "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e", FONT))
+    print("MPV_INPUTS 13 SHA-256 pins including the non-shipping test font", flush=True)
+    return dest, font
+
+
+def compile_owner(root, google, sdk):
+    headers, classes = root / "jni", root / "classes"
+    headers.mkdir()
+    deps = [google / (key + ".jar") for key in ("common", "datasource", "annotation")]
+    cp = deps + ([sdk] if sdk else [])
+    subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
+                    "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
+                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java",
+                    *(APP / (key + ".java") for key in BRIDGE)], check=True)
+    blobs = {p.relative_to(classes).as_posix(): p.read_bytes() for p in classes.rglob("*.class")}
+    name = OWNER + "MpvOpenSession.class"
+    # The App owns the other classes. Only the new lifecycle component belongs to the AAR.
+    require(name in blobs and all(OWNER + k + ".class" in blobs for k in BRIDGE), "Missing App bridge")
+    (root / "classes.jar").write_bytes(archive({name: blobs.pop(name)}))
+    (root / "existing-app.jar").write_bytes(archive(blobs))
+    return deps
+
+
+def native(root, ff, ndk, src, font):
+    options = dict(os.environ, ANDROID_NDK_HOME=str(ndk), FINGMI593_ANDROID_AUDIO="1",
+                   FINGMI593_PCM_TAP="1", FINGMI593_FRAME_TAG="1", FINGMI593_OWNED_SEGMENTS="1")
+    native_ff = ff / "native"
+    ass, mp = root / "ass", root / "mpv"
+    for step, args in (
+        ("ass-open-spike", [src, native_ff, font, ass]),
+        ("mpv-open-spike", [src, native_ff, ass, mp]),
+        ("mpv-open-video", [mp, font, root / "pixel-test"]),
+    ):
+        subprocess.run(["bash", SCRIPTS / f"fingmi593-{step}.sh", *args], check=True, env=options)
+    subprocess.run(["bash", HERE / "test-session.sh", native_ff, mp, ff / "inputs/google",
+                    Path(os.environ["JAVA_HOME"]) / "include", root / "session-test"], check=True)
+    # This is a single in-process producer handoff bound to sources, not admission
+    # of arbitrary external prebuilt content and not an official-product approval.
+    payload = (mp / "AV-COHORT.json").read_bytes()
+    pinned = (mp / "AV-COHORT.sha256").read_text().strip()
+    require(sha(payload) == pinned and json.loads(payload)["profile"] == "mpegts+spdif", "Mismatched producer")
+    options.update(FINGMI593_OPEN_SESSION="1", FINGMI593_NATIVE_AV_PROFILE="mpegts+spdif",
+                   FINGMI593_OWNED_AUDIO_EXPERIMENT="1", FINGMI593_NATIVE_AV_COHORT_SHA256=pinned)
+    subprocess.run(["bash", PROBE / "link-owned-android-progressive.sh", ndk, native_ff, mp, root / "linked",
+                    root / "jni/com_fingmi593_tv_MpvOwnedBridge.h"], env=options, check=True)
+
+
+def licenses(ass, mp):
+    entries = {"META-INF/MPV-NOTICE.txt": NOTICE, "META-INF/mpv.lock": LOCK.read_bytes()}
+    for name in ("mpv-0.41.0/Copyright", "mpv-0.41.0/LICENSE.GPL", "mpv-0.41.0/LICENSE.LGPL",
+                 "libplacebo-7.351.0/LICENSE", "libplacebo-7.351.0/3rdparty/glad/LICENSE"):
+        entries["META-INF/licenses/" + name] = (mp / "src" / name).read_bytes()
+    for name in ("libass-0.17.5/COPYING", "harfbuzz-12.3.2/COPYING", "fribidi-1.0.18/COPYING",
+                 "freetype-2.15.0/docs/FTL.TXT"):
+        entries["META-INF/licenses/" + name] = (ass / "src" / name).read_bytes()
+    for row in (mp / "MPV_SOURCE_PATCH_SHA256SUMS").read_text().splitlines():
+        pin, name = row.split()
+        require(name.startswith("mpv-surface-probe/") and name.count("/") == 1, "Wrong patch entry")
+        entries["META-INF/mpv-source/" + name] = checked((SCRIPTS / name).read_bytes(), pin, name)
+    return entries
+
+
+def bundle(root, ff, ndk, sdk, deps):
+    mp, linked = root / "mpv", root / "linked"
+    payload = licenses(root / "ass", mp)
+    cohort = (mp / "AV-COHORT.json").read_bytes()
+    manifest = json.loads(cohort)["bindings"]
+    payload.update({
+        "AndroidManifest.xml": b'<manifest package="com.fingmi593.openmpv" '
+            b'xmlns:android="http://schemas.android.com/apk/res/android"><uses-sdk android:minSdkVersion="24"/></manifest>',
+        "classes.jar": (root / "classes.jar").read_bytes(),
+        "proguard.txt": b"".join(f"-keep class com.fingmi593.tv.{c} {{ *; }}\n".encode()
+                                  for c in ("MpvOpenSession", *BRIDGE)),
+        "META-INF/ndk-NOTICE.txt": (ndk / "NOTICE").read_bytes(),
+        "META-INF/AV-COHORT.json": cohort,
+        "META-INF/FFMPEG-PAIR.sha256": (sha((ff / AUDIO).read_bytes()) + "  " + AUDIO + "\n").encode(),
+    })
+    sources = set()
+    for key in ("MpvOpenSession", "MpvOwnedBridge"):
+        header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
+        sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
+    require(len(sources) == 16, "Expected exactly 16 native methods")
+    with ZipFile(ff / AUDIO) as audio:
+        for abi in ABIS:
+            folder = linked / abi
+            approved = manifest[abi]["libraries"]
+            require({f.name for f in folder.glob("*.so")} == LIBS | {"libffmpeg.so", "libffmpegJNI.so"},
+                    "Unexpected dependency closure")
+            for lib in ("libffmpeg.so", "libffmpegJNI.so"):
+                data = checked(audio.read(f"jni/{abi}/{lib}"), approved[lib], lib)
+                require(data == (folder / lib).read_bytes(), "FFmpeg AAR pair split: " + abi)
+            symbols = (folder / (SESSION + ".elf")).read_text()
+            names = set(re.findall(r"GLOBAL\s+DEFAULT\s+\d+\s+(Java_com_fingmi593_tv_\w+)", symbols))
+            require(sources == names, "Header/JNI mismatch " + abi)
+            for lib in sorted(LIBS):
+                data = (folder / lib).read_bytes()
+                if lib != SESSION:
+                    checked(data, approved[lib], lib)
+                payload[f"jni/{abi}/{lib}"] = data
+    blob = archive(payload)
+    dex, classes = root / "dex", root / "readback.jar"
+    dex.mkdir()
+    with ZipFile(BytesIO(blob)) as aar:
+        require(set(aar.namelist()) == set(payload) and all(aar.read(k) == v for k, v in payload.items()),
+                "Invalid MPV AAR")
+        classes.write_bytes(aar.read("classes.jar"))
+    tool = sdk.parents[2] / "build-tools/37.0.0/d8"
+    subprocess.run([tool, "--min-api", "24", "--lib", sdk, *[i for p in deps for i in ("--classpath", p)],
+                    "--output", dex, classes, root / "existing-app.jar"], check=True)
+    data = (dex / "classes.dex").read_bytes()
+    require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
+            for key in (*BRIDGE, "MpvOpenSession")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
+    out = root / "fingmi593-mpv-session-open.aar"
+    out.write_bytes(blob)
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=16/16 each; closure=7 each;", out.name, len(blob), sha(blob))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("work", type=Path, help="Fresh external work directory")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--fetch", action="store_true")
+    source.add_argument("--inputs", type=Path, help="Offline lock tree (open, google and mpv subdirectories)")
+    args = parser.parse_args()
+    root = args.work.resolve()
+    root.mkdir(mode=0o700)
+    src, font = inputs(root, args.inputs / "mpv" if args.inputs else None)
+    sdk = Path(os.environ["ANDROID_HOME"]).resolve() / "platforms/android-37.0/android.jar"
+    checked(sdk.read_bytes(), FF["SDK"], "Android SDK")
+    ndk = sdk.parents[2] / "ndk/30.0.16248370"
+    require("Pkg.Revision = 30.0.16248370" in (ndk / "source.properties").read_text().splitlines(), "NDK")
+    ff = root / "audio"
+    fetch = ["--inputs", args.inputs] if args.inputs else ["--fetch"]
+    subprocess.run(["python3", "-I", "-B", HERE / "build-ffmpeg.py", "combined", ff, *fetch], check=True)
+    deps = compile_owner(root, ff / "inputs/google", sdk)
+    native(root, ff, ndk, src, font)
+    bundle(root, ff, ndk, sdk, deps)
+
+
+if __name__ == "__main__":
+    main()

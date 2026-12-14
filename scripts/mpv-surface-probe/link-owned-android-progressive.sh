@@ -21,7 +21,26 @@ repo=$(cd -- "$here/../.." && pwd)
 case "$out" in "$repo"|"$repo"/*) echo "Use isolated output outside the checkout" >&2; exit 2;; esac
 test ! -e "$out"
 grep -Fxq 'Pkg.Revision = 30.0.16248370' "$ndk/source.properties"
-test "$(cat -- "$ff/PROFILE")" = software-video
+session=${FINGMI593_OPEN_SESSION:-0}
+[[ "$session" == 0 || "$session" == 1 ]]
+if [[ "$session" == 1 ]]; then
+  test "$(cat -- "$ff/PROFILE")" = tv-decoder
+  test "${FINGMI593_NATIVE_AV_PROFILE:-}" = mpegts+spdif
+  test "${FINGMI593_OWNED_AUDIO_EXPERIMENT:-}" = 1
+  test $# == 5
+  session_header=$(dirname -- "$header")/com_fingmi593_tv_MpvOpenSession.h
+  test -s "$session_header"
+  for target in armeabi-v7a arm64-v8a linux-host; do
+    for feature in H264_DECODER HEVC_DECODER VP9_DECODER MPEGTS_DEMUXER SPDIF_MUXER; do
+      grep -Fxq "#define CONFIG_$feature 1" "$ff/$target/config_components.h"
+    done
+    for feature in LUA JAVASCRIPT CPLUGINS; do
+      grep -Fxq "#define HAVE_$feature 0" "$mpv/$target/mpv/config.h"
+    done
+  done
+else
+  test "$(cat -- "$ff/PROFILE")" = software-video
+fi
 test "$(cat -- "$ff/ANDROID_AUDIO_JNI")" = 1
 test "$(cat -- "$mpv/ANDROID_AUDIOTRACK_MODE")" = 1
 test "$(cat -- "$mpv/POSTCLIP_PCM_MODE")" = 1
@@ -93,6 +112,15 @@ if [[ "$owned_audio" == 1 ]]; then
   sed -i '/^  local:/i\    Java_com_fingmi593_tv_MpvOwnedBridge_nativeBeginResumeFence;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeReadResumeFence;' "$out/binding.map"
   printf '%s\n' 'Owned audio/resume receipt experiment (no App activation or production API).' >> "$out/SCOPE"
 fi
+soname=libfingmi593-owned-stream.so
+session_args=()
+if [[ "$session" == 1 ]]; then
+  test "$frame_mode" = 1 && test "$owned_parts" = 1 || exit 2
+  sed -i '/^  local:/i\    JNI_OnLoad;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeOpen;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeRelease;' "$out/binding.map"
+  soname=libfingmi593-open-session.so
+  session_args=(-DFINGMI593_PROVEN_SCRIPTLESS=1 -I "$here" -include "$session_header" "$here/../media-source/session.cpp" -landroid)
+  printf '%s\n' 'Open TV decoder superset: output lease, AudioTrack, Android EGL and scoped entry ownership.' >> "$out/SCOPE"
+fi
 receipt_sha() {
   local receipt=$1 rel=$2
   awk -v p="$rel" '$2==p&&NF==2&&length($1)==64&&$1~/^[a-f0-9]+$/{if(++n>1)exit 2; x=$1} END{if(n!=1)exit 2;print x}' "$receipt"
@@ -143,12 +171,21 @@ for d in armeabi-v7a arm64-v8a;do
   "$tool/clang++" --target="$target" -std=c++17 -fPIC -shared -O2 -Wall -Wextra -Werror \
      -fvisibility=hidden -fvisibility-inlines-hidden -ffile-prefix-map="$repo"=. \
      -I "$include" "$here/MpvAndroidOwnedBinding.cpp" \
-     "${jniFlags[@]}" "$here/MpvOwnedBridgeJni.cpp" "${audio_compile[@]}" -L "$dir" -lmpv "${audio_link[@]}" \
+     "${jniFlags[@]}" "$here/MpvOwnedBridgeJni.cpp" "${audio_compile[@]}" "${session_args[@]}" -L "$dir" -lmpv "${audio_link[@]}" \
      -Wl,--no-undefined -Wl,-z,max-page-size=16384,-z,common-page-size=16384 -Wl,-z,relro,-z,now \
-     -Wl,--version-script="$out/binding.map" -Wl,-soname,libfingmi593-owned-stream.so \
-     -o "$dir/libfingmi593-owned-stream.so"
+     -Wl,--version-script="$out/binding.map" -Wl,-soname,"$soname" \
+     -o "$dir/$soname"
   for lib in "$dir/"*.so; do check_elf "$lib" "$lib.elf"; done
-  bridge="$dir/libfingmi593-owned-stream.so.elf"
+  bridge="$dir/$soname.elf"
+  if [[ "$session" == 1 ]]; then
+    for symbol in JNI_OnLoad Java_com_fingmi593_tv_MpvOpenSession_native{Open,Release}; do
+      grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+$symbol(@@FM593_OWNED_MPV_1)?$" "$bridge"
+    done
+    grep -Fq 'Shared library: [libandroid.so]' "$bridge"
+    for symbol in mpv_create mpv_set_option mpv_set_option_string mpv_initialize av_jni_set_java_vm av_jni_get_java_vm ANativeWindow_fromSurface; do
+      grep -Eq "UND[[:space:]]+$symbol(@[^[:space:]]+)?$" "$bridge"
+    done
+  fi
   grep -Fq 'Shared library: [libmpv.so]' "$bridge"
   grep -Fq 'Shared library: [libc++_shared.so]' "$bridge"
   for boundary in BeginResumeFence ReadResumeFence; do
@@ -169,7 +206,7 @@ for d in armeabi-v7a arm64-v8a;do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_${f}_owned(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   grep -Eq 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+fm593_mpv_owned_contract(@@FM593_OWNED_MPV_1)?$' "$bridge"
-  for f in Contract Adopt Load LoadEdl LoadEdlAt Stop Terminate ReadyEntry PollEvent GetSubtitlePresentation SetSubtitlePresentation; do
+  for f in Contract Adopt Load LoadAt LoadEdl LoadEdlAt Stop Terminate ReadyEntry PollEvent GetSubtitlePresentation SetSubtitlePresentation; do
     grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+Java_com_fingmi593_tv_MpvOwnedBridge_native${f}(@@FM593_OWNED_MPV_1)?$" "$bridge"
   done
   for f in stream_cb_add_ro client_api_version command_async command_node_async wait_event terminate_destroy get_property set_property;do

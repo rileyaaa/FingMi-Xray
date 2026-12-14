@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Host test of the same Session, App bridge and JNI lease; no Android output or transport claim.
+set -euo pipefail
+umask 077
+test $# == 5 || { echo 'usage: test-session.sh FFMPEG_RESULT MPV_RESULT GOOGLE_CLASSES JDK21_INCLUDE NEW_OUT' >&2; exit 2; }
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+probe=$(realpath "$here/../mpv-surface-probe")
+app="$here/../../app/src/leanback/java/com/fingmi593/tv"
+ff=$(realpath -e -- "$1")
+mp=$(realpath -e -- "$2")
+google=$(realpath -e -- "$3")
+jdk=$(realpath -e -- "$4")
+mkdir "$5"
+out=$(realpath -e -- "$5")
+mkdir "$out/compiled-config" "$out/classes" "$out/jni"
+prefix="$mp/linux-host/prefix"
+for feature in LUA JAVASCRIPT CPLUGINS; do grep -Fxq "#define HAVE_$feature 0" "$mp/linux-host/mpv/config.h"; done
+cmp "$ff/linux-host/libffmpeg.so" "$mp/ffmpeg/linux-host/libffmpeg.so"
+cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
+java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
+  -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
+  "$here/MpvOpenSession.java" "$here/OpenSessionHostCheck.java"
+# Host FFmpeg lacks a JavaVM registry. Compile only that upstream C unit from our signed source.
+src="$ff/ffmpeg-8.1.4"
+printf '%s\n' '#define CONFIG_JNI 1' > "$out/compiled-config/config.h"
+cc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-variable -Werror -fvisibility=hidden -fPIC \
+  -I"$out/compiled-config" -I"$src" -I"$ff/linux-host" -I"$jdk" -I"$jdk/linux" \
+  -c "$src/libavcodec/jni.c" -o "$out/jni.o"
+c++ -std=c++17 -O2 -Wall -Wextra -Werror -shared -fPIC -Wl,--no-undefined \
+  -DFINGMI593_PROVEN_SCRIPTLESS=1 -DFM593_HOST_OWNERSHIP_TEST=1 -DFM593_EXPERIMENTAL_OWNED_AUDIO=1 \
+  -I"$jdk" -I"$jdk/linux" -I"$src" -I"$ff/linux-host" -I"$prefix/include" -I"$probe" \
+  -include "$out/jni/com_fingmi593_tv_MpvOpenSession.h" -include "$out/jni/com_fingmi593_tv_MpvOwnedBridge.h" \
+  "$here/session.cpp" "$probe/"{MpvAndroidOwnedBinding,MpvOwnedBridgeJni}.cpp "$out/jni.o" \
+  -L"$prefix/lib" -lmpv -L"$ff/linux-host" -lffmpeg -pthread -o "$out/libfingmi593-open-session.so"
+env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
+  python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
+    -cp "$out/classes:$cp" com.fingmi593.tv.OpenSessionHostCheck

@@ -3,6 +3,8 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C
+modes=(armeabi-v7a arm64-v8a linux-host)
+if [[ "${1:-}" == --host-only ]]; then modes=(linux-host); shift; fi
 if [[ $# != 3 ]]; then
   echo 'Usage: bash scripts/fingmi593-mpv-open-video.sh <software-video MPV result> <DejaVuSans.ttf> <new output directory>' >&2
   exit 2
@@ -16,7 +18,7 @@ b=$(realpath -e -- "$3")
 f="$m/ffmpeg"
 p="$m/linux-host/prefix"
 # Input is an already verified local experiment, not a downloaded executable.
-for abi in armeabi-v7a arm64-v8a linux-host; do
+for abi in "${modes[@]}"; do
   name="$abi/libffmpeg.so"
   want=$(awk -v p="$name" '$2==p && NF==2 && length($1)==64 && $1~/^[0-9a-f]+$/{print $1}' "$m/ffmpeg-input-SHA256SUMS")
   got=$(sha256sum "$f/$name" | cut -d' ' -f1)

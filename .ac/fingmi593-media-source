@@ -1,1 +1,1 @@
-Build the open FFmpeg 8.1.4 + AndroidX 1.11.1 extension for both TV ABIs, without signing.
+Build and compare paired open FFmpeg / MPV AAR inputs for ARM TV; no signing or distribution.

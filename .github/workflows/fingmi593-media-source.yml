@@ -13,25 +13,38 @@ jobs:
       && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
       && !github.event.created && !github.event.deleted && !github.event.forced
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
           persist-credentials: false
-      - name: Build AndroidX FFmpeg audio AAR from pinned upstream sources (no APK)
+      - name: Prepare generator for synthetic PCM, subtitle and video fixtures
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg > /dev/null; then
+            sudo apt-get -o Acquire::Retries=0 update -q
+            sudo apt-get -o Acquire::Retries=0 install -qy --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
+      - name: Verify paired open session and decoder AARs (no Gradle / APK / signing)
         env:
           JOBS_PER_TARGET: 2
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          dest="$RUNNER_TEMP/open-audio"
-          if ! python3 -I -B scripts/media-source/build-ffmpeg.py android "$dest" --fetch; then
-            for abi in arm64-v8a armeabi-v7a; do
-              for log in "$dest/native/$abi.log" "$dest/native/$abi/configure.log" "$dest/native/$abi/make.log"; do
-                if test -f "$log"; then tail -12 "$log"; fi
+          dest="$RUNNER_TEMP/open-media"
+          if ! python3 -I -B -u scripts/media-source/build-mpv.py "$dest" --fetch; then
+            for root in "$dest/audio/native" "$dest/ass" "$dest/mpv"; do
+              for abi in arm64-v8a armeabi-v7a linux-host; do
+                for log in "$root/$abi.log" "$root/$abi/"*.log; do
+                  if test -f "$log" && grep -qiE 'error|failed|fatal' "$log"; then
+                    echo "$log"
+                    tail -12 "$log"
+                  fi
+                done
               done
             done
             exit 1
           fi
-          sha256sum "$dest/fingmi593-ffmpeg-audio-open.aar"
+          sha256sum "$dest/audio/fingmi593-ffmpeg-audio-open.aar" "$dest/fingmi593-mpv-session-open.aar"
