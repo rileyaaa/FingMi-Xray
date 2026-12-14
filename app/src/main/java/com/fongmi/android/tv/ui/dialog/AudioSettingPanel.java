@@ -28,6 +28,7 @@ import com.fongmi.android.tv.setting.AudioSetting;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SliderUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.slider.LabelFormatter;
@@ -331,10 +332,20 @@ final class AudioSettingPanel implements Player.Listener {
         slider.setValueTo(MAX_AUDIO_OFFSET_MS);
         slider.setStepSize(AUDIO_OFFSET_STEP_MS);
         slider.setLabelFormatter(this::formatOffset);
-        SliderUtil.setValue(slider, getAudioOffsetMs());
-        binding.offset.value.setText(formatOffset(slider.getValue()));
+        int actual = getAudioOffsetMs();
+        SliderUtil.setValue(slider, actual);
+        // Commands can set an exact millisecond value between the 100 ms key steps.
+        // Showing this panel must not round the audio or claim the delay is zero.
+        float thumb = slider.getValue();
+        boolean tv = Util.isLeanback();
+        boolean exact = tv && thumb != actual;
+        String label = exact ? String.format(Locale.getDefault(), "%+.3fs", actual / 1000f) : formatOffset(thumb);
+        binding.offset.value.setText(label);
+        if (exact) slider.setLabelFormatter(v -> v == thumb ? label : formatOffset(v));
+        if (tv) slider.postInvalidate();
         slider.addOnChangeListener((source, value, fromUser) -> {
             if (!fromUser) return;
+            if (exact) source.setLabelFormatter(this::formatOffset);
             previewOriginal(false);
             float snapped = SliderUtil.snap(source, value);
             binding.offset.value.setText(formatOffset(snapped));

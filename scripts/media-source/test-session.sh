@@ -68,6 +68,7 @@ java -cp "$out/classes:$cp" androidx.media3.common.audio.AudioEffectCheck
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp:$google/exoplayer.jar" -d "$out/classes" "$text/../../exoplayer/audio/TvAudioOutput.java" "$here/TvAudioOutputCheck.java"
 java -cp "$out/classes:$cp:$google/exoplayer.jar" androidx.media3.exoplayer.audio.TvAudioOutputCheck
+python3 -IB "$here/test-tv-audio-delay.py" "$out/classes:$cp:$google/exoplayer.jar"
 java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
 java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.SubtitleInputCheck "$out/captions.vtt"
 ffprobe -v error -protocol_whitelist file -select_streams s:0 -show_entries packet=pts,duration -of csv=p=0 \
