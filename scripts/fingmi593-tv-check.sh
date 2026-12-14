@@ -24,6 +24,7 @@ host)
         -Xlint:all,-classfile,-options -Werror -proc:none -cp "$work/classes" -d "$work/host-editor" \
         "$work/EditorProjection.java" scripts/settings-trust-save-check/host/EditorOwnerContract.java
     java -cp "$work/classes:$work/host-editor" com.fingmi593.tv.EditorOwnerContract
+    python3 -I scripts/settings-clear-restart-check/check-live-rules.py
     python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py
     python3 -I scripts/live-catalog-ownership-check/check-epg-rows.py
     python3 -I scripts/live-catalog-ownership-check/check-live-publication.py
