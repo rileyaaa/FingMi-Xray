@@ -50,6 +50,14 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private ActivitySettingBinding mBinding;
     private String[] size;
 
+    private Runnable cancelXrayMeasurement;
+
+    @Override
+    protected void onPause() {
+        if (cancelXrayMeasurement != null) cancelXrayMeasurement.run();
+        super.onPause();
+    }
+
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, SettingActivity.class));
     }
@@ -107,7 +115,9 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         mBinding.player.setOnClickListener(this::onPlayer);
         mBinding.module.setOnClickListener(view -> ModuleActivity.start(this));
         mBinding.restore.setOnClickListener(this::onRestore);
-        mBinding.fingmiXray.setOnClickListener(view -> com.fingmi593.tv.TvXraySettings.open(this));
+        mBinding.fingmiXray.setOnClickListener(view -> cancelXrayMeasurement =
+                com.fingmi593.tv.TvXraySettings.open(this, com.fingmi593.tv.TvLatencyCheck::new,
+                        () -> getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED));
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);

@@ -1,1 +1,1 @@
-Verify 35 MPV JNI entries, TV gain/delay, three launcher labels, retained wake and phone dispatch; ARM modules + SDK37 app typecheck only, no APK/signing.
+Verify 36 MPV JNI entries, marked Live retunes and foreground TV editor timing; paired ARM modules and SDK37 app typecheck only, no APK/signing.

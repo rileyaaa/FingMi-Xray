@@ -98,11 +98,89 @@ public final class EditorOwnerContract {
         latest.close();
         System.out.println("TV_EDITOR_OWNER " + passed + "/" + total + " JVM; in-memory store and synthetic bridge");
         if (passed != total) throw new AssertionError("inactive editor action");
+        latency();
         String pairs = clipboard();
         if (args.length == 2 && args[0].equals("--synthetic-handoff")) {
             java.nio.file.Files.writeString(java.nio.file.Path.of(args[1]), pairs,
                     java.nio.file.StandardOpenOption.CREATE_NEW);
         } else if (args.length != 0) throw new IllegalArgumentException("unexpected handoff mode");
+    }
+
+    private static void latency() {
+        int count = 0;
+        for (String mode : new String[]{"ready", "bad", "lost", "to", "damaged", "pin", "old", "empty",
+                "hidden", "blurred", "after-pause", "resumed", "closed", "detached", "paused", "queued-pause", "late-pause", "replaced", "edited", "clear"}) {
+            final var store = new TvXrayStore();
+            String pin = "a".repeat(64);
+            store.damaged = mode.equals("damaged");
+            var saved = new TvXrayStore.Value(TrustWitness.NORMAL, pin, "A", "B", true, true, true);
+            store.value = saved;
+            var editor = new EditorProjection(saved);
+            class Trial implements Measurement {
+                boolean cancelled;
+                int called;
+                public void cancel(){cancelled=true;}
+                public boolean cancelled(){return cancelled;}
+                public long measure(String input,String fingerprint,boolean udp,boolean fragment) throws Exception {
+                    if(cancelled || !input.equals(serviceInput(saved)) || !pin.equals(fingerprint) || !udp || !fragment)
+                        throw new AssertionError("draft and player identity");
+                    called++;
+                    switch(mode){
+                        case "bad" -> throw new java.io.IOException("PRIVATE_FIXTURE");
+                        case "to" -> throw new java.io.InterruptedIOException();
+                        case "lost" -> {return -1;}
+                        case "detached" -> editor.detach();
+                        case "paused" -> editor.pause();
+                        case "replaced" -> new EditorProjection(saved);
+                        case "edited" -> editor.fragment.setChecked(false);
+                    }
+                    return 34;
+                }
+            }
+            var trial = new Trial();
+            switch(mode){
+                case "pin" -> editor.pin.setText("b".repeat(64));
+                case "old" -> editor.link.setText(TrustWitness.OLD);
+                case "empty" -> editor.link.setText("");
+                case "hidden" -> editor.dialog.showing=false;
+                case "blurred" -> editor.link.focused=false;
+                // A posted key click can arrive after Activity.onPause, before window focus loss.
+                case "after-pause" -> editor.pause();
+                case "resumed" -> {editor.pause(); editor.resume();}
+            }
+            editor.test(trial,store);
+            if(mode.equals("closed"))editor.close();
+            if(mode.equals("queued-pause"))editor.pause();
+            if(mode.equals("clear"))editor.confirmClear(store);
+            while(hasWork())work().run();
+            if(mode.equals("late-pause"))editor.pause();
+            ui();
+            int expected=switch(mode){
+                case "empty","hidden","blurred","after-pause","closed","queued-pause","pin","old","damaged","clear" -> 0;
+                default -> 1;
+            };
+            boolean revoked=switch(mode){
+                case "closed","detached","paused","queued-pause","late-pause","replaced","clear" -> true;
+                default -> false;
+            };
+            String result=editor.status.text;
+            String marker=switch(mode){
+                case "ready","resumed" -> "34 毫秒。僅代表該站；不保證能播放";
+                case "bad","lost" -> "未通過";
+                case "to" -> "逾時";
+                case "paused","queued-pause","late-pause" -> "已取消";
+                case "edited" -> "草稿已變更";
+                case "pin","old","damaged","empty" -> "尚未連線";
+                default -> "";
+            };
+            if(trial.called!=expected || trial.cancelled!=revoked || !result.contains(marker)
+                    || result.contains("PRIVATE_FIXTURE") || result.contains("HTTPS 204")!=(mode.equals("ready") || mode.equals("resumed"))
+                    || (!mode.equals("clear")&&(store.writes!=0||store.value!=saved)))
+                throw new AssertionError("manual check: "+mode);
+            editor.close();
+            count++;
+        }
+        System.out.println("TV_USER_MEASUREMENT "+count+"/"+count+" JVM; synthetic dispatch, no network");
     }
 
     private static String clipboard() {
@@ -171,19 +249,20 @@ public final class EditorOwnerContract {
 
     // Nested host fixtures cannot replace the production store or the Android witness.
     static final class TrustWitness {
-        static final String NORMAL = "ss://fixture.invalid", OTHER = "", OLD = "", OLD_LABEL = "", BAD_NATIVE = "";
+        static final String NORMAL = "ss://fixture.invalid", OTHER = "", OLD = "ss://prior.invalid", OLD_LABEL = "", BAD_NATIVE = "";
     }
 
     static final class TvXrayStore {
-        enum State { ABSENT, READY }
+        enum State { ABSENT, READY, DAMAGED }
         record Value(String link, String pin, String groups, String channels, boolean builtin, boolean udp, boolean fragment) {}
         record Read(State state, Value value) {}
         static class ClearPending extends RuntimeException { private static final long serialVersionUID = 1L; }
         static class PinResetRequired extends RuntimeException { private static final long serialVersionUID = 1L; }
         int writes;
+        boolean damaged;
         Value value;
         void saveValidated(Value input) { writes++; value = input; }
-        Read read() { return new Read(value == null ? State.ABSENT : State.READY, value); }
+        Read read() { return new Read(damaged ? State.DAMAGED : value == null ? State.ABSENT : State.READY, value); }
         void clear() { writes++; value = null; }
         boolean resetVerifiedFingerprint() { writes++; return true; }
     }

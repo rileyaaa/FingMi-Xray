@@ -5,6 +5,7 @@ public final class SettingsEpoch {
     private Editor editor;
     private Operation open;
     private long serial;
+    private Runnable cancelMeasurement;
 
     public static final class Editor {
         private Editor() {}
@@ -19,17 +20,38 @@ public final class SettingsEpoch {
     @FunctionalInterface public interface Mutation { void apply() throws Exception; }
 
     public synchronized Editor openEditor() {
+        cancelMeasurement(editor);
         open = null;
         return editor = new Editor();
     }
 
     public synchronized Operation begin(Editor existing) {
         if (existing == null || existing != editor) return null;
+        cancelMeasurement(existing);
         return open = new Operation(existing, ++serial);
+    }
+
+    /** The callback only revokes a transient test. It must not wait for the worker. */
+    public synchronized Operation measure(Editor existing, Runnable cancel) {
+        Operation op = begin(existing);
+        if (op != null) cancelMeasurement = cancel;
+        return op;
+    }
+
+    public synchronized void finishMeasurement(Operation op) {
+        if (current(op)) cancelMeasurement = null;
+    }
+
+    public synchronized void cancelMeasurement(Editor existing) {
+        if (editor != existing || cancelMeasurement == null) return;
+        Runnable cancel = cancelMeasurement;
+        cancelMeasurement = null;
+        cancel.run();
     }
 
     public synchronized void close(Editor existing) {
         if (existing != editor) return;
+        cancelMeasurement(existing);
         editor = null;
         open = null;
     }

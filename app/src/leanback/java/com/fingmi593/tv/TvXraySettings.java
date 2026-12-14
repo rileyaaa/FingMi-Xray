@@ -35,8 +35,15 @@ public final class TvXraySettings {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private TvXraySettings() {}
 
-    public static void open(Activity host) {
-        if (host.isFinishing() || host.isDestroyed()) return;
+    public interface Measurement {
+        long measure(String link, String pin, boolean udp, boolean fragment) throws Exception;
+        void cancel();
+        boolean cancelled();
+    }
+
+    public static Runnable open(Activity host, java.util.function.Supplier<Measurement> checks,
+                                java.util.function.BooleanSupplier foreground) {
+        if (host.isFinishing() || host.isDestroyed()) return () -> {};
         var editor = EPOCH.openEditor();
         TvXrayStore store = new TvXrayStore(host);
         TvXrayStore.Read initial = store.read();
@@ -56,8 +63,9 @@ public final class TvXraySettings {
         CheckBox fragment = option(host, form, "TLS 分段", current.fragment());
         Button paste = button(host,form,"從剪貼簿帶入草稿");
         Button inspect = button(host,form,"離線檢查草稿（不儲存）");
+        Button latency = button(host,form,"測試草稿連線至 www.gstatic.com（不儲存）");
         Button resetPin = button(host,form,"清除已儲存的憑證指紋");
-        View[] controls = {link,pin,groups,channels,builtin,udp,fragment,paste,inspect,resetPin};
+        View[] controls = {link,pin,groups,channels,builtin,udp,fragment,paste,inspect,latency,resetPin};
 
         status.setText(switch(initial.state()) {
             case ABSENT -> "尚未儲存設定。";
@@ -106,6 +114,8 @@ public final class TvXraySettings {
                     link,pin,groups,channels,builtin,udp,fragment));
             dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> checkDraft(true,editor,dlg,host,store,status,controls,
                     link,pin,groups,channels,builtin,udp,fragment));
+            latency.setOnClickListener(v -> measureDraft(foreground.getAsBoolean(),checks.get(),editor,dlg,host,store,status,controls,
+                    link,pin,udp,fragment));
             resetPin.setOnClickListener(v -> {
                 if (!editorVisible(host, dlg)) return;
                 new AlertDialog.Builder(host)
@@ -124,6 +134,7 @@ public final class TvXraySettings {
             });
         });
         dlg.show();
+        return () -> EPOCH.cancelMeasurement(editor);
     }
 
     // Retire queued work as soon as the window is removed. The dismiss listener
@@ -197,6 +208,67 @@ public final class TvXraySettings {
                 if(!EPOCH.current(operation) || !editorVisible(host, dialog)) return;
                 status.setText(show);
                 setEnabled(true,dialog,controls);
+            });
+        });
+    }
+
+    private static void measureDraft(boolean foreground, Measurement test, SettingsEpoch.Editor editor, AlertDialog dialog, Activity host,
+                                     TvXrayStore store, TextView status, View[] controls, EditText link, EditText pin,
+                                     CheckBox udp, CheckBox fragment) {
+        // Ignore a queued DPAD click after the dialog lost foreground ownership.
+        if (!foreground || !editorVisible(host, dialog) || !link.hasWindowFocus()) return;
+        String share, fingerprint;
+        try {
+            share = DraftInput.singleShare(link.getText());
+            fingerprint = DraftInput.fingerprint(pin.getText().toString());
+        } catch (IllegalArgumentException invalid) {
+            status.setText("請確認單條分享連結與 SHA-256 格式；尚未連線。");
+            return;
+        }
+        boolean useUdp = udp.isChecked(), useFragment = fragment.isChecked();
+        var operation = EPOCH.measure(editor, test::cancel);
+        if (operation == null) return;
+        setEnabled(false, dialog, controls);
+        status.setText("正在測試 www.gstatic.com，請求上限 10 秒。按「關閉」可取消。");
+        STORE.execute(() -> {
+            if (!EPOCH.current(operation)) return;
+            String message;
+            try {
+                var previous = store.read();
+                String input = DraftInput.bridgeShare(share);
+                if (test.cancelled()) {
+                    message = "已取消連線測試。";
+                } else if (previous.state() == TvXrayStore.State.DAMAGED) {
+                    message = "請先修復或清除損壞的設定；尚未連線。";
+                } else if (previous.state() == TvXrayStore.State.READY && DraftInput.needsPinReset(
+                        previous.value().link(), previous.value().pin(), share, fingerprint)) {
+                    message = "請先確認清除舊指紋；尚未連線。";
+                } else if (Bridge.needsCertificateTrust(input, fingerprint)) {
+                    message = "尚未確認憑證；尚未連線。";
+                } else {
+                    long ms = test.measure(input, fingerprint, useUdp, useFragment);
+                    if (ms < 0) throw new IllegalStateException("MISSING_MEASUREMENT");
+                    message = "www.gstatic.com 回應 HTTPS 204：" + (ms == 0 ? "<1" : ms)
+                            + " 毫秒。僅代表該站；不保證能播放，未儲存。";
+                }
+            } catch (java.io.InterruptedIOException timeout) {
+                message = "www.gstatic.com 連線測試逾時；未儲存。";
+            } catch (Exception | LinkageError rejected) {
+                message = "www.gstatic.com 連線測試未通過；不代表所有片源都無法播放，未儲存。";
+            }
+            String result = message;
+            MAIN.post(() -> {
+                if (!EPOCH.current(operation)) return;
+                EPOCH.finishMeasurement(operation);
+                if (!editorVisible(host, dialog)) return;
+                boolean unchanged;
+                try {
+                    unchanged = share.equals(DraftInput.singleShare(link.getText()))
+                            && fingerprint.equals(DraftInput.fingerprint(pin.getText().toString()))
+                            && useUdp == udp.isChecked() && useFragment == fragment.isChecked();
+                } catch (IllegalArgumentException edited) { unchanged = false; }
+                status.setText(test.cancelled() ? "已取消連線測試。" : unchanged ? result : "草稿已變更，請重新測試。");
+                setEnabled(true, dialog, controls);
             });
         });
     }

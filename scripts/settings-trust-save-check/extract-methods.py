@@ -9,6 +9,7 @@ def method(n):
     return re.search(rf"(?ms)^    private static (?:void|boolean|String) {n}\(.*?^    \}}",text)[0]
 if "retireOnDetach(editor, scroll);" not in text:
     raise ValueError("editor detached-window hook is missing")
+measurement, = re.findall(r"(?ms)^    public interface Measurement \{.*?^    \}", text)
 pipe=(pathlib.Path(repo)/p).with_name("TvPlaybackPipe.java").read_text()
 wire, = re.findall(r"input\.putString\(TvXrayService\.LINK,(.*)\);",pipe)
 # Only the pinned synthetic QR and percent-encoded samples go through this host probe.
@@ -59,6 +60,12 @@ import java.util.*;
     }
     void detach(){dialog.showing=false;root.detach();}
     void close(){detach();EPOCH.close(editor);}
+    void test(Measurement test, TvXrayStore store){
+        measureDraft(foreground,test,editor,dialog,activity,store,status,controls,link,pin,udp,fragment);
+    }
+    boolean foreground=true;
+    void pause(){foreground=false;EPOCH.cancelMeasurement(editor);}
+    void resume(){foreground=true;}
     void draft(boolean save,TvXrayStore store){checkDraft(save,editor,dialog,activity,store,status,controls,link,pin,groups,channels,builtin,udp,fragment);}
     void confirmPinReset(TvXrayStore store){clear(editor,dialog,activity,store,status,controls,false,link,pin,groups,channels,builtin,udp,fragment);}
     void confirmClear(TvXrayStore store){clear(editor,dialog,activity,store,status,controls,true,link,pin,groups,channels,builtin,udp,fragment);}
@@ -67,6 +74,8 @@ import java.util.*;
     static void ui(){while(!MAIN.queue.isEmpty()) MAIN.queue.removeFirst().run();}
     static void setEnabled(boolean enabled,AlertDialog d,View[] controls){d.enabled=enabled;}
     static class View {
+        boolean focused=true;
+        boolean hasWindowFocus(){return focused;}
         interface OnAttachStateChangeListener {
             void onViewAttachedToWindow(View view);
             void onViewDetachedFromWindow(View view);
@@ -128,5 +137,5 @@ import java.util.*;
             return (link.equals(TrustWitness.OLD)||link.equals(TrustWitness.OLD_LABEL))&&pin.isEmpty();
         }
     }
-"""+method("clipboardShare")+"\n"+method("retireOnDetach")+"\n"+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
+"""+measurement+"\n"+method("measureDraft")+"\n"+method("clipboardShare")+"\n"+method("retireOnDetach")+"\n"+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
     method("keepPreviousUntilTrusted")+"\n"+"}\n")
