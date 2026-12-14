@@ -35,11 +35,15 @@ def methods(source, *names):
 
 
 def project():
+    parts = (lean / "ui/adapter/PartAdapter.java").read_text()
+    util = (lean / "utils/PartUtil.java").read_text()
+    part_init = re.search(r"mPartAdapter = (new PartAdapter\(.*\))\);", activity)[1]
     return """
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.regex.*;
 
 class DetailHandoff {
     static final Queue<Runnable> ui=new ArrayDeque<>(), workers=new ArrayDeque<>();
@@ -96,7 +100,10 @@ class DetailHandoff {
         static boolean isEmpty(String s){return s==null||s.isEmpty();}
     }
     static class Vod {
-        String name="source";
+        String name="source",meta="";
+        String getYear(){return meta;} String getArea(){return meta;} String getTypeName(){return meta;}
+        String getDirector(){return meta;} String getActor(){return meta;} String getRemarks(){return meta;}
+        String getContent(){return meta;}
         void setName(String title){name=title;}
         String getSiteKey(){return "alt";}
         String getId(){return "B";}
@@ -105,7 +112,10 @@ class DetailHandoff {
         String getPlayId(){return "";}
     }
     static class R {
-        static class string {static final int error_episode_not_found=1,keep_del=2,keep_add=3;}
+        static class string {
+            static final int error_episode_not_found=1,keep_del=2,keep_add=3;
+            static final int detail_year=4,detail_area=5,detail_type=6,detail_site=7,detail_director=8,detail_actor=9;
+        }
         static class drawable {static final int ic_detail_keep_off=0,ic_detail_keep_on=1;}
     }
     record Result(Vod item,String message){
@@ -200,6 +210,9 @@ class DetailHandoff {
         String resolveVodId(){return host.getVodId();}
         void clear(){}
         void clearSkipState(){}
+        final List<String> queries=new ArrayList<>();
+        void search(String keyword,boolean auto){queries.add(keyword);}
+""" + methods(control,"search") + """
         void detailLoaded(Vod item){host.rendered.add(item.name);}
         final VodController fallbackPolicy=this;
         void emptyDetail(){}
@@ -208,6 +221,53 @@ class DetailHandoff {
 """ + methods(control, "onDetailResult","reset","checkId","requestDetail","detailEmpty",
               "switchSource","selectSource","fallbackSource","ownsHistory") + """
     }
+    @interface Nullable {} @interface NonNull {}
+    record Drawable(String tag) {}
+    interface Transition<T> {}
+    static class CustomTarget<T> {
+        boolean cleared;
+        void onResourceReady(T resource,Transition<? super T> t){}
+        void onLoadFailed(Drawable fallback){}
+        void onLoadCleared(Drawable placeholder){}
+    }
+    static class ImgUtil {
+        static void load(Screen tv,String url,CustomTarget<Drawable> target){tv.sent=target;}
+    }
+    static class Glide {
+        static Glide with(Screen tv){return new Glide();}
+        void clear(CustomTarget<Drawable> target){target.cleared=true;target.onLoadCleared(null);}
+    }
+    static class TextView {
+        enum BufferType{SPANNABLE}
+        Object tag; String text=""; int visibility;
+        void setText(String value){text=value;}
+        void setText(String value,BufferType type){text=value;}
+        String getText(){return text;}
+        void setVisibility(int state){visibility=state;}
+        void setLinkTextColor(int color){}
+        void setTag(Object value){tag=value;}
+    }
+    static class Sniffer {static String buildClickable(String text,Consumer<Result> span){return text;}}
+    static class MDColor {static final int YELLOW_500=1;}
+    static class CustomMovement {static void bind(TextView field){}}
+    static """ + util[util.index("public class PartUtil"):] + """
+    static class PartAdapter {
+        interface OnClickListener {void onItemClick(String name);}
+        static class ViewHolder {
+            ViewHolder binding=this,text=this;
+            Consumer<Object> click;
+            void setText(String label){} void setMaxWidth(int n){} void setNextFocusUpId(int id){}
+            ViewHolder getRoot(){return this;}
+            void setOnClickListener(Consumer<Object> c){click=c;}
+        }
+        final List<String> mItems=new ArrayList<>();
+        final OnClickListener mListener;
+        int maxWidth,nextFocusUp;
+        PartAdapter(OnClickListener l){mListener=l;}
+        void notifyDataSetChanged(){}
+""" + "\n".join(re.findall(r"(?m)^    private int generation;", parts)) + """
+""" + methods(parts,"addAll","clear","setNextFocusUp","getItemCount","onBindViewHolder") + """
+    }
     static class Parent {protected void onNewIntent(Intent intent){}}
     static class Screen extends Parent {
         History mHistory;
@@ -215,12 +275,31 @@ class DetailHandoff {
 """ + methods(navigation,"isKept","onKeep").replace("VideoActivity.this", "Screen.this") + """
         };
         final Screen keep=this,video=this;
-        Screen getSite(){return this;}
-        void requestFocus(){} void renderArtwork(String pic){} void setText(Vod v){}
+        record Site(String getName){}
+        Site getSite(){return new Site(getKey());}
+        void requestFocus(){}
+        void clickableSpan(Result v){}
+        String getString(int id,String text){return id+":"+text;}
+        final TextView director=new TextView(),actor=new TextView(),remark=new TextView(),year=new TextView(),
+                area=new TextView(),type=new TextView(),site=new TextView(),content=new TextView(),
+                title=new TextView(),subtitle=new TextView();
+        final Screen widget=this,player=this;
+        Drawable poster;
+        CustomTarget<Drawable> sent;
+        boolean isDestroyed(){return false;}
+        boolean isFinishing(){return false;}
+        void setDefaultArtwork(Drawable value){poster=value;}
+""" + re.search(r"(?ms)^    private (?:final )?CustomTarget<Drawable> mArtworkTarget(?: = new CustomTarget<>\(\) \{.*?^    \})?;", activity)[0] + """
+""" + methods(activity,"setText","renderArtwork","renderDescription",
+              *(["clearDetailPresentation"] if "void clearDetailPresentation(" in activity else [])) + """
         void setCompoundDrawablesWithIntrinsicBounds(int i,int x,int y,int z){}
 """ + methods(activity,"getHistoryKey","canKeep","onKeep","updateKeep","createKeep","checkKeepImg","renderDetail") + """
         final VideoViewModel vm=new VideoViewModel();
         final VodController mVod=new VodController(this,vm);
+        final PartAdapter mPartAdapter=""" + part_init + """;
+        final TextView part=new TextView();
+        void setR2Callback(){}
+""" + methods(activity,"setPartAdapter") + """
         static class Pipe {int stops;void stop(){stops++;}}
         final Pipe fingmiPipe=new Pipe();
         final Screen mInput=this,mBinding=this,mClock=this,scroll=this;
@@ -242,7 +321,7 @@ class DetailHandoff {
         boolean playbackReplaced,webActive,resumeWebPlaybackOnResume;
         int webStops,webPlaybackState;
         static class Player {static final int STATE_IDLE=1;}
-        static class View {static final int VISIBLE=0;}
+        static class View {static final int VISIBLE=0,GONE=8;}
         Screen webView=this;
         boolean isPlaybackActive(){return webActive;}
         void stopPlayback(){webActive=false;webStops++;}
@@ -426,6 +505,94 @@ class DetailHandoff {
         tv.onKeep();
         return guarded&&updated&&toggled&&service.getKeepState()==saved&&RefreshEvent.changes==2;
     }
+    static boolean presentation(String choice,boolean cached,int edge) {
+        var tv=new Screen();
+        tv.bind();tv.resume();
+        var a=new Vod();a.meta="prior";
+        tv.renderDetail(a,new History(tv.getHistoryKey(),"A","A"));
+        tv.renderDescription("prior");
+        tv.title.setText("prior");tv.subtitle.setText("prior");
+        var old=tv.sent;
+        var before=new Drawable("A");
+        if(cached)old.onResourceReady(before,null);
+        List<TextView> fields=List.of(tv.actor,tv.area,tv.type,tv.director,tv.year,tv.remark);
+        try{
+            switch(choice){
+                case "ignored"->tv.onNewIntent(new Intent("A","same",""));
+                case "blank"->tv.onNewIntent(new Intent("","empty",""));
+                case "other"->tv.onNewIntent(new Intent("B","next",""));
+                case "history","playId"->tv.onNewIntent(new Intent("A","different",choice));
+                case "manual"->tv.mVod.selectSource(new Vod());
+                case "auto"->tv.mVod.fallbackSource(new Vod());
+                case "aba"->{tv.onNewIntent(new Intent("B","next",""));tv.onNewIntent(new Intent("A","back",""));}
+            }
+            // An unresolved replacement does not yet start a second image request.
+            if(!cached && !old.cleared)old.onResourceReady(before,null);
+            if(choice.equals("ignored")||choice.equals("blank"))
+                return !old.cleared && before.equals(tv.poster) && "prior".equals(tv.content.tag)
+                    && fields.stream().allMatch(v->v.text.contains("prior") && v.visibility==0);
+            boolean pending=old.cleared && tv.poster==null && tv.content.tag==null && tv.site.text.isEmpty()
+                    && tv.title.text.isEmpty() && tv.subtitle.text.isEmpty()
+                    && fields.stream().allMatch(v->v.text.isEmpty() && v.visibility==8);
+            var b=new Vod();b.setName("second");
+            tv.renderDetail(b,new History(tv.getHistoryKey(),"second","new"));
+            var next=new Drawable("new");
+            tv.sent.onResourceReady(next,null);
+            if(edge==0)old.onResourceReady(before,null);
+            if(edge==1)old.onLoadFailed(before);
+            if(edge==2)old.onLoadCleared(null);
+            boolean clean=fields.stream().allMatch(v->!v.text.contains("prior") && v.visibility==8)
+                    && next.equals(tv.poster) && tv.site.text.endsWith(tv.getKey());
+            b.meta="active";tv.setText(b);
+            tv.setText(new Vod()); // sparse updates by the same owner retain their details
+            return pending && clean && fields.stream().allMatch(v->v.text.contains("active") && v.visibility==0);
+        } finally {workers.clear();App.drain();App.delayed.clear();}
+    }
+    static boolean words(String change,boolean same) {
+        var tv=new Screen();
+        tv.bind();tv.resume();
+        tv.mHistory=new History(tv.getHistoryKey(),"First title","");
+        tv.setPartAdapter();tv.part.setTag("First title");
+        var adapter=tv.mPartAdapter;
+        var held=new PartAdapter.ViewHolder();
+        adapter.onBindViewHolder(held,0);
+        try{
+            switch(change) {
+                case "other"->tv.onNewIntent(new Intent("B","next",""));
+                case "history","playId"->tv.onNewIntent(new Intent("A","different",change));
+                case "aba"->{tv.onNewIntent(new Intent("B","next",""));tv.onNewIntent(new Intent("A","back",""));}
+                case "ignored"->tv.onNewIntent(new Intent("A","same",""));
+                case "blank"->tv.onNewIntent(new Intent("","empty",""));
+                case "manual"->tv.mVod.selectSource(new Vod());
+                case "auto"->tv.mVod.fallbackSource(new Vod());
+            }
+            boolean reset=List.of("other","history","playId","aba").contains(change);
+            held.click.accept(null);
+            boolean pending=reset ? adapter.getItemCount()==0 && tv.part.visibility==8 && tv.part.tag==null && tv.mVod.queries.isEmpty()
+                                  : adapter.getItemCount()==3 && tv.part.visibility==0 && tv.mVod.queries.equals(List.of("First title"));
+            tv.mVod.queries.clear();
+            String label=same?"First title":"Second";
+            tv.mHistory=new History(tv.getHistoryKey(),label,"");
+            tv.setPartAdapter();
+            held.click.accept(null);
+            var current=new PartAdapter.ViewHolder();
+            adapter.onBindViewHolder(current,0);
+            adapter.setNextFocusUp(42);
+            current.click.accept(null);
+            return pending && tv.part.visibility==0 && tv.mVod.queries.equals(List.of(label));
+        } finally {workers.clear();App.drain();App.delayed.clear();}
+    }
+    static boolean split(String name,List<String> expected) {
+        var tv=new Screen();
+        tv.mHistory=new History(tv.getHistoryKey(),name,"");
+        try{
+            tv.setPartAdapter();
+            return tv.mPartAdapter.mItems.equals(expected) && tv.part.visibility==(expected.isEmpty()?8:0);
+        } catch(IndexOutOfBoundsException | NullPointerException e){
+            System.out.println("TV_PART_SPLIT "+name+" "+e.getClass().getSimpleName());
+            return false;
+        }
+    }
     public static void main(String[] args) {
         int total=0,ok=0;
         for(String result:List.of("success","empty","error"))
@@ -473,7 +640,28 @@ class DetailHandoff {
                 else System.err.println("STALE_MEDIA "+choice+" "+binding+" web="+web);
             }
         System.out.println("TV_VOD_SOURCE_RETIRE "+retired+"/"+handoffs+" JVM; before replacement detail");
-        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs)System.exit(1);
+        int cards=0,fresh=0;
+        for(String change:List.of("ignored","blank","other","history","playId","manual","auto","aba"))
+            for(boolean cached:List.of(true,false))for(int edge=0;edge<3;edge++){
+                cards++;if(presentation(change,cached,edge))fresh++;
+            }
+        System.out.println("TV_VOD_DETAIL_PRESENTATION "+fresh+"/"+cards+" JVM; delayed poster and sparse fields");
+        int handover=0;
+        for(String choice:List.of("other","history","playId","aba","ignored","blank","manual","auto"))
+            for(boolean same:List.of(false,true))if(words(choice,same))handover++;
+        System.out.println("TV_VOD_SEARCH_TERMS "+handover+"/16 JVM; Intent reset, queued click and source fallback");
+        int titles=0;
+        for(String name:List.of("(","((","(Pilot)"))if(split(name,List.of(name)))titles++;
+        if(split("Title(Ep1)",List.of("Title(Ep1)","Title")))titles++;
+        if(split("劇集第二季",List.of("劇集第二季","劇集")))titles++;
+        if(split("Show2025",List.of("Show2025","Show")))titles++;
+        if(split("A：B",List.of("A：B","A","B")))titles++;
+        if(split("A A",List.of("A A","A")))titles++;
+        if(split("",List.of()))titles++;
+        if(split("  ",List.of()))titles++;
+        if(split(null,List.of()))titles++;
+        System.out.println("TV_VOD_SEARCH_TITLE "+titles+"/11 JVM; empty, split and malformed titles");
+        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11)System.exit(1);
     }
 }
 """

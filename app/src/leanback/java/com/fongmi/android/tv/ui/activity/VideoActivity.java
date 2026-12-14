@@ -32,6 +32,7 @@ import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
+import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.transition.Transition;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
@@ -111,6 +112,7 @@ import java.util.Objects;
 public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
 
     private ActivityVideoBinding mBinding;
+    private CustomTarget<Drawable> mArtworkTarget;
     private VideoViewModel mViewModel;
     private java.util.function.BiConsumer<Result, okhttp3.Call.Factory> pendingComments;
     private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
@@ -330,6 +332,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         saveHistory(true);
         retireVodSource();
         mVod.reset();
+        // A new title owns its own search terms. Source fallback, in contrast,
+        // may still need the current terms while looking for another provider.
+        mPartAdapter.clear();
+        mBinding.part.setTag(null);
+        mBinding.part.setVisibility(View.GONE);
         setIntent(intent);
         renderFallbackName(getName());
         updateNavigationKey();
@@ -600,6 +607,25 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             player().clear();
         }
         fingmiPipe.stop();
+        clearDetailPresentation();
+    }
+
+    // A replacement may be slow, fail outright, or omit fields. Only partial
+    // updates from the same owner can reuse the current clickable labels.
+    private void clearDetailPresentation() {
+        CustomTarget<Drawable> previous = mArtworkTarget;
+        mArtworkTarget = null;
+        mBinding.player.setDefaultArtwork(null);
+        if (previous != null && !isDestroyed()) Glide.with(this).clear(previous);
+        mBinding.content.setTag(null);
+        mBinding.widget.title.setText("");
+        mBinding.widget.subtitle.setText("");
+        mBinding.widget.subtitle.setVisibility(View.GONE);
+        for (TextView field : new TextView[]{mBinding.site, mBinding.year, mBinding.area,
+                mBinding.type, mBinding.director, mBinding.actor, mBinding.remark}) {
+            field.setText("");
+            field.setVisibility(View.GONE);
+        }
     }
 
     @Override
@@ -851,6 +877,29 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void renderArtwork(String url) {
+        if (isFinishing() || isDestroyed()) return;
+        if (mArtworkTarget == null) mArtworkTarget = new CustomTarget<>() {
+            private void show(@Nullable Drawable value) {
+                if (mArtworkTarget == this && !isFinishing() && !isDestroyed()) {
+                    mBinding.player.setDefaultArtwork(value);
+                }
+            }
+
+            @Override
+            public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
+                show(resource);
+            }
+
+            @Override
+            public void onLoadFailed(@Nullable Drawable errorDrawable) {
+                show(errorDrawable);
+            }
+
+            @Override
+            public void onLoadCleared(@Nullable Drawable placeholder) {
+                if (mArtworkTarget == this) mBinding.player.setDefaultArtwork(null);
+            }
+        };
         ImgUtil.load(this, url, mArtworkTarget);
     }
 
@@ -1353,26 +1402,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         App.post(mR2, 500);
     }
 
-    private final CustomTarget<Drawable> mArtworkTarget = new CustomTarget<>() {
-        @Override
-        public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-            mBinding.player.setDefaultArtwork(resource);
-        }
-
-        @Override
-        public void onLoadFailed(@Nullable Drawable errorDrawable) {
-            mBinding.player.setDefaultArtwork(errorDrawable);
-        }
-
-        @Override
-        public void onLoadCleared(@Nullable Drawable placeholder) {
-            mBinding.player.setDefaultArtwork(null);
-        }
-    };
-
     private void setPartAdapter() {
         mPartAdapter.addAll(PartUtil.split(mHistory.getVodName()));
-        mBinding.part.setVisibility(View.VISIBLE);
+        mBinding.part.setVisibility(mPartAdapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
         setR2Callback();
     }
 

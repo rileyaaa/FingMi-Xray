@@ -14,11 +14,12 @@ public class PartUtil {
     private static final Pattern PATTERN_YEAR = Pattern.compile("^(.*)(19|20)\\d{2}$");
 
     public static List<String> split(String text) {
+        if (text == null || text.trim().isEmpty()) return List.of();
         Set<String> items = new LinkedHashSet<>();
         String[] rawSplits;
         if (text.contains("：")) rawSplits = text.split("：");
         else if (text.contains("第") && text.contains("季")) rawSplits = extractSeason(text);
-        else if (text.contains("(")) rawSplits = new String[]{text.split(Pattern.quote("("))[0]};
+        else if (text.contains("(")) rawSplits = new String[]{text.substring(0, text.indexOf('('))};
         else if (text.contains(" ")) rawSplits = text.split(" ");
         else rawSplits = extractYear(text);
         items.add(text);
