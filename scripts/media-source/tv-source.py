@@ -275,6 +275,11 @@ def mpv_selector(src):
 
 
 def mpv_util(src):
+    # The native producer cannot originate network requests. The actual App
+    # DataSource, not a second MPV TLS stack or loopback client, owns each URL.
+    src = one(src, """        builder.setProxyUrl("http://127.0.0.1:" + Proxy.getPort() + "/proxy?");
+        builder.addTlsCaFileFromAsset(App.get(), ASSET_CA_FILE, Path.files(ASSET_CA_FILE)).addAndroidSubtitleOptions(App.get(), buildSubtitleOptions(font));""",
+              "        builder.setSubtitleOptions(buildSubtitleOptions(font));")
     src = one(src, "            builder.setSystemCaptionStyle();",
               """            CaptionStyleCompat system = SubtitleSetting.getStyle();
             builder.setCustomStyle(system.foregroundColor, system.backgroundColor,

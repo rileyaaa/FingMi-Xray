@@ -31,7 +31,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../DecoderMode.java" "$text/../MediaChapter.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
   "$text/SubtitleFontFile.java" "$text/../../mpvplayer/MpvSubtitleOptions.java" \
   "$text/../../mpvplayer/video/MpvVideoEqualizer.java" \
-  "$text/../../mpvplayer/MpvConfigFileInspector.java" "$here/MpvFontsCheck.java" \
+  "$text/../../mpvplayer/"{MpvConfigFileInspector,MpvPlayerConfig}.java "$here/MpvFontsCheck.java" "$here/MpvConfigCheck.java" \
   "$text/../../mpvplayer/MpvLibrary.java" "$here/MpvBundledCheck.java" \
   "$here/TvCaptionMetrics.java" "$here/TvCaptionMetricsCheck.java" \
   "$text/../VideoTransform.java" "$text/../../ui/TvSurfaceBinding.java" "$here/TvSurfaceCheck.java" \
@@ -50,6 +50,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../../exoplayer/text/"{TranscriptBuffer,TranscriptLoads,TranscriptSources}.java "$here/TranscriptCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.MpvFontsCheck "$out/conf-fonts"
+java -cp "$out/classes:$cp" androidx.media3.mpvplayer.MpvConfigCheck "$out/conf-fonts"
 java -cp "$out/classes:$cp" androidx.media3.ui.TvSeekWindowCheck
 java -cp "$out/classes:$cp" androidx.media3.ui.TvSurfaceCheck
 java -cp "$out/classes:$cp" androidx.media3.ui.TvCaptionMetricsCheck

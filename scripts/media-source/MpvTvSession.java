@@ -264,6 +264,21 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         return item != null && item.selectChapter(value);
     }
 
+    protected final MpvAndroidOptions outputOptions() { return options; }
+
+    protected final boolean replaceOutputOptions(MpvAndroidOptions next) {
+        verifyApplicationThread();
+        if (released) throw new IllegalStateException("Released player");
+        boolean activeItem = prepared && surface != null && media != null;
+        if (activeItem) detach(true);
+        options = Objects.requireNonNull(next);
+        if (activeItem) {
+            tune();
+            invalidateState();
+        }
+        return activeItem;
+    }
+
     public final MpvDecoderMode getVideoDecoderMode() { return decoder; }
 
     public final void setVideoDecoderMode(MpvDecoderMode mode) {

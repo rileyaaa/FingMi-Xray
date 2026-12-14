@@ -36,6 +36,14 @@ public final class MpvAndroidOptions {
                 : shaderCacheDirectory.getPath().getBytes(StandardCharsets.UTF_8);
     }
 
+    public Builder buildUpon() {
+        var state = new Builder().setGpuNextEnabled(gpuNextEnabled).setVulkanEnabled(vulkanEnabled)
+                .setAudioPassthroughEnabled(audioPassthroughEnabled)
+                .setDolbyVisionOutputPolicy(dolbyVisionOutputPolicy);
+        if (shaderCacheDirectory != null) state.setShaderCacheDirectory(shaderCacheDirectory);
+        return state;
+    }
+
     public static final class Builder {
         private File directory;
         private boolean audio, next, vulkan;
