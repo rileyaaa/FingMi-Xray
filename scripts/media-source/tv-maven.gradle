@@ -1,0 +1,86 @@
+// Offline projection only. AGP and application dependencies are data, not plugins on the buildscript.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.gradle.api.attributes.java.TargetJvmVersion
+import org.gradle.api.attributes.plugin.GradlePluginApiVersion
+
+plugins { id 'java-base' }
+
+def inputs593 = new JsonSlurper().parse(file('roots.json'))
+def digest593 = { File f ->
+    def sha = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { s ->
+        byte[] buf = new byte[65536]
+        for (int n = s.read(buf); n >= 0; n = s.read(buf)) sha.update(buf, 0, n)
+    }
+    sha.digest().encodeHex().toString()
+}
+def buildAPI = '9.7.1'
+def probes = inputs593.groups.collectEntries { key, deps ->
+    def c = configurations.create(key)
+    c.canBeConsumed = false
+    c.canBeResolved = true
+    c.attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, key == 'leanbackCompile' ? Usage.JAVA_API : Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+        if (key.startsWith('leanback')) {
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment, 'android'))
+        } else {
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+            attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 21)
+        }
+        if (key == 'agpRuntime') {
+            attribute(GradlePluginApiVersion.GRADLE_PLUGIN_API_VERSION_ATTRIBUTE, objects.named(GradlePluginApiVersion, buildAPI))
+        }
+    }
+    if (key != 'agpRuntime') {
+        c.exclude group: 'stax', module: 'stax-api'
+        c.exclude group: 'xpp3', module: 'xpp3'
+        c.exclude group: 'com.android.support'
+        c.resolutionStrategy.force inputs593.okhttp
+    }
+    deps.each { dependencies.add(key, it) }
+    [(key): c]
+}
+
+tasks.register('mavenReport') {
+    doLast {
+        if (gradle.gradleVersion != buildAPI || project.buildscript.configurations.classpath.files ||
+                project.plugins.hasPlugin('com.android.application')) throw new GradleException('Not the isolated data-only probe')
+        def out = [:]
+        probes.each { key, c ->
+            def result = c.incoming.resolutionResult
+            def edges = []; def missing = []; def reasons = []
+            def why = { e ->
+                def cause = e
+                for (int i = 0; i < 12 && cause.cause != null; ++i) cause = cause.cause
+                (cause.message ?: cause.class.simpleName).readLines().first().replace(projectDir.absolutePath, '<project>')
+            }
+            result.allDependencies.each { d ->
+                def edge = d.from.id.displayName + '|' + d.requested.displayName
+                if (d instanceof ResolvedDependencyResult) {
+                    edges << edge + '|' + d.selected.id.displayName + '|' + d.resolvedVariant.displayName
+                } else {
+                    missing << edge
+                    reasons << edge + '|' + why(d.failure)
+                }
+            }
+            // Lenient is solely for reporting partial progress. Any unresolved edge/file blocks completion.
+            def artifacts = c.incoming.artifactView { lenient(true) }.artifacts
+            def files = artifacts.artifacts.collect { a ->
+                a.id.componentIdentifier.displayName + '|' + a.file.name + '|' + a.file.length() + '|' + digest593(a.file)
+            }
+            // An explicit @aar and a metadata edge may return the same artifact twice.
+            // Count a file once only when GAV, filename, size AND hash are identical.
+            def counts = files.countBy { it }
+            out[key] = [edges: edges.sort(), unresolved: missing.sort(), reasons: reasons.sort(),
+                        artifacts: counts.keySet().toList().sort(), repeated: counts.findAll { k, n -> n > 1 },
+                        failures: artifacts.failures.collect { why(it) }.sort(), components: result.allComponents.size() - 1]
+        }
+        file('observed.json').setText(JsonOutput.toJson(out), 'UTF-8')
+    }
+}
