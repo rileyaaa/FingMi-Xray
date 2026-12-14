@@ -205,3 +205,40 @@ Java_com_fingmi593_tv_MpvOpenSession_nativeChapterTitles(
     }
     return rows;
 }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeVideoEqualizer(
+        JNIEnv *env, jclass, jlong value, jdoubleArray options, jboolean write) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || !options || env->GetArrayLength(options) != 6) return JNI_FALSE;
+    static constexpr const char *names[] = {"options/brightness", "options/contrast", "options/saturation",
+                                           "options/gamma", "options/hue", "options/sharpen"};
+    auto *handle = reader->owner;
+    double previous[6]{};
+    for (int i = 0; i < 6; ++i) {
+        if (mpv_get_property(handle, names[i], MPV_FORMAT_DOUBLE, previous + i) < 0 ||
+                !std::isfinite(previous[i])) return JNI_FALSE;
+    }
+    if (write != JNI_TRUE) {
+        env->SetDoubleArrayRegion(options, 0, 6, previous);
+        return env->ExceptionCheck() ? JNI_FALSE : JNI_TRUE;
+    }
+    double next[6]{};
+    env->GetDoubleArrayRegion(options, 0, 6, next);
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    for (int i = 0; i < 6; ++i)
+        if (!std::isfinite(next[i]) || (i == 5 ? (next[i] < 0 || next[i] > 1) : std::abs(next[i]) > 100))
+            return JNI_FALSE;
+    // A failed adjustment must not leave half an image preset installed.
+    for (int i = 0; i < 6; ++i) {
+        double received = 0;
+        if (mpv_set_property(handle, names[i], MPV_FORMAT_DOUBLE, next + i) < 0 ||
+                mpv_get_property(handle, names[i], MPV_FORMAT_DOUBLE, &received) < 0 ||
+                !std::isfinite(received) || std::abs(received - next[i]) > 0.00001) {
+            for (int restore = i; restore >= 0; --restore)
+                (void)mpv_set_property(handle, names[restore], MPV_FORMAT_DOUBLE, previous + restore);
+            return JNI_FALSE;
+        }
+    }
+    return JNI_TRUE;
+}

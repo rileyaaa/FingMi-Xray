@@ -1,5 +1,7 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
+
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.audio.PlaybackPcmCapture;
@@ -78,6 +80,17 @@ final class MpvOpenSession implements AutoCloseable {
             result.add(new MediaChapter(item, i, new String(text[i], StandardCharsets.UTF_8), startsUs[i], false));
         }
         return java.util.Collections.unmodifiableList(result);
+    }
+
+    boolean videoEqualizer(MpvOwnedBridge.RenderTicket ticket, MpvVideoEqualizer value) {
+        return player().current(ticket) && value != null && nativeVideoEqualizer(lease[2], value.options(), true)
+                && player().current(ticket);
+    }
+
+    double[] videoEqualizer(MpvOwnedBridge.RenderTicket ticket) {
+        double[] options = new double[6];
+        return player().current(ticket) && nativeVideoEqualizer(lease[2], options, false) && player().current(ticket)
+                ? options : null;
     }
 
     SubtitleOffsets getSubtitleOffsets(MpvOwnedBridge.RenderTicket ticket) {
@@ -251,6 +264,7 @@ final class MpvOpenSession implements AutoCloseable {
     private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused, int mode);
     private static native void nativeRelease(long unadopted, long globalSurface, long tap);
     private static native byte[][] nativeChapterTitles(long tap, long[] startsUs);
+    private static native boolean nativeVideoEqualizer(long tap, double[] options, boolean write);
     private static native long nativePcmEnable(long tap, boolean enabled);
     private static native boolean nativePcmSealed(long tap, long epoch);
     private static native int nativePcmRead(long tap, long epoch, long entry, int track, boolean end,

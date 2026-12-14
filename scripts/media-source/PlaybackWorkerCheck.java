@@ -1,5 +1,7 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
+
 import androidx.media3.common.C;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.util.TrackChoiceCheck;
@@ -253,7 +255,15 @@ public final class PlaybackWorkerCheck {
                 check(finalSeek == 502);
                 var applied = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY &&
                         s.confirmed() == finalSeek && Math.abs(s.clock().positionMs() - 750) <= 10 && values.equals(s.offsets()));
-                check(applied.clock().paused() && worker.pause(false) == 503);
+                check(applied.clock().paused() && worker.videoEqualizer(null) == 0);
+                var vivid = MpvVideoEqualizer.fromSdrAdjustments(.01f, 1.12f, 1.26f, 1, 0, .14f);
+                check(worker.videoEqualizer(vivid) == 503);
+                until(worker, s -> s.confirmed() == 503);
+                check(vivid.equals(worker.appliedEqualizer()));
+                check(worker.videoEqualizer(MpvVideoEqualizer.DEFAULT) == 504);
+                until(worker, s -> s.confirmed() == 504);
+                check(MpvVideoEqualizer.DEFAULT.equals(worker.appliedEqualizer()));
+                check(worker.pause(false) == 505);
                 check(worker.awaitRelease(8, TimeUnit.SECONDS));
                 check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
                 check(worker.pause(true) == 0 && worker.seek(0) == 0 && worker.setSubtitleOffsets(SubtitleOffsets.ZERO) == 0);

@@ -1055,3 +1055,8 @@ Offline replay covered 132 layouts, 106 binding imports, five R owners and byte-
 
 Those three Leanback layouts request surface_type=none; a stock PlayerView will not create a video surface for them. The open source set now binds one SurfaceView or TextureView below the shutter, rebinds to the active player, isolates the debug readout, and applies the TV's scale/aspect commands only to the video. Resetting the ratio leaves extra scaling intact; the documented 10,000x limit remains. The wallpaper texture is unchanged.
 Session regression: 22,245 host checks over 4,096 ownership, replacement and availability transitions plus aspect/scale boundaries. 408 staged sources parsed, 395 untouched, 30/30 mutated/duplicated owner expressions rejected after strengthening the render-call guard. This does not prove Android display output, actual surface timing or playback.
+
+### Open 593 | native MPV SDR options on the current item
+
+Converted the six TV brightness/contrast/saturation/gamma/hue/sharpen values using the pinned mpv 0.41.0 video/csputils.c scale, read and wrote the six named properties on the adopted handle, checked the readback, queued changes on the existing playback worker and preserved them across coalesced seeks. Unrelated and expired render tickets cannot write the session. Android export guards now require the additional typed method.
+Offline Linux libmpv with an actual media timeline and a 750 ms seek read back approximately [-20, 80, -50, -33.3333, -100, 0.8], then reset all six to neutral. The worker separately applied Vivid and reset after 501 seek requests. The host generated 28 JNI declarations. No claim about Android rendering pixels or HDR, or about the eventual App facade being complete.

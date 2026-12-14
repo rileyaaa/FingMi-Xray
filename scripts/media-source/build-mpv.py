@@ -182,7 +182,8 @@ def compile_owner(root, google, sdk):
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary",
-                                                       "androidx/media3/mpvplayer/MpvConfigFileInspector"]
+                                                       "androidx/media3/mpvplayer/MpvConfigFileInspector",
+                                                       "androidx/media3/mpvplayer/video/MpvVideoEqualizer"]
     if sdk:
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
@@ -418,7 +419,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 27, "Expected exactly 27 native methods")
+    require(len(sources) == 28, "Expected exactly 28 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -464,7 +465,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=27/27 each; closure=7 each + Exo video and caption;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=28/28 each; closure=7 each + Exo video and caption;", out.name, len(blob), sha(blob))
 
 
 def main():

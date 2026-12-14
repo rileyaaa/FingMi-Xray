@@ -1,5 +1,7 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.video.MpvVideoEqualizer;
+
 import androidx.media3.common.text.SubtitleOffsets;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
 
@@ -158,6 +160,7 @@ public final class OpenSessionHostCheck {
             check(bridge.clock(null) == null && !bridge.pause(null, false) && !bridge.seek(null, 10));
             check(bridge.loadEdl(item, 1) >= 0);
             MpvOwnedBridge.RenderTicket ticket = null;
+            var tint = MpvVideoEqualizer.fromSdrAdjustments(-.2f, 1.8f, .5f, .5f, -180, .8f);
             boolean jumped = false, resumed = false, finished = false;
             long deadline = System.nanoTime() + 8_000_000_000L;
             while (!finished && System.nanoTime() < deadline) {
@@ -177,6 +180,9 @@ public final class OpenSessionHostCheck {
                     check(!bridge.rate(ticket, 1, Float.NaN) && !bridge.rate(ticket, 6, 1));
                     check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
                             && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
+                    check(!unrelated.videoEqualizer(ticket, tint));
+                    check(unrelated.videoEqualizer(ticket) == null);
+                    check(session.videoEqualizer(ticket, tint));
                     var visibility = new MpvOwnedBridge.SubtitlePresentation(0, 0, false, true);
                     check(bridge.setSubtitlePresentation(ticket.request, ticket.entry, visibility));
                     check(SubtitleOffsets.ZERO.equals(session.getSubtitleOffsets(ticket)));
@@ -197,6 +203,14 @@ public final class OpenSessionHostCheck {
                     check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
                     check(new MpvOwnedBridge.SubtitlePresentation(80, -72, false, true)
                             .equals(bridge.subtitlePresentation(ticket.request, ticket.entry)));
+                    var values = session.videoEqualizer(ticket);
+                    check(values != null && Math.abs(values[0] + 20) < 0.00001 &&
+                            Math.abs(values[1] - 80) < 0.00001 && values[2] == -50 &&
+                            Math.abs(values[3] + 100d / 3d) < 0.00001 && values[4] == -100 &&
+                            Math.abs(values[5] - .8) < 0.00001);
+                    check(session.videoEqualizer(ticket, MpvVideoEqualizer.DEFAULT));
+                    check(java.util.Arrays.equals(session.videoEqualizer(ticket), new double[6]));
+                    System.out.println("OPEN_MPV_EQ libmpv readback over seek " + java.util.Arrays.toString(values) + " reset 6/6");
                     check(session.setSubtitleOffsets(ticket, SubtitleOffsets.ZERO));
                     System.out.println("OPEN_SUBTITLE real dual timing and visibility retained across EDL seek");
                     check(bridge.pause(ticket, false));
@@ -207,6 +221,7 @@ public final class OpenSessionHostCheck {
             check(session.getSubtitleOffsets(ticket) == null && !session.setSubtitleOffsets(ticket, SubtitleOffsets.ZERO));
             check(bridge.clock(ticket) == null && !bridge.seek(ticket, 0) && !bridge.pause(ticket, true));
             check(!bridge.rate(ticket, 2, 1));
+            check(session.videoEqualizer(ticket) == null && !session.videoEqualizer(ticket, tint));
         }
         System.out.println("OPEN_MPV_SEEK paused 0 -> 750ms, resume through EOF, refused wrong owner and expired ticket");
     }
