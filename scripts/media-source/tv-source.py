@@ -47,7 +47,12 @@ def util(src):
 """
 
 
+AUDIO = "androidx.media3.exoplayer.audio.TvAudioOutput"
+
+
 def session(src):
+    src = one(src, "    private final DecoderManager decoderManager;",
+              "    " + AUDIO + " audioOutput() { return renderers.audioOutput(); }\n\n    private final DecoderManager decoderManager;")
     src = one(src, "    private final DecoderManager decoderManager;",
               "    private final DecoderManager decoderManager;\n    private final " + FACTORY + " renderers;")
     creator = ("ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, "
@@ -64,6 +69,19 @@ def session(src):
 
 
 def engine(src):
+    src = one(src, "        this.effect.setPlayer(player);", "        this.effect.setPlayer(player, session.audioOutput());")
+    src = one(src, "        playerView.setBackendPlayer(player);", "        " + OUTPUT + "playerView).backend(player);")
+    src = one(src, "    private void onAudioOutputChanged() {", "    public " + AUDIO + " audioOutput() { return session.audioOutput(); }\n\n    private void onAudioOutputChanged() {")
+    for action, callback in (("initialized", "Initialized"), ("released", "Released")):
+        sig = "public void onAudioTrack" + callback + "(@NonNull EventTime eventTime, @NonNull AudioSink.AudioTrackConfig audioTrackConfig) {"
+        before = sig + "\n        onAudioOutputChanged();"
+        src = one(src, before, sig + "\n        audioOutput()." + action + "(audioTrackConfig);\n        onAudioOutputChanged();")
+    src = one(src, "return AudioSubtitleTranslation.getOutputError(translationTap.getStatus());",
+              """return AudioSubtitleTranslation.getOutputError(switch (audioOutput().processing()) {
+            case androidx.media3.exoplayer.audio.TvAudioOutput.PASSTHROUGH -> androidx.media3.common.audio.PlaybackPcmCapture.Status.PASSTHROUGH;
+            case androidx.media3.exoplayer.audio.TvAudioOutput.OTHER -> androidx.media3.common.audio.PlaybackPcmCapture.Status.UNSUPPORTED_OUTPUT;
+            default -> translationTap.getStatus();
+        });""")
     for name in ("getSubtitleOffsets()", "setSubtitleOffsets(offsets)"):
         src = one(src, "player." + name, "session.libassPlaybackSession()." + name)
     owner = "androidx.media3.exoplayer.text.OpenSidecars"
@@ -168,6 +186,34 @@ def prefetch(src):
 
 
 def manager(src):
+    src = one(src, "return player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? player.getTextOffsetMs() : 0;",
+              "return supportsSubtitleOffsets() ? getSubtitleOffsets().primaryMs : 0;")
+    src = one(src, "if (player.isCommandAvailable(Player.COMMAND_SET_TEXT_OFFSET)) player.setTextOffsetMs(offsetMs);",
+              "if (supportsSubtitleOffsets()) setSubtitleOffsets(new SubtitleOffsets(offsetMs, getSubtitleOffsets().secondaryMs));")
+    src = one(src, """    public long getAudioOffsetMs() {
+        return player.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET) ? player.getAudioOffsetMs() : 0;
+    }
+
+    public void setAudioOffsetMs(long offsetMs) {
+        if (player.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET)) player.setAudioOffsetMs(offsetMs);
+    }""", """    public boolean exoOutputReady() {
+        return engine instanceof ExoPlayerEngine exo && exo.audioOutput().processing() != androidx.media3.exoplayer.audio.TvAudioOutput.UNAVAILABLE;
+    }
+
+    public boolean supportsAudioOffset() {
+        return engine instanceof ExoPlayerEngine || player instanceof androidx.media3.exoplayer.audio.TvAudioOutput.Offset;
+    }
+
+    public long getAudioOffsetMs() {
+        if (engine instanceof ExoPlayerEngine exo) return exo.audioOutput().getAudioOffsetMs();
+        return player instanceof androidx.media3.exoplayer.audio.TvAudioOutput.Offset owner ? owner.getAudioOffsetMs() : 0;
+    }
+
+    public void setAudioOffsetMs(long offsetMs) {
+        if (offsetMs < -10000 || offsetMs > 10000) return;
+        if (engine instanceof ExoPlayerEngine exo) exo.audioOutput().setAudioOffsetMs(offsetMs);
+        else if (player instanceof androidx.media3.exoplayer.audio.TvAudioOutput.Offset owner) owner.setAudioOffsetMs(offsetMs);
+    }""")
     src = one(src, "    private void setPlayer(Player player) {", """    private final androidx.media3.exoplayer.TvChapters tvChapters = new androidx.media3.exoplayer.TvChapters();
 
     private void setPlayer(Player player) {
@@ -189,7 +235,21 @@ def manager(src):
                "manager.supportsSubtitleOffsets() ? manager.getSubtitleOffsets() : null")
 
 
+def panel(src):
+    return one(src, "if (exo.getAudioProcessingSupport() != ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE) return true;",
+               "if (player.exoOutputReady()) return true;")
+
+
 def effects(src):
+    src = one(src, "    public void setPlayer(ExoPlayer player) {",
+              "    private " + AUDIO + " audioOutput;\n\n    public void setPlayer(ExoPlayer player, " + AUDIO + " output) {\n        this.audioOutput = output;")
+    if src.count("player.getAudioProcessingSupport()") != 3 or src.count("ExoPlayer.AUDIO_PROCESSING_SUPPORTED") != 3:
+        raise ValueError("Review ExoPlayer audio support sites")
+    src = src.replace("player.getAudioProcessingSupport()", "audioOutput.processing()")
+    src = src.replace("ExoPlayer.AUDIO_PROCESSING_SUPPORTED", AUDIO + ".PCM")
+    src = one(src, "ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE", AUDIO + ".UNAVAILABLE")
+    src = one(src, "ExoPlayer.AUDIO_PROCESSING_UNSUPPORTED_PASSTHROUGH", AUDIO + ".PASSTHROUGH")
+    src = one(src, "player.isSkipSilenceSupported()", "audioOutput.supportsSkipSilence()")
     src = one(src, "return player.getVideoEffectsSupport() == ExoPlayer.VIDEO_EFFECTS_SUPPORTED;",
               "return player != null && VideoAdjustmentController.support(player) == VideoAdjustmentController.SUPPORTED;")
     return one(src, """        return switch (player.getVideoEffectsSupport()) {
@@ -239,6 +299,10 @@ OUTPUT = "androidx.media3.ui.TvPlayerOutput.of("
 
 
 def command(src):
+    src = one(src, 'if (!subtitle && (!player.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET) || (parsed.mode.equals("add") || parsed.values != null) && !player.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET))) return Result.UNAVAILABLE;',
+              "if (!subtitle && !manager.supportsAudioOffset()) return Result.UNAVAILABLE;")
+    src = one(src, "if (!isMillis(offset)) return Result.UNAVAILABLE;",
+              "if (!isMillis(offset) || (!subtitle && Math.abs(offset) > 10000)) return Result.UNAVAILABLE;")
     if src.count("playerView.getVideoSurfaceView()") != 2:
         raise ValueError("Review command view ownership")
     owner = OUTPUT + "playerView)."
@@ -303,6 +367,7 @@ def stage(dest):
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
+               app / "ui/dialog/AudioSettingPanel.java": panel,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,
                EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,

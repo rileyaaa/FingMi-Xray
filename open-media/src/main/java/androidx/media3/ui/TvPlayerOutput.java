@@ -20,7 +20,7 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
     private final AspectRatioFrameLayout frame;
     private final TvSurfaceBinding<Player, View> binding = new TvSurfaceBinding<>(this);
     private final Runnable refresh = this::refresh;
-    private Player player;
+    private Player player, backend;
     private View surface;
     private TextView debug;
 
@@ -59,6 +59,7 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
         if (player != next) {
             if (player != null) player.removeListener(this);
             binding.bind(null, null, false);
+            backend = null;
             player = next;
             host.setPlayer(next);
             if (next != null) next.addListener(this);
@@ -79,6 +80,7 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
     public void unbind() {
         if (player != null) player.removeListener(this);
         binding.bind(null, null, false);
+        backend = null;
         player = null;
         host.setPlayer(null);
         if (surface != null) removeView(surface);
@@ -108,6 +110,19 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
         refresh();
     }
 
+    /** Navigation owns controls, while size and debug details come from the renderer. */
+    public void backend(Player value) {
+        if (player == null || host.getPlayer() != player) throw new IllegalStateException("Bind TV output first");
+        backend = value;
+        applyTransform();
+        refresh();
+    }
+
+    private VideoSize size() {
+        Player active = backend == null ? player : backend;
+        return active == null ? VideoSize.UNKNOWN : active.getVideoSize();
+    }
+
     public View surface() { return surface; }
     public VideoTransform transform() { return binding.transform(); }
     public void transform(VideoTransform value) {
@@ -122,7 +137,7 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
 
     private void applyTransform() {
         if (surface == null) return;
-        VideoSize size = player == null ? VideoSize.UNKNOWN : player.getVideoSize();
+        VideoSize size = size();
         frame.setAspectRatio(binding.ratio(size.width, size.height, size.pixelWidthHeightRatio));
         VideoTransform value = transform();
         surface.setScaleX(value.scaleX);
@@ -166,7 +181,7 @@ public final class TvPlayerOutput extends FrameLayout implements Player.Listener
             debug.setText("");
             return;
         }
-        VideoSize size = player.getVideoSize();
+        VideoSize size = size();
         String status = switch (player.getPlaybackState()) {
             case Player.STATE_READY -> player.isPlaying() ? "Playing" : "Ready";
             case Player.STATE_ENDED -> "Ended";

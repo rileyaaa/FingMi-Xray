@@ -1,5 +1,5 @@
 """Compile the actual open App source set and report unresolved symbols, without
-substituting stub R files, fake app classes, a processor or private-release inputs.
+substituting stub R files, fake app classes or private-release inputs.
 A compiler failure remains a failure. This diagnostic is not Gradle assemble."""
 import argparse
 from collections import Counter
@@ -217,7 +217,9 @@ def diagnostic(units, libs, out, classes, *, event_flags):
         if package:
             namespaces[package.group(1)] += 1
         where = re.match(r"(\w+\.java:\d+:\d+):", line)
-        ref = re.search(r"kindname\.(method|var|class|interface|constructor), ([\w$]+)", line)
+        # Match the requested symbol only, not compiler.misc.location's owner.
+        ref = re.search(r"kindname\.(method|variable|var|class|interface|constructor), ([\w$]+)(?=,|$)",
+                        line.partition("(compiler.misc.location:")[0])
         if where and ref and "androidx.media3." in line:
             missing.setdefault(ref.group(2), where.group(1))
         if where and ref:

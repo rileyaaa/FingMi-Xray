@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.audio.AudioRendererEventListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.TvAudioOutput;
 import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.text.TextOutput;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 /** One renderer factory shared by the public Media3 preload manager and its player.
  * The separate disk preloader requests capability discovery without a view or tap. */
 public final class OpenTvRenderers extends FfmpegMotionRenderersFactory {
+    private final TvAudioOutput audioOutput = new TvAudioOutput();
     private final AudioProcessor tap;
     private final LibassPlaybackSession captions;
     private final TextOutput secondary;
@@ -40,11 +42,14 @@ public final class OpenTvRenderers extends FfmpegMotionRenderersFactory {
         experimentalSetEnableMediaCodecVideoRendererPrewarming(prewarm);
     }
 
+    public TvAudioOutput audioOutput() { return audioOutput; }
+
     @Override protected AudioSink buildAudioSink(Context context, boolean floating, boolean trackParams) {
         DefaultAudioSink.Builder builder = new DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(floating).setEnableAudioOutputPlaybackParameters(trackParams);
         if (tap != null) builder.setAudioProcessors(new AudioProcessor[]{tap});
-        return builder.build();
+        AudioSink sink = builder.build();
+        return tap == null ? sink : audioOutput.attach(sink);
     }
 
     @Override protected void buildAudioRenderers(Context context, int extension, MediaCodecSelector selector,
