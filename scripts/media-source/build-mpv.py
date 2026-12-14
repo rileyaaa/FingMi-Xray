@@ -116,7 +116,7 @@ LIBS = {"libmpv.so", "libass.so", "libplacebo.so", "libc++_shared.so", SESSION}
 BRIDGE = ("MpvOwnedBridge", "MpvProgressiveInput")
 NOTICE = b"""FingMi 5.9.3 source-built session and modified mpv, not an official AAR.
 Based on mpv 0.41.0 (GPL-2.0-or-later); see Copyright and all source patches.
-Includes libplacebo, glad, libass, HarfBuzz, FriBidi and FreeType.
+Includes libplacebo, glad, libass, HarfBuzz, FriBidi, FreeType and VideoLAN libudfread 1.2.0 (LGPL-2.1-or-later).
 Portions of this software are copyright (c) 1996-2026 The FreeType Project
 (www.freetype.org). All rights reserved.
 This AAR requires the paired open FFmpeg extension and the App owner classes.
@@ -131,7 +131,7 @@ def sha(data):
 def inputs(root, source):
     dest = root / "inputs"
     dest.mkdir()
-    for line in LOCK.read_text().splitlines():
+    for line in LOCK.read_text().splitlines() + (HERE / "disc.lock").read_text().splitlines():
         pin, name, url = line.split()
         require(re.fullmatch(r"[A-Za-z0-9._-]+", name) and name not in {".", ".."}, name)
         if source:
@@ -147,7 +147,7 @@ def inputs(root, source):
         data = pkg.extractfile("./usr/share/fonts/truetype/dejavu/DejaVuSans.ttf").read()
     font = root / "DejaVuSans.ttf"
     font.write_bytes(checked(data, "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e", FONT))
-    print("MPV_INPUTS 13 SHA-256 pins including the non-shipping test font", flush=True)
+    print("MPV_INPUTS 13 playback and 2 optical SHA-256 pins; font and authoring wheel test-only", flush=True)
     return dest, font
 
 
@@ -183,6 +183,7 @@ def compile_owner(root, google, sdk):
     players = [HERE / (name + ".java") for name in owner_types] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
+                                                      "androidx/media3/common/MediaEdition", "androidx/media3/datasource/DiscVolume",
                                                        "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary",
                                                        "androidx/media3/mpvplayer/MpvConfigFileInspector", TEXT + "SubtitleFontFile",
                                                        "androidx/media3/common/DolbyVisionOutputPolicy",
@@ -218,7 +219,8 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 owner " + owner_type)
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {"androidx/media3/mpvplayer/MpvAndroidOptions$Builder",
+    expected = set(keys) | {"androidx/media3/datasource/DiscVolume$Part", "androidx/media3/datasource/DiscVolume$Title",
+                            "androidx/media3/datasource/DiscVolume$Blocks", "androidx/media3/mpvplayer/MpvAndroidOptions$Builder",
                             "androidx/media3/common/DolbyVisionOutputPolicy$Mode",
                             "androidx/media3/mpvplayer/MpvSubtitleOptions$Builder",
                             "androidx/media3/mpvplayer/MpvPlayerConfig$Builder",
@@ -413,9 +415,28 @@ def caption_library(root, ndk, abi):
     return data
 
 
+def build_disc(root, ndk, deps):
+    disc = root / "disc"
+    header = root / "jni/androidx_media3_datasource_DiscVolume.h"
+    subprocess.run(["bash", HERE / "build-disc.sh", root / "inputs/libudfread-1.2.0.tar.xz",
+                    header, disc, ndk], check=True)
+    fixtures = disc / "fixture"
+    fixtures.mkdir()
+    subprocess.run(["python3", "-I", "-B", HERE / "disc-fixtures.py",
+                    root / "inputs/pycdlib.whl", fixtures], check=True)
+    classes = os.pathsep.join(map(str, [root / "classes", *deps]))
+    subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-cp", classes,
+                    "-d", disc / "test", HERE / "DiscVolumeCheck.java"], check=True)
+    subprocess.run(["java", "-Xcheck:jni", "-cp", str(disc / "test") + os.pathsep + classes,
+                    "androidx.media3.datasource.DiscVolumeCheck", disc / "linux-host/libfingmi593-disc.so",
+                    fixtures], check=True)
+    return disc
+
+
 def bundle(root, ff, ndk, sdk, deps):
     mp, linked = root / "mpv", root / "linked"
     payload = licenses(root / "ass", mp)
+    disc = build_disc(root, ndk, deps)
     cohort = (mp / "AV-COHORT.json").read_bytes()
     manifest = json.loads(cohort)["bindings"]
     payload.update({
@@ -424,7 +445,10 @@ def bundle(root, ff, ndk, sdk, deps):
         "classes.jar": (root / "classes.jar").read_bytes(),
         "proguard.txt": b"".join(f"-keep class com.fingmi593.tv.{c} {{ *; }}\n".encode()
                                   for c in ("MpvOpenSession", *BRIDGE)) +
-                        b"-keep class androidx.media3.exoplayer.libass.AssCanvas { *; }\n",
+                        b"-keep class androidx.media3.exoplayer.libass.AssCanvas { *; }\n" +
+                        b"-keep class androidx.media3.datasource.DiscVolume { *; }\n",
+        "META-INF/libudfread-COPYING.txt": (disc / "libudfread-1.2.0/COPYING").read_bytes(),
+        "META-INF/disc-inputs.sha256": (HERE / "disc.lock").read_bytes(),
         "META-INF/ndk-NOTICE.txt": (ndk / "NOTICE").read_bytes(),
         "META-INF/AV-COHORT.json": cohort,
         "META-INF/FFMPEG-PAIR.sha256": (sha((ff / AUDIO).read_bytes()) + "  " + AUDIO + "\n").encode(),
@@ -449,6 +473,8 @@ def bundle(root, ff, ndk, sdk, deps):
             names = set(re.findall(r"GLOBAL\s+DEFAULT\s+\d+\s+(Java_com_fingmi593_tv_\w+)", symbols))
             require(sources == names, "Header/JNI mismatch " + abi)
             payload[f"jni/{abi}/libfingmi593-caption.so"] = caption_library(root, ndk, abi)
+            for name in ("libfingmi593-udfread.so", "libfingmi593-disc.so"):
+                payload[f"jni/{abi}/{name}"] = (disc / abi / name).read_bytes()
             for lib in sorted(LIBS):
                 data = (folder / lib).read_bytes()
                 if lib != SESSION:
@@ -480,7 +506,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=29/29 each; closure=7 each + Exo video and caption;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=29/29 each; closure=7 each + Exo video, caption, UDF and 6/6 disc JNI;", out.name, len(blob), sha(blob))
 
 
 def main():
