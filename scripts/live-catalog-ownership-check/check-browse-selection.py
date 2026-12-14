@@ -21,6 +21,7 @@ channel = (src / "bean/Channel.java").read_text(encoding="utf-8")
 request = (src / "playback/live/LivePlayRequest.java").read_text(encoding="utf-8")
 code = r"""
 import java.util.*;
+import java.util.stream.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 public class BrowseSelection {
@@ -31,19 +32,28 @@ public class BrowseSelection {
 """ + section(tag, "    private final String mediaId;", "    @Nullable\n    public String getFolderId") + \
     section(tag, "    public void activate(", "    public boolean saveProgress(") + """
     }
+    // The normal host suite has only the JDK. Keep Guava operations as ordered list doubles.
+    static class ImmutableList<E> extends ArrayList<E> {
+        static <V> ImmutableList<V> of(){return new ImmutableList<>();}
+        static <V> Collector<V,?,ImmutableList<V>> toImmutableList(){return Collectors.toCollection(ImmutableList::new);}
+        static <V> Builder<V> builder(){return new Builder<>();}
+        static class Builder<V> extends ImmutableList<V>{ImmutableList<V> build(){return this;}}
+    }
+    static class BrowseSearch {static String key(String s){return s;}}
+    static class R {static class drawable {static final int ic_browse_folder=0;}}
+    static class AppDatabase {static final String SYMBOL="@@@";}
+    record Keep(String getKey){static List<Keep> getLive(){return List.of(new Keep("target"));}}
     static class BrowseTree {
-""" + section(tree, "    public interface LiveGuide", "    @Nullable\n    public static String getLiveGroupId") + \
-    section(tree, "    public static Result getBrowseResult(", "    static int wrapIndex(") + r"""
+        static MediaItem folder(String id,String title,int icon){return new MediaItem(id,title);}
+""" + section(tree, "    public interface LiveGuide", "    @Nullable\n    public static Result getBrowseResult") + \
+    section(tree, "    public static Result getBrowseResult(", "    @NonNull\n    static ImmutableList<MediaItem> page(") + r"""
         static MediaItem stream(BrowsePlayback tag,String title,String subtitle,String art){
             return new MediaItem(tag.getMediaId(),tag);
         }
     }
-    static class LiveBrowse {
-        static final String LIVE_CH="LC:";
-        static MediaMetadata metadata(Live l,Channel c){return new MediaMetadata();}
-""" + section(browse, "    static BrowseTree.LiveGuide captureGuide(", "    private static MediaMetadata metadata(") + \
-    section(browse, "    static MediaItem resolve(", "    @Nullable\n    static MediaItem navigate") + \
-    browse[browse.index("    private static MediaItem resolveChannel("):] + """
+    static """ + browse[browse.index("class LiveBrowse {"):browse.index("    private static MediaMetadata metadata(")] + """
+        private static MediaMetadata metadata(Live l,Channel c){return new MediaMetadata();}
+""" + browse[browse.index("    @NonNull\n    static ImmutableList<MediaItem> getChannels"):] + """
     static class PlaybackService {
         BrowsePlayback browsePlayback;
         int canceled;
@@ -70,6 +80,8 @@ public class BrowseSelection {
 """ + section(base, "    public final BooleanSupplier currentLoad", "    public void load(Callback") + r"""
     }
     static class Live {
+        String saved="";
+        String getKeep(){return saved;}
         List<Group> groups=new ArrayList<>(List.of(new Group()));
         List<Group> getGroups(){return groups;}
         List<String> getEpgXml(){return List.of();}
@@ -77,9 +89,11 @@ public class BrowseSelection {
     }
     static class Group {
         List<Channel> channels=new ArrayList<>(List.of(new Channel()));
-        String getName(){return "G";}
-        boolean isHidden(){return false;}
-        boolean isKeep(){return false;}
+        String name="G";
+        boolean keep,hidden;
+        String getName(){return name;}
+        boolean isHidden(){return hidden;}
+        boolean isKeep(){return keep;}
         List<Channel> getChannel(){return channels;}
     }
     static class EpgData {}
@@ -91,10 +105,12 @@ public class BrowseSelection {
         Object getDrm(){return null;}
 """ + section(channel, "    public List<String> getUrls()", "    public void setUrls(") + \
     section(channel, "    public int getIndex()", "    public void setIndex(") + \
-    section(channel, "    public String getCurrent()", "    public int findSavedLine(") + r"""
+    section(channel, "    public String getCurrent()", "    public boolean isOnly()") + r"""
         Channel getData(int zone){return this;}
         List<?> getList(){throw new AssertionError("guide fetch inside selection");}
-        String getName(){return "same";}
+        String name="same";
+        String getNumber(){return "1";}
+        String getName(){return name;}
         String getShow(){return getName();}
         String getLogo(){return "";}
     }
@@ -134,9 +150,19 @@ public class BrowseSelection {
         Result getUrl(){return this;}
         String v(){return getRealUrl();}
     }
-    static class MediaMetadata {}
+    static class MediaMetadata {
+        String title;
+        MediaMetadata buildUpon(){return this;}
+        MediaMetadata setTitle(String t){title=t;return this;}
+        MediaMetadata setDisplayTitle(String t){return this;}
+        MediaMetadata build(){return this;}
+    }
     static class LocalConfiguration {Object tag;}
     static class MediaItem {
+        static class Builder extends MediaItem {
+            Builder(){super("",null);}
+            Builder setMediaId(String id){mediaId=id;return this;}
+        }
         String mediaId;
         MediaMetadata mediaMetadata;
         LocalConfiguration localConfiguration=new LocalConfiguration();
@@ -199,6 +225,77 @@ public class BrowseSelection {
                 && service.player.accepted.station()==(mode==6?null:catalog.home.groups.get(0).channels.get(0))
                 && catalog.loads==(mode==5?2:1);
     }
+    static Channel station(String id) throws Exception {
+        MediaItem item=LiveBrowse.resolve(id);
+        return item==null?null:BrowseTree.getBrowseResult(item).station();
+    }
+    static boolean[] duplicates(String label) throws Exception {
+        catalog=new LiveConfig();
+        during=()->{};
+        Group a=new Group(),b=new Group(),c=new Group(),saved=new Group(),hidden=new Group();
+        Group literal=new Group(),literal2=new Group();
+        saved.keep=hidden.hidden=true;
+        a.name=b.name=c.name=saved.name=hidden.name=label;
+        literal.name=label+"|#3";
+        literal2.name=label+"|#3|";
+        catalog.home.groups=new ArrayList<>(List.of(saved,a,hidden,b,literal,c,literal2));
+        Channel old=a.channels.get(0),chosen=b.channels.get(0),target=new Channel();
+        chosen.urls.set(0,"line@@@ID$first");
+        target.name="target";
+        b.channels.add(target);
+        a.channels.add(new Channel());
+        var folders=LiveBrowse.getGroups();
+        String f=folders.get(1).mediaId;
+        var rows=LiveBrowse.getChannels(f);
+        String id=rows.get(0).mediaId;
+        String next=rows.get(1).mediaId;
+        var search=LiveBrowse.search("target");
+        var favorites=LiveBrowse.getFavorites();
+        MediaItem moved=LiveBrowse.navigate(id,1);
+        MediaItem back=LiveBrowse.navigate(id,-1);
+        catalog.home.saved=label+"@@@same@@@line@@@ID";
+        MediaItem resume=LiveBrowse.navigate("LIVE",1);
+        MediaItem resolved=LiveBrowse.resolve(id);
+        BrowseTree.LiveGuide guide=LiveBrowse.captureGuide(id);
+        var result=new boolean[] {
+            folders.size()==5 && folders.stream().map(i->i.mediaId).distinct().count()==5,
+            folders.get(0).mediaId.equals("LG:"+label) && station("LC:"+label+"|0")==old,
+            LiveBrowse.getItem(f).localConfiguration.tag.equals(label),
+            rows.get(1).mediaMetadata.title.equals("1 target"),
+            station(id)==chosen && station(next)==target,
+            station(LiveBrowse.getItem(id).mediaId)==chosen,
+            BrowseTree.getLiveGroupId(id).equals(f),
+            search.size()==1 && station(search.get(0).mediaId)==target,
+            favorites.size()==1 && station(favorites.get(0).mediaId)==target,
+            moved!=null && BrowseTree.getBrowseResult(moved).station()==target,
+            back!=null && BrowseTree.getBrowseResult(back).station()==target,
+            resume!=null && BrowseTree.getBrowseResult(resume).station()==target,
+            station("LC:"+literal.name+"|0")==literal.channels.get(0),
+            station("LC:"+literal2.name+"|0")==literal2.channels.get(0),
+            station(LiveBrowse.getChannels(folders.get(3).mediaId).get(0).mediaId)==c.channels.get(0),
+            guide!=null && guide.current(),
+            false,false,false,false,false,false
+        };
+        int end=result.length;
+        catalog.home.saved=label+"@@@same"; // legacy bookmark
+        result[end-6]=LiveBrowse.navigate("LIVE",1).mediaId.equals("LC:"+label+"|1");
+        catalog.home.saved=label+"@@@same@@@line@@@ID$first";
+        result[end-5]=LiveBrowse.navigate("LIVE",1).mediaId.equals(next);
+        Group unrelated=new Group();
+        unrelated.name="other";
+        catalog.home.groups.add(0,unrelated);
+        result[end-4]=guide.current() && station(id)==chosen;
+        catalog.home.groups.remove(0);
+        old.name=chosen.name="";
+        catalog.home.saved=label+"@@@@@@line@@@ID";
+        MediaItem anonymous=LiveBrowse.navigate("LIVE",1);
+        result[end-3]=anonymous!=null && anonymous.mediaId.equals(next);
+        old.urls.set(0,"line@@@ID$conflict");
+        result[end-2]=LiveBrowse.navigate("LIVE",1)==null;
+        b.hidden=true;
+        result[result.length-1]=!guide.current() && BrowsePlayback.from(resolved)==null;
+        return result;
+    }
     public static void main(String[] args) throws Exception {
         int pass=0,total=0;
         for(int mode=0;mode<10;mode++)for(int which=0;which<(mode<2?9:1);which++){
@@ -207,6 +304,16 @@ public class BrowseSelection {
         }
         System.out.println("TV_BROWSE_SELECTION "+pass+"/"+total+" JVM_ONLY");
         if(pass!=total)throw new AssertionError("stale handoff or valid selection rejected");
+        total=pass=0;
+        for(String label:List.of("News", "新|聞", "收藏", "A|#2|")){
+            boolean[] found=duplicates(label);
+            for(int i=0;i<found.length;i++){
+                total++;
+                if(found[i])pass++;else System.out.println("FAIL duplicate "+label+" check="+i);
+            }
+        }
+        System.out.println("TV_BROWSE_DUPLICATE_GROUPS "+pass+"/"+total+" JVM_ONLY");
+        if(pass!=total)throw new AssertionError("wrong provider group");
     }
 }
 """
