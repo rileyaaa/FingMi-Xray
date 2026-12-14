@@ -72,6 +72,16 @@ public class PolicyContract {
         check(video.trigger() == WarmResume.Trigger.WARM_REENTRY, "back-exit re-entry can revalidate");
         check(resume.finish(video, false) && resume.enter(VIDEO, 120_300, false) != null, "retry not consumed");
 
+        var firstInteractive = new WarmResume(90_000);
+        firstInteractive.networkChanged(1, true); // offline -> Wi-Fi before display is interactive
+        firstInteractive.networkChanged(2, true); // followed by Ethernet, not two refreshes
+        var firstVideo = firstInteractive.enter(VIDEO, 200, false);
+        check(firstVideo != null && firstVideo.trigger() == WarmResume.Trigger.NETWORK_REPLACED &&
+                firstVideo.networkEpoch() == 2 && firstInteractive.finish(firstVideo, true), "real pre-display replacement");
+        check(firstInteractive.enter(VIDEO, 201, false) == null, "no duplicate cold renewal");
+        var firstCatalogue = firstInteractive.enter(HOME, 202, false);
+        check(firstCatalogue != null && firstInteractive.finish(firstCatalogue, true), "independent Home recovery");
+
         var independent = new WarmResume(120_000);
         independent.networkChanged(1);
         independent.enter(LIVE, 0, false);

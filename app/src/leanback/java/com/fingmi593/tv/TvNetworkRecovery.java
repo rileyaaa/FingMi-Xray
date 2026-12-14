@@ -433,7 +433,7 @@ public final class TvNetworkRecovery {
         if (changed && (networkSampled || run)) {
             visit = new Object();
             returnedHome = null;
-            POLICY.networkChanged(++epoch);
+            POLICY.networkChanged(++epoch, networkSampled);
         }
         networkSampled = true;
         if (run && (changed || returnedDuringLoss)) begin();

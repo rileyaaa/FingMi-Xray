@@ -29,7 +29,16 @@ import java.util.function.BooleanSupplier;
 final class MpvPlaybackWorker implements AutoCloseable {
     enum Phase { PREPARING, READY, SEEKING, ENDED, TRIMMED, RETIRED, FAILED }
     record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets,
-                    MpvTrackSnapshot tracks, long confirmed) { }
+                    MpvTrackSnapshot tracks, long confirmed, boolean loopRewind) {
+        Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets,
+                 MpvTrackSnapshot tracks, long confirmed) {
+            this(phase, clock, offsets, tracks, confirmed, false);
+        }
+
+        Snapshot rewinding() {
+            return new Snapshot(phase, clock, offsets, tracks, confirmed, true);
+        }
+    }
     private record Rate(float speed, float pitch) { }
     // Producers coalesce under this worker's monitor. take() transfers the entire batch
     // to the playback thread; producers can only mutate the following batch.
@@ -266,7 +275,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
         if (visible.phase != Phase.READY && visible.phase != Phase.SEEKING) return C.TIME_UNSET;
         if (visible.confirmed < requestedSeekSequence)
             return playerTarget(visible.clock, requestedSeekMs);
-        // An automatic loop's native seek has no user target. Do not reuse its old end clock.
+        // During a native repeat the last decoded clock still points at the end.
+        // Restore the start on a replacement output, unless the user sought elsewhere.
+        if (visible.loopRewind) return playerTarget(visible.clock, 0);
         if (visible.phase == Phase.SEEKING || visible.clock == null) return C.TIME_UNSET;
         return playerTarget(visible.clock, visible.clock.positionMs());
     }
@@ -573,6 +584,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (event == SEEK && !seeking && ticket != null && looping) {
                 // MPV's natural file loop issues its own seek. The same native entry
                 // continues, but the PCM timeline and decoded caption sample do not.
+                // Mark just the handoff. Do not publish a new position or a seek receipt
+                // until PLAYBACK_RESTART supplies a clock for the same occurrence.
+                state = state.rewinding();
                 session.resetAudio(capture);
                 session.seekStart(0);
                 text = null;

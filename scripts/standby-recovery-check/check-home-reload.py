@@ -350,7 +350,7 @@ class HomeActivity extends BaseActivity {
             case "upper" -> source.url="HTTP://example.invalid/live";
             case "null" -> source.url=null;
         }
-        if(!name.equals("return"))cm.active=new Network(1);
+        initialNetwork(name);
         a.onResume();a.checkLive();Task.finish();
         require(a.parsed==(name.equals("ok")?1:0),"delivery");
         switch(name){
@@ -366,6 +366,7 @@ class HomeActivity extends BaseActivity {
         }
         switch(name){
             case "cold" -> {}
+            case "early-return","early-change","early-same" -> earlyNetwork(name);
             case "sleep" -> {
                 power.interactive=false; a.screen(Intent.ACTION_SCREEN_OFF);
                 power.interactive=true; a.screen(Intent.ACTION_SCREEN_ON);
@@ -386,7 +387,7 @@ class HomeActivity extends BaseActivity {
             require(Task.work.size()==1 && !Task.work.getFirst().isCancelled(),"lost manual load");
             Task.finish();
         }
-        boolean expected=Set.of("return","change","sleep","long","upper","repeat","timeout","route").contains(name);
+        boolean expected=Set.of("return","early-return","early-change","change","sleep","long","upper","repeat","timeout","route").contains(name);
         require(Task.work.size()==(expected?1:0),name+" retries="+Task.work.size());
         if(expected){
             if(!name.equals("repeat"))live.failure=null;
@@ -579,6 +580,19 @@ class HomeActivity extends BaseActivity {
         a.onCastEvent(new CastEvent(target,"history"));
         require(Task.work.size()==allowed,"new configuration started on exit");
     }
+    static void initialNetwork(String name) {
+        if(!name.equals("return")&&!name.equals("early-return"))cm.active=new Network(1);
+        if(name.startsWith("early-"))power.interactive=false;
+    }
+    static void earlyNetwork(String name){
+        // The transport error has already reached the owner. A fresh link (or a
+        // duplicate callback on the same one) arrives before the first power check.
+        Looper.to(100);
+        network(name.equals("early-same")?1:2);
+        require(api==0&&attempts==1&&Task.work.isEmpty(),"refresh before power");
+        power.interactive=true;
+        Looper.to(200);
+    }
     static void network(int id) {
         cm.active=new Network(id); cm.callback.onAvailable(cm.active); Looper.to(Looper.now());
     }
@@ -600,7 +614,7 @@ class HomeActivity extends BaseActivity {
             case "ok-empty" -> vod.fail=false;
             case "ready" -> {vod.fail=false; vod.home=new Site(false);}
         }
-        if(!name.equals("return")) cm.active=new Network(1);
+        initialNetwork(name);
         a.onResume();
         vod.load(a.getCallback());
         if(!name.equals("late")) Task.finish();
@@ -615,6 +629,7 @@ class HomeActivity extends BaseActivity {
         int submitted=attempts;
         switch(name){
             case "cold" -> {}
+            case "early-return","early-change","early-same" -> earlyNetwork(name);
             case "sleep" -> {
                 power.interactive=false; a.screen(Intent.ACTION_SCREEN_OFF);
                 power.interactive=true; a.screen(Intent.ACTION_SCREEN_ON);
@@ -640,7 +655,7 @@ class HomeActivity extends BaseActivity {
             a.onResume(); Looper.to(Looper.now()+350);
         }
         if(name.equals("late")){Task.finish(); submitted++; Looper.to(Looper.now()+6500);}
-        boolean retry=Set.of("return","replace","sleep","long","late","repeat","upper","pause-resume").contains(name);
+        boolean retry=Set.of("return","early-return","early-change","replace","sleep","long","late","repeat","upper","pause-resume").contains(name);
         boolean site=name.equals("available") || name.equals("ready");
         require(Task.work.size()==(retry?1:0),name+" retries="+Task.work.size());
         if(retry) {
@@ -665,9 +680,9 @@ def main():
     policy = root / "tv-extension/src/main/java/com/fingmi593/policy"
     sources = [policy / (name + ".java") for name in ("WarmResume", "NetworkObservation", "ScreenWake")]
     sources.append(tv / "com/fingmi593/tv/TvNetworkRecovery.java")
-    cases = ("return replace sleep long late repeat cold short local empty ok-empty ready available "
+    cases = ("early-return early-change early-same return replace sleep long late repeat cold short local empty ok-empty ready available "
              "pause destroy finish replaced edited cancel manual pending missing-url upper swap-late pause-resume").split()
-    live_cases = ("return change sleep long upper repeat timeout route ssl io parser ok cold short file empty null "
+    live_cases = ("early-return early-change early-same return change sleep long upper repeat timeout route ssl io parser ok cold short file empty null "
                   "replacement edit cancel manual available channel selected active unbound pause destroy finish").split()
     events = ("foreground scroll paused playing-back playing-return leaving leaving-paused destroyed cast-ok cast-fail cast-depot "
               "cast-changed cast-exit-ok cast-exit-fail").split()

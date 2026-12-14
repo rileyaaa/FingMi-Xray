@@ -17,9 +17,15 @@ public final class WarmResume {
     }
 
     /** A replacement event invalidates outstanding actions, even if its preceding loss was missed. */
-    public synchronized void networkChanged(long observedEpoch) {
+    public void networkChanged(long observedEpoch) {
+        networkChanged(observedEpoch, false);
+    }
+
+    /** A known offline or different network is already a baseline, even if
+     * the first interactive display sample is still pending. */
+    public synchronized void networkChanged(long observedEpoch, boolean replacesSample) {
         if (observedEpoch <= networkEpoch) return;
-        if (!initialized) {
+        if (!initialized && !replacesSample) {
             networkEpoch = recoveredEpoch = recoveredHomeEpoch = observedEpoch; // initial connectivity is not a resume.
             return;
         }
@@ -56,9 +62,8 @@ public final class WarmResume {
     public synchronized Ticket enter(Surface surface, long monotonicMs, boolean ordinaryBackReentry, boolean ownerRetry) {
         if (!initialized) {
             initialized = foreground = true;
-            recoveredEpoch = recoveredHomeEpoch = networkEpoch;
             visible = surface;
-            return null; // real process restart remains a normal cold startup.
+            if (!needsRecovery) return null; // ordinary cold start, no observed link change
         }
         boolean returning = !foreground;
         boolean longIdle = returning && monotonicMs >= leftAt && monotonicMs - leftAt >= longIdleMs;
