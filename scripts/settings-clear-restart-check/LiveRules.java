@@ -7,6 +7,7 @@ import com.fongmi.android.tv.playback.live.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.crypto.*;
 import org.json.JSONObject;
 
@@ -89,7 +90,18 @@ final class LiveRules {
             var blank = store.read();
             require(blank.state() == TvXrayStore.State.ABSENT && !blank.value().builtin(), "default off");
             test.seed(alias, before);
-        } else if (phase.equals("reopen")) {
+            return;
+        }
+        // Hold a real registered owner across the editor operation. Weak listeners
+        // need a strong reference until unregister, just like the TV playback pipe.
+        var epoch = TvXrayStore.mediaEpoch();
+        var open = new AtomicBoolean();
+        int[] callbacks = {0};
+        Runnable revoked = () -> { open.set(false); callbacks[0]++; };
+        require(epoch.register(revoked) && epoch.activate(open), "register current playback");
+        if (phase.equals("reopen")) {
+            test.verify(after);
+            store.saveValidated(after); // fresh ciphertext, same profile
             test.verify(after);
         } else {
             var prefs = host.getSharedPreferences(STORE, Context.MODE_PRIVATE);
@@ -111,5 +123,10 @@ final class LiveRules {
             if (!phase.equals("save")) require(snapshot.equals(prefs.getAll()), "preserve original stored bytes");
             test.verify(phase.equals("save") ? after : before);
         }
+        boolean changed = phase.equals("save");
+        require(epoch.current() != changed && open.get() != changed
+                && callbacks[0] == (changed ? 1 : 0), "playback ownership after " + phase);
+        require(epoch.activate(open) != changed && open.get() != changed, "stale owner reactivation");
+        epoch.unregister(revoked);
     }
 }

@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
           persist-credentials: false
+      - name: Verify locked App compiler inputs before building both ABIs
+        run: python3 -I -B -u scripts/media-source/tv-preflight.py "$RUNNER_TEMP/tv-compiler-inputs"
       - name: Prepare generator for synthetic PCM, subtitle and video fixtures
         run: |
           set -euo pipefail
@@ -57,4 +59,4 @@ jobs:
           python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
           FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
           export FINGMI_AAR="$RUNNER_TEMP/fingmi593-owned/bridge.aar"
-          python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --fetch
+          python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --extras "$RUNNER_TEMP/tv-compiler-inputs"
