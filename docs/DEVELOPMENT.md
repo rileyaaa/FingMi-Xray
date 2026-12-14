@@ -1130,3 +1130,8 @@ Fragment, Lifecycle, Leanback, Room, AppCompat, Glide, event bus and NanoHTTPD
 package errors gone. That host-only run is deliberately not an SDK success.
 The next batched SDK diagnostic also covers the caption UI, MPV 29 JNI
 declarations, surface and video controls. No release, signing or APK.
+
+### Open TV: isolated EventBus processor for the App build gate
+
+* The 3.3.1 EventBus API already in the AndroidX classpath now drives the Apache-2.0 upstream index generator. The processor and java-common are individually version/hash pinned with Maven Central coordinates and POM digests in `scripts/media-source/tv-event-index.py`. Neither tool is an App payload.
+* A separate index generation step precedes full Java diagnostics; a failed index cannot make the gate green or prevent type-checking the remaining App. On the host without SDK the generator returns 1 (no full index); 733/733 source units still entered javac attribution. On a focused run the unprocessed test failed at EventIndex as expected, the processor with locked inputs generated the index, and the real ServerEvent + StateEvent reached the subscriber. Missing Android/App inputs and the full on-device dispatch remain unproven.

@@ -174,7 +174,7 @@ def app_units(main):
     return units
 
 
-def diagnostic(units, libs, out, classes):
+def diagnostic(units, libs, out, classes, *, event_flags):
     unresolved = Counter()
     for path in units:
         for entry in re.findall(r"^import (androidx\.media3\.[\w.]+);", path.read_text(), re.M):
@@ -185,6 +185,17 @@ def diagnostic(units, libs, out, classes):
            "jdk.compiler/com.sun.tools.javac.Main", "-source", "21", "-target", "21",
            "-encoding", "UTF-8", "-verbose", "-XDdev", "-XDrawDiagnostics", "-Xmaxerrs", "100000", "-proc:none",
            "-cp", os.pathsep.join(map(str, libs)), "-d", out / "classes", *units]
+    # Annotation processing can terminate before type attribution if other sources
+    # still fail. Run the pinned indexer separately, then diagnose all real units.
+    require(event_flags[0] == "-proc:full", "Unexpected indexer invocation")
+    proc = cmd[:cmd.index("-proc:none")] + ["-proc:only", *event_flags[1:]] + cmd[cmd.index("-proc:none") + 1:]
+    with (out / "processor.txt").open("xb") as log:
+        generated = subprocess.run(proc, cwd=out, stderr=subprocess.STDOUT, stdout=log)
+    index = out / "eventbus-sources/com/fongmi/android/tv/event/EventIndex.java"
+    indexed = index.is_file() and index.stat().st_size > 0
+    if indexed:
+        cmd.append(index)
+    print("OPEN_TV_EVENT_INDEX generated", indexed, "processorReturn", generated.returncode, flush=True)
     report = out / "compiler.txt"
     with report.open("xb") as log:
         result = subprocess.run(cmd, cwd=out, stderr=subprocess.STDOUT, stdout=log)
@@ -193,7 +204,7 @@ def diagnostic(units, libs, out, classes):
     print("OPEN_TV_JAVAC_ATTRIBUTION_STARTED", len(started), started[-1:] or "unknown",
           "jdk-internal" if result.returncode == 4 else "normal", flush=True)
     records = [line for line in entries if "compiler.err." in line]
-    print("OPEN_TV_APP_JAVAC_RETURN", result.returncode, "units", len(units), "diagnostics", len(records),
+    print("OPEN_TV_APP_JAVAC_RETURN", result.returncode, "units", len(units) + int(indexed), "diagnostics", len(records),
           "reportSHA256", digest(report.read_bytes()), flush=True)
     # Emit symbol locations only; never source lines, literals or error arguments.
     kinds, namespaces, missing = Counter(), Counter(), {}
@@ -221,6 +232,7 @@ def diagnostic(units, libs, out, classes):
         print("OPEN_TV_APP_SYMBOL", kind, name, count, first_location[(kind, name)])
     if result.returncode != 0:
         raise SystemExit("BLOCKED_TV_APP: Java type check failed; no APK or signing")
+    require(indexed and generated.returncode == 0, "EventBus index generation failed")
     print("OPEN_TV_JAVA_ONLY no resource link, packaging, device or signing claim")
 
 
@@ -229,7 +241,7 @@ def main():
     args.add_argument("producer", type=Path, help="This job's verified external open producer output")
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
-    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock, app-androidx.lock and ui-sources.jar inputs")
+    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock, app-androidx.lock, EventBus processor and ui-sources.jar inputs")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -248,7 +260,8 @@ def main():
     libs.extend(runtime)
     # Resolve Android/Room/Glide as one App graph. SDK tools' Guava must not shadow it.
     libs = runpy.run_path(str(HERE / "tv-androidx.py"))["resolve"](libs, opt.extras, out, classes)
-    diagnostic(app_units(root / "tv-sources") + generated, libs, out, classes)
+    flags = runpy.run_path(str(HERE / "tv-event-index.py"))["processor_args"](opt.extras, out, libs)
+    diagnostic(app_units(root / "tv-sources") + generated, libs, out, classes, event_flags=flags)
 
 
 if __name__ == "__main__":
