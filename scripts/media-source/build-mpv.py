@@ -26,6 +26,10 @@ TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 ADAPTERS = (TEXT + "SubtitleSelectionState",
+            "androidx/media3/common/util/TrackChoice",
+            "androidx/media3/common/util/TrackSelectionMatcher",
+            "androidx/media3/common/util/TrackRestoreQueue",
+            "androidx/media3/common/util/TrackSelectionRestorer",
             "androidx/media3/exoplayer/text/DefaultSubtitleContentLoader",
             "androidx/media3/mpvplayer/MpvSubtitleContentLoader")
 SESSION = "libfingmi593-open-session.so"
@@ -128,6 +132,8 @@ def compile_owner(root, google, sdk):
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
     expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State"}
+    if sdk:
+        expected.add("androidx/media3/common/util/TrackSelectionRestorer$Selection")
     require(set(captions) == {key + ".class" for key in expected}, "Wrong open subtitle classes")
     for jar in deps:
         with ZipFile(jar) as api:

@@ -2,6 +2,7 @@ package com.fingmi593.tv;
 
 import androidx.media3.common.C;
 import androidx.media3.common.text.SubtitleOffsets;
+import androidx.media3.common.util.TrackChoiceCheck;
 import com.fongmi.android.tv.probe.MpvTrackSnapshot;
 import java.nio.channels.FileChannel;
 import java.nio.file.Path;
@@ -54,7 +55,8 @@ public final class PlaybackWorkerCheck {
                         x.title.equals("音軌二") && x.sampleRate == 48000 && x.channels == 1));
                 check(worker.select(initial, 0, 1, 2) == 0 && worker.select(initial, 3, 0, 0) == 0 &&
                         worker.select(initial, 2, 1, 1) == 0 && worker.select(initial, 1, 2, 3) == 0);
-                check(worker.select(initial, 2, 1, 2) == 1);
+                int restoredAudio = TrackChoiceCheck.restoredAudio(initial);
+                check(worker.select(initial, restoredAudio, 1, 2) == 1);
                 var both = until(worker, x -> x.confirmed() == 1).tracks();
                 check(selected(both, MpvTrackSnapshot.AUDIO, 1) == 2);
                 check(selected(both, MpvTrackSnapshot.SUBTITLE, 1) == 1);

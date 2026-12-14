@@ -757,3 +757,14 @@ while disabling text switches both off. Four local session runs verified the
 actual ASS selection flags before and after swap, promotion, restoration and
 full mute; audio 2 still decoded 192,000 samples after seeking. Android UI
 and the full app remain separate tests.
+
+Open TV profile: use the saved format signature first, then normalized language
+and title, resolving ties only at the original per-type position. Do not choose
+an arbitrary row after a reorder. Queue only outstanding preferences belonging
+to the same player and item, allow an explicit user change to cancel either
+role, and wait for primary selection before restoring the second subtitle.
+The standalone test-session script exercises 1,514 matching/queue checks,
+including moved tracks and ambiguous labels. The same selector resolved the
+second voice from the MIDI-free dual PCM/ASS fixture; the Linux JNI output was
+byte-identical to the earlier explicit audio-2 selection. Player/Media3 glue
+still needs the paired Android compile; these are not Room/TV persistence tests.
