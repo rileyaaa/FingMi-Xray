@@ -32,7 +32,8 @@ PCM = tuple("androidx/media3/common/audio/" + key for key in (
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
-ADAPTERS = ("androidx/media3/exoplayer/TvChapters", "androidx/media3/exoplayer/ChapterCatalog",
+ADAPTERS = ("androidx/media3/ui/TvSeekWindow", "androidx/media3/ui/PlayerSeekView",
+            "androidx/media3/exoplayer/TvChapters", "androidx/media3/exoplayer/ChapterCatalog",
             TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/common/util/AndroidFontConfig",
             "androidx/media3/exoplayer/libass/LibassFontFile",

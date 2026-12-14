@@ -1,0 +1,145 @@
+package androidx.media3.ui;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.util.AttributeSet;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.media3.common.C;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.Util;
+import java.util.function.LongSupplier;
+
+/** Seek-only TV control for Live, VOD and Cast. The Web view drives the time bar when unbound. */
+public final class PlayerSeekView extends LinearLayout implements Player.Listener, TimeBar.OnScrubListener {
+    private final TextView position;
+    private final TextView duration;
+    private final DefaultTimeBar bar;
+    private final TvSeekWindow window = new TvSeekWindow();
+    private final Runnable update = this::refresh;
+    private Player player;
+    private LongSupplier supplied;
+
+    public PlayerSeekView(Context context) {
+        this(context, null);
+    }
+
+    public PlayerSeekView(Context context, AttributeSet attributes) {
+        super(context, attributes);
+        setOrientation(HORIZONTAL);
+        setGravity(Gravity.CENTER_VERTICAL);
+        position = label("exo_position");
+        bar = new DefaultTimeBar(context);
+        bar.setId(mediaId("exo_progress"));
+        bar.setFocusable(true);
+        bar.addListener(this);
+        addView(bar, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        duration = label("exo_duration");
+    }
+
+    private int mediaId(String name) {
+        // Resolve the merged Media3 UI resource namespace; never hardcode application IDs.
+        int id = getResources().getIdentifier(name, "id", getContext().getPackageName());
+        if (id == 0) throw new IllegalStateException("Missing Media3 UI ID: " + name);
+        return id;
+    }
+
+    private TextView label(String name) {
+        TextView view = new TextView(getContext());
+        view.setId(mediaId(name));
+        view.setSingleLine();
+        view.setTextColor(Color.WHITE);
+        view.setText(Util.getStringForTime(0L));
+        addView(view, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        return view;
+    }
+
+    public TimeBar getTimeBar() { return bar; }
+
+    public void setDurationSupplier(LongSupplier durationSupplier) {
+        supplied = durationSupplier;
+        refresh();
+    }
+
+    public void setPlayer(Player next) {
+        if (next == player) {
+            refresh();
+            return;
+        }
+        if (player != null && isAttachedToWindow()) player.removeListener(this);
+        removeCallbacks(update);
+        window.bind(next);
+        player = next;
+        bar.setEnabled(false); // Cancel the previous gesture, also notifying PlaybackActivity.
+        if (next == null) {
+            bar.setEnabled(true); // The caller now owns browser-media progress and seeks.
+            return;
+        }
+        if (isAttachedToWindow()) next.addListener(this);
+        refresh();
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (player != null) player.addListener(this);
+        refresh();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(update);
+        window.interrupt();
+        if (player != null) player.removeListener(this);
+        super.onDetachedFromWindow();
+    }
+
+    @Override public void onEvents(Player source, Player.Events events) {
+        if (source != player) return;
+        if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+            window.interrupt();
+            bar.setEnabled(false);
+        }
+        refresh();
+    }
+
+    private void syncWindow() {
+        boolean readable = player.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM);
+        long total = readable ? supplied != null ? supplied.getAsLong() : player.getDuration() : C.TIME_UNSET;
+        window.update(total, readable && player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+                && player.isCurrentMediaItemSeekable() && !player.isPlayingAd());
+    }
+
+    private void refresh() {
+        removeCallbacks(update);
+        if (player == null || !isAttachedToWindow()) return;
+        syncWindow();
+        bar.setEnabled(window.enabled());
+        bar.setDuration(window.duration() == 0 ? C.TIME_UNSET : window.duration());
+        duration.setText(Util.getStringForTime(window.duration()));
+        boolean readable = player.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM);
+        long now = readable ? window.progress(player.getContentPosition()) : 0;
+        if (!window.scrubbing()) {
+            position.setText(Util.getStringForTime(now));
+            bar.setPosition(now);
+        }
+        bar.setBufferedPosition(readable ? window.buffer(player.getContentBufferedPosition(), now) : 0);
+        if (player.isPlaying() || player.getPlaybackState() == Player.STATE_BUFFERING) postDelayed(update, 250);
+    }
+
+    @Override public void onScrubStart(TimeBar timeBar, long ms) {
+        window.begin();
+        onScrubMove(timeBar, ms);
+    }
+
+    @Override public void onScrubMove(TimeBar timeBar, long ms) {
+        if (window.scrubbing()) position.setText(Util.getStringForTime(window.progress(ms)));
+    }
+
+    @Override public void onScrubStop(TimeBar timeBar, long ms, boolean cancelled) {
+        if (player == null || !isAttachedToWindow()) return;
+        syncWindow();
+        long target = window.end(ms, cancelled);
+        if (target >= 0) player.seekTo(target);
+        refresh();
+    }
+}
