@@ -27,6 +27,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$text/../../mpvplayer/MpvConfigFileInspector.java" "$here/MpvFontsCheck.java" \
   "$text/../../mpvplayer/MpvLibrary.java" "$here/MpvBundledCheck.java" \
   "$text/../../ui/TvSeekWindow.java" "$here/TvSeekWindowCheck.java" \
+  "$text/../../exoplayer/text/"{EmbeddedAss,EmbeddedWindows}.java "$here/EmbeddedSubtitleCheck.java" \
   "$text/../../exoplayer/ChapterCatalog.java" "$here/ChapterCatalogCheck.java" \
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
@@ -133,6 +134,17 @@ ffmpeg -v error -nostdin -i long.wav -stream_loop 3 -i "$mp/fixtures/upper.wav" 
   -i "$mp/fixtures/embedded.ass" -i chapters.ffmeta -map_chapters 3 -map 0:a -map 1:a -map 2:s -map 2:s -c copy \
   -metadata:s:a:1 title=音軌二 -metadata:s:s:0 language=eng -metadata:s:s:1 language=zho \
   -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 default -disposition:s:1 0 dual.mkv
+# The real Matroska demux hands us the ReadOrder/Layer payload. Exercise the
+# Google-extractor sample prefix separately; Android parser/runtime are not run here.
+ffmpeg -v error -nostdin -protocol_whitelist file -i dual.mkv -map 0:s:0 -c copy -f data embedded.sample
+java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.EmbeddedSubtitleCheck \
+  "$mp/fixtures/embedded.ass" embedded.sample restored.ass
+for file in dual.mkv restored.ass; do
+  ffprobe -v error -protocol_whitelist file -select_streams s:0 -show_entries packet=pts_time,duration_time \
+    -of csv=p=0 "$file" > "$file.times"
+done
+diff -u <(printf '%s\n' '0.280000,0.380000') restored.ass.times
+diff -u dual.mkv.times restored.ass.times
 # The fast PCM file sink can drain the whole last second while paused.
 # Exercise chapter navigation against the same paced host clock used by capture.
 env -u LD_PRELOAD FINGMI593_TEST_REALTIME_AUDIO=1 LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
