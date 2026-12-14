@@ -10,7 +10,8 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
-from urllib.request import urlopen
+import tomllib
+from urllib.request import HTTPRedirectHandler, build_opener, urlopen
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
@@ -88,6 +89,62 @@ def google_inputs(base, extras, out, classes):
     return libs
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise ValueError("Redirected compiler input")
+
+
+def dlna_pins(lock):
+    # This is the App's DLNA *compiler* closure, not a second runtime graph.
+    # Native Android classes come from the checked API 37 SDK, not android-4.x.
+    versions = tomllib.loads((REPO / "gradle/libs.versions.toml").read_text())["versions"]
+    coordinates = [
+        ("org.jupnp", name, versions["jupnp"])
+        for name in ("org.jupnp", "org.jupnp.android", "org.jupnp.support")
+    ] + [
+        ("org.slf4j", "slf4j-api", "2.0.18"),  # org.jupnp:jupnp:3.0.6 parent POM
+        ("com.google.code.gson", "gson", versions["gson"]),
+        ("com.squareup.okhttp3", "okhttp-jvm", versions["okhttp"]),
+        ("com.squareup.okhttp3", "okhttp-dnsoverhttps", versions["okhttp"]),
+        ("com.squareup.okhttp3", "logging-interceptor", versions["okhttp"]),
+        ("com.squareup.okio", "okio-jvm", "3.18.1"),  # okhttp-jvm 5.5.1 POM
+        ("org.jetbrains.kotlin", "kotlin-stdlib", "2.1.21"),
+    ]
+    pins = []
+    for line, (group, artifact, version) in zip(lock.splitlines(), coordinates, strict=True):
+        pin, name, url = line.split()
+        root = "https://repo.maven.apache.org/maven2/" + group.replace(".", "/")
+        require(re.fullmatch("[0-9a-f]{64}", pin) and re.fullmatch(r"\d+\.\d+\.\d+", version)
+                and name == f"{artifact}-{version}.jar"
+                and url == f"{root}/{artifact}/{version}/{name}", "Unexpected DLNA classpath pin")
+        pins.append((pin, name, url))
+    return pins
+
+
+def app_inputs(source, out, classes):
+    lock = (HERE / "app-dlna.lock").read_bytes()
+    pins = dlna_pins(lock.decode("ascii"))
+    if source is None:
+        require(os.environ.get("FINGMI_CENTRAL_LIMIT") != "1", "Maven Central backoff active")
+        fetch = build_opener(NoRedirect()).open
+    libs = []
+    for pin, name, url in pins:
+        if source is None:
+            # One request. Any 429, Retry-After or redirect stops this run.
+            with fetch(url, timeout=90) as response:
+                require(response.geturl() == url and response.status == 200 and
+                        response.headers.get("Retry-After") is None, "Unexpected Maven response: " + name)
+                data = response.read(4 * 1024 * 1024)
+        else:
+            jar = source / name
+            require(not jar.is_symlink() and jar.is_file(), "Missing offline compiler input: " + name)
+            data = jar.read_bytes()
+        libs.append(add_classes(checked(data, pin, name), out / name, classes))
+    require("org.jupnp.support.model.TransportState" in classes, "Missing DLNA transport enum")
+    print("OPEN_TV_APP_DLNA_PATH", len(libs), "locked jars", digest(lock), flush=True)
+    return libs
+
+
 def open_inputs(root, out, classes):
     audio = (root / "audio" / AUDIO).read_bytes()
     session = (root / OPEN).read_bytes()
@@ -110,10 +167,6 @@ def app_units(main):
               len(group), flush=True)
         units.extend(group)
     require(len(set(units)) == len(units), "Repeated source")
-    # JDK 21 Attr can abort in the DLNA transport switch when the upstream
-    # TransportState type is absent. Check that unit last; never omit it or
-    # ignore the exit status. Report attribution, not just source file count.
-    units.sort(key=lambda path: path.name == "DLNAAvTransportImpl.java")
     return units
 
 
@@ -165,7 +218,7 @@ def main():
     args.add_argument("producer", type=Path, help="This job's verified external open producer output")
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
-    how.add_argument("--extras", type=Path)
+    how.add_argument("--extras", type=Path, help="Offline app-media.lock AARs and app-dlna.lock JARs")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -175,6 +228,7 @@ def main():
     out.mkdir(mode=0o700)
     classes = set()
     libs = google_inputs(root / "audio/inputs/google", opt.extras, out, classes)
+    libs.extend(app_inputs(opt.extras, out, classes))
     libs.extend(open_inputs(root, out, classes))
     libs.extend([sdk, MPV["compile_guava"](sdk)])
     diagnostic(app_units(root / "tv-sources"), libs, out, classes)

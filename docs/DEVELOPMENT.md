@@ -1032,3 +1032,7 @@ The bundled media variant was still selecting MPV by asking whether an external 
 ### Open 593 | subtitle and Danmaku font-directory lookup
 
 Both selectors reference the same app-side MpvConfigFile. Read its global sub-fonts-dir option under the TV MPV directory without executing a user configuration, named profiles, scripts or includes. Honor the default section, UTF-8 BOM and length-prefixed, quoted and unquoted paths, including the MPV config-root notation. Missing/non-directory input falls back to the managed font picker. Java host 15/15; five fixed paths and section transitions matched options/sub-fonts-dir from the real 0.41 scriptless libmpv in five independent players without opening media. This proves selector lookup, not renderer output on TV.
+
+### Open 593 | finish attribution behind DLNA
+
+Lock the application compiler's ten JUPnP, SLF4J, Gson, OkHttp, Okio and Kotlin inputs independently of the playback graph. This is a compile-only classpath, not embedded APK content. Integrity, coordinate and duplicate-definition checks apply. Offline validation of the staged sources and 35 rejection/acceptance observations: JDK 21 no longer aborts at the DLNA enum switch (476 types to 596/596 checked); it returns ordinary compile errors instead of an internal assertion. This improves compiler coverage, not APK readiness. Online mode is a single pass with no redirects, no retry after 429/Retry-After and no alternate mirror. The grouped gate also covers the new TV controls, native chapters, embedded player detection and font-path selection.
