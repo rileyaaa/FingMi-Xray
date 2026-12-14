@@ -34,6 +34,7 @@ host)
     python3 -I scripts/live-catalog-ownership-check/check-live-commit.py
     python3 -I scripts/live-catalog-ownership-check/check-live-artwork.py
     python3 -I scripts/live-catalog-ownership-check/check-browse-guide.py
+    python3 -I scripts/live-catalog-ownership-check/check-browse-selection.py
     python3 -I scripts/vod-source-ownership-check/check-detail-delivery.py
     python3 -I scripts/vod-source-ownership-check/check-source-identity.py
     python3 -I scripts/vod-source-ownership-check/check-tv-retire.py

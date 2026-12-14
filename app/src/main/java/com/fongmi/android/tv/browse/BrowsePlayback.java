@@ -10,6 +10,8 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.playback.vod.VodHistoryPolicy;
 import com.fongmi.android.tv.setting.Setting;
 
+import java.util.function.BooleanSupplier;
+
 public final class BrowsePlayback {
 
     private static final VodHistoryPolicy historyPolicy = new VodHistoryPolicy();
@@ -19,8 +21,16 @@ public final class BrowsePlayback {
     private final History history;
     private final String channelName;
     private final long resumePositionMs;
+    // LocalConfiguration.tag stays in-process. Never put the selection owner into media extras.
+    private final transient BooleanSupplier liveOwner;
 
     BrowsePlayback(String mediaId, Result result, @Nullable History history, @Nullable String channelName) {
+        this(mediaId, result, history, channelName, null);
+    }
+
+    BrowsePlayback(String mediaId, Result result, @Nullable History history, @Nullable String channelName,
+                   @Nullable BooleanSupplier liveOwner) {
+        this.liveOwner = liveOwner;
         this.mediaId = mediaId;
         this.result = result;
         this.history = history;
@@ -30,7 +40,9 @@ public final class BrowsePlayback {
 
     @Nullable
     public static BrowsePlayback from(MediaItem item) {
-        return item.localConfiguration != null && item.localConfiguration.tag instanceof BrowsePlayback playback ? playback : null;
+        if (item.localConfiguration == null || !(item.localConfiguration.tag instanceof BrowsePlayback playback)) return null;
+        if (playback.liveOwner != null && (!playback.matches(item.mediaId) || !playback.liveOwner.getAsBoolean())) return null;
+        return playback;
     }
 
     public static MediaItem withBookmark(MediaItem item, @Nullable History bookmark) {

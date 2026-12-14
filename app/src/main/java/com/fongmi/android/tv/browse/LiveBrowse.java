@@ -18,6 +18,7 @@ import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.db.AppDatabase;
+import com.fongmi.android.tv.playback.live.LivePlayRequest;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.google.common.collect.ImmutableList;
 
@@ -74,9 +75,12 @@ class LiveBrowse {
 
     @Nullable
     static BrowseTree.LiveGuide captureGuide(String mediaId) {
-        LiveConfig source = LiveConfig.get();
         LiveEntry entry = lookupGuide(mediaId);
-        if (entry == null) return null;
+        return entry == null ? null : guideFor(mediaId, entry);
+    }
+
+    private static Guide guideFor(String mediaId, LiveEntry entry) {
+        LiveConfig source = LiveConfig.get();
         return new Guide(mediaId, entry, source.currentLoad(source.getConfig()));
     }
 
@@ -233,9 +237,15 @@ class LiveBrowse {
     private static MediaItem resolveChannel(LiveEntry entry, @NonNull String mediaId) throws Exception {
         Channel channel = entry.channel;
         if (TextUtils.isEmpty(channel.getCurrent())) return null;
+        Guide guide = guideFor(mediaId, entry);
+        // A line switch may update the original Channel object in place.
+        LivePlayRequest source = LivePlayRequest.live(channel, 0);
+        BooleanSupplier owner = () -> guide.current() && source.matches(channel);
+        if (!owner.getAsBoolean()) return null;
         Result result = LiveApi.getUrl(channel);
-        if (TextUtils.isEmpty(result.getRealUrl())) return null;
-        return BrowseTree.stream(new BrowsePlayback(mediaId, result, null, channel.getName()), channel.getShow(), null, channel.getLogo()).buildUpon().setMediaMetadata(metadata(entry.live, channel)).build();
+        if (!owner.getAsBoolean() || TextUtils.isEmpty(result.getRealUrl())) return null;
+        BrowsePlayback selection = new BrowsePlayback(mediaId, result, null, channel.getName(), owner);
+        return BrowseTree.stream(selection, channel.getShow(), null, channel.getLogo()).buildUpon().setMediaMetadata(metadata(entry.live, channel)).build();
     }
 
     private static Live liveHome() {

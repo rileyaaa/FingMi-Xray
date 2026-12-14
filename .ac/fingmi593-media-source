@@ -1,1 +1,1 @@
-Verify staged 122-input preflight, paired subtitle edits and current TV sources in a single non-APK ARM/SDK37 check, no signing.
+Recheck the cumulative TV guide, source selection, standby, subtitle, audio and repeat handoff changes since f4ae58b in one paired ARM / SDK37 non-APK batch. No signing.
