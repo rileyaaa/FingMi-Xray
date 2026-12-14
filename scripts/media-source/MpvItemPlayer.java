@@ -41,7 +41,7 @@ import java.io.IOException;
  * A single prepared open-media item on a fixed, caller-owned output. A replacement
  * needs a new bound input, item and worker. This layer never interprets an App URI.
  */
-final class MpvItemPlayer extends SimpleBasePlayer {
+final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provider {
     private record Pending(long sequence, ListenableFutureTask<Void> operation) { }
     private static final AtomicLong NEXT_ITEM = new AtomicLong();
     private final long trackNamespace = NEXT_ITEM.incrementAndGet();
@@ -362,11 +362,13 @@ final class MpvItemPlayer extends SimpleBasePlayer {
         return queued(index == 0 ? worker.seek(positionMs == C.TIME_UNSET ? 0 : positionMs) : 0);
     }
 
+    @Override
     public java.util.List<MediaChapter> getCurrentMediaChapters() {
         verifyApplicationThread();
         return closing ? java.util.List.of() : worker.chapters();
     }
 
+    @Override
     public boolean selectChapter(MediaChapter chapter) {
         verifyApplicationThread();
         return !closing && worker.selectChapter(chapter) != 0;

@@ -32,7 +32,8 @@ PCM = tuple("androidx/media3/common/audio/" + key for key in (
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
-ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
+ADAPTERS = ("androidx/media3/exoplayer/TvChapters", "androidx/media3/exoplayer/ChapterCatalog",
+            TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/common/util/AndroidFontConfig",
             "androidx/media3/exoplayer/libass/LibassFontFile",
             "androidx/media3/exoplayer/libass/LibassConfiguration",
@@ -197,7 +198,8 @@ def compile_owner(root, google, sdk):
         require(item + ".class" in session, "Missing open Media3 item Player")
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
-    expected = set(keys) | {"androidx/media3/exoplayer/text/TranscriptBuffer$Budget",
+    expected = set(keys) | {"androidx/media3/common/MediaChapter$Provider",
+                            "androidx/media3/exoplayer/text/TranscriptBuffer$Budget",
                             "androidx/media3/exoplayer/text/TranscriptBuffer$Row",
                             "androidx/media3/exoplayer/text/TranscriptLoads$Reader",
                             "androidx/media3/exoplayer/text/TranscriptLoads$Slot",

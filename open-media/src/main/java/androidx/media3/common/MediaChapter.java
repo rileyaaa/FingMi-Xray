@@ -2,6 +2,12 @@ package androidx.media3.common;
 
 /** Public-source TV chapter entry. A selection is valid for its originating playback item only. */
 public final class MediaChapter {
+    /** Direct native players own the chapter token and arbitrate seeks on their worker. */
+    public interface Provider {
+        java.util.List<MediaChapter> getCurrentMediaChapters();
+        boolean selectChapter(MediaChapter chapter);
+    }
+
     public final int index;
     public final String label;
     public final long timeUs;

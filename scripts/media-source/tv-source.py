@@ -168,6 +168,21 @@ def prefetch(src):
 
 
 def manager(src):
+    src = one(src, "    private void setPlayer(Player player) {", """    private final androidx.media3.exoplayer.TvChapters tvChapters = new androidx.media3.exoplayer.TvChapters();
+
+    private void setPlayer(Player player) {
+        tvChapters.clear();""")
+    src = one(src, "return player.getCurrentMediaChapters();", "return tvChapters.get(player);")
+    src = one(src, "return player.selectChapter(chapter);", "return tvChapters.select(player, chapter);")
+    src = one(src, """        @Override
+        public void onMediaChaptersChanged(@NonNull List<MediaChapter> chapters) {
+            callback.onMediaOptionsChanged();
+        }
+
+""", "")
+    src = one(src, "            if (sourceChanged) onSubtitleSourceChanged();", """            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) tvChapters.clear();
+            if (sourceChanged) onSubtitleSourceChanged();
+            if (sourceChanged || events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) callback.onMediaOptionsChanged();""")
     src = one(src, "import androidx.media3.common.PlayerTransferState.PlaybackSettings;",
               "import androidx.media3.common.TvPlayerTransferState.PlaybackSettings;")
     return one(src, "player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? manager.getSubtitleOffsets() : null",
