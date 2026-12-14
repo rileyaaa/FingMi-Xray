@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public class Channel {
 
@@ -75,6 +76,8 @@ public class Channel {
     private List<Epg> dataList;
     private transient boolean epgFromLive;
     private transient Auth.Context auth;
+    // Only the generated Favorites row can combine several providers into one station.
+    private transient List<Channel> favoriteOwners;
 
     public Channel() {
     }
@@ -104,7 +107,31 @@ public class Channel {
     }
 
     public void setUrls(List<String> urls) {
+        favoriteOwners = null;
         this.urls = urls;
+    }
+
+    public void appendFavorite(Channel source) {
+        if (source.getUrls().isEmpty()) return;
+        List<String> lines = getUrls();
+        if (favoriteOwners == null) {
+            favoriteOwners = new ArrayList<>(Collections.nCopies(lines.size(), Channel.create(this)));
+        }
+        Channel owner = Channel.create(source);
+        favoriteOwners.addAll(Collections.nCopies(source.getUrls().size(), owner));
+        if (lines.isEmpty()) copyMetadata(owner);
+        lines.addAll(source.getUrls());
+    }
+
+    // XML may arrive after the favorites were assembled. Apply it once per
+    // contributing source, including those not currently selected.
+    public void bindFavoriteGuides(Consumer<Channel> binder) {
+        if (favoriteOwners == null) return;
+        Channel prior = null;
+        for (Channel owner : favoriteOwners) {
+            if (owner != prior) binder.accept(owner);
+            prior = owner;
+        }
     }
 
     public String getNumber() {
@@ -298,7 +325,19 @@ public class Channel {
     }
 
     public void setIndex(int index) {
-        this.index = Math.max(index, 0);
+        synchronized (this) {
+            int next = Math.max(index, 0);
+            if (favoriteOwners != null && next < favoriteOwners.size()) {
+                Channel owner = favoriteOwners.get(next);
+                Channel previous = this.index >= 0 && this.index < favoriteOwners.size() ? favoriteOwners.get(this.index) : null;
+                if (owner != previous) {
+                    // Retain days fetched for this provider, never for its namesake.
+                    if (previous != null) previous.setDataList(getDataList());
+                    copyMetadata(owner);
+                }
+            }
+            this.index = next;
+        }
     }
 
     public void setIndex(String line) {
@@ -342,7 +381,9 @@ public class Channel {
         if (index < 0 || index >= getUrls().size()) return "";
         String url = getUrls().get(index);
         if (url == null) return "";
-        return (getDrm() != null) ? url : url.split("\\$", 2)[0];
+        // A saved line is matched before switching, when the active row may use a different format.
+        Channel owner = favoriteOwners != null && index < favoriteOwners.size() ? favoriteOwners.get(index) : this;
+        return (owner.getDrm() != null) ? url : url.split("\\$", 2)[0];
     }
 
     public int findSavedLine(String line) {
@@ -413,7 +454,22 @@ public class Channel {
         return headers;
     }
 
+    // A lookup can finish after the viewer changes lines. Never read two providers
+    // across the asynchronous lookup, and never hold a lock during the lookup.
+    public synchronized Channel playbackSource() {
+        if (favoriteOwners == null) return this;
+        Channel snapshot = Channel.create(this);
+        snapshot.setUrls(Collections.singletonList(getCurrent()));
+        return snapshot;
+    }
+
     public Channel copy(Channel item) {
+        setUrls(item.getUrls());
+        copyMetadata(item);
+        return this;
+    }
+
+    private void copyMetadata(Channel item) {
         setCatchup(item.getCatchup());
         timeshift = item.timeshift;
         setReferer(item.getReferer());
@@ -428,14 +484,12 @@ public class Channel {
         setLogo(item.getLogo());
         setName(item.getName());
         setShow(item.getShow());
-        setUrls(item.getUrls());
         setDataList(item.getDataList());
         setDrm(item.getDrm());
         epg = item.getEpg();
         epgFromLive = item.epgFromLive;
         auth = item.auth;
         setUa(item.getUa());
-        return this;
     }
 
     public void applyAuth(Result result) {

@@ -50,10 +50,37 @@ import java.util.function.Consumer;
 import java.util.regex.*;
 class FavoriteLines {
     @interface Nullable {}
+    static class Source { static boolean isPush(String s){return false;} }
+    static class LiveSourceAdmission {static class Ticket {}}
+    static class BaseLoader {
+        static BaseLoader get(){return new BaseLoader();}
+        void requireProxy(String s){if (!s.startsWith("https://tv.invalid/"))throw new AssertionError();}
+    }
+    record Address(String v){}
+    static class Result {
+        String finish, url;
+        Map<String,String> headers;
+        String getRealUrl(){return url;}
+        void setUrl(String s){url=s;}
+        Address getUrl(){return new Address(url);}
+        void setDrm(Drm d){} void setClick(String s){} void setFormat(String s){} void setParse(Integer i){} void setTimeshift(Timeshift t){}
+        Map<String,String> getHeader(){return headers;}
+        void setHeader(Map<String,String> h){headers=h;}
+    }
+    // No calls or credentials: change the line exactly between extracting an address
+    // and applying catch-up fields and the final station marker.
+    static Runnable onResolve;
+    static Result resolveUrl(Channel source, LiveSourceAdmission.Ticket ticket, boolean catchup) {
+        Result value=source.result();
+        onResolve.run();
+        return value;
+    }
+""" + methods(common / "api/LiveApi.java","getUrl") + """
+
     static class Auth { static class Context {} }
     static class Timeshift {}
     @interface SerializedName { String value(); }
-    record EpgData(long getStartTime,long getEndTime){}
+    record EpgData(long getStartTime,long getEndTime){String getRange(){throw new AssertionError();}}
     static """ + catchup[catchup.index("public class Catchup {"):] + """
     static class Drm {
         static Drm create(String key,String type,Map<String,String> headers,boolean forceKey){throw new AssertionError();}
@@ -68,14 +95,26 @@ class FavoriteLines {
     }
     static class MimeTypes {static final String APPLICATION_MPD="dash",APPLICATION_M3U8="hls";}
     static class HttpHeaders {static final String USER_AGENT="User-Agent", ORIGIN="Origin", REFERER="Referer";}
-    static class Epg {List<?> getList(){return List.of(0);}}
+    static class Epg {
+        final String getDate, key;
+        Epg(){this("","");}
+        Epg(String date,String id){getDate=date;key=id;}
+        boolean equal(String day){return getDate.equals(day);}
+        String getDate(){return getDate;}
+        List<?> getList(){return List.of(0);}
+    }
+    record ProgrammeResult(Map<String,Map<String,Epg>> epgMap, Map<String,String> srcMap){}
+""" + methods(common / "api/parser/EpgParser.java", "bindEpg", "bindChannel", "bindGuide") + """
+
     static class TextUtils { static boolean isEmpty(String s) {return s==null || s.isEmpty();} }
     static class AppDatabase {""" + symbol + """}
     static class Channel {
         Channel trans() {return this;}
+        void applyAuth(Result result){result.finish=getTvgId();} // station marker, no credentials
         void live(Live source) {}
 """ + "\n".join(fields) + "\n" + methods(
-        channel, "Channel", "create", "copy", "getName", "setName", "getNumber", "setNumber", "getUrls",
+        channel, "result", "isRtsp", "bindFavoriteGuides", "setData", "hasEpgOverride", "appendFavorite", "copyMetadata", "playbackSource",
+        "Channel", "create", "copy", "getName", "setName", "getNumber", "setNumber", "getUrls",
         "setUrls", "getIndex", "setIndex", "getGroup", "setGroup", "group", "equals", "hashCode", "getCurrent", "getLine",
         *(["findSavedLine"] if "findSavedLine(" in channel.read_text(encoding="utf-8") else []),
         "setSelected", "isSelected", "switchLine", "getDataList", "setDataList", "getHeaders",
@@ -823,11 +862,122 @@ class FavoriteLines {
         check(pass==total && reachable==total,"an auto-assigned number shadowed another station");
     }
 
+    static void interleavedSwitch() throws Exception {
+        int passed=0,total=0;
+        for(boolean reverse:List.of(false,true))for(boolean delayed:List.of(false,true))
+        for(boolean replay:List.of(false,true))for(boolean append:List.of(false,true))for(boolean query:List.of(false,true)){
+            Group group=Group.create(R.string.keep);
+            for(String id:List.of("A","B")){
+                var c=channel("News","https://tv.invalid/"+id+(query?"?day=2":"")+"$HD");
+                c.setTvgId(id);
+                c.setUa("ua:"+id);
+                Catchup cu=Catchup.create();
+                cu.setType(append?"append":"default");
+                cu.setSource((append?"":"https://tv.invalid/replay/"+id)+"?from={utc:}&station="+id);
+                c.setCatchup(cu);
+                group.add(c);
+            }
+            group.setPosition(0);
+            Channel original=group.current();
+            original.setIndex(reverse?1:0);
+            String id=reverse?"B":"A";
+            String expected="https://tv.invalid/"+id+(query?"?day=2":"");
+            if(replay)expected=(append?expected+(query?"&":"?"):"https://tv.invalid/replay/"+id+"?")+"from=1000&station="+id;
+            onResolve=()->{if(delayed)original.switchLine(true);};
+            Result r=replay?getUrl(original,new EpgData(1000000,1100000)):getUrl(original);
+            if(id.equals(r.finish)&&expected.equals(r.getRealUrl())&&r.getHeader().equals(Map.of("User-Agent","ua:"+id))
+                    && original.getIndex()==((reverse^delayed)?1:0))passed++;
+            total++;
+        }
+        onResolve=null;
+        System.out.println("TV_KEEP_LIVE_API_SWITCH "+passed+"/"+total+" JVM_ONLY");
+        if(passed!=total)throw new AssertionError("torn line");
+    }
+
+    void lateFavoriteGuides() {
+        int ok=0,total=0;
+        for(int before:List.of(0,1,2))for(boolean local:List.of(true,false)){
+            var keep=Group.create(R.string.keep);
+            var a=channel("News","one","alt"); a.setTvgId("A");
+            var b=channel("News","two"); b.setTvgId("B");
+            if(local){b.setEpg("https://tv.invalid/custom");b.setLogo("custom-icon");}
+            keep.add(a);keep.add(b);keep.setPosition(0);
+            var row=keep.current();
+            row.setIndex(before);
+            var xml=new ProgrammeResult(Map.of("A",Map.of("1",new Epg("1","A")),"B",Map.of("1",new Epg("1","B"))),
+                    Map.of("A","icon-A","B","icon-B"));
+            for(var item:List.of(row,a,b))bindChannel(item,xml);
+            var seen=new HashSet<String>();
+            for(int line:List.of(0,2,1,2,0)){
+                String key=line==2?"B":"A";
+                boolean override=line==2&&local;
+                row.setIndex(line);
+                var days=row.getDataList();
+                String icon=override?"custom-icon":"icon-"+key;
+                if(row.getTvgId().equals(key)&&row.getLogo().equals(icon)
+                        && days.size()==(override?0:1)+(seen.contains(key)?1:0)
+                        && days.stream().allMatch(day->day.key.equals(key)))ok++;
+                total++;
+                if(seen.add(key))row.setData(new Epg("2",key));
+            }
+            check(a.getDataList().size()==1 && b.getDataList().size()==(local?0:1),"favorite guide wrote to providers");
+        }
+        System.out.println("TV_KEEP_LATE_GUIDES "+ok+"/"+total+" JVM_ONLY");
+        check(ok==total,"late XML or a cached day was lost on line change");
+    }
+    void mergedLineOwner() {
+        int ok=0,total=0;
+        for(boolean wholeA:List.of(false,true)) for(boolean wholeB:List.of(false,true)){
+            var first=channel("News","one$S1","other$S2");
+            var second=channel("News","two$S3");
+            if(wholeA)first.setDrm(new Drm());
+            if(wholeB)second.setDrm(new Drm());
+            var keep=Group.create(R.string.keep);
+            for(var source:List.of(first,second)){
+                String id=source==first?"A":"B";
+                source.setUa(id);
+                source.setHeader(Map.of("X-Station",id));
+                source.setTvgId("guide-"+id);
+                source.setEpg("guide-"+id);
+                source.setNumber(source==first?"11":"22");
+                var replay=Catchup.create();
+                replay.setSource("archive-"+id);
+                source.setCatchup(replay);
+                keep.add(source);
+            }
+            keep.setPosition(0);
+            var row=keep.current();
+            check(keep.getChannel().size()==1 && row.getUrls().equals(List.of("one$S1","other$S2","two$S3")),"merged lines");
+            for(int i:List.of(0,1,2,0,2,1)){
+                var src=i==2?second:first;
+                String expected=i==2?(wholeB?"two$S3":"two"):i==1?(wholeA?"other$S2":"other"):(wholeA?"one$S1":"one");
+                var held=row.playbackSource();
+                String prior=row.getCurrent();
+                Map<String,String> header=row.getHeaders();
+                int found=row.findSavedLine(expected);
+                row.setIndex(i);
+                check(held.getCurrent().equals(prior) && held.getHeaders().equals(header) && held.getUrls().size()==1,"changed in-flight line");
+                if(found==i && row.getCurrent().equals(expected) && row.getGroup()==keep
+                        && row.getHeaders().equals(src.getHeaders()) && row.getDrm()==src.getDrm()
+                        && row.getTvgId().equals(src.getTvgId()) && row.getEpg().equals(src.getEpg())
+                        && row.getNumber().equals(src.getNumber()) && row.getCatchup()==src.getCatchup()
+                        && first.getIndex()==0 && second.getIndex()==0)ok++;
+                total++;
+            }
+            keep.getChannel().clear();
+            keep.add(first);
+            var rebuilt=keep.current();
+            rebuilt.setIndex("two$S3");
+            check(rebuilt.getHeaders().equals(first.getHeaders()) && rebuilt.findSavedLine("two$S3")==-1,"retired source");
+        }
+        System.out.println("TV_KEEP_MERGED_LINES "+ok+"/"+total+" JVM_ONLY");
+        check(ok==total,"line metadata inherited from another provider");
+    }
     void favoriteBookmarkOwner() throws Exception {
         var cfg=LiveConfig.get();
         String url="https://tv.invalid/", target=url+"b@@@west";
         int ok=0,total=0;
-        for(String label:List.of("收藏","Keep","Live|#2"))for(boolean collides:List.of(false,true))
+        for(boolean reverse:List.of(false,true))for(String label:List.of("收藏","Keep","Live|#2"))for(boolean collides:List.of(false,true))
         for(String mode:List.of("source","stale","legacy","favorite","removed","anon","ambiguous","second")){
             ResUtil.favorite=label;
             String heading=collides?label:"Group";
@@ -851,13 +1001,17 @@ class FavoriteLines {
             var fresh=cfg.home=new Live();
             fresh.raw=mode.equals("removed")?lists.replace(heading+"\\" tvg-id","Renamed\\" tvg-id"):lists;
             if(mode.equals("stale"))fresh.raw=lists.replace(target,url+"new");
+            if(reverse){
+                int first=fresh.raw.indexOf("#EXTINF:"), second=fresh.raw.indexOf("#EXTINF:",first+1);
+                fresh.raw=fresh.raw.substring(0,first)+fresh.raw.substring(second)+"\\n"+fresh.raw.substring(first,second);
+            }
             fresh.setKeep(saved);
             parse(fresh);
             var groups=fresh.getGroups();
             if(mode.equals("second")||mode.equals("ambiguous")){
                 var earlier=new Group(heading);
                 earlier.getChannel().add(channel(name,url+"c",name.isEmpty()?target:url+"d"));
-                groups.add(2,earlier);
+                groups.add(reverse?1:2,earlier);
             }
             int[] pos=cfg.findKeepPosition(groups);
             mGroupAdapter.clear();
@@ -866,7 +1020,12 @@ class FavoriteLines {
             setPosition(pos);
             var dest=groups.get(pos[0]).getChannel().get(pos[1]);
             boolean fallback=mode.equals("ambiguous");
-            int group=fallback?1:favorite?0:mode.equals("second")?3:2;
+            int group=fallback?1:favorite?0:(reverse?1:2)+(mode.equals("second")?1:0);
+            if(fallback&&reverse){
+                if(pos[0]==1 && pos[1]==0 && picked==dest && dest.getCurrent().equals(url+"c"))ok++;
+                total++;
+                continue;
+            }
             boolean a=favorite||fallback;
             boolean pass=pos[0]==group && pos[1]==(mode.equals("anon")?1:0)
                     && picked==dest && picked.getGroup()==groups.get(group) && mBinding.group.getSelectedPosition()==group
@@ -875,7 +1034,7 @@ class FavoriteLines {
                     && dest.getCurrent().equals(a?url+"a":mode.equals("stale")?url+"b":target);
             for(var g:groups)for(var c:g.getChannel())if(c!=dest && c.getIndex()!=0)pass=false;
             if(pass) ok++;
-            else if(label.equals("收藏")) System.out.println("FAIL bookmark "+mode+" collision="+collides+" group/row="
+            else if(label.equals("收藏")) System.out.println("FAIL bookmark "+mode+" reverse="+reverse+" collision="+collides+" group/row="
                     +Arrays.toString(pos)+" owner="+dest.getUa());
             total++;
         }
@@ -1252,6 +1411,9 @@ class FavoriteLines {
             new FavoriteLines().savedLine();
             new FavoriteLines().catalogRestore();
             new FavoriteLines().favoriteBookmarkOwner();
+            new FavoriteLines().mergedLineOwner();
+            new FavoriteLines().lateFavoriteGuides();
+            interleavedSwitch();
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
             new FavoriteLines().m3uIdentity();

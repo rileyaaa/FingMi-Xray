@@ -102,6 +102,7 @@ public class BrowseSelection {
         int index;
         List<String> urls=new ArrayList<>(List.of("fixture$first","fixture$other"));
         Group getGroup(){return null;}
+        List<Channel> favoriteOwners;
         Object getDrm(){return null;}
 """ + section(channel, "    public List<String> getUrls()", "    public void setUrls(") + \
     section(channel, "    public int getIndex()", "    public void setIndex(") + \

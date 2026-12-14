@@ -250,6 +250,14 @@ public class EpgParser {
     }
 
     private static boolean bindChannel(Channel channel, ProgrammeResult result) {
+        // The selected source and guide identity must not change halfway through a bind.
+        synchronized (channel) {
+            channel.bindFavoriteGuides(owner -> bindGuide(owner, result));
+            return bindGuide(channel, result);
+        }
+    }
+
+    private static boolean bindGuide(Channel channel, ProgrammeResult result) {
         String tvgId = channel.getTvgId();
         boolean bound = bindEpg(channel, result.epgMap.get(tvgId));
         if (channel.getLogo().isEmpty()) {

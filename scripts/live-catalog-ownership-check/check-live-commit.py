@@ -60,6 +60,7 @@ class LiveCommit {
         final int index;
         final String name,number,show;
         List<String> urls=new ArrayList<>(List.of("https://fixture.invalid/one$A","https://fixture.invalid/alt"));
+        List<Channel> favoriteOwners;
         Object getDrm(){return null;}
         Channel(Group group,int index){this(group,index,"TVBS","001");}
         Channel(Group group,int index,String name,String number){

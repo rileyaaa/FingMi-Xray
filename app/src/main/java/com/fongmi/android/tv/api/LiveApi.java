@@ -54,6 +54,7 @@ public class LiveApi {
 
     @NonNull
     public static Result getUrl(@NonNull Channel item,LiveSourceAdmission.Ticket ticket) throws Exception {
+        item = item.playbackSource();
         Result result = resolveUrl(item,ticket,false);
         item.applyAuth(result);
         return result;
@@ -66,6 +67,7 @@ public class LiveApi {
 
     @NonNull
     public static Result getUrl(@NonNull Channel item,@NonNull EpgData data,LiveSourceAdmission.Ticket ticket) throws Exception {
+        item = item.playbackSource();
         Result result = resolveUrl(item,ticket,true);
         if (Source.isPush(result.getUrl().v())) return result;
         result.setTimeshift(null);
@@ -105,9 +107,10 @@ public class LiveApi {
 
     private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset) {
         String date = LocalDate.now(zoneId).plusDays(offset).format(Formatters.DATE);
-        String source = item.getEpg();
-        String key = item.getTvgId();
+        String source, key;
         synchronized (item) {
+            source = item.getEpg();
+            key = item.getTvgId();
             if (!source.startsWith("http") || hasDay(item, date)) return;
         }
         Epg day = Epg.objectFrom(OkHttp.string(source.replace("{date}", date)), key, date, zoneId);
