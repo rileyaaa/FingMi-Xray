@@ -184,6 +184,26 @@ public final class PlaybackWorkerCheck {
                     var actual = until(worker, s -> display.equals(worker.appliedVisibility()));
                     check(actual.clock().paused() && shifts.equals(actual.offsets()));
                 }
+                for (int fps : new int[]{60, 120, 0}) {
+                    var motion = new MpvPlaybackWorker.Filter(true, new int[]{fps});
+                    long receipt = worker.filter(motion);
+                    check(receipt > 0);
+                    until(worker, s -> s.confirmed() >= receipt);
+                    check(motion.accepted());
+                }
+                for (int gain : new int[]{-200, 0}) {
+                    var sound = new MpvPlaybackWorker.Filter(false, new int[]{1, 48000, 0, gain, 0, 0, 0, 0});
+                    long receipt = worker.filter(sound);
+                    check(receipt > 0);
+                    until(worker, s -> s.confirmed() >= receipt);
+                    check(sound.accepted());
+                }
+                var invalid = new MpvPlaybackWorker.Filter(true, new int[]{70});
+                long refused = worker.filter(invalid);
+                check(refused > 0);
+                until(worker, s -> s.confirmed() >= refused);
+                check(!invalid.accepted() && worker.snapshot().clock().paused());
+                System.out.println("OPEN_MPV_CONFIRMED 5 worker filters and rejected graph preserve playback");
                 worker.ending(Long.MAX_VALUE);
                 check(worker.window(original) == original && worker.window(C.TIME_UNSET) == C.TIME_UNSET);
                 worker.ending(original);

@@ -25,6 +25,7 @@ import java.util.Objects;
  * Stop/close on the same worker before the framework releases or replaces that Surface.
  */
 final class MpvOpenSession implements AutoCloseable {
+    private final int dolby;
     private final Thread worker = Thread.currentThread();
     private final long[] lease = new long[3]; // unadopted handle, JNI global surface, decoder tap
     private MpvOwnedBridge player;
@@ -54,6 +55,7 @@ final class MpvOpenSession implements AutoCloseable {
     }
 
     private MpvOpenSession(Object surface, boolean startPaused, MpvDecoderMode mode, MpvAndroidOptions options) {
+        dolby = options.dolbyVisionOutputPolicy;
         if (!nativePrepare(surface, lease, startPaused, mode.nativeCode(), options.useGpuNext(),
                 options.audioPassthroughEnabled, options.dolbyVisionOutputPolicy, options.shaderDirectoryUtf8()))
             throw new IllegalStateException("Cannot open MPV output");
@@ -102,6 +104,11 @@ final class MpvOpenSession implements AutoCloseable {
         String[] result = new String[values.length];
         for (int i = 0; i < result.length; i++) result[i] = new String(values[i], StandardCharsets.UTF_8);
         return result;
+    }
+
+    boolean playbackFilter(MpvOwnedBridge.RenderTicket ticket, boolean video, int[] controls) {
+        return player().current(ticket) && controls != null && nativePlaybackFilter(lease[2], video, dolby, controls)
+                && player().current(ticket);
     }
 
     boolean videoEqualizer(MpvOwnedBridge.RenderTicket ticket, MpvVideoEqualizer value) {
@@ -298,6 +305,7 @@ final class MpvOpenSession implements AutoCloseable {
     private static native void nativeRelease(long unadopted, long globalSurface, long tap);
     private static native byte[][] nativeChapterTitles(long tap, long[] startsUs);
     private static native boolean nativeCaptionStyle(long tap, byte[][] options, boolean write);
+    private static native boolean nativePlaybackFilter(long tap, boolean video, int dolby, int[] controls);
     private static native boolean nativeVideoEqualizer(long tap, double[] options, boolean write);
     private static native long nativePcmEnable(long tap, boolean enabled);
     private static native boolean nativePcmSealed(long tap, long epoch);

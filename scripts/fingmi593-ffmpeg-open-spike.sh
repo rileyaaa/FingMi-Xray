@@ -94,6 +94,7 @@ build() (
     flags+=(--enable-decoder=mpeg4,ass,subrip --enable-parser=mpeg4video --enable-demuxer=ass,srt)
   fi
   if [[ "$profile" == tv-decoder ]]; then
+    flags+=(--enable-filter=aformat,aresample,volume,pan,equalizer,acompressor,alimiter)
     flags+=(--enable-decoder=amrnb,amrwb,pcm_mulaw,pcm_alaw,h264,hevc,vp8,vp9,mpeg1video,mpeg2video,webvtt,dvbsub,pgssub
       --enable-parser=h264,hevc,vp8,vp9,mpegvideo --enable-demuxer=amr,webvtt,flv
       --enable-bsf=h264_mp4toannexb,hevc_mp4toannexb)
@@ -162,6 +163,11 @@ if (( failed )); then echo "FFmpeg build failed; see logs in $base" >&2; exit 1;
 
 for abi in "${targets[@]}"; do
   grep -Fxq "#define CONFIG_MPEGTS_DEMUXER $mpegts" "$base/$abi/config_components.h"
+  if [[ "$profile" == tv-decoder ]]; then
+    for filter in MINTERPOLATE AFORMAT ARESAMPLE VOLUME PAN EQUALIZER ACOMPRESSOR ALIMITER; do
+      grep -Fxq "#define CONFIG_${filter}_FILTER 1" "$base/$abi/config_components.h"
+    done
+  fi
 done
 printf '%s\n' "$mpegts" > "$base/FFMPEG_MPEGTS"
 if [[ "$mpegts" == 1 && "$mode" != android ]]; then

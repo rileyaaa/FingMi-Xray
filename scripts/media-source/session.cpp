@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
+#include "session-filter.h"
 #include <memory>
 #include <new>
 #include "fingmi593_pcm_tap.h"
@@ -241,6 +242,32 @@ Java_com_fingmi593_tv_MpvOpenSession_nativeChapterTitles(
         if (env->ExceptionCheck()) return nullptr;
     }
     return rows;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativePlaybackFilter(
+        JNIEnv *env, jclass, jlong value, jboolean video, jint dolby, jintArray controls) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || !controls) return JNI_FALSE;
+    int n = env->GetArrayLength(controls);
+    if (n < 1 || n > 72) return JNI_FALSE;
+    jint values[72]{};
+    env->GetIntArrayRegion(controls, 0, n, values);
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    std::string option, expected;
+    if (!fingmi593::tvGraph(values, n, video == JNI_TRUE, dolby, option, expected)) return JNI_FALSE;
+    auto *owner = reader->owner;
+    const char *property = video == JNI_TRUE ? "vf" : "af";
+    char *before = mpv_get_property_string(owner, property);
+    if (!before) return JNI_FALSE;
+    if (!std::strcmp(before, expected.c_str())) { mpv_free(before); return JNI_TRUE; }
+    int result = mpv_set_property_string(owner, property, option.c_str());
+    char *after = mpv_get_property_string(owner, property);
+    bool verified = result >= 0 && after && !std::strcmp(after, expected.c_str());
+    mpv_free(after);
+    if (!verified) (void)mpv_set_property_string(owner, property, before);
+    mpv_free(before);
+    return verified ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

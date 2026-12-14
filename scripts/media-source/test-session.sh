@@ -71,6 +71,9 @@ diff -u <(printf '%s\n' 37,204 250,1 360000123,1000) "$out/decoded-pts.csv"
 echo 'OPEN_SUBTITLE WebVTT 3/3 timings read by ffprobe'
 # Host FFmpeg lacks a JavaVM registry. Compile only that upstream C unit from our signed source.
 src="$ff/ffmpeg-8.1.4"
+c++ -std=c++17 -O2 -Wall -Wextra -Werror -I"$src" -I"$ff/linux-host" \
+  "$here/check-session-filter.cpp" -L"$ff/linux-host" -lffmpeg -o "$out/filter-check"
+env -u LD_PRELOAD LD_LIBRARY_PATH="$ff/linux-host" "$out/filter-check"
 printf '%s\n' '#define CONFIG_JNI 1' > "$out/compiled-config/config.h"
 cc -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-variable -Werror -fvisibility=hidden -fPIC \
   -I"$out/compiled-config" -I"$src" -I"$ff/linux-host" -I"$jdk" -I"$jdk/linux" \

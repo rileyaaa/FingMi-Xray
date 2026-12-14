@@ -285,7 +285,19 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     private ListenableFuture<?> queued(long sequence) {
-        var operation = task();
+        return queue(sequence, task());
+    }
+
+    ListenableFuture<Void> filter(boolean video, int[] values) {
+        verifyApplicationThread();
+        var request = new MpvPlaybackWorker.Filter(video, values);
+        return queue(worker.filter(request), ListenableFutureTask.create(() -> {
+            if (!request.accepted()) throw new IllegalStateException("MPV filter was not applied");
+            return null;
+        }));
+    }
+
+    private ListenableFuture<Void> queue(long sequence, ListenableFutureTask<Void> operation) {
         if (sequence == 0 || closing) operation.cancel(false);
         else {
             waiting.addLast(new Pending(sequence, operation));

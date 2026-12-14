@@ -300,6 +300,12 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         }
     }
 
+    protected final ListenableFuture<Void> applyFilter(boolean video, int[] values) {
+        verifyApplicationThread();
+        return released || !initialized || item == null
+                ? Futures.immediateCancelledFuture() : item.filter(video, values);
+    }
+
     public final void setVideoEqualizer(MpvVideoEqualizer value) {
         verifyApplicationThread();
         equalizer = Objects.requireNonNull(value);

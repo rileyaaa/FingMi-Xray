@@ -14,12 +14,18 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.google.common.util.concurrent.ListenableFutureTask;
 
+import androidx.media3.common.audio.AudioEffectParameters;
+import java.util.LinkedHashSet;
+import java.util.function.Consumer;
 import java.util.Objects;
 
 /** TV-facing Player. An output change is complete only when the new worker is ready. */
 public final class MpvPlayer extends MpvTvSession {
     public static final int VIDEO_EFFECTS_UNAVAILABLE = 0, VIDEO_EFFECTS_SUPPORTED = 1,
             VIDEO_EFFECTS_UNSUPPORTED_DIRECT_DOLBY_VISION_OUTPUT = 2;
+
+    public static final int AUDIO_EFFECTS_UNAVAILABLE = 0, AUDIO_EFFECTS_SUPPORTED = 1,
+            AUDIO_EFFECTS_UNSUPPORTED_PASSTHROUGH = 2;
 
     public enum VideoOutputOption { GPU_NEXT, VULKAN }
 
@@ -74,10 +80,15 @@ public final class MpvPlayer extends MpvTvSession {
     private Update pending;
     private boolean closed;
     private Runnable audioOutputListener;
+    private Consumer<Boolean> audioFilterListener;
+    private final LinkedHashSet<Runnable> motionListeners = new LinkedHashSet<>();
+    private ListenableFuture<Void> motionUpdate, audioUpdate;
+    private int desiredFps, appliedFps;
 
     private MpvPlayer(MpvPlayerConfig config, MpvDecoderMode decoder) {
         super(config.input, decoder, config.output);
         this.config = config;
+        desiredFps = config.motionFps;
         setSubtitleOptions(config.captions);
         addListener(new Listener() {
             @Override public void onEvents(Player player, Events events) {
@@ -87,6 +98,12 @@ public final class MpvPlayer extends MpvTvSession {
                     else if (getPlayerError() != null) settle(getPlayerError());
                     else if (getPlaybackState() == STATE_ENDED || getPlaybackState() == STATE_IDLE)
                         settle(new IllegalStateException("Playback stopped during output change"));
+                }
+                if (events.containsAny(EVENT_PLAYBACK_STATE_CHANGED, EVENT_VIDEO_SIZE_CHANGED, EVENT_TRACKS_CHANGED)) {
+                    if (getPlaybackState() != STATE_READY) appliedFps = 0;
+                    else if (desiredFps != appliedFps && canSetMotionInterpolationFps())
+                        setMotionInterpolationFps(desiredFps);
+                    publishMotion();
                 }
                 if (audioOutputListener != null && events.containsAny(EVENT_TRACKS_CHANGED,
                         EVENT_AUDIO_SESSION_ID, EVENT_PLAYBACK_STATE_CHANGED))
@@ -105,6 +122,9 @@ public final class MpvPlayer extends MpvTvSession {
         var previous = pending;
         pending = null;
         audioOutputListener = null;
+        audioFilterListener = null;
+        motionListeners.clear();
+        motionUpdate = audioUpdate = null;
         var drained = super.handleRelease();
         if (previous != null) previous.receipt.cancel(false);
         return drained;
@@ -124,6 +144,117 @@ public final class MpvPlayer extends MpvTvSession {
         return 0;
     }
 
+    public void setAudioFilterListener(Consumer<Boolean> listener) {
+        verifyApplicationThread();
+        audioFilterListener = listener;
+    }
+
+    public int getAudioEffectsSupport() {
+        if (closed || getPlaybackState() != STATE_READY || getAudioChannelCount() == 0)
+            return AUDIO_EFFECTS_UNAVAILABLE;
+        return outputOptions().audioPassthroughEnabled
+                ? AUDIO_EFFECTS_UNSUPPORTED_PASSTHROUGH : AUDIO_EFFECTS_SUPPORTED;
+    }
+
+    private int currentSampleRate() {
+        for (Tracks.Group group : getCurrentTracks().getGroups()) {
+            if (group.getType() == C.TRACK_TYPE_AUDIO)
+                for (int i = 0; i < group.length; i++)
+                    if (group.isTrackSelected(i)) return Math.max(0, group.getTrackFormat(i).sampleRate);
+        }
+        return 0;
+    }
+
+    private static boolean succeeded(ListenableFuture<Void> result) {
+        if (!result.isDone() || result.isCancelled()) return false;
+        try {
+            result.get();
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.CancellationException e) {
+            return false;
+        }
+    }
+
+    public boolean setAudioEffectParameters(AudioEffectParameters value) {
+        verifyApplicationThread();
+        Objects.requireNonNull(value);
+        if (closed) return false;
+        if (getAudioEffectsSupport() != AUDIO_EFFECTS_SUPPORTED)
+            return value == AudioEffectParameters.DEFAULT;
+        int[] controls = new int[8 + value.bandCount() * 2];
+        controls[0] = getAudioChannelCount();
+        controls[1] = currentSampleRate();
+        controls[2] = value.channelMode;
+        controls[3] = value.preampMillibels + value.boostMillibels;
+        controls[4] = value.centerGainMillibels;
+        controls[5] = Math.round(value.balance * 100);
+        controls[6] = Math.round(value.stability * 100);
+        controls[7] = value.loudnessEnabled ? 1 : 0;
+        for (int i = 0; i < value.bandCount(); i++) {
+            controls[8 + 2 * i] = value.frequency(i);
+            controls[9 + 2 * i] = value.level(i);
+        }
+        var accepted = applyFilter(false, controls);
+        audioUpdate = accepted;
+        accepted.addListener(() -> {
+            if (closed || audioUpdate != accepted) return;
+            audioUpdate = null;
+            if (audioFilterListener != null && !accepted.isCancelled())
+                audioFilterListener.accept(succeeded(accepted));
+        }, MoreExecutors.directExecutor());
+        return !accepted.isCancelled();
+    }
+
+    public void addMotionInterpolationListener(Runnable listener) {
+        verifyApplicationThread();
+        if (!closed) motionListeners.add(Objects.requireNonNull(listener));
+    }
+
+    public void removeMotionInterpolationListener(Runnable listener) {
+        verifyApplicationThread();
+        motionListeners.remove(listener);
+    }
+
+    private void publishMotion() {
+        for (Runnable item : new LinkedHashSet<>(motionListeners))
+            if (!closed && motionListeners.contains(item)) item.run();
+    }
+
+    public boolean isMotionInterpolationSupported() {
+        return !closed && config.allowOutputChange &&
+                outputOptions().dolbyVisionOutputPolicy != DolbyVisionOutputPolicy.ASSUME_SUPPORTED &&
+                getVideoDecoderMode() != MpvDecoderMode.HARDWARE;
+    }
+
+    public boolean isMotionInterpolationUpdatePending() { return motionUpdate != null; }
+    public int getMotionInterpolationFps() { return appliedFps; }
+    public float getMotionInterpolationEffectiveTargetFps() { return appliedFps; }
+
+    public boolean canSetMotionInterpolationFps() {
+        return canSetVideoOutput() && motionUpdate == null && isMotionInterpolationSupported()
+                && getVideoSize().width > 0 && getVideoSize().height > 0;
+    }
+
+    public ListenableFuture<Void> setMotionInterpolationFps(int fps) {
+        verifyApplicationThread();
+        if (fps != 0 && fps != 60 && fps != 120)
+            return Futures.immediateFailedFuture(new IllegalArgumentException("Invalid TV motion target"));
+        if (!canSetMotionInterpolationFps()) return Futures.immediateCancelledFuture();
+        var accepted = applyFilter(true, new int[]{fps});
+        motionUpdate = accepted;
+        accepted.addListener(() -> {
+            if (closed || motionUpdate != accepted) return;
+            motionUpdate = null;
+            if (succeeded(accepted)) desiredFps = appliedFps = fps;
+            else if (!accepted.isCancelled()) desiredFps = appliedFps;
+            publishMotion();
+        }, MoreExecutors.directExecutor());
+        return accepted;
+    }
+
     public int getVideoEffectsSupport() {
         return getVideoSize().width > 0 && getVideoSize().height > 0
                 ? VIDEO_EFFECTS_SUPPORTED : VIDEO_EFFECTS_UNAVAILABLE;
@@ -138,7 +269,7 @@ public final class MpvPlayer extends MpvTvSession {
     }
 
     public boolean canSetVideoOutputOption() {
-        return canSetVideoOutput() && config.motionFps == 0;
+        return canSetVideoOutput() && appliedFps == 0 && motionUpdate == null;
     }
 
     public Boolean getPendingVideoOutput(VideoOutputOption option) {

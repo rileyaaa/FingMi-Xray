@@ -167,12 +167,13 @@ public final class OpenSessionHostCheck {
                     .setCustomStyle(0xE0FFFF00, 0x66010203, 1, 0xFF00FFFF, 2.75f, 4f)
                     .setSecondaryAssStyleOverride(true).build();
             var tint = MpvVideoEqualizer.fromSdrAdjustments(-.2f, 1.8f, .5f, .5f, -180, .8f);
-            boolean jumped = false, resumed = false, finished = false;
+            boolean jumped = false, resumed = false, finished = false, seekObserved = false;
             long deadline = System.nanoTime() + 8_000_000_000L;
             while (!finished && System.nanoTime() < deadline) {
                 int event = bridge.pollOwnedEvent(50);
                 check(event >= 0);
                 if (event == 7) finished = true;
+                if (event == 20 && jumped && !resumed) seekObserved = true;
                 if (event != 21) continue; // PLAYBACK_RESTART, after decode is ready
                 if (ticket == null) ticket = bridge.renderTicket(1);
                 var clock = bridge.clock(ticket);
@@ -189,6 +190,17 @@ public final class OpenSessionHostCheck {
                     check(!unrelated.videoEqualizer(ticket, tint));
                     check(unrelated.videoEqualizer(ticket) == null);
                     check(session.videoEqualizer(ticket, tint));
+                    int[] reset = {1, 48000, 0, 0, 0, 0, 0, 0};
+                    int[] filter = {1, 48000, 0, -350, 0, 0, 25, 1, 440, 125};
+                    check(!unrelated.playbackFilter(ticket, false, filter));
+                    check(!session.playbackFilter(ticket, false, new int[]{0}));
+                    check(!session.playbackFilter(ticket, true, new int[]{90}));
+                    check(session.playbackFilter(ticket, false, filter));
+                    check(session.playbackFilter(ticket, false, reset));
+                    check(session.playbackFilter(ticket, true, new int[]{60}));
+                    check(session.playbackFilter(ticket, true, new int[]{120}));
+                    check(session.playbackFilter(ticket, true, new int[]{0}));
+                    System.out.println("OPEN_MPV_FILTERS actual audio/60/120/clear property readback, invalid and stale rejected");
                     check(!unrelated.subtitleOptions(ticket, style) && unrelated.subtitleOptions(ticket) == null);
                     check(session.subtitleOptions(ticket, style));
                     var visibility = new MpvOwnedBridge.SubtitlePresentation(0, 0, false, true);
@@ -208,6 +220,10 @@ public final class OpenSessionHostCheck {
                     check(bridge.seek(ticket, 750));
                     jumped = true;
                 } else if (!resumed) {
+                    // Replacing AF/VF can post its own restart. Only the observed SEEK plus
+                    // the decoded target within the original deadline can complete this check.
+                    check(clock.paused());
+                    if (!seekObserved || Math.abs(clock.positionMs() - 750) > 10) continue;
                     check(clock.paused() && Math.abs(clock.positionMs() - 750) <= 10);
                     check(new MpvOwnedBridge.SubtitlePresentation(80, -72, false, true)
                             .equals(bridge.subtitlePresentation(ticket.request, ticket.entry)));

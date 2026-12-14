@@ -122,7 +122,7 @@ soname=libfingmi593-owned-stream.so
 session_args=()
 if [[ "$session" == 1 ]]; then
   test "$frame_mode" = 1 && test "$owned_parts" = 1 || exit 2
-  sed -i '/^  local:/i\    JNI_OnLoad;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativePlaybackEvent;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeTracks;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeSelect;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeRate;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeClock;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativePause;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeSeek;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePrepare;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePcmEnable;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePcmSealed;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePcmRead;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeChapterTitles;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeVideoEqualizer;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeCaptionStyle;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeRelease;' "$out/binding.map"
+  sed -i '/^  local:/i\    JNI_OnLoad;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativePlaybackEvent;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeTracks;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeSelect;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeRate;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeClock;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativePause;\n    Java_com_fingmi593_tv_MpvOwnedBridge_nativeSeek;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePrepare;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePcmEnable;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePcmSealed;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePcmRead;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeChapterTitles;\n    Java_com_fingmi593_tv_MpvOpenSession_nativePlaybackFilter;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeVideoEqualizer;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeCaptionStyle;\n    Java_com_fingmi593_tv_MpvOpenSession_nativeRelease;' "$out/binding.map"
   soname=libfingmi593-open-session.so
   session_args=(-DFM593_OPEN_SESSION=1 -DFINGMI593_PROVEN_SCRIPTLESS=1 -I "$here" -include "$session_header" "$here/../media-source/session.cpp" -landroid)
   printf '%s\n' 'Open TV decoder superset: output lease, AudioTrack, Android EGL and scoped entry ownership.' >> "$out/SCOPE"
@@ -184,7 +184,7 @@ for d in armeabi-v7a arm64-v8a;do
   for lib in "$dir/"*.so; do check_elf "$lib" "$lib.elf"; done
   bridge="$dir/$soname.elf"
   if [[ "$session" == 1 ]]; then
-    for symbol in JNI_OnLoad Java_com_fingmi593_tv_MpvOpenSession_native{Prepare,Release,PcmEnable,PcmSealed,PcmRead,ChapterTitles,VideoEqualizer,CaptionStyle} Java_com_fingmi593_tv_MpvOwnedBridge_native{Clock,Pause,Seek,PlaybackEvent,Rate,Tracks,Select}; do
+    for symbol in JNI_OnLoad Java_com_fingmi593_tv_MpvOpenSession_native{Prepare,Release,PcmEnable,PcmSealed,PcmRead,ChapterTitles,VideoEqualizer,PlaybackFilter,CaptionStyle} Java_com_fingmi593_tv_MpvOwnedBridge_native{Clock,Pause,Seek,PlaybackEvent,Rate,Tracks,Select}; do
       grep -Eq "GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+$symbol(@@FM593_OWNED_MPV_1)?$" "$bridge"
     done
     grep -Fq 'Shared library: [libandroid.so]' "$bridge"

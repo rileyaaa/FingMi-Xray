@@ -227,6 +227,37 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return requested;
     }
 
+    static final class Filter {
+        final int[] values;
+        final boolean video;
+        private volatile boolean applied;
+
+        Filter(boolean video, int[] values) {
+            this.video = video;
+            this.values = values.clone();
+        }
+
+        boolean accepted() { return applied; }
+    }
+
+    // Coalesce rapid previews separately. A superseded request cannot borrow the next receipt.
+    private Filter audioFilter, videoFilter;
+    synchronized long filter(Filter next) {
+        if (!controllable() || requested == Long.MAX_VALUE) return 0;
+        if (next.video) videoFilter = next;
+        else audioFilter = next;
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
+                pending.equalizer, pending.captions, ++requested);
+        return requested;
+    }
+
+    private synchronized Filter takeFilter(boolean video) {
+        Filter next = video ? videoFilter : audioFilter;
+        if (video) videoFilter = null;
+        else audioFilter = null;
+        return next;
+    }
+
     private volatile MpvSubtitleOptions appliedCaptions;
 
     synchronized long subtitleOptions(MpvSubtitleOptions value) {
@@ -387,6 +418,11 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 appliedCaptions = change.captions;
             if (change.equalizer != null) appliedEqualizer = session.videoEqualizer(ticket, change.equalizer)
                     ? change.equalizer : null;
+            if (change != EMPTY) {
+                Filter audio = takeFilter(false), video = takeFilter(true);
+                if (audio != null) audio.applied = session.playbackFilter(ticket, false, audio.values);
+                if (video != null) video.applied = session.playbackFilter(ticket, true, video.values);
+            }
             if (change.choice != null) {
                 var choice = change.choice;
                 if (choice.from == tracks && Arrays.equals(lastTracks, player.embeddedTracks(ticket))) {
