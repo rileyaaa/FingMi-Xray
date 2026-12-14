@@ -89,6 +89,7 @@ public final class MpvPlayer extends MpvTvSession {
         super(config.input, decoder, config.output);
         this.config = config;
         desiredFps = config.motionFps;
+        configureSubtitleExclusion(config.excludeSecondary);
         setSubtitleOptions(config.captions);
         addListener(new Listener() {
             @Override public void onEvents(Player player, Events events) {

@@ -1,6 +1,14 @@
 package com.fingmi593.tv;
 
+import android.net.Uri;
 import android.os.Handler;
+import androidx.media3.common.Format;
+import androidx.media3.common.text.CueGroup;
+import androidx.media3.common.text.SubtitleContent;
+import androidx.media3.exoplayer.text.SubtitleTrackInfo;
+import androidx.media3.mpvplayer.MpvSubtitleContentLoader;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import android.os.Looper;
 import android.view.Surface;
 
@@ -47,6 +55,11 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private DataSource.Factory next, active;
     private MpvItemPlayer item;
     private MediaItem media;
+    private MpvTvCaptions captions;
+    private MpvSubtitleContentLoader loader;
+    private boolean showHistory, automatic;
+    private Predicate<MediaItem.SubtitleConfiguration> excludeSecondary = value -> false;
+    private final java.util.ArrayList<MediaItem.SubtitleConfiguration> extraCaptions = new java.util.ArrayList<>();
     private Surface surface;
     private Object identity;
     private long position = C.TIME_UNSET;
@@ -106,6 +119,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 initialized = true;
                 if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
                 item.restorePreferences(selection);
+                captions = item.startCaptions();
+                captions.start(loader, showHistory, automatic, excludeSecondary, selection, extraCaptions);
                 if (!rate.equals(PlaybackParameters.DEFAULT)) item.handleSetPlaybackParameters(rate);
                 if (style != null) item.setSubtitleOptions(style);
                 if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
@@ -114,6 +129,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
             if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) prepared = false;
             else again = true;
         }
+        if (captions != null) captions.pulse();
         // Listener delivery may stop, release or replace this occurrence.
         invalidateState();
         if (!released && (again || opening || slot.draining())) schedule();
@@ -122,6 +138,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private void detach(boolean savePosition) {
         var previous = item;
         item = null;
+        captions = null;
         opening = initialized = false;
         if (previous != null) {
             if (savePosition && previous.getPlaybackState() == STATE_READY &&
@@ -189,6 +206,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         if (start != C.TIME_UNSET && (start < 0 || start >= 1L << 42))
             throw new IllegalArgumentException("Invalid playback position");
         detach(false);
+        extraCaptions.clear();
         media = incoming;
         active = navigation.prepareInput(incoming, next);
         identity = new Object();
@@ -227,6 +245,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         output.clear(null);
         surface = null;
         media = null;
+        loader = null;
+        extraCaptions.clear();
         next = active = null;
         slot.close();
         refresh();
@@ -354,6 +374,108 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         verifyApplicationThread();
         offsets = Objects.requireNonNull(value);
         if (initialized) item.setSubtitleOffsets(value);
+    }
+
+    protected final void configureSubtitleExclusion(Predicate<MediaItem.SubtitleConfiguration> test) {
+        excludeSecondary = Objects.requireNonNull(test);
+    }
+
+    public final void setSubtitleContentLoader(MpvSubtitleContentLoader value) {
+        verifyApplicationThread();
+        if (released || loader == value) return;
+        loader = Objects.requireNonNull(value);
+        if (captions != null) captions.bind(loader);
+    }
+
+    public final void setSubtitleContentEnabled(boolean value) {
+        verifyApplicationThread();
+        showHistory = value;
+        if (captions != null) captions.history(value);
+    }
+
+    public final SubtitleContent getSubtitleContentForSelection(TrackSelectionOverride selected) {
+        verifyApplicationThread();
+        return captions == null ? SubtitleContent.UNSUPPORTED : captions.content(selected);
+    }
+
+    public final boolean canRetrySubtitleContent(Format format) {
+        verifyApplicationThread();
+        return captions != null && captions.canRetry(format);
+    }
+
+    public final void retrySubtitleContent(Format format) {
+        verifyApplicationThread();
+        if (captions != null) captions.retry(format);
+    }
+
+    public final void setSecondaryTextTrackAutoSelectionEnabled(boolean value) {
+        verifyApplicationThread();
+        automatic = value;
+        if (captions != null) captions.automatic(value);
+    }
+
+    public final void resetSecondaryTextTrackSelection() {
+        setSecondaryTextTrackAutoSelectionEnabled(false);
+        if (captions != null && getSubtitleSelectionState().activeSecondarySelection != null)
+            item.setSecondaryTextTrackSelectionOverride(null);
+    }
+
+    public final SubtitleTrackInfo getSubtitleTrackInfo(TrackSelectionOverride selected) {
+        verifyApplicationThread();
+        return captions == null ? null : captions.info(selected);
+    }
+
+    public final SubtitleTrackInfo.LiveOutput getSubtitleLiveOutput(TrackSelectionOverride selected) {
+        var info = getSubtitleTrackInfo(selected);
+        return info == null ? SubtitleTrackInfo.LiveOutput.NONE : info.liveOutput;
+    }
+
+    public final Uri getExternalSubtitleUri(TrackSelectionOverride selected) {
+        var info = getSubtitleTrackInfo(selected);
+        return info == null ? null : info.externalUri;
+    }
+
+    public final boolean isExternalAudioTrack(TrackSelectionOverride selected) {
+        verifyApplicationThread();
+        if (item == null || selected == null || selected.getType() != C.TRACK_TYPE_AUDIO) return false;
+        var track = item.selectedTrack(selected);
+        // A selection from another occurrence is not valid for prefetch from this file.
+        return track == null || item.origin(-track.id) == 1;
+    }
+
+    public final Runnable observeSubtitleText(TrackSelectionOverride selected, Consumer<String> observer) {
+        verifyApplicationThread();
+        if (captions == null) throw new IllegalStateException("No caption owner");
+        return captions.observe(selected, observer);
+    }
+
+    public final Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selected, Consumer<CueGroup> observer) {
+        verifyApplicationThread();
+        if (captions == null) throw new IllegalStateException("No caption owner");
+        return captions.observeImages(selected, observer);
+    }
+
+    public final boolean canAddSubtitle() {
+        verifyApplicationThread();
+        return captions != null && captions.canAdd();
+    }
+
+    public final boolean addSubtitle(MediaItem.SubtitleConfiguration value, Consumer<TrackSelectionOverride> done) {
+        return submit(value, true, done);
+    }
+
+    public final boolean addSubtitleUnselected(MediaItem.SubtitleConfiguration value, Consumer<TrackSelectionOverride> done) {
+        return submit(value, false, done);
+    }
+
+    private boolean submit(MediaItem.SubtitleConfiguration value, boolean activate, Consumer<TrackSelectionOverride> done) {
+        verifyApplicationThread();
+        Objects.requireNonNull(done);
+        var owner = captions;
+        return owner != null && owner.submit(value, activate, selected -> {
+            if (owner == captions && selected != null && !extraCaptions.contains(value)) extraCaptions.add(value);
+            done.accept(owner == captions ? selected : null);
+        });
     }
 
     public final SubtitleSelectionState getSubtitleSelectionState() {

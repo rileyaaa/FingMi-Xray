@@ -1,1 +1,1 @@
-Compile both TV playback handoffs, MPV session and verified UDF source pair; no signing or release.
+Verify both ARM targets, owned subtitle selection, audio controls, TV projection, EventIndex and diagnostics without APK or signing.

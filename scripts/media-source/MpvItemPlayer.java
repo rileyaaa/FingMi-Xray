@@ -62,6 +62,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     private boolean closing;
     private MpvOwnedBridge.Clock lastClock;
     private Catalog displayed;
+    private MpvTvCaptions captionOwner;
     private int defaultAudio = -1, defaultPrimary = -1;
     private long promotionReceipt;
     private TrackSelectionOverride promotion;
@@ -93,6 +94,11 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
                                 | ((t.flags & 4) != 0 ? C.SELECTION_FLAG_FORCED : 0));
                 if (!t.language.isEmpty()) format.setLanguage(t.language);
                 if (!t.title.isEmpty()) format.setLabel(t.title);
+                if ("fm593-vtt".equals(t.codec)) {
+                    var config = captionOwner == null ? null : captionOwner.configuration(t.title);
+                    if (config == null) continue; // Never surface the native marker or a foreign sidecar.
+                    format = MpvTvCaptions.format(config);
+                }
                 if (isAudio) {
                     format.setChannelCount(t.channels).setSampleRate(t.sampleRate);
                     if (MimeTypes.AUDIO_RAW.equals(mime)) format.setPcmEncoding(C.ENCODING_PCM_16BIT);
@@ -166,7 +172,9 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         if (t.type == MpvTrackSnapshot.SUBTITLE) return switch (t.codec) {
             case "ass", "ssa" -> MimeTypes.TEXT_SSA;
             case "subrip" -> MimeTypes.APPLICATION_SUBRIP;
-            case "webvtt" -> MimeTypes.TEXT_VTT;
+            case "webvtt", "fm593-vtt" -> MimeTypes.TEXT_VTT;
+            case "hdmv_pgs_subtitle" -> MimeTypes.APPLICATION_PGS;
+            case "dvb_subtitle" -> MimeTypes.APPLICATION_DVBSUBS;
             default -> null;
         };
         return switch (t.codec) {
@@ -424,6 +432,42 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         return queued(displayed == null ? 0 : displayed.apply(parameters));
     }
 
+    MpvTvCaptions startCaptions() {
+        if (captionOwner != null || closing) throw new IllegalStateException("Caption owner unavailable");
+        captionOwner = new MpvTvCaptions(ui, this, media, worker);
+        return captionOwner;
+    }
+
+    MpvTrackSnapshot.Track selectedTrack(TrackSelectionOverride override) {
+        var visible = displayed;
+        return closing || visible == null || visible.source != worker.snapshot().tracks() ||
+                override == null || override.trackIndices.size() != 1 ? null :
+                visible.choices.get(override.mediaTrackGroup);
+    }
+
+    int origin(int id) {
+        return displayed == null ? -1 : worker.origin(displayed.source, id);
+    }
+
+    TrackSelectionOverride sidecar(String marker) {
+        var visible = displayed;
+        if (closing || visible == null || visible.source != worker.snapshot().tracks()) return null;
+        for (var choice : visible.choices.entrySet()) {
+            var track = choice.getValue();
+            if (track.codec.equals("fm593-vtt") && track.title.equals(marker))
+                return new TrackSelectionOverride(choice.getKey(), 0);
+        }
+        return null;
+    }
+
+    long activate(TrackSelectionOverride override, boolean second) {
+        var track = selectedTrack(override);
+        if (track == null || track.type != MpvTrackSnapshot.SUBTITLE) return 0;
+        if (second && displayed.primary != 0 && displayed.primary != track.id)
+            return worker.select(displayed.source, displayed.audio, displayed.primary, track.id);
+        return worker.selectPrimary(displayed.source, displayed.audio, track.id, false);
+    }
+
     SubtitleSelectionState getSubtitleSelectionState() {
         verifyApplicationThread();
         return displayed == null || displayed.source != worker.snapshot().tracks()
@@ -504,6 +548,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
 
     @Override protected ListenableFuture<?> handleRelease() {
         closing = true;
+        if (captionOwner != null) captionOwner.close();
         worker.close();
         return drained;
     }
