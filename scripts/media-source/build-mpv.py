@@ -240,6 +240,8 @@ def bundle(root, ff, ndk, sdk, deps):
             for lib in ("libffmpeg.so", "libffmpegJNI.so"):
                 data = checked(audio.read(f"jni/{abi}/{lib}"), approved[lib], lib)
                 require(data == (folder / lib).read_bytes(), "FFmpeg AAR pair split: " + abi)
+            video = audio.read(f"jni/{abi}/libfingmi593-video.so")
+            require(video == (ff / (abi + "-video.so")).read_bytes(), "Video library mismatch " + abi)
             symbols = (folder / (SESSION + ".elf")).read_text()
             names = set(re.findall(r"GLOBAL\s+DEFAULT\s+\d+\s+(Java_com_fingmi593_tv_\w+)", symbols))
             require(sources == names, "Header/JNI mismatch " + abi)
@@ -272,7 +274,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=26/26 each; closure=7 each;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=26/26 each; closure=7 each + separate Exo video;", out.name, len(blob), sha(blob))
 
 
 def main():

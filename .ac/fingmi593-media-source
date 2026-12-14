@@ -1,1 +1,1 @@
-Verify the TV open decoder batch: 7 Android video wrappers, three MPV choices and H.264 fallback, PCM subscription EOF and Exo effects, both ARM ABIs.
+TV 593 combined verification: clear SDR FFmpeg Exo renderer on both ABIs with Annex B, seek PCM and dual transcript lifetime.

@@ -894,3 +894,13 @@ and clip a crossing buffer by complete interleaved samples only. A synthetic
 test now requires 1,200,000 rather than 1,199,000 us and prints exact packet
 data on failure. The complete local worker test and 12 additional 2048-frame
 runs passed; next paired Android CI still required.
+
+### Open TV | Media3 FFmpeg clear SDR video
+The existing signed-source FFmpeg build now supplies a software video decoder and
+an Android Surface renderer in the open extension. The player keeps demux, HTTP
+ownership, timeline and track selection. No DRM, HDR, or motion claims for this
+path. On Linux, real Media3 buffers and libffmpeg produced 160/160 exact YUV420
+and timestamp matches (H.264, HEVC, VP9, plus both Annex B variants; 16 frames
+twice with a mid-GOP reset per variant). The separate 7x5 RGBA test covers padded
+rows. See scripts/media-source/video/host.sh. Android ABI, Surface output, device
+timing and final player wiring are separate acceptance gates.
