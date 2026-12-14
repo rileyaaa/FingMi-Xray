@@ -1,5 +1,6 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.MpvDecoderMode;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
@@ -176,19 +177,35 @@ final class MpvItemPlayer extends SimpleBasePlayer {
 
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvProgressiveInput source,
                                  long startMs, boolean play) {
-        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play));
+        return prepare(item, surface, source, startMs, play, MpvDecoderMode.AUTO);
+    }
+
+    static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvProgressiveInput source,
+                                 long startMs, boolean play, MpvDecoderMode mode) {
+        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode));
     }
 
     static MpvItemPlayer prepareTimeline(MediaItem item, Surface surface, BooleanSupplier owner,
                                          MpvPlaybackWorker.Resolve resolve, long startMs, boolean play)
             throws IOException {
+        return prepareTimeline(item, surface, owner, resolve, startMs, play, MpvDecoderMode.AUTO);
+    }
+
+    static MpvItemPlayer prepareTimeline(MediaItem item, Surface surface, BooleanSupplier owner,
+                                         MpvPlaybackWorker.Resolve resolve, long startMs, boolean play,
+                                         MpvDecoderMode mode) throws IOException {
         var encoded = Objects.requireNonNull(item.localConfiguration).uri.toString();
-        return prepare(item, surface, MpvPlaybackWorker.bindTimeline(encoded, owner, resolve), startMs, play);
+        return prepare(item, surface, MpvPlaybackWorker.bindTimeline(encoded, owner, resolve), startMs, play, mode);
     }
 
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvOwnedBridge.Edl source,
                                  long startMs, boolean play) {
-        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play));
+        return prepare(item, surface, source, startMs, play, MpvDecoderMode.AUTO);
+    }
+
+    static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvOwnedBridge.Edl source,
+                                 long startMs, boolean play, MpvDecoderMode mode) {
+        return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play, mode));
     }
 
     private MpvItemPlayer(MediaItem media, boolean play, Supplier<MpvPlaybackWorker> start) {

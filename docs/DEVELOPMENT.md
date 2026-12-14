@@ -850,3 +850,22 @@ and checks ten TV centers, +600 mB at 1 kHz (1.99529 measured amplitude
 ratio), preamp recovery, unchanged neutral PCM, 1 vs 257 frame blocks,
 float/PCM16 clipping and linked dynamics. The test measures the DSP, not
 the Android output device, MPV filters or effect preview screens.
+
+#### TV MPV decoder selection
+
+The TV player stores the decoder **name**. In the open MPV item profile, AUTO
+selects mpv's safe copy-back list, HARDWARE requests MediaCodec copy-back and
+FFMPEG uses software. All retain software fallback for supported codecs.
+See [mpv 0.41.0 options](https://github.com/mpv-player/mpv/blob/v0.41.0/DOCS/man/options.rst)
+and [the Android media NDK](https://developer.android.com/ndk/reference/group/media).
+Each JNI preparation checks the requested option on the initialized MPV before
+taking ownership. Exo's separate SOFTWARE setting is not an MPV option.
+The same H.264 input yielded 659 red reference pixels and zero white
+subtitle pixels at 0.48 s for all three requests in the Linux fallback pass.
+
+For the Android TV pair only, FFmpeg's signed source must also provide
+seven MediaCodec wrappers (H.264/HEVC/VP8/VP9/AV1/MPEG-2/MPEG-4).
+The producer verifies their symbols, imports and paired configuration on
+both ABIs. AV1 here is a hardware candidate, not a bundled software decoder.
+This is not proof of support on any specific TV or a test of decoder changes
+during playback. Device playback and the complete application remain separate.

@@ -56,5 +56,11 @@ ffmpeg -nostdin -hide_banner -loglevel error -i "$b/plain.mkv" -i "$b/caption.as
 cc -std=c17 -Wall -Wextra -Werror -I"$p/include" -I"$f/ffmpeg-8.1.4" -I"$f/linux-host" \
   "$here/fingmi593-mpv-open-render.c" -L"$p/lib" -lmpv -L"$f/linux-host" -lffmpeg \
   "-Wl,-rpath,$p/lib:$f/linux-host" "-Wl,-rpath-link,$p/lib" -o "$b/render"
+extra=()
+if [[ ${FINGMI593_OPEN_TV_DECODERS:-0} == 1 ]]; then
+  ffmpeg -nostdin -hide_banner -loglevel error -i "$b/plain.mkv" -map 0:v:0 \
+    -c:v libx264 -threads 1 -bf 0 -g 1 -pix_fmt yuv420p "$b/avc.mkv"
+  extra+=("$b/avc.mkv")
+fi
 ulimit -c 0
-env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f/linux-host" "$b/render" "$b/plain.mkv" "$b/embedded.mkv" "$b/caption.ass" "$b/caption.srt" | tee "$b/render.log"
+env -u LD_PRELOAD LD_LIBRARY_PATH="$p/lib:$f/linux-host" "$b/render" "$b/plain.mkv" "$b/embedded.mkv" "$b/caption.ass" "$b/caption.srt" "${extra[@]}" | tee "$b/render.log"

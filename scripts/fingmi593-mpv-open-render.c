@@ -9,6 +9,7 @@
 #include <time.h>
 #include <mpv/client.h>
 #include <mpv/render.h>
+#include "media-source/decoder-mode.h"
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 
@@ -29,6 +30,8 @@ static int64_t now_ms(void) {
     assert(clock_gettime(CLOCK_MONOTONIC, &t) == 0);
     return t.tv_sec * INT64_C(1000) + t.tv_nsec / INT64_C(1000000);
 }
+
+static int decoder_mode;
 
 static void inspect(const char *video, const char *subtitle, const char *label,
                     double position, int visible) {
@@ -53,7 +56,9 @@ static void inspect(const char *video, const char *subtitle, const char *label,
     opt(player, "sub-font-size", "90");
     opt(player, "sub-color", "#FFFFFFFF");
     opt(player, "sub-pos", "93");
+    assert(fingmi593_decoder_setup(player, decoder_mode));
     check(mpv_initialize(player), "initialize playback");
+    assert(fingmi593_decoder_ready(player, decoder_mode));
     mpv_render_context *ctx = NULL;
     mpv_render_param make[] = {
         { MPV_RENDER_PARAM_API_TYPE, (void *)MPV_RENDER_API_TYPE_SW },
@@ -133,7 +138,7 @@ static void inspect(const char *video, const char *subtitle, const char *label,
 }
 
 int main(int argc, char **argv) {
-    if (argc != 5) return 2;
+    if (argc != 5 && argc != 6) return 2;
     assert(avcodec_find_decoder(AV_CODEC_ID_MPEG4));
     assert(av_find_input_format("ass") && avcodec_find_decoder(AV_CODEC_ID_ASS));
     assert(av_find_input_format("srt") && avcodec_find_decoder(AV_CODEC_ID_SUBRIP));
@@ -147,6 +152,12 @@ int main(int argc, char **argv) {
     inspect(argv[1], argv[4], "external SRT before", 0.12, 0);
     inspect(argv[1], argv[4], "external SRT present", 0.48, 1);
     inspect(argv[1], argv[4], "external SRT after", 0.92, 0);
+    if (argc == 6) {
+        for (decoder_mode = 0; decoder_mode < 3; decoder_mode++) {
+            printf("H264 request %s, Linux software fallback: ", fingmi593_decoder_name(decoder_mode));
+            inspect(argv[5], NULL, "control without subtitles", 0.48, 0);
+        }
+    }
     puts("PASS: decoded MPEG-4 video and embedded/external subtitle pixels");
     return 0;
 }

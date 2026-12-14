@@ -6,6 +6,7 @@
 #include <memory>
 #include <new>
 #include "fingmi593_pcm_tap.h"
+#include "decoder-mode.h"
 
 #if defined(__ANDROID__)
 #include <android/native_window_jni.h>
@@ -41,7 +42,7 @@ Capture *capture(jlong value) {
     return reinterpret_cast<Capture *>(static_cast<uintptr_t>(value));
 }
 
-bool setup(mpv_handle *p, jobject output, bool paused) {
+bool setup(mpv_handle *p, jobject output, bool paused, int mode) {
 #ifdef __ANDROID__
     int64_t window = bits(output);
     // mpv/video/out/android_common.c converts WinID back to the Java Surface on its VO thread.
@@ -62,15 +63,17 @@ bool setup(mpv_handle *p, jobject output, bool paused) {
         mpv_set_option_string(p, "audio-display", "no") < 0)
         return false;
 #endif
-    return mpv_set_option_string(p, "pause", paused ? "yes" : "no") >= 0 &&
+    return fingmi593_decoder_setup(p, mode) &&
+           mpv_set_option_string(p, "pause", paused ? "yes" : "no") >= 0 &&
            mpv_set_option_string(p, "autoload-files", "no") >= 0 &&
-           mpv_set_option_string(p, "terminal", "no") >= 0 && mpv_initialize(p) >= 0;
+           mpv_set_option_string(p, "terminal", "no") >= 0 && mpv_initialize(p) >= 0 &&
+           fingmi593_decoder_ready(p, mode);
 }
 } // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fingmi593_tv_MpvOpenSession_nativePrepare(
-        JNIEnv *env, jclass, jobject surface, jlongArray lease, jboolean paused) {
+        JNIEnv *env, jclass, jobject surface, jlongArray lease, jboolean paused, jint mode) {
     if (!surface || !lease || env->GetArrayLength(lease) != 3) return JNI_FALSE;
 #ifdef __ANDROID__
     jclass type = env->FindClass("android/view/Surface");
@@ -84,7 +87,7 @@ Java_com_fingmi593_tv_MpvOpenSession_nativePrepare(
     mpv_handle *p = mpv_create();
     std::unique_ptr<Capture> reader(p ? new(std::nothrow) Capture(p) : nullptr);
     if (reader && !reader->tap) reader.reset();
-    if (p && setup(p, ref, paused == JNI_TRUE)) {
+    if (p && setup(p, ref, paused == JNI_TRUE, mode)) {
         const jlong values[] = {bits(p), bits(ref), bits(reader.get())};
         env->SetLongArrayRegion(lease, 0, 3, values);
         if (!env->ExceptionCheck()) {

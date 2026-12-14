@@ -111,6 +111,10 @@ build() (
     cc="$ndk/$target-clang"
     cxx="$ndk/$target-clang++"
     if [[ "$android_audio" == 1 ]]; then flags+=(--enable-jni); fi
+    if [[ "$android_audio" == 1 && "$profile" == tv-decoder ]]; then
+      flags+=(--enable-mediacodec
+        --enable-decoder=h264_mediacodec,hevc_mediacodec,vp8_mediacodec,vp9_mediacodec,av1_mediacodec,mpeg2_mediacodec,mpeg4_mediacodec)
+    fi
     cross=(--enable-cross-compile --target-os=android "--arch=$arch"
       "--cc=$cc" "--cxx=$cxx" "--ar=$ndk/llvm-ar" "--nm=$ndk/llvm-nm"
       "--ranlib=$ndk/llvm-ranlib" "--strip=$ndk/llvm-strip")
@@ -126,13 +130,21 @@ build() (
       grep -Fxq "#define CONFIG_${codec}_DECODER 1" config_components.h || { echo "Unavailable decoder: $codec"; exit 1; }
     done
   fi
+  platform_libs=()
+  if [[ "$profile" == tv-decoder && "$expected_jni" == 1 ]]; then
+    grep -Fxq '#define CONFIG_MEDIACODEC 1' config.h
+    for codec in H264 HEVC VP8 VP9 AV1 MPEG2 MPEG4; do
+      grep -Fxq "#define CONFIG_${codec}_MEDIACODEC_DECODER 1" config_components.h
+    done
+    platform_libs+=(-landroid -lmediandk -llog)
+  fi
   make -j"$jobs" >make.log 2>&1
   # Keep FFmpeg's internal ARM tables local so NEON uses valid local PIC relocations.
   objects=(libavformat/libavformat.a libavcodec/libavcodec.a libavfilter/libavfilter.a
     libswresample/libswresample.a libswscale/libswscale.a libavutil/libavutil.a)
   link=(-shared -Wl,--no-undefined -Wl,-z,relro,-z,now -Wl,-z,max-page-size=16384)
   "$cc" "${link[@]}" "-Wl,--version-script=$base/ffmpeg-exports.map" -Wl,-soname,libffmpeg.so \
-    -Wl,--whole-archive "${objects[@]}" -Wl,--no-whole-archive -lm -ldl -pthread -o libffmpeg.so
+    -Wl,--whole-archive "${objects[@]}" -Wl,--no-whole-archive -lm -ldl -pthread "${platform_libs[@]}" -o libffmpeg.so
   if [[ -n "$target" ]]; then
     "$cxx" "${link[@]}" -Wl,-soname,libffmpegJNI.so -fPIC -O2 -std=c++17 \
       -I"$src" -I. "$inputs/ffmpeg_jni.cc" -L. -lffmpeg -llog -o libffmpegJNI.so
@@ -195,6 +207,16 @@ inspect() {
       if [[ "$android_audio" == 1 ]]; then
         grep -Eq '[[:space:]]av_jni_(set|get)_java_vm$' "$report"
         if [[ $(grep -Ec '[[:space:]]av_jni_(set|get)_java_vm$' "$report") != 2 ]]; then return 1; fi
+      fi
+      if [[ "$profile" == tv-decoder && "$android_audio" == 1 ]]; then
+        grep -Fq 'Shared library: [libmediandk.so]' "$report"
+        grep -Fq 'Shared library: [libandroid.so]' "$report"
+        grep -Eq 'UND[[:space:]]+AMediaFormat_new(@[^[:space:]]+)?$' "$report"
+        readelf -Ws "$file" > "$file.symbols"
+        for codec in h264 hevc vp8 vp9 av1 mpeg2 mpeg4; do
+          grep -Eq "[[:space:]]ff_${codec}_mediacodec_decoder$" "$file.symbols"
+        done
+        echo "OPEN_MEDIACODEC $abi 7 built-in video wrappers, Media NDK and native window imports"
       fi
       if grep -Eq '[[:space:]]ff_tx_tab_' "$report"; then return 1; fi
     fi

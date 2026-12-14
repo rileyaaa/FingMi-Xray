@@ -23,6 +23,7 @@ cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
+  "$text/../DecoderMode.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
@@ -54,6 +55,9 @@ c++ -std=c++17 -O2 -Wall -Wextra -Werror -shared -fPIC -Wl,--no-undefined \
   "$here/session.cpp" "$probe/"{MpvAndroidOwnedBinding,MpvOwnedBridgeJni}.cpp "$out/jni.o" \
   -L"$prefix/lib" -lmpv -L"$ff/linux-host" -lffmpeg -pthread -o "$out/libfingmi593-open-session.so"
 cd "$out"
+env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 20s \
+  python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni \
+    -Djava.library.path="$out" -cp "$out/classes:$cp" com.fingmi593.tv.DecoderModeCheck
 { printf 'header:'; cat "$mp/fixtures/lower.wav"; printf 'other-assets:'; cat "$mp/fixtures/upper.wav"; printf ':trailer'; } > packed-media
 env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
   python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \

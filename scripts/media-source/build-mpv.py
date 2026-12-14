@@ -109,7 +109,8 @@ def compile_owner(root, google, sdk):
     cp = deps + ([sdk] if sdk else [])
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
-    keys = [TEXT + key for key in TEXT_TYPES] + [READER, *PCM]
+    keys = [TEXT + key for key in TEXT_TYPES] + [READER, *PCM, "androidx/media3/common/DecoderMode",
+                                                       "androidx/media3/mpvplayer/MpvDecoderMode"]
     if sdk:
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
@@ -160,7 +161,7 @@ def compile_owner(root, google, sdk):
 
 def native(root, ff, ndk, src, font):
     options = dict(os.environ, ANDROID_NDK_HOME=str(ndk), FINGMI593_ANDROID_AUDIO="1",
-                   FINGMI593_PCM_TAP="1", FINGMI593_FRAME_TAG="1", FINGMI593_OWNED_SEGMENTS="1")
+                   FINGMI593_OPEN_TV_DECODERS="1", FINGMI593_PCM_TAP="1", FINGMI593_FRAME_TAG="1", FINGMI593_OWNED_SEGMENTS="1")
     native_ff = ff / "native"
     ass, mp = root / "ass", root / "mpv"
     for step, args in (

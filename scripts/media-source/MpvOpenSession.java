@@ -1,5 +1,6 @@
 package com.fingmi593.tv;
 
+import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.audio.PlaybackPcmCapture.Status;
@@ -30,13 +31,17 @@ final class MpvOpenSession implements AutoCloseable {
     }
 
     static MpvOpenSession open(Object surface, boolean startPaused) {
-        Objects.requireNonNull(surface);
-        System.loadLibrary("fingmi593-open-session");
-        return new MpvOpenSession(surface, startPaused);
+        return open(surface, startPaused, MpvDecoderMode.AUTO);
     }
 
-    private MpvOpenSession(Object surface, boolean startPaused) {
-        if (!nativePrepare(surface, lease, startPaused)) throw new IllegalStateException("Cannot open MPV output");
+    static MpvOpenSession open(Object surface, boolean startPaused, MpvDecoderMode mode) {
+        Objects.requireNonNull(surface);
+        System.loadLibrary("fingmi593-open-session");
+        return new MpvOpenSession(surface, startPaused, Objects.requireNonNull(mode));
+    }
+
+    private MpvOpenSession(Object surface, boolean startPaused, MpvDecoderMode mode) {
+        if (!nativePrepare(surface, lease, startPaused, mode.nativeCode())) throw new IllegalStateException("Cannot open MPV output");
         try {
             var offer = new MpvOwnedBridge.Initialization(lease[0]);
             try {
@@ -178,7 +183,7 @@ final class MpvOpenSession implements AutoCloseable {
         if (worker != Thread.currentThread()) throw new IllegalStateException("Wrong MPV worker");
     }
 
-    private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused);
+    private static native boolean nativePrepare(Object surface, long[] lease, boolean startPaused, int mode);
     private static native void nativeRelease(long unadopted, long globalSurface, long tap);
     private static native long nativePcmEnable(long tap, boolean enabled);
     private static native boolean nativePcmSealed(long tap, long epoch);

@@ -34,6 +34,12 @@ if [[ "$session" == 1 ]]; then
     for feature in H264_DECODER HEVC_DECODER VP9_DECODER MPEGTS_DEMUXER SPDIF_MUXER; do
       grep -Fxq "#define CONFIG_$feature 1" "$ff/$target/config_components.h"
     done
+    if [[ "$target" != linux-host ]]; then
+      grep -Fxq '#define CONFIG_MEDIACODEC 1' "$ff/$target/config.h"
+      for codec in H264 HEVC VP8 VP9 AV1 MPEG2 MPEG4; do
+        grep -Fxq "#define CONFIG_${codec}_MEDIACODEC_DECODER 1" "$ff/$target/config_components.h"
+      done
+    fi
     for feature in LUA JAVASCRIPT CPLUGINS; do
       grep -Fxq "#define HAVE_$feature 0" "$mpv/$target/mpv/config.h"
     done

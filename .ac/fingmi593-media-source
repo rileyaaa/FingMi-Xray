@@ -1,1 +1,1 @@
-Validate the TV open producer batch: selected-track restore, owned concatenation, Exo PCM processor, speech timing, both ARM ABIs.
+Verify the TV open decoder batch: 7 Android video wrappers, three MPV choices and H.264 fallback, PCM subscription EOF and Exo effects, both ARM ABIs.
