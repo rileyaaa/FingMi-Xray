@@ -2,7 +2,6 @@ package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -62,8 +61,15 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         if (text.equals(reverse) || text.equals(backward) || text.equals(forward)) {
             holder.binding.getRoot().setOnClickListener(view -> {
                 if (owner != generation || holder.getBindingAdapterPosition() != position) return;
-                if (text.equals(reverse)) mListener.onRevSort();
-                else mListener.onRevPlay(holder.binding.text);
+                if (text.equals(reverse)) {
+                    mListener.onRevSort();
+                    return;
+                }
+                String direction = mListener.onRevPlay();
+                // Scrolling rebinds the arrow from the row model, not this TextView.
+                if (owner != generation) return;
+                mItems.set(position, direction);
+                if (holder.getBindingAdapterPosition() == position) holder.binding.text.setText(direction);
             });
         } else holder.binding.getRoot().setOnClickListener(null);
     }
@@ -72,7 +78,7 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
 
         void onRevSort();
 
-        void onRevPlay(TextView view);
+        String onRevPlay();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

@@ -1092,10 +1092,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
-    public void onRevPlay(TextView view) {
+    public String onRevPlay() {
         mVod.setRevPlay(!mHistory.isRevPlay());
-        view.setText(mHistory.getRevPlayText());
         Notify.show(mHistory.getRevPlayHint());
+        return getString(mHistory.getRevPlayText());
     }
 
     private boolean shouldEnterFullscreen(Episode item) {

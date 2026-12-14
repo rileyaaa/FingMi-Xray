@@ -668,6 +668,29 @@ class DetailHandoff {
             return pending && state && valid && tv.visibleRows(true) && held.click==null;
         }finally{workers.clear();App.drain();App.delayed.clear();}
     }
+    static boolean direction(boolean backward,boolean reuse,int taps) {
+        var tv=new Screen();tv.bind();tv.resume();publish(tv,"first");
+        try{
+            tv.mHistory.setRevPlay(backward);tv.rows();
+            var adapter=tv.mArrayAdapter;
+            var initial=new OrderRows.ViewHolder();initial.row=1;
+            adapter.onBindViewHolder(initial,1);
+            for(int i=0;i<taps;i++)initial.click.accept(null);
+            boolean expected=backward^((taps&1)!=0);
+            String label=tv.getString(expected?R.string.play_backward:R.string.play_forward);
+            if(tv.mHistory.isRevPlay()!=expected || !initial.text.getText().equals(label))return false;
+            // Scrolling may detach a button or recycle the same holder as a page jump.
+            initial.row=2;adapter.onBindViewHolder(initial,2);
+            if(initial.click!=null || !initial.text.getText().equals("1-2"))return false;
+            var rebound=reuse?initial:new OrderRows.ViewHolder();rebound.row=1;
+            adapter.onBindViewHolder(rebound,1);
+            if(!rebound.text.getText().equals(label))return false;
+            rebound.click.accept(null);
+            adapter.onBindViewHolder(rebound,1);
+            return tv.mHistory.isRevPlay()!=expected &&
+                    rebound.text.getText().equals(tv.getString(tv.mHistory.getRevPlayText()));
+        }finally{workers.clear();App.drain();App.delayed.clear();}
+    }
     static boolean focus(String change,boolean attached,boolean shown) {
         var tv=new Screen();tv.bind();tv.resume();publish(tv,"first");tv.rows();
         var row=new View();tv.mFocus1=row;
@@ -790,6 +813,10 @@ class DetailHandoff {
                 orders++;if(order(choice,button,backward))active++;
             }
         System.out.println("TV_VOD_ORDER "+active+"/"+orders+" JVM; source rows, detached and reused order buttons");
+        int arrows=0;
+        for(boolean backward:List.of(false,true))for(boolean reuse:List.of(false,true))
+            for(int taps:List.of(0,1,2,3))if(direction(backward,reuse,taps))arrows++;
+        System.out.println("TV_VOD_DIRECTION "+arrows+"/16 JVM; arrow after toggle, scroll and rebind");
         int focused=0;
         for(String change:List.of("other","manual","auto","ignored"))
             for(boolean attached:List.of(false,true))for(boolean shown:List.of(false,true))
@@ -806,7 +833,7 @@ class DetailHandoff {
         if(split("  ",List.of()))titles++;
         if(split(null,List.of()))titles++;
         System.out.println("TV_VOD_SEARCH_TITLE "+titles+"/11 JVM; empty, split and malformed titles");
-        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16)System.exit(1);
+        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16||arrows!=16)System.exit(1);
     }
 }
 """

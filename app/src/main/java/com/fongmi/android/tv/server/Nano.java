@@ -126,7 +126,9 @@ public class Nano extends NanoHTTPD {
         String url = session.getUri().trim();
         if (Ocr.isRequest(url)) return ocr.serve(session, url);
         Map<String, String> files = new HashMap<>();
-        if (session.getMethod() == Method.POST) parse(session, files);
+        // A failed body read may leave a partially populated parameter map.
+        if (session.getMethod() == Method.POST && !parse(session, files))
+            return error(Response.Status.BAD_REQUEST, "Could not read form.");
         if (url.startsWith("/tvbus")) return ok(LiveConfig.getResp());
         if (url.startsWith("/device")) return ok(Device.get().toString());
         for (Process process : process) if (process.isRequest(session, url)) return doResponse(process, session, url, files);
@@ -143,12 +145,14 @@ public class Nano extends NanoHTTPD {
         }
     }
 
-    private void parse(IHTTPSession session, Map<String, String> files) {
+    private boolean parse(IHTTPSession session, Map<String, String> files) {
         try {
             String ct = session.getHeaders().get("content-type");
             if (ct != null) session.getHeaders().put("content-type", ct.replace("multipart/form-data", "multipart/form-data; charset=utf-8"));
             session.parseBody(files);
+            return true;
         } catch (Exception ignored) {
+            return false;
         }
     }
 

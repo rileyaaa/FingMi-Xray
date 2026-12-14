@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
+import fi.iki.elonen.NanoHTTPD.Method;
 import fi.iki.elonen.NanoHTTPD.Response;
 import okhttp3.FormBody;
 
@@ -49,12 +50,7 @@ public class Action implements Process {
             return Nano.error(Response.Status.CONFLICT, "Phone import unavailable. Edit the draft on the TV.");
         if ("sync".equals(param)) return onSync(params);
         if ("refresh".equals(param)) return onRefresh(params);
-        if (!TextUtils.isEmpty(param)) doJob(param, params);
-        return Nano.ok();
-    }
-
-    private void doJob(String param, Map<String, String> params) {
-        switch (param) {
+        switch (param == null ? "" : param) {
             case "file" -> onFile(params);
             case "push" -> onPush(params);
             case "cast" -> onCast(params);
@@ -62,7 +58,13 @@ public class Action implements Process {
             case "setting" -> onSetting(params);
             case "control" -> onControl(params);
             case "danmaku" -> onDanmaku(params);
+            default -> {
+                // A form can end before its final action field, even without a read exception.
+                if (session.getMethod() == Method.POST)
+                    return Nano.error(Response.Status.BAD_REQUEST, "Missing or unsupported action.");
+            }
         }
+        return Nano.ok();
     }
 
     private void onFile(Map<String, String> params) {
