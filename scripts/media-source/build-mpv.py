@@ -169,7 +169,7 @@ def compile_owner(root, google, sdk):
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
     src = SCRIPTS.parent / "open-media/src/main/java"
     keys = [TEXT + key for key in TEXT_TYPES] + [READER, *HISTORY, *PCM, "androidx/media3/common/DecoderMode", "androidx/media3/common/MediaChapter",
-                                                       "androidx/media3/mpvplayer/MpvDecoderMode"]
+                                                       "androidx/media3/mpvplayer/MpvDecoderMode", "androidx/media3/mpvplayer/MpvLibrary"]
     if sdk:
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",

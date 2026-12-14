@@ -41,7 +41,7 @@ final class MpvOpenSession implements AutoCloseable {
 
     static MpvOpenSession open(Object surface, boolean startPaused, MpvDecoderMode mode) {
         Objects.requireNonNull(surface);
-        System.loadLibrary("fingmi593-open-session");
+        androidx.media3.mpvplayer.MpvLibrary.requireBundled();
         return new MpvOpenSession(surface, startPaused, Objects.requireNonNull(mode));
     }
 

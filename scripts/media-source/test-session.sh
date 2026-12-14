@@ -24,6 +24,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
   "$text/../DecoderMode.java" "$text/../MediaChapter.java" "$text/../../mpvplayer/MpvDecoderMode.java" "$here/DecoderModeCheck.java" \
+  "$text/../../mpvplayer/MpvLibrary.java" "$here/MpvBundledCheck.java" \
   "$text/../../ui/TvSeekWindow.java" "$here/TvSeekWindowCheck.java" \
   "$text/../../exoplayer/ChapterCatalog.java" "$here/ChapterCatalogCheck.java" \
   "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
@@ -61,6 +62,13 @@ c++ -std=c++17 -O2 -Wall -Wextra -Werror -shared -fPIC -Wl,--no-undefined \
   "$here/session.cpp" "$probe/"{MpvAndroidOwnedBinding,MpvOwnedBridgeJni}.cpp "$out/jni.o" \
   -L"$prefix/lib" -lmpv -L"$ff/linux-host" -lffmpeg -pthread -o "$out/libfingmi593-open-session.so"
 cd "$out"
+for presence in absent present; do
+  directory="$out"
+  if test "$presence" = absent; then directory="$out/compiled-config"; fi
+  env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 20s \
+    python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni \
+      -Djava.library.path="$directory" -cp "$out/classes:$cp" androidx.media3.mpvplayer.MpvBundledCheck "$presence"
+done
 env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 20s \
   python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni \
     -Djava.library.path="$out" -cp "$out/classes:$cp" com.fingmi593.tv.DecoderModeCheck

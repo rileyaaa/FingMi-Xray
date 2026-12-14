@@ -17,6 +17,7 @@
 #endif
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
+    if (mpv_client_api_version() != MPV_CLIENT_API_VERSION) return JNI_ERR;
     return fingmi593::registerAudioJavaVm(vm);
 }
 

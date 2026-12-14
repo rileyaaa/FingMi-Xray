@@ -203,12 +203,41 @@ def effects(src):
             case VideoAdjustmentController.TUNNEL -> R.string.error_video_effect_tunnel;""")
 
 
+def mpv_app(src):
+    src = one(src, "import androidx.media3.mpvplayer.MpvLibrary;\n", "")
+    src = one(src, "import com.fongmi.android.tv.player.mpv.MpvUtil;\n", "")
+    return one(src, "        MpvLibrary.setLibraryLoader(MpvUtil::loadRuntime);\n", "")
+
+
+def mpv_selector(src):
+    src = one(src, "import com.github.catvod.utils.RuntimeModule;", "import androidx.media3.mpvplayer.MpvLibrary;")
+    return one(src, "RuntimeModule.MPV.isInstalled()", "MpvLibrary.isAvailable()")
+
+
+def mpv_util(src):
+    # The dedicated legacy module health check in ModuleViewModel still owns
+    # loadRuntime(). Never route the bundled player to an external module.
+    src = one(src, """        if (RuntimeModule.MPV.isInstalled()) return true;
+        Notify.show(ResUtil.getString(R.string.error_module_missing, RuntimeModule.MPV.title));
+        return false;""", "        return isAvailable();")
+    return one(src, """            boolean available = MpvPlayer.isAvailable();
+            if (available) runtimeError = null;
+            return available;""", """            androidx.media3.mpvplayer.MpvLibrary.requireBundled();
+            runtimeError = null;
+            return true;""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
         raise ValueError("Use a new external source directory")
     original = REPO / "app/src/main/java"
-    changed = {EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
+    app = EXO.parent.parent
+    changed = {app / "App.java": mpv_app,
+               app / "setting/PlayerSetting.java": mpv_selector,
+               app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
+               EXO.parent / "mpv/MpvUtil.java": mpv_util,
+               EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
                EXO.parent / "subtitle/PrefetchedAudioSubtitleTranslation.java": prefetch,
                EXO.parent / "PlayerManager.java": manager, EXO / "ExoPlayerEffect.java": effects}
