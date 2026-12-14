@@ -218,7 +218,7 @@ def main():
     args.add_argument("producer", type=Path, help="This job's verified external open producer output")
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
-    how.add_argument("--extras", type=Path, help="Offline app-media.lock AARs and app-dlna.lock JARs")
+    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock and app-binding.lock inputs")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -231,7 +231,11 @@ def main():
     libs.extend(app_inputs(opt.extras, out, classes))
     libs.extend(open_inputs(root, out, classes))
     libs.extend([sdk, MPV["compile_guava"](sdk)])
-    diagnostic(app_units(root / "tv-sources"), libs, out, classes)
+    # Official generator outputs are only for this separate attribution gate.
+    bindings = runpy.run_path(str(HERE / "tv-bindings.py"))
+    generated, runtime = bindings["generate"](root / "audio/inputs/google/ui.aar", opt.extras, out, classes)
+    libs.extend(runtime)
+    diagnostic(app_units(root / "tv-sources") + generated, libs, out, classes)
 
 
 if __name__ == "__main__":

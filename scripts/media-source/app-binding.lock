@@ -1,0 +1,16 @@
+5afc610d5f939fd47204da82a45974c38c6c72ce697059c1418ec65077236aea common-32.5.3.jar https://dl.google.com/dl/android/maven2/com/android/tools/common/32.5.3/common-32.5.3.jar
+f41f7baacd716896447ace9758621f62c1c6b0a91d89acee488da26fc477c84f commons-io-2.16.1.jar https://repo.maven.apache.org/maven2/commons-io/commons-io/2.16.1/commons-io-2.16.1.jar
+1dfb301cceafe99ca488c90f07763e0855e8ab462b4b378f78072082bd08ce21 databinding-compiler-common-9.5.3.jar https://dl.google.com/dl/android/maven2/androidx/databinding/databinding-compiler-common/9.5.3/databinding-compiler-common-9.5.3.jar
+b918c98a7e44dbe94ebd9fe3e40cddaadb5a93e6a78eb6008b42df237241e538 guava-33.4.0-jre.jar https://repo.maven.apache.org/maven2/com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar
+4ffabb06be454a05e4398e20c77fa2b6308d4b88dfbef7ca30a76b5b7d5505ef istack-commons-runtime-3.0.8.jar https://repo.maven.apache.org/maven2/com/sun/istack/istack-commons-runtime/3.0.8/istack-commons-runtime-3.0.8.jar
+8b0a0f52fa8b05c5431921a063ed866efaa41dadf2e3a7ee3e1961f2b0d9645b jakarta.activation-api-1.2.1.jar https://repo.maven.apache.org/maven2/jakarta/activation/jakarta.activation-api/1.2.1/jakarta.activation-api-1.2.1.jar
+69156304079bdeed9fc0ae3b39389f19b3cc4ba4443bc80508995394ead742ea jakarta.xml.bind-api-2.3.2.jar https://repo.maven.apache.org/maven2/jakarta/xml/bind/jakarta.xml.bind-api/2.3.2/jakarta.xml.bind-api-2.3.2.jar
+4c7517e848a71b36d069d12bb3bf46a70fd4cda3105d822b0ed2e19c00b69291 javapoet-1.13.0.jar https://repo.maven.apache.org/maven2/com/squareup/javapoet/1.13.0/javapoet-1.13.0.jar
+e6e0a1e89fb6ff786279e6a0082d5cef52dc2ebe67053d041800737652b4fd1b jaxb-runtime-2.3.2.jar https://repo.maven.apache.org/maven2/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.jar
+757bfe906193b8b651e79dc26cd67d6b55d0770a2cdfb0381591504f779d4a76 juniversalchardet-1.0.3.jar https://repo.maven.apache.org/maven2/com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.jar
+9c67cc79efd6b9215b49d2a4308f5f3433537376c7c88e89bdd6729bd096e61a kotlin-stdlib-2.2.10.jar https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10.jar
+24d9d0877a956ebd6e586640147bc6bd52ce904f0e6ab740be0899271e354543 layoutlib-api-32.5.3.jar https://dl.google.com/dl/android/maven2/com/android/tools/layoutlib/layoutlib-api/32.5.3/layoutlib-api-32.5.3.jar
+1c31ae4dad5fd22d6cabc938cbd24a4842c133cd2452f9daf8ca32489c909b09 sdk-common-32.5.3.jar https://dl.google.com/dl/android/maven2/com/android/tools/sdk-common/32.5.3/sdk-common-32.5.3.jar
+773f79306eb0ca2447af8752e923ce6269e201e7fe6b275cc76e2998ee87e838 appcompat-1.8.0.aar https://dl.google.com/dl/android/maven2/androidx/appcompat/appcompat/1.8.0/appcompat-1.8.0.aar
+19e8fab43df6870f8e4322059624384be0279da56dc910529ff591dc674008cd material-1.14.0.aar https://dl.google.com/dl/android/maven2/com/google/android/material/material/1.14.0/material-1.14.0.aar
+331cef19870a225d6426789b382a6ad9c5f49e942295c3b454e75c7be488cdcc viewbinding-9.5.3.aar https://dl.google.com/dl/android/maven2/androidx/databinding/viewbinding/9.5.3/viewbinding-9.5.3.aar
