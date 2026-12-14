@@ -15,3 +15,4 @@ d794de75a9c52410b1c4bcebcd71ce1605e1745abcd210c3ffeb346f4ddce819 open/ffmpeg-8.1
 c3bcd704959026e0d644b0260f9e682a2e26e7357c2cf82d990bcb323f800d49 google/decoder.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-decoder/1.11.1/media3-decoder-1.11.1.aar
 588592baec110837c33ce0c82bb76464203e6b0621177bbe5d88779001a6f1ed google/exoplayer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer/1.11.1/media3-exoplayer-1.11.1.aar
 1e343917ebf27ba96fe4dc52b1cad7fd32b738fbc6355bb6cd5b3b305d7212d0 google/annotation.jar https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar
+6b2d58d23a0c53425249d8b7c945600019d61a8b404c8fb8cd9ca860c5738508 google/extractor.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-extractor/1.11.1/media3-extractor-1.11.1.aar

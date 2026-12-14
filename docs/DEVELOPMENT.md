@@ -633,3 +633,26 @@ call Gradle. No old media verification gates or application selection change.
   read all three control timings including 100 hours and a sub-ms cue.
   These control values and export tests do not attest OCR, machine translation
   or a replacement of the complete transcript/session APIs.
+
+#### External subtitle input for the open TV components
+
+- The replacement loader consumes the already selected MediaItem's
+  DataSource.Factory. It never chooses its own remote/local source and must
+  close every attempted open. The production SubtitleFileContent caller
+  remains responsible for URI scheme selection and cancellation tracking.
+- The public [AndroidX 1.11.1 extractor](https://dl.google.com/dl/android/maven2/androidx/media3/media3-extractor/1.11.1/media3-extractor-1.11.1.aar)
+  (Apache 2.0, SHA-256 in scripts/media-source/ffmpeg.lock) supplies
+  SubtitleParser. Collect native cue times instead of flattening overlapping
+  intervals through the legacy subtitle timeline. Explicit image markers do
+  not mean that an image was transcribed. Preserve partial / unsupported /
+  truncated states, including unknown end times.
+- Linux host checks against the pinned Media3 DataReader cover 7-byte reads,
+  unknown length, short/excess data, cancellation during read and publication,
+  overlapping cues, mixed image/text and the 8 MiB and 20,000 cue bounds.
+  The Android SDK build additionally compiles both loader APIs and verifies
+  their DEX descriptors. It reads a preinstalled build tool's Guava classpath
+  for the ImmutableList signature, logs the jar hash, and never ships that
+  jar. The App's runtime dependency remains separate.
+- Source component only. Parsing on Android, display on a Surface, transcript
+  navigation and TV playback still need integration. No official media input
+  receipt, signature or APK is produced by this verification.

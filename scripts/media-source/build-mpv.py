@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import tarfile
 from zipfile import ZipFile
@@ -23,6 +24,9 @@ LOCK = HERE / "mpv.lock"
 OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
+READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
+ADAPTERS = ("androidx/media3/exoplayer/text/DefaultSubtitleContentLoader",
+            "androidx/media3/mpvplayer/MpvSubtitleContentLoader")
 SESSION = "libfingmi593-open-session.so"
 AUDIO = "fingmi593-ffmpeg-audio-open.aar"
 LIBS = {"libmpv.so", "libass.so", "libplacebo.so", "libc++_shared.so", SESSION}
@@ -64,28 +68,52 @@ def inputs(root, source):
     return dest, font
 
 
+def compile_guava(sdk):
+    # CuesWithTiming.cues has an ImmutableList descriptor. Only read the builder
+    # toolchain's API here. The App resolves its runtime libraries separately.
+    tools = sdk.parents[2] / "cmdline-tools/latest/lib"
+    candidates = sorted(tools.rglob("guava*.jar"))
+    mvn = shutil.which("mvn")
+    if mvn:
+        candidates.extend(sorted((Path(mvn).resolve().parents[1] / "lib").glob("guava*.jar")))
+    for jar in candidates:
+        jar = jar.resolve()
+        if not (jar.is_relative_to("/usr") or jar.is_relative_to("/opt")):
+            continue
+        with ZipFile(jar) as api:
+            if "com/google/common/collect/ImmutableList.class" in api.namelist():
+                print("COMPILE_ONLY_GUAVA", jar.name, sha(jar.read_bytes()), flush=True)
+                return jar
+    raise ValueError("Guava API unavailable in installed builder tools")
+
+
 def compile_owner(root, google, sdk):
     headers, classes = root / "jni", root / "classes"
     headers.mkdir()
     deps = [google / (key + ".jar") for key in ("common", "datasource", "annotation")]
+    if sdk:
+        deps.extend([google / "exoplayer.jar", google / "extractor.jar", compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
-    text = SCRIPTS.parent / "open-media/src/main/java" / TEXT
-    with ZipFile(google / "common.jar") as common:
-        require(not any(TEXT + name + ".class" in common.namelist() for name in TEXT_TYPES),
-                "Duplicate text API in Media3")
+    src = SCRIPTS.parent / "open-media/src/main/java"
+    keys = [TEXT + key for key in TEXT_TYPES] + [READER]
+    if sdk:
+        keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
                     "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
                     "-d", classes, "-h", headers, HERE / "MpvOpenSession.java",
                     *(APP / (key + ".java") for key in BRIDGE),
-                    *(text / (key + ".java") for key in TEXT_TYPES)], check=True)
+                    *(src / (key + ".java") for key in keys)], check=True)
     blobs = {p.relative_to(classes).as_posix(): p.read_bytes() for p in classes.rglob("*.class")}
     name = OWNER + "MpvOpenSession.class"
     # The App owns the other classes. Only the new lifecycle component belongs to the AAR.
     require(name in blobs and all(OWNER + k + ".class" in blobs for k in BRIDGE), "Missing App bridge")
     (root / "classes.jar").write_bytes(archive({name: blobs.pop(name)}))
-    captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith(TEXT)}
-    require(len(captions) == 5 and all(TEXT + name + ".class" in captions for name in TEXT_TYPES),
-            "Missing open subtitle classes")
+    captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
+    expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State"}
+    require(set(captions) == {key + ".class" for key in expected}, "Wrong open subtitle classes")
+    for jar in deps:
+        with ZipFile(jar) as api:
+            require(set(captions).isdisjoint(api.namelist()), "Duplicate subtitle classes in " + jar.name)
     (root / "fingmi593-text.jar").write_bytes(archive(captions))
     (root / "existing-app.jar").write_bytes(archive(blobs))
     return deps
@@ -181,7 +209,8 @@ def bundle(root, ff, ndk, sdk, deps):
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
             for key in (*BRIDGE, "MpvOpenSession")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
-    print("OPEN_TEXT_D8 API24", sha((root / "fingmi593-text.jar").read_bytes()))
+    require(all(("L" + key + ";").encode() in data for key in (READER, *ADAPTERS)), "Subtitle loader DEX mismatch")
+    print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
     print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=19/19 each; closure=7 each;", out.name, len(blob), sha(blob))

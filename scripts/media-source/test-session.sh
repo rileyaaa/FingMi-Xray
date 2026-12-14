@@ -22,8 +22,10 @@ cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
   "$here/MpvOpenSession.java" "$here/OpenSessionHostCheck.java" "$timing" \
-  "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java"
+  "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
+  "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
+java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.SubtitleInputCheck "$out/captions.vtt"
 ffprobe -v error -protocol_whitelist file -select_streams s:0 -show_entries packet=pts,duration -of csv=p=0 \
   "$out/captions.vtt" > "$out/decoded-pts.csv"
 diff -u <(printf '%s\n' 37,204 250,1 360000123,1000) "$out/decoded-pts.csv"
