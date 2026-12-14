@@ -48,3 +48,11 @@ jobs:
             exit 1
           fi
           sha256sum "$dest/audio/fingmi593-ffmpeg-audio-open.aar" "$dest/fingmi593-mpv-session-open.aar"
+      - name: Type-check all TV App sources against the same open pair (no Gradle, no signing)
+        if: ${{ success() }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
+          python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --fetch
