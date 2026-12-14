@@ -26,10 +26,12 @@ OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
 PCM = tuple("androidx/media3/common/audio/" + key for key in (
+    "AudioChannelMode", "AudioEffectParameters", "PcmSoundStage",
     "TimedPcmBuffer", "Pcm16MonoConverter", "AudioPcmSource", "PlaybackPcmCapture", "BufferedPlaybackPcmCapture"
-)) + ("androidx/media3/exoplayer/audio/CapturingAudioProcessor",)
+)) + ("androidx/media3/exoplayer/audio/CapturingAudioProcessor", "androidx/media3/exoplayer/audio/PcmEffectProcessor")
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 ADAPTERS = (TEXT + "SubtitleSelectionState",
+            "androidx/media3/exoplayer/audio/ExoAudioEffectController",
             "androidx/media3/common/util/TrackChoice",
             "androidx/media3/common/util/TrackSelectionMatcher",
             "androidx/media3/common/util/TrackRestoreQueue",
@@ -139,6 +141,8 @@ def compile_owner(root, google, sdk):
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
     expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State",
                             "androidx/media3/common/audio/TimedPcmBuffer$Chunk",
+                            "androidx/media3/common/audio/AudioEffectParameters$Builder",
+                            "androidx/media3/common/audio/PcmSoundStage$Band",
                             "androidx/media3/common/audio/AudioPcmSource$Stream",
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}

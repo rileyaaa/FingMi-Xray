@@ -27,12 +27,14 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/NativeCaptureCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/audio/"{AudioSubtitleCaptureScope,AudioSubtitlePcmInput}.java \
-  "$text/../audio/"{Pcm16MonoConverter,TimedPcmBuffer,AudioPcmSource,PlaybackPcmCapture,BufferedPlaybackPcmCapture}.java \
-  "$text/../../exoplayer/audio/CapturingAudioProcessor.java" "$here/DecodedSpeechCheck.java" \
+  "$here/../../app/src/main/java/com/fongmi/android/tv/player/effect/audio/AudioEffectBands.java" "$here/AudioEffectCheck.java" \
+  "$text/../audio/"{AudioChannelMode,AudioEffectParameters,PcmSoundStage,Pcm16MonoConverter,TimedPcmBuffer,AudioPcmSource,PlaybackPcmCapture,BufferedPlaybackPcmCapture}.java \
+  "$text/../../exoplayer/audio/"{CapturingAudioProcessor,PcmEffectProcessor}.java "$here/DecodedSpeechCheck.java" \
   "$text/../util/"{TrackChoice,TrackRestoreQueue}.java "$here/TrackChoiceCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.EdlFormatCheck
 java -cp "$out/classes:$cp" androidx.media3.common.util.TrackChoiceCheck
+java -cp "$out/classes:$cp" androidx.media3.common.audio.AudioEffectCheck
 java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
 java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.SubtitleInputCheck "$out/captions.vtt"
 ffprobe -v error -protocol_whitelist file -select_streams s:0 -show_entries packet=pts,duration -of csv=p=0 \

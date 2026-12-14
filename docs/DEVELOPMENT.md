@@ -832,3 +832,21 @@ including in four repeat runs under JNI checking. These are decoded packets,
 not a recording of rendered speakers. Linux uses a paced null audio device;
 Android still configures AudioTrack. Not a TV/ART, translation-service or full
 application result.
+
+#### Exo TV equalizer and PCM preview
+
+The open Exo path implements the controller used by ExoPlayerEffect. One
+renderer-local PCM processor follows the TV's ten band centers, preamp with
+positive-band compensation, boost, center, balance and audio layout choices.
+Stable volume uses linked peak compression; loudness balances a running
+programme RMS, not an EBU R128 measurement. EQ, channel coefficients and
+dynamics are independent implementations, not a parity claim. Stereo and
+mono folds keep the negotiated frame layout (5.1/7.1 send the fold to their
+front pair); reverse leaves center and LFE in place. Processor reset/format
+flush forgets old filter history; effects-off reuses the renderer slot.
+
+`scripts/media-source/test-session.sh` compiles the real AudioEffectBands
+and checks ten TV centers, +600 mB at 1 kHz (1.99529 measured amplitude
+ratio), preamp recovery, unchanged neutral PCM, 1 vs 257 frame blocks,
+float/PCM16 clipping and linked dynamics. The test measures the DSP, not
+the Android output device, MPV filters or effect preview screens.
