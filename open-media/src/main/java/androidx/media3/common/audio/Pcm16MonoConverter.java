@@ -27,7 +27,21 @@ public final class Pcm16MonoConverter {
         this.outputHz = outputHz;
         this.channels = channels;
         this.encoding = encoding;
-        this.width = channels * switch (encoding) {
+        this.width = channels * sampleBytes(encoding);
+        order = orderOf(encoding);
+        radius = (int) Math.ceil(16 * Math.max(1d, (double) inputHz / outputHz));
+        ring = new double[2 * radius + 2];
+    }
+
+    static boolean supports(int rate, int channels, int encoding, int length) {
+        try {
+            return rate >= 8000 && rate <= 192000 && channels >= 1 && channels <= 32 &&
+                    length > 0 && length % (channels * sampleBytes(encoding)) == 0;
+        } catch (IllegalArgumentException unsupported) { return false; }
+    }
+
+    private static int sampleBytes(int encoding) {
+        return switch (encoding) {
             case C.ENCODING_PCM_8BIT -> 1;
             case C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 2;
             case C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 3;
@@ -36,14 +50,15 @@ public final class Pcm16MonoConverter {
             case C.ENCODING_PCM_DOUBLE, C.ENCODING_PCM_DOUBLE_BIG_ENDIAN -> 8;
             default -> throw new IllegalArgumentException("Not linear PCM");
         };
-        order = switch (encoding) {
+    }
+
+    private static ByteOrder orderOf(int encoding) {
+        return switch (encoding) {
             case C.ENCODING_PCM_16BIT_BIG_ENDIAN, C.ENCODING_PCM_24BIT_BIG_ENDIAN,
                  C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT_BIG_ENDIAN,
                  C.ENCODING_PCM_DOUBLE_BIG_ENDIAN -> ByteOrder.BIG_ENDIAN;
             default -> ByteOrder.LITTLE_ENDIAN;
         };
-        radius = (int) Math.ceil(16 * Math.max(1d, (double) inputHz / outputHz));
-        ring = new double[2 * radius + 2];
     }
 
     private double sample(ByteBuffer input) {

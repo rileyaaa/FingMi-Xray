@@ -117,7 +117,52 @@ public final class DecodedSpeechCheck {
         for (int i = 64; i < down.length - 64; i += 2) check(Math.abs(checkStopBand.getShort(i)) < 55);
     }
 
+    private static void retire() {
+        var tap = new PlaybackPcmCapture();
+        var client = new BufferedPlaybackPcmCapture(tap);
+        var late = new BufferedPlaybackPcmCapture(tap);
+        Object a = new Object(), b = new Object(), period = new Object(), epoch = new Object();
+        check(client.capture(a) && tap.ticket() == null && !late.capture(b));
+        tap.changeOutput(PlaybackPcmCapture.Status.AVAILABLE);
+        Object first = tap.ticket();
+        var pcm = ByteBuffer.wrap(new byte[]{1, 2, 3, 4});
+        check(first != null && tap.publish(first, period, epoch, 8000, 1, C.ENCODING_PCM_16BIT, pcm, 0, 250));
+        var previous = client.stream();
+        check(previous != null && previous.generation() == epoch && previous.periodUid() == period);
+        check(late.stream() == null && !late.capture(null));
+        check(client.capture(b) && !tap.publish(first, period, epoch, 8000, 1, C.ENCODING_PCM_16BIT, pcm, 0, 250));
+        check(client.stream() == null && previous.queue().token == a);
+        var second = tap.ticket();
+        check(tap.publish(second, period, epoch, 8000, 1, C.ENCODING_PCM_16BIT, pcm, 250, 500));
+        var next = client.stream();
+        check(next != previous && next.queue().token == b);
+        var drain = new AtomicInteger();
+        late.drain(drain::incrementAndGet);
+        check(drain.get() == 0);
+        client.drain(drain::incrementAndGet);
+        client.drain(drain::incrementAndGet);
+        check(drain.get() == 1 && client.stream() == next);
+        check(!tap.publish(second, period, epoch, 8000, 1, C.ENCODING_PCM_16BIT, pcm, 500, 750));
+        check(client.capture(null) && client.stream() == null);
+        for (var status : PlaybackPcmCapture.Status.values()) {
+            tap.changeOutput(status);
+            check(tap.getStatus() == status);
+            boolean admitted = status == PlaybackPcmCapture.Status.AVAILABLE || status == PlaybackPcmCapture.Status.PENDING;
+            check(client.capture(a) == admitted);
+            check(client.capture(null));
+        }
+        tap.changeOutput(PlaybackPcmCapture.Status.AVAILABLE);
+        check(client.capture(a));
+        Object third = tap.ticket();
+        tap.changeOutput(PlaybackPcmCapture.Status.AVAILABLE);
+        check(tap.ticket() != third && !tap.publish(third, period, epoch, 8000, 1, C.ENCODING_PCM_16BIT, pcm, 0, 250));
+        check(!tap.publish(tap.ticket(), period, epoch, 8000, 2, -1, pcm, 0, 250));
+        check(tap.getStatus() == PlaybackPcmCapture.Status.UNSUPPORTED_OUTPUT && tap.ticket() == null);
+        System.out.println("OPEN_PCM_CAPTURE replacement, status, stream identity, output epoch and exactly-one drain");
+    }
+
     public static void main(String[] args) throws Exception {
+        retire();
         queue();
         formats();
         rates();
@@ -125,15 +170,22 @@ public final class DecodedSpeechCheck {
         var period = new Object();
         var mode = AudioSubtitleCaptureScope.Mode.PCM;
         var owner = scope.open(period, mode);
-        var queue = new TimedPcmBuffer(owner);
+        var tap = new PlaybackPcmCapture();
+        AudioPcmSource source = new BufferedPlaybackPcmCapture(tap);
+        check(source.capture(owner));
+        tap.changeOutput(PlaybackPcmCapture.Status.AVAILABLE);
+        var receipt = tap.ticket();
+        var epoch = new Object();
         var intake = new AudioSubtitlePcmInput(scope, owner, period, 5, 2, 2, new AudioSubtitlePcmInput.Sink() {
             @Override public void samples(AudioSubtitlePcmInput.Frame frame, boolean gap,
                                           java.util.function.BooleanSupplier current) {
                 check(current.getAsBoolean() && gap == (frame.startUs == 0));
-                check(queue.offerTimed(frame.samples(), frame.startUs, frame.endUs));
+                check(tap.publish(receipt, period, epoch, frame.rate, frame.channels, C.ENCODING_PCM_16BIT,
+                        frame.samples(), frame.startUs, frame.endUs));
             }
             @Override public void finish(AudioSubtitlePcmInput.Terminal end) {
                 check(end.isCurrent() && end.lastSourceEndUs >= 3_900_000);
+                source.drain(() -> check(source.stream().queue().peek() == null));
             }
         });
         var data = Files.readAllBytes(Path.of(args[0]));
@@ -148,6 +200,10 @@ public final class DecodedSpeechCheck {
                     ByteBuffer.wrap(data, offset, length));
             check(!intake.offer(frame, period, mode, false, () -> false));
             check(intake.offer(frame, period, mode, false, () -> true));
+            var stream = source.stream();
+            check(stream.generation() == epoch && stream.periodUid() == period);
+            var queue = stream.queue();
+            check(queue.token == owner);
             var first = queue.peek();
             check(first.startUs() == clock);
             clock = first.endUs();

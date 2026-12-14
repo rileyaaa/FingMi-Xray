@@ -1,1 +1,1 @@
-Validate both open TV ABIs: MPV track switching, paired ASS selection, decoded 2x PCM and AndroidX TV track API.
+Validate the TV open producer batch: selected-track restore, owned concatenation, Exo PCM processor, speech timing, both ARM ABIs.

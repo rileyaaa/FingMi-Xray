@@ -25,7 +25,9 @@ LOCK = HERE / "mpv.lock"
 OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
-PCM = ("androidx/media3/common/audio/TimedPcmBuffer", "androidx/media3/common/audio/Pcm16MonoConverter")
+PCM = tuple("androidx/media3/common/audio/" + key for key in (
+    "TimedPcmBuffer", "Pcm16MonoConverter", "AudioPcmSource", "PlaybackPcmCapture", "BufferedPlaybackPcmCapture"
+)) + ("androidx/media3/exoplayer/audio/CapturingAudioProcessor",)
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 ADAPTERS = (TEXT + "SubtitleSelectionState",
             "androidx/media3/common/util/TrackChoice",
@@ -136,7 +138,10 @@ def compile_owner(root, google, sdk):
     (root / "classes.jar").write_bytes(archive(session))
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
     expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State",
-                            "androidx/media3/common/audio/TimedPcmBuffer$Chunk"}
+                            "androidx/media3/common/audio/TimedPcmBuffer$Chunk",
+                            "androidx/media3/common/audio/AudioPcmSource$Stream",
+                            "androidx/media3/common/audio/PlaybackPcmCapture$Status",
+                            "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
         expected.update(["androidx/media3/common/util/TrackSelectionRestorer$Selection",
                          "androidx/media3/mpvplayer/MpvEdl$Builder"])

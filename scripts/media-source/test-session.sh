@@ -26,7 +26,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$here/../../app/src/main/java/com/fongmi/android/tv/player/audio/"{AudioSubtitleCaptureScope,AudioSubtitlePcmInput}.java \
-  "$text/../audio/"{Pcm16MonoConverter,TimedPcmBuffer}.java "$here/DecodedSpeechCheck.java" \
+  "$text/../audio/"{Pcm16MonoConverter,TimedPcmBuffer,AudioPcmSource,PlaybackPcmCapture,BufferedPlaybackPcmCapture}.java \
+  "$text/../../exoplayer/audio/CapturingAudioProcessor.java" "$here/DecodedSpeechCheck.java" \
   "$text/../util/"{TrackChoice,TrackRestoreQueue}.java "$here/TrackChoiceCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" androidx.media3.mpvplayer.EdlFormatCheck

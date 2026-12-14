@@ -799,3 +799,15 @@ at 16 kHz, 880 Hz in four windows. Also checked stale captures, duplicate end,
 overflow, 11 sample representations, 16 rate pairs, byte-identical packet
 splits and rejection of a 12 kHz alias. No microphone, online transcription,
 Android sink or live translation service was exercised.
+
+The open CapturingAudioProcessor fits ExoPlayerSession's custom processor
+slot: it wraps the existing effect, timestamps consumed input from the
+Media3 [StreamMetadata](https://developer.android.com/reference/androidx/media3/common/audio/AudioProcessor.StreamMetadata)
+period and offset, and preserves normal output whether the effect is active
+or not. The playback subscription revokes outstanding tickets on capture
+and output changes. A single accepted drain closes input without erasing its
+queued tail. The host decoded-speech test now passes all samples through
+the actual subscription and app capture owner; it also rejects a stale
+writer, competing client and a repeated drain. The processor compiles
+against the pinned Media3 classes; the actual Android AudioSink and active
+Android effect chain still require a device/runtime check.
