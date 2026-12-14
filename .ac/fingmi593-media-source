@@ -1,1 +1,1 @@
-Recheck the cumulative TV guide, source selection, standby, subtitle, audio and repeat handoff changes since f4ae58b in one paired ARM / SDK37 non-APK batch. No signing.
+Check cumulative 593 TV changes through 4e15c357c0aceb83c122a36d7a22a7494a2645c1 (catalog, Favorites, guide, artwork and title search). One dual ARM module + SDK 37 Java verification; no APK or signing.
