@@ -51,6 +51,14 @@ AUDIO = "androidx.media3.exoplayer.audio.TvAudioOutput"
 
 
 def session(src):
+    # Stock 1.11.1 publishes a completion or an error, no paused callback.
+    # Preserve the original ownership checks at both completion and handoff.
+    src = one(src, """        @Override
+        public void onPreloadPaused(@NonNull MediaItem mediaItem) {
+            onPreloadReady(mediaItem);
+        }
+
+""", "")
     src = one(src, "    private final DecoderManager decoderManager;",
               "    " + AUDIO + " audioOutput() { return renderers.audioOutput(); }\n\n    private final DecoderManager decoderManager;")
     src = one(src, "    private final DecoderManager decoderManager;",
@@ -306,6 +314,11 @@ def mpv_selector(src):
 
 
 def mpv_engine(src):
+    # The TV API is Media3 Consumer; the isolated session uses the JDK interface.
+    # A bound method reference preserves direct callback delivery, including null.
+    for call in ("observeSubtitleText(selection, listener", "observeBitmapSubtitleOutput(selection, listener",
+                 "addSubtitleUnselected(subtitle, onCompleted"):
+        src = one(src, f"return player.{call});", f"return player.{call}::accept);")
     return one(src, "public DiscMenuController getDiscMenuController() {\n        return player;",
                "public DiscMenuController getDiscMenuController() {\n        return player.disc();")
 
@@ -412,6 +425,51 @@ def overlay(src):
     return one(src, "view.addSubtitleView(captions);", OUTPUT + "view).addSubtitleView(captions);")
 
 
+def local_scripts(src):
+    # Keep App-side storage, migrations and user selection. Pass only a typed
+    # plan snapshot to the player. No wrapper path or script bytes reach libmpv.
+    return one(src, "    static synchronized File prepareRunner(Item item, String generation) throws IOException {",
+               """    static synchronized androidx.media3.mpvplayer.TvButtons.Entry localPlan(Item item, String generation) throws IOException {
+        if (!item.enabled) throw new IOException("Disabled playback action");
+        String text = item.command;
+        if (!item.isCommand()) {
+            migrate(item);
+            File source = item.source();
+            File folder = new File(new File(Path.tv().getCanonicalFile(), "mpv/lua"), item.id);
+            File file = new File(folder, item.fileName);
+            if (!file.equals(source.getCanonicalFile()) || !file.isFile()) throw new IOException("Missing local playback action");
+            try (InputStream input = new java.io.FileInputStream(file)) {
+                text = readText(input);
+            }
+        }
+        return new androidx.media3.mpvplayer.TvButtons.Entry(item.id, generation, item.fileName, text, item.isCommand(), item.automatic);
+    }
+
+    static synchronized File prepareRunner(Item item, String generation) throws IOException {""")
+
+
+def script_session(src):
+    src = one(src, "import java.io.File;", "import androidx.media3.mpvplayer.TvButtons;")
+    if src.count("Map<File, MpvScripts.Item>") != 2:
+        raise ValueError("Review changed script map ownership")
+    src = src.replace("Map<File, MpvScripts.Item>", "Map<TvButtons.Entry, MpvScripts.Item>")
+    src = one(src, "File file = MpvScripts.prepareStartup(item, generation).getAbsoluteFile();",
+              "TvButtons.Entry file = MpvScripts.localPlan(item, generation);")
+    src = one(src, "File runnerFile = MpvScripts.prepareRunner(item, runner.generation);",
+              "TvButtons.Entry runnerFile = MpvScripts.localPlan(item, runner.generation);")
+    src = one(src, "player.loadScript(runnerFile.getAbsolutePath(), runner::onLoaded)",
+              "player.tvButtons().loadScript(runnerFile, runner::onLoaded)")
+    for action, count in (("setLogListener", 2), ("setStartupScripts", 1), ("getScriptData", 2),
+                          ("getInputBindings", 1), ("unloadScript", 2), ("runScriptBinding", 1)):
+        anchor = "player." + action + "("
+        if src.count(anchor) != count:
+            raise ValueError("Changed TV script lifecycle " + action)
+        src = src.replace(anchor, "player.tvButtons()." + action + "(")
+    src = one(src, "for (Runner runner : runners.values()) runner.release(false);",
+              "for (Runner runner : runners.values()) runner.release(true);\n        player.tvButtons().clearStartup();")
+    return src
+
+
 def player_engine(src):
     # The closed HLS helper affected only engine ownership and speculative preload.
     # Route manifests and unknown HTTP types to the owner's Media3 loader.
@@ -476,6 +534,8 @@ def stage(dest):
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                app / "ui/dialog/AudioSettingPanel.java": panel,
+               EXO.parent / "mpv/MpvScripts.java": local_scripts,
+               EXO.parent / "mpv/MpvScriptSession.java": script_session,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,
                EXO.parent / "mpv/MpvPlayerEngine.java": mpv_engine,
                EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,

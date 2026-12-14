@@ -38,6 +38,7 @@ ADAPTERS = ("androidx/media3/common/VideoTransform",
             "androidx/media3/exoplayer/iso/IsoDiscPreparation",
             "androidx/media3/exoplayer/iso/IsoNavigationPlayerController",
             "androidx/media3/mpvplayer/MpvPlayer",
+            "androidx/media3/mpvplayer/TvButtonPlan", "androidx/media3/mpvplayer/TvButtons",
             "androidx/media3/exoplayer/audio/TvAudioOutput",
             "androidx/media3/ui/TvSurfaceBinding",
             "androidx/media3/ui/TvPlayerOutput",
@@ -248,6 +249,8 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
         expected.update(["androidx/media3/datasource/ProgressiveIsoCache$TitleSource",
+                         "androidx/media3/mpvplayer/TvButtonPlan$Step",
+                         "androidx/media3/mpvplayer/TvButtons$Entry", "androidx/media3/mpvplayer/TvButtons$Reporter",
                          "androidx/media3/mpvplayer/MpvPlayer$1",
                          "androidx/media3/mpvplayer/MpvPlayer$AudioPassthroughChange",
                          "androidx/media3/mpvplayer/MpvPlayer$Builder", "androidx/media3/mpvplayer/MpvPlayer$Update",

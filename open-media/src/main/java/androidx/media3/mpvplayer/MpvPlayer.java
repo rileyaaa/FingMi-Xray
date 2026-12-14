@@ -77,6 +77,42 @@ public final class MpvPlayer extends MpvTvSession {
     }
 
     private final MpvPlayerConfig config;
+    private final TvButtons buttons = new TvButtons(this::dispatch);
+    private boolean buttonLoadPending, verbose;
+
+    public TvButtons tvButtons() { verifyApplicationThread(); return buttons; }
+
+    public void setVerboseLoggingEnabled(boolean enabled) {
+        verifyApplicationThread();
+        verbose = enabled;
+    }
+
+    private boolean dispatch(TvButtonPlan.Step step) {
+        verifyApplicationThread();
+        if (closed) return false;
+        if (verbose) android.util.Log.d("TV/MPV", "Playback action: " + step.mode());
+        switch (step.mode()) {
+            case "play", "pause", "toggle" -> {
+                if (!isCommandAvailable(COMMAND_PLAY_PAUSE)) return false;
+                setPlayWhenReady(step.mode().equals("toggle") ? !getPlayWhenReady() : step.mode().equals("play"));
+            }
+            case "speed", "changeSpeed" -> {
+                if (!isCommandAvailable(COMMAND_SET_SPEED_AND_PITCH)) return false;
+                float speed = (float) step.amount();
+                if (step.mode().equals("changeSpeed")) speed += getPlaybackParameters().speed;
+                if (!(speed >= 0.1f && speed <= 5f)) return false;
+                setPlaybackSpeed(speed);
+            }
+            case "delta", "position" -> {
+                if (!isCommandAvailable(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return false;
+                long position = (long) step.amount();
+                if (step.mode().equals("delta")) position = Math.addExact(getCurrentPosition(), position);
+                seekTo(Math.max(0L, position));
+            }
+            default -> { return false; }
+        }
+        return true;
+    }
     private Update pending;
     private boolean closed;
     private Runnable audioOutputListener;
@@ -94,6 +130,11 @@ public final class MpvPlayer extends MpvTvSession {
         addListener(new Listener() {
             @Override public void onEvents(Player player, Events events) {
                 if (closed) return;
+                if (events.contains(EVENT_MEDIA_ITEM_TRANSITION)) buttonLoadPending = getCurrentMediaItem() != null;
+                if (buttonLoadPending && getPlaybackState() == STATE_READY) {
+                    buttonLoadPending = false;
+                    buttons.fileLoaded();
+                }
                 if (pending != null) {
                     if (getPlaybackState() == STATE_READY) settle(null);
                     else if (getPlayerError() != null) settle(getPlayerError());
@@ -120,6 +161,7 @@ public final class MpvPlayer extends MpvTvSession {
 
     @Override protected ListenableFuture<?> handleRelease() {
         closed = true;
+        buttons.close();
         var previous = pending;
         pending = null;
         audioOutputListener = null;
