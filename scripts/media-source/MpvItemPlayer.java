@@ -262,7 +262,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     private void refresh() {
         var sample = worker.snapshot();
         boolean terminal = switch (sample.phase()) {
-            case RETIRED, FAILED, ENDED -> true;
+            case RETIRED, FAILED, ENDED, TRIMMED -> true;
             default -> false;
         };
         while (!waiting.isEmpty()) {
@@ -300,7 +300,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         int status = switch (sample.phase()) {
             case PREPARING, SEEKING -> Player.STATE_BUFFERING;
             case READY -> Player.STATE_READY;
-            case ENDED -> Player.STATE_ENDED;
+            case ENDED, TRIMMED -> Player.STATE_ENDED;
             case FAILED, RETIRED -> Player.STATE_IDLE;
         };
         boolean ready = clock != null && !closing;
@@ -323,7 +323,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         if (clock != null) lastClock = clock;
         var timing = status == Player.STATE_ENDED ? lastClock : clock;
         if (timing != null && timing.durationMs() >= 0 && timing.durationMs() <= Long.MAX_VALUE / 1000)
-            entry.setDurationUs(timing.durationMs() * 1000);
+            entry.setDurationUs(window(timing) * 1000);
         var state = new State.Builder().setAvailableCommands(commands.build())
                 .setPlaylist(Collections.singletonList(entry.build())).setCurrentMediaItemIndex(0)
                 .setPlaybackState(status).setIsLoading(status == Player.STATE_BUFFERING)
@@ -343,13 +343,30 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
             state.setPlaybackParameters(new PlaybackParameters(timing.speed(), timing.pitch()));
         if (sample.phase() == MpvPlaybackWorker.Phase.FAILED) state.setPlayerError(failure);
         if (status == Player.STATE_ENDED && timing != null)
-            state.setContentPositionMs(timing.durationMs() >= 0 ? timing.durationMs() : timing.positionMs());
+            state.setContentPositionMs(timing.durationMs() >= 0 ? window(timing) : timing.positionMs());
         if (clock != null) state.setContentPositionMs(() -> {
             var now = worker.snapshot().clock();
-            return now == null ? clock.positionMs() : now.positionMs();
+            var actual = now == null ? clock : now;
+            long duration = window(actual);
+            return duration > 0 ? Math.min(actual.positionMs(), duration) : actual.positionMs();
         });
         return state.build();
     }
+
+    private long window(MpvOwnedBridge.Clock sample) {
+        return sample.seekable() ? worker.window(sample.durationMs()) : sample.durationMs();
+    }
+
+    long originalDurationMs() {
+        return lastClock == null ? C.TIME_UNSET : lastClock.durationMs();
+    }
+
+    boolean hasTrim() {
+        return lastClock != null && window(lastClock) < lastClock.durationMs();
+    }
+
+    void ending(long ms) { worker.ending(ms); }
+    void visibility(boolean main, boolean secondary) { worker.visibility(main, secondary); }
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean play) {
         return queued(worker.pause(!play));

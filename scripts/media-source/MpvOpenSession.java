@@ -139,6 +139,16 @@ final class MpvOpenSession implements AutoCloseable {
                 next.equals(owner.subtitlePresentation(ticket.request, ticket.entry));
     }
 
+    boolean visibility(MpvOwnedBridge.RenderTicket ticket, boolean main, boolean second) {
+        var owner = player();
+        if (!owner.current(ticket)) return false;
+        var old = owner.subtitlePresentation(ticket.request, ticket.entry);
+        if (old == null) return false;
+        var next = new MpvOwnedBridge.SubtitlePresentation(old.primaryMs(), old.secondaryMs(), main, second);
+        return owner.setSubtitlePresentation(ticket.request, ticket.entry, next) &&
+                next.equals(owner.subtitlePresentation(ticket.request, ticket.entry));
+    }
+
     void seekStart(long ms) {
         requireWorker();
         requestedStartUs = ms < 0 ? 0 : Math.multiplyExact(ms, 1000);

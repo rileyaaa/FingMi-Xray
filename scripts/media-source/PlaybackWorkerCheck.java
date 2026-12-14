@@ -167,6 +167,43 @@ public final class PlaybackWorkerCheck {
         }
     }
 
+    private static void endingAndVisibility(BooleanSupplier owner) throws Exception {
+        try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
+            var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
+            try (var worker = MpvPlaybackWorker.prepare(new Object(), input, C.TIME_UNSET, false)) {
+                var opened = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+                long original = opened.clock().durationMs();
+                check(opened.clock().seekable() && original >= 3500);
+                var shifts = new SubtitleOffsets(37, -115);
+                long seq = worker.setSubtitleOffsets(shifts);
+                check(seq > 0);
+                until(worker, s -> s.confirmed() == seq);
+                for (int n = 0; n < 4; n++) {
+                    var display = new MpvPlaybackWorker.Visible((n & 1) != 0, (n & 2) != 0);
+                    worker.visibility(display.main(), display.second());
+                    var actual = until(worker, s -> display.equals(worker.appliedVisibility()));
+                    check(actual.clock().paused() && shifts.equals(actual.offsets()));
+                }
+                worker.ending(Long.MAX_VALUE);
+                check(worker.window(original) == original && worker.window(C.TIME_UNSET) == C.TIME_UNSET);
+                worker.ending(original);
+                check(worker.window(original) == original);
+                worker.ending(original - 600);
+                check(worker.window(original) == 600 && worker.seek(600) == 0);
+                long moved = worker.seek(200);
+                check(moved > 0);
+                check(until(worker, s -> s.confirmed() == moved).clock().paused());
+                worker.ending(0);
+                check(worker.window(original) == original);
+                worker.ending(original - 600);
+                check(worker.pause(false) > 0 && worker.awaitRelease(5, TimeUnit.SECONDS));
+                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.TRIMMED);
+                check(worker.seek(0) == 0 && channel.isOpen());
+            }
+        }
+        System.out.println("OPEN_MPV_ENDING actual paced render, trim 600ms, independent visibility 4/4, +37/-115ms retained");
+    }
+
     private static void readWindows() throws Exception {
         var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
         try {
@@ -287,6 +324,7 @@ public final class PlaybackWorkerCheck {
         BooleanSupplier owner = active::get;
         if (args.length == 4 && args[3].equals("chapters")) {
             selectChapters(owner);
+            endingAndVisibility(owner);
             try (var channel = FileChannel.open(Path.of(args[0]))) { retune(channel, first, second); }
             return;
         }

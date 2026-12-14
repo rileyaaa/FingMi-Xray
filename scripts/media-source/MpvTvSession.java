@@ -49,6 +49,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private Object identity;
     private long position = C.TIME_UNSET;
     private boolean play, prepared, released, opening, initialized;
+    private boolean primaryVisible = true, secondaryVisible = true;
+    private long endingMs;
     private PlaybackException failure;
     private PlaybackParameters rate = PlaybackParameters.DEFAULT;
     private TrackSelectionParameters selection = TrackSelectionParameters.DEFAULT;
@@ -83,6 +85,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
             try {
                 var worker = slot.poll();
                 if (worker != null) {
+                    worker.ending(endingMs);
+                    if (!primaryVisible || !secondaryVisible) worker.visibility(primaryVisible, secondaryVisible);
                     item = MpvItemPlayer.attach(media, identity, play, worker);
                     opening = false;
                 }
@@ -185,6 +189,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         identity = new Object();
         position = start;
         offsets = SubtitleOffsets.ZERO;
+        endingMs = 0;
         failure = null;
         if (media == null) prepared = false;
         tune();
@@ -299,6 +304,32 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         verifyApplicationThread();
         style = Objects.requireNonNull(value);
         if (initialized) item.setSubtitleOptions(value);
+    }
+
+    public final void setSubtitleOutputVisibility(boolean primary, boolean secondary) {
+        verifyApplicationThread();
+        primaryVisible = primary;
+        secondaryVisible = secondary;
+        if (item != null) item.visibility(primary, secondary);
+    }
+
+    public final void setEndTrimDurationMs(long value) {
+        verifyApplicationThread();
+        endingMs = Math.max(0, value);
+        if (item != null) {
+            item.ending(endingMs);
+            invalidateState();
+        }
+    }
+
+    public final boolean isEndTrimManaged() {
+        verifyApplicationThread();
+        return item != null && item.hasTrim();
+    }
+
+    public final long getUntrimmedDurationMs() {
+        verifyApplicationThread();
+        return item == null ? C.TIME_UNSET : item.originalDurationMs();
     }
 
     public final SubtitleOffsets getSubtitleOffsets() {

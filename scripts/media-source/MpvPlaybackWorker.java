@@ -27,7 +27,7 @@ import java.util.function.BooleanSupplier;
  * immutable snapshots only; do not recycle an instance for a new item or Surface.
  */
 final class MpvPlaybackWorker implements AutoCloseable {
-    enum Phase { PREPARING, READY, SEEKING, ENDED, RETIRED, FAILED }
+    enum Phase { PREPARING, READY, SEEKING, ENDED, TRIMMED, RETIRED, FAILED }
     record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets,
                     MpvTrackSnapshot tracks, long confirmed) { }
     private record Rate(float speed, float pitch) { }
@@ -43,6 +43,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
     private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, null, null, 0);
     private final PlaybackPcmCapture capture;
+    record Visible(boolean main, boolean second) { }
+    private volatile Visible requestedVisibility, appliedVisibility;
+    private volatile long endingMs;
     private volatile Object period;
     private final CountDownLatch released = new CountDownLatch(1);
     private final BooleanSupplier owner;
@@ -195,11 +198,24 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return requested;
     }
 
+    void visibility(boolean main, boolean second) {
+        requestedVisibility = new Visible(main, second);
+    }
+
+    Visible appliedVisibility() { return controllable() ? appliedVisibility : null; }
+
+    void ending(long ms) { endingMs = Math.max(0, ms); }
+
+    long window(long durationMs) {
+        long trim = endingMs;
+        return durationMs > trim && trim > 0 ? durationMs - trim : durationMs;
+    }
+
     synchronized long seek(long positionMs) {
         if (requested == Long.MAX_VALUE || !controllable()) return 0;
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
-                (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return 0;
+                (info.durationMs() != C.TIME_UNSET && positionMs >= window(info.durationMs()))) return 0;
         pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, pending.choice, pending.equalizer, pending.captions, ++requested);
         return requested;
     }
@@ -317,6 +333,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         byte[] lastTracks = null;
         boolean seeking = false, sawSeek = false, restarted = false;
         long confirmed = 0, seekReceipt = 0;
+        Visible attempted = null;
         long since = System.nanoTime(), sampled = since;
         while (current()) {
             int event = player.pollPlaybackEvent(REQUEST, 20);
@@ -379,6 +396,11 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 }
                 tracksDirty = true;
             }
+            var requested = requestedVisibility;
+            if (requested != null && (requested != attempted || change.choice != null)) {
+                attempted = requested;
+                appliedVisibility = session.visibility(ticket, requested.main, requested.second) ? requested : null;
+            }
             if (change.seekMs != C.TIME_UNSET) {
                 if (!player.seek(ticket, change.seekMs)) return Phase.FAILED;
                 session.seekStart(change.seekMs);
@@ -395,7 +417,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 sawSeek = restarted = false;
                 since = now;
                 state = new Snapshot(Phase.SEEKING, state.clock, state.offsets, tracks, confirmed);
-            } else if (tracksDirty || change != EMPTY || now - sampled >= 200_000_000L) {
+            } else if (tracksDirty || change != EMPTY || now - sampled >= (endingMs > 0 ? 40_000_000L : 200_000_000L)) {
                 if (Boolean.FALSE.equals(change.pause)) {
                     if (!player.pause(ticket, false)) return Phase.FAILED;
                     started = true;
@@ -416,8 +438,15 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 }
                 sampled = now;
             }
-            if (!seeking && period != null && !state.clock.paused())
-                session.feedAudio(ticket, tracks, capture, period, this::current, false);
+            if (!seeking && !state.clock.paused()) {
+                long duration = state.clock.durationMs();
+                long end = window(duration);
+                // A user-selected ending is not a native EOF receipt. Never trim
+                // live/unknown-duration media or turn a paused preview into EOF.
+                if (end > 0 && end < duration && state.clock.seekable() && state.clock.positionMs() >= end)
+                    return Phase.TRIMMED;
+                if (period != null) session.feedAudio(ticket, tracks, capture, period, this::current, false);
+            }
         }
         return Phase.RETIRED;
     }
