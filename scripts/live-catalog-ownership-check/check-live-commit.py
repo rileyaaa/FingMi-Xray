@@ -195,7 +195,7 @@ class LiveCommit {
         boolean prefers(Object id,boolean auto){return selected;}
         void stop(){stopped++;}
         void discardUncommittedPointer(){}
-        void open(Consumer<Factory> ready, Runnable failed, Runnable reset){next=new Pending(ready,failed,reset);}
+        void openLive(Object catalog,java.util.function.BooleanSupplier current, Consumer<Factory> ready, Runnable failed, Runnable reset){next=new Pending(ready,failed,reset);}
         void discardIfInstalledFactory(Factory f){discarded++;}
     }
     static class UriUtil {
@@ -257,6 +257,7 @@ class LiveCommit {
         boolean ownsBinding(Object listener){return bound;}
         Object getNavigationCallback(){return this;}
         Player player(){return player;}
+        final Activity mRouteCatalog=this;
         Activity getHome(){return this;} long getTimeout(){return 20;}
         void cancelSeek(){} void stopWebPlayback(){}
         void scopedPlaybackBlocked(){rejected++;block();}

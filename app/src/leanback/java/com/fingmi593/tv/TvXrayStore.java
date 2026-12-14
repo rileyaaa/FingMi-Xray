@@ -126,6 +126,7 @@ final class TvXrayStore {
                     prior.value().link(),prior.value().pin(),value.link(),value.pin()))
                 throw new PinResetRequired();
             write(value);
+            if (prior.state()!=State.READY || !value.equals(prior.value())) retireMedia();
         }
     }
 

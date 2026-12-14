@@ -51,6 +51,7 @@ public final class TvNetworkRecovery {
     private static BooleanSupplier ready;
     private static BooleanSupplier returnedHome;
     private static long epoch;
+    private static Object visit = new Object();
     private static int registration;
     private static Runnable pendingLoss, pendingSample, pendingManager;
     private static boolean monitorBlocked, networkSampled;
@@ -63,6 +64,18 @@ public final class TvNetworkRecovery {
     private static WarmResume.Surface backgroundSurface;
 
     private TvNetworkRecovery() {}
+
+    // Never retain a local playback transport across pause, owner change, or screen-off.
+    static Object liveVisit(Activity host) {
+        if (host == null || host != current || receiverOwner != host || currentSurface != WarmResume.Surface.LIVE
+                || monitorBlocked || callback == null || manager == null || pendingLoss != null
+                || NETWORK.network() == null || !SCREEN.isInteractive() || !isInteractive()) return null;
+        try {
+            return NETWORK.network().equals(manager.getActiveNetwork()) ? visit : null;
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
 
     public static boolean isQuickHomeReturn() {
         return exitedByBack == WarmResume.Surface.HOME && current == null
@@ -176,6 +189,7 @@ public final class TvNetworkRecovery {
     // A TV may delay onPause until after a replacement Activity resumes.
     // Record the first suspension while its owner is still current.
     private static void suspendCurrent() {
+        visit = new Object();
         if (backgroundAt < 0) {
             backgroundAt = SystemClock.elapsedRealtime();
             backgroundSurface = currentSurface;
@@ -234,6 +248,7 @@ public final class TvNetworkRecovery {
     }
 
     private static void unregister() {
+        visit = new Object();
         returnedHome = null;
         wakeAt = -1;
         pendingWakeSignal = false;
@@ -412,6 +427,7 @@ public final class TvNetworkRecovery {
         boolean changed=NETWORK.submit(available,links);
         // A delayed first service lookup is the cold baseline, not a handover.
         if (changed && (networkSampled || run)) {
+            visit = new Object();
             returnedHome = null;
             POLICY.networkChanged(++epoch);
         }

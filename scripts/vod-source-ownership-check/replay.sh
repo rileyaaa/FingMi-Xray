@@ -32,6 +32,7 @@ policy="$root/tv-extension/src/main/java/com/fingmi593/policy"
 catvod="$root/catvod/src/main/java/com/github/catvod/utils"
 cc -shared -fPIC -O2 -Wall -Wextra -Werror -I "$jdk/include" -I "$jdk/include/linux" \
   -o "$work/host-properties.so" "$prior/progressive-host-properties.c" "$root/scripts/bluray-ts-consumer-check/host-array.c"
+python3 -I "$here/check-live-transport.py" "$http" "$jdk/bin/java"
 python3 -I "$here/extract-methods.py" "$root" "$work/src"
 # Only the package-private retry's namespace changes for this isolated projection.
 sed 's/^package com.fongmi.android.tv.player;/package com.fongmi.android.tv.playback.vod;/' \

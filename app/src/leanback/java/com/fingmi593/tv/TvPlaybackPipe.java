@@ -82,19 +82,30 @@ public final class TvPlaybackPipe {
     }
 
     public void open(Consumer<Call.Factory> ready, Runnable failed, Runnable onReset) {
+        openLive(null, () -> true, ready, failed, onReset);
+    }
+
+    public void openLive(Object catalog, BooleanSupplier current, Consumer<Call.Factory> ready,
+                         Runnable failed, Runnable onReset) {
         var epoch=TvXrayStore.mediaEpoch();
         TvXrayStore.Read stored=new TvXrayStore(host).read();
         if(!epoch.current()) {stop();onReset.run();}
-        else if(stored.state()==TvXrayStore.State.READY) start(epoch,stored.value(),ready,failed,onReset);
+        else if(stored.state()==TvXrayStore.State.READY) {
+            if (!current.getAsBoolean()) return;
+            Object visit=catalog==null?null:TvNetworkRecovery.liveVisit(host);
+            if (active!=null && active.matches(epoch,stored.value(),catalog,visit)) {
+                active.handoff(current,ready,failed,onReset);
+            } else start(epoch,stored.value(),catalog,visit,current,ready,failed,onReset);
+        }
         else {stop();failed.run();}
     }
 
     private void start(TvXrayStore.MediaEpoch epoch,TvXrayStore.Value config,
-                       Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
+                       Object catalog,Object visit,BooleanSupplier current,Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
         stop();
         long token=SERIAL.updateAndGet(previous -> Math.max(previous+1,SystemClock.elapsedRealtimeNanos()));
         var ticket=policy.begin(PlaybackOwnership.Route.XRAY,false);
-        Start start=new Start(epoch,ticket,token,config,ready,failed,onReset);
+        Start start=new Start(epoch,ticket,token,config,catalog,visit,current,ready,failed,onReset);
         active=start;
         if (!epoch.register(start.retired)) { stop(); onReset.run(); return; }
         try {
@@ -138,7 +149,8 @@ public final class TvPlaybackPipe {
         }
         // Callback threads see only atomic/in-process state; Android owner and
         // Activity state are revalidated on the main thread before delivery.
-        BooleanSupplier live=() -> bound.open.get() && hasSourceLease.getAsBoolean();
+        var gate=bound.open;
+        BooleanSupplier live=() -> gate.get() && hasSourceLease.getAsBoolean();
         pendingPointer=ProtectedStrmLoader.start(bound.media,source,headers,live,
                 result -> main.post(() -> {
                     if (pointerGeneration!=generation || active!=bound || !bound.owns() || !live.getAsBoolean()) return;
@@ -156,8 +168,9 @@ public final class TvPlaybackPipe {
                                                    BooleanSupplier hasSourceLease,boolean seekable) throws IOException {
         final Start bound=active;
         if (bound==null || !bound.owns()) throw new IOException("Media input unavailable");
+        var gate=bound.open;
         return MpvOwnerHttpInput.prepare(owner,bound.media,request,
-                () -> bound.open.get() && hasSourceLease.getAsBoolean(),
+                () -> gate.get() && hasSourceLease.getAsBoolean(),
                 seekable,OkHttp::withPlaybackAuth);
     }
 
@@ -166,8 +179,9 @@ public final class TvPlaybackPipe {
                                         BooleanSupplier hasSourceLease, boolean nativeIso) throws IOException {
         final Start bound=active;
         if (bound==null || !bound.owns() || hasSourceLease==null) throw new IOException("Media input unavailable");
+        var gate=bound.open;
         var authorized = OpticalPlaybackAdmission.bindImage(item, bound.media, auth, image,
-                () -> bound.open.get() && hasSourceLease.getAsBoolean(), nativeIso);
+                () -> gate.get() && hasSourceLease.getAsBoolean(), nativeIso);
         return new TvOpticalInput(authorized, bound.media, OkHttp::withPlaybackAuth);
     }
 
@@ -182,21 +196,26 @@ public final class TvPlaybackPipe {
     final class Start implements ServiceConnection {
         private final TvXrayStore.MediaEpoch epoch;
         private final Runnable retired=this::profileRetired;
-        private final Runnable onReset;
-        private final PlaybackOwnership.Ticket ticket;
+        private Runnable onReset;
+        private PlaybackOwnership.Ticket ticket;
+        private final Object catalog, visit;
+        private BooleanSupplier current;
+        private boolean checking;
+        private final Runnable checkTimeout=this::retry;
         private final long token;
         private final TvXrayStore.Value config;
-        private final Consumer<Call.Factory> ready;
-        private final Runnable failed;
+        private Consumer<Call.Factory> ready;
+        private Runnable failed;
         private final Runnable timeout=this::fail;
-        private final AtomicBoolean open=new AtomicBoolean();
+        private volatile AtomicBoolean open=new AtomicBoolean();
         private boolean bound;
         private Messenger service;
         private OkHttpClient media;
 
         Start(TvXrayStore.MediaEpoch epoch,PlaybackOwnership.Ticket ticket,long token,TvXrayStore.Value config,
-              Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
+              Object catalog,Object visit,BooleanSupplier current,Consumer<Call.Factory> ready,Runnable failed,Runnable onReset) {
             this.epoch=epoch;this.onReset=onReset;
+            this.catalog=catalog;this.visit=visit;this.current=current;
             this.ticket=ticket;this.token=token;this.config=config;this.ready=ready;this.failed=failed;
         }
 
@@ -213,7 +232,7 @@ public final class TvPlaybackPipe {
         }
 
         @Override public void onServiceConnected(ComponentName n, IBinder binder) {
-            if(!owns())return;
+            if(!owns() || service!=null)return;
             service=new Messenger(binder);
             Bundle input=new Bundle();
             input.putLong(TvXrayService.OWNER,token);
@@ -229,7 +248,12 @@ public final class TvPlaybackPipe {
 
         private boolean result(Message message) {
             Bundle data=message.getData();
-            if (!owns() || media!=null || message.what!=TvXrayService.START || data.getLong(TvXrayService.OWNER)!=token) return true;
+            if (!owns() || data.getLong(TvXrayService.OWNER)!=token) return true;
+            if (message.what==TvXrayService.LOST) {
+                if (checking && data.getBoolean(TvXrayService.RESTART)) retry(); else fail();
+                return true;
+            }
+            if (media!=null || message.what!=TvXrayService.START) return true;
             main.removeCallbacks(timeout);
             int port=data.getInt(TvXrayService.HTTP);
             String username=data.getString(TvXrayService.USER);
@@ -238,23 +262,84 @@ public final class TvPlaybackPipe {
                 fail();return true;
             }
             String auth=Credentials.basic(username,pwd);
-            ScopedHttpRequests scoped=new ScopedHttpRequests(open::get);
-            media=new OkHttpClient.Builder().connectionPool(new ConnectionPool()).dispatcher(new Dispatcher())
-                    .followRedirects(false).followSslRedirects(false)
-                    .proxy(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)))
-                    .proxyAuthenticator((route,response) -> response.request().header("Proxy-Authorization")!=null ? null
-                            :response.request().newBuilder().header("Proxy-Authorization",auth).build())
-                    .addInterceptor(scoped)
-                    .addNetworkInterceptor(scoped::checkNetwork)
-                    .build();
-            if(!epoch.activate(open))return true;
-            if(policy.acknowledgeProxy(ticket,true))ready.accept(media);
-            else close();
+            media=client(new Proxy(Proxy.Type.HTTP,new InetSocketAddress("127.0.0.1",port)),
+                    (route,response) -> response.request().header("Proxy-Authorization")!=null ? null
+                            :response.request().newBuilder().header("Proxy-Authorization",auth).build());
+            deliver();
             return true;
         }
 
-        @Override public void onServiceDisconnected(ComponentName n) { fail(); }
-        @Override public void onBindingDied(ComponentName n) { fail(); }
+        private OkHttpClient client(Proxy proxy, okhttp3.Authenticator local) {
+            ScopedHttpRequests scoped=new ScopedHttpRequests(open::get);
+            return new OkHttpClient.Builder().connectionPool(new ConnectionPool()).dispatcher(new Dispatcher())
+                    .followRedirects(false).followSslRedirects(false)
+                    .proxy(proxy).proxyAuthenticator(local)
+                    .addInterceptor(scoped)
+                    .addNetworkInterceptor(scoped::checkNetwork)
+                    .build();
+        }
+
+        private boolean matches(TvXrayStore.MediaEpoch expected,TvXrayStore.Value next,Object feed,Object window) {
+            return feed!=null && window!=null && catalog==feed && visit==window && epoch==expected
+                    && config.equals(next) && bound && service!=null && media!=null && open.get() && owns();
+        }
+
+        private void handoff(BooleanSupplier lease,Consumer<Call.Factory> next,Runnable error,Runnable reset) {
+            // Only the bound local core survives. Do not share the previous
+            // request gate, pending pointer, pool, dispatcher or callback.
+            cancelHeldPointer();
+            releaseMedia();
+            ticket=policy.begin(PlaybackOwnership.Route.XRAY,false);
+            current=lease;
+            ready=next;
+            failed=error;
+            onReset=reset;
+            open=new AtomicBoolean();
+            media=client(media.proxy(),media.proxyAuthenticator());
+            checking=true;
+            var attempt=ticket;
+            Message check=Message.obtain(null,TvXrayService.CHECK);
+            Bundle data=new Bundle();
+            data.putLong(TvXrayService.OWNER,token);
+            check.setData(data);
+            check.replyTo=new Messenger(new Handler(Looper.getMainLooper(),reply -> {
+                if (!checking || attempt!=ticket || !owns()) return true;
+                Bundle result=reply.getData();
+                if (reply.what!=TvXrayService.CHECK || result.getLong(TvXrayService.OWNER)!=token) return true;
+                if (!result.getBoolean(TvXrayService.OK)) {
+                    if (result.getBoolean(TvXrayService.RESTART)) retry(); else fail();
+                } else {
+                    checking=false;
+                    main.removeCallbacks(checkTimeout);
+                    if (visit!=TvNetworkRecovery.liveVisit(host)) fail();
+                    else deliver();
+                }
+                return true;
+            }));
+            main.postDelayed(checkTimeout,2_000);
+            try {service.send(check);} catch (RemoteException gone) {retry();}
+        }
+
+        private void retry() {
+            if (!owns() || !checking) return;
+            checking=false;
+            TvPlaybackPipe.this.stop();
+            if (!current.getAsBoolean()) return;
+            if (!epoch.current()) {onReset.run();return;}
+            if (visit!=TvNetworkRecovery.liveVisit(host)) {failed.run();return;}
+            // One fresh bind, never a direct fallback or another reuse attempt.
+            start(epoch,config,catalog,visit,current,ready,failed,onReset);
+        }
+
+        private void deliver() {
+            if (!current.getAsBoolean()) {TvPlaybackPipe.this.stop();return;}
+            if(!epoch.activate(open))return;
+            if(policy.acknowledgeProxy(ticket,true))ready.accept(media);
+            else close();
+        }
+
+        @Override public void onServiceDisconnected(ComponentName n) { if (checking) retry(); else fail(); }
+        @Override public void onBindingDied(ComponentName n) { if (checking) retry(); else fail(); }
         @Override public void onNullBinding(ComponentName n) { fail(); }
 
         private void fail() {
@@ -263,11 +348,16 @@ public final class TvPlaybackPipe {
             failed.run();
         }
 
-        private void close() {
+        private void releaseMedia() {
             open.set(false);
+            if (media!=null) { media.dispatcher().cancelAll(); media.connectionPool().evictAll(); }
+        }
+
+        private void close() {
+            releaseMedia();
             epoch.unregister(retired);
             main.removeCallbacks(timeout);
-            if (media!=null) { media.dispatcher().cancelAll(); media.connectionPool().evictAll(); }
+            main.removeCallbacks(checkTimeout);
             if (service!=null) {
                 Message m=Message.obtain(null,TvXrayService.STOP);
                 Bundle data=new Bundle();data.putLong(TvXrayService.OWNER,token);m.setData(data);

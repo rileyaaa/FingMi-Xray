@@ -77,6 +77,7 @@ public class ClearMedia {
         void postDelayed(Runnable action,long delay){}
         void removeCallbacks(Runnable action){}
     }
+    static class TvNetworkRecovery {static Object liveVisit(Host host){return null;}}
     static class SystemClock {static long elapsedRealtimeNanos(){return 1L;}}
     static class Intent {Intent(Host host,Class<?> type){}}
     static class Context {static final int BIND_AUTO_CREATE=1;}
@@ -113,12 +114,16 @@ public class ClearMedia {
         void begin(){open(x->deliveries++,()->{throw new AssertionError("unexpected generic fail");},()->errors++);}
 """ + area(pipe,"    public void open(","    @FunctionalInterface public interface PointerResult") + """
 """ + area(pipe,"    public void stop()","        @Override public void onServiceConnected(") + """
+        boolean matches(TvXrayStore.MediaEpoch e,TvXrayStore.Value v,Object c,Object w) {return false;}
+        void handoff(BooleanSupplier s, Consumer<Call.Factory> c,Runnable err,Runnable reset){throw new AssertionError();}
         boolean receipt(Runnable during) {
             if(!owns()||media!=null)return true;
             service=new Messenger();
             media=new OkHttpClient();
             during.run();
-""" + area(pipe,"                    .build();\n","        @Override public void onServiceDisconnected(").split("\n",1)[1] + """
+            deliver();return true;
+        }
+""" + area(pipe,"        private void retry()","        @Override public void onServiceDisconnected(") + """
 """ + pipe[pipe.index("        private void fail()"):] + """
     static boolean exercise(String action,String phase,boolean replace) throws Exception {
         KeyStore.unavailable=false;

@@ -58,6 +58,34 @@ public final class StandbyContract {
             && a.receiverFlags==(Build.VERSION.SDK_INT>=33?4:0),"exact one screen and default network registration");
         return a;
     }
+    private static void liveWindow() throws Exception {
+        var a=first(LIVE,"screen");
+        Object first=com.fingmi593.tv.LiveVisit.current(a);
+        check(first!=null && first==com.fingmi593.tv.LiveVisit.current(a),"stable active visit");
+        var other=new Activity(cm,power);
+        check(com.fingmi593.tv.LiveVisit.current(other)==null,"wrong Activity");
+        cm.activeFailures=1;
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"binder failed");
+        cm.active=ETHERNET;
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"callback still in flight");
+        cm.callback.onAvailable(ETHERNET);to(10);
+        Object second=com.fingmi593.tv.LiveVisit.current(a);
+        check(second!=null && second!=first,"default network changed");
+        off(a);to(20);
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"screen off");
+        on(a);to(1000);
+        Object third=com.fingmi593.tv.LiveVisit.current(a);
+        check(third!=null && third!=second,"screen returned");
+        TvNetworkRecovery.paused(a);
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"paused");
+        to(1200);resume(a,LIVE,"again");
+        Object fourth=com.fingmi593.tv.LiveVisit.current(a);
+        check(fourth!=null && fourth!=third,"fresh foreground");
+        to(1350);resume(other,VIDEO,"video");
+        check(com.fingmi593.tv.LiveVisit.current(a)==null && com.fingmi593.tv.LiveVisit.current(other)==null,
+            "no video or replaced owner");
+        TvNetworkRecovery.paused(other);
+    }
     private static void ordinary() throws Exception{
         var a=first(HOME,"first");
         to(10000); exact();
@@ -920,6 +948,7 @@ public final class StandbyContract {
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
+            case "live-visit"->liveWindow();
             case "standby"->standbyLate();
             case "screen-live"->playerToHome(LIVE,"screen");
             case "screen-vod"->playerToHome(VIDEO,"screen");

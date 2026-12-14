@@ -16,24 +16,31 @@ import com.fingmi593.policy.TransportEpoch;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.security.SecureRandom;
 
 
 /** Authenticated local transports owned by exactly one application Binder generation. */
 public final class TvXrayService extends Service {
-    static final int START=1, STOP=2;
-    static final String OWNER="owner", OK="ok", SOCKS="socks", HTTP="http",
+    static final int START=1, STOP=2, CHECK=3, LOST=4;
+    static final String OWNER="owner", OK="ok", RESTART="restart", SOCKS="socks", HTTP="http",
             USER="user", PASSWORD="pwd", LINK="link", PIN="pin", UDP="udp", FRAGMENT="fragment";
     private final SecureRandom random = new SecureRandom();
     private HandlerThread nativeThread;
-    private Messenger messenger;
+    private Messenger messenger, observer;
+    private Handler serial;
+    private int localHttp, localSocks, misses;
+    private long monitored;
+    private final Runnable watch=this::inspect;
     private final TransportEpoch epoch = new TransportEpoch();
 
     @Override public void onCreate() {
         super.onCreate();
         nativeThread = new HandlerThread("fingmi-owned-core");
         nativeThread.start();
-        messenger = new Messenger(new Handler(nativeThread.getLooper(), this::handle));
+        serial = new Handler(nativeThread.getLooper(), this::handle);
+        messenger = new Messenger(serial);
     }
 
     @Override public IBinder onBind(Intent intent) { return messenger.getBinder(); }
@@ -46,7 +53,7 @@ public final class TvXrayService extends Service {
         boolean ready=false;
         try {
             if (message.what==START && message.replyTo!=null && epoch.claim(token)) {
-                retire();
+                if (observer!=null) lost(false); else retire();
                 String username=secret(12), password=secret(24);
                 int socks, http;
                 try (ServerSocket first=reserve(); ServerSocket second=reserve()) {
@@ -59,11 +66,26 @@ public final class TvXrayService extends Service {
                     Bridge.stop(token);
                     throw new IllegalStateException("TRANSPORT_OWNER_CHANGED");
                 }
+                monitored=token;
+                observer=message.replyTo;
+                localHttp=http;
+                localSocks=socks;
+                serial.postDelayed(watch,2_000);
                 result.putInt(SOCKS,socks);
                 result.putInt(HTTP,http);
                 result.putString(USER,username);
                 result.putString(PASSWORD,password);
                 ready=true;
+            } else if (message.what==CHECK && message.replyTo!=null && epoch.owns(token)) {
+                // A liveness receipt is not a fresh START. A different owner
+                // cannot probe this lease or take the current service from it.
+                if (!healthy()) {
+                    retire();
+                    result.putBoolean(RESTART,true);
+                } else {
+                    misses=0;
+                    ready=true;
+                }
             } else if (message.what==STOP && epoch.owns(token)) {
                 retire();
                 ready=true;
@@ -96,7 +118,46 @@ public final class TvXrayService extends Service {
         return out.toString();
     }
 
+    // Only the two loopback listeners allocated by this service are checked.
+    // No endpoint comes from a message, no proxy request or account is sent.
+    private static boolean listening(int port) {
+        if (port<1024 || port>65535) return false;
+        try (Socket socket=new Socket(java.net.Proxy.NO_PROXY)) {
+            socket.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127,0,0,1}),port),200);
+            return true;
+        } catch (IOException | RuntimeException unavailable) { return false; }
+    }
+
+    private boolean healthy() {
+        return epoch.owns(monitored) && listening(localHttp) && listening(localSocks);
+    }
+
+    private void inspect() {
+        if (!epoch.owns(monitored) || observer==null) return;
+        if (healthy()) misses=0;
+        else if (++misses==3) {
+            lost(true);
+            return;
+        }
+        serial.postDelayed(watch,2_000);
+    }
+
+    private void lost(boolean restart) {
+        Message lost=Message.obtain(null,LOST);
+        Bundle data=new Bundle();
+        data.putLong(OWNER,monitored);
+        data.putBoolean(RESTART,restart);
+        lost.setData(data);
+        Messenger owner=observer;
+        retire();
+        try { owner.send(lost); } catch (RemoteException ignored) {}
+    }
+
     private void retire() {
+        serial.removeCallbacks(watch);
+        observer=null;
+        monitored=0;
+        misses=localHttp=localSocks=0;
         long old=epoch.retire();
         if (old!=0) try {Bridge.stop(old);} catch (Exception | LinkageError ignored) {}
     }

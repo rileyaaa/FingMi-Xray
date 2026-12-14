@@ -1036,7 +1036,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         }
         mInput.cancelSeek();
         LiveSourceAdmission.Ticket lease = liveSources.current();
-        boolean selected = fingmiPipe.prefers(fingmiLiveIdentity(), fingmiLiveAuto());
+        boolean automatic = fingmiLiveAuto();
+        boolean selected = fingmiPipe.prefers(fingmiLiveIdentity(), automatic);
         if (selected || (lease != null && lease.protectsRemotePointer())) {
             mLive.deferPlaybackInstall(true);
             if (!isBindingOwner()) return;
@@ -1052,7 +1053,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             }
             String key = result.getRealUrl();
             long timeout = getHome().getTimeout();
-            fingmiPipe.open(calls -> {
+            var catalog = getHome();
+            fingmiPipe.openLive(automatic && catalog == mRouteCatalog ? catalog : null,
+                    () -> lease.isCurrent() && isBindingOwner() && catalog == getHome(), calls -> {
                 String previousKey = mPlaybackKey;
                 mPlaybackKey = key;
                 if (!startScopedHttpPlayback(key, result, timeout, position, metadata, calls, lease)) {
@@ -1087,7 +1090,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 scopedPlaybackBlocked();
             }
         };
-        fingmiPipe.open(calls -> {
+        var catalog = getHome();
+        fingmiPipe.openLive(fingmiLiveAuto() && catalog == mRouteCatalog ? catalog : null,
+                () -> held.isCurrent() && isBindingOwner() && catalog == getHome(), calls -> {
             if (!held.isCurrent() || !isBindingOwner()) {
                 fingmiPipe.discardIfInstalledFactory(calls);
                 return;
