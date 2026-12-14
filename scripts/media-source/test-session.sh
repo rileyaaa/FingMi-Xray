@@ -21,10 +21,13 @@ cmp "$ff/linux-host/libffmpeg.so" "$mp/ffmpeg/linux-host/libffmpeg.so"
 cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
+  "$here/../../app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java" \
+  "$text/../../mpvplayer/MpvEdlParts.java" "$here/EdlFormatCheck.java" \
   "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$text/../util/"{TrackChoice,TrackRestoreQueue}.java "$here/TrackChoiceCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
+java -cp "$out/classes:$cp" androidx.media3.mpvplayer.EdlFormatCheck
 java -cp "$out/classes:$cp" androidx.media3.common.util.TrackChoiceCheck
 java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
 java -cp "$out/classes:$cp" androidx.media3.exoplayer.text.SubtitleInputCheck "$out/captions.vtt"

@@ -31,6 +31,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.function.BooleanSupplier;
+import java.io.IOException;
 
 /**
  * A single prepared open-media item on a fixed, caller-owned output. A replacement
@@ -174,6 +176,13 @@ final class MpvItemPlayer extends SimpleBasePlayer {
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvProgressiveInput source,
                                  long startMs, boolean play) {
         return new MpvItemPlayer(item, play, () -> MpvPlaybackWorker.prepare(surface, source, startMs, play));
+    }
+
+    static MpvItemPlayer prepareTimeline(MediaItem item, Surface surface, BooleanSupplier owner,
+                                         MpvPlaybackWorker.Resolve resolve, long startMs, boolean play)
+            throws IOException {
+        var encoded = Objects.requireNonNull(item.localConfiguration).uri.toString();
+        return prepare(item, surface, MpvPlaybackWorker.bindTimeline(encoded, owner, resolve), startMs, play);
     }
 
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvOwnedBridge.Edl source,

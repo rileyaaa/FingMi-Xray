@@ -768,3 +768,19 @@ including moved tracks and ambiguous labels. The same selector resolved the
 second voice from the MIDI-free dual PCM/ASS fixture; the Linux JNI output was
 byte-identical to the earlier explicit audio-2 selection. Player/Media3 glue
 still needs the paired Android compile; these are not Room/TV persistence tests.
+
+#### Open MPV timeline / source handoff
+
+Use the TV concatenation grammar and its original ConcatenatingUrl parser,
+not a native URL string. The open MpvEdl builder preserves already-encoded
+parameters and Unicode. The app must bind one fresh unopened input per
+occurrence before handing anything to the worker. Partial, oversize, expired
+and mixed-owner inputs cannot be submitted as one group. Native receives
+only lease tokens. In test-session.sh, the TV parser round-tripped 527
+segments (sizes 2–32), and the worker played a five-part group after 501
+seeks, producing 107,999 samples in four expected frequency windows from the
+last seek at 750 ms. This exercises real local input, not HTTP, HLS or TV UI.
+[Action 49196311918](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49196311918)
+on f21fe86 verified the preceding track adapter, both Android ABIs, all 23
+JNI bindings per ABI, seven linked libraries each and DEX with minimum 24.
+The new timeline and saved-selection changes postdate that Android build.

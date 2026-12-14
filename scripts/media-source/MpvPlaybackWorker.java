@@ -3,7 +3,9 @@ package com.fingmi593.tv;
 import androidx.media3.common.C;
 import androidx.media3.common.text.SubtitleOffsets;
 
+import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.probe.MpvTrackSnapshot;
+import java.io.IOException;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -36,6 +38,35 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, null, 0);
     private Changes pending = EMPTY;
     private long requested;
+
+    /** Bind a fresh, unopened input for this occurrence only. No native URI/file access. */
+    interface Resolve { MpvProgressiveInput bind(String uri) throws IOException; }
+
+    static MpvOwnedBridge.Edl bindTimeline(String encoded, BooleanSupplier owner, Resolve resolve)
+            throws IOException {
+        var segments = ConcatenatingUrl.parse(encoded);
+        if (segments.size() < 2 || segments.size() > MpvOwnedBridge.Edl.MAX_PARTS)
+            throw new IllegalArgumentException("Unsupported timeline length");
+        long total = 0;
+        long[] durations = new long[segments.size()];
+        for (int i = 0; i < durations.length; i++) {
+            durations[i] = segments.get(i).durationMs();
+            if (durations[i] <= 0 || durations[i] > MpvOwnedBridge.Edl.MAX_DURATION_MS - total)
+                throw new IllegalArgumentException("Unsupported timeline duration");
+            total += durations[i];
+        }
+        var sources = new MpvProgressiveInput[durations.length];
+        for (int i = 0; i < sources.length; i++) {
+            if (!owner.getAsBoolean()) throw new IOException("Timeline retired");
+            var part = resolve.bind(segments.get(i).url());
+            if (part == null || !part.belongsTo(owner) || !part.maySubmitToNative())
+                throw new IOException("Unavailable timeline segment");
+            sources[i] = part;
+        }
+        // The bridge rejects duplicate leases, verifies ownership again at
+        // submission and generates private EDL tokens for the native side.
+        return new MpvOwnedBridge.Edl(sources, durations, owner);
+    }
 
     static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs, boolean playWhenReady) {
         return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady);

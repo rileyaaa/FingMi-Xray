@@ -3,6 +3,8 @@ package com.fingmi593.tv;
 import androidx.media3.common.C;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.util.TrackChoiceCheck;
+import androidx.media3.mpvplayer.EdlFormatCheck;
+import java.io.IOException;
 import com.fongmi.android.tv.probe.MpvTrackSnapshot;
 import java.nio.channels.FileChannel;
 import java.nio.file.Path;
@@ -32,11 +34,54 @@ public final class PlaybackWorkerCheck {
 
     private static MpvOwnedBridge.Edl parts(FileChannel channel, long first, long second,
                                             BooleanSupplier owner) throws Exception {
-        var list = new MpvProgressiveInput[5];
-        for (int i = 0; i < list.length; ++i)
-            list[i] = i % 2 == 0 ? MpvProgressiveInput.borrowLocal(channel, 7, first, owner)
-                    : MpvProgressiveInput.borrowLocal(channel, 7 + first + 13, second, owner);
-        return new MpvOwnedBridge.Edl(list, new long[]{600, 600, 600, 600, 600}, owner);
+        return MpvPlaybackWorker.bindTimeline(EdlFormatCheck.timeline(5), owner, uri -> {
+            if (uri.equals(EdlFormatCheck.source(0)))
+                return MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+            if (uri.equals(EdlFormatCheck.source(1)))
+                return MpvProgressiveInput.borrowLocal(channel, 7 + first + 13, second, owner);
+            throw new AssertionError("Changed item URI");
+        });
+    }
+
+    private static void timelineFailures(FileChannel channel, long first, BooleanSupplier owner) throws Exception {
+        var saved = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
+        for (var bad : new String[]{"local:a", "a|||1***b|||0", "a|||1***b|||4398046511103",
+                "a|||1***b", EdlFormatCheck.timeline(33)}) {
+            try {
+                MpvPlaybackWorker.bindTimeline(bad, owner, key -> { throw new AssertionError("Premature bind"); });
+                throw new AssertionError("Invalid timeline accepted");
+            } catch (IllegalArgumentException expected) {
+                check(saved.maySubmitToNative());
+            }
+        }
+        var item = EdlFormatCheck.timeline(2);
+        try {
+            MpvPlaybackWorker.bindTimeline(item, owner, uri -> saved);
+            throw new AssertionError("One input accepted for two parts");
+        } catch (IllegalArgumentException expected) {
+            check(saved.maySubmitToNative());
+        }
+        try {
+            MpvPlaybackWorker.bindTimeline(item, () -> true, uri -> saved);
+            throw new AssertionError("Unrelated input accepted");
+        } catch (IOException expected) {
+            check(saved.maySubmitToNative());
+        }
+        var live = new AtomicBoolean(true);
+        BooleanSupplier transientOwner = live::get;
+        var revoked = MpvProgressiveInput.borrowLocal(channel, 7, first, transientOwner);
+        try {
+            MpvPlaybackWorker.bindTimeline(item, transientOwner, uri -> {
+                check(live.compareAndSet(true, false));
+                return revoked;
+            });
+            throw new AssertionError("Revoked part accepted");
+        } catch (IOException expected) {
+            check(!revoked.maySubmitToNative() && saved.maySubmitToNative());
+        }
+        check(MpvPlaybackWorker.bindTimeline(EdlFormatCheck.timeline(32), owner,
+                uri -> MpvProgressiveInput.borrowLocal(channel, 7, first, owner)).ownerCurrent());
+        System.out.println("OPEN_TV_TIMELINE real app parser; max 32 leases, invalid group/owner/expiry rejected");
     }
 
     private static int selected(MpvTrackSnapshot snapshot, int type, int mask) {
@@ -95,6 +140,7 @@ public final class PlaybackWorkerCheck {
         BooleanSupplier owner = active::get;
         selectTracks(owner);
         try (var channel = FileChannel.open(Path.of(args[0]))) {
+            timelineFailures(channel, first, owner);
             var source = parts(channel, first, second, owner);
             var shortInput = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);
             try (var worker = MpvPlaybackWorker.prepare(new Object(), shortInput, C.TIME_UNSET, true)) {

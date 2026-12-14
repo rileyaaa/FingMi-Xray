@@ -115,7 +115,7 @@ final class MpvOwnedBridge implements AutoCloseable {
      */
     static final class Edl {
         static final int MAX_PARTS = 32;
-        private static final long MAX_DURATION_MS = (1L << 42) - 1;
+        static final long MAX_DURATION_MS = (1L << 42) - 1;
         private final MpvProgressiveInput[] parts;
         private final long[] durationMs;
         private final long totalMs;

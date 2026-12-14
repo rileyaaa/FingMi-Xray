@@ -15,6 +15,7 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent
 APP = SCRIPTS.parent / "app/src/leanback/java/com/fingmi593/tv"
+CONCAT = SCRIPTS.parent / "app/src/main/java/com/fongmi/android/tv/player/media/ConcatenatingUrl.java"
 PROBE = SCRIPTS / "mpv-surface-probe"
 FF = runpy.run_path(str(HERE / "build-ffmpeg.py"))
 archive, checked, require = FF["archive"], FF["checked"], FF["require"]
@@ -31,7 +32,9 @@ ADAPTERS = (TEXT + "SubtitleSelectionState",
             "androidx/media3/common/util/TrackRestoreQueue",
             "androidx/media3/common/util/TrackSelectionRestorer",
             "androidx/media3/exoplayer/text/DefaultSubtitleContentLoader",
-            "androidx/media3/mpvplayer/MpvSubtitleContentLoader")
+            "androidx/media3/mpvplayer/MpvSubtitleContentLoader",
+            "androidx/media3/mpvplayer/MpvEdl",
+            "androidx/media3/mpvplayer/MpvEdlParts")
 SESSION = "libfingmi593-open-session.so"
 AUDIO = "fingmi593-ffmpeg-audio-open.aar"
 LIBS = {"libmpv.so", "libass.so", "libplacebo.so", "libc++_shared.so", SESSION}
@@ -107,7 +110,7 @@ def compile_owner(root, google, sdk):
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
                     "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
                     "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java", *players,
-                    PROBE / "MpvTrackSnapshot.java",
+                    CONCAT, PROBE / "MpvTrackSnapshot.java",
                     *(APP / (key + ".java") for key in BRIDGE),
                     *(src / (key + ".java") for key in keys)], check=True)
     blobs = {p.relative_to(classes).as_posix(): p.read_bytes() for p in classes.rglob("*.class")}
@@ -133,7 +136,8 @@ def compile_owner(root, google, sdk):
     captions = {key: blobs.pop(key) for key in list(blobs) if key.startswith("androidx/media3/")}
     expected = set(keys) | {TEXT + "SubtitleContent$Entry", TEXT + "SubtitleContent$State"}
     if sdk:
-        expected.add("androidx/media3/common/util/TrackSelectionRestorer$Selection")
+        expected.update(["androidx/media3/common/util/TrackSelectionRestorer$Selection",
+                         "androidx/media3/mpvplayer/MpvEdl$Builder"])
     require(set(captions) == {key + ".class" for key in expected}, "Wrong open subtitle classes")
     for jar in deps:
         with ZipFile(jar) as api:
@@ -234,7 +238,8 @@ def bundle(root, ff, ndk, sdk, deps):
             for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
     require(all(("L" + key + ";").encode() in data for key in (READER, *ADAPTERS)), "Subtitle loader DEX mismatch")
-    for token in ("handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
+    for token in ("prepareTimeline", "bindTimeline", "Landroidx/media3/mpvplayer/MpvEdl$Builder;",
+                  "Lcom/fongmi/android/tv/player/media/ConcatenatingUrl;", "handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
                   "getSubtitleSelectionState", "handleSetPlaybackParameters", "nativeTracks",
                   "nativeSelect", "nativeRate", "Lcom/fongmi/android/tv/probe/MpvTrackSnapshot;"):
         require(token.encode() in data, "Open player DEX missing " + token)
