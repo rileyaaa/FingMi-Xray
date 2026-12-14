@@ -102,6 +102,7 @@ def compile_owner(root, google, sdk):
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
                     "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
                     "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java", *players,
+                    PROBE / "MpvTrackSnapshot.java",
                     *(APP / (key + ".java") for key in BRIDGE),
                     *(src / (key + ".java") for key in keys)], check=True)
     blobs = {p.relative_to(classes).as_posix(): p.read_bytes() for p in classes.rglob("*.class")}
@@ -114,6 +115,9 @@ def compile_owner(root, google, sdk):
         if key == worker + ".class" or key.startswith(worker + "$"):
             session[key] = blobs.pop(key)
     require(worker + ".class" in session and worker + "$Snapshot.class" in session, "Missing MPV playback worker")
+    tracks = "com/fongmi/android/tv/probe/MpvTrackSnapshot"
+    for key in (tracks + ".class", tracks + "$Track.class"):
+        session[key] = blobs.pop(key)
     if sdk:
         item = OWNER + "MpvItemPlayer"
         for key in list(blobs):
@@ -190,7 +194,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 21, "Expected exactly 21 native methods")
+    require(len(sources) == 23, "Expected exactly 23 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -227,7 +231,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=21/21 each; closure=7 each;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=23/23 each; closure=7 each;", out.name, len(blob), sha(blob))
 
 
 def main():

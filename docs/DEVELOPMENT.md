@@ -715,3 +715,21 @@ call Gradle. No old media verification gates or application selection change.
   worker runs each pass decoded 96,000 samples. Three analysis windows measured
   437 Hz at 1x pitch and 877 Hz at 2x pitch. Native Android expects 21 methods
   after this revision; this host test is not an Android playback or APK result.
+
+### Embedded tracks on the open MPV worker
+
+- MPV playlist-bound reads use the existing bounded catalog parser (48 rows,
+  96 bytes per UTF-8 field). The old fixture wire v1 stays primary-only. V2
+  preserves primary and secondary selection separately, clipping neither text
+  nor IDs. Unsupported external, cover-art or oversized catalogs are not a
+  reason to stop the original working stream. The worker refreshes live metadata
+  on native changes. Only the current snapshot can request listed track IDs;
+  the worker also checks the bytes before applying them and reads back the
+  resulting flags. A request sequence means processed, not proof of a switch.
+- Linux `test-session.sh` checks a newly generated four-second Matroska asset
+  with two PCM tracks and two ASS tracks. Select audio 2, choose both subtitles,
+  swap, turn off, reject the stale list, seek, resume, and require real EOF.
+  Seven local worker runs each produced 192,000 samples and four 877 Hz windows
+  from the second track. The 23-method Android closure is a separate gate.
+  These are embedded selections, not external subtitle loading, Android Surface
+  playback, passthrough, or end-to-end app acceptance.

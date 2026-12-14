@@ -264,6 +264,26 @@ final class MpvOwnedBridge implements AutoCloseable {
         return speed >= 0.1f && speed <= 5f && pitch >= 0.01f && pitch <= 100f;
     }
 
+    byte[] embeddedTracks(RenderTicket source) {
+        if (!current(source)) return null;
+        try {
+            byte[] result = nativeTracks(owned, source.request, source.entry);
+            return current(source) ? result : null;
+        } catch (UnsatisfiedLinkError oldOwner) {
+            return null;
+        }
+    }
+
+    boolean select(RenderTicket source, int audio, int primary, int secondary) {
+        if (!current(source) || audio < 0 || primary < 0 || secondary < 0 ||
+                (primary != 0 && primary == secondary)) return false;
+        try {
+            return nativeSelect(owned, source.request, source.entry, audio, primary, secondary) && current(source);
+        } catch (UnsatisfiedLinkError oldOwner) {
+            return false;
+        }
+    }
+
     boolean rate(RenderTicket source, float speed, float pitch) {
         if (!current(source) || !validRate(speed, pitch)) return false;
         try {
@@ -430,6 +450,8 @@ final class MpvOwnedBridge implements AutoCloseable {
     private static native boolean nativeSetSubtitlePresentation(long owned, long request, long entry, long primaryMs,
                                                                 long secondaryMs, boolean primary, boolean secondary);
     private static native long[] nativeClock(long owned, long request, long entry);
+    private static native byte[] nativeTracks(long owned, long request, long entry);
+    private static native boolean nativeSelect(long owned, long request, long entry, int audio, int primary, int secondary);
     private static native boolean nativeRate(long owned, long request, long entry, float speed, float pitch);
     private static native boolean nativePause(long owned, long request, long entry, boolean paused);
     private static native boolean nativeSeek(long owned, long request, long entry, long positionMs);

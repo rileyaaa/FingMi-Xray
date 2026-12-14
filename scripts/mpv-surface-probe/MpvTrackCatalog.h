@@ -33,7 +33,7 @@ struct FixtureTracks {
         return nullptr;
     }
 
-    std::vector<uint8_t> bytes() const {
+    std::vector<uint8_t> bytes(bool dual = false) const {
         constexpr unsigned kWireVersion = 1;
         std::vector<uint8_t> out;
         auto write = [&](uint64_t n, size_t size) {
@@ -44,7 +44,7 @@ struct FixtureTracks {
             write(s.size(), 1);
             out.insert(out.end(), s.begin(), s.end());
         };
-        write(kWireVersion, 1);
+        write(dual ? 2 : kWireVersion, 1);
         write(media, 8);
         write(revision, 8);
         write(entries.size(), 1);
@@ -184,7 +184,9 @@ private:
         return {n->u.string, len};
     }
 
-    static std::vector<FixtureTrack> parse(const mpv_node &array) {
+public:
+    // The open player can preserve both main-selection indices in wire v2.
+    static std::vector<FixtureTrack> parse(const mpv_node &array, bool dual = false) {
         if (array.format != MPV_FORMAT_NODE_ARRAY || !array.u.list ||
             !array.u.list->values || array.u.list->num > 48) return {};
         std::vector<FixtureTrack> result;
@@ -201,9 +203,10 @@ private:
             if (flag(node, "external") || flag(node, "image") || flag(node, "albumart")) continue;
             for (const auto &existing : result)
                 if (existing.type == type && existing.id == id) return {};
-            // secondary-sid/main-selection=1 is outside this adapter's contract.
             const bool selected = flag(node, "selected") && number(node, "main-selection") == 0;
-            const int flags = (selected ? 1 : 0) + (flag(node, "default") ? 2 : 0) +
+            const bool secondary = dual && type == FixtureTrackType::Subtitle && flag(node, "selected") &&
+                                   number(node, "main-selection") == 1;
+            const int flags = (secondary ? 8 : 0) + (selected ? 1 : 0) + (flag(node, "default") ? 2 : 0) +
                               (flag(node, "forced") ? 4 : 0);
             result.push_back({type, id, number(node, "demux-channel-count"), number(node, "demux-samplerate"),
                               number(node, "demux-w"), number(node, "demux-h"), flags,
@@ -212,6 +215,7 @@ private:
         return result;
     }
 
+private:
     bool dirty_ = true;
     int64_t entry_ = 0;
     uint64_t pending_ = 0, next_ = uint64_t{1} << 59;

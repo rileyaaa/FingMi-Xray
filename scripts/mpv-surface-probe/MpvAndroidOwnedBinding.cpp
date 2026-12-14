@@ -5,6 +5,9 @@
 #include "MpvOwnedAudioReceipt.h"
 #endif
 
+#if defined(FM593_OPEN_SESSION)
+#include "MpvTrackCatalog.h"
+#endif
 #include <cmath>
 #include <cstdio>
 
@@ -69,6 +72,11 @@ extern "C" fm593_mpv_owned *fm593_mpv_adopt_owned(mpv_handle *initialized) noexc
                 initialized, reinterpret_cast<uintptr_t>(initialized), owned->replyIds);
 #endif
         if (owned->streams.bind(initialized) < 0) return nullptr;
+#ifdef FM593_OPEN_SESSION
+        // Dirty notifications only. Read the list again under the current entry receipt.
+        if (mpv_observe_property(initialized, fingmi593::MpvTrackCatalog::kObserveTracks,
+                                 "track-list", MPV_FORMAT_NONE) < 0) return nullptr;
+#endif
         owned->handle = initialized;
         return owned.release();
     } catch (...) {
@@ -446,6 +454,87 @@ bool fm593_clock_read(fm593_mpv_owned *own, uint64_t request, int64_t entry, fm5
     clock.paused = pause != 0;
     clock.seekable = seekable != 0;
     return playback_current(own, request, entry);
+}
+
+namespace {
+using namespace fingmi593;
+
+bool load_tracks(fm593_mpv_owned *own, uint64_t request, int64_t entry, FixtureTracks &out) {
+    if (!playback_current(own, request, entry)) return false;
+    mpv_node list{};
+    if (mpv_get_property(own->handle, "track-list", MPV_FORMAT_NODE, &list) < 0) return false;
+    std::unique_ptr<mpv_node, decltype(&mpv_free_node_contents)> lease(&list, mpv_free_node_contents);
+    out.media = request;
+    out.revision = entry;
+    out.entries = MpvTrackCatalog::parse(list, true);
+    return !out.entries.empty() && playback_current(own, request, entry);
+}
+
+struct Selected {
+    int audio = 0, primary = 0, secondary = 0;
+    explicit Selected(const FixtureTracks &catalog) {
+        for (const auto &item : catalog.entries) {
+            if (item.type == FixtureTrackType::Audio && item.selected()) audio = item.id;
+            if (item.type == FixtureTrackType::Subtitle && item.selected()) primary = item.id;
+            if (item.type == FixtureTrackType::Subtitle && (item.flags & 8)) secondary = item.id;
+        }
+    }
+};
+} // namespace
+
+jbyteArray fm593_track_bytes(JNIEnv *env, fm593_mpv_owned *own, uint64_t request, int64_t entry) noexcept {
+    try {
+        fingmi593::FixtureTracks state;
+        if (!load_tracks(own, request, entry, state)) return nullptr;
+        const auto data = state.bytes(true);
+        if (data.empty() || data.size() > 16384) return nullptr;
+        auto result = env->NewByteArray(static_cast<jsize>(data.size()));
+        if (result) env->SetByteArrayRegion(result, 0, static_cast<jsize>(data.size()),
+                                             reinterpret_cast<const jbyte *>(data.data()));
+        return result;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+bool fm593_choose_tracks(fm593_mpv_owned *own, uint64_t request, int64_t entry,
+                         int audio, int primary, int secondary) noexcept {
+    using namespace fingmi593;
+    try {
+        FixtureTracks before;
+        if (!load_tracks(own, request, entry, before) || (primary && primary == secondary) ||
+                (audio && !before.find(FixtureTrackType::Audio, audio)) ||
+                (primary && !before.find(FixtureTrackType::Subtitle, primary)) ||
+                (secondary && !before.find(FixtureTrackType::Subtitle, secondary))) return false;
+        const Selected original(before);
+        // This command does not disable audio, select external files or load a new item.
+        if (!audio && original.audio) return false;
+        auto set = [&](const char *property, int value) {
+            char id[16];
+            std::snprintf(id, sizeof id, "%d", value);
+            return playback_current(own, request, entry) &&
+                    mpv_set_property_string(own->handle, property, value ? id : "no") >= 0;
+        };
+        auto apply = [&] {
+            // Detach a secondary track before promoting it. Do not touch unchanged streams.
+            if (original.secondary && original.secondary != secondary && !set("secondary-sid", 0)) return false;
+            if (original.primary != primary && !set("sid", primary)) return false;
+            if (secondary && original.secondary != secondary && !set("secondary-sid", secondary)) return false;
+            if (original.audio != audio && !set("aid", audio)) return false;
+            FixtureTracks after;
+            if (!load_tracks(own, request, entry, after)) return false;
+            const Selected current(after);
+            return current.audio == audio && current.primary == primary && current.secondary == secondary;
+        };
+        if (apply()) return true;
+        if (secondary != original.secondary) set("secondary-sid", 0);
+        if (primary != original.primary) set("sid", original.primary);
+        if (secondary != original.secondary) set("secondary-sid", original.secondary);
+        if (audio != original.audio) set("aid", original.audio);
+        return false;
+    } catch (...) {
+        return false;
+    }
 }
 
 bool fm593_rate(fm593_mpv_owned *own, uint64_t request, int64_t entry, float speed, float pitch) noexcept {

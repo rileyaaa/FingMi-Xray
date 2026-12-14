@@ -224,6 +224,19 @@ Java_com_fingmi593_tv_MpvOwnedBridge_nativeClock(JNIEnv *env, jclass, jlong hand
     return result;
 }
 
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeTracks(JNIEnv *env, jclass, jlong handle, jlong request, jlong entry) {
+    return request > 0 ? fm593_track_bytes(env, decode<fm593_mpv_owned>(handle), request, entry) : nullptr;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOwnedBridge_nativeSelect(
+        JNIEnv *, jclass, jlong handle, jlong request, jlong entry, jint audio, jint primary, jint secondary) {
+    return request > 0 && audio >= 0 && primary >= 0 && secondary >= 0 &&
+           fm593_choose_tracks(decode<fm593_mpv_owned>(handle), request, entry, audio, primary, secondary)
+            ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fingmi593_tv_MpvOwnedBridge_nativeRate(
         JNIEnv *, jclass, jlong handle, jlong request, jlong entry, jfloat speed, jfloat pitch) {

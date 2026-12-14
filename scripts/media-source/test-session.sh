@@ -21,7 +21,7 @@ cmp "$ff/linux-host/libffmpeg.so" "$mp/ffmpeg/linux-host/libffmpeg.so"
 cp="$google/common.jar:$google/datasource.jar:$google/annotation.jar"
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -cp "$cp" -d "$out/classes" -h "$out/jni" "$app/"{MpvOwnedBridge,MpvProgressiveInput}.java \
-  "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
+  "$probe/MpvTrackSnapshot.java" "$here/MpvOpenSession.java" "$here/MpvPlaybackWorker.java" "$here/PlaybackWorkerCheck.java" "$here/OpenSessionHostCheck.java" "$timing" \
   "$text/"{SubtitleOffsets,SubtitleContent,WebvttWriter}.java "$here/SubtitleTextCheck.java" \
   "$text/../../exoplayer/text/SubtitleFileInput.java" "$here/SubtitleInputCheck.java"
 java -cp "$out/classes:$cp" com.fingmi593.tv.SubtitleTextCheck "$out/captions.vtt"
@@ -80,6 +80,10 @@ with wave.open(sys.argv[1]) as src, wave.open("long.wav", "wb") as dst:
     dst.setparams(src.getparams())
     dst.writeframes(src.readframes(src.getnframes()) * 4)
 PY
+ffmpeg -v error -nostdin -i long.wav -stream_loop 3 -i "$mp/fixtures/upper.wav" \
+  -i "$mp/fixtures/embedded.ass" -map 0:a -map 1:a -map 2:s -map 2:s -c copy \
+  -metadata:s:a:1 title=音軌二 -metadata:s:s:0 language=eng -metadata:s:s:1 language=zho \
+  -disposition:a:0 default -disposition:a:1 0 -disposition:s:0 default -disposition:s:1 0 dual.mkv
 env -u LD_PRELOAD LD_LIBRARY_PATH="$prefix/lib:$ff/linux-host" timeout 30s \
   python3 -I "$probe/progressive-host-no-inet.py" "$(command -v java)" -Xcheck:jni -Djava.library.path="$out" \
     -cp "$out/classes:$cp" com.fingmi593.tv.PlaybackWorkerCheck "$out/packed-media" \
@@ -96,6 +100,14 @@ verify_seek OPEN_WORKER_AFTER_SEEK
 python3 -I -B - "$here/../fingmi593-mpv-open-fixtures.py" <<'PY'
 import array, runpy, sys, wave
 tone = runpy.run_path(sys.argv[1])["estimate"]
+with wave.open("selected.wav", "rb") as f:
+    assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)
+    selected = array.array("h", f.readframes(f.getnframes()))
+if sys.byteorder != "little":
+    selected.byteswap()
+tones = [round(tone(selected, start, start + 300)) for start in (250, 1300, 2350, 3400)]
+print("OPEN_MPV_TRACKS samples=", len(selected), "selected Hz=", tones)
+assert 191000 <= len(selected) <= 193000 and all(abs(hz - 880) < 20 for hz in tones)
 for pitch in (1, 2):
     with wave.open(f"rate{pitch}.wav", "rb") as f:
         assert (f.getnchannels(), f.getsampwidth(), f.getframerate()) == (1, 2, 48000)

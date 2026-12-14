@@ -84,6 +84,8 @@ struct fm593_clock {
     double speed, pitch;
 };
 bool fm593_clock_read(fm593_mpv_owned *, uint64_t, int64_t, fm593_clock &) noexcept;
+jbyteArray fm593_track_bytes(JNIEnv *, fm593_mpv_owned *, uint64_t, int64_t) noexcept;
+bool fm593_choose_tracks(fm593_mpv_owned *, uint64_t, int64_t, int, int, int) noexcept;
 bool fm593_rate(fm593_mpv_owned *, uint64_t, int64_t, float, float) noexcept;
 bool fm593_pause(fm593_mpv_owned *, uint64_t, int64_t, bool) noexcept;
 bool fm593_seek(fm593_mpv_owned *, uint64_t, int64_t, int64_t) noexcept;

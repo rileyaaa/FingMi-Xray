@@ -13,10 +13,10 @@ import java.util.List;
 import java.util.Set;
 
 /** Decoder for the bounded native fixture snapshot. No Android classes needed. */
-final class MpvTrackSnapshot {
-    static final int VIDEO = 1, AUDIO = 2, SUBTITLE = 3;
-    final long media, revision;
-    final List<Track> tracks;
+public final class MpvTrackSnapshot {
+    public static final int VIDEO = 1, AUDIO = 2, SUBTITLE = 3;
+    public final long media, revision;
+    public final List<Track> tracks;
 
     private MpvTrackSnapshot(long media, long revision, List<Track> tracks) {
         this.media = media;
@@ -25,9 +25,17 @@ final class MpvTrackSnapshot {
     }
 
     static MpvTrackSnapshot decode(byte[] bytes) {
+        return decode(bytes, 1);
+    }
+
+    public static MpvTrackSnapshot decodeDual(byte[] bytes) {
+        return decode(bytes, 2);
+    }
+
+    private static MpvTrackSnapshot decode(byte[] bytes, int version) {
         if (bytes == null || bytes.length < 18 || bytes.length > 16384) return null;
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
-            if (in.readUnsignedByte() != 1) return null;
+            if (in.readUnsignedByte() != version) return null;
             final long media = in.readLong(), revision = in.readLong();
             final int count = in.readUnsignedByte();
             if (media < 0 || revision < 0 || count > 48 || (media == 0 && count != 0)) return null;
@@ -35,7 +43,8 @@ final class MpvTrackSnapshot {
             Set<Long> ids = new HashSet<>();
             for (int i = 0; i < count; i++) {
                 final int type = in.readUnsignedByte(), id = in.readInt(), flags = in.readUnsignedByte();
-                if (type < VIDEO || type > SUBTITLE || id <= 0 || flags > 7 ||
+                if (type < VIDEO || type > SUBTITLE || id <= 0 || flags > 15 ||
+                        ((flags & 8) != 0 && (version == 1 || type != SUBTITLE || (flags & 1) != 0)) ||
                         !ids.add(((long)type << 32) | id)) return null;
                 final int channels = in.readInt(), rate = in.readInt(), width = in.readInt(), height = in.readInt();
                 if (channels < -1 || rate < -1 || width < -1 || height < -1) return null;
@@ -57,9 +66,9 @@ final class MpvTrackSnapshot {
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
     }
 
-    static final class Track {
-        final int type, id, flags, channels, sampleRate, width, height;
-        final String codec, language, title;
+    public static final class Track {
+        public final int type, id, flags, channels, sampleRate, width, height;
+        public final String codec, language, title;
         private Track(int type, int id, int flags, int channels, int sampleRate,
                       int width, int height, String codec, String language, String title) {
             this.type = type;

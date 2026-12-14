@@ -2,6 +2,7 @@ package com.fingmi593.tv;
 
 import androidx.media3.common.C;
 import androidx.media3.common.text.SubtitleOffsets;
+import com.fongmi.android.tv.probe.MpvTrackSnapshot;
 import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
@@ -37,10 +38,53 @@ public final class PlaybackWorkerCheck {
         return new MpvOwnedBridge.Edl(list, new long[]{600, 600, 600, 600, 600}, owner);
     }
 
+    private static int selected(MpvTrackSnapshot snapshot, int type, int mask) {
+        return snapshot.tracks.stream().filter(x -> x.type == type && (x.flags & mask) != 0)
+                .mapToInt(x -> x.id).findFirst().orElse(0);
+    }
+
+    private static void selectTracks(BooleanSupplier owner) throws Exception {
+        try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
+            var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
+            try (var worker = MpvPlaybackWorker.prepare(new Object(), input, C.TIME_UNSET, false)) {
+                var initial = until(worker, x -> x.phase() == MpvPlaybackWorker.Phase.READY).tracks();
+                check(initial != null && initial.tracks.size() == 4);
+                check(selected(initial, MpvTrackSnapshot.AUDIO, 1) == 1);
+                check(initial.tracks.stream().anyMatch(x -> x.type == MpvTrackSnapshot.AUDIO && x.id == 2 &&
+                        x.title.equals("音軌二") && x.sampleRate == 48000 && x.channels == 1));
+                check(worker.select(initial, 0, 1, 2) == 0 && worker.select(initial, 3, 0, 0) == 0 &&
+                        worker.select(initial, 2, 1, 1) == 0 && worker.select(initial, 1, 2, 3) == 0);
+                check(worker.select(initial, 2, 1, 2) == 1);
+                var both = until(worker, x -> x.confirmed() == 1).tracks();
+                check(selected(both, MpvTrackSnapshot.AUDIO, 1) == 2);
+                check(selected(both, MpvTrackSnapshot.SUBTITLE, 1) == 1);
+                check(selected(both, MpvTrackSnapshot.SUBTITLE, 8) == 2);
+                check(worker.select(initial, 1, 2, 1) == 0);
+                check(worker.select(both, 2, 2, 1) == 2);
+                var swap = until(worker, x -> x.confirmed() == 2).tracks();
+                check(selected(swap, MpvTrackSnapshot.SUBTITLE, 1) == 2);
+                check(selected(swap, MpvTrackSnapshot.SUBTITLE, 8) == 1);
+                check(worker.select(swap, 2, 0, 0) == 3);
+                var muted = until(worker, x -> x.confirmed() == 3).tracks();
+                check(selected(muted, MpvTrackSnapshot.SUBTITLE, 1) == 0);
+                check(selected(muted, MpvTrackSnapshot.SUBTITLE, 8) == 0);
+                check(worker.seek(0) == 4);
+                var ready = until(worker, x -> x.confirmed() == 4);
+                check(ready.clock().paused() && selected(ready.tracks(), MpvTrackSnapshot.AUDIO, 1) == 2);
+                check(worker.pause(false) == 5 && worker.awaitRelease(8, TimeUnit.SECONDS));
+                check(worker.snapshot().phase() == MpvPlaybackWorker.Phase.ENDED);
+                check(worker.select(muted, 1, 1, 2) == 0 && worker.snapshot().tracks() == null);
+                java.nio.file.Files.move(Path.of("edl-output.wav"), Path.of("selected.wav"));
+                System.out.println("OPEN_MPV_TRACKS 2 audio + 2 ASS; select, swap, disable, stale list, seek, EOF");
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         long first = Long.parseLong(args[1]), second = Long.parseLong(args[2]);
         var active = new AtomicBoolean(true);
         BooleanSupplier owner = active::get;
+        selectTracks(owner);
         try (var channel = FileChannel.open(Path.of(args[0]))) {
             var source = parts(channel, first, second, owner);
             var shortInput = MpvProgressiveInput.borrowLocal(channel, 7, first, owner);

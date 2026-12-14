@@ -3,6 +3,9 @@ package com.fingmi593.tv;
 import androidx.media3.common.C;
 import androidx.media3.common.text.SubtitleOffsets;
 
+import com.fongmi.android.tv.probe.MpvTrackSnapshot;
+
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -14,20 +17,23 @@ import java.util.function.BooleanSupplier;
  */
 final class MpvPlaybackWorker implements AutoCloseable {
     enum Phase { PREPARING, READY, SEEKING, ENDED, RETIRED, FAILED }
-    record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets, long confirmed) { }
+    record Snapshot(Phase phase, MpvOwnedBridge.Clock clock, SubtitleOffsets offsets,
+                    MpvTrackSnapshot tracks, long confirmed) { }
     private record Rate(float speed, float pitch) { }
-    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, Rate rate, long sequence) { }
+    private record Changes(long seekMs, Boolean pause, SubtitleOffsets offsets, Rate rate, Selection choice, long sequence) { }
+    private record Selection(MpvTrackSnapshot from, int audio, int primary, int secondary) { }
     private interface Submit { int start(MpvOwnedBridge player); }
 
     // Pinned libmpv client.h values. The native poll rejects bad END_FILE receipts.
-    private static final int END_FILE = 7, FILE_LOADED = 8, SEEK = 20, PLAYBACK_RESTART = 21;
+    private static final int END_FILE = 7, FILE_LOADED = 8, SEEK = 20, PLAYBACK_RESTART = 21,
+            PROPERTY_CHANGE = 22;
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
-    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, 0);
+    private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, 0);
     private final CountDownLatch released = new CountDownLatch(1);
     private final BooleanSupplier owner;
     private volatile boolean retiring;
-    private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, 0);
+    private volatile Snapshot state = new Snapshot(Phase.PREPARING, null, null, null, 0);
     private Changes pending = EMPTY;
     private long requested;
 
@@ -59,7 +65,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     Snapshot snapshot() {
         var value = state;
-        return current() ? value : new Snapshot(Phase.RETIRED, null, null, 0);
+        return current() ? value : new Snapshot(Phase.RETIRED, null, null, null, 0);
     }
 
     private boolean controllable() {
@@ -70,7 +76,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     // settles superseded requests too. Only commands in this lease can issue receipts.
     synchronized long pause(boolean value) {
         if (requested == Long.MAX_VALUE || !controllable()) return 0;
-        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, ++requested);
+        pending = new Changes(pending.seekMs, value, pending.offsets, pending.rate, pending.choice, ++requested);
         return requested;
     }
 
@@ -79,20 +85,39 @@ final class MpvPlaybackWorker implements AutoCloseable {
         var info = state.clock;
         if (positionMs < 0 || positionMs >= (1L << 42) || info == null || !info.seekable() ||
                 (info.durationMs() != C.TIME_UNSET && positionMs >= info.durationMs())) return 0;
-        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, ++requested);
+        pending = new Changes(positionMs, pending.pause, pending.offsets, pending.rate, pending.choice, ++requested);
         return requested;
     }
 
     synchronized long setSubtitleOffsets(SubtitleOffsets values) {
         if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
                 values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, values, pending.rate, pending.choice, ++requested);
         return requested;
     }
 
     synchronized long rate(float speed, float pitch) {
         if (requested == Long.MAX_VALUE || !controllable() || !MpvOwnedBridge.validRate(speed, pitch)) return 0;
-        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), ++requested);
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, new Rate(speed, pitch), pending.choice, ++requested);
+        return requested;
+    }
+
+    synchronized long select(MpvTrackSnapshot from, int audio, int primary, int secondary) {
+        if (requested == Long.MAX_VALUE || !controllable() || from == null || from != state.tracks ||
+                audio < 0 || primary < 0 || secondary < 0 || primary != 0 && primary == secondary) return 0;
+        boolean audioMatch = audio == 0, mainMatch = primary == 0, secondMatch = secondary == 0;
+        for (var item : from.tracks) {
+            if (item.type == MpvTrackSnapshot.AUDIO) {
+                if (audio == 0 && (item.flags & 1) != 0) return 0;
+                if (item.id == audio) audioMatch = true;
+            } else if (item.type == MpvTrackSnapshot.SUBTITLE) {
+                if (item.id == primary) mainMatch = true;
+                if (item.id == secondary) secondMatch = true;
+            }
+        }
+        if (!audioMatch || !mainMatch || !secondMatch) return 0;
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate,
+                new Selection(from, audio, primary, secondary), ++requested);
         return requested;
     }
 
@@ -122,7 +147,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         } catch (RuntimeException | LinkageError failed) {
             result = Phase.FAILED;
         } finally {
-            state = new Snapshot(current() ? result : Phase.RETIRED, null, null, 0);
+            state = new Snapshot(current() ? result : Phase.RETIRED, null, null, null, 0);
             released.countDown();
         }
     }
@@ -130,7 +155,9 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private Phase play(MpvOpenSession session, boolean started) {
         var player = session.player();
         MpvOwnedBridge.RenderTicket ticket = null;
-        boolean loaded = false, decoded = false;
+        boolean loaded = false, decoded = false, tracksDirty = true;
+        MpvTrackSnapshot tracks = null;
+        byte[] lastTracks = null;
         boolean seeking = false, sawSeek = false, restarted = false;
         long confirmed = 0, seekReceipt = 0;
         long since = System.nanoTime(), sampled = since;
@@ -142,6 +169,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             // before the worker obtains a clock. Never publish a fabricated ticket.
             if (event == END_FILE) return decoded && started ? Phase.ENDED : Phase.FAILED;
             if (event == FILE_LOADED) loaded = true;
+            if (event == PROPERTY_CHANGE || event == FILE_LOADED || event == PLAYBACK_RESTART) tracksDirty = true;
             if (event == PLAYBACK_RESTART && loaded) decoded = true;
             if (event == SEEK && seeking) sawSeek = true;
             if (event == PLAYBACK_RESTART && (!seeking || sawSeek)) restarted = true;
@@ -157,7 +185,13 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 ticket = rendered;
                 if (seeking && seekReceipt > 0) confirmed = seekReceipt;
                 seeking = sawSeek = restarted = false;
-                state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), confirmed);
+                var bytes = player.embeddedTracks(ticket);
+                if (!Arrays.equals(bytes, lastTracks)) {
+                    tracks = MpvTrackSnapshot.decodeDual(bytes);
+                    lastTracks = bytes;
+                }
+                tracksDirty = false;
+                state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), tracks, confirmed);
                 sampled = now;
             }
             Changes change = take();
@@ -165,6 +199,15 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (change.offsets != null && !session.setSubtitleOffsets(ticket, change.offsets)) return Phase.FAILED;
             if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
             if (change.rate != null && !player.rate(ticket, change.rate.speed, change.rate.pitch)) return Phase.FAILED;
+            if (change.choice != null) {
+                var choice = change.choice;
+                if (choice.from == tracks && Arrays.equals(lastTracks, player.embeddedTracks(ticket))) {
+                    // Do not replace a working item if its live track list changed. Always
+                    // report the actual readback rather than the requested flags.
+                    player.select(ticket, choice.audio, choice.primary, choice.secondary);
+                }
+                tracksDirty = true;
+            }
             if (change.seekMs != C.TIME_UNSET) {
                 if (!player.seek(ticket, change.seekMs)) return Phase.FAILED;
                 // A combined seek + play starts only once the seek's restart has arrived.
@@ -172,22 +215,30 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 if (Boolean.FALSE.equals(change.pause)) {
                     seekReceipt = 0;
                     synchronized (this) {
-                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate,
+                        if (pending.pause == null) pending = new Changes(pending.seekMs, false, pending.offsets, pending.rate, pending.choice,
                                 Math.max(change.sequence, pending.sequence));
                     }
                 }
                 seeking = true;
                 sawSeek = restarted = false;
                 since = now;
-                state = new Snapshot(Phase.SEEKING, state.clock, state.offsets, confirmed);
-            } else if (change != EMPTY || now - sampled >= 200_000_000L) {
+                state = new Snapshot(Phase.SEEKING, state.clock, state.offsets, tracks, confirmed);
+            } else if (tracksDirty || change != EMPTY || now - sampled >= 200_000_000L) {
                 if (Boolean.FALSE.equals(change.pause)) {
                     if (!player.pause(ticket, false)) return Phase.FAILED;
                     started = true;
                 }
                 if (change != EMPTY) confirmed = change.sequence;
                 var clock = player.clock(ticket);
-                if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), confirmed);
+                if (tracksDirty) {
+                    var bytes = player.embeddedTracks(ticket);
+                    if (!Arrays.equals(bytes, lastTracks)) {
+                        tracks = MpvTrackSnapshot.decodeDual(bytes);
+                        lastTracks = bytes;
+                    }
+                    tracksDirty = false;
+                }
+                if (clock != null) state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), tracks, confirmed);
                 sampled = now;
             }
         }
