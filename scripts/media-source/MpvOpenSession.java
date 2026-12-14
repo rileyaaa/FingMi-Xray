@@ -141,6 +141,11 @@ final class MpvOpenSession implements AutoCloseable {
                 ? options : null;
     }
 
+    boolean loop(MpvOwnedBridge.RenderTicket ticket, boolean enable) {
+        var owner = player();
+        return owner.current(ticket) && nativeLoop(lease[2], enable) && owner.current(ticket);
+    }
+
     float gain(MpvOwnedBridge.RenderTicket ticket) {
         var owner = player();
         if (!owner.current(ticket)) return -1;
@@ -354,6 +359,7 @@ final class MpvOpenSession implements AutoCloseable {
     private static native boolean nativeSidecar(long tap, int token, byte[] payload);
     private static native byte[] nativeSubtitleLine(long tap, boolean second, int track, long[] bounds);
     private static native boolean nativePlaybackFilter(long tap, boolean video, int dolby, int[] controls);
+    private static native boolean nativeLoop(long tap, boolean enable);
     private static native float nativeGain(long tap, float gain, boolean write);
     private static native long nativeAudioDelay(long tap, long milliseconds, boolean write);
     private static native boolean nativeVideoEqualizer(long tap, double[] options, boolean write);

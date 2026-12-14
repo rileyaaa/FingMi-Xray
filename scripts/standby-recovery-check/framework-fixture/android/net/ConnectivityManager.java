@@ -9,8 +9,9 @@ public final class ConnectivityManager {
     }
     public Network active;
     public LinkProperties links;
-    public NetworkCallback callback;
-    public int registered,unregistered;
+    public NetworkCallback callback,discarded;
+    public int registered,unregistered,registrationAttempts,registrationFailures;
+    public boolean registrationDenied,failedAfterAttach,failFirstDetach;
     // Model a return between two synchronous samples, with no callback in between.
     public Network afterNextRead;
     public int activeFailures,linkFailures,activeReads;
@@ -29,11 +30,17 @@ public final class ConnectivityManager {
         return links;
     }
     public void registerDefaultNetworkCallback(NetworkCallback callback){
+        registrationAttempts++;
+        if(registrationDenied)throw new SecurityException("denied monitor");
+        if(registrationFailures>0){registrationFailures--;throw new IllegalStateException("monitor not ready");}
         if(this.callback!=null) throw new AssertionError("multiple default network registrations");
         this.callback=callback; registered++;
+        if(failedAfterAttach){failedAfterAttach=false;discarded=callback;throw new IllegalStateException("late failure");}
     }
     public void unregisterNetworkCallback(NetworkCallback callback){
+        if(this.callback==null)throw new IllegalArgumentException("monitor was not registered");
         if(this.callback!=callback) throw new AssertionError("wrong default network registration removed");
+        if(failFirstDetach){failFirstDetach=false;throw new IllegalStateException("detach uncertain");}
         this.callback=null; unregistered++;
     }
 }

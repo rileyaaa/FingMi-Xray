@@ -53,7 +53,7 @@ public final class TvNetworkRecovery {
     private static long epoch;
     private static int registration;
     private static Runnable pendingLoss, pendingSample, pendingManager;
-    private static boolean managerDenied, networkSampled;
+    private static boolean monitorBlocked, networkSampled;
     private static long wakeAt = -1;
     private static WeakReference<Activity> interruptedOwner = new WeakReference<>(null);
     private static long interruptedUntil;
@@ -108,29 +108,48 @@ public final class TvNetworkRecovery {
     // Some TVs resume before the connectivity service can be looked up. Failure
     // is not a network transition. Bind only for this owner and never poll.
     private static void attachManager(int token, int attempt) {
-        if (manager != null || managerDenied || pendingManager != null || token != registration
+        if (callback != null || monitorBlocked || pendingManager != null || token != registration
                 || current == null || current.isDestroyed() || current.isFinishing()) return;
-        try {
-            manager = (ConnectivityManager) current.getSystemService(Context.CONNECTIVITY_SERVICE);
-        } catch (SecurityException denied) {
-            managerDenied = true;
-        } catch (RuntimeException unavailable) {
-            // Treat transient framework failure exactly like an absent service.
-        }
         if (manager == null) {
-            returnedHome = null;
-            if (!managerDenied) retryManager(token, attempt);
-            return;
+            try {
+                manager = (ConnectivityManager) current.getSystemService(Context.CONNECTIVITY_SERVICE);
+            } catch (SecurityException denied) {
+                monitorBlocked = true;
+            } catch (RuntimeException unavailable) {
+                // Treat transient framework failure exactly like an absent service.
+            }
+            if (manager == null) {
+                returnedHome = null;
+                if (!monitorBlocked) retryManager(token, attempt);
+                return;
+            }
         }
         observeHint(false);
         callback = new ConnectivityManager.NetworkCallback() {
-            @Override public void onAvailable(Network network) { changed(token); }
-            @Override public void onLost(Network network) { changed(token); }
-            @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { changed(token); }
-            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) { changed(token); }
+            @Override public void onAvailable(Network network) { changed(token, this); }
+            @Override public void onLost(Network network) { changed(token, this); }
+            @Override public void onLinkPropertiesChanged(Network network, LinkProperties properties) { changed(token, this); }
+            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) { changed(token, this); }
         };
-        try { manager.registerDefaultNetworkCallback(callback); }
-        catch (RuntimeException ignored) { callback = null; }
+        try {
+            manager.registerDefaultNetworkCallback(callback);
+        } catch (SecurityException denied) {
+            callback = null;
+            monitorBlocked = true;
+        } catch (RuntimeException unavailable) {
+            // A transient registration failure can outlast the last recovery
+            // sample. Retire this exact callback before allowing another one.
+            try {
+                manager.unregisterNetworkCallback(callback);
+            } catch (IllegalArgumentException notRegistered) {
+                // The framework rejected the registration before attaching it.
+            } catch (RuntimeException uncertain) {
+                monitorBlocked = true; // Keep it for teardown; never add a second monitor.
+                return;
+            }
+            callback = null;
+            retryManager(token, attempt);
+        }
     }
 
     private static void retryManager(int token, int attempt) {
@@ -240,7 +259,7 @@ public final class TvNetworkRecovery {
         }
         callback = null;
         manager = null;
-        managerDenied = false;
+        monitorBlocked = false;
     }
 
     private static void clearInitialInteractive() {
@@ -314,7 +333,7 @@ public final class TvNetworkRecovery {
             backgroundSurface = null;
             wakeAt = SystemClock.elapsedRealtime();
             POLICY.displayWoke();
-            if (manager == null) attachManager(token, 0);
+            if (callback == null && !monitorBlocked) attachManager(token, 0);
             else observeHint(false);
             enterInteractive(false);
         }
@@ -328,9 +347,9 @@ public final class TvNetworkRecovery {
         return SCREEN.isInteractive();
     }
 
-    private static void changed(int token) {
+    private static void changed(int token, ConnectivityManager.NetworkCallback source) {
         MAIN.post(() -> {
-            if (registration != token || current == null) return;
+            if (registration != token || current == null || source != callback || monitorBlocked) return;
             if (confirmLateWake(token)) return;
             observeHint(true);
             if (initialInteractivePending) begin();
@@ -447,7 +466,7 @@ public final class TvNetworkRecovery {
             if (receiverOwner != current || !SCREEN.active(registration)
                     || current.isFinishing() || current.isDestroyed()) return;
             SCREEN.attach(registration, true);
-            if (manager == null) attachManager(registration, 0);
+            if (callback == null && !monitorBlocked) attachManager(registration, 0);
             back |= initialBack;
             clearInitialInteractive();
         } else if (!SCREEN.isInteractive()) return;

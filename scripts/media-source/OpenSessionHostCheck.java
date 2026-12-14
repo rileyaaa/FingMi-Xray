@@ -187,6 +187,8 @@ public final class OpenSessionHostCheck {
                     check(!bridge.rate(ticket, 1, Float.NaN) && !bridge.rate(ticket, 6, 1));
                     check(!bridge.seek(ticket, -1) && !bridge.seek(ticket, Long.MAX_VALUE)
                             && !bridge.seek(ticket, 3000) && !bridge.seek(ticket, 3001));
+                    check(!unrelated.loop(ticket, true));
+                    check(session.loop(ticket, true) && session.loop(ticket, false));
                     check(session.gain(ticket) == 1 && unrelated.gain(ticket) == -1);
                     check(!unrelated.setGain(ticket, 0));
                     for (float gain : new float[]{0, 1, 0.337f}) {

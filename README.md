@@ -1,24 +1,18 @@
-# 影視TV
+# FongMi-Xray 5.9.3 · Android TV
 
-Android TV、手機、平板都能用，支援本地檔案與網址播放。
+這是以 [FongMi/TV 5.9.3](https://github.com/FongMi/TV/tree/cdc311120b03c310f8b475ae89108b6e178a052d) 為基礎的 TV 開發分支，只維護 Leanback 的 ARM64、ARMv7 版本。電視上的名稱是 **FongMi-Xray**，與倉庫名稱 FingMi-Xray 不同。此頁說明目前原始碼，**不是發版公告**；真機播放與海信電視待機恢復仍待驗收。
 
-[使用指南](https://fongmi.github.io/TV) · [討論群組](https://t.me/fongmi_official)
+## 電視上的自訂功能
 
-## 主要功能
+- **播放設定**：在「設定 → Xray」輸入單條分享連結，或選「從剪貼簿帶入草稿」。「離線檢查草稿（不儲存）」不會改寫設定，也不代表已連線或能播放。確認後另按「儲存」。
+- **直播選台**：「使用內建清單」預設不勾選，只按自訂分組或頻道判斷；兩欄都空白時不會由這條規則自動切換代理。勾選後，港澳台預設台名與自訂規則同時生效，重複命中只算一次，取消勾選不會清掉自訂內容。回看不套用自動規則。
+- **播放範圍**：直播與點播控制列保留手動切換，僅適用於目前的播放，不是系統 VPN。不同播放器和片源的支援狀態見[功能對照與限制](docs/RECOVERY.md)。
+- **待機恢復**：畫面重新回到前景時檢查網路；一般返回不以強制結束整個程式來恢復連線，不啟用電視開機自動啟動。
 
-- **瀏覽**：分類篩選、跨站搜尋、收藏、播放記錄與無痕模式。
-- **播放**：倍速、字幕、彈幕、片段跳過、畫中畫與背景音訊。
-- **直播**：分組選台、節目表、頻道收藏與線路切換。
-- **操作**：電視遙控器、手機手勢、DLNA 投放與接收。
-- **互通**：網頁遙控、檔案傳輸、記錄同步與 Android Auto。
+**手機傳送限制**：此版不透過舊版區域網路網頁匯入 Xray 分享連結或直播規則。舊頁面即使顯示「已發送」，也不代表電視收到；請直接在電視上確認草稿並儲存。這項限制不指一般網頁遙控。
 
-爬蟲開發說明與 Java、Python、QuickJS 範例見 [CatVodSpider](https://github.com/FongMi/CatVodSpider)。
+## 維護與來源
 
-## Star History
-
-<a href="https://www.star-history.com/?repos=FongMi%2FTV&amp;type=date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=FongMi/TV&amp;type=date&amp;theme=dark" />
-    <img alt="FongMi/TV Star History" src="https://api.star-history.com/chart?repos=FongMi/TV&amp;type=date" />
-  </picture>
-</a>
+- [設計與範圍](docs/PROJECT.md) · [開發與測試紀錄](docs/DEVELOPMENT.md) · [協作規範](docs/AI_COLLABORATION.md) · [本分支初始目標](docs/ORIGINAL_README.md)
+- [上游影視TV 使用指南](https://fongmi.github.io/TV) · [上游討論群組](https://t.me/fongmi_official) · [上游 CatVodSpider 範例](https://github.com/FongMi/CatVodSpider)
+- [授權條款](LICENSE.md)。上游說明涵蓋其他平台，不代表本分支的維護或驗收範圍。

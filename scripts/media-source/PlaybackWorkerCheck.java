@@ -223,6 +223,52 @@ public final class PlaybackWorkerCheck {
         System.out.println("OPEN_MPV_SIDECAR auto insert, 2 live decoded texts, promote, expire after seek; stale owner rejected");
     }
 
+    private static void repeatOne(BooleanSupplier owner) throws Exception {
+        try (var channel = FileChannel.open(Path.of("long.wav"))) {
+            for (boolean trim : new boolean[]{false, true}) {
+                var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
+                try (var worker = MpvPlaybackWorker.prepare(new Object(), input, trim ? 0 : 3000, false)) {
+                    var first = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+                    check(first.clock().paused() && first.clock().durationMs() == 4000);
+                    if (trim) worker.ending(3200);
+                    long start;
+                    synchronized (worker) {
+                        check(worker.loop(false) > 0 && worker.loop(true) > 0);
+                        check(worker.setAudioOffsetMs(-37) > 0 && worker.gain(0.45f) > 0);
+                        start = worker.pause(false);
+                    }
+                    check(start > 0);
+                    until(worker, s -> s.confirmed() >= start && !s.clock().paused() &&
+                            s.clock().positionMs() >= (trim ? 350 : 3300));
+                    var restart = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY &&
+                            s.clock().positionMs() < 330 && !s.clock().paused());
+                    check(restart.clock().durationMs() == 4000 && worker.audioOffsetMs() == -37 &&
+                            worker.appliedGain() == 0.45f);
+                    // Turning repeat off must let this occurrence terminate, even
+                    // when the switch and a user seek are delivered together.
+                    synchronized (worker) {
+                        check(worker.loop(false) > 0);
+                        if (!trim) check(worker.seek(3200) > 0);
+                    }
+                    check(worker.awaitRelease(6, TimeUnit.SECONDS));
+                    check(worker.snapshot().phase() == (trim ? MpvPlaybackWorker.Phase.TRIMMED :
+                            MpvPlaybackWorker.Phase.ENDED));
+                    check(worker.loop(true) == 0 && channel.isOpen());
+                    check(worker.replayFromEnd(first.clock(), C.TIME_UNSET) == 0);
+                    check(worker.replayFromEnd(first.clock(), 4000) == (trim ? 799 : 3999));
+                    check(worker.replayFromEnd(first.clock(), 310) == 310);
+                    check(worker.replayFromEnd(first.clock(), -1) == C.TIME_UNSET);
+                    check(worker.replayFromEnd(first.clock(), Long.MAX_VALUE) == C.TIME_UNSET);
+                    check(worker.replayFromEnd(null, 0) == C.TIME_UNSET);
+                    check(worker.replayFromEnd(new MpvOwnedBridge.Clock(0, 4000, false, false, 1, 1), 0)
+                            == C.TIME_UNSET);
+                    System.out.println("OPEN_MPV_REPEAT " + (trim ? "ending" : "natural")
+                            + " resumed at " + restart.clock().positionMs() + " ms, disabled -> " + worker.snapshot().phase());
+                }
+            }
+        }
+    }
+
     private static void endingAndVisibility(BooleanSupplier owner) throws Exception {
         try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
             var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
@@ -409,8 +455,28 @@ public final class PlaybackWorkerCheck {
             check(edl.released() && last != edl && slot.capture() == last.capture());
             var ready = until(last, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
             check(ready.clock().durationMs() == 4000 && ready.clock().paused() && binds.size() == 4);
+            check(last.replayFromEnd(ready.clock(), 0) == C.TIME_UNSET);
+            check(last.seekFromPlayer(-1) == 0 && last.seekFromPlayer(Long.MAX_VALUE) == 0);
+            long toDefault = last.seekFromPlayer(C.TIME_UNSET);
+            check(toDefault > 0 && until(last, s -> s.confirmed() == toDefault).clock().positionMs() <= 10);
+            last.ending(3400);
+            long forward = last.seekFromPlayer(600);
+            check(forward > 0 && until(last, s -> s.confirmed() == forward).clock().positionMs() >= 580);
+            long back = last.seekFromPlayer(100);
+            check(back > 0 && Math.abs(until(last, s -> s.confirmed() == back).clock().positionMs() - 100) < 20);
+            check(last.pause(false) > 0 && last.awaitRelease(4, TimeUnit.SECONDS));
+            check(last.snapshot().phase() == MpvPlaybackWorker.Phase.TRIMMED);
+            long reopen = last.replayFromEnd(ready.clock(), 250);
+            check(reopen == 250 && last.seekFromPlayer(reopen) == 0);
+            slot.tune(next, "local:long", input, reopen, false, decoder, options);
+            var replay = started(slot);
+            var clock = until(replay, s -> s.phase() == MpvPlaybackWorker.Phase.READY).clock();
+            check(clock.paused() && Math.abs(clock.positionMs() - reopen) < 20 && binds.size() == 5);
+            check(last.replayFromEnd(ready.clock(), 0) == C.TIME_UNSET && replay != last);
+            System.out.println("OPEN_MPV_REPLAY default seek, end-boundary forward, back, trim, explicit replay at "
+                    + clock.positionMs() + " ms, stale worker refused");
             slot.close();
-            check(last.pause(false) == 0 && last.awaitRelease(8, TimeUnit.SECONDS));
+            check(replay.pause(false) == 0 && replay.awaitRelease(8, TimeUnit.SECONDS));
             check(!slot.retaining(next) && slot.poll() == null);
             try {
                 slot.tune(output, "local:cancelled", input, 0, false, decoder, options);
@@ -428,6 +494,7 @@ public final class PlaybackWorkerCheck {
         if (args.length == 4 && args[3].equals("chapters")) {
             sidecarPlayback(owner);
             selectChapters(owner);
+            repeatOne(owner);
             endingAndVisibility(owner);
             try (var channel = FileChannel.open(Path.of(args[0]))) { retune(channel, first, second); }
             return;

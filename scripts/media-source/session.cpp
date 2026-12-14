@@ -370,6 +370,17 @@ Java_com_fingmi593_tv_MpvOpenSession_nativePlaybackFilter(
     return verified ? JNI_TRUE : JNI_FALSE;
 }
 
+// A one-item player may repeat its current file only. No playlist or URI operation.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeLoop(
+        JNIEnv *, jclass, jlong value, jboolean enable) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner) return JNI_FALSE;
+    const char *mode = enable == JNI_TRUE ? "inf" : "no";
+    return mpv_set_property_string(reader->owner, "loop-file", mode) >= 0 &&
+            matches(reader->owner, "loop-file", mode) ? JNI_TRUE : JNI_FALSE;
+}
+
 // Media3's gain is [0,1]; MPV's software gain is a percentage. Never change the
 // Android stream or system mixer. Do not resume from a handoff with unknown gain.
 extern "C" JNIEXPORT jfloat JNICALL

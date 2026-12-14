@@ -324,12 +324,14 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
             case FAILED, RETIRED -> Player.STATE_IDLE;
         };
         boolean ready = clock != null && !closing;
-        boolean seekable = ready && clock.seekable();
+        boolean seekable = ready && clock.seekable() ||
+                !closing && status == Player.STATE_ENDED && worker.replayFromEnd(lastClock, 0) != C.TIME_UNSET;
         var commands = new Player.Commands.Builder().addAll(Player.COMMAND_GET_TIMELINE,
                 Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_RELEASE);
         if (status == Player.STATE_BUFFERING || status == Player.STATE_READY) commands.add(Player.COMMAND_STOP);
         if (ready) commands.addAll(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SET_SPEED_AND_PITCH);
-        if (seekable) commands.add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);
+        if (seekable) commands.addAll(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD);
         var entry = new MediaItemData.Builder(identity).setMediaItem(media).setIsSeekable(seekable);
         if (!ready || sample.tracks() == null) displayed = null;
         else if (displayed == null || displayed.source != sample.tracks() ||
@@ -499,8 +501,13 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
         return queued(worker.rate(parameters.speed, parameters.pitch));
     }
 
+    long replayFromEnd(int index, long positionMs) {
+        verifyApplicationThread();
+        return !closing && index == 0 ? worker.replayFromEnd(lastClock, positionMs) : C.TIME_UNSET;
+    }
+
     @Override protected ListenableFuture<?> handleSeek(int index, long positionMs, int command) {
-        return queued(index == 0 ? worker.seek(positionMs == C.TIME_UNSET ? 0 : positionMs) : 0);
+        return queued(index == 0 ? worker.seekFromPlayer(positionMs) : 0);
     }
 
     @Override
@@ -529,6 +536,11 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     MpvSubtitleOptions getSubtitleOptions() {
         verifyApplicationThread();
         return worker.appliedCaptions();
+    }
+
+    ListenableFuture<?> setRepeat(boolean enabled) {
+        verifyApplicationThread();
+        return queued(worker.loop(enabled));
     }
 
     ListenableFuture<?> setGain(float gain) {

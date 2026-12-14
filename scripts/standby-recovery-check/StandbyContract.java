@@ -846,6 +846,77 @@ public final class StandbyContract {
         check(cm.callback==null && cm.registered==cm.unregistered,"balanced monitor lifetime");
     }
 
+    private static void monitorUnavailable(String phase) throws Exception {
+        var a=first(VIDEO,"before"); to(100); TvNetworkRecovery.paused(a);
+        boolean quick=phase.equals("short") || phase.equals("stale") || phase.equals("uncertain");
+        long at=quick ? 200 : 90100;
+        to(at);
+        if(!quick)cm.active=null;
+        int initial=cm.registrationAttempts;
+        cm.registrationDenied=phase.equals("denied");
+        cm.failFirstDetach=phase.equals("uncertain");
+        cm.failedAfterAttach=phase.equals("after")||phase.equals("stale")||cm.failFirstDetach;
+        if(phase.equals("power"))power.interactive=false;
+        if(!cm.registrationDenied&&!cm.failedAfterAttach)cm.registrationFailures=phase.equals("exhaust")?99:1;
+        resume(a,VIDEO,"video");
+        if(!phase.equals("uncertain"))check(cm.callback==null && cm.registered==cm.unregistered,"no abandoned monitor");
+        switch(phase){
+            case "short" -> {
+                to(at+349); cm.active=ETHERNET; exact();
+                to(at+699); exact(); to(at+700); exact("video@900:2");
+                check(cm.callback!=null && cm.registrationAttempts==initial+2,"rebind samples missed change");
+            }
+            case "cancel" -> {
+                to(at+100); TvNetworkRecovery.paused(a);
+                to(at+7000); cm.active=WIFI; TvNetworkRecovery.ownerReady(a);
+                to(at+15000); exact();
+                check(cm.callback==null && cm.registrationAttempts==initial+1,"cancelled monitor cannot rebind");
+            }
+            case "denied","exhaust" -> {
+                to(at+7000); exact();
+                int limit=phase.equals("denied")?1:4;
+                check(cm.registrationAttempts==initial+limit && cm.callback==null && Looper.queued()==0,
+                        "bounded monitor retry and no permission retry");
+                cm.registrationDenied=false; cm.registrationFailures=0;
+                TvNetworkRecovery.ownerReady(a); to(at+9000); exact();
+                check(cm.registrationAttempts==initial+limit,"owner updates do not restart registration");
+                TvNetworkRecovery.paused(a); cm.active=WIFI; resume(a,VIDEO,"later");
+                to(at+9350); exact("later@99450:1");
+            }
+            case "uncertain" -> {
+                to(at+7000); exact();
+                check(cm.callback!=null && cm.registrationAttempts==initial+1,"ambiguous release prevents duplicate");
+                cm.active=ETHERNET; cm.discarded.onAvailable(ETHERNET); to(at+8000); exact();
+            }
+            case "stale" -> {
+                to(at+1000); exact();
+                check(cm.callback!=null && cm.callback!=cm.discarded,"exact monitor replaced");
+                cm.active=ETHERNET; cm.discarded.onAvailable(ETHERNET); to(at+1600); exact();
+                cm.callback.onAvailable(ETHERNET); to(at+1950); exact("video@2150:2");
+            }
+            case "late","after","screen","power" -> {
+                if(phase.equals("power")){
+                    to(at+100); power.interactive=true;
+                }
+                if(phase.equals("screen")){
+                    to(at+100); off(a);
+                    to(at+1200); exact();
+                    check(cm.registrationAttempts==initial+1 && cm.callback==null,"screen off cancels monitor retry");
+                    on(a);
+                }
+                to(at+7000); exact();
+                check(cm.callback!=null && cm.registrationAttempts==initial+2,"monitor needed for late return");
+                cm.active=WIFI; cm.callback.onAvailable(WIFI);
+                to(at+7349); exact(); to(at+7350); exact("video@97450:1");
+            }
+            default -> throw new AssertionError(phase);
+        }
+        to(at+20000);
+        check(calls.size()==(phase.equals("cancel")||phase.equals("uncertain")?0:1) && Looper.queued()==0,"no polling or duplicate delivery");
+        TvNetworkRecovery.paused(a);
+        check(cm.callback==null && cm.registered==cm.unregistered,"release only the attached monitor");
+    }
+
     public static void main(String[] args) throws Exception {
         switch(args[0]){
             case "ordinary"->ordinary();
@@ -898,6 +969,16 @@ public final class StandbyContract {
             case "late-wake-ready"->lateWakeReady();
             case "late-wake-cancelled"->lateWakeCancelled();
             case "late-wake-network"->lateWakeNetwork();
+            case "watch-power"->monitorUnavailable("power");
+            case "watch-stale"->monitorUnavailable("stale");
+            case "watch-uncertain"->monitorUnavailable("uncertain");
+            case "watch-late"->monitorUnavailable("late");
+            case "watch-short"->monitorUnavailable("short");
+            case "watch-after"->monitorUnavailable("after");
+            case "watch-denied"->monitorUnavailable("denied");
+            case "watch-cancel"->monitorUnavailable("cancel");
+            case "watch-screen"->monitorUnavailable("screen");
+            case "watch-exhaust"->monitorUnavailable("exhaust");
             case "manager-cold"->managerUnavailable("cold");
             case "manager-missing"->managerUnavailable("missing");
             case "manager-throw"->managerUnavailable("throw");

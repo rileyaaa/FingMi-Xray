@@ -74,6 +74,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private SubtitleOffsets offsets = SubtitleOffsets.ZERO;
     private long audioOffsetMs;
     private float volume = 1f, unmuteVolume = 1f;
+    private int repeatMode = REPEAT_MODE_OFF;
 
     public MpvTvSession(DataSource.Factory input, MpvDecoderMode decoder, MpvAndroidOptions options) {
         super(Objects.requireNonNull(Looper.myLooper()));
@@ -122,6 +123,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 // A player handoff can set volume after prepare(), while the item is opening.
                 // Queue gain before releasing the initial pause, including on surface recovery.
                 if (volume != 1f) item.setGain(volume);
+                if (repeatMode != REPEAT_MODE_OFF) item.setRepeat(true);
                 item.restorePreferences(selection);
                 captions = item.startCaptions();
                 captions.start(loader, showHistory, automatic, excludeSecondary, selection, extraCaptions);
@@ -185,16 +187,17 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         var commands = new Commands.Builder().addAll(COMMAND_SET_MEDIA_ITEM, COMMAND_PLAY_PAUSE,
                 COMMAND_GET_TIMELINE, COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_SET_VIDEO_SURFACE,
                 COMMAND_PREPARE, COMMAND_STOP, COMMAND_RELEASE, COMMAND_SET_SPEED_AND_PITCH,
-                COMMAND_SET_TRACK_SELECTION_PARAMETERS, COMMAND_GET_VOLUME, COMMAND_SET_VOLUME);
+                COMMAND_SET_TRACK_SELECTION_PARAMETERS, COMMAND_GET_VOLUME, COMMAND_SET_VOLUME,
+                COMMAND_SET_REPEAT_MODE);
         if (item != null) {
             var state = item.getState();
             commands.addAll(state.availableCommands);
             return state.buildUpon().setAvailableCommands(commands.build())
-                    .setVolume(volume).setUnmuteVolume(unmuteVolume)
+                    .setVolume(volume).setUnmuteVolume(unmuteVolume).setRepeatMode(repeatMode)
                     .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST).build();
         }
         var state = new State.Builder().setAvailableCommands(commands.build())
-                .setVolume(volume).setUnmuteVolume(unmuteVolume)
+                .setVolume(volume).setUnmuteVolume(unmuteVolume).setRepeatMode(repeatMode)
                 .setPlaybackState(prepared && media != null ? STATE_BUFFERING : STATE_IDLE)
                 .setPlayWhenReady(play, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                 .setIsLoading(prepared && media != null).setPlaybackParameters(rate)
@@ -277,6 +280,14 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         return initialized ? item.handleSetPlayWhenReady(value) : Futures.immediateVoidFuture();
     }
 
+    @Override protected ListenableFuture<?> handleSetRepeatMode(int mode) {
+        if (mode != REPEAT_MODE_OFF && mode != REPEAT_MODE_ONE && mode != REPEAT_MODE_ALL)
+            throw new IllegalArgumentException("Invalid repeat mode");
+        repeatMode = mode;
+        // This TV player only accepts one item; ALL and ONE repeat that occurrence.
+        return initialized ? item.setRepeat(mode != REPEAT_MODE_OFF) : Futures.immediateVoidFuture();
+    }
+
     @Override protected ListenableFuture<?> handleSetVolume(float value, int operation) {
         if (!(value >= 0f && value <= 1f)) throw new IllegalArgumentException("Invalid playback volume");
         if (value > 0f) unmuteVolume = value;
@@ -296,7 +307,17 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     @Override protected ListenableFuture<?> handleSeek(int index, long ms, int command) {
-        return item == null ? Futures.immediateCancelledFuture() : item.handleSeek(index, ms, command);
+        if (item == null || released) return Futures.immediateCancelledFuture();
+        long replay = item.replayFromEnd(index, ms);
+        if (replay == C.TIME_UNSET) return item.handleSeek(index, ms, command);
+        // The finished native lease cannot seek. Re-open only for the explicit
+        // command on this occurrence, retaining the TV's current input factory.
+        detach(false);
+        position = replay;
+        prepared = true;
+        failure = null;
+        tune();
+        return Futures.immediateVoidFuture();
     }
 
     public final PlaybackPcmCapture getPlaybackPcmCapture() { return slot.capture(); }
