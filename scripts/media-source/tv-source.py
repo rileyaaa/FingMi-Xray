@@ -227,6 +227,18 @@ def mpv_util(src):
             return true;""")
 
 
+def comments(src):
+    # Preserve PlaybackActivity's per-playback Call.Factory identity checks, URI
+    # policy and order of operations. Only the former private controller API changes.
+    for client, expected in (("OkHttp.player()", 3), ("owned", 1)):
+        call = "danmakuController.setOkHttpClient(" + client + ")"
+        if src.count(call) != expected:
+            raise ValueError("Review changed comment playback scope")
+        src = src.replace(call, "danmakuController.setSourceFactory("
+                          "new androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(" + client + "))")
+    return src
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -234,6 +246,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               app / "ui/activity/PlaybackActivity.java": comments,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,
