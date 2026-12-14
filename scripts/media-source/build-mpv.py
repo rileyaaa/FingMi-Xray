@@ -191,7 +191,7 @@ def compile_owner(root, google, sdk):
         keys.extend(ADAPTERS)
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-source", "17",
                     "-target", "17", "-Xlint:-options", "-encoding", "UTF-8", "-cp", os.pathsep.join(map(str, cp)),
-                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java", *players,
+                    "-d", classes, "-h", headers, HERE / "MpvOpenSession.java", HERE / "MpvPlaybackWorker.java", HERE / "MpvPlaybackSlot.java", *players,
                     CONCAT, PROBE / "MpvTrackSnapshot.java",
                     *(APP / (key + ".java") for key in BRIDGE),
                     *(src / (key + ".java") for key in keys)], check=True)
@@ -202,7 +202,7 @@ def compile_owner(root, google, sdk):
     worker = OWNER + "MpvPlaybackWorker"
     session = {name: blobs.pop(name)}
     for key in list(blobs):
-        if key == worker + ".class" or key.startswith(worker + "$"):
+        if any(key == root + ".class" or key.startswith(root + "$") for root in (worker, OWNER + "MpvPlaybackSlot")):
             session[key] = blobs.pop(key)
     require(worker + ".class" in session and worker + "$Snapshot.class" in session, "Missing MPV playback worker")
     tracks = "com/fongmi/android/tv/probe/MpvTrackSnapshot"
@@ -459,7 +459,7 @@ def bundle(root, ff, ndk, sdk, deps):
                     "--output", dex, classes, root / "existing-app.jar", root / "fingmi593-text.jar"], check=True)
     data = (dex / "classes.dex").read_bytes()
     require(data.startswith(b"dex\n") and all(("L" + OWNER + key + ";").encode() in data
-            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
+            for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvPlaybackSlot", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
     require(all(("L" + key + ";").encode() in data for key in (READER, *HISTORY, *PCM, *ADAPTERS,
                 "androidx/media3/common/DolbyVisionOutputPolicy", "androidx/media3/mpvplayer/MpvAndroidOptions")), "Subtitle loader DEX mismatch")

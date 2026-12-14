@@ -55,4 +55,6 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
+          FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
+          export FINGMI_AAR="$RUNNER_TEMP/fingmi593-owned/bridge.aar"
           python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --fetch

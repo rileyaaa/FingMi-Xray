@@ -42,7 +42,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
     private static final long REQUEST = 1L;
     private static final long TIMEOUT_NS = TimeUnit.SECONDS.toNanos(20);
     private static final Changes EMPTY = new Changes(C.TIME_UNSET, null, null, null, null, null, null, 0);
-    private final PlaybackPcmCapture capture = new PlaybackPcmCapture();
+    private final PlaybackPcmCapture capture;
     private volatile Object period;
     private final CountDownLatch released = new CountDownLatch(1);
     private final BooleanSupplier owner;
@@ -93,7 +93,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     static MpvPlaybackWorker prepare(Object surface, MpvProgressiveInput input, long startMs,
                                      boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options) {
-        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady, mode, options, startMs);
+        return new MpvPlaybackWorker(surface, player -> player.loadAt(input, REQUEST, startMs), input::ownerCurrent, playWhenReady, mode, options, startMs, new PlaybackPcmCapture());
     }
 
     static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs, boolean playWhenReady) {
@@ -107,10 +107,31 @@ final class MpvPlaybackWorker implements AutoCloseable {
 
     static MpvPlaybackWorker prepare(Object surface, MpvOwnedBridge.Edl item, long startMs,
                                      boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options) {
-        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode, options, startMs);
+        return new MpvPlaybackWorker(surface, player -> player.loadEdlAt(item, REQUEST, startMs), item::ownerCurrent, playWhenReady, mode, options, startMs, new PlaybackPcmCapture());
     }
 
-    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady, MpvDecoderMode mode, MpvAndroidOptions options, long startMs) {
+    static MpvPlaybackWorker open(Object surface, String encoded, Resolve resolve, BooleanSupplier owner,
+                                  long startMs, boolean play, MpvDecoderMode mode, MpvAndroidOptions options,
+                                  PlaybackPcmCapture capture) throws IOException {
+        if (!owner.getAsBoolean()) throw new IOException("Item retired");
+        Submit submit;
+        if (ConcatenatingUrl.matches(encoded)) {
+            var item = bindTimeline(encoded, owner, resolve);
+            submit = player -> player.loadEdlAt(item, REQUEST, startMs);
+        } else {
+            var input = resolve.bind(encoded);
+            if (input == null || !input.belongsTo(owner) || !input.maySubmitToNative())
+                throw new IOException("Unavailable input");
+            submit = player -> player.loadAt(input, REQUEST, startMs);
+        }
+        if (!owner.getAsBoolean()) throw new IOException("Item retired");
+        return new MpvPlaybackWorker(surface, submit, owner, play, mode, options, startMs, capture);
+    }
+
+    private MpvPlaybackWorker(Object surface, Submit submit, BooleanSupplier owner, boolean playWhenReady,
+                              MpvDecoderMode mode, MpvAndroidOptions options, long startMs,
+                              PlaybackPcmCapture capture) {
+        this.capture = Objects.requireNonNull(capture);
         Objects.requireNonNull(surface);
         this.owner = Objects.requireNonNull(owner);
         Objects.requireNonNull(mode);

@@ -243,7 +243,7 @@ def main():
     args.add_argument("producer", type=Path, help="This job's verified external open producer output")
     how = args.add_mutually_exclusive_group(required=True)
     how.add_argument("--fetch", action="store_true")
-    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock, app-androidx.lock, EventBus processor and ui-sources.jar inputs")
+    how.add_argument("--extras", type=Path, help="Offline app-media.lock, app-dlna.lock, app-binding.lock, app-androidx.lock, app-project.lock, EventBus processor and ui-sources.jar inputs; FINGMI_AAR must point to exact same-job bridge")
     opt = args.parse_args()
     root = opt.producer.resolve(strict=True)
     require(not root.is_relative_to(REPO), "Producer must be external")
@@ -262,6 +262,11 @@ def main():
     libs.extend(runtime)
     # Resolve Android/Room/Glide as one App graph. SDK tools' Guava must not shadow it.
     libs = runpy.run_path(str(HERE / "tv-androidx.py"))["resolve"](libs, opt.extras, out, classes)
+    project = runpy.run_path(str(HERE / "tv-project.py"))
+    config, views = project["resolve"](opt.extras, out, classes)
+    generated.append(config)
+    libs.extend(views)
+    libs.append(project["bridge"](Path(os.environ["FINGMI_AAR"]), out, classes))
     flags = runpy.run_path(str(HERE / "tv-event-index.py"))["processor_args"](opt.extras, out, libs)
     diagnostic(app_units(root / "tv-sources") + generated, libs, out, classes, event_flags=flags)
 

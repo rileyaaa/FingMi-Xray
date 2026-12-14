@@ -167,12 +167,81 @@ public final class PlaybackWorkerCheck {
         }
     }
 
+    private static MpvPlaybackWorker started(MpvPlaybackSlot slot) throws Exception {
+        long begin = System.nanoTime();
+        while (System.nanoTime() - begin < 8_000_000_000L) {
+            var w = slot.poll();
+            if (w != null) return w;
+            Thread.sleep(5);
+        }
+        throw new AssertionError("Slot did not drain");
+    }
+
+    private static void retune(FileChannel media, long first, long second) throws Exception {
+        var output = new Object();
+        var next = new Object();
+        var decoder = androidx.media3.mpvplayer.MpvDecoderMode.AUTO;
+        var options = androidx.media3.mpvplayer.MpvAndroidOptions.DEFAULT;
+        var binds = new java.util.ArrayList<String>();
+        try (var slot = new MpvPlaybackSlot(); var longClip = FileChannel.open(Path.of("long.wav"))) {
+            MpvPlaybackSlot.Input input = (uri, owner) -> {
+                binds.add(uri);
+                if (uri.equals("local:long"))
+                    return MpvProgressiveInput.borrowLocal(longClip, 0, longClip.size(), owner);
+                if (uri.equals(EdlFormatCheck.source(0)))
+                    return MpvProgressiveInput.borrowLocal(media, 7, first, owner);
+                if (uri.equals(EdlFormatCheck.source(1)))
+                    return MpvProgressiveInput.borrowLocal(media, 7 + first + 13, second, owner);
+                throw new AssertionError("Opened stale request");
+            };
+            slot.tune(output, "local:cancelled", input, 0, false, decoder, options);
+            slot.retire();
+            check(slot.poll() == null && binds.isEmpty());
+            slot.tune(output, "local:long", input, 0, false, decoder, options);
+            var original = started(slot);
+            var initial = until(original, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+            check(initial.clock().paused() && initial.clock().durationMs() == 4000);
+            check(slot.retaining(output) && !slot.retaining(next));
+            check(slot.poll() == original && original.capture() == slot.capture());
+            try {
+                slot.tune(output, "local:cancelled", input, -2, false, decoder, options);
+                throw new AssertionError("Invalid tune accepted");
+            } catch (IllegalArgumentException expected) {
+                check(original == slot.poll());
+            }
+            for (int i = 0; i < 150; ++i)
+                slot.tune(next, "local:superseded", input, 0, false, decoder, options);
+            check(original.pause(false) == 0 && original.seek(500) == 0 && binds.size() == 1);
+            slot.tune(next, EdlFormatCheck.timeline(2), input, 0, false, decoder, options);
+            var edl = started(slot);
+            check(original.released() && edl != original && !slot.retaining(output));
+            check(edl.capture() == original.capture() && slot.poll() == edl && binds.size() == 3);
+            check(until(edl, s -> s.phase() == MpvPlaybackWorker.Phase.READY).clock().paused());
+            check(slot.retaining(next));
+            slot.tune(next, "local:long", input, 1000, false, decoder, options);
+            var last = started(slot);
+            check(edl.released() && last != edl && slot.capture() == last.capture());
+            var ready = until(last, s -> s.phase() == MpvPlaybackWorker.Phase.READY);
+            check(ready.clock().durationMs() == 4000 && ready.clock().paused() && binds.size() == 4);
+            slot.close();
+            check(last.pause(false) == 0 && last.awaitRelease(8, TimeUnit.SECONDS));
+            check(!slot.retaining(next) && slot.poll() == null);
+            try {
+                slot.tune(output, "local:cancelled", input, 0, false, decoder, options);
+                throw new AssertionError("Reopened released slot");
+            } catch (IllegalStateException expected) { check(slot.poll() == null); }
+            check(longClip.isOpen() && media.isOpen());
+        }
+        System.out.println("OPEN_MPV_RETUNE progressive -> EDL -> same-output progressive, 150 superseded, 4 binds, one PCM capture");
+    }
+
     public static void main(String[] args) throws Exception {
         long first = Long.parseLong(args[1]), second = Long.parseLong(args[2]);
         var active = new AtomicBoolean(true);
         BooleanSupplier owner = active::get;
         if (args.length == 4 && args[3].equals("chapters")) {
             selectChapters(owner);
+            try (var channel = FileChannel.open(Path.of(args[0]))) { retune(channel, first, second); }
             return;
         }
         selectTracks(owner);
