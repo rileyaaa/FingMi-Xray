@@ -81,8 +81,9 @@ public class EpgData {
 
     /** Wall-clock labels repeat across days. Do not conflate distinct airings. */
     public boolean sameAiring(@Nullable EpgData item) {
-        return item != null && equals(item) && getStartTime() == item.getStartTime()
-                && getEndTime() == item.getEndTime();
+        if (item == null || getStartTime() != item.getStartTime() || getEndTime() != item.getEndTime()) return false;
+        // Only compare clock instants after parsing; unfinished rows can both have zero timestamps.
+        return getEndTime() > getStartTime() ? getTitle().equals(item.getTitle()) : equals(item);
     }
 
     public boolean isInRange() {

@@ -12,11 +12,14 @@ import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickListener {
 
     private DialogLiveBinding binding;
     private LiveAdapter adapter;
+    private List<Live> lives;
+    private BooleanSupplier currentLoad;
     private boolean action;
 
     public static LiveDialog create() {
@@ -44,13 +47,36 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
 
     @Override
     protected void initView() {
-        adapter = new LiveAdapter(this);
+        LiveConfig source = LiveConfig.get();
+        currentLoad = source.currentLoad(source.getConfig());
+        lives = source.getLives();
+        LiveAdapter displayed = adapter = new LiveAdapter(this, lives);
         adapter.setAction(action);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setHasFixedSize(true);
         binding.recycler.setItemAnimator(null);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(LiveConfig.getHomeIndex()));
+        binding.recycler.post(() -> {
+            if (!canSelect(displayed)) return;
+            Live home = source.getHome();
+            for (int i = 0; i < lives.size(); i++) {
+                if (lives.get(i) == home) {
+                    binding.recycler.scrollToPosition(i);
+                    return;
+                }
+            }
+        });
+    }
+
+    @Override
+    public boolean canSelect(LiveAdapter displayed) {
+        FragmentActivity activity = getActivity();
+        if (adapter != displayed || activity == null || activity.isFinishing() || activity.isDestroyed()
+                || isStateSaved() || getDialog() == null || !getDialog().isShowing()) return false;
+        // A reload can replace a catalog with equal labels while this dialog remains on screen.
+        if (currentLoad.getAsBoolean() && LiveConfig.get().getLives() == lives) return true;
+        dismiss();
+        return false;
     }
 
     @Override
@@ -74,7 +100,6 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
     @Override
     public boolean onBootLongClick(Live item) {
         boolean result = !item.isBoot();
-        List<Live> lives = LiveConfig.get().getLives();
         lives.forEach(live -> live.boot(result));
         Live.saveSettings(lives);
         adapter.notifyItemRangeChanged(0, adapter.getItemCount());
@@ -84,7 +109,6 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
     @Override
     public boolean onPassLongClick(Live item) {
         boolean result = !item.isPass();
-        List<Live> lives = LiveConfig.get().getLives();
         lives.forEach(live -> live.pass(result));
         Live.saveSettings(lives);
         adapter.notifyItemRangeChanged(0, adapter.getItemCount());

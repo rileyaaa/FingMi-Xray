@@ -788,20 +788,22 @@ class LiveTimer {
             App.advance(100);
             expect(a.mGroup.current().isSelected()==play);
         });
-        for(String event:List.of("normal","lost","replaced","destroy","finish")) {
-            for(boolean parseFirst:List.of(false,true))check("reload "+event+" parse first="+parseFirst,()->{
+        for(String owner:List.of("same","duplicate","none"))for(String event:List.of("normal","lost","replaced","destroy","finish")) {
+            for(boolean parseFirst:List.of(false,true))check("reload "+owner+" "+event+" parse first="+parseFirst,()->{
                 Activity a=new Activity();
                 PlaybackService original=a.mService;
                 Live source=new Live();
-                LiveConfig.latest=null;
+                // setSelected(Live) compares display names, not which provider owns the current list.
+                Live before=LiveConfig.latest=switch(owner){case "same"->source;case "duplicate"->new Live();default->null;};
                 a.finishing=event.equals("finish");a.destroyed=event.equals("destroy");
                 if(!a.finishing && !a.destroyed)a.transition(event);
                 a.setLive(source);
                 if(a.finishing || a.destroyed){
-                    expect(a.loaded==0 && LiveConfig.latest==null && source.groups.size()==1 && original.stops==0);
+                    expect(a.loaded==0 && LiveConfig.latest==before && source.groups.size()==1 && original.stops==0);
                     return;
                 }
-                expect(a.loaded==1 && LiveConfig.latest==source && source.groups.isEmpty());
+                expect(a.loaded==1 && LiveConfig.latest==source && source.groups.isEmpty()==(before==source));
+                if(before!=null && before!=source)expect(before.groups.size()==1);
                 int changes=event.equals("normal")?1:0;
                 expect(original.resets==changes && original.clears==changes && original.stops==changes);
                 Group loaded=new Group();

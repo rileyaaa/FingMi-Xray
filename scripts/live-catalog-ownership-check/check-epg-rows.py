@@ -266,6 +266,57 @@ class TvEpgRows {
                 "play next from requested row "+timing+" republish="+republish);
         }
     }
+    // The same airing may use HH:mm in one response and HH:mm:ss in another.
+    void mixedClock(boolean seconds,boolean replaced){
+        Channel owner=channel("mixed");
+        Epg current=day(3,-1,0);
+        Epg first=day(1,-1,0);
+        String suffix=seconds?":00":"", other=seconds?"":":00";
+        first.list.get(0).start="10:00"+suffix;
+        first.list.get(0).end="11:00"+suffix;
+        for(int i=0;i<3;i++){
+            current.list.get(i).start=(10+i)+":00"+other;
+            current.list.get(i).end=(11+i)+":00"+other;
+        }
+        if(!replaced){
+            EpgData duplicate=day(1,-1,0).list.get(0);
+            duplicate.start=first.list.get(0).start;
+            duplicate.end=first.list.get(0).end;
+            current.list.add(1,duplicate);
+        }
+        first.setTime(getZoneId());
+        current.setTime(getZoneId());
+        EpgData prior=first.list.get(0), active=current.list.get(0), next=current.list.get(current.list.size()-2);
+        check(current.list.size()==3 && active.start.equals("10:00"+other),"one slot, first spelling retained");
+        long shift=System.currentTimeMillis()-current.list.get(current.list.size()-1).startTime-1000;
+        for(Epg guide:List.of(first,current))
+            for(EpgData row:guide.list){row.startTime+=shift;row.endTime+=shift;}
+        owner.setData(first);renderChannelSelection(owner);
+        mLive.state.setChannel(owner);
+        mLive.state.setPlayingRequest(LivePlayRequest.catchup(owner,replaced?prior:active,7),"playing");
+        owner.setData(current);
+        onEpgLoaded(current.selected());
+        check(active.isSelected() && current.list.stream().filter(EpgData::isSelected).count()==1,"one replay highlight");
+        onItemClick(active);
+        check(mLive.last!=null && mLive.last.getPosition()==123,"format-only refresh preserves position");
+        mLive.playbackEnded();
+        check(mLive.last!=null && mLive.last.isCatchup() && mLive.last.getCatchupData()==next
+                && mLive.last.getPosition()==C.TIME_UNSET,"next programme, not duplicate or live");
+    }
+    void overnightClock(){
+        var day=day(5,-1,0);
+        var rows=List.copyOf(day.list);
+        for(EpgData row:rows){row.title="show";row.start="23:30";row.end="00:30";}
+        rows.get(1).start="23:30:00";
+        rows.get(2).end="00:30:01";
+        rows.get(3).start="23:30:01";
+        rows.get(4).title="other";
+        day.setTime(getZoneId());
+        var first=rows.get(0);
+        check(day.list.equals(List.of(first,rows.get(2),rows.get(4),rows.get(3))),"overnight start ties remain stable");
+        check(first.sameAiring(rows.get(1)) && !first.sameAiring(rows.get(2))
+                && !first.sameAiring(rows.get(3)) && !first.sameAiring(rows.get(4)),"title and exact instants required");
+    }
     void sameStart() {
         var guide=day(3,-1,0);
         guide.list.get(0).start="11:00";
@@ -447,6 +498,9 @@ class TvEpgRows {
             new TvEpgRows().run();
             new TvEpgRows().midnightReplay();
             new TvEpgRows().sameStart();
+            new TvEpgRows().overnightClock();
+            for(boolean seconds:List.of(false,true))for(boolean replaced:List.of(false,true))
+                new TvEpgRows().mixedClock(seconds,replaced);
             for(String order:List.of("0123","3210","0213","1032","2301","3012"))
                 new TvEpgRows().sourceOrder(order);
             for(String timing:List.of("untouched","queued","delivered","changing","missing"))

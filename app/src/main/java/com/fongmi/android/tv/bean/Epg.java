@@ -22,7 +22,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 
 public class Epg {
@@ -162,8 +162,16 @@ public class Epg {
     }
 
     private void setTime(ZoneId zoneId) {
-        setList(new ArrayList<>(new LinkedHashSet<>(getList())));
-        getList().removeIf(item -> item == null || !applyTime(item, zoneId));
+        // JSON may mix minute and second labels for one airing. Use the same
+        // title and exact instants as XMLTV, retaining the first provider row.
+        record Airing(String title, long start, long end) {}
+        var seen = new HashSet<Airing>();
+        var rows = new ArrayList<EpgData>();
+        for (EpgData item : getList()) {
+            if (item == null || !applyTime(item, zoneId)) continue;
+            if (seen.add(new Airing(item.getTitle(), item.getStartTime(), item.getEndTime()))) rows.add(item);
+        }
+        setList(rows);
         // TV replay advances by index. Match XMLTV order and preserve ties from the provider.
         getList().sort(Comparator.comparingLong(EpgData::getStartTime));
     }

@@ -12,6 +12,7 @@ import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.databinding.AdapterLiveBinding;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.ViewHolder> {
 
@@ -19,12 +20,14 @@ public class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.ViewHolder> {
     private final List<Live> mItems;
     private boolean action;
 
-    public LiveAdapter(OnClickListener listener) {
+    public LiveAdapter(OnClickListener listener, List<Live> items) {
         this.listener = listener;
-        this.mItems = LiveConfig.get().getLives();
+        this.mItems = items;
     }
 
     public interface OnClickListener {
+
+        boolean canSelect(LiveAdapter displayed);
 
         void onItemClick(Live item);
 
@@ -56,16 +59,26 @@ public class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.ViewHolder> {
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Live item = mItems.get(position);
         holder.binding.text.setText(item.getName());
-        holder.binding.text.setSelected(item.isSelected());
+        holder.binding.text.setSelected(item == LiveConfig.get().getHome());
         holder.binding.boot.setImageResource(item.getBootIcon());
         holder.binding.pass.setImageResource(item.getPassIcon());
         holder.binding.boot.setVisibility(action ? View.VISIBLE : View.GONE);
         holder.binding.pass.setVisibility(action ? View.VISIBLE : View.GONE);
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
-        holder.binding.boot.setOnClickListener(v -> listener.onBootClick(position, item));
-        holder.binding.pass.setOnClickListener(v -> listener.onPassClick(position, item));
-        holder.binding.boot.setOnLongClickListener(v -> listener.onBootLongClick(item));
-        holder.binding.pass.setOnLongClickListener(v -> listener.onPassLongClick(item));
+        BooleanSupplier current = () -> holder.itemView.isAttachedToWindow()
+                && holder.getBindingAdapterPosition() == position && position < mItems.size()
+                && mItems.get(position) == item && listener.canSelect(this);
+        holder.binding.text.setOnClickListener(v -> {
+            if (current.getAsBoolean()) listener.onItemClick(item);
+        });
+        holder.binding.boot.setOnClickListener(v -> {
+            if (action && current.getAsBoolean()) listener.onBootClick(position, item);
+        });
+        holder.binding.pass.setOnClickListener(v -> {
+            if (action && current.getAsBoolean()) listener.onPassClick(position, item);
+        });
+        // Consume a stale long press; never turn it into a click on a refreshed row.
+        holder.binding.boot.setOnLongClickListener(v -> !action || !current.getAsBoolean() || listener.onBootLongClick(item));
+        holder.binding.pass.setOnLongClickListener(v -> !action || !current.getAsBoolean() || listener.onPassLongClick(item));
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {

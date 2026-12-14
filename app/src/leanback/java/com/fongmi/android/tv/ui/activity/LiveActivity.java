@@ -1259,7 +1259,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void setLive(Live item) {
         if (item == null || isFinishing() || isDestroyed()) return;
-        if (item.isSelected()) item.getGroups().clear();
+        // Live.isSelected() also matches a different provider with the same label.
+        if (item == getHome()) item.getGroups().clear();
         LiveConfig.get().setHome(item);
         stopWebPlayback();
         if (isBindingOwner()) {
