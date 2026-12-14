@@ -65,6 +65,39 @@ def test_inventory(seed, contents, inventory, work):
     return digest
 
 
+def test_metadata(seed, inventory):
+    key = "androidx/room/room-runtime-android/2.8.5/room-runtime-android-2.8.5.module"
+    owner = "androidx/room/room-runtime/2.8.5/room-runtime-2.8.5.module"
+    pom = key[:-6] + "pom"
+    wrong = read(seed / pom).replace(b"<artifactId>room-runtime-android</artifactId>",
+                                     b"<artifactId>room-runtime</artifactId>", 1)
+    reject("wrong POM owner", M["verify_pom"], pom, wrong)
+    model = json.loads(read(seed / key, inventory[key][0]))
+    wrong = json.loads(read(seed / owner, inventory[owner][0]))
+    wrong["component"]["version"] = "0"
+    reject("mismatched module version", M["verify_module"], owner, wrong)
+    wrong = deepcopy(model)
+    wrong["component"]["url"] = "../../foreign/2.8.5/foreign-2.8.5.module"
+    reject("unbound multiplatform owner", M["verify_module"], key, wrong)
+    orphan = dict(inventory)
+    del orphan[owner]
+    reject("orphan Android variant", M["variant_names"], seed, orphan)
+
+    def renamed(**edits):
+        changed = deepcopy(model)
+        for variant in changed["variants"]:
+            for item in variant.get("files", []):
+                if item["name"] == "room-runtime.aar":
+                    item.update(edits)
+                    return changed
+        raise AssertionError("Expected Android artifact missing")
+
+    reject("wrong variant size", M["aliases"], key, renamed(size=0), inventory, dict(inventory))
+    reject("escaping variant URL", M["aliases"], key, renamed(url="../room-runtime.aar"), inventory, dict(inventory))
+    reject("escaping variant name", M["aliases"], key, renamed(name="../room-runtime.aar"), inventory, dict(inventory))
+    reject("alias collision", M["aliases"], key, renamed(name=key.split("/")[-1]), inventory, dict(inventory))
+
+
 def test_projection(report, digest, inventory, modules, metadata):
     data = json.loads(read(report))
     require(data["inventory"] == digest, "Report references another inventory")
@@ -84,6 +117,18 @@ def test_projection(report, digest, inventory, modules, metadata):
     require(not data["status"]["aaptLinux"]["unresolved"] and data["status"]["aaptLinux"]["files"] == 1,
             "Linux AAPT2 unresolved")
     require(data["gaps"] and data["scope"] == "offline-projection-only", "Unreviewed completeness claim")
+    # Pin the actual boundary, not just a count. These exceptions remain fatal
+    # in tv-maven.py; an unrelated missing Maven input fails this control too.
+    roots = {"root project 'FingMi593OpenCheck'|com.github.mcxinyu:LibRtmp-Client-for-Android:v3.2.0.m2",
+             "root project 'FingMi593OpenCheck'|com.github.thegrizzlylabs:sardine-android:0.9"}
+    nano = ("com.github.TeamNewPipe:NewPipeExtractor:v0.26.5|"
+            "com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
+    expected = {"leanbackCompile": roots, "leanbackRuntime": roots | {nano}}
+    for group, graph in actual.items():
+        missing = expected.get(group, set())
+        require(graph["unresolved"] == sorted(missing) and
+                graph["failures"] == sorted("Could not find " + s.split("|")[1] + "." for s in missing),
+                "Unexpected unresolved coordinate/file in " + group)
     failed = deepcopy(actual)
     failed.pop("annotationProcessors")
     reject("omitted processor scope", report_for, failed, inventory, digest, stock, metadata)
@@ -106,6 +151,23 @@ def test_projection(report, digest, inventory, modules, metadata):
     failed["agpRuntime"]["artifacts"] = [s.replace("|" + M["KGP_API"] + "|", "|" + M["KGP_API_ALT"] + "|")
                                              for s in failed["agpRuntime"]["artifacts"]]
     reject("equal-hash wrong API file", report_for, failed, inventory, digest, stock, metadata)
+    failed = deepcopy(actual)
+    failed["agpRuntime"]["artifacts"] = [s for s in failed["agpRuntime"]["artifacts"]
+                                         if "|" + M["KGP_API_ALT"] + "|" not in s]
+    reject("omitted Kotlin API classifier", report_for, failed, inventory, digest, stock, metadata)
+    failed = deepcopy(actual)
+    failed["agpRuntime"]["edges"] = [s for s in failed["agpRuntime"]["edges"]
+                                     if not s.startswith("org.jetbrains.kotlin:fus-statistics-gradle-plugin:2.2.10|"
+                                                         + M["KOTLIN_API"] + "|")]
+    reject("unbound Kotlin API classifier", report_for, failed, inventory, digest, stock, metadata)
+    failed = deepcopy(actual)
+    failed["leanbackCompile"]["edges"] = [s.replace("|releaseApiElements-published", "|desktopApiElements-published")
+                                                  for s in failed["leanbackCompile"]["edges"]]
+    reject("desktop graphics instead of Android", report_for, failed, inventory, digest, stock, metadata)
+    failed = deepcopy(actual)
+    failed["leanbackRuntime"]["artifacts"] = [s for s in failed["leanbackRuntime"]["artifacts"]
+                                                 if not s.startswith("androidx.graphics:graphics-shapes-android:")]
+    reject("missing graphics AAR", report_for, failed, inventory, digest, stock, metadata)
     failed = deepcopy(actual)
     failed["annotationProcessors"]["edges"] = [s for s in failed["annotationProcessors"]["edges"]
                                                   if not s.startswith("root project")]
@@ -132,6 +194,7 @@ if __name__ == "__main__":
     items = parse(lock)
     with TemporaryDirectory() as scratch:
         pin = test_inventory(args.seed.absolute(), lock, items, Path(scratch).resolve())
+    test_metadata(args.seed.absolute(), items)
     names = M["variant_names"](args.seed.absolute(), items)
     require("androidx/room/room-runtime-android/2.8.5/room-runtime.aar" in names, "Missing verified module alias")
     suspect = dict(items)

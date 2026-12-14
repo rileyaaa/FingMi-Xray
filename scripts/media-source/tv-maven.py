@@ -12,12 +12,13 @@ import re
 import runpy
 from tempfile import TemporaryDirectory
 import tomllib
+from xml.etree import ElementTree
 
 HERE = Path(__file__).resolve().parent
 A = runpy.run_path(str(HERE / "tv-assemble.py"))
 O, ROOT = A["O"], A["ROOT"]
 read, sha, require = A["read"], A["sha"], A["require"]
-LOCK = "c9b51982cb70c69b115f2589955057629818338fba6de4a0680b67143d2dba2b"
+LOCK = "538c7ecc20da6a1ff70b633c9b04a144129f8ee2f38da0dd2e477c5d4c5f8fcc"
 KOTLIN = "org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10"
 KOTLIN_API = "org.jetbrains.kotlin:kotlin-gradle-plugin-api:2.2.10"
 AGP = "com.android.tools.build:gradle:9.5.3"
@@ -100,6 +101,10 @@ CLASSIFIERS = {
         "9411be7345c4161a97d39796041d3b4c5e9d70cea744404f181199256265bfb5",
     "org/jetbrains/kotlin/kotlin-gradle-plugin-api/2.2.10/" + KGP_API_ALT:
         "9411be7345c4161a97d39796041d3b4c5e9d70cea744404f181199256265bfb5",
+    "org/jetbrains/kotlin/fus-statistics-gradle-plugin/2.2.10/fus-statistics-gradle-plugin-2.2.10-gradle813.jar":
+        "5b6e2c379cb83f3eed18094f3de5e1e168f71be73f26b6618efcd39cd90324c3",
+    "org/jetbrains/kotlin/kotlin-gradle-plugin-model/2.2.10/kotlin-gradle-plugin-model-2.2.10-gradle813.jar":
+        "90be3a572be6cee45e5cd65f216d446b26942b0e4c5aa7b6cb8733a79fd5a84c",
     "com/android/tools/build/aapt2/9.5.3-16666295/" + AAPT_FILE:
         "fa1014cb1431622d292ef55ba870e75882ea19987bec541698b912f446a2d08f",
 }
@@ -189,25 +194,89 @@ def toolchain(java, sdk):
     return result
 
 
+def coordinates(key):
+    parts = key.split("/")
+    return ".".join(parts[:-3]), parts[-3], parts[-2]
+
+
+def verify_pom(key, data):
+    # Some publications inherit their group or version from an exact parent.
+    root = ElementTree.fromstring(data)
+    for element in root.iter():
+        element.tag = element.tag.rsplit("}", 1)[-1]
+    identity = (root.findtext("groupId", root.findtext("parent/groupId")), root.findtext("artifactId"),
+                root.findtext("version", root.findtext("parent/version")))
+    require(root.tag == "project" and identity == coordinates(key), "Misplaced POM: " + key)
+
+
+def module_key(key, link):
+    # Kotlin multiplatform publishes reciprocal root/platform .module links.
+    # Do not follow arbitrary URLs, adopt a sibling version, or cross projects.
+    group, module, version = coordinates(key)
+    target = link["module"]
+    require((link["group"], link["version"]) == (group, version) and target != module
+            and re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_.-]*", target)
+            and link["url"] == f"../../{target}/{version}/{target}-{version}.module",
+            "Foreign module reference: " + key)
+    return f"{group.replace('.', '/')}/{target}/{version}/{target}-{version}.module"
+
+
+def verify_module(key, model):
+    owner = model["component"]
+    if "url" not in owner:
+        require(tuple(owner[field] for field in ("group", "module", "version")) == coordinates(key),
+                "Misplaced Gradle metadata: " + key)
+    else:
+        module_key(key, owner)
+    for variant in model["variants"]:
+        if "available-at" in variant:
+            module_key(key, variant["available-at"])
+
+
+def aliases(key, model, inventory, resolved):
+    base = key.rsplit("/", 1)[0] + "/"
+    for variant in model["variants"]:
+        for item in variant.get("files", []):
+            name, url = item["name"], item["url"]
+            require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_+.-]*", name), "Bad module alias: " + name)
+            # Published Guava variants can point to the companion JRE/Android coordinate
+            # without including a hash. Never synthesize an alias for these files.
+            if "/" in url:
+                group, module, version = coordinates(key)
+                number, _, flavor = version.rpartition("-")
+                other = {"jre": "android", "android": "jre"}.get(flavor)
+                require(group == "com.google.guava" and module == "guava" and other and
+                        name == f"guava-{number}-{other}.jar" and url == f"../{number}-{other}/{name}",
+                        "Unexpected external variant URL: " + url)
+                continue
+            require(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_+.-]*", url), "Bad artifact URL: " + url)
+            path = base + url
+            if path not in inventory:
+                continue
+            actual = inventory[path]
+            if "sha256" not in item:
+                require(name == url, "No alias without a module digest")
+                continue
+            require(actual[:2] == (item["sha256"], item["size"]), "Module disagrees with " + path)
+            require(resolved.setdefault(base + name, actual) == actual, "Ambiguous module artifact: " + name)
+
+
 def variant_names(seed, inventory):
-    # Kotlin multiplatform publishes physical names like room-runtime-android-2.8.5.aar
-    # but Gradle exposes room-runtime.aar. Accept only the pinned module's own name/url pair.
-    resolved = dict(inventory)
+    resolved, models = dict(inventory), {}
     for key, (pin, _, _) in inventory.items():
-        if not key.endswith(".module"):
-            continue
-        base = key.rsplit("/", 1)[0] + "/"
-        model = json.loads(read(seed / key, pin))
-        for variant in model["variants"]:
-            for item in variant.get("files", []):
-                path = base + item["url"]
-                if path not in inventory or "sha256" not in item:
-                    continue
-                actual = inventory[path]
-                require(actual[:2] == (item["sha256"], item["size"]), "Module disagrees with " + path)
-                alias = base + item["name"]
-                require("/" not in item["name"] and resolved.setdefault(alias, actual) == actual,
-                        "Ambiguous module artifact: " + alias)
+        if key.endswith(".pom"):
+            verify_pom(key, read(seed / key, pin))
+        elif key.endswith(".module"):
+            model = json.loads(read(seed / key, pin))
+            verify_module(key, model)
+            aliases(key, model, inventory, resolved)
+            models[key] = model
+    for key, model in models.items():
+        if "url" in model["component"]:
+            owner = module_key(key, model["component"])
+            require(owner in models and any("available-at" in v and module_key(owner, v["available-at"]) == key
+                                            for v in models[owner]["variants"]),
+                    "Missing reciprocal platform metadata: " + key)
     return resolved
 
 
@@ -235,6 +304,7 @@ def report_for(report, entries, repository_sha, stock_sha, metadata):
         edges = result["edges"]
         unresolved, failures = result["unresolved"], result["failures"]
         files, selected = result["artifacts"], {}
+        api_813 = False
         require(all(f in files and type(n) is int and n > 1 for f, n in result["repeated"].items()) and
                 len(result["reasons"]) == len(unresolved), "Invalid repeated request or missing failure details")
         require(result["components"] > 0 and edges and files, "Empty graph: " + group)
@@ -242,7 +312,11 @@ def report_for(report, entries, repository_sha, stock_sha, metadata):
         require(sorted(direct) == expected[group], "Omitted or changed direct dependency: " + group)
         for row in files:
             gav, name, size, digest = row.split("|")
-            require(gav not in selected, "Ambiguous artifact for " + gav)
+            # Kotlin FUS requests the 8.13 capability while AGP's own API requests
+            # the regular capability of the same component. Verify both physical
+            # names and both incoming edges. No other double binding is allowed.
+            additional = group == "agpRuntime" and gav == KOTLIN_API and name == KGP_API_ALT
+            require((not api_813 if additional else gav not in selected), "Ambiguous artifact for " + gav)
             org, module, version = gav.split(":")
             if org == "androidx.media3":
                 require(group.startswith("leanback") and name in stock_sha
@@ -251,17 +325,25 @@ def report_for(report, entries, repository_sha, stock_sha, metadata):
             else:
                 path = "/".join((org.replace(".", "/"), module, version, name))
                 require(path in entries and entries[path][:2] == (digest, int(size)), "Unpinned artifact: " + path)
-            selected[gav] = name
+            if additional:
+                api_813 = True
+            else:
+                selected[gav] = name
         if group == "agpRuntime":
             agp_edges = sum(s.startswith(AGP + "|") for s in edges + unresolved)
             require(agp_edges == 39 and selected.get(AGP) == "gradle-9.5.3.jar" and
                     any(s.endswith("|" + AGP + "|runtimeElements") for s in edges), "AGP variant changed")
-            # With this specific data-only projection Gradle picks the 8.13 classifier for
-            # the plugin but the ordinary API JAR for its API component. The latter has an
-            # equal-hash 8.13 classifier: matching bytes don't justify changing the variant.
+            fus = "org.jetbrains.kotlin:fus-statistics-gradle-plugin:2.2.10"
+            require(api_813 and fus + "|" + KOTLIN_API + "|" + KOTLIN_API + "|gradle813RuntimeElements" in edges and
+                    "com.android.tools.build:gradle-api:9.5.3|" + KOTLIN_API + "|" + KOTLIN_API +
+                    "|runtimeElementsWithFixedAttribute" in edges,
+                    "Missing Kotlin API capability or requester")
             for artifact, jar, variant in (
                     (KOTLIN, KGP, "gradle813RuntimeElements"),
-                    (KOTLIN_API, KGP_API, "runtimeElementsWithFixedAttribute")):
+                    (KOTLIN_API, KGP_API, "runtimeElementsWithFixedAttribute"),
+                    (fus, "fus-statistics-gradle-plugin-2.2.10-gradle813.jar", "gradle813RuntimeElements"),
+                    ("org.jetbrains.kotlin:kotlin-gradle-plugin-model:2.2.10", "kotlin-gradle-plugin-model-2.2.10.jar",
+                     "runtimeElementsWithFixedAttribute")):
                 if artifact in selected:
                     require(selected[artifact] == jar and
                             any(s.endswith("|" + artifact + "|" + variant) for s in edges),
@@ -274,11 +356,22 @@ def report_for(report, entries, repository_sha, stock_sha, metadata):
             require({f for f in selected.values() if f in stock_sha} == set(stock_sha),
                     "Incomplete Media3 inputs")
             variant = "androidApiElements-published" if group == "leanbackCompile" else "androidRuntimeElements-published"
+            # java-base alone can select a desktop JAR in place of the Android AAR.
+            # Check both the logical variant and the real selected platform component.
+            graphics = "androidx.graphics:graphics-shapes"
+            flavor = "releaseApiElements-published" if group == "leanbackCompile" else "releaseRuntimeElements-published"
+            require(not any(graphics + "-desktop:" in e for e in edges + unresolved) and
+                    any(e.endswith("|" + graphics + ":1.0.1|" + flavor) for e in edges),
+                    "Missing or non-Android graphics-shapes variant: " + group)
+            require(selected.get(graphics + "-android:1.0.1", "").endswith(".aar"),
+                    "Missing graphics-shapes Android artifact: " + group)
             if not any(e.endswith("|androidx.room:room-runtime:2.8.5|" + variant) for e in edges):
                 gaps.add(group + ": Android Room variant not proven")
         if unresolved or failures:
             gaps.add(group + ": unresolved dependencies or files")
-        status[group] = {"direct": len(direct), "components": result["components"], "files": len(files), "edges": len(edges),
+        status[group] = {"direct": len(direct),
+                         "unresolvedDirect": sum(e.startswith("root project 'FingMi593OpenCheck'|") for e in unresolved),
+                         "components": result["components"], "files": len(files), "edges": len(edges),
                          "unresolved": len(unresolved), "failures": len(failures), "sha256": sha(encode(result))}
         evidence[group] = result
     return {"inventory": repository_sha, "scope": "offline-projection-only", "gaps": sorted(gaps),
@@ -299,12 +392,14 @@ def run(args):
     for directory, keys in [(args.google, A["TV"]["STANDARD"]), (args.extras, A["TV"]["EXTRA"])]:
         jars.update({key: read(directory.absolute() / (key + ".aar")) for key in keys})
     media = {"media3-" + name + "-1.11.1.aar": sha(data) for name, data in jars.items() if name != "ui"}
+    # Check coordinates and aliases before any metadata is presented to Gradle.
+    variants = variant_names(args.output.absolute(), inventory)
     with TemporaryDirectory(prefix="open593-graph-") as scratch:
         work = Path(scratch).resolve()
         require(not work.is_relative_to(ROOT), "Keep output outside checkout")
         actual = projection(work, args.output.absolute(), pin, args.gradle.absolute(),
                             args.modules.absolute(), jars, java)
-    detail = report_for(actual, variant_names(args.output.absolute(), inventory), pin, media,
+    detail = report_for(actual, variants, pin, media,
                         missing_metadata(args.output.absolute(), inventory))
     with args.report.open("xb") as f:
         f.write(encode(detail))
