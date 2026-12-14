@@ -128,13 +128,40 @@ def engine(src):
     return src
 
 
+def media_source(src):
+    # OpenSidecars re-creates the MediaItem, so each new SubtitleTranscript
+    # registers its actual external list. Do not call private mutable hooks.
+    src = one(src, "import androidx.media3.exoplayer.source.WrappingMediaSource;\n", "")
+    src = one(src, """        return new WrappingMediaSource(builder.build()) {
+            @Override
+            public SideloadedSubtitleSupport getSideloadedSubtitleSupport() {
+                return SideloadedSubtitleSupport.MEDIA_ITEM_CONFIGURATION;
+            }
+        };""", "        return builder.build();")
+    src = one(src, "        DefaultMediaSourceFactory.SideloadedSubtitleReplacementListener replacementListener = transcript::replaceExternalSubtitle;\n", "")
+    src = one(src, "            replacementListener = components::replaceExternalSubtitle;\n", "")
+    src = one(src, """        boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
+        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                .setProgressiveLiveEnabled(live)
+                .setSubtitleParserFactory(subtitleParserFactory)
+                .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
+        return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);""",
+              """        ExtractorsFactory selectedExtractors = extractorsFactory;
+        return new ContentTypeResolvingMediaSource.Factory(
+                owner -> new DefaultMediaSourceFactory(owner, selectedExtractors)
+                        .setSubtitleParserFactory(subtitleParserFactory), dataSourceFactory);""")
+    src = one(src, "import androidx.media3.common.MediaMetadata;\n", "")
+    return one(src, "new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource)",
+               "new ContentTypeResolvingMediaSource.Factory(owner -> new DefaultMediaSourceFactory(owner, extractors), dataSource)")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
         raise ValueError("Use a new external source directory")
     original = REPO / "app/src/main/java"
     changed = {EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
-               EXO / "ExoPlayerEngine.java": engine}
+               EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source}
     files = {}
     for path, convert in changed.items():
         files[path] = convert((original / path).read_text())
