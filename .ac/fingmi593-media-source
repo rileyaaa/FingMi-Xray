@@ -1,1 +1,1 @@
-Check cumulative 593 TV changes through 4e15c357c0aceb83c122a36d7a22a7494a2645c1 (catalog, Favorites, guide, artwork and title search). One dual ARM module + SDK 37 Java verification; no APK or signing.
+Verify TV controls, focus and external-player returns through 36ead2af0cf67e2a1f8320a774bb47a070763fcf. One locked SDK 37 Java, Go fixture and dual ARM AAR/DEX run only; no APK or signing.
