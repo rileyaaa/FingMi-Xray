@@ -25,7 +25,8 @@ OWNER = "com/fingmi593/tv/"
 TEXT = "androidx/media3/common/text/"
 TEXT_TYPES = ("SubtitleOffsets", "SubtitleContent", "WebvttWriter")
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
-ADAPTERS = ("androidx/media3/exoplayer/text/DefaultSubtitleContentLoader",
+ADAPTERS = (TEXT + "SubtitleSelectionState",
+            "androidx/media3/exoplayer/text/DefaultSubtitleContentLoader",
             "androidx/media3/mpvplayer/MpvSubtitleContentLoader")
 SESSION = "libfingmi593-open-session.so"
 AUDIO = "fingmi593-ffmpeg-audio-open.aar"
@@ -227,7 +228,11 @@ def bundle(root, ff, ndk, sdk, deps):
             for key in (*BRIDGE, "MpvOpenSession", "MpvPlaybackWorker", "MpvItemPlayer")) and b"OpenSessionHostCheck" not in data, "DEX mismatch")
     require(all(("L" + TEXT + key + ";").encode() in data for key in TEXT_TYPES), "Text DEX mismatch")
     require(all(("L" + key + ";").encode() in data for key in (READER, *ADAPTERS)), "Subtitle loader DEX mismatch")
-    print("OPEN_MEDIA3_PLAYER_D8 API24", sha(classes.read_bytes()))
+    for token in ("handleSetTrackSelectionParameters", "setSecondaryTextTrackSelectionOverride",
+                  "getSubtitleSelectionState", "handleSetPlaybackParameters", "nativeTracks",
+                  "nativeSelect", "nativeRate", "Lcom/fongmi/android/tv/probe/MpvTrackSnapshot;"):
+        require(token.encode() in data, "Open player DEX missing " + token)
+    print("OPEN_MEDIA3_PLAYER_D8 API24 speed/track/secondary", sha(classes.read_bytes()))
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)

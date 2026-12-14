@@ -5,17 +5,29 @@ import android.os.Looper;
 import android.view.Surface;
 
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.SimpleBasePlayer;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleOffsets;
+import androidx.media3.common.text.SubtitleSelectionState;
+
+import com.fongmi.android.tv.probe.MpvTrackSnapshot;
 
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.ListenableFutureTask;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -26,6 +38,8 @@ import java.util.function.Supplier;
  */
 final class MpvItemPlayer extends SimpleBasePlayer {
     private record Pending(long sequence, ListenableFutureTask<Void> operation) { }
+    private static final AtomicLong NEXT_ITEM = new AtomicLong();
+    private final long trackNamespace = NEXT_ITEM.incrementAndGet();
     private final MediaItem media;
     private final Object identity = new Object();
     private final Handler ui;
@@ -38,6 +52,120 @@ final class MpvItemPlayer extends SimpleBasePlayer {
             "MPV item playback failed", null, PlaybackException.ERROR_CODE_UNSPECIFIED);
     private boolean closing;
     private MpvOwnedBridge.Clock lastClock;
+    private Catalog displayed;
+    private int defaultAudio = -1, defaultPrimary = -1;
+    private long promotionReceipt;
+    private TrackSelectionOverride promotion;
+
+    // TrackGroup identity is item-local. Format IDs remain stable across restarts
+    // for the TV application's saved track signatures.
+    private final class Catalog {
+        final MpvTrackSnapshot source;
+        final Tracks tracks;
+        final SubtitleSelectionState captions;
+        final TrackSelectionParameters parameters;
+        final HashMap<TrackGroup, MpvTrackSnapshot.Track> choices = new HashMap<>();
+        int audio, primary, secondary;
+
+        Catalog(MpvTrackSnapshot source, long confirmed) {
+            this.source = source;
+            var groups = new ArrayList<Tracks.Group>();
+            var subtitles = new ArrayList<TrackSelectionOverride>();
+            var selected = TrackSelectionParameters.DEFAULT.buildUpon();
+            TrackSelectionOverride main = null, second = null;
+            for (var t : source.tracks) {
+                boolean isAudio = t.type == MpvTrackSnapshot.AUDIO;
+                boolean isText = t.type == MpvTrackSnapshot.SUBTITLE;
+                String id = t.type + ":" + t.id;
+                String mime = codec(t);
+                String fallback = isText ? "text/x-unknown" : isAudio ? "audio/x-unknown" : "video/x-unknown";
+                var format = new Format.Builder().setId(id).setSampleMimeType(mime == null ? fallback : mime)
+                        .setSelectionFlags(((t.flags & 2) != 0 ? C.SELECTION_FLAG_DEFAULT : 0)
+                                | ((t.flags & 4) != 0 ? C.SELECTION_FLAG_FORCED : 0));
+                if (!t.language.isEmpty()) format.setLanguage(t.language);
+                if (!t.title.isEmpty()) format.setLabel(t.title);
+                if (isAudio) {
+                    format.setChannelCount(t.channels).setSampleRate(t.sampleRate);
+                    if (MimeTypes.AUDIO_RAW.equals(mime)) format.setPcmEncoding(C.ENCODING_PCM_16BIT);
+                } else if (!isText) format.setWidth(t.width).setHeight(t.height);
+                var group = new TrackGroup("mpv:" + trackNamespace + ":" + id, format.build());
+                boolean current = (t.flags & 1) != 0, other = (t.flags & 8) != 0;
+                boolean known = mime != null || current || other;
+                groups.add(new Tracks.Group(group, false,
+                        new int[]{known ? C.FORMAT_HANDLED : C.FORMAT_UNSUPPORTED_SUBTYPE},
+                        new boolean[]{current || other}));
+                if (isAudio && current) audio = t.id;
+                if (!known || !(isAudio || isText)) continue;
+                choices.put(group, t);
+                var override = new TrackSelectionOverride(group, 0);
+                if (current) selected.setOverrideForType(override);
+                if (isText) {
+                    subtitles.add(override);
+                    if (current) { main = override; primary = t.id; }
+                    if (other) { second = override; secondary = t.id; }
+                }
+            }
+            if (defaultAudio < 0) { defaultAudio = audio; defaultPrimary = primary; }
+            parameters = selected.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, main == null && !subtitles.isEmpty()).build();
+            tracks = new Tracks(groups);
+            var requested = second;
+            if (second == null && main != null && main.equals(promotion) &&
+                    confirmed >= promotionReceipt) requested = main;
+            captions = new SubtitleSelectionState(main, requested, second, subtitles);
+        }
+
+        long apply(TrackSelectionParameters value) {
+            if (value.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO) ||
+                    value.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)) return 0;
+            boolean mute = value.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+            int sound = defaultAudio, text = defaultPrimary;
+            boolean hasSound = false, hasText = false;
+            for (var override : value.overrides.values()) {
+                var track = choices.get(override.mediaTrackGroup);
+                if (track == null || override.trackIndices.size() > 1) return 0;
+                if (track.type == MpvTrackSnapshot.AUDIO) {
+                    if (hasSound || override.trackIndices.isEmpty()) return 0;
+                    hasSound = true;
+                    sound = track.id;
+                } else {
+                    if (hasText) return 0;
+                    hasText = true;
+                    text = override.trackIndices.isEmpty() ? 0 : track.id;
+                }
+            }
+            if (mute) text = 0;
+            return worker.select(source, sound, text, text == 0 || text == secondary ? 0 : secondary);
+        }
+    }
+
+    private static String codec(MpvTrackSnapshot.Track t) {
+        if (t.type == MpvTrackSnapshot.AUDIO) return switch (t.codec) {
+            case "pcm_s16le" -> MimeTypes.AUDIO_RAW;
+            case "aac", "aac_latm" -> MimeTypes.AUDIO_AAC;
+            case "ac3" -> MimeTypes.AUDIO_AC3;
+            case "eac3" -> MimeTypes.AUDIO_E_AC3;
+            case "opus" -> MimeTypes.AUDIO_OPUS;
+            case "flac" -> MimeTypes.AUDIO_FLAC;
+            case "mp3" -> MimeTypes.AUDIO_MPEG;
+            case "vorbis" -> MimeTypes.AUDIO_VORBIS;
+            default -> null;
+        };
+        if (t.type == MpvTrackSnapshot.SUBTITLE) return switch (t.codec) {
+            case "ass", "ssa" -> MimeTypes.TEXT_SSA;
+            case "subrip" -> MimeTypes.APPLICATION_SUBRIP;
+            case "webvtt" -> MimeTypes.TEXT_VTT;
+            default -> null;
+        };
+        return switch (t.codec) {
+            case "mpeg4" -> MimeTypes.VIDEO_MP4V;
+            case "h264" -> MimeTypes.VIDEO_H264;
+            case "hevc" -> MimeTypes.VIDEO_H265;
+            case "vp8" -> MimeTypes.VIDEO_VP8;
+            case "vp9" -> MimeTypes.VIDEO_VP9;
+            case "mpeg2video" -> MimeTypes.VIDEO_MPEG2;
+            default -> null;
+        };
+    }
 
     static MpvItemPlayer prepare(MediaItem item, Surface surface, MpvProgressiveInput source,
                                  long startMs, boolean play) {
@@ -121,6 +249,15 @@ final class MpvItemPlayer extends SimpleBasePlayer {
         if (ready) commands.addAll(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SET_SPEED_AND_PITCH);
         if (seekable) commands.add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);
         var entry = new MediaItemData.Builder(identity).setMediaItem(media).setIsSeekable(seekable);
+        if (!ready || sample.tracks() == null) displayed = null;
+        else if (displayed == null || displayed.source != sample.tracks() ||
+                displayed.captions.secondaryPromotedToPrimary && promotion == null)
+            displayed = new Catalog(sample.tracks(), sample.confirmed());
+        if (displayed != null) {
+            entry.setTracks(displayed.tracks);
+            commands.add(Player.COMMAND_GET_TRACKS);
+            if (!displayed.choices.isEmpty()) commands.add(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS);
+        }
         if (clock != null) lastClock = clock;
         var timing = status == Player.STATE_ENDED ? lastClock : clock;
         if (timing != null && timing.durationMs() >= 0 && timing.durationMs() <= Long.MAX_VALUE / 1000)
@@ -130,6 +267,7 @@ final class MpvItemPlayer extends SimpleBasePlayer {
                 .setPlaybackState(status).setIsLoading(status == Player.STATE_BUFFERING)
                 .setPlayWhenReady(clock == null ? status == Player.STATE_BUFFERING && initialPlay : !clock.paused(),
                         Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);
+        if (displayed != null) state.setTrackSelectionParameters(displayed.parameters);
         if (timing != null)
             state.setPlaybackParameters(new PlaybackParameters(timing.speed(), timing.pitch()));
         if (sample.phase() == MpvPlaybackWorker.Phase.FAILED) state.setPlayerError(failure);
@@ -144,6 +282,39 @@ final class MpvItemPlayer extends SimpleBasePlayer {
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean play) {
         return queued(worker.pause(!play));
+    }
+
+    @Override protected ListenableFuture<?> handleSetTrackSelectionParameters(TrackSelectionParameters parameters) {
+        long seq = displayed == null ? 0 : displayed.apply(parameters);
+        if (seq != 0) promotion = null;
+        return queued(seq);
+    }
+
+    SubtitleSelectionState getSubtitleSelectionState() {
+        verifyApplicationThread();
+        return displayed == null || displayed.source != worker.snapshot().tracks()
+                ? SubtitleSelectionState.EMPTY : displayed.captions;
+    }
+
+    ListenableFuture<?> setSecondaryTextTrackSelectionOverride(TrackSelectionOverride value) {
+        verifyApplicationThread();
+        var catalog = displayed;
+        if (catalog == null) return queued(0);
+        int main = catalog.primary, other = 0;
+        if (value != null) {
+            var track = catalog.choices.get(value.mediaTrackGroup);
+            if (track == null || track.type != MpvTrackSnapshot.SUBTITLE || value.trackIndices.size() != 1)
+                return queued(0);
+            if (main == 0) main = track.id;
+            else if (main != track.id) other = track.id;
+            else return queued(0);
+        }
+        long seq = worker.select(catalog.source, catalog.audio, main, other);
+        if (seq != 0) {
+            promotionReceipt = seq;
+            promotion = value != null && catalog.primary == 0 ? value : null;
+        }
+        return queued(seq);
     }
 
     @Override protected ListenableFuture<?> handleSetPlaybackParameters(PlaybackParameters parameters) {

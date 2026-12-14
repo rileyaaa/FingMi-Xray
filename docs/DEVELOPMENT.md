@@ -733,3 +733,18 @@ call Gradle. No old media verification gates or application selection change.
   from the second track. The 23-method Android closure is a separate gate.
   These are embedded selections, not external subtitle loading, Android Surface
   playback, passthrough, or end-to-end app acceptance.
+
+### AndroidX item track controls
+
+- The single-item adapter maps readback to Media3 groups, keeps `Format.id`
+  stable for `TrackUtil.describeFormat` but namespaces each group's ID per
+  item, and accepts only overrides from that item's current catalog. Audio,
+  primary/secondary subtitles, text-off and promotion now have a readback
+  path via the open `SubtitleSelectionState`. This is not automatic language
+  selection, script support, or a complete `MpvPlayer`.
+- Local preflight parsed both Java sources and checked 25 AndroidX names in
+  1.11.1; the worker suite repeated its real two-voice PCM, two ASS tracks,
+  seek, speed and pitch checks. The paired Android job additionally enforces
+  the track API and 23 native methods in the resulting DEX/ABIs. For the
+  previous revision without speed or track selection, [49194776798](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49194776798)
+  built the prior 20-method adapter (API 24), not this revision.
