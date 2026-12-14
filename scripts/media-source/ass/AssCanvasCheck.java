@@ -63,6 +63,33 @@ public final class AssCanvasCheck {
         return ttc.array();
     }
 
+    private static void testPts(LibassConfiguration config) throws Exception {
+        byte[] packet = bytes("!!Dialogue: 0:00:00:00,0:00:01:20," + CHUNK + ", more\r\n\0~");
+        byte[] raw = AssTimeline.chunk(packet, 2, packet.length - 3);
+        check(Arrays.equals(raw, bytes(CHUNK + ", more")));
+        check(AssTimeline.chunk(packet, 2, 20) == null);
+        var stream = new AssTimeline(bytes(HEADER), true);
+        long pos = 12L * 3600000 + 37;
+        stream.add(raw, -1, 1200000);
+        stream.add(raw, pos * 1000 + 30, 1200000);
+        stream.add(raw, pos * 1000 + 30, 1200000);
+        check(stream.count() == 1);
+        try (var reader = stream.new Reader(config, null)) {
+            for (long at : new long[]{0, pos - 1, pos, pos + 1199, pos + 1200, pos}) {
+                check(reader.draw(BUFFER, W, H, at, 1, 0) == (at >= pos && at < pos + 1200));
+                frames++;
+            }
+            byte[] next = bytes("43,0,Default,,0,0,0,,Other");
+            stream.add(next, pos * 1000 + 3000000, 500000);
+            check(stream.count() == 2);
+            check(reader.draw(BUFFER, W, H, pos + 3010, 1, 0));
+            stream.add(next, pos * 1000 + 3400000, 100000);
+            check(stream.count() == -1);
+            check(!reader.draw(BUFFER, W, H, pos + 3010, 1, 0));
+            frames += 2;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         var dir = Files.createDirectory(Path.of("字 & <593> 'x'")).toFile();
         var font = Files.copy(Path.of(args[0]), dir.toPath().resolve("字型.ttf")).toFile();
@@ -91,6 +118,7 @@ public final class AssCanvasCheck {
         var config = new LibassConfiguration.Builder().setFontConfig(xml.getPath())
                 .setFontsDirectory("missing").setDefaultFontFamily("DejaVu Sans")
                 .setMaximumRenderPixels(W * H).setMaximumGlyphCount(4096).setMaximumBitmapCacheSizeMb(48).build();
+        testPts(config);
         check(config.resolve().equals(new SubtitleFontFile(font, 0)));
         try (var first = new AssCanvas(config, null); var second = new AssCanvas(config, other)) {
             check(first.replace(bytes(SCRIPT), false));

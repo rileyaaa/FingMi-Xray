@@ -1,1 +1,1 @@
-Verify dual ABI open TV decoder selection, Android motion controller and FFmpeg video graph including 60/120 Hz during playback.
+Verify the new 593 Matroska/text handoff and real libass canvas JNI on both ARM architectures, including secondary/preload changes.
