@@ -32,7 +32,11 @@ PCM = tuple("androidx/media3/common/audio/" + key for key in (
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
-ADAPTERS = (TEXT + "SubtitleSelectionState",
+ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
+            "androidx/media3/common/util/AndroidFontConfig",
+            "androidx/media3/exoplayer/libass/LibassFontFile",
+            "androidx/media3/exoplayer/libass/LibassConfiguration",
+            "androidx/media3/exoplayer/libass/AssCanvas",
             "androidx/media3/exoplayer/trackselection/AudioPreloadSlot",
             "androidx/media3/exoplayer/trackselection/PreloadAudioTrackSelection",
             "androidx/media3/exoplayer/trackselection/CaptionChoice",
@@ -172,7 +176,9 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Factory",
+        expected.update(["androidx/media3/exoplayer/libass/LibassFontFile$Face",
+                         "androidx/media3/exoplayer/libass/LibassConfiguration$Builder",
+                         "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Factory",
                          "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Request",
                          "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Activated",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$Update",
@@ -206,6 +212,8 @@ def native(root, ff, ndk, src, font):
         ("mpv-open-video", [mp, font, root / "pixel-test"]),
     ):
         subprocess.run(["bash", SCRIPTS / f"fingmi593-{step}.sh", *args], check=True, env=options)
+    subprocess.run(["bash", HERE / "ass/host.sh", ass, mp, Path(os.environ["JAVA_HOME"]) / "include",
+                    font, root / "caption-test"], check=True)
     subprocess.run(["bash", HERE / "test-session.sh", native_ff, mp, ff / "inputs/google",
                     Path(os.environ["JAVA_HOME"]) / "include", root / "session-test"], check=True)
     # This is a single in-process producer handoff bound to sources, not admission
@@ -234,6 +242,37 @@ def licenses(ass, mp):
     return entries
 
 
+def caption_symbols(header, elf, abi):
+    required = set(re.findall(r"JNICALL (Java_androidx_media3_exoplayer_libass_AssCanvas_\w+)", header))
+    exported = set(re.findall(r"GLOBAL\s+DEFAULT\s+\d+\s+(Java_\w+)", elf))
+    deps = set(re.findall(r"Shared library: \[([^\]]+)\]", elf))
+    require(len(required) == 5 and required == exported, "Unexpected caption JNI " + abi)
+    require("libass.so" in deps and deps <= {"libass.so", "libc.so", "libdl.so", "libm.so"},
+            "Unexpected caption dependencies " + repr(deps))
+    for symbol in ("ass_add_font", "ass_set_fonts", "ass_read_memory", "ass_process_codec_private",
+                   "ass_process_chunk", "ass_render_frame", "ass_set_cache_limits"):
+        require(symbol in elf, "Missing caption dependency: " + symbol)
+
+
+def caption_library(root, ndk, abi):
+    tools = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin"
+    target = {"arm64-v8a": "aarch64-linux-android24", "armeabi-v7a": "armv7a-linux-androideabi24"}[abi]
+    output = root / (abi + "-caption.so")
+    subprocess.run([
+        tools / (target + "-clang"), "-std=c17", "-fPIC", "-shared", "-O2", "-fvisibility=hidden",
+        "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
+        "-I", root / "jni", "-I", root / "ass" / abi / "prefix/include", HERE / "ass/canvas.c",
+        "-Wl,--no-undefined", "-Wl,-z,relro,-z,now", "-Wl,-z,max-page-size=16384",
+        "-Wl,-soname,libfingmi593-caption.so", "-L", root / "mpv" / abi / "prefix/lib", "-lass", "-o", output
+    ], check=True)
+    header = (root / "jni/androidx_media3_exoplayer_libass_AssCanvas.h").read_text()
+    elf = subprocess.check_output([tools / "llvm-readelf", "-W", "-d", "--dyn-syms", output], text=True)
+    caption_symbols(header, elf, abi)
+    data = output.read_bytes()
+    print("OPEN_ASS_JNI", abi, "5/5 JNI + libass", sha(data))
+    return data
+
+
 def bundle(root, ff, ndk, sdk, deps):
     mp, linked = root / "mpv", root / "linked"
     payload = licenses(root / "ass", mp)
@@ -244,7 +283,8 @@ def bundle(root, ff, ndk, sdk, deps):
             b'xmlns:android="http://schemas.android.com/apk/res/android"><uses-sdk android:minSdkVersion="24"/></manifest>',
         "classes.jar": (root / "classes.jar").read_bytes(),
         "proguard.txt": b"".join(f"-keep class com.fingmi593.tv.{c} {{ *; }}\n".encode()
-                                  for c in ("MpvOpenSession", *BRIDGE)),
+                                  for c in ("MpvOpenSession", *BRIDGE)) +
+                        b"-keep class androidx.media3.exoplayer.libass.AssCanvas { *; }\n",
         "META-INF/ndk-NOTICE.txt": (ndk / "NOTICE").read_bytes(),
         "META-INF/AV-COHORT.json": cohort,
         "META-INF/FFMPEG-PAIR.sha256": (sha((ff / AUDIO).read_bytes()) + "  " + AUDIO + "\n").encode(),
@@ -268,6 +308,7 @@ def bundle(root, ff, ndk, sdk, deps):
             symbols = (folder / (SESSION + ".elf")).read_text()
             names = set(re.findall(r"GLOBAL\s+DEFAULT\s+\d+\s+(Java_com_fingmi593_tv_\w+)", symbols))
             require(sources == names, "Header/JNI mismatch " + abi)
+            payload[f"jni/{abi}/libfingmi593-caption.so"] = caption_library(root, ndk, abi)
             for lib in sorted(LIBS):
                 data = (folder / lib).read_bytes()
                 if lib != SESSION:
@@ -297,7 +338,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=26/26 each; closure=7 each + separate Exo video;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=26/26 each; closure=7 each + Exo video and caption;", out.name, len(blob), sha(blob))
 
 
 def main():

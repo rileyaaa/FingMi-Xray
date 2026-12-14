@@ -937,3 +937,8 @@ activated selection, not merely the requested override. Main-only promotion
 does not emit duplicate secondary text. Offline policy checks: 240 caption
 cases and four concurrent preload edits/replacements/retirements. The
 Android wrappers are compiled by the next paired producer; not a TV test.
+
+### Open TV | 593 libass rendering and selectable font inputs
+- Previous paired component build [49203537824](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49203537824) on bd5360c passed the API 24 DEX, both ARM targets, FFmpeg video JNI 7/7 each and MPV 26/26 each. No APK, player launch or signing.
+- Alternative source renderer only: use the existing pinned [libass 0.17.5](https://github.com/libass/libass/tree/0.17.5) build and license in the MPV cohort. Register the selected TTF/TTC file without native fontconfig or cache-directory-wide font imports. Decode absolute collection offsets and write escaped, deduplicated config atomically. A face index is retained in settings; same-family style selection remains libass's decision.
+- Offline `scripts/media-source/ass/host.sh` with the locked DejaVu fixture and host shared library, JNI checks enabled and sockets denied: 32 bitmap checks, 1,579 non-transparent pixels on the reference frame, red and alpha 191 premultiplied, external/embedded ±37/115 ms edges, scaling, vertical position, backwards seek, replacement failure, independent close. Five host JNI method names matched; negative checks rejected seven missing exports/imports. The Android build will independently verify both ABI caption libraries. This is the drawing layer, not yet the Android cue-to-view binding.
