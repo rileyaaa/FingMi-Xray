@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.BiFunction;
+import androidx.media3.extractor.text.SubtitleParser;
 
 /**
  * Resolve untyped network manifests on Media3's loader, not on the TV thread.
@@ -34,6 +36,12 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
         private final DataSource.Factory inputs;
         private LoadErrorHandlingPolicy errors;
         private DrmSessionManagerProvider drm;
+        private SubtitleParser.Factory hlsCaptions;
+
+        public Factory setTvCueBreakCaptions(SubtitleParser.Factory captions) {
+            hlsCaptions = Objects.requireNonNull(captions);
+            return this;
+        }
 
         public Factory(Function<DataSource.Factory, MediaSource.Factory> creator, DataSource.Factory inputs) {
             this.creator = Objects.requireNonNull(creator);
@@ -63,13 +71,15 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
                     && !knownFile(path);
             var policy = errors;
             var protection = drm;
-            Function<DataSource.Factory, MediaSource.Factory> delegate = data -> {
-                MediaSource.Factory result = creator.apply(data);
+            var captions = hlsCaptions;
+            BiFunction<MediaItem, DataSource.Factory, MediaSource.Factory> delegate = (target, data) -> {
+                MediaSource.Factory result = !live && captions != null && TvCueParser.admit(target)
+                        ? TvCueParser.factory(data, captions) : creator.apply(data);
                 if (policy != null) result = result.setLoadErrorHandlingPolicy(policy);
                 if (protection != null) result = result.setDrmSessionManagerProvider(protection);
                 return result;
             };
-            if (!probe && !(live && progressive)) return delegate.apply(inputs).createMediaSource(item);
+            if (!probe && !(live && progressive)) return delegate.apply(item, inputs).createMediaSource(item);
             return new ContentTypeResolvingMediaSource(item, inputs, delegate, probe, live);
         }
 
@@ -85,7 +95,7 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
 
     private final MediaItem item;
     private final DataSource.Factory inputs;
-    private final Function<DataSource.Factory, MediaSource.Factory> delegate;
+    private final BiFunction<MediaItem, DataSource.Factory, MediaSource.Factory> delegate;
     private final boolean inspect, live;
     private MediaSource child;
     private IOException error;
@@ -93,7 +103,7 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
     private Loader loader;
 
     private ContentTypeResolvingMediaSource(MediaItem item, DataSource.Factory inputs,
-            Function<DataSource.Factory, MediaSource.Factory> delegate, boolean inspect, boolean live) {
+            BiFunction<MediaItem, DataSource.Factory, MediaSource.Factory> delegate, boolean inspect, boolean live) {
         this.item = item;
         this.inputs = inputs;
         this.delegate = delegate;
@@ -116,7 +126,7 @@ public final class ContentTypeResolvingMediaSource extends CompositeMediaSource<
 
     private void attach(MediaItem target, DataSource.Factory owner) {
         try {
-            child = delegate.apply(owner).createMediaSource(target);
+            child = delegate.apply(target, owner).createMediaSource(target);
             prepareChildSource(0, child);
         } catch (RuntimeException failure) {
             if (active != null) active.cancelLoad();

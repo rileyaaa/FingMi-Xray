@@ -169,7 +169,8 @@ def media_source(src):
               """        ExtractorsFactory selectedExtractors = extractorsFactory;
         return new ContentTypeResolvingMediaSource.Factory(
                 owner -> new DefaultMediaSourceFactory(owner, selectedExtractors)
-                        .setSubtitleParserFactory(subtitleParserFactory), dataSourceFactory);""")
+                        .setSubtitleParserFactory(subtitleParserFactory), dataSourceFactory)
+                .setTvCueBreakCaptions(subtitleParserFactory);""")
     src = one(src, "import androidx.media3.extractor.mkv.MatroskaExtractor;",
               "import androidx.media3.extractor.mkv.CueIndex;")
     src = one(src, "@Nullable MatroskaExtractor.CueIndex cueIndex", "@Nullable CueIndex cueIndex")
@@ -394,6 +395,15 @@ def overlay(src):
     return one(src, "view.addSubtitleView(captions);", OUTPUT + "view).addSubtitleView(captions);")
 
 
+def media_item(src):
+    if src.count(".setAdblock(") != 1:
+        raise ValueError("Unexpected TV filtering preference")
+    return one(src, """                .setMediaMetadata(spec.getMetadata())
+                .setAdblock(Setting.isAdblock())""",
+               """                .setMediaMetadata(androidx.media3.exoplayer.source.TvCueParser.snapshot(
+                        spec.getMetadata(), Setting.isAdblock()))""")
+
+
 def module_health(src):
     # The module screen can validate the installed BD-J payload, not claim that
     # a disc's Java application can run in the clean, title-only UDF backend.
@@ -425,6 +435,7 @@ def stage(dest):
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
                app / "model/ModuleViewModel.java": module_health,
+               EXO.parent / "media/MediaItemFactory.java": media_item,
                EXO / "ExoCommand.java": command,
                app / "ui/activity/PlaybackActivity.java": comments,
                app / "ui/custom/LiveSubtitleOverlay.java": overlay,
