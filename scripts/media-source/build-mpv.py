@@ -33,6 +33,11 @@ READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
 ADAPTERS = (TEXT + "SubtitleSelectionState",
+            "androidx/media3/exoplayer/trackselection/AudioPreloadSlot",
+            "androidx/media3/exoplayer/trackselection/PreloadAudioTrackSelection",
+            "androidx/media3/exoplayer/trackselection/CaptionChoice",
+            "androidx/media3/exoplayer/text/SecondaryTextOutput",
+            "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector",
             "androidx/media3/common/DolbyVisionOutputPolicy",
             "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController",
             "androidx/media3/exoplayer/DecoderMode",
@@ -167,7 +172,10 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$Update",
+        expected.update(["androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Factory",
+                         "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Request",
+                         "androidx/media3/exoplayer/trackselection/SecondaryTextTrackSelector$Activated",
+                         "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$Update",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$OutputState",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionInterpolationController$FormatSupport",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Lane",

@@ -927,3 +927,13 @@ of private SurfaceControl rendering. The host passes 256 routing cases and
 rollback checks plus the real decoder graph. Runtime UI changes and final
 Android integration require separate verification. Nothing here replaces
 the matching-original receipt or enables distribution.
+
+### Open TV | preload and dual subtitle selections
+SecondaryTextTrackSelector wraps the standard adaptive decision and only
+overrides an eligible saved audio track of its current preload or applies
+the additional text renderer. Preload owners are marker-scoped; replacement
+during lookup invalidates the result. Active captions are read from the
+activated selection, not merely the requested override. Main-only promotion
+does not emit duplicate secondary text. Offline policy checks: 240 caption
+cases and four concurrent preload edits/replacements/retirements. The
+Android wrappers are compiled by the next paired producer; not a TV test.
