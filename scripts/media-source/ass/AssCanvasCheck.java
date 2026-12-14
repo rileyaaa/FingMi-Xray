@@ -90,6 +90,64 @@ public final class AssCanvasCheck {
         }
     }
 
+    private static void testPlanes(LibassConfiguration config) throws Exception {
+        var pending = new java.util.concurrent.LinkedBlockingQueue<Runnable>();
+        var captions = new AssTimeline(bytes(SCRIPT), false);
+        var scene = new AssFrames.Scene(captions, captions, null, W, H, 1, .02f, .80f, 37, -115);
+        var seen = new java.util.ArrayList<Integer>();
+        AssFrames.Output view = (a, b, w, h) -> {
+            if (w == W && h == H) {
+                check(a == null || a != b);
+                seen.add((a == null ? 0 : 1) + (b == null ? 0 : 2));
+            } else check(a == null && b == null);
+        };
+        try (var renderer = new AssFrames(config, pending::add)) {
+            check(renderer.render(scene, 285, view));
+            // Delay the view and flood its worker with a burst of seeks; only the last is queued.
+            for (int t = 285; t <= 437; t++) check(!renderer.render(scene, t, view));
+            for (int i = 0; i < 2; i++) pending.poll(4, java.util.concurrent.TimeUnit.SECONDS).run();
+            check(seen.equals(List.of(2, 3)));
+            check(renderer.render(scene, 1485, view));
+            pending.poll(4, java.util.concurrent.TimeUnit.SECONDS).run();
+            check(seen.equals(List.of(2, 3, 1)));
+            check(renderer.render(scene, 1637, view));
+            pending.poll(4, java.util.concurrent.TimeUnit.SECONDS).run();
+            check(seen.equals(List.of(2, 3, 1, 0)));
+            check(renderer.render(scene, 440, view));
+            renderer.detach();
+            pending.poll(4, java.util.concurrent.TimeUnit.SECONDS).run();
+            check(seen.size() == 4);
+            check(renderer.render(scene, 500, view));
+        }
+        pending.poll(4, java.util.concurrent.TimeUnit.SECONDS).run();
+        check(seen.size() == 4);
+        System.out.println("OPEN_ASS_PLANES +37/-115ms " + seen + " coalesced 153 seeks; detach/close stale=0");
+    }
+
+    private static void testObservers() {
+        var owners = new CueOwners<String, String>("");
+        var first = new java.util.ArrayList<String>();
+        var second = new java.util.ArrayList<String>();
+        owners.change("abc", "def");
+        var detach = owners.subscribe("abc", first::add);
+        owners.subscribe("def", second::add);
+        owners.update(false, "1");
+        owners.update(true, "2");
+        owners.change("def", "abc");
+        owners.update(true, "3");
+        owners.update(false, "4");
+        detach.run();
+        detach.run();
+        owners.update(true, "5");
+        owners.clear();
+        owners.change("def", null);
+        owners.update(false, "6");
+        check(first.equals(List.of("", "1", "", "3")));
+        check(second.equals(List.of("", "2", "", "4", "")));
+        check(owners.second().isEmpty());
+        System.out.println("OPEN_ASS_OBSERVERS track changes and detached media retained no previous cues");
+    }
+
     public static void main(String[] args) throws Exception {
         var dir = Files.createDirectory(Path.of("字 & <593> 'x'")).toFile();
         var font = Files.copy(Path.of(args[0]), dir.toPath().resolve("字型.ttf")).toFile();
@@ -118,7 +176,9 @@ public final class AssCanvasCheck {
         var config = new LibassConfiguration.Builder().setFontConfig(xml.getPath())
                 .setFontsDirectory("missing").setDefaultFontFamily("DejaVu Sans")
                 .setMaximumRenderPixels(W * H).setMaximumGlyphCount(4096).setMaximumBitmapCacheSizeMb(48).build();
+        testObservers();
         testPts(config);
+        testPlanes(config);
         check(config.resolve().equals(new SubtitleFontFile(font, 0)));
         try (var first = new AssCanvas(config, null); var second = new AssCanvas(config, other)) {
             check(first.replace(bytes(SCRIPT), false));

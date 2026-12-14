@@ -27,6 +27,8 @@ public final class SubtitleTranscript {
         }
     }
 
+    public MediaItem mediaItem() { return media; }
+
     public synchronized void registerExternalSubtitle(SubtitleConfiguration sub) {
         if (sub.id == null || sub.id.isBlank()) return;
         if (!external.containsKey(sub.id)) {

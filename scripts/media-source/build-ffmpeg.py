@@ -33,7 +33,8 @@ def checked(data, digest, label):
 
 
 def snapshot(source, dest):
-    for line in LOCK.read_text().splitlines():
+    lines = LOCK.read_text().splitlines()
+    for line in lines:
         pin, name, url = line.split()
         target = dest / name
         target.parent.mkdir(exist_ok=True, parents=True)
@@ -45,7 +46,7 @@ def snapshot(source, dest):
         else:
             body = (source / name).read_bytes()
         target.write_bytes(checked(body, pin, name))
-    print("SOURCE_INPUTS checked=18 FFmpeg=8.1.4 Media3=1.11.1", flush=True)
+    print(f"SOURCE_INPUTS checked={len(lines)} FFmpeg=8.1.4 Media3=1.11.1", flush=True)
 
 
 def archive(entries):
@@ -104,7 +105,7 @@ def compile_java(work, sdk):
     google = work / "inputs/google"
     classes = work / "classes"
     libs = [google / "annotation.jar"]
-    for name in ("common", "datasource", "decoder", "exoplayer", "extractor"):
+    for name in ("common", "datasource", "decoder", "exoplayer", "extractor", "ui"):
         dest = google / (name + ".jar")
         with ZipFile(google / (name + ".aar")) as aar:
             dest.write_bytes(aar.read("classes.jar"))

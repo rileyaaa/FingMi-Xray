@@ -13,7 +13,7 @@ cd -- "$5"
 mkdir classes jni
 java -m jdk.compiler/com.sun.tools.javac.Main -proc:none -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
   -d classes -h jni "$src/common/text/SubtitleFontFile.java" "$src/common/util/AndroidFontConfig.java" \
-  "$src/exoplayer/libass/"{LibassConfiguration,LibassFontFile,AssCanvas,AssTimeline}.java "$here/AssCanvasCheck.java"
+  "$src/exoplayer/libass/"{LibassConfiguration,LibassFontFile,AssCanvas,AssTimeline,AssFrames,CueOwners}.java "$here/AssCanvasCheck.java"
 cc -std=c17 -Wall -Wextra -Werror -Wno-unused-parameter -fvisibility=hidden -fPIC -shared -O2 \
   -I"$ass" -I"$jdk" -I"$jdk/linux" -Ijni "$here/canvas.c" -Wl,--no-undefined -L"$mp" -lass \
   -o libfingmi593-caption.so

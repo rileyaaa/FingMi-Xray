@@ -38,6 +38,11 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/libass/LibassConfiguration",
             "androidx/media3/exoplayer/libass/AssCanvas",
             "androidx/media3/exoplayer/libass/AssTimeline",
+            "androidx/media3/exoplayer/libass/AssFrames",
+            "androidx/media3/exoplayer/libass/CueOwners",
+            "androidx/media3/exoplayer/libass/LibassPlaybackSession",
+            "androidx/media3/exoplayer/libass/LibassSubtitleController",
+            "androidx/media3/ui/libass/LibassPlayerViewController",
             "androidx/media3/exoplayer/libass/AssTranscode",
             "androidx/media3/exoplayer/trackselection/AudioPreloadSlot",
             "androidx/media3/exoplayer/trackselection/PreloadAudioTrackSelection",
@@ -129,7 +134,7 @@ def compile_owner(root, google, sdk):
     headers.mkdir()
     deps = [google / (key + ".jar") for key in ("common", "datasource", "annotation")]
     if sdk:
-        deps.extend([google / "exoplayer.jar", google / "extractor.jar", google / "decoder.jar",
+        deps.extend([google / "exoplayer.jar", google / "extractor.jar", google / "decoder.jar", google / "ui.jar",
                      root / "audio/classes.jar", compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
     players = [HERE / "MpvItemPlayer.java"] if sdk else []
@@ -182,6 +187,14 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/exoplayer/libass/LibassConfiguration$Builder",
                          "androidx/media3/exoplayer/libass/AssTimeline$Event",
                          "androidx/media3/exoplayer/libass/AssTimeline$Reader",
+                         "androidx/media3/exoplayer/libass/AssFrames$Scene",
+                         "androidx/media3/exoplayer/libass/AssFrames$Lane",
+                         "androidx/media3/exoplayer/libass/AssFrames$Output",
+                         "androidx/media3/exoplayer/libass/CueOwners$Tap",
+                         "androidx/media3/exoplayer/libass/LibassPlaybackSession$MediaComponents",
+                         "androidx/media3/exoplayer/libass/LibassPlaybackSession$Output",
+                         "androidx/media3/exoplayer/libass/LibassPlaybackSession$Clock",
+                         "androidx/media3/exoplayer/libass/LibassPlaybackSession$Timed",
                          "androidx/media3/exoplayer/libass/AssTranscode$Factory",
                          "androidx/media3/exoplayer/libass/AssTranscode$Parser",
                          "androidx/media3/exoplayer/libass/AssTranscode$ObservedTrack",

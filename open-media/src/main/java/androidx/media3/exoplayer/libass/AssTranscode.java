@@ -38,6 +38,8 @@ final class AssTranscode implements SubtitleParser.Factory {
         parsers = new SubtitleTranscriptParserFactory(transcript);
     }
 
+    androidx.media3.common.MediaItem item() { return transcript.mediaItem(); }
+
     synchronized AssTimeline find(String id) { return rows.get(id); }
 
     synchronized void remove(String id) {
