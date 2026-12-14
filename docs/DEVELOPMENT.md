@@ -1050,3 +1050,8 @@ Host session: 93,437 parser/clock/lane checks, including 4,000 two-direction col
 
 The previous Android run at 2728d8a verified 27/27 JNI entries for each ABI and completed javac attribution for all 596 sources with a normal failure (22 distinct unavailable media import names, no DLNA compiler crash). The next gate uses the official locked generators to parse and emit leanback/ViewBinding and compile-time R sources. Compiler jars never enter the App classpath; none of these diagnostic R values are APK inputs and no release gate has changed.
 Offline replay covered 132 layouts, 106 binding imports, five R owners and byte-identical output on repeat, plus missing/tampered/backoff rejection. 596 real Java sources + 137 generated = 733 checked, no missing R/binding packages. Genuine media errors remain. This is a diagnostic run, not a successful App build.
+
+### Open 593 | own the actual playback surface on Live, Cast and VOD
+
+Those three Leanback layouts request surface_type=none; a stock PlayerView will not create a video surface for them. The open source set now binds one SurfaceView or TextureView below the shutter, rebinds to the active player, isolates the debug readout, and applies the TV's scale/aspect commands only to the video. Resetting the ratio leaves extra scaling intact; the documented 10,000x limit remains. The wallpaper texture is unchanged.
+Session regression: 22,245 host checks over 4,096 ownership, replacement and availability transitions plus aspect/scale boundaries. 408 staged sources parsed, 395 untouched, 30/30 mutated/duplicated owner expressions rejected after strengthening the render-call guard. This does not prove Android display output, actual surface timing or playback.

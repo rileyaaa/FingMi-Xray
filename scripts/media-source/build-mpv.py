@@ -32,7 +32,10 @@ PCM = tuple("androidx/media3/common/audio/" + key for key in (
 READER = "androidx/media3/exoplayer/text/SubtitleFileInput"
 HISTORY = tuple("androidx/media3/exoplayer/text/" + key for key in (
     "TranscriptBuffer", "TranscriptLoads", "TranscriptSources"))
-ADAPTERS = ("androidx/media3/ui/danmaku/Danmaku",
+ADAPTERS = ("androidx/media3/common/VideoTransform",
+            "androidx/media3/ui/TvSurfaceBinding",
+            "androidx/media3/ui/TvPlayerOutput",
+            "androidx/media3/ui/danmaku/Danmaku",
             "androidx/media3/ui/danmaku/DanmakuConfig",
             "androidx/media3/ui/danmaku/DanmakuXml",
             "androidx/media3/ui/danmaku/DanmakuLanes",
@@ -223,7 +226,8 @@ def compile_owner(root, google, sdk):
                             "androidx/media3/common/audio/PlaybackPcmCapture$Status",
                             "androidx/media3/exoplayer/audio/CapturingAudioProcessor$1"}
     if sdk:
-        expected.update(["androidx/media3/ui/danmaku/DanmakuConfig$Builder",
+        expected.update(["androidx/media3/ui/TvSurfaceBinding$Link",
+                         "androidx/media3/ui/danmaku/DanmakuConfig$Builder",
                          "androidx/media3/ui/danmaku/DanmakuLanes$Row",
                          "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$Factory",
                          "androidx/media3/exoplayer/source/ContentTypeResolvingMediaSource$Probe",

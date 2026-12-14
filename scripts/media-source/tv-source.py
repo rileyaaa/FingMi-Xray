@@ -227,6 +227,45 @@ def mpv_util(src):
             return true;""")
 
 
+OUTPUT = "androidx.media3.ui.TvPlayerOutput.of("
+
+
+def command(src):
+    if src.count("playerView.getVideoSurfaceView()") != 2:
+        raise ValueError("Review command view ownership")
+    owner = OUTPUT + "playerView)."
+    src = src.replace("playerView.getVideoSurfaceView()", owner + "surface()")
+    for old, new in (("getVideoTransform()", "transform()"), ("setVideoTransform(", "transform("),
+                     ("getVideoAspectRatioOverride()", "aspect()"), ("setVideoAspectRatioOverride(", "aspect(")):
+        src = one(src, "playerView." + old, owner + new)
+    return src
+
+
+def output(src):
+    if src.count("playerView.setRender(render);") != 1 or src.count("playerView.setPlayer(player);") != 1:
+        raise ValueError("Review render ownership")
+    # Only the three TV playback layouts opt out of the built-in video layer.
+    layouts = REPO / "app/src/leanback/res/layout"
+    for name in ("activity_live", "activity_cast", "activity_video"):
+        xml = (layouts / (name + ".xml")).read_text()
+        if xml.count("<androidx.media3.ui.PlayerView") != 1 or xml.count('app:surface_type="none"') != 1:
+            raise ValueError("Review changed TV PlayerView surface owner: " + name)
+    src = one(src, """        Player previous = playerView.getPlayer();
+        boolean renderChanged = (playerView.getVideoSurfaceView() instanceof TextureView) != (render == OutputSetting.RENDER_TEXTURE);
+        if (previous != null && previous != player && renderChanged) playerView.setPlayer(null);
+        playerView.setRender(render);
+        playerView.setPlayer(player);""",
+              "        " + OUTPUT + "playerView).bind(player, render == OutputSetting.RENDER_TEXTURE);")
+    src = one(src, "playerView.setPlayer(null);", OUTPUT + "playerView).unbind();")
+    src = one(src, "getPlayerView().getVideoSurfaceView()", OUTPUT + "getPlayerView()).surface()")
+    for old, new in (("isDebugViewVisible()", "debugVisible()"), ("toggleDebugView()", "toggleDebug()")):
+        call = "getPlayerView()." + old
+        if src.count(call) != 2:
+            raise ValueError("Review debug overlay owner")
+        src = src.replace(call, OUTPUT + "getPlayerView())." + new)
+    return src
+
+
 def comments(src):
     # Preserve PlaybackActivity's per-playback Call.Factory identity checks, URI
     # policy and order of operations. Only the former private controller API changes.
@@ -236,7 +275,7 @@ def comments(src):
             raise ValueError("Review changed comment playback scope")
         src = src.replace(call, "danmakuController.setSourceFactory("
                           "new androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(" + client + "))")
-    return src
+    return output(src)
 
 
 def stage(dest):
@@ -246,6 +285,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     app = EXO.parent.parent
     changed = {app / "App.java": mpv_app,
+               EXO / "ExoCommand.java": command,
                app / "ui/activity/PlaybackActivity.java": comments,
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
