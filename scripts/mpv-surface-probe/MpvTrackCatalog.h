@@ -200,7 +200,19 @@ public:
             else if (t == "video") type = FixtureTrackType::Video;
             else if (t == "sub") type = FixtureTrackType::Subtitle;
             else continue;
-            if (flag(node, "external") || flag(node, "image") || flag(node, "albumart")) continue;
+            if (flag(node, "image") || flag(node, "albumart")) continue;
+            auto codec = string(node, "codec");
+            if (flag(node, "external")) {
+                // Only V2 owned captions that came from the in-memory WebVTT renderer.
+                // Do not copy the URI, original file name or cue payload into the track list.
+                const auto *path = field(node, "external-filename");
+                constexpr char prefix[] = "memory://WEBVTT\n\n";
+                if (!dual || type != FixtureTrackType::Subtitle || codec != "webvtt" ||
+                        !path || path->format != MPV_FORMAT_STRING || !path->u.string ||
+                        std::strncmp(path->u.string, prefix, sizeof(prefix) - 1) ||
+                        string(node, "title").find("fm593-vtt:") != 0) continue;
+                codec = "fm593-vtt";
+            } else if (codec == "fm593-vtt") continue;
             for (const auto &existing : result)
                 if (existing.type == type && existing.id == id) return {};
             const bool selected = flag(node, "selected") && number(node, "main-selection") == 0;
@@ -210,7 +222,7 @@ public:
                               (flag(node, "forced") ? 4 : 0);
             result.push_back({type, id, number(node, "demux-channel-count"), number(node, "demux-samplerate"),
                               number(node, "demux-w"), number(node, "demux-h"), flags,
-                              string(node, "codec"), string(node, "lang"), string(node, "title")});
+                              codec, string(node, "lang"), string(node, "title")});
         }
         return result;
     }

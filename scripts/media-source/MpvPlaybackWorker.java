@@ -227,6 +227,96 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return requested;
     }
 
+    /** One application-generated, plain text document; no arbitrary MPV commands. */
+    static final class Sidecar {
+        final int token;
+        private final byte[] webvtt;
+        private long receipt;
+        private volatile boolean installed;
+
+        Sidecar(int token, androidx.media3.common.text.SubtitleContent content) throws IOException {
+            if (token <= 0 || content == null || content.state != androidx.media3.common.text.SubtitleContent.State.COMPLETE
+                    || content.entries.isEmpty() || content.entries.size() > 20_000)
+                throw new IOException("Unavailable subtitle document");
+            var text = new java.io.StringWriter();
+            var writer = new androidx.media3.common.text.WebvttWriter(text);
+            long previous = -1;
+            for (var cue : content.entries) {
+                if (cue.image || cue.startTimeUs < previous || cue.endTimeUs >= (1L << 42) * 1000 ||
+                        cue.text.length() > 65_536) throw new IOException("Unsupported subtitle cue");
+                writer.writeCue(cue.startTimeUs, cue.endTimeUs, cue.text);
+                previous = cue.startTimeUs;
+                if (text.getBuffer().length() > 2 * 1024 * 1024) throw new IOException("Too many subtitle characters");
+            }
+            webvtt = text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if (webvtt.length > 2 * 1024 * 1024) throw new IOException("Subtitle bytes exceed capacity");
+            this.token = token;
+        }
+
+        String tag() { return "fm593-vtt:" + token; }
+        boolean installed() { return installed; }
+    }
+
+    private Sidecar sidecar;
+    private int nextToken, sidecarBytes;
+    synchronized long addSidecar(Sidecar next) {
+        if (!controllable() || sidecar != null || requested == Long.MAX_VALUE || next == null ||
+                next.token <= nextToken || next.receipt != 0 || state.tracks == null ||
+                state.tracks.tracks.size() >= 48 || next.webvtt.length > 8 * 1024 * 1024 - sidecarBytes) return 0;
+        sidecar = next;
+        nextToken = next.token;
+        sidecarBytes += next.webvtt.length;
+        next.receipt = ++requested;
+        pending = new Changes(pending.seekMs, pending.pause, pending.offsets, pending.rate, pending.choice,
+                pending.equalizer, pending.captions, requested);
+        return requested;
+    }
+
+    private synchronized Sidecar takeSidecar(long through) {
+        var next = sidecar;
+        if (next == null || next.receipt > through) return null;
+        sidecar = null;
+        return next;
+    }
+
+    private record Origins(MpvTrackSnapshot source, int[] pairs) { }
+    private volatile Origins origins;
+    int origin(MpvTrackSnapshot source, int key) {
+        var active = origins;
+        if (source == null || active == null || active.source != source || active.pairs == null ||
+                source != state.tracks || !controllable()) return -1;
+        for (int i = 0; i < active.pairs.length; i += 2)
+            if (active.pairs[i] == key) return active.pairs[i + 1];
+        return -1;
+    }
+
+    record Text(MpvTrackSnapshot source, MpvOpenSession.Line primary, MpvOpenSession.Line secondary) { }
+    private volatile Text text;
+    private volatile boolean sampleText;
+    void sampleText(boolean value) {
+        sampleText = value;
+        if (!value) text = null;
+    }
+
+    Text text() {
+        Text active = text;
+        return sampleText && active != null && active.source == state.tracks && current() && state.phase == Phase.READY
+                ? active : null;
+    }
+
+    private void sample(MpvOpenSession session, MpvOwnedBridge.RenderTicket ticket, MpvTrackSnapshot source) {
+        if (!sampleText || source == null) { text = null; return; }
+        int primary = 0, secondary = 0;
+        for (var row : source.tracks) {
+            if (row.type != MpvTrackSnapshot.SUBTITLE) continue;
+            if ((row.flags & 1) != 0) primary = row.id;
+            if ((row.flags & 8) != 0) secondary = row.id;
+        }
+        var first = session.subtitleLine(ticket, primary, false);
+        var second = session.subtitleLine(ticket, secondary, true);
+        text = sampleText ? new Text(source, first, second) : null;
+    }
+
     static final class Filter {
         final int[] values;
         final boolean video;
@@ -349,6 +439,8 @@ final class MpvPlaybackWorker implements AutoCloseable {
             result = Phase.FAILED;
         } finally {
             if (!current()) result = Phase.RETIRED;
+            text = null;
+            origins = null;
             if (result != Phase.ENDED) capture.changeOutput(PlaybackPcmCapture.Status.PENDING);
             state = new Snapshot(result, null, null, null, 0);
             chapters = List.of();
@@ -365,7 +457,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
         boolean seeking = false, sawSeek = false, restarted = false;
         long confirmed = 0, seekReceipt = 0;
         Visible attempted = null;
-        long since = System.nanoTime(), sampled = since;
+        long since = System.nanoTime(), sampled = since, sampledText = 0;
         while (current()) {
             int event = player.pollPlaybackEvent(REQUEST, 20);
             if (!current()) break;
@@ -400,6 +492,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                 var bytes = player.embeddedTracks(ticket);
                 if (!Arrays.equals(bytes, lastTracks)) {
                     tracks = MpvTrackSnapshot.decodeDual(bytes);
+                    origins = tracks == null ? null : new Origins(tracks, session.trackOrigins(ticket));
                     lastTracks = bytes;
                 }
                 tracksDirty = false;
@@ -431,6 +524,14 @@ final class MpvPlaybackWorker implements AutoCloseable {
                     player.select(ticket, choice.audio, choice.primary, choice.secondary);
                 }
                 tracksDirty = true;
+            }
+            if (change != EMPTY) {
+                var document = takeSidecar(change.sequence);
+                if (document != null) {
+                    document.installed = tracks != null && tracks.tracks.size() < 48 &&
+                            session.sidecar(ticket, document.token, document.webvtt);
+                    tracksDirty = true;
+                }
             }
             var requested = requestedVisibility;
             if (requested != null && (requested != attempted || change.choice != null)) {
@@ -464,6 +565,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
                     var bytes = player.embeddedTracks(ticket);
                     if (!Arrays.equals(bytes, lastTracks)) {
                         tracks = MpvTrackSnapshot.decodeDual(bytes);
+                        origins = tracks == null ? null : new Origins(tracks, session.trackOrigins(ticket));
                         lastTracks = bytes;
                     }
                     tracksDirty = false;
@@ -473,6 +575,11 @@ final class MpvPlaybackWorker implements AutoCloseable {
                     state = new Snapshot(Phase.READY, clock, session.getSubtitleOffsets(ticket), tracks, confirmed);
                 }
                 sampled = now;
+            }
+            if (seeking || !sampleText) text = null;
+            else if (text == null || text.source() != tracks || now - sampledText >= 40_000_000L) {
+                sample(session, ticket, tracks);
+                sampledText = now;
             }
             if (!seeking && !state.clock.paused()) {
                 long duration = state.clock.durationMs();

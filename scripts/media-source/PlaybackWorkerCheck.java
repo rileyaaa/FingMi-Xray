@@ -167,6 +167,62 @@ public final class PlaybackWorkerCheck {
         }
     }
 
+    private static void sidecarPlayback(BooleanSupplier owner) throws Exception {
+        var cue = new androidx.media3.common.text.SubtitleContent.Entry(0, 2_000_000, "譯文 👋 & text", false);
+        var content = new androidx.media3.common.text.SubtitleContent(java.util.List.of(cue),
+                androidx.media3.common.text.SubtitleContent.State.COMPLETE);
+        var request = new MpvPlaybackWorker.Sidecar(1, content);
+        for (var unsuitable : java.util.List.of(androidx.media3.common.text.SubtitleContent.UNSUPPORTED,
+                androidx.media3.common.text.SubtitleContent.LOADING,
+                new androidx.media3.common.text.SubtitleContent(java.util.List.of(cue),
+                        androidx.media3.common.text.SubtitleContent.State.TRUNCATED))) {
+            try {
+                new MpvPlaybackWorker.Sidecar(2, unsuitable);
+                throw new AssertionError("Unfinished sidecar was accepted");
+            } catch (IOException ok) { }
+        }
+        try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
+            var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
+            try (var worker = MpvPlaybackWorker.prepare(new Object(), input, C.TIME_UNSET, false)) {
+                var initial = until(worker, s -> s.phase() == MpvPlaybackWorker.Phase.READY).tracks();
+                int primary = selected(initial, MpvTrackSnapshot.SUBTITLE, 1);
+                check(primary == 1);
+                check(worker.origin(initial, 1) == 3 && worker.origin(initial, 2) == 4 &&
+                        worker.origin(initial, -1) == -1);
+                check(worker.addSidecar(request) == 1 && worker.addSidecar(request) == 0);
+                var list = until(worker, s -> s.confirmed() == 1).tracks();
+                check(request.installed() && list.tracks.size() == 5 && list != initial);
+                var row = list.tracks.stream().filter(r -> r.title.equals(request.tag())).findFirst().orElseThrow();
+                check(row.id == 3 && row.codec.equals("fm593-vtt") && row.flags == 0);
+                check(selected(list, MpvTrackSnapshot.SUBTITLE, 1) == primary);
+                check(worker.origin(initial, 1) == -1 && worker.origin(list, row.id) == -1 &&
+                        worker.origin(list, 2) == 4);
+                check(worker.select(initial, 1, 1, row.id) == 0);
+                worker.sampleText(true);
+                check(worker.select(list, 1, primary, row.id) == 2);
+                var both = until(worker, s -> s.confirmed() == 2 && worker.text() != null &&
+                        worker.text().secondary() != null).tracks();
+                check(selected(both, MpvTrackSnapshot.SUBTITLE, 8) == row.id);
+                var line = worker.text().secondary();
+                check(line.track() == row.id && line.startUs() == 0 && line.endUs() == 2_000_000 &&
+                        line.text().equals(cue.text));
+                check(worker.seek(400) == 3);
+                var moved = until(worker, s -> s.confirmed() == 3 && worker.text() != null &&
+                        worker.text().primary() != null && worker.text().secondary() != null).tracks();
+                check(worker.text().primary().text().equals("synthetic embedded ASS"));
+                check(worker.select(moved, 1, row.id, 0) == 4);
+                until(worker, s -> s.confirmed() == 4 && worker.text() != null &&
+                        worker.text().primary() != null && worker.text().primary().track() == row.id);
+                check(worker.text().secondary() == null);
+                check(worker.seek(2400) == 5);
+                until(worker, s -> s.confirmed() == 5 && worker.text() != null && worker.text().primary() == null);
+                worker.sampleText(false);
+                check(worker.text() == null);
+            }
+        }
+        System.out.println("OPEN_MPV_SIDECAR auto insert, 2 live decoded texts, promote, expire after seek; stale owner rejected");
+    }
+
     private static void endingAndVisibility(BooleanSupplier owner) throws Exception {
         try (var channel = FileChannel.open(Path.of("dual.mkv"))) {
             var input = MpvProgressiveInput.borrowLocal(channel, 0, channel.size(), owner);
@@ -343,6 +399,7 @@ public final class PlaybackWorkerCheck {
         var active = new AtomicBoolean(true);
         BooleanSupplier owner = active::get;
         if (args.length == 4 && args[3].equals("chapters")) {
+            sidecarPlayback(owner);
             selectChapters(owner);
             endingAndVisibility(owner);
             try (var channel = FileChannel.open(Path.of(args[0]))) { retune(channel, first, second); }

@@ -106,6 +106,25 @@ final class MpvOpenSession implements AutoCloseable {
         return result;
     }
 
+    int[] trackOrigins(MpvOwnedBridge.RenderTicket ticket) {
+        if (!player().current(ticket)) return null;
+        int[] values = nativeTrackOrigins(lease[2]);
+        return player().current(ticket) ? values : null;
+    }
+
+    boolean sidecar(MpvOwnedBridge.RenderTicket ticket, int token, byte[] document) {
+        return player().current(ticket) && nativeSidecar(lease[2], token, document) && player().current(ticket);
+    }
+
+    record Line(int track, long startUs, long endUs, String text) { }
+    Line subtitleLine(MpvOwnedBridge.RenderTicket ticket, int track, boolean secondary) {
+        if (!player().current(ticket) || track <= 0) return null;
+        long[] times = new long[2];
+        byte[] text = nativeSubtitleLine(lease[2], secondary, track, times);
+        return text == null || times[1] <= times[0] || !player().current(ticket) ? null
+                : new Line(track, times[0], times[1], new String(text, StandardCharsets.UTF_8));
+    }
+
     boolean playbackFilter(MpvOwnedBridge.RenderTicket ticket, boolean video, int[] controls) {
         return player().current(ticket) && controls != null && nativePlaybackFilter(lease[2], video, dolby, controls)
                 && player().current(ticket);
@@ -305,6 +324,9 @@ final class MpvOpenSession implements AutoCloseable {
     private static native void nativeRelease(long unadopted, long globalSurface, long tap);
     private static native byte[][] nativeChapterTitles(long tap, long[] startsUs);
     private static native boolean nativeCaptionStyle(long tap, byte[][] options, boolean write);
+    private static native int[] nativeTrackOrigins(long tap);
+    private static native boolean nativeSidecar(long tap, int token, byte[] payload);
+    private static native byte[] nativeSubtitleLine(long tap, boolean second, int track, long[] bounds);
     private static native boolean nativePlaybackFilter(long tap, boolean video, int dolby, int[] controls);
     private static native boolean nativeVideoEqualizer(long tap, double[] options, boolean write);
     private static native long nativePcmEnable(long tap, boolean enabled);

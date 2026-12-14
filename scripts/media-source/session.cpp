@@ -244,6 +244,106 @@ Java_com_fingmi593_tv_MpvOpenSession_nativeChapterTitles(
     return rows;
 }
 
+// Matroska TrackNumber is a demuxer id. A player's one-based sid/aid is
+// not a Matroska TrackNumber. Attach a source map only to the current file.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeTrackOrigins(
+        JNIEnv *env, jclass, jlong value) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner) return nullptr;
+    auto *p = reader->owner;
+    bool mkv = matches(p, "current-demuxer", "mkv");
+    mpv_node list{};
+    if (mpv_get_property(p, "track-list", MPV_FORMAT_NODE, &list) < 0) return nullptr;
+    std::unique_ptr<mpv_node, decltype(&mpv_free_node_contents)> lease(&list, mpv_free_node_contents);
+    if (list.format != MPV_FORMAT_NODE_ARRAY || !list.u.list ||
+            list.u.list->num > 48 || list.u.list->num < 1) return nullptr;
+    jint entries[48 * 2]{};
+    int size = 0;
+    for (int n = 0; n < list.u.list->num; n++) {
+        const auto &row = list.u.list->values[n];
+        if (row.format != MPV_FORMAT_NODE_MAP || !row.u.list) return nullptr;
+        const char *type = nullptr;
+        int64_t id = 0, source = 0;
+        bool external = false;
+        for (int k = 0; k < row.u.list->num; k++) {
+            const char *key = row.u.list->keys[k];
+            auto &v = row.u.list->values[k];
+            if (!strcmp(key, "type") && v.format == MPV_FORMAT_STRING) type = v.u.string;
+            if (!strcmp(key, "id") && v.format == MPV_FORMAT_INT64) id = v.u.int64;
+            if (!strcmp(key, "src-id") && v.format == MPV_FORMAT_INT64) source = v.u.int64;
+            if (!strcmp(key, "external") && v.format == MPV_FORMAT_FLAG) external = v.u.flag != 0;
+        }
+        if (!type || id <= 0 || id > INT32_MAX) continue;
+        if (mkv && !external && !strcmp(type, "sub") && source > 0 && source <= INT32_MAX) {
+            entries[size++] = static_cast<jint>(id);
+            entries[size++] = static_cast<jint>(source);
+        } else if (external && !strcmp(type, "audio")) {
+            entries[size++] = static_cast<jint>(-id);
+            entries[size++] = 1;
+        }
+    }
+    auto result = env->NewIntArray(size);
+    if (result && size) env->SetIntArrayRegion(result, 0, size, entries);
+    return result;
+}
+
+// No user-provided filename or command. The App normalizes decoded text first and
+// the only native input is an in-memory WebVTT document. The caller verifies the
+// tag reappears in the owned track snapshot before offering a selection.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeSidecar(
+        JNIEnv *env, jclass, jlong value, jint token, jbyteArray payload) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || token <= 0 || !payload) return JNI_FALSE;
+    auto size = env->GetArrayLength(payload);
+    if (size < 9 || size > 2 * 1024 * 1024) return JNI_FALSE;
+    try {
+        std::string content("memory://");
+        auto prefix = content.size();
+        content.resize(prefix + size);
+        env->GetByteArrayRegion(payload, 0, size, reinterpret_cast<jbyte *>(content.data() + prefix));
+        if (env->ExceptionCheck() || content.find('\0') != std::string::npos ||
+                content.compare(prefix, 8, "WEBVTT\n\n")) return JNI_FALSE;
+        auto title = "fm593-vtt:" + std::to_string(token);
+        const char *args[] = {"sub-add", content.c_str(), "auto", title.c_str(), nullptr};
+        return mpv_command(reader->owner, args) >= 0 ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        return JNI_FALSE;
+    }
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_fingmi593_tv_MpvOpenSession_nativeSubtitleLine(
+        JNIEnv *env, jclass, jlong value, jboolean second, jint track, jlongArray bounds) {
+    auto *reader = capture(value);
+    if (!reader || !reader->owner || track <= 0 || !bounds || env->GetArrayLength(bounds) != 2)
+        return nullptr;
+    auto *p = reader->owner;
+    const char *key = second ? "secondary-sid" : "sid";
+    int64_t current = 0;
+    auto active = [&] {
+        return mpv_get_property(p, key, MPV_FORMAT_INT64, &current) >= 0 && current == track;
+    };
+    double start, end, again;
+    const char *first = second ? "secondary-sub-start" : "sub-start";
+    if (!active() || mpv_get_property(p, first, MPV_FORMAT_DOUBLE, &start) < 0) return nullptr;
+    std::unique_ptr<char, decltype(&mpv_free)> text(
+        mpv_get_property_string(p, second ? "secondary-sub-text" : "sub-text"), mpv_free);
+    if (!text || !*text ||
+        mpv_get_property(p, second ? "secondary-sub-end" : "sub-end", MPV_FORMAT_DOUBLE, &end) < 0 ||
+        mpv_get_property(p, first, MPV_FORMAT_DOUBLE, &again) < 0 || again != start ||
+        !(start >= 0 && end > start && end < (1LL << 42) / 1000.0) || !active()) return nullptr;
+    size_t size = strnlen(text.get(), 65537);
+    if (size > 65536) return nullptr;
+    const jlong fields[] = {std::llround(start * 1e6), std::llround(end * 1e6)};
+    env->SetLongArrayRegion(bounds, 0, 2, fields);
+    if (env->ExceptionCheck()) return nullptr;
+    auto data = env->NewByteArray(static_cast<jsize>(size));
+    if (data) env->SetByteArrayRegion(data, 0, static_cast<jsize>(size), reinterpret_cast<const jbyte *>(text.get()));
+    return data;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_fingmi593_tv_MpvOpenSession_nativePlaybackFilter(
         JNIEnv *env, jclass, jlong value, jboolean video, jint dolby, jintArray controls) {

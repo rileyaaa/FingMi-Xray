@@ -211,7 +211,7 @@ def compile_owner(root, google, sdk):
     worker = OWNER + "MpvPlaybackWorker"
     session = {name: blobs.pop(name)}
     for key in list(blobs):
-        if any(key == root + ".class" or key.startswith(root + "$") for root in (worker, OWNER + "MpvPlaybackSlot", OWNER + "MpvReadWindow")):
+        if any(key == root + ".class" or key.startswith(root + "$") for root in (OWNER + "MpvOpenSession", worker, OWNER + "MpvPlaybackSlot", OWNER + "MpvReadWindow")):
             session[key] = blobs.pop(key)
     require(worker + ".class" in session and worker + "$Snapshot.class" in session, "Missing MPV playback worker")
     tracks = "com/fongmi/android/tv/probe/MpvTrackSnapshot"
@@ -467,7 +467,7 @@ def bundle(root, ff, ndk, sdk, deps):
     for key in ("MpvOpenSession", "MpvOwnedBridge"):
         header = (root / f"jni/com_fingmi593_tv_{key}.h").read_text()
         sources.update(re.findall(r"JNICALL (Java_com_fingmi593_tv_\w+)", header))
-    require(len(sources) == 30, "Expected exactly 30 native methods")
+    require(len(sources) == 33, "Expected exactly 33 native methods")
     with ZipFile(ff / AUDIO) as audio:
         for abi in ABIS:
             folder = linked / abi
@@ -516,7 +516,7 @@ def bundle(root, ff, ndk, sdk, deps):
     print("OPEN_TEXT_D8 API24 reader+loader+mpv", sha((root / "fingmi593-text.jar").read_bytes()))
     out = root / "fingmi593-mpv-session-open.aar"
     out.write_bytes(blob)
-    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=30/30 each; closure=7 each + Exo video, caption, UDF and 6/6 disc JNI;", out.name, len(blob), sha(blob))
+    print("OPEN_MPV_AAR ARMv7+ARM64 DEX=API24 JNI=33/33 each; closure=7 each + Exo video, caption, UDF and 6/6 disc JNI;", out.name, len(blob), sha(blob))
 
 
 def main():
