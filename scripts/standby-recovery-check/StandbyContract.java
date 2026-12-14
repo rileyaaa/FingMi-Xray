@@ -76,6 +76,30 @@ public final class StandbyContract {
         on(a);to(1000);
         Object third=com.fingmi593.tv.LiveVisit.current(a);
         check(third!=null && third!=second,"screen returned");
+        // A retune can precede the queued link notification on the same Network.
+        // A connected interface can lose default status while its properties are still visible.
+        cm.secondary=ETHERNET; cm.afterNextRead=WIFI;
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"default changed during property sampling");
+        cm.active=ETHERNET; cm.secondary=null;
+        var original=cm.links;
+        cm.links=shape(2,true,true);
+        check(com.fingmi593.tv.LiveVisit.current(a)==third,"cosmetic differences keep the same visit");
+        cm.links=null;
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"unknown link must not allow reuse");
+        cm.links=original; cm.linkFailures=1;
+        check(com.fingmi593.tv.LiveVisit.current(a)==null,"failed link read must not allow reuse");
+        var dns=original.getDnsServers();
+        var routes=original.getRoutes();
+        var ips=original.getLinkAddresses();
+        var iface=original.getInterfaceName();
+        for(var changed:List.of(new LinkProperties(dns,routes,iface,List.of()),
+                new LinkProperties(dns,routes,"other",ips),new LinkProperties(dns,List.of(),iface,ips),shape(3,false,false))){
+            cm.links=changed;
+            check(com.fingmi593.tv.LiveVisit.current(a)==null,"unconfirmed link change must not allow reuse");
+        }
+        cm.callback.onLinkPropertiesChanged(ETHERNET,cm.links);to(1000);
+        var confirmed=com.fingmi593.tv.LiveVisit.current(a);
+        check(confirmed!=null && confirmed!=third,"only the observer advances the visit");
         TvNetworkRecovery.paused(a);
         check(com.fingmi593.tv.LiveVisit.current(a)==null,"paused");
         to(1200);resume(a,LIVE,"again");

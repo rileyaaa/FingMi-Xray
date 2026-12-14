@@ -71,7 +71,10 @@ public final class TvNetworkRecovery {
                 || monitorBlocked || callback == null || manager == null || pendingLoss != null
                 || NETWORK.network() == null || !SCREEN.isInteractive() || !isInteractive()) return null;
         try {
-            return NETWORK.network().equals(manager.getActiveNetwork()) ? visit : null;
+            Network active = manager.getActiveNetwork();
+            if (!NETWORK.network().equals(active)) return null;
+            if (!NETWORK.matchesKnownShape(linkIdentity(manager.getLinkProperties(active)))) return null;
+            return active.equals(manager.getActiveNetwork()) ? visit : null;
         } catch (RuntimeException unavailable) {
             return null;
         }

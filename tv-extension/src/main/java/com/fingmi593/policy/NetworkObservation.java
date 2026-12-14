@@ -21,6 +21,11 @@ public final class NetworkObservation<T> {
 
     public T network() { return network; }
 
+    /** Read-only: a reuse check must not consume the upcoming network change. */
+    public boolean matchesKnownShape(Shape sample) {
+        return sample != null && sample.equals(lastKnown);
+    }
+
     public boolean submit(T available,Shape shape) {
         boolean replacement=!Objects.equals(network,available);
         boolean changed=replacement || (lastKnown!=null && shape!=null && !lastKnown.equals(shape));
