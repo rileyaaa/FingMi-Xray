@@ -170,11 +170,20 @@ public final class OpenSessionHostCheck {
             boolean jumped = false, resumed = false, finished = false, seekObserved = false;
             long deadline = System.nanoTime() + 8_000_000_000L;
             while (!finished && System.nanoTime() < deadline) {
-                int event = bridge.pollOwnedEvent(50);
+                // Match the worker's request and the native EOF reason, not just END_FILE.
+                int event = bridge.pollPlaybackEvent(1, 50);
                 check(event >= 0);
                 if (event == 7) finished = true;
                 if (event == 20 && jumped && !resumed) seekObserved = true;
                 if (event != 21) continue; // PLAYBACK_RESTART, after decode is ready
+                // Replacing filters can queue additional restarts. Once we verified the
+                // paused target and resumed, the untimed PCM sink can drain before the
+                // queued restart is delivered. Require ownership until the matching EOF,
+                // not another paused clock from a track that has already finished.
+                if (resumed) {
+                    check(bridge.current(ticket));
+                    continue;
+                }
                 if (ticket == null) ticket = bridge.renderTicket(1);
                 var clock = bridge.clock(ticket);
                 System.out.println("OPEN_MPV_CLOCK " + clock);
@@ -235,7 +244,7 @@ public final class OpenSessionHostCheck {
                     check(bridge.pause(ticket, true));
                     check(bridge.seek(ticket, 750));
                     jumped = true;
-                } else if (!resumed) {
+                } else {
                     // Replacing AF/VF can post its own restart. Only the observed SEEK plus
                     // the decoded target within the original deadline can complete this check.
                     check(clock.paused());

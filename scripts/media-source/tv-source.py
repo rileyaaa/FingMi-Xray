@@ -357,7 +357,8 @@ def command(src):
     src = one(src, 'if (!subtitle && (!player.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET) || (parsed.mode.equals("add") || parsed.values != null) && !player.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET))) return Result.UNAVAILABLE;',
               "if (!subtitle && !manager.supportsAudioOffset()) return Result.UNAVAILABLE;")
     src = one(src, "if (!isMillis(offset)) return Result.UNAVAILABLE;",
-              "if (!isMillis(offset) || (!subtitle && Math.abs(offset) > 10000)) return Result.UNAVAILABLE;")
+              "if (!isMillis(offset) || Math.abs(offset) > (subtitle ? "
+              "com.fongmi.android.tv.utils.SubtitleOffsetUtil.MAX_OFFSET_MS : 10000)) return Result.UNAVAILABLE;")
     if src.count("playerView.getVideoSurfaceView()") != 2:
         raise ValueError("Review command view ownership")
     owner = OUTPUT + "playerView)."

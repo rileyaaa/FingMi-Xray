@@ -288,9 +288,13 @@ final class MpvPlaybackWorker implements AutoCloseable {
         return state.confirmed < audioReceipt && controllable() ? requestedAudioMs : appliedAudioMs;
     }
 
+    static boolean validOffsets(SubtitleOffsets values) {
+        return values != null && values.primaryMs >= -300_000 && values.primaryMs <= 300_000 &&
+                values.secondaryMs >= -300_000 && values.secondaryMs <= 300_000;
+    }
+
     synchronized long setSubtitleOffsets(SubtitleOffsets values) {
-        if (requested == Long.MAX_VALUE || !controllable() || values == null || values.primaryMs < -300_000 || values.primaryMs > 300_000 ||
-                values.secondaryMs < -300_000 || values.secondaryMs > 300_000) return 0;
+        if (requested == Long.MAX_VALUE || !controllable() || !validOffsets(values)) return 0;
         requestedOffsets = pending.offsets = values;
         subtitleReceipt = pending.sequence = ++requested;
         return subtitleReceipt;

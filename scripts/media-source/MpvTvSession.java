@@ -421,7 +421,9 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
 
     public final void setSubtitleOffsets(SubtitleOffsets value) {
         verifyApplicationThread();
-        offsets = Objects.requireNonNull(value);
+        // Validate before changing the fallback used while a Surface or worker is replaced.
+        if (released || !MpvPlaybackWorker.validOffsets(value)) return;
+        offsets = value;
         if (initialized) item.setSubtitleOffsets(value);
     }
 

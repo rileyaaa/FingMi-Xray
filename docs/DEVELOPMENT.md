@@ -1295,3 +1295,13 @@ Preflight: host compile-owner produced the 33-method JNI header set, app-source 
 
 * A delay such as −37 ms or −115 ms can be accepted by the audio engine without landing on the 100 ms remote-control grid. Leanback used to render the thumb position instead of the accepted delay. Show the exact value on the label and thumb until the first key edit. Keep the same grid and reset behavior; do not change audio on entry or apply this presentation change to other flavors.
 * The offline session check runs the production offset panel methods, SliderUtil and TvAudioOutput with widget-event substitutes. Across two locales, two flavor conditions and 17 delays, 24 of 272 display checks failed before and none afterward, including moving back to the initial grid point. The native host session and 120,064 sink/clock checks pass separately. This is not direct Android rendering or TV audio evidence.
+
+### 593 TV | reject subtitle timing outside the playback limit
+
+* Exo's TV button command used to forward an out-of-range subtitle delay to libass and throw. Check the final value for set, add and cycle before writing; keep the current secondary time. MPV now checks the same ±300 s pair on entry to both its session and worker. A rejected value cannot replace the last valid pair during surface handoff, and a released session ignores late changes. The ±10 s audio range is unchanged.
+* The session host regression projects the real command/parser and libass setter, and the MPV session/worker methods with simulated lifecycle and dispatch. Against 8dd7313, accepted results matched in 18/28 command and 8/28 MPV checks. Both reached 28/28 after the guard. This does not test Android widgets or native decoding.
+
+### 593 TV | seek test ownership through an untimed PCM drain
+
+* The host test could demand an additional clock from a queued PLAYBACK_RESTART **after** it had already verified 750 ms, applied the offsets and resumed. One of 12 controls failed. A delayed-consumer trace showed 9 of 12 runs received a queued restart with a current ticket but no clock before a valid matching EOF. No failure in the playback worker itself was demonstrated.
+* Use the same request-bound event reader as the production worker, including native entry/reason/error checks. Keep both paused clock checks and the original deadline. After resume, require ownership on any extra restart and require exact EOF before asserting all expired-ticket refusals. Normal 12/12 and delayed 12/12 emitted 107,999 PCM samples apiece, with 880/437/880/440 Hz in sequence. In 3/3 negative controls an explicit newer stop made the original request's next poll fail. This is a host test correction only.
