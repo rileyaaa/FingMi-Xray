@@ -19,3 +19,5 @@ c3bcd704959026e0d644b0260f9e682a2e26e7357c2cf82d990bcb323f800d49 google/decoder.
 bbd94f6d0e504931235d87275c3c5bf4f0a48e0008d8d12efc79f96fc8a3011f google/ui.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-ui/1.11.1/media3-ui-1.11.1.aar
 aacaf7d4cc410ee0e4fe731a1d1b156d22ce263a45bc6bf17a6dbd6f2182f0ab google/effect.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-effect/1.11.1/media3-effect-1.11.1.aar
 bd7aeac8dc60b3ee926eddbe05e29f27dc53c81514cae3271b2edab693f34262 google/exoplayer-hls.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer-hls/1.11.1/media3-exoplayer-hls-1.11.1.aar
+86cef51c2b7602a1bacd0c172e24fdd562b4601b616b56f3a39bb85ae1b46218 google/transformer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-transformer/1.11.1/media3-transformer-1.11.1.aar
+f68fa5996882a5f08ea0925463bc56e1c2b20ead3f556dadba24686fc4c979f1 google/muxer.aar https://dl.google.com/dl/android/maven2/androidx/media3/media3-muxer/1.11.1/media3-muxer-1.11.1.aar

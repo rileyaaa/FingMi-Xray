@@ -25,8 +25,8 @@ VENDORED = {
 OPEN = "fingmi593-mpv-session-open.aar"
 AUDIO = MPV["AUDIO"]
 SUPPORT = "fingmi593-text.jar"
-STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect", "exoplayer-hls"}
-EXTRA = {"session", "database", "datasource-okhttp", "transformer", "muxer",
+STANDARD = {"common", "datasource", "decoder", "exoplayer", "extractor", "ui", "effect", "exoplayer-hls", "transformer", "muxer"}
+EXTRA = {"session", "database", "datasource-okhttp",
          "exoplayer-dash", "exoplayer-rtsp", "exoplayer-smoothstreaming"}
 
 
