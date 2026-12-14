@@ -111,7 +111,7 @@ class FavoriteLines {
         void save() {disk=keep;}
 """ + methods(live, r"find(?=\(Group )", "keep", "setKeep", "getKeep") + """
     }
-""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text",r"m3u(?:Station)?","extract","extractName",
+""" + "\n".join(patterns) + "\n" + methods(parser,"txt","apply","text",r"m3u(?:Station)?","extract","extractName","attributeName",
         "skipSpaces","endsQuotedValue","extractPlainEpg") + "\n" + re.search(
         r"(?ms)^    private static class Setting \{.*?^    \}",
         parser.read_text(encoding="utf-8"))[0] + """
@@ -507,6 +507,65 @@ class FavoriteLines {
         }
         System.out.println("TV_MIXED_TXT_LINES "+valid+"/8 JVM_ONLY");
         if(valid!=8) throw new AssertionError("TXT label-only alternatives");
+    }
+    // Different groups can intentionally publish stations with the same title.
+    void m3uIdentity() throws Exception {
+        int valid=0,total=0;
+        for (String quote:List.of("\\"","'")) for(String sep:List.of("="," = ","\\t=\\t"))
+                for(String variant:List.of("normal","suffix","similar","description","quoted","doubled","adjacent","empty","relabel","renumber")){
+            Live feed=LiveConfig.get().home=new Live();
+            Keep.entries=List.of();
+            String group="East, News";
+            if(variant.equals("quoted") || variant.equals("doubled")) group="East, "+quote+"TV"+quote;
+            if(variant.equals("adjacent")) group="East, "+quote+quote+"TV";
+            String raw=group.replace(quote,(variant.equals("doubled")?quote:"\\\\")+quote);
+            String title="News, Local";
+            if(variant.equals("suffix")) title+=" group-title=\\"Wrong\\" tvg-id=\\"wrong\\" tvg-chno=\\"5\\"";
+            String prefix="#EXTINF:-1 group-title"+sep+quote+raw+quote;
+            String info=" tvg-name"+sep+quote+"News, Station"+quote+" tvg-id"+sep+quote+"east.id"+quote
+                    +" tvg-logo"+sep+quote+"east.jpg"+quote+" tvg-chno"+sep+quote+"0072"+quote;
+            if(variant.equals("similar")) info+=" alt-group-title=\\"Wrong\\" alt-tvg-id=\\"wrong\\" alt-tvg-chno=\\"5\\"";
+            if(variant.equals("description")) info+=" summary='For another group-title=\\"Wrong\\" tvg-id=\\"wrong\\" tvg-chno=\\"5\\"'";
+            String extra=switch(variant){
+                case "empty" -> " tvg-name"+sep+quote+quote+" tvg-logo"+sep+quote+quote;
+                case "relabel" -> " tvg-name"+sep+quote+"New"+quote;
+                case "renumber" -> " tvg-chno"+sep+quote+"0031"+quote;
+                default -> "";
+            };
+            String one="https://fixture.invalid/one",two="https://fixture.invalid/two",other="https://fixture.invalid/other";
+            feed.raw=String.join("\\n","#EXTM3U",prefix+info+","+title,one,prefix+extra+","+title,two,
+                    "#EXTINF:-1 group-title"+sep+quote+"West"+quote+","+title,other);
+            parse(feed);
+            List<Group> groups=feed.getGroups();
+            String wanted=variant.equals("renumber")?"0031":"0072";
+            String expected=variant.equals("empty")?title:variant.equals("relabel")?"New":"News, Station";
+            Group section=groups.get(1);
+            Channel station=section.getChannel().get(0);
+            mGroupAdapter.clear();
+            mGroupAdapter.addAll(groups);
+            picked=null;
+            onFind(Integer.toString(Integer.parseInt(wanted)));
+            station.setIndex(1);
+            LiveConfig.get().setKeep(station.group(section));
+            String saved=disk;
+            station.setIndex(0);
+            int[] restored=LiveConfig.get().findKeepPosition(groups);
+            Keep.entries=List.of(new Keep(title));
+            LiveConfig.get().applyKeepsToGroups(groups);
+            boolean[] checks={
+                groups.size()==3 && section.getName().equals(group) && groups.get(2).getName().equals("West"),
+                station.getName().equals(title) && station.getUrls().equals(List.of(one,two)),
+                station.getNumber().equals(wanted) && station.getTvgId().equals("east.id"),
+                station.getTvgName().equals(expected) && station.getLogo().equals(variant.equals("empty")?"":"east.jpg"),
+                station==picked && active==section,
+                saved.equals(group+"@@@"+title+"@@@"+two) && Arrays.equals(restored,new int[]{1,0}) && station.getCurrent().equals(two),
+                groups.get(0).getChannel().size()==1 && groups.get(0).getChannel().get(0).getUrls().equals(List.of(one,two,other))
+                    && station.getUrls().size()==2
+            };
+            for(boolean ok:checks){total++;if(ok)valid++;}
+        }
+        System.out.println("TV_M3U_IDENTITY "+valid+"/"+total+" JVM_ONLY");
+        check(valid==total,"group identity lost to a quote, descriptive text or same-name station");
     }
     void m3uBackups() {
         String quoted=" tvg-chno=\\"0072\\" tvg-id=\\"fixture.guide\\" tvg-name=\\"Station, East\\" tvg-logo=\\"icon-one\\"";
@@ -1057,8 +1116,9 @@ class FavoriteLines {
             new FavoriteLines().catalogRestore();
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
+            new FavoriteLines().m3uIdentity();
             new FavoriteLines().m3uIncomplete();
-        new FavoriteLines().m3uIndented();
+            new FavoriteLines().m3uIndented();
             new FavoriteLines().mixedTxtLines();
             new FavoriteLines().txtHeaders();
             new FavoriteLines().txtDirectives();

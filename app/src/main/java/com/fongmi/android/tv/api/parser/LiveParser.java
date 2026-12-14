@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,14 +32,9 @@ public class LiveParser {
     private static final Pattern CATCHUP_REPLACE = Pattern.compile(".*catchup-replace=\"(.?|.+?)\".*");
     private static final Pattern CATCHUP_SOURCE = Pattern.compile(".*catchup-source=\"(.?|.+?)\".*");
     private static final Pattern CATCHUP = Pattern.compile(".*catchup=\"(.?|.+?)\".*");
-    private static final Pattern TVG_CHNO = Pattern.compile(".*tvg-chno=\"(.?|.+?)\".*");
-    private static final Pattern TVG_LOGO = Pattern.compile(".*tvg-logo=\"(.?|.+?)\".*");
-    private static final Pattern TVG_NAME = Pattern.compile(".*tvg-name=\"(.?|.+?)\".*");
     private static final Pattern TVG_URL = Pattern.compile(".*tvg-url=\"(.?|.+?)\".*");
-    private static final Pattern TVG_ID = Pattern.compile(".*tvg-id=\"(.?|.+?)\".*");
     private static final Pattern URL_TVG = Pattern.compile(".*url-tvg=\"(.?|.+?)\".*");
     private static final Pattern PLAIN_EPG = Pattern.compile("\"[^\"]*\"|(?:^#EXTM3U[:,]?|\\s)(?:[xX]-)?(?:tvg-url|url-tvg)=(?!\"\\s*\")(\\S+)");
-    private static final Pattern GROUP = Pattern.compile(".*group-title=\"(.?|.+?)\".*");
     private static final Pattern LEGACY_NAME = Pattern.compile(".*,(.+?)$");
 
     private static String extract(String line, Pattern pattern) {
@@ -49,11 +43,16 @@ public class LiveParser {
         return "";
     }
 
-    // A secondary EXTINF row can add a line without redefining the station.
-    // Distinguish an omitted field from a deliberately empty quoted value.
-    private static void extract(String line, Pattern pattern, Consumer<String> set) {
-        Matcher matcher = pattern.matcher(line.trim());
-        if (matcher.matches()) set.accept(matcher.group(1).trim());
+    // Only a whole key immediately before a quoted value belongs to the station.
+    // Key-like text in a description or after the title separator is not an attribute.
+    private static String attributeName(String line, int opening) {
+        int i = opening;
+        while (i > 0 && Character.isWhitespace(line.charAt(i - 1))) i--;
+        if (i == 0 || line.charAt(--i) != '=') return "";
+        while (i > 0 && Character.isWhitespace(line.charAt(i - 1))) i--;
+        int end = i;
+        while (i > 0 && !Character.isWhitespace(line.charAt(i - 1))) i--;
+        return line.substring(i, end);
     }
 
     private static int skipSpaces(String line, int i) {
@@ -80,25 +79,40 @@ public class LiveParser {
         return i < line.length() && line.charAt(i) == '=';
     }
 
-    private static String extractName(String line) {
+    private static String extractName(String line, Map<String, String> fields) {
         char quote = 0;
+        int opening = -1;
+        StringBuilder value = new StringBuilder();
         boolean valueStart = false;
         for (int i = 0; i < line.length(); i++) {
             char ch = line.charAt(i);
             if (quote != 0) {
                 // Quoted values may contain escaped or doubled quotes and apostrophes.
                 if (ch == '\\' && i + 1 < line.length()) {
+                    char escaped = line.charAt(++i);
+                    if (escaped != quote) value.append(ch);
+                    value.append(escaped);
+                } else if (ch != quote) {
+                    value.append(ch);
+                } else if (i + 1 < line.length() && line.charAt(i + 1) == quote) {
+                    value.append(ch);
                     i++;
-                } else if (ch == quote) {
-                    char next = i + 1 < line.length() ? line.charAt(i + 1) : ' ';
-                    if (next == quote) i++;
-                    else if (endsQuotedValue(line, i + 1)) quote = 0;
+                } else if (endsQuotedValue(line, i + 1)) {
+                    String key = attributeName(line, opening);
+                    switch (key) {
+                        case "group-title", "tvg-name", "tvg-chno", "tvg-logo", "tvg-id" -> fields.put(key, value.toString().trim());
+                    }
+                    quote = 0;
+                } else {
+                    value.append(ch);
                 }
             } else if (ch == ',') {
                 return line.substring(i + 1).trim();
             } else if (ch == '"' || (ch == '\'' && valueStart)) {
                 // Single quotes are tolerated only at the start of a legacy attribute value.
                 quote = ch;
+                opening = i;
+                value.setLength(0);
                 valueStart = false;
             } else if (!Character.isWhitespace(ch)) {
                 valueStart = ch == '=';
@@ -222,13 +236,16 @@ public class LiveParser {
     }
 
     private static Channel m3uStation(Live live, String line, Catchup catchup) {
-        Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
-        Channel channel = group.find(Channel.create(extractName(line)));
+        Map<String, String> fields = new HashMap<>();
+        String name = extractName(line, fields);
+        Group group = live.find(Group.create(fields.getOrDefault("group-title", ""), live.isPass()));
+        Channel channel = group.find(Channel.create(name));
         channel.setUa(extract(line, HTTP_USER_AGENT));
-        extract(line, TVG_NAME, channel::setTvgName);
-        extract(line, TVG_CHNO, channel::setNumber);
-        extract(line, TVG_LOGO, channel::setLogo);
-        extract(line, TVG_ID, channel::setTvgId);
+        // A backup URL may omit metadata. Only an explicit empty value clears it.
+        if (fields.containsKey("tvg-name")) channel.setTvgName(fields.get("tvg-name"));
+        if (fields.containsKey("tvg-chno")) channel.setNumber(fields.get("tvg-chno"));
+        if (fields.containsKey("tvg-logo")) channel.setLogo(fields.get("tvg-logo"));
+        if (fields.containsKey("tvg-id")) channel.setTvgId(fields.get("tvg-id"));
         Catchup unknown = Catchup.create();
         unknown.setType(extract(line, CATCHUP));
         unknown.setSource(extract(line, CATCHUP_SOURCE));
