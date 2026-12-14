@@ -150,9 +150,21 @@ def media_source(src):
         return new ContentTypeResolvingMediaSource.Factory(
                 owner -> new DefaultMediaSourceFactory(owner, selectedExtractors)
                         .setSubtitleParserFactory(subtitleParserFactory), dataSourceFactory);""")
+    src = one(src, "import androidx.media3.extractor.mkv.MatroskaExtractor;",
+              "import androidx.media3.extractor.mkv.CueIndex;")
+    src = one(src, "@Nullable MatroskaExtractor.CueIndex cueIndex", "@Nullable CueIndex cueIndex")
+    src = one(src, "var extractors = createDefaultExtractorsFactory().setMatroskaCueIndex(cueIndex);",
+              "ExtractorsFactory extractors = cueIndex == null ? createDefaultExtractorsFactory() : cueIndex.extractors();")
+    src = one(src, "new DefaultExtractorsFactory().setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES)",
+              "new DefaultExtractorsFactory()")
     src = one(src, "import androidx.media3.common.MediaMetadata;\n", "")
     return one(src, "new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource)",
                "new ContentTypeResolvingMediaSource.Factory(owner -> new DefaultMediaSourceFactory(owner, extractors), dataSource)")
+
+
+def prefetch(src):
+    return one(src, "import androidx.media3.extractor.mkv.MatroskaExtractor.CueIndex;",
+               "import androidx.media3.extractor.mkv.CueIndex;")
 
 
 def manager(src):
@@ -183,6 +195,7 @@ def stage(dest):
     original = REPO / "app/src/main/java"
     changed = {EXO / "ExoUtil.java": util, EXO / "ExoPlayerSession.java": session,
                EXO / "ExoPlayerEngine.java": engine, EXO / "ExoMediaSourceFactory.java": media_source,
+               EXO.parent / "subtitle/PrefetchedAudioSubtitleTranslation.java": prefetch,
                EXO.parent / "PlayerManager.java": manager, EXO / "ExoPlayerEffect.java": effects}
     files = {}
     for path, convert in changed.items():

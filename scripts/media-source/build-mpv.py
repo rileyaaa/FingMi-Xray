@@ -72,6 +72,8 @@ ADAPTERS = (TEXT + "SubtitleSelectionState", TEXT + "SubtitleFontFile",
             "androidx/media3/exoplayer/text/SubtitleTranscriptParserFactory",
             "androidx/media3/exoplayer/text/SubtitleTranscriptSession",
             "androidx/media3/exoplayer/audio/ExoAudioEffectController",
+            "androidx/media3/extractor/mkv/CueIndex",
+            "androidx/media3/extractor/mkv/CueMapCache",
             "androidx/media3/transformer/AudioClipReader",
             "androidx/media3/transformer/ClipRange",
             "androidx/media3/transformer/ClipMonoProcessor",
@@ -245,6 +247,10 @@ def compile_owner(root, google, sdk):
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Lane",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$Sink",
                          "androidx/media3/decoder/ffmpeg/FfmpegMotionRenderersFactory$PlatformVideo",
+                         "androidx/media3/extractor/mkv/CueMapCache$Snapshot",
+                         "androidx/media3/extractor/mkv/CueIndex$Windows",
+                         "androidx/media3/extractor/mkv/CueIndex$Indexed",
+                         "androidx/media3/extractor/mkv/CueIndex$Indexed$1",
                          "androidx/media3/transformer/AudioClipReader$1",
                          "androidx/media3/exoplayer/hls/HlsClipWindow$Segments",
                          "androidx/media3/exoplayer/hls/HlsPlaybackTimeline$Update",
@@ -276,6 +282,7 @@ def compile_owner(root, google, sdk):
                         "-d", check, HERE / "PlaybackBoundsCheck.java", HERE / "ManifestPrefixCheck.java",
                         HERE / "TrackRingCheck.java", HERE / "HandoffWindowCheck.java", HERE / "CatchUpWindowCheck.java",
                         HERE / "TvEffectsCheck.java", HERE / "HlsClipWindowCheck.java", HERE / "ClipRangeCheck.java",
+                        HERE / "CueMapCacheCheck.java",
                         looks / "VideoEffectProfile.java", looks / "VideoEffectPreset.java",
                         HERE / "PreloadSlotCheck.java",
                         HERE / "PublicationQueueCheck.java", HERE / "DiskPreloadCheck.java"], check=True)
@@ -285,6 +292,8 @@ def compile_owner(root, google, sdk):
                         "androidx.media3.exoplayer.hls.HlsClipWindowCheck"], check=True)
         subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                         "androidx.media3.transformer.ClipRangeCheck"], check=True)
+        subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
+                        "androidx.media3.extractor.mkv.CueMapCacheCheck"], check=True)
         for name in ("util.TrackRingCheck", "HandoffWindowCheck", "CatchUpWindowCheck"):
             subprocess.run(["java", "-cp", os.pathsep.join([str(check), classes_path]),
                             "androidx.media3.common." + name], check=True)
