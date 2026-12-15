@@ -5,6 +5,7 @@ The host JVM has no socket access. Use the three previously locked HTTP jars onl
 from pathlib import Path
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,6 +42,7 @@ store=(tv/"TvXrayStore.java").read_text()
 projection="static "+area(pipe,"public final class TvPlaybackPipe","    public void clearManualSelection()")
 projection+=area(pipe,"    public void open(","    @FunctionalInterface public interface PointerResult")
 projection+=area(pipe,"    public void cancelHeldPointer()","    public void resolveHeldPointer(")
+projection+=area(pipe,"    public void park(","    // Main-thread production seam")
 projection+=area(pipe,"    public void stop()")
 projection+="\nstatic "+area(service,"public final class TvXrayService")
 projection+="\nstatic final class TvXrayStore {\n"
@@ -52,6 +54,33 @@ projection+="""
     Read read(){return new Read(State.READY,value);}
 }
 """
+def method(code,name):
+    text = re.search(r"(?ms)^    (?=\S)(?:(?:public|protected|private) )?[^\n]+? " + name + r"\(.*?^    \}",code)
+    if not text: raise ValueError(name)
+    return text.group(0)
+
+base=root/"app/src/main/java/com/fongmi/android/tv"
+ui=root/"app/src/leanback/java/com/fongmi/android/tv/ui/activity"
+timeshift=(base/"player/TimeshiftPlayback.java").read_text()
+projection+="\nstatic class Shift extends FakeShift {\n"
+for k in ("park","restoreParked","cancel","onSourceRestart"):
+    projection+=method(timeshift,k)+"\n"
+projection+="\n}"
+player=(base/"player/PlayerManager.java").read_text()
+activity=(base/"ui/activity/PlaybackActivity.java").read_text()
+projection+="\nstatic final class Manager extends FakeManager {\n"+method(player,"parkScopedMedia")+"\n}"
+projection+="\nclass Screen extends FakeScreen {\n"
+projection+=area(activity,"    private record PlaybackResume(","    private void releaseController()")
+projection+="PlaybackResume pendingResume;\n"
+for k in ("pausePlayback","canResume","parkScopedPlayback","isNativePlaybackCurrent","isPlaybackCurrent","shouldPausePlayback","onStop"):
+    projection+=method(activity,k)+"\n"
+projection+="\n}"
+for name in ("Live","Video"):
+    code=(ui/(name+"Activity.java")).read_text()
+    projection+="\nclass "+name+" extends Screen {\n"
+    for k in ("onStart","onStop","parkBackgroundPipe","canResumeScopedPlayback"):
+        projection+=method(code,k)+"\n"
+    projection+="}\n"
 src=(here/"TransportHandoff.java").read_text().replace("// Insert production methods here.",projection)
 guard=root/"scripts/mpv-surface-probe/progressive-host-no-inet.py"
 host=[sys.executable,"-I",guard,java]

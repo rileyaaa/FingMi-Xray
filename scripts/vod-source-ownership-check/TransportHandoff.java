@@ -20,6 +20,94 @@ public final class TransportHandoff {
         count++;
     }
 
+    static class C {static final long TIME_UNSET=-9223372036854775807L;}
+    static class Constant {static final long TIMEOUT_PLAY=1000;}
+    static class App {static void removeCallbacks(Object ignored){} static void post(Object ignored,int wait){}}
+    static class PlayerSetting {static boolean off; static boolean isBackgroundOff(){return off;}}
+    static class Lifecycle {
+        enum State {CREATED,STARTED; boolean isAtLeast(State level){return ordinal()>=level.ordinal();}}
+        State getCurrentState(){return State.CREATED;}
+    }
+    static class MediaItem {String mediaId="fixture"; Object localConfiguration=new Object();}
+    static class Player {
+        static final int STATE_IDLE=1, STATE_READY=3, STATE_BUFFERING=2, STATE_ENDED=4;
+        boolean playing,live;
+        int state=STATE_READY;
+        MediaItem item=new MediaItem();
+        MediaItem getCurrentMediaItem(){return item;}
+        boolean getPlayWhenReady(){return playing;}
+        int getPlaybackState(){return state;}
+        long getCurrentPosition(){return 45678;}
+        boolean isCurrentMediaItemLive(){return live;}
+        boolean isCurrentMediaItemDynamic(){return live;}
+        void stop(){state=STATE_IDLE;}
+    }
+    static class PlaySpec {
+        Call.Factory calls;
+        Call.Factory getScopedCalls(){return calls;}
+        PlaySpec scopedCalls(Call.Factory next){calls=next;return this;}
+        String getUrl(){return "fixture";}
+    }
+    static class FakeShift {
+        final FakeShift handler=this;
+        class Window {void onSourceRestart(){resets++;}}
+        final Window timeline=new Window();
+        final Object update=new Object();
+        int parks,restores,resets;
+        boolean active,replaying;
+        Call call;
+        java.util.concurrent.Future<?> pending;
+        boolean isActive(){return active;}
+        boolean isReplaying(){return replaying;}
+        void removeCallbacks(Object task){if(task!=update)throw new AssertionError();parks++;}
+        void updateWindow(){restores++;}
+    }
+    static class FakeManager {
+        final Player player=new Player(),engine=player;
+        final Shift timeshift=new Shift();
+        PlaySpec spec=new PlaySpec();
+        long playbackAttempt=1,position;
+        int restarts;
+        Object runnable=new Object();
+        Call.Factory getScopedPlaybackCalls(){return spec.getScopedCalls();}
+        void pause(){player.playing=false;}
+        void play(){player.playing=true;}
+        void cancelSubtitleTranslation(){} void endSpeedPress(){}
+        Player getPlayer(){return player;}
+        void setMediaItem(long timeout,long pos,boolean fresh){
+            check(!fresh&&!player.playing&&spec.calls!=null,"resumed with a fresh auto-play request or direct");
+            restarts++;position=pos;playbackAttempt++;player.state=Player.STATE_READY;
+        }
+    }
+    class FakeScreen {
+        final Manager manager=new Manager();
+        final TvPlaybackPipe fingmiPipe=pipe;
+        final FakeScreen mClock=this,mBinding=this,progress=this,mInput=this,mViewModel=this,liveSources=this;
+        Call.Factory mGuideCalls;
+        int guides,cancelled;
+        boolean pip,config,binding=true;
+        Object mR2,mR3,mService=this;
+        Manager player(){return manager;}
+        boolean isOwner(){return binding;} boolean isBindingOwner(){return binding;}
+        final Set<String> discMenuHeldKeys=new HashSet<>();
+        boolean playbackReplaced;
+        boolean isRedirect(){return false;}
+        FakeScreen getPlayerView(){return this;}
+        void setDiscMenuController(Object controller){} void detachPlayerView(){} void onStop(){}
+        Lifecycle getLifecycle(){return new Lifecycle();}
+        boolean isChangingConfigurations(){return config;}
+        boolean isInPictureInPictureMode(){return pip;}
+        boolean isFinishing(){return host.finishing;} boolean isDestroyed(){return host.destroyed;}
+        boolean isWebPlaybackActive(){return false;} boolean isIsoPlaybackOngoing(){return false;}
+        void pauseWebPlaybackForResume(){throw new AssertionError();}
+        boolean canResumeScopedPlayback(Call.Factory calls){return false;}
+        FakeScreen stop(){return this;} void start(){} void onStart(){}
+        void cancelSeek(){} void saveHistory(boolean b){} void cancelLiveInput(){}
+        Object getRoot(){return this;} boolean isVisible(Object v){return false;}
+        Object current(){return this;} void cancelPlaybackGuide(Object t){cancelled++;}
+        void openGuide(Object t,Call.Factory calls){mGuideCalls=calls;guides++;}
+    }
+
     // Insert production methods here.
 
     static final class TvNetworkRecovery {
@@ -28,8 +116,8 @@ public final class TransportHandoff {
     }
     static class Activity {
         int binds,unbinds;
-        boolean isFinishing(){return false;}
-        boolean isDestroyed(){return false;}
+        boolean finishing,destroyed; boolean isFinishing(){return finishing;}
+        boolean isDestroyed(){return destroyed;}
         boolean bindService(Intent i,ServiceConnection c,int flags) {
             binds++;
             now.add(() -> c.onServiceConnected(null,process.onBind(i)));
@@ -329,6 +417,72 @@ public final class TransportHandoff {
         }
     }
 
+    private void background(boolean live, String mode) throws Exception {
+        Screen s=live?new Live():new Video();
+        var m=s.manager;
+        PlayerSetting.off=!mode.equals("enabled");
+        s.pip=mode.equals("pip");s.config=mode.equals("config");
+        m.player.playing=!mode.equals("paused");
+        m.player.live=live;
+        if(mode.equals("ended"))m.player.state=Player.STATE_ENDED;
+        if(mode.equals("buffering"))m.player.state=Player.STATE_BUFFERING;
+        open(live?feed:null);drain();
+        OkHttpClient old=media;
+        if(live)s.mGuideCalls=media;
+        m.spec.calls=media;
+        m.timeshift.active=live;
+        m.timeshift.replaying=mode.equals("replay");
+        Call queued=media.newCall(new Request.Builder().url("https://media.example.com/test").build());
+        var pending=new java.util.concurrent.CompletableFuture<Void>();
+        if(live){m.timeshift.call=queued;m.timeshift.pending=pending;}
+        if(mode.equals("pointer"))pipe.pendingPointer=queued;
+        if(mode.equals("finish"))host.finishing=true;
+        if(mode.equals("checking"))open(feed);
+        s.onStop();drain();
+        if(!PlayerSetting.off||s.pip||s.config){
+            check(Bridge.owner!=0&&allowed(old)&&host.unbinds==0,"unexpected background close "+mode);
+            finish();return;
+        }
+        check(host.binds==host.unbinds&&Bridge.owner==0&&!allowed(old),"background service or route leaked "+mode);
+        check(old.dispatcher().executorService().isShutdown()&&later.isEmpty(),"background workers or timers");
+        if(mode.equals("late")){
+            open(live?feed:null);drain();
+            check(Bridge.owner==0&&host.binds==1&&delivered==1,"late source rebound in the background");
+        }
+        if(mode.equals("profile"))TvXrayStore.retireMedia();
+        if(mode.equals("replaced"))pipe.stop();
+        if(mode.equals("stale"))current=false;
+        if(mode.equals("item"))m.spec=new PlaySpec();
+        if(mode.equals("binding"))s.binding=false;
+        if(mode.equals("attempt"))m.playbackAttempt++;
+        if(mode.equals("destroy"))host.destroyed=true;
+        if(mode.equals("broken"))Bridge.broken=true;
+        if(mode.equals("credential"))TvXrayStore.value=new TvXrayStore.Value("inert","","","",false,false,false);
+        s.onStart();s.onStart();
+        if(mode.equals("rapid")){s.onStop();drain();s.onStart();}
+        drain();
+        if(mode.equals("credential"))TvXrayStore.value=new TvXrayStore.Value("inert","","","",true,false,false);
+        if(List.of("normal","paused","rapid","buffering","replay").contains(mode)){
+            check(m.timeshift.parks==1&&m.timeshift.restores==(live?1:0)&&m.timeshift.resets==(live?1:0),
+                    "timeshift timeline not paused/restored exactly once");
+            if(live)check(queued.isCanceled()&&pending.isCancelled()&&m.timeshift.pending==null&&m.timeshift.call==null,
+                    "timeshift previous owner request not released");
+            check(m.restarts==1&&m.spec.calls!=old&&pipe.canResume(m.spec.calls),"resume wrong route "+mode);
+            check(m.position==(live&&!m.timeshift.replaying?C.TIME_UNSET:45678)&&m.player.playing!=mode.equals("paused"),"lost play state");
+            check(Bridge.starts==2&&!allowed(old)&&allowed((OkHttpClient)m.spec.calls),"extra bind or retired client");
+            if(live)check(s.cancelled==1&&s.guides==1&&s.mGuideCalls==m.spec.calls,"guide ownership");
+        }else if(mode.equals("checking")||mode.equals("late")||mode.equals("pointer")){
+            if(mode.equals("pointer"))check(queued.isCanceled(),"unfinished pointer not canceled");
+            check(delivered==2&&media!=old&&pipe.canResume(media)&&m.restarts==0,"pending handoff resumed installed item");
+        }else{
+            check(Bridge.owner==0&&m.restarts==0&&!m.player.playing,"stale or failed restoration "+mode);
+            if(List.of("binding","ended","replaced","destroy","finish","credential","profile","stale").contains(mode))
+                check(host.binds==1,"restarted a retired service "+mode);
+            check(reset==(List.of("profile","credential").contains(mode)?1:0)&&failed==(mode.equals("broken")?1:0),"wrong reset/failure "+mode);
+        }
+        finish();
+    }
+
     public static void main(String[] args) throws Exception {
         new TransportHandoff().dispatcherRetirement();
         new TransportHandoff().continuous();
@@ -340,5 +494,15 @@ public final class TransportHandoff {
         new TransportHandoff().obsolete();
         new TransportHandoff().incomingOwner();
         System.out.println("TV_LOCAL_HANDOFF "+count+" checks, 16 consecutive retunes / 1 core, 23 cases; real HTTP client gates, inert framework, listeners and native service");
+        int initial=count,cases=0;
+        for(boolean live:List.of(true,false)){
+            for(String mode:List.of("normal","paused","rapid","enabled","pip","config","profile","credential",
+                    "stale","item","attempt","binding","broken","replaced","destroy","finish","checking",
+                    "late","ended","buffering","replay","pointer")){
+                if(!live&&List.of("checking","replay","pointer").contains(mode))continue;
+                new TransportHandoff().background(live,mode); cases++;
+            }
+        }
+        System.out.println("TV_BACKGROUND "+(count-initial)+" checks, "+cases+" live/VOD cases; real HTTP gates, inert Android/engine/service");
     }
 }

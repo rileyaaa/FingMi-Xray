@@ -46,6 +46,7 @@ public class Retire {
         long pointerGeneration;
         Pointer pendingPointer;
         Start active;
+        Runnable parked;
         static class Pointer {int cancels;void cancel(){cancels++;}}
         class Start {
             final PlaybackOwnership.Ticket ticket=policy.begin(PlaybackOwnership.Route.XRAY,false);

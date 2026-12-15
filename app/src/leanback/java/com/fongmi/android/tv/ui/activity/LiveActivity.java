@@ -1626,6 +1626,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     protected void onStart() {
         super.onStart();
+        fingmiPipe.restoreParked(isBindingOwner());
         mClock.stop().start();
         if (isVisible(mBinding.progress.getRoot())) App.post(mR2, 0);
     }
@@ -1642,6 +1643,17 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         App.removeCallbacks(mR2);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
         if (isFinishing()) fingmiPipe.stop();
+        else if (PlayerSetting.isBackgroundOff()) parkBackgroundPipe();
+    }
+
+    private void parkBackgroundPipe() {
+        if (isChangingConfigurations() || isInPictureInPictureMode()) return;
+        if (mGuideCalls != null && fingmiPipe.canResume(mGuideCalls)) {
+            mViewModel.cancelPlaybackGuide(liveSources.current());
+            mGuideCalls = null;
+        }
+        fingmiPipe.park(old -> parkScopedPlayback(old, fingmiPipe::discardIfInstalledFactory,
+                next -> openGuide(liveSources.current(), next)));
     }
 
     @Override

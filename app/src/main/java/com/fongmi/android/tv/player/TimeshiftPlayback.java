@@ -55,8 +55,7 @@ public final class TimeshiftPlayback {
     }
 
     void clear() {
-        cancel();
-        handler.removeCallbacks(update);
+        park();
         boolean active = isActive();
         config = null;
         timeline.clear();
@@ -76,6 +75,17 @@ public final class TimeshiftPlayback {
 
     public boolean isReplaying() {
         return timeline.isReplaying();
+    }
+
+    void park() {
+        cancel();
+        handler.removeCallbacks(update);
+    }
+
+    void restoreParked() {
+        if (!isActive()) return;
+        onSourceRestart();
+        updateWindow();
     }
 
     void onSourceRestart() {

@@ -1003,6 +1003,25 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return true;
     }
 
+    protected java.util.function.Consumer<okhttp3.Call.Factory> parkScopedPlayback(okhttp3.Call.Factory old,
+            java.util.function.Consumer<okhttp3.Call.Factory> discard,
+            java.util.function.Consumer<okhttp3.Call.Factory> restored) {
+        if (!isNativePlaybackCurrent()) return null;
+        var owner = player();
+        PlaybackResume resume = pendingResume;
+        pendingResume = null;
+        var source = owner.getPlayer();
+        if (source == null || !canResume(source) || source.getCurrentMediaItem() == null) return null;
+        boolean automatic = resume != null && resume.calls() == old && resume.matches(source);
+        var rebind = owner.parkScopedMedia(old, automatic);
+        if (rebind == null) return null;
+        return next -> {
+            if (!isNativePlaybackCurrent() || player() != owner || !canResumeScopedPlayback(next)
+                    || !rebind.test(next)) discard.accept(next);
+            else if (restored != null) restored.accept(next);
+        };
+    }
+
     private void resumePlayback() {
         PlaybackResume resume = pendingResume;
         pendingResume = null;

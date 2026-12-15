@@ -1926,6 +1926,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onStart() {
         super.onStart();
+        fingmiPipe.restoreParked(isBindingOwner());
         mClock.stop().start();
         if (isVisible(mBinding.progress.getRoot())) App.post(mR3, 0);
     }
@@ -1943,6 +1944,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         saveHistory(false);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
         if (isFinishing()) fingmiPipe.stop();
+        else if (PlayerSetting.isBackgroundOff()) parkBackgroundPipe();
+    }
+
+    private void parkBackgroundPipe() {
+        if (isChangingConfigurations() || isInPictureInPictureMode()) return;
+        fingmiPipe.park(old -> parkScopedPlayback(old, fingmiPipe::discardIfInstalledFactory, null));
     }
 
     @Override

@@ -1747,6 +1747,33 @@ public class PlayerManager implements ParseCallback {
         stopPlayback();
     }
 
+    /** Called after the TV screen pauses native playback with background playback off. */
+    @Nullable
+    public java.util.function.Predicate<okhttp3.Call.Factory> parkScopedMedia(okhttp3.Call.Factory old, boolean automatic) {
+        if (old == null || player == null || getScopedPlaybackCalls() != old || player.getPlayWhenReady()) return null;
+        var selected = spec;
+        var source = player;
+        long attempt = playbackAttempt;
+        boolean live = source.isCurrentMediaItemLive() && source.isCurrentMediaItemDynamic() && !timeshift.isReplaying();
+        long position = live ? C.TIME_UNSET : source.getCurrentPosition();
+        App.removeCallbacks(runnable);
+        cancelSubtitleTranslation();
+        endSpeedPress();
+        timeshift.park();
+        engine.stop();
+        return next -> {
+            if (next == null || next == old || source != player || spec != selected || attempt != playbackAttempt
+                    || getScopedPlaybackCalls() != old || source.getPlayWhenReady()
+                    || source.getPlaybackState() != Player.STATE_IDLE) return false;
+            selected.scopedCalls(next);
+            timeshift.restoreParked();
+            setMediaItem(Constant.TIMEOUT_PLAY, position, false);
+            if (spec != selected || getScopedPlaybackCalls() != next) return false;
+            if (automatic) play();
+            return true;
+        };
+    }
+
     public void stopForEpisodeTransition() {
         rememberAudioTranslationForEpisode();
         cancelTextSubtitleTranslation();

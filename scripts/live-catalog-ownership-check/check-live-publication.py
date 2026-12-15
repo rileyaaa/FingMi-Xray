@@ -525,6 +525,7 @@ class Catalog {
         abstract void show();
         abstract void hide();
         StatusScreen stop(){return this;}
+        void parkBackgroundPipe(){} void restoreParked(boolean owns){} boolean isBindingOwner(){return true;}
         void start(){} void saveHistory(boolean ignored){}
         void hideError(){} void hideCenter(){} void cancelLiveInput(){} void cancelSeek(){}
     }

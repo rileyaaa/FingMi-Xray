@@ -110,6 +110,8 @@ public class ClearMedia {
         final PlaybackOwnership policy=new PlaybackOwnership();
         static final AtomicLong SERIAL=new AtomicLong();
         Start active;
+        Runnable parked;
+        boolean backgroundOff;
         int errors,deliveries;
         void cancelHeldPointer(){}
         void begin(){open(x->deliveries++,()->{throw new AssertionError("unexpected generic fail");},()->errors++);}

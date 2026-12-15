@@ -453,7 +453,7 @@ class LiveTimer {
         long getPlayerPosition(){return 0;}
         void onCatchupRequested(){} void showProgress(){}
         void showInfo(){} void setArtwork(){} void clearArtwork(){} void clear(){}
-        void stop(){} void retireLiveSource(){} void hideCenter(){}
+        void stop(){} void retireLiveSource(){} void hideCenter(){} void parkBackgroundPipe(){}
         List<?> unmodifiableList(){return List.of();}
         String number="";
         void setPosition(String n){number=n;}

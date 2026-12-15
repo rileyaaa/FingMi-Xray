@@ -46,6 +46,8 @@ public final class TvPlaybackPipe {
     private final PlaybackOwnership policy = new PlaybackOwnership();
     private final Handler main = new Handler(Looper.getMainLooper());
     private Start active;
+    private Runnable parked;
+    private boolean backgroundOff;
     private Call pendingPointer;
     private long pointerGeneration;
     private Object overrideOwner;
@@ -93,11 +95,29 @@ public final class TvPlaybackPipe {
         else if(stored.state()==TvXrayStore.State.READY) {
             if (!current.getAsBoolean()) return;
             Object visit=catalog==null?null:TvNetworkRecovery.liveVisit(host);
-            if (active!=null && active.matches(epoch,stored.value(),catalog,visit)) {
+            if (backgroundOff) {
+                deferStart(epoch, stored.value(), catalog, current, ready, failed, onReset);
+            } else if (active!=null && active.matches(epoch,stored.value(),catalog,visit)) {
                 active.handoff(current,ready,failed,onReset);
             } else start(epoch,stored.value(),catalog,visit,current,ready,failed,onReset);
         }
         else {stop();failed.run();}
+    }
+
+    private void deferStart(TvXrayStore.MediaEpoch epoch, TvXrayStore.Value config, Object catalog,
+                            BooleanSupplier current, Consumer<Call.Factory> install, Runnable failed, Runnable reset) {
+        stop();
+        if (install == null) return;
+        parked = () -> {
+            if (host.isDestroyed() || host.isFinishing() || !current.getAsBoolean()) return;
+            var saved = new TvXrayStore(host).read();
+            if (!epoch.current() || saved.state() != TvXrayStore.State.READY || !config.equals(saved.value())) {
+                reset.run();
+                return;
+            }
+            Object visit = catalog == null ? null : TvNetworkRecovery.liveVisit(host);
+            start(epoch, config, catalog, visit, current, install, failed, reset);
+        };
     }
 
     private void start(TvXrayStore.MediaEpoch epoch,TvXrayStore.Value config,
@@ -163,6 +183,29 @@ public final class TvPlaybackPipe {
                 }));
     }
 
+    public void park(java.util.function.Function<Call.Factory, Consumer<Call.Factory>> snapshot) {
+        backgroundOff = true;
+        Start route = active;
+        if (route == null) return;
+        if (!route.owns() || !route.current.getAsBoolean()) {
+            stop();
+            return;
+        }
+        // An unfinished bind, service check or pointer still needs its original
+        // install callback. An installed player instead owns its current position.
+        boolean installed = route.open.get() && !route.checking && pendingPointer == null;
+        Consumer<Call.Factory> install = installed ? snapshot.apply(route.media) : route.ready;
+        if (active != route) return;
+        deferStart(route.epoch, route.config, route.catalog, route.current, install, route.failed, route.onReset);
+    }
+
+    public void restoreParked(boolean ownsBinding) {
+        backgroundOff = false;
+        Runnable resume = parked;
+        parked = null;
+        if (ownsBinding && resume != null) resume.run();
+    }
+
     // Main-thread production seam only; existing engine selection never calls it yet.
     MpvProgressiveInput prepareScopedProgressiveMpv(PlaybackNetworkScope owner,DataSpec request,
                                                    BooleanSupplier hasSourceLease,boolean seekable) throws IOException {
@@ -186,6 +229,7 @@ public final class TvPlaybackPipe {
     }
 
     public void stop() {
+        parked=null;
         cancelHeldPointer();
         var old=active;
         active=null;
