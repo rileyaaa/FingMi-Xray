@@ -636,6 +636,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return positionMs < 0 ? 0 : Math.clamp(positionMs + deltaMs, 0, durationMs);
     }
 
+    protected void seekWebPlaybackBy(long deltaMs) {
+        if (isWebPlaybackActive()) webView.seekVideoBy(deltaMs);
+    }
+
     protected void seekTo(long deltaMs) {
         if (isWebPlaybackActive()) {
             long positionMs = getActivePlaybackPosition();

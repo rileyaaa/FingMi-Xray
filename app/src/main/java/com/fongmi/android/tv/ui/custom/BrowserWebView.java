@@ -112,6 +112,10 @@ public final class BrowserWebView extends WebView {
         public boolean isSeekable() {
             return type == PlaybackType.VIDEO && durationMs > 0;
         }
+
+        private PlaybackState withPosition(long positionMs) {
+            return new PlaybackState(type, playing, buffering, ended, width, height, positionMs, durationMs, started, mediaError);
+        }
     }
 
     private static final String BLANK = "about:blank";
@@ -149,6 +153,7 @@ public final class BrowserWebView extends WebView {
     private final String downloadBridgeToken = UUID.randomUUID().toString();
     private int loadGeneration;
     private int pageGeneration;
+    private int relativeSeekGeneration;
     private String clickScript;
     private String defaultUserAgent;
     @Nullable
@@ -293,6 +298,7 @@ public final class BrowserWebView extends WebView {
 
     public void resumeVideo() {
         if (released || !playbackActive || failureReported) return;
+        relativeSeekGeneration++;
         playbackPaused = false;
         cancelPlaybackTasks();
         evaluateJavascript(BrowserScripts.PLAY, null);
@@ -302,8 +308,38 @@ public final class BrowserWebView extends WebView {
     public void seekVideo(long positionMs) {
         PlaybackState state = playbackState;
         if (released || !playbackActive || state == null || !state.isSeekable()) return;
+        ++relativeSeekGeneration;
         long targetMs = Math.max(0, Math.min(positionMs, state.durationMs()));
         evaluateJavascript(BrowserScripts.SEEK.replace("%s", Double.toString(targetMs / 1000.0)), null);
+    }
+
+    public void seekVideoBy(long deltaMs) {
+        PlaybackState state = playbackState;
+        if (released || failureReported || !playbackActive || awaitingPlaybackStart || state == null || !state.isSeekable()) return;
+        // State polling stops while paused, so apply relative keys to the
+        // video element's position in the same JavaScript evaluation.
+        int load = loadGeneration;
+        int page = pageGeneration;
+        int seek = ++relativeSeekGeneration;
+        evaluateJavascript(BrowserScripts.SEEK_BY.replace("%s", Double.toString(deltaMs / 1000.0)),
+                playbackPaused ? value -> rememberPausedSeek(load, page, seek, value) : null);
+    }
+
+    private void rememberPausedSeek(int load, int page, int seek, @Nullable String value) {
+        if (value == null || seek != relativeSeekGeneration || !playbackPaused || !playbackActive ||
+                awaitingPlaybackStart || !isCurrentPageLoad(load, page)) return;
+        PlaybackState state = playbackState;
+        if (state == null || !state.isSeekable()) return;
+        try {
+            double seconds = Double.parseDouble(value);
+            if (Double.isFinite(seconds) && seconds >= 0) {
+                // No polling while paused. Keep the last confirmed same-page
+                // position, without changing run state or restarting polling.
+                playbackState = state.withPosition(Math.min(state.durationMs(), Math.round(seconds * 1000.0)));
+            }
+        } catch (NumberFormatException ignored) {
+            // The script returns null rather than a position for an invalid element.
+        }
     }
 
     public boolean isVideoPlaying() {

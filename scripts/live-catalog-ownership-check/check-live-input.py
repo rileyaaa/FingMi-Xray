@@ -17,6 +17,7 @@ navigation = base / "playback/live/LivePlaybackController.java"
 pipe = src / "leanback/java/com/fingmi593/tv/TvPlaybackPipe.java"
 playback = base / "ui/activity/PlaybackActivity.java"
 browser = base / "ui/custom/BrowserWebView.java"
+video = tv / "activity/VideoActivity.java"
 
 
 def methods(path, *names):
@@ -46,6 +47,15 @@ def projection():
     events = "\n".join(f"static final int {name}={i};" for i, name in enumerate(codes, 50))
     optional = [name for name in ("onServiceDisconnected", "cancelLiveInput", "canSeekSource")
                 if re.search(r"\b(?:void|boolean) " + name + r"\(",live.read_text(encoding="utf-8"))]
+    web_seek = ["seekWebPlaybackBy"] if " seekWebPlaybackBy(" in playback.read_text(encoding="utf-8") else []
+    video_seek = ["onMediaSeek"] if "boolean onMediaSeek(" in video.read_text(encoding="utf-8") else []
+    browser_seek = ["seekVideoBy"] if "void seekVideoBy(" in browser.read_text(encoding="utf-8") else []
+    if "void rememberPausedSeek(" in browser.read_text(encoding="utf-8"):
+        browser_seek.extend(("rememberPausedSeek","isCurrentPageLoad","isCurrentLoad","seekVideo","resumeVideo"))
+    mock_web_controls = "" if "seekVideo" in browser_seek else """
+        void seekVideo(long position){if(!playbackActive)throw new AssertionError(); webSeek=position;}
+        void resumeVideo(){if(!playbackActive)throw new AssertionError(); webPlays++;}
+    """
     pipe_methods = ["toggle", "prefers"]
     if "void clearManualSelection(" in pipe.read_text(encoding="utf-8"):
         pipe_methods.append("clearManualSelection")
@@ -116,8 +126,10 @@ class LiveTimer {
     static class DanmakuSetting {static boolean isLoad(){return true;}}
     static class ViewGroup {void removeView(Playback ignored){}}
     static class PlaybackService {
-        int nativeControls, next;
+        int nativeControls, next, nativeBack, nativeForward;
         void dispatchNext(){next++;}
+        void seekBack(){nativeBack++;}
+        void seekForward(){nativeForward++;}
         String documentId="A";
         String getDocumentId(){return hasSpec ? documentId : null;}
         boolean bound=true,seekable=true;
@@ -174,18 +186,27 @@ class LiveTimer {
         String mPlaybackKey="live";
         boolean playbackReplaced;
         boolean playbackActive, webPlaying, resumeWebPlaybackOnResume;
-        boolean released, playbackPaused, awaitingPlaybackStart;
+        boolean released, playbackPaused, awaitingPlaybackStart, failureReported;
+        static class BrowserScripts {
+            static final String SEEK_BY="relative:%s",SEEK="absolute:%s",PLAY="play";
+        }
+        final class PlaybackState {
+            boolean isSeekable(){return webDuration>0;}
+            long durationMs(){return webDuration;}
+            PlaybackState withPosition(long position){webPosition=position;return this;}
+        }
+        PlaybackState playbackState=new PlaybackState();
         String previousPlaybackUrl, requestedPlaybackUrl, lastUrl;
         static final String BLANK="about:blank";
         static class Player {static final int STATE_IDLE=1,COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM=2;}
-        int loadGeneration,pageGeneration,webPlaybackState;
+        int loadGeneration,pageGeneration,relativeSeekGeneration,webPlaybackState;
         void hideCustomView(){} void setVisibility(int visibility){}
         void reportChallenge(boolean on){} void resetPlaybackState(){webPlaying=false;}
         void stopLoading(){} void loadUrl(String url){lastUrl=url;}
         View getSeekView(){return new View();}
         void onWebPlaybackChanged(boolean active){}
         int webPauses, webPlays;
-""" + methods(browser,"isPlaybackActive","stopPlayback","clearPlaybackRequest") + """
+""" + methods(browser,"isPlaybackActive","stopPlayback","clearPlaybackRequest",*browser_seek) + """
         boolean isVideoPlaying(){return webPlaying;}
         void pauseVideo(){webPauses++;}
         Object getNavigationCallback(){return this;}
@@ -197,16 +218,33 @@ class LiveTimer {
         void clearDanmakuSource(){} void releaseController(){mController=null;} void setValue(Object value){}
         void hideWebChallenge(Playback page){} void release(){released=true;} Object getParent(){return null;}
         Playback webView=this;
-        long webPosition=42000,webDuration=92000,webSeek=-1;
+        long webPosition=42000,webDuration=92000,webSeek=-1,domPosition=42000;
+        boolean deferSeekReadback;
+        final List<Runnable> seekReplies=new ArrayList<>();
+        void cancelPlaybackTasks(){}
+        void requestTargetScan(){}
+        void evaluateJavascript(String script,java.util.function.Consumer<String> callback){
+            if(script.equals("play")){webPlays++;return;}
+            int separator=script.indexOf(':');
+            long operand=Math.round(Double.parseDouble(script.substring(separator+1))*1000);
+            String value="null";
+            if(domPosition>=0&&webDuration>0){
+                long target=script.startsWith("relative:")?domPosition+operand:operand;
+                domPosition=Math.max(0,Math.min(webDuration,target));
+                webSeek=domPosition;
+                value=Double.toString(domPosition/1000.0);
+            }
+            if(callback==null)return;
+            String result=value;
+            if(deferSeekReadback)seekReplies.add(()->callback.accept(result));else callback.accept(result);
+        }
         long getVideoPosition(){return webPosition;}
         long getVideoDuration(){return webDuration;}
-        void seekVideo(long position){if(!playbackActive)throw new AssertionError(); webSeek=position;}
-        void resumeVideo(){if(!playbackActive)throw new AssertionError(); webPlays++;}
-""" + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
+""" + mock_web_controls + methods(live,"getPlaybackKey") + methods(playback,"controller","service","player","isOwner",
         "isBindingOwner","isPlaybackCurrent","isNativePlaybackCurrent","hasPlaybackSource","isWebPlaybackPlaying",
         "getActivePlaybackPosition","getActivePlaybackDuration","canTrackActivePlaybackProgress",
         "isWebPlaybackActive","pauseWebPlayback","resumeWebPlayback","replayWebPlayback","stopWebPlayback","syncSeekPlayer","seekTo",
-        "releaseWebView","onServiceDisconnected").replace("BrowserWebView current", "Playback current").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
+        "releaseWebView","onServiceDisconnected",*web_seek).replace("BrowserWebView current", "Playback current").replace("PlayerManager ","PlaybackService ").replace("MediaController ","PlaybackService ") + """
     }
     static class SpeedSetting {static float getLongPress(){return 2f;}}
     static class TvNetworkRecovery {
@@ -293,8 +331,10 @@ class LiveTimer {
         final Pipe fingmiPipe=new Pipe();
         final VodInput mInput=VodInput.create(new Context(),this);
         int panels,centers;
+        boolean gone;
         public void onKeyUp(){panels++;} public void onKeyDown(){panels++;} public void onKeyCenter(){centers++;}
-        boolean isFinishing(){return false;}
+        boolean isFinishing(){return gone;}
+        boolean isDestroyed(){return gone;}
         void showProgress(){}
         void press(int code,int action,boolean held,long time){
             KeyEvent key=new KeyEvent(code,action);key.held=held;key.time=time;
@@ -312,7 +352,6 @@ class LiveTimer {
         boolean dispatchDiscMenuKey(KeyEvent e){return e.getKeyCode()==KeyEvent.KEYCODE_MEDIA_TOP_MENU;}
         View getCurrentFocus(){return mBinding;}
         void onToggle(){if(isGone(mBinding.panel))showControl(mBinding);else hideControl();}
-        boolean onSeekForward(){throw new AssertionError();}boolean onSeekBack(){throw new AssertionError();}
         Runnable mR1;
         {mBinding.panel=new View();}
         void remote(int code,int action,int device,long time,boolean repeat,boolean cancel){
@@ -341,7 +380,8 @@ class LiveTimer {
 """ + methods(live.with_name("VideoActivity.java"),"onWebPlaybackChanged","setPlaybackMode","setTrackVisible",
               "setMediaOptionVisible","onServiceDisconnected","canSeek","onSeekEnd","onSeekCancel",
               "onSpeedPressStart","onSpeedPressEnd","onPlaybackBindingReplaced","onPause","onPlaybackRequested",
-              "showControl","hideControl","onPreloadTransition","dispatchKeyEvent") + """
+              "showControl","hideControl","onPreloadTransition","dispatchKeyEvent",
+              "hasNativeController","onSeekForward","onSeekBack",*video_seek) + """
     }
     static class Live {
         final List<Group> groups=new ArrayList<>(List.of(new Group()));
@@ -947,6 +987,102 @@ class LiveTimer {
                 expect(a.mService.lastSeek==0 && a.webSeek==(closing.equals("none")?42000+direction*10000:-1));
             });
         }
+        for(int direction:List.of(-1,1))for(String mode:List.of("web-playing","web-paused","web-clamp",
+               "web-no-pos","web-cached-pos-unknown","web-no-duration","web-retired","web-finished","web-awaiting","web-failed",
+               "web-cancelled","native","native-cancelled")){
+            check("VOD media transport "+direction+" "+mode,()->{
+                VideoWeb a=new VideoWeb();
+                PlaybackService original=a.mService;
+                a.playbackActive=mode.startsWith("web-");
+                a.webPlaying=mode.equals("web-playing");
+                original.playing=false;
+                if(mode.equals("web-clamp"))a.domPosition=direction<0?3000:90000;
+                if(mode.equals("web-no-pos"))a.domPosition=-1;
+                if(mode.equals("web-cached-pos-unknown"))a.webPosition=-1;
+                if(mode.equals("web-no-duration"))a.webDuration=0;
+                if(mode.equals("web-retired"))original.bound=false;
+                if(mode.equals("web-finished"))a.gone=true;
+                if(mode.equals("web-awaiting"))a.awaitingPlaybackStart=true;
+                if(mode.equals("web-failed"))a.failureReported=true;
+                int code=direction<0?KeyEvent.KEYCODE_MEDIA_REWIND:KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+                a.dispatchKeyEvent(new KeyEvent(code,KeyEvent.ACTION_DOWN));
+                expect(a.webSeek==-1 && original.nativeBack==0 && original.nativeForward==0);
+                KeyEvent up=new KeyEvent(code,KeyEvent.ACTION_UP);
+                up.canceled=mode.endsWith("cancelled");
+                expect(a.dispatchKeyEvent(up));
+                if(mode.equals("native")){
+                    expect(original.nativeBack==(direction<0?1:0)&&original.nativeForward==(direction>0?1:0));
+                    expect(a.webSeek==-1&&!original.playing&&original.plays==0);
+                }else{
+                    long target=switch(mode){
+                        case "web-playing","web-paused","web-cached-pos-unknown" -> 42000+direction*10000;
+                        case "web-clamp" -> direction<0?0:92000;
+                        default -> -1;
+                    };
+                    expect(a.webSeek==target && original.nativeBack==0 && original.nativeForward==0);
+                    expect(a.webPlays==0 && a.webPauses==0 && a.webPlaying==mode.equals("web-playing"));
+                }
+            });
+        }
+        for(boolean paused:List.of(false,true))check("VOD repeated relative media transport paused="+paused,()->{
+            VideoWeb a=new VideoWeb();
+            a.playbackActive=true;
+            a.playbackPaused=paused;
+            a.webPlaying=!paused;
+            a.deferSeekReadback=true;
+            for(int i=0;i<2;i++)a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,KeyEvent.ACTION_UP));
+            expect(a.webSeek==62000 && a.webPosition==42000);
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MEDIA_REWIND,KeyEvent.ACTION_UP));
+            expect(a.webSeek==52000 && a.webPosition==42000 && a.webPlays==0 && a.webPauses==0);
+            expect(a.seekReplies.size()==(paused?3:0));
+            if(!paused)a.playbackPaused=true; // A later pause must not bless a seek issued while playing.
+            for(int i=a.seekReplies.size()-1;i>=0;i--)a.seekReplies.get(i).run();
+            expect(a.webPosition==(paused?52000:42000) && a.webPlays==0 && a.webPauses==0);
+        });
+        for(String edge:List.of("page","load","released","failure","no-playback","unpaused","same")){
+            check("VOD paused relative seek readback "+edge,()->{
+                VideoWeb a=new VideoWeb();
+                a.playbackActive=true;
+                a.playbackPaused=true;
+                a.deferSeekReadback=true;
+                a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,KeyEvent.ACTION_UP));
+                expect(a.webSeek==52000 && a.webPosition==42000 && a.seekReplies.size()==1);
+                switch(edge){
+                    case "page" -> a.pageGeneration++;
+                    case "load" -> a.loadGeneration++;
+                    case "released" -> a.released=true;
+                    case "failure" -> a.failureReported=true;
+                    case "no-playback" -> a.stopWebPlayback();
+                    case "unpaused" -> a.playbackPaused=false;
+                }
+                a.seekReplies.get(0).run();
+                expect(a.webPosition==(edge.equals("same")?52000:42000)&&a.webPlays==0);
+            });
+        }
+        for(boolean resumed:List.of(false,true))check("VOD paused relative seek superseded by "+(resumed?"resume":"absolute seek"),()->{
+            VideoWeb a=new VideoWeb();
+            a.playbackActive=true;
+            a.playbackPaused=true;
+            a.deferSeekReadback=true;
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,KeyEvent.ACTION_UP));
+            expect(a.webSeek==52000 && a.webPosition==42000 && a.seekReplies.size()==1);
+            if(resumed){a.resumeVideo();a.playbackPaused=true;}
+            else a.seekVideo(15000);
+            a.seekReplies.get(0).run();
+            expect(a.webPosition==42000 && a.webSeek==(resumed?52000:15000));
+        });
+        check("VOD media transport replaces a delayed arrow",()->{
+            VideoWeb a=new VideoWeb();
+            a.playbackActive=true;
+            a.mInput.setFullscreen(true);
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.ACTION_DOWN));
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_DPAD_RIGHT,KeyEvent.ACTION_UP));
+            App.advance(249);expect(a.webSeek==-1);
+            a.dispatchKeyEvent(new KeyEvent(KeyEvent.KEYCODE_MEDIA_REWIND,KeyEvent.ACTION_UP));
+            expect(a.webSeek==32000 && a.webPlays==0);
+            App.advance(250);
+            expect(a.webSeek==32000 && a.webPlays==0 && a.mService.lastSeek==0);
+        });
         for(String step:List.of("valid","finishing","destroyed","disconnect","pendingController",
                 "replaced","otherBinding","otherTitle","newEpisode","cleared","web","unseekable")){
             boolean current=step.equals("valid")||step.equals("pendingController")||step.equals("unseekable");

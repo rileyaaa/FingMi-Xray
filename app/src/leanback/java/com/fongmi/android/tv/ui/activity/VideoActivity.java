@@ -1743,14 +1743,25 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private boolean onSeekBack() {
-        mInput.cancelSeek();
-        if (hasNativeController()) controller().seekBack();
-        return true;
+        return onMediaSeek(false);
     }
 
     private boolean onSeekForward() {
+        return onMediaSeek(true);
+    }
+
+    private boolean onMediaSeek(boolean forward) {
         mInput.cancelSeek();
-        if (hasNativeController()) controller().seekForward();
+        if (isWebPlaybackActive()) {
+            // Match the TV's relative step, but keep the page playing or paused
+            // as it was before the dedicated media key.
+            if (!isFinishing() && !isDestroyed() && isBindingOwner()) {
+                seekWebPlaybackBy(forward ? Constant.INTERVAL_SEEK : -Constant.INTERVAL_SEEK);
+            }
+        } else if (hasNativeController()) {
+            if (forward) controller().seekForward();
+            else controller().seekBack();
+        }
         return true;
     }
 
@@ -1793,8 +1804,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
         if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
         if (isFullscreen() && isGone(mBinding.control.getRoot()) && isBindingOwner() && mInput.onKeyEvent(event)) return true;
-        if (KeyUtil.isMediaFastForward(event)) return onSeekForward();
-        if (KeyUtil.isMediaRewind(event)) return onSeekBack();
+        if (KeyUtil.isMediaFastForward(event)) return event.isCanceled() || onSeekForward();
+        if (KeyUtil.isMediaRewind(event)) return event.isCanceled() || onSeekBack();
         return super.dispatchKeyEvent(event);
     }
 

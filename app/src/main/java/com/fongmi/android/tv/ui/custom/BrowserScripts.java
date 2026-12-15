@@ -428,6 +428,19 @@ final class BrowserScripts {
       })()
       """;
 
+    static final String SEEK_BY = """
+      (() => {
+          const target = window.__fongmiPlaybackTarget;
+          if (!target || target.kind !== 'video' || !target.element.isConnected) return null;
+          const video = target.element;
+          const position = video.currentTime;
+          const duration = video.duration;
+          if (!Number.isFinite(position) || position < 0 || !Number.isFinite(duration) || duration <= 0) return null;
+          video.currentTime = Math.max(0, Math.min(duration, position + (%s)));
+          return Number.isFinite(video.currentTime) ? video.currentTime : null;
+      })()
+      """;
+
     private BrowserScripts() {
     }
 }
