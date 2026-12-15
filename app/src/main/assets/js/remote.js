@@ -63,6 +63,7 @@ class RemoteControl {
         this.generation = 0;
         this.visible = true;
         this.stale = false;
+        this.readRetryAvailable = true;
     }
 
     cancel() {
@@ -108,13 +109,27 @@ class RemoteControl {
             this.update();
         }
         const timeout = setTimeout(() => controller.abort(), 5000);
+        let retryableRead = false;
         try {
             const params = type === 'seek' ? { type, position: value } : type === 'speed' ? { type, speed: value } : { type };
             const options = type ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() } : { method: 'GET' };
-            const response = await fetch('/remote', { ...options, cache: 'no-store', signal: controller.signal });
-            if (!response.ok) throw new Error('Playback request failed');
+            let response;
+            try {
+                response = await fetch('/remote', { ...options, cache: 'no-store', signal: controller.signal });
+            } catch (error) {
+                retryableRead = !type && (error instanceof TypeError || error?.name === 'AbortError');
+                throw error;
+            }
+            if (!response.ok) {
+                retryableRead = !type && [502, 504].includes(response.status) && !response.headers.has('Retry-After');
+                throw new Error('Playback request failed');
+            }
             const body = readRemoteState(await response.json());
-            if (generation === this.generation) { this.state = body; this.stale = false; }
+            if (generation === this.generation) {
+                this.state = body;
+                this.stale = false;
+                this.readRetryAvailable = true;
+            }
         } catch (error) {
             if (generation === this.generation) { this.error = true; this.stale = true; }
         } finally {
@@ -124,6 +139,11 @@ class RemoteControl {
                 this.command = '';
                 this.update();
                 if (this.visible && !this.error) this.timer = setTimeout(() => this.request(), 1000);
+                else if (this.visible && retryableRead && this.readRetryAvailable) {
+                    // Only re-read; a timed-out control command may already have reached the TV.
+                    this.readRetryAvailable = false;
+                    this.timer = setTimeout(() => this.request(), 2000);
+                }
             }
         }
     }
