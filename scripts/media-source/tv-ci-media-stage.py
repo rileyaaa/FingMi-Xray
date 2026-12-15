@@ -12,6 +12,7 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CI = runpy.run_path(str(HERE / "tv-ci-receipt.py"))
+FIXTURE = runpy.run_path(str(HERE / "tv-ci-fixture-tools.py"))
 # The 95-minute job also needs its existing SDK downloads, Android isolation and receipt export.
 BUILD_SECONDS = 2880
 PRODUCERS = ("tv-compiler-inputs", "test-inputs", "open-media", "fingmi593-owned")
@@ -75,13 +76,18 @@ def stage(tmp, sdk, java, who):
     head = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], text=True,
                                    timeout=20).strip()
     CI["require"](head == who["source"], "CI_SOURCE_MISMATCH")
-    state = CI["Receipt"](tmp / "tv-synth-receipt", who).load()
+    report = CI["Receipt"](tmp / "tv-synth-receipt", who)
+    state = report.load()
     CI["require"](state["v"] == CI["MEDIA_VERSION"] and state["phase"] == "RUNNER_READY" and state["final"] is None,
                   "MEDIA_STAGE_PREFLIGHT_REQUIRED")
     CI["require"]((java / "bin/java").is_file() and (sdk / "build-tools/37.0.0/aapt2").is_file(),
                   "MEDIA_STAGE_SDK_OR_JDK")
-    CI["require"](all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")), "MEDIA_STAGE_FIXTURE_TOOL_MISSING")
     deadline = time.monotonic() + BUILD_SECONDS
+    try:
+        FIXTURE["ensure"](tmp, deadline, run_stage)
+    except FIXTURE["ToolError"] as error:
+        report.finish(str(error))
+        raise
     env = dict(os.environ, JAVA_HOME=str(java), ANDROID_HOME=str(sdk), PATH=str(java / "bin") + ":" + os.environ["PATH"],
                FINGMI_AAR=str(tmp / "fingmi593-owned/bridge.aar"), JOBS_PER_TARGET="2")
     for name, cmd, limit in steps(tmp, sdk):

@@ -113,6 +113,8 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'synthetic-media' }}
         run: |
           set -euo pipefail
+          unset LD_PRELOAD LD_LIBRARY_PATH
+          export PATH=/usr/bin:/bin
           python3 -I -B -u scripts/media-source/tv-ci-media-assets.py "$RUNNER_TEMP/tv-synth-media"
           python3 -I -B -u scripts/media-source/test-tv-ci-media.py "$RUNNER_TEMP/tv-synth-media"
       - name: Prepare Android 11 on this runner without accepting new license terms

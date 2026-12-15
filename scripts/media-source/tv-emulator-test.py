@@ -2,6 +2,7 @@
 """593 TV: one temporary Android 11 AVD, two known test APKs, no live data or external network."""
 import argparse
 import contextlib
+from datetime import datetime
 import fcntl
 import hashlib
 import http.server
@@ -57,14 +58,27 @@ def call(label, *argv, timeout=25, stdin="", check=True):
     return result
 
 
-def select_mode(folder):
+def select_mode(folder, *, record=False):
     marker = folder / ".ac/fingmi593-tv-test"
     require(not marker.is_symlink() and marker.is_file(), "TV_TEST_MODE_REQUIRED")
     with marker.open("rb") as stream:
-        raw = stream.read(64)
+        raw = stream.read(65)
     for mode in MODES:
         if raw == ("mode=" + mode + "\n").encode("ascii"):
             return mode
+    # Optional, inert batch identifier: UTC wall-clock label plus 01-99.
+    # Only this exact media mode may use it. Never return it into $(...), set
+    # an environment/output variable with it, or treat it as a command option.
+    match = re.fullmatch(rb"mode=synthetic-media\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    if match:
+        try:
+            datetime.strptime(match[1].decode("ascii"), "%Y%m%dt%H%M%Sz")
+        except ValueError:
+            raise Stop("TV_TEST_MODE_REQUIRED") from None
+        if record:
+            label = match[1].decode("ascii") + "-" + match[2].decode("ascii")
+            print("TV_TEST_MEDIA_BATCH", label, file=sys.stderr)
+        return "synthetic-media"
     raise Stop("TV_TEST_MODE_REQUIRED")
 
 
@@ -1225,7 +1239,7 @@ def main():
     opt = parser.parse_args()
     if opt.action == "select-mode":
         require(not opt.args and opt.mode is None, "UNEXPECTED_ARGUMENT")
-        print(select_mode(opt.folder))
+        print(select_mode(opt.folder, record=True))
         return
     require(opt.mode in MODES, "TV_TEST_MODE_REQUIRED")
     media = opt.mode == "synthetic-media"

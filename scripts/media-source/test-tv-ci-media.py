@@ -352,12 +352,52 @@ with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
     marker=root/".ac/fingmi593-tv-test"
     marker.parent.mkdir()
     rejects(lambda:T["select_mode"](root),"TV_TEST_MODE_REQUIRED")
-    for data in ("","mode=guess\n","mode=full\nmode=synthetic-media\n","mode=full","mode=full\r\n"):
-        marker.write_bytes(data.encode())
+    accepted = {
+        b"mode=full\n": ("full", ""),
+        b"mode=synthetic-media\n": ("synthetic-media", ""),
+        b"mode=synthetic-media\nrun=20261215t122010z-01\n": (
+            "synthetic-media", "TV_TEST_MEDIA_BATCH 20261215t122010z-01\n"),
+        b"mode=synthetic-media\nrun=20261215t122010z-99\n": (
+            "synthetic-media", "TV_TEST_MEDIA_BATCH 20261215t122010z-99\n"),
+    }
+    clean = b"mode=synthetic-media\n"
+    token = b"run=20261215t122010z-01"
+    rejected = (
+        b"", b"mode=guess\n", b"mode=full\nmode=synthetic-media\n", b"mode=full",
+        b"mode=full\r\n", b"mode=synthetic-media", b"mode=synthetic-media \n"+token+b"\n",
+        b"mode=full\n"+token+b"\n", clean+b"run=\n", clean+token, clean+token+b"\n\n",
+        clean+token+b"\nmode=full\n", clean+token+b"\n"+token+b"\n",
+        clean+b" "+token+b"\n", clean+token+b" \n", clean+token+b"\t\n",
+        clean+token+b"\r\n", clean+token+b"\0\n", clean+token+b";echo x\n",
+        clean+b"run=$(echo 20261215t122010z-01)\n", clean+b"run=`printf x`\n",
+        clean+token+b"/bad\n", clean+token+b"\n"+b"x"*128,
+        clean+b"run=20261215T122010Z-01\n", clean+b"run=20261215t122010z-00\n",
+        clean+b"run=20261215t122010z-100\n", clean+b"run=20260230t122010z-01\n",
+        clean+b"run=20261215t256010z-01\n", clean+"run=批次\n".encode("utf-8"),
+        clean.decode("ascii").encode("utf-16")+token+b"\n",
+        b"\xef\xbb\xbf"+clean+token+b"\n", clean+b"run="+b"x"*10000+b"\n",
+    )
+    entry=[sys.executable,"-I","-B","-u",str(HERE/"tv-emulator-test.py"),"select-mode",str(root)]
+    for data in rejected:
+        marker.write_bytes(data)
         rejects(lambda:T["select_mode"](root),"TV_TEST_MODE_REQUIRED")
-    for mode in T["MODES"]:
-        marker.write_text("mode="+mode+"\n")
-        assert T["select_mode"](root)==mode
+    # Real CLI matches the workflow's shell command substitution: recognized
+    # media mode is the only stdout; the fixed data-only label is stderr.
+    for data,(mode,label) in accepted.items():
+        marker.write_bytes(data)
+        result=subprocess.run(entry,check=True,capture_output=True,text=True,timeout=5)
+        assert result.stdout==mode+"\n" and result.stderr==label
+    for data in rejected:
+        marker.write_bytes(data)
+        result=subprocess.run(entry,check=False,capture_output=True,text=True,timeout=5)
+        assert result.returncode==1 and result.stdout=="" and result.stderr=="593 emulator check: TV_TEST_MODE_REQUIRED\n"
+    marker.unlink()
+    unrelated=root/"not-a-marker"
+    unrelated.write_bytes(clean+token+b"\n")
+    marker.symlink_to(unrelated)
+    rejects(lambda:T["select_mode"](root),"TV_TEST_MODE_REQUIRED")
+    print("MEDIA_MARKER_EXACT_CLI_ACCEPTS",len(accepted),"REFUSES",len(rejected),
+          "SYMLINK_REFUSED; ONLY_MODE_ON_STDOUT; BATCH_LABEL_STDERR_ONLY")
     argv=["tv-emulator-test.py","run",str(root/"phone-avd"),str(root/"media-pair")]
     with patch.object(sys,"argv",argv),patch.dict(T["main"].__globals__,private=Mock()) as scope:
         rejects(T["main"],"TV_TEST_MODE_REQUIRED")

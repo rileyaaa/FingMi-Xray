@@ -97,8 +97,10 @@ for case in ("READY", "LEGACY_RECEIPT", "NO_PREFLIGHT", "STALE_DIR", "WRONG_SOUR
         real = S["stage"].__globals__
         moment = (iter([0, 2800, 2881]) if case == "BUILD_BUDGET" else
                   iter([0]*8 + [2881]) if case == "LAST_ZERO_LATE" else None)
-        with patch.dict(real, run_stage=execute), \
-                patch.object(real["shutil"], "which", return_value=None if case == "NO_FIXTURE_TOOLS" else "/found"), \
+        def tools_ready(*_):
+            if case == "NO_FIXTURE_TOOLS":
+                raise real["FIXTURE"]["ToolError"]("MEDIA_STAGE_FIXTURE_BOTH_MISSING")
+        with patch.dict(real, run_stage=execute, FIXTURE={**real["FIXTURE"],"ensure":tools_ready}), \
                 patch.object(real["time"], "monotonic", side_effect=lambda: next(moment) if moment else 0), \
                 patch.object(subprocess,"check_output",return_value=got+"\n"):
             call = lambda: S["stage"](root, sdk, java, WHO)
@@ -115,7 +117,7 @@ for case in ("READY", "LEGACY_RECEIPT", "NO_PREFLIGHT", "STALE_DIR", "WRONG_SOUR
                                "PRODUCER_FAILURE":"MEDIA_STAGE_FAILED_MEDIA_ARCHIVES_BUILD_ONLY",
                                "BAD_SIGNED_IDENTITY":"APK_INPUT_REFUSED",
                                "BUILD_BUDGET":"MEDIA_STAGE_BUILD_BUDGET",
-                               "NO_FIXTURE_TOOLS":"MEDIA_STAGE_FIXTURE_TOOL_MISSING",
+                               "NO_FIXTURE_TOOLS":"MEDIA_STAGE_FIXTURE_BOTH_MISSING",
                                "STAMP_ONLY":"APK_INPUT_REFUSED",
                                "APK_CHANGED":"APK_INPUT_REFUSED",
                                "HELPER_CHANGED":"RECEIPT_FILE",
@@ -126,6 +128,8 @@ for case in ("READY", "LEGACY_RECEIPT", "NO_PREFLIGHT", "STALE_DIR", "WRONG_SOUR
                 if case == "BUILD_BUDGET":
                     assert limits == [80] and (root/"tv-compiler-inputs").exists()
         assert now.load()["phase"] != "ANDROID_READY"
+        if case == "NO_FIXTURE_TOOLS":
+            assert now.load()["cause"] == "MEDIA_STAGE_FIXTURE_BOTH_MISSING" and now.load()["final"] == "NOT_RUN"
         print("EXACT_STAGE_SEQUENCE",case,"calls",len(trace))
 
 # Reap only the process group created by this launcher on a timeout.
