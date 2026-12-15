@@ -128,12 +128,14 @@ def compile_java(work, sdk):
     return libs[:-1] if sdk else libs
 
 
-def producer(work, sdk, combined=False):
+def producer(work, sdk, combined=False, *, package_only=False):
     env = dict(os.environ, FINGMI593_FFMPEG_PROFILE="tv-decoder", FINGMI593_FFMPEG_SPDIF="1",
                FINGMI593_FFMPEG_MPEGTS="1", FINGMI593_ANDROID_AUDIO="1")
     if sdk:
         env["ANDROID_NDK_HOME"] = str(sdk.parents[2] / "ndk/30.0.16248370")
-    modes = [] if combined else ["--android-only" if sdk else "--host-only"]
+    require(not package_only or combined, "Use the unchanged paired native profile")
+    modes = (["--package-only"] if package_only else [] if combined
+             else ["--android-only" if sdk else "--host-only"])
     subprocess.run(["bash", HERE.parent / "fingmi593-ffmpeg-open-spike.sh",
                     *modes, work / "inputs/open", work / "native"],
                    env=env, check=True)
@@ -228,7 +230,9 @@ def main():
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--inputs", type=Path, help="Offline directory containing the exact lock tree")
     inputs.add_argument("--fetch", action="store_true", help="Use only the pinned upstream URLs")
+    parser.add_argument("--package-only", action="store_true")
     args = parser.parse_args()
+    require(not args.package_only or args.mode == "combined", "Package-only requires combined build")
     work = args.work.resolve()
     work.mkdir(mode=0o700)
     sdk = None
@@ -237,8 +241,8 @@ def main():
         checked(sdk.read_bytes(), SDK, "Android SDK 37 rev. 2")
     snapshot(args.inputs, work / "inputs")
     deps = compile_java(work, sdk)
-    producer(work, sdk, args.mode == "combined")
-    if args.mode in ("host", "combined"):
+    producer(work, sdk, args.mode == "combined", package_only=args.package_only)
+    if args.mode in ("host", "combined") and not args.package_only:
         host_verify(work)
         jdk = Path(os.environ["JAVA_HOME"]) / "include" if "JAVA_HOME" in os.environ else None
         if args.mode == "combined" or (jdk and (jdk / "jni.h").is_file()):

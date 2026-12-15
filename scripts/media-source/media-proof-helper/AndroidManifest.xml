@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.fingmi593.wholeproof" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30"/>
+  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:testOnly="true" android:label="593 fixture action test" />
+  <instrumentation android:name=".WholeProof" android:targetPackage="org.fingmi593.wholeproof" android:functionalTest="true" />
+</manifest>

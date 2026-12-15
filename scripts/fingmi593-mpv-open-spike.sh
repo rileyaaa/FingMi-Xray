@@ -4,7 +4,11 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 host=0
-if [[ "${1:-}" == --host-only ]]; then host=1; shift; fi
+package_only=0
+case "${1:-}" in
+  --host-only) host=1; shift ;;
+  --package-only) package_only=1; shift ;;
+esac
 if [[ $# != 4 || ($host != 1 && -z ${ANDROID_NDK_HOME:-}) ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-mpv-open-spike.sh <source inputs> <verified FFmpeg result> <trusted Libass result> <new output directory>' >&2
   exit 2
@@ -288,21 +292,23 @@ for i in "${!pids[@]}"; do
 done
 (( failed == 0 ))
 
-p="$b/linux-host/prefix"
-mkdir "$b/fixtures"
-python3 "$here/fingmi593-mpv-open-fixtures.py" generate "$b/fixtures"
-ffmpeg -nostdin -hide_banner -loglevel error -i "$b/fixtures/lower.wav" -i "$b/fixtures/embedded.ass" \
-  -map 0:a:0 -map 1:s:0 -c:a copy -c:s ass "$b/fixtures/embedded.mkv"
-cc -std=c17 -Wall -Wextra -Werror -I"$p/include" -I"$f/ffmpeg-8.1.4" -I"$f/linux-host" \
-  "$here/fingmi593-mpv-open-smoke.c" -L"$p/lib" -lmpv -L"$f/linux-host" -lffmpeg \
-  "-Wl,-rpath,$p/lib:$f/linux-host" "-Wl,-rpath-link,$p/lib" -o "$b/smoke"
-export LD_LIBRARY_PATH="$p/lib:$f/linux-host"
-unset LD_PRELOAD
-ldd -r "$p/lib/libmpv.so" > "$b/linux-link-receipt"
-if grep -Eq 'undefined symbol|not found' "$b/linux-link-receipt"; then exit 1; fi
-"$b/smoke" "$b/fixtures/lower.wav" "$b/fixtures/upper.wav" "$b/fixtures/edl-output.wav"
-python3 "$here/fingmi593-mpv-open-fixtures.py" verify "$b/fixtures"
-"$b/smoke" "$b/fixtures/embedded.mkv"
+if (( ! package_only )); then
+  p="$b/linux-host/prefix"
+  mkdir "$b/fixtures"
+  python3 "$here/fingmi593-mpv-open-fixtures.py" generate "$b/fixtures"
+  ffmpeg -nostdin -hide_banner -loglevel error -i "$b/fixtures/lower.wav" -i "$b/fixtures/embedded.ass" \
+    -map 0:a:0 -map 1:s:0 -c:a copy -c:s ass "$b/fixtures/embedded.mkv"
+  cc -std=c17 -Wall -Wextra -Werror -I"$p/include" -I"$f/ffmpeg-8.1.4" -I"$f/linux-host" \
+    "$here/fingmi593-mpv-open-smoke.c" -L"$p/lib" -lmpv -L"$f/linux-host" -lffmpeg \
+    "-Wl,-rpath,$p/lib:$f/linux-host" "-Wl,-rpath-link,$p/lib" -o "$b/smoke"
+  export LD_LIBRARY_PATH="$p/lib:$f/linux-host"
+  unset LD_PRELOAD
+  ldd -r "$p/lib/libmpv.so" > "$b/linux-link-receipt"
+  if grep -Eq 'undefined symbol|not found' "$b/linux-link-receipt"; then exit 1; fi
+  "$b/smoke" "$b/fixtures/lower.wav" "$b/fixtures/upper.wav" "$b/fixtures/edl-output.wav"
+  python3 "$here/fingmi593-mpv-open-fixtures.py" verify "$b/fixtures"
+  "$b/smoke" "$b/fixtures/embedded.mkv"
+fi
 if [[ "$host" == 1 ]]; then
   echo "MPV_HOST_ONLY; no Android artifacts or cohort"
   exit 0
@@ -317,4 +323,8 @@ printf '%s\n' "$pcm_tap" > "$b/POSTCLIP_PCM_MODE"
 printf '%s\n' "$frame_tag" > "$b/FRAME_TAG_MODE"
 printf '%s\n' "$owned_parts" > "$b/OWNED_SEGMENT_MODE"
 python3 -I "$here/mpv-surface-probe/native-av-cohort.py" seal "$prior" "$b" "$r" > "$b/AV-COHORT.sha256"
-echo 'PASS: dual-ARM native link and Linux MPV smoke, not Android playback or an APK.'
+if (( package_only )); then
+  echo 'MPV_BUILD_ONLY; no host smoke was run'
+else
+  echo 'PASS: dual-ARM native link and Linux MPV smoke, not Android playback or an APK.'
+fi

@@ -211,12 +211,20 @@ def catvod_alignment(project):
     return "\n".join(body + ["    }", "}", ""])
 
 
-def sign_pair(project, work, gate, pins, output):
+def sign_pair(project, work, gate, pins, output, *, media=False):
     unsigned = A["apks"](project, gate, pins)
     print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
     stage = work / "pair"
     stage.mkdir(mode=0o700)
     signed = {}
+    sdk = gate.tools.parents[1]
+    helper_tool = module("ci-media-helper")
+    helper_unsigned = None
+    if media:
+        try:
+            helper_unsigned = helper_tool["build"](gate, sdk, work)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            print("TV_SYNTHETIC_UI_HELPER NOT_RUN")
     with TemporaryDirectory(dir=work) as keys:
         k = Path(keys)
         # A fresh, single-test signer, never read from or written to existing keystores.
@@ -234,6 +242,8 @@ def sign_pair(project, work, gate, pins, output):
             require(sha(original) == unsigned[abi], "APK changed before test signing")
             classes = {t for key, data in contents.items() if key.endswith(".dex") for t in A["dex_types"](data)}
             require(PHONE <= classes, "Missing phone, policy or TV editor")
+            if media and abi != "arm64-v8a":
+                continue
             target = stage / (abi + ".apk")
             gate.call("Throwaway Android test signature", gate.java, "-jar", gate.tools / "lib/apksigner.jar",
                       "sign", "--key", k / "key.pk8", "--cert", k / "cert.der",
@@ -245,20 +255,41 @@ def sign_pair(project, work, gate, pins, output):
             gate.read_manifest(target, "com.fongmi.android.tv", abi, 593, "5.9.3", True)
             data = read(target)
             require(O["archive"](data) == contents, "Signature changed payload")
+            if media:
+                target.chmod(0o600)
             signed[abi] = sha(data)
             print("TV_TEST_SIGNED", abi, len(data), signed[abi], "native", sum(a == abi for a, _ in pins),
                   "v2 verified, disposable key, no release")
-    require({p.name for p in stage.iterdir()} == {abi + ".apk" for abi in A["ABIS"]}, "Wrong test pair")
+        if helper_unsigned is not None:
+            helper = stage / "media-helper.apk"
+            gate.call("Sign synthetic track helper with the one-run key", gate.java, "-jar", gate.tools/"lib/apksigner.jar",
+                      "sign","--key",k/"key.pk8","--cert",k/"cert.der",
+                      "--v1-signing-enabled","false","--v2-signing-enabled","true",
+                      "--v3-signing-enabled","false","--v4-signing-enabled","false","--out",helper,helper_unsigned)
+            gate.verify_signature(helper,cert)
+            gate.verify_alignment(helper)
+            blob=read(helper)
+            require(O["archive"](blob)==O["archive"](read(helper_unsigned)) and
+                    0<len(blob)<=helper_tool["MAX_HELPER"],"Synthetic helper changed when signing")
+            helper.chmod(0o600)
+    expected_files = {abi + ".apk" for abi in (("arm64-v8a",) if media else A["ABIS"])}
+    if helper_unsigned is not None:
+        expected_files.add("media-helper.apk")
+    require({p.name for p in stage.iterdir()} == expected_files, "Wrong test pair")
     require(not os.path.lexists(output), "Previous test pair present")
     # Bind the later install to this exact tested, signed pair. Never export the APKs or this file.
     ci_id = (runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))["identity"](os.environ)
              if os.environ.get("GITHUB_ACTIONS") == "true" else None)
     with os.fdopen(os.open(stage / "signed-pair.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         json.dump({"identity": ci_id, "sha256": signed}, f, sort_keys=True, separators=(",", ":"))
+    if helper_unsigned is not None:
+        with os.fdopen(os.open(stage/"media-helper.json",os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"w") as f:
+            json.dump(dict(identity=ci_id,size=len(blob),sha256=sha(blob)),f,sort_keys=True,separators=(",",":"))
+        print("TV_SYNTHETIC_UI_HELPER SIGNED_V2_ALIGNED",len(blob))
     stage.rename(output)
 
 
-def assemble(root, sdk):
+def assemble(root, sdk, *, media=False):
     tmp = root.parent
     java = root / "jbr"
     require(all(M["toolchain"](java, sdk).values()), "Toolchain changed")
@@ -275,7 +306,17 @@ def assemble(root, sdk):
         replacements = derived(root, project / "derived")
         (project / "settings.gradle").write_text(settings())
         (project / "build.gradle").write_text(plugins())
-        (project / "app/build.gradle").write_text(A["dsl"](names, deps) + EXPORT)
+        app_dsl = A["dsl"](names, deps)
+        if media:
+            # Select the existing verified toolchain in this disposable DSL.
+            # AGP otherwise asks for 36.0.0 even when pinned 37.0.0 is preinstalled.
+            def pinned_build_tools(dsl):
+                require(dsl.count("android {\n") == 1 and "buildToolsVersion" not in dsl, "Unexpected Android DSL")
+                return dsl.replace("android {\n", 'android {\n    buildToolsVersion = "37.0.0"\n', 1)
+            app_dsl = pinned_build_tools(app_dsl)
+            catvod_dsl = project / "catvod/build.gradle"
+            catvod_dsl.write_text(pinned_build_tools(read(catvod_dsl).decode()))
+        (project / "app/build.gradle").write_text(app_dsl + EXPORT)
         with TemporaryDirectory(dir=work) as metadata:
             A["gradle"](Path(metadata), root / "gradle.zip", java, sdk, project, [":app:exportTvVersions"])
         (project / "build.gradle").write_text(plugins() + catvod_alignment(project))
@@ -287,14 +328,18 @@ def assemble(root, sdk):
         selection(selected, stock)
         extra = A["native_extras"](entries, project / "verified", selected)
         require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")
-        sign_pair(project, work, gate, pins | extra | replacements, tmp / "test-pair")
+        sign_pair(project, work, gate, pins | extra | replacements,
+                  tmp / ("media-pair" if media else "test-pair"), media=media)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["prepare", "assemble"])
+    parser.add_argument("stage", choices=["prepare", "assemble", "assemble-media"])
     args = parser.parse_args()
     temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(not temp.is_relative_to(A["ROOT"]), "Use a separate test workspace")
-    {"prepare": prepare, "assemble": assemble}[args.stage](temp / "test-inputs",
-                                                          Path(os.environ["ANDROID_HOME"]).resolve(strict=True))
+    sdk = Path(os.environ["ANDROID_HOME"]).resolve(strict=True)
+    if args.stage == "prepare":
+        prepare(temp / "test-inputs", sdk)
+    else:
+        assemble(temp / "test-inputs", sdk, media=args.stage == "assemble-media")

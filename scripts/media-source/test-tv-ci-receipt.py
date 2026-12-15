@@ -182,7 +182,7 @@ class Diagnostics(ut.TestCase):
         sdk=self.root/"sdk"
         sdk.mkdir()
         with patch.dict(os.environ,self.runner_environment(sdk),clear=True), patch.object(sys,"argv",
-              ["tv-emulator-test.py","run", str(avd),str(self.root/"test-pair")]), \
+              ["tv-emulator-test.py","run", str(avd),str(self.root/"test-pair"),"--mode","full"]), \
               patch.dict(G,REPORT=None,private=Mock(return_value=None),call=Mock(return_value=WHO["source"])):
             with self.assertRaisesRegex(TV["Stop"],"ANDROID_RECEIPT_INCOMPLETE"):
                 TV["main"]()
@@ -210,12 +210,12 @@ class Diagnostics(ut.TestCase):
         avd.mkdir()
         sdk=self.root/"sdk"
         sdk.mkdir()
-        def child(*args):
+        def child(*args, **kwargs):
             self.all_case_evidence()
             if outcome != "success":
                 raise TV["Stop"]("ISOLATED_ISOLATED_FAILED")
         run=Mock(side_effect=child)
-        with patch.dict(os.environ,{**self.runner_environment(sdk),"GITHUB_JOB":job},clear=True),              patch.object(sys,"argv",["tv-emulator-test.py","run",str(avd),str(self.root/"test-pair")]),              patch.dict(G,REPORT=None,private=run,call=Mock(return_value=checkout)):
+        with patch.dict(os.environ,{**self.runner_environment(sdk),"GITHUB_JOB":job},clear=True),              patch.object(sys,"argv",["tv-emulator-test.py","run",str(avd),str(self.root/"test-pair"),"--mode","full"]),              patch.dict(G,REPORT=None,private=run,call=Mock(return_value=checkout)):
             if outcome == "success":
                 TV["entry"]()
             else:
@@ -293,7 +293,7 @@ class Diagnostics(ut.TestCase):
         avd=self.root/"phone-avd"
         output=self.root/"GITHUB_OUTPUT"
         with patch.dict(os.environ,{**self.runner_environment(self.root),"GITHUB_OUTPUT":str(output),
-                                   "TV_CI_JOB_STATUS":"failure"},clear=True),              patch.object(sys,"argv",["tv-emulator-test.py","export-receipt",str(avd)]),              patch.dict(G,REPORT=None), contextlib.redirect_stdout(io.StringIO()) as stdout:
+                                   "TV_CI_JOB_STATUS":"failure"},clear=True),              patch.object(sys,"argv",["tv-emulator-test.py","export-receipt",str(avd),"--mode","full"]),              patch.dict(G,REPORT=None), contextlib.redirect_stdout(io.StringIO()) as stdout:
             TV["entry"]()
         self.assertEqual(output.read_text(),"checked=true\n")
         self.assertIn("NOT_RUN RUNNER_READY PRIOR_STEP_FAILED",stdout.getvalue())

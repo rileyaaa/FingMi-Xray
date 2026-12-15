@@ -5,8 +5,10 @@ set -euo pipefail
 export LC_ALL=C TZ=UTC
 umask 077
 die() { echo "$*" >&2; exit 2; }
+package_only=0
+if [[ "${1:-}" == --package-only ]]; then package_only=1; shift; fi
 if [[ $# != 2 ]]; then
-  die "usage: $0 <verified offline Go proxy directory> <new output directory outside checkout>"
+  die "usage: $0 [--package-only] <verified offline Go proxy directory> <new output directory outside checkout>"
 fi
 : "${ANDROID_HOME:?Set ANDROID_HOME to the verified Android SDK37}"
 : "${ANDROID_NDK_HOME:=$ANDROID_HOME/ndk/30.0.16248370}"
@@ -103,7 +105,9 @@ import (
 GO
 go build -trimpath -o "$stage/bin/" golang.org/x/mobile/cmd/gobind golang.org/x/mobile/cmd/gomobile
 export PATH="$stage/bin:$PATH"
-go test -count=1 "$module/bridge"
+if (( ! package_only )); then
+  go test -count=1 "$module/bridge"
+fi
 # Pinned gomobile ignores a failed graph query and leaves an empty go.mod.
 # Fail at the original lookup instead, with the actual absent module name.
 for target in arm arm64; do

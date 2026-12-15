@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """593 TV: one temporary Android 11 AVD, two known test APKs, no live data or external network."""
 import argparse
+import contextlib
 import fcntl
 import hashlib
 import http.server
@@ -28,6 +29,9 @@ SERIAL = "emulator-5554"
 GIB = 1024**3
 CI = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))
 REPORT = None
+MODES = ("full", "synthetic-media")
+MEDIA = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media.py")))
+MEDIA_ASSETS = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media-assets.py")))
 
 
 class Stop(Exception):
@@ -53,6 +57,33 @@ def call(label, *argv, timeout=25, stdin="", check=True):
     return result
 
 
+def select_mode(folder):
+    marker = folder / ".ac/fingmi593-tv-test"
+    require(not marker.is_symlink() and marker.is_file(), "TV_TEST_MODE_REQUIRED")
+    with marker.open("rb") as stream:
+        raw = stream.read(64)
+    for mode in MODES:
+        if raw == ("mode=" + mode + "\n").encode("ascii"):
+            return mode
+    raise Stop("TV_TEST_MODE_REQUIRED")
+
+
+def check_mode(report, mode):
+    result = report.load()
+    require(result["v"] == (CI["MEDIA_VERSION"] if mode == "synthetic-media" else 1),
+            "RECEIPT_LANE_MISMATCH")
+    return result
+
+
+def media_apk(pair, who):
+    if not os.path.lexists(pair):
+        raise Stop("MEDIA_APK_NOT_STAGED")
+    try:
+        return CI["staged_media"](pair, who)
+    except (OSError, ValueError):
+        raise Stop("APK_INPUT_REFUSED") from None
+
+
 def sdk_tools(root, sdk):
     for key, name in (("HOME", "home"), ("ANDROID_USER_HOME", "home/.android"),
                       ("ANDROID_EMULATOR_HOME", "home/.android"), ("ANDROID_AVD_HOME", "avd"),
@@ -66,22 +97,26 @@ def sdk_tools(root, sdk):
     os.environ.pop("ANDROID_SDK_HOME", None)
 
 
-def private(action, root, sdk, pair=None):
+def private(action, root, sdk, pair=None, *, mode="full"):
     require(Path("/run/systemd/system").is_dir(), "SYSTEMD_REQUIRED")
     require(Path("/dev/kvm").is_char_device(), "KVM_DEVICE_MISSING")
     # Only the unit launcher needs sudo. Emulator and adb run as the unprivileged job user.
     extra = []
     if Path("/dev/kvm").group() == "kvm":
         extra = ["-p", "SupplementaryGroups=kvm"]
+    # The media lane has fewer cases and an existing internal 1120 s guest
+    # deadline; retain time for process teardown, not legacy suites.
+    runtime = (1230 if action == "isolated" else 90) if mode == "synthetic-media" else 1500
     args = ["sudo", "-n", "/usr/bin/systemd-run", "--quiet", "--wait", "--pipe",
             "--collect", "--service-type=exec", "--uid=" + str(os.getuid()),
             "--gid=" + str(os.getgid()), "--working-directory=" + str(root),
             "-p", "PrivateNetwork=yes", "-p", "NoNewPrivileges=yes", "-p", "PrivateTmp=yes",
-            "-p", "RuntimeMaxSec=1500", "-p", "TimeoutStopSec=15", *extra,
+            "-p", f"RuntimeMaxSec={runtime}", "-p", "TimeoutStopSec=15", *extra,
             "--", "/usr/bin/python3", "-I", "-B", "-u", str(Path(__file__).resolve()),
             action, str(root), str(sdk)]
     if pair:
         args.append(str(pair))
+    args.extend(("--mode", mode))
     if REPORT is not None:
         for key in ("run", "attempt", "source", "job"):
             args.extend(("--ci-" + key, REPORT.who[key]))
@@ -100,7 +135,7 @@ def probe():
     print("PASS private network: loopback only; KVM API 12")
 
 
-def prepare(root, sdk):
+def prepare(root, sdk, *, mode="full"):
     require(not root.exists(), "USE_NEW_AVD_FOLDER")
     root.mkdir(mode=0o700)
     sdk_tools(root, sdk)
@@ -108,7 +143,7 @@ def prepare(root, sdk):
     sdkman, avdman = tools / "sdkmanager", tools / "avdmanager"
     require(sdkman.is_file() and avdman.is_file(), "SDKMANAGER_OR_AVDMANAGER_MISSING")
     require((sdk / "platform-tools/adb").is_file(), "ADB_MISSING")
-    private("probe", root, sdk)
+    private("probe", root, sdk, mode=mode)
     image = sdk / "system-images/android-30/google_apis/x86_64"
     emulator = sdk / "emulator/emulator"
     missing = [name for name, path in (("emulator", emulator), (IMAGE, image / "system.img"))
@@ -117,6 +152,7 @@ def prepare(root, sdk):
     print("Available GiB:", free)
     require(free >= (10 if missing else 5), "AVD_DISK_LOW")
     if missing:
+        download_limit = 360 if mode == "synthetic-media" else 480
         license_file = sdk / "licenses/android-sdk-license"
         require(license_file.is_file() and license_file.read_bytes().strip(),
                 "SDK_LICENSE_NOT_PREEXISTING")
@@ -125,7 +161,7 @@ def prepare(root, sdk):
         for package in missing:
             kind = "EMULATOR" if package == "emulator" else "API30_IMAGE"
             step = call(kind + "_DOWNLOAD", sdkman, "--sdk_root=" + str(sdk),
-                        "--install", package, timeout=480, check=False)
+                        "--install", package, timeout=download_limit, check=False)
             require(license_file.read_bytes() == old and not re.search(
                 r"(?i)accept\?|\[y/N\]|licen[sc]e.*(?:not accepted|not been accepted)", step.stdout),
                     kind + "_LICENSE_REQUIRED")
@@ -1029,19 +1065,108 @@ def batch(abi, apk, root, expected=None):
     return failed
 
 
-def isolated(root, sdk, pair):
+def run_media_case(abi, pair, assets, family, deadline):
+    env=dict(globals())
+    prefix="MEDIA_"+family
+    if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
+        REPORT.observe(abi,prefix+"_SKIP","NOT_RUN_INPUTS" if assets is None else "NOT_RUN_TIME")
+        return False
+    limit=min(deadline,time.monotonic()+(200 if family=="MKV" else 85))
+    def remaining():
+        budget=limit-time.monotonic()
+        require(budget>=1,"MEDIA_TIME_WINDOW")
+        return budget
+    def scoped_shell(*args,timeout=20,check=True):
+        return shell(*args,timeout=min(timeout,remaining()),check=check)
+    def scoped_wait(fn,label,seconds=20):
+        return wait(fn,label,min(seconds,remaining()))
+    def foreground():
+        return any("mCurrentFocus=" in line and PKG + "/" in line and
+                   re.search(r"/[^ ]*\.activity\.VideoActivity(?:[ }]|$)", line)
+                   for line in scoped_shell("dumpsys", "window").splitlines())
+    env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell)
+    def report(kind, field, value):
+        if field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"]:
+            REPORT.observe(abi,prefix+"_"+field,value)
+        print(abi,"MEDIA",kind,field,value)
+    with contextlib.ExitStack() as stack:
+        controls=None
+        if family=="MKV":
+            try:
+                controls=stack.enter_context(MEDIA["helper"](env,pair,REPORT.who))
+            except (Stop,OSError,ValueError):
+                print(abi,"MEDIA MKV HELPER NOT_RUN")
+        try:
+            answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
+                                time.sleep,time.monotonic)
+        except ValueError:
+            raise Stop("MEDIA_ASSERTION_NOT_MET") from None
+        if answer is None:  # Playback still has its own positive evidence.
+            return False
+        require(answer,"MEDIA_CONTROL_NOT_WITNESSED")
+    return True
+
+
+def media_batch(abi, apk, pin, assets, deadline):
+    # Intentionally separate from batch(): no feature or native diagnostics can
+    # enter this call graph, even when a media case fails or needs cleanup.
+    require((abi,) == CI["MEDIA_ABIS"] and REPORT is not None and
+            check_mode(REPORT, "synthetic-media")["phase"] == "ANDROID_READY",
+            "ANDROID_RECEIPT_INCOMPLETE")
+    REPORT.install(abi, "STARTED")
+    package_info(abi, apk, pin)
+    try:
+        REPORT.install(abi, "VERIFIED")
+        REPORT.case(abi, "MEDIA_HOME", "STARTED")
+        try:
+            start()  # one cold start/focus check, not the legacy resume/settings suite
+        except (Stop, OSError):
+            REPORT.case(abi, "MEDIA_HOME", "ASSERTION_NOT_MET")
+            return ["MEDIA_HOME"]
+        REPORT.case(abi, "MEDIA_HOME", "VERIFIED")
+        failed = []
+        for family in CI["MEDIA_FAMILIES"]:
+            case = "MEDIA_" + family
+            REPORT.case(abi, case, "STARTED")
+            try:
+                result = "VERIFIED" if run_media_case(abi, apk.parent, assets, family, deadline) else "NOT_RUN"
+            except (Stop, OSError, ValueError):
+                print(abi, case, "ASSERTION_NOT_MET")
+                result = "ASSERTION_NOT_MET"
+            REPORT.case(abi, case, result)
+            if result != "VERIFIED":
+                failed.append(case)
+        return failed
+    finally:
+        require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
+
+
+def isolated(root, sdk, pair, *, mode="full"):
+    require(mode in MODES, "TV_TEST_MODE_REQUIRED")
+    media = mode == "synthetic-media"
+    deadline = time.monotonic() + 1120
     probe()
     sdk_tools(root, sdk)
-    try:
-        pins = CI["signed_pair"](pair, REPORT.who) if REPORT is not None else None
-    except (OSError, ValueError):
-        raise Stop("APK_INPUT_REFUSED") from None
-    for abi in ABIS:
-        file = pair / (abi + ".apk")
-        require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
+    if media:
+        require(REPORT is not None and check_mode(REPORT, mode)["phase"] == "AVD_READY",
+                "AVD_NOT_PREPARED")
+        media_file, media_pin = media_apk(pair, REPORT.who)
+        try:
+            assets = MEDIA_ASSETS["load_assets"](root.parent / "tv-synth-media", REPORT.who)
+        except (OSError, ValueError, ET.ParseError):
+            raise Stop("MEDIA_FIXTURES_NOT_STAGED") from None
+    else:
+        try:
+            pins = CI["signed_pair"](pair, REPORT.who) if REPORT is not None else None
+        except (OSError, ValueError):
+            raise Stop("APK_INPUT_REFUSED") from None
+        for abi in ABIS:
+            file = pair / (abi + ".apk")
+            require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
     emulator = sdk / "emulator/emulator"
     call("KVM_ACCEL", emulator, "-accel-check")
-    make_clip(root)
+    if not media:
+        make_clip(root)
     adb("start-server")
     proc = None
     failures = []
@@ -1064,15 +1189,18 @@ def isolated(root, sdk, pair):
         require(shell("settings", "get", "secure", "show_ime_with_hard_keyboard") == "0",
                 "HARDWARE_IME_SETTING")
         shell("settings", "put", "system", "screen_off_timeout", "1800000")
-        for abi in ABIS:
+        for abi in (CI["MEDIA_ABIS"] if media else ABIS):
             if abi not in abis:
                 print(abi, "NOT_RUN ABI not advertised by official image")
                 failures.append(abi)
                 if REPORT is not None:
                     REPORT.install(abi, "UNADVERTISED")
                 continue
-            apk = pair / (abi + ".apk")
-            failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
+            if media:
+                failures.extend(media_batch(abi, media_file, media_pin, assets, deadline))
+            else:
+                apk = pair / (abi + ".apk")
+                failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
     finally:
         if proc and proc.poll() is None:
             adb("emu", "kill", timeout=10, check=False)
@@ -1088,23 +1216,33 @@ def isolated(root, sdk, pair):
 def main():
     global REPORT
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("preflight", "preflight-probe", "prepare", "run", "probe", "isolated", "export-receipt"))
+    parser.add_argument("action", choices=("select-mode", "preflight", "preflight-probe", "prepare", "run", "probe", "isolated", "export-receipt"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("args", nargs="*", type=Path)
+    parser.add_argument("--mode", choices=MODES)
     for key in ("run", "attempt", "source", "job"):
         parser.add_argument("--ci-" + key)
     opt = parser.parse_args()
+    if opt.action == "select-mode":
+        require(not opt.args and opt.mode is None, "UNEXPECTED_ARGUMENT")
+        print(select_mode(opt.folder))
+        return
+    require(opt.mode in MODES, "TV_TEST_MODE_REQUIRED")
+    media = opt.mode == "synthetic-media"
     require(os.getuid() != 0, "UNPRIVILEGED_ONLY")
     root = opt.folder.resolve()
     if opt.action in ("probe", "isolated", "preflight-probe"):
         require(all((opt.ci_run, opt.ci_attempt, opt.ci_source, opt.ci_job)), "CI_RUN_REQUIRED")
-        REPORT = CI["Receipt"](root.parent / "tv-synth-receipt",
+        report = CI["Receipt"](root.parent / "tv-synth-receipt",
                                dict(run=opt.ci_run, attempt=opt.ci_attempt, source=opt.ci_source, job=opt.ci_job))
-        REPORT.load()
+        check_mode(report, opt.mode)
+        REPORT = report
     if opt.action == "preflight-probe":
+        require(len(opt.args) == 1, "UNEXPECTED_ARGUMENT")
         probe()
         return
     if opt.action == "probe":
+        require(len(opt.args) == 1, "UNEXPECTED_ARGUMENT")
         probe()
         sdk_tools(root, opt.args[0])
         adb("start-server")
@@ -1114,31 +1252,37 @@ def main():
         finally:
             adb("kill-server")
     elif opt.action == "isolated":
-        isolated(root, *opt.args)
+        require(len(opt.args) == 2, "UNEXPECTED_ARGUMENT")
+        isolated(root, *opt.args, mode=opt.mode)
     else:
         tmp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
         require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
-        REPORT = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
+        report = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
         if opt.action == "preflight":
-            new_report = REPORT
-            REPORT = None
-            new_report.start()
-            REPORT = new_report
+            report.start(media=media)
+        elif opt.action == "export-receipt" and not report.folder.exists():
+            print("TV_CI_RECEIPT_NONE")
+            return
+        check_mode(report, opt.mode)
+        REPORT = report
         require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                 and os.environ.get("RUNNER_OS") == "Linux", "HOSTED_LINUX_RUNNER_ONLY")
         if opt.action == "export-receipt":
             require(not opt.args, "UNEXPECTED_ARGUMENT")
-            if not REPORT.folder.exists():
-                print("TV_CI_RECEIPT_NONE")
-                return
             out = REPORT.export(tmp / "tv-synth-export", os.environ.get("TV_CI_JOB_STATUS", ""))
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="ascii") as f:
                 f.write("checked=true\n")
-            print("TV_CI_RECEIPT", out["final"] or "NOT_FINAL", out["phase"], out["cause"] or "NONE")
+            if media:
+                print("TV_CI_RECEIPT_MEDIA", out["final"] or "NOT_FINAL", out["phase"], out["cause"] or "NONE")
+            else:
+                print("TV_CI_RECEIPT", out["final"] or "NOT_FINAL", out["phase"], out["cause"] or "NONE")
             return
         project = Path(__file__).resolve().parents[2]
         require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
+        pair_folder = tmp / ("media-pair" if media else "test-pair")
+        if media and opt.action in ("prepare", "run"):
+            media_apk(pair_folder, REPORT.who)
         require(bool(os.environ.get("ANDROID_HOME")), "SDK_REQUIRED")
         sdk = Path(os.environ["ANDROID_HOME"]).resolve(strict=True)
         if opt.action == "preflight":
@@ -1147,19 +1291,19 @@ def main():
             require(all(not p.is_relative_to(d) for p in (tmp, sdk) for d in ("/tmp", "/var/tmp")),
                     "ISOLATION_PATH_UNSUPPORTED")
             with tempfile.TemporaryDirectory(prefix="tv-probe-", dir=tmp) as scratch:
-                private("preflight-probe", Path(scratch).resolve(), sdk)
+                private("preflight-probe", Path(scratch).resolve(), sdk, mode=opt.mode)
             REPORT.advance("RUNNER_READY")
         elif opt.action == "prepare":
             state = REPORT.load()
             require(state["phase"] == "RUNNER_READY" and state["final"] is None, "RUNNER_PREFLIGHT_REQUIRED")
-            prepare(root, sdk)
+            prepare(root, sdk, mode=opt.mode)
             REPORT.advance("AVD_READY")
         else:
             state = REPORT.load()
             require(state["phase"] == "AVD_READY" and state["final"] is None, "AVD_NOT_PREPARED")
-            require(root.is_dir() and len(opt.args) == 1 and opt.args[0].resolve() == tmp / "test-pair",
+            require(root.is_dir() and len(opt.args) == 1 and opt.args[0] == pair_folder and not pair_folder.is_symlink(),
                     "PAIR_TEMP_PATH")
-            private("isolated", root, sdk, opt.args[0].resolve())
+            private("isolated", root, sdk, pair_folder, mode=opt.mode)
             # The child provides facts, never a successful final verdict. Only accept
             # completion after systemd-run observed a zero exit (including cleanup).
             state = REPORT.load()

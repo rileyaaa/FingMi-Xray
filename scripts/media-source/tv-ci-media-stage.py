@@ -1,0 +1,127 @@
+"""Build and sign only the same job's media fixture; no device or diagnostic programs."""
+import os
+import re
+from pathlib import Path
+import runpy
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+CI = runpy.run_path(str(HERE / "tv-ci-receipt.py"))
+# The 95-minute job also needs its existing SDK downloads, Android isolation and receipt export.
+BUILD_SECONDS = 2880
+PRODUCERS = ("tv-compiler-inputs", "test-inputs", "open-media", "fingmi593-owned")
+
+
+def steps(tmp, sdk):
+    def py(script, *args):
+        return (sys.executable, "-I", "-B", "-u", str(HERE / script), *map(str, args))
+
+    guava = tmp / "test-inputs/m2/com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.jar"
+    return (
+        ("LOCKED_COMPILER_INPUTS", py("tv-preflight.py", tmp / "tv-compiler-inputs"), 720),
+        ("OFFLINE_APP_MODULES", py("tv-test-apk.py", "prepare"), 1500),
+        ("MEDIA_ARCHIVES_BUILD_ONLY", py("build-mpv.py", tmp / "open-media", "--fetch", "--package-only",
+                                           "--package-guava", guava), 2400),
+        ("ANDROID_RESOURCES", py("../fingmi593-tv-resources.py", sdk / "build-tools/37.0.0"), 90),
+        ("PASSIVE_APP_DEPENDENCY", ("/bin/bash", str(HERE.parent / "xray-android-repro/check-tv.sh"),
+                                    "--stage-package"), 900),
+        ("SOURCE_TYPECHECK", py("tv-compile.py", tmp / "open-media", "--extras", tmp / "tv-compiler-inputs"), 600),
+        ("SIGN_ARM64_ONLY", py("tv-test-apk.py", "assemble-media"), 1500),
+    )
+
+
+def run_stage(cmd, env, timeout, stdout=None):
+    # A timeout must not leave a compiler/linker holding resources in the runner.
+    with subprocess.Popen(cmd, env=env, stdout=stdout, start_new_session=True) as child:
+        try:
+            rc = child.wait(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+            raise
+        if rc:
+            raise subprocess.CalledProcessError(rc, cmd)
+
+
+def clean_producers(tmp):
+    # Refuse any mounted producer (including same-device Linux bind mounts)
+    # without scanning the filesystem. fd-based rmtree does not follow links.
+    CI["require"](shutil.rmtree.avoids_symlink_attacks, "MEDIA_STAGE_UNSAFE_CLEANUP")
+    folders = tuple(tmp / name for name in PRODUCERS)
+    for folder in folders:
+        CI["exact_dir"](folder)
+    with Path("/proc/self/mountinfo").open("r", encoding="utf-8", errors="surrogateescape") as mounts:
+        for line in mounts:
+            mount = Path(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), line.split()[4]))
+            CI["require"](not any(mount.is_relative_to(folder) for folder in folders),
+                          "MEDIA_STAGE_CLEANUP_MOUNT")
+    for folder in folders:
+        shutil.rmtree(folder)
+
+
+def stage(tmp, sdk, java, who):
+    # Existing locks and HTTPS-only download rules remain inside the producers.
+    # Never accept an archive/old signature, or resume an incomplete earlier build.
+    for name in (*PRODUCERS, "media-pair"):
+        CI["require"](not os.path.lexists(tmp / name), "MEDIA_STAGE_REUSED_INPUT")
+    head = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], text=True,
+                                   timeout=20).strip()
+    CI["require"](head == who["source"], "CI_SOURCE_MISMATCH")
+    state = CI["Receipt"](tmp / "tv-synth-receipt", who).load()
+    CI["require"](state["v"] == CI["MEDIA_VERSION"] and state["phase"] == "RUNNER_READY" and state["final"] is None,
+                  "MEDIA_STAGE_PREFLIGHT_REQUIRED")
+    CI["require"]((java / "bin/java").is_file() and (sdk / "build-tools/37.0.0/aapt2").is_file(),
+                  "MEDIA_STAGE_SDK_OR_JDK")
+    CI["require"](all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")), "MEDIA_STAGE_FIXTURE_TOOL_MISSING")
+    deadline = time.monotonic() + BUILD_SECONDS
+    env = dict(os.environ, JAVA_HOME=str(java), ANDROID_HOME=str(sdk), PATH=str(java / "bin") + ":" + os.environ["PATH"],
+               FINGMI_AAR=str(tmp / "fingmi593-owned/bridge.aar"), JOBS_PER_TARGET="2")
+    for name, cmd, limit in steps(tmp, sdk):
+        limit = min(limit, deadline - time.monotonic())
+        CI["require"](limit > 0, "MEDIA_STAGE_BUILD_BUDGET")
+        print("TV_MEDIA_STAGE", name, "START", flush=True)
+        try:
+            if name == "SOURCE_TYPECHECK":
+                with (tmp / "test-inputs/attribution").open("xb") as out:
+                    run_stage(cmd, env, limit, stdout=out)
+            else:
+                run_stage(cmd, env, limit)
+        except subprocess.TimeoutExpired:
+            raise ValueError("MEDIA_STAGE_TIMEOUT_" + name) from None
+        except (subprocess.SubprocessError, OSError):
+            raise ValueError("MEDIA_STAGE_FAILED_" + name) from None
+        print("TV_MEDIA_STAGE", name, "OK", flush=True)
+    CI["require"](time.monotonic() < deadline, "MEDIA_STAGE_BUILD_BUDGET")
+    CI["staged_media"](tmp / "media-pair", who)
+    CI["require"](time.monotonic() < deadline, "MEDIA_STAGE_BUILD_BUDGET")
+    # AVD needs 10 GiB before a cold SDK installation and does not read these.
+    clean_producers(tmp)
+    CI["require"](time.monotonic() < deadline, "MEDIA_STAGE_BUILD_BUDGET")
+
+
+def main():
+    CI["require"](len(sys.argv) == 1 and os.getuid() != 0 and os.environ.get("GITHUB_ACTIONS") == "true"
+                  and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+                  and os.environ.get("RUNNER_OS") == "Linux", "MEDIA_STAGE_HOSTED_ONLY")
+    tmp, sdk, java = (Path(os.environ[key]).resolve(strict=True) for key in
+                      ("RUNNER_TEMP", "ANDROID_HOME", "JAVA_HOME_21_X64"))
+    CI["require"](not tmp.is_relative_to(ROOT), "MEDIA_STAGE_EXT_SCRATCH")
+    stage(tmp, sdk, java, CI["identity"](os.environ))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError) as err:
+        # Do not print filenames, environment or child tool output in a summary.
+        label = str(err)
+        sys.exit(label if label.startswith(("MEDIA_STAGE_", "CI_")) and label.replace("_", "").isalnum()
+                 else "MEDIA_STAGE_INPUT_REFUSED")

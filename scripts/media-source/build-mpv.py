@@ -178,14 +178,30 @@ def compile_guava(sdk):
     raise ValueError("Guava API unavailable in installed builder tools")
 
 
-def compile_owner(root, google, sdk):
+def pinned_guava(jar):
+    # The JVM compiler needs the JRE Guava API (Function extends the Java
+    # interface), not the separate Android runtime artifact. The existing
+    # Maven graph has already locked and admitted both; change neither runtime
+    # selection nor the producer's compiled source.
+    name = "guava-33.4.0-jre.jar"
+    require(jar is not None and jar.name == name and jar == jar.resolve(strict=True),
+            "Missing pinned media-package Guava")
+    pin, = [fields[0] for row in (HERE / "assemble-maven.lock").read_text().splitlines()
+            if (fields := row.split()) and fields[-1].endswith("/" + name)]
+    checked(jar.read_bytes(), pin, name)
+    with ZipFile(jar) as data:
+        require("com/google/common/collect/ImmutableList.class" in data.namelist(), "Pinned Guava API unavailable")
+    return jar
+
+
+def compile_owner(root, google, sdk, *, package_only=False, guava_jar=None):
     headers, classes = root / "jni", root / "classes"
     headers.mkdir()
     deps = [google / (key + ".jar") for key in ("common", "datasource", "annotation")]
     if sdk:
         deps.extend([google / "exoplayer.jar", google / "extractor.jar", google / "decoder.jar", google / "ui.jar", google / "effect.jar",
                      google / "exoplayer-hls.jar", google / "transformer.jar", google / "muxer.jar",
-                     root / "audio/classes.jar", compile_guava(sdk)])
+                     root / "audio/classes.jar", pinned_guava(guava_jar) if package_only else compile_guava(sdk)])
     cp = deps + ([sdk] if sdk else [])
     owner_types = ("MpvItemPlayer", "MpvTvInput", "MpvTvOutput", "MpvTvSession", "MpvTvCaptions")
     players = [HERE / (name + ".java") for name in owner_types] if sdk else []
@@ -325,7 +341,7 @@ def compile_owner(root, google, sdk):
             require(not duplicates, f"Duplicate open classes in {jar.name}: {duplicates}")
     (root / "fingmi593-text.jar").write_bytes(archive(captions))
     (root / "existing-app.jar").write_bytes(archive(blobs))
-    if sdk:
+    if sdk and not package_only:
         check = root / "source-check"
         looks = CONCAT.parent.parent / "effect/video"
         classes_path = os.pathsep.join(map(str, [classes, *deps]))
@@ -356,21 +372,22 @@ def compile_owner(root, google, sdk):
     return deps
 
 
-def native(root, ff, ndk, src, font):
+def native(root, ff, ndk, src, font, *, package_only=False):
     options = dict(os.environ, ANDROID_NDK_HOME=str(ndk), FINGMI593_ANDROID_AUDIO="1",
                    FINGMI593_OPEN_TV_DECODERS="1", FINGMI593_PCM_TAP="1", FINGMI593_FRAME_TAG="1", FINGMI593_OWNED_SEGMENTS="1")
     native_ff = ff / "native"
     ass, mp = root / "ass", root / "mpv"
-    for step, args in (
-        ("ass-open-spike", [src, native_ff, font, ass]),
-        ("mpv-open-spike", [src, native_ff, ass, mp]),
-        ("mpv-open-video", [mp, font, root / "pixel-test"]),
-    ):
-        subprocess.run(["bash", SCRIPTS / f"fingmi593-{step}.sh", *args], check=True, env=options)
-    subprocess.run(["bash", HERE / "ass/host.sh", ass, mp, Path(os.environ["JAVA_HOME"]) / "include",
-                    font, root / "caption-test"], check=True)
-    subprocess.run(["bash", HERE / "test-session.sh", native_ff, mp, ff / "inputs/google",
-                    Path(os.environ["JAVA_HOME"]) / "include", root / "session-test"], check=True)
+    flags = ["--package-only"] if package_only else []
+    for step, args in (("ass-open-spike", [src, native_ff, font, ass]),
+                       ("mpv-open-spike", [src, native_ff, ass, mp])):
+        subprocess.run(["bash", SCRIPTS / f"fingmi593-{step}.sh", *flags, *args], check=True, env=options)
+    if not package_only:
+        subprocess.run(["bash", SCRIPTS / "fingmi593-mpv-open-video.sh", mp, font, root / "pixel-test"],
+                       check=True, env=options)
+        subprocess.run(["bash", HERE / "ass/host.sh", ass, mp, Path(os.environ["JAVA_HOME"]) / "include",
+                        font, root / "caption-test"], check=True)
+        subprocess.run(["bash", HERE / "test-session.sh", native_ff, mp, ff / "inputs/google",
+                        Path(os.environ["JAVA_HOME"]) / "include", root / "session-test"], check=True)
     # This is a single in-process producer handoff bound to sources, not admission
     # of arbitrary external prebuilt content and not an official-product approval.
     payload = (mp / "AV-COHORT.json").read_bytes()
@@ -428,11 +445,13 @@ def caption_library(root, ndk, abi):
     return data
 
 
-def build_disc(root, ndk, deps):
+def build_disc(root, ndk, deps, *, package_only=False):
     disc = root / "disc"
     header = root / "jni/androidx_media3_datasource_DiscVolume.h"
     subprocess.run(["bash", HERE / "build-disc.sh", root / "inputs/libudfread-1.2.0.tar.xz",
                     header, disc, ndk], check=True)
+    if package_only:
+        return disc
     fixtures = disc / "fixture"
     fixtures.mkdir()
     subprocess.run(["python3", "-I", "-B", HERE / "disc-fixtures.py",
@@ -448,10 +467,10 @@ def build_disc(root, ndk, deps):
     return disc
 
 
-def bundle(root, ff, ndk, sdk, deps):
+def bundle(root, ff, ndk, sdk, deps, *, package_only=False):
     mp, linked = root / "mpv", root / "linked"
     payload = licenses(root / "ass", mp)
-    disc = build_disc(root, ndk, deps)
+    disc = build_disc(root, ndk, deps, package_only=package_only)
     cohort = (mp / "AV-COHORT.json").read_bytes()
     manifest = json.loads(cohort)["bindings"]
     payload.update({
@@ -531,7 +550,12 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--fetch", action="store_true")
     source.add_argument("--inputs", type=Path, help="Offline lock tree (open, google and mpv subdirectories)")
+    parser.add_argument("--package-only", action="store_true")
+    parser.add_argument("--package-guava", type=Path)
     args = parser.parse_args()
+    require(args.package_only == (args.package_guava is not None), "Select the pinned media-package Guava explicitly")
+    if args.package_only:
+        pinned_guava(args.package_guava)
     root = args.work.resolve()
     root.mkdir(mode=0o700)
     src, font = inputs(root, args.inputs / "mpv" if args.inputs else None)
@@ -541,12 +565,14 @@ def main():
     require("Pkg.Revision = 30.0.16248370" in (ndk / "source.properties").read_text().splitlines(), "NDK")
     ff = root / "audio"
     fetch = ["--inputs", args.inputs] if args.inputs else ["--fetch"]
-    subprocess.run(["python3", "-I", "-B", HERE / "build-ffmpeg.py", "combined", ff, *fetch], check=True)
+    build_flags = ["--package-only"] if args.package_only else []
+    subprocess.run(["python3", "-I", "-B", HERE / "build-ffmpeg.py", "combined", ff, *fetch, *build_flags], check=True)
     subprocess.run(["python3", "-I", "-B", HERE / "tv-source.py", root / "tv-sources"], check=True)
-    subprocess.run(["java", HERE / "TvSourcesCheck.java", root / "tv-sources"], check=True)
-    deps = compile_owner(root, ff / "inputs/google", sdk)
-    native(root, ff, ndk, src, font)
-    bundle(root, ff, ndk, sdk, deps)
+    if not args.package_only:
+        subprocess.run(["java", HERE / "TvSourcesCheck.java", root / "tv-sources"], check=True)
+    deps = compile_owner(root, ff / "inputs/google", sdk, package_only=args.package_only, guava_jar=args.package_guava)
+    native(root, ff, ndk, src, font, package_only=args.package_only)
+    bundle(root, ff, ndk, sdk, deps, package_only=args.package_only)
 
 
 if __name__ == "__main__":

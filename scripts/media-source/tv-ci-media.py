@@ -1,0 +1,166 @@
+"""Synthetic media checks underneath the existing isolated, APK-attested Android runner."""
+from contextlib import contextmanager
+from pathlib import Path
+import re
+import runpy
+import sys
+import threading
+
+MEDIA = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media-proof.py")))
+FORMATS = {
+    "HLS": ("AtlasAdaptiveH", "/index.m3u8", "application/vnd.apple.mpegurl"),
+    "DASH": ("AtlasAdaptiveD", "/manifest.mpd", "application/dash+xml"),
+    "MKV": ("AtlasMKVProof", "/tracks.mkv", "video/x-matroska"),
+}
+HLS = {f"/s{i:02}.ts" for i in range(8)}
+DASH = {"/i0.m4s", "/i1.m4s"} | {f"/m{j}-{i:02}.m4s" for j in range(2) for i in range(1,9)}
+LOCAL = re.compile(r"http://127[.]0[.]0[.]1:([1-9][0-9]{3,4})\Z")
+
+def require(ok, label):
+    if not ok:
+        raise ValueError(label)
+
+def mime(path):
+    return {".m3u8":FORMATS["HLS"][2],".mpd":FORMATS["DASH"][2],".mkv":FORMATS["MKV"][2],
+            ".ts":"video/mp2t",".m4s":"video/mp4"}.get(Path(path).suffix)
+
+def scoped_handler(tv):
+    # Reuse the existing loopback Range/HEAD/GET handler; specialize media MIME.
+    class Scoped(tv["Clip"]):
+        def send_header(self,key,value):
+            if key.lower()=="content-type" and self.path in self.server.files:
+                value=mime(self.path)
+                require(value is not None,"UNSCOPED_MIME")
+            super().send_header(key,value)
+    return Scoped
+
+@contextmanager
+def loopback(tv,files):
+    # Called only below the existing runner isolation/package gates.
+    with tv["http"].server.ThreadingHTTPServer(("127.0.0.1",0),scoped_handler(tv)) as server:
+        server.files=files
+        server.hits=set()
+        port=f"tcp:{server.server_port}"
+        tv["adb"]("reverse","--no-rebind",port,port,timeout=10)
+        th=threading.Thread(target=server.serve_forever,daemon=True)
+        th.start()
+        try:
+            yield server,"http://127.0.0.1:"+str(server.server_port)
+        finally:
+            try:
+                server.shutdown()
+                th.join(timeout=5)
+                require(not th.is_alive(),"MEDIA_SERVER_CLEANUP")
+            finally:
+                tv["adb"]("reverse","--remove",port,timeout=10)
+
+def requested(family,hits):
+    hits=set(hits)
+    if FORMATS[family][1] not in hits:
+        return False
+    if family=="HLS":
+        return len(hits&HLS)>=2
+    if family=="DASH":
+        return {"/i0.m4s","/i1.m4s"}<=hits and all(
+            any(f"/m{j}-{i:02}.m4s" in hits for i in range(1,9)) for j in range(2))
+    return True
+
+def one(tv,family,files,open_server,controls,report,sleep,clock):
+    title,path,kind=FORMATS[family]
+    sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
+    wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
+    def snapshot():
+        return MEDIA["parse"](sh("dumpsys","media_session"),title)
+    sh("am","force-stop",pkg)
+    try:
+        wait(wait_no_previous,"PREVIOUS_SESSION_STILL_PRESENT",8)
+        with open_server(tv,files) as (server,address):
+            match=LOCAL.fullmatch(address)
+            require(match and int(match[1])<=65535 and set(server.files)==set(files) and
+                    not server.hits,"SYNTHETIC_SERVER_SCOPE")
+            launch=sh("am","start","-W","-a","android.intent.action.VIEW","-d",address+path,"-t",kind,
+                      "--es","title",title,"-n",pkg+"/.ui.activity.ExternalActivity",timeout=26,check=False)
+            require(launch.returncode==0 and re.findall(r"(?m)^Status: (\w+)\r?$",launch.stdout)==["ok"]
+                    and not re.search(r"(?im)^\s*(?:error|exception)\s*[: ]",launch.stdout),
+                    "MEDIA_VIEW_NOT_ACKNOWLEDGED")
+            report(family,"VIEW","ACK")
+            wait(tv["foreground"],"MEDIA_VIDEO_FOREGROUND_UNPROVEN",20)
+            report(family,"FOREGROUND","VERIFIED")
+            wait(lambda:requested(family,server.hits),"NEW_SEGMENTS_NOT_WITNESSED",26)
+            report(family,"REQUESTS","VERIFIED")
+            def first():
+                got=snapshot()
+                return got if MEDIA["same_control_target"](got) else None
+            a=wait(first,"EXACT_TITLE_PLAYING_NOT_WITNESSED",20)
+            stamp=clock()
+            sleep(1.35)
+            b=snapshot()
+            require(tv["foreground"](),"MEDIA_VIDEO_FOREGROUND_UNPROVEN")
+            proof=MEDIA["progress_pair"](a,b,clock()-stamp)
+            report(family,"POSITION",proof)
+            require(proof=="POSITION_ADVANCED","EXACT_PLAY_ADVANCE_NOT_WITNESSED")
+            report(family,"PLAYBACK","VERIFIED")
+            if family!="MKV":
+                return True
+            if controls is None:
+                for key in ("AUDIO","TEXT","SUBTITLE_CUE"):
+                    report(family,key,"NOT_RUN")
+                return None
+            if not MEDIA["same_control_target"](snapshot()) or not controls("FULL"):
+                for key in ("AUDIO","TEXT","SUBTITLE_CUE"):
+                    report(family,key,"ASSERTION_NOT_MET")
+                return False
+            outcomes={}
+            for label,open_,select,readback in (("AUDIO","AUDIO","ASELECT","ACHECK"),
+                                               ("TEXT","TEXT","TSELECT","TCHECK")):
+                ok=(MEDIA["same_control_target"](snapshot()) and controls(open_) and controls(select)
+                    and controls(open_) and controls(readback) and MEDIA["same_control_target"](snapshot())
+                    and controls("CLOSE"))
+                report(family,label,"VERIFIED" if ok else "ASSERTION_NOT_MET")
+                outcomes[label]=ok
+            cue=(outcomes["TEXT"] and MEDIA["same_control_target"](snapshot()) and controls("SUBCUE"))
+            report(family,"SUBTITLE_CUE",("VERIFIED" if cue else "ASSERTION_NOT_MET")
+                   if outcomes["TEXT"] else "NOT_RUN")
+            return all(outcomes.values()) and cue
+    finally:
+        tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
+
+PACKAGE = "org.fingmi593.wholeproof"
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","SUBCUE","CLOSE")
+
+@contextmanager
+def helper(tv,pair,who):
+    ci=tv["CI"]
+    path=pair/"media-helper.apk"
+    stamp=pair/"media-helper.json"
+    if not path.exists() and not stamp.exists():
+        yield None
+        return
+    info=ci["read_fixed"](stamp,512)
+    import json
+    import hashlib
+    pin=json.loads(info.decode("ascii"),object_pairs_hook=ci["unique"])
+    require(type(pin) is dict and set(pin)=={"identity","size","sha256"} and pin["identity"]==who and
+            type(pin["size"]) is int and 0<pin["size"]<=128*1024,"MEDIA_HELPER_IDENTITY")
+    data=ci["read_fixed"](path,pin["size"])
+    require(len(data)==pin["size"] and pin["sha256"]==hashlib.sha256(data).hexdigest(),"MEDIA_HELPER_DIGEST")
+    sh=tv["shell"]; adb=tv["adb"]
+    require(not sh("pm","list","packages",PACKAGE),"MEDIA_HELPER_PREEXISTING")
+    res=adb("install","-t","--streaming","--no-incremental",str(path),timeout=35,check=False)
+    require(res.returncode==0 and "Success" in res.stdout.splitlines(),"MEDIA_HELPER_INSTALL")
+    try:
+        installed=re.fullmatch(r"package:(/data/app/[\w+/~.=-]+/base\.apk)",sh("pm","path",PACKAGE))
+        require(installed is not None,"MEDIA_HELPER_PATH")
+        checksum=re.fullmatch(r"([a-f0-9]{64})[ \t]+\*?"+re.escape(installed[1]),sh("sha256sum",installed[1]))
+        require(checksum is not None and checksum[1]==pin["sha256"],"MEDIA_HELPER_INSTALLED_HASH")
+        def instrument(mode):
+            require(mode in MODES,"MEDIA_HELPER_MODE")
+            res=sh("am","instrument","-w","-r","-e","mode",mode,PACKAGE+"/.WholeProof",check=False,timeout=13)
+            return (res.returncode==0 and re.findall(r"(?m)^INSTRUMENTATION_CODE: (-?\d+)\r?$",res.stdout)==["-1"] and
+                    re.findall(r"(?m)^INSTRUMENTATION_RESULT: signal=([A-Z_]+)\r?$",res.stdout)==["WITNESSED"])
+        yield instrument
+    finally:
+        tv["require"]("Success" in adb("uninstall",PACKAGE,timeout=30),"MEDIA_HELPER_UNINSTALL")
+
+if __name__=="__main__":
+    sys.exit("Only the isolated, APK-attested runner may invoke these tests.")

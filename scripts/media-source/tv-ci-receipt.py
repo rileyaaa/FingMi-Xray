@@ -12,6 +12,26 @@ JOB = "android-test"
 SUITE = "TV593_ANDROID11_SYNTHETIC"
 ABIS = ("arm64-v8a", "armeabi-v7a")
 CASES = ("A02", "A03-A07", "B01-B08", "C01-C02", "D08", "D07", "D09")
+MEDIA_VERSION = 4
+MEDIA_SUITE = "TV593_ANDROID11_SYNTHETIC_MEDIA"
+MEDIA_ABIS = ("arm64-v8a",)
+MEDIA_ENVIRONMENT = "ANDROID11_X86_64_ARM_TRANSLATION"
+MEDIA_CASES_ORDER = ("MEDIA_HOME", "MEDIA_HLS", "MEDIA_DASH", "MEDIA_MKV")
+MEDIA_FAMILIES = ("HLS","DASH","MKV")
+MEDIA_CASES = tuple("MEDIA_"+x for x in MEDIA_FAMILIES)
+MEDIA_PHASES = {
+    "REQUESTS": {"VERIFIED"},
+    "POSITION": {"POSITION_ADVANCED","PLAYING_PAIR_ABSENT","TITLE_PAIR_UNCONFIRMED",
+                 "POSITION_UNAVAILABLE","POSITION_MOVED_BACK","POSITION_NOT_CONFIRMED","SAMPLE_TIME_INVALID"},
+    "PLAYBACK": {"VERIFIED"},
+    "FOREGROUND": {"VERIFIED"},
+    "SKIP": {"NOT_RUN_INPUTS","NOT_RUN_TIME"},
+}
+MEDIA_CONTROLS = ("AUDIO","TEXT","SUBTITLE_CUE")
+MEDIA_OBSERVATIONS = {
+    **{f"{case}_{phase}":(case,vals) for case in MEDIA_CASES for phase,vals in MEDIA_PHASES.items()},
+    **{f"MEDIA_MKV_{key}":("MEDIA_MKV",{"VERIFIED","NOT_RUN","ASSERTION_NOT_MET"}) for key in MEDIA_CONTROLS},
+}
 PHASES = ("INITIAL", "RUNNER_READY", "AVD_READY", "ANDROID_READY")
 CAUSES = set("""
 HOSTED_LINUX_RUNNER_ONLY SYSTEMD_REQUIRED KVM_DEVICE_MISSING KVM_API KVM_PERMISSION_OR_UNAVAILABLE
@@ -21,8 +41,12 @@ ADB_NAMESPACE AVD_DISK_LOW SDK_REQUIRED SDK_LICENSE_REQUIRED
 SDK_DOWNLOAD_FAILED AVD_CREATE_FAILED AVD_NOT_PREPARED APK_INPUT_REFUSED EMULATOR_EXITED_DURING_BOOT
 ANDROID_BOOT_INCOMPLETE API30_ADB OFFICIAL_NATIVE_BRIDGE_REQUIRED HOST_INPUT_FAILED
 ADB_PRECONDITION INSTALL_REFUSED CLEANUP_FAILED RUNTIME_FAILURE INCOMPLETE_BATCH ANDROID_RECEIPT_INCOMPLETE
+MEDIA_APK_NOT_STAGED MEDIA_FIXTURES_NOT_STAGED RECEIPT_LANE_MISMATCH
 """.split())
-FINAL = ("VERIFIED_BATCH", "INCOMPLETE", "NOT_RUN")
+FINAL = ("INCOMPLETE", "NOT_RUN")
+
+def completed_label(body):
+    return "VERIFIED_MEDIA" if body["v"] == MEDIA_VERSION else "VERIFIED_BATCH"
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -53,28 +77,59 @@ def exact_identity(out):
             "CI_IDENTITY")
 
 def complete(body):
-    return body["phase"] == "ANDROID_READY" and all(
-        row["install"] == "VERIFIED" and list(row["cases"].values()).count("VERIFIED") == len(CASES)
+    media = body.get("v") == MEDIA_VERSION
+    abis, order = (MEDIA_ABIS, MEDIA_CASES_ORDER) if media else (ABIS, CASES)
+    return body["phase"] == "ANDROID_READY" and set(body["tests"]) == set(abis) and all(
+        row["install"] == "VERIFIED" and row["cases"] == dict.fromkeys(order, "VERIFIED")
         for row in body["tests"].values())
 
 def check(body):
-    require(type(body) is dict and set(body) == {"v","suite","identity","phase","cause","final","tests"} and
-            type(body["v"]) is int and body["v"] == 1 and body["suite"] == SUITE, "SCHEMA")
+    keys = {"v","suite","identity","phase","cause","final","tests"}
+    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, MEDIA_VERSION), "SCHEMA")
+    media = body["v"] == MEDIA_VERSION
+    require(set(body) == (keys | {"environment"} if media else keys) and
+            body["suite"] == (MEDIA_SUITE if media else SUITE) and
+            (not media or body["environment"] == MEDIA_ENVIRONMENT), "SCHEMA")
+    abis, order = (MEDIA_ABIS, MEDIA_CASES_ORDER) if media else (ABIS, CASES)
+    row_keys = {"install","cases","observations"} if media else {"install","cases"}
+    evidence = CASE_EVIDENCE | {"NOT_RUN"} if media else CASE_EVIDENCE
     exact_identity(body["identity"])
     phase, cause, final, tests = (body[k] for k in ("phase","cause","final","tests"))
     require(phase in PHASES and (cause is None or (isinstance(cause,str) and cause in CAUSES)) and
-            (final is None or final in FINAL) and type(tests) is dict and set(tests) == set(ABIS), "RUN_STATE")
+            (final is None or final in FINAL or final == completed_label(body)) and type(tests) is dict and set(tests) == set(abis), "RUN_STATE")
     for rec in tests.values():
-        require(type(rec) is dict and set(rec) == {"install","cases"} and
+        require(type(rec) is dict and set(rec) == row_keys and
                 rec["install"] in ("NOT_RUN","UNADVERTISED","STARTED","VERIFIED") and
-                type(rec["cases"]) is dict and set(rec["cases"]) <= set(CASES) and
-                all(isinstance(k,str) and k in CASE_EVIDENCE for k in rec["cases"].values()), "ABI_STATE")
+                type(rec["cases"]) is dict and set(rec["cases"]) <= set(order) and
+                all(isinstance(k,str) and k in evidence for k in rec["cases"].values()), "ABI_STATE")
         require(phase == "ANDROID_READY" or rec["install"] == "NOT_RUN", "ANDROID_NOT_VERIFIED")
         require(not rec["cases"] or rec["install"] == "VERIFIED", "APK_NOT_VERIFIED")
-        visible = [k for k in CASES if k in rec["cases"]]
-        require(visible == list(CASES[:len(visible)]) and
+        if media:
+            obs = rec["observations"]
+            require(type(obs) is dict and set(obs) <= set(MEDIA_OBSERVATIONS) and
+                    all(isinstance(v, str) and v in MEDIA_OBSERVATIONS[k][1]
+                        and MEDIA_OBSERVATIONS[k][0] in rec["cases"] for k, v in obs.items()),
+                    "MEDIA_OBSERVATION_BOUNDARY")
+            for case in MEDIA_CASES:
+                played = obs.get(case+"_PLAYBACK") == "VERIFIED"
+                if played:
+                    require(obs.get(case+"_REQUESTS") == "VERIFIED" and obs.get(case+"_FOREGROUND") == "VERIFIED"
+                            and obs.get(case+"_POSITION") == "POSITION_ADVANCED"
+                            and case+"_SKIP" not in obs, "MEDIA_PLAYBACK_EVIDENCE")
+                if rec["cases"].get(case) == "VERIFIED":
+                    require(played and (case != "MEDIA_MKV" or all(
+                        obs.get(case+"_"+key) == "VERIFIED" for key in MEDIA_CONTROLS)),
+                        "MEDIA_CASE_NOT_WITNESSED")
+            if any(obs.get("MEDIA_MKV_"+key) == "VERIFIED" for key in MEDIA_CONTROLS):
+                require(obs.get("MEDIA_MKV_PLAYBACK") == "VERIFIED", "MEDIA_CONTROL_BEFORE_PLAYBACK")
+            if obs.get("MEDIA_MKV_SUBTITLE_CUE") == "VERIFIED":
+                require(obs.get("MEDIA_MKV_TEXT") == "VERIFIED", "MEDIA_CUE_BEFORE_TRACK")
+            require(not (set(rec["cases"]) & set(MEDIA_CASES)) or
+                    rec["cases"].get("MEDIA_HOME") == "VERIFIED", "MEDIA_HOME_REQUIRED")
+        visible = [k for k in order if k in rec["cases"]]
+        require(visible == list(order[:len(visible)]) and
                 all(rec["cases"][k] != "STARTED" for k in visible[:-1]), "CASE_ORDER")
-    require(final != "VERIFIED_BATCH" or (cause is None and complete(body)), "FALSE_COMPLETE")
+    require(final != completed_label(body) or (cause is None and complete(body)), "FALSE_COMPLETE")
     require(final != "NOT_RUN" or phase != "ANDROID_READY", "FALSE_NOT_RUN")
     require((cause is None or final in ("NOT_RUN","INCOMPLETE")) and
             (final != "INCOMPLETE" or phase == "ANDROID_READY"), "FINAL_STATE")
@@ -132,10 +187,16 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self):
+    def start(self, *, media=False):
         self.folder.mkdir(mode=0o700)
-        write(self.folder, encode(dict(v=1, suite=SUITE, identity=self.who, phase="INITIAL",
-              cause=None, final=None, tests={a:dict(install="NOT_RUN",cases={}) for a in ABIS})))
+        body = dict(v=MEDIA_VERSION if media else 1, suite=MEDIA_SUITE if media else SUITE,
+                    identity=self.who, phase="INITIAL", cause=None, final=None,
+                    tests={a:dict(install="NOT_RUN",cases={}) for a in (MEDIA_ABIS if media else ABIS)})
+        if media:
+            body["environment"] = MEDIA_ENVIRONMENT
+            for row in body["tests"].values():
+                row["observations"] = {}
+        write(self.folder, encode(body))
 
     def load(self):
         exact_dir(self.folder)
@@ -168,8 +229,18 @@ class Receipt:
             prev = row["cases"].get(key)
             require(row["install"] == "VERIFIED" and (prev,outcome) in
                     ((None,"STARTED"),("STARTED","VERIFIED"),("STARTED","ASSERTION_NOT_MET"),
-                     ("STARTED","APP_CRASH_OR_ANR")), "CASE_TRANSITION")
+                     ("STARTED","APP_CRASH_OR_ANR"), ("STARTED","NOT_RUN")), "CASE_TRANSITION")
             row["cases"][key] = outcome
+        self.edit(update)
+
+    def observe(self, abi, name, outcome):
+        def update(body):
+            require(body["v"] == MEDIA_VERSION and name in MEDIA_OBSERVATIONS, "MEDIA_OBSERVATION_NAME")
+            row = body["tests"][abi]
+            case, choices = MEDIA_OBSERVATIONS[name]
+            require(row["cases"].get(case) == "STARTED" and outcome in choices and
+                    name not in row["observations"], "MEDIA_OBSERVATION_ORDER")
+            row["observations"][name] = outcome
         self.edit(update)
 
     def finish(self, refusal=None):
@@ -179,7 +250,7 @@ class Receipt:
         def update(body):
             body["cause"] = refusal
             body["final"] = ("NOT_RUN" if body["phase"] != "ANDROID_READY" else
-                             "VERIFIED_BATCH" if refusal is None and complete(body) else "INCOMPLETE")
+                             completed_label(body) if refusal is None and complete(body) else "INCOMPLETE")
         self.edit(update)
 
     def export(self, dest, job_status):
@@ -189,7 +260,7 @@ class Receipt:
         causes = {"success": "RECEIPT_NOT_FINAL", "failure": "PRIOR_STEP_FAILED", "cancelled": "JOB_CANCELLED"}
         require(job_status in causes, "CI_JOB_STATUS")
         body = self.load()
-        if body["final"] is None or (body["final"] == "VERIFIED_BATCH" and job_status != "success"):
+        if body["final"] is None or (body["final"] == completed_label(body) and job_status != "success"):
             body["final"] = "INCOMPLETE" if body["phase"] == "ANDROID_READY" else "NOT_RUN"
             body["cause"] = causes[job_status]
         raw = encode(body)
@@ -197,16 +268,40 @@ class Receipt:
         write(dest, raw)
         return body
 
-def signed_pair(pair, who):
+def signed_pair(pair, who, *, media=False):
     exact_identity(who)
+    if media:
+        exact_dir(pair)
     data = json.loads(read_fixed(pair/"signed-pair.json", 512).decode("ascii"), object_pairs_hook=unique)
     require(type(data) is dict and set(data) == {"identity", "sha256"} and data["identity"] == who,
             "APK_INPUT_REFUSED")
     hashes = data["sha256"]
-    require(type(hashes) is dict and set(hashes) == set(ABIS) and
+    require(type(hashes) is dict and set(hashes) == set(MEDIA_ABIS if media else ABIS) and
             all(isinstance(v,str) and re.fullmatch("[a-f0-9]{64}",v) for v in hashes.values()),
             "APK_INPUT_REFUSED")
     return hashes
+
+def staged_media(pair, who):
+    # Verify the actual bounded files before cleaning the inputs or launching
+    # Android; an otherwise valid same-job JSON alone is not a package.
+    pins = signed_pair(pair, who, media=True)
+    abi, = MEDIA_ABIS
+    apk = pair / (abi + ".apk")
+    entries = {p.name for p in pair.iterdir()}
+    product = {"signed-pair.json", apk.name}
+    helper = {"media-helper.apk", "media-helper.json"}
+    require(entries in (product, product | helper), "APK_INPUT_REFUSED")
+    data = read_fixed(apk, 192 * 1024**2)
+    require(data.startswith(b"PK\x03\x04") and hashlib.sha256(data).hexdigest() == pins[abi], "APK_INPUT_REFUSED")
+    if entries != product:
+        info = json.loads(read_fixed(pair / "media-helper.json", 512).decode("ascii"), object_pairs_hook=unique)
+        require(type(info) is dict and set(info) == {"identity","size","sha256"} and info["identity"] == who
+                and type(info["size"]) is int and 0 < info["size"] <= 128 * 1024, "APK_INPUT_REFUSED")
+        data = read_fixed(pair / "media-helper.apk", info["size"])
+        require(data.startswith(b"PK\x03\x04") and len(data) == info["size"]
+                and hashlib.sha256(data).hexdigest() == info["sha256"], "APK_INPUT_REFUSED")
+    return apk, pins[abi]
+
 
 def failure(label):
     if label in CAUSES:
@@ -229,7 +324,7 @@ def failure(label):
         return "ADB_PRECONDITION"
     if label.startswith(("INSTALLED_","INSTALL_","PACKAGE_","BASE_PATH","EXISTING_INSTALL","BOOT_PERMISSION")):
         return "INSTALL_REFUSED"
-    if label in ("TEST_UNINSTALL_FAILED","FIXTURE_UNINSTALL_FAILED"):
+    if label in ("TEST_UNINSTALL_FAILED","FIXTURE_UNINSTALL_FAILED","MEDIA_HELPER_UNINSTALL"):
         return "CLEANUP_FAILED"
     if label.startswith(("MISSING_","PAIR_TEMP_PATH")):
         return "APK_INPUT_REFUSED"

@@ -18,21 +18,36 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
           persist-credentials: false
+      - name: Select exactly one lane from the existing marker
+        id: lane
+        run: |
+          set -euo pipefail
+          mode=$(python3 -I -B -u scripts/media-source/tv-emulator-test.py select-mode .)
+          case "$mode" in full|synthetic-media) ;; *) exit 2 ;; esac
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
       - name: Check synthetic receipt and early runner diagnosis (no Android)
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: python3 -I -B -u scripts/media-source/test-tv-ci-receipt.py
       - name: Verify isolated Linux runner before compiling APKs
-        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py preflight "$RUNNER_TEMP/phone-avd"
+        timeout-minutes: ${{ steps.lane.outputs.mode == 'synthetic-media' && 2 || 95 }}
+        env:
+          TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py preflight "$RUNNER_TEMP/phone-avd" --mode "$TV_TEST_MODE"
       - name: Check isolated test source and dependency selection
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: python3 -I -B -u scripts/media-source/test-tv-test-apk.py
       - name: Verify locked App compiler inputs before building both ABIs
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: python3 -I -B -u scripts/media-source/tv-preflight.py "$RUNNER_TEMP/tv-compiler-inputs"
       - name: Pin the offline AGP graph and build the three local source modules
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           python3 -I -B -u scripts/media-source/tv-test-apk.py prepare
       - name: Prepare generator for synthetic PCM, subtitle and video fixtures
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
           if ! command -v ffmpeg > /dev/null; then
@@ -41,8 +56,10 @@ jobs:
           fi
           ffmpeg -version | sed -n '1p'
       - name: Check the Android batch harness with synthetic local media
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: python3 -I -B -u scripts/media-source/test-tv-emulator-test.py
       - name: Verify paired open session and decoder AARs (no Gradle / APK / signing)
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         env:
           JOBS_PER_TARGET: 2
         run: |
@@ -65,7 +82,7 @@ jobs:
           fi
           sha256sum "$dest/audio/fingmi593-ffmpeg-audio-open.aar" "$dest/fingmi593-mpv-session-open.aar"
       - name: Type-check all TV App sources against the same open pair (no Gradle, no signing)
-        if: ${{ success() }}
+        if: ${{ steps.lane.outputs.mode == 'full' && success() }}
         run: |
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
@@ -75,6 +92,7 @@ jobs:
           export FINGMI_AAR="$RUNNER_TEMP/fingmi593-owned/bridge.aar"
           python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --extras "$RUNNER_TEMP/tv-compiler-inputs" | tee "$RUNNER_TEMP/test-inputs/attribution"
       - name: Assemble both TV test ABIs offline, verify native inputs and apply a disposable signature
+        if: ${{ steps.lane.outputs.mode == 'full' }}
         run: |
           set -euo pipefail
           python3 -I -B -u scripts/media-source/tv-test-apk.py assemble
@@ -86,18 +104,43 @@ jobs:
           for name in ("open-media", "tv-compiler-inputs", "test-inputs"):
               shutil.rmtree(temp / name)
           PY
+      - name: Build and attest the ARM64 media package without runtime diagnostics
+        timeout-minutes: 48
+        if: ${{ steps.lane.outputs.mode == 'synthetic-media' }}
+        run: python3 -I -B -u scripts/media-source/tv-ci-media-stage.py
+      - name: Generate and rehearse only synthetic HLS DASH and MKV
+        timeout-minutes: 4
+        if: ${{ steps.lane.outputs.mode == 'synthetic-media' }}
+        run: |
+          set -euo pipefail
+          python3 -I -B -u scripts/media-source/tv-ci-media-assets.py "$RUNNER_TEMP/tv-synth-media"
+          python3 -I -B -u scripts/media-source/test-tv-ci-media.py "$RUNNER_TEMP/tv-synth-media"
       - name: Prepare Android 11 on this runner without accepting new license terms
-        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py prepare "$RUNNER_TEMP/phone-avd"
-      - name: Exercise the same signed pair on the disposable Android emulator
-        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py run "$RUNNER_TEMP/phone-avd" "$RUNNER_TEMP/test-pair"
+        timeout-minutes: ${{ steps.lane.outputs.mode == 'synthetic-media' && 17 || 95 }}
+        env:
+          TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py prepare "$RUNNER_TEMP/phone-avd" --mode "$TV_TEST_MODE"
+      - name: Exercise only the selected lane on the disposable Android emulator
+        timeout-minutes: ${{ steps.lane.outputs.mode == 'synthetic-media' && 21 || 95 }}
+        env:
+          TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$TV_TEST_MODE" in
+            full) pair=test-pair ;;
+            synthetic-media) pair=media-pair ;;
+            *) exit 2 ;;
+          esac
+          python3 -I -B -u scripts/media-source/tv-emulator-test.py run "$RUNNER_TEMP/phone-avd" "$RUNNER_TEMP/$pair" --mode "$TV_TEST_MODE"
 
       - name: Verify and export the bounded synthetic receipt
-        if: ${{ always() }}
+        if: ${{ always() && steps.lane.outcome == 'success' }}
         id: receipt
         continue-on-error: true # Reporting must not replace the Android job result.
         env:
           TV_CI_JOB_STATUS: ${{ job.status }}
-        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py export-receipt "$RUNNER_TEMP/phone-avd"
+          TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py export-receipt "$RUNNER_TEMP/phone-avd" --mode "$TV_TEST_MODE"
       - name: Upload the checked synthetic receipt only
         if: ${{ always() && steps.receipt.outcome == 'success' && steps.receipt.outputs.checked == 'true' }}
         continue-on-error: true

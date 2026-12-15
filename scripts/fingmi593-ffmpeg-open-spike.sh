@@ -5,9 +5,11 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 mode=all
+package_only=0
 case "${1:-}" in
   --host-only) mode=host; shift ;;
   --android-only) mode=android; shift ;;
+  --package-only) package_only=1; shift ;;
 esac
 if [[ $# != 2 || ($mode != host && -z ${ANDROID_NDK_HOME:-}) ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-ffmpeg-open-spike.sh <verified source directory> <new output directory>' >&2
@@ -38,7 +40,8 @@ if [[ "$mode" != host ]]; then
 fi
 if [[ "$mode" != android ]]; then
   targets+=(linux-host)
-  for tool in cc ffmpeg; do command -v "$tool" >/dev/null; done
+  command -v cc >/dev/null
+  if (( ! package_only )); then command -v ffmpeg >/dev/null; fi
 fi
 for tool in gpg make readelf sha256sum; do command -v "$tool" >/dev/null; done
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -170,7 +173,7 @@ for abi in "${targets[@]}"; do
   fi
 done
 printf '%s\n' "$mpegts" > "$base/FFMPEG_MPEGTS"
-if [[ "$mpegts" == 1 && "$mode" != android ]]; then
+if [[ "$mpegts" == 1 && "$mode" != android && "$package_only" == 0 ]]; then
   (
     cd -- "$base"
     mkdir mpegts-fixture
@@ -233,7 +236,7 @@ if [[ "$mode" != host ]]; then
   inspect arm64-v8a ELF64 AArch64
   (cd -- "$base"; sha256sum {armeabi-v7a,arm64-v8a}/libffmpeg{,JNI}.so | tee SHA256SUMS)
 fi
-if [[ "$mode" != android ]]; then
+if [[ "$mode" != android && "$package_only" == 0 ]]; then
 (
   cd -- "$base"
   mkdir fixtures

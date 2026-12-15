@@ -7,8 +7,8 @@ export LC_ALL=C TZ=UTC
 cd -- "$(dirname -- "$0")/../.."
 here="$PWD/scripts/xray-android-repro"
 case "$*" in
-    --source-only|--runner|--go-handoff) ;;
-    *) echo "usage: $0 --source-only|--runner|--go-handoff" >&2; exit 2 ;;
+    --source-only|--runner|--go-handoff|--stage-package) ;;
+    *) echo "usage: $0 --source-only|--runner|--go-handoff|--stage-package" >&2; exit 2 ;;
 esac
 (cd native-bridge && sha256sum -c "$here/native-source.sha256")
 python3 -I - <<'PY'
@@ -39,7 +39,7 @@ if [[ $1 == --source-only ]]; then exit 0; fi
 
 : "${JAVA_HOME:?JDK 21 required}"
 : "${RUNNER_TEMP:?Isolated runner scratch required}"
-if [[ $1 == --runner ]]; then
+if [[ $1 == --runner || $1 == --stage-package ]]; then
     : "${ANDROID_HOME:?Preinstalled Android SDK required}"
     export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
     sdk="$ANDROID_HOME/platforms/android-37.0/android.jar"
@@ -174,8 +174,14 @@ mkdir "$work/projection"
     echo "BRIDGE_GRAPH_DIRECT $(wc -l < selected) versions, $(wc -l < "$work/verified-edges") offline edges; all 56 project pins unchanged"
 )
 
-bash "$here/replay.sh" "$GOMODCACHE/cache/download" "$work/rebuilt"
-echo 'NATIVE_CHECK 44/44 synthetic imports plus rejection cases (host Go); exact AAR + source receipt'
+if [[ $1 == --stage-package ]]; then
+    # Compile the pinned, unchanged application dependency only. This mode is
+    # never a substitute for the Go/Java diagnostic or evidence from it.
+    bash "$here/replay.sh" --package-only "$GOMODCACHE/cache/download" "$work/rebuilt"
+else
+    bash "$here/replay.sh" "$GOMODCACHE/cache/download" "$work/rebuilt"
+    echo 'NATIVE_CHECK 44/44 synthetic imports plus rejection cases (host Go); exact AAR + source receipt'
+fi
 aar="$work/rebuilt/bridge.aar"
 unzip -p "$aar" classes.jar > "$work/bridge.jar"
 for abi in armeabi-v7a arm64-v8a; do
@@ -187,6 +193,12 @@ for abi in armeabi-v7a arm64-v8a; do
     sha256sum "$so"
     echo "BRIDGE_LINK $abi API24 16KiB; not an installed runtime"
 done
+if [[ $1 == --stage-package ]]; then
+    mkdir -m 700 "$RUNNER_TEMP/fingmi593-owned"
+    install -m 600 "$aar" "$RUNNER_TEMP/fingmi593-owned/bridge.aar"
+    echo 'APP_BUILD_INPUT bridge.aar exact pinned archive; no runtime checks executed'
+    exit 0
+fi
 tv=app/src/leanback/java/com/fingmi593/tv
 "$JAVA_HOME/bin/javac" --release 21 -encoding UTF-8 -proc:none \
     -cp "$sdk:$work/bridge.jar" -d "$work/classes" \

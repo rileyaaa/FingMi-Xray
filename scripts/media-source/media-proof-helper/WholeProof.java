@@ -1,0 +1,233 @@
+package org.fingmi593.wholeproof;
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.os.Bundle;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.InputDevice;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.util.*;
+/** No inputs besides a fixed test case ID. Only synthetic UI, no external app outputs. */
+public final class WholeProof extends Instrumentation {
+    static final String TARGET="com.fongmi.android.tv";
+    static final String PREFIX=TARGET+":id/";
+    String mode;
+    boolean fullClicked;
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","SUBCUE","CLOSE");
+    public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
+    static void must(boolean b){if(!b)throw new AssertionError();}
+    static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
+    static List<AccessibilityNodeInfo> ids(AccessibilityNodeInfo root,String id){
+        List<AccessibilityNodeInfo> out=new ArrayList<>();
+        if(own(root))for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByViewId(PREFIX+id))
+            if(own(n))out.add(n);
+        return out;
+    }
+    static AccessibilityNodeInfo id(AccessibilityNodeInfo root,String id){
+        List<AccessibilityNodeInfo> found=ids(root,id);
+        return found.size()==1?found.get(0):null;
+    }
+    static List<AccessibilityNodeInfo> match(AccessibilityNodeInfo root,String...expected){
+        List<AccessibilityNodeInfo> out=new ArrayList<>();
+        if(own(root)) for(String s:expected) for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByText(s))
+            if(own(n)&&n.getText()!=null&&s.contentEquals(n.getText())&&!out.contains(n))out.add(n);
+        return out;
+    }
+    static boolean click(AccessibilityNodeInfo n){
+        for(int i=0;i<4&&own(n);i++,n=n.getParent())if(n.isClickable()){
+            must(n.isEnabled()&&n.performAction(AccessibilityNodeInfo.ACTION_CLICK));return true;
+        }
+        return false;
+    }
+    boolean check(AccessibilityNodeInfo r){
+        switch(mode){
+            case "FULL":{
+                AccessibilityNodeInfo n=id(r,"video"),t=id(r,"name");
+                if(!own(n))return false;
+                android.graphics.Rect screen=new android.graphics.Rect(),rect=new android.graphics.Rect();
+                r.getBoundsInScreen(screen);n.getBoundsInScreen(rect);
+                if(screen.isEmpty()||rect.isEmpty())return false;
+                if(rect.width()*100>=screen.width()*96&&rect.height()*100>=screen.height()*96)return true;
+                if(!own(t)||t.getText()==null||!"AtlasMKVProof".contentEquals(t.getText()))return false;
+                if(!fullClicked)fullClicked=click(n);
+                return false;
+            }
+            case "ASELECT":case "ACHECK":case "TSELECT":case "TCHECK":return selectProof(r);
+            case "SUBCUE":return own(id(r,"video")) && !match(r,"Atlas593").isEmpty() && id(r,"array")==null && id(r,"recycler")==null;
+            default:return false;
+        }
+    }
+    static int center(AccessibilityNodeInfo node){
+        android.graphics.Rect rect=new android.graphics.Rect();
+        node.getBoundsInScreen(rect);
+        return rect.centerX();
+    }
+    static ForegroundWindow.Ready<AccessibilityNodeInfo> foreground(UiAutomation ui) {
+        AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+        List<ForegroundWindow.Candidate<AccessibilityNodeInfo>> windows=new ArrayList<>();
+        for(AccessibilityWindowInfo w:ui.getWindows()){
+            boolean engaged=w.isFocused()||w.isActive();
+            boolean application=w.getType()==AccessibilityWindowInfo.TYPE_APPLICATION;
+            AccessibilityNodeInfo r=engaged&&application?w.getRoot():null;
+            boolean target=own(r);
+            windows.add(new ForegroundWindow.Candidate<>(w.getId(),w.getLayer(),engaged,application,target,target?r:null));
+        }
+        return ForegroundWindow.pick(root,root==null?-1:root.getWindowId(),own(root),windows);
+    }
+    static final Set<String> CONTROL_IDS=Set.of("next","prev","player","decoder","reset","replay","repeat","speed","scale","text","audio","video");
+    private static boolean actionAvailable(AccessibilityNodeInfo n,int action) {
+        return own(n)&&n.getActionList().stream().anyMatch(a->a.getId()==action);
+    }
+    private static boolean fullscreenShape(AccessibilityNodeInfo root) {
+        var v=id(root,"video");
+        if(!own(root)||!own(v))return false;
+        var a=new android.graphics.Rect();var b=new android.graphics.Rect();
+        root.getBoundsInScreen(a);v.getBoundsInScreen(b);
+        return !a.isEmpty()&&!b.isEmpty()&&b.width()*100>=a.width()*96&&b.height()*100>=a.height()*96;
+    }
+    private static String withinStrip(AccessibilityNodeInfo strip) {
+        var seen=new ArrayList<String>();
+        for(String k:CONTROL_IDS) {
+            var n=id(strip,k);
+            if(own(n))seen.add(k+"_"+center(n));
+        }
+        Collections.sort(seen);return String.join(",",seen);
+    }
+    private boolean openTrack(UiAutomation ui) throws InterruptedException {
+        ChipStrip.Plan plan=new ChipStrip.Plan();
+        String last="WAIT";
+        String target=mode.equals("AUDIO")?"audio":"text";
+        for(int round=0;round<18;round++) {
+            Thread.sleep(125);
+            var initial=foreground(ui);
+            var root=initial.root();
+            if(!own(root)&&round<7)continue;
+            var panel=id(root,"control");
+            var strip=id(panel,"action");
+            var chip=id(strip,target);
+            boolean valid=own(chip)&&chip.isClickable()&&chip.isEnabled()&&chip.getWindowId()==initial.id();
+            int scrollRight=AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.getId();
+            int scrollLeft=AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.getId();
+            boolean r=actionAvailable(strip,scrollRight)||actionAvailable(strip,AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            boolean l=actionAvailable(strip,scrollLeft)||actionAvailable(strip,AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            var decision=plan.next(new ChipStrip.Seen(own(root),fullscreenShape(root),own(panel),own(strip),
+                    own(chip),valid,r,l,withinStrip(strip)));
+            last=decision.name();
+            var fresh=foreground(ui);
+            if(fresh.id()!=initial.id()||!own(fresh.root())) {mark("TRACK_FOREGROUND_CHANGED");return false;}
+            switch(decision) {
+               case READY:
+                 var current=id(id(id(fresh.root(),"control"),"action"),target);
+                 if(!own(current)||!current.equals(chip)||!current.isEnabled()||!current.isClickable()) {
+                     mark("TRACK_CHIP_CHANGED");return false;
+                 }
+                 if(current.performAction(AccessibilityNodeInfo.ACTION_CLICK)){
+                     mark("TRACK_CHIP_CLICKED");return true;
+                 }
+                 mark("TRACK_CHIP_CLICK_REFUSED");return false;
+               case SHOW_PANEL:
+                 if(!fullscreenShape(fresh.root())){mark("TRACK_NOT_FULLSCREEN");return false;}
+                 long t=SystemClock.uptimeMillis();
+                 var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_MENU,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
+                 var up=KeyEvent.changeAction(down,KeyEvent.ACTION_UP);
+                 // Both members of the pair are dispatched exactly once, even if DOWN returns false.
+                 boolean first=ui.injectInputEvent(down,true),second=ui.injectInputEvent(up,true);
+                 if(!(first&&second)){mark("TRACK_MENU_KEY_REFUSED");return false;}
+                 break;
+               case RIGHT: case LEFT:
+                 var same=id(id(fresh.root(),"control"),"action");
+                 if(!own(same)||!same.equals(strip)){mark("TRACK_STRIP_CHANGED");return false;}
+                 int action=decision==ChipStrip.Result.RIGHT?
+                    (actionAvailable(same,scrollRight)?scrollRight:AccessibilityNodeInfo.ACTION_SCROLL_FORWARD):
+                    (actionAvailable(same,scrollLeft)?scrollLeft:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+                 if(!actionAvailable(same,action)||!same.performAction(action)){
+                     mark("TRACK_STRIP_SCROLL_REFUSED");return false;
+                 }
+                 break;
+               case WAIT:break;
+               default:mark("TRACK_"+last);return false;
+            }
+        }
+        mark("TRACK_DEADLINE_"+last);return false;
+    }
+    private static final Set<String> FRENCH = Set.of("French","法語","法语","法文");
+    private static final Set<String> ENGLISH = Set.of("English","英語","英语","英文");
+    private static boolean knownLabel(CharSequence value,Set<String> keys) {
+        if(value==null)return false;
+        String[] names=value.toString().split("[,，·]");
+        for(String n:names)if(keys.contains(n.trim()))return true;
+        return false;
+    }
+    private static AccessibilityNodeInfo row(AccessibilityNodeInfo modal,Set<String> language) {
+        AccessibilityNodeInfo list=id(modal,"recycler"),answer=null;
+        if(!own(list))return null;
+        for(var label:ids(list,"text")){
+            if(!knownLabel(label.getText(),language))continue;
+            for(int i=0;i<3&&own(label)&&!label.equals(list);i++,label=label.getParent()){
+                if(label.getWindowId()!=list.getWindowId())break;
+                if(!label.isClickable())continue;
+                if(answer!=null)return null;
+                answer=label;break;
+            }
+        }
+        return answer;
+    }
+    private boolean selectProof(AccessibilityNodeInfo r) {
+        boolean audio=mode.startsWith("A");
+        AccessibilityNodeInfo expected=row(r,audio?FRENCH:ENGLISH);
+        if(expected==null||!expected.refresh()||!own(expected)||!expected.isEnabled())return false;
+        if(audio) {
+            AccessibilityNodeInfo opposite=row(r,ENGLISH);
+            if(opposite==null||opposite.equals(expected)||!opposite.refresh()||!own(opposite))return false;
+            if(mode.endsWith("CHECK"))return expected.isSelected()&&!opposite.isSelected();
+            if(!opposite.isSelected()||expected.isSelected())return false;
+        }else{
+            if(mode.endsWith("CHECK"))return expected.isSelected();
+            if(expected.isSelected())return false;
+        }
+        return expected.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+    private void mark(String label) {
+        Bundle b=new Bundle();b.putString("probe",label);sendStatus(1,b);
+    }
+    public void onStart() {
+        boolean done=false;
+        try{
+            must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
+            UiAutomation ui=getUiAutomation();
+            AccessibilityServiceInfo svc=ui.getServiceInfo();
+            svc.flags|=AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS|AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS|
+                    AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            ui.setServiceInfo(svc);
+            if("CLOSE".equals(mode)){
+                var a=foreground(ui);
+                var list=id(a.root(),"recycler");
+                var b=foreground(ui);
+                must(own(list)&&a.id()==b.id()&&list.equals(id(b.root(),"recycler"))&&
+                     (row(b.root(),ENGLISH)!=null||row(b.root(),FRENCH)!=null));
+                long t=SystemClock.uptimeMillis();
+                var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
+                var up=KeyEvent.changeAction(down,KeyEvent.ACTION_UP);
+                boolean d=ui.injectInputEvent(down,true),u=ui.injectInputEvent(up,true);
+                done=d&&u;
+                if(!done)throw new IllegalStateException();
+            }
+            if("AUDIO".equals(mode)||"TEXT".equals(mode)){
+                done=openTrack(ui);
+                if(!done)throw new IllegalStateException();
+            }
+            for(int tick=0;tick<15&&!done;tick++){
+                Thread.sleep(180);
+                AccessibilityNodeInfo root=foreground(ui).root();
+                if(own(root))done=check(root);
+            }
+        }catch(Throwable withheld){done=false;}
+        Bundle out=new Bundle();
+        out.putString("signal",done?"WITNESSED":"NO_MATCH");
+        finish(done?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);
+    }
+}

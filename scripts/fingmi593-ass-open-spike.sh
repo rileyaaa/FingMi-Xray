@@ -4,7 +4,11 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 host=0
-if [[ "${1:-}" == --host-only ]]; then host=1; shift; fi
+package_only=0
+case "${1:-}" in
+  --host-only) host=1; shift ;;
+  --package-only) package_only=1; shift ;;
+esac
 if [[ $# != 4 || ($host != 1 && -z ${ANDROID_NDK_HOME:-}) ]]; then
   echo 'Usage: ANDROID_NDK_HOME=<Google r30> bash scripts/fingmi593-ass-open-spike.sh <source directory> <prior FFmpeg result> <DejaVuSans.ttf> <new output directory>' >&2
   exit 2
@@ -153,7 +157,7 @@ CROSS
     grep -Fq 'Shared library: [libc++_shared.so]' "$out/receipt.elf"
     grep -Eq "Machine:[[:space:]]*$machine$" "$out/receipt.elf"
     awk '$1=="LOAD"{ if ($NF!="0x4000") bad=1; count++ } END{ exit(count<1 || bad) }' "$out/receipt.elf"
-  else
+  elif (( ! package_only )); then
     "$c" "${ccflags[@]}" -DFINGMI593_ASS_PROBE_MAIN -c "$here/fingmi593-ass-open-smoke.c" -o "$out/subtitle-smoke.o"
     "$c" "$out/subtitle-smoke.o" -L"$out" -lfingmi593-assprobe -L"$f/$mode" -lffmpeg \
       "-Wl,-rpath,$out:$f/$mode" -o "$out/subtitle-smoke"
@@ -182,4 +186,8 @@ fi
   cd -- "$out_root"
   sha256sum {armeabi-v7a,arm64-v8a}/libfingmi593-assprobe.so | tee SHA256SUMS
 )
-echo 'PASS: isolated Libass renderer, not a player, JNI runtime, or APK.'
+if (( package_only )); then
+  echo 'LIBASS_BUILD_ONLY; no subtitle smoke was run'
+else
+  echo 'PASS: isolated Libass renderer, not a player, JNI runtime, or APK.'
+fi
