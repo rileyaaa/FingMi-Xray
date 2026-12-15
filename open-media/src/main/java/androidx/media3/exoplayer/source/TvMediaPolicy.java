@@ -28,6 +28,11 @@ public final class TvMediaPolicy {
         };
     }
 
+    /** RTSP/RTSPT need Media3 and its owner-scoped TCP source, not native MPV. */
+    public static boolean rtsp(String scheme) {
+        return "rtsp".equalsIgnoreCase(scheme) || "rtspt".equalsIgnoreCase(scheme);
+    }
+
     /** Use the same ownership rule for selecting the engine and deciding on speculative preloading. */
     public static boolean manifest(String scheme, String name, String mime) {
         if (probe(scheme, name, mime)) return true;

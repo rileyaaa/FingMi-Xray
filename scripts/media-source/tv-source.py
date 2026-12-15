@@ -478,10 +478,11 @@ def player_engine(src):
               "import androidx.media3.exoplayer.source.TvMediaPolicy;")
     src = one(src, "return CmgConfiguration.fromMediaUri(spec.getUri()) != null;",
               """var uri = spec.getUri();
-        return TvMediaPolicy.manifest(uri.getScheme(), uri.getLastPathSegment(), spec.getFormat());""")
+        return TvMediaPolicy.rtsp(uri.getScheme()) ||
+                TvMediaPolicy.manifest(uri.getScheme(), uri.getLastPathSegment(), spec.getFormat());""")
     if src.count("isCmg(") != 3:
         raise ValueError("Review engine and preload policy together")
-    return src.replace("isCmg(", "requiresManifestOwner(")
+    return src.replace("isCmg(", "requiresSourceOwner(")
 
 
 def media_item(src):
