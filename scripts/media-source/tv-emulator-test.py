@@ -1134,7 +1134,7 @@ def batch(abi, apk, root, expected=None):
     return failed
 
 
-def run_media_case(abi, pair, assets, family, deadline):
+def run_media_case(abi, pair, assets, family, deadline, *, hls_publication=False):
     env=dict(globals())
     prefix="MEDIA_"+family
     if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
@@ -1167,7 +1167,7 @@ def run_media_case(abi, pair, assets, family, deadline):
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
             answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
-                                time.sleep,time.monotonic)
+                                time.sleep,time.monotonic,hls_publication=hls_publication)
         except ValueError:
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if answer is None:  # Playback still has its own positive evidence.
@@ -1198,7 +1198,9 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
             family = case.removeprefix("MEDIA_")
             REPORT.case(abi, case, "STARTED")
             try:
-                result = "VERIFIED" if run_media_case(abi, apk.parent, assets, family, deadline) else "NOT_RUN"
+                ok = run_media_case(abi, apk.parent, assets, family, deadline,
+                                    hls_publication=mode == "synthetic-hls")
+                result = "VERIFIED" if ok else "NOT_RUN"
             except (Stop, OSError, ValueError):
                 print(abi, case, "ASSERTION_NOT_MET")
                 result = "ASSERTION_NOT_MET"

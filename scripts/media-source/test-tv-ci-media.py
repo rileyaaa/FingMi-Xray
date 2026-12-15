@@ -49,11 +49,11 @@ else:
     print("HOST_REAL_PINNED_MKV_BYTES AUDIO_ENG_FRA SUBRIP_H264",len(SOL["MKV"]["/tracks.mkv"]))
     print("HOST_PINNED_ADAPTIVE_FIXTURES",len(SOL["HLS"]),len(SOL["DASH"]),"FILES")
 
-def status(title,pos,state="PLAYING(3)",rate="1.0"):
+def status(title,pos,state="PLAYING(3)",rate="1.0",updated=777):
     # PlaybackState.toString() in AOSP API 30 emits integer state, position,
     # buffered position, speed, then the update timestamp in this order.
     return (f"  package={T['PKG']}\n    metadata: size=2, description={title}, null\n"
-            f"    state=PlaybackState {{state={state}, position={pos}, buffered position=12000, speed={rate}, updated=777}}\n")
+            f"    state=PlaybackState {{state={state}, position={pos}, buffered position=12000, speed={rate}, updated={updated}}}\n")
 
 
 mp=G["MEDIA"]
@@ -222,13 +222,28 @@ class Scenario:
             self.now+=1
             if self.name=="HLS_STALE_SECOND_TITLE" and family=="HLS" and self.now>1:
                 title="WholeOtherFixture"
+            if family=="HLS" and self.name in ("HLS_PUBLISHED_AFTER_3S","HLS_STALE_PUBLICATION"):
+                if self.now<=3 or self.name=="HLS_STALE_PUBLICATION":
+                    return status(title,300,updated=777)
+                if self.now<=5:
+                    return status(title,3300,updated=3777)
+                return status(title,6300,updated=6777)
+            if family=="HLS" and self.name=="HLS_ONLY_ONE_PUBLICATION" and self.now>1:
+                return status(title,6300,updated=6777)
+            if family=="HLS" and self.name=="HLS_IMPLAUSIBLE_PUBLICATION_CLOCK" and self.now>2:
+                return status(title,6900,updated=8127)
+            if family=="HLS" and self.name in ("HLS_CLOCK_LAG_SMALL","HLS_CLOCK_LAG_3S") and self.now>1:
+                if self.now < 7:
+                    return status(title,600,updated=2127)
+                duration=250 if self.name=="HLS_CLOCK_LAG_SMALL" else 3000
+                return status(title,600+duration,updated=2127+duration)
             if self.name=="HLS_POSITION_JUMP" and family=="HLS" and self.now>1:
-                return status(title,8500)
+                return status(title,8500,updated=777+1350*(self.now-1))
             if self.name=="HLS_ZERO_SPEED" and family=="HLS" and self.now>1:
-                return status(title,300*self.now,rate="0.0")
+                return status(title,300*self.now,rate="0.0",updated=777+1350*(self.now-1))
             if self.name=="DASH_NOT_PLAYING" and family=="DASH":
                 return status(title,0).replace("PLAYING(3)","BUFFERING(6)")
-            return status(title,300*self.now)
+            return status(title,300*self.now,updated=777+1350*(self.now-1))
         if a==("am","start","-W","-a","android.intent.action.MAIN","-c",
                "android.intent.category.LAUNCHER","-f","0x10200000","-n",T["HOME"]):
             self.home=True
@@ -392,9 +407,13 @@ def run(name, *, hls_only=False):
             assert len(views)<=1 and (not views or views==[("shell",*view("HLS"))])
             assert all(t[:3]!=("shell","am","instrument") and
                        "media-helper.apk" not in t and "armeabi-v7a.apk" not in t for t in f.trace)
-            if name in ("EXPECTED","HLS_RANGED_SUCCESS"):
+            if name in ("EXPECTED","HLS_RANGED_SUCCESS","HLS_PUBLISHED_AFTER_3S"):
                 assert media=={"HLS":"VERIFIED"} and body["final"]=="VERIFIED_HLS"
-                assert f.trace==expected_trace(hls_only=True),f.trace
+                expected=expected_trace(hls_only=True)
+                offset=expected.index(("adb","reverse","--remove","tcp:4123"))
+                expected[offset:offset]=[("shell","dumpsys","media_session"),("shell","dumpsys","window")]*(
+                    4 if name=="HLS_PUBLISHED_AFTER_3S" else 1)
+                assert f.trace==expected,f.trace
             elif name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","BOOT_WAIT","UNEXPECTED_HELPER"):
                 assert body["final"]=="NOT_RUN" and row["install"]=="NOT_RUN" and not media
             elif name in ("WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI"):
@@ -404,6 +423,16 @@ def run(name, *, hls_only=False):
             else:
                 assert body["final"]=="INCOMPLETE" and media=={"HLS":"ASSERTION_NOT_MET"}
                 assert "MEDIA_HLS_PLAYBACK" not in s
+                if name=="HLS_STALE_PUBLICATION":
+                    assert s["MEDIA_HLS_POSITION"]=="POSITION_PUBLICATION_STALE"
+                if name=="HLS_POSITION_JUMP":
+                    assert s["MEDIA_HLS_POSITION"]=="POSITION_JUMP_IMPLAUSIBLE"
+                if name=="HLS_ZERO_SPEED":
+                    assert s["MEDIA_HLS_POSITION"]=="POSITION_RATE_UNUSABLE"
+                if name=="HLS_ONLY_ONE_PUBLICATION":
+                    assert s["MEDIA_HLS_POSITION"]=="POSITION_SECOND_PUBLICATION_PENDING"
+                if name in ("HLS_IMPLAUSIBLE_PUBLICATION_CLOCK","HLS_CLOCK_LAG_SMALL","HLS_CLOCK_LAG_3S"):
+                    assert s["MEDIA_HLS_POSITION"]=="POSITION_PUBLICATION_INVALID"
             report.export(root/"export","success" if body["final"]=="VERIFIED_HLS" else "failure")
             span=(root/"export/receipt.json").stat().st_size
             assert 0<span<=C["BOUND"] and C["Receipt"](root/"export",WHY).load()==body
@@ -461,7 +490,31 @@ def rejects(action,msg):
 
 if args.hls_only:
     accepted=run("EXPECTED",hls_only=True)
-    for scenario in ("HLS_RANGED_SUCCESS","HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED",
+    seed=mp["parse"](status("AtlasAdaptiveH",300,updated=777),"AtlasAdaptiveH")
+    upd=mp["parse"](status("AtlasAdaptiveH",3300,updated=3777),"AtlasAdaptiveH")
+    pp=mp["publication_pair"]
+    assert mp["progress_pair"](seed,seed,1.35)=="POSITION_NOT_CONFIRMED"
+    assert pp(seed,seed,1.35)=="POSITION_PUBLICATION_STALE"
+    assert pp(seed,upd,4.05)=="POSITION_ADVANCED"
+    assert pp(seed,upd,1.0,anchored=True)=="POSITION_PUBLICATION_INVALID"
+    assert pp(seed,upd,6.75,anchored=True)=="POSITION_PUBLICATION_INVALID"
+    assert pp(seed,mp["parse"](status("AtlasAdaptiveH",300,rate="1.1"),"AtlasAdaptiveH"),1.35)=="POSITION_PUBLICATION_INVALID"
+    assert pp(seed,mp["parse"](status("AtlasAdaptiveH",3300,rate="1.1",updated=3777),"AtlasAdaptiveH"),4.05)=="POSITION_RATE_CHANGED"
+    assert pp(seed,mp["parse"](status("AtlasAdaptiveH",500,updated=3777),"AtlasAdaptiveH"),4.05)=="POSITION_PROGRESS_TOO_SMALL"
+    assert pp(seed,mp["parse"](status("AtlasAdaptiveH",900,updated=777),"AtlasAdaptiveH"),4.05)=="POSITION_PUBLICATION_INVALID"
+    assert pp(seed,mp["parse"](status("AtlasAdaptiveH",550,updated=3777),"AtlasAdaptiveH"),4.05,
+              anchored=True)=="POSITION_PROGRESS_TOO_SMALL"
+    for stamp in ("updated=0","updated=3777, updated=3777","updated=3777, updated=null","updated=3777, updated="):
+        raw=status("AtlasAdaptiveH",3300,updated=3777).replace("updated=3777",stamp)
+        assert pp(seed,mp["parse"](raw,"AtlasAdaptiveH"),4.05)=="POSITION_PUBLICATION_UNAVAILABLE"
+    raw=status("AtlasAdaptiveH",3300,updated=3777).replace("speed=1.0","speed=1.0, speed= invalid")
+    assert pp(seed,mp["parse"](raw,"AtlasAdaptiveH"),4.05)=="POSITION_RATE_UNUSABLE"
+    assert "POSITION_PUBLICATION_STALE" not in C["media_observation"](4,"MEDIA_HLS_POSITION")[1]
+    assert "POSITION_PUBLICATION_STALE" not in C["media_observation"](5,"MEDIA_DASH_POSITION")[1]
+    print("AOSP_API30_STORED_STATE OLD_1.35S_PAIR_REJECTS_3S_PERIODIC_SAMPLE; TWO_NEW_PUBLICATIONS_PROVE_PROGRESS")
+    for scenario in ("HLS_PUBLISHED_AFTER_3S","HLS_STALE_PUBLICATION","HLS_ONLY_ONE_PUBLICATION",
+                     "HLS_IMPLAUSIBLE_PUBLICATION_CLOCK","HLS_CLOCK_LAG_SMALL","HLS_CLOCK_LAG_3S",
+                     "HLS_RANGED_SUCCESS","HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED",
                      "HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","PRESEEDED_HLS","WRONG_FOREGROUND","NO_TIME",
                      "WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","OLD_APK","NO_APK","NO_STAGED_PAIR","BOOT_WAIT",
                      "UNEXPECTED_HELPER"):

@@ -34,6 +34,20 @@ MEDIA_OBSERVATIONS = {
     **{f"{case}_{phase}":(case,vals) for case in MEDIA_CASES for phase,vals in MEDIA_PHASES.items()},
     **{f"MEDIA_MKV_{key}":("MEDIA_MKV",{"VERIFIED","NOT_RUN","ASSERTION_NOT_MET"}) for key in MEDIA_CONTROLS},
 }
+HLS_PUBLICATION_OUTCOMES = {
+    "POSITION_RATE_UNUSABLE","POSITION_PUBLICATION_UNAVAILABLE","POSITION_PUBLICATION_STALE",
+    "POSITION_PUBLICATION_INVALID","POSITION_SECOND_PUBLICATION_PENDING","POSITION_RATE_CHANGED",
+    "POSITION_PROGRESS_TOO_SMALL","POSITION_JUMP_IMPLAUSIBLE",
+}
+
+
+def media_observation(version, name):
+    case, choices = MEDIA_OBSERVATIONS[name]
+    if version == HLS_VERSION and name == "MEDIA_HLS_POSITION":
+        choices = choices | HLS_PUBLICATION_OUTCOMES
+    return case, choices
+
+
 PHASES = ("INITIAL", "RUNNER_READY", "AVD_READY", "ANDROID_READY")
 CAUSES = set("""
 HOSTED_LINUX_RUNNER_ONLY SYSTEMD_REQUIRED KVM_DEVICE_MISSING KVM_API KVM_PERMISSION_OR_UNAVAILABLE
@@ -120,8 +134,8 @@ def check(body):
         if media:
             obs = rec["observations"]
             require(type(obs) is dict and set(obs) <= set(MEDIA_OBSERVATIONS) and
-                    all(isinstance(v, str) and v in MEDIA_OBSERVATIONS[k][1]
-                        and MEDIA_OBSERVATIONS[k][0] in rec["cases"] for k, v in obs.items()),
+                    all(isinstance(v, str) and v in media_observation(body["v"], k)[1]
+                        and media_observation(body["v"], k)[0] in rec["cases"] for k, v in obs.items()),
                     "MEDIA_OBSERVATION_BOUNDARY")
             for case in MEDIA_CASES:
                 played = obs.get(case+"_PLAYBACK") == "VERIFIED"
@@ -252,7 +266,7 @@ class Receipt:
         def update(body):
             require(body["v"] in (MEDIA_VERSION, HLS_VERSION) and name in MEDIA_OBSERVATIONS, "MEDIA_OBSERVATION_NAME")
             row = body["tests"][abi]
-            case, choices = MEDIA_OBSERVATIONS[name]
+            case, choices = media_observation(body["v"], name)
             require(row["cases"].get(case) == "STARTED" and outcome in choices and
                     name not in row["observations"], "MEDIA_OBSERVATION_ORDER")
             row["observations"][name] = outcome

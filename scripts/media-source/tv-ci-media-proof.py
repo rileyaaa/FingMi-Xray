@@ -11,7 +11,9 @@ MAX_RATE = 5.0  # The current app's SpeedSetting maximum.
 PROGRESS_JITTER_MS = 1000  # Conservative slack for publication/ADB snapshot jitter.
 STATE_LINE = re.compile(r"(?m)^[ \t]*state=PlaybackState \{([^\r\n]*)\}[ \t]*\r?$")
 POSITION = re.compile(r"state=(?:([A-Z_]+)\(([0-9]{1,2})\)|([0-9]{1,2})),[ \t]*position=(-?[0-9]{1,12})(?=,|$)")
-RATE_FIELD = re.compile(r"(?:^|,)[ \t]*speed=([^, \t}]+)[ \t]*(?=,|$)")
+RATE_FIELD = re.compile(r"(?:^|,)[ \t]*speed=([^,}]*)")
+PUBLICATION = re.compile(r"(?:^|,)[ \t]*updated=([^,}]*)")
+CLOCK_FIELD = re.compile(r"[1-9][0-9]{0,11}")
 NUMBER = re.compile(r"[+-]?[0-9]{1,5}(?:\.[0-9]{1,9})?(?:[Ee][+-]?[0-9]{1,2})?")
 
 
@@ -21,6 +23,7 @@ class Read:
     status: str
     position: int | None
     speed: float | None = None
+    updated: int | None = None
 
 
 def parse(raw, expected):
@@ -52,11 +55,13 @@ def parse(raw, expected):
     number = int(position)
     rates = RATE_FIELD.findall(state_line)
     speed = None
-    if len(rates) == 1 and NUMBER.fullmatch(rates[0]):
+    if len(rates) == 1 and NUMBER.fullmatch(rates[0].strip()):
         rate = float(rates[0])
         if math.isfinite(rate) and 0 < rate <= MAX_RATE:
             speed = rate
-    return Read(title, state, number if 0 <= number < 12 * 60 * 60 * 1000 else None, speed)
+    stamps = PUBLICATION.findall(state_line)
+    updated = int(stamps[0]) if len(stamps) == 1 and CLOCK_FIELD.fullmatch(stamps[0].strip()) else None
+    return Read(title, state, number if 0 <= number < 12 * 60 * 60 * 1000 else None, speed, updated)
 
 
 def progress_pair(a, b, elapsed):
@@ -77,6 +82,45 @@ def progress_pair(a, b, elapsed):
     # the exact title and delivered bytes it is not evidence of timed progress.
     maximum = math.ceil(elapsed * 1000 * max(a.speed, b.speed)) + PROGRESS_JITTER_MS
     return "POSITION_ADVANCED" if 250 <= delta <= maximum else "POSITION_NOT_CONFIRMED"
+
+
+def publication_pair(a, b, observed_elapsed, *, anchored=False):
+    if not 0.2 <= observed_elapsed <= 12:
+        return "SAMPLE_TIME_INVALID"
+    if a.status != "PLAYING" or b.status != "PLAYING":
+        return "PLAYING_PAIR_ABSENT"
+    if a.title != "TITLE_MATCH" or b.title != "TITLE_MATCH":
+        return "TITLE_PAIR_UNCONFIRMED"
+    if a.position is None or b.position is None:
+        return "POSITION_UNAVAILABLE"
+    if a.speed is None or b.speed is None:
+        return "POSITION_RATE_UNUSABLE"
+    if a.updated is None or b.updated is None:
+        return "POSITION_PUBLICATION_UNAVAILABLE"
+    publication_ms = b.updated - a.updated
+    if publication_ms == 0:
+        return ("POSITION_PUBLICATION_STALE" if (b.position, b.speed) == (a.position, a.speed) else
+                "POSITION_PUBLICATION_INVALID")
+    if a.speed != b.speed:
+        return "POSITION_RATE_CHANGED"
+    # Use publisher time rather than pretending repeated dumpsys output is new
+    # evidence. API 30 reports the stored sample; Media3 publishes periodically
+    # (normally every 3000 ms). Bound delayed/skipped publications separately.
+    if not 200 <= publication_ms <= 6000:
+        return "POSITION_PUBLICATION_INVALID"
+    # Once both publications were first seen while monitoring, their sampling
+    # lag difference is at most a poll interval plus scheduling tolerance.
+    if anchored and abs(publication_ms - round(observed_elapsed * 1000)) > 1800:
+        return "POSITION_PUBLICATION_INVALID"
+    delta = b.position - a.position
+    if delta < 0:
+        return "POSITION_MOVED_BACK"
+    minimum = max(250, math.floor(publication_ms * a.speed) - 1200) if anchored else 250
+    if delta < minimum:
+        return "POSITION_PROGRESS_TOO_SMALL"
+    if progress_pair(a, b, publication_ms / 1000) != "POSITION_ADVANCED":
+        return "POSITION_JUMP_IMPLAUSIBLE"
+    return "POSITION_ADVANCED"
 
 
 def same_control_target(proof):
