@@ -1566,11 +1566,17 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
+    protected boolean canResumeScopedPlayback(okhttp3.Call.Factory calls) {
+        return fingmiPipe.canResume(calls);
+    }
+
+    @Override
     protected void onStop() {
         cancelLiveInput();
         super.onStop();
         App.removeCallbacks(mR2);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
+        if (isFinishing()) fingmiPipe.stop();
     }
 
     @Override

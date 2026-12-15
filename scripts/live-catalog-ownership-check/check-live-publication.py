@@ -516,7 +516,7 @@ class Catalog {
         return pass==n;
     }
     static abstract class StatusScreen extends Parent {
-        StatusScreen mBinding=this,mClock=this,mInput=this;
+        StatusScreen mBinding=this,mClock=this,mInput=this,fingmiPipe=this;
         Screen.Progress progress=new Screen.Progress();
         Runnable mR2=this::runTick, mR3=this::runTick;
         abstract Runnable tick();

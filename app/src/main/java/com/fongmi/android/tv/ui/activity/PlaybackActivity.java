@@ -999,6 +999,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return mService != null && (playbackReplaced || !isOwner());
     }
 
+    protected boolean canResumeScopedPlayback(okhttp3.Call.Factory calls) {
+        return true;
+    }
+
     private void resumePlayback() {
         PlaybackResume resume = pendingResume;
         pendingResume = null;
@@ -1009,6 +1013,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             if (resume == null || mService == null || isFinishing() || isInPictureInPictureMode() || !isOwner() || !isBindingOwner()) return;
             Player current = player().getPlayer();
             if (!resume.matches(current) || current.getPlayWhenReady() || !canResume(current)) return;
+            // A service or profile change can retire the route while the same media is still attached.
+            if (resume.calls() != player().getScopedPlaybackCalls()
+                    || (resume.calls() != null && !canResumeScopedPlayback(resume.calls()))) return;
             if (current.getPlaybackState() == Player.STATE_ENDED && isIsoPlaybackOngoing()) current.setPlayWhenReady(true);
             else player().play();
         }
@@ -1212,7 +1219,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         }
         Player current = player().getPlayer();
         if (isFinishing() || (pendingResume != null && !pendingResume.matches(current))) pendingResume = null;
-        if (!isFinishing() && current != null && current.getPlayWhenReady() && canResume(current) && current.getCurrentMediaItem() != null) pendingResume = new PlaybackResume(current, current.getCurrentMediaItem());
+        if (!isFinishing() && current != null && current.getPlayWhenReady() && canResume(current) && current.getCurrentMediaItem() != null) pendingResume = new PlaybackResume(current, current.getCurrentMediaItem(), player().getScopedPlaybackCalls());
         player().pause();
     }
 
@@ -1220,7 +1227,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return player.getPlaybackState() == Player.STATE_READY || player.getPlaybackState() == Player.STATE_BUFFERING || (player.getPlaybackState() == Player.STATE_ENDED && isIsoPlaybackOngoing());
     }
 
-    private record PlaybackResume(Player player, MediaItem item) {
+    private record PlaybackResume(Player player, MediaItem item, okhttp3.Call.Factory calls) {
         boolean matches(Player current) {
             if (player != current) return false;
             MediaItem mediaItem = current.getCurrentMediaItem();

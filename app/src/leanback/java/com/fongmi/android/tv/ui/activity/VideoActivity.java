@@ -1931,12 +1931,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    protected boolean canResumeScopedPlayback(okhttp3.Call.Factory calls) {
+        return fingmiPipe.canResume(calls);
+    }
+
+    @Override
     protected void onStop() {
         mInput.cancelSeek();
         super.onStop();
         App.removeCallbacks(mR3);
         saveHistory(false);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
+        if (isFinishing()) fingmiPipe.stop();
     }
 
     @Override

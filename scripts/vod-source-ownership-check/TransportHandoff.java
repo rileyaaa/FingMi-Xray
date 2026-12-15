@@ -179,6 +179,7 @@ public final class TransportHandoff {
     private void continuous() throws Exception {
         open(feed);drain();
         check(allowed(media),"first client did not open");
+        check(!pipe.canResume(null) && pipe.canResume(media),"active route must be resumable");
         long token=Bridge.owner;
         for(int index=1;index<=16;index++){
             OkHttpClient old=media;
@@ -186,15 +187,24 @@ public final class TransportHandoff {
             open(feed);
             check(!allowed(old) && !pipe.policy.owns(previous) && delivered==index,"stale during check");
             check(!allowed(pipe.active.media),"early client");
+            check(!pipe.canResume(old) && !pipe.canResume(pipe.active.media),"checking handoff is not ready");
             drain();
             check(delivered==index+1 && media!=old && allowed(media) && !allowed(old),"client gates");
             check(Bridge.starts==1 && Bridge.owner==token && host.binds==1,"physical churn");
+            check(!pipe.canResume(old) && pipe.canResume(media),"only the current route can resume");
             check(media.dispatcher()!=old.dispatcher() && media.connectionPool()!=old.connectionPool(),"pool inherited");
             pipe.discardIfInstalledFactory(old);
             check(pipe.active!=null && !media.followRedirects() && !media.followSslRedirects(),"late discard");
         }
         check(Socket.probes==32 && failed==0 && reset==0,"acknowledgements");
+        current=false;
+        check(!pipe.canResume(media),"source selection retired");
+        current=true;
+        TvXrayStore.retireMedia();
+        check(!pipe.canResume(media),"late profile acknowledgement");
+        drain();
         finish();
+        check(!pipe.canResume(media),"closed route");
     }
 
     private void changed(String condition) throws Exception {

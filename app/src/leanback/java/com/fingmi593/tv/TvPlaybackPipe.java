@@ -193,6 +193,12 @@ public final class TvPlaybackPipe {
         if(old!=null) old.close();
     }
 
+    public boolean canResume(Call.Factory calls) {
+        Start route = active;
+        return calls != null && route != null && route.media == calls && route.owns()
+                && route.open.get() && !route.checking && route.current.getAsBoolean();
+    }
+
     final class Start implements ServiceConnection {
         private final TvXrayStore.MediaEpoch epoch;
         private final Runnable retired=this::profileRetired;
