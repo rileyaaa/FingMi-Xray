@@ -52,6 +52,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;
+    @Nullable private DialogTrackBinding pendingTrackFocus;
     private PlayerManager player;
     @Nullable private PinnedRows pinnedRows;
     @Nullable private Player translationSource;
@@ -131,7 +132,8 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void observeTranslationAvailability() {
-        if ((type != C.TRACK_TYPE_TEXT && type != C.TRACK_TYPE_AUDIO) || player.isReleased()) return;
+        if (player.isReleased() || (type != C.TRACK_TYPE_TEXT && type != C.TRACK_TYPE_AUDIO &&
+                !(Util.isLeanback() && type == C.TRACK_TYPE_VIDEO && pinnedRows != null))) return;
         translationSource = player.getPlayer();
         translationSource.addListener(this);
     }
@@ -143,7 +145,24 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     @Override
     public void onEvents(Player source, Player.Events events) {
-        if (source == translationSource && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) updateTranslationVisibility();
+        if (source != translationSource || !events.containsAny(Player.EVENT_TRACKS_CHANGED,
+                Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) return;
+        if (type == C.TRACK_TYPE_TEXT || type == C.TRACK_TYPE_AUDIO) updateTranslationVisibility();
+        refreshPinnedInventory(source);
+    }
+
+    private void refreshPinnedInventory(@Nullable Player source) {
+        if (source == null || source != translationSource) return;
+        PinnedRows rows = pinnedRows;
+        if (rows == null || !isPinnedRender(rows) || !rows.guard().isCurrent() || matchesPinnedInventory(rows)) return;
+        DialogTrackBinding render = binding;
+        // Player listeners can run during layout or while a row click is still dispatching.
+        render.recycler.post(() -> {
+            if (source != translationSource || binding != render || !isPinnedRender(rows) ||
+                    !rows.guard().isCurrent() || matchesPinnedInventory(rows) || !rows.guard().isCurrent()) return;
+            setRecyclerView(render.recycler.hasFocus() || render.getRoot().isFocused());
+        });
     }
 
     private void updateTranslationVisibility() {
@@ -172,6 +191,10 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void setRecyclerView() {
+        setRecyclerView(true);
+    }
+
+    private void setRecyclerView(boolean focusTracks) {
         PlaybackDialog.TrackSelectionGuard guard = PlaybackDialog.captureTrackSelection(this, player);
         TrackAdapter adapter;
         if (guard.tv() && !guard.optical()) {
@@ -191,21 +214,67 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.recycler.setHasFixedSize(true);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
-        if (adapter.getItemCount() == 0) return;
+        if (adapter.getItemCount() == 0) {
+            releaseTrackFocus(binding);
+            return;
+        }
+        if (!focusTracks) releaseTrackFocus(binding);
         int selected = adapter.getSelected();
         binding.recycler.getLayoutManager().scrollToPosition(selected);
-        if (Util.isLeanback()) {
-            binding.getRoot().setFocusableInTouchMode(true);
-            binding.getRoot().requestFocus();
-            OneShotPreDrawListener.add(binding.recycler, () -> onTrackPreDraw(selected));
+        if (Util.isLeanback() && focusTracks) {
+            DialogTrackBinding render = binding;
+            PinnedRows rows = pinnedRows;
+            pendingTrackFocus = render;
+            render.getRoot().setFocusableInTouchMode(true);
+            render.getRoot().requestFocus();
+            OneShotPreDrawListener.add(render.recycler, () -> onTrackPreDraw(render, adapter, rows, selected, true));
         }
     }
 
-    private void onTrackPreDraw(int selected) {
-        View view = binding.recycler.getLayoutManager().findViewByPosition(selected);
-        if (view == null || !view.requestFocus()) binding.recycler.scrollToPosition(selected);
-        binding.getRoot().setFocusableInTouchMode(false);
-        binding.getRoot().setFocusable(false);
+    private void onTrackPreDraw(DialogTrackBinding render, TrackAdapter adapter, @Nullable PinnedRows rows,
+                                int selected, boolean mayRetry) {
+        if (binding != render || render.recycler.getAdapter() != adapter) return;
+        if (rows != null && (!isPinnedRender(rows) || !rows.guard().isCurrent())) {
+            releaseTrackFocus(render);
+            return;
+        }
+        View root = render.getRoot();
+        if (rows != null && !matchesPinnedInventory(rows)) {
+            // Layout may run before the posted inventory refresh. Do not focus
+            // a stale row, but let the fresh render finish a still-owned handoff.
+            if (!root.isFocused()) releaseTrackFocus(render);
+            refreshPinnedInventory(translationSource);
+            if (pendingTrackFocus == render) render.recycler.post(() -> {
+                // An A -> B -> A selection change can make refresh a no-op.
+                // Finish only the same handoff, never a newer render's focus.
+                if (binding != render || render.recycler.getAdapter() != adapter || pendingTrackFocus != render) return;
+                if (isPinnedRender(rows) && rows.guard().isCurrent() && matchesPinnedInventory(rows)) {
+                    onTrackPreDraw(render, adapter, rows, selected, false);
+                } else {
+                    releaseTrackFocus(render);
+                }
+            });
+            return;
+        }
+        if (root.isFocused()) {
+            var layout = render.recycler.getLayoutManager();
+            View view = layout.findViewByPosition(selected);
+            if ((view == null || !view.requestFocus()) && mayRetry) {
+                // CustomRecyclerView.scrollToPosition posts an unowned focus
+                // request. Scroll directly and guard our single retry instead.
+                layout.scrollToPosition(selected);
+                OneShotPreDrawListener.add(render.recycler, () -> onTrackPreDraw(render, adapter, rows, selected, false));
+                return;
+            }
+        }
+        releaseTrackFocus(render);
+    }
+
+    private void releaseTrackFocus(DialogTrackBinding render) {
+        if (pendingTrackFocus != render) return;
+        pendingTrackFocus = null;
+        render.getRoot().setFocusableInTouchMode(false);
+        render.getRoot().setFocusable(false);
     }
 
     private void onSearch(View view) {
@@ -286,15 +355,23 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     private void onPinnedRowClick(PinnedRows rows, Track item, BooleanSupplier ownsRowView) {
         if (!isPinnedRender(rows)) return;
-        BooleanSupplier stillOwned = () -> isPinnedRender(rows) && ownsRowView.getAsBoolean() && rows.guard().isCurrent();
-        if (!stillOwned.getAsBoolean() || !matchesPinnedInventory(rows) || !stillOwned.getAsBoolean()) {
-            if (isPinnedRender(rows) && isAdded()) dismissAllowingStateLoss();
+        if (!rows.guard().isCurrent()) {
+            if (isAdded()) dismissAllowingStateLoss();
             return;
         }
+        BooleanSupplier stillOwned = () -> isPinnedRender(rows) && ownsRowView.getAsBoolean() && rows.guard().isCurrent();
+        if (!stillOwned.getAsBoolean()) return;
+        if (!matchesPinnedInventory(rows)) {
+            // An old click can arrive before the queued refresh. Keep the
+            // current document's menu open, without applying that old row.
+            if (stillOwned.getAsBoolean()) refreshPinnedInventory(translationSource);
+            return;
+        }
+        if (!stillOwned.getAsBoolean()) return;
         boolean saved = player.setScopedTrackChoice(rows.guard().scope(), stillOwned, item);
         if (!isPinnedRender(rows)) return;
         if (saved) dismiss();
-        else if (!stillOwned.getAsBoolean() && isAdded()) dismissAllowingStateLoss();
+        else if (!rows.guard().isCurrent() && isAdded()) dismissAllowingStateLoss();
     }
 
     private boolean isPinnedRender(PinnedRows rows) {
@@ -367,6 +444,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     @Override
     public void onDestroyView() {
         stopObservingTranslationAvailability();
+        pendingTrackFocus = null;
         binding = null;
         pinnedRows = null;
         player = null;
