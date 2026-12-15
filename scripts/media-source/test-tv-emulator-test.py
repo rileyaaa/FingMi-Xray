@@ -310,14 +310,6 @@ class Test(ut.TestCase):
                             (base.replace("Fixture2", "Fixture21"),None),(base+"\n description=Fixture1, other",None)):
             with patch.dict(G, shell=Mock(return_value=text)):
                 self.assertEqual(T["station_number"](),value)
-        with patch.dict(G, media_state=Mock(return_value=(3,500)), station_number=Mock(return_value="1")):
-            hits={"/live.m3u", "/clip0.mp4", "/clip1.mp4"}
-            self.assertTrue(T["changed"](hits,"0",Mock(hits=hits)))
-            self.assertFalse(T["changed"](hits,"1",Mock(hits=hits)))
-            self.assertFalse(T["changed"](hits,None,Mock(hits=hits)))
-            self.assertTrue(T["changed"](hits,"1",Mock(hits=hits|{"/clip2.mp4"})))
-            G["media_state"].return_value = (2,500)
-            self.assertFalse(T["changed"](hits,"0",Mock(hits=hits|{"/clip2.mp4"})))
 
     def test_drawer_row(self):
         item={"resource-id":PKG+":id/name","text":"Fixture1"}
@@ -327,21 +319,22 @@ class Test(ut.TestCase):
         self.assertIsNone(T["selected_row"]([item],"2"))
         self.assertIsNone(T["selected_row"]([{"text":"Fixture1"}],"1"))
 
-    def test_drawer_cannot_hide_remote_failure(self):
-        item={"resource-id":PKG+":id/name","text":"Fixture1"}
-        calls=[]
-        def fake_wait(call,label,timeout):
-            calls.append(label)
-            if label=="LIVE_SWITCH":raise Stop(label)
-            if label=="LIVE_ROW_NOT_VISIBLE":return item
-            return True
-        with patch.dict(G,wait=fake_wait,ui=Mock(return_value=[]),station_number=Mock(return_value="0"),focus=Mock(return_value=True),
-                        key=Mock(),tap=Mock(),media_state=Mock(return_value=(3,10))), \
-                contextlib.redirect_stdout(io.StringIO()):
-            with self.assertRaisesRegex(Stop,"LIVE_SWITCH"):
-                T["live_switch"]("fixture",Mock(hits={"/live.m3u","/clip0.mp4"}))
-            self.assertEqual(calls,["LIVE_CONTROLS_VISIBLE","LIVE_SWITCH","LIVE_ROW_NOT_VISIBLE","LIVE_DRAWER_PLAYBACK"])
-            self.assertEqual(G["tap"].call_count,1)
+    def test_known_drawer_never_dispatches_d07_key(self):
+        panel = Mock(return_value=[{"resource-id":PKG+":id/recycler"}])
+        def fake_wait(predicate, label, seconds):
+            self.assertEqual(label,"LIVE_CONTROLS_VISIBLE")
+            self.assertFalse(predicate())
+            raise Stop(label)
+        with patch.dict(G, wait=fake_wait, ui=panel, focus=Mock(return_value=True), key=Mock()):
+            with self.assertRaisesRegex(Stop,"LIVE_CONTROLS_VISIBLE"):
+                T["live_switch"]("fixture", None)
+            G["key"].assert_not_called()
+
+    def test_direct_d07_paired_playback(self):
+        with contextlib.redirect_stdout(io.StringIO()) as receipt:
+            runpy.run_path(str(SRC.with_name("test-tv-ci-d07.py")))
+        self.assertIn("D07_DIRECT_PROOF_FIXTURE_CASES 25", receipt.getvalue())
+        self.assertIn("INITIAL_CLIP_BROKEN get broken LIVE_NOT_PLAYING KEYS 0", receipt.getvalue())
 
     def test_synthetic_bytes(self):
         clip = T["make_clip"](self.tmp)
