@@ -51,6 +51,8 @@ public final class LivePlayRequest {
         return group;
     }
 
+    public String getSource() { return source; }
+
     public long getPosition() {
         return position;
     }

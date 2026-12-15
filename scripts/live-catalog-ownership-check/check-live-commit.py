@@ -222,6 +222,7 @@ class LiveCommit {
     static class Activity {
         final LiveViewModel vm;
         final LivePlaybackController model,mLive;
+        String localSelection;
         boolean playbackReplaced;
         record Web(boolean isPlaybackActive) {long getVideoPosition(){return 21321;}}
         Web webView;
@@ -231,7 +232,7 @@ class LiveCommit {
             player.callback.playerCallbacks.add(new PlayerCallback());
             model=vm.createPlaybackController(this,r->{
                 retireLiveSource();
-                return liveSources.replace(fingmiPipe.selected);
+                return liveSources.replace(fingmiPipe.selected, localSelection);
             },this::retireLiveSource);
             mLive=model;
         }
@@ -287,6 +288,7 @@ class LiveCommit {
             "com.fongmi.android.tv.playback.live.LiveSourceAdmission","LiveSourceAdmission") + """
         LivePlayRequest begin(boolean catchup) {
             var ch=new Channel(new Group("local"),0);
+            if (localSelection!=null) ch.urls.set(0,localSelection);
             var request=catchup?LivePlayRequest.catchup(ch,new EpgData(),0):LivePlayRequest.live(ch,0);
             model.state.setChannel(ch);
             model.requestPlayback(request,!catchup);
@@ -530,6 +532,35 @@ class LiveCommit {
             return true;
         }
     }
+    static boolean localLine(String source, boolean local, String mode) {
+        Channel ch=new Channel(new Group("news"),0);
+        ch.urls.set(0,source+"$label");
+        var menu=new Menu(ch);
+        menu.fingmiPipe.host=new TvXrayStore.Value(mode.equals("groups")?"news":"",
+                mode.equals("station")?"tvbs":"", !mode.equals("station") && !mode.equals("groups"));
+        menu.mLive.state.setChannel(ch);
+        var request=LivePlayRequest.live(ch,0);
+        menu.mLive.state.setPendingRequest(request);
+        if(mode.equals("snapshot"))ch.urls.set(0,"https://fixture.invalid/changed");
+        var ticket=menu.captureLiveSource(request);
+        if(ticket.protectsRemotePointer()==local)return false;
+        if(mode.equals("snapshot"))return menu.fingmiLiveAuto();
+        if(menu.fingmiLiveAuto()==local)return false;
+        menu.click();
+        return menu.captureLiveSource(LivePlayRequest.live(ch,0)).protectsRemotePointer()==local;
+    }
+    static boolean localCommit(String url,String next) {
+        var activity=new Activity();
+        activity.fingmiPipe.selected=false;
+        activity.localSelection=url;
+        var request=activity.begin(false);
+        var lease=activity.liveSources.current();
+        if(!lease.acceptsSource(url) || lease.acceptsSource(url+".strm"))return false;
+        activity.deliver(request,next);
+        boolean same=url.equals(next);
+        return activity.fingmiPipe.next==null && activity.direct==(same?1:0)
+                && activity.rejected==(same?0:1) && activity.player.starts==0;
+    }
     static boolean sourceFailure(boolean same,boolean replay,String phase,String failure){
         Activity a=new Activity();
         String key="https://fixture.invalid/choice";
@@ -721,6 +752,37 @@ class LiveCommit {
             else failures.merge("unnamed "+mode,1,Integer::sum);
         }
         System.out.println("TV_LIVE_NUMBERED "+passed+"/"+total+" JVM; actual row identity and handoff");
+        passed=total=0;
+        for(String mode:List.of("station","groups","builtin","snapshot")) {
+            for(String url:List.of("http://192.168.1.8:8080/one","https://10.2.4.1/two","rtsp://172.16.0.1/cam",
+                    "rtspt://172.31.255.1/live","HTTP://127.0.0.1/live","http://169.254.3.1/live",
+                    "http://tv.local./live","http://LOCALHOST/live","http://[fc00::10]/live",
+                    "rtsp://[fd01::1]/live","http://[fe80::1]/live","http://[::1]:7070/live")) {
+                total++;
+                if(localLine(url,true,mode))passed++;
+                else failures.merge("local "+mode,1,Integer::sum);
+            }
+            for(String url:List.of("https://fixture.invalid/one","http://172.32.0.1/one","http://172.15.1.1/",
+                    "http://192.169.0.1/","http://192.168.1.1.invalid/live","http://tv.local.invalid/",
+                    "http://192.168.1.2/one.StrM?token=fixture","http://tv.local/one%2Estrm%20",
+                    "http://10.0.0.3/test.torrent","https://127.0.0.1@fixture.invalid/live",
+                    "https://10.0.0.1:99999/live","http://010.0.0.1/live","http://10.1:9000/live",
+                    "https://[2001:db8::1]/","https://[::ffff:10.0.0.1]/","ftp://192.168.1.8/a",
+                    "http://[fe80::1%25en0]/","http://[fec0::1]/","http://127.0.0.1/test.strm/")) {
+                total++;
+                if(localLine(url,false,mode))passed++;
+                else failures.merge("protected "+mode,1,Integer::sum);
+            }
+        }
+        System.out.println("TV_LIVE_LOCAL_LINES "+passed+"/"+total+" JVM; local lines, protected pointers, snapshot and manual selection");
+        passed=total=0;
+        for(String source:List.of("http://10.1.2.3/live","https://tv.local/list","rtsp://[fd00::1]/camera"))
+            for(String result:List.of(source,source+".strm","https://fixture.invalid/changed","http://10.0.0.8/other")) {
+                total++;
+                if(localCommit(source,result))passed++;
+                else failures.merge("local commit",1,Integer::sum);
+            }
+        System.out.println("TV_LIVE_LOCAL_COMMIT "+passed+"/"+total+" JVM; local route cannot authorize replacement result");
         if(!failures.isEmpty())throw new AssertionError(failures);
     }
 }

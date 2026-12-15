@@ -1061,13 +1061,16 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         retireLiveSource();
         Channel channel=request.getChannel();
         String group=request.getGroupName();
-        boolean automatic=fingmiPipe.automaticLive(group,channel.getName(),channel.getShow(),request.isCatchup());
-        return liveSources.replace(fingmiPipe.prefers(fingmiIdentity(channel,group),automatic));
+        boolean local = !request.isCatchup() && LiveSourceAdmission.knownLocalMedia(request.getSource());
+        boolean automatic = fingmiPipe.automaticLive(group,channel.getName(),channel.getShow(),request.isCatchup(),local);
+        boolean selected = fingmiPipe.prefers(fingmiIdentity(channel,group),automatic);
+        return liveSources.replace(selected, local && !selected ? request.getSource() : null);
     }
 
     private boolean fingmiLiveAuto() {
         return mChannel != null && fingmiPipe.automaticLive(fingmiGroup(mChannel),
-                mChannel.getName(), mChannel.getShow(), mLive.isResolvedCatchup());
+                mChannel.getName(), mChannel.getShow(), mLive.isResolvedCatchup(),
+                LiveSourceAdmission.knownLocalMedia(mChannel.getCurrent()));
     }
 
     @Override
@@ -1113,6 +1116,11 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             }, () -> {
                 if (lease.isCurrent() && isBindingOwner()) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");
             });
+            return;
+        }
+        if (lease != null && !lease.acceptsSource(result.getRealUrl())) {
+            fingmiPipe.stop();
+            scopedPlaybackBlocked();
             return;
         }
         mPlaybackKey = result.getRealUrl();

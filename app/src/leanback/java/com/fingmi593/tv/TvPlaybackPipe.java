@@ -71,13 +71,13 @@ public final class TvPlaybackPipe {
         stop();
     }
 
-    public boolean automaticLive(String group, String station, String display, boolean catchup) {
+    public boolean automaticLive(String group, String station, String display, boolean catchup, boolean localMedia) {
         if(catchup)return false;
         TvXrayStore.Read stored=new TvXrayStore(host).read();
         if(stored.state()==TvXrayStore.State.DAMAGED)return true; // blocked rather than quiet direct playback.
         var v=stored.value();
         try{return new com.fingmi593.policy.ChannelRules(v.groups(),v.channels(),v.builtin())
-                .decide(group,station,display,false).selected();}
+                .decide(group,station,display,false).selected() && !localMedia;}
         catch(IllegalArgumentException invalid){return true;}
     }
 

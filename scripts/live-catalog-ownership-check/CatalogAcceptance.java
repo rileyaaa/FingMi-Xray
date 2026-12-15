@@ -118,20 +118,20 @@ public final class CatalogAcceptance {
         var groupOnly=new Channel("SYNTHETIC-GROUP-ONLY","group-only",known);
         var custom=new Channel("Private-1","fixture",other);
         check(store.read().state()==TvXrayStore.State.ABSENT,"fresh setting absent");
-        check(!pipe.automaticLive("","翡翠台","",false),"fresh install default off");
+        check(!pipe.automaticLive("","翡翠台","",false,false),"fresh install default off");
         var off=draft(false);
         store.saveValidated(off); raw(store,false);
         check(!state.disk.get("record").contains(GROUPS)&&!state.disk.get("record").contains(LINK),"actual ciphertext excludes raw text");
-        check(!pipe.automaticLive("",hk.getName(),hk.getShow(),false),"off excludes HK catalog-only station");
-        check(pipe.automaticLive("",custom.getName(),custom.getShow(),false),"off preserves custom station");
-        check(pipe.automaticLive(known.getName(),groupOnly.getName(),groupOnly.getShow(),false),"off preserves custom group");
-        check(pipe.automaticLive("",dupe.getName(),dupe.getShow(),false),"same catalog entry still selected explicitly when off");
+        check(!pipe.automaticLive("",hk.getName(),hk.getShow(),false,false),"off excludes HK catalog-only station");
+        check(pipe.automaticLive("",custom.getName(),custom.getShow(),false,false),"off preserves custom station");
+        check(pipe.automaticLive(known.getName(),groupOnly.getName(),groupOnly.getShow(),false,false),"off preserves custom group");
+        check(pipe.automaticLive("",dupe.getName(),dupe.getShow(),false,false),"same catalog entry still selected explicitly when off");
         var on=draft(true);
         store.saveValidated(on); raw(store,true);
-        for(var s:List.of(hk,mo,tw))check(pipe.automaticLive("",s.getName(),s.getShow(),false),"regional alias selected");
-        check(pipe.automaticLive("",custom.getName(),custom.getShow(),false),"on does not replace custom station");
-        check(!pipe.automaticLive("",cn.getName(),cn.getShow(),false),"no mainland station in auto catalog");
-        check(!pipe.automaticLive("港台組","港台綜合","翡翠台備用",false),"no implicit regional/substring wildcard");
+        for(var s:List.of(hk,mo,tw))check(pipe.automaticLive("",s.getName(),s.getShow(),false,false),"regional alias selected");
+        check(pipe.automaticLive("",custom.getName(),custom.getShow(),false,false),"on does not replace custom station");
+        check(!pipe.automaticLive("",cn.getName(),cn.getShow(),false,false),"no mainland station in auto catalog");
+        check(!pipe.automaticLive("港台組","港台綜合","翡翠台備用",false,false),"no implicit regional/substring wildcard");
         var both=new ChannelRules(on.groups(),on.channels(),on.builtin()).decide(known.getName(),dupe.getName(),dupe.getShow(),false);
         check(both.customGroup()&&both.customChannel()&&both.builtIn()&&both.selected(),"three matching reasons still one boolean route");
         a.mGroup=known;a.mChannel=dupe;
@@ -148,8 +148,8 @@ public final class CatalogAcceptance {
         a.mGroup=other;a.mChannel=cn;
         check(!a.capture(cn,false).protectsRemotePointer(),"manual toggle does not follow into another station");
         store.saveValidated(off); raw(store,false);
-        check(!pipe.automaticLive("",tw.getName(),tw.getShow(),false),"switch back off subtracts only catalog");
-        check(pipe.automaticLive("",custom.getName(),custom.getShow(),false),"plus/minus switch does not erase custom rules");
+        check(!pipe.automaticLive("",tw.getName(),tw.getShow(),false,false),"switch back off subtracts only catalog");
+        check(pipe.automaticLive("",custom.getName(),custom.getShow(),false,false),"plus/minus switch does not erase custom rules");
         check(store.resetVerifiedFingerprint(),"record rewrite can reset only pin");
         raw(store,false); check(store.read().value().pin().isEmpty(),"pin reset did not rewrite playlist text");
 
@@ -193,8 +193,9 @@ public final class CatalogAcceptance {
         settingsReopen(context);
         state.disk.remove("iv");
         check(store.read().state()==TvXrayStore.State.DAMAGED,"actual wrong storage shape rejected");
-        check(pipe.automaticLive("",cn.getName(),cn.getShow(),false),"damaged ordinary auto profile does not silently downgrade");
-        check(!pipe.automaticLive("",dupe.getName(),dupe.getShow(),true),"catch-up excluded from auto decision");
+        check(pipe.automaticLive("",cn.getName(),cn.getShow(),false,false),"damaged ordinary auto profile does not silently downgrade");
+        check(pipe.automaticLive("",cn.getName(),cn.getShow(),false,true),"damaged profile still blocks LAN exemption");
+        check(!pipe.automaticLive("",dupe.getName(),dupe.getShow(),true,false),"catch-up excluded from auto decision");
         System.out.println("PASS_EXISTING_SWITCH_STORE_MANUAL_AND_ADMISSION assertions="+checks);
         System.out.println("FIX_FOCUS_INDEPENDENT_ROUTE"+" same_channel=true same_config=true sole_focus_moved=true expected_proxy=true ordinary_extractor_selected="+ordinary+" held="+held+" manual_override_lost=false reverse_false_match=false");
     }

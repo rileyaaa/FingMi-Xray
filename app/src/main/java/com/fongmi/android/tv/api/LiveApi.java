@@ -82,6 +82,9 @@ public class LiveApi {
         Result result=item.result();
         boolean pointer=Strm.isRemotePointer(result.getUrl().uri());
         return LiveSourceAdmission.resolve(ticket,pointer,() -> {
+            if (ticket != null && !ticket.acceptsSource(result.getRealUrl())) {
+                throw new IOException("直播線路已變更，請重新選台。");
+            }
             Source.get().stop();
             result.setUrl(Source.get().fetch(result));
             return result;
