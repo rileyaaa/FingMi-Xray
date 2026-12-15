@@ -8,6 +8,7 @@ import stat
 import subprocess
 import tempfile
 import time
+from urllib.parse import unquote
 
 # Canonical's Noble release package (independent of the App's FFmpeg source lock):
 # https://packages.ubuntu.com/noble/amd64/ffmpeg/download
@@ -26,6 +27,11 @@ KEYRING = Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")
 INSTALL_BUDGET = 150
 DPKG_STATUS = Path("/var/lib/dpkg/status")
 PLAN_REFUSED = "MEDIA_STAGE_FIXTURE_APT_PLAN_REFUSED"
+CLOSURE_REFUSED = "MEDIA_STAGE_FIXTURE_APT_CLOSURE_REFUSED"
+WANTED_VERSION = "7:" + VERSION
+MAX_APT_REPORT = 262144
+MAX_ARCHIVES = 512
+MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
 
 
 class ToolError(ValueError):
@@ -115,26 +121,96 @@ def installed_preferences(raw):
 
 
 def check_plan(plan):
-    new, configured = [], []
+    new, configured = {}, []
     for line in plan.splitlines():
         if line.startswith(("Remv ", "Purg ")):
             raise ToolError(PLAN_REFUSED)
-        if line.startswith(("Inst ", "Conf ")):
-            m = re.fullmatch(r"(Inst|Conf) ([a-z0-9][a-z0-9+.:\-]+) \(.*\)", line)
-            if not m:  # Installed package changes have an extra [old-version] field.
+        if line.startswith("Inst "):
+            m = re.fullmatch(r"Inst ([a-z0-9][a-z0-9+.:\-]+) \(([0-9][A-Za-z0-9.+:~\-]*)[^\n]* \[(amd64|all)\]\)", line)
+            if not m or m[1] in new:  # Existing versions inject an extra [old-version] field.
                 raise ToolError(PLAN_REFUSED)
-            (new if m[1] == "Inst" else configured).append(m[2])
+            name, version, arch = m.groups()
+            if ":" in name and name.split(":",1)[1] not in (arch, "amd64"):
+                raise ToolError(PLAN_REFUSED)
+            new[name] = (name.split(":",1)[0], version, arch)
+        if line.startswith("Conf "):
+            m = re.fullmatch(r"Conf ([a-z0-9][a-z0-9+.:\-]+) \(.*\)", line)
+            if not m:
+                raise ToolError(PLAN_REFUSED)
+            configured.append(m[1])
     sizes = re.findall(r"(?m)^0 upgraded, ([1-9][0-9]*) newly installed, 0 to remove and \d+ not upgraded\.$", plan)
-    if (not any(x in new for x in ("ffmpeg", "ffmpeg:amd64")) or sorted(new) != sorted(configured)
-            or len(set(new)) != len(new) or sizes != [str(len(new))]):
+    items = set(new.values())
+    if (("ffmpeg", WANTED_VERSION, "amd64") not in items or sorted(new) != sorted(configured)
+            or len(items) != len(new) or len(items) > MAX_ARCHIVES or sizes != [str(len(new))]):
         raise ToolError(PLAN_REFUSED)
+    return sorted(items)
+
+
+def signed_archive_plan(text, planned, *, origin=ORIGIN):
+    # APT's URI report comes only from the just verified signed indexes and
+    # includes each exact archive's cache filename, byte count and SHA-256.
+    expected = {f"{name}_{version}_{arch}.deb" for name,version,arch in planned}
+    found, total = {}, 0
+    for row in text.splitlines():
+        if not row.startswith("'"):
+            continue
+        m = re.fullmatch(r"'([^'\s]+)' ([A-Za-z0-9+.%:~_\-]+\.deb) ([1-9][0-9]{0,8}) SHA256:([a-f0-9]{64})", row)
+        if not m:
+            raise ToolError(CLOSURE_REFUSED)
+        uri, filename, size, sha = m.groups(); size = int(size)
+        prefix = origin + "/pool/"
+        rest = unquote(uri[len(prefix):]) if uri.startswith(prefix) else ""
+        if (not re.fullmatch(r"(?:main|universe)/[A-Za-z0-9+./~_\-]+\.deb", rest)
+                or any(x in {"", ".", ".."} for x in rest.split("/"))
+                or unquote(filename) not in expected or filename in found):
+            raise ToolError(CLOSURE_REFUSED)
+        expected.remove(unquote(filename))
+        if unquote(filename) == f"ffmpeg_{WANTED_VERSION}_amd64.deb":
+            if rest != "universe/f/ffmpeg/"+PACKAGE or (size,sha)!=(PACKAGE_SIZE,PACKAGE_SHA):
+                raise ToolError("MEDIA_STAGE_FIXTURE_PACKAGE_DIGEST")
+        found[filename]=(size,sha); total+=size
+    if expected or not found or total > MAX_ARCHIVE_BYTES:
+        raise ToolError(CLOSURE_REFUSED)
+    return found
+
+
+def trust_cache(cache, expected):
+    if {p.name for p in cache.glob("*.deb")} != set(expected):
+        raise ToolError(CLOSURE_REFUSED)
+    for name,(size,sha) in expected.items():
+        p = cache / name
+        st = p.lstat()
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_nlink != 1
+                or st.st_mode & 0o022 or st.st_size != size or digest(p) != sha):
+            raise ToolError(CLOSURE_REFUSED)
+
+
+def apt_directories(scratch):
+    # APT does not recursively create custom state parents. The runner owns
+    # these fresh directories; root APT can give its normal _apt worker
+    # ownership of partial without any extra sudo or change to system caches.
+    try:
+        for name in ("lists", "archives"):
+            parent = scratch / name
+            parent.mkdir(mode=0o755)
+            parent.chmod(0o755)
+            partial = parent / "partial"
+            partial.mkdir(mode=0o700)
+            partial.chmod(0o700)
+    except OSError:
+        raise ToolError("MEDIA_STAGE_FIXTURE_APT_DIRECTORIES") from None
 
 
 def apt_arguments(scratch):
     # Only the signed, versioned Noble release pocket and local job-owned lists.
     # Never accept a PPA, mutable updates pocket, or unsigned/insecure package.
     return (
-        "/usr/bin/sudo", "-n", "/usr/bin/env", "DEBIAN_FRONTEND=noninteractive", "/usr/bin/apt-get",
+        "/usr/bin/apt-get",
+        "-o", "Dir::State::status=" + str(scratch / "status"),
+        "-o", "Dir::State::extended_states=" + str(scratch / "extended_states"),
+        "-o", "Acquire::ForceHash=sha256", "-o", "APT::Update::Error-Mode=any",
+        "-o", "Acquire::Languages=none", "-o", "Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false",
+        "-o", "Acquire::IndexTargets::deb::CNF::DefaultEnabled=false",
         "-o", "Dir::Etc::sourcelist=" + str(scratch / "ubuntu.list"),
         "-o", "Dir::Etc::sourceparts=-", "-o", "Dir::Etc::trustedparts=-",
         "-o", "Dir::Etc::preferences=" + str(scratch / "installed.pref"), "-o", "Dir::Etc::preferencesparts=-",
@@ -169,47 +245,71 @@ def ensure(tmp, job_deadline, run):
     # Only public Canonical metadata/package inside this disposable runner directory.
     # APT's _apt worker must be able to read the local, already-verified .deb.
     scratch.chmod(0o755)
-    package = scratch / PACKAGE
+    apt_directories(scratch)
+    if os.getuid() == 0 or os.geteuid() == 0:
+        raise ToolError(CLOSURE_REFUSED)
     apt = apt_arguments(scratch)
     config = scratch / "ubuntu.list"
     config.write_text(f"deb [arch=amd64 signed-by={KEYRING}] {ORIGIN} noble main universe\n", encoding="ascii")
     config.chmod(0o644)
+    apt_conf = scratch / "isolated.conf"
+    # The user's machine and the host's periodic APT hooks are not part of
+    # this acquisition. In particular no pre/post command needs to run.
+    apt_conf.write_text('Dir::Etc::main "/dev/null";\nDir::Etc::parts "-";\n', encoding="ascii")
+    empty_methods = scratch / "no-acquire-methods"
+    empty_methods.mkdir(mode=0o700)
+    original = DPKG_STATUS.read_bytes()
+    (scratch / "status").write_bytes(original)
+    (scratch / "installed.pref").write_text(installed_preferences(original.decode("utf-8")), encoding="ascii")
+    env = dict(CLEAN_ENV, HOME=str(scratch), APT_CONFIG=str(apt_conf))
 
     def bounded(label, cmd, budget, stdout=None):
         allowed = min(budget, deadline - time.monotonic())
         if allowed <= 0:
-            raise ToolError(refusal)
+            raise ToolError("MEDIA_STAGE_FIXTURE_BUDGET")
         try:
-            env = dict(CLEAN_ENV, HOME=str(scratch))
             if stdout is None:
                 run(cmd, env, allowed)
             else:
                 run(cmd, env, allowed, stdout=stdout)
         except (OSError, subprocess.SubprocessError):
             print("TV_MEDIA_FIXTURE_SETUP", label, "FAILED", flush=True)
-            raise ToolError(PLAN_REFUSED if label == "PLAN" else refusal) from None
+            raise ToolError({"PLAN":PLAN_REFUSED,"URIS":CLOSURE_REFUSED,"DOWNLOAD":CLOSURE_REFUSED}.get(label,refusal)) from None
         check_budget()
 
-    bounded("FETCH", ("/usr/bin/curl", "-q", "--fail", "--silent", "--show-error", "--proto", "=https",
-                      "--max-time", "25", "--max-filesize", str(PACKAGE_SIZE),
-                      ORIGIN + "/pool/universe/f/ffmpeg/" + PACKAGE, "--output", str(package)), 25)
-    if (package.is_symlink() or not package.is_file() or package.stat().st_size != PACKAGE_SIZE
-            or digest(package) != PACKAGE_SHA):
-        raise ToolError("MEDIA_STAGE_FIXTURE_PACKAGE_DIGEST")
-    package.chmod(0o644)
-    original = DPKG_STATUS.read_text(encoding="utf-8")
-    (scratch / "installed.pref").write_text(installed_preferences(original), encoding="ascii")
+    def capture(label, cmd):
+        with (scratch / (label.lower()+".txt")).open("xb+") as report:
+            bounded(label, cmd, 12, stdout=report)
+            report.seek(0)
+            raw = report.read(MAX_APT_REPORT+1)
+        if len(raw) > MAX_APT_REPORT:
+            raise ToolError(CLOSURE_REFUSED)
+        return raw.decode("utf-8", errors="replace")
+
     bounded("SIGNED_INDEX", (*apt, "update"), 45)
-    args = ("--no-install-recommends", "--no-upgrade", "--no-remove", "install", str(package))
-    with (scratch / "simulation.txt").open("xb+") as plan:
-        bounded("PLAN", (*apt, "--simulate", *args), 12, stdout=plan)
-        plan.seek(0)
-        summary = plan.read(262145)
-    if len(summary) > 262144 or DPKG_STATUS.read_text(encoding="utf-8") != original:
+    args = ("--no-install-recommends", "--no-upgrade", "--no-remove", "install", "ffmpeg="+WANTED_VERSION)
+    plan = check_plan(capture("PLAN", (*apt,"--simulate",*args)))
+    expected = signed_archive_plan(capture("URIS", (*apt,"-y","--print-uris","--download-only",*args)), plan)
+    cache = scratch / "archives"
+    # apt-get download only fetches explicitly named archives into its CWD.
+    # No sudo, system installation or root Acquire is reachable on this path.
+    specs = tuple(f"{name}:{arch}={version}" for name,version,arch in plan)
+    bounded("DOWNLOAD", ("/usr/bin/env","--chdir="+str(cache),*apt,"download",*specs), 75)
+    try:
+        trust_cache(cache, expected)
+    except OSError:
+        raise ToolError(CLOSURE_REFUSED) from None
+    if DPKG_STATUS.read_bytes() != original:
         raise ToolError(PLAN_REFUSED)
-    check_plan(summary.decode("utf-8", errors="replace"))
     check_budget()
-    bounded("INSTALL", (*apt, "-y", *args), 75)
+    print("TV_MEDIA_FIXTURE_SETUP VERIFIED_ARCHIVES",len(expected),"INSTALL_NO_DOWNLOAD",flush=True)
+    # Only the existing system-package install is privileged. An empty method
+    # directory also prevents every Acquire transport in this invocation.
+    root = ("/usr/bin/sudo","-n","/usr/bin/env","-i",*(f"{k}={v}" for k,v in env.items()),
+            "DEBIAN_FRONTEND=noninteractive",*apt,
+            "-o","Dir::State::status="+str(DPKG_STATUS),
+            "-o","Dir::Bin::Methods="+str(empty_methods),"-y","--no-download",*args)
+    bounded("INSTALL",root,75)
     states = observe()
     check_budget()
     if any(val != "VERIFIED" for val in states.values()):
