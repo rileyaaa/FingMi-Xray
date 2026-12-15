@@ -8,6 +8,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -19,10 +20,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.fingmi593.bridge.Bridge;
 import com.fingmi593.policy.ChannelRules;
 import com.fingmi593.policy.DraftInput;
+import com.fingmi593.policy.PhoneDraft;
 import com.fingmi593.policy.SettingsEpoch;
 
 import java.util.concurrent.ExecutorService;
@@ -41,8 +44,15 @@ public final class TvXraySettings {
         boolean cancelled();
     }
 
+    /** Leanback provides the scoped QR dialog; it can neither read nor save profiles. */
+    public interface PhoneInput {
+        boolean isOpen();
+        void show(PhoneDraft.Kind kind, PhoneDraft draft, Runnable confirm);
+        void cancel();
+    }
+
     public static Runnable open(Activity host, java.util.function.Supplier<Measurement> checks,
-                                java.util.function.BooleanSupplier foreground) {
+                                java.util.function.BooleanSupplier foreground, PhoneInput phone) {
         if (host.isFinishing() || host.isDestroyed()) return () -> {};
         var editor = EPOCH.openEditor();
         TvXrayStore store = new TvXrayStore(host);
@@ -62,10 +72,12 @@ public final class TvXraySettings {
         CheckBox udp = option(host, form, "支援 UDP", current.udp());
         CheckBox fragment = option(host, form, "TLS 分段", current.fragment());
         Button paste = button(host,form,"從剪貼簿帶入草稿");
+        Button phoneLink = button(host,form,"手機傳送分享連結");
+        Button phoneRules = button(host,form,"手機傳送直播規則");
         Button inspect = button(host,form,"離線檢查草稿（不儲存）");
         Button latency = button(host,form,"測試草稿連線至 www.gstatic.com（不儲存）");
         Button resetPin = button(host,form,"清除已儲存的憑證指紋");
-        View[] controls = {link,pin,groups,channels,builtin,udp,fragment,paste,inspect,latency,resetPin};
+        View[] controls = {link,pin,groups,channels,builtin,udp,fragment,paste,phoneLink,phoneRules,inspect,latency,resetPin};
 
         status.setText(switch(initial.state()) {
             case ABSENT -> "尚未儲存設定。";
@@ -99,10 +111,21 @@ public final class TvXraySettings {
         });
 
         retireOnDetach(editor, scroll);
-        dlg.setOnDismissListener(dialog -> EPOCH.close(editor));
+        scroll.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {}
+            @Override public void onViewDetachedFromWindow(View view) { phone.cancel(); }
+        });
+        dlg.setOnDismissListener(dialog -> { phone.cancel(); EPOCH.close(editor); });
         dlg.setOnShowListener(e -> {
-            paste.setOnClickListener(v -> {
-                if (!editorVisible(host, dlg)) return;
+            // A click queued before the QR (or permission) window took over belongs to
+            // the previous state. In particular, never save the old draft behind the QR.
+            java.util.function.BooleanSupplier ready = () -> !phone.isOpen() && foreground.getAsBoolean()
+                    && editorVisible(host, dlg) && link.hasWindowFocus();
+            onEditorClick(phoneLink, ready, v -> receivePhone(PhoneDraft.Kind.SHARE,phone,foreground,
+                    editor,host,dlg,status,link,pin,groups,channels));
+            onEditorClick(phoneRules, ready, v -> receivePhone(PhoneDraft.Kind.RULES,phone,foreground,
+                    editor,host,dlg,status,link,pin,groups,channels));
+            onEditorClick(paste, ready, v -> {
                 try {
                     link.setText(clipboardShare(host));
                     status.setText("已帶入草稿，尚未儲存。");
@@ -110,22 +133,20 @@ public final class TvXraySettings {
                     status.setText("剪貼簿沒有一條可帶入的純文字 Xray 分享連結；草稿未變更。");
                 }
             });
-            inspect.setOnClickListener(v -> checkDraft(false,editor,dlg,host,store,status,controls,
+            onEditorClick(inspect, ready, v -> checkDraft(false,editor,dlg,host,store,status,controls,
                     link,pin,groups,channels,builtin,udp,fragment));
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> checkDraft(true,editor,dlg,host,store,status,controls,
+            onEditorClick(dlg.getButton(AlertDialog.BUTTON_POSITIVE), ready, v -> checkDraft(true,editor,dlg,host,store,status,controls,
                     link,pin,groups,channels,builtin,udp,fragment));
-            latency.setOnClickListener(v -> measureDraft(foreground.getAsBoolean(),checks.get(),editor,dlg,host,store,status,controls,
+            onEditorClick(latency, ready, v -> measureDraft(foreground.getAsBoolean(),checks.get(),editor,dlg,host,store,status,controls,
                     link,pin,udp,fragment));
-            resetPin.setOnClickListener(v -> {
-                if (!editorVisible(host, dlg)) return;
+            onEditorClick(resetPin, ready, v -> {
                 new AlertDialog.Builder(host)
                     .setMessage("只清除已儲存的手動指紋，保留連結、直播規則及其他選項。連結自帶的憑證設定不變。")
                     .setNegativeButton("取消",null)
                     .setPositiveButton("清除指紋",(d,w) -> clear(editor,dlg,host,store,status,controls,
                             false,link,pin,groups,channels,builtin,udp,fragment)).show();
             });
-            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                if (!editorVisible(host, dlg)) return;
+            onEditorClick(dlg.getButton(AlertDialog.BUTTON_NEUTRAL), ready, v -> {
                 new AlertDialog.Builder(host)
                     .setMessage("清除已儲存的連結、憑證及直播規則？")
                     .setNegativeButton("取消",null)
@@ -134,7 +155,31 @@ public final class TvXraySettings {
             });
         });
         dlg.show();
-        return () -> EPOCH.cancelMeasurement(editor);
+        return () -> { phone.cancel(); EPOCH.cancelMeasurement(editor); };
+    }
+
+    private static void onEditorClick(View button, java.util.function.BooleanSupplier ready, View.OnClickListener action) {
+        button.setOnClickListener(v -> { if (ready.getAsBoolean()) action.onClick(v); });
+    }
+
+    private static void receivePhone(PhoneDraft.Kind kind, PhoneInput phone, java.util.function.BooleanSupplier foreground,
+                                     SettingsEpoch.Editor editor, Activity host, AlertDialog dialog, TextView status,
+                                     EditText link, EditText pin, EditText groups, EditText channels) {
+        var draft = new PhoneDraft(EPOCH, editor, kind, SystemClock.elapsedRealtime());
+        if (!draft.active(SystemClock.elapsedRealtime())) return;
+        phone.show(kind, draft, () -> {
+            if (!foreground.getAsBoolean() || !editorVisible(host, dialog)) return;
+            boolean hadPin = pin.length() > 0;
+            long now = SystemClock.elapsedRealtime();
+            boolean applied = kind == PhoneDraft.Kind.SHARE
+                    ? draft.confirmShare(now, link::setText)
+                    : draft.confirmRules(now, (g, c) -> { groups.setText(g); channels.setText(c); });
+            String message = !applied ? "傳送已失效，草稿未變更。"
+                    : hadPin && pin.length() == 0 ? "連結已變更，未沿用原指紋。請確認後儲存。"
+                    : "已帶入手機草稿，請確認後儲存。";
+            status.setText(message);
+            Toast.makeText(host, message, Toast.LENGTH_SHORT).show();
+        });
     }
 
     // Retire queued work as soon as the window is removed. The dismiss listener

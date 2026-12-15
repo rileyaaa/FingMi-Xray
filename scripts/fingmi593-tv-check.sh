@@ -26,6 +26,7 @@ host)
         "$work/EditorProjection.java" scripts/settings-trust-save-check/host/EditorOwnerContract.java
     java -cp "$work/classes:$work/host-editor" com.fingmi593.tv.EditorOwnerContract
     python3 -I scripts/settings-clear-restart-check/check-live-rules.py
+    python3 -I scripts/settings-clear-restart-check/check-phone-draft.py
     python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py
     python3 -I scripts/live-catalog-ownership-check/check-provider-dialog.py
     python3 -I scripts/live-catalog-ownership-check/check-epg-rows.py
@@ -54,6 +55,21 @@ host)
     python3 -I -B scripts/test-fingmi593-media-preflight.py
     python3 -I -B scripts/test-fingmi593-official-agp.py
     python3 -I -B scripts/test-fingmi593-central.py
+    ;;
+phone)
+    nano="$(realpath -e -- "${2:?Pass a local copy of the pinned nanohttpd 2.3.1 jar}")"
+    expected="$(awk '$4 == "nanohttpd" { print $1 }' scripts/media-source/app-androidx.lock)"
+    [[ $expected =~ ^[a-f0-9]{64}$ && $(sha256sum < "$nano" | cut -d' ' -f1) == "$expected" ]] \
+        || { echo 'Check the pinned NanoHTTPD JAR' >&2; exit 1; }
+    tv=app/src/leanback/java/com/fongmi/android/tv/ui/dialog
+    policy=tv-extension/src/main/java/com/fingmi593/policy
+    java -m jdk.compiler/com.sun.tools.javac.Main -source 17 -target 17 -encoding UTF-8 \
+        -Xlint:all,-classfile,-options -Werror -proc:none -d "$work/classes" -cp "$nano" \
+        "$tv/"{PhonePage,PhoneTransfer}.java \
+        "$policy/"{SettingsEpoch,PhoneDraft,DraftInput,ChannelRules,BuiltInStations}.java \
+        scripts/settings-trust-save-check/PhoneTransferWitness.java
+    python3 -I scripts/mpv-surface-probe/progressive-host-no-inet.py "$(command -v java)" \
+        -cp "$work/classes:$nano" com.fongmi.android.tv.ui.dialog.PhoneTransferWitness
     ;;
 http)
     : "${FINGMI_TEST_DEPS:?Set to a local directory of the three pinned JARs}"
@@ -179,5 +195,5 @@ PY
     bash scripts/standby-recovery-check/replay.sh "$JAVA_HOME" "$ANDROID_HOME" "$work/replay"
     python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
     ;;
-*) echo 'Usage: bash scripts/fingmi593-tv-check.sh host|http|inputs|node|standby' >&2; exit 2 ;;
+*) echo 'Usage: bash scripts/fingmi593-tv-check.sh host|phone|http|inputs|node|standby' >&2; exit 2 ;;
 esac

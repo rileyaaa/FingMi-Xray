@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** Compiled, immutable selection policy; custom values stay outside this object's storage. */
 public final class ChannelRules {
-    private static final int CUSTOM_LIMIT = 4096;
+    static final int CUSTOM_LIMIT = 4096;
     private static final int BY_GROUP = 1, BY_STATION = 2, BY_CATALOG = 4;
     private final Set<String> groups, stations;
     private final boolean useCatalog;
@@ -45,6 +45,8 @@ public final class ChannelRules {
     private static boolean pad(char c) {
         return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
+
+    static boolean hasPatterns(String value) { return !patterns(value).isEmpty(); }
 
     private static Set<String> patterns(String raw) {
         if (raw == null || raw.isEmpty()) return Collections.emptySet();

@@ -32,6 +32,7 @@ import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
 import com.fongmi.android.tv.ui.dialog.RestoreDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
+import com.fongmi.android.tv.ui.dialog.TvPhoneInput;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
@@ -117,7 +118,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.fingmiXray.setOnClickListener(view -> cancelXrayMeasurement =
                 com.fingmi593.tv.TvXraySettings.open(this, com.fingmi593.tv.TvLatencyCheck::new,
-                        () -> getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED));
+                        () -> getLifecycle().getCurrentState() == androidx.lifecycle.Lifecycle.State.RESUMED,
+                        new TvPhoneInput(this)));
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);
