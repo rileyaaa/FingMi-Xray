@@ -30,6 +30,7 @@ public final class TvXrayService extends Service {
     private HandlerThread nativeThread;
     private Messenger messenger, observer;
     private Handler serial;
+    private volatile boolean closing;
     private int localHttp, localSocks, misses;
     private long monitored;
     private final Runnable watch=this::inspect;
@@ -49,7 +50,7 @@ public final class TvXrayService extends Service {
         Bundle body=message.getData();
         long token=body.getLong(OWNER);
         Bundle result=new Bundle();
-        result.putLong(OWNER,token);
+        if (closing) return reply(message, token, result, false);
         boolean ready=false;
         try {
             if (message.what==START && message.replyTo!=null && epoch.claim(token)) {
@@ -93,6 +94,14 @@ public final class TvXrayService extends Service {
         } catch (Exception | LinkageError ignored) {
             // Never serialize a Core or library exception to the host or logcat.
         }
+        // A start may have returned while onDestroy queued retirement.
+        // Reject the pending caller promptly, without any stale route data.
+        if (closing) return reply(message, token, new Bundle(), false);
+        return reply(message, token, result, ready);
+    }
+
+    private boolean reply(Message message, long token, Bundle result, boolean ready) {
+        result.putLong(OWNER,token);
         result.putBoolean(OK,ready);
         if (message.replyTo!=null) {
             Message reply=Message.obtain(null,message.what);
@@ -133,7 +142,7 @@ public final class TvXrayService extends Service {
     }
 
     private void inspect() {
-        if (!epoch.owns(monitored) || observer==null) return;
+        if (closing || !epoch.owns(monitored) || observer==null) return;
         if (healthy()) misses=0;
         else if (++misses==3) {
             lost(true);
@@ -163,6 +172,9 @@ public final class TvXrayService extends Service {
     }
 
     @Override public void onDestroy() {
+        // quitSafely drains already-due Binder messages. Close admission
+        // before posting the final retire so none can start a new orphan.
+        closing=true;
         if (nativeThread!=null) {
             Handler handler=new Handler(nativeThread.getLooper());
             handler.post(() -> {retire();nativeThread.quitSafely();});

@@ -145,7 +145,8 @@ public final class TransportHandoff {
     static class HandlerThread {
         HandlerThread(String name){}
         Looper getLooper(){return new Looper();}
-        void start(){} void quitSafely(){}
+        boolean quit;
+        void start(){} void quitSafely(){quit=true;}
     }
     static final Queue<Runnable> now=new ArrayDeque<>();
     static final Map<Runnable,Long> later=new LinkedHashMap<>();
@@ -213,12 +214,17 @@ public final class TransportHandoff {
         static long owner;
         static int http,socks,starts;
         static boolean broken;
+        static Runnable duringStart;
         static void start(long key,String link,String pin,int a,int b,String name,String secret,boolean udp,boolean frag)
                 throws IOException {
             if (owner!=0 || a==b || !link.equals("inert"))throw new AssertionError("duplicate start");
             starts++;
             if(broken)throw new IOException();
             owner=key;socks=a;http=b;
+            if(duringStart!=null){
+                Runnable action=duringStart;duringStart=null;
+                action.run();
+            }
         }
         static void stop(long key){if(key!=owner)throw new AssertionError("foreign stop"); owner=0;}
     }
@@ -380,6 +386,63 @@ public final class TransportHandoff {
         finish();
     }
 
+    // quitSafely() drains already-due messages, including ones delivered
+    // through a retained Binder after the final retirement was scheduled.
+    private void closingQueue(boolean active,String order,int pending) throws Exception {
+        if(active){open(feed);drain();}
+        Messenger retained=new Messenger(process.onBind(null));
+        int initial=Bridge.starts;
+        long previous=Bridge.owner;
+        AtomicInteger replies=new AtomicInteger();
+        var observer=new Messenger(new Handler(Looper.getMainLooper(),reply->{
+            Bundle result=reply.getData();
+            check(!result.getBoolean(TvXrayService.OK)&&!result.getBoolean(TvXrayService.RESTART)
+                    &&result.data.keySet().equals(Set.of(TvXrayService.OWNER,TvXrayService.OK)),"stale route data");
+            if(reply.what==TvXrayService.START||reply.what==TvXrayService.CHECK)replies.incrementAndGet();
+            return true;
+        }));
+        if(order.equals("after"))process.onDestroy();
+        if(order.equals("inside"))Bridge.duringStart=process::onDestroy;
+        for(int i=1;i<=pending;i++){
+            Message start=Message.obtain(null,TvXrayService.START);
+            Bundle profile=new Bundle();
+            profile.putLong(TvXrayService.OWNER,previous+i);
+            profile.putString(TvXrayService.LINK,"inert");
+            start.setData(profile);
+            start.replyTo=observer;
+            retained.send(start);
+        }
+        for(int command:List.of(TvXrayService.CHECK,TvXrayService.STOP)){
+            Message stale=Message.obtain(null,command);
+            Bundle old=new Bundle();old.putLong(TvXrayService.OWNER,previous);
+            stale.setData(old);stale.replyTo=observer;retained.send(stale);
+        }
+        if(order.equals("before"))process.onDestroy();
+        drain();
+        check(process.nativeThread.quit&&Bridge.owner==0,"destroyed worker left an active core");
+        check(process.observer==null&&process.monitored==0&&!later.containsKey(process.watch),"destroyed monitor");
+        check(Bridge.starts==initial+(order.equals("inside")?1:0),"start admitted after shutdown");
+        check(replies.get()==pending+1&&Socket.probes==0&&Bridge.duringStart==null,"missing rejection");
+        pipe.stop();drain();
+        check(host.binds==host.unbinds&&later.isEmpty(),"retired handler retained tasks");
+    }
+
+    private void closingCaller(String phase,boolean cancelled) throws Exception {
+        open(feed);
+        if(phase.equals("check")){
+            drain();
+            open(feed);
+        }else now.remove().run(); // onServiceConnected submitted START, not yet handled
+        if(phase.equals("inside"))Bridge.duringStart=process::onDestroy;
+        else process.onDestroy();
+        if(cancelled)pipe.stop();
+        drain();
+        check(failed==(cancelled?0:1)&&reset==0,"active caller timed out or retired caller was notified");
+        check(delivered==(phase.equals("check")?1:0)&&pipe.active==null,"closed service installed a route");
+        check(process.nativeThread.quit&&Bridge.owner==0&&host.binds==1&&host.unbinds==1,"closed route rebound");
+        check(later.isEmpty()&&now.isEmpty(),"timeout or callback retained");
+    }
+
     private void incomingOwner() throws Exception {
         open(feed);drain();
         var second=new Activity();
@@ -494,6 +557,13 @@ public final class TransportHandoff {
         new TransportHandoff().obsolete();
         new TransportHandoff().incomingOwner();
         System.out.println("TV_LOCAL_HANDOFF "+count+" checks, 16 consecutive retunes / 1 core, 23 cases; real HTTP client gates, inert framework, listeners and native service");
+        int start=count;
+        for(boolean active:List.of(false,true))
+            for(String order:List.of("after","before","inside"))
+                for(int pending:List.of(1,2,5))new TransportHandoff().closingQueue(active,order,pending);
+        for(String phase:List.of("start","inside","check"))
+            for(boolean cancelled:List.of(false,true))new TransportHandoff().closingCaller(phase,cancelled);
+        System.out.println("TV_DESTROY_QUEUE "+(count-start)+" checks, 18 queued/in-flight and 6 caller cases");
         int initial=count,cases=0;
         for(boolean live:List.of(true,false)){
             for(String mode:List.of("normal","paused","rapid","enabled","pip","config","profile","credential",
