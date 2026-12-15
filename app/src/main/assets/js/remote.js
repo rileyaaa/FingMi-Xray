@@ -153,7 +153,7 @@ function initRemote() {
     const danmakuUpload = document.getElementById('danmaku_upload');
     const danmakuUploader = document.getElementById('danmaku_uploader');
     const seeks = [[document.getElementById('remote_back30'), -30000], [document.getElementById('remote_back10'), -10000], [document.getElementById('remote_forward10'), 10000], [document.getElementById('remote_forward30'), 30000]];
-    let seekPosition = null;
+    let seekDraft = null;
     let applying = false;
     const clearArtwork = () => {
         artwork.hidden = true;
@@ -162,7 +162,7 @@ function initRemote() {
     };
     const renderProgress = () => {
         const total = control.state.duration || 0;
-        const position = Math.min(seekPosition ?? control.state.position ?? 0, total);
+        const position = Math.min((seekDraft?.invalid ? null : seekDraft?.position) ?? control.state.position ?? 0, total);
         if (Number(progress.max) !== (total || 1)) progress.max = String(total || 1);
         if (Number(progress.value) !== position) progress.value = String(position);
         const fill = (total ? position / total * 100 : 0) + '%';
@@ -206,7 +206,9 @@ function initRemote() {
         else if (!source && card.dataset.artwork !== 'empty') clearArtwork();
         document.getElementById('remote_progress').hidden = !state.active || state.live || !state.duration;
         if (progress.getAttribute('aria-label') !== t('remoteProgress')) progress.setAttribute('aria-label', t('remoteProgress'));
-        if (!state.active || !state.canSeek || control.error) seekPosition = null;
+        // A range gesture belongs to the item that was shown when it started.
+        // Invalidate it until release (or a new gesture) if polling changes that item.
+        if (seekDraft && (!state.active || !state.canSeek || control.error || control.stale || seekDraft.mediaKey !== state.mediaKey)) seekDraft.invalid = true;
         renderProgress();
         const playing = String(control.visible && !control.stale && !!state.active && state.state === 3 && state.playWhenReady && !state.live && state.duration > 0 && !control.error);
         if (track.dataset.playing !== playing) track.dataset.playing = playing;
@@ -313,18 +315,30 @@ function initRemote() {
         }
     }
     document.addEventListener('uploadchange', () => control.update());
+    const newSeek = (position = null) => ({mediaKey: control.state.mediaKey, position, invalid: false});
     const commitSeek = async () => {
-        if (seekPosition === null || progress.disabled) return;
+        const draft = seekDraft;
+        if (!draft) return;
+        if (draft.invalid || draft.mediaKey !== control.state.mediaKey) {
+            seekDraft = null;
+            renderProgress();
+            return;
+        }
+        if (draft.position === null || progress.disabled) return;
         const request = control.request('seek', Number(progress.value));
         const generation = control.generation;
         await request;
-        if (generation !== control.generation) return;
-        seekPosition = null;
+        if (generation !== control.generation || seekDraft !== draft) return;
+        seekDraft = null;
         control.update();
     };
+    progress.addEventListener('pointerdown', event => {
+        if (!progress.disabled && event.button === 0 && event.isPrimary) seekDraft = newSeek();
+    });
     progress.addEventListener('input', () => {
         if (progress.disabled) return;
-        seekPosition = Number(progress.value);
+        seekDraft ??= newSeek();
+        if (!seekDraft.invalid) seekDraft.position = Number(progress.value);
         renderProgress();
     });
     progress.addEventListener('change', commitSeek);
@@ -332,24 +346,24 @@ function initRemote() {
         if (progress.disabled || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
         event.preventDefault();
         const delta = event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -5000 : 5000;
-        seekPosition = Math.max(0, Math.min(Number(progress.max), Number(progress.value) + delta));
+        seekDraft = newSeek(Math.max(0, Math.min(Number(progress.max), Number(progress.value) + delta)));
         renderProgress();
         commitSeek();
     });
     for (const event of ['pointercancel', 'blur']) progress.addEventListener(event, () => {
         if (control.command === 'seek') return;
-        seekPosition = null;
+        seekDraft = null;
         renderProgress();
     });
     const updateVisibility = () => {
         const visible = !document.hidden && (panel.classList.contains('active') || mediaPanel.classList.contains('active'));
-        if (!visible) seekPosition = null;
+        if (!visible) seekDraft = null;
         control.setVisible(visible);
     };
     document.addEventListener('panelchange', updateVisibility);
     document.addEventListener('visibilitychange', updateVisibility);
-    window.addEventListener('pagehide', () => { seekPosition = null; control.setVisible(false); });
-    const refresh = () => { updateVisibility(); seekPosition = null; control.refresh(); };
+    window.addEventListener('pagehide', () => { seekDraft = null; control.setVisible(false); });
+    const refresh = () => { updateVisibility(); seekDraft = null; control.refresh(); };
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
     window.addEventListener('focus', refresh);
     window.addEventListener('online', refresh);
