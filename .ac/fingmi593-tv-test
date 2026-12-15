@@ -1,1 +1,1 @@
-Recheck live input and owned Xray thread handoff through 3d07aa1. Android 11 disposable pair, synthetic offline fixtures only, no upload or release.
+Diagnose isolated draft failure, live switch and owned thread handoff after ceb6ba7. Synthetic tests only, no artifacts, release or external inputs.

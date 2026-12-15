@@ -207,16 +207,49 @@ class Test(ut.TestCase):
             (worker, None, True, "CHANGED_OR_RETIRED"), (worker, worker, False, "RETURNED_AFTER_EXIT")):
             with patch.dict(G, one_worker=Mock(side_effect=[worker, second, third]),
                             core_stopped=Mock(side_effect=[True, restored]), key=Mock(),
-                            text=Mock(), focus=Mock(side_effect=[False, True, True])), \
+                            ui=Mock(return_value=[]), confirm_route=Mock(), focus=Mock(side_effect=[False, True, True])), \
                     patch.object(T["time"], "sleep"), contextlib.redirect_stdout(io.StringIO()):
                 if expected is None:
                     T["xray_switch"]("fixture")
-                    self.assertEqual([c.args[1] for c in G["text"].call_args_list], ["Route1", "Route0"])
+                    self.assertEqual([c.args[0] for c in G["confirm_route"].call_args_list], ["Route1", "Route0"])
                 else:
                     with self.assertRaisesRegex(Stop, expected):
                         T["xray_switch"]("fixture")
                 self.assertEqual(G["key"].call_args.args, ("BACK",))
                 self.assertEqual(G["core_stopped"].call_count, 2)
+
+    def test_route_label_excludes_drawer(self):
+        label = {"text":"Route1", "resource-id":PKG+":id/name"}
+        drawer = {"resource-id":PKG+":id/recycler"}
+        with patch.dict(G, ui=Mock(side_effect=[[label], [label,drawer], [label]])):
+            T["confirm_route"]("Route1")
+            with self.assertRaisesRegex(Stop, "DRAWER_NOT_HIDDEN"):
+                T["confirm_route"]("Route1")
+            with self.assertRaisesRegex(Stop, "CHANNEL_NOT_CONFIRMED"):
+                T["confirm_route"]("Route0")
+
+    def test_main_markers_scrubbed(self):
+        out=io.StringIO()
+        with patch.dict(G, shell=Mock(return_value=Mock(returncode=1,stdout="")),
+                        adb=Mock(return_value=Mock(returncode=0,stdout="runtime/cgo fatal error: sentinel-secret-text"))), \
+                contextlib.redirect_stdout(out):
+            with self.assertRaisesRegex(Stop,"OFFLINE_PROCESS_GONE"):
+                T["verify_same_process"]("999","OFFLINE")
+            self.assertEqual(G["adb"].call_args.args[-1],"--pid=999")
+        self.assertIn("GO_FATAL",out.getvalue())
+        self.assertIn("C_STACK",out.getvalue())
+        self.assertNotIn("sentinel",out.getvalue())
+        self.assertNotIn("999",out.getvalue())
+
+    def test_refused_second_install_stays_untouched(self):
+        with patch.dict(G, package_info=Mock(side_effect=[None, Stop("EXISTING_INSTALL_REFUSED")]),
+                        manifest=Mock(), adb=Mock(return_value="Success"), shell=Mock(return_value=""),
+                        resume_suite=Mock(), clean_activity=Mock(), start=Mock(),
+                        draft_suite=Mock(), qr_suite=Mock(), media_suite=Mock()) as mocked:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(T["batch"]("a", self.tmp, self.tmp),["D09"])
+            self.assertEqual(len([c for c in mocked["adb"].call_args_list if c.args == ("uninstall",PKG)]),1)
+            mocked["start"].assert_not_called()
 
     def test_media_named_state(self):
         state = "\n    package=" + PKG + "\n    state=PlaybackState {state=PLAYING(3), position=2304}\n"
@@ -230,13 +263,85 @@ class Test(ut.TestCase):
             events.append("B")
             raise Stop("SYNTHETIC_INCOMPLETE")
         with patch.dict(G, package_info=Mock(), manifest=Mock(), adb=Mock(return_value="Success"),
-                        shell=Mock(return_value=""), resume_suite=Mock(), clean_activity=Mock(),
+                        shell=Mock(return_value=""), resume_suite=Mock(), clean_activity=Mock(), start=Mock(),
                         draft_suite=fail, qr_suite=Mock(), media_suite=Mock()) as mocked:
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertTrue(T["batch"]("a", self.tmp, self.tmp))
             self.assertEqual(mocked["media_suite"].call_count, 3)
             self.assertTrue(mocked["media_suite"].call_args.kwargs["route"])
+            self.assertEqual(mocked["package_info"].call_count, 2)
+            self.assertEqual(mocked["start"].call_count, 1)
             self.assertEqual(mocked["adb"].call_args.args, ("uninstall", PKG))
+
+    def test_safe_crash_evidence(self):
+        marker = PKG + " FATAL EXCEPTION java.lang.NoSuchMethodError TvXraySettings. " + "sentinel-private-text"
+        self.assertEqual(T["failure_codes"](marker, ""), ["PACKAGE_CRASH_BUFFER","JAVA_FATAL","SETTINGS_MARKER","MISSING_METHOD"])
+        raw = PKG + " SIGSEGV libgojni.so libndk_translation.so sentinel-private-text"
+        self.assertEqual(T["failure_codes"](raw, ""), ["PACKAGE_CRASH_BUFFER","NATIVE_SIGSEGV","GO_MARKER","TRANSLATION_MARKER"])
+        self.assertEqual(T["failure_codes"]("other fatal error: libgojni.so", ""), [])
+        self.assertEqual(T["failure_codes"]("", "ANR in "+PKG), ["PACKAGE_ANR"])
+
+    def test_frame_identifiers_not_log_content(self):
+        crash = (PKG + " SIGILL\n#00 pc 00cafe /private/secret/libndk_translation.so (sensitive)\n"
+                 "#01 pc 12345 /private/secret/libgojni.so (private-symbol)\n"
+                 "#02 pc 0042 /private/custom-user-key\n")
+        labels = T["failure_codes"](crash, "")
+        self.assertEqual(labels, ["PACKAGE_CRASH_BUFFER","NATIVE_SIGILL","GO_MARKER","TRANSLATION_MARKER",
+                                  "FRAME_0_TRANSLATOR","FRAME_1_GO","FRAME_2_OTHER"])
+
+    def test_independent_minimal_profile(self):
+        for rc, after, failure in ((0,"900",None),(1,"","SAVE_PROCESS_GONE"),(0,"901","SAVE_PROCESS_RESTARTED")):
+            with patch.dict(G, settings=Mock(), editor=Mock(), field=Mock(), key=Mock(), find=Mock(),
+                            text=Mock(), tap=Mock(), focus=Mock(return_value=True),
+                            adb=Mock(return_value=Mock(returncode=1)),
+                            shell=Mock(side_effect=["","900",Mock(stdout=after, returncode=rc)])), \
+                    patch.object(T["time"],"sleep"), contextlib.redirect_stdout(io.StringIO()):
+                if failure:
+                    with self.assertRaisesRegex(Stop,failure):T["xray_setup"]()
+                else:
+                    T["xray_setup"]()
+                self.assertEqual(G["field"].call_count,1)
+                self.assertEqual(G["key"].call_args_list[0].args,("TAB","TAB"))
+                self.assertEqual(G["shell"].call_args_list[0].args,("input","text","DemoGroup"))
+
+    def test_station_identity(self):
+        base = "\n package="+PKG+"\n metadata: description=Fixture2, channel"
+        for text, value in ((base,"2"),(base.replace(PKG, "other"),None),
+                            (base.replace("Fixture2", "Fixture21"),None),(base+"\n description=Fixture1, other",None)):
+            with patch.dict(G, shell=Mock(return_value=text)):
+                self.assertEqual(T["station_number"](),value)
+        with patch.dict(G, media_state=Mock(return_value=(3,500)), station_number=Mock(return_value="1")):
+            hits={"/live.m3u", "/clip0.mp4", "/clip1.mp4"}
+            self.assertTrue(T["changed"](hits,"0",Mock(hits=hits)))
+            self.assertFalse(T["changed"](hits,"1",Mock(hits=hits)))
+            self.assertFalse(T["changed"](hits,None,Mock(hits=hits)))
+            self.assertTrue(T["changed"](hits,"1",Mock(hits=hits|{"/clip2.mp4"})))
+            G["media_state"].return_value = (2,500)
+            self.assertFalse(T["changed"](hits,"0",Mock(hits=hits|{"/clip2.mp4"})))
+
+    def test_drawer_row(self):
+        item={"resource-id":PKG+":id/name","text":"Fixture1"}
+        self.assertTrue(T["list_visible"]([{"resource-id":PKG+":id/channel"}]))
+        self.assertFalse(T["list_visible"]([item]))
+        self.assertIs(T["selected_row"]([item],"1"),item)
+        self.assertIsNone(T["selected_row"]([item],"2"))
+        self.assertIsNone(T["selected_row"]([{"text":"Fixture1"}],"1"))
+
+    def test_drawer_cannot_hide_remote_failure(self):
+        item={"resource-id":PKG+":id/name","text":"Fixture1"}
+        calls=[]
+        def fake_wait(call,label,timeout):
+            calls.append(label)
+            if label=="LIVE_SWITCH":raise Stop(label)
+            if label=="LIVE_ROW_NOT_VISIBLE":return item
+            return True
+        with patch.dict(G,wait=fake_wait,ui=Mock(return_value=[]),station_number=Mock(return_value="0"),focus=Mock(return_value=True),
+                        key=Mock(),tap=Mock(),media_state=Mock(return_value=(3,10))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(Stop,"LIVE_SWITCH"):
+                T["live_switch"]("fixture",Mock(hits={"/live.m3u","/clip0.mp4"}))
+            self.assertEqual(calls,["LIVE_CONTROLS_VISIBLE","LIVE_SWITCH","LIVE_ROW_NOT_VISIBLE","LIVE_DRAWER_PLAYBACK"])
+            self.assertEqual(G["tap"].call_count,1)
 
     def test_synthetic_bytes(self):
         clip = T["make_clip"](self.tmp)

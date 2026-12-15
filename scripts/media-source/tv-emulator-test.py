@@ -350,7 +350,8 @@ def find(label, selector, scroll=0):
         time.sleep(0.65)
     # A focused EditText may consume touch scrolling. Move focus only;
     # a control is never activated unless its exact label is visible.
-    if label in ("OFFLINE", "OFFLINE_CHECK") and panel(nodes) == "EDITOR":
+    if label in ("OFFLINE", "OFFLINE_CHECK", "OFFLINE_VALID", "VERIFY_NOT_SAVED", "SAVED",
+                 "PIN_RESET", "ABSENT") and panel(nodes) == "EDITOR":
         for _ in range(6):
             key("TAB", "TAB")
             nodes = ui()
@@ -468,6 +469,31 @@ def saved_fields(builtin):
         require(text(label, value, 3).get("checked") == expected, "LOST_" + label)
 
 
+def verify_same_process(before, stage):
+    now = shell("pidof", PKG, check=False)
+    if not now.returncode and now.stdout.strip() == before:
+        return
+    # Read selected app PID only. Never return arbitrary text, numbers,
+    # file paths, or symbols to the runner, even on a failure path.
+    labels = []
+    if before.isdecimal():
+        data = adb("logcat", "-d", "-b", "main", "--pid=" + before, check=False)
+        if not data.returncode:
+            for code, marker in (
+                    ("GO_PANIC", "panic:"), ("GO_FATAL", "fatal error:"), ("GO_STACK", "runtime."),
+                    ("C_STACK", "runtime/cgo"), ("GO_CHECK", "runtime.check"),
+                    ("GO_SIGNAL", "runtime.sig"), ("JNI", "JNI DETECTED ERROR"),
+                    ("LIBRARY_LOAD", "dlopen failed"), ("TRANSLATOR", "libndk_translation.so"),
+                    ("GO_LIBRARY", "libgojni.so"), ("JNI_ABORT", "JNI_OnLoad"),
+                    ("JAVA_FATAL", "FATAL EXCEPTION"), ("THREAD_FAILURE", "pthread_create failed"),
+                    ("GO_MEMORY", "cannot allocate memory"), ("GO_STACK_RANGE", "stack bounds")):
+                if marker in data.stdout:
+                    labels.append(code)
+    print(stage, "OBSERVED app process changed; main-buffer markers", *(labels or ["NONE"]))
+    require(not now.returncode and now.stdout.strip(), stage + "_PROCESS_GONE")
+    raise Stop(stage + "_PROCESS_RESTARTED")
+
+
 def draft_suite(abi):
     settings()
     editor()
@@ -484,8 +510,13 @@ def draft_suite(abi):
     editor()
     print(abi, "B02 PASS invalid input rejected; cancel did not persist")
     fill_draft()
-    tap(text("OFFLINE_CHECK", "離線檢查草稿（不儲存）", 4))
+    action = text("OFFLINE_CHECK", "離線檢查草稿（不儲存）", 4)
+    before = shell("pidof", PKG)
+    print(abi, "B03 ENTER offline validation button located")
+    tap(action)
     time.sleep(3)
+    verify_same_process(before, "OFFLINE")
+    print(abi, "B03 OBSERVED same app process after 3s")
     find("OFFLINE_VALID", lambda n: n.get("text", "").startswith("草稿格式有效"), 4)
     tap(text("CLOSE", "關閉"))
     editor()
@@ -700,15 +731,33 @@ def select_playlist(addr, server):
 def xray_setup():
     settings()
     editor()
-    text("CLEAN_PROFILE", "尚未儲存設定。", 5)
-    tap(text("CLOSE", "關閉"))
-    editor()
-    fill_draft()
-    tap(text("SAVE", "儲存"))
+    # D09 always has its own verified fresh install. A label below the
+    # fold is not a receipt of stored content, nor a condition of this test.
+    # Minimal control for B03: same offline test vector but no manually
+    # entered pin, built-in catalogue, UDP or fragmentation. Use the group
+    # rule to enable the synthetic two-station playlist.
+    field(0, "trojan://fake+password@example.invalid:443")
+    key("TAB", "TAB")
+    find("LIVE_RULE_FIELD", lambda n: n.get("class") == "android.widget.EditText"
+         and n.get("focused") == "true" and n.get("password") == "false")
+    shell("input", "text", "DemoGroup")
+    action = text("SAVE", "儲存")
+    print("D09 ENTER fresh minimal synthetic profile, no optional features")
+    before = shell("pidof", PKG)
+    tap(action)
+    time.sleep(3)
+    verify_same_process(before, "SAVE")
     find("SAVED", lambda n: n.get("text", "").startswith("已儲存；"), 5)
     tap(text("CLOSE", "關閉"))
     key("BACK")
     wait(lambda: focus("HomeActivity"), "XRAY_BACK_HOME")
+
+
+def confirm_route(expected):
+    nodes = ui()
+    require(not list_visible(nodes), "XRAY_DRAWER_NOT_HIDDEN")
+    require(locate(nodes, lambda n: n.get("resource-id") == PKG + ":id/name" and
+                   n.get("text") == expected) is not None, "XRAY_CHANNEL_NOT_CONFIRMED")
 
 
 def xray_switch(abi):
@@ -717,11 +766,12 @@ def xray_switch(abi):
     worker = wait(one_worker, "XRAY_WORKER_NOT_OBSERVED", 18)
     print(abi, "D09 observed bound service and one owned handler; no external route")
     try:
+        wait(lambda: not list_visible(ui()), "XRAY_CONTROLS_VISIBLE", 12)
         key("DPAD_DOWN")
-        text("CHANNEL_SWITCH", "Route1")
+        confirm_route("Route1")
         require(one_worker() == worker, "XRAY_WORKER_CHANGED_OR_RETIRED")
         key("DPAD_UP")
-        text("CHANNEL_RETURN", "Route0")
+        confirm_route("Route0")
         require(one_worker() == worker, "XRAY_WORKER_CHANGED_OR_RETIRED")
         print(abi, "D09 PASS same owned handler observed across two channel changes")
     finally:
@@ -735,6 +785,73 @@ def xray_switch(abi):
         require(core_stopped(), "XRAY_WORKER_RETURNED_AFTER_EXIT")
         print(abi, "D09 PASS explicit Back: service and its handler absent twice; "
               "NOT_RUN upstream traffic, native thread count or real playback")
+
+
+def station_number():
+    # Read only this fixture's fixed station identifiers from the exact package.
+    for section in re.split(r"(?m)^\s*package=", shell("dumpsys", "media_session"))[1:]:
+        if section.splitlines()[0].strip() != PKG:
+            continue
+        entries = set(re.findall(r"\bdescription=Fixture([012])(?:,|\s*$)", section, re.M))
+        if len(entries) == 1:
+            return entries.pop()
+    return None
+
+
+def list_visible(nodes):
+    return any(n.get("resource-id") in {PKG + ":id/" + x for x in ("recycler", "channel", "control")}
+               for n in nodes)
+
+
+def selected_row(nodes, number):
+    return locate(nodes, lambda n: n.get("resource-id") == PKG + ":id/name"
+                  and n.get("text") == "Fixture" + number)
+
+
+def changed(first, prior, server):
+    if media_state()[0] != 3:
+        return False
+    if server.hits - first:
+        return True
+    current = station_number() if prior is not None else None
+    return current is not None and current != prior and "/clip" + current + ".mp4" in server.hits
+
+
+def live_switch(abi, server):
+    # The TV consumes up/down for navigation only when the channel drawer
+    # and controls are both gone. The initial media session can become ready
+    # first. Do not count a highlighted list entry as a channel change.
+    wait(lambda: focus("LiveActivity") and not list_visible(ui()), "LIVE_CONTROLS_VISIBLE", 12)
+    first = server.hits.copy()
+    prior = station_number()
+    print(abi, "D07 controls hidden; initial clips", min(len(first - {"/live.m3u"}), 3),
+          "station metadata present", prior is not None)
+    key("DPAD_DOWN")
+    try:
+        wait(lambda: changed(first, prior, server), "LIVE_SWITCH", 16)
+        print(abi, "D07 single key switched; new clip", bool(server.hits - first),
+              "new metadata", prior is not None and station_number() not in (None, prior))
+    except Stop as failure:
+        if str(failure) != "LIVE_SWITCH": raise
+        print(abi, "D07 DOWN not witnessed; new clip", bool(server.hits - first),
+              "playing", media_state()[0] == 3, "initial requests", min(len(first), 4))
+        # Independent drawer diagnostic only. Even a successful explicit
+        # selection must not turn the failed D-pad assertion into a pass.
+        try:
+            require(focus("LiveActivity"), "LIVE_ACTIVITY_LOST")
+            if not list_visible(ui()): key("DPAD_CENTER")
+            target = next((str(n) for n in range(3) if "/clip" + str(n) + ".mp4" not in first), None)
+            require(target is not None, "LIVE_ALL_MEDIA_ALREADY_READ")
+            row = wait(lambda: selected_row(ui(), target), "LIVE_ROW_NOT_VISIBLE", 8)
+            tap(row)
+            again = selected_row(ui(), target)
+            if again is not None: tap(again)
+            wait(lambda: "/clip" + target + ".mp4" in server.hits and media_state()[0] == 3,
+                 "LIVE_DRAWER_PLAYBACK", 15)
+            print(abi, "D07 drawer switched and playing; DOWN remains unverified")
+        except Stop as secondary:
+            print(abi, "D07 drawer diagnostic", secondary)
+        raise
 
 
 def media_suite(abi, root, live, route=False):
@@ -763,9 +880,8 @@ def media_suite(abi, root, live, route=False):
                     xray_switch(abi)
                     return
                 wait(lambda: len(server.hits) >= 2 and media_state()[0] == 3, "LIVE_NOT_PLAYING", 30)
-                first = server.hits.copy()
-                key("DPAD_DOWN")
-                wait(lambda: server.hits - first and media_state()[0] == 3, "LIVE_SWITCH", 20)
+                print(abi, "D07 PASS isolated M3U and at least one clip requested, active media session")
+                live_switch(abi, server)
                 key("DPAD_DOWN", "DPAD_UP")
                 time.sleep(3)
                 require(media_state()[0] == 3, "LIVE_FAST_SWITCH")
@@ -800,8 +916,48 @@ def clean_activity():
     start()
 
 
+def failure_codes(crash, anr):
+    # Never return text from logcat, ANR or a Throwable. These fixed labels
+    # describe observed markers, not a proved faulting library or stack trace.
+    labels = []
+    if "ANR in " + PKG in anr:
+        labels.append("PACKAGE_ANR")
+    if PKG in crash:
+        labels.append("PACKAGE_CRASH_BUFFER")
+        for key, signature in (
+                ("NATIVE_SIGABRT", "SIGABRT"), ("NATIVE_SIGILL", "SIGILL"),
+                ("NATIVE_SIGBUS", "SIGBUS"), ("NATIVE_SIGSEGV", "SIGSEGV"),
+                ("JAVA_FATAL", "FATAL EXCEPTION"), ("GO_FATAL", "fatal error:"),
+                ("GO_MARKER", "libgojni.so"), ("BRIDGE_MARKER", "bridge.Bridge"),
+                ("TRANSLATION_MARKER", "libndk_translation.so"),
+                ("SETTINGS_MARKER", "TvXraySettings."), ("STORE_MARKER", "TvXrayStore."),
+                ("LINKAGE", "UnsatisfiedLinkError"), ("MISSING_CLASS", "NoClassDefFoundError"),
+                ("MISSING_METHOD", "NoSuchMethodError"), ("INITIALIZER", "ExceptionInInitializerError"),
+                ("BAD_STATE", "IllegalStateException"), ("NULL_REFERENCE", "NullPointerException"),
+                ("WORKER_THREAD", "CalledFromWrongThreadException"), ("MEMORY", "OutOfMemoryError"),
+                ("JAVA_ARGUMENT", "IllegalArgumentException"), ("JAVA_RUNTIME", "RuntimeException"),
+                ("JAVA_UNSUPPORTED", "UnsupportedOperationException"), ("JAVA_STACK", "StackOverflowError"),
+                ("VERIFY", "VerifyError"), ("JNI_LOAD", "JNI_OnLoad"), ("JNI_ABORT", "JNI DETECTED ERROR"),
+                ("NATIVE_SIGSYS", "SIGSYS"), ("GO_PANIC", "panic:"), ("GO_CGO", "runtime/cgo"),
+                ("GO_INIT", "runtime.rt0_go"), ("GO_CPU", "runtime.checkASM"), ("GO_SIGNAL", "runtime.sig"),
+                ("CONVERSION", "checkOptions"), ("TRUST_QUERY", "needsCertificateTrust")):
+            if signature in crash:
+                labels.append(key)
+        # A stack hit alone does not identify the faulting module. Classify
+        # the first frames separately, without returning paths or symbols.
+        frames = re.findall(r"(?m)#[0-9]{2}\s+pc\s+[a-fA-F0-9]+\s+([^\s(]+)", crash)
+        for index, path in enumerate(frames[:6]):
+            name = path.rsplit("/", 1)[-1]
+            component = {"libgojni.so":"GO", "libndk_translation.so":"TRANSLATOR",
+                         "libc.so":"LIBC", "libart.so":"ART", "libandroid_runtime.so":"ANDROID",
+                         "libnativebridge.so":"NATIVE_BRIDGE", "liblog.so":"LOG"}.get(name, "OTHER")
+            labels.append("FRAME_" + str(index) + "_" + component)
+    return labels
+
+
 def batch(abi, apk, root):
     package_info(abi, apk)
+    owned = True
     failed = []
     try:
         adb("logcat", "-b", "crash", "-c")
@@ -813,15 +969,26 @@ def batch(abi, apk, root):
                             ("D07", lambda: media_suite(abi, root, True)),
                             ("D09", lambda: media_suite(abi, root, True, route=True))):
             try:
-                if label not in ("A02", "A03-A07"):
+                if label == "D09":
+                    # The initial install was accepted only after confirming the
+                    # package was absent and reading its exact SHA on this isolated
+                    # disposable AVD. Do not reuse partial B03/D07 test state.
+                    require("Success" in adb("uninstall", PKG), "FIXTURE_UNINSTALL_FAILED")
+                    owned = False
+                    package_info(abi, apk)
+                    owned = True
+                    print(abi, "D09 verified fresh test installation")
+                    start()
+                elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 task()
             except (Stop, ET.ParseError, OSError) as failure:
                 print(abi, label, "INCOMPLETE", failure if isinstance(failure, Stop) else type(failure).__name__)
                 failed.append(label)
             crash = adb("logcat", "-d", "-b", "crash")
-            if PKG in crash or "ANR in " + PKG in shell("dumpsys", "activity", "lastanr"):
-                print(abi, label, "FAIL crash or ANR; raw logs withheld")
+            failure = failure_codes(crash, shell("dumpsys", "activity", "lastanr"))
+            if failure:
+                print(abi, label, "FAIL", *failure, "raw logs withheld")
                 failed.append(label)
                 adb("logcat", "-b", "crash", "-c")
         print(abi, "NOT_RUN real sources, real Xray routes, LAN phone submission, "
@@ -829,7 +996,8 @@ def batch(abi, apk, root):
               "full channel/time-shift and manual route toggle")
     finally:
         # Only this run's hash-verified package, on the newly provisioned isolated AVD.
-        require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
+        if owned:
+            require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
     return failed
 
 
