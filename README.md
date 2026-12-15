@@ -16,6 +16,6 @@
 
 ## 維護與來源
 
-- [設計與範圍](docs/PROJECT.md) · [開發與測試紀錄](docs/DEVELOPMENT.md) · [協作規範](docs/AI_COLLABORATION.md) · [本分支初始目標](docs/ORIGINAL_README.md)
+- [設計與範圍](docs/PROJECT.md) · [開發紀錄](docs/DEVELOPMENT.md) · [測試清單與逐輪結果](docs/TESTING.md) · [協作規範](docs/AI_COLLABORATION.md) · [本分支初始目標](docs/ORIGINAL_README.md)
 - [上游影視TV 使用指南](https://fongmi.github.io/TV) · [上游討論群組](https://t.me/fongmi_official) · [上游 CatVodSpider 範例](https://github.com/FongMi/CatVodSpider)
 - [授權條款](LICENSE.md)。上游說明涵蓋其他平台，不代表本分支的維護或驗收範圍。
