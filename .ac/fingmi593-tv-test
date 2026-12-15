@@ -1,1 +1,2 @@
 Diagnose isolated draft failure, live switch and owned thread handoff after ceb6ba7. Synthetic tests only, no artifacts, release or external inputs.
+Run one existing isolated Android 11 batch with a bounded synthetic text receipt. No APK upload, release, or external media.

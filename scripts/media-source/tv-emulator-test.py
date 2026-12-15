@@ -7,11 +7,13 @@ import http.server
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import shutil
 import socket
 import subprocess as sp
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -24,6 +26,8 @@ PKG = "com.fongmi.android.tv"
 HOME = PKG + "/.ui.activity.HomeActivity"
 SERIAL = "emulator-5554"
 GIB = 1024**3
+CI = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))
+REPORT = None
 
 
 class Stop(Exception):
@@ -78,6 +82,9 @@ def private(action, root, sdk, pair=None):
             action, str(root), str(sdk)]
     if pair:
         args.append(str(pair))
+    if REPORT is not None:
+        for key in ("run", "attempt", "source", "job"):
+            args.extend(("--ci-" + key, REPORT.who[key]))
     require(sp.run(args).returncode == 0, "ISOLATED_" + action.upper() + "_FAILED")
 
 
@@ -169,21 +176,25 @@ def booted(proc):
     return not status.returncode and status.stdout.strip() == "1"
 
 
-def package_info(abi, apk):
+def package_info(abi, apk, expected=None):
     inventory = shell("pm", "list", "packages", PKG)
     require("package:" + PKG not in inventory.splitlines(), "EXISTING_INSTALL_REFUSED")
     with apk.open("rb") as stream:
         sig = hashlib.file_digest(stream, "sha256").hexdigest()
+    require(expected is None or sig == expected, "APK_INPUT_REFUSED")
     result = adb("install", "--streaming", "--no-incremental", str(apk), timeout=240, check=False)
     error = re.search(r"\bINSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]+", result.stdout)
     require(not result.returncode and "Success" in result.stdout.splitlines(),
             error[0] if error else "INSTALL_NO_RECEIPT")
     path = shell("pm", "path", PKG)
     require(re.fullmatch(r"package:/data/app/[\w+/~.=-]+/base\.apk", path), "BASE_PATH")
-    require(shell("sha256sum", path[8:]).split(" ")[0] == sig, "INSTALLED_SHA256")
+    hashed = re.fullmatch(r"([a-f0-9]{64})[ \t]+\*?" + re.escape(path[8:]), shell("sha256sum", path[8:]))
+    require(hashed is not None and hashed[1] == sig, "INSTALLED_SHA256")
     info = shell("dumpsys", "package", PKG)
-    require("primaryCpuAbi=" + abi in info and re.search(r"\bversionCode=593\b", info)
-            and re.search(r"(?m)^\s*versionName=5\.9\.3\s*$", info), "PACKAGE_VERSION_OR_ABI")
+    def field(key):
+        return re.findall(r"(?m)^[ \t]*" + key + r"=([^ \t\r\n]+)(?:[ \t]+[^\r\n]*)?\r?$", info)
+    require(field("primaryCpuAbi") == [abi] and field("versionCode") == ["593"]
+            and field("versionName") == ["5.9.3"], "PACKAGE_VERSION_OR_ABI")
     require("android.permission.RECEIVE_BOOT_COMPLETED" not in info, "BOOT_PERMISSION_PRESENT")
     print(abi, "A01 PASS installed 5.9.3(593) base.apk sha256", sig, "boot permission absent")
 
@@ -955,8 +966,18 @@ def failure_codes(crash, anr):
     return labels
 
 
-def batch(abi, apk, root):
-    package_info(abi, apk)
+def batch(abi, apk, root, expected=None):
+    def install_app():
+        if expected is None:
+            package_info(abi, apk)
+        else:
+            package_info(abi, apk, expected)
+    if REPORT is not None:
+        require(expected is not None, "APK_INPUT_REFUSED")
+        REPORT.install(abi, "STARTED")
+    install_app()
+    if REPORT is not None:
+        REPORT.install(abi, "VERIFIED")
     owned = True
     failed = []
     try:
@@ -968,6 +989,9 @@ def batch(abi, apk, root):
                             ("D08", lambda: media_suite(abi, root, False)),
                             ("D07", lambda: media_suite(abi, root, True)),
                             ("D09", lambda: media_suite(abi, root, True, route=True))):
+            result = "VERIFIED"
+            if REPORT is not None:
+                REPORT.case(abi, label, "STARTED")
             try:
                 if label == "D09":
                     # The initial install was accepted only after confirming the
@@ -975,7 +999,7 @@ def batch(abi, apk, root):
                     # disposable AVD. Do not reuse partial B03/D07 test state.
                     require("Success" in adb("uninstall", PKG), "FIXTURE_UNINSTALL_FAILED")
                     owned = False
-                    package_info(abi, apk)
+                    install_app()
                     owned = True
                     print(abi, "D09 verified fresh test installation")
                     start()
@@ -985,12 +1009,16 @@ def batch(abi, apk, root):
             except (Stop, ET.ParseError, OSError) as failure:
                 print(abi, label, "INCOMPLETE", failure if isinstance(failure, Stop) else type(failure).__name__)
                 failed.append(label)
+                result = "ASSERTION_NOT_MET"
             crash = adb("logcat", "-d", "-b", "crash")
             failure = failure_codes(crash, shell("dumpsys", "activity", "lastanr"))
             if failure:
                 print(abi, label, "FAIL", *failure, "raw logs withheld")
                 failed.append(label)
                 adb("logcat", "-b", "crash", "-c")
+                result = "APP_CRASH_OR_ANR"
+            if REPORT is not None:
+                REPORT.case(abi, label, result)
         print(abi, "NOT_RUN real sources, real Xray routes, LAN phone submission, "
               "long playback, physical TV/network standby, real sound, B01 full DPAD traversal, "
               "full channel/time-shift and manual route toggle")
@@ -1004,6 +1032,10 @@ def batch(abi, apk, root):
 def isolated(root, sdk, pair):
     probe()
     sdk_tools(root, sdk)
+    try:
+        pins = CI["signed_pair"](pair, REPORT.who) if REPORT is not None else None
+    except (OSError, ValueError):
+        raise Stop("APK_INPUT_REFUSED") from None
     for abi in ABIS:
         file = pair / (abi + ".apk")
         require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
@@ -1025,6 +1057,8 @@ def isolated(root, sdk, pair):
         require("x86_64" in abis and shell("getprop", "ro.dalvik.vm.native.bridge") ==
                 "libndk_translation.so", "OFFICIAL_NATIVE_BRIDGE_REQUIRED")
         print("PASS API 30 boot_completed=1 ADB device x86_64 libndk_translation; NOT physical TV")
+        if REPORT is not None:
+            REPORT.advance("ANDROID_READY")
         shell("wm", "dismiss-keyguard")
         shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
         require(shell("settings", "get", "secure", "show_ime_with_hard_keyboard") == "0",
@@ -1034,8 +1068,11 @@ def isolated(root, sdk, pair):
             if abi not in abis:
                 print(abi, "NOT_RUN ABI not advertised by official image")
                 failures.append(abi)
+                if REPORT is not None:
+                    REPORT.install(abi, "UNADVERTISED")
                 continue
-            failures.extend(batch(abi, pair / (abi + ".apk"), root))
+            apk = pair / (abi + ".apk")
+            failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
     finally:
         if proc and proc.poll() is None:
             adb("emu", "kill", timeout=10, check=False)
@@ -1049,13 +1086,24 @@ def isolated(root, sdk, pair):
 
 
 def main():
+    global REPORT
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "run", "probe", "isolated"))
+    parser.add_argument("action", choices=("preflight", "preflight-probe", "prepare", "run", "probe", "isolated", "export-receipt"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("args", nargs="*", type=Path)
+    for key in ("run", "attempt", "source", "job"):
+        parser.add_argument("--ci-" + key)
     opt = parser.parse_args()
     require(os.getuid() != 0, "UNPRIVILEGED_ONLY")
     root = opt.folder.resolve()
+    if opt.action in ("probe", "isolated", "preflight-probe"):
+        require(all((opt.ci_run, opt.ci_attempt, opt.ci_source, opt.ci_job)), "CI_RUN_REQUIRED")
+        REPORT = CI["Receipt"](root.parent / "tv-synth-receipt",
+                               dict(run=opt.ci_run, attempt=opt.ci_attempt, source=opt.ci_source, job=opt.ci_job))
+        REPORT.load()
+    if opt.action == "preflight-probe":
+        probe()
+        return
     if opt.action == "probe":
         probe()
         sdk_tools(root, opt.args[0])
@@ -1068,23 +1116,71 @@ def main():
     elif opt.action == "isolated":
         isolated(root, *opt.args)
     else:
+        tmp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+        require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
+        REPORT = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
+        if opt.action == "preflight":
+            new_report = REPORT
+            REPORT = None
+            new_report.start()
+            REPORT = new_report
         require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                 and os.environ.get("RUNNER_OS") == "Linux", "HOSTED_LINUX_RUNNER_ONLY")
-        tmp = Path(os.environ["RUNNER_TEMP"]).resolve()
-        sdk = Path(os.environ["ANDROID_HOME"]).resolve()
-        require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
-        if opt.action == "prepare":
+        if opt.action == "export-receipt":
+            require(not opt.args, "UNEXPECTED_ARGUMENT")
+            if not REPORT.folder.exists():
+                print("TV_CI_RECEIPT_NONE")
+                return
+            out = REPORT.export(tmp / "tv-synth-export", os.environ.get("TV_CI_JOB_STATUS", ""))
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="ascii") as f:
+                f.write("checked=true\n")
+            print("TV_CI_RECEIPT", out["final"] or "NOT_FINAL", out["phase"], out["cause"] or "NONE")
+            return
+        project = Path(__file__).resolve().parents[2]
+        require(call("CI_HEAD", "/usr/bin/git", "-C", project, "rev-parse", "--verify", "HEAD")
+                == REPORT.who["source"], "CI_SOURCE_MISMATCH")
+        require(bool(os.environ.get("ANDROID_HOME")), "SDK_REQUIRED")
+        sdk = Path(os.environ["ANDROID_HOME"]).resolve(strict=True)
+        if opt.action == "preflight":
+            require(not opt.args, "UNEXPECTED_ARGUMENT")
+            # PrivateTmp must not hide the shared checkpoint or SDK from the isolated child.
+            require(all(not p.is_relative_to(d) for p in (tmp, sdk) for d in ("/tmp", "/var/tmp")),
+                    "ISOLATION_PATH_UNSUPPORTED")
+            with tempfile.TemporaryDirectory(prefix="tv-probe-", dir=tmp) as scratch:
+                private("preflight-probe", Path(scratch).resolve(), sdk)
+            REPORT.advance("RUNNER_READY")
+        elif opt.action == "prepare":
+            state = REPORT.load()
+            require(state["phase"] == "RUNNER_READY" and state["final"] is None, "RUNNER_PREFLIGHT_REQUIRED")
             prepare(root, sdk)
+            REPORT.advance("AVD_READY")
         else:
+            state = REPORT.load()
+            require(state["phase"] == "AVD_READY" and state["final"] is None, "AVD_NOT_PREPARED")
             require(root.is_dir() and len(opt.args) == 1 and opt.args[0].resolve() == tmp / "test-pair",
                     "PAIR_TEMP_PATH")
             private("isolated", root, sdk, opt.args[0].resolve())
+            # The child provides facts, never a successful final verdict. Only accept
+            # completion after systemd-run observed a zero exit (including cleanup).
+            state = REPORT.load()
+            require(state["final"] is None and CI["complete"](state), "ANDROID_RECEIPT_INCOMPLETE")
+            REPORT.finish()
+
+
+def entry():
+    try:
+        main()
+    except Exception as error:
+        code = CI["failure"](str(error)) if isinstance(error, Stop) else "RUNTIME_FAILURE"
+        if REPORT is not None and len(sys.argv) > 1 and sys.argv[1] != "export-receipt":
+            try:
+                REPORT.finish(code)
+            except (ValueError, OSError):
+                print("TV_CI_RECEIPT_NOT_UPDATED")
+        if isinstance(error, Stop):
+            sys.exit("593 emulator check: " + str(error))
+        sys.exit("593 emulator check: " + type(error).__name__ + "; raw data withheld")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Stop as error:
-        sys.exit("593 emulator check: " + str(error))
-    except Exception as error:
-        sys.exit("593 emulator check: " + type(error).__name__ + "; raw data withheld")
+    entry()

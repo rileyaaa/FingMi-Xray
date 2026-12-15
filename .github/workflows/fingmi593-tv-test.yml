@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
           persist-credentials: false
+      - name: Check synthetic receipt and early runner diagnosis (no Android)
+        run: python3 -I -B -u scripts/media-source/test-tv-ci-receipt.py
+      - name: Verify isolated Linux runner before compiling APKs
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py preflight "$RUNNER_TEMP/phone-avd"
       - name: Check isolated test source and dependency selection
         run: python3 -I -B -u scripts/media-source/test-tv-test-apk.py
       - name: Verify locked App compiler inputs before building both ABIs
@@ -86,3 +90,21 @@ jobs:
         run: python3 -I -B -u scripts/media-source/tv-emulator-test.py prepare "$RUNNER_TEMP/phone-avd"
       - name: Exercise the same signed pair on the disposable Android emulator
         run: python3 -I -B -u scripts/media-source/tv-emulator-test.py run "$RUNNER_TEMP/phone-avd" "$RUNNER_TEMP/test-pair"
+
+      - name: Verify and export the bounded synthetic receipt
+        if: ${{ always() }}
+        id: receipt
+        continue-on-error: true # Reporting must not replace the Android job result.
+        env:
+          TV_CI_JOB_STATUS: ${{ job.status }}
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py export-receipt "$RUNNER_TEMP/phone-avd"
+      - name: Upload the checked synthetic receipt only
+        if: ${{ always() && steps.receipt.outcome == 'success' && steps.receipt.outputs.checked == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
+        with:
+          name: tv593-synthetic-android-receipt
+          path: ${{ runner.temp }}/tv-synth-export/receipt.json
+          if-no-files-found: error
+          retention-days: 3
+          include-hidden-files: false

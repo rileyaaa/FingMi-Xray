@@ -216,6 +216,7 @@ def sign_pair(project, work, gate, pins, output):
     print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
     stage = work / "pair"
     stage.mkdir(mode=0o700)
+    signed = {}
     with TemporaryDirectory(dir=work) as keys:
         k = Path(keys)
         # A fresh, single-test signer, never read from or written to existing keystores.
@@ -244,10 +245,16 @@ def sign_pair(project, work, gate, pins, output):
             gate.read_manifest(target, "com.fongmi.android.tv", abi, 593, "5.9.3", True)
             data = read(target)
             require(O["archive"](data) == contents, "Signature changed payload")
-            print("TV_TEST_SIGNED", abi, len(data), sha(data), "native", sum(a == abi for a, _ in pins),
+            signed[abi] = sha(data)
+            print("TV_TEST_SIGNED", abi, len(data), signed[abi], "native", sum(a == abi for a, _ in pins),
                   "v2 verified, disposable key, no release")
     require({p.name for p in stage.iterdir()} == {abi + ".apk" for abi in A["ABIS"]}, "Wrong test pair")
     require(not os.path.lexists(output), "Previous test pair present")
+    # Bind the later install to this exact tested, signed pair. Never export the APKs or this file.
+    ci_id = (runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))["identity"](os.environ)
+             if os.environ.get("GITHUB_ACTIONS") == "true" else None)
+    with os.fdopen(os.open(stage / "signed-pair.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        json.dump({"identity": ci_id, "sha256": signed}, f, sort_keys=True, separators=(",", ":"))
     stage.rename(output)
 
 

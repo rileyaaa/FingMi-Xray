@@ -73,7 +73,7 @@ class Test(ut.TestCase):
         for inventory, digest, code, success in (("", sig, version, True), ("package:" + PKG, sig, version, False),
                 ("", "0"*64, version, False), ("", sig, version.replace("593", "5930"), False),
                 ("", sig, version.replace("arm64-v8a", "x86"), False), ("", sig, version + "android.permission.RECEIVE_BOOT_COMPLETED", False)):
-            with patch.dict(G, shell=Mock(side_effect=[inventory, path, digest, code]),
+            with patch.dict(G, shell=Mock(side_effect=[inventory, path, digest + "  " + path[8:], code]),
                             adb=Mock(return_value=Mock(stdout="Success\n", returncode=0))):
                 if success:
                     with contextlib.redirect_stdout(io.StringIO()):
