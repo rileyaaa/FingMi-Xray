@@ -12,13 +12,14 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 CI = runpy.run_path(str(HERE / "tv-ci-receipt.py"))
+LANES = runpy.run_path(str(HERE / "tv-ci-lane.py"))
 FIXTURE = runpy.run_path(str(HERE / "tv-ci-fixture-tools.py"))
 # The 95-minute job also needs its existing SDK downloads, Android isolation and receipt export.
 BUILD_SECONDS = 2880
 PRODUCERS = ("tv-compiler-inputs", "test-inputs", "open-media", "fingmi593-owned")
 
 
-def steps(tmp, sdk):
+def steps(tmp, sdk, *, hls_only=False):
     def py(script, *args):
         return (sys.executable, "-I", "-B", "-u", str(HERE / script), *map(str, args))
 
@@ -32,7 +33,7 @@ def steps(tmp, sdk):
         ("PASSIVE_APP_DEPENDENCY", ("/bin/bash", str(HERE.parent / "xray-android-repro/check-tv.sh"),
                                     "--stage-package"), 900),
         ("SOURCE_TYPECHECK", py("tv-compile.py", tmp / "open-media", "--extras", tmp / "tv-compiler-inputs"), 600),
-        ("SIGN_ARM64_ONLY", py("tv-test-apk.py", "assemble-media"), 1500),
+        ("SIGN_ARM64_ONLY", py("tv-test-apk.py", "assemble-hls" if hls_only else "assemble-media"), 1500),
     )
 
 
@@ -52,11 +53,12 @@ def run_stage(cmd, env, timeout, stdout=None):
             raise subprocess.CalledProcessError(rc, cmd)
 
 
-def clean_producers(tmp):
+def clean_producers(tmp, *, hls=False):
     # Refuse any mounted producer (including same-device Linux bind mounts)
     # without scanning the filesystem. fd-based rmtree does not follow links.
     CI["require"](shutil.rmtree.avoids_symlink_attacks, "MEDIA_STAGE_UNSAFE_CLEANUP")
-    folders = tuple(tmp / name for name in PRODUCERS)
+    names = ("media-pair", "tv-hls-work", "phone-avd", "tv-synth-media") if hls else PRODUCERS
+    folders = tuple(tmp / name for name in names if not hls or os.path.lexists(tmp / name))
     for folder in folders:
         CI["exact_dir"](folder)
     with Path("/proc/self/mountinfo").open("r", encoding="utf-8", errors="surrogateescape") as mounts:
@@ -68,17 +70,17 @@ def clean_producers(tmp):
         shutil.rmtree(folder)
 
 
-def stage(tmp, sdk, java, who):
+def stage(tmp, sdk, java, who, *, hls_only=False):
     # Existing locks and HTTPS-only download rules remain inside the producers.
     # Never accept an archive/old signature, or resume an incomplete earlier build.
-    for name in (*PRODUCERS, "media-pair"):
+    for name in (*PRODUCERS, "media-pair", "tv-hls-work"):
         CI["require"](not os.path.lexists(tmp / name), "MEDIA_STAGE_REUSED_INPUT")
     head = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], text=True,
                                    timeout=20).strip()
     CI["require"](head == who["source"], "CI_SOURCE_MISMATCH")
     report = CI["Receipt"](tmp / "tv-synth-receipt", who)
     state = report.load()
-    CI["require"](state["v"] == CI["MEDIA_VERSION"] and state["phase"] == "RUNNER_READY" and state["final"] is None,
+    CI["require"](state["v"] == (CI["HLS_VERSION"] if hls_only else CI["MEDIA_VERSION"]) and state["phase"] == "RUNNER_READY" and state["final"] is None,
                   "MEDIA_STAGE_PREFLIGHT_REQUIRED")
     CI["require"]((java / "bin/java").is_file() and (sdk / "build-tools/37.0.0/aapt2").is_file(),
                   "MEDIA_STAGE_SDK_OR_JDK")
@@ -90,7 +92,7 @@ def stage(tmp, sdk, java, who):
         raise
     env = dict(os.environ, JAVA_HOME=str(java), ANDROID_HOME=str(sdk), PATH=str(java / "bin") + ":" + os.environ["PATH"],
                FINGMI_AAR=str(tmp / "fingmi593-owned/bridge.aar"), JOBS_PER_TARGET="2")
-    for name, cmd, limit in steps(tmp, sdk):
+    for name, cmd, limit in steps(tmp, sdk, hls_only=hls_only):
         limit = min(limit, deadline - time.monotonic())
         CI["require"](limit > 0, "MEDIA_STAGE_BUILD_BUDGET")
         print("TV_MEDIA_STAGE", name, "START", flush=True)
@@ -106,7 +108,7 @@ def stage(tmp, sdk, java, who):
             raise ValueError("MEDIA_STAGE_FAILED_" + name) from None
         print("TV_MEDIA_STAGE", name, "OK", flush=True)
     CI["require"](time.monotonic() < deadline, "MEDIA_STAGE_BUILD_BUDGET")
-    CI["staged_media"](tmp / "media-pair", who)
+    CI["staged_media"](tmp / "media-pair", who, hls_only=hls_only)
     CI["require"](time.monotonic() < deadline, "MEDIA_STAGE_BUILD_BUDGET")
     # AVD needs 10 GiB before a cold SDK installation and does not read these.
     clean_producers(tmp)
@@ -114,13 +116,23 @@ def stage(tmp, sdk, java, who):
 
 
 def main():
-    CI["require"](len(sys.argv) == 1 and os.getuid() != 0 and os.environ.get("GITHUB_ACTIONS") == "true"
+    CI["require"](sys.argv[1:] in ([], ["cleanup-hls"]) and os.getuid() != 0 and os.environ.get("GITHUB_ACTIONS") == "true"
                   and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                   and os.environ.get("RUNNER_OS") == "Linux", "MEDIA_STAGE_HOSTED_ONLY")
-    tmp, sdk, java = (Path(os.environ[key]).resolve(strict=True) for key in
-                      ("RUNNER_TEMP", "ANDROID_HOME", "JAVA_HOME_21_X64"))
+    tmp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     CI["require"](not tmp.is_relative_to(ROOT), "MEDIA_STAGE_EXT_SCRATCH")
-    stage(tmp, sdk, java, CI["identity"](os.environ))
+    who = CI["identity"](os.environ)
+    mode = LANES["select_mode"](ROOT)
+    hls = mode == "synthetic-hls"
+    CI["require"](mode in LANES["MEDIA_MODES"] and (not hls or who["attempt"] == "1"),
+                  "MEDIA_STAGE_AUTHORIZATION")
+    if len(sys.argv) == 2:
+        CI["require"](hls, "MEDIA_STAGE_AUTHORIZATION")
+        clean_producers(tmp, hls=True)
+        print("TV_HLS_PRIVATE_TEST_FILES_REMOVED", flush=True)
+        return
+    sdk, java = (Path(os.environ[key]).resolve(strict=True) for key in ("ANDROID_HOME", "JAVA_HOME_21_X64"))
+    stage(tmp, sdk, java, who, hls_only=hls)
 
 
 if __name__ == "__main__":

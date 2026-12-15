@@ -13,6 +13,8 @@ SUITE = "TV593_ANDROID11_SYNTHETIC"
 ABIS = ("arm64-v8a", "armeabi-v7a")
 CASES = ("A02", "A03-A07", "B01-B08", "C01-C02", "D08", "D07", "D09")
 MEDIA_VERSION = 4
+HLS_VERSION = 5
+HLS_SUITE = "TV593_ANDROID11_SYNTHETIC_HLS"
 MEDIA_SUITE = "TV593_ANDROID11_SYNTHETIC_MEDIA"
 MEDIA_ABIS = ("arm64-v8a",)
 MEDIA_ENVIRONMENT = "ANDROID11_X86_64_ARM_TRANSLATION"
@@ -48,8 +50,16 @@ MEDIA_STAGE_FIXTURE_APT_PLAN_REFUSED MEDIA_STAGE_FIXTURE_APT_DIRECTORIES MEDIA_S
 """.split())
 FINAL = ("INCOMPLETE", "NOT_RUN")
 
+def version_for_mode(mode):
+    return {"full": 1, "synthetic-media": MEDIA_VERSION, "synthetic-hls": HLS_VERSION}[mode]
+
+
+def case_order(version):
+    return ("MEDIA_HOME", "MEDIA_HLS") if version == HLS_VERSION else MEDIA_CASES_ORDER if version == MEDIA_VERSION else CASES
+
+
 def completed_label(body):
-    return "VERIFIED_MEDIA" if body["v"] == MEDIA_VERSION else "VERIFIED_BATCH"
+    return {1: "VERIFIED_BATCH", MEDIA_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -80,20 +90,20 @@ def exact_identity(out):
             "CI_IDENTITY")
 
 def complete(body):
-    media = body.get("v") == MEDIA_VERSION
-    abis, order = (MEDIA_ABIS, MEDIA_CASES_ORDER) if media else (ABIS, CASES)
+    media = body.get("v") in (MEDIA_VERSION, HLS_VERSION)
+    abis, order = (MEDIA_ABIS if media else ABIS), case_order(body["v"])
     return body["phase"] == "ANDROID_READY" and set(body["tests"]) == set(abis) and all(
         row["install"] == "VERIFIED" and row["cases"] == dict.fromkeys(order, "VERIFIED")
         for row in body["tests"].values())
 
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
-    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, MEDIA_VERSION), "SCHEMA")
-    media = body["v"] == MEDIA_VERSION
+    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, MEDIA_VERSION, HLS_VERSION), "SCHEMA")
+    media = body["v"] in (MEDIA_VERSION, HLS_VERSION)
     require(set(body) == (keys | {"environment"} if media else keys) and
-            body["suite"] == (MEDIA_SUITE if media else SUITE) and
+            body["suite"] == (HLS_SUITE if body["v"] == HLS_VERSION else MEDIA_SUITE if media else SUITE) and
             (not media or body["environment"] == MEDIA_ENVIRONMENT), "SCHEMA")
-    abis, order = (MEDIA_ABIS, MEDIA_CASES_ORDER) if media else (ABIS, CASES)
+    abis, order = (MEDIA_ABIS if media else ABIS), case_order(body["v"])
     row_keys = {"install","cases","observations"} if media else {"install","cases"}
     evidence = CASE_EVIDENCE | {"NOT_RUN"} if media else CASE_EVIDENCE
     exact_identity(body["identity"])
@@ -190,9 +200,11 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False):
+    def start(self, *, media=False, hls_only=False):
+        require(not hls_only or media, "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        body = dict(v=MEDIA_VERSION if media else 1, suite=MEDIA_SUITE if media else SUITE,
+        body = dict(v=HLS_VERSION if hls_only else MEDIA_VERSION if media else 1,
+                    suite=HLS_SUITE if hls_only else MEDIA_SUITE if media else SUITE,
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in (MEDIA_ABIS if media else ABIS)})
         if media:
@@ -238,7 +250,7 @@ class Receipt:
 
     def observe(self, abi, name, outcome):
         def update(body):
-            require(body["v"] == MEDIA_VERSION and name in MEDIA_OBSERVATIONS, "MEDIA_OBSERVATION_NAME")
+            require(body["v"] in (MEDIA_VERSION, HLS_VERSION) and name in MEDIA_OBSERVATIONS, "MEDIA_OBSERVATION_NAME")
             row = body["tests"][abi]
             case, choices = MEDIA_OBSERVATIONS[name]
             require(row["cases"].get(case) == "STARTED" and outcome in choices and
@@ -284,7 +296,7 @@ def signed_pair(pair, who, *, media=False):
             "APK_INPUT_REFUSED")
     return hashes
 
-def staged_media(pair, who):
+def staged_media(pair, who, *, hls_only=False):
     # Verify the actual bounded files before cleaning the inputs or launching
     # Android; an otherwise valid same-job JSON alone is not a package.
     pins = signed_pair(pair, who, media=True)
@@ -293,7 +305,7 @@ def staged_media(pair, who):
     entries = {p.name for p in pair.iterdir()}
     product = {"signed-pair.json", apk.name}
     helper = {"media-helper.apk", "media-helper.json"}
-    require(entries in (product, product | helper), "APK_INPUT_REFUSED")
+    require(entries == product or (not hls_only and entries == product | helper), "APK_INPUT_REFUSED")
     data = read_fixed(apk, 192 * 1024**2)
     require(data.startswith(b"PK\x03\x04") and hashlib.sha256(data).hexdigest() == pins[abi], "APK_INPUT_REFUSED")
     if entries != product:

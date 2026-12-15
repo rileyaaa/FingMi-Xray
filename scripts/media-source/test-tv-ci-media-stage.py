@@ -249,3 +249,40 @@ with tempfile.TemporaryDirectory() as td:
             neighbour.terminate()
             neighbour.wait(timeout=3)
 print("REAL_OWN_PROCESS_GROUP_TIMED_OUT_AND_REAPED; UNRELATED_SIBLING_ALIVE")
+
+# HLS deliberately uses the same build plan up to its single product-only sign.
+with tempfile.TemporaryDirectory() as td:
+    root=Path(td).resolve()
+    expected=all_commands(root)
+    expected[-1]=(*expected[-1][:-1],"assemble-hls")
+    assert [cmd for _,cmd,_ in S["steps"](root,root/"sdk",hls_only=True)]==expected
+    elsewhere=root/"outside-test"
+    elsewhere.mkdir()
+    keep=elsewhere/"owner-data"
+    keep.write_text("unchanged")
+    names=("media-pair","tv-hls-work","phone-avd","tv-synth-media")
+    for name in names:
+        (root/name).mkdir(mode=0o700)
+        (root/name/"fixture").write_text("synthetic only")
+    proof=root/"tv-synth-receipt"
+    proof.mkdir()
+    (root/"tv-hls-work/never-follow").symlink_to(elsewhere,target_is_directory=True)
+    S["clean_producers"](root,hls=True)
+    assert not any((root/name).exists() for name in names)
+    assert keep.read_text()=="unchanged" and proof.is_dir()
+    (root/"media-pair").symlink_to(elsewhere,target_is_directory=True)
+    refused(lambda:S["clean_producers"](root,hls=True),"RECEIPT_FOLDER")
+    assert keep.read_text()=="unchanged"
+print("HLS_EXACT_SIGN_PLAN; CLEANUP_ONLY_OWNED_PATHS; OUTSIDE_TARGETS_AND_RECEIPT_UNCHANGED")
+
+scope=S["main"].__globals__
+touched=Mock()
+marker=Mock(return_value="synthetic-hls")
+with tempfile.TemporaryDirectory() as td, patch.object(sys,"argv",["stage.py"]), \
+     patch.dict(scope,LANES={**S["LANES"],"select_mode":marker},stage=touched), \
+     patch.object(os,"getuid",return_value=501),patch.dict(os.environ,{
+       "GITHUB_ACTIONS":"true","RUNNER_ENVIRONMENT":"github-hosted","RUNNER_OS":"Linux","RUNNER_TEMP":td,
+       "GITHUB_JOB":"android-test","GITHUB_SHA":WHO["source"],"GITHUB_RUN_ID":WHO["run"],"GITHUB_RUN_ATTEMPT":"2"}):
+    refused(S["main"],"MEDIA_STAGE_AUTHORIZATION")
+    touched.assert_not_called()
+print("HLS_ATTEMPT_2_REFUSED before any SDK access or signing")

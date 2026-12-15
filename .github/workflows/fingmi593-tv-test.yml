@@ -23,7 +23,10 @@ jobs:
         run: |
           set -euo pipefail
           mode=$(python3 -I -B -u scripts/media-source/tv-ci-lane.py .)
-          case "$mode" in full|synthetic-media|dependency-only) ;; *) exit 2 ;; esac
+          case "$mode" in full|synthetic-media|synthetic-hls|dependency-only) ;; *) exit 2 ;; esac
+          if [ "$mode" = synthetic-hls ]; then
+            test "$GITHUB_RUN_ATTEMPT" = 1
+          fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
       - name: Verify only publisher-locked dependencies, no Android or build
         if: ${{ steps.lane.outputs.mode == 'dependency-only' }}
@@ -33,8 +36,8 @@ jobs:
         if: ${{ steps.lane.outputs.mode == 'full' }}
         run: python3 -I -B -u scripts/media-source/test-tv-ci-receipt.py
       - name: Verify isolated Linux runner before compiling APKs
-        if: ${{ steps.lane.outputs.mode == 'full' || steps.lane.outputs.mode == 'synthetic-media' }}
-        timeout-minutes: ${{ steps.lane.outputs.mode == 'synthetic-media' && 2 || 95 }}
+        if: ${{ steps.lane.outputs.mode == 'full' || (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') }}
+        timeout-minutes: ${{ (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') && 2 || 95 }}
         env:
           TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
         run: python3 -I -B -u scripts/media-source/tv-emulator-test.py preflight "$RUNNER_TEMP/phone-avd" --mode "$TV_TEST_MODE"
@@ -111,39 +114,51 @@ jobs:
           PY
       - name: Build and attest the ARM64 media package without runtime diagnostics
         timeout-minutes: 48
-        if: ${{ steps.lane.outputs.mode == 'synthetic-media' }}
+        if: ${{ (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') }}
         run: python3 -I -B -u scripts/media-source/tv-ci-media-stage.py
-      - name: Generate and rehearse only synthetic HLS DASH and MKV
+      - name: Generate and rehearse the selected synthetic media
         timeout-minutes: 4
-        if: ${{ steps.lane.outputs.mode == 'synthetic-media' }}
+        if: ${{ (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') }}
+        env:
+          TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
         run: |
           set -euo pipefail
           unset LD_PRELOAD LD_LIBRARY_PATH
           export PATH=/usr/bin:/bin
-          python3 -I -B -u scripts/media-source/tv-ci-media-assets.py "$RUNNER_TEMP/tv-synth-media"
-          python3 -I -B -u scripts/media-source/test-tv-ci-media.py "$RUNNER_TEMP/tv-synth-media"
+          if [ "$TV_TEST_MODE" = synthetic-hls ]; then
+            python3 -I -B -u scripts/media-source/tv-ci-media-assets.py "$RUNNER_TEMP/tv-synth-media" --hls-only
+            python3 -I -B -u scripts/media-source/test-tv-ci-media.py "$RUNNER_TEMP/tv-synth-media" --hls-only
+          else
+            python3 -I -B -u scripts/media-source/tv-ci-media-assets.py "$RUNNER_TEMP/tv-synth-media"
+            python3 -I -B -u scripts/media-source/test-tv-ci-media.py "$RUNNER_TEMP/tv-synth-media"
+          fi
       - name: Prepare Android 11 on this runner without accepting new license terms
-        if: ${{ steps.lane.outputs.mode == 'full' || steps.lane.outputs.mode == 'synthetic-media' }}
-        timeout-minutes: ${{ steps.lane.outputs.mode == 'synthetic-media' && 17 || 95 }}
+        if: ${{ steps.lane.outputs.mode == 'full' || (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') }}
+        timeout-minutes: ${{ (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') && 17 || 95 }}
         env:
           TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
         run: python3 -I -B -u scripts/media-source/tv-emulator-test.py prepare "$RUNNER_TEMP/phone-avd" --mode "$TV_TEST_MODE"
       - name: Exercise only the selected lane on the disposable Android emulator
-        if: ${{ steps.lane.outputs.mode == 'full' || steps.lane.outputs.mode == 'synthetic-media' }}
-        timeout-minutes: ${{ steps.lane.outputs.mode == 'synthetic-media' && 21 || 95 }}
+        if: ${{ steps.lane.outputs.mode == 'full' || (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') }}
+        timeout-minutes: ${{ (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') && 21 || 95 }}
         env:
           TV_TEST_MODE: ${{ steps.lane.outputs.mode }}
         run: |
           set -euo pipefail
           case "$TV_TEST_MODE" in
             full) pair=test-pair ;;
-            synthetic-media) pair=media-pair ;;
+            synthetic-media|synthetic-hls) pair=media-pair ;;
             *) exit 2 ;;
           esac
           python3 -I -B -u scripts/media-source/tv-emulator-test.py run "$RUNNER_TEMP/phone-avd" "$RUNNER_TEMP/$pair" --mode "$TV_TEST_MODE"
 
+      - name: Remove this HLS run's private test files
+        if: ${{ always() && steps.lane.outputs.mode == 'synthetic-hls' }}
+        timeout-minutes: 1
+        run: python3 -I -B -u scripts/media-source/tv-ci-media-stage.py cleanup-hls
+
       - name: Verify and export the bounded synthetic receipt
-        if: ${{ always() && steps.lane.outcome == 'success' && (steps.lane.outputs.mode == 'full' || steps.lane.outputs.mode == 'synthetic-media') }}
+        if: ${{ always() && steps.lane.outcome == 'success' && (steps.lane.outputs.mode == 'full' || (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls')) }}
         id: receipt
         continue-on-error: true # Reporting must not replace the Android job result.
         env:

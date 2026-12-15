@@ -31,6 +31,7 @@ CI = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-receipt.py")))
 REPORT = None
 LANES = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-lane.py")))
 MODES = LANES["ANDROID_MODES"]
+MEDIA_MODES = LANES["MEDIA_MODES"]
 MEDIA = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media.py")))
 MEDIA_ASSETS = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media-assets.py")))
 
@@ -69,16 +70,16 @@ def select_mode(folder, *, record=False):
 
 def check_mode(report, mode):
     result = report.load()
-    require(result["v"] == (CI["MEDIA_VERSION"] if mode == "synthetic-media" else 1),
+    require(result["v"] == CI["version_for_mode"](mode),
             "RECEIPT_LANE_MISMATCH")
     return result
 
 
-def media_apk(pair, who):
+def media_apk(pair, who, *, hls_only=False):
     if not os.path.lexists(pair):
         raise Stop("MEDIA_APK_NOT_STAGED")
     try:
-        return CI["staged_media"](pair, who)
+        return CI["staged_media"](pair, who, hls_only=hls_only)
     except (OSError, ValueError):
         raise Stop("APK_INPUT_REFUSED") from None
 
@@ -105,7 +106,7 @@ def private(action, root, sdk, pair=None, *, mode="full"):
         extra = ["-p", "SupplementaryGroups=kvm"]
     # The media lane has fewer cases and an existing internal 1120 s guest
     # deadline; retain time for process teardown, not legacy suites.
-    runtime = (1230 if action == "isolated" else 90) if mode == "synthetic-media" else 1500
+    runtime = (1230 if action == "isolated" else 90) if mode in MEDIA_MODES else 1500
     args = ["sudo", "-n", "/usr/bin/systemd-run", "--quiet", "--wait", "--pipe",
             "--collect", "--service-type=exec", "--uid=" + str(os.getuid()),
             "--gid=" + str(os.getgid()), "--working-directory=" + str(root),
@@ -151,7 +152,7 @@ def prepare(root, sdk, *, mode="full"):
     print("Available GiB:", free)
     require(free >= (10 if missing else 5), "AVD_DISK_LOW")
     if missing:
-        download_limit = 360 if mode == "synthetic-media" else 480
+        download_limit = 360 if mode in MEDIA_MODES else 480
         license_file = sdk / "licenses/android-sdk-license"
         require(license_file.is_file() and license_file.read_bytes().strip(),
                 "SDK_LICENSE_NOT_PREEXISTING")
@@ -1175,11 +1176,11 @@ def run_media_case(abi, pair, assets, family, deadline):
     return True
 
 
-def media_batch(abi, apk, pin, assets, deadline):
+def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
     # Intentionally separate from batch(): no feature or native diagnostics can
     # enter this call graph, even when a media case fails or needs cleanup.
     require((abi,) == CI["MEDIA_ABIS"] and REPORT is not None and
-            check_mode(REPORT, "synthetic-media")["phase"] == "ANDROID_READY",
+            check_mode(REPORT, mode)["phase"] == "ANDROID_READY",
             "ANDROID_RECEIPT_INCOMPLETE")
     REPORT.install(abi, "STARTED")
     package_info(abi, apk, pin)
@@ -1193,8 +1194,8 @@ def media_batch(abi, apk, pin, assets, deadline):
             return ["MEDIA_HOME"]
         REPORT.case(abi, "MEDIA_HOME", "VERIFIED")
         failed = []
-        for family in CI["MEDIA_FAMILIES"]:
-            case = "MEDIA_" + family
+        for case in CI["case_order"](CI["version_for_mode"](mode))[1:]:
+            family = case.removeprefix("MEDIA_")
             REPORT.case(abi, case, "STARTED")
             try:
                 result = "VERIFIED" if run_media_case(abi, apk.parent, assets, family, deadline) else "NOT_RUN"
@@ -1211,16 +1212,17 @@ def media_batch(abi, apk, pin, assets, deadline):
 
 def isolated(root, sdk, pair, *, mode="full"):
     require(mode in MODES, "TV_TEST_MODE_REQUIRED")
-    media = mode == "synthetic-media"
+    media = mode in MEDIA_MODES
     deadline = time.monotonic() + 1120
     probe()
     sdk_tools(root, sdk)
     if media:
         require(REPORT is not None and check_mode(REPORT, mode)["phase"] == "AVD_READY",
                 "AVD_NOT_PREPARED")
-        media_file, media_pin = media_apk(pair, REPORT.who)
+        media_file, media_pin = media_apk(pair, REPORT.who, hls_only=mode == "synthetic-hls")
         try:
-            assets = MEDIA_ASSETS["load_assets"](root.parent / "tv-synth-media", REPORT.who)
+            options = {"hls_only": True} if mode == "synthetic-hls" else {}
+            assets = MEDIA_ASSETS["load_assets"](root.parent / "tv-synth-media", REPORT.who, **options)
         except (OSError, ValueError, ET.ParseError):
             raise Stop("MEDIA_FIXTURES_NOT_STAGED") from None
     else:
@@ -1265,7 +1267,7 @@ def isolated(root, sdk, pair, *, mode="full"):
                     REPORT.install(abi, "UNADVERTISED")
                 continue
             if media:
-                failures.extend(media_batch(abi, media_file, media_pin, assets, deadline))
+                failures.extend(media_batch(abi, media_file, media_pin, assets, deadline, mode=mode))
             else:
                 apk = pair / (abi + ".apk")
                 failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
@@ -1296,7 +1298,7 @@ def main():
         print(select_mode(opt.folder, record=True))
         return
     require(opt.mode in MODES, "TV_TEST_MODE_REQUIRED")
-    media = opt.mode == "synthetic-media"
+    media = opt.mode in MEDIA_MODES
     require(os.getuid() != 0, "UNPRIVILEGED_ONLY")
     root = opt.folder.resolve()
     if opt.action in ("probe", "isolated", "preflight-probe"):
@@ -1327,7 +1329,7 @@ def main():
         require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
         report = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
         if opt.action == "preflight":
-            report.start(media=media)
+            report.start(media=media, hls_only=opt.mode == "synthetic-hls")
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return
@@ -1350,7 +1352,7 @@ def main():
                 == REPORT.who["source"], "CI_SOURCE_MISMATCH")
         pair_folder = tmp / ("media-pair" if media else "test-pair")
         if media and opt.action in ("prepare", "run"):
-            media_apk(pair_folder, REPORT.who)
+            media_apk(pair_folder, REPORT.who, hls_only=opt.mode == "synthetic-hls")
         require(bool(os.environ.get("ANDROID_HOME")), "SDK_REQUIRED")
         sdk = Path(os.environ["ANDROID_HOME"]).resolve(strict=True)
         if opt.action == "preflight":

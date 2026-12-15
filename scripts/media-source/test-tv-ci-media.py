@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 HERE=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("folder",type=Path)
+parser.add_argument("--hls-only",action="store_true")
 args=parser.parse_args()
 T=runpy.run_path(str(HERE/"tv-emulator-test.py"))
 G=T["MEDIA"]
@@ -26,16 +27,27 @@ WHY=(C["identity"](os.environ) if os.environ.get("GITHUB_ACTIONS")=="true" else
      dict(run="501",attempt="1",source="a"*40,job="android-test"))
 ABI="arm64-v8a"
 FOLDER=args.folder.resolve()
-SOL=A["load_assets"](FOLDER,WHY)
+SOL=A["load_assets"](FOLDER,WHY,hls_only=args.hls_only)
 os.umask(0o077)
 # Check the real pinned media bytes (separate from fake ADB) via a local, no-INET probe.
-r=subprocess.run(["ffprobe","-v","error","-protocol_whitelist","pipe","-show_entries",
-                  "stream=codec_name,codec_type:stream_tags=language","-of","json","pipe:0"],
-                 input=SOL["MKV"]["/tracks.mkv"],capture_output=True,check=True,timeout=20)
-seq=[(x["codec_type"],x["codec_name"],x.get("tags",{}).get("language")) for x in json.loads(r.stdout)["streams"]]
-assert seq==[("video","h264",None),("audio","aac","eng"),("audio","aac","fra"),("subtitle","subrip","eng")],seq
-print("HOST_REAL_PINNED_MKV_BYTES AUDIO_ENG_FRA SUBRIP_H264",len(SOL["MKV"]["/tracks.mkv"]))
-print("HOST_PINNED_ADAPTIVE_FIXTURES",len(SOL["HLS"]),len(SOL["DASH"]),"FILES")
+if args.hls_only:
+    assert set(SOL) == {"HLS"}
+    for path, data in SOL["HLS"].items():
+        if not path.endswith(".ts"):
+            continue
+        outcome=subprocess.run(["ffprobe","-v","error","-protocol_whitelist","pipe","-show_entries",
+                               "stream=codec_name","-of","json","pipe:0"],
+                              input=data,capture_output=True,check=True,timeout=5)
+        assert {x["codec_name"] for x in json.loads(outcome.stdout)["streams"]} == {"h264","aac"}
+    print("HOST_REAL_PINNED_HLS_BYTES",len(SOL["HLS"]),"MANIFEST_AND_H264_AAC_SEGMENTS")
+else:
+    r=subprocess.run(["ffprobe","-v","error","-protocol_whitelist","pipe","-show_entries",
+                      "stream=codec_name,codec_type:stream_tags=language","-of","json","pipe:0"],
+                     input=SOL["MKV"]["/tracks.mkv"],capture_output=True,check=True,timeout=20)
+    seq=[(x["codec_type"],x["codec_name"],x.get("tags",{}).get("language")) for x in json.loads(r.stdout)["streams"]]
+    assert seq==[("video","h264",None),("audio","aac","eng"),("audio","aac","fra"),("subtitle","subrip","eng")],seq
+    print("HOST_REAL_PINNED_MKV_BYTES AUDIO_ENG_FRA SUBRIP_H264",len(SOL["MKV"]["/tracks.mkv"]))
+    print("HOST_PINNED_ADAPTIVE_FIXTURES",len(SOL["HLS"]),len(SOL["DASH"]),"FILES")
 
 def status(title,pos,state="PLAYING(3)",rate="1.0"):
     # PlaybackState.toString() in AOSP API 30 emits integer state, position,
@@ -84,13 +96,14 @@ def real_http_handler(family,path,method,headers,server=None,fail_body=None):
     G["scoped_handler"](T)(fake,("127.0.0.1",11000),server)
     head,payload=bytes(fake.out).split(b"\r\n\r\n",1)
     return head,payload,server.hits
-for family,(_,path,kind) in G["FORMATS"].items():
+for family in SOL:
+    _,path,kind=G["FORMATS"][family]
     head,payload,hits=real_http_handler(family,path,"HEAD","")
     assert b" 200 " in head and ("Content-Type: "+kind).encode() in head and payload==b"" and not hits
     head,payload,hits=real_http_handler(family,path,"GET","Range: bytes=2-11\r\n")
     assert b" 206 " in head and ("Content-Type: "+kind).encode() in head
     assert payload==SOL[family][path][2:12] and hits=={path}
-print("REAL_RUNNER_HTTP_HANDLER_IN_MEMORY MATCHED_MIME_3 HEAD_NO_HIT_3 GET_RANGE_3")
+print("REAL_RUNNER_HTTP_HANDLER_IN_MEMORY MATCHED_MIME_HEAD_GET_RANGES",len(SOL))
 
 def delivery_fixture(family):
     delivery=G["MediaDelivery"](SOL[family])
@@ -123,17 +136,18 @@ assert not readiness()  # First and last bytes are present, but byte 1 is absent
 for path in ("/s01.ts","/s00.ts"):
     hls(path,headers="Range: bytes=1-1\r\n")
 assert readiness()
-server=delivery_fixture("DASH")
-for path in ("/manifest.mpd","/i0.m4s","/i1.m4s","/m0-01.m4s"):
-    real_http_handler("DASH",path,"GET","",server)
-real_http_handler("DASH","/m1-01.m4s","GET","",server,ConnectionResetError)
-assert not G["requested"]("DASH",server.media_delivery.eligible("DASH"))
-real_http_handler("DASH","/m1-01.m4s","GET","",server)
-assert G["requested"]("DASH",server.media_delivery.eligible("DASH"))
-server=delivery_fixture("MKV")
-real_http_handler("MKV","/tracks.mkv","GET","Range: bytes=10-999\r\n",server)
-assert G["requested"]("MKV",server.media_delivery.eligible("MKV"))
-print("REAL_BODY_EVIDENCE interruptions_HEAD_invalid_ranges_duplicates_and_holes_rejected, complete_split_ranges_and_MKV_partial_accepted")
+if not args.hls_only:
+    server=delivery_fixture("DASH")
+    for path in ("/manifest.mpd","/i0.m4s","/i1.m4s","/m0-01.m4s"):
+        real_http_handler("DASH",path,"GET","",server)
+    real_http_handler("DASH","/m1-01.m4s","GET","",server,ConnectionResetError)
+    assert not G["requested"]("DASH",server.media_delivery.eligible("DASH"))
+    real_http_handler("DASH","/m1-01.m4s","GET","",server)
+    assert G["requested"]("DASH",server.media_delivery.eligible("DASH"))
+    server=delivery_fixture("MKV")
+    real_http_handler("MKV","/tracks.mkv","GET","Range: bytes=10-999\r\n",server)
+    assert G["requested"]("MKV",server.media_delivery.eligible("MKV"))
+    print("REAL_BODY_EVIDENCE interruptions_HEAD_invalid_ranges_duplicates_and_holes_rejected, complete_split_ranges_and_MKV_partial_accepted")
 
 class Scenario:
     def __init__(self, name, apk):
@@ -292,7 +306,7 @@ def view(family):
     return ("am","start","-W","-a","android.intent.action.VIEW","-d","http://127.0.0.1:4123"+path,
             "-t",kind,"--es","title",title,"-n",T["PKG"]+"/.ui.activity.ExternalActivity")
 
-def expected_trace():
+def expected_trace(*, hls_only=False):
     p,h=T["PKG"],G["PACKAGE"]
     A=lambda *a:("adb",*a)
     S=lambda *a:("shell",*a)
@@ -311,7 +325,7 @@ def expected_trace():
          S("am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER",
            "-f","0x10200000","-n",T["HOME"]),focus,S("dumpsys","activity","activities"),S("pidof",p)]
     ins=lambda n:S("am","instrument","-w","-r","-e","mode",n,h+"/.WholeProof")
-    for family in ("HLS","DASH","MKV"):
+    for family in (("HLS",) if hls_only else ("HLS","DASH","MKV")):
         if family=="MKV":
             out += [S("pm","list","packages",h), A("install","-t","--streaming","--no-incremental","media-helper.apk"),
                     S("pm","path",h), S("sha256sum","/data/app/fixture-helper/base.apk")]
@@ -324,7 +338,8 @@ def expected_trace():
             out += [A("uninstall",h)]
     return out+[A("uninstall",p),A("emu","kill"),A("kill-server")]
 
-def run(name):
+def run(name, *, hls_only=False):
+    mode="synthetic-hls" if hls_only else "synthetic-media"
     with tempfile.TemporaryDirectory() as d:
         root=Path(d).resolve()
         pair=root/"media-pair"
@@ -335,7 +350,7 @@ def run(name):
         f=Scenario(name,synthetic)
         (pair/"signed-pair.json").write_text(json.dumps(dict(
             identity=({**WHY,"run":"408"} if name=="OLD_APK" else WHY), sha256={ABI:f.sha})))
-        if name!="NO_HELPER":
+        if not hls_only and name!="NO_HELPER" or name=="UNEXPECTED_HELPER":
             helper=b"PK\x03\x04test-only fake helper"
             (pair/"media-helper.apk").write_bytes(helper)
             (pair/"media-helper.json").write_text(json.dumps(dict(identity=WHY,size=len(helper),sha256=f.helper_pin)))
@@ -344,7 +359,7 @@ def run(name):
         if name=="NO_STAGED_PAIR":
             pair=pair.with_name("absent")
         report=C["Receipt"](root/"receipt",WHY)
-        report.start(media=True)
+        report.start(media=True,hls_only=hls_only)
         for phase in ("RUNNER_READY","AVD_READY"):
             report.advance(phase)
         scope=T["isolated"].__globals__
@@ -358,11 +373,11 @@ def run(name):
              patch.object(T["sp"],"Popen",return_value=f.proc) as spawn,contextlib.redirect_stdout(io.StringIO()):
             cause=None
             try:
-                T["isolated"](root/"phone-avd",root,pair,mode="synthetic-media")
+                T["isolated"](root/"phone-avd",root,pair,mode=mode)
             except T["Stop"] as e:
                 cause=C["failure"](str(e))
             deny.assert_not_called()
-            if name in ("OLD_APK","NO_APK","NO_STAGED_PAIR"):
+            if name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","UNEXPECTED_HELPER"):
                 spawn.assert_not_called()
                 assert not f.trace
         report.finish(cause)
@@ -370,6 +385,31 @@ def run(name):
         row=body["tests"][ABI]
         s=row["observations"]
         media={k[6:]:v for k,v in row["cases"].items() if k!="MEDIA_HOME"}
+        if hls_only:
+            assert body["v"]==C["HLS_VERSION"] and set(body["tests"])=={ABI}
+            assert set(media) <= {"HLS"} and not f.controls
+            views=[t for t in f.trace if t[:6]==("shell","am","start","-W","-a","android.intent.action.VIEW")]
+            assert len(views)<=1 and (not views or views==[("shell",*view("HLS"))])
+            assert all(t[:3]!=("shell","am","instrument") and
+                       "media-helper.apk" not in t and "armeabi-v7a.apk" not in t for t in f.trace)
+            if name in ("EXPECTED","HLS_RANGED_SUCCESS"):
+                assert media=={"HLS":"VERIFIED"} and body["final"]=="VERIFIED_HLS"
+                assert f.trace==expected_trace(hls_only=True),f.trace
+            elif name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","BOOT_WAIT","UNEXPECTED_HELPER"):
+                assert body["final"]=="NOT_RUN" and row["install"]=="NOT_RUN" and not media
+            elif name in ("WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI"):
+                assert body["final"]=="INCOMPLETE" and row["install"]=="STARTED" and not media
+            elif name=="NO_TIME":
+                assert body["final"]=="INCOMPLETE" and media=={"HLS":"NOT_RUN"}
+            else:
+                assert body["final"]=="INCOMPLETE" and media=={"HLS":"ASSERTION_NOT_MET"}
+                assert "MEDIA_HLS_PLAYBACK" not in s
+            report.export(root/"export","success" if body["final"]=="VERIFIED_HLS" else "failure")
+            span=(root/"export/receipt.json").stat().st_size
+            assert 0<span<=C["BOUND"] and C["Receipt"](root/"export",WHY).load()==body
+            print("FAKE_HLS",name,body["final"],body["cause"] or "NONE",len(f.trace),
+                  "ADB_COMMANDS",len(views),"VIEWS",span,"BYTES")
+            return body
         if name in ("EXPECTED","HLS_RANGED_SUCCESS"):
             assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="VERIFIED") and body["final"]=="VERIFIED_MEDIA"
             assert s["MEDIA_MKV_AUDIO"]==s["MEDIA_MKV_TEXT"]==s["MEDIA_MKV_SUBTITLE_CUE"]=="VERIFIED"
@@ -418,6 +458,25 @@ def rejects(action,msg):
         assert str(e)==msg,(e,msg)
     else:
         raise AssertionError("accepted "+msg)
+
+if args.hls_only:
+    accepted=run("EXPECTED",hls_only=True)
+    for scenario in ("HLS_RANGED_SUCCESS","HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED",
+                     "HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","PRESEEDED_HLS","WRONG_FOREGROUND","NO_TIME",
+                     "WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","OLD_APK","NO_APK","NO_STAGED_PAIR","BOOT_WAIT",
+                     "UNEXPECTED_HELPER"):
+        run(scenario,hls_only=True)
+    for unexpected in ("MEDIA_DASH","MEDIA_MKV","D09"):
+        mutant=copy.deepcopy(accepted)
+        mutant["tests"][ABI]["cases"][unexpected]="VERIFIED"
+        rejects(lambda:C["encode"](mutant),"ABI_STATE")
+    mutant=copy.deepcopy(accepted)
+    del mutant["tests"][ABI]["observations"]["MEDIA_HLS_POSITION"]
+    rejects(lambda:C["encode"](mutant),"MEDIA_PLAYBACK_EVIDENCE")
+    rejects(lambda:A["load_assets"](FOLDER,{**WHY,"attempt":"2"},hls_only=True),"MEDIA_IDENTITY")
+    rejects(lambda:A["load_assets"](FOLDER,WHY),"MEDIA_FILE_SET")
+    print("EXACT_HLS_ONLY_TRACE ARM64_INSTALL=1 HLS_VIEW=1 DASH=0 MKV=0 HELPER=0 LEGACY=0; SCHEMA_V5")
+    raise SystemExit(0)
 
 body=run("EXPECTED")
 for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",

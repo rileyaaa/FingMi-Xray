@@ -211,7 +211,7 @@ def catvod_alignment(project):
     return "\n".join(body + ["    }", "}", ""])
 
 
-def sign_pair(project, work, gate, pins, output, *, media=False):
+def sign_pair(project, work, gate, pins, output, *, media=False, hls_only=False):
     unsigned = A["apks"](project, gate, pins)
     print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
     stage = work / "pair"
@@ -220,7 +220,7 @@ def sign_pair(project, work, gate, pins, output, *, media=False):
     sdk = gate.tools.parents[1]
     helper_tool = module("ci-media-helper")
     helper_unsigned = None
-    if media:
+    if media and not hls_only:
         try:
             helper_unsigned = helper_tool["build"](gate, sdk, work)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -289,14 +289,19 @@ def sign_pair(project, work, gate, pins, output, *, media=False):
     stage.rename(output)
 
 
-def assemble(root, sdk, *, media=False):
+def assemble(root, sdk, *, media=False, hls_only=False):
     tmp = root.parent
     java = root / "jbr"
     require(all(M["toolchain"](java, sdk).values()), "Toolchain changed")
     verifier = runpy.run_path(str(HERE.parent / "fingmi593-verify-mpv-pair.py"))
     gate = verifier["Sdk"](sdk / "build-tools/37.0.0", java / "bin/java")
     pin, = re.findall(r"^OPEN_TV_UNSIGNED_INPUT_SHA256 ([0-9a-f]{64})$", read(root / "attribution").decode(), re.M)
-    with TemporaryDirectory(dir=tmp) as folder:
+    scratch = tmp
+    if hls_only:
+        require(media and os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "HLS requires the first attempt")
+        scratch = tmp / "tv-hls-work"
+        scratch.mkdir(mode=0o700)
+    with TemporaryDirectory(dir=scratch) as folder:
         work = Path(folder)
         project = work / "proof"
         names, pins, stock = O["materialize"](tmp / "open-media", tmp / "fingmi593-owned/bridge.aar",
@@ -329,12 +334,12 @@ def assemble(root, sdk, *, media=False):
         extra = A["native_extras"](entries, project / "verified", selected)
         require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")
         sign_pair(project, work, gate, pins | extra | replacements,
-                  tmp / ("media-pair" if media else "test-pair"), media=media)
+                  tmp / ("media-pair" if media else "test-pair"), media=media, hls_only=hls_only)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["prepare", "assemble", "assemble-media"])
+    parser.add_argument("stage", choices=["prepare", "assemble", "assemble-media", "assemble-hls"])
     args = parser.parse_args()
     temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(not temp.is_relative_to(A["ROOT"]), "Use a separate test workspace")
@@ -342,4 +347,4 @@ if __name__ == "__main__":
     if args.stage == "prepare":
         prepare(temp / "test-inputs", sdk)
     else:
-        assemble(temp / "test-inputs", sdk, media=args.stage == "assemble-media")
+        assemble(temp / "test-inputs", sdk, media=args.stage != "assemble", hls_only=args.stage == "assemble-hls")
