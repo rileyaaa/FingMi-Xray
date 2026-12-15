@@ -141,12 +141,14 @@ function initDownloads() {
         resume.hidden = expired || !['paused', 'failed'].includes(state.state) && !transfer.error;
         cancel.hidden = expired || ['completed', 'cancelled'].includes(state.state);
         dismiss.hidden = transfer.busy && !transfer.error;
+        dismiss.disabled = transfer.pending;
         for (const button of [pause, resume, cancel]) button.disabled = transfer.pending || ['pausing', 'cancelling'].includes(state.state);
     }, state => { if (typeof currentRoot !== 'undefined' && state.path === currentRoot) listFile(currentRoot); });
     pause.addEventListener('click', () => transfer.pause());
     resume.addEventListener('click', () => transfer.resume());
     cancel.addEventListener('click', () => transfer.cancel());
     dismiss.addEventListener('click', () => {
+        if (transfer.pending) return;
         clearTimeout(transfer.timer);
         transfer.generation++;
         box.hidden = true;
