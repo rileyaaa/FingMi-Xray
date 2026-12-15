@@ -1,6 +1,33 @@
-# FingMi-Xray 5.9.3 TV design
+<a id="fingmi-xray-593-tv-design"></a>
 
-This branch starts from official FongMi/TV 5.9.3 commit `cdc311120b03c310f8b475ae89108b6e178a052d`. It adds private, session-scoped Xray playback and foreground network recovery to the inherited Leanback host. Catalog data is names only and optional. The stable and 590 branches are kept unchanged and are never source layers in this build.
+# FingMi-Xray 5.9.3 TV 設計與文件導覽
+
+本分支以 FongMi/TV 5.9.3 的 [`cdc311120b03c310f8b475ae89108b6e178a052d`](https://github.com/FongMi/TV/tree/cdc311120b03c310f8b475ae89108b6e178a052d) 為唯一上游基準。介面沿用 Leanback，讓 Xray 僅套用於目前播放，並在畫面回到前景時處理網路恢復。內建清單只含台名與別名，使用者可自行啟用。穩定版與 5.9.0 分支維持原樣，僅供需求對照。
+
+## 文件導覽
+
+| 要做的事 | 從這裡開始 |
+| --- | --- |
+| 在電視設定 Xray 或排查播放問題 | [電視操作](RECOVERY.md#電視操作) · [手機傳送](RECOVERY.md#手機傳送) · [功能對照與限制](RECOVERY.md#功能對照與限制) |
+| 查看或更新測試結果 | [測試清單與更新規則](TESTING.md) · [分層證據](TESTING.md#tv-evidence) · [逐輪紀錄](TESTING.md#tv-history) |
+| 接手 Android 11 模擬器 | [操作指南](FREESTYLE-ANDROID11.md)涵蓋預算、啟停、環境重建、常見問題與實測限制。 |
+| 查依賴與開發歷史 | [開發紀錄](DEVELOPMENT.md) · [元件來源與版本](DEVELOPMENT.md#player--runtime-component-bom-593-leanback) · [原生函式庫雜湊與授權](DEVELOPMENT.md#exact-owned-native-proof-cohort-and-notices) |
+| 確認改動範圍 | [本分支初始目標](ORIGINAL_README.md) · [協作規範](AI_COLLABORATION.md) · [授權條款](../LICENSE.md) |
+
+### 上游資源
+
+[影視TV 使用指南](https://fongmi.github.io/TV) · [討論群組](https://t.me/fongmi_official) · [CatVodSpider 範例](https://github.com/FongMi/CatVodSpider) · [文件網站維護說明](../website/README.md)
+
+上游指南涵蓋其他平台。網站的部署步驟適用於上游，這個 TV 分支的維護與驗收範圍見[首頁](../README.md)。
+
+## 本頁設計索引
+
+- [元件分工](#component-ownership) · [與上游介面的整合位置](#narrow-integration-seams) · [待機後的網路恢復](#deferred-tv-recovery-checkpoint)
+- [Java 21 工具鏈](#source-built-java-21-host-toolchain-linux-x86-64) · [重建步驟](#rebuild-inputs-and-recipe) · [Leanback 建置環境](#verified-leanback-build-bootstrap)
+- [MPV 串流輸入](#mpv-progressive-input-ownership-not-enabled) · [渲染首幀](#first-frame-on-the-same-owned-playback-worker-egl-no-android-execution) · [多段媒體](#app-owned-progressive-multi-part-media-edl-not-the-installed-player) · [Exo 預載](#exo-next-episode-preload-identity-app-source-gate)
+- [UDF](#read-only-udf-optical-source-on-the-owned-tv-transport) · [TV 與 MPV 配對](#final-form-same-signer-tv--mpv-admission-no-signing-or-deployment) · [DVD](#clear-dvd-title-source-on-the-existing-tv-transport-not-a-player) · [HDMV](#clear-hdmv-title-on-the-already-owned-tv-image-source)
+
+以下保留各階段的設計與驗證條件。判斷某項功能是否已在目標裝置驗過時，請對照測試清單中的版本與環境。
 
 ## Component ownership
 
@@ -60,6 +87,8 @@ The earlier exact [593 product configuration](https://github.com/rileyaaa/FingMi
 On the same revision, an offline metadata-only check of the actual `leanbackReleaseCompileClasspath` and `leanbackReleaseRuntimeClasspath` left **36 and 44 unique Maven coordinates unresolved**, respectively, including the same six direct dependencies: ViewBinding `9.5.3` and five vendor pins. These are misses in the verified offline inputs. Kotlin stdlib `2.4.20` was selected in both graphs; the compiler was not tested against it. The [public dependency receipt](DEVELOPMENT.md#official-agp-953-dependency-input-receipt-not-build-readiness) is separate, and the customized Media3/MPV and Xray inputs were not selected in this diagnostic.
 
 **Evidence boundary:** full Leanback build, product native execution (`NATIVE NOT_RUN`), signing and device testing remain open. The [default upstream runtime catalog](../app/build.gradle) is not a published FingMi 593 MPV sidecar or catalog; the local sidecar checks below are not a release.
+
+## MPV 串流與播放整合
 
 ### MPV progressive input ownership (not enabled)
 
@@ -134,6 +163,8 @@ In the IP-blocked Linux replay, actual Media3 and OkHttp opened two separate gen
 
 The actual Android-facing Java slice compiled to API 24 DEX SHA-256 `83e68864fda23e35d859fc069b9f163c722016c1ed49381537bf4b8b5035d0f5`. Verified owner bridge link SHA-256: ARMv7 `5f204f0d9f9113a5b4946fd4ad79187db2f01372bc9b4e75308c803370a23e67`; ARM64 `13bfdbcbc8480e132a63c98eda877e833d0f29bbc2ec72a6c4c885837e745f41`. These hashes are local build evidence, not distributed dependencies. No full production Java/native player, App build, Android execution, signed package or real program stream was verified.
 
+## 預載與光碟映像
+
 ### Exo next-episode preload identity (App source gate)
 
 A stock Media3 1.11.1 `MediaItem` compares equal when only request extras (including headers) differ. Do not use that equality to grant preload callbacks access to an episode, or to reuse a prepared source for a differently authorized request. [The App admission](../app/src/main/java/com/fongmi/android/tv/player/exo/ExoPreloadAdmission.java) snapshots the request headers with the same parser used by Exo's HTTP paths. It adds an opaque per-request marker without changing the episode ID, address or underlying authorization tag. A rebuilt callback item still needs that exact marker and matching request fields; a lost marker, changed route or late/duplicate callback is not trusted. The session keeps the actual source's manager key. The engine verifies the queued item before a warm next seek or consume. Explicit playback reuse needs the exact request and owner, otherwise it creates a fresh source using the original route.
@@ -157,6 +188,8 @@ The API-24 Java reader DEX SHA-256 is `f85cac0c3259d724dad8b5d033beb0a92285d2270
 | ARMv7 | `2c99e4a3e230aebd7f743a33fae67ad1a9b376101e0389c0f75fe022f2e1e8ad` | `c3812be2dd798a6cef341c4734710a0fa087de8a85b0af3a99b2cc75bb3801bd` |
 | ARM64 | `59582791d60a451a293297c618f2f198a9cd485627bb3277b6b111a7078525a0` | `6474bc4d86628dc9a208e5eef407b0cda8a546383b989c3526743978c87ab5a3` |
 
+## TV 與 MPV 模組配對
+
 ### 593 Leanback/MPV sidecar native producer handoff (no signing)
 
 The Leanback native verify task and MPV `PrepareRuntimeTask` now check the same approved external media receipt and exact archive digests at the native handoff. Before staging a sidecar they walk the real DT_NEEDED graph from `libmpv.so` and `libplayer.so`, the pinned unified FFmpeg and host C++ runtime. The [handoff checker](../buildSrc/src/main/groovy/com/fongmi/gradle/MpvSidecarHandoff.groovy) accepts the documented API-24 public platform library set, otherwise requires a supplied ABI-matched ELF from the approved host media set. It rejects missing/ambiguous dependencies, conflicting C++ copies, a renamed or wrong-ABI ELF, split FFmpeg, nonportable dynamic paths, and insufficient ARM64 load alignment. A producer cannot use a copied test-owner library as `libplayer.so` merely by renaming the archive entry. The wider Java/media preflight and actual App compile are still required.
@@ -172,6 +205,8 @@ The sidecar still stages exactly the existing two libraries, and retains the sam
 The pinned Android tools check the actual v2 signer and 16 KiB ZIP alignment, and inspect the binary manifest for the known 593 Leanback host, native-only MPV sidecar, SDK floor, versions and exact ABI. When v3 is also present, its latest printed signer alone is not enough: the API 24–27 fallback and the currently supported newer API ranges must resolve to the exact same approved signer. Rotated identities and detached v4 proofs are not part of the current 593 contract. The archive check independently checks ELF shared-object ABI, ARM64 load segment alignment, stored native bytes, the sidecar's signed metadata, and the SHA-256 of every required host and sidecar library against that ABI's approved handoff. A good signer cannot override missing or different native bytes. A device can still reject installation or fail playback for reasons outside this structural admission.
 
 [Replay with disposable fixtures](../scripts/test-fingmi593-mpv-apk-pair.py) uses actual aapt2, D8, apksig and zipalign with distinct test package IDs, generated temporary test certificates, and the prior tagged dual-ARM native staging test files. It verified both ARM pairs and the same-certificate v2/v3 cases. Thirteen negatives covered the wrong product profile, missing ABI, wrong handoff/media digest, different signer or no signature, ZIP alignment and ELF alignment separately, changed host library bytes, wrong ELF ABI, stale signed runtime metadata, a non-Leanback host and differing sidecar versions. It deletes the fixture packages and keys. No test can satisfy the production package-ID check. No real key, signed 593 package, Android install, runtime loader change, CI or distribution was used. This local verifier does not replace the still-missing full lawful matching Java/native media inputs or the full Android app build.
+
+## DVD 與 HDMV
 
 ### Clear DVD title source on the existing TV transport, not a player
 
@@ -196,6 +231,8 @@ Protected ISO requests now stop before legacy optical startup, and refusal does 
 ### HDMV extraction checkpoint
 
 The dormant clear Blu-ray adapter now has a bounded Media3 transport reader. A real stock extractor replay consumed the existing unencrypted native image and found the same video and two audio tracks before and after a chapter seek, with preserved pre-roll, no phantom audio track and no reused old reader. It has not been connected to TV rendering or audio output. See [the extraction scope and replay](DEVELOPMENT.md#verified-clear-hdmv-mpeg-ts-extraction-not-a-player-switch).
+
+## 前景恢復
 
 ### Deferred TV recovery checkpoint
 

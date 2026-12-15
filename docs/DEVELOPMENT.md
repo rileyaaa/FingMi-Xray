@@ -1,6 +1,25 @@
-# 593 TV acceptance contract
+<a id="593-tv-acceptance-contract"></a>
+
+# 593 TV 開發紀錄與驗收條件
 
 [測試清單與逐輪結果](TESTING.md) 已獨立成頁；本頁保留開發與技術紀錄。
+
+## 按主題查閱
+
+下列紀錄依開發順序保留，文中的版本、限制和結論只適用於當時的輸入與環境。要更新測試狀態，請依測試清單頁首的規則更新對應項目，並追加[逐輪紀錄](TESTING.md#tv-history)。
+
+| 主題 | 相關章節 |
+| --- | --- |
+| 來源與依賴 | [建置輸入](#build-inputs-and-current-evidence) · [元件清單與版本](#player--runtime-component-bom-593-leanback) · [未採用的來源](#supplier-comparison-all-not_adopted) · [雜湊與授權](#exact-owned-native-proof-cohort-and-notices) |
+| 建置與封裝 | [封裝權限](#packaging-permission-boundaries) · [原始碼匯入](#public-source-import-receipt-not-a-gradle-build) · [Android 橋接層](#reproducible-offline-xray-android-bridge) · [AGP 依賴](#official-agp-953-dependency-input-receipt-not-build-readiness) · [應用程式建置](#應用程式建置與依賴解析) |
+| Xray 與電視設定 | [本機合成連線](#local-synthetic-core-connections) · [信任與儲存](#preserve-the-currently-trusted-profile-during-fingerprint-confirmation) · [連線計時](#593-tv--explicit-connection-timing-is-independent-of-saving-and-playback) · [手機草稿](#593-tv--phone-drafts-two-gates-before-a-settings-write) |
+| 播放器 | [FFmpeg](#independent-player-producer-unified-ffmpeg-and-stock-audio-jni) · [Libass](#independent-player-producer-libass-timed-subtitle-rendering) · [MPV](#independent-player-producer-mpv-android-egl-linkage-and-linux-playback) · [光碟輸入](#unencrypted-dvd-title-input-optional-source-only-gpl-provider) · [音訊實驗](../scripts/mpv-surface-probe/OWNED_AUDIO_EXPERIMENT.md) |
+| 音畫與字幕 | [播放工作階段](#音訊與播放工作階段) · [音軌與語音](#播放控制與語音處理) · [解碼、字幕與預載](#視訊解碼與字幕) · [播放介面](#播放器與電視介面整合) |
+| 操作與恢復 | [前景網路](#foreground-readiness-and-brief-default-network-loss) · [待機與播放控制](#電視設定與待機恢復) · [直播來源與收藏](#直播來源與頻道選擇) · [集數控制與外部播放器](#593-tv--episode-controls-and-external-player-returns) · [模擬器驗收流程](#593-tv--single-run-emulator-acceptance-not-a-release) |
+
+[文件導覽與設計](PROJECT.md) · [功能對照與限制](RECOVERY.md#功能對照與限制) · [Android 11 模擬器操作指南](FREESTYLE-ANDROID11.md)
+
+## 驗收範圍
 
 Pinned FongMi/TV source commit: `cdc311120b03c310f8b475ae89108b6e178a052d`.
 Candidate Xray-core: official stable `v26.11.9`, `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`.
@@ -65,6 +84,8 @@ Additional inherited binary receipts (SHA-256, verified against pinned files, no
 - QuickJS runtime AAR `d6c42a48e9102739bc88c6c29949fd0d56cde1dc6694511f2c96e6eacc12a470` contains both ARM folders; wrapper JAR `a8ed7aaec3de6f62da4b2c1dbe12626012117bfed4306656df00c267de19913c` is managed. Presence is not app runtime evidence.
 - Thunder `libxl_stat.so` ARM64 `16d89692e499316519e1da9d6431e31fd4692626c03a2f1509950582cea8521f` / ARMv7 `52093068e0ed5651d8565fb2f560de35d72cf73071319cf0d411be55b6983eba`; `libxl_thunder_sdk.so` ARM64 `22a3fafe7fcd0ed1a76d4b75efdad78f5017297c70d370022abf6b84a74500cb` / ARMv7 `e0837b42f7884fe50b99644607c8b0fb1ef996193dc2e28f11b07c43a59a9136`. Verified ELF64/ELF32, LOAD 64 KiB/4 KiB respectively; separated by the host packaging profile.
 - Owned JVM validation uses [OkHttp](https://github.com/square/okhttp) `5.5.1` `4039527bd1f2e40b66e20b0e52c689cf56074b938ea02678141495f5160f1047`, [Okio](https://github.com/square/okio) `3.18.1` `b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be`, and [Kotlin stdlib](https://github.com/JetBrains/kotlin) `2.1.21` `263bdc679e1f62012db7b091796279b6d71cf36f4797a98ff1ace05835f201c8`. These hashes identify Maven JVM test inputs, not transitive APK library bytes.
+
+### 供應來源與原生元件核對
 
 #### Supplier comparison (all NOT_ADOPTED)
 
@@ -473,6 +494,8 @@ Saving a different legacy draft that requires a manually confirmed SHA-256 no lo
 The same replay also covers a damaged record whose Android preferences contain non-string values: an invalid draft does not overwrite it, a failed write restores both prior values with their exact types, a valid save replaces it, and explicit clear removes only the profile and its encryption key. The complete owned settings/store/service sources also compile and emit API‑24 DEX with the locked Xray AAR; neither check boots the TV application or executes Android JNI.
 
 
+## Android 橋接層與原生檢查
+
 ### Reproducible offline Xray Android bridge
 
 For a source-based dual-ABI library without local source paths in its Go build metadata, use:
@@ -513,6 +536,8 @@ Exit `0` means the 15 receipt files match; `2` means incomplete; `1` means the i
 [The separate hosted transitive graph probe](https://github.com/rileyaaa/FingMi-Xray/actions/runs/48478851549) used its own verified Temurin 21 and Gradle 9.7.1, not a replacement for the product's JetBrains daemon criteria. It read 49 component records, 97 unresolved dependency edges, and 35 resolved artifacts with 59 file-resolution failures before failing closed; these are distinct counts, not identified missing-file names. The broker verified 100 exact HTTP 200 records; these do not equal 100 usable Gradle inputs. The probe did not apply AGP, execute any dependency JAR, compile the app or export artifacts. One independently verified local metadata blocker is the Kotlin 2.2.10 Gradle 8.13 variant JAR (SHA-256 `bd6b97bd9e563bb57db55a98eaad4306e3f0b39c8a0f9be76e476b22ad51f3b8`); its exact bytes were still not available to the local resolver and it is not identified as one of the three hosted checksum failures.
 
 Neither a complete 15-file receipt nor a successful pre-plugin graph would establish the separate customized 593 Media3/MPV requirement. There is no full Leanback app compile, CI package, signing, device installation test, or APK from this work.
+
+## 音訊與播放工作階段
 
 ### Public-source audio extension for the custom TV build
 
@@ -704,6 +729,8 @@ call Gradle. No old media verification gates or application selection change.
 - Previous [component run 49193437905](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49193437905)
   at fe88c52 verified the subtitle loader, 19 native exports per ABI and 7
   libraries per ABI. Do not reuse that result for this 20-method revision.
+
+## 播放控制與語音處理
 
 ### Open item speed and pitch
 
@@ -898,6 +925,8 @@ test now requires 1,200,000 rather than 1,199,000 us and prints exact packet
 data on failure. The complete local worker test and 12 additional 2048-frame
 runs passed; next paired Android CI still required.
 
+## 視訊解碼與字幕
+
 ### Open TV | Media3 FFmpeg clear SDR video
 The existing signed-source FFmpeg build now supplies a software video decoder and
 an Android Surface renderer in the open extension. The player keeps demux, HTTP
@@ -975,6 +1004,8 @@ Producer 49206641884 (a76a140) passed API 24 D8 with the actual OpenTvRenderers 
 [Producer #49207820792](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49207820792) passed both ARM targets with API24 D8, MPV JNI 26/26 each and 442 clipping, 85 preload slot, 156 cache window and 42 caption publication checks. Its session AAR digest was 04118c86e3df12248cecf24aaf64b80efe472ae4de88864adbbde476a6bf7db7. This is a component result only.
 
 The following gate runs after the producer: compile both real AAPT2 resource layers, check the actual same-run AAR cohort and type-check all 408 staged main + 122 Leanback + 55 CatVod + 11 TV extension Java units together, using all 16 official AndroidX Media3 1.11.1 modules pinned by ffmpeg.lock and app-media.lock, the repository hook and TV bus AARs, and the installed SDK. Ten additional Google artifacts have been matched to Google SHA-256 sidecars locally; the host diagnostic consumed all 596 units and rejected missing Android framework classes as expected. No synthetic resources, bindings or classes are substituted. No AGP, annotation processing, Xray AAR or other App dependencies in this direct diagnostic: expect real compile errors, kept as blocking failures. Their counts describe this classpath, not a count of App bugs. Not assemble, APK, signing, device evidence or equivalence to the private originals.
+
+## 播放器與電視介面整合
 
 ### Public TV playback | untyped HTTP media and child ownership
 
@@ -1115,6 +1146,8 @@ preset also confirmed on the worker. Tested 917504 decoded palette entries,
 67 host classes, 29 native declarations and 38 staged-owner negatives.
 Android link, presentation and the complete App remain separate gates.
 
+## 應用程式建置與依賴解析
+
 ### Open TV 593 | lock the App's Android library compile graph
 
 The producer SDK Guava API and selected Android App Guava must not be mixed.
@@ -1251,6 +1284,8 @@ Preflight: host compile-owner produced the 33-method JNI header set, app-source 
 * The official [JBRSDK 21.0.11 b1163.125](https://github.com/JetBrains/JetBrainsRuntime/releases/tag/jbr-release-21.0.11b1163.125) met the unchanged JetBrains 21 daemon criteria; provider SHA-512 690fbea6224aeb57478f98ad56671fdbb6e927b3513555e78088f276552c554fe672705e9c6da4a65ed8279846f42e0756bae539d8282bee01f78d2fd68f846a. On that SDK, Gradle 9.7.1 loaded Android Gradle Plugin 9.5.3 and configured the separate TV overlay offline (:help, 38 s); no application build in this host check. The 835-file classpath and scripts/media-source/test-tv-sardine.py verified all 90 Java files, 97 compiled classes, actual CatVod NetTrace and synthetic caller across the OkHttp 5.5.1 Android / SimpleXML 2.7.1 boundary, 10/10 rejections. The host-only API 24 fixture is never an input to an AAR; the source producer requires real SDK 37.0. NanoJSON repeated 2/2 and matched its previous digest.
 * Separate [Actions 49231740271](https://github.com/rileyaaa/FingMi-Xray/actions/runs/49231740271) at 84c14d7: first real same-job open media + Xray + 735-unit Java attribution with zero errors and real EventBus index; diagnostic report 27144a4d06bbe36d7d15a739b0dc4fb97bfb8b8ed6b029c3975076e112d4439a, temporary unsigned-input receipt 1ae04135c1cd5a3e5a6123817804ea4c0987f531962ae3ec1b1925626e2e41f1. Not an APK, resource link, signature, or playback result.
 
+## 電視設定與待機恢復
+
 ### 593 TV | audio delay and stale phone receipts
 
 - Comparison only: [FongMi/Release 5.9.3](https://github.com/FongMi/Release/releases/tag/5.9.3), official Leanback arm64-v8a asset 839512359 SHA-256 `c273df292f4724b3bbc713cd908b9da27c13758589fe84d43336ca9d2e02346f`, armeabi-v7a 839512358 `45168e0a605475ce97ec846f661e999a2039f6967b58a8be175cdf41edb3fbb5`. Three DEX files and resources.arsc compare byte-for-byte across the two upstream APKs. Targeted playback property inspection identified millisecond audio delay converted to seconds on both initial setup and live edits. No official binaries or decompiled code are part of this change.
@@ -1335,6 +1370,8 @@ Preflight: host compile-owner produced the 33-method JNI header set, app-source 
 * Between a natural MPV loop seek and its decoded restart, replacing the output used the old end position. Remember the rewind in the immutable playback snapshot for handoff only. A newer user seek wins; do not change the displayed clock, the track list or an unconfirmed receipt. Actual playback restart clears the marker.
 * Projected event, command and detach methods 18/24 → 24/24. An isolated producer barrier after the real Linux libmpv loop seek held the handoff window open: second output decoded at 3609 ms before the fix, 0 ms afterward. An explicit 2234 ms jump survived on both sides. The full synthetic native session passed, including a natural loop, a trimmed ending, loop-off to EOF, queued seeks, audio and timed text. Host only; not an Android Surface or device test. Neither fix started an Actions run or generated an APK.
 
+## 直播來源與頻道選擇
+
 ### 593 TV | late Live configuration and list results after a network change
 
 * A playback-service binding could be ready while the first remote Live configuration or the separate HTTP list named by it was still loading. A Wi-Fi replacement then consumed the only foreground refresh before the UI received the transport failure. Wait for the same initial request to settle, including an empty failure result. Its completion signals readiness only; no wake or extra retry is created. Keep the binding, active playback, user selection, address and generation checks. TLS, parse failures, local files and plugins still receive no automatic retries.
@@ -1395,6 +1432,8 @@ Preflight: host compile-owner produced the 33-method JNI header set, app-source 
 
 * Also compiled the complete LiveParser, Live, LiveApi, Group and Channel on the host with Gson 2.15.0 and Guava 33.8.0-android. Interrupted during each group/station conversion, then retried the same feed with new items. Cancellation without partial state and successful reopen each went from 0/24 to 24/24 per format (JSON, TXT, M3U); synthetic content loader, translation hooks and Android/storage substitutes only.
 * [Live artwork](../scripts/live-catalog-ownership-check/check-live-artwork.py): a merged favorite can change logos without changing its Channel instance. Refresh the selected artwork on a line change or late XML logo, and ignore a retired request's completion. Normal channel changes stayed 132/132. Line/guide handoffs 44/248 → 248/248; a separate replay with actual group/line/guide binding methods 0/96 → 96/96.
+
+## 點播、手機傳送與模擬器驗收
 
 ### 593 TV | retire the previous poster, description and search terms on title changes
 

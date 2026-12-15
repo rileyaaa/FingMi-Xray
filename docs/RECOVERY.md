@@ -1,8 +1,51 @@
-# TV-only feature parity ledger — not a release receipt
+<a id="tv-only-feature-parity-ledger--not-a-release-receipt"></a>
 
-Reference branches: stable `1b90f57f1c97e3cf498d3eae4f114cae4be6d868`, adapted `bec0bf49f7564df65e52f69f41e9c3c511cf4c43`. They are evidence for requirements, not source inputs. New host derives solely from pinned public TV 5.9.3. No old branch updates.
+# 593 TV 使用說明與功能對照
 
-Status **policy** means an isolated local contract, not Android wiring. **open** means not verified on the generated product. Rows are not one-size-fits-all for the inherited player.
+[電視操作](#電視操作) · [手機傳送](#手機傳送) · [功能對照與限制](#功能對照與限制) · [測試清單與已知問題](TESTING.md) · [文件導覽](PROJECT.md)
+
+## 電視操作
+
+以下說明開發分支的操作方式。要確認某一版在指定裝置上的結果，請看[客製功能與已知回歸](TESTING.md#tv-priority)。
+
+### 輸入、檢查與儲存
+
+1. 在「設定 → Xray」輸入單條分享連結，或選「從剪貼簿帶入草稿」。
+2. 選「離線檢查草稿（不儲存）」可檢查內容。這一步不會改寫原設定，也無法判斷能否連線或播放。
+3. 只有選「測試草稿連線至…（不儲存）」才會用草稿連往[按鈕上顯示的站點](../app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java#L78)。測試不會儲存設定或更動播放器。按「關閉」或離開前景即可取消。
+4. 確認草稿後，另按「儲存」才會套用設定。
+
+**如何解讀連線時間？** 計時從發出這次 HTTPS 請求開始，到指定站點回傳 204 為止，上限 10 秒，不含核心啟動時間。成功不保證某個片源能播放，失敗也無法推論所有片源都不能播放。
+
+### 直播、點播與待機
+
+| 遇到的情況 | 先確認這些設定或限制 |
+| --- | --- |
+| 直播沒有自動切換 | 「使用內建清單」預設不勾選，只比對自訂分組或頻道。兩欄都空白時，這條規則不會自動切換代理。 |
+| 想保留自訂規則並使用預設台名 | 勾選「使用內建清單」後，港澳台預設台名與自訂規則一起生效，重複命中只算一次。取消勾選會保留自訂內容。 |
+| 回看或手動切換 | 回看不套用自動規則。直播與點播可在控制列手動切換，僅影響目前播放，不會啟用系統 VPN。 |
+| 待機後回到畫面 | 畫面回到前景時會檢查網路。一般返回時不靠強制結束程式恢復連線。本分支未啟用電視開機自動啟動。真機播放與海信電視待機恢復仍待驗收。 |
+
+### 手機傳送
+
+**只在信任的同一個 IPv4 區域網路使用。HTTP 未加密，其他人可能讀到傳送內容。** 請勿使用舊版遙控網頁傳送設定。
+
+1. 在電視的 Xray 設定選「手機傳送分享連結」或「手機傳送直播規則」。用手機掃描當次 QR 碼。
+2. 在手機網頁送出一條分享連結，或一組「分組＋頻道」規則。**規則會同時取代兩欄，留白會清除該欄。** 內建清單開關維持原狀。
+3. 從電視開啟傳送視窗起，請在 **3 分鐘內完成手機送出和電視「確認帶入」兩步**。每次掃碼只收一份。檢查草稿後，在電視另按「儲存」才會生效。
+
+若已取消、離開畫面、關閉螢幕、切換網路或逾時，請重新開啟傳送視窗並掃描新的 QR 碼。
+
+## 功能對照與限制
+
+下表保留舊版需求、593 的驗收條件及當時的證據。**policy** 僅代表獨立規則在本機的檢查，不能據此判定已接入 Android。**open** 表示尚未在建置產物上驗證。請依播放器、片源與環境分開判讀。
+
+- [版本取捨](#variant-decisions) · [播放連線與設定](#checked-route-and-ownership-boundaries) · [剪貼簿與儲存](#593-clipboard-and-persistent-acceptance-boundaries) · [編輯器](#editor-replacement-boundaries)
+- [遙控器](#live-remote-control-deadlines) · [點播與直播來源](#live-source-handoff) · [頻道規則](#first-line-txt-channel-rules) · [收藏](#leanback-live-favorites-retaining-a-selected-line)
+- [喚醒檢查](#input-independent-android-wake-checks) · [網路重試](#網路變更與重試) · [首頁重載](#首頁重載與服務生命週期)
+- [MPV 畫面](#mpv-surface-retirement-at-the-media3-view-boundary) · [播放時鐘與定位](#scriptless-playback-startup-clock-and-seek-state) · [音訊輸出](#optional-public-android-audiotrack-and-decoded-pcm-witness) · [媒體依賴](#same-media-lock-for-the-tv-host-and-mpv-runtime) · [雙字幕](#same-entry-mpv-primary-and-secondary-subtitle-controls)
+
+需求對照取自穩定版 `1b90f57f1c97e3cf498d3eae4f114cae4be6d868` 與 5.9.0 適配版 `bec0bf49f7564df65e52f69f41e9c3c511cf4c43`。兩個舊分支均維持原樣。593 的主程式只以[指定的公開 TV 5.9.3 原始碼](PROJECT.md)為基準。
 
 | Project-owned feature and prior evidence | 593 observable acceptance | Current 593 evidence and gaps |
 |---|---|---|
@@ -79,6 +122,8 @@ The standby stage also runs [the TV resource check](../scripts/fingmi593-tv-reso
 
 The optional `combined-dex` marker requires `bridge-and-editor`, `gradle-components` and `host-framework`. It joins the actual TV policy and Leanback extension Java sources, including the previously omitted optical and progressive inputs. It reuses the same runner-local bridge, the checkout's CatVod Debug Java output and pinned **stock** Media3 fixtures. The two manual checks ([JVM](../scripts/fingmi593-jvm.sh) and [D8](../scripts/fingmi593-owned-dex.sh)) require a fresh `:catvod:compileDebugJavaWithJavac` on a clean checkout, JDK 21, SDK 37.0, `FINGMI_AAR` pointing to the exact bridge and `FINGMI_TEST_DEPS` containing [the pinned fixture names](../scripts/fingmi593-owned-inputs.sh). They check Java compatibility and owned-class DEX only. Android framework, all player binaries and the app are not linked or delivered by these checks.
 
+## 遙控器與來源切換
+
 ### Live remote-control deadlines
 
 TV channel digits and OK/Enter are committed on release only for matching device, key and press time. Pausing or opening the drawer or controls cancels any queued number, so it cannot unexpectedly change the channel under the menu. The input replay covers overlapping digits, a long OK press, canceled keys and a delayed release arriving during a newer press.
@@ -101,6 +146,8 @@ The independent [Go handoff check](../.github/workflows/fingmi593-share-check.ym
 
 ### Live source handoff
 
+#### 點播詳情與來源選擇
+
 TV VOD controls reject stale or detached holders and validate quality ownership before changing the selection. The shared URL value model handles an empty or incomplete quality row without indexing -1 before episode resolution or player error handling. The host test exercises the actual URL converter and VOD request path with local arrays, not provider traffic or a playback engine.
 
 TV favorites use the active detail's history object and key. During a source, catalog or episode-intent handoff, button and media-session actions decline until the replacement history is attached; stale metadata cannot overwrite the saved title or artwork. JVM tests use a memory store, not Android Room.
@@ -116,6 +163,8 @@ On a TV source switch, the saved episode, quality, parser selection, pending pla
 A valid TV title or source switch retires the previous detail fallback timer before starting the next request. Identical ignored Intents keep the current timeout; a fresh search gets its own ten seconds. The detail handoff replay covers both controls with a simulated clock.
 
 On the TV, a replacement VOD request can reuse the same site and item but carry another episode or history. Retire the previous detail delivery, including deferred service and retained observer data, and check source ownership before applying an external title. The [detail projection](../scripts/vod-source-ownership-check/check-detail-delivery.py) exercises the real intent and detail methods with simulated UI queues and workers. It does not exercise a live provider, Android service or player.
+
+#### 直播設定與頻道清單更新
 
 There are two distinct Live fetches. If the TV has not loaded its **outer configuration** yet, a direct HTTP(S) DNS/socket failure before any selectable source exists arms one retry at the next foreground recovery. A new load (even for the same URL), cancel, edit, restored source or playback supersedes it. [Configuration replay](../scripts/standby-recovery-check/check-home-reload.py) uses the real load completion gate and the TV network adapter, with API 24 and 37 JVM doubles. It does not install a keepalive or open any endpoints.
 
@@ -139,6 +188,8 @@ Changing catalogs stops the prior TV pipe immediately, even when parsing takes t
 
 A pending live or catch-up extraction carries a ticket owned by the screen that admitted it. When an Activity is recreated, the retained model rejects queued outcomes belonging to the retired screen. The new TV owner requests the same selection again on service readiness, preserving a requested catch-up offset. An ordinary service rebind with a current ticket does not duplicate work. [Live commit tests](../scripts/live-catalog-ownership-check/check-live-commit.py) exercise the real TV adapter and controller calls with controlled UI delivery. The VOD witness also checks that a missing, retired or mismatched live admission cannot replace its pending episode.
 
+#### 播放進度與外部播放器
+
 A replacement VOD Intent or source selection saves the old history before changing the key. It retires the outgoing TV page or matching native item and its media pipe immediately, rather than waiting for the next detail to arrive. Requests ignored as duplicates are left alone. [The detail handoff replay](../scripts/vod-source-ownership-check/check-detail-delivery.py) checks owned, detached, replaced and different-key services while the replacement is outstanding; networking, persistence and playback remain simulated.
 
 A TV long-press speed boost is temporary: pausing, leaving fullscreen or changing title cancels the held controls and restores the owned player's previous speed. Losing a binding clears the gesture without sending commands to a replacement service. A press belongs to the device, key and down-time that started it. Late UP/DOWN/OK releases or a first long-press repeat after a preload transition cannot control the next episode. Opening controls or switching to disc navigation retires the press even if that view consumes the final key release. [The TV input replay](../scripts/live-catalog-ownership-check/check-live-input.py) exercises real key, speed and cancellation logic with simulated remote events and a fake playback backend.
@@ -148,6 +199,8 @@ An external TV player may return a position or completion after the service disc
 During a Leanback VOD service disconnect or title handoff, repeat and opening/ending capture no longer use another title’s player. Subtitle and danmaku file events likewise require the current native player. Replay keeps both web seeking and the native empty-player retry path. [The key and action replay](../scripts/live-catalog-ownership-check/check-live-input.py) runs these TV methods and the controller replay decision against an in-memory service, not an Android player.
 
 Web playback belongs to the TV screen, not to the native player service. A catalog change stops that screen’s old page before parsing starts, even if a new catalog fails or the service is detached. Do not restore native track controls from a disconnected or replaced service. Both the Live and VOD pages discard queued seek input on a page transition. The key replay covers explicit stop, Activity release and renderer loss after service disconnection or replacement, including real TV input and page-cleanup methods with a controlled page surface. No WebView renderer is launched.
+
+#### 節目表與規則儲存
 
 The JSON guide finalizer now orders valid rows by start time, keeping the supplied order for equal starts, as XMLTV does. Otherwise the TV replay could jump straight to current live playback, skip the next slot or go backwards when the provider returned reverse or mixed order. Host checks cover six input orders, both time formats, duplicates, invalid rows and tied start times in three time zones. These exercise row finalization and playback requests, not network parsing or a real player.
 
@@ -183,6 +236,8 @@ The existing `group@@@channel@@@line` bookmark stays unchanged on disk. On read,
 
 Run `python3 -I scripts/live-catalog-ownership-check/check-favorite-lines.py` with JDK 17+. The host check exercises the production row rebuild, line-selection, save and restore methods (16 combinations plus stale-owner, duplicate and missing-line controls). Android views, adapters and the database are in-memory substitutes. It does not verify Room on device, the remote control or actual playback.
 
+## 待機與網路恢復
+
 ### Input-independent Android wake checks
 
 Live and VOD stop sampling the progress indicator’s traffic speed while the Activity is stopped. A late progress notification can still update its visibility for the next foreground, but it cannot leave a one-second loop running. Restart resumes the indicator only while loading. This is UI work, independent of playback, background audio and network recovery. The host check drives both Activity methods against a synthetic lifecycle and handler queue.
@@ -199,6 +254,8 @@ A positive interactive sample establishes the attachment or wake exactly once. R
 
 The [host replay](../scripts/standby-recovery-check/StandbyContract.java) covers a late current owner, cancelled wake and network-first handoff. The previous adapter missed the same-network owner case on both API fixtures; the updated adapter passed all 14 scenarios on each (24 and 37). These deterministic JVM simulations do not verify framework delivery, actual media playback or Hisense firmware.
 
+#### 網路變更與重試
+
 The recovery timer samples the default network **and** its DNS, default routes and available address families before refreshing. The `family-home`, `family-live` and `family-vod` cases exercise adding IPv6, losing IPv4 and moving back to IPv4 on the same Wi-Fi. No client address is retained: address reordering and rotation within an existing family, unspecified, loopback, link-local and multicast addresses do not add a recovery. An address-family signal is not an Internet reachability test. This prevents two refreshes when the same Wi-Fi network already changed DNS but Android's link callback is still queued. The `links-late`, `links-cosmetic` and `links-unavailable` scenarios also distinguish this change from a reorder or a temporarily unavailable link snapshot.
 
 For a terminal network error after a completed wake refresh, a missing default network can return between the first loss sample and the adapter's second observation. If Wi-Fi is already back, the adapter re-arms the owed foreground ticket without depending on another network callback. If it is still offline, the ordinary loss grace remains in control. Neither case extends the original 12-second admission window. If the failure arrives after `SCREEN_OFF` but before `onPause`, the same Activity can return to unchanged Wi-Fi before either callback reaches it. A weak, owner-only ticket now covers that short interruption for at most the original 12 seconds. It neither starts a new terminal window nor transfers a refresh to the next screen. The host checks `terminal-between` and `terminal-silent` exercise the adapter callbacks, including late readiness, delayed power, expiry and handoff, not a real player retry.
@@ -206,6 +263,8 @@ For a terminal network error after a completed wake refresh, a missing default n
 If `SCREEN_OFF` precedes a delayed Activity pause, the adapter and the policy both count from the first observed suspension. Duplicate off broadcasts cannot move the start. The same-surface long-background gate still requires at least 90 seconds; confirmation of an earlier wake resets that clock before a later task switch. `SCREEN_OFF` records both the timestamp and the surface, so a replacement of the same screen can resume before its predecessor pauses. The outgoing instance cannot claim recovery after the handoff. In the JVM harness, 34 scenarios per API fixture (24/37) cover these and earlier cases; the repository source check covers all 12 tracked Android manifests, not an installed manifest.
 
 After an observed screen wake or a long background stay (at least 90 seconds), a Live or Video callback renews playback pools only. Home still receives **one** deferred API/Spider refresh when it becomes ready and foreground, even on unchanged Wi-Fi. This does not synthesize a new network identity. Ordinary player re-entry and a shorter task switch do not trigger this extra Home work. The `screen-*`, `idle-*`, `short-*` and `back-*` cases in [StandbyContract](../scripts/standby-recovery-check/StandbyContract.java) exercise this split on API 24/37 fixture clocks, not an actual TV.
+
+#### 首頁重載與服務生命週期
 
 The last Leanback Home exits normally on Back unless playback still owns the session. Final disposal cancels the asynchronous Live, wallpaper and VOD loads before stopping the local HTTP listener. A worker already waiting on the server monitor must still own its request when it gets the lock. The [Back replay](../scripts/standby-recovery-check/check-home-reload.py) exercises the real exit and server start/stop methods with a recording listener. Queued or blocked loads previously reopened it in 10 of 18 host cases; all 18 now pass, including playback, configuration changes and overlapping Home instances. No listener was actually bound.
 
@@ -228,6 +287,8 @@ The [loader retirement replay](../scripts/standby-recovery-check/check-tv-loader
 The [renderer lifecycle](../app/src/leanback/java/com/fingmi593/tv/TvRendererLifecycle.java) owns only the TV renderer’s **started** service request. The Home permission result permits, but does not itself guarantee, startup. A resumed and interactive TV page is required; on API 37+ Android’s current local-network grant is rechecked too. An unavailable permission lookup retires the request like a denial; a failed power read never authorizes startup. A transient power failure uses the same bounded checks as a delayed display. Screen-off and the last stopped page retire this request. If screen-on arrives before resume or a permission grant, the first eligible foreground callback also allows up to three short power checks. Explicit screen-off still vetoes startup. Leaving the page cancels pending checks. The controller does not release CastActivity’s independent service binding or stop a player. [Host replay](../scripts/standby-recovery-check/check-tv-renderer.py) covers handoff, denial, delayed permission, late display changes, duplicate callbacks and cleanup with SDK 24/33/37 doubles. This is neither a real service/binder run nor evidence of physical screen behavior.
 
 The default-network monitor still preserves the last known DNS shape across a temporary null LinkProperties read. Home alone resets source/Spider state; Live/VOD leave healthy or active media alone. No boot receiver, keepalive, background service start, forced restart or Media3 stub was added. **Evidence boundary:** JVM framework fixtures cover the event ordering; Android broadcast delivery, physical Hisense wake, native playback (`NATIVE NOT_RUN`) and actual DLNA/service recovery remain unverified.
+
+## MPV 畫面與播放控制
 
 ### MPV surface retirement at the Media3 view boundary
 
@@ -275,6 +336,8 @@ The test Player exposes `getCurrentTracks` and a separate, deliberately narrow `
 
 **Verification:** three real libmpv trials used the same verified producer with two distinct audio sample rates/languages and two embedded caption formats. Native `aid` and `sid` replies were checked in addition to actual decoded selected-state metadata; changing either did not change the other. Same-ID lookup on a replacement file kept the new language/defaults, even with an injected old unkeyed property notice. The JVM decoded the exact resulting native records, including the Japanese UTF-8 label, and rejected malformed payloads. In the three real stock Media3 Robolectric API34 listener tests (including the older controls), the track test delivered the actual native snapshots through a controllable test Port and verified initial/single confirmation callbacks, key stability, stale revision/old-media rejection and unavailable general selection controls. This is not Android JNI runtime playback. All three previous clock/Mesa regressions, 23 future checks and the mailbox/retirement test loops also passed. True Android JNIs and the SDK37/min24 DEX were built; SHA-256 ARMv7 `f80b7278f6add0332d102b2aa6f4f2a9afd97f94eb24dd9b36ac6197018a9f39`, ARM64 `143fdcc31b96ff53814022acaa81014ab5770ca462c3ab3c5b04e5632cdcafac`, DEX `2b932549d35dfb0e80c3ea922e5f39f31e7c8f2d94ec294573af3be88b4bd037`. The probe produces the before/after fixtures consumed by the offline host runner. Neither fixtures nor binaries are committed or published.
 
+
+## 音訊與字幕擷取
 
 ### Optional public Android AudioTrack and decoded PCM witness
 
@@ -343,6 +406,8 @@ The app now owns the capture scope rather than inferring ownership from a track 
 **Verified separately:** real Linux libmpv/JNI on the synthetic 4.4-second audio arrives at the app-owned sink with the genuine 4.400-second terminal PTS once; missing/wrong EOF receipt, actual stop/error, replacement and close do not complete old input. Stock Media3/Robolectric uses actual timeline period UIDs and checked ownership across PENDING→PCM, rejected output modes, reused period/token and stale seek/epoch/end. The real sink cases passed three replays, as did all eight stock Media3 tests. The App-owned scope, ingress and typed terminal really are present in SDK37/min24 DEX (SHA-256 `6517539405a42cf80d2e3c0a745d99b975887b3521ad437ac0fe4b2bda659d2b`) alongside the existing dual-ABI JNI proof. The exact `AudioSubtitleTranslation` source was syntax-parsed and stock Listener/Timeline declarations were verified; no matching full application ABI was available, so that class was **not** type-checked with the missing inherited `AudioPcmSource`, `PlaybackPcmCapture` and `TimedPcmBuffer` types. No fake substitutes were supplied.
 
 **Remaining assembly boundary.** The installed `MpvPlayerEngine` still uses its inherited source and does not yet choose the explicit native drain hook. A complete engine must use the same scope and wire the exact native input to its real per-period `AudioPcmSource` queue and terminal callback; a provenance-verified, ABI-compatible Media3/MPV input set and common approved host/sidecar linkage are still required. Real-Host verification must also cover existing backends reporting transient PENDING at EOF, so caption finish is not assumed from the controlled native/stock cases. A separately proven stock Exo clip ASR path does not implement real-time playback capture, caption transport, or Android output. No claim is made about subtitle text, actual translation providers, device AudioTrack/passthrough/tunnel behavior, playback on Hisense, or an installable dual-ABI APK.
+
+## 媒體依賴與字幕控制
 
 ### Same media lock for the TV host and MPV runtime
 
