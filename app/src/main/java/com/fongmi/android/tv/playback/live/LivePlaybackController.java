@@ -366,7 +366,7 @@ public class LivePlaybackController {
 
     private MediaMetadata buildPlaybackMetadata(Channel channel, EpgData data) {
         String title = channel == null ? "" : channel.getShow();
-        String logo = channel == null ? "" : channel.getLogo();
+        String logo = channel == null || !host.allowLiveArtwork() ? "" : channel.getLogo();
         return MediaItemFactory.buildLiveMetadata(title, data, logo);
     }
 

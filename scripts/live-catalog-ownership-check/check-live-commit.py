@@ -220,6 +220,7 @@ class LiveCommit {
         }
     }
     static class Activity {
+        void hideGuide(){} void openGuide(LiveSourceAdmission.Ticket t,Factory f){}
         final LiveViewModel vm;
         final LivePlaybackController model,mLive;
         String localSelection;
@@ -477,6 +478,7 @@ class LiveCommit {
 """ + extract(pipe,"clearManualSelection","toggle","automaticLive","prefers") + """
     }
     static class Menu {
+        void hideGuide(){}
         final Rules fingmiPipe=new Rules();
         final LiveSourceAdmission.Owner liveSources=new LiveSourceAdmission.Owner();
         final LivePlaybackController mLive=new Activity().model;

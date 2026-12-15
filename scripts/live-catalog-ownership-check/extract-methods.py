@@ -41,6 +41,7 @@ final class CatalogActivity {
     final CatalogPipe fingmiPipe;
     final LiveSourceAdmission.Owner liveSources=new LiveSourceAdmission.Owner();
     CatalogActivity(CatalogPipe p){fingmiPipe=p;}
+    void hideGuide(){}
     boolean effectiveChoice(){return fingmiPipe.prefers(fingmiLiveIdentity(),fingmiLiveAuto());}
     void manualToggle(){retireLiveSource();fingmiPipe.toggle(fingmiLiveIdentity(),fingmiLiveAuto());}
     LiveSourceAdmission.Ticket capture(Channel channel,boolean catchup){

@@ -94,6 +94,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private final LiveSourceAdmission.Owner liveSources = new LiveSourceAdmission.Owner();
     private LivePlaybackController mLive;
     private Live mRouteCatalog;
+    private Live mParsedGuide;
+    private LivePlayRequest mGuideRequest;
+    private okhttp3.Call.Factory mGuideCalls;
     private BooleanSupplier retryLiveConfig, pendingLiveConfig, pendingLiveCatalog;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
@@ -268,7 +271,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(LiveViewModel.class);
-        mLive = mViewModel.createPlaybackController(this,this::captureLiveSource,this::retireLiveSource);
+        mLive = mViewModel.createPlaybackController(this,this::admitLiveSource,this::retireLiveSource);
         observeWhenServiceReady(mViewModel.playback(), this::onPlaybackObserved);
         observeWhenServiceReady(mViewModel.error(), this::onLoadErrorObserved);
         observeForever(mViewModel.epg(), this::onEpgLoaded);
@@ -285,7 +288,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         // Only a refresh of this same feed keeps a per-station manual choice.
         if (mRouteCatalog != live) fingmiPipe.clearManualSelection();
         mRouteCatalog = live;
-        mViewModel.parseXml(live);
+        mParsedGuide = null; // Defer guide traffic until the selected line has an owner.
         setGroup(live);
         setWidth(live);
         initialCatalogDelivered();
@@ -829,7 +832,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void setArtwork() {
         clearArtwork();
-        if (isFinishing() || isDestroyed()) return;
+        if (isFinishing() || isDestroyed() || !allowLiveArtwork()) return;
         mArtworkLogo = mChannel.getLogo();
         // Request identity also handles returning to the same Channel (A → B → A).
         mArtworkTarget = new CustomTarget<>() {
@@ -930,10 +933,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setInfo() {
-        mViewModel.getEpg(mChannel);
+        refreshGuide();
         mBinding.widget.play.setText("");
         mBinding.widget.name.setMaxEms(48);
-        mChannel.loadLogo(mBinding.widget.logo);
+        if (allowLiveArtwork()) mChannel.loadLogo(mBinding.widget.logo);
         mBinding.widget.line.setText(mChannel.getLine());
         mBinding.widget.name.setText(mChannel.getShow());
         mBinding.widget.number.setText(mChannel.getNumber());
@@ -943,7 +946,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onEpgLoaded(Epg epg) {
-        if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
+        if (!ownsGuide() || mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
         // The worker publishes after filling the cache. A queued post for a
         // different channel can share this tvg-id; read only our own rows.
         Epg active = schedule(mChannel);
@@ -954,13 +957,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onXmlParsed(boolean success) {
-        if (!success || mChannel == null || isFinishing() || isDestroyed()) return;
+        if (!success || mChannel == null || isFinishing() || isDestroyed() || !ownsGuide()) return;
+        mParsedGuide = mRouteCatalog;
         // XML can fill a missing logo after the station was already selected.
-        if (!mChannel.getLogo().equals(mArtworkLogo)) {
+        if (allowLiveArtwork() && !mChannel.getLogo().equals(mArtworkLogo)) {
             setArtwork();
             mChannel.loadLogo(mBinding.widget.logo);
         }
-        mViewModel.getEpg(mChannel);
+        refreshGuide();
     }
 
     private void stopPlayer() {
@@ -1052,7 +1056,59 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private Object fingmiLiveIdentity() { return fingmiIdentity(mChannel,fingmiGroup(mChannel)); }
 
+    private boolean ownsGuide() {
+        return mGuideCalls != null && mGuideRequest != null && mGuideRequest.matches(mChannel)
+                && liveSources.current() != null && getHome() == mRouteCatalog;
+    }
+
+    @Override
+    public boolean allowLiveArtwork() {
+        return ownsGuide() && !liveSources.current().protectsRemotePointer();
+    }
+
+    private void refreshGuide() {
+        if (ownsGuide()) mViewModel.getPlaybackEpg(mChannel, liveSources.current(), mGuideCalls);
+    }
+
+    private void hideGuide() {
+        if (mGuideRequest == null) return;
+        mGuideRequest = null;
+        mGuideCalls = null;
+        mViewModel.cancelPlaybackGuide(liveSources.current());
+        if (isDestroyed()) return;
+        clearArtwork();
+        Glide.with(this).clear(mBinding.widget.logo);
+        mBinding.widget.logo.setImageDrawable(null);
+        mChannelAdapter.allowLogos(false);
+    }
+
+    private LiveSourceAdmission.Ticket admitLiveSource(LivePlayRequest request) {
+        LiveSourceAdmission.Ticket ticket = captureLiveSource(request);
+        mGuideRequest = request;
+        if (!ticket.protectsRemotePointer()) openGuide(ticket, com.github.catvod.net.OkHttp.client());
+        return ticket;
+    }
+
+    private void openGuide(LiveSourceAdmission.Ticket ticket, okhttp3.Call.Factory calls) {
+        if (ticket == null || ticket != liveSources.current() || !ticket.isCurrent() || calls == null
+                || mGuideRequest == null || !mGuideRequest.matches(mChannel) || mRouteCatalog == null || mRouteCatalog != getHome()
+                || isFinishing() || isDestroyed()) return;
+        if (ticket.protectsRemotePointer() && (!isBindingOwner() || !fingmiPipe.canResume(calls))) return;
+        mGuideCalls = calls;
+        mViewModel.beginPlaybackGuide(ticket);
+        if (allowLiveArtwork()) {
+            mChannelAdapter.allowLogos(true);
+            setArtwork();
+            mChannel.loadLogo(mBinding.widget.logo);
+        }
+        if (mParsedGuide != mRouteCatalog && !mRouteCatalog.getEpgXml().isEmpty()) {
+            mViewModel.parsePlaybackXml(mRouteCatalog, ticket, calls);
+        }
+        refreshGuide();
+    }
+
     private void retireLiveSource() {
+        hideGuide();
         liveSources.retire();
         fingmiPipe.discardUncommittedPointer();
     }
@@ -1110,7 +1166,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 if (!startScopedHttpPlayback(key, result, timeout, position, metadata, calls, lease)) {
                     mPlaybackKey = previousKey;
                     fingmiPipe.discardIfInstalledFactory(calls);
-                }
+                } else openGuide(lease, calls);
             }, () -> {
                 if (lease.isCurrent() && isBindingOwner()) scopedPlaybackBlocked();
             }, () -> {
@@ -1164,7 +1220,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                         if (!startScopedLivePointerPlayback(pointer,result,timeout,position,metadata,calls,held)) {
                             mPlaybackKey=previousKey;
                             fingmiPipe.discardIfInstalledFactory(calls);
-                        }
+                        } else openGuide(held, calls);
                     },rejected);
         },rejected,() -> {
             if (held.isCurrent() && isBindingOwner()) resetPlaybackForError("Xray 設定狀態已變更，請重新確認後播放。");
@@ -1179,6 +1235,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void resetPlaybackForError(String msg) {
+        hideGuide();
         PlaybackReset.afterError(player());
         fingmiPipe.stop();
         showError(msg);

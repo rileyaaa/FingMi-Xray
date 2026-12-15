@@ -54,6 +54,8 @@ public interface LivePlaybackHost {
 
     void renderEpgSelection(EpgData data);
 
+    default boolean allowLiveArtwork() { return true; }
+
     void renderPlaybackMetadata(MediaMetadata metadata);
 
     void showProgress();

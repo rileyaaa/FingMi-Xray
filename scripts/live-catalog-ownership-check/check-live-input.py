@@ -424,7 +424,7 @@ class LiveTimer {
         final LiveInput mInput=LiveInput.create(new Context(),this);
         final Pipe fingmiPipe=new Pipe();
         final Activity mClock=this,mGroupAdapter=this,mViewModel=this;
-        Live mRouteCatalog;
+        Live mRouteCatalog,mParsedGuide;
         java.util.function.BooleanSupplier pendingLiveCatalog;
         final Object station=List.of("group","station");
         boolean automatic,selected;

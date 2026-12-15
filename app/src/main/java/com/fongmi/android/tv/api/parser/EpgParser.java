@@ -68,10 +68,14 @@ public class EpgParser {
         }
     }
 
-    public static synchronized void start(Live live, String url) throws Exception {
+    public static void start(Live live, String url) throws Exception {
+        start(live, url, null);
+    }
+
+    public static synchronized void start(Live live, String url, okhttp3.Call.Factory calls) throws Exception {
         checkInterrupted();
         long t0 = System.currentTimeMillis();
-        XmlData data = loadXml(url, Path.epg(Crypto.md5(url) + ".xml"));
+        XmlData data = loadXml(url, Path.epg(Crypto.md5(url) + ".xml"), calls);
         ProgrammeResult result = processProgramme(data, prepareLiveChannels(live), live.getZoneId());
         checkInterrupted();
         bindResultsToLive(live, result);
@@ -104,7 +108,7 @@ public class EpgParser {
         return channels;
     }
 
-    private static XmlData loadXml(String url, File file) throws Exception {
+    private static XmlData loadXml(String url, File file, okhttp3.Call.Factory calls) throws Exception {
         if (isFresh(file)) {
             try {
                 return parseXmlData(file);
@@ -116,7 +120,9 @@ public class EpgParser {
         File download = File.createTempFile("epg-", ".download", Path.epg());
         File xml = null;
         try {
-            Download.create(url, download).get();
+            Download task = Download.create(url, download);
+            if (calls == null) task.get();
+            else task.threads(1).resume(false).get(calls);
             checkInterrupted();
             File source = download;
             if (isGzip(download)) {

@@ -23,6 +23,7 @@ final class LiveRules {
 
     private LiveRules(Context host) { this.host = host; }
     private void discardUncommittedPointer() {}
+    private void hideGuide() {}
     // Insert TV method bodies here.
 
     private static void require(boolean ok, String why) {

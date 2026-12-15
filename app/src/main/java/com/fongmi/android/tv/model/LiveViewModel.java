@@ -157,6 +157,69 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId), epg::postValue, error -> epg.postValue(new Epg()));
     }
 
+    // TV-only jobs. Keep task cancellation separate from playback calls even
+    // when the same client services both. Recheck dispatch on the UI queue.
+    private GuideCalls playbackXml, playbackEpg;
+    private LiveSourceAdmission.Ticket guideTicket;
+
+    public void cancelPlaybackGuide(LiveSourceAdmission.Ticket ticket) {
+        if (ticket == null || ticket != guideTicket) return;
+        guideTicket = null;
+        closePlaybackGuide();
+    }
+
+    private void closePlaybackGuide() {
+        tasks.cancel(TaskType.XML);
+        tasks.cancel(TaskType.EPG);
+        if (playbackXml != null) playbackXml.close();
+        if (playbackEpg != null) playbackEpg.close();
+        playbackXml = playbackEpg = null;
+    }
+
+    public void beginPlaybackGuide(LiveSourceAdmission.Ticket ticket) {
+        closePlaybackGuide();
+        guideTicket = ticket;
+        xml.setValue(false);
+    }
+
+    public void parsePlaybackXml(Live item, LiveSourceAdmission.Ticket ticket, okhttp3.Call.Factory client) {
+        if (ticket != guideTicket || ticket == null || !ticket.isCurrent()) return;
+        if (playbackXml != null) playbackXml.close();
+        var owner = playbackXml = new GuideCalls(client);
+        tasks.execute(TaskType.XML, TaskType.XML.timeout, () -> LiveApi.parseXml(item, owner),
+                xml::setValue, ignored -> xml.setValue(false), App::post);
+    }
+
+    public void getPlaybackEpg(Channel item, LiveSourceAdmission.Ticket ticket, okhttp3.Call.Factory client) {
+        if (ticket != guideTicket || ticket == null || !ticket.isCurrent()) return;
+        if (playbackEpg != null) playbackEpg.close();
+        var owner = playbackEpg = new GuideCalls(client);
+        ZoneId zone = zoneId;
+        tasks.execute(TaskType.EPG, TaskType.EPG.timeout, () -> LiveApi.getEpg(item, zone, owner),
+                epg::setValue, ignored -> epg.setValue(new Epg()), App::post);
+    }
+
+    private static final class GuideCalls implements okhttp3.Call.Factory {
+        private final okhttp3.Call.Factory client;
+        private final java.util.List<okhttp3.Call> calls = new java.util.ArrayList<>();
+        private boolean closed;
+
+        GuideCalls(okhttp3.Call.Factory client) { this.client = java.util.Objects.requireNonNull(client); }
+
+        @Override public synchronized okhttp3.Call newCall(okhttp3.Request request) {
+            if (closed) throw new java.util.concurrent.CancellationException();
+            var call = client.newCall(request);
+            calls.add(call);
+            return call;
+        }
+
+        synchronized void close() {
+            closed = true;
+            for (var call : calls) call.cancel();
+            calls.clear();
+        }
+    }
+
     @Override
     public void getUrl(LivePlayRequest request) {
         getUrl(request,null);
@@ -207,6 +270,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     @Override
     protected void onCleared() {
+        closePlaybackGuide();
         tasks.cancelAll();
         failedCatalog = null;
         failedAddress = null;

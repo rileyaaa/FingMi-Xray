@@ -34,14 +34,29 @@ public class LiveApi {
     }
 
     public static boolean parseXml(@NonNull Live item) {
+        return parseXml(item, null);
+    }
+
+    public static boolean parseXml(@NonNull Live item, okhttp3.Call.Factory calls) {
         boolean parsed = false;
-        for (String url : item.getEpgXml()) parsed |= startXml(item, url);
+        for (String url : item.getEpgXml()) {
+            if (Thread.currentThread().isInterrupted()) break;
+            parsed |= startXml(item, url, calls);
+        }
         return parsed;
     }
 
     @NonNull
     public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId) {
-        for (int offset = -1; offset <= 1; offset++) fetchEpgDay(item, zoneId, offset);
+        return getEpg(item, zoneId, null);
+    }
+
+    @NonNull
+    public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId, okhttp3.Call.Factory calls) {
+        for (int offset = -1; offset <= 1; offset++) {
+            if (Thread.currentThread().isInterrupted()) break;
+            fetchEpgDay(item, zoneId, offset, calls);
+        }
         synchronized (item) {
             return item.getData(zoneId).selected();
         }
@@ -98,17 +113,25 @@ public class LiveApi {
         });
     }
 
-    private static boolean startXml(Live item, String url) {
+    private static boolean startXml(Live item, String url, okhttp3.Call.Factory calls) {
         try {
-            EpgParser.start(item, url);
+            EpgParser.start(item, url, calls);
             return true;
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (Exception ignored) {
             return false;
         }
     }
 
-    private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset) {
+    private static String guideBody(String url, okhttp3.Call.Factory calls) {
+        if (calls == null) return OkHttp.string(url);
+        try (var response = calls.newCall(new okhttp3.Request.Builder().url(url).build()).execute()) {
+            return response.isSuccessful() ? response.body().string() : "";
+        } catch (IOException | RuntimeException failed) {
+            return ""; // Never retry with the global client or log a guide URL.
+        }
+    }
+
+    private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset, okhttp3.Call.Factory calls) {
         String date = LocalDate.now(zoneId).plusDays(offset).format(Formatters.DATE);
         String source, key;
         synchronized (item) {
@@ -116,7 +139,7 @@ public class LiveApi {
             key = item.getTvgId();
             if (!source.startsWith("http") || hasDay(item, date)) return;
         }
-        Epg day = Epg.objectFrom(OkHttp.string(source.replace("{date}", date)), key, date, zoneId);
+        Epg day = Epg.objectFrom(guideBody(source.replace("{date}", date), calls), key, date, zoneId);
         if (!day.equal(date) || !key.equals(day.getKey())) return;
         // The source or cached day can change while the response is in flight.
         synchronized (item) {

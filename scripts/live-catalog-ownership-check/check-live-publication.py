@@ -240,7 +240,7 @@ class Catalog {
 
         Screen mViewModel=this, mLive=this, mGroupAdapter=this, fingmiPipe=this, mBinding=this, group=this;
         Group mGroup;
-        Live mRouteCatalog;
+        Live mRouteCatalog,mParsedGuide;
         int xmlRequests, selections, clears;
         Screen control=this, action=this, widget=this;
         static class Progress extends View { View traffic=new View(); }
@@ -280,6 +280,7 @@ class Catalog {
     static class Constant { static long TIMEOUT_LIVE=1,TIMEOUT_EPG=1,TIMEOUT_XML=1,TIMEOUT_PARSE_LIVE=1; }
     static """ + runner[runner.index("final class ViewModelTaskRunner"):] + """
     static class LiveViewModel {
+        void closePlaybackGuide(){}
 """ + section("    private final MutableLiveData", "    public LiveData") + section(
     "    public void parse(", "    public void parseXml") + section(
     "    private void handleParseError(", "    private void handleUrlError") + model[

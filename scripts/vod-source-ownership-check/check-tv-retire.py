@@ -97,7 +97,7 @@ public class Retire {
     }
     static class Live extends Screen {
         final Live liveSources=this;
-        void retire(){} void cancelLiveInput(){}
+        void retire(){} void cancelLiveInput(){} void hideGuide(){}
 """ + methods(live, "onServiceDisconnected", "onPlaybackBindingReplaced", "retireLiveSource",
               "preparePlaybackForRefresh", "stopPlaybackForRefresh", "stopPlayer",
               "resetPlaybackForError") + """

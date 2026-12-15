@@ -77,7 +77,10 @@ class LiveArtwork {
     boolean isFinishing() {return finishing;}
     LiveArtwork mViewModel=this;
     int epgLoads;
-    void getEpg(Channel c){epgLoads++;}
+    Object mParsedGuide,mRouteCatalog;
+    boolean ownsGuide(){return true;}
+    boolean allowLiveArtwork(){return true;}
+    void refreshGuide(){epgLoads++;}
     void setR3Callback(){}
     void syncKeepLine(Channel c){}
     void cancelLiveInput(){}

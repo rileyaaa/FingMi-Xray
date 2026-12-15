@@ -195,7 +195,11 @@ public final class Download implements AutoCloseable {
     }
 
     public File get() {
-        doInBackground(null);
+        return get(null);
+    }
+
+    public File get(Call.Factory factory) {
+        doInBackground(factory);
         return target;
     }
 

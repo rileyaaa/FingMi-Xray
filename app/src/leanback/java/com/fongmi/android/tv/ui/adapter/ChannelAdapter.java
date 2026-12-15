@@ -18,6 +18,25 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
 
     private final OnClickListener mListener;
     private final List<Channel> mItems;
+    private final java.util.Set<ViewHolder> boundLogos = new java.util.HashSet<>();
+    private boolean logosAllowed;
+
+    public void allowLogos(boolean allowed) {
+        if (logosAllowed == allowed) return;
+        logosAllowed = allowed;
+        // Retire already-bound and cached holders now, not at the next layout.
+        for (ViewHolder holder : boundLogos) {
+            int position = holder.getBindingAdapterPosition();
+            if (allowed && position >= 0 && position < mItems.size() && mItems.get(position) == holder.item) {
+                holder.item.loadLogo(holder.binding.logo);
+            } else clearLogo(holder);
+        }
+    }
+
+    private static void clearLogo(ViewHolder holder) {
+        Glide.with(holder.binding.logo).clear(holder.binding.logo);
+        holder.binding.logo.setImageDrawable(null);
+    }
 
     public ChannelAdapter(OnClickListener listener) {
         mListener = listener;
@@ -72,7 +91,10 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Channel item = mItems.get(position);
-        item.loadLogo(holder.binding.logo);
+        holder.item = item;
+        boundLogos.add(holder);
+        if (logosAllowed) item.loadLogo(holder.binding.logo);
+        else clearLogo(holder);
         holder.binding.name.setText(item.getShow());
         holder.binding.number.setText(item.getNumber());
         holder.binding.getRoot().setSelected(item.isSelected());
@@ -89,7 +111,9 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
 
     @Override
     public void onViewRecycled(@NonNull ViewHolder holder) {
-        Glide.with(holder.binding.logo).clear(holder.binding.logo);
+        boundLogos.remove(holder);
+        holder.item = null;
+        clearLogo(holder);
     }
 
     public interface OnClickListener {
@@ -104,6 +128,7 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterChannelBinding binding;
+        private Channel item;
 
         ViewHolder(@NonNull AdapterChannelBinding binding) {
             super(binding.getRoot());

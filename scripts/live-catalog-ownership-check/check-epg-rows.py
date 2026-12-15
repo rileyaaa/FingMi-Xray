@@ -115,7 +115,8 @@ class TvEpgRows {
     }
     ZoneId getZoneId(){return ZoneId.systemDefault();}
     static class Feed {
-        static void fetchEpgDay(Channel c,ZoneId z,int day){}
+        static class okhttp3 {static class Call {interface Factory{}}}
+        static void fetchEpgDay(Channel c,ZoneId z,int day,okhttp3.Call.Factory calls){}
 """ + methods(base / "api/LiveApi.java","getEpg") + """
     }
     class Catchup {
@@ -133,6 +134,7 @@ class TvEpgRows {
     EpgData getNextEpgData(Channel c){return ((Catchup)mLive).getNextEpgData(c);}
     EpgData getCurrentEpgData(Channel c){return ((Catchup)mLive).getCurrentEpgData(c);}
     Group mGroup=new Group(); Channel mChannel;
+    boolean ownsGuide(){return true;}
     VM mViewModel=new VM(); Live mLive=new Live();
     Binding mBinding=new Binding(); Adapter mEpgDataAdapter=new Adapter(); Runnable mR0;
     Service mService=new Service(); Web webView=new Web(); String mPlaybackKey="owned";
