@@ -70,7 +70,7 @@ abstract class BaseConfig {
             Server.get().start();
             load(config);
         } catch (Throwable e) {
-            e.printStackTrace();
+            System.err.println("Source load failed: " + e.getClass().getSimpleName());
         }
     }
 
@@ -149,7 +149,7 @@ abstract class BaseConfig {
             completeLoad(id, config, callback, showNotice);
         } catch (Throwable e) {
             if (isCanceled(e)) return;
-            e.printStackTrace();
+            System.err.println("Source load failed: " + e.getClass().getSimpleName());
             if (taskId.get() != id) return;
             App.post(() -> {
                 if (taskId.get() != id) return;

@@ -412,8 +412,7 @@ public class LiveParser {
             try {
                 if (line.contains("user-agent=")) ua = line.split("(?i)user-agent=")[1].trim().replace("\"", "");
                 if (line.contains("ua=")) ua = line.split("ua=")[1].trim().replace("\"", "");
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 ua = null;
             }
         }
@@ -421,8 +420,7 @@ public class LiveParser {
         private void referer(String line) {
             try {
                 referer = line.split("(?i)referer=")[1].trim().replace("\"", "");
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 referer = null;
             }
         }
@@ -430,8 +428,7 @@ public class LiveParser {
         private void referrer(String line) {
             try {
                 referer = line.split("(?i)referrer=")[1].trim().replace("\"", "");
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 referer = null;
             }
         }
@@ -439,8 +436,7 @@ public class LiveParser {
         private void parse(String line) {
             try {
                 parse = Integer.parseInt(line.split("parse=")[1].trim());
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 parse = null;
             }
         }
@@ -448,8 +444,7 @@ public class LiveParser {
         private void click(String line) {
             try {
                 click = line.split("click=")[1].trim();
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 click = null;
             }
         }
@@ -460,8 +455,7 @@ public class LiveParser {
                 if (line.contains("manifest_type=")) format = line.split("manifest_type=")[1].trim();
                 if ("mpd".equals(format) || "dash".equals(format)) format = MimeTypes.APPLICATION_MPD;
                 if ("hls".equals(format)) format = MimeTypes.APPLICATION_M3U8;
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 format = null;
             }
         }
@@ -469,16 +463,14 @@ public class LiveParser {
         private void cookie(String line) {
             try {
                 header.put("Cookie", line.split("(?i)cookie=")[1].trim().replace("\"", ""));
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
             }
         }
 
         private void origin(String line) {
             try {
                 origin = line.split("(?i)origin=")[1].trim();
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 origin = null;
             }
         }
@@ -488,8 +480,7 @@ public class LiveParser {
                 key = line.contains("license_key=") ? line.split("license_key=")[1].trim() : line;
                 if (key.startsWith("http")) httpKey();
                 else localKey();
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 key = null;
             }
         }
@@ -497,8 +488,7 @@ public class LiveParser {
         private void type(String line) {
             try {
                 type = line.contains("license_type=") ? line.split("license_type=")[1].trim() : line;
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 type = null;
             }
         }
@@ -509,8 +499,7 @@ public class LiveParser {
                 String[] split = line.split("\\|", 2);
                 type(split[0].trim());
                 key(split[1].trim());
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
                 type = null;
                 key = null;
             }
@@ -520,8 +509,7 @@ public class LiveParser {
             try {
                 if (line.contains("#EXTHTTP:")) header.putAll(Json.toMap(Json.parse(line.split("#EXTHTTP:")[1].trim())));
                 if (line.contains("header=")) header.putAll(Json.toMap(Json.parse(line.split("header=")[1].trim())));
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
             }
         }
 
@@ -530,8 +518,7 @@ public class LiveParser {
                 if (line.contains("headers=")) headers(header, line.split("headers=")[1].trim().split("&"));
                 else if (line.contains("|")) for (String text : line.split("\\|")) headers(text);
                 else headers(header, line.trim().split("&"));
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
             }
         }
 
@@ -539,8 +526,7 @@ public class LiveParser {
             try {
                 if (line.contains("|")) for (String text : line.split("\\|")) drmHeaders(text);
                 else headers(drmHeader, line.trim().split("&"));
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
             }
         }
 
@@ -559,8 +545,7 @@ public class LiveParser {
         private void forceKey(String line) {
             try {
                 forceKey = Boolean.parseBoolean(line.split("forceKey=")[1].trim());
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
             }
         }
 

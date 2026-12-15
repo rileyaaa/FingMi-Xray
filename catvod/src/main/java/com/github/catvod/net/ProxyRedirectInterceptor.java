@@ -82,7 +82,7 @@ final class ProxyRedirectInterceptor implements Interceptor {
         return response.newBuilder().priorResponse(prior == null ? previous : withPriorResponse(prior, previous)).build();
     }
 
-    private Request redirect(Response response, boolean followSslRedirects) {
+    private Request redirect(Response response, boolean followSslRedirects) throws ProtocolException {
         HttpUrl target = redirectUrl(response, followSslRedirects);
         if (target == null) return null;
         Request.Builder builder = response.request().newBuilder();
@@ -93,14 +93,19 @@ final class ProxyRedirectInterceptor implements Interceptor {
         return auth == null ? redirected : OkHttp.applyAuth(redirected, auth);
     }
 
-    private HttpUrl redirectUrl(Response response, boolean followSslRedirects) {
+    private HttpUrl redirectUrl(Response response, boolean followSslRedirects) throws ProtocolException {
         int code = response.code();
         if (code != 300 && code != 301 && code != 302 && code != 303 && code != 307 && code != 308) return null;
         String location = response.header("Location");
         if (location == null) return null;
         HttpUrl source = response.request().url();
         HttpUrl target = source.resolve(location);
-        if (target == null || !source.scheme().equals(target.scheme()) && !followSslRedirects) return null;
+        if (target == null) return null;
+        if (source.isHttps() && !target.isHttps()) {
+            response.close();
+            throw new ProtocolException("Refused insecure redirect");
+        }
+        if (!source.scheme().equals(target.scheme()) && !followSslRedirects) return null;
         return target;
     }
 

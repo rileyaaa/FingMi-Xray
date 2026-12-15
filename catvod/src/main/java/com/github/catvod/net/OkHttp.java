@@ -1,7 +1,5 @@
 package com.github.catvod.net;
 
-import android.annotation.SuppressLint;
-
 import androidx.collection.ArrayMap;
 
 import com.github.catvod.net.interceptor.AuthInterceptor;
@@ -10,15 +8,9 @@ import com.github.catvod.net.interceptor.ResponseInterceptor;
 import com.github.catvod.utils.Auth;
 import com.google.common.net.HttpHeaders;
 
-import java.security.SecureRandom;
-import java.security.cert.X509Certificate;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 
 import okhttp3.Call;
 import okhttp3.FormBody;
@@ -28,7 +20,6 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import okhttp3.logging.HttpLoggingInterceptor;
 
 public class OkHttp {
 
@@ -128,7 +119,7 @@ public class OkHttp {
         try (Response res = newCall(url).execute()) {
             return res.body().string();
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("Text request failed: " + e.getClass().getSimpleName());
             return "";
         }
     }
@@ -138,7 +129,7 @@ public class OkHttp {
         try (Response res = newCall(url, headers).execute()) {
             return res.body().string();
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("Text request failed: " + e.getClass().getSimpleName());
             return "";
         }
     }
@@ -214,40 +205,20 @@ public class OkHttp {
 
     private static OkHttpClient.Builder getBuilder() {
         OkProxySelector selector = selector();
-        OkHttpClient.Builder builder = new OkHttpClient.Builder().addInterceptor(requestInterceptor()).addInterceptor(authInterceptor()).addInterceptor(new ProxyRedirectInterceptor(selector)).addNetworkInterceptor(responseInterceptor()).connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS).readTimeout(TIMEOUT, TimeUnit.MILLISECONDS).writeTimeout(TIMEOUT, TimeUnit.MILLISECONDS).dns(dns()).hostnameVerifier((hostname, session) -> true).sslSocketFactory(getSSLContext().getSocketFactory(), trustAllCertificates()).followRedirects(false);
-        HttpLoggingInterceptor logging = new HttpLoggingInterceptor().setLevel(HttpLoggingInterceptor.Level.BODY);
+        // Use OkHttp's platform trust manager and hostname checks for both
+        // the API and the media client, including a fresh pool after standby.
+        OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                .addInterceptor(requestInterceptor())
+                .addInterceptor(authInterceptor())
+                .addInterceptor(new ProxyRedirectInterceptor(selector))
+                .addNetworkInterceptor(responseInterceptor())
+                .connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
+                .readTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
+                .writeTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
+                .dns(dns()).followRedirects(false);
         builder.proxyAuthenticator(authenticator());
-        //builder.addNetworkInterceptor(logging);
         builder.proxySelector(selector);
         return builder;
-    }
-
-    private static SSLContext getSSLContext() {
-        try {
-            SSLContext context = SSLContext.getInstance("TLS");
-            context.init(null, new TrustManager[]{trustAllCertificates()}, new SecureRandom());
-            return context;
-        } catch (Throwable e) {
-            return null;
-        }
-    }
-
-    @SuppressLint({"TrustAllX509TrustManager", "CustomX509TrustManager"})
-    private static X509TrustManager trustAllCertificates() {
-        return new X509TrustManager() {
-            @Override
-            public void checkClientTrusted(X509Certificate[] chain, String authType) {
-            }
-
-            @Override
-            public void checkServerTrusted(X509Certificate[] chain, String authType) {
-            }
-
-            @Override
-            public X509Certificate[] getAcceptedIssuers() {
-                return new X509Certificate[0];
-            }
-        };
     }
 
     /** Establish a fresh ordinary API/player pool after Android TV network replacement. */

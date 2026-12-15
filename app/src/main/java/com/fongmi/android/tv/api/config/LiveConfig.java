@@ -135,7 +135,7 @@ public class LiveConfig extends BaseConfig {
             LiveApi.parse(getHome());
             LiveApi.parseXml(getHome());
         } catch (Throwable e) {
-            e.printStackTrace();
+            System.err.println("Live load failed: " + e.getClass().getSimpleName());
         }
     }
 
