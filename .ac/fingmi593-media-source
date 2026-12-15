@@ -1,1 +1,1 @@
-Validate the live wake and late-source playback fixes through ada09ec41528a029578084e1a573f0dbf0545438. One locked SDK 37 Java, Go fixture and dual ARM AAR/DEX run only; no APK, signing or release.
+Validate the one-shot TV QR form, phone draft confirmation and feedback guards through 544b8eae0b5e3e36630a0520f82232c9fc6c4146. One locked SDK 37 Java, Go fixture and dual ARM AAR/DEX run only; no APK, signing or release.
