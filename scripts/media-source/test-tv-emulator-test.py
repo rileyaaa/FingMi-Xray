@@ -118,6 +118,112 @@ class Test(ut.TestCase):
             self.assertEqual(T["media_state"](), (0, -1))
             self.assertEqual(T["media_state"](), (2, 2304))
 
+    def test_input_does_not_back_out_of_dialog(self):
+        # AOSP can report mInputShown with a hardware keyboard present.
+        field = {"class": "android.widget.EditText", "enabled": "true"}
+        with patch.dict(G, ui=Mock(return_value=[field]), shell=Mock(return_value="mInputShown=true"),
+                        tap=Mock(), key=Mock()):
+            T["field"](0, "invalid")
+            G["key"].assert_not_called()
+            G["shell"].assert_called_once_with("input", "text", "invalid")
+
+    def test_offline_dialog_focus(self):
+        close = {"text": "全部清除"}
+        button = {"text": "離線檢查草稿(不儲存)"}
+        with patch.dict(G, ui=Mock(side_effect=[[close], [close, button]]), key=Mock()) as mocks:
+            self.assertIs(T["text"]("OFFLINE", "離線檢查草稿（不儲存）", 4), button)
+            mocks["key"].assert_called_once_with("TAB", "TAB")
+        with patch.dict(G, ui=Mock(return_value=[{"resource-id":PKG+":id/live"}]), key=Mock()):
+            with self.assertRaisesRegex(Stop, "NOT_VISIBLE_OFFLINE_PANEL_SETTINGS"):
+                T["text"]("OFFLINE", "離線檢查草稿（不儲存）", 4)
+            G["key"].assert_not_called()
+
+    def test_config_dialog_identity(self):
+        buttons = [{"resource-id": PKG + ":id/" + n} for n in ("positive", "negative")]
+        field = {"class":"android.widget.EditText"}
+        exact = dict(field, **{"resource-id": PKG + ":id/text"})
+        for entry in (field, exact, dict(exact, **{"class": PKG + ".CustomEditText"})):
+            with patch.dict(G, ui=Mock(return_value=buttons + [entry])):
+                self.assertIs(T["playlist_entry"]("BEFORE_INPUT"), entry)
+        for nodes in ([exact], buttons + [field, field], buttons + [dict(exact, password="true")],
+                      buttons + [dict(exact, **{"resource-id":PKG + ":id/name"})]):
+            with patch.dict(G, ui=Mock(return_value=nodes)):
+                with self.assertRaisesRegex(Stop, "LIVE_AFTER_INPUT_"):
+                    T["playlist_entry"]("AFTER_INPUT")
+
+    def test_live_ime_does_not_close_before_confirm(self):
+        addr = "http://127.0.0.1:33129"
+        entry = {"text": ""}
+        done = {"text": addr + "/live.m3u"}
+        events = []
+        with patch.dict(G, settings=Mock(), open_option=Mock(side_effect=events.append),
+                        playlist_entry=Mock(side_effect=[entry, done]),
+                        shell=Mock(return_value="mInputShown=true"), tap=Mock(),
+                        key=Mock(side_effect=events.append), home_item=Mock(), focus=Mock(return_value=True)), \
+                patch.object(T["time"], "sleep"):
+            T["select_playlist"](addr, Mock(hits={"/live.m3u"}))
+            self.assertEqual(events, ["live", "positive", "BACK"])
+            self.assertEqual([call.args[0] for call in G["playlist_entry"].call_args_list],
+                             ["BEFORE_INPUT", "AFTER_INPUT"])
+
+    def test_worker_identity(self):
+        full = "fingmi-owned-core"
+        for comm in (full, full[:15], full[-15:]):
+            rows = "  PID    TID CMD\n" + \
+                   f"  402    422 {comm}\n  402    402 main\n  702    723 {comm}\n"
+            self.assertEqual(T["owned_workers"]("402", rows), {("402", "422")})
+            for service in ("TvXrayService", ""):
+                with patch.dict(G, shell=Mock(side_effect=[service, Mock(returncode=0, stdout="402\n"), rows])):
+                    self.assertEqual(T["one_worker"](), ("402", "422") if service else None)
+                    self.assertEqual(G["shell"].call_args.args[-1], "PID,TID,CMD")
+            with patch.dict(G, shell=Mock(side_effect=["", Mock(returncode=0, stdout="402\n"), rows])):
+                self.assertFalse(T["core_stopped"]())
+        absent = Mock(returncode=1, stdout="")
+        with patch.dict(G, shell=Mock(side_effect=["", absent, "TvXrayService", absent])):
+            self.assertTrue(T["core_stopped"]())
+            self.assertFalse(T["core_stopped"]())
+        with patch.dict(G, shell=Mock(side_effect=["", Mock(returncode=0, stdout="402\n"),
+                                                   "PID TID CMD\n402 402 main\n"])):
+            self.assertTrue(T["core_stopped"]())
+        with patch.dict(G, shell=Mock(side_effect=["", Mock(returncode=0, stdout="402\n"), "unrecognized"])):
+            with self.assertRaisesRegex(Stop, "THREAD_FORMAT"):
+                T["core_stopped"]()
+        for second, left in ((absent, True), (Mock(returncode=0, stdout="402"), False)):
+            with patch.dict(G, shell=Mock(side_effect=["", Mock(returncode=0, stdout="402"),
+                                                       "PID TID CMD\n500 500 main\n", second])):
+                if left:
+                    self.assertTrue(T["core_stopped"]())
+                else:
+                    with self.assertRaisesRegex(Stop, "THREAD_SAMPLE_EMPTY"):
+                        T["core_stopped"]()
+        with patch.dict(G, core_state=Mock(return_value=(True, {("402", "422"), ("402", "423")}))):
+            with self.assertRaisesRegex(Stop, "DUPLICATE_XRAY_WORKER"):
+                T["one_worker"]()
+
+    def test_worker_switch(self):
+        worker = ("91", "101")
+        for second, third, restored, expected in (
+            (worker, worker, True, None), (("91", "102"), worker, True, "CHANGED_OR_RETIRED"),
+            (worker, None, True, "CHANGED_OR_RETIRED"), (worker, worker, False, "RETURNED_AFTER_EXIT")):
+            with patch.dict(G, one_worker=Mock(side_effect=[worker, second, third]),
+                            core_stopped=Mock(side_effect=[True, restored]), key=Mock(),
+                            text=Mock(), focus=Mock(side_effect=[False, True, True])), \
+                    patch.object(T["time"], "sleep"), contextlib.redirect_stdout(io.StringIO()):
+                if expected is None:
+                    T["xray_switch"]("fixture")
+                    self.assertEqual([c.args[1] for c in G["text"].call_args_list], ["Route1", "Route0"])
+                else:
+                    with self.assertRaisesRegex(Stop, expected):
+                        T["xray_switch"]("fixture")
+                self.assertEqual(G["key"].call_args.args, ("BACK",))
+                self.assertEqual(G["core_stopped"].call_count, 2)
+
+    def test_media_named_state(self):
+        state = "\n    package=" + PKG + "\n    state=PlaybackState {state=PLAYING(3), position=2304}\n"
+        with patch.dict(G, shell=Mock(side_effect=[state, state.replace("position=", "buffered position=")])):
+            self.assertEqual(T["media_state"](), (3, 2304))
+            self.assertEqual(T["media_state"](), (0, -1))
+
     def test_batch_continue(self):
         events = []
         def fail(abi):
@@ -128,7 +234,8 @@ class Test(ut.TestCase):
                         draft_suite=fail, qr_suite=Mock(), media_suite=Mock()) as mocked:
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertTrue(T["batch"]("a", self.tmp, self.tmp))
-            self.assertEqual(mocked["media_suite"].call_count, 2)
+            self.assertEqual(mocked["media_suite"].call_count, 3)
+            self.assertTrue(mocked["media_suite"].call_args.kwargs["route"])
             self.assertEqual(mocked["adb"].call_args.args, ("uninstall", PKG))
 
     def test_synthetic_bytes(self):

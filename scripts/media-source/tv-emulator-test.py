@@ -14,6 +14,7 @@ import subprocess as sp
 import sys
 import threading
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 
 IMAGE = "system-images;android-30;google_apis;x86_64"
@@ -303,13 +304,39 @@ def locate(nodes, selector):
     return None
 
 
+def panel(nodes):
+    # Report bounded state only. Never log UI values, QR text, or dumps.
+    ids = {n.get("resource-id", "").split(":id/")[-1] for n in nodes}
+    if {"positive", "negative"} <= ids:
+        return "CONFIG"
+    if any(n.get("text") == "全部清除" for n in nodes):
+        return "EDITOR"
+    if {"fingmiXray", "live", "vod"} & ids:
+        return "SETTINGS"
+    return "OTHER"
+
+
+def playlist_entry(stage):
+    nodes = ui()
+    # Only type into the live configuration dialog. The settings activity
+    # also contains TextViews, and Android may report the subclass's name.
+    if panel(nodes) != "CONFIG":
+        raise Stop("LIVE_" + stage + "_PANEL_" + panel(nodes))
+    fields = [n for n in nodes if n.get("password") != "true" and n.get("class", "").endswith("EditText")]
+    exact = [n for n in fields if n.get("resource-id") == PKG + ":id/text"]
+    if len(exact) == 1:
+        return exact[0]
+    require(not exact and len(fields) == 1 and not fields[0].get("resource-id"), "LIVE_" + stage + "_FIELD")
+    return fields[0]
+
+
 def find(label, selector, scroll=0):
-    for _ in range(abs(scroll) + 1):
+    for attempt in range(abs(scroll) + 1):
         nodes = ui()
         node = locate(nodes, selector)
         if node is not None:
             return node
-        if not scroll:
+        if attempt >= abs(scroll):
             break
         area = locate(nodes, lambda n: n.get("scrollable") == "true" and "ScrollView" in n.get("class", ""))
         if area is None:
@@ -321,7 +348,18 @@ def find(label, selector, scroll=0):
         a, z = (b-gap, t+gap) if scroll > 0 else (t+gap, b-gap)
         shell("input", "swipe", x, a, x, z, 400)
         time.sleep(0.65)
-    raise Stop("NOT_VISIBLE_" + label)
+    # A focused EditText may consume touch scrolling. Move focus only;
+    # a control is never activated unless its exact label is visible.
+    if label in ("OFFLINE", "OFFLINE_CHECK") and panel(nodes) == "EDITOR":
+        for _ in range(6):
+            key("TAB", "TAB")
+            nodes = ui()
+            node = locate(nodes, selector)
+            if node is not None:
+                return node
+            if panel(nodes) != "EDITOR":
+                break
+    raise Stop("NOT_VISIBLE_" + label + "_PANEL_" + panel(nodes))
 
 
 def tap(n):
@@ -332,7 +370,8 @@ def tap(n):
 
 
 def text(label, value, scroll=0):
-    return find(label, lambda n: n.get("text") == value, scroll)
+    target = unicodedata.normalize("NFKC", value)
+    return find(label, lambda n: unicodedata.normalize("NFKC", n.get("text", "")) == target, scroll)
 
 
 def ident(label, scroll=0):
@@ -346,8 +385,8 @@ def field(index, value, replace_last=False):
     if replace_last:
         key("MOVE_END", "DEL")
     shell("input", "text", value)
-    if "mInputShown=true" in shell("dumpsys", "input_method"):
-        key("BACK")
+    # Hardware keyboard + show_ime_with_hard_keyboard=0. mInputShown
+    # records a request, NOT visibility; Back can dismiss the dialog.
 
 
 def home_item(names):
@@ -561,9 +600,48 @@ class Clip(http.server.BaseHTTPRequestHandler):
                 pass
 
 
+def owned_workers(pid, processes):
+    # Android may cache the service process; a cached PID alone is not
+    # evidence that the HandlerThread is still running. API 30 toybox ps
+    # exposes the Linux task name as CMD, not COMM (executable filename).
+    name = "fingmi-owned-core"
+    workers = set()
+    for line in processes.splitlines():
+        row = line.split()
+        if len(row) == 3 and row[0] == pid and row[1].isdecimal() and row[2] in {
+                name, name[:15], name[-15:]}:
+            workers.add((pid, row[1]))
+    return workers
+
+
+def core_state():
+    service = "TvXrayService" in shell("dumpsys", "activity", "services", PKG)
+    result = shell("pidof", PKG + ":fingmi_xray", check=False)
+    if result.returncode == 1 and not result.stdout.strip():
+        return service, set()
+    pid = result.stdout.strip()
+    require(not result.returncode and pid.isdecimal(), "XRAY_PROCESS_ID")
+    rows = shell("ps", "-A", "-T", "-o", "PID,TID,CMD")
+    require(re.search(r"(?m)^\s*PID\s+TID\s+CMD\s*$", rows), "THREAD_FORMAT")
+    if not any(row.split()[:1] == [pid] for row in rows.splitlines()):
+        gone = shell("pidof", PKG + ":fingmi_xray", check=False)
+        require(gone.returncode == 1 and not gone.stdout.strip(), "THREAD_SAMPLE_EMPTY")
+    return service, owned_workers(pid, rows)
+
+
+def one_worker():
+    service, workers = core_state()
+    require(len(workers) <= 1, "DUPLICATE_XRAY_WORKER")
+    return next(iter(workers)) if service and workers else None
+
+
+def core_stopped():
+    service, workers = core_state()
+    return not service and not workers
+
+
 def services():
-    info = shell("dumpsys", "activity", "services", PKG)
-    require("TvXrayService" not in info, "UNEXPECTED_XRAY_SERVICE")
+    require(core_stopped(), "UNEXPECTED_XRAY_SERVICE_OR_WORKER")
     processes = shell("ps", "-A", "-T", "-o", "PID,TID,NAME")
     pid = shell("pidof", PKG)
     total = sum(1 for row in processes.splitlines() if row.split()[:1] == [pid])
@@ -576,7 +654,7 @@ def media_state():
     sessions = shell("dumpsys", "media_session")
     for section in re.split(r"(?m)^\s*package=", sessions)[1:]:
         if section.splitlines()[0].strip() == PKG:
-            m = re.search(r"PlaybackState \{state=(\d+).*?position=(-?\d+)", section)
+            m = re.search(r"PlaybackState \{state=(?:[A-Z_]+\()?(\d+)\)?,\s*position=(-?\d+)", section)
             if m:
                 return int(m[1]), int(m[2])
     return 0, -1
@@ -596,7 +674,70 @@ def exit_player(abi, label):
     print(abi, label, "PASS returned to home, session not playing; app threads", services())
 
 
-def media_suite(abi, root, live):
+def select_playlist(addr, server):
+    settings()
+    open_option("live")
+    entry = playlist_entry("BEFORE_INPUT")
+    before = entry.get("text", "")
+    tap(entry)
+    # Only replace the generated loopback URL in this run's disposable APK.
+    if re.fullmatch(r"http://127[.]0[.]0[.]1:[0-9]{1,5}/live[.]m3u", before):
+        key("MOVE_END", *(["DEL"] * len(before)))
+    # ConfigDialog expands the first h to http://.
+    shell("input", "text", "h")
+    shell("input", "text", addr[7:] + "/live.m3u")
+    # Hardware keyboard + show_ime_with_hard_keyboard=0. mInputShown
+    # records a request, NOT visibility; Back can dismiss the dialog.
+    require(playlist_entry("AFTER_INPUT").get("text") == addr + "/live.m3u", "LIVE_CONFIG_INPUT")
+    open_option("positive")
+    wait(lambda: "/live.m3u" in server.hits, "LIVE_M3U_NOT_REQUESTED")
+    time.sleep(2)
+    key("BACK")
+    home_item(("Live", "直播"))
+    wait(lambda: focus("LiveActivity"), "LIVE_ACTIVITY")
+
+
+def xray_setup():
+    settings()
+    editor()
+    text("CLEAN_PROFILE", "尚未儲存設定。", 5)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    fill_draft()
+    tap(text("SAVE", "儲存"))
+    find("SAVED", lambda n: n.get("text", "").startswith("已儲存；"), 5)
+    tap(text("CLOSE", "關閉"))
+    key("BACK")
+    wait(lambda: focus("HomeActivity"), "XRAY_BACK_HOME")
+
+
+def xray_switch(abi):
+    # This deliberately unsuccessful, network-isolated connection measures
+    # the Android service worker only, never upstream delivery or Core health.
+    worker = wait(one_worker, "XRAY_WORKER_NOT_OBSERVED", 18)
+    print(abi, "D09 observed bound service and one owned handler; no external route")
+    try:
+        key("DPAD_DOWN")
+        text("CHANNEL_SWITCH", "Route1")
+        require(one_worker() == worker, "XRAY_WORKER_CHANGED_OR_RETIRED")
+        key("DPAD_UP")
+        text("CHANNEL_RETURN", "Route0")
+        require(one_worker() == worker, "XRAY_WORKER_CHANGED_OR_RETIRED")
+        print(abi, "D09 PASS same owned handler observed across two channel changes")
+    finally:
+        for _ in range(5):
+            if focus("HomeActivity"):
+                break
+            key("BACK")
+        wait(lambda: focus("HomeActivity"), "XRAY_HOME")
+        wait(core_stopped, "XRAY_EXIT_DID_NOT_RETIRE_WORKER", 10)
+        time.sleep(1)
+        require(core_stopped(), "XRAY_WORKER_RETURNED_AFTER_EXIT")
+        print(abi, "D09 PASS explicit Back: service and its handler absent twice; "
+              "NOT_RUN upstream traffic, native thread count or real playback")
+
+
+def media_suite(abi, root, live, route=False):
     # Android's ADB reverse connects the guest loopback to this isolated namespace only.
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Clip) as server:
         addr = "http://127.0.0.1:" + str(server.server_port)
@@ -611,21 +752,16 @@ def media_suite(abi, root, live):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             if live:
-                settings()
-                open_option("live")
-                tap(ident("text"))
-                # ConfigDialog expands the first h to http://.
-                shell("input", "text", "h")
-                shell("input", "text", addr[7:] + "/live.m3u")
-                if "mInputShown=true" in shell("dumpsys", "input_method"):
-                    key("BACK")
-                require(ident("text").get("text") == addr + "/live.m3u", "LIVE_CONFIG_INPUT")
-                tap(ident("positive"))
-                wait(lambda: "/live.m3u" in server.hits, "LIVE_M3U_NOT_REQUESTED")
-                time.sleep(2)
-                key("BACK")
-                home_item(("Live", "直播"))
-                wait(lambda: focus("LiveActivity"), "LIVE_ACTIVITY")
+                if route:
+                    # Private network, reserved names, no usable credentials.
+                    xray_setup()
+                    server.files["/live.m3u"] = ("#EXTM3U\n" + "".join(
+                        f'#EXTINF:-1 group-title="DemoGroup",Route{i}\nhttps://media.example.org/route{i}.mp4\n'
+                        for i in range(2))).encode()
+                select_playlist(addr, server)
+                if route:
+                    xray_switch(abi)
+                    return
                 wait(lambda: len(server.hits) >= 2 and media_state()[0] == 3, "LIVE_NOT_PLAYING", 30)
                 first = server.hits.copy()
                 key("DPAD_DOWN")
@@ -674,7 +810,8 @@ def batch(abi, apk, root):
                             ("B01-B08", lambda: draft_suite(abi)),
                             ("C01-C02", lambda: qr_suite(abi)),
                             ("D08", lambda: media_suite(abi, root, False)),
-                            ("D07", lambda: media_suite(abi, root, True))):
+                            ("D07", lambda: media_suite(abi, root, True)),
+                            ("D09", lambda: media_suite(abi, root, True, route=True))):
             try:
                 if label not in ("A02", "A03-A07"):
                     clean_activity()
@@ -689,7 +826,7 @@ def batch(abi, apk, root):
                 adb("logcat", "-b", "crash", "-c")
         print(abi, "NOT_RUN real sources, real Xray routes, LAN phone submission, "
               "long playback, physical TV/network standby, real sound, B01 full DPAD traversal, "
-              "full channel/time-shift and D09 toggle")
+              "full channel/time-shift and manual route toggle")
     finally:
         # Only this run's hash-verified package, on the newly provisioned isolated AVD.
         require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
@@ -722,6 +859,8 @@ def isolated(root, sdk, pair):
         print("PASS API 30 boot_completed=1 ADB device x86_64 libndk_translation; NOT physical TV")
         shell("wm", "dismiss-keyguard")
         shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
+        require(shell("settings", "get", "secure", "show_ime_with_hard_keyboard") == "0",
+                "HARDWARE_IME_SETTING")
         shell("settings", "put", "system", "screen_off_timeout", "1800000")
         for abi in ABIS:
             if abi not in abis:
