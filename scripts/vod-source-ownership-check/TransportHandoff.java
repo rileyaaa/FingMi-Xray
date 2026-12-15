@@ -296,7 +296,31 @@ public final class TransportHandoff {
         finish();
     }
 
+    // Exercise each real, private OkHttp dispatcher without opening a network request.
+    private void dispatcherRetirement() throws Exception {
+        var owned = new java.util.ArrayList<java.util.concurrent.ExecutorService>();
+        int retired = 0;
+        try {
+            open(feed); drain();
+            for (int i = 0; i <= 16; i++) {
+                var pool = media.dispatcher().executorService();
+                owned.add(pool);
+                check(!pool.isShutdown() && pool.submit(() -> 1).get(2, java.util.concurrent.TimeUnit.SECONDS) == 1,
+                        "current route must accept work");
+                if (i < 16) { open(feed); drain(); }
+                else finish();
+                if (pool.isShutdown() && pool.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS)) retired++;
+            }
+            System.out.println("TV_EXECUTOR_RETIRED " + retired + "/" + owned.size()
+                    + " private dispatchers after 16 handoffs and exit; core starts=" + Bridge.starts);
+            check(retired == owned.size() && Bridge.starts == 1, "retired route kept a private worker");
+        } finally {
+            for (var pool : owned) pool.shutdownNow();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        new TransportHandoff().dispatcherRetirement();
         new TransportHandoff().continuous();
         for(String condition:List.of("visit","paused","catalog","manual","other","profile","reset"))
             new TransportHandoff().changed(condition);
@@ -305,6 +329,6 @@ public final class TransportHandoff {
         for(boolean listener:List.of(true,false)) new TransportHandoff().monitor(listener);
         new TransportHandoff().obsolete();
         new TransportHandoff().incomingOwner();
-        System.out.println("TV_LOCAL_HANDOFF "+count+" checks, 16 consecutive retunes / 1 core, 22 cases; real HTTP client gates, inert framework, listeners and native service");
+        System.out.println("TV_LOCAL_HANDOFF "+count+" checks, 16 consecutive retunes / 1 core, 23 cases; real HTTP client gates, inert framework, listeners and native service");
     }
 }

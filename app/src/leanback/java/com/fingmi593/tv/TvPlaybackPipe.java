@@ -350,7 +350,13 @@ public final class TvPlaybackPipe {
 
         private void releaseMedia() {
             open.set(false);
-            if (media!=null) { media.dispatcher().cancelAll(); media.connectionPool().evictAll(); }
+            if (media==null) return;
+            // client() creates a private dispatcher per route. Retire its workers
+            // without waiting on the TV thread or closing the next route's core.
+            var dispatcher=media.dispatcher();
+            dispatcher.cancelAll();
+            dispatcher.executorService().shutdown();
+            media.connectionPool().evictAll();
         }
 
         private void close() {

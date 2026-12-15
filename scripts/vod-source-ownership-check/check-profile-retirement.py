@@ -91,8 +91,9 @@ public class ClearMedia {
     }
     interface Call {interface Factory {}}
     static class OkHttpClient implements Call.Factory {
-        int cancels,evictions;
+        int cancels,evictions,shutdowns;
         OkHttpClient dispatcher(){return this;} OkHttpClient connectionPool(){return this;}
+        OkHttpClient executorService(){return this;} void shutdown(){shutdowns++;}
         void cancelAll(){cancels++;} void evictAll(){evictions++;}
     }
     static class TvXrayService {static final int STOP=2;static final String OWNER="owner";}
@@ -170,7 +171,7 @@ public class ClearMedia {
         boolean valid=eligible&&(replaced||detached)
                 &&a.host.unbinds==(closed?1:0)&&b.host.unbinds==(closed?1:0)
                 &&b.errors==(closed?1:0)&&second.media.cancels==(closed?1:0)
-                &&second.media.evictions==(closed?1:0)
+                &&second.media.evictions==(closed?1:0)&&second.media.shutdowns==(closed?1:0)
                 &&second.service.stops.equals(closed?List.of(second.token):List.of());
         KeyStore.unavailable=false;a.stop();b.stop();saved.clear();Handler.drain();
         return valid;
