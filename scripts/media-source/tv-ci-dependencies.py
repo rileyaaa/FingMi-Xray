@@ -25,6 +25,7 @@ PUBLISHERS = {
 }
 SECONDS = 2400
 CHUNK = 1 << 20
+JUPNP = runpy.run_path(str(HERE / "tv-jupnp-checkout.py"))
 OMITTED = ("JBR_GRADLE_DISTRIBUTIONS", "SDK_NDK_EMULATOR", "APT_MEDIA_TOOLS",
            "NATIVE_SOURCE_AND_DERIVED_INPUTS")
 
@@ -81,6 +82,15 @@ def load_plan():
     for row in plan["MAVEN"]:
         known = observed_sizes.setdefault(row.sha256, row.exact)
         need(row.exact == known, "SHARED_DIGEST_SIZE_CONFLICT")
+    core_compiler = [row for row in plan["COMPILER"] if row.address == JUPNP["URL"]]
+    core_maven = [row for row in plan["MAVEN"] if row.checkout == JUPNP["COORD"]]
+    need(len(core_compiler) == len(core_maven) == 1 and core_maven[0].address == JUPNP["URL"],
+         "JUPNP_LOCK_COORDINATE_MISMATCH")
+    try:
+        JUPNP["check_pin"](core_compiler[0].sha256)
+        JUPNP["check_pin"](core_maven[0].sha256, core_maven[0].exact)
+    except JUPNP["Refused"] as error:
+        raise Refused(str(error)) from None
     compiler = {row.sha256 for row in plan["COMPILER"]}
     overlap = sum(row.sha256 in compiler for row in plan["MAVEN"])
     need(overlap == 114, "COMPILER_MAVEN_INTERSECTION_CHANGED")
@@ -187,10 +197,18 @@ def verify(plan, root, open_https, report, *, clock=time.monotonic, seconds=SECO
             try:
                 remaining(clock, deadline)
                 method = "publisher"
+                vendor = (phase == "COMPILER" and entry.address == JUPNP["URL"] or
+                          phase == "MAVEN" and entry.checkout == JUPNP["COORD"])
+                if vendor:
+                    JUPNP["check_pin"](entry.sha256, entry.exact or None)
                 if phase == "MAVEN" and entry.sha256 in verified:
                     size = verified[entry.sha256]
                     need(size == entry.exact, "SAME_JOB_SEED_SIZE_MISMATCH")
                     method = "seed"
+                elif vendor:
+                    size = len(JUPNP["read_checkout"](root, entry.sha256, entry.exact or None))
+                    remaining(clock, deadline)
+                    method = "checkout"
                 else:
                     size = from_checkout(root, entry, clock, deadline) if phase == "MAVEN" else None
                     if size is None:
@@ -200,7 +218,7 @@ def verify(plan, root, open_https, report, *, clock=time.monotonic, seconds=SECO
                 # Keep only the compiler hashes as the same-job reuse set.
                 if phase == "COMPILER":
                     verified[entry.sha256] = size
-            except Refused as error:
+            except (Refused, JUPNP["Refused"]) as error:
                 result["state"] = "INCOMPLETE"
                 report.update(status="INCOMPLETE", reason=str(error))
                 return False

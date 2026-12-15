@@ -16,6 +16,7 @@ from xml.etree import ElementTree
 
 HERE = Path(__file__).resolve().parent
 A = runpy.run_path(str(HERE / "tv-assemble.py"))
+JUPNP = runpy.run_path(str(HERE / "tv-jupnp-checkout.py"))
 O, ROOT = A["O"], A["ROOT"]
 read, sha, require = A["read"], A["sha"], A["require"]
 LOCK = "69a935380c720973e8f35bc9ec0c162762a914e462fc0300245b4aa19ea64ef3"
@@ -156,7 +157,10 @@ def layout(seed, output, inventory, fetch=False):
         target = Path(tmp) / "verified"
         for path, (pin, size, repo) in inventory.items():
             local = seed / path
-            if local.exists() or local.is_symlink() or not fetch:
+            if path == JUPNP["COORD"]:
+                require(repo == "central", "JUPNP_LOCK_ORIGIN_MISMATCH")
+                body = JUPNP["read_checkout"](ROOT, pin, size)
+            elif local.exists() or local.is_symlink() or not fetch:
                 body = read(local, pin)
             elif (ROOT / "m2" / path).is_file():
                 body = read(ROOT / "m2" / path, pin)

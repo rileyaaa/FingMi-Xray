@@ -1,0 +1,2978 @@
+{
+  "commit": "c7e1a0cb71adc1712d3ebff2c9b665fb5995f9e5",
+  "entries": [
+    {
+      "bytes": 33,
+      "file": ".gitattributes",
+      "git_blob": "fcf9b296f32bd2aba93abc85185924eded581a19",
+      "git_mode": "100644",
+      "sha256": "9ced5a0b6a7b75ab7cadd40aadfc07b884e44f7e9cfd6e29cea1e06c165838d8"
+    },
+    {
+      "bytes": 82,
+      "file": ".gitignore",
+      "git_blob": "0026913c35eaa9ff85e89a03d1aeae7f47bb0211",
+      "git_mode": "100644",
+      "sha256": "8af74728497dc39f160a6f3a5119ac9c818639c1e5f0fc43d9de5a136bb55189"
+    },
+    {
+      "bytes": 255,
+      "file": ".mvn/wrapper/maven-wrapper.properties",
+      "git_blob": "058db7bcd530469b4d23087de6fbf603522ce7fc",
+      "git_mode": "100644",
+      "sha256": "4e2728a92100d3dea6825d573c1e716c6803f34ba9ae5a43ea967adcd04852c2"
+    },
+    {
+      "bytes": 14,
+      "file": "CNAME",
+      "git_blob": "fecad5db51be75765902760009b50f5ad191270d",
+      "git_mode": "100644",
+      "sha256": "a03491b6632e0598f0a98582d767a6d8c92e571b7cf3d63aaf16eacea71c4b04"
+    },
+    {
+      "bytes": 6515,
+      "file": "CONTRIBUTING.md",
+      "git_blob": "b382ab652b27c828eee02ab64a6c36e665c8f2e5",
+      "git_mode": "100644",
+      "sha256": "0c3f9a5b4815f3b1a1719852f50d8632c7f055e9e985b9566959e683acce2210"
+    },
+    {
+      "bytes": 18454,
+      "file": "LICENSE.txt",
+      "git_blob": "6234f92b667d3d74f23174549fa1562f4fd14b25",
+      "git_mode": "100644",
+      "sha256": "2f363a852eca3607165d6ab592fe250cef7b46809b4ab718b4e16cf6b0f07bb5"
+    },
+    {
+      "bytes": 4366,
+      "file": "README.md",
+      "git_blob": "6047d62ce0fe8e016a6b1a2e28258cced9f79d63",
+      "git_mode": "100644",
+      "sha256": "b034adff11242cbc3c18d6bf351e27422053f4f43ac2f28c85b484abd2c64238"
+    },
+    {
+      "bytes": 934,
+      "file": "SECURITY.md",
+      "git_blob": "5954ba6686d7be0c3a6d2efc3d812231e81d12a5",
+      "git_mode": "100644",
+      "sha256": "6fcb127d9d61242de3fc1dfe33d26cf5baf42eee505b9875208b8d420c04d00c"
+    },
+    {
+      "bytes": 156,
+      "file": "bnd.bnd",
+      "git_blob": "98fbd1a30a2779855004e37c0ebf2ab657cac5ce",
+      "git_mode": "100644",
+      "sha256": "65b0be6b83b85de433a9f0773be1295e62721380d5ff38c24c2dc707cf924d0c"
+    },
+    {
+      "bytes": 1932,
+      "file": "bom/compile/pom.xml",
+      "git_blob": "196e0925c365c8243399cb8ffebdbeeee4e38517",
+      "git_mode": "100644",
+      "sha256": "43fec2c1030e2905ca3225b5ea88277f6643c287e00ef7073074e89e32c0eaab"
+    },
+    {
+      "bytes": 1281,
+      "file": "bom/jupnp/pom.xml",
+      "git_blob": "219483f512f60ab28e147b9d2f8978c5c2efeab6",
+      "git_mode": "100644",
+      "sha256": "1a9cb2c731f1c607dac825d01c09ce1cf24638b4c13c77ec346480bd20ac4719"
+    },
+    {
+      "bytes": 879,
+      "file": "bom/pom.xml",
+      "git_blob": "a4842befa83a496ff445d78c06754e88af52c11e",
+      "git_mode": "100644",
+      "sha256": "1753374f9e48cfff88fff21f8f4a649ed6423f49f759b47e4afda1465d782744"
+    },
+    {
+      "bytes": 1274,
+      "file": "bom/runtime-index/pom.xml",
+      "git_blob": "5adfa531a7788c0a0119e592e60bfc41100e5570",
+      "git_mode": "100644",
+      "sha256": "27e1a59f36f841255d122275cec5e35663057e478ac81411cbd6ed1e00234f45"
+    },
+    {
+      "bytes": 3761,
+      "file": "bom/runtime/pom.xml",
+      "git_blob": "59ff8e13e81bc9efbc88abca86c5866166c31ab5",
+      "git_mode": "100644",
+      "sha256": "b70d5fce65a13f0c93fb427a2e0964085fa214088ea7f048b0cd7c82a4c0e750"
+    },
+    {
+      "bytes": 1265,
+      "file": "bom/test-index/pom.xml",
+      "git_blob": "9171229d8b2498162a071c5d2729a50066bd5bc8",
+      "git_mode": "100644",
+      "sha256": "0676a6dd35fccd85cf4626c11fb798ceb099876f91836209bde284f10aa650d6"
+    },
+    {
+      "bytes": 2226,
+      "file": "bom/test/pom.xml",
+      "git_blob": "091343089faa957fd9183f7d5ddbfe5be0a3f8d7",
+      "git_mode": "100644",
+      "sha256": "82ca50450307147e4657ea5992e628a269e9dd888361cdecdac14da8b72f205b"
+    },
+    {
+      "bytes": 2016,
+      "file": "bundles/org.jupnp.android/pom.xml",
+      "git_blob": "769cad874a901bacd05dffd85591ca5efea44ecf",
+      "git_mode": "100644",
+      "sha256": "b4c3c55326f78a5d945b20414527cca711def0b22d052eee193933d712e68c31"
+    },
+    {
+      "bytes": 1010,
+      "file": "bundles/org.jupnp.osgi/pom.xml",
+      "git_blob": "9fcfb3f82580427978ba04cb2eac38844f1ce6f3",
+      "git_mode": "100644",
+      "sha256": "299da31c55c4c60b2ccba26cbfd2ac2ecd3ad795f10de35b04c60a0f567afdcf"
+    },
+    {
+      "bytes": 1120,
+      "file": "bundles/org.jupnp.support/pom.xml",
+      "git_blob": "56830fb369896ddc5b49359d599c1635a9133888",
+      "git_mode": "100644",
+      "sha256": "9fdf225eb3883a22bb8cb2666a79e2b04a4149f5732f8c9bedab8bc3ce2de9fb"
+    },
+    {
+      "bytes": 189,
+      "file": "bundles/org.jupnp/bnd.bnd",
+      "git_blob": "077c868fca3b8c6e0d77db0052526aea5274defe",
+      "git_mode": "100644",
+      "sha256": "35da8672061845b6c74b7c10114992337cb9a385029a397a76361edeb86cea95"
+    },
+    {
+      "bytes": 1337,
+      "file": "bundles/org.jupnp/pom.xml",
+      "git_blob": "17ec8cbf4cbac14c15ff00aab4be0636f79f102c",
+      "git_mode": "100644",
+      "sha256": "61344c6580aee5d5ffc7b2c723d45130a20be65a72db5f3b44bfdd6d30df8363"
+    },
+    {
+      "bytes": 14782,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/DefaultUpnpServiceConfiguration.java",
+      "git_blob": "55e2dceea5ba3eb7264fc3cc19cf4eac3bae1dd8",
+      "git_mode": "100644",
+      "sha256": "00d5909d08be18693d77f0d6cf9038b4d9b3ba3ac466321c4e3be9cf607681ff"
+    },
+    {
+      "bytes": 3828,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/Main.java",
+      "git_blob": "35c4d29891cbdb55fe42ffa792a6f97e309b5bea",
+      "git_mode": "100644",
+      "sha256": "2b0477a6f4abce2ffbdc50cd4f6cda6e9e09e14467035a7973c5fcb1f5090d02"
+    },
+    {
+      "bytes": 21881,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/OSGiUpnpServiceConfiguration.java",
+      "git_blob": "e3600a5da0cbc9bdc8a024f568adc7f481d026e4",
+      "git_mode": "100644",
+      "sha256": "0e93183177e902eb2d171b82c185f6431206a123c87ea2f889dc12843d6f91f3"
+    },
+    {
+      "bytes": 2510,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/OSGiUpnpServiceConfigurationEnabler.java",
+      "git_blob": "2fbf4dc2f9c2d234510dc823d87bd1737ce062aa",
+      "git_mode": "100644",
+      "sha256": "28aa0a6c379bc80f52b2cd0280455b547fe8e17f8d6f0c152a0fe001f3d8c014"
+    },
+    {
+      "bytes": 11291,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/QueueingThreadPoolExecutor.java",
+      "git_blob": "b9ab9bb3c111156548482645ee4649f992d47752",
+      "git_mode": "100644",
+      "sha256": "9b42d51d4fc0013dc80ab3566511f247c95f90b7f103b0134c6b7173a689b7c5"
+    },
+    {
+      "bytes": 1732,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/UpnpService.java",
+      "git_blob": "6d25cd25f03bdbde5472cadd691e7673386f1e66",
+      "git_mode": "100644",
+      "sha256": "14360d1b17b9776d8a287443556f8e22f2438edc17f808212e880ec6e8f2fa3e"
+    },
+    {
+      "bytes": 10720,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/UpnpServiceConfiguration.java",
+      "git_blob": "21d37e17fecd95831e9562296875d9afbde9b6ed",
+      "git_mode": "100644",
+      "sha256": "821bc435480ef519eaf22486174599e0b04994cee6e961f1191ff960c5eadc4d"
+    },
+    {
+      "bytes": 9205,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/UpnpServiceImpl.java",
+      "git_blob": "8984921c66dee3fd80b8c9a8fc505bd8a00e6de9",
+      "git_mode": "100644",
+      "sha256": "7d32b8a232f90d7097fc88d0913c45520ca33750206ef25ba3f2a14a4e56f398"
+    },
+    {
+      "bytes": 718,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/AllowedValueProvider.java",
+      "git_blob": "330f16b75458690170da8c7dda8a0a17cc41f886",
+      "git_mode": "100644",
+      "sha256": "9505efb308b381d970bfe2d046f5e5b57084ab213c897e484c86495fa03b7778"
+    },
+    {
+      "bytes": 765,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/AllowedValueRangeProvider.java",
+      "git_blob": "94d555b73e08a056b48801d3f8d43dc87e4a9761",
+      "git_mode": "100644",
+      "sha256": "16b65ccb5f1cef6a55c1e1c400bebbcbeb17eccc7aabb8d3baa8db85be495532"
+    },
+    {
+      "bytes": 1976,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/LocalServiceBinder.java",
+      "git_blob": "0ca7f1290fa8abf2af8ab695a71a6e3f9fd7764e",
+      "git_mode": "100644",
+      "sha256": "2cd82d1a579f8f946ec42a2d9f7f2109a7280f78264323a546225a5c2afa64fd"
+    },
+    {
+      "bytes": 999,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/LocalServiceBindingException.java",
+      "git_blob": "7dfe6d64bf6ced3cd742f2936ac9d27a45904198",
+      "git_mode": "100644",
+      "sha256": "9775ecc72cf62a1d88bc1aca3cc9d462eeaa35e5120f6579afe7219aff60277a"
+    },
+    {
+      "bytes": 13773,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/AnnotationActionBinder.java",
+      "git_blob": "a161d0da1ce0203cd93bacb475d8c94361de9d44",
+      "git_mode": "100644",
+      "sha256": "38a34d13b7f6e613a27f55773b38c1fbab5e33fb89e0affc67cad6d36ee872e3"
+    },
+    {
+      "bytes": 12124,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/AnnotationLocalServiceBinder.java",
+      "git_blob": "fbcc9f2fd86ac33b52513f44cccd34187cc01f3e",
+      "git_mode": "100644",
+      "sha256": "6be823dd54b9a13241cabb183ac394250d533b97f45bdf2091bfa258993188bb"
+    },
+    {
+      "bytes": 13410,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/AnnotationStateVariableBinder.java",
+      "git_blob": "b2a0281c9f50f9556dd75c979c1c06f5120c0162",
+      "git_mode": "100644",
+      "sha256": "720366b1f82845cd5fe6cb37c75da58df65406b37593e8a28923c8a85aa1e7e6"
+    },
+    {
+      "bytes": 964,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpAction.java",
+      "git_blob": "a77dc7089257a25aacec51ff5b7e0c1ba947dbe5",
+      "git_mode": "100644",
+      "sha256": "71f505d6df9d718b5228d0a811b75940f3934f5f88172b7b132ae34e59866b66"
+    },
+    {
+      "bytes": 995,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpInputArgument.java",
+      "git_blob": "b028abfd73fa63416debebf2829686b2eb0996c9",
+      "git_mode": "100644",
+      "sha256": "e8bf979c2af213459fa1bbec69ce49456c9299f43f54afc301753fe3244d7318"
+    },
+    {
+      "bytes": 997,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpOutputArgument.java",
+      "git_blob": "567f81be189fc1e4dd010ca0e23810829b367cfc",
+      "git_mode": "100644",
+      "sha256": "7910c642a3a0d96f5f4af7193aa8c7dccee6abfce885d9380106760159c9243b"
+    },
+    {
+      "bytes": 1113,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpService.java",
+      "git_blob": "2e28dddf72570edfef43064eab5741ae50b30eef",
+      "git_mode": "100644",
+      "sha256": "0ebd1fcde8f91074b345559a1520a2ce585d2a2aeafc0ecb051b903ad670d2c3"
+    },
+    {
+      "bytes": 960,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpServiceId.java",
+      "git_blob": "c2754ce7d3403604f2e889a5635810b15fe00f5e",
+      "git_mode": "100644",
+      "sha256": "86881fd60ad633434b367c603d9e6afc45af060742adc8727c335d6d92e09c2a"
+    },
+    {
+      "bytes": 996,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpServiceType.java",
+      "git_blob": "0fbc83c8e8924e887efc5754440e4a5a66261723",
+      "git_mode": "100644",
+      "sha256": "242f518f08c4d69e5775cb393b0777140a7151e9a3cb956fdb34ee1f121e000c"
+    },
+    {
+      "bytes": 1519,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpStateVariable.java",
+      "git_blob": "d143fa0ee24673c3c9e79f6b3d2b651035a971af",
+      "git_mode": "100644",
+      "sha256": "015c76edfbc7248abd38db434925008fec0158f6ce66a2748da1cc46ac1eb277"
+    },
+    {
+      "bytes": 1032,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/annotations/UpnpStateVariables.java",
+      "git_blob": "3c3df3eb5faba2d51ca11efa52542f3cc846fdd1",
+      "git_mode": "100644",
+      "sha256": "5d72632eb7983f967db8eee2fc213e0ba73409a098d02e12ba2a3366d0fcbf11"
+    },
+    {
+      "bytes": 1294,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableAction.java",
+      "git_blob": "622c0d0d033c791c738cacbce0ef19bffa528b14",
+      "git_mode": "100644",
+      "sha256": "9b4c34b6cbc6529fe989fd63cc48d0834fee732ad1a3b98b720d89774706a7e8"
+    },
+    {
+      "bytes": 1005,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableActionArgument.java",
+      "git_blob": "4e552e238238d3c6f6af1ae85894d35019f8ddd8",
+      "git_mode": "100644",
+      "sha256": "a1e2c57cab0560a6edb493ab195360ff021bbd7cd62c008da0485ec15a11a282"
+    },
+    {
+      "bytes": 1047,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableAllowedValueRange.java",
+      "git_blob": "0c502b016919bb0abd945641046e06d5dba4686e",
+      "git_mode": "100644",
+      "sha256": "1d6e43bedf3165d9af0042bec7613613a2bcb34ef255a2b23b670c0101ef29f1"
+    },
+    {
+      "bytes": 3934,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableDevice.java",
+      "git_blob": "65cb3b7c17273be0016a90c77094e1b6c702fdce",
+      "git_mode": "100644",
+      "sha256": "8ec371e8512f89eced4d0ee570d03fb26127030f2c9ffaec31be280d1466874a"
+    },
+    {
+      "bytes": 954,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableIcon.java",
+      "git_blob": "79d2998c71abdf70a85798698597c3ed4c0c7d58",
+      "git_mode": "100644",
+      "sha256": "4bee75748379a1cd7f23f66abfd8dfafec2cfc6ab1a8cd12795c66cb23d3f8ef"
+    },
+    {
+      "bytes": 2123,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableService.java",
+      "git_blob": "556ced9f25a15a116ac43566238fc07305d255ba",
+      "git_mode": "100644",
+      "sha256": "419d22ebdf509cded2302feda399d79e4bfbd93f7176ed1d73386cf946b81d63"
+    },
+    {
+      "bytes": 1801,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableStateVariable.java",
+      "git_blob": "d44362ad8f638e647e37c69e50886d3b420b639b",
+      "git_mode": "100644",
+      "sha256": "2e78ff7e3431bdb4f83fd2987099a84b6333fefd23b4c7c4964c5ef2481cefaf"
+    },
+    {
+      "bytes": 744,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/staging/MutableUDAVersion.java",
+      "git_blob": "3135f7e79d32de3dd92007e40bfe9e2be796653c",
+      "git_mode": "100644",
+      "sha256": "a13f623b983fe7c2003347b807e9724af74a19c296d5908c1831a36812aae2e3"
+    },
+    {
+      "bytes": 3419,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/Descriptor.java",
+      "git_blob": "d32ad7c6a2775c8abdeb5adb2e4462542ee2489e",
+      "git_mode": "100644",
+      "sha256": "4a3826e4783044d6578f9e5c9c2e354d4fef4abbc79e55e8cd956fdb425f7af4"
+    },
+    {
+      "bytes": 981,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/DescriptorBindingException.java",
+      "git_blob": "b1d20bc0f5340218b5794ce15a9cad7ad9ff528d",
+      "git_mode": "100644",
+      "sha256": "6f0b03d2364c0b62c48a98e4a6376b5dcbf445e0cd8284e09723ac0a0d67ec0c"
+    },
+    {
+      "bytes": 1464,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/DeviceDescriptorBinder.java",
+      "git_blob": "9f130c61b197a68f57b1387a9660573e4bec1bef",
+      "git_mode": "100644",
+      "sha256": "187254403a1ad6b947716ea7114c9268edeb5c229cc6c3f534c2cce3e1449af6"
+    },
+    {
+      "bytes": 13633,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/RecoveringUDA10DeviceDescriptorBinderImpl.java",
+      "git_blob": "591569cb937dc709f84d68a4009d62e6aba9862d",
+      "git_mode": "100644",
+      "sha256": "8d7a88000734b337e2157feb7004d83bc2b8c3e5062a09f228a0ba59f00fed59"
+    },
+    {
+      "bytes": 2208,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/RecoveringUDA10ServiceDescriptorBinderImpl.java",
+      "git_blob": "0f528ed12213d6ec70d3a2cbaf20efc2ff8884ae",
+      "git_mode": "100644",
+      "sha256": "c00e1e95701f994bdcdc09ada633c1c8b2a71c9829ea81b793300f22e70a9f01"
+    },
+    {
+      "bytes": 4005,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/RecoveringUDA10ServiceDescriptorBinderSAXImpl.java",
+      "git_blob": "326a5020d885c7ef89aa8fad0cd4d78d165ceb18",
+      "git_mode": "100755",
+      "sha256": "79a8ff6f29e0409f9be1af1ea6caa88efccbcb7a63e95f1e9e334fecfeb1a460"
+    },
+    {
+      "bytes": 1304,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/ServiceDescriptorBinder.java",
+      "git_blob": "0a4f0dae93114465441e0dec0676732e7ba50710",
+      "git_mode": "100644",
+      "sha256": "f2eaceafffd47796af5c72ad53c81f994228e9d8976a5e0200c52b365a49d524"
+    },
+    {
+      "bytes": 29872,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/UDA10DeviceDescriptorBinderImpl.java",
+      "git_blob": "70eef65b9691a7e54e08c079d3c4398e819d9d90",
+      "git_mode": "100644",
+      "sha256": "b8a2b54760c912743bfc8f88aa3f8601c9d55890846779425652a5c44b894ac0"
+    },
+    {
+      "bytes": 17379,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/UDA10DeviceDescriptorBinderSAXImpl.java",
+      "git_blob": "1b0ac95e8a74b8c9b9202d8706486a0ded04ceb1",
+      "git_mode": "100644",
+      "sha256": "20cdcbc5c78fdc62066be379a677c1a720f44a68bc0f9d5f4b64b21e12d0ec60"
+    },
+    {
+      "bytes": 22180,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/UDA10ServiceDescriptorBinderImpl.java",
+      "git_blob": "f2bc468c1bcc14a801e8e2afa95d61f6f1a82314",
+      "git_mode": "100644",
+      "sha256": "a3552ddb69dd789ede13a91c7478395c24790a0f60ae2ff4c03fbf6f744bde4e"
+    },
+    {
+      "bytes": 15167,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/binding/xml/UDA10ServiceDescriptorBinderSAXImpl.java",
+      "git_blob": "37bda062fe9ee46b7440e319a1c8c2bf9ee40fca",
+      "git_mode": "100644",
+      "sha256": "cf5b8dc60e1023fa04b24a05ab62f78d184ed06ac25f0fc1b29c63a846b33fd9"
+    },
+    {
+      "bytes": 7240,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/controlpoint/ActionCallback.java",
+      "git_blob": "38f1fbc48500f3fe3005765eac2a625bd3d78ead",
+      "git_mode": "100644",
+      "sha256": "60e4a3799254fa9efd7142a50d241c3a084ef85035cc7882685b9432d3a582ba"
+    },
+    {
+      "bytes": 1366,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/controlpoint/ControlPoint.java",
+      "git_blob": "0dd325a0ef5a4775589f612e8ce1337126d73ef7",
+      "git_mode": "100644",
+      "sha256": "1dcd6f11f6dd2b0755f47612129ad9e8df941606ecaa260bfc155ddc978ca0b0"
+    },
+    {
+      "bytes": 3743,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/controlpoint/ControlPointImpl.java",
+      "git_blob": "9b393e1102428858fb93ed986cd8c7a64b31ea18",
+      "git_mode": "100644",
+      "sha256": "dfe4a065c119cff5a1cc82208568a2082c25164d5fd2d51c4968379108bf9908"
+    },
+    {
+      "bytes": 15886,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/controlpoint/SubscriptionCallback.java",
+      "git_blob": "700aacfa2eef8ddd8e559d2330e73b5af6bfc4f5",
+      "git_mode": "100644",
+      "sha256": "3612b711cb977214c1bb5ced8680977c11b9b810cd6cdcdbb50d2f2a9e137df1"
+    },
+    {
+      "bytes": 945,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/controlpoint/event/ExecuteAction.java",
+      "git_blob": "db816f30a4d47d29d56724d0ae0bc6be83ce7dde",
+      "git_mode": "100644",
+      "sha256": "cfb8ac2f5e6229068f50f557dd11f6cae53a062d94924a9cce458ad275d2a9b9"
+    },
+    {
+      "bytes": 1490,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/controlpoint/event/Search.java",
+      "git_blob": "1dce9401ae60877055bdb2119ceeacb4cec47f69",
+      "git_mode": "100644",
+      "sha256": "06158385687285b0e99c72fb48cc17a0ac4ac6c5796f75e57d71ce3cfd16204d"
+    },
+    {
+      "bytes": 9656,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/http/CacheControl.java",
+      "git_blob": "436705100f6130ecf6cb7cdd7f9042e8cd7585ed",
+      "git_mode": "100644",
+      "sha256": "b838248a930f777da412cdb23652aabbc926a6b5ecf35c928a48bfd16112d075"
+    },
+    {
+      "bytes": 8325,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/http/Headers.java",
+      "git_blob": "2426a6e747f0f87bed4bb40026b95e81fdf7b394",
+      "git_mode": "100644",
+      "sha256": "48619067740320e975e6b8515b8d586a0076c7f87ec5e9bb9c9e0a01a8bf3baf"
+    },
+    {
+      "bytes": 3755,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/http/HttpFetch.java",
+      "git_blob": "49ee3aebd2371024833048cccd2d3713b012d0e7",
+      "git_mode": "100644",
+      "sha256": "1cacfbc32be05c924c2acd60752659606f18e94e8d21e26a7fd3dbc5400b1805"
+    },
+    {
+      "bytes": 5024,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/http/Query.java",
+      "git_blob": "b3ee96633a5f295617d1ecba77ef8deacb32bfc5",
+      "git_mode": "100644",
+      "sha256": "fefb1eb635426888ee704d7eb7b1d48262676ed51196bb46e1b35bc41b592058"
+    },
+    {
+      "bytes": 3939,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/http/Representation.java",
+      "git_blob": "b34bfb72fff9179cf1f8a9fc53416d029e36d8b6",
+      "git_mode": "100644",
+      "sha256": "4824dacc713e7fc8a2be141de2d0d6bd34ac5c33729c15f149498d3c168d7ebf"
+    },
+    {
+      "bytes": 8322,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/http/RequestInfo.java",
+      "git_blob": "d82f00441003bc1fbe826f11be63f8d3dc3c3267",
+      "git_mode": "100644",
+      "sha256": "7d4c26d3dee330fac8629ef53b177595e8273e0917e7eeca7313b60f6ca41831"
+    },
+    {
+      "bytes": 1825,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/internal/compat/java/beans/PropertyChangeEvent.java",
+      "git_blob": "8bf1916dd1746fdc0c3abf3748538f4c18f1db10",
+      "git_mode": "100644",
+      "sha256": "6b78876e19ab16ab386293c13b80415fd3f2079fb32ceb7084fbeaa85250b989"
+    },
+    {
+      "bytes": 1125,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/internal/compat/java/beans/PropertyChangeListener.java",
+      "git_blob": "80141ad6e51ee2d1466bec8dfe3eda15fd682bd0",
+      "git_mode": "100644",
+      "sha256": "db3b2b1941c1dd1c29351af794d17e72ccd0d6d2e2e5d9baa7e5e661aa0d3050"
+    },
+    {
+      "bytes": 2702,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/internal/compat/java/beans/PropertyChangeSupport.java",
+      "git_blob": "bfe5a59e790f4315652f02d7c2db292fe10c67da",
+      "git_mode": "100644",
+      "sha256": "05f74a6c30021d0b79258b8bbf34d58dcd171c11590beabaa62da11efd95ca85"
+    },
+    {
+      "bytes": 851,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/Command.java",
+      "git_blob": "fdf329b0a4495d10ffcb3c71c173b56e8d66d453",
+      "git_mode": "100644",
+      "sha256": "5f4bdbcb4e906ec36d84c1a33108b6e1e0ba1bfe1c35f970769103c3fdc7aaad"
+    },
+    {
+      "bytes": 3338,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/Constants.java",
+      "git_blob": "c538c048058372f830e72c09a733da7744cf39d6",
+      "git_mode": "100644",
+      "sha256": "86e76100df8a136b5d20c92a6d3d624c830f0196f6673712574952f10ff55c21"
+    },
+    {
+      "bytes": 10187,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/DefaultServiceManager.java",
+      "git_blob": "8f5213ffcc89b19a9e55d402a2c47983a9756374",
+      "git_mode": "100644",
+      "sha256": "8a5dc70220a1c83d164b00527227ce8871fca87374b80469af7db4e606c36a01"
+    },
+    {
+      "bytes": 2433,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/DiscoveryOptions.java",
+      "git_blob": "07e8c04e189e40fb2d780f7d79015e102661c3a9",
+      "git_mode": "100644",
+      "sha256": "47ad37fb1a2e73e011486ac2ad3b1ae9b808dcba6f06f3fc72858e141c591693"
+    },
+    {
+      "bytes": 2842,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ExpirationDetails.java",
+      "git_blob": "0ca005e99a284848622cf28f78897486da4749b7",
+      "git_mode": "100644",
+      "sha256": "a5bc6002d836abe8eac25106a85ad15d1f34dc774ed7643a7acb3328e93a8236"
+    },
+    {
+      "bytes": 2830,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/Location.java",
+      "git_blob": "ac1954d38f62491d0cd763e9f24f5b07bd36afd1",
+      "git_mode": "100644",
+      "sha256": "7b5fe9e424eb4ddf426ea7ff96f5eb647a0a3303740557b4a082045ac223cef2"
+    },
+    {
+      "bytes": 8867,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ModelUtil.java",
+      "git_blob": "dd550609906ac19708ee5a7f4c7a7c0accdc101b",
+      "git_mode": "100644",
+      "sha256": "085eeb231a699d14ea0b154bf76d376aca13f580457567432ed6ff2db8ec4d13"
+    },
+    {
+      "bytes": 7493,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/Namespace.java",
+      "git_blob": "9e8c0d39eab25b01418cbb438ed93c3dc9f4651e",
+      "git_mode": "100644",
+      "sha256": "afb89f9e35db3bb816715224aeb1bcefe66d58b1988ed9dc25549c0f061cf9e5"
+    },
+    {
+      "bytes": 2211,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/NetworkAddress.java",
+      "git_blob": "c3afe885d377bcd23c3b00930703aadb5e1e54cb",
+      "git_mode": "100644",
+      "sha256": "814267abb79ddf9ca7f8a85443bfa13c57b7a90181d89546ea8c75ebcb9c9817"
+    },
+    {
+      "bytes": 6077,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ServerClientTokens.java",
+      "git_blob": "6c814e36da795a6f2228039d449f04c82a9a50b4",
+      "git_mode": "100644",
+      "sha256": "49c8d696789d39327abd7293f8128ceea194927f8d7a03867b4a45b8cf90942e"
+    },
+    {
+      "bytes": 6251,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ServiceManager.java",
+      "git_blob": "ba583ce1198dd5b7089ac61136f35eb3135a1505",
+      "git_mode": "100644",
+      "sha256": "8979e6197c7686196d42ddf21f2e588267a2840e634a4dba4fc17d16dd1f6549"
+    },
+    {
+      "bytes": 2882,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ServiceReference.java",
+      "git_blob": "1150c7ac88bcac97d6e909f097f1298875f0ea64",
+      "git_mode": "100644",
+      "sha256": "57d6d62fcc9a2eab68bfbabd183dee15bf6d124751c4f912be24f08c30ea2bd4"
+    },
+    {
+      "bytes": 1476,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/UnsupportedDataException.java",
+      "git_blob": "91a99d0aef2a4e177a37756e84332a5c32b471e9",
+      "git_mode": "100644",
+      "sha256": "68204dc8cd69d3998f7663e4ba23b53515022dfb3b22fac5be144f3a830ec2b8"
+    },
+    {
+      "bytes": 938,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/UserConstants.java",
+      "git_blob": "ca92688ff3b58f07900a4c9bc5f1b40784e3cca8",
+      "git_mode": "100644",
+      "sha256": "03fc83a78a3acdaabeae962a8b900d90279c697223bb1576b83379d4c12017b1"
+    },
+    {
+      "bytes": 935,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/Validatable.java",
+      "git_blob": "2accbb1d1a73f0061dadf148350cdbc4eac13e2a",
+      "git_mode": "100644",
+      "sha256": "2e6fc9d2016506eacdf64ef4c44eb2590721c965cccf375aff11e4bfa50aca67"
+    },
+    {
+      "bytes": 1546,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ValidationError.java",
+      "git_blob": "6b07b4c91c8eca0c24af9445f356e69edaa2488f",
+      "git_mode": "100644",
+      "sha256": "17e2bcbb307c13459bd25d306750a302cb9c1196140fb20893b8c6387fafb315"
+    },
+    {
+      "bytes": 1226,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/ValidationException.java",
+      "git_blob": "7bdd0e0d1e01aa86c74c02dd6241bfede94ccc95",
+      "git_mode": "100644",
+      "sha256": "f3a6dd6cc3ffeea8e2a557b33e7a61bf7b4fae9059b9cea69b18022a981765f6"
+    },
+    {
+      "bytes": 4244,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/VariableValue.java",
+      "git_blob": "d2f5424a70788d91e940590f7fccad7b791664c5",
+      "git_mode": "100644",
+      "sha256": "4b2db500ba8a113c86e8f9ae826657ac44766c66518b3c95f77601ff231f1ef4"
+    },
+    {
+      "bytes": 8362,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/XMLUtil.java",
+      "git_blob": "eaa6dbd99adfc4d15fec032fc125606a3aa4fe3b",
+      "git_mode": "100644",
+      "sha256": "ef10867ae58b767699a030d468150e3a03601ddbab91e301c30b74eb0ea3e703"
+    },
+    {
+      "bytes": 6777,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/AbstractActionExecutor.java",
+      "git_blob": "2ccb600a5862f28f5144a7c439335cd9df1f6a53",
+      "git_mode": "100644",
+      "sha256": "3afe02a6bea757c07744da977bb23ac1a3b7766517ed24a696710621d1475949"
+    },
+    {
+      "bytes": 1349,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/ActionArgumentValue.java",
+      "git_blob": "a0131408d4a6912a4733995723c36281cfdb5eae",
+      "git_mode": "100644",
+      "sha256": "f048d17c45196e3cc6ed5547073d823431f50c149154f3603a068416c7301358"
+    },
+    {
+      "bytes": 913,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/ActionCancelledException.java",
+      "git_blob": "7435e19689bea69fe33552c6112056a818a17316",
+      "git_mode": "100644",
+      "sha256": "784e06a0a44ff062c4afe264e0e6865fb2a12eb0eaa6940d8537cf1e09a8ed03"
+    },
+    {
+      "bytes": 1858,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/ActionException.java",
+      "git_blob": "1aacfd993e4e74173a0e74edf5f9e4f552e790e8",
+      "git_mode": "100644",
+      "sha256": "a227082f01663ab4f367b29a33aefaca8fd45d8951edec2c092d1d91a35cdb4a"
+    },
+    {
+      "bytes": 874,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/ActionExecutor.java",
+      "git_blob": "ea8bfe776434b210d5a09383e6fedab420cf1de0",
+      "git_mode": "100644",
+      "sha256": "b1ec97da0d6bb9f60cd27e7196a4a7629850f4df937fadb63a05b768deae7d81"
+    },
+    {
+      "bytes": 6183,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/ActionInvocation.java",
+      "git_blob": "2897a56634b5e388489080ef2d1dc5aa1f19e697",
+      "git_mode": "100644",
+      "sha256": "e20c3738f47cca301a9894b48429e21bc2d6ac025ec8bee6ca2dca035d553e35"
+    },
+    {
+      "bytes": 8708,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/MethodActionExecutor.java",
+      "git_blob": "e299ae940139659a23864eb1ea4667f31e1a9767",
+      "git_mode": "100644",
+      "sha256": "32d6a885e05e07db12c13c00eef221d4f0a1165c47b79dff982b93748b61b27b"
+    },
+    {
+      "bytes": 3164,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/QueryStateVariableExecutor.java",
+      "git_blob": "bb39b0f05d2d9b9e7e28f89c76bcdb38363578f2",
+      "git_mode": "100644",
+      "sha256": "42d0d52d5de3bb5bf7635c4ee5b9bfbf2ae7f0643291b689bdeb547c8b6eb402"
+    },
+    {
+      "bytes": 1608,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/action/RemoteActionInvocation.java",
+      "git_blob": "7356768c40fa7f633ec7703c59a2efbc5f214303",
+      "git_mode": "100644",
+      "sha256": "47f70ba0eb0e53afc112966d251e389735f81eabf8c2cabc1de25b8c30d77573"
+    },
+    {
+      "bytes": 855,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/gena/CancelReason.java",
+      "git_blob": "7c56501c85d92d7a35dad0bb37b30ab431116443",
+      "git_mode": "100644",
+      "sha256": "70649c064741da9901b0fcaba36e2f3929a26a95b5ff1a994d3b526657230a57"
+    },
+    {
+      "bytes": 3080,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/gena/GENASubscription.java",
+      "git_blob": "f141b6ea4d9fc146a105b0425bcf5320592def05",
+      "git_mode": "100644",
+      "sha256": "eb983b12f59abd1c70330082db76489ecfe9874ae330f12db223bce74fb8fc94"
+    },
+    {
+      "bytes": 10727,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/gena/LocalGENASubscription.java",
+      "git_blob": "0e2bc1575a88a8de1bf01ae584a03574956a6f8a",
+      "git_mode": "100644",
+      "sha256": "47632c1121123f86fcd347747a65b6da520dbc2f5c485789fc16f573461c3434"
+    },
+    {
+      "bytes": 4324,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/gena/RemoteGENASubscription.java",
+      "git_blob": "d28e6732230ae6e5c5222df33b044c04aec0d159",
+      "git_mode": "100644",
+      "sha256": "c78b73f63ea381e363f14c731dd1d57470c8ea4d3ce0fb310dad49acbfc64851"
+    },
+    {
+      "bytes": 895,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/Connection.java",
+      "git_blob": "8557de68c145c00bd4ee3b2e41be11db8dac7334",
+      "git_mode": "100644",
+      "sha256": "567f98967c6e04dab82f9a3ebea281bd721fdab1ab4b5d2116911218eb5dc129"
+    },
+    {
+      "bytes": 2279,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/IncomingDatagramMessage.java",
+      "git_blob": "2da11c301765587ddb7b07197dec63d1f565b73d",
+      "git_mode": "100644",
+      "sha256": "f54dde2dd946d7fd5d961ba95c7751e11c239c10e3512210956c9a724453bf8e"
+    },
+    {
+      "bytes": 1889,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/OutgoingDatagramMessage.java",
+      "git_blob": "a7448e65091913cb64cc8e04a8b3971f607ced10",
+      "git_mode": "100644",
+      "sha256": "05db36576aa89c6d0a393a92d71dde03581f0e80c876b817c9409ceb5e9d5424"
+    },
+    {
+      "bytes": 2532,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/StreamRequestMessage.java",
+      "git_blob": "7c97fe1a6c4139df161f69a95d41c7bfb80907d1",
+      "git_mode": "100644",
+      "sha256": "93f75c7ef236ec17a96f12dd6583ef06c319548f66729d1f4b9903997fc2c647"
+    },
+    {
+      "bytes": 2338,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/StreamResponseMessage.java",
+      "git_blob": "dc7108daf912d8fe6a13eb5b6edf1596305e6f5d",
+      "git_mode": "100644",
+      "sha256": "18937c015b3685a163080519027f10c656024cc9c19a02b5c77056699fc20848"
+    },
+    {
+      "bytes": 6385,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/UpnpHeaders.java",
+      "git_blob": "6d0c4baa3d4b30a0e39d0d1135d18b496df7f226",
+      "git_mode": "100644",
+      "sha256": "03188d0c2aacb6c465c4d6601062c8c32fce309cc371853d3b78754fcb3b1496"
+    },
+    {
+      "bytes": 7039,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/UpnpMessage.java",
+      "git_blob": "628f91a0a31198d6591b1b606e68d0e4c93cce97",
+      "git_mode": "100644",
+      "sha256": "a1519f994caa883c861d4bff8de112dd60146baf6189972919c99f50208d8a85"
+    },
+    {
+      "bytes": 982,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/UpnpOperation.java",
+      "git_blob": "1bb5787f0afeed4a230e5b103ce66d818574b12f",
+      "git_mode": "100644",
+      "sha256": "63486da57db1cb17439e456627f62852e745eab7c638fc660b0752cdf75ff430"
+    },
+    {
+      "bytes": 2770,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/UpnpRequest.java",
+      "git_blob": "a8b83e32c87544477eaec9ec6a0ea4a8efd03964",
+      "git_mode": "100644",
+      "sha256": "5e310703ac8d1ef04de2b3331a78b49bb60885eb283f03329e7f47f7115e2302"
+    },
+    {
+      "bytes": 2853,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/UpnpResponse.java",
+      "git_blob": "10d43bcdafdd1bbcd00f8fde352c80c12f6eec07",
+      "git_mode": "100644",
+      "sha256": "622f654815f9506d07f89f6c5cce948e6c74bc298112220ab856ce32c83f92b9"
+    },
+    {
+      "bytes": 898,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/ActionMessage.java",
+      "git_blob": "5c261ebb757fd7dfeff9eb4b5de46c5ef8471881",
+      "git_mode": "100644",
+      "sha256": "39a8781988da02bcd6515774da87b58ca7a49d92544012d4064db651dd18a003"
+    },
+    {
+      "bytes": 727,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/ActionRequestMessage.java",
+      "git_blob": "ae254896f1da2c5b57fd62599bdb0da82b2ce989",
+      "git_mode": "100644",
+      "sha256": "3e63caacfa1fe564255c3c2bb7ee6e35ffb3755233490b9c6f1d225c56838039"
+    },
+    {
+      "bytes": 728,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/ActionResponseMessage.java",
+      "git_blob": "c001bc5c7674bb310e2e4c700e5732f3889c8ef8",
+      "git_mode": "100644",
+      "sha256": "ea180688c7f2eee76cf227c855fc3433187766f40ca619e5f26e948b8469c2ef"
+    },
+    {
+      "bytes": 2607,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/IncomingActionRequestMessage.java",
+      "git_blob": "4c16952e96e8c198c3c8c006858f621fa7464f2c",
+      "git_mode": "100644",
+      "sha256": "3e637c967289e949350be25f4d4e9214d0c028cd3c53ba012016278abc6f2701"
+    },
+    {
+      "bytes": 1763,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/IncomingActionResponseMessage.java",
+      "git_blob": "0a8106f820cfebfb9c34a5593009e136cae35388",
+      "git_mode": "100644",
+      "sha256": "572ddfe956358b3fca599985992b5fd03ab17af9b335bf67461a487da1b30249"
+    },
+    {
+      "bytes": 3946,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/OutgoingActionRequestMessage.java",
+      "git_blob": "71c0e538c56c3019186f901f710dc38a96f02acf",
+      "git_mode": "100644",
+      "sha256": "c951708e9b075b27ae2ce30abad4d0e9edf2477040e19276fa7d47353c97ca74"
+    },
+    {
+      "bytes": 2320,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/control/OutgoingActionResponseMessage.java",
+      "git_blob": "0706e72d41b7ba58861491c7693b551ee8e5573d",
+      "git_mode": "100644",
+      "sha256": "195d2177d3aa3a8dc046b509cd4bccc0d270f0a146c1ddf676ad9138746f9c05"
+    },
+    {
+      "bytes": 3997,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/IncomingNotificationRequest.java",
+      "git_blob": "1ea392230f126ae627a8b053385b055cc512c584",
+      "git_mode": "100644",
+      "sha256": "7a57ad161780b62ba90a737a11bd1eb98c56a660809aafb80003d277fe86eaab"
+    },
+    {
+      "bytes": 1906,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/IncomingSearchRequest.java",
+      "git_blob": "c576e643cabd51938961c7ba27f7c1e2b4554b2e",
+      "git_mode": "100644",
+      "sha256": "90be389c9967eaf12ee846771d0c43d5dfb7c2cb1298408e68603c211be23f6f"
+    },
+    {
+      "bytes": 3761,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/IncomingSearchResponse.java",
+      "git_blob": "f14d862335bafd857bd53c7c4c61613b0f7e9209",
+      "git_mode": "100644",
+      "sha256": "19cc45b4e46c810862baa987b0aae2a38e202472f7a054494906ed57d5602bc3"
+    },
+    {
+      "bytes": 2199,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingNotificationRequest.java",
+      "git_blob": "466064c2af5d78ab23a68c31e4741413832c4128",
+      "git_mode": "100644",
+      "sha256": "8e43a2b5992e5e28054da1fa32de4ac94bcf3768127c32750a728e0c4f3f3846"
+    },
+    {
+      "bytes": 1408,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingNotificationRequestDeviceType.java",
+      "git_blob": "fd3b85d55d86666de02070f6be486b6e3d8ecae3",
+      "git_mode": "100644",
+      "sha256": "49118bf86209145c49ca0ea91e14bee59b5bf1395a3805f3c1a819d8cebd7450"
+    },
+    {
+      "bytes": 1815,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingNotificationRequestRootDevice.java",
+      "git_blob": "eb3acadc63e510fa337569e167cd5d2aa09c1568",
+      "git_mode": "100644",
+      "sha256": "3434baa25d5af7bf1321174ebae08a32a5f1a7004a456f2ce5df356baf419054"
+    },
+    {
+      "bytes": 1484,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingNotificationRequestServiceType.java",
+      "git_blob": "26b9d8cd18f1929d6ec2e3d9ba0b3482653aaed2",
+      "git_mode": "100644",
+      "sha256": "1d851846f8f3ed761795cb323f4c7a2664cdf7c7671956ce07944a15c89a22cd"
+    },
+    {
+      "bytes": 1314,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingNotificationRequestUDN.java",
+      "git_blob": "51f9e3de04f11b05986ab2722e00970bf9f493bf",
+      "git_mode": "100644",
+      "sha256": "33674ea273d1a4fda8c37853ab33f24d2a9d9a22ebb1ee169594587827e11938"
+    },
+    {
+      "bytes": 1890,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingSearchRequest.java",
+      "git_blob": "af10e91e1333e1232a3cbb0e2b09e698acb5afa6",
+      "git_mode": "100644",
+      "sha256": "9363b6b6fd364de3ec74b2edc2bde558982257c197ad0632c68e92a680ea1ce3"
+    },
+    {
+      "bytes": 2235,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingSearchResponse.java",
+      "git_blob": "417d2380ce0f4a328f86ff2e884e8ab705dba39b",
+      "git_mode": "100644",
+      "sha256": "1cb9ffb14f4f15e43a86cc4480cdf955b5d5207fed51b41121a4595442d67b7f"
+    },
+    {
+      "bytes": 1409,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingSearchResponseDeviceType.java",
+      "git_blob": "09cecdd7518335ecbc9d25019af6622259c61848",
+      "git_mode": "100644",
+      "sha256": "96580605b98f41be5a16159009d7c053be78de7ac6a763f25c7765ba810f9d17"
+    },
+    {
+      "bytes": 1383,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingSearchResponseRootDevice.java",
+      "git_blob": "33cbdc128c27ad97eab7aad47fa114b1dbc9f84e",
+      "git_mode": "100644",
+      "sha256": "68fd8c7b5ca141d8b0e266885ec0387f2c97ed2b233f7679660682920c7faa9e"
+    },
+    {
+      "bytes": 1484,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingSearchResponseServiceType.java",
+      "git_blob": "f091d2f7866fe4f44bc4bd0d63a3178da24ba620",
+      "git_mode": "100644",
+      "sha256": "03419c2e0e6893518ea298f35de1f8708b1e87e3617c3676fdc627949a32ef3f"
+    },
+    {
+      "bytes": 1315,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/discovery/OutgoingSearchResponseUDN.java",
+      "git_blob": "10297b4c2ccca4518f6ecc34f7938930a2a152de",
+      "git_mode": "100644",
+      "sha256": "cb221ca36dee3dc218ad0a02732bfdde81425b6c48a5664b5239a28ea8e8ac91"
+    },
+    {
+      "bytes": 3373,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/IncomingEventRequestMessage.java",
+      "git_blob": "db284aa7b1d062fdc328700252728d365ce5b50c",
+      "git_mode": "100644",
+      "sha256": "8046ae6b0a7c0c3eb9c65c7223ead42cb226cc8cbd1c6fe6669bceb98f5c1cfd"
+    },
+    {
+      "bytes": 2241,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/IncomingSubscribeRequestMessage.java",
+      "git_blob": "d72f030a51af57776f0da131bcfba485d9ba9c79",
+      "git_mode": "100644",
+      "sha256": "aebcbdca50218f83a1b503aee4f37a6153437c68564d38eb47cebc124f84e6f6"
+    },
+    {
+      "bytes": 1722,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/IncomingSubscribeResponseMessage.java",
+      "git_blob": "f49667f942590b0fc89d71194a5ccdb8b8762e27",
+      "git_mode": "100644",
+      "sha256": "434a5533b97e3ff6cfc3f94b790be3da5f52ab0159d60263fb5b5f45b24d69af"
+    },
+    {
+      "bytes": 1838,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/IncomingUnsubscribeRequestMessage.java",
+      "git_blob": "ae5e8a98a12ba4a956bcc7647c7508da2f8902d8",
+      "git_mode": "100644",
+      "sha256": "da3814ccb48a775e0692c198d1e1bff2b9addba09a08e130c076957c04b40093"
+    },
+    {
+      "bytes": 2658,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/OutgoingEventRequestMessage.java",
+      "git_blob": "e45a33fd9f2de7ffd4024227837578d4f9c72df7",
+      "git_mode": "100644",
+      "sha256": "cdb7002db984891b45a6e5576540d5c3c2d3a81b46c36e7515c2f90d69306556"
+    },
+    {
+      "bytes": 1312,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/OutgoingEventResponseMessage.java",
+      "git_blob": "b4de5f41206c976f694a2fc527bffe6a9d85d4a3",
+      "git_mode": "100644",
+      "sha256": "42f79a401fffca88a2ff1db24a29f05be173c60b58d0a963538dd4f497266f53"
+    },
+    {
+      "bytes": 1609,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/OutgoingRenewalRequestMessage.java",
+      "git_blob": "ed0a74feb33587ae0c2a58c116b3e99f25125be2",
+      "git_mode": "100644",
+      "sha256": "5cec6b649974f08c9806993fb7e4953d0f1d383429ead4dc7c5cb3a745b2f6b3"
+    },
+    {
+      "bytes": 2004,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/OutgoingSubscribeRequestMessage.java",
+      "git_blob": "a3c77bffd39da135bbaebe5f7029c8b021e6cb84",
+      "git_mode": "100644",
+      "sha256": "d2c9b2d39ac68402ea46217cad4666253854390ba944db71714aefbdf297b1bc"
+    },
+    {
+      "bytes": 1645,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/OutgoingSubscribeResponseMessage.java",
+      "git_blob": "8de000ef6982b72b6d4c59fc293f76f9cabb105f",
+      "git_mode": "100644",
+      "sha256": "439462dcfb48f8c0f18c54789b01415e4f3f5f985ddba79f64ec365bb808588a"
+    },
+    {
+      "bytes": 1451,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/gena/OutgoingUnsubscribeRequestMessage.java",
+      "git_blob": "08fc7588371e9ec6f1051f10cf78a2d921165055",
+      "git_mode": "100644",
+      "sha256": "e275d6a7addbab89ffac2012357e54653af411eb96612fdf70233808e180e3ad"
+    },
+    {
+      "bytes": 1096,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/AVClientInfoHeader.java",
+      "git_blob": "af9fc808dd57e770f4598c25d10226a56a6e4092",
+      "git_mode": "100644",
+      "sha256": "018a8176a48f02322183fbd85bfa294930ae0e82a3ceaba8cf3fc8021d8f4684"
+    },
+    {
+      "bytes": 3470,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/CallbackHeader.java",
+      "git_blob": "fd5d9f114e5773ae41cd0e8201d3dbcf59671170",
+      "git_mode": "100644",
+      "sha256": "b874784fd24b160c41f19e14564af006c16f21fc5676b518407653cdd968ce91"
+    },
+    {
+      "bytes": 1501,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/ContentRangeHeader.java",
+      "git_blob": "3edd05c78ae007473297a37136b500ccf617fd68",
+      "git_mode": "100644",
+      "sha256": "0f87c1e5939d56a7f72336518540db8891ff17a1d6f5e9eb9e91ff147c553685"
+    },
+    {
+      "bytes": 1821,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/ContentTypeHeader.java",
+      "git_blob": "c339392d8e2b9f34af6c50066511d83850860d1b",
+      "git_mode": "100644",
+      "sha256": "d6a258f550ec8eb918aaa3789972e2b8021411b977c2b4c635f4294f73bd8e66"
+    },
+    {
+      "bytes": 1383,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/DeviceTypeHeader.java",
+      "git_blob": "5472ae8ef9105f68ebb8c1a2624a574d6d6a89f3",
+      "git_mode": "100644",
+      "sha256": "b4c80fd6a66f153852915af57e826b01586dcf579bd222c1c6d29243318e041a"
+    },
+    {
+      "bytes": 1488,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/DeviceUSNHeader.java",
+      "git_blob": "34c37d2809470100bb383fe0c272e55199d1b588",
+      "git_mode": "100644",
+      "sha256": "c685b84bf446ed3bd071166be679fbd01a92a0e6eae533c32f711129e81b5275"
+    },
+    {
+      "bytes": 1200,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/EXTHeader.java",
+      "git_blob": "e817a2a5a293340b3f2cdb80ce5bcfb648642769",
+      "git_mode": "100644",
+      "sha256": "6b373d61fd2d6b827931509366ac9311b4884a869aa78726dc1020a43db6b44d"
+    },
+    {
+      "bytes": 1511,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/EventSequenceHeader.java",
+      "git_blob": "6a10256ae1f88ded0753e9e8def944747293e379",
+      "git_mode": "100644",
+      "sha256": "839305a84f598f0b396447490a39cf29153b35b2ff6cee8b2a7f1be1b2f57f1e"
+    },
+    {
+      "bytes": 2034,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/HostHeader.java",
+      "git_blob": "2e52667c64f7d65523ef34370f87b2937233438b",
+      "git_mode": "100644",
+      "sha256": "b525248d566b2bf95de2165c866b439dc7a7b9c3581705dd1faa886cdbe45d8b"
+    },
+    {
+      "bytes": 1560,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/InterfaceMacHeader.java",
+      "git_blob": "cd4c20c1158ac88348dead6970991b9179c6ddb3",
+      "git_mode": "100644",
+      "sha256": "5ed53a7400e62ac94ffc865854af2c71786827e112669a4e7c81b47994c72ba1"
+    },
+    {
+      "bytes": 990,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/InvalidHeaderException.java",
+      "git_blob": "69d44cd8ea829e97150f4e1544b8fad223ad3559",
+      "git_mode": "100644",
+      "sha256": "be21e6707ecac1fa0b91b74ee77e08b3898fcb83166e20bd129b75adabec5f95"
+    },
+    {
+      "bytes": 1486,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/LocationHeader.java",
+      "git_blob": "1519ab3608a8b7e598f3450693c1417282ffa4d4",
+      "git_mode": "100644",
+      "sha256": "24c898b3a5bcc601c4f33e9fc6c8bd94e8fbefd51a9bf229c117c9f6f91baa34"
+    },
+    {
+      "bytes": 2425,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/MANHeader.java",
+      "git_blob": "9f29cec27264364d6350467f0b5fc104715e4369",
+      "git_mode": "100644",
+      "sha256": "213fcea0b5a71578238b35cb1f40be54b003f5084730177a0ac4f03a7e909ffb"
+    },
+    {
+      "bytes": 1747,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/MXHeader.java",
+      "git_blob": "054c2e90a05e1d2a840a87d26ea96caacc5dc473",
+      "git_mode": "100644",
+      "sha256": "cba9ea0b035520acf1651d3d357447ec87f2d9e490e521bb643a3364dc3d8b43"
+    },
+    {
+      "bytes": 1738,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/MaxAgeHeader.java",
+      "git_blob": "3c12508d817341b78d195512534519404b65fc36",
+      "git_mode": "100644",
+      "sha256": "c518b68ae776082392e6b3c4da210a78e6131c941546d45519e92d4a4d77f7da"
+    },
+    {
+      "bytes": 1143,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/NTEventHeader.java",
+      "git_blob": "42d82cdb7879a496d9d9269461c5f53ce41b0980",
+      "git_mode": "100644",
+      "sha256": "f12821c8f202680e91503d64af86a7c796270d13f30d4b43a7aef4e3530f97f4"
+    },
+    {
+      "bytes": 1406,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/NTSHeader.java",
+      "git_blob": "50efbef28d4b5e4128839a93e52729baf0dec590",
+      "git_mode": "100644",
+      "sha256": "b544fd9fa5b610025135eecee324ed8b324a4471cf62b77640bed6e9d266ce0c"
+    },
+    {
+      "bytes": 1406,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/PragmaHeader.java",
+      "git_blob": "cf0f8a80a08400ff1a21b718ddae69bc0b5a13e8",
+      "git_mode": "100644",
+      "sha256": "f999fd47c77e2ad94ba13f590c7e69833d6db4909443ac6560c365b1f65549ac"
+    },
+    {
+      "bytes": 1402,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/RangeHeader.java",
+      "git_blob": "2a6d755176a7999b8514f4a59b9447e301377b10",
+      "git_mode": "100644",
+      "sha256": "60a878494e4fd88e4e9886beaf35430fa29bf01e997a81f31e2481bd66b44f61"
+    },
+    {
+      "bytes": 1160,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/RootDeviceHeader.java",
+      "git_blob": "8f4877eb80214d93f59ca310c3585b6e9fe218e3",
+      "git_mode": "100644",
+      "sha256": "42cfe6a0776549d36e58babe20b8a62b24c1b9ab161861baa1bcf64ed3720667"
+    },
+    {
+      "bytes": 1241,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/STAllHeader.java",
+      "git_blob": "b6feb5c2f64a7a44c6ed6f6239c2478662d403ac",
+      "git_mode": "100644",
+      "sha256": "dd26743dc084303221aed32cbcb3a8f0f76e0d48c9d64fd374c7bc583ab496e7"
+    },
+    {
+      "bytes": 5259,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/ServerHeader.java",
+      "git_blob": "867695488bb2058b2a092b41567e62315012623a",
+      "git_mode": "100644",
+      "sha256": "aecac9d88011d32250603c123adae889b3e926848d0ddc9f87e6e229babd7199"
+    },
+    {
+      "bytes": 1392,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/ServiceTypeHeader.java",
+      "git_blob": "f8f6f95c54f05e7f448390ab2c339323e608e1e3",
+      "git_mode": "100644",
+      "sha256": "83f110619d4a67de94fa8e741a656a2edbf8fb0b583b95fa7b5163091a2512a6"
+    },
+    {
+      "bytes": 1502,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/ServiceUSNHeader.java",
+      "git_blob": "c8543eec5c4c35793cdb5798186f73d7cad9719e",
+      "git_mode": "100644",
+      "sha256": "d3bf7ad121c4faae8b753929822f4180ab5a1894a3d6bbac1aa58c3a4c6f8cf9"
+    },
+    {
+      "bytes": 1791,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/SoapActionHeader.java",
+      "git_blob": "162430493273b42ad041e012822a868255a222a6",
+      "git_mode": "100644",
+      "sha256": "4e6f73aa4469f9d24a54455ba858e63be584a3a78288d7ff1413a1c4c142c3cf"
+    },
+    {
+      "bytes": 1284,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/SubscriptionIdHeader.java",
+      "git_blob": "3c7d795d3e57e7cbb70b4ab63d32c0abc9c73e4c",
+      "git_mode": "100644",
+      "sha256": "14b60509c6cf4ab62e86710eb1c154b27f296a7783b34292f46ae25cc45c83a8"
+    },
+    {
+      "bytes": 2036,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/TimeoutHeader.java",
+      "git_blob": "d57e15afd7056c71f8a3fb1aa0257d8b9a752b14",
+      "git_mode": "100644",
+      "sha256": "fcd04f418c29138521a85f086c3b678277e5e901d8d77bbe67a6513dd4a415a2"
+    },
+    {
+      "bytes": 1324,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/UDADeviceTypeHeader.java",
+      "git_blob": "90be1aea494f9bbed76b888fb7fd58592fbfcdab",
+      "git_mode": "100644",
+      "sha256": "55d5be440955a392a1fa0b5e7cada6f600023e24a6be84aa1f16c2789332924f"
+    },
+    {
+      "bytes": 1295,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/UDAServiceTypeHeader.java",
+      "git_blob": "2ec8dd8216d9499db360467b4da78a27a68ff5e0",
+      "git_mode": "100644",
+      "sha256": "bdd4fe617de9b23ad3975a6df97b6f8663c4361affcad5883fee636dd91b1552"
+    },
+    {
+      "bytes": 1428,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/UDNHeader.java",
+      "git_blob": "8adcd8630d6ea005cca92fed7a29a0229ed50490",
+      "git_mode": "100644",
+      "sha256": "98e115f9a9d5fb3da189513fd226f0e3f9d1e502817757ce53ea34bdc268696e"
+    },
+    {
+      "bytes": 1564,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/USNRootDeviceHeader.java",
+      "git_blob": "5962c9f32fcf076d4c1ff2a9cb912ed9166cf316",
+      "git_mode": "100644",
+      "sha256": "ae254f53117546da44fe9e7ccfb000967ff7154ede7071d18f24e7b0a5f930bd"
+    },
+    {
+      "bytes": 6594,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/UpnpHeader.java",
+      "git_blob": "ef7bebff919bd8a7a40452baae74c2127b734a22",
+      "git_mode": "100644",
+      "sha256": "7c8b6031c98f44882c628423b1a15872a8964bd30700db41c0f20081f11e3de8"
+    },
+    {
+      "bytes": 1106,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/message/header/UserAgentHeader.java",
+      "git_blob": "1097f13e32a59829450bb78f1e7ba8b6019cb57d",
+      "git_mode": "100644",
+      "sha256": "105e3723842ba3cbf8f01a6e5765318d8e04a39f4af84d5e7e67f086c239f69c"
+    },
+    {
+      "bytes": 7352,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/Action.java",
+      "git_blob": "caaeeca4c9b3282f2f04dc3aa44d9386d58b4702",
+      "git_mode": "100644",
+      "sha256": "a7fb3097cde137f94523e657d6b9be3ea9437556874e5ce0ba1c0376a4115396"
+    },
+    {
+      "bytes": 5093,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/ActionArgument.java",
+      "git_blob": "6f09531aae1dbb13a885cd633708a8e7c2b63c9a",
+      "git_mode": "100644",
+      "sha256": "120433de8eef04e86198dcc1ff6f23e0b50690182a2925fea82d2e9f85307019"
+    },
+    {
+      "bytes": 16461,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/Device.java",
+      "git_blob": "b2a7ac0d010bdc79045246051b7c1fe1a133de46",
+      "git_mode": "100644",
+      "sha256": "ed3bb29a1e87c6df161611d942871599be46fa38082c0a8f3560c499deed10a8"
+    },
+    {
+      "bytes": 9162,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/DeviceDetails.java",
+      "git_blob": "109d1826f35da79d4ee82ce77b9e4cda78789b45",
+      "git_mode": "100644",
+      "sha256": "d13325246b2e1a89107a5b0106d8d872f33472460416ead324109fc445eb6c5e"
+    },
+    {
+      "bytes": 2442,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/DeviceIdentity.java",
+      "git_blob": "6f8f4eda1ced9fe039cd25967e31123d18512471",
+      "git_mode": "100644",
+      "sha256": "7f9df005d39fa4c5a8410529f821a3c6a434c70e9f1609a22ea74d8f3b97c105"
+    },
+    {
+      "bytes": 7112,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/Icon.java",
+      "git_blob": "94975cc10ffc14746f4e2073a19a0e43120d5d90",
+      "git_mode": "100644",
+      "sha256": "ac554bbe5574420c0db14c4261bda52ad0e4fccf3e7c3259d35eb749a9a8df4e"
+    },
+    {
+      "bytes": 12678,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/LocalDevice.java",
+      "git_blob": "7e85f144be78cc901198c3526f3d24cc6ff24443",
+      "git_mode": "100644",
+      "sha256": "968bae39bfaaa635d01d8aafe4ef67bfe99c9875ad66cfb439791f134e0011ae"
+    },
+    {
+      "bytes": 4712,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/LocalService.java",
+      "git_blob": "375662dff58a415e1d03f6e2985db94781892bbf",
+      "git_mode": "100644",
+      "sha256": "c8b11f39d590f11b1be5087296d2be965247968f067dce8c1626d3f659668152"
+    },
+    {
+      "bytes": 1635,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/ManufacturerDetails.java",
+      "git_blob": "10098ad0a791f04ba9f45474054a62a5cc0ad5a6",
+      "git_mode": "100644",
+      "sha256": "65bc88fb7328abad7617f2603c5c013485b00ed88e4a5f20426a5b7f51911419"
+    },
+    {
+      "bytes": 2279,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/ModelDetails.java",
+      "git_blob": "55e7570622e1563657acfe2718a1ed7a9d515fa3",
+      "git_mode": "100644",
+      "sha256": "4b138c50e76fd4c88febf2730cfe207510f2362f0fc63fbb63870ec9616a46fe"
+    },
+    {
+      "bytes": 1908,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/QueryStateVariableAction.java",
+      "git_blob": "39cf9dfdab2dd47874097ee678196e65f8b0e17d",
+      "git_mode": "100644",
+      "sha256": "ffbd4d035ba55fead1abda5dfedde1b915e4f1d1198466588e39cf804431c32b"
+    },
+    {
+      "bytes": 8810,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/RemoteDevice.java",
+      "git_blob": "afa2ce144340676e7e8eb6938f45419f8ec2fe96",
+      "git_mode": "100644",
+      "sha256": "7a50095c686ee5de2bbe609c18bca3c4f4f81b098800db46a5cfcc41d524c507"
+    },
+    {
+      "bytes": 4135,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/RemoteDeviceIdentity.java",
+      "git_blob": "595c571bf5e195371ea8349ea690829a750e2b4a",
+      "git_mode": "100644",
+      "sha256": "c167f2c4a41d78d20690bb42bafb0dd29676fb912b24234697ca0de99b4dc7c0"
+    },
+    {
+      "bytes": 3376,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/RemoteService.java",
+      "git_blob": "aba1de8e7238820c8907f1c3ece0f85a345bfaff",
+      "git_mode": "100644",
+      "sha256": "b2a343ccc00f5bf909af4051a90c32236fefbd130615e6f7089c323669c36e3f"
+    },
+    {
+      "bytes": 6901,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/Service.java",
+      "git_blob": "0c2f300e07965acebe7854d2029234583643a2ea",
+      "git_mode": "100644",
+      "sha256": "9025cdea1c04dd3459882756781401ebee072e1a74affaea7ddd5b4a93c2df99"
+    },
+    {
+      "bytes": 3879,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/StateVariable.java",
+      "git_blob": "5ee46ce69c4d521d1f5c149faf8e2da6592691ab",
+      "git_mode": "100644",
+      "sha256": "12e1188a6f751252509029b5610975ed1e2159aa3bbc69b2f0505a691c1ba46a"
+    },
+    {
+      "bytes": 2460,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/StateVariableAllowedValueRange.java",
+      "git_blob": "fc65684d3925270a62a66bfae685b2b20a283445",
+      "git_mode": "100644",
+      "sha256": "060ab1489f84f6c716a62f844827b3850ee79e93ff3625ffe395e0f7004d0ca9"
+    },
+    {
+      "bytes": 1615,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/StateVariableEventDetails.java",
+      "git_blob": "963a3d244b1a057388a589af97b74086c950b53c",
+      "git_mode": "100644",
+      "sha256": "c8c24d7a9887d46ed9a5fbff60f819d518ed608ea478c2b2244e3efb667ef021"
+    },
+    {
+      "bytes": 4497,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/StateVariableTypeDetails.java",
+      "git_blob": "56e6228b61803f3e7799b28f76ec4353321f50e7",
+      "git_mode": "100644",
+      "sha256": "1f53f84db43b00b9c719a6047171cb97072c27f8f6097c3922e50cba4a1880e7"
+    },
+    {
+      "bytes": 1665,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/meta/UDAVersion.java",
+      "git_blob": "fd2118127ffc46a73462ce275b9edf92ae13cb61",
+      "git_mode": "100644",
+      "sha256": "9dd6e9241068b204fd8ec2c096ebc952777698552b4374a5eaf5397f6b2596f5"
+    },
+    {
+      "bytes": 1625,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/profile/ClientInfo.java",
+      "git_blob": "4b6f563d38f3943b6352a52214781f5a8d4cbe28",
+      "git_mode": "100644",
+      "sha256": "f41c31e0dbaffc2d960cea1fc0ade090996539c8910232e159c085190391c3c1"
+    },
+    {
+      "bytes": 1525,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/profile/DeviceDetailsProvider.java",
+      "git_blob": "ec29d1920ae455dd5a54e7de3d229eb8a2fb7eff",
+      "git_mode": "100644",
+      "sha256": "6fa503dc50ccc3e1a95955c20d7cc01c57e23ef49a2d75f6badc46e4de97efac"
+    },
+    {
+      "bytes": 3436,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/profile/HeaderDeviceDetailsProvider.java",
+      "git_blob": "4dfc5eb6584055309325489f69c291461ba40972",
+      "git_mode": "100644",
+      "sha256": "7585461886ce41329db234f211d3532694bd0760131f1f27bbe887ed893c27a8"
+    },
+    {
+      "bytes": 4284,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/profile/RemoteClientInfo.java",
+      "git_blob": "6012bb571f4eb5961dd8acba6a5b043edac311ba",
+      "git_mode": "100644",
+      "sha256": "a712391537e20ff686a06ea05ce7505da3aaa05cc0dd134357fa6dae319c1981"
+    },
+    {
+      "bytes": 902,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/DeviceDescriptorResource.java",
+      "git_blob": "11353716182e10877f79d2301e32eef7fb3b7421",
+      "git_mode": "100644",
+      "sha256": "b155c85503c4eb7389dc64c3da17d44176aeddcf234edf49455222c45d608cd8"
+    },
+    {
+      "bytes": 857,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/IconResource.java",
+      "git_blob": "57f9c2773207b7776ba4b539e2e779651be930b6",
+      "git_mode": "100644",
+      "sha256": "a01a8b2e85a9c336c662308b5435f9336aa5ca0396ade72ec1c8d8599dab6f03"
+    },
+    {
+      "bytes": 3241,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/Resource.java",
+      "git_blob": "ea7a33284a501d3513650b01154a5204e1be0074",
+      "git_mode": "100644",
+      "sha256": "8c920fdfc16d33f4dc2ed4dae96b757c09056a90eb250f3ee953e75648495710"
+    },
+    {
+      "bytes": 901,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/ServiceControlResource.java",
+      "git_blob": "9dc7f3f7fcdbb2fa5b949e1fcc6c53cbdda4c752",
+      "git_mode": "100644",
+      "sha256": "ff018559fbaf3a013c51f38ce6cb4fe3bf48ef5b35e0e9cda0633ab7e206bdcf"
+    },
+    {
+      "bytes": 907,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/ServiceDescriptorResource.java",
+      "git_blob": "5c8fc92b3759d0d8b9339cb36efc26e4557390f5",
+      "git_mode": "100644",
+      "sha256": "0854ba490ecbb61a57e2f25baf7cc07f46c4f4256ab47c96c9f9ee11f48e60a9"
+    },
+    {
+      "bytes": 916,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/ServiceEventCallbackResource.java",
+      "git_blob": "bc15c7ee24590d42485e1426e272377317ecfc44",
+      "git_mode": "100644",
+      "sha256": "ec40a85adca0840d021ba2bbec77ef767f1f32f967bfff098fd40494639e87e2"
+    },
+    {
+      "bytes": 921,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/resource/ServiceEventSubscriptionResource.java",
+      "git_blob": "f5a940ab8d37a8f18ae5608b10bca123e5b0cab4",
+      "git_mode": "100644",
+      "sha256": "3f4545616edea855f5538401c92921d87e6a633fb8df0bcc5396e913efd724e4"
+    },
+    {
+      "bytes": 1385,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/state/FieldStateVariableAccessor.java",
+      "git_blob": "a803b85b95c511c0dfb362f68182d4f9b0b5efa6",
+      "git_mode": "100644",
+      "sha256": "1b0ed361d6d3052d8ef74d45e662748914e9930bb0d756325492189574d4a802"
+    },
+    {
+      "bytes": 1422,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/state/GetterStateVariableAccessor.java",
+      "git_blob": "d15ba13a8fd360462386b1c876006d470773dc79",
+      "git_mode": "100644",
+      "sha256": "8cd576804376034ae0351b38869f4d705450fa1d031def468e5275fb70c6a3a5"
+    },
+    {
+      "bytes": 2056,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/state/StateVariableAccessor.java",
+      "git_blob": "3f7eeb6c550f156740d5a3cec47e734252c47c6e",
+      "git_mode": "100644",
+      "sha256": "fa990e82bb74601efa087847761518a90b5860696960af0b0d1ed0223b04ef55"
+    },
+    {
+      "bytes": 1306,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/state/StateVariableValue.java",
+      "git_blob": "a2cd2a280445c4f9772c14ded0ae94413ac9721e",
+      "git_mode": "100644",
+      "sha256": "ff68b09fe974f3303c3cf89993900debfd5c177199a3fae19689f1b07c0f2a83"
+    },
+    {
+      "bytes": 2235,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/AbstractDatatype.java",
+      "git_blob": "0057a58702faaba4e0a019762331e782dd9d1634",
+      "git_mode": "100644",
+      "sha256": "e7971d0e1fea8ec651146d99590ad8283fb9d2edb05724752d1e2cfec4d80675"
+    },
+    {
+      "bytes": 1706,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/Base64Datatype.java",
+      "git_blob": "5e7136289cd73a80e476accdba1471f90c066272",
+      "git_mode": "100644",
+      "sha256": "33e39ad0b8e65af86318ef41226bcf3f4c8d2c20a116135243c599dc7d5b735a"
+    },
+    {
+      "bytes": 1519,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/BinHexDatatype.java",
+      "git_blob": "14a5fac29fb1bf50861f6ccb0433dceb9daec443",
+      "git_mode": "100644",
+      "sha256": "e9a6ebfec3e96651f8f511f9d78daba5b371d0094e8d032eb57642ade8c89126"
+    },
+    {
+      "bytes": 1724,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/BooleanDatatype.java",
+      "git_blob": "96df8499bdcf53390794dc2e1ecb1a28ddfd4ae8",
+      "git_mode": "100644",
+      "sha256": "7b13929378290827d5f096b6f223dd96673af6eaeb0fbdda5323637c74020c95"
+    },
+    {
+      "bytes": 3721,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/BytesRange.java",
+      "git_blob": "184e47e1a3b8d008a175a83069f015347a6f92da",
+      "git_mode": "100644",
+      "sha256": "2889c93ccd2a6766d4110f0e38da63ae6194486f26f77dfaa611c23e49be6302"
+    },
+    {
+      "bytes": 1099,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/CharacterDatatype.java",
+      "git_blob": "123d15850739419d386a379fa31997f486d8fca7",
+      "git_mode": "100644",
+      "sha256": "cca694092fd0c1e4818f6532ecc104120a0fda8d1a45228c6ec97bbe94a6b4e5"
+    },
+    {
+      "bytes": 1171,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/CustomDatatype.java",
+      "git_blob": "12a49f2ebb7a4b8ae06f34a0d003bcf75dbde770",
+      "git_mode": "100644",
+      "sha256": "838b34c4311b5f05e460738be187a3bd102aa2bb199f9f60ea05479924feeeb5"
+    },
+    {
+      "bytes": 1956,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/DLNACaps.java",
+      "git_blob": "3c6b7ff215132158cfc8bc514832c00b86797d25",
+      "git_mode": "100644",
+      "sha256": "6f841ca8d01be9d306ac7d932265e9dcbee5cd3e9766d6f51fd11a04990c9f20"
+    },
+    {
+      "bytes": 2796,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/DLNADoc.java",
+      "git_blob": "e865a7a556b01c777dc964b67f9b4f9dae8aef1b",
+      "git_mode": "100644",
+      "sha256": "fd6d4af8935a3bec6c7b3668b1bb1560662f4a1c7411da87d0a0100828dac670"
+    },
+    {
+      "bytes": 8521,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/Datatype.java",
+      "git_blob": "e47111f9bdf1dc1d9b7749fbe68883b3bfaddc7c",
+      "git_mode": "100644",
+      "sha256": "676d005a430f5506ccc87305c844dcd2fbfd38203d9998a8f691b3518e3d50cf"
+    },
+    {
+      "bytes": 2920,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/DateTimeDatatype.java",
+      "git_blob": "a74750e1834de1567459a2d3a684c2bbf43fe197",
+      "git_mode": "100644",
+      "sha256": "d40a6e39da6da6b094e54de82a87182343b12eb779d0d16d8aba60628c4f80a0"
+    },
+    {
+      "bytes": 6228,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/DeviceType.java",
+      "git_blob": "00a7fe5f1076966dbb44e5e0e0d0ba583fe9fe3d",
+      "git_mode": "100644",
+      "sha256": "6f2b00da5798a37a895c7b68190ef207d4753c8b5febb5f62f97672485b1b58f"
+    },
+    {
+      "bytes": 1251,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/DoubleDatatype.java",
+      "git_blob": "cfbc177683389bec47973dce66d6697fa5f39dc7",
+      "git_mode": "100644",
+      "sha256": "76ae93132d857e9bc4a7187d65c0a4e953c8dd8c30c270844dae3f177062af44"
+    },
+    {
+      "bytes": 3029,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/ErrorCode.java",
+      "git_blob": "59cdf7dca7f5961512a930aeb3f79c868e4b90ab",
+      "git_mode": "100644",
+      "sha256": "9bec1837752d03729aeb46766a8e0feef0f18c77c7932a5570e663687d254381"
+    },
+    {
+      "bytes": 1250,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/FloatDatatype.java",
+      "git_blob": "1ebfad47858481aedffe226afd3c698e44267c2a",
+      "git_mode": "100644",
+      "sha256": "351c680fa776b3c18fefc295fab6c2e2294088f644d73c970239a4d166454017"
+    },
+    {
+      "bytes": 1822,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/HostPort.java",
+      "git_blob": "4a74f6d4b0c3ae91906405cd3f2c2cb930404976",
+      "git_mode": "100644",
+      "sha256": "de084dc3ffa0e5b5c384ee31379789284ddb16c8675b9e1f68566f8d6bee83ab"
+    },
+    {
+      "bytes": 2933,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/IntegerDatatype.java",
+      "git_blob": "cf1f29d10a62451134b1ed4888034427b15f8291",
+      "git_mode": "100644",
+      "sha256": "e34266d3f0b83dc2e626c1fd464bd8264595bb126d29f255fd523488a56327e0"
+    },
+    {
+      "bytes": 957,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/InvalidValueException.java",
+      "git_blob": "16dae8bd14b5bcb7f3ca9f5a705c9836a2bc560d",
+      "git_mode": "100644",
+      "sha256": "0701f7a35ff1ecd7d6e31abd803ea5c285279e9c4af3d23056bb2bdc1b3108a6"
+    },
+    {
+      "bytes": 2427,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/NamedDeviceType.java",
+      "git_blob": "5c3868524515f76c4fcf6485737b27ffea546cb5",
+      "git_mode": "100644",
+      "sha256": "7f0d20dd1aeb07c7783a43b530dafc1566691fe7b4c8d6f7a8bc3fe83d4eb2aa"
+    },
+    {
+      "bytes": 2453,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/NamedServiceType.java",
+      "git_blob": "14979bf3f8ee8c835a75f43c60346b9dddcc77d6",
+      "git_mode": "100644",
+      "sha256": "ad1ef0a964925d4a40c7adb97c1952155ced66dd9f19f845ba7b101ad52edfe7"
+    },
+    {
+      "bytes": 1109,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/NotificationSubtype.java",
+      "git_blob": "fbc4b7dbbfd78aeabb9aaac53bcb299e2bf864f5",
+      "git_mode": "100644",
+      "sha256": "f6bdf6c1c950939a721262e8f2a3941c55d2ced7c700c0f70af326de106df61c"
+    },
+    {
+      "bytes": 2370,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/PragmaType.java",
+      "git_blob": "151362a3518b171f811a421db514ec9fd243f23f",
+      "git_mode": "100644",
+      "sha256": "58fbb8c245a81d92cc3b839c11df5a71d9bac0976a1c6915de6f79803274daa5"
+    },
+    {
+      "bytes": 4482,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/ServiceId.java",
+      "git_blob": "79bbfc9dfb50ede74d4112d84510dfa9feb84b10",
+      "git_mode": "100644",
+      "sha256": "feb725fbb3816360bf750ca90bbcc398dd58fb2d24298d31fb7702bce7e39c94"
+    },
+    {
+      "bytes": 7357,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/ServiceType.java",
+      "git_blob": "26cac020e1be45c7645f29359521004e41cbbfc7",
+      "git_mode": "100644",
+      "sha256": "0d42db218d6a3f5e10bf4c2179d65731ac7c7c0836db74e925151b27e133261d"
+    },
+    {
+      "bytes": 1375,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/ShortDatatype.java",
+      "git_blob": "12558cfbd9e9b9563c0ac5580d0b8118118c712b",
+      "git_mode": "100644",
+      "sha256": "13e12b782d86558463a67388d051756f9a9c1abd347adb6b0af85116c231432d"
+    },
+    {
+      "bytes": 4993,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/SoapActionType.java",
+      "git_blob": "0639ef0f8ce5c3f462962c279dc5c472b67b7e4a",
+      "git_mode": "100644",
+      "sha256": "b15a0e6cfec50a7e5f3f322d22bb087bae2b6c407513465f53387a45874069b7"
+    },
+    {
+      "bytes": 923,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/StringDatatype.java",
+      "git_blob": "46358461da1f15a0d08f0946656808b6538cd72c",
+      "git_mode": "100644",
+      "sha256": "154aa034b37005e9622a0ef9775d536b6bdc5c5b2ace5a53b52e24532d85e2b2"
+    },
+    {
+      "bytes": 2041,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UDADeviceType.java",
+      "git_blob": "c98e8d3efa48f446f31fc9a076f935e86d9379d2",
+      "git_mode": "100644",
+      "sha256": "4df5750e432b03df5c416f935c1a4126caa29688e99b8a512a806890f6fc612f"
+    },
+    {
+      "bytes": 3051,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UDAServiceId.java",
+      "git_blob": "1868f508709992154a9f0a18034848f5c4326136",
+      "git_mode": "100644",
+      "sha256": "0a53921777f8e19af6f09cf0c2e7b8521466145a51dd8b6fd8d0e8484404500e"
+    },
+    {
+      "bytes": 2030,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UDAServiceType.java",
+      "git_blob": "3fec24299ca701ded440e8c4ff2d7c782e786f4a",
+      "git_mode": "100644",
+      "sha256": "ade0d3bdf11ce16b8d5f48510632086ab41ce46e02b30b3ec0f8527f7183c55d"
+    },
+    {
+      "bytes": 4861,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UDN.java",
+      "git_blob": "a71db79a43c7c85c17fdfe26fa23622b561d76d4",
+      "git_mode": "100644",
+      "sha256": "062f96692b4e3356c1494b8b0d733d96009befa5f4156a9ecbcc69c8496c209c"
+    },
+    {
+      "bytes": 1111,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/URIDatatype.java",
+      "git_blob": "9ffa4b653548d7540ace59da9c4d48c675c841f8",
+      "git_mode": "100644",
+      "sha256": "33936e3cbd51f4a2ee5a16182ad1864bf7720314d0ce7a0cc011d293123ab4bf"
+    },
+    {
+      "bytes": 1023,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedIntegerFourBytes.java",
+      "git_blob": "311356a4d9f59b8603078861f492d3e188712dc6",
+      "git_mode": "100644",
+      "sha256": "c192223c4d3e685b823f491e55e1d6f0bc275b2c1f8eae9a349d832c393ab6f1"
+    },
+    {
+      "bytes": 1146,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedIntegerFourBytesDatatype.java",
+      "git_blob": "518a04a122d846c0a8ceaa623f076a162b7235f5",
+      "git_mode": "100644",
+      "sha256": "550fad9e6535bd8c368bb6900e5f32d0e596746f95317d66b0707bc904e12c82"
+    },
+    {
+      "bytes": 1013,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedIntegerOneByte.java",
+      "git_blob": "cfc40fe01e630c1d7fa2bcf2e8e1376a14e255e4",
+      "git_mode": "100644",
+      "sha256": "94ec30be12821268623c094c8ccf13388f5a580160168ff0be51a0d03d2b9481"
+    },
+    {
+      "bytes": 1138,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedIntegerOneByteDatatype.java",
+      "git_blob": "8a584033c6654d3feed3fdaaf2096f6a116c9be5",
+      "git_mode": "100644",
+      "sha256": "756e167bc09454ddf3113e1ae2fc2dc258354760e79fd0c49b253e9f114e363b"
+    },
+    {
+      "bytes": 1018,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedIntegerTwoBytes.java",
+      "git_blob": "585e7848b5d3a4aa6a036577edf1acd0c93d6907",
+      "git_mode": "100644",
+      "sha256": "bc6a8176caa4ccc76c4fd5326647fe710ec3c325f316c092ac5843c3b7a722b4"
+    },
+    {
+      "bytes": 1142,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedIntegerTwoBytesDatatype.java",
+      "git_blob": "87defc8c64cc146b43dbe8cd6affdd6e31e5eae9",
+      "git_mode": "100644",
+      "sha256": "8eb651b79692bd736176d1567155d6eeef01051931077c98d2f3eec0c0c8b44b"
+    },
+    {
+      "bytes": 3294,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/UnsignedVariableInteger.java",
+      "git_blob": "6695f0a249e3874feefae959b3f4a8e027635774",
+      "git_mode": "100644",
+      "sha256": "c8e4fef0b74f2540b25a73a6a9c555381743a2c6280dfb99d6a18e1e36856742"
+    },
+    {
+      "bytes": 2916,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSV.java",
+      "git_blob": "ec9c60b6feea556399458f89dec3849ae82e4b52",
+      "git_mode": "100644",
+      "sha256": "8cb4c075598be34886bbc54fe69203168103f1fd1a762450dfaf73577d2d9b5a"
+    },
+    {
+      "bytes": 880,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVBoolean.java",
+      "git_blob": "9f5a9e63a1bd82daecf9f1d3c7e4fd88b28e6063",
+      "git_mode": "100644",
+      "sha256": "94c549d4fdbc0cbe467c64c21063d988a6189a7be78aa6f13626ab6dff020b57"
+    },
+    {
+      "bytes": 873,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVBytes.java",
+      "git_blob": "a59587651db3e912dbb88db1fea26434dceea048",
+      "git_mode": "100644",
+      "sha256": "05363c134cdf4cb36ff3aea9c9cf3e4f37fec3434f2741276e567434e7a7941f"
+    },
+    {
+      "bytes": 888,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVCharacter.java",
+      "git_blob": "06007ef963eb4f5281db7ba0de2bdc9e6fcfbf52",
+      "git_mode": "100644",
+      "sha256": "923d554a8e00beef8ba800a9ca976b33c5d7688c461a0950ca040bc818bb3bcc"
+    },
+    {
+      "bytes": 892,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVDate.java",
+      "git_blob": "d3074b000f341337e0eccfdaac14e0f9667c5fc2",
+      "git_mode": "100644",
+      "sha256": "377b8e04a6f818c91655fb07e26b67313745c16322407595d0c928b7e051cb69"
+    },
+    {
+      "bytes": 876,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVDouble.java",
+      "git_blob": "3e4fb4a84c684ef24cc12dc38e72dc0e397f3676",
+      "git_mode": "100644",
+      "sha256": "08ef28f575e88d3fc3ffc8840a7d5d3a44bb58be6fdcf0afaafad2cabf2c8378"
+    },
+    {
+      "bytes": 872,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVFloat.java",
+      "git_blob": "5875a93615eb241b515d80eb28b1d833de172745",
+      "git_mode": "100644",
+      "sha256": "ad4dd0b74e87e377516bcd360e5527ecc3a0de9d7a182ee15611f706caf95115"
+    },
+    {
+      "bytes": 880,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVInteger.java",
+      "git_blob": "83751c812abf797e7b973f5a37af8f2f93fa76f5",
+      "git_mode": "100644",
+      "sha256": "ecd754989323858ff8bf8840a1e7de579d1ba752341aa59c1b2c1a445de86d5a"
+    },
+    {
+      "bytes": 872,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVShort.java",
+      "git_blob": "b562be0552d2563d2fcf12f0800e607e6124be2e",
+      "git_mode": "100644",
+      "sha256": "369e7beecf725af5a0bcc14be984e0fe7e4d057b8610b9fa2c2a3ec8bdda0ee7"
+    },
+    {
+      "bytes": 876,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVString.java",
+      "git_blob": "8812c0016937c41a653e9e52a2d968f6626ca3fd",
+      "git_mode": "100644",
+      "sha256": "10f781b3a3116a28a0ee21511f8d0fbcbc76acacd31226221640f42bb008f4dc"
+    },
+    {
+      "bytes": 886,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVURI.java",
+      "git_blob": "12e49d38886ee637149afb663c09622f2ddd7538",
+      "git_mode": "100644",
+      "sha256": "fcec9176673fbfc7ddc32e531bdf38afcf2a41423190389eb0d9c190a47b7e92"
+    },
+    {
+      "bytes": 1003,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVUnsignedIntegerFourBytes.java",
+      "git_blob": "bf641d15e0ad457f60819c4b1f4cbd31d7fc1703",
+      "git_mode": "100644",
+      "sha256": "2589e79a13856ba1eec3663a2d357f8aa5819f3f9c09486c181994dd2861d570"
+    },
+    {
+      "bytes": 993,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVUnsignedIntegerOneByte.java",
+      "git_blob": "37c41adeace316a66d8e639eeb746bfe2e45f0b9",
+      "git_mode": "100644",
+      "sha256": "90b53f621e8eb0fa7e96eb6284b65b56a80d2bb56cb8ece95f8e510540e6168f"
+    },
+    {
+      "bytes": 998,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/model/types/csv/CSVUnsignedIntegerTwoBytes.java",
+      "git_blob": "b270a014e7bcac8b76396a8146b4cc7e4027b86a",
+      "git_mode": "100644",
+      "sha256": "a98d148b877f6e0eb05ffeed18be2ab64afe724deb89f4dc82e088afb339ba73"
+    },
+    {
+      "bytes": 979,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/ProtocolCreationException.java",
+      "git_blob": "1a5b753874417bdb8a777e98487207ada3d5f40b",
+      "git_mode": "100644",
+      "sha256": "924c7b55a35abfa48a9ef5dcfecf2a964d3aac2c645efd5a7bd1c9a2f44808c3"
+    },
+    {
+      "bytes": 5125,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/ProtocolFactory.java",
+      "git_blob": "b8e2c4ab8530c594fc54de007adb6c4ea29f8f82",
+      "git_mode": "100644",
+      "sha256": "f9d8f850a33a200b0444b97a527680e771322613167e87ced766bf2f77982226"
+    },
+    {
+      "bytes": 11687,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/ProtocolFactoryImpl.java",
+      "git_blob": "5d16b4e381edf524e6f52d2fdc482d8b267a8d93",
+      "git_mode": "100644",
+      "sha256": "05ea056e8786a29e745996e73f6c219453ad21f8996dc9f25ddaed7344b1377a"
+    },
+    {
+      "bytes": 3522,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/ReceivingAsync.java",
+      "git_blob": "ee80fa36f65f7b6035763839e5a93d6dba38a975",
+      "git_mode": "100644",
+      "sha256": "487feaea70eb386b6bbee528dc11537050f63c7ef5aea359c2ec5597782ae91e"
+    },
+    {
+      "bytes": 3792,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/ReceivingSync.java",
+      "git_blob": "e6d5a4763a44f53c5568a840bd244ed966016e8c",
+      "git_mode": "100644",
+      "sha256": "7e01b9fb879272f2a223741905f58a763ac4ab7940d7930dd6f8c386a1ccf1bc"
+    },
+    {
+      "bytes": 17853,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/RetrieveRemoteDescriptors.java",
+      "git_blob": "decd7ddf85f17dc7262bdc90dd4997c7944796b7",
+      "git_mode": "100644",
+      "sha256": "a4ebab404bff817a35471a5aef27f50c0b267cac38c2c8984488f92defe0eea8"
+    },
+    {
+      "bytes": 2274,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/SendingAsync.java",
+      "git_blob": "1073d00cbcd4f7ab7d8190b5b948dc7c3f673ad3",
+      "git_mode": "100644",
+      "sha256": "5e6a35f23f689b211a72c03f1f06276b78f36b8105d5404dd6cb20cbad4f5b36"
+    },
+    {
+      "bytes": 2004,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/SendingSync.java",
+      "git_blob": "478334e1bb13da4d7d863d4abee0f0e7f69624e2",
+      "git_mode": "100644",
+      "sha256": "01e0ea73492ad4c019012b8f56cb52aa3cf47a548d90e30c76839ff76d081afc"
+    },
+    {
+      "bytes": 5712,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/ReceivingNotification.java",
+      "git_blob": "1d9842ce3b45214bce0d67160d02fa396b17007d",
+      "git_mode": "100644",
+      "sha256": "03f4bf67ff7ed82ba6a59b9cab60c8d57bde015c8fb3783640ab16f6b633ac12"
+    },
+    {
+      "bytes": 14009,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/ReceivingSearch.java",
+      "git_blob": "f1db61648d799c2493fd5ecc9a94129f64e014c6",
+      "git_mode": "100644",
+      "sha256": "75b4aed8dabb7f207c7e65b5ca8be94dba5c4e2cd5bd2893e93238004be96fc2"
+    },
+    {
+      "bytes": 4207,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/ReceivingSearchResponse.java",
+      "git_blob": "eb5db61e72b59f3a448c2a5786c3c644c4808192",
+      "git_mode": "100644",
+      "sha256": "2422646301df08be92bdce2f771848c9bf94097b28051e94ccb47195ae4bd1df"
+    },
+    {
+      "bytes": 6228,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/SendingNotification.java",
+      "git_blob": "54e226f1beadaa39cc21aef004f2539f2bed0393",
+      "git_mode": "100644",
+      "sha256": "8be13d1184b2c626af87210609d1b7c38b49188125a6a821ffef532c43e88dfb"
+    },
+    {
+      "bytes": 1565,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/SendingNotificationAlive.java",
+      "git_blob": "6a1f4fd413896b976ae705e9ee1791301cce18de",
+      "git_mode": "100644",
+      "sha256": "f57def8e1c2cb866e08f548e9aea9cb0894bf30f861af8ea483a7c0d5da00df9"
+    },
+    {
+      "bytes": 2213,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/SendingNotificationByebye.java",
+      "git_blob": "1668a11009886d8827326883be98efb7e76e9fe4",
+      "git_mode": "100644",
+      "sha256": "4ae5a74392057f3ed095f208b95491991eba0cedde96fc8bbaea6ed05a0d6319"
+    },
+    {
+      "bytes": 3870,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/async/SendingSearch.java",
+      "git_blob": "75305d65853ad41842f1d797a542c19fdccd2265",
+      "git_mode": "100644",
+      "sha256": "3c8d6c621a29afbc2bc92aed5c0f657013a1a1a06100e6a1a1bc3ab9a8e5e6b1"
+    },
+    {
+      "bytes": 7023,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/ReceivingAction.java",
+      "git_blob": "0a86b2fec42dfb0742adc1af91463c931d1f6894",
+      "git_mode": "100644",
+      "sha256": "62a2ed1a4fe2334116b3134df1de31404ae3497b4334f2d0721d9e04cac74056"
+    },
+    {
+      "bytes": 5979,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/ReceivingEvent.java",
+      "git_blob": "01d5b6d332066d186e7c9392ca8f9e07ca624f86",
+      "git_mode": "100644",
+      "sha256": "ff188b03ea73bdef33da11cc921d1466a1a050dd65e794c9241a6bb12b93d71c"
+    },
+    {
+      "bytes": 5932,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/ReceivingRetrieval.java",
+      "git_blob": "021364efcbc53a5f09e878e84b0bf7455f7fbda6",
+      "git_mode": "100644",
+      "sha256": "593f1201d117c359508404b8e40473022bb8c7d5ab6036ee6e4f37e2017735e0"
+    },
+    {
+      "bytes": 11106,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/ReceivingSubscribe.java",
+      "git_blob": "30fdb8681c1a3899d690b094addc55697de5bfc8",
+      "git_mode": "100644",
+      "sha256": "b5985b675087c3c726f5b13673cd55a0241eea59bcca5f50ad3f156810c892bf"
+    },
+    {
+      "bytes": 3446,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/ReceivingUnsubscribe.java",
+      "git_blob": "c5b358b84e84522bd7ee4033495615518b09e32b",
+      "git_mode": "100644",
+      "sha256": "11230dc7036a66d5761935b33bf4ddb442256424289f521f67a9eb50976f3bba"
+    },
+    {
+      "bytes": 8023,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/SendingAction.java",
+      "git_blob": "4f60836d5d49830622940f4c6a4d9d8c30385cb1",
+      "git_mode": "100644",
+      "sha256": "176bd6f671113009ade86956411286e265eb8db2096dbddd4f887458aabb66b9"
+    },
+    {
+      "bytes": 4006,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/SendingEvent.java",
+      "git_blob": "24aeed6f14a562354c3c29694f18900df12b370f",
+      "git_mode": "100644",
+      "sha256": "28b08836cb0075e6c213eb3fcd6d2461ce10be785d77c4099e81a435b12ad15f"
+    },
+    {
+      "bytes": 4425,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/SendingRenewal.java",
+      "git_blob": "af48db55046b5a5c16e28315c9621b482fb7eca0",
+      "git_mode": "100644",
+      "sha256": "c350b5b7ca884f293b772d916150d02ab514011ad726ac0853e5f7b6c2de4762"
+    },
+    {
+      "bytes": 5547,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/SendingSubscribe.java",
+      "git_blob": "8b5eb104590bc4c10e2d5b0f2c3f1f2d1bdf409d",
+      "git_mode": "100644",
+      "sha256": "48a4a7c51da05b74fc247b5ef9322642ef3282974b4703eb05ca0a7db1ec2a95"
+    },
+    {
+      "bytes": 3552,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/protocol/sync/SendingUnsubscribe.java",
+      "git_blob": "929901c2cdbe5eaef84501da134f9817d5d5f38f",
+      "git_mode": "100644",
+      "sha256": "b994b84569123f10eed871cf04c272033c17f205e63448aae8fca22007329655"
+    },
+    {
+      "bytes": 3500,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/DefaultRegistryListener.java",
+      "git_blob": "7200cc7361d5fbf3a385a43c44a4a891dceb97c6",
+      "git_mode": "100644",
+      "sha256": "8eff6b8f560135d103029fef01b150a7ab7245de652dd55d6ca85afea6007206"
+    },
+    {
+      "bytes": 11657,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/LocalItems.java",
+      "git_blob": "6cea4cca13f4c780f0505339d77636d5bb36f5ef",
+      "git_mode": "100644",
+      "sha256": "52ea6f550211dcd3be87e1afaae0cdb658ee89467c88857adbce92ec3b994f63"
+    },
+    {
+      "bytes": 1278,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RegistrationException.java",
+      "git_blob": "8d73b9f6ae88ebb7247a3959283cc6bed38b2030",
+      "git_mode": "100644",
+      "sha256": "79988d594da13684c5ad6040aeda984c6376e6a14a1c17c445dca55698322f15"
+    },
+    {
+      "bytes": 18156,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/Registry.java",
+      "git_blob": "010b9c4ac55cf747f0c936ef5c956cd87bd09333",
+      "git_mode": "100644",
+      "sha256": "58908864432c973ef13ac26e73851a000b8356154cdfb9c4e8d896870ee90295"
+    },
+    {
+      "bytes": 26649,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RegistryImpl.java",
+      "git_blob": "fd74f50861bb06a7dd0ee9fdb15c5bfb195c5cb4",
+      "git_mode": "100644",
+      "sha256": "c1acd1a4e2e64ea3e021d4274c086dab8dc724dbd399d558a62a972bb73a3fcd"
+    },
+    {
+      "bytes": 1872,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RegistryItem.java",
+      "git_blob": "26e6f86c6e5862644e9fd5455a4574c8e4c6ff8f",
+      "git_mode": "100644",
+      "sha256": "d0305bd7ed8926fc1130a2c5abcc22a8a287c733fbcb4f028ad4cfdc43519acd"
+    },
+    {
+      "bytes": 5847,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RegistryItems.java",
+      "git_blob": "1e62a72e737200132e979ff5f0441b678929202f",
+      "git_mode": "100644",
+      "sha256": "f530076ae6c48aa32d0ac1c8cc0a3fa8790eaeef9d96864e808b42f16106ce18"
+    },
+    {
+      "bytes": 6369,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RegistryListener.java",
+      "git_blob": "feea770cfca82eda38deb67bb16fc622fc1fe61b",
+      "git_mode": "100644",
+      "sha256": "fb961fd210aeda0b63f40feb5f6c73d6a511236e8146f99d8f5c46425b7b73ab"
+    },
+    {
+      "bytes": 1854,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RegistryMaintainer.java",
+      "git_blob": "5e166a2ab1dc83f27edb07ebb00a1b8fe887aeac",
+      "git_mode": "100644",
+      "sha256": "7e0cb84d08b16c966fd86eebb6e966288acdbb3118267e360ba3facba7eca584"
+    },
+    {
+      "bytes": 13351,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/RemoteItems.java",
+      "git_blob": "389960217940e592be97b79b2863feeca5548818",
+      "git_mode": "100644",
+      "sha256": "a8f2b7594ec4948bb0547ee1d6e8057f28aa93d0166c3ff990e1d122df183458"
+    },
+    {
+      "bytes": 983,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/After.java",
+      "git_blob": "4ff7579c2dea950f456c6770dcbc475d469c0ed9",
+      "git_mode": "100644",
+      "sha256": "02fce4dc022a170c2d5b340354d99b99dbefb673e08f9a370748af45437be4fd"
+    },
+    {
+      "bytes": 984,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/Before.java",
+      "git_blob": "2033a4411fb321359669aee4d7b23226837d7de2",
+      "git_mode": "100644",
+      "sha256": "034df7cf6eb1bd2a1a3d8ead1f3ddb14b6bc2559179fc99eea9036332ff95309"
+    },
+    {
+      "bytes": 948,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/DeviceDiscovery.java",
+      "git_blob": "bc9b89f074efaa5e700766acd823c40450286c6d",
+      "git_mode": "100644",
+      "sha256": "54d555bba9537d3420ffaa998797fc4c9c24116bf623fd1cc6465454528ba73c"
+    },
+    {
+      "bytes": 1022,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/FailedRemoteDeviceDiscovery.java",
+      "git_blob": "a099ce0a2835fec79990296da8049f3a31180b29",
+      "git_mode": "100644",
+      "sha256": "a104aeb4f10e0621ca31e4489266f9a4e62b92f1da9a3722d6a06d3d8996a3eb"
+    },
+    {
+      "bytes": 857,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/LocalDeviceDiscovery.java",
+      "git_blob": "1482219f2abf79cf68b98188bc212bb29a1cd73b",
+      "git_mode": "100644",
+      "sha256": "f1abc78d0d0dda09dc24f3d5454b4bdcb90f7ad68b1bafbaaf0fae8a08fdcd14"
+    },
+    {
+      "bytes": 1295,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/Phase.java",
+      "git_blob": "88566072ec60e93527e46ed7b6618e6f15222741",
+      "git_mode": "100644",
+      "sha256": "fe5184d98629ed8212d43e07582b3a9a398b34d1332c3f19aa1b3e65ca5597a9"
+    },
+    {
+      "bytes": 690,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/RegistryShutdown.java",
+      "git_blob": "87d8a1c0349f1f0ef69d880cd2b52453a97e006b",
+      "git_mode": "100644",
+      "sha256": "6d9013d24dac35c9938fe6eab9b9f238dfd0eb237cf025bfa9ead7dd99b0f20b"
+    },
+    {
+      "bytes": 862,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/registry/event/RemoteDeviceDiscovery.java",
+      "git_blob": "dddaa225020e55d4a8ad19f76380671836d90d1b",
+      "git_mode": "100644",
+      "sha256": "578aad57b1f8f8ef64e44699315ae11e5e4f64dc7ee37dda9830b3b83c14bca3"
+    },
+    {
+      "bytes": 682,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/DisableRouter.java",
+      "git_blob": "cdaf1de4d108fd22822d7bec16b7fbe7a5c608bb",
+      "git_mode": "100644",
+      "sha256": "99b82f7fb953b881b7c1d9abb10968d5b942f565245a9d7bdaed2904a4712fd1"
+    },
+    {
+      "bytes": 681,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/EnableRouter.java",
+      "git_blob": "8f13838560a2dab1d73df9d3c8d88e2aecefac2f",
+      "git_mode": "100644",
+      "sha256": "264eafb14711b72423b577b3aaa3797aa7c6e9ceac7a08c994573597fbbc3275"
+    },
+    {
+      "bytes": 6147,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/Router.java",
+      "git_blob": "25043dd5b1acc753385af695b3dc399a04a3d393",
+      "git_mode": "100644",
+      "sha256": "29b95ef3d7e7d3cb35ffd9d27791854e9912a25e14c884a997312f9ada07c4c6"
+    },
+    {
+      "bytes": 1391,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/RouterException.java",
+      "git_blob": "e1b0bc9b43054b3efebee5207d9ff0ef66c62751",
+      "git_mode": "100644",
+      "sha256": "e573ec478be2b802052cb3521a458cb0f5fa7065111e5b421f2fd0750dc3c6df"
+    },
+    {
+      "bytes": 19000,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/RouterImpl.java",
+      "git_blob": "b26846335d3b3cb2ffa00edb424f0410c9e5a844",
+      "git_mode": "100644",
+      "sha256": "c2a328b0d3dae11e76343d0432aed692cae4fbc6a7c199e70927390d3d4ce12d"
+    },
+    {
+      "bytes": 1822,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/TransportConfiguration.java",
+      "git_blob": "329755e083d926e3ddc4d059920cc45a41d3d100",
+      "git_mode": "100644",
+      "sha256": "cfea01141d2a468001af52cd8622548d709640e632614e7b77bd24f51a95886e"
+    },
+    {
+      "bytes": 1308,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/TransportConfigurationProvider.java",
+      "git_blob": "a95b60447f2b4d6bdc6928ac971201a66e35ecfe",
+      "git_mode": "100644",
+      "sha256": "36cc796a5efefb85bab6d7907f5f90644c5cfc0b7d0ca28ea9f88ecdd1cfe4ca"
+    },
+    {
+      "bytes": 1642,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/DatagramIOConfigurationImpl.java",
+      "git_blob": "f96d7f8cc1e5132f8f61f3e970bebeb221e00235",
+      "git_mode": "100644",
+      "sha256": "1afa5a7a6505518853af9a999c2e3ac4ed1df501a12789cbc10718c1aca86d29"
+    },
+    {
+      "bytes": 7108,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/DatagramIOImpl.java",
+      "git_blob": "516eef810ec9ae8b694cce9e004f08857448401b",
+      "git_mode": "100644",
+      "sha256": "73254af45b6205bc13ada34c3f8aacd5bc9a454ceadc3f99998a2c887a40256b"
+    },
+    {
+      "bytes": 6613,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/DatagramProcessorImpl.java",
+      "git_blob": "59610f36e211d08fd8cc9d6b92fe31a37d89c1aa",
+      "git_mode": "100644",
+      "sha256": "4ddbb8acb2418f90f6d6a49e2348b964f1e6a61c9958463858eeefa23662c277"
+    },
+    {
+      "bytes": 8751,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/GENAEventProcessorImpl.java",
+      "git_blob": "9c22c18181cb4480d97e9533715a7c63ea67e447",
+      "git_mode": "100644",
+      "sha256": "bb5447d8814401e30b482bf2ad6334d67d2ff968a1097406114dae503ea14e5f"
+    },
+    {
+      "bytes": 6875,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/HttpExchangeUpnpStream.java",
+      "git_blob": "0cfb89651dbfc53525355fef367700756a2ad74b",
+      "git_mode": "100644",
+      "sha256": "4ce49190080f00e71e6d00d6d5782e403a5fc50829c80e47c21fabd363296cb5"
+    },
+    {
+      "bytes": 2435,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/MulticastReceiverConfigurationImpl.java",
+      "git_blob": "381f583a37744a3104aa1fcbcb68403f4d3aec6e",
+      "git_mode": "100644",
+      "sha256": "4e1fa1d70ef061eba24db4465329c0003ea9fdcbeb88eddf41ae37c38cc78622"
+    },
+    {
+      "bytes": 5784,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/MulticastReceiverImpl.java",
+      "git_blob": "58750896424ed09d9c719498cc3d7ece42ccde38",
+      "git_mode": "100644",
+      "sha256": "93ef31efaff435a8c0ee152558860860882fcc22a6fde07d5dffd60086507de8"
+    },
+    {
+      "bytes": 21738,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/NetworkAddressFactoryImpl.java",
+      "git_blob": "7e512419cce9cf6d4e2085dbc9cab82983f9d77b",
+      "git_mode": "100644",
+      "sha256": "6e001603a615bb27cc4c3a588d84ab45d8e1f2c85380966bdabefbb47fe60cb1"
+    },
+    {
+      "bytes": 6211,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/PooledXmlProcessor.java",
+      "git_blob": "5ab6587b7c1b23cf6f9b45fa3f85ea62638c9631",
+      "git_mode": "100644",
+      "sha256": "5e48ba2eb810080799a3af645077b9f258b10e87df8239bc0c38d576cd90292f"
+    },
+    {
+      "bytes": 24971,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/SOAPActionProcessorImpl.java",
+      "git_blob": "c1ba8d33ded3d12f3175643e62fc63d2007ce2f2",
+      "git_mode": "100644",
+      "sha256": "6780c7b10a65ede14cf503910af27533bdc85d4985111120f72f2334cd057349"
+    },
+    {
+      "bytes": 2198,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/ServletConnection.java",
+      "git_blob": "adf7796d4ed262c6ac099e0f629817d323436bd1",
+      "git_mode": "100644",
+      "sha256": "134fe345e17c634b24aab5caa733f391bf26beb7303aff3ba774702c264f3897"
+    },
+    {
+      "bytes": 2944,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/ServletStreamServerConfigurationImpl.java",
+      "git_blob": "84f463d1fce21ef9932091da8636f517e7ceb46b",
+      "git_mode": "100644",
+      "sha256": "03fb23a0354ef3add111e635d5e42c9d9c738895ac803a6c4744d1d6614af354"
+    },
+    {
+      "bytes": 3737,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/ServletStreamServerImpl.java",
+      "git_blob": "021d7d936d6b6a702b22a70e52df8164eddee34f",
+      "git_mode": "100644",
+      "sha256": "0fb961c411363be1e1f91d0c5047f4b1bac5a0285a0a929eef42d03827783f99"
+    },
+    {
+      "bytes": 7206,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/ServletUpnpStream.java",
+      "git_blob": "8b868b83dd07d2658449eac1767eedd9746b1f2b",
+      "git_mode": "100644",
+      "sha256": "2cea66654e1869bcdea774c34153096748d3dd3ec8814d0c09918a46c07534c5"
+    },
+    {
+      "bytes": 4267,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/async/AsyncServlet.java",
+      "git_blob": "1cbaf4884c6cb8969c054fe63eafa914e77f588e",
+      "git_mode": "100644",
+      "sha256": "24a3eff9a0ee711847a95c016eb381d474119aba8ed2eb4fddb4a32b1ea002c2"
+    },
+    {
+      "bytes": 3846,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/async/AsyncServletUpnpStream.java",
+      "git_blob": "2ea68b8de7324b4ad474671a0d2ad4b23bff4e68",
+      "git_mode": "100644",
+      "sha256": "ebdb1790fd75edd8fce58f01626667e58a6581670fe4b761b902bce1779bdb61"
+    },
+    {
+      "bytes": 1274,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/async/AsyncUtil.java",
+      "git_blob": "318aa854d23d1f95538fe0c4645ce9cc73f3bb3b",
+      "git_mode": "100644",
+      "sha256": "88ee29ebcaeb580a9673c2bc4cb81844a8343329da175b98e5a9fcc984325f69"
+    },
+    {
+      "bytes": 3468,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/blocking/BlockingServlet.java",
+      "git_blob": "51dca81a4c52089c8bc019230f9d22b4918de78d",
+      "git_mode": "100644",
+      "sha256": "b065926163cde8f9a42c3e0cf6266db0c886b66b995f11b9af2231f5a082c646"
+    },
+    {
+      "bytes": 2194,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/blocking/BlockingServletUpnpStream.java",
+      "git_blob": "8e4d16525a9cc0250b118f9d138fdd8f411b87d0",
+      "git_mode": "100644",
+      "sha256": "14c1f9a0fba0a9d30da14869e1408145bdd0299047609e72bcec2128997fa554"
+    },
+    {
+      "bytes": 3717,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/blocking/FauxAsyncContext.java",
+      "git_blob": "a524ccd2e23fbbbc163c159efc86c44dd72ecad8",
+      "git_mode": "100644",
+      "sha256": "1a9116a049b2eb8382b2c1374aaddc1535d3ffdec3e6e2f9ea6c41c5a67d1bc3"
+    },
+    {
+      "bytes": 5552,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/jetty/HeaderUtil.java",
+      "git_blob": "a973419fbedd31744f3b33cea9b377dc6007d03a",
+      "git_mode": "100644",
+      "sha256": "e24154401b0c1a759b3dc70b3186a05fd2f234cc8238f172bdd33ae488fe75c5"
+    },
+    {
+      "bytes": 4671,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/jetty/JettyServletContainer.java",
+      "git_blob": "e7ad613ddeec186bd00d1fd7a114c272d56adaee",
+      "git_mode": "100644",
+      "sha256": "92962f8f32fcd05014824258cbc07ffc463b48262fe9f2fd52422d635b4f92e8"
+    },
+    {
+      "bytes": 9845,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/jetty/JettyStreamClientImpl.java",
+      "git_blob": "a066c845a7fd04babc9f2eb499a1936f593d366a",
+      "git_mode": "100644",
+      "sha256": "f05bf5cb1a2e3bf12b995e2ec96bb97f0f968ba614d807f9655efbf44a2dc4e0"
+    },
+    {
+      "bytes": 2067,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/jetty/JettyTransportConfiguration.java",
+      "git_blob": "20622cf98118c0457ccf38dada763543aacd4b89",
+      "git_mode": "100644",
+      "sha256": "08fb3e970015c10f5352fe6410e8bf881e82e2980d0fb52136d94390cd51c226"
+    },
+    {
+      "bytes": 1971,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/jetty/StreamClientConfigurationImpl.java",
+      "git_blob": "bd876f8abf4c4500db71b88212585f64a22800be",
+      "git_mode": "100644",
+      "sha256": "37db806f13a0b8f3f3d568cbd940bfaac5903479b4a26d10ed307ef5ce4b4044"
+    },
+    {
+      "bytes": 1424,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/osgi/DisableAuthenticationHttpContext.java",
+      "git_blob": "eca375696ea1a2f1ef5c603bd1516193012d2c49",
+      "git_mode": "100644",
+      "sha256": "20ea0011f26c52dcc0c41637f53ca0d01a4e4a8e81515b7072fb0b3038d5907b"
+    },
+    {
+      "bytes": 3667,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/impl/osgi/HttpServiceServletContainerAdapter.java",
+      "git_blob": "5b20744e138cd8b5cc5b15c41b5e03ea315b6fca",
+      "git_mode": "100644",
+      "sha256": "969ebc92b4192dded2b9ef493dec663f03a173ae840c575d1597d52eae5e33aa"
+    },
+    {
+      "bytes": 9343,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/AbstractStreamClient.java",
+      "git_blob": "57033d8c277accb8a1fcd7d6cc0b0c47926d69b7",
+      "git_mode": "100644",
+      "sha256": "fa2f35c4d3def9a0e42499218226add6038c15338ac67b9df628bf5f9038db5d"
+    },
+    {
+      "bytes": 3265,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/AbstractStreamClientConfiguration.java",
+      "git_blob": "5336bd54ec401480c168d0f13a85aa5f5f671c74",
+      "git_mode": "100644",
+      "sha256": "c03062fe387de4d49566d2f8fc4581f78f9ae05727031dc29aaf8f41a7d8ce9c"
+    },
+    {
+      "bytes": 3409,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/DatagramIO.java",
+      "git_blob": "06ee767cc74ce028432a28aa80b14cf9b2e65ccc",
+      "git_mode": "100644",
+      "sha256": "ece7ef02eedb6d4f4f277de36a6d229600adb9a8fc6bf7818af19ae812b2ae2b"
+    },
+    {
+      "bytes": 987,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/DatagramIOConfiguration.java",
+      "git_blob": "65a3fbcf374134f2555ac9288d07e2b0ba5197f1",
+      "git_mode": "100644",
+      "sha256": "10edb23aaa0b19fb6670af1115946a0c1dd53686fda403c44566674a26803484"
+    },
+    {
+      "bytes": 2282,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/DatagramProcessor.java",
+      "git_blob": "edb160624704a1dd7ae535932cb740a9b3341634",
+      "git_mode": "100644",
+      "sha256": "313ca7b3ce2c49fab8cb86341ffea06e1dd1bee3b4e04f349d4ed414ba283fde"
+    },
+    {
+      "bytes": 1588,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/GENAEventProcessor.java",
+      "git_blob": "a97b82fc900ad9fda64937a2d789b702502a81a9",
+      "git_mode": "100644",
+      "sha256": "fb9e6642b8b2763401977a572f77987f9cdc45ef5c5f760b82aaae015d52e2eb"
+    },
+    {
+      "bytes": 1154,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/InitializationException.java",
+      "git_blob": "cfb6fbea569aebb6d37e031549fd93f6b5e5e383",
+      "git_mode": "100644",
+      "sha256": "eff2fd3a2dc019a018afa71406b5821bfae5afca4ec3b8f8bdbe55f77f97305d"
+    },
+    {
+      "bytes": 2588,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/MulticastReceiver.java",
+      "git_blob": "6ba45d500ae5ecd4af4aaa14d3cc58ad9ac5b9aa",
+      "git_mode": "100644",
+      "sha256": "b1dff6a64b46d5753edd7c334a632b8e9e05311590932bf2ae777086c10956cc"
+    },
+    {
+      "bytes": 1075,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/MulticastReceiverConfiguration.java",
+      "git_blob": "b4617c8a6d9f323e828ac990ee122483fa8b4294",
+      "git_mode": "100644",
+      "sha256": "b6d675eb20ef11e49e9217bf8fb0afe72b9cbf77cdc16cb823fa84d1ca0eade0"
+    },
+    {
+      "bytes": 4241,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/NetworkAddressFactory.java",
+      "git_blob": "c963ab019e9cec4b1ea9659d63f8e80b0cc339a3",
+      "git_mode": "100644",
+      "sha256": "4ffdd33157947922a04c49a8bbb2e53e802476005895c90d387c251f1582415a"
+    },
+    {
+      "bytes": 968,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/NoNetworkException.java",
+      "git_blob": "50d1288771385f47cdcf77884304bb896b95c886",
+      "git_mode": "100644",
+      "sha256": "a0c9456010d43a620716ba9c052525953c7a4e05ea4d9ed8e1846117e05f587e"
+    },
+    {
+      "bytes": 3310,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/SOAPActionProcessor.java",
+      "git_blob": "6838ce2e418977af653ed1baa54d06b6c3a5233f",
+      "git_mode": "100644",
+      "sha256": "3e13655521b2b4f2292e305e741e4cae984590f5b9b0a621c6fa627fd99cbfd5"
+    },
+    {
+      "bytes": 3242,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/ServletContainerAdapter.java",
+      "git_blob": "63d7b02f7cdefcb3083bd6aec176a1b7a1e3e60f",
+      "git_mode": "100644",
+      "sha256": "546dad496786a40a0bb4e440cddf4c8f5c86ba0ad67079a34ecec07b06bcf027"
+    },
+    {
+      "bytes": 3026,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/StreamClient.java",
+      "git_blob": "e15917e5370c861df32eae79df07e1375c5d7d7a",
+      "git_mode": "100644",
+      "sha256": "32b33f922a6a018e70ec6f788baca12bab743b6a14297a645e1578290cf50516"
+    },
+    {
+      "bytes": 2178,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/StreamClientConfiguration.java",
+      "git_blob": "d3b5f3c8e0ef76338b035d385b3fa6c82ad98ab6",
+      "git_mode": "100644",
+      "sha256": "d527dbf3d55144e6bb90c84f5d33fd231921a98e5ebd421e0ccbe9f27376bce2"
+    },
+    {
+      "bytes": 3417,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/StreamServer.java",
+      "git_blob": "528dda3803f0a637aebec9d786ce0577298e592a",
+      "git_mode": "100644",
+      "sha256": "c31b87fd07fb1faa474e7a77250d2b9f6ab8cd6dcddfa677138913f64b1f9473"
+    },
+    {
+      "bytes": 865,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/StreamServerConfiguration.java",
+      "git_blob": "831d1d33a092369ea7bc64b6ffac85ab31fb7d4d",
+      "git_mode": "100644",
+      "sha256": "0b96c691fadcd713ef7fd388e017703efed22606813b94036d419bd475505a86"
+    },
+    {
+      "bytes": 4629,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/transport/spi/UpnpStream.java",
+      "git_blob": "52bbea9590833ef53bdc18d8df2df8687f35a916",
+      "git_mode": "100644",
+      "sha256": "4365dfbe6d0bc5e655e8554bb702b1f4f8159ed4f1a2f4dae2aaff0276c35187"
+    },
+    {
+      "bytes": 1056,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/Exceptions.java",
+      "git_blob": "d41c6dd37a07d7b7f4987efe0fa4271585929a24",
+      "git_mode": "100644",
+      "sha256": "af1a6ccd80f534872324796128709e2c9e23acce5a062b3f279746b46543221b"
+    },
+    {
+      "bytes": 3397,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/Iterators.java",
+      "git_blob": "ef53297fe703fe59cc10e4364e3e59207156ccdf",
+      "git_mode": "100644",
+      "sha256": "17b090ba50a76cb4d1f6b881b1e177076d538738e8dc1bc755df024085a26ef9"
+    },
+    {
+      "bytes": 7388,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/MimeType.java",
+      "git_blob": "c6721dc6b27cebffc6e460135e117db31983a145",
+      "git_mode": "100644",
+      "sha256": "5c1901f4c3fa4dc958ba8d8b6c074b0b8998e62e25a9e71f3d09a8b1710d68b8"
+    },
+    {
+      "bytes": 17496,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/Reflections.java",
+      "git_blob": "e7a462314461a807e85578428523f1597e4524d0",
+      "git_mode": "100644",
+      "sha256": "8be87e54d8f885f026e0abbfed460ac797eae74727ae2442979bdf317dabeaee"
+    },
+    {
+      "bytes": 2954,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/SpecificationViolationReporter.java",
+      "git_blob": "b73e5e40cc11009f5a51efade0525839532b9279",
+      "git_mode": "100644",
+      "sha256": "5619c5de96ac2d882d082d221ce543b5c34a095c14614affdc55a3fb6567aca7"
+    },
+    {
+      "bytes": 2524,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/SpecificationViolationReporterConfig.java",
+      "git_blob": "90100b3c1cba380d37f45896a38f29e402e64a7a",
+      "git_mode": "100644",
+      "sha256": "fdf162974eaee59d259ee3f3b28dcfd3479ca42bf7e5f15000d638e52b1209ef"
+    },
+    {
+      "bytes": 10828,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/URIUtil.java",
+      "git_blob": "8f37ea739614b81bdf4dee7c5eef1e04e9f488f9",
+      "git_mode": "100644",
+      "sha256": "7b908f09cee1ad9f34d4541ebff88c987088248de2a46df78a62de800605d997"
+    },
+    {
+      "bytes": 5973,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/io/HexBin.java",
+      "git_blob": "3cc36cb5934ecc96771ceca3ee6228d5f3ebecf0",
+      "git_mode": "100644",
+      "sha256": "9648f7c9fd889faea2fd5aa8b8abfc25d20474fe6b79d215a19a73b1e2f27452"
+    },
+    {
+      "bytes": 2299,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/io/IO.java",
+      "git_blob": "c0dd2ca413bd7ad3703448c08f3f82bb9e2c32ec",
+      "git_mode": "100644",
+      "sha256": "2561377dcb1e820f04feff0db1f12f8926ce1b7201725a089f7769773a605b5c"
+    },
+    {
+      "bytes": 870,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/statemachine/StateMachine.java",
+      "git_blob": "1d35bf034b6dba4252bbe71bf7fbfe67d590d426",
+      "git_mode": "100644",
+      "sha256": "d68c189efaa2218b1c97826c390ecf67a1fe626f46b75039853cee08963fbe2c"
+    },
+    {
+      "bytes": 1488,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/statemachine/StateMachineBuilder.java",
+      "git_blob": "18bc269eafcf8d9de73c4debfef749b7a0dab81a",
+      "git_mode": "100644",
+      "sha256": "5a56a7324505902fa8a5017c200d047bc73c9158eb104ad4d8c26fdf5c34d06e"
+    },
+    {
+      "bytes": 6305,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/statemachine/StateMachineInvocationHandler.java",
+      "git_blob": "e55f948ce5de6aab675cbb22f015952a61cd0a35",
+      "git_mode": "100644",
+      "sha256": "3f44a0c0fc4a57fca89e23a46912a62f33252e8a50ec4abfb683f6b8041683ae"
+    },
+    {
+      "bytes": 995,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/statemachine/States.java",
+      "git_blob": "6e9349d978530a797065b7a2c5ed1e4930c53134",
+      "git_mode": "100644",
+      "sha256": "4ed72b8ea91eb8a75b770f09f8ff2c16f67552a780ca8e8c6477602e3c449137"
+    },
+    {
+      "bytes": 1033,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/util/statemachine/TransitionException.java",
+      "git_blob": "ef3e2dbea760b5c69fe02452799985bfbe0fab05",
+      "git_mode": "100644",
+      "sha256": "dae788db2660f282bd91ead0e939e4429f091473f719db66647b429becfcfbdc"
+    },
+    {
+      "bytes": 4145,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/CatalogResourceResolver.java",
+      "git_blob": "78ff8d1b7fb90109b37b2419861221e5c25bd904",
+      "git_mode": "100644",
+      "sha256": "7e19286d834f8b79e0fe17c85f099c9159c5c59f3749bd4ed560f9f9eb5ef654"
+    },
+    {
+      "bytes": 1587,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/DOM.java",
+      "git_blob": "1bf39519d1e832d1fac90a7fac681f2663a53538",
+      "git_mode": "100644",
+      "sha256": "36f1c591c6be8e086fe0a748ff6e234debfa6dafb4726030d035b162f3cda7d7"
+    },
+    {
+      "bytes": 10749,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/DOMElement.java",
+      "git_blob": "fac114bfbbe5193f893bac97d6c341381f3a60d4",
+      "git_mode": "100644",
+      "sha256": "8a2d34e14dcad49a42fc17cd8455e7e01ad38dbaef0154faef4e8c6b140d007f"
+    },
+    {
+      "bytes": 22165,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/DOMParser.java",
+      "git_blob": "86560e14519fbfdd04712175ce930b4c1ab7f9b0",
+      "git_mode": "100644",
+      "sha256": "53c15b1dff3f7e78ca70065226f5709a09e58209531f8c01026ba2c5575a1c5b"
+    },
+    {
+      "bytes": 1817,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/NamespaceContextMap.java",
+      "git_blob": "14f7e6a70bce0d3dd63e72f1da32275a92b87d42",
+      "git_mode": "100644",
+      "sha256": "60d51b4398ac4b2ea27c8ddfd92226ce91fd3e4e2a1706681753c11d1cf1ead4"
+    },
+    {
+      "bytes": 1259,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/ParserException.java",
+      "git_blob": "a6bb079969aaa3d7db0899f8c8736ef7035a6bed",
+      "git_mode": "100644",
+      "sha256": "46d52c4a650547e9260ffd896dc2724bc5f62b6a2e611eee5931e6d41a9e8e56"
+    },
+    {
+      "bytes": 6995,
+      "file": "bundles/org.jupnp/src/main/java/org/jupnp/xml/SAXParser.java",
+      "git_blob": "7ef5544937577a4c3e7ed1436ef271e0bf8bc0b5",
+      "git_mode": "100644",
+      "sha256": "cabdfb5fde0c1e80282b090920d69f69ff29c49dea88054725c312e1e3a3b113"
+    },
+    {
+      "bytes": 8835,
+      "file": "bundles/org.jupnp/src/main/resources/org/jupnp/schemas/xml.xsd",
+      "git_blob": "1163623f5581aa4617459e55dd81b07bdd30d678",
+      "git_mode": "100644",
+      "sha256": "7140553b0674689cdfb94af80f46ea6b0ec241f6f43dba20a882d3ab720fd7fc"
+    },
+    {
+      "bytes": 3384,
+      "file": "bundles/pom.xml",
+      "git_blob": "4f2f9282ac623d6daebf32b693a5e27d7ee0364f",
+      "git_mode": "100644",
+      "sha256": "e1b813385065e9bab18002a58b8c4c86360f04d655fc839f37324267a86f2ded"
+    },
+    {
+      "bytes": 631,
+      "file": "itests/org.jupnp.common/pom.xml",
+      "git_blob": "2f3c76d26788e5eff4f75bfef8dd83a2e5ce6369",
+      "git_mode": "100644",
+      "sha256": "8d755ea555b25064bcd0d5b01be5c898384946ada5463ba6560d9ca4ea3f7924"
+    },
+    {
+      "bytes": 76,
+      "file": "itests/org.jupnp.device.simple/bnd.bnd",
+      "git_blob": "934ccee38b4d02f8bdbda942a319bf840851d0a9",
+      "git_mode": "100644",
+      "sha256": "32ec9ae9f74cb44ceed78994175f970c8fb0425af835d20e93fcc58d1698c98c"
+    },
+    {
+      "bytes": 932,
+      "file": "itests/org.jupnp.device.simple/pom.xml",
+      "git_blob": "e499fb50ca5fadfaebd747a9f386f9b72bae45e8",
+      "git_mode": "100644",
+      "sha256": "cad391eb897afc38e6d8ebf3e9f3fad726cc18fc83661bea43c4d25129970a6f"
+    },
+    {
+      "bytes": 1152,
+      "file": "itests/org.jupnp.osgi.tests/pom.xml",
+      "git_blob": "4374cc4880ea7b5dde52370c2eb841aec59527d3",
+      "git_mode": "100644",
+      "sha256": "79381695edeaaefaa4ca7a90a84056ceb4784943edc1f5a59c834efaf85fb9d7"
+    },
+    {
+      "bytes": 7081,
+      "file": "itests/pom.xml",
+      "git_blob": "57db8d683d5b55973d34048d20f1fd269b2fac36",
+      "git_mode": "100644",
+      "sha256": "bfc9ba04734cb4e882b4910367a3e8576b8d1e4bf6d01dc172cbd121bd0a2876"
+    },
+    {
+      "bytes": 11790,
+      "file": "mvnw",
+      "git_blob": "bd8896bf2217b46faa0291585e01ac1a3441a958",
+      "git_mode": "100755",
+      "sha256": "cae96cef89ebea3531221f4ae17c23cf8edf67d00eae8306d4186ae1bbed4d02"
+    },
+    {
+      "bytes": 8481,
+      "file": "mvnw.cmd",
+      "git_blob": "5761d948924c19571d27b465c519b2e2f9e30351",
+      "git_mode": "100644",
+      "sha256": "46eedb8419bd14fe70d5bb2916d7b6f51806e51b39d5b76a42610384ca929c1c"
+    },
+    {
+      "bytes": 13287,
+      "file": "pom.xml",
+      "git_blob": "85c5ec8474bc84b46bb928e8c6b42f2c01e12be7",
+      "git_mode": "100644",
+      "sha256": "657942f81bcc19b993c154812216e6389c3978cf2e89ac3cfceb34a2a640613a"
+    },
+    {
+      "bytes": 2961,
+      "file": "tools/org.jupnp.tool/README.md",
+      "git_blob": "6c2f24d0e2655fbfbc2a4eb907b8ab526ca85940",
+      "git_mode": "100644",
+      "sha256": "9235489cdd8c352f5165738cff322baaacf3db3dcb2521b7ffe417880619219a"
+    },
+    {
+      "bytes": 2883,
+      "file": "tools/org.jupnp.tool/pom.xml",
+      "git_blob": "bc1bbfa972a981a64e8d55684e2fdd361fce0df4",
+      "git_mode": "100644",
+      "sha256": "d5c881377f830e77e55c9d30369df6df41652fd847c59c123dcd7f666d79098f"
+    },
+    {
+      "bytes": 8003,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/CmdlineUPnPServiceConfiguration.java",
+      "git_blob": "24f719da88f49062323f874bf0f316dfe752b4ff",
+      "git_mode": "100644",
+      "sha256": "43a0954056b66410e264fb401f29a3b5d8d115762d56d176746da2e8bf54cc23"
+    },
+    {
+      "bytes": 3305,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/CommandLineArgs.java",
+      "git_blob": "947f9ef2c87ffc99579cec04a1ca8bbf20d41754",
+      "git_mode": "100644",
+      "sha256": "0798996c288f4ed40131cb6ccf3e849ea01845c737c7949d3b6e8b2db4bc1ff9"
+    },
+    {
+      "bytes": 6041,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/InfoCommand.java",
+      "git_blob": "a5736bbee4ab5a50ef826a91a6a72f919fde2da4",
+      "git_mode": "100644",
+      "sha256": "691994ad905f149605ab76fe4d031b071387e483eb2d6b8d6172b6f8197fc956"
+    },
+    {
+      "bytes": 2174,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/IpAddressUtils.java",
+      "git_blob": "9390bd27c3b28f85a6e0ec150d99d05fa2d52ac6",
+      "git_mode": "100644",
+      "sha256": "76c2939d21174a376bf2552fc68ab884d26409bdd7082aac2c2adad7ebac9f25"
+    },
+    {
+      "bytes": 10195,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/JUPnPTool.java",
+      "git_blob": "e36db808d991f94c71e3ba614c1853f54d63220b",
+      "git_mode": "100644",
+      "sha256": "c306ffb429241ba06ed9c9b3d2a1d88a9d7a8ce01534acec19b8c46d9bec8283"
+    },
+    {
+      "bytes": 1447,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/MainCommandLogLevelValidator.java",
+      "git_blob": "0bf64e8e718ef9591532aa45671184f47edceb0e",
+      "git_mode": "100644",
+      "sha256": "01a3f4041ad934371504eff7a9819b65c12370bb16ee55980fe939eedb53ae32"
+    },
+    {
+      "bytes": 1608,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/MainCommandMulticastResponsePortValidator.java",
+      "git_blob": "8a8e796faddc24d9bb46b2fbbc6321071f02d08d",
+      "git_mode": "100644",
+      "sha256": "40a46982f4b0b9458dace6fb1111157e872cf85ea4feedf13ba66e0bccf5e166"
+    },
+    {
+      "bytes": 3010,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/MainCommandPoolConfigurationValidator.java",
+      "git_blob": "05299cb9c01f7c54781df3494d2632368d5eddd6",
+      "git_mode": "100644",
+      "sha256": "f6938375ed88ee98bb36b0df639dd6b4126721c3aec6d4cc8ee6707ed0989e1a"
+    },
+    {
+      "bytes": 6518,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/MonitoredQueueingThreadPoolExecutor.java",
+      "git_blob": "359a59763b44c1dfa67d9455fe692d2d7b096180",
+      "git_mode": "100644",
+      "sha256": "77be329008885c3d05d7c74a22290f234e766897fb2010314f898951cae579fb"
+    },
+    {
+      "bytes": 2065,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/PrintUtils.java",
+      "git_blob": "dfeedc13df406a8abd57950adf363e31c19ee46d",
+      "git_mode": "100644",
+      "sha256": "363b4e9800bf8d09d199f2c8aefbfc59486ef6aa14f08113a7bf51578af4adb0"
+    },
+    {
+      "bytes": 12372,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/SearchCommand.java",
+      "git_blob": "e8f3674b8f15f7af0d8ac55036bed23656d61e4c",
+      "git_mode": "100644",
+      "sha256": "211e2c7a1037830f7c141b1d26356d5b81ffc14446957284ec40ad221ad7eade"
+    },
+    {
+      "bytes": 1467,
+      "file": "tools/org.jupnp.tool/src/main/java/org/jupnp/tool/cli/SearchCommandSortByValidator.java",
+      "git_blob": "3a2d41ec2500136d904fc3175d70ac62c969e9d3",
+      "git_mode": "100644",
+      "sha256": "7c6dc58d3319e82b1393f810961259c5cb8a3abfc7c2cd0fe79e9dd5a54d0673"
+    },
+    {
+      "bytes": 1436,
+      "file": "tools/org.jupnp.tool/src/main/resources/logback-enabled.xml",
+      "git_blob": "60fc1a8ea3ad41d6a4eb148b95a0553fb0313045",
+      "git_mode": "100644",
+      "sha256": "65163b258d06a9f146941af6a2e5bf8cbd188bf1213f56927f526f14b49da7b8"
+    },
+    {
+      "bytes": 1434,
+      "file": "tools/org.jupnp.tool/src/main/resources/logback.xml",
+      "git_blob": "791df06e4194d65b0b22582f4abc99ba44477ed7",
+      "git_mode": "100644",
+      "sha256": "95601d6777b3aa5a26086731751fc55e05d18c5628b4f7251784353188f5d34e"
+    },
+    {
+      "bytes": 2012,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/AbstractTestCase.java",
+      "git_blob": "4ae29c27fe42a64a58f832ee9d0ced7c72d4f227",
+      "git_mode": "100644",
+      "sha256": "4da9dba099ab3ca4fed4130362615f288f623ed5e9ae9fe7d8b5a267385f0cec"
+    },
+    {
+      "bytes": 8444,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/CommandLineTest.java",
+      "git_blob": "3bfa5c028b0153e9b58744398801a4dfaf44dca4",
+      "git_mode": "100644",
+      "sha256": "3600113df9092d5771c3f34ced3bb97df86983d9ccfcb6e8358bf4ef86c5060b"
+    },
+    {
+      "bytes": 1699,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/InfoCommandTest.java",
+      "git_blob": "3303dcb2c053d5d87f34818ce3a49f43f5d03f2b",
+      "git_mode": "100644",
+      "sha256": "7107454f89b229f8219956c83dba250e988a37db7993aa84f6698302da175184"
+    },
+    {
+      "bytes": 3946,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/IpAddressUtilsTest.java",
+      "git_blob": "d64bd29f37b7ff16bca72400d3074f8967fe4a01",
+      "git_mode": "100644",
+      "sha256": "2de061fcd3676f6f9c8355818ea4ff02dae79260c843ce245462f8d3588a6242"
+    },
+    {
+      "bytes": 3801,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/JUPnPToolWithRedirectionOfOutput.java",
+      "git_blob": "1ffca0c4d152ede0c293734affe103effcd805e5",
+      "git_mode": "100644",
+      "sha256": "e6ad675f64ac3db45a2f44a356abbbead2d864ecc24fd59bd4255695c965cf45"
+    },
+    {
+      "bytes": 2215,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/PrintUtilsTest.java",
+      "git_blob": "737bf92a829fa3b864ec7fa436934b822c7a5a04",
+      "git_mode": "100644",
+      "sha256": "3eb3a500c3c15bb1da17926761d9c2a29f3da20e5a0fe8050e53f83d212fd442"
+    },
+    {
+      "bytes": 4049,
+      "file": "tools/org.jupnp.tool/src/test/java/org/jupnp/tool/cli/SearchCommandTest.java",
+      "git_blob": "cfba0d8dea303c32b60670bfeb563042362bc7d4",
+      "git_mode": "100644",
+      "sha256": "56439ae69e30c38a39751972abdb5333c88c6566201c29ec617092ea279f4f8b"
+    },
+    {
+      "bytes": 2650,
+      "file": "tools/pom.xml",
+      "git_blob": "edd47dd1ca21cc9465f37ad22118cb71bc4ad518",
+      "git_mode": "100644",
+      "sha256": "f684c5df80c9a0fbaea77c949e72be711aa1c35ee7fc87db5441488d28d26010"
+    },
+    {
+      "bytes": 39455,
+      "file": "tools/spotless/codestyle.xml",
+      "git_blob": "d7ee94797244bab4e40a15dfef6a103e74917814",
+      "git_mode": "100644",
+      "sha256": "826839bbec7d8d7d13b95f3cf99b3e81c80ab0fa86b5323a87d97fb626c5e16a"
+    },
+    {
+      "bytes": 30,
+      "file": "tools/spotless/import-order",
+      "git_blob": "2997a1a13e037e229383294b8aa03b7e446e945d",
+      "git_mode": "100644",
+      "sha256": "1c92bcca6742d64d53b5a321e2a2b5e72455fc90b5811b8efc9b6e2d8532f2db"
+    }
+  ],
+  "known_official_repository_blobs": 859,
+  "official_root_tree": "e4414428ba0aa4c451d6eca37e9c6ef64c3ef4ed",
+  "projected": 424,
+  "scope": "upstream core production source plus root files, tool files, Maven wrapper, every module POM and bnd build file",
+  "verified_official_repository_blobs": 434
+}

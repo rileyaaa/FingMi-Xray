@@ -15,6 +15,7 @@ from urllib.request import build_opener
 
 HERE = Path(__file__).resolve().parent
 TV = runpy.run_path(str(HERE / "tv-compile.py"))
+JUPNP = runpy.run_path(str(HERE / "tv-jupnp-checkout.py"))
 require, checked = TV["require"], TV["checked"]
 CENTRAL = "https://repo.maven.apache.org/maven2/"
 GOOGLE = "https://dl.google.com/dl/android/maven2/"
@@ -87,6 +88,14 @@ def stage(dest):
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         work = Path(temp)
         for pin, name, url, limit in items:
+            if url == JUPNP["URL"]:
+                require(name == JUPNP["NAME"], "JUPNP_LOCK_NAME_MISMATCH")
+                try:
+                    body = JUPNP["read_checkout"](TV["REPO"], pin)
+                except JUPNP["Refused"] as error:
+                    raise ValueError(str(error)) from None
+                (work / name).write_bytes(body)
+                continue
             try:
                 with fetch(url, timeout=90) as response:
                     delay = backoff_receipt(response.headers, response.status)
