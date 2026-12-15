@@ -166,6 +166,51 @@ def selection(selected, stock):
             "Wrong source-build selection")
 
 
+
+# The app and library resolve independently. Obtain actual App selections in a
+# separate Gradle invocation, not a cross-project read during configuration.
+EXPORT = """
+tasks.register('exportTvVersions') {
+    doLast {
+        ['Compile', 'Runtime'].each { role ->
+            def config = configurations.getByName('leanbackDebug' + role + 'Classpath')
+            def graph = config.incoming.resolutionResult
+            def unresolved = graph.allDependencies.findAll {
+                it instanceof org.gradle.api.artifacts.result.UnresolvedDependencyResult
+            }
+            if (unresolved) throw new GradleException("Unresolved App " + role + ": " + unresolved*.requested)
+            def coordinates = graph.allComponents*.id.findAll {
+                it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
+            }.collect { it.group + ':' + it.module + ':' + it.version }.sort()
+            file('selected-' + role + '.txt').text = coordinates.join('\\n') + '\\n'
+        }
+    }
+}
+"""
+
+
+def catvod_alignment(project):
+    body = ["project(':catvod') {", "    configurations.configureEach {"]
+    for role in ("Compile", "Runtime"):
+        rows = read(project / "app" / ("selected-" + role + ".txt")).decode().splitlines()
+        by_name = {}
+        for row in rows:
+            require(re.fullmatch(r"[\w.-]+:[\w.-]+:[\w.+-]+", row, re.ASCII), "Invalid App module")
+            name, version = row.rsplit(":", 1)
+            require(name not in by_name and not name.startswith("com.android.support:"), "Conflicting App variant")
+            by_name[name] = version
+        require({"org.jetbrains.kotlin:kotlin-stdlib", "androidx.appcompat:appcompat", "androidx.core:core",
+                 "androidx.activity:activity-ktx", "androidx.fragment:fragment-ktx", "androidx.recyclerview:recyclerview"}
+                <= by_name.keys(), "Missing TV classpath selections")
+        body += [f"        if (name == 'debug{role}Classpath') {{",
+                 "            exclude group: 'stax', module: 'stax-api'",
+                 "            exclude group: 'xpp3', module: 'xpp3'",
+                 "            exclude group: 'com.android.support'",
+                 "            resolutionStrategy.force(" + ", ".join("'" + item + "'" for item in rows) + ")",
+                 "        }"]
+    return "\n".join(body + ["    }", "}", ""])
+
+
 def sign_pair(project, work, gate, pins, output):
     unsigned = A["apks"](project, gate, pins)
     print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
@@ -223,10 +268,15 @@ def assemble(root, sdk):
         replacements = derived(root, project / "derived")
         (project / "settings.gradle").write_text(settings())
         (project / "build.gradle").write_text(plugins())
-        (project / "app/build.gradle").write_text(A["dsl"](names, deps))
+        (project / "app/build.gradle").write_text(A["dsl"](names, deps) + EXPORT)
+        with TemporaryDirectory(dir=work) as metadata:
+            A["gradle"](Path(metadata), root / "gradle.zip", java, sdk, project, [":app:exportTvVersions"])
+        (project / "build.gradle").write_text(plugins() + catvod_alignment(project))
         A["gradle"](work, root / "gradle.zip", java, sdk, project,
                     [":app:openRuntime", ":app:assembleLeanbackDebug", "--continue"])
         selected = set(read(project / "app/runtime.txt").decode().splitlines())
+        require(selected == {path_for(row) for row in read(project / "app/selected-Runtime.txt").decode().splitlines()},
+                "App runtime changed after aligning CatVod")
         selection(selected, stock)
         extra = A["native_extras"](entries, project / "verified", selected)
         require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")

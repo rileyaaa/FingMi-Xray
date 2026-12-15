@@ -9,7 +9,36 @@ T = runpy.run_path(str(HERE / "tv-test-apk.py"))
 A, O, require = T["A"], T["O"], T["require"]
 
 
+def check_alignment():
+    selected = """org.jetbrains.kotlin:kotlin-stdlib:2.4.20
+androidx.appcompat:appcompat:1.8.0
+androidx.core:core:1.16.0
+androidx.activity:activity-ktx:1.8.1
+androidx.fragment:fragment-ktx:1.9.1
+androidx.recyclerview:recyclerview:1.4.0""".splitlines()
+    with TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        app = project / "app"
+        app.mkdir()
+        for role in ("Compile", "Runtime"):
+            (app / f"selected-{role}.txt").write_text("\n".join(selected) + "\n")
+        alignment = T["catvod_alignment"](project)
+        require(alignment.count("resolutionStrategy.force(") == 2 and
+                alignment.count("exclude group: 'com.android.support'") == 2 and
+                all(alignment.count("'" + gav + "'") == 2 for gav in selected), "Incomplete CatVod alignment")
+        for invalid in (selected[1:], selected + ["androidx.core:core:1.13.0"],
+                        selected + ["com.android.support:support-annotations:27.1.0"],
+                        selected + ["invalid module"]):
+            (app / "selected-Runtime.txt").write_text("\n".join(invalid) + "\n")
+            try:
+                T["catvod_alignment"](project)
+            except ValueError:
+                continue
+            raise AssertionError("Invalid classpath was accepted")
+
+
 def check():
+    check_alignment()
     rows = T["inventory"]()
     modules = T["REBUILT"]
     require(len(rows) == 835 and len(modules) == len(set(modules.values())) == 3, "Lock drift")
