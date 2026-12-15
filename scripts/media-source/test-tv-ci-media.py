@@ -41,16 +41,20 @@ def status(title,pos,state="PLAYING"):
     return f"  package={T['PKG']}\n    metadata: size=2, description={title}, null\n    state=PlaybackState {{state={state}(3), position={pos}, speed=1.0}}\n"
 
 class SocketFixture:
-    def __init__(self, method,path,headers):
+    def __init__(self, method,path,headers,fail_body=None):
+        self.fail_body=fail_body
         self.request=(f"{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n"+headers+"\r\n").encode()
         self.out=bytearray()
     def makefile(self,*unused):
         return io.BytesIO(self.request)
     def sendall(self,body):
+        if self.fail_body and b"\r\n\r\n" in self.out:
+            raise self.fail_body()
         self.out.extend(body)
-def real_http_handler(family,path,method,headers):
-    server=SimpleNamespace(files=SOL[family],hits=set())
-    fake=SocketFixture(method,path,headers)
+def real_http_handler(family,path,method,headers,server=None,fail_body=None):
+    if server is None:
+        server=SimpleNamespace(files=SOL[family],hits=set())
+    fake=SocketFixture(method,path,headers,fail_body)
     G["scoped_handler"](T)(fake,("127.0.0.1",11000),server)
     head,payload=bytes(fake.out).split(b"\r\n\r\n",1)
     return head,payload,server.hits
@@ -61,6 +65,49 @@ for family,(_,path,kind) in G["FORMATS"].items():
     assert b" 206 " in head and ("Content-Type: "+kind).encode() in head
     assert payload==SOL[family][path][2:12] and hits=={path}
 print("REAL_RUNNER_HTTP_HANDLER_IN_MEMORY MATCHED_MIME_3 HEAD_NO_HIT_3 GET_RANGE_3")
+
+def delivery_fixture(family):
+    delivery=G["MediaDelivery"](SOL[family])
+    return SimpleNamespace(files=SOL[family],hits=set(),media_delivery=delivery,on_body_sent=delivery.record)
+
+# Exercise the real response writer, not the fake player: path sightings and
+# Range headers alone do not imply successful delivery of an adaptive segment.
+family="HLS"
+server=delivery_fixture(family)
+readiness=lambda: G["requested"](family,server.media_delivery.eligible(family))
+def hls(path, method="GET", headers="", fail_body=None):
+    return real_http_handler(family,path,method,headers,server,fail_body)
+hls("/index.m3u8")
+for path,error in (("/s00.ts",BrokenPipeError),("/s01.ts",ConnectionResetError)):
+    _,payload,_=hls(path,fail_body=error)
+    assert payload==b"" and path in server.hits
+assert not readiness()
+for path in ("/s00.ts","/s01.ts"):
+    _,payload,_=hls(path,headers="Range: bytes=0-0\r\n")
+    assert len(payload)==1
+    hls(path,"HEAD")
+    hls(path,headers="Range: bytes=99999999999-\r\n")
+    hls(path,headers="Range: bytes=0-0\r\n")
+assert not readiness()
+for path in ("/s00.ts","/s01.ts"):
+    end=len(SOL[family][path])-1
+    hls(path,headers=f"Range: bytes={end}-{end}\r\n")
+    hls(path,headers=f"Range: bytes=2-{end-1}\r\n")
+assert not readiness()  # First and last bytes are present, but byte 1 is absent.
+for path in ("/s01.ts","/s00.ts"):
+    hls(path,headers="Range: bytes=1-1\r\n")
+assert readiness()
+server=delivery_fixture("DASH")
+for path in ("/manifest.mpd","/i0.m4s","/i1.m4s","/m0-01.m4s"):
+    real_http_handler("DASH",path,"GET","",server)
+real_http_handler("DASH","/m1-01.m4s","GET","",server,ConnectionResetError)
+assert not G["requested"]("DASH",server.media_delivery.eligible("DASH"))
+real_http_handler("DASH","/m1-01.m4s","GET","",server)
+assert G["requested"]("DASH",server.media_delivery.eligible("DASH"))
+server=delivery_fixture("MKV")
+real_http_handler("MKV","/tracks.mkv","GET","Range: bytes=10-999\r\n",server)
+assert G["requested"]("MKV",server.media_delivery.eligible("MKV"))
+print("REAL_BODY_EVIDENCE interruptions_HEAD_invalid_ranges_duplicates_and_holes_rejected, complete_split_ranges_and_MKV_partial_accepted")
 
 class Scenario:
     def __init__(self, name, apk):
@@ -147,13 +194,28 @@ class Scenario:
             title,path,kind=G["FORMATS"][family]
             assert a==view(family)
             self.active=family,title
-            self.hits.add(path)
+            files=[path]
             if family=="HLS":
-                self.hits.update({"/s00.ts","/s01.ts"})
+                files += ["/s00.ts","/s01.ts"]
             elif family=="DASH":
-                self.hits.update({"/i0.m4s","/i1.m4s","/m0-01.m4s"})
+                files += ["/i0.m4s","/i1.m4s","/m0-01.m4s"]
                 if self.name!="DASH_AUDIO_MISSING":
-                    self.hits.add("/m1-01.m4s")
+                    files.append("/m1-01.m4s")
+            for file in files:
+                self.hits.add(file)
+                end=self.media_delivery.sizes[file]-1
+                if family=="HLS" and file.endswith(".ts"):
+                    if self.name=="HLS_INTERRUPTED_GET":
+                        continue
+                    if self.name=="HLS_TINY_RANGE_ONLY":
+                        self.media_delivery.record(file,0,0)
+                        continue
+                    if self.name=="HLS_RANGED_SUCCESS":
+                        middle=end//2
+                        self.media_delivery.record(file,middle+1,end)
+                        self.media_delivery.record(file,0,middle)
+                        continue
+                self.media_delivery.record(file,0,end)
             return SimpleNamespace(stdout="Status: ok\n",returncode=0)
         if a[:6]==("am","instrument","-w","-r","-e","mode"):
             assert len(a)==8 and a[7]==helper+"/.WholeProof" and a[6] in G["MODES"]
@@ -188,9 +250,10 @@ class Scenario:
     @contextlib.contextmanager
     def server(self, tv, files):
         self.hits={"/s00.ts"} if self.name=="PRESEEDED_HLS" and "/index.m3u8" in files else set()
+        self.media_delivery=G["MediaDelivery"](files)
         self.adb("reverse","--no-rebind",self.port,self.port)
         try:
-            yield SimpleNamespace(hits=self.hits,files=files),"http://127.0.0.1:4123"
+            yield SimpleNamespace(hits=self.hits,files=files,media_delivery=self.media_delivery),"http://127.0.0.1:4123"
         finally:
             self.adb("reverse","--remove",self.port)
 
@@ -277,7 +340,7 @@ def run(name):
         row=body["tests"][ABI]
         s=row["observations"]
         media={k[6:]:v for k,v in row["cases"].items() if k!="MEDIA_HOME"}
-        if name=="EXPECTED":
+        if name in ("EXPECTED","HLS_RANGED_SUCCESS"):
             assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="VERIFIED") and body["final"]=="VERIFIED_MEDIA"
             assert s["MEDIA_MKV_AUDIO"]==s["MEDIA_MKV_TEXT"]==s["MEDIA_MKV_SUBTITLE_CUE"]=="VERIFIED"
             assert f.trace==expected_trace(), (f.trace, expected_trace())
@@ -293,6 +356,9 @@ def run(name):
         if name=="HLS_STALE_SECOND_TITLE":
             assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
             assert s["MEDIA_HLS_POSITION"]=="TITLE_PAIR_UNCONFIRMED" and "MEDIA_HLS_PLAYBACK" not in s
+        if name in ("HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY"):
+            assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
+            assert "MEDIA_HLS_REQUESTS" not in s and "MEDIA_HLS_PLAYBACK" not in s
         if name in ("DASH_NOT_PLAYING","DASH_AUDIO_MISSING"):
             assert media["DASH"]=="ASSERTION_NOT_MET" and media["MKV"]=="VERIFIED" and "MEDIA_DASH_PLAYBACK" not in s
         if name in ("NO_HELPER","WRONG_HELPER_PIN"):
@@ -304,7 +370,7 @@ def run(name):
         if name=="NO_TIME":
             assert set(media.values())=={"NOT_RUN"} and not f.controls
         export=root/"export"
-        report.export(export,"success" if name=="EXPECTED" else "failure")
+        report.export(export,"success" if name in ("EXPECTED","HLS_RANGED_SUCCESS") else "failure")
         assert [p.name for p in export.iterdir()]==["receipt.json"]
         span=(export/"receipt.json").stat().st_size
         assert span<=C["BOUND"] and C["Receipt"](export,WHY).load()==body
@@ -320,7 +386,8 @@ def rejects(action,msg):
         raise AssertionError("accepted "+msg)
 
 body=run("EXPECTED")
-for name in ("HLS_STALE_SECOND_TITLE","DASH_NOT_PLAYING","DASH_AUDIO_MISSING","PRESEEDED_HLS","NO_HELPER",
+for name in ("HLS_STALE_SECOND_TITLE","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
+             "DASH_NOT_PLAYING","DASH_AUDIO_MISSING","PRESEEDED_HLS","NO_HELPER",
              "WRONG_HELPER_PIN","NO_TRACK_TRANSITION","WRONG_SUBTITLE_CUE","WRONG_FOREGROUND","NO_TIME",
              "WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","BOOT_WAIT","OLD_APK","NO_APK","NO_STAGED_PAIR"):
     run(name)
@@ -406,7 +473,7 @@ with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
     report.start()
     rejects(lambda:T["check_mode"](report,"synthetic-media"),"RECEIPT_LANE_MISMATCH")
 print("SCHEMA_V4_EXCLUSIVE_ARM64_AND_MEDIA_CASES; MARKER_UNKNOWN_MISSING_AMBIGUOUS_REFUSED; OLD_V1_READBACK")
-print("MEDIA_LANE_REHEARSAL_17_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
+print("MEDIA_LANE_REHEARSAL_20_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
 
 # Outer production entry on a fake hosted Linux runner: exact mode propagation
 # across the preflight check, prepare's nested ADB probe, isolated child, and

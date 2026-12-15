@@ -34,12 +34,45 @@ def scoped_handler(tv):
             super().send_header(key,value)
     return Scoped
 
+class MediaDelivery:
+    """Completed server writes, including valid split HTTP ranges."""
+    def __init__(self, files):
+        self.sizes = {path: len(data) for path, data in files.items()}
+        self.ranges = {}
+        self.lock = threading.Lock()
+
+    def record(self, path, start, end):
+        if path not in self.sizes or not 0 <= start <= end < self.sizes[path]:
+            return
+        with self.lock:
+            merged = []
+            for low, high in sorted([*self.ranges.get(path, ()), (start, end)]):
+                if merged and low <= merged[-1][1] + 1:
+                    last, previous = merged[-1]
+                    merged[-1] = (last, max(previous, high))
+                else:
+                    merged.append((low, high))
+            if len(merged) <= 64:
+                self.ranges[path] = merged
+
+    def eligible(self, family):
+        with self.lock:
+            # MKV permits progressive, partial reads; the adaptive fixtures
+            # require full responses (or complete coverage by successful ranges).
+            if family == "MKV":
+                return set(self.ranges)
+            return {path for path, ranges in self.ranges.items()
+                    if ranges == [(0, self.sizes[path] - 1)]}
+
+
 @contextmanager
 def loopback(tv,files):
     # Called only below the existing runner isolation/package gates.
     with tv["http"].server.ThreadingHTTPServer(("127.0.0.1",0),scoped_handler(tv)) as server:
         server.files=files
         server.hits=set()
+        server.media_delivery=MediaDelivery(files)
+        server.on_body_sent=server.media_delivery.record
         port=f"tcp:{server.server_port}"
         tv["adb"]("reverse","--no-rebind",port,port,timeout=10)
         th=threading.Thread(target=server.serve_forever,daemon=True)
@@ -86,7 +119,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
             report(family,"VIEW","ACK")
             wait(tv["foreground"],"MEDIA_VIDEO_FOREGROUND_UNPROVEN",20)
             report(family,"FOREGROUND","VERIFIED")
-            wait(lambda:requested(family,server.hits),"NEW_SEGMENTS_NOT_WITNESSED",26)
+            wait(lambda:requested(family,server.media_delivery.eligible(family)),
+                 "NEW_SEGMENTS_NOT_WITNESSED",26)
             report(family,"REQUESTS","VERIFIED")
             def first():
                 got=snapshot()

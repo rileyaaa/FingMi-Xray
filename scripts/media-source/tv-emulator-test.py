@@ -712,8 +712,12 @@ class Clip(http.server.BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass
             else:
-                if began is not None and end >= start:
-                    journal.accept(self.path, began)
+                if end >= start:
+                    on_body_sent = getattr(self.server, "on_body_sent", None)
+                    if on_body_sent is not None:
+                        on_body_sent(self.path, start, end)
+                    if began is not None:
+                        journal.accept(self.path, began)
 
 
 def owned_workers(pid, processes):
