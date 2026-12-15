@@ -22,6 +22,8 @@ import com.github.catvod.net.OkHttp;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.function.Consumer;
 
 public class LiveApi {
 
@@ -60,6 +62,45 @@ public class LiveApi {
         synchronized (item) {
             return item.getData(zoneId).selected();
         }
+    }
+
+    public static void getPlaybackEpg(Channel item, ZoneId zoneId, okhttp3.Call.Factory calls, Consumer<Epg> publish) {
+        LocalDate date = LocalDate.now(zoneId);
+        GuidePublication previous = null;
+        // Cached rows and today's response must not wait for a slow adjacent day.
+        for (int offset : new int[]{0, -1, 1}) {
+            if (Thread.currentThread().isInterrupted()) return;
+            previous = publishPlaybackEpg(item, zoneId, previous, false, publish);
+            if (Thread.currentThread().isInterrupted()) return;
+            fetchEpgDay(item, zoneId, date.plusDays(offset), calls);
+        }
+        if (!Thread.currentThread().isInterrupted()) publishPlaybackEpg(item, zoneId, previous, true, publish);
+    }
+
+    private record GuidePublication(List<EpgData> rows, int onAir) {}
+
+    private static GuidePublication publishPlaybackEpg(Channel item, ZoneId zoneId, GuidePublication previous,
+                                                    boolean finished, Consumer<Epg> publish) {
+        Epg next;
+        GuidePublication progress;
+        synchronized (item) {
+            next = item.getData(zoneId);
+            List<EpgData> rows = next.getList();
+            int onAir = next.getInRange();
+            if (previous == null ? rows.isEmpty() && !finished
+                    : previous.onAir() == onAir && sameGuideRows(previous.rows(), rows)) return previous;
+            if (Thread.currentThread().isInterrupted()) return previous;
+            // These rows are shared with the TV's catch-up selection. Only the UI marks them.
+            progress = new GuidePublication(List.copyOf(rows), onAir);
+        }
+        publish.accept(next);
+        return progress;
+    }
+
+    private static boolean sameGuideRows(List<EpgData> first, List<EpgData> second) {
+        if (first.size() != second.size()) return false;
+        for (int i = 0; i < first.size(); i++) if (first.get(i) != second.get(i)) return false;
+        return true;
     }
 
     @NonNull
@@ -132,7 +173,11 @@ public class LiveApi {
     }
 
     private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset, okhttp3.Call.Factory calls) {
-        String date = LocalDate.now(zoneId).plusDays(offset).format(Formatters.DATE);
+        fetchEpgDay(item, zoneId, LocalDate.now(zoneId).plusDays(offset), calls);
+    }
+
+    private static void fetchEpgDay(Channel item, ZoneId zoneId, LocalDate dayDate, okhttp3.Call.Factory calls) {
+        String date = dayDate.format(Formatters.DATE);
         String source, key;
         synchronized (item) {
             source = item.getEpg();

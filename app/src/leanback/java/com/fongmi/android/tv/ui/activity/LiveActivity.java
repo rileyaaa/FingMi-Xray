@@ -949,9 +949,25 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (!ownsGuide() || mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
         // The worker publishes after filling the cache. A queued post for a
         // different channel can share this tvg-id; read only our own rows.
-        Epg active = schedule(mChannel);
+        // The worker may publish several times while the TV follows a replay.
+        // Mark the live row on the UI thread, then restore the replay highlight.
+        Epg active;
+        synchronized (mChannel) {
+            active = mChannel.getData(mViewModel.getZoneId()).selected();
+        }
+        int position = mBinding.epgData.getSelectedPosition();
+        EpgData focused = mBinding.epgData.getVisibility() == View.VISIBLE
+                && position >= 0 && position < mEpgDataAdapter.getItemCount() ? mEpgDataAdapter.get(position) : null;
         mEpgDataAdapter.addAll(active.getList());
         mLive.restoreCatchupSelection(mChannel);
+        if (focused != null) {
+            // A later overnight row can move the focused programme without changing the replay.
+            for (int i = 0; i < active.getList().size(); i++) {
+                if (!focused.sameAiring(active.getList().get(i))) continue;
+                if (i != position) mBinding.epgData.setSelectedPosition(i);
+                break;
+            }
+        }
         mLive.onEpgChanged(active.getEpgData());
         setWidth(active);
     }

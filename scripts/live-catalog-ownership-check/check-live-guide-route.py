@@ -100,6 +100,9 @@ class Guide {
             for (int i=0;i<3;i++) guideBody("day"+i,f);
             return new Epg();
         }
+        static void getPlaybackEpg(Channel c,ZoneId zone,okhttp3.Call.Factory f,Consumer<Epg> publish) {
+            publish.accept(getEpg(c,zone,f));
+        }
     }
     enum TaskType {XML,EPG;int timeout;}
     static class App {static void post(Runnable r){r.run();}}

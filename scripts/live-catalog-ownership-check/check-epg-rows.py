@@ -77,7 +77,8 @@ class TvEpgRows {
     }
     static class View {
         static final int VISIBLE=0,GONE=8; int visible=GONE,position=-2;
-        void setVisibility(int n){visible=n;} void requestFocus(){} void setSelectedPosition(int i){position=i;}
+        void setVisibility(int n){visible=n;} int getVisibility(){return visible;} void requestFocus(){}
+        void setSelectedPosition(int i){position=i;} int getSelectedPosition(){return position;}
     }
     static class Binding { View epgData=new View(),channel=new View(),group=new View(); }
     static class App { static void post(Runnable r,long delay){} }
@@ -462,6 +463,31 @@ class TvEpgRows {
         mLive.state.setChannel(owner);mLive.state.clearPlayback();onEpgLoaded(revised.selected());
         check(live.isSelected() && !repeat.isSelected(),"unowned live default");
     }
+    void progressiveFocus(boolean visible, boolean replace){
+        ZoneId zone=getZoneId();
+        long midnight=LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli();
+        Channel station=channel("EPG");
+        Epg today=day(2,0,0), yesterday=day(1,0,-1);
+        EpgData replay=today.list.get(0), cursor=today.list.get(1), overnight=yesterday.list.get(0);
+        replay.startTime=midnight; replay.endTime=midnight+2000;
+        cursor.startTime=midnight+2000; cursor.endTime=midnight+3000;
+        overnight.startTime=midnight-2000; overnight.endTime=midnight+1000;
+        station.setData(today);
+        mLive.state.setChannel(station);renderChannelSelection(station);showEpg(station);
+        mLive.state.setPlayingRequest(LivePlayRequest.catchup(station,replay,9),"replay");
+        mBinding.epgData.setSelectedPosition(1);
+        if(!visible)mBinding.epgData.setVisibility(View.GONE);
+        if(replace) {
+            EpgData refreshed=new EpgData();
+            refreshed.title=cursor.title;refreshed.startTime=cursor.startTime;refreshed.endTime=cursor.endTime;
+            today.list.set(1,refreshed);
+        }
+        station.setData(yesterday);
+        onEpgLoaded(today);
+        check(mBinding.epgData.position==(visible?2:1),"refresh follows airing, not its row index");
+        check(mEpgDataAdapter.get(0)==overnight && mEpgDataAdapter.get(2)==today.list.get(1)
+            && replay.isSelected() && !cursor.isSelected(),"focus independent of replay highlight");
+    }
     void run(){
         overlap(false);
         overlap(true);
@@ -469,6 +495,10 @@ class TvEpgRows {
         Epg first=day(1,0,0),next=day(3,2,0);
         a.setData(first); b.setData(next);
         EpgData old=first.list.get(0),current=next.list.get(0);
+        long now=System.currentTimeMillis();
+        old.startTime=now-60000; old.endTime=now+60000;
+        current.startTime=now-180000;current.endTime=now-60000;
+        next.list.get(2).startTime=now-60000;next.list.get(2).endTime=now+60000;
         check(old!=current && old.equals(current),"equal labels, distinct request targets");
         mLive.state.setChannel(a);renderChannelSelection(a);onEpgLoaded(first);showEpg(a);
         check(mEpgDataAdapter.get(0)==old && mBinding.epgData.position==0,"first day");
@@ -532,6 +562,8 @@ class TvEpgRows {
             new TvEpgRows().run();
             new TvEpgRows().midnightReplay();
             new TvEpgRows().sameStart();
+            for(boolean visible:List.of(false,true))for(boolean replace:List.of(false,true))
+                new TvEpgRows().progressiveFocus(visible,replace);
             new TvEpgRows().overnightClock();
             new TvEpgRows().durationBoundaries();
             for(String end:List.of("11:00","11:00:00"))new TvEpgRows().emptyReplaySlot(end);

@@ -195,8 +195,12 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         if (playbackEpg != null) playbackEpg.close();
         var owner = playbackEpg = new GuideCalls(client);
         ZoneId zone = zoneId;
-        tasks.execute(TaskType.EPG, TaskType.EPG.timeout, () -> LiveApi.getEpg(item, zone, owner),
-                epg::setValue, ignored -> epg.setValue(new Epg()), App::post);
+        tasks.execute(TaskType.EPG, TaskType.EPG.timeout, () -> {
+            LiveApi.getPlaybackEpg(item, zone, owner, update -> App.post(() -> {
+                if (guideTicket == ticket && ticket.isCurrent() && playbackEpg == owner) epg.setValue(update);
+            }));
+            return null;
+        }, ignored -> {}, ignored -> owner.close(), App::post);
     }
 
     private static final class GuideCalls implements okhttp3.Call.Factory {
