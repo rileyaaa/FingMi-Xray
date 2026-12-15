@@ -510,10 +510,15 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     public void onChoose() {
-        if (!hasPlaybackSource()) return;
+        launchExternalPlayer();
+    }
+
+    protected boolean launchExternalPlayer() {
+        if (!hasPlaybackSource()) return false;
         PlayerManager player = player();
-        PlaybackIntent.choose(this, player.getUrl(), player.getHeaders(), player.isVod(), player.getPosition(), player.getMediaTitle());
+        if (!PlaybackIntent.choose(this, player.getUrl(), player.getHeaders(), player.isVod(), player.getPosition(), player.getMediaTitle())) return false;
         setRedirect(true);
+        return true;
     }
 
     public void onShare(CharSequence title, String url, Map<String, String> headers) {

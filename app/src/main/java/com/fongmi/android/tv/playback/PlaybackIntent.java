@@ -32,9 +32,9 @@ public final class PlaybackIntent {
         }
     }
 
-    public static void choose(Activity activity, String url, Map<String, String> headers, boolean isVod, long position, CharSequence title) {
+    public static boolean choose(Activity activity, String url, Map<String, String> headers, boolean isVod, long position, CharSequence title) {
         try {
-            if (url == null || url.isEmpty()) return;
+            if (url == null || url.isEmpty()) return false;
             List<String> list = headerPairs(headers);
             Uri data = url.startsWith("file://") || url.startsWith("/") ? FileUtil.getShareUri(url) : Uri.parse(url);
             Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -42,9 +42,12 @@ public final class PlaybackIntent {
             intent.setDataAndType(data, "video/*");
             intent.putExtra("title", title).putExtra("return_result", isVod);
             intent.putExtra("headers", list.toArray(String[]::new));
-            if (isVod) intent.putExtra("position", (int) position);
+            // Keep the external player's existing int extra; unknown and unrepresentable positions are absent.
+            if (isVod && position >= 0 && position <= Integer.MAX_VALUE) intent.putExtra("position", (int) position);
             activity.startActivityForResult(getChooser(intent), 1001);
+            return true;
         } catch (Exception ignored) {
+            return false;
         }
     }
 

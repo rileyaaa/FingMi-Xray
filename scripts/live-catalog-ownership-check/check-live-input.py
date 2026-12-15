@@ -179,7 +179,8 @@ class LiveTimer {
     static class Playback {
         static final int RESULT_OK=-1;
         int launches;
-        public void onChoose(){if(hasPlaybackSource())launches++;}
+        public void onChoose(){launchExternalPlayer();}
+        protected boolean launchExternalPlayer(){if(!hasPlaybackSource())return false;launches++;return true;}
         protected void onActivityResult(int code,int result,Intent data){}
         PlaybackService mService=new PlaybackService();
         PlaybackService mController=mService;

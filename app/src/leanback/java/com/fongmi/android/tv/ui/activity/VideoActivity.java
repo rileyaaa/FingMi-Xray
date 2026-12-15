@@ -1881,10 +1881,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onChoose() {
-        if (isFinishing() || isDestroyed() || !isNativePlaybackCurrent() || !hasPlaybackSource()) return;
+        // The chooser reuses one request code. Never let a second launch claim the first one's result.
+        if (externalDocumentId != null || isFinishing() || isDestroyed() || !isNativePlaybackCurrent() || !hasPlaybackSource()) return;
         // The title key can survive an episode change; the native PlaySpec does not.
-        externalDocumentId = player().getDocumentId();
-        if (externalDocumentId != null) super.onChoose();
+        String documentId = player().getDocumentId();
+        if (documentId != null && launchExternalPlayer()) externalDocumentId = documentId;
     }
 
     private boolean ownsExternalResult(String documentId) {
