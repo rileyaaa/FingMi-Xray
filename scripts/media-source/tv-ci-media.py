@@ -123,10 +123,10 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
                  "NEW_SEGMENTS_NOT_WITNESSED",26)
             report(family,"REQUESTS","VERIFIED")
             def first():
+                began=clock()
                 got=snapshot()
-                return got if MEDIA["same_control_target"](got) else None
-            a=wait(first,"EXACT_TITLE_PLAYING_NOT_WITNESSED",20)
-            stamp=clock()
+                return (got,began) if MEDIA["same_control_target"](got) else None
+            a,stamp=wait(first,"EXACT_TITLE_PLAYING_NOT_WITNESSED",20)
             sleep(1.35)
             b=snapshot()
             require(tv["foreground"](),"MEDIA_VIDEO_FOREGROUND_UNPROVEN")

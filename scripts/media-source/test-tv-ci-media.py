@@ -37,8 +37,34 @@ assert seq==[("video","h264",None),("audio","aac","eng"),("audio","aac","fra"),(
 print("HOST_REAL_PINNED_MKV_BYTES AUDIO_ENG_FRA SUBRIP_H264",len(SOL["MKV"]["/tracks.mkv"]))
 print("HOST_PINNED_ADAPTIVE_FIXTURES",len(SOL["HLS"]),len(SOL["DASH"]),"FILES")
 
-def status(title,pos,state="PLAYING"):
-    return f"  package={T['PKG']}\n    metadata: size=2, description={title}, null\n    state=PlaybackState {{state={state}(3), position={pos}, speed=1.0}}\n"
+def status(title,pos,state="PLAYING(3)",rate="1.0"):
+    # PlaybackState.toString() in AOSP API 30 emits integer state, position,
+    # buffered position, speed, then the update timestamp in this order.
+    return (f"  package={T['PKG']}\n    metadata: size=2, description={title}, null\n"
+            f"    state=PlaybackState {{state={state}, position={pos}, buffered position=12000, speed={rate}, updated=777}}\n")
+
+
+mp=G["MEDIA"]
+def motion(pos, state="3", rate="1.0"):
+    return mp["parse"](status("AtlasAdaptiveH",pos,state,rate),"AtlasAdaptiveH")
+
+a=motion(1000)
+metric=mp["progress_pair"]
+assert metric(a,motion(1300),1.35)=="POSITION_ADVANCED"
+assert metric(a,motion(3350),1.35)=="POSITION_ADVANCED"
+assert metric(a,motion(3351),1.35)=="POSITION_NOT_CONFIRMED"
+assert metric(motion(1000,rate="2.0"),motion(3650,rate="2.0"),1.35)=="POSITION_ADVANCED"
+assert metric(a,motion(1249),1.35)=="POSITION_NOT_CONFIRMED"
+assert metric(a,motion(999),1.35)=="POSITION_MOVED_BACK"
+assert metric(a,motion(1300,state="PAUSED(3)"),1.35)=="PLAYING_PAIR_ABSENT"
+for no_motion in ("0.0","-1.0","NaN","Infinity","5.1"):
+    b=motion(1400,rate=no_motion)
+    assert not mp["same_control_target"](b) and metric(a,b,1.35)=="POSITION_NOT_CONFIRMED"
+for raw in (status("AtlasAdaptiveH",1400).replace(", speed=1.0",""),
+            status("AtlasAdaptiveH",1400).replace(", speed=1.0",", speed=1.0, speed=1.0")):
+    b=mp["parse"](raw,"AtlasAdaptiveH")
+    assert not mp["same_control_target"](b) and metric(a,b,1.35)=="POSITION_NOT_CONFIRMED"
+print("REAL_MEDIA_PROOF_PARSER 14 CASES API30_FORMAT; NORMAL/2X_ADVANCE; JUMP, BAD_RATE, CONTRADICTORY_STATE REFUSED")
 
 class SocketFixture:
     def __init__(self, method,path,headers,fail_body=None):
@@ -182,6 +208,10 @@ class Scenario:
             self.now+=1
             if self.name=="HLS_STALE_SECOND_TITLE" and family=="HLS" and self.now>1:
                 title="WholeOtherFixture"
+            if self.name=="HLS_POSITION_JUMP" and family=="HLS" and self.now>1:
+                return status(title,8500)
+            if self.name=="HLS_ZERO_SPEED" and family=="HLS" and self.now>1:
+                return status(title,300*self.now,rate="0.0")
             if self.name=="DASH_NOT_PLAYING" and family=="DASH":
                 return status(title,0).replace("PLAYING(3)","BUFFERING(6)")
             return status(title,300*self.now)
@@ -356,6 +386,10 @@ def run(name):
         if name=="HLS_STALE_SECOND_TITLE":
             assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
             assert s["MEDIA_HLS_POSITION"]=="TITLE_PAIR_UNCONFIRMED" and "MEDIA_HLS_PLAYBACK" not in s
+        if name in ("HLS_POSITION_JUMP","HLS_ZERO_SPEED"):
+            assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
+            assert s["MEDIA_HLS_REQUESTS"]=="VERIFIED" and s["MEDIA_HLS_POSITION"]=="POSITION_NOT_CONFIRMED"
+            assert "MEDIA_HLS_PLAYBACK" not in s
         if name in ("HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY"):
             assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
             assert "MEDIA_HLS_REQUESTS" not in s and "MEDIA_HLS_PLAYBACK" not in s
@@ -386,7 +420,7 @@ def rejects(action,msg):
         raise AssertionError("accepted "+msg)
 
 body=run("EXPECTED")
-for name in ("HLS_STALE_SECOND_TITLE","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
+for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
              "DASH_NOT_PLAYING","DASH_AUDIO_MISSING","PRESEEDED_HLS","NO_HELPER",
              "WRONG_HELPER_PIN","NO_TRACK_TRANSITION","WRONG_SUBTITLE_CUE","WRONG_FOREGROUND","NO_TIME",
              "WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","BOOT_WAIT","OLD_APK","NO_APK","NO_STAGED_PAIR"):
@@ -473,7 +507,7 @@ with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
     report.start()
     rejects(lambda:T["check_mode"](report,"synthetic-media"),"RECEIPT_LANE_MISMATCH")
 print("SCHEMA_V4_EXCLUSIVE_ARM64_AND_MEDIA_CASES; MARKER_UNKNOWN_MISSING_AMBIGUOUS_REFUSED; OLD_V1_READBACK")
-print("MEDIA_LANE_REHEARSAL_20_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
+print("MEDIA_LANE_REHEARSAL_22_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
 
 # Outer production entry on a fake hosted Linux runner: exact mode propagation
 # across the preflight check, prepare's nested ADB probe, isolated child, and
