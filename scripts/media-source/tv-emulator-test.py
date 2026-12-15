@@ -1,0 +1,783 @@
+#!/usr/bin/env python3
+"""593 TV: one temporary Android 11 AVD, two known test APKs, no live data or external network."""
+import argparse
+import fcntl
+import hashlib
+import http.server
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import socket
+import subprocess as sp
+import sys
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+IMAGE = "system-images;android-30;google_apis;x86_64"
+AVD = "fm593"
+ABIS = ("arm64-v8a", "armeabi-v7a")
+PKG = "com.fongmi.android.tv"
+HOME = PKG + "/.ui.activity.HomeActivity"
+SERIAL = "emulator-5554"
+GIB = 1024**3
+
+
+class Stop(Exception):
+    """Only fixed, non-sensitive labels may be displayed."""
+
+
+def require(ok, label):
+    if not ok:
+        raise Stop(label)
+
+
+def call(label, *argv, timeout=25, stdin="", check=True):
+    try:
+        result = sp.run(argv, input=stdin, stdout=sp.PIPE, stderr=sp.STDOUT, text=True,
+                        errors="replace", timeout=timeout)
+    except sp.TimeoutExpired:
+        raise Stop(label + "_TIMEOUT") from None
+    except OSError:
+        raise Stop(label + "_EXEC") from None
+    if check:
+        require(not result.returncode, label + "_RC" + str(result.returncode))
+        return result.stdout.strip()
+    return result
+
+
+def sdk_tools(root, sdk):
+    for key, name in (("HOME", "home"), ("ANDROID_USER_HOME", "home/.android"),
+                      ("ANDROID_EMULATOR_HOME", "home/.android"), ("ANDROID_AVD_HOME", "avd"),
+                      ("XDG_RUNTIME_DIR", "runtime"), ("TMPDIR", "tmp")):
+        path = root / name
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.environ[key] = str(path)
+    os.environ.update(ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk),
+                      ADB_SERVER_SOCKET="tcp:localhost:5037")
+    os.environ.pop("ANDROID_SERIAL", None)
+    os.environ.pop("ANDROID_SDK_HOME", None)
+
+
+def private(action, root, sdk, pair=None):
+    require(Path("/run/systemd/system").is_dir(), "SYSTEMD_REQUIRED")
+    require(Path("/dev/kvm").is_char_device(), "KVM_DEVICE_MISSING")
+    # Only the unit launcher needs sudo. Emulator and adb run as the unprivileged job user.
+    extra = []
+    if Path("/dev/kvm").group() == "kvm":
+        extra = ["-p", "SupplementaryGroups=kvm"]
+    args = ["sudo", "-n", "/usr/bin/systemd-run", "--quiet", "--wait", "--pipe",
+            "--collect", "--service-type=exec", "--uid=" + str(os.getuid()),
+            "--gid=" + str(os.getgid()), "--working-directory=" + str(root),
+            "-p", "PrivateNetwork=yes", "-p", "NoNewPrivileges=yes", "-p", "PrivateTmp=yes",
+            "-p", "RuntimeMaxSec=1500", "-p", "TimeoutStopSec=15", *extra,
+            "--", "/usr/bin/python3", "-I", "-B", "-u", str(Path(__file__).resolve()),
+            action, str(root), str(sdk)]
+    if pair:
+        args.append(str(pair))
+    require(sp.run(args).returncode == 0, "ISOLATED_" + action.upper() + "_FAILED")
+
+
+def probe():
+    require([name for _, name in socket.if_nameindex()] == ["lo"], "LOOPBACK_ONLY_REQUIRED")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 5037))
+    try:
+        with open("/dev/kvm", "r+b", buffering=0) as kvm:
+            require(fcntl.ioctl(kvm, 0xAE00, 0) == 12, "KVM_API")
+    except OSError:
+        raise Stop("KVM_PERMISSION_OR_UNAVAILABLE") from None
+    print("PASS private network: loopback only; KVM API 12")
+
+
+def prepare(root, sdk):
+    require(not root.exists(), "USE_NEW_AVD_FOLDER")
+    root.mkdir(mode=0o700)
+    sdk_tools(root, sdk)
+    tools = sdk / "cmdline-tools/latest/bin"
+    sdkman, avdman = tools / "sdkmanager", tools / "avdmanager"
+    require(sdkman.is_file() and avdman.is_file(), "SDKMANAGER_OR_AVDMANAGER_MISSING")
+    require((sdk / "platform-tools/adb").is_file(), "ADB_MISSING")
+    private("probe", root, sdk)
+    image = sdk / "system-images/android-30/google_apis/x86_64"
+    emulator = sdk / "emulator/emulator"
+    missing = [name for name, path in (("emulator", emulator), (IMAGE, image / "system.img"))
+               if not path.is_file()]
+    free = shutil.disk_usage(root).free // GIB
+    print("Available GiB:", free)
+    require(free >= (10 if missing else 5), "AVD_DISK_LOW")
+    if missing:
+        license_file = sdk / "licenses/android-sdk-license"
+        require(license_file.is_file() and license_file.read_bytes().strip(),
+                "SDK_LICENSE_NOT_PREEXISTING")
+        # EOF, never answer an SDK prompt or write/accept license entries.
+        old = license_file.read_bytes()
+        for package in missing:
+            kind = "EMULATOR" if package == "emulator" else "API30_IMAGE"
+            step = call(kind + "_DOWNLOAD", sdkman, "--sdk_root=" + str(sdk),
+                        "--install", package, timeout=480, check=False)
+            require(license_file.read_bytes() == old and not re.search(
+                r"(?i)accept\?|\[y/N\]|licen[sc]e.*(?:not accepted|not been accepted)", step.stdout),
+                    kind + "_LICENSE_REQUIRED")
+            require(not step.returncode, kind + "_DOWNLOAD_FAILED")
+    require(emulator.is_file(), "EMULATOR_MISSING")
+    require((image / "system.img").is_file(), "API30_IMAGE_MISSING")
+    rev = re.search(r"(?m)^Pkg\.Revision\s*=\s*(\d+)", (image / "source.properties").read_text())
+    require(rev and int(rev[1]) >= 16, "API30_IMAGE_REVISION")
+    # Only avdmanager's hardware-profile question receives 'no'.
+    call("AVD_CREATE", avdman, "create", "avd", "--name", AVD, "--package", IMAGE,
+         "--path", root / "avd" / (AVD + ".avd"), stdin="no\n", timeout=90)
+    for tool, flags in ((avdman, ["list", "avd", "-c"]), (emulator, ["-list-avds"])):
+        require(AVD in call("LIST_AVD", tool, *flags).splitlines(), "AVD_PATH_MISMATCH")
+    config = root / "avd" / (AVD + ".avd") / "config.ini"
+    body = re.sub(r"(?m)^hw\.keyboard\s*=.*$", "", config.read_text())
+    config.write_text(body + "\nhw.keyboard=yes\n")
+    require(shutil.disk_usage(root).free >= 5 * GIB, "AVD_DISK_AFTER_SDK")
+    print("PASS AVD preflight API30 Google APIs x86_64 revision", rev[1])
+
+
+def adb(*args, timeout=20, check=True):
+    return call("ADB_" + args[0].upper(), Path(os.environ["ANDROID_HOME"]) / "platform-tools/adb",
+                "-s", SERIAL, *args, timeout=timeout, check=check)
+
+
+def shell(*args, timeout=20, check=True):
+    return adb("shell", shlex.join(map(str, args)), timeout=timeout, check=check)
+
+
+def wait(predicate, label, seconds=20):
+    end = time.monotonic() + seconds
+    while True:
+        result = predicate()
+        if result:
+            return result
+        require(time.monotonic() < end, label)
+        time.sleep(0.7)
+
+
+def booted(proc):
+    require(proc.poll() is None, "EMULATOR_EXITED_DURING_BOOT")
+    try:
+        status = shell("getprop", "sys.boot_completed", timeout=10, check=False)
+    except Stop as error:
+        if str(error) == "ADB_SHELL_TIMEOUT":
+            return False
+        raise
+    return not status.returncode and status.stdout.strip() == "1"
+
+
+def package_info(abi, apk):
+    inventory = shell("pm", "list", "packages", PKG)
+    require("package:" + PKG not in inventory.splitlines(), "EXISTING_INSTALL_REFUSED")
+    with apk.open("rb") as stream:
+        sig = hashlib.file_digest(stream, "sha256").hexdigest()
+    result = adb("install", "--streaming", "--no-incremental", str(apk), timeout=240, check=False)
+    error = re.search(r"\bINSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]+", result.stdout)
+    require(not result.returncode and "Success" in result.stdout.splitlines(),
+            error[0] if error else "INSTALL_NO_RECEIPT")
+    path = shell("pm", "path", PKG)
+    require(re.fullmatch(r"package:/data/app/[\w+/~.=-]+/base\.apk", path), "BASE_PATH")
+    require(shell("sha256sum", path[8:]).split(" ")[0] == sig, "INSTALLED_SHA256")
+    info = shell("dumpsys", "package", PKG)
+    require("primaryCpuAbi=" + abi in info and re.search(r"\bversionCode=593\b", info)
+            and re.search(r"(?m)^\s*versionName=5\.9\.3\s*$", info), "PACKAGE_VERSION_OR_ABI")
+    require("android.permission.RECEIVE_BOOT_COMPLETED" not in info, "BOOT_PERMISSION_PRESENT")
+    print(abi, "A01 PASS installed 5.9.3(593) base.apk sha256", sig, "boot permission absent")
+
+
+def manifest(abi, apk):
+    aapt = Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/aapt2"
+    meta = call("MANIFEST_BADGING", aapt, "dump", "badging", apk)
+    require("application-label:'FongMi-Xray'" in meta, "APP_LABEL")
+    tree = call("MANIFEST_TREE", aapt, "dump", "xmltree", apk, "--file", "AndroidManifest.xml")
+    require(not re.search(r"BOOT_COMPLETED|QUICKBOOT_POWERON|\.service\.UpdateService", tree),
+            "BOOT_OR_APP_UPDATE_SERVICE")
+    require("android.permission.REQUEST_INSTALL_PACKAGES" in tree, "MODULE_PERMISSION_MISSING")
+    services = [section for section in re.split(r"(?m)^\s*E: ", tree)
+                if section.startswith("service ") and "com.fingmi593.tv.TvXrayService" in section]
+    require(len(services) == 1 and re.search(r":exported\(0x[0-9a-f]+\)=false\b", services[0]),
+            "XRAY_NONEXPORTED")
+    print(abi, "A02 PASS TV label, no boot receiver/app updater, user module install permission retained, service not exported")
+
+
+def key(*keys):
+    shell("input", "keyevent", *["KEYCODE_" + name for name in keys])
+    time.sleep(0.55)
+
+
+def focus(activity):
+    return any("mCurrentFocus=" in s and PKG + "/" in s and ".activity." + activity in s
+               for s in shell("dumpsys", "window").splitlines())
+
+
+def start():
+    out = shell("am", "start", "-W", "-a", "android.intent.action.MAIN", "-c",
+                "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", HOME, timeout=50)
+    require("Status: ok" in out, "HOME_START")
+    wait(lambda: focus("HomeActivity"), "HOME_FOCUS")
+    require(any("ResumedActivity" in s and PKG + "/" in s and "HomeActivity" in s
+                for s in shell("dumpsys", "activity", "activities").splitlines()), "HOME_RESUME")
+    pid = shell("pidof", PKG)
+    require(pid.isdecimal(), "APP_PROCESS")
+    return pid
+
+
+def resume_suite(abi):
+    before = time.monotonic()
+    pid = start()
+    elapsed = round(time.monotonic() - before, 2)
+    time.sleep(8)
+    require(pid == shell("pidof", PKG) and focus("HomeActivity"), "COLD_HOME_NOT_STABLE")
+    services()
+    print(abi, "A03 PASS cold home process, foreground and focus after 8s; launch seconds", elapsed)
+    key("DPAD_RIGHT", "DPAD_LEFT")
+    same = 0
+    for _ in range(3):
+        key("BACK")
+        if focus("HomeActivity"):
+            key("BACK")
+        wait(lambda: not focus("HomeActivity"), "BACK_NOT_EXITED", 6)
+        current = start()
+        same += current == pid
+        pid = current
+    require(same == 3, "UNEXPECTED_PROCESS_RESTART")
+    print(abi, "A04 PASS 3 Back-return cycles; retained PID", same, "/3")
+    for delay in (5, 30):
+        key("HOME")
+        require(not focus("HomeActivity"), "BACKGROUND_NOT_OBSERVED")
+        time.sleep(delay)
+        require(start() == pid, "BACKGROUND_PROCESS_CHANGED")
+    key("SLEEP")
+    try:
+        wait(lambda: re.search(r"mWakefulness=(Asleep|Dozing)", shell("dumpsys", "power")),
+             "SLEEP_NOT_OBSERVED", 6)
+        time.sleep(3)
+    finally:
+        key("WAKEUP")
+        shell("wm", "dismiss-keyguard")
+    wait(lambda: focus("HomeActivity"), "WAKE_HOME_NOT_RESUMED")
+    require(shell("pidof", PKG) == pid, "WAKE_PROCESS_CHANGED")
+    print(abi, "A05-A06 PASS background 5/30s + screen sleep/wake, same process")
+    for _ in range(5):
+        key("DPAD_RIGHT")
+    key("DPAD_CENTER")
+    wait(lambda: focus("SettingActivity"), "SETTINGS_DPAD")
+    ident("fingmiXray", 4)
+    require(ident("versionText", 2).get("text") == "5.9.3", "SETTINGS_VERSION")
+    key("BACK")
+    wait(lambda: focus("HomeActivity"), "FROM_SETTINGS")
+    print(abi, "A07 PASS DPAD settings, Xray entry and version 5.9.3")
+
+
+def bounds(node):
+    values = list(map(int, re.findall(r"-?\d+", node.get("bounds", ""))))
+    require(len(values) == 4 and values[2] > values[0] and values[3] > values[1], "UI_BOUNDS")
+    return values
+
+
+def ui():
+    # Dump only to a fresh ephemeral path. Never print or archive it.
+    for _ in range(3):
+        path = "/data/local/tmp/fm593-" + str(time.monotonic_ns()) + ".xml"
+        try:
+            shell("uiautomator", "dump", path, timeout=20, check=False)
+            out = shell("cat", path, check=False).stdout
+        finally:
+            shell("rm", "-f", path, check=False)
+        begin, end = out.find("<hierarchy"), out.find("</hierarchy>")
+        if 0 <= begin < end:
+            tree = ET.fromstring(out[begin:end + len("</hierarchy>")])
+            nodes = [n for n in tree.iter("node") if n.get("package") == PKG]
+            if nodes:
+                return nodes
+        time.sleep(0.6)
+    raise Stop("UI_DUMP_UNAVAILABLE")
+
+
+def locate(nodes, selector):
+    for n in nodes:
+        if selector(n):
+            return n
+    return None
+
+
+def find(label, selector, scroll=0):
+    for _ in range(abs(scroll) + 1):
+        nodes = ui()
+        node = locate(nodes, selector)
+        if node is not None:
+            return node
+        if not scroll:
+            break
+        area = locate(nodes, lambda n: n.get("scrollable") == "true" and "ScrollView" in n.get("class", ""))
+        if area is None:
+            area = locate(nodes, lambda n: n.get("scrollable") == "true")
+        if area is None:
+            break
+        l, t, r, b = bounds(area)
+        x, gap = (l+r)//2, (b-t)//4
+        a, z = (b-gap, t+gap) if scroll > 0 else (t+gap, b-gap)
+        shell("input", "swipe", x, a, x, z, 400)
+        time.sleep(0.65)
+    raise Stop("NOT_VISIBLE_" + label)
+
+
+def tap(n):
+    require(n.get("enabled") == "true", "UI_DISABLED")
+    l, t, r, b = bounds(n)
+    shell("input", "tap", (l+r)//2, (t+b)//2)
+    time.sleep(0.6)
+
+
+def text(label, value, scroll=0):
+    return find(label, lambda n: n.get("text") == value, scroll)
+
+
+def ident(label, scroll=0):
+    return find(label, lambda n: n.get("resource-id") == PKG + ":id/" + label, scroll)
+
+
+def field(index, value, replace_last=False):
+    fields = [n for n in ui() if n.get("class") == "android.widget.EditText"]
+    require(len(fields) > index, "INPUT_FIELD_" + str(index))
+    tap(fields[index])
+    if replace_last:
+        key("MOVE_END", "DEL")
+    shell("input", "text", value)
+    if "mInputShown=true" in shell("dumpsys", "input_method"):
+        key("BACK")
+
+
+def home_item(names):
+    match = lambda n: n.get("text") in names and n.get("resource-id") == PKG + ":id/text"
+    tap(find("HOME_ITEM", match))
+    if focus("HomeActivity"):
+        still_visible = locate(ui(), match)
+        if still_visible is not None:
+            tap(still_visible)
+
+
+def open_option(name):
+    tap(ident(name, 4))
+    # A Leanback item focusable in touch mode may consume a first tap for focus.
+    focused = locate(ui(), lambda n: n.get("resource-id") == PKG + ":id/" + name
+                     and n.get("focused") == "true")
+    if focused is not None:
+        key("DPAD_CENTER")
+
+
+def settings():
+    home_item(("Setting", "設定", "设置"))
+    wait(lambda: focus("SettingActivity"), "SETTINGS_FOCUS")
+
+
+def editor():
+    open_option("fingmiXray")
+    text("XRAY_EDITOR", "Xray 分享連結")
+
+
+def qr_suite(abi):
+    settings()
+    editor()
+    for label, title in (("SHARE", "手機傳送分享連結"), ("RULES", "手機傳送直播規則"),
+                         ("SLEEP", "手機傳送分享連結")):
+        tap(text(label, title, -4 if label == "SLEEP" else 4))
+        nodes = ui()
+        if locate(nodes, lambda n: "3 分鐘內" in n.get("text", "")) is None:
+            print(abi, label, "NOT_TESTED QR readiness: requires active Wi-Fi/Ethernet LAN")
+            continue
+        confirm = locate(nodes, lambda n: n.get("text") == "確認帶入")
+        require(confirm is not None and confirm.get("enabled") == "false", "QR_REVIEW_WITHOUT_DRAFT")
+        if label == "SHARE":
+            key("BACK")
+        elif label == "SLEEP":
+            key("SLEEP")
+            time.sleep(2)
+            key("WAKEUP")
+            shell("wm", "dismiss-keyguard")
+        else:
+            key("HOME")
+            shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
+                  "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", HOME)
+        text("QR_DISMISSED", "關閉")
+        print(abi, "PASS", label, "QR ready, no unconfirmed import, dismissed")
+
+
+OPTIONS = (("BUILTIN", "使用內建清單"), ("UDP", "支援 UDP"), ("FRAGMENT", "TLS 分段"))
+
+
+def fill_draft():
+    # Synthetic reserved .invalid address; never press the network-test button.
+    field(0, "trojan://fake+password@example.invalid:443")
+    field(1, "a" * 64)
+    for name in ("DemoGroup", "DemoChannel"):
+        key("TAB")
+        find("RULE_FIELD", lambda n: n.get("class") == "android.widget.EditText"
+             and n.get("focused") == "true" and n.get("password") == "false")
+        shell("input", "text", name)
+    for label, value in OPTIONS:
+        tap(text(label, value, 3))
+
+
+def saved_fields(builtin):
+    text("GROUP", "DemoGroup", 3)
+    text("CHANNEL", "DemoChannel", 3)
+    for label, value in OPTIONS:
+        expected = builtin if label == "BUILTIN" else "true"
+        require(text(label, value, 3).get("checked") == expected, "LOST_" + label)
+
+
+def draft_suite(abi):
+    settings()
+    editor()
+    field(0, "invalid")
+    for label, value in (("OFFLINE", "離線檢查草稿（不儲存）"), ("SAVE", "儲存")):
+        tap(text(label, value, 4))
+        find("INVALID_REJECTED", lambda n: "舊設定未變更" in n.get("text", ""), 4)
+    services()
+    tap(text("BUILTIN", "使用內建清單", -4))
+    tap(text("CLOSE", "關閉"))
+    editor()
+    require(text("BUILTIN", "使用內建清單", 3).get("checked") == "false", "CANCEL_DRAFT_CHANGED")
+    tap(text("CLOSE", "關閉"))
+    editor()
+    print(abi, "B02 PASS invalid input rejected; cancel did not persist")
+    fill_draft()
+    tap(text("OFFLINE_CHECK", "離線檢查草稿（不儲存）", 4))
+    time.sleep(3)
+    find("OFFLINE_VALID", lambda n: n.get("text", "").startswith("草稿格式有效"), 4)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    text("VERIFY_NOT_SAVED", "尚未儲存設定。", 5)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    print(abi, "B03 PASS synthetic edit, offline JNI, no implicit save")
+    fill_draft()
+    tap(text("SAVE", "儲存"))
+    time.sleep(2)
+    find("SAVED", lambda n: n.get("text", "").startswith("已儲存；"), 5)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    saved_fields("true")
+    tap(text("CLOSE", "關閉"))
+    key("BACK")
+    wait(lambda: focus("HomeActivity"), "DRAFT_BACK_HOME")
+    settings()
+    editor()
+    saved_fields("true")
+    print(abi, "B04 PASS persisted options and rules, editor and home roundtrips")
+    tap(text("CLOSE", "關閉"))
+    editor()
+    field(1, "z", replace_last=True)
+    tap(text("SAVE", "儲存"))
+    find("INVALID_REJECTED", lambda n: "舊設定未變更" in n.get("text", ""), 4)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    saved_fields("true")
+    print(abi, "B05 PASS invalid pin input did not replace saved rules")
+    tap(text("CLOSE", "關閉"))
+    editor()
+    for enabled in ("false", "true"):
+        tap(text("BUILTIN", "使用內建清單", 3))
+        tap(text("SAVE", "儲存"))
+        time.sleep(2)
+        find("SAVED", lambda n: n.get("text", "").startswith("已儲存；"), 4)
+        tap(text("CLOSE", "關閉"))
+        editor()
+        saved_fields(enabled)
+        tap(text("CLOSE", "關閉"))
+        editor()
+    print(abi, "B06 PASS toggled built-in off and on without changing saved rules")
+    tap(text("RESET_PIN", "清除已儲存的憑證指紋", 5))
+    tap(text("CANCEL_PIN", "取消"))
+    tap(text("RESET_PIN", "清除已儲存的憑證指紋", 5))
+    tap(text("CONFIRM_PIN", "清除指紋"))
+    time.sleep(1)
+    find("PIN_RESET", lambda n: n.get("text", "").startswith("手動指紋已清除"), 2)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    saved_fields("true")
+    print(abi, "B07 PASS canceled once and reset fingerprint; rules survived")
+    tap(text("CLEAR", "全部清除"))
+    tap(text("CANCEL_CLEAR", "取消"))
+    require(text("CANCEL_RETAINED", "使用內建清單", 3).get("checked") == "true", "CLEAR_CANCEL_LOST")
+    tap(text("CLEAR", "全部清除"))
+    tap(text("CONFIRM_CLEAR", "全部清除"))
+    time.sleep(1)
+    tap(text("CLOSE", "關閉"))
+    editor()
+    find("ABSENT", lambda n: n.get("text") == "尚未儲存設定。", 5)
+    require(text("CLEARED_BUILTIN", "使用內建清單", -5).get("checked") == "false", "CLEAR_LOST")
+    print(abi, "B08 PASS canceled once, confirmed full clear and reopened empty")
+
+def make_clip(root):
+    path = root / "sample.mp4"
+    call("SYNTHETIC_CLIP", "ffmpeg", "-v", "error", "-nostdin", "-n",
+         "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=12",
+         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
+         "-t", "45", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", path, timeout=60)
+    return path.read_bytes()
+
+
+class Clip(http.server.BaseHTTPRequestHandler):
+    """Serve only generated bytes to the emulator's local loopback bridge."""
+    def log_message(self, *args):
+        pass
+
+    def do_HEAD(self):
+        self.serve(False)
+
+    def do_GET(self):
+        self.serve(True)
+
+    def serve(self, body):
+        if self.path not in self.server.files:
+            self.send_error(404)
+            return
+        data = self.server.files[self.path]
+        start, end = 0, len(data)-1
+        rng = self.headers.get("Range")
+        if rng:
+            m = re.fullmatch(r"bytes=(\d{1,12})-(\d{0,12})", rng)
+            if not m or int(m[1]) > min(end, int(m[2] or end)):
+                self.send_error(416)
+                return
+            start, end = int(m[1]), min(end, int(m[2] or end))
+        self.send_response(206 if rng else 200)
+        if rng:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Type", "audio/x-mpegurl" if self.path.endswith(".m3u") else "video/mp4")
+        self.send_header("Content-Length", str(end-start+1))
+        self.end_headers()
+        if body:
+            self.server.hits.add(self.path)
+            try:
+                self.wfile.write(data[start:end+1])
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+
+def services():
+    info = shell("dumpsys", "activity", "services", PKG)
+    require("TvXrayService" not in info, "UNEXPECTED_XRAY_SERVICE")
+    processes = shell("ps", "-A", "-T", "-o", "PID,TID,NAME")
+    pid = shell("pidof", PKG)
+    total = sum(1 for row in processes.splitlines() if row.split()[:1] == [pid])
+    require(total > 0, "THREAD_SAMPLE_EMPTY")
+    return total
+
+
+def media_state():
+    # Android 11 MediaSessionService emits package= followed by state=PlaybackState.
+    sessions = shell("dumpsys", "media_session")
+    for section in re.split(r"(?m)^\s*package=", sessions)[1:]:
+        if section.splitlines()[0].strip() == PKG:
+            m = re.search(r"PlaybackState \{state=(\d+).*?position=(-?\d+)", section)
+            if m:
+                return int(m[1]), int(m[2])
+    return 0, -1
+
+
+def playing(server, file):
+    return file in server.hits and media_state()[0] == 3
+
+
+def exit_player(abi, label):
+    for _ in range(5):
+        if focus("HomeActivity"):
+            break
+        key("BACK")
+    wait(lambda: focus("HomeActivity"), label + "_EXIT")
+    wait(lambda: media_state()[0] != 3, label + "_STILL_PLAYING", 8)
+    print(abi, label, "PASS returned to home, session not playing; app threads", services())
+
+
+def media_suite(abi, root, live):
+    # Android's ADB reverse connects the guest loopback to this isolated namespace only.
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Clip) as server:
+        addr = "http://127.0.0.1:" + str(server.server_port)
+        clip = (root / "sample.mp4").read_bytes()
+        server.hits = set()
+        server.files = {f"/clip{i}.mp4": clip for i in range(3)}
+        server.files["/live.m3u"] = ("#EXTM3U\n" + "".join(
+            f'#EXTINF:-1 group-title="Lab",Fixture{i}\n{addr}/clip{i}.mp4\n'
+            for i in range(3))).encode()
+        port = "tcp:" + str(server.server_port)
+        adb("reverse", "--no-rebind", port, port)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            if live:
+                settings()
+                open_option("live")
+                tap(ident("text"))
+                # ConfigDialog expands the first h to http://.
+                shell("input", "text", "h")
+                shell("input", "text", addr[7:] + "/live.m3u")
+                if "mInputShown=true" in shell("dumpsys", "input_method"):
+                    key("BACK")
+                require(ident("text").get("text") == addr + "/live.m3u", "LIVE_CONFIG_INPUT")
+                tap(ident("positive"))
+                wait(lambda: "/live.m3u" in server.hits, "LIVE_M3U_NOT_REQUESTED")
+                time.sleep(2)
+                key("BACK")
+                home_item(("Live", "直播"))
+                wait(lambda: focus("LiveActivity"), "LIVE_ACTIVITY")
+                wait(lambda: len(server.hits) >= 2 and media_state()[0] == 3, "LIVE_NOT_PLAYING", 30)
+                first = server.hits.copy()
+                key("DPAD_DOWN")
+                wait(lambda: server.hits - first and media_state()[0] == 3, "LIVE_SWITCH", 20)
+                key("DPAD_DOWN", "DPAD_UP")
+                time.sleep(3)
+                require(media_state()[0] == 3, "LIVE_FAST_SWITCH")
+                print(abi, "D07 PASS synthetic direct M3U, changed channel and active session; "
+                      "NOT_RUN catch-up/line switching")
+                exit_player(abi, "D07")
+            else:
+                for i in range(3):
+                    target = f"/clip{i}.mp4"
+                    shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d",
+                          addr + target, "-t", "video/mp4", "-n", PKG + "/.ui.activity.ExternalActivity",
+                          timeout=50)
+                    wait(lambda: focus("VideoActivity"), "VOD_ACTIVITY")
+                    wait(lambda: playing(server, target), "VOD_NOT_PLAYING", 30)
+                    time.sleep(3)
+                    key("MEDIA_PAUSE")
+                    wait(lambda: media_state()[0] == 2, "VOD_PAUSE", 8)
+                    pos = media_state()[1]
+                    require(pos > 500, "VOD_NO_POSITION_PROGRESS")
+                    key("MEDIA_PLAY")
+                    wait(lambda: media_state()[0] == 3, "VOD_RESUME", 8)
+                    print(abi, "D08 PASS synthetic MP4", i+1, "pause position ms", pos, "resumed")
+                    exit_player(abi, "D08")
+        finally:
+            server.shutdown()
+            adb("reverse", "--remove", port, check=False)
+
+
+def clean_activity():
+    # Only for recovery BETWEEN test suites, never to make a resume assertion pass.
+    shell("am", "force-stop", PKG)
+    start()
+
+
+def batch(abi, apk, root):
+    package_info(abi, apk)
+    failed = []
+    try:
+        adb("logcat", "-b", "crash", "-c")
+        for label, task in (("A02", lambda: manifest(abi, apk)),
+                            ("A03-A07", lambda: resume_suite(abi)),
+                            ("B01-B08", lambda: draft_suite(abi)),
+                            ("C01-C02", lambda: qr_suite(abi)),
+                            ("D08", lambda: media_suite(abi, root, False)),
+                            ("D07", lambda: media_suite(abi, root, True))):
+            try:
+                if label not in ("A02", "A03-A07"):
+                    clean_activity()
+                task()
+            except (Stop, ET.ParseError, OSError) as failure:
+                print(abi, label, "INCOMPLETE", failure if isinstance(failure, Stop) else type(failure).__name__)
+                failed.append(label)
+            crash = adb("logcat", "-d", "-b", "crash")
+            if PKG in crash or "ANR in " + PKG in shell("dumpsys", "activity", "lastanr"):
+                print(abi, label, "FAIL crash or ANR; raw logs withheld")
+                failed.append(label)
+                adb("logcat", "-b", "crash", "-c")
+        print(abi, "NOT_RUN real sources, real Xray routes, LAN phone submission, "
+              "long playback, physical TV/network standby, real sound, B01 full DPAD traversal, "
+              "full channel/time-shift and D09 toggle")
+    finally:
+        # Only this run's hash-verified package, on the newly provisioned isolated AVD.
+        require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
+    return failed
+
+
+def isolated(root, sdk, pair):
+    probe()
+    sdk_tools(root, sdk)
+    for abi in ABIS:
+        file = pair / (abi + ".apk")
+        require(file.is_file() and not file.is_symlink(), "MISSING_" + abi)
+    emulator = sdk / "emulator/emulator"
+    call("KVM_ACCEL", emulator, "-accel-check")
+    make_clip(root)
+    adb("start-server")
+    proc = None
+    failures = []
+    try:
+        proc = sp.Popen([emulator, "-avd", AVD, "-port", "5554", "-no-window", "-no-audio",
+                         "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader", "-accel", "on",
+                         "-memory", "2048", "-cores", "2"],
+                        stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        wait(lambda: booted(proc), "ANDROID_BOOT_INCOMPLETE", 240)
+        require(adb("get-state") == "device" and shell("getprop", "ro.build.version.sdk") == "30",
+                "API30_ADB")
+        abis = shell("getprop", "ro.product.cpu.abilist").split(",")
+        require("x86_64" in abis and shell("getprop", "ro.dalvik.vm.native.bridge") ==
+                "libndk_translation.so", "OFFICIAL_NATIVE_BRIDGE_REQUIRED")
+        print("PASS API 30 boot_completed=1 ADB device x86_64 libndk_translation; NOT physical TV")
+        shell("wm", "dismiss-keyguard")
+        shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
+        shell("settings", "put", "system", "screen_off_timeout", "1800000")
+        for abi in ABIS:
+            if abi not in abis:
+                print(abi, "NOT_RUN ABI not advertised by official image")
+                failures.append(abi)
+                continue
+            failures.extend(batch(abi, pair / (abi + ".apk"), root))
+    finally:
+        if proc and proc.poll() is None:
+            adb("emu", "kill", timeout=10, check=False)
+            try:
+                proc.wait(timeout=18)
+            except sp.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=10)
+        adb("kill-server", check=False)
+    require(not failures, "INCOMPLETE_BATCH")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("prepare", "run", "probe", "isolated"))
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("args", nargs="*", type=Path)
+    opt = parser.parse_args()
+    require(os.getuid() != 0, "UNPRIVILEGED_ONLY")
+    root = opt.folder.resolve()
+    if opt.action == "probe":
+        probe()
+        sdk_tools(root, opt.args[0])
+        adb("start-server")
+        try:
+            require(adb("devices").strip() == "List of devices attached", "ADB_DIRTY_NAMESPACE")
+            print("PASS isolated ADB start and empty device list")
+        finally:
+            adb("kill-server")
+    elif opt.action == "isolated":
+        isolated(root, *opt.args)
+    else:
+        require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+                and os.environ.get("RUNNER_OS") == "Linux", "HOSTED_LINUX_RUNNER_ONLY")
+        tmp = Path(os.environ["RUNNER_TEMP"]).resolve()
+        sdk = Path(os.environ["ANDROID_HOME"]).resolve()
+        require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
+        if opt.action == "prepare":
+            prepare(root, sdk)
+        else:
+            require(root.is_dir() and len(opt.args) == 1 and opt.args[0].resolve() == tmp / "test-pair",
+                    "PAIR_TEMP_PATH")
+            private("isolated", root, sdk, opt.args[0].resolve())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Stop as error:
+        sys.exit("593 emulator check: " + str(error))
+    except Exception as error:
+        sys.exit("593 emulator check: " + type(error).__name__ + "; raw data withheld")

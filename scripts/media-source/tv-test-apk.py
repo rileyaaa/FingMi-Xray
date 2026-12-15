@@ -1,0 +1,243 @@
+"""One isolated, test-only TV APK pair for a local AVD. No publishing or signing inputs."""
+import argparse
+from hashlib import sha512
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import tarfile
+from tempfile import TemporaryDirectory
+from urllib.request import build_opener
+
+HERE = Path(__file__).resolve().parent
+
+
+def module(name):
+    return runpy.run_path(str(HERE / ("tv-" + name + ".py")))
+
+
+M = module("maven")
+A, O = M["A"], M["O"]
+R, S, N = module("rtmp"), module("sardine"), module("nanojson")
+require, read, sha = A["require"], A["read"], A["sha"]
+MIRROR = "84baedad35b5308d4dfa5c95de46d4e508835bbebaecd1c8ccda63d403056685"
+JBR = ("690fbea6224aeb57478f98ad56671fdbb6e927b3513555e78088f276552c554f"
+       "e672705e9c6da4a65ed8279846f42e0756bae539d8282bee01f78d2fd68f846a")
+JBR_URL = "https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-21.0.11-linux-x64-b1163.125.tar.gz"
+GRADLE_URL = "https://services.gradle.org/distributions/gradle-9.7.1-bin.zip"
+REBUILT = {
+    "com.github.mcxinyu:LibRtmp-Client-for-Android:v3.2.0.m2": "com.fingmi593.source:rtmp-client:3.2.0.m2-f0f713a",
+    S["ORIGINAL"]: S["LOCAL"],
+    N["REQUEST"]: N["LOCAL"],
+}
+DIALOG = "com/fongmi/android/tv/ui/dialog/"
+PHONE = {("L" + name + ";").encode() for name in
+         (DIALOG + "TvPhoneInput", DIALOG + "PhonePage", DIALOG + "PhoneTransfer",
+          "com/fingmi593/policy/PhoneDraft", "com/fingmi593/tv/TvXraySettings")}
+
+
+def inventory():
+    rows = M["parse"](read(HERE / "assemble-maven.lock", M["LOCK"]))
+    require(sha(M["manifest"]({k: v[0] for k, v in rows.items()})) == MIRROR, "Maven inventory changed")
+    return rows
+
+
+def download(url, path, pin):
+    # A publisher redirect is needed for the two distribution archives only.
+    opener = build_opener() if url in (JBR_URL, GRADLE_URL) else build_opener(A["TV"]["NoRedirect"]())
+    digest = sha512 if len(pin) == 128 else None
+    with opener.open(url, timeout=120) as response:
+        require(response.status == 200 and response.geturl().startswith("https://")
+                and response.headers.get("Retry-After") is None, "Unexpected publisher response: " + path.name)
+        data = response.read((384 << 20) + 1)
+    require((digest(data).hexdigest() if digest else sha(data)) == pin, "Different publisher bytes: " + path.name)
+    with path.open("xb") as out:
+        out.write(data)
+
+
+def prepare(root, sdk):
+    root.mkdir(mode=0o700)
+    tmp = root.parent
+    pkg = root / "jbr.tar.gz"
+    download(JBR_URL, pkg, JBR)
+    with tarfile.open(pkg, "r:gz") as tar:
+        tar.extractall(root / "runtime", filter="data")
+    pkg.unlink()
+    java, = (root / "runtime").iterdir()
+    java.rename(root / "jbr")
+    toolchain = M["toolchain"](root / "jbr", sdk)
+    require(all(toolchain.values()), "Wrong SDK, NDK or JBR: " + str(toolchain))
+    download(GRADLE_URL, root / "gradle.zip", A["GRADLE"])
+    for row in read(HERE / "app-media-modules.lock", A["MODS"]).decode().splitlines():
+        pin, name, url = row.split()
+        download(url, root / (name + "-1.11.1.module"), pin)
+    # Same-job compiler inputs are content-addressed seeds only; layout() verifies
+    # both size and digest, and the 835-file Maven inventory remains unchanged.
+    seed, m2 = root / "seed", root / "m2"
+    reuse = {sha(read(p)): p for p in (tmp / "tv-compiler-inputs").iterdir() if p.is_file()}
+    rows = inventory()
+    count = 0
+    for key, (pin, _, _) in rows.items():
+        if pin in reuse:
+            dest = seed / key
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(reuse[pin], dest)
+            count += 1
+    print("TV_TEST_INPUTS", len(rows), "reused", count)
+    require(M["layout"](seed, m2, rows, fetch=True) == MIRROR and not M["missing_metadata"](m2, rows),
+            "Incomplete Maven input")
+    M["variant_names"](m2, rows)
+    print("TV_TEST_MAVEN", MIRROR)
+    R["rebuild"](root / "rtmp", None, sdk=sdk)
+    S["rebuild"](root / "sardine", None, sdk, m2)
+    N["build"](m2, None, N["DEFAULT_LICENSE"], root / "nanojson")
+    print("TV_TEST_DERIVED", {n: receipt(root / n)["sha256"] for n in ("rtmp", "sardine", "nanojson")})
+
+
+def receipt(folder):
+    return json.loads(read(folder / "receipt.json"))
+
+
+def derived(root, dest):
+    # Only add separate, explicitly named, source-built modules. Never install a
+    # rebuild into the vendor repository or accept an original GAV as equivalent.
+    for name, recipe in (("rtmp", R), ("sardine", S)):
+        folder = root / name
+        meta = receipt(folder)
+        require((meta["commit"], meta["module"], meta["lock"], meta["pom"]) ==
+                (recipe["COMMIT"], recipe["PREFIX"], recipe["LOCK"], sha(recipe["POM"])), "Wrong " + name)
+        target = dest / recipe["PREFIX"]
+        target.mkdir(parents=True)
+        for suffix, key in ((".aar", "sha256"), (".pom", "pom")):
+            filename = recipe["ID"] + suffix
+            (target / filename).write_bytes(read(folder / filename, meta[key]))
+    meta = receipt(root / "nanojson")
+    require((meta["local"], meta["revision"], meta["lockSha256"], meta["extractorJarSha256"]) ==
+            (N["LOCAL"], N["REV"], N["LOCK"], N["CONSUMER"]), "Wrong NanoJSON")
+    group, lib, version = N["LOCAL"].split(":")
+    target = dest / group.replace(".", "/") / lib / version
+    target.mkdir(parents=True)
+    (target / N["JAR"]).write_bytes(read(root / "nanojson" / N["JAR"], meta["sha256"]))
+    (target / N["JAR"]).with_suffix(".pom").write_text(
+        '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
+        f"<groupId>{group}</groupId><artifactId>{lib}</artifactId><version>{version}</version>"
+        "<packaging>jar</packaging></project>\n")
+    rtmp = receipt(root / "rtmp")["jni"]
+    require(rtmp.keys() == A["ABIS"].keys(), "Incomplete RTMP pair")
+    return {(abi, R["SO"]): pin for abi, pin in rtmp.items()}
+
+
+def settings():
+    marker = 'url = uri("media")'
+    require(A["SETTINGS"].count(marker) == 1, "Changed dependency repositories")
+    return A["SETTINGS"].replace(marker, '''url = uri("derived")
+            content { includeGroup("com.fingmi593.source") }
+        }
+        maven {
+            url = uri("media")''')
+
+
+def plugins():
+    lines = "\n".join(f"            substitute(module('{request}')).using(module('{local}'))"
+                      for request, local in REBUILT.items())
+    return A["PLUGINS"] + """allprojects {
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+""" + lines + """
+        }
+    }
+}
+"""
+
+
+def path_for(coord):
+    group, lib, version = coord.split(":")
+    return "/".join((group.replace(".", "/"), lib, version))
+
+
+def selection(selected, stock):
+    expected = {"androidx/media3/media3-" + key + "/1.11.1" for key in stock if key != "ui"}
+    require({x for x in selected if x.startswith("androidx/media3/")} == expected, "Media runtime drift")
+    require({x for x in selected if x.startswith("com/fingmi593/source/")} ==
+            {path_for(v) for v in REBUILT.values()} and not selected.intersection(map(path_for, REBUILT)),
+            "Wrong source-build selection")
+
+
+def sign_pair(project, work, gate, pins, output):
+    unsigned = A["apks"](project, gate, pins)
+    print("TV_TEST_UNSIGNED", json.dumps(unsigned, sort_keys=True))
+    stage = work / "pair"
+    stage.mkdir(mode=0o700)
+    with TemporaryDirectory(dir=work) as keys:
+        k = Path(keys)
+        # A fresh, single-test signer, never read from or written to existing keystores.
+        def openssl(*args):
+            subprocess.run(["/usr/bin/openssl", *args], cwd=k, env={"PATH": "/usr/bin:/bin"},
+                           check=True, capture_output=True, timeout=45)
+        openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                "-outform", "DER", "-subj", "/CN=Ephemeral TV test/", "-keyout", "key.pem", "-out", "cert.der")
+        openssl("pkcs8", "-topk8", "-nocrypt", "-in", "key.pem", "-outform", "DER", "-out", "key.pk8")
+        cert = sha(read(k / "cert.der"))
+        for source in (project / "app/build/outputs/apk").rglob("*.apk"):
+            original = read(source)
+            contents = O["archive"](original)
+            abi = A["split"](contents, pins)
+            require(sha(original) == unsigned[abi], "APK changed before test signing")
+            classes = {t for key, data in contents.items() if key.endswith(".dex") for t in A["dex_types"](data)}
+            require(PHONE <= classes, "Missing phone, policy or TV editor")
+            target = stage / (abi + ".apk")
+            gate.call("Throwaway Android test signature", gate.java, "-jar", gate.tools / "lib/apksigner.jar",
+                      "sign", "--key", k / "key.pk8", "--cert", k / "cert.der",
+                      "--v1-signing-enabled", "false", "--v2-signing-enabled", "true",
+                      "--v3-signing-enabled", "false", "--v4-signing-enabled", "false",
+                      "--out", target, source)
+            gate.verify_signature(target, cert)
+            gate.verify_alignment(target)
+            gate.read_manifest(target, "com.fongmi.android.tv", abi, 593, "5.9.3", True)
+            data = read(target)
+            require(O["archive"](data) == contents, "Signature changed payload")
+            print("TV_TEST_SIGNED", abi, len(data), sha(data), "native", sum(a == abi for a, _ in pins),
+                  "v2 verified, disposable key, no release")
+    require({p.name for p in stage.iterdir()} == {abi + ".apk" for abi in A["ABIS"]}, "Wrong test pair")
+    require(not os.path.lexists(output), "Previous test pair present")
+    stage.rename(output)
+
+
+def assemble(root, sdk):
+    tmp = root.parent
+    java = root / "jbr"
+    require(all(M["toolchain"](java, sdk).values()), "Toolchain changed")
+    verifier = runpy.run_path(str(HERE.parent / "fingmi593-verify-mpv-pair.py"))
+    gate = verifier["Sdk"](sdk / "build-tools/37.0.0", java / "bin/java")
+    pin, = re.findall(r"^OPEN_TV_UNSIGNED_INPUT_SHA256 ([0-9a-f]{64})$", read(root / "attribution").decode(), re.M)
+    with TemporaryDirectory(dir=tmp) as folder:
+        work = Path(folder)
+        project = work / "proof"
+        names, pins, stock = O["materialize"](tmp / "open-media", tmp / "fingmi593-owned/bridge.aar",
+                                               project, sdk / "ndk/30.0.16248370", pin)
+        deps = A["modules"](root, stock, project / "media")
+        entries = A["offline_repo"](root / "m2", MIRROR, project / "verified")
+        replacements = derived(root, project / "derived")
+        (project / "settings.gradle").write_text(settings())
+        (project / "build.gradle").write_text(plugins())
+        (project / "app/build.gradle").write_text(A["dsl"](names, deps))
+        A["gradle"](work, root / "gradle.zip", java, sdk, project,
+                    [":app:openRuntime", ":app:assembleLeanbackDebug", "--continue"])
+        selected = set(read(project / "app/runtime.txt").decode().splitlines())
+        selection(selected, stock)
+        extra = A["native_extras"](entries, project / "verified", selected)
+        require(len(pins | extra | replacements) == len(pins) + len(extra) + len(replacements), "Native collision")
+        sign_pair(project, work, gate, pins | extra | replacements, tmp / "test-pair")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", choices=["prepare", "assemble"])
+    args = parser.parse_args()
+    temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+    require(not temp.is_relative_to(A["ROOT"]), "Use a separate test workspace")
+    {"prepare": prepare, "assemble": assemble}[args.stage](temp / "test-inputs",
+                                                          Path(os.environ["ANDROID_HOME"]).resolve(strict=True))

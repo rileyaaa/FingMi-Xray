@@ -1,0 +1,88 @@
+name: TV 593 isolated Android test (no release)
+"on":
+  push:
+    branches: [FingMi-Xray_5.9.3-clean]
+    paths: ['.ac/fingmi593-tv-test']
+permissions:
+  contents: read
+jobs:
+  android-test:
+    if: >-
+      github.repository == 'rileyaaa/FingMi-Xray'
+      && github.repository_id == '1350293419'
+      && github.ref == 'refs/heads/FingMi-Xray_5.9.3-clean'
+      && !github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check isolated test source and dependency selection
+        run: python3 -I -B -u scripts/media-source/test-tv-test-apk.py
+      - name: Verify locked App compiler inputs before building both ABIs
+        run: python3 -I -B -u scripts/media-source/tv-preflight.py "$RUNNER_TEMP/tv-compiler-inputs"
+      - name: Pin the offline AGP graph and build the three local source modules
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B -u scripts/media-source/tv-test-apk.py prepare
+      - name: Prepare generator for synthetic PCM, subtitle and video fixtures
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg > /dev/null; then
+            sudo apt-get -o Acquire::Retries=0 update -q
+            sudo apt-get -o Acquire::Retries=0 install -qy --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | sed -n '1p'
+      - name: Check the Android batch harness with synthetic local media
+        run: python3 -I -B -u scripts/media-source/test-tv-emulator-test.py
+      - name: Verify paired open session and decoder AARs (no Gradle / APK / signing)
+        env:
+          JOBS_PER_TARGET: 2
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          dest="$RUNNER_TEMP/open-media"
+          if ! python3 -I -B -u scripts/media-source/build-mpv.py "$dest" --fetch; then
+            for root in "$dest/audio/native" "$dest/ass" "$dest/mpv"; do
+              for abi in arm64-v8a armeabi-v7a linux-host; do
+                for log in "$root/$abi.log" "$root/$abi/"*.log; do
+                  if test -f "$log" && grep -qiE 'error|failed|fatal' "$log"; then
+                    echo "$log"
+                    tail -12 "$log"
+                  fi
+                done
+              done
+            done
+            exit 1
+          fi
+          sha256sum "$dest/audio/fingmi593-ffmpeg-audio-open.aar" "$dest/fingmi593-mpv-session-open.aar"
+      - name: Type-check all TV App sources against the same open pair (no Gradle, no signing)
+        if: ${{ success() }}
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          python3 -I -B scripts/fingmi593-tv-resources.py "$ANDROID_HOME/build-tools/37.0.0"
+          FINGMI_STAGE_BRIDGE=1 bash scripts/xray-android-repro/check-tv.sh --runner
+          export FINGMI_AAR="$RUNNER_TEMP/fingmi593-owned/bridge.aar"
+          python3 -I -B -u scripts/media-source/tv-compile.py "$RUNNER_TEMP/open-media" --extras "$RUNNER_TEMP/tv-compiler-inputs" | tee "$RUNNER_TEMP/test-inputs/attribution"
+      - name: Assemble both TV test ABIs offline, verify native inputs and apply a disposable signature
+        run: |
+          set -euo pipefail
+          python3 -I -B -u scripts/media-source/tv-test-apk.py assemble
+          python3 -I -B - <<'PY'
+          import os
+          from pathlib import Path
+          import shutil
+          temp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+          for name in ("open-media", "tv-compiler-inputs", "test-inputs"):
+              shutil.rmtree(temp / name)
+          PY
+      - name: Prepare Android 11 on this runner without accepting new license terms
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py prepare "$RUNNER_TEMP/phone-avd"
+      - name: Exercise the same signed pair on the disposable Android emulator
+        run: python3 -I -B -u scripts/media-source/tv-emulator-test.py run "$RUNNER_TEMP/phone-avd" "$RUNNER_TEMP/test-pair"
