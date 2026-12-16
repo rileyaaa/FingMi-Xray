@@ -605,7 +605,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         if (KeyUtil.isMenuKey(event)) showDialog();
         if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title) {
             View row = mBinding.recycler.getChildAt(0);
-            if (row != null) return row.requestFocus();
+            if (row != null && row.requestFocus()) return true;
         }
         return super.dispatchKeyEvent(event);
     }
@@ -648,7 +648,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             showContent();
         } else if (mPresenter.isDelete()) {
             setHistoryDelete(false);
-        } else if (mBinding.recycler.getSelectedPosition() != 0) {
+        } else if (mBinding.recycler.getSelectedPosition() > 0) {
             mBinding.recycler.scrollToPosition(0);
         } else {
             TvNetworkRecovery.ordinaryBack(this);
