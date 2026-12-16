@@ -1080,6 +1080,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onLock() {
+        if (!isFullscreen() && !isLock()) return;
         setLock(!isLock());
         setRequestedOrientation(getLockOrient());
         mInput.setLock(isLock());
@@ -1088,6 +1089,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onRotate() {
+        if (isLock()) return;
         setR1Callback();
         setRotate(!isRotate());
         setRequestedOrientation(PlaybackOrientation.getRotateOrientation(this));
@@ -1250,7 +1252,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void enterFullscreen() {
-        if (isFullscreen()) return;
+        if (isFullscreen() || isLock()) return;
         setFullscreen(true);
         if (isLand() && !player().isPortrait()) setTransition();
         setVideoView(true);
@@ -1263,7 +1265,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void exitFullscreen() {
-        if (!isFullscreen()) return;
+        if (!isFullscreen() || isLock()) return;
         setFullscreen(false);
         mInput.cancelSeekTaps();
         mSeekFeedback.clear();
@@ -1371,6 +1373,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void setOrient() {
+        if (isLock()) return;
         if (isPort() && isAutoRotate()) setRequestedOrientation(PlaybackOrientation.getPortAutoRotateOrientation());
         if (isLand() && isAutoRotate()) setRequestedOrientation(PlaybackOrientation.getLandAutoRotateOrientation());
     }
@@ -1671,6 +1674,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void checkOrientation(VideoSize size) {
+        if (isLock()) return;
         if (isFullscreen() && !isRotate() && size.height > size.width) {
             setRequestedOrientation(PlaybackOrientation.getPortraitVideoSizeOrientation());
             setRotate(true);

@@ -371,6 +371,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void onRotate() {
+        if (isLock()) return;
         setR1Callback();
         setRotate(!isRotate());
         setRequestedOrientation(PlaybackOrientation.getRotateOrientation(this));
