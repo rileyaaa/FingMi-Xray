@@ -412,6 +412,10 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
                 preloadQueue.seekToNext();
     }
 
+    public boolean isCurrentPreload() {
+        return preloadAdmission != null && preloadAdmission.canConsume(player.getCurrentMediaItem());
+    }
+
     public boolean updatePreloadedStartPosition(long positionMs) {
         return preloadAdmission != null && preloadQueue.setDefaultPositionMs(positionMs);
     }

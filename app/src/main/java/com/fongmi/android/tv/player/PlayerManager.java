@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.player;
 
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -91,6 +92,7 @@ import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.utils.Auth;
+import com.github.catvod.utils.Prefers;
 import com.github.catvod.utils.RuntimeModule;
 import com.google.common.net.HttpHeaders;
 import com.google.common.util.concurrent.Futures;
@@ -129,6 +131,8 @@ public class PlayerManager implements ParseCallback {
     private long audioSubtitleOffsetMs;
     private final LiveSubtitleOverlay liveSubtitleOverlay = new LiveSubtitleOverlay();
     @Nullable private LiveBitmapTranslation liveBitmapTranslation;
+    private final SharedPreferences preloadPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener preloadPreferenceListener = this::onPreloadPreferenceChanged;
     private PendingPreload pendingPreload;
     private PendingPreload queuedPreload;
     @Nullable private AudioLanguageChoice audioLanguageChoice;
@@ -178,9 +182,12 @@ public class PlayerManager implements ParseCallback {
         this.danmakuEnabled = DanmakuSetting.isShow();
         this.player = engine.getPlayer();
         this.timeshift = new TimeshiftPlayback(this);
+        preloadPreferences = Prefers.getPrefers();
+        preloadPreferences.registerOnSharedPreferenceChangeListener(preloadPreferenceListener);
     }
 
     public void release() {
+        preloadPreferences.unregisterOnSharedPreferenceChangeListener(preloadPreferenceListener);
         networkWakeRetry.reset();
         cancelSubtitleTranslation();
         trackSelectionRestorer.clear();
@@ -1886,11 +1893,12 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean seekToPreloaded(Object tag) {
-        return queuedPreload != null && queuedPreload.tag() == tag && engine.seekToNext();
+        return queuedPreload != null && queuedPreload.tag() == tag && keepNextEpisodePreload() && engine.seekToNext();
     }
 
     public boolean updatePreloadedStartPosition(Object tag, long positionMs) {
-        return queuedPreload != null && queuedPreload.tag() == tag && engine instanceof ExoPlayerEngine exo && exo.updatePreloadedStartPosition(positionMs);
+        return queuedPreload != null && queuedPreload.tag() == tag && keepNextEpisodePreload() &&
+                engine instanceof ExoPlayerEngine exo && exo.updatePreloadedStartPosition(positionMs);
     }
 
     public void clearPreload() {
@@ -2198,9 +2206,24 @@ public class PlayerManager implements ParseCallback {
         Notify.show(R.string.error_play_url);
     }
 
+    private void onPreloadPreferenceChanged(SharedPreferences preferences, String key) {
+        if (PreloadSetting.affectsNextEpisode(key)) keepNextEpisodePreload();
+    }
+
+    private boolean keepNextEpisodePreload() {
+        if (engine == null || player == null) return false;
+        if (PreloadSetting.shouldPreloadNextEpisode()) return true;
+        // Exo may already have advanced before its position callback reaches us.
+        // Let that item finish committing as the current episode instead of orphaning it.
+        if (queuedPreload != null && engine instanceof ExoPlayerEngine exo && exo.isCurrentPreload()) return false;
+        PendingPreload preload = pendingPreload == null ? queuedPreload : pendingPreload;
+        if (preload != null) onPreloadError(preload);
+        return false;
+    }
+
     private void startPreloadIfReady() {
         PendingPreload preload = pendingPreload;
-        if (preload == null || player.getPlaybackState() != Player.STATE_READY) return;
+        if (preload == null || !keepNextEpisodePreload() || player.getPlaybackState() != Player.STATE_READY) return;
         pendingPreload = null;
         queuedPreload = preload;
         if (!engine.preload(preload.spec(), preload.startPositionMs(), () -> onPreloadError(preload))) onPreloadError(preload);

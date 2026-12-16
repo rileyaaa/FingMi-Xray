@@ -13,20 +13,27 @@ public class PreloadSetting {
     public static final int MAX_TIME_SECONDS = 120;
     public static final int STEP_TIME_SECONDS = 10;
 
+    private static final String ENABLED = "preload";
+    private static final String NEXT_EPISODE = "preload_next_episode";
+
+    public static boolean affectsNextEpisode(String key) {
+        return key == null || ENABLED.equals(key) || NEXT_EPISODE.equals(key);
+    }
+
     public static boolean isEnabled() {
-        return Prefers.getBoolean("preload");
+        return Prefers.getBoolean(ENABLED);
     }
 
     public static void putEnabled(boolean preload) {
-        Prefers.put("preload", preload);
+        Prefers.put(ENABLED, preload);
     }
 
     public static boolean isNextEpisodeEnabled() {
-        return Prefers.getBoolean("preload_next_episode");
+        return Prefers.getBoolean(NEXT_EPISODE);
     }
 
     public static void putNextEpisodeEnabled(boolean enabled) {
-        Prefers.put("preload_next_episode", enabled);
+        Prefers.put(NEXT_EPISODE, enabled);
     }
 
     public static boolean shouldPreloadNextEpisode() {

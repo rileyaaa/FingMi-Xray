@@ -70,14 +70,16 @@ final class VodPreloader {
 
     @Nullable
     VodPlaybackState.PreloadEntry consume(Episode episode) {
-        VodPlaybackState.PreloadEntry preload = state.consumePreload(host.getVodKey(), state.getFlag(), episode);
+        VodPlaybackState.PreloadEntry preload = host.canPreloadNext() ?
+                state.consumePreload(host.getVodKey(), state.getFlag(), episode) : null;
         if (preload == null) clear();
         return preload;
     }
 
     boolean seek(Episode episode) {
         VodPlaybackState.PreloadEntry preload = state.getPreload();
-        return preload != null && !preload.isPending() && preload.request().matches(host.getVodKey(), state.getFlag(), episode) && host.seekToPreloaded(preload.request());
+        return preload != null && !preload.isPending() && host.canPreloadNext() &&
+                preload.request().matches(host.getVodKey(), state.getFlag(), episode) && host.seekToPreloaded(preload.request());
     }
 
     void onResult(PlaybackResult<VodPlayRequest> preload) {
