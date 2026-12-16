@@ -32,6 +32,20 @@ def fixture(source):
         logic += production(source, "refreshPinnedInventory")
     if "void releaseTrackFocus(" in source:
         logic += production(source, "releaseTrackFocus")
+    logic += "\n" + production(source, "bindPlayer", "initEvent", "onSearch", "onContent", "onTranslate",
+                        "onChoose", "onSetting", "showSetting", "getSettingText").replace("PlayerManager", "Manager")
+    if "boolean ownsTrackActions(" in source:
+        logic += "\n" + production(source, "bindTrackAction", "ownsTrackActions")
+        actions, = re.findall(r"(?ms)^    private record TrackActions\(.*?^    \}", source)
+        logic += "\n" + actions.replace("PlayerManager", "Manager")
+    else:
+        logic += "\n    record TrackActions() {}"
+    dialog = (ROOT / DIALOG.with_name("PlaybackDialog.java")).read_text(encoding="utf-8")
+    document, = re.findall(r"(?ms)^    static final class DocumentTarget \{.*?^    \}", dialog)
+    document = document.replace("Fragment fragment", "TvTrackRefresh fragment").replace("PlayerManager", "Manager")
+    guard, = re.findall(r"(?ms)^    record TrackSelectionGuard\(.*?^    \}", dialog)
+    guard = guard.replace("Fragment fragment", "TvTrackRefresh fragment").replace("PlayerManager", "Manager")
+    guard = guard.replace("Manager.TrackSelectionScope", "Object")
     return """
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -80,7 +94,20 @@ class TvTrackRefresh {
     }
     static class Manager {
         boolean optical, owned=true;
-        int choices;
+        int choices, pauses;
+        String document="episode-A",playbackId="playback-A";
+        long attemptId=1;
+        Object attempt=new Object();
+        boolean readyTracks=true;
+        boolean isVod(){return true;}
+        String getDocumentId(){return document;}
+        String getPlaybackId(){return playbackId;}
+        long getPlaybackAttempt(){return attemptId;}
+        boolean isOpticalTrackPlayback(){return optical;}
+        void pause(){pauses++;}
+        Object captureSubtitleSettingsScope(){return attempt;}
+        boolean isCurrentSubtitleSettingsScope(Object expected){return expected==attempt;}
+        boolean isCurrentTrackSelectionScope(Object expected){return readyTracks&&isCurrentSubtitleSettingsScope(expected);}
         boolean setScopedTrackChoice(Object scope, BooleanSupplier owns, Track displayed){
             if(!owned||!owns.getAsBoolean())return false;
             choices++;
@@ -97,18 +124,79 @@ class TvTrackRefresh {
     }
     static final class PlaybackDialog {
         static TrackSelectionGuard captureTrackSelection(TvTrackRefresh dialog,Manager player) {
-            return new TrackSelectionGuard(player,Util.isLeanback(),player.optical);
+            return new TrackSelectionGuard(dialog,player,Util.isLeanback(),player.optical,
+                    player.readyTracks?player.attempt:null);
         }
-        record TrackSelectionGuard(Manager player,boolean tv,boolean optical) {
-            boolean isCurrent(){return player.owned;}
-            Object scope(){return player;}
+        static TrackSelectionGuard captureSubtitleSettings(TvTrackRefresh dialog,Manager player) {
+            return new TrackSelectionGuard(dialog,player,Util.isLeanback(),player.optical,player.captureSubtitleSettingsScope());
         }
+        static boolean isCurrentPlayer(TvTrackRefresh dialog,Manager player) {return player!=null&&dialog.isAdded()&&dialog.player==player;}
+""" + guard + "\n" + document + """
     }
+    @interface StringRes {}
+    static class Bundle {
+        String getString(String key){return null;}
+        void putString(String key,String value){}
+    }
+    static class R {
+        static class array {static final int select_track=1;}
+        static class string {static final int translation_current_audio=1,translation_current_subtitles=2,
+                audio_setting=3,video_setting=4,subtitle_setting=5;}
+    }
+    static class ResUtil{static String[] getStringArray(int id){return new String[3];}}
+    static class FragmentActivity {
+        String action,document;
+        final TvTrackRefresh screen;
+        FragmentActivity(TvTrackRefresh screen){this.screen=screen;}
+        void open(String value){action=value;document=screen.player==null?null:screen.player.document;}
+    }
+    static class PlaybackActivity extends FragmentActivity {
+        PlaybackActivity(TvTrackRefresh screen){super(screen);}
+        boolean ownsNativeTrackSelection(Manager player){return screen.player==player&&player.owned;}
+    }
+    static class SubtitleSearchDialog {
+        static SubtitleSearchDialog create(){return new SubtitleSearchDialog();}
+        void show(FragmentActivity owner){owner.open("search");}
+    }
+    static class PlaybackContentDialog {
+        static final int SUBTITLE=1;
+        static PlaybackContentDialog create(){return new PlaybackContentDialog();}
+        PlaybackContentDialog type(int type){return this;}
+        void show(FragmentActivity owner){owner.open("content");}
+    }
+    static class TrackTranslationDialog {
+        static boolean show(PlaybackActivity owner,Manager player,int type){owner.open("translate");return true;}
+    }
+    static class AudioSettingDialog {
+        static AudioSettingDialog create(){return new AudioSettingDialog();}
+        void show(FragmentActivity owner){owner.open("setting");}
+    }
+    static class VideoSettingDialog {
+        static VideoSettingDialog create(){return new VideoSettingDialog();}
+        void show(FragmentActivity owner){owner.open("setting");}
+    }
+    static class SubtitleSettingDialog {
+        static SubtitleSettingDialog create(){return new SubtitleSettingDialog();}
+        void show(FragmentActivity owner){owner.open("setting");}
+    }
+    static class FileChooser {
+        final FragmentActivity owner;
+        FileChooser(FragmentActivity owner){this.owner=owner;}
+        static FileChooser from(FragmentActivity owner){return new FileChooser(owner);}
+        void show(String[] mime){owner.open("choose");}
+    }
+    static class MimeTypes {static final String APPLICATION_SUBRIP="",TEXT_SSA="",TEXT_VTT="",APPLICATION_TTML="";}
     static class View {
         static final int VISIBLE=0,GONE=8;
         boolean focused, focusable;
         int focusRequests;
         int visibility=VISIBLE;
+        interface OnClickListener {void onClick(View view);}
+        OnClickListener click;
+        void setOnClickListener(OnClickListener target){click=target;}
+        void performClick(){click.onClick(this);}
+        void setContentDescription(CharSequence text){}
+        void setText(CharSequence text){}
         void setVisibility(int v){visibility=v;}
         boolean hasFocus(){return focused;}
         boolean isFocused(){return focused;}
@@ -147,6 +235,7 @@ class TvTrackRefresh {
     static class DialogTrackBinding {
         final RecyclerView recycler=new RecyclerView();
         final View root=new View();
+        final View search=new View(),choose=new View(),setting=new View(),content=new View(),translate=new View(),title=new View();
         View getRoot(){return root;}
     }
     static class Track {}
@@ -177,6 +266,16 @@ class TvTrackRefresh {
     DialogTrackBinding binding=new DialogTrackBinding(),pendingTrackFocus;
     PinnedRows pinnedRows;
     SubtitleSelectionState roles=SubtitleSelectionState.EMPTY;
+    final PlaybackActivity launcher=new PlaybackActivity(this);
+    final PlaybackDialog.DocumentTarget picker=new PlaybackDialog.DocumentTarget();
+    TrackActions trackActions;
+    FragmentActivity requireActivity(){return launcher;}
+    View getView(){return binding==null?null:binding.root;}
+    String getString(int id){return "";}
+    CharSequence getText(int id){return "";}
+    void dismissNow(){dismiss();}
+    void stopObservingTranslationAvailability(){translationSource=null;}
+    void applyPendingSubtitle(){}
     int translationUpdates;
     TvTrackRefresh(int type){this.type=type;player=new Manager(type);setRecyclerView();observeTranslationAvailability();}
     boolean hasSetting(){return type==C.TRACK_TYPE_AUDIO||type==C.TRACK_TYPE_TEXT||type==C.TRACK_TYPE_VIDEO;}
@@ -232,7 +331,67 @@ class TvTrackRefresh {
         r.drain();
         expect("retired render not replaced "+kind,r.installed==1);
     }
+    static void trackActions(String action,String mode) {
+        var fresh=new TvTrackRefresh(C.TRACK_TYPE_TEXT);
+        fresh.player.optical=mode.startsWith("optical");
+        fresh.player.readyTracks=!mode.equals("before-inventory");
+        if(mode.equals("initial-null"))fresh.bindPlayer(null);
+        fresh.bindPlayer(fresh.player==null?new Manager(C.TRACK_TYPE_TEXT):fresh.player);
+        fresh.initEvent();
+        var root=fresh.binding;
+        var owner=fresh.player;
+        switch(mode) {
+            case "same-manager/new-episode" -> {owner.attempt=new Object();owner.document="episode-B";}
+            case "same-url/new-attempt" -> owner.attempt=new Object();
+            case "lost-screen" -> owner.owned=false;
+            case "view-destroyed" -> fresh.binding=null;
+            case "null-bind" -> fresh.bindPlayer(null);
+            case "same-view/rebound-manager" -> fresh.bindPlayer(new Manager(C.TRACK_TYPE_TEXT));
+            case "same-view/rebound-episode" -> {
+                fresh.bindPlayer(null);owner.document="episode-B";owner.attempt=new Object();
+                fresh.bindPlayer(owner);
+            }
+            case "old-view/new-active-view" -> {
+                fresh.binding=new DialogTrackBinding();fresh.trackActions=null;
+                fresh.bindPlayer(new Manager(C.TRACK_TYPE_TEXT));fresh.initEvent();
+            }
+            case "optical-other-disc" -> owner.document="disc-B";
+            case "optical-reopen-same-disc" -> owner.attemptId++;
+            case "optical-new-playback-id" -> owner.playbackId="playback-B";
+            case "optical-lost-screen" -> owner.owned=false;
+            case "mobile-reuse" -> {owner.attempt=new Object();owner.document="episode-B";}
+            case "same-metadata-refresh" -> owner.inventory("new-label",1,0);
+            case "optical","before-inventory","initial-null" -> {}
+            default -> throw new AssertionError(mode);
+        }
+        View button=switch(action) {
+            case "search" -> root.search;
+            case "content" -> root.content;
+            case "choose" -> root.choose;
+            case "translate" -> root.translate;
+            default -> root.setting;
+        };
+        button.performClick();
+        boolean expected=mode.equals("optical")||mode.equals("before-inventory")||
+                mode.equals("same-metadata-refresh")||mode.equals("mobile-reuse")||mode.equals("initial-null");
+        expect("current TV action "+action+" "+mode,expected?action.equals(fresh.launcher.action)
+                && owner.document.equals(fresh.launcher.document) && owner.pauses==(action.equals("choose")?1:0)
+                :fresh.launcher.action==null&&owner.pauses==0&&fresh.dismissals==0);
+        if(expected&&action.equals("choose")&&!mode.equals("mobile-reuse")){
+            owner.document="episode-after-picker";
+            expect("chooser still rejects a later episode "+mode,!fresh.picker.consume(owner));
+        }
+    }
     public static void main(String[] args){
+        for(String action:List.of("search","content","choose","translate","setting"))
+            for(String mode:List.of("same-manager/new-episode","same-url/new-attempt","lost-screen","view-destroyed",
+                    "null-bind","same-view/rebound-manager","same-view/rebound-episode","old-view/new-active-view",
+                    "optical-other-disc","optical-reopen-same-disc","optical-new-playback-id","optical-lost-screen",
+                    "mobile-reuse","same-metadata-refresh","optical","before-inventory","initial-null")) {
+                Util.tv=!mode.equals("mobile-reuse");
+                trackActions(action,mode);
+            }
+        Util.tv=true;
         freshAudio(false);
         freshAudio(true);
         for(String kind:List.of("retired","replaced-view","destroyed","old-player")){

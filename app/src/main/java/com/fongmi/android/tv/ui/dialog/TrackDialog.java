@@ -55,6 +55,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     @Nullable private DialogTrackBinding pendingTrackFocus;
     private PlayerManager player;
     @Nullable private PinnedRows pinnedRows;
+    @Nullable private TrackActions trackActions;
     @Nullable private Player translationSource;
     private final PlaybackDialog.DocumentTarget picker = new PlaybackDialog.DocumentTarget();
     private Uri pendingSubtitle;
@@ -117,6 +118,12 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         this.player = player;
         pinnedRows = null;
         if (player == null) return;
+        if (Util.isLeanback() && trackActions == null) {
+            // A visible TV menu stays attached to the first playback it was opened for.
+            var guard = PlaybackDialog.captureSubtitleSettings(this, player);
+            trackActions = new TrackActions(guard, guard.optical() ? player.getDocumentId() : null,
+                    guard.optical() ? player.getPlaybackId() : null, guard.optical() ? player.getPlaybackAttempt() : 0);
+        }
         setRecyclerView();
         int actionVisibility = type == C.TRACK_TYPE_TEXT && player.isVod() ? View.VISIBLE : View.GONE;
         binding.search.setVisibility(actionVisibility);
@@ -183,11 +190,11 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     @Override
     protected void initEvent() {
-        binding.search.setOnClickListener(this::onSearch);
-        binding.choose.setOnClickListener(this::onChoose);
-        binding.setting.setOnClickListener(this::onSetting);
-        binding.content.setOnClickListener(this::onContent);
-        binding.translate.setOnClickListener(this::onTranslate);
+        bindTrackAction(binding.search, this::onSearch);
+        bindTrackAction(binding.choose, this::onChoose);
+        bindTrackAction(binding.setting, this::onSetting);
+        bindTrackAction(binding.content, this::onContent);
+        bindTrackAction(binding.translate, this::onTranslate);
     }
 
     private void setRecyclerView() {
@@ -275,6 +282,31 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         pendingTrackFocus = null;
         render.getRoot().setFocusableInTouchMode(false);
         render.getRoot().setFocusable(false);
+    }
+
+    private void bindTrackAction(View button, View.OnClickListener action) {
+        DialogTrackBinding render = binding;
+        button.setOnClickListener(view -> {
+            if (!Util.isLeanback() || ownsTrackActions(render)) action.onClick(view);
+        });
+    }
+
+    private boolean ownsTrackActions(DialogTrackBinding render) {
+        return binding == render && trackActions != null && player == trackActions.guard().player()
+                && trackActions.isCurrent();
+    }
+
+    private record TrackActions(PlaybackDialog.TrackSelectionGuard guard, @Nullable String documentId,
+                                @Nullable String playbackId, long attempt) {
+        boolean isCurrent() {
+            // This settings guard does not require the embedded track inventory.
+            if (!guard.optical()) return guard.isSettingsCurrent();
+            // Disc tracks use a different admission path, but their menu is still item-specific.
+            PlayerManager player = guard.player();
+            return documentId != null && playbackId != null && guard.isCurrent() && guard.ownsNativeSettingsView()
+                    && documentId.equals(player.getDocumentId()) && playbackId.equals(player.getPlaybackId())
+                    && attempt == player.getPlaybackAttempt();
+        }
     }
 
     private void onSearch(View view) {
@@ -445,6 +477,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     public void onDestroyView() {
         stopObservingTranslationAvailability();
         pendingTrackFocus = null;
+        trackActions = null;
         binding = null;
         pinnedRows = null;
         player = null;
