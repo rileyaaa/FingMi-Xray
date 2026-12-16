@@ -26,6 +26,7 @@ public class SiteViewModel extends ViewModel {
 
     private final MutableLiveData<Result> result;
     private final MutableLiveData<Result> search;
+    private final MutableLiveData<List<Result>> groupedSearch = new MutableLiveData<>();
     private final MutableLiveData<Result> action;
 
     private final ViewModelTaskRunner<TaskType> tasks;
@@ -54,6 +55,10 @@ public class SiteViewModel extends ViewModel {
 
     public LiveData<Result> getSearch() {
         return search;
+    }
+
+    public LiveData<List<Result>> getGroupedSearch() {
+        return groupedSearch;
     }
 
     public LiveData<Result> getAction() {
@@ -172,6 +177,18 @@ public class SiteViewModel extends ViewModel {
 
     public void searchContent(Site site, String keyword, boolean quick, String page) {
         execute(TaskType.RESULT, result, new SearchTask(site, keyword, quick, page));
+    }
+
+    public void searchGrouped(List<Site> sites, String keyword) {
+        searches.stop();
+        groupedSearch.setValue(List.of());
+        List<Result> batches = new ArrayList<>();
+        // Keep one batch per provider even while LiveData has no active observer.
+        searches.start(sites, site -> new SearchTask(site, keyword, false, "1"), batch -> {
+            if (batch == null || batch.getList().isEmpty()) return;
+            batches.add(batch);
+            groupedSearch.setValue(List.copyOf(batches));
+        }, App::post);
     }
 
     public void searchContent(List<Site> sites, String keyword, boolean quick) {

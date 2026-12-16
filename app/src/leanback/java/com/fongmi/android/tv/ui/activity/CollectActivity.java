@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentStatePagerAdapter;
+import androidx.fragment.app.FragmentTransaction;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
@@ -22,7 +23,9 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Collect;
+import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityCollectBinding;
 import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.setting.Setting;
@@ -41,16 +44,14 @@ public class CollectActivity extends BaseActivity {
     private CollectAdapter mAdapter;
     private SiteViewModel mViewModel;
     private List<Site> mSites;
+    private PageAdapter mPages;
+    private int mDeliveredGroups;
     private View mOldView;
 
     public static void start(Activity activity, String keyword) {
         Intent intent = new Intent(activity, CollectActivity.class);
         intent.putExtra("keyword", keyword);
         activity.startActivity(intent);
-    }
-
-    private CollectFragment getFragment() {
-        return (CollectFragment) mBinding.pager.getAdapter().instantiateItem(mBinding.pager, 0);
     }
 
     private String getKeyword() {
@@ -67,6 +68,7 @@ public class CollectActivity extends BaseActivity {
         super.onNewIntent(intent);
         getIntent().putExtras(intent);
         mAdapter.clear();
+        setSites();
         setPager();
         search();
     }
@@ -106,12 +108,17 @@ public class CollectActivity extends BaseActivity {
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
-        mViewModel.getSearch().observe(this, result -> {
-            if (result.getList().isEmpty()) return;
-            getFragment().addVideo(result.getList());
-            mAdapter.add(Collect.create(result.getList()));
-            mBinding.pager.getAdapter().notifyDataSetChanged();
-        });
+        mViewModel.getGroupedSearch().observe(this, this::publishGroups);
+    }
+
+    private void publishGroups(List<Result> groups) {
+        if (mPages == null || mAdapter.getItemCount() == 0 || mDeliveredGroups >= groups.size()) return;
+        while (mDeliveredGroups < groups.size()) {
+            List<Vod> items = groups.get(mDeliveredGroups++).getList();
+            mPages.appendAll(items);
+            mAdapter.add(Collect.create(items));
+        }
+        mPages.notifyDataSetChanged();
     }
 
     private void saveKeyword() {
@@ -127,15 +134,25 @@ public class CollectActivity extends BaseActivity {
     }
 
     private void setPager() {
-        mBinding.pager.setAdapter(new PageAdapter(getSupportFragmentManager()));
+        App.removeCallbacks(mRunnable);
+        mBinding.pager.setAdapter(null);
+        FragmentManager manager = getSupportFragmentManager();
+        FragmentTransaction discard = manager.beginTransaction();
+        for (Fragment page : manager.getFragments()) {
+            if (page instanceof CollectFragment && page.getId() == mBinding.pager.getId()) discard.remove(page);
+        }
+        if (!discard.isEmpty()) discard.commitNow();
+        mBinding.pager.setAdapter(mPages = new PageAdapter(manager));
     }
 
     private void search() {
-        if (mSites.isEmpty()) return;
-        mAdapter.add(Collect.all());
-        mBinding.pager.getAdapter().notifyDataSetChanged();
+        mDeliveredGroups = 0;
         mBinding.result.setText(getString(R.string.collect_result, getKeyword()));
-        mViewModel.searchContent(mSites, getKeyword(), false);
+        if (!mSites.isEmpty()) {
+            mAdapter.add(Collect.all());
+            mPages.notifyDataSetChanged();
+        }
+        mViewModel.searchGrouped(mSites, getKeyword());
     }
 
     private void onChildSelected(@Nullable RecyclerView.ViewHolder child) {
@@ -148,7 +165,8 @@ public class CollectActivity extends BaseActivity {
     private final Runnable mRunnable = new Runnable() {
         @Override
         public void run() {
-            mBinding.pager.setCurrentItem(mBinding.recycler.getSelectedPosition());
+            int position = mBinding.recycler.getSelectedPosition();
+            if (position >= 0 && position < mAdapter.getItemCount()) mBinding.pager.setCurrentItem(position);
         }
     };
 
@@ -160,6 +178,8 @@ public class CollectActivity extends BaseActivity {
 
     class PageAdapter extends FragmentStatePagerAdapter {
 
+        private CollectFragment all;
+
         public PageAdapter(@NonNull FragmentManager fm) {
             super(fm);
         }
@@ -167,7 +187,15 @@ public class CollectActivity extends BaseActivity {
         @NonNull
         @Override
         public Fragment getItem(int position) {
-            return CollectFragment.newInstance(getKeyword(), mAdapter.get(position));
+            CollectFragment fragment = CollectFragment.newInstance(getKeyword(), mAdapter.get(position));
+            if (position == 0) all = fragment;
+            return fragment;
+        }
+
+        void appendAll(List<Vod> items) {
+            // The first page may not have a view yet. Keep its data independently of its rows.
+            mAdapter.get(0).getList().addAll(items);
+            if (all != null) all.addVideo(items);
         }
 
         @Override
