@@ -534,6 +534,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     @Override
+    public boolean canSeek() {
+        return ownsCastPlayback() && controller() != null && !player().isEmpty()
+                && controller().isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM);
+    }
+
+    @Override
     public void onSeeking(long time) {
         if (player().isEmpty()) return;
         hideProgress();
