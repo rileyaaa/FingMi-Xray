@@ -22,10 +22,37 @@ import com.fongmi.android.tv.utils.Notify;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.lang.ref.WeakReference;
+import java.util.function.BooleanSupplier;
+
 public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickListener {
 
     private ActivityKeepBinding mBinding;
     private KeepAdapter mAdapter;
+    // One shared VOD catalog load, with UI ownership only on the main thread.
+    private static PendingFavorite sPendingFavorite;
+
+    private static final class PendingFavorite {
+        final int catalogId;
+        BooleanSupplier loading = () -> false;
+        WeakReference<KeepActivity> owner;
+        Keep item;
+
+        PendingFavorite(int catalogId, KeepActivity owner, Keep item) {
+            this.catalogId = catalogId;
+            choose(owner, item);
+        }
+
+        void choose(KeepActivity screen, Keep favorite) {
+            owner = new WeakReference<>(screen);
+            item = favorite;
+        }
+
+        void clearNavigation() {
+            owner.clear();
+            item = null;
+        }
+    }
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, KeepActivity.class));
@@ -54,18 +81,45 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         mAdapter.setItems(Keep.getVod(), () -> mBinding.progressLayout.showContent(true, mAdapter.getItemCount()));
     }
 
-    private void loadConfig(Config config, Keep item) {
-        VodConfig.load(config, new Callback() {
+    private static void loadConfig(KeepActivity screen, Config config, Keep item) {
+        PendingFavorite pending = new PendingFavorite(config.getId(), screen, item);
+        sPendingFavorite = pending;
+        pending.loading = VodConfig.loadTracked(config, new Callback() {
             @Override
             public void success() {
-                VideoActivity.start(getActivity(), item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+                if (sPendingFavorite != pending || !pending.loading.getAsBoolean()) return;
+                sPendingFavorite = null;
+                KeepActivity owner = pending.owner.get();
+                if (owner != null && pending.item != null) owner.openFavorite(pending.item);
             }
 
             @Override
             public void error(String msg) {
-                Notify.show(msg);
+                if (sPendingFavorite != pending || !pending.loading.getAsBoolean()) return;
+                sPendingFavorite = null;
+                KeepActivity owner = pending.owner.get();
+                if (owner != null && pending.item != null && !owner.isFinishing() && !owner.isDestroyed()) Notify.show(msg);
+                pending.clearNavigation();
             }
         });
+        if (!pending.loading.getAsBoolean()) pending.clearNavigation();
+    }
+
+    private void openFavorite(Keep item) {
+        if (isFinishing() || isDestroyed()) return;
+        VideoActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+    }
+
+    private void discardFavoriteIntent() {
+        // The shared catalog can finish loading. It just no longer owns navigation from this screen.
+        PendingFavorite pending = sPendingFavorite;
+        if (pending != null && pending.owner.get() == this) pending.clearNavigation();
+    }
+
+    @Override
+    protected void onStop() {
+        discardFavoriteIntent();
+        super.onStop();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -75,14 +129,29 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     public void onItemClick(Keep item) {
+        if (isFinishing() || isDestroyed()) return;
         Config config = Config.find(item.getCid());
-        if (config == null) CollectActivity.start(this, item.getVodName());
-        else if (item.getCid() != VodConfig.getCid()) loadConfig(config, item);
-        else VideoActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+        PendingFavorite pending = sPendingFavorite;
+        int currentCatalog = VodConfig.getCid();
+        boolean loading = pending != null && pending.loading.getAsBoolean();
+        if (config == null) {
+            if (pending != null) pending.clearNavigation();
+            CollectActivity.start(this, item.getVodName());
+        } else if (loading && (pending.catalogId == item.getCid() || currentCatalog == item.getCid())) {
+            // A second pick can replace the target even after this load selected a child catalog.
+            pending.choose(this, item);
+        } else if (item.getCid() != currentCatalog || !VodConfig.get().hasCompletedAsyncLoad()) {
+            loadConfig(this, config, item);
+        } else {
+            if (pending != null) pending.clearNavigation();
+            sPendingFavorite = null;
+            openFavorite(item);
+        }
     }
 
     @Override
     public void onItemDelete(Keep item) {
+        if (sPendingFavorite != null && item.equals(sPendingFavorite.item)) discardFavoriteIntent();
         mAdapter.remove(item.delete(), () -> {
             if (mAdapter.getItemCount() == 0) mAdapter.setDelete(false);
         });
@@ -90,6 +159,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     @Override
     public boolean onLongClick() {
+        discardFavoriteIntent();
         mAdapter.setDelete(true);
         return true;
     }

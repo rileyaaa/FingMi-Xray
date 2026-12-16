@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -81,12 +82,17 @@ public class VodConfig extends BaseConfig {
         get().clear().config(config).load(callback);
     }
 
+    public static BooleanSupplier loadTracked(Config config, Callback callback) {
+        return get().clear().config(config).loadOwned(config, callback);
+    }
+
     public VodConfig init() {
         return config(Config.vod());
     }
 
     public VodConfig config(Config config) {
         synchronized (noticeLock) {
+            invalidateLoadSelection();
             this.config = config;
             noticeInvalidatedThrough = ++noticeOrder;
         }
@@ -112,6 +118,7 @@ public class VodConfig extends BaseConfig {
     }
 
     private VodConfig clear(boolean exiting) {
+        invalidateLoadSelection();
         ads = null;
         doh = null;
         home = null;

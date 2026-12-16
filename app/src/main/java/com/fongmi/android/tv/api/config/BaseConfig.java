@@ -39,6 +39,9 @@ abstract class BaseConfig {
     protected boolean sync;
     protected volatile Config config;
     private volatile Future<?> future;
+    private volatile int completedLoadId;
+    private volatile Object loadSelection = new Object();
+    private volatile Object completedSelection;
 
     protected abstract String getTag();
 
@@ -68,7 +71,12 @@ abstract class BaseConfig {
             if (isLoaded()) return;
             if (config == null) config = defaultConfig();
             Server.get().start();
+            int id = taskId.get();
+            Object selection = loadSelection;
+            Future<?> active = future;
+            boolean idle = active == null || active.isDone();
             load(config);
+            if (idle && future == active) markLoadCompleted(id, selection);
         } catch (Throwable e) {
             System.err.println("Source load failed: " + e.getClass().getSimpleName());
         }
@@ -111,16 +119,30 @@ abstract class BaseConfig {
 
     /** Optional transport notice on the UI queue, owned by the same load as its error callback. */
     public void loadWithNetworkNotice(Callback callback, Runnable disconnected) {
+        submitLoad(null, callback, disconnected);
+    }
+
+    /** Submit a specific selection and return the identity captured by that submission. */
+    protected final BooleanSupplier loadOwned(Config selected, Callback callback) {
+        return submitLoad(selected, callback, null);
+    }
+
+    private BooleanSupplier submitLoad(Config selected, Callback callback, Runnable disconnected) {
+        int id;
+        Object selection;
         synchronized (loadLock) {
-            int id = taskId.incrementAndGet();
+            selection = loadSelection;
+            if (selected != null && (config != selected || selection != loadSelection)) return () -> false;
+            id = taskId.incrementAndGet();
             NoticeLoad attempt = noticeLoad();
             if (future != null && !future.isDone()) {
                 cancelLoad();
                 future.cancel(true);
             }
-            future = Task.submit(() -> loadConfig(id, config, callback, attempt, disconnected));
+            future = Task.submit(() -> loadConfig(id, selection, selected == null ? config : selected, callback, attempt, disconnected));
         }
         callback.start();
+        return () -> taskId.get() == id && loadSelection == selection;
     }
 
     public void cancel() {
@@ -132,7 +154,7 @@ abstract class BaseConfig {
         }
     }
 
-    private void loadConfig(int id, Config config, Callback callback, NoticeLoad attempt, Runnable disconnected) {
+    private void loadConfig(int id, Object selection, Config config, Callback callback, NoticeLoad attempt, Runnable disconnected) {
         try {
             Server server = Server.get();
             synchronized (server) {
@@ -146,7 +168,7 @@ abstract class BaseConfig {
             }
             Runnable showNotice = attempt.load(config, () -> taskId.get() == id);
             if (taskId.get() != id) return;
-            completeLoad(id, config, callback, showNotice);
+            completeLoad(id, selection, config, callback, showNotice);
         } catch (Throwable e) {
             if (isCanceled(e)) return;
             System.err.println("Source load failed: " + e.getClass().getSimpleName());
@@ -163,15 +185,24 @@ abstract class BaseConfig {
         if (taskId.get() == id) postEvent();
     }
 
-    private void completeLoad(int id, Config config, Callback callback, Runnable showNotice) {
+    private void completeLoad(int id, Object selection, Config config, Callback callback, Runnable showNotice) {
         if (config.equals(this.config)) config.update();
         String notice = showNotice == null ? config.getNotice() : null;
         App.post(() -> {
             if (taskId.get() != id) return;
             if (showNotice == null) Notify.show(notice);
             else showNotice.run();
+            markLoadCompleted(id, selection);
             callback.success();
         });
+    }
+
+    private void markLoadCompleted(int id, Object selection) {
+        synchronized (loadLock) {
+            if (taskId.get() != id || loadSelection != selection) return;
+            completedSelection = selection;
+            completedLoadId = id;
+        }
     }
 
     protected boolean isCanceled(Throwable e) {
@@ -206,5 +237,16 @@ abstract class BaseConfig {
         } catch (Exception e) {
             return new JsonArray();
         }
+    }
+
+    /** Retire readiness when a VOD selection is reset or replaced outside the task queue. */
+    protected final void invalidateLoadSelection() {
+        loadSelection = new Object();
+    }
+
+    public final boolean hasCompletedAsyncLoad() {
+        int id = taskId.get();
+        if (id == 0 && completedSelection == null) return isLoaded();
+        return id == completedLoadId && completedSelection == loadSelection;
     }
 }
