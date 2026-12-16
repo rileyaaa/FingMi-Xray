@@ -214,6 +214,9 @@ class LiveTimer {
         boolean dispatchKeyEvent(KeyEvent e){return false;}
         void onPause(){} void onStop(){} void onDestroy(){} void onPlaybackBindingReplaced(){}
         boolean initialized=true;
+        boolean scrubbing;
+        java.util.function.LongConsumer scrubCommit;
+""" + methods(playback,"clearScrub","setScrubbing","onScrubbingChanged") + """
         Object pendingResume;
         Playback playbackPlayerState=this;
         void clearDanmakuSource(){} void releaseController(){mController=null;} void setValue(Object value){}
@@ -772,6 +775,78 @@ class LiveTimer {
             check("live-only line "+direction,()->{
                 Activity a=new Activity();a.mService.seekable=false;a.key(key);App.advance(250);
                 expect(a.line==direction && a.mService.lastSeek==0);
+            });
+        }
+        for(int direction:List.of(-1,1)) {
+            int key=direction<0?KeyEvent.KEYCODE_DPAD_LEFT:KeyEvent.KEYCODE_DPAD_RIGHT;
+            for(String mode:List.of("seek-to-line","web-to-line","line-to-seek-repeat","seek-lost-repeat",
+                                   "foreign-repeat","seek-release-cancel","seek-after-release","held-seek","live-line")) {
+                check("Live held key preserves action "+mode+" "+direction,()->{
+                    Activity a=new Activity();PlaybackService original=a.mService;
+                    boolean web=mode.equals("web-to-line");
+                    a.playbackActive=web;
+                    original.seekable=!mode.equals("line-to-seek-repeat")&&!mode.equals("live-line");
+                    a.raw(key,0,2,131,false);
+                    if(mode.equals("seek-to-line")) original.seekable=false;
+                    if(web){a.webDuration=-1;original.seekable=false;}
+                    if(mode.equals("line-to-seek-repeat")){
+                        original.seekable=true;
+                        KeyEvent repeat=new KeyEvent(key,0);repeat.time=131;repeat.held=true;
+                        expect(a.mInput.onKeyEvent(repeat));
+                    }
+                    if(mode.equals("seek-lost-repeat")){
+                        original.seekable=false;
+                        KeyEvent repeat=new KeyEvent(key,0);repeat.time=131;repeat.held=true;
+                        expect(a.mInput.onKeyEvent(repeat));
+                    }
+                    if(mode.equals("foreign-repeat")){
+                        KeyEvent repeat=new KeyEvent(key,0);repeat.time=131;repeat.device=3;repeat.held=true;
+                        expect(a.mInput.onKeyEvent(repeat));
+                    }
+                    if(mode.equals("held-seek")){
+                        KeyEvent repeat=new KeyEvent(key,0);repeat.time=131;repeat.held=true;
+                        expect(a.mInput.onKeyEvent(repeat));
+                    }
+                    a.raw(key,1,2,131,mode.equals("seek-release-cancel"));
+                    if(mode.equals("seek-after-release")) original.seekable=false;
+                    App.advance(250);
+                    long wanted=switch(mode){
+                        case "held-seek" -> 60000+direction*20000;
+                        case "foreign-repeat" -> 60000+direction*10000;
+                        default -> 0;
+                    };
+                    expect(a.line==(mode.equals("live-line")?direction:0));
+                    expect(original.lastSeek==wanted && a.webSeek==-1);
+                    expect(original.plays==(wanted==0?0:1));
+                });
+            }
+            check("Live fresh key confirms alternate action "+direction,()->{
+                Activity a=new Activity();
+                a.raw(key,0,2,41,false);
+                a.mService.seekable=false;
+                a.raw(key,1,2,41,false);App.advance(250);
+                expect(a.line==0 && a.mService.lastSeek==0);
+                a.raw(key,0,2,47,false);a.raw(key,1,2,47,false);App.advance(250);
+                expect(a.line==direction && a.mService.lastSeek==0);
+            });
+        }
+        for(int direction:List.of(-1,1))for(String mode:List.of("steady","lost","unavailable-to-seek-repeat","canceled")){
+            check("VOD held key preserves action "+mode+" "+direction,()->{
+                VideoWeb a=new VideoWeb();
+                a.mInput.setFullscreen(true);
+                int key=direction<0?KeyEvent.KEYCODE_DPAD_LEFT:KeyEvent.KEYCODE_DPAD_RIGHT;
+                a.mService.seekable=!mode.equals("unavailable-to-seek-repeat");
+                a.remote(key,0,2,301,false,false);
+                if(mode.equals("lost"))a.mService.seekable=false;
+                if(mode.equals("unavailable-to-seek-repeat")){
+                    a.mService.seekable=true;
+                    a.remote(key,0,2,301,true,false);
+                }
+                a.remote(key,1,2,301,false,mode.equals("canceled"));
+                App.advance(250);
+                boolean moved=mode.equals("steady");
+                expect(a.mService.lastSeek==(moved?60000+10000*direction:0));
+                expect(a.mService.plays==(moved?1:0) && a.webSeek==-1);
             });
         }
         for(int direction:List.of(-1,1))for(boolean nativeSeek:List.of(false,true))

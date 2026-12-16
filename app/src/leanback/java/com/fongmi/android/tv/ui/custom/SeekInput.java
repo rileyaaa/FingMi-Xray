@@ -15,6 +15,7 @@ public abstract class SeekInput<T extends SeekInput.Listener> extends BaseInput<
     private int seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private int seekKeyDeviceId;
     private long seekKeyDownTime;
+    private boolean seekKeyCanSeek;
     private boolean seekPending;
 
     protected SeekInput(Context context, T listener) {
@@ -45,13 +46,20 @@ public abstract class SeekInput<T extends SeekInput.Listener> extends BaseInput<
     }
 
     private void onSeekKeyDown(KeyEvent event) {
-        if (event.getRepeatCount() == 0) {
+        boolean firstDown = event.getRepeatCount() == 0;
+        if (firstDown) {
             seekKeyCode = event.getKeyCode();
             seekKeyDeviceId = event.getDeviceId();
             seekKeyDownTime = event.getDownTime();
         }
         if (!ownsSeekKey(event)) return;
-        if (listener.canSeek()) {
+        boolean canSeek = listener.canSeek();
+        if (firstDown) seekKeyCanSeek = canSeek;
+        else if (canSeek != seekKeyCanSeek) {
+            cancelSeek();
+            return;
+        }
+        if (canSeek) {
             App.removeCallbacks(seekCommit);
             seekPending = true;
             listener.onSeeking(offsetSeekTime(KeyUtil.isLeftKey(event) ? -Constant.INTERVAL_SEEK : Constant.INTERVAL_SEEK));
@@ -63,9 +71,11 @@ public abstract class SeekInput<T extends SeekInput.Listener> extends BaseInput<
     private void onSeekKeyUp(KeyEvent event) {
         if (!ownsSeekKey(event)) return;
         seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-        if (event.isCanceled()) {
+        // Holding a key can outlast a timeline update. Do not convert a
+        // previewed seek into a line switch on release (or the reverse).
+        if (event.isCanceled() || listener.canSeek() != seekKeyCanSeek) {
             cancelSeek();
-        } else if (!listener.canSeek()) {
+        } else if (!seekKeyCanSeek) {
             cancelSeek();
             onSeekUnavailable(event);
         } else if (seekPending) {
