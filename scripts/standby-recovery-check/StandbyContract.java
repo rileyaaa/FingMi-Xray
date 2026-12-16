@@ -193,6 +193,68 @@ public final class StandbyContract {
         to(10000); exact("video@550:2");
         check(cm.callback!=null&&a.receiver!=null,"owner stays resumed without reset");
     }
+    private static void retiringMonitor(String mode) throws Exception {
+        var a=first(LIVE,"old");
+        var old=cm.callback;
+        var b=new Activity(cm,power);
+        to(100);
+        cm.unregistrationDenied=mode.equals("denied");
+        cm.unregistrationFailures=switch(mode){
+            case "staggered" -> 3;
+            case "cancel" -> 99;
+            case "denied" -> 0;
+            default -> 1;
+        };
+        if(!mode.equals("replace")) {
+            TvNetworkRecovery.paused(a);
+            check(cm.callback==old && cm.registrationAttempts==1,"uncertain old unregister is not a completed release");
+            check(com.fingmi593.tv.LiveVisit.current(a)==null && Looper.queued()==0,"paused owner leaves no monitor retry in background");
+        }
+        resume(b,LIVE,"next");
+        if(mode.equals("staggered")||mode.equals("cancel")||mode.equals("denied")){
+            check(cm.callback==old&&cm.registrationAttempts==1,"never register while the old callback may still exist");
+            check(com.fingmi593.tv.LiveVisit.current(b)==null,"no retained local transport while retirement is unconfirmed");
+            old.onAvailable(WIFI);
+            to(100);
+            exact();
+        }
+        if(mode.equals("staggered")){
+            to(449);check(cm.unregistrationAttempts==2,"honour first foreground delay");
+            to(450);check(cm.unregistrationAttempts==3&&cm.callback==old,"failed retry leaves one inert monitor");
+            to(1649);exact();check(cm.registrationAttempts==1,"no attempted second monitor during backoff");
+            to(1650);
+        } else if(mode.equals("cancel")){
+            to(120);TvNetworkRecovery.paused(b);
+            int count=cm.unregistrationAttempts;
+            to(10_000);exact();
+            check(cm.unregistrationAttempts==count && Looper.queued()==0,"no retries once the foreground owner leaves");
+            cm.unregistrationFailures=0;
+            resume(b,LIVE,"next");
+        } else if(mode.equals("denied")){
+            int count=cm.unregistrationAttempts;
+            to(10_000);exact();
+            check(cm.unregistrationAttempts==count && Looper.queued()==0,"do not retry a denied unregister for the same owner");
+            cm.unregistrationDenied=false;
+            TvNetworkRecovery.paused(b);
+            resume(b,LIVE,"next");
+        }
+        check(cm.callback!=null&&cm.callback!=old&&cm.registered==2&&cm.registrationAttempts==2&&cm.unregistered==1,
+                "exactly one successful old unregister precedes the replacement register");
+        check(com.fingmi593.tv.LiveVisit.current(a)==null&&com.fingmi593.tv.LiveVisit.current(b)!=null,
+                "network ownership returns only to the active TV");
+        TvNetworkRecovery.paused(a);
+        old.onAvailable(WIFI);
+        long now=Looper.now();
+        to(now);
+        exact();
+        cm.active=ETHERNET;
+        cm.callback.onAvailable(ETHERNET);
+        to(now+349);exact();
+        to(now+350);exact("next@"+(now+350)+":2");
+        TvNetworkRecovery.paused(b);
+        check(cm.callback==null && cm.registered==cm.unregistered,"both monitor lifetimes closed");
+    }
+
     private static void teardown() throws Exception{
         var a=first(LIVE,"old");
         to(100); cm.active=ETHERNET; cm.callback.onAvailable(ETHERNET); to(100);
@@ -1080,6 +1142,11 @@ public final class StandbyContract {
             case "back-vod"->playerToHome(VIDEO,"back");
             case "handover"->networkHandover();
             case "teardown"->teardown();
+            case "retiring-pause"->retiringMonitor("pause");
+            case "retiring-replace"->retiringMonitor("replace");
+            case "retiring-staggered"->retiringMonitor("staggered");
+            case "retiring-cancel"->retiringMonitor("cancel");
+            case "retiring-denied"->retiringMonitor("denied");
             case "late-bind"->exhaustedBinding();
             case "loss-grace"->graceOffline();
             case "loss-last"->graceLast();

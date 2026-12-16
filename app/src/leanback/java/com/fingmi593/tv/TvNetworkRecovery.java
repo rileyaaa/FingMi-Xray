@@ -44,6 +44,9 @@ public final class TvNetworkRecovery {
     private static WarmResume.Surface exitedByBack;
     private static ConnectivityManager manager;
     private static ConnectivityManager.NetworkCallback callback;
+    private static RetiringMonitor retiringMonitor;
+
+    private record RetiringMonitor(ConnectivityManager manager, ConnectivityManager.NetworkCallback callback) {}
     private static BroadcastReceiver screenReceiver;
     private static Activity receiverOwner;
     private static Runnable pendingScreen;
@@ -127,6 +130,11 @@ public final class TvNetworkRecovery {
     private static void attachManager(int token, int attempt) {
         if (callback != null || monitorBlocked || pendingManager != null || token != registration
                 || current == null || current.isDestroyed() || current.isFinishing()) return;
+        if (!finishRetiringMonitor()) {
+            // Reuse the bounded foreground budget without adding a second callback.
+            if (!monitorBlocked) retryManager(token, attempt);
+            return;
+        }
         if (manager == null) {
             try {
                 manager = (ConnectivityManager) current.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -276,12 +284,31 @@ public final class TvNetworkRecovery {
         screenReceiver=null;
         receiverOwner=null;
         if (callback != null && manager != null) {
-            try { manager.unregisterNetworkCallback(callback); }
-            catch (RuntimeException ignored) { }
+            // The registration token has already retired this callback's work.
+            // Keep only its exact release handle if the framework cannot confirm removal.
+            retiringMonitor = new RetiringMonitor(manager, callback);
+            finishRetiringMonitor();
         }
         callback = null;
         manager = null;
         monitorBlocked = false;
+    }
+
+    private static boolean finishRetiringMonitor() {
+        var old = retiringMonitor;
+        if (old == null) return true;
+        try {
+            old.manager().unregisterNetworkCallback(old.callback());
+        } catch (IllegalArgumentException notRegistered) {
+            // As during registration failure, the exact callback is already absent.
+        } catch (SecurityException denied) {
+            monitorBlocked = true;
+            return false;
+        } catch (RuntimeException uncertain) {
+            return false;
+        }
+        retiringMonitor = null;
+        return true;
     }
 
     private static void clearInitialInteractive() {
