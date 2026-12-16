@@ -2,6 +2,7 @@ package com.fongmi.android.tv.playback.vod;
 
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 
 import com.fongmi.android.tv.bean.Episode;
@@ -13,14 +14,20 @@ public final class VodPlayRequest {
     private final String flag;
     private final String key;
     private final String id;
+    private final String episodeName;
+    private final boolean sharedId;
     private final boolean builtin;
     private final int qualityPosition;
     private final long startPositionMs;
 
-    private VodPlayRequest(String key, String flag, String id, boolean builtin, int qualityPosition, long startPositionMs) {
-        this.flag = flag == null ? "" : flag;
+    private VodPlayRequest(String key, Flag flag, Episode episode, boolean builtin, int qualityPosition, long startPositionMs) {
+        this.flag = flag.getFlag();
         this.key = key == null ? "" : key;
-        this.id = id == null ? "" : id;
+        this.id = episode.getUrl();
+        this.episodeName = episode.getName();
+        this.sharedId = flag.getEpisodes().stream().filter(row -> id.equals(row.getUrl())).limit(2).count() > 1
+                || flag.getEpisodes().stream().map(Episode::getExpansionParent).anyMatch(parent ->
+                parent != null && id.equals(parent.row().getUrl()) && !episodeName.equals(parent.row().getName()));
         this.builtin = builtin;
         this.qualityPosition = qualityPosition;
         this.startPositionMs = startPositionMs;
@@ -35,15 +42,15 @@ public final class VodPlayRequest {
     }
 
     public static VodPlayRequest create(String key, Flag flag, Episode episode, boolean builtin, int qualityPosition, long startPositionMs) {
-        return new VodPlayRequest(key, flag.getFlag(), episode.getUrl(), builtin, qualityPosition, startPositionMs);
+        return new VodPlayRequest(key, flag, episode, builtin, qualityPosition, startPositionMs);
     }
 
     public boolean isBuiltin() {
         return builtin;
     }
 
-    public VodPlayRequest withEpisode(Episode episode) {
-        return new VodPlayRequest(key, flag, episode.getUrl(), builtin, qualityPosition, startPositionMs);
+    public VodPlayRequest withEpisode(Flag line, Episode episode) {
+        return create(key, line, episode, builtin, qualityPosition, startPositionMs);
     }
 
     public String getFlag() {
@@ -67,11 +74,27 @@ public final class VodPlayRequest {
     }
 
     public boolean matches(String key, Flag flag, Episode episode) {
-        return TextUtils.equals(this.key, key) && flag != null && episode != null && TextUtils.equals(this.flag, flag.getFlag()) && TextUtils.equals(this.id, episode.getUrl());
+        return episode != null && findEpisode(key, flag) == episode;
+    }
+
+    @Nullable
+    Episode findEpisode(String key, Flag flag) {
+        if (!TextUtils.equals(this.key, key) || flag == null || !this.flag.equals(flag.getFlag())) return null;
+        Episode unique = null;
+        boolean ambiguous = false;
+        for (Episode row : flag.getEpisodes()) {
+            if (!id.equals(row.getUrl())) continue;
+            if (episodeName.equals(row.getName())) return row;
+            if (unique == null) unique = row;
+            else ambiguous = true;
+        }
+        // Keep a metadata-only rename when the ID was and still is unique.
+        // A retired label must never turn into its sibling just because the list shrank.
+        return sharedId || ambiguous ? null : unique;
     }
 
     public boolean matches(VodPlayRequest request) {
-        return request != null && builtin == request.builtin && qualityPosition == request.qualityPosition && TextUtils.equals(key, request.key) && TextUtils.equals(flag, request.flag) && TextUtils.equals(id, request.id);
+        return request != null && builtin == request.builtin && qualityPosition == request.qualityPosition && TextUtils.equals(key, request.key) && TextUtils.equals(flag, request.flag) && TextUtils.equals(id, request.id) && episodeName.equals(request.episodeName);
     }
 
     public boolean accepts(Result result) {

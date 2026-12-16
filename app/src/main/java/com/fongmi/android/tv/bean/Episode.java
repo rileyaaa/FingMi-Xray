@@ -25,6 +25,7 @@ public class Episode implements Parcelable, Diffable<Episode> {
     private int index;
     private int number;
     private boolean selected;
+    private transient ExpansionParent expansionParent;
 
     private Episode(String name, String desc, String url) {
         this.number = Util.getNumber(name);
@@ -87,6 +88,17 @@ public class Episode implements Parcelable, Diffable<Episode> {
     public void setSelected(boolean selected) {
         this.selected = selected;
     }
+
+    @Nullable
+    public ExpansionParent getExpansionParent() {
+        return expansionParent;
+    }
+
+    public void setExpansionParent(ExpansionParent parent) {
+        expansionParent = parent;
+    }
+
+    public record ExpansionParent(Episode row, boolean sharedId) {}
 
     public void deselect() {
         setSelected(false);

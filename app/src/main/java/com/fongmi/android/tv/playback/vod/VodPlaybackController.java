@@ -24,7 +24,6 @@ import com.github.catvod.utils.Trans;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class VodPlaybackController {
 
@@ -131,7 +130,13 @@ public class VodPlaybackController {
 
     public void onPlaybackResult(PlaybackResult<VodPlayRequest> playback) {
         if (playback == null || cannotApply(playback)) return;
-        applyPlaybackResult(playback.result(), playback.request());
+        VodPlayRequest request = playback.request();
+        if (findEpisode(request) == null) {
+            History history = state.getHistory();
+            if (request.getKey().equals(host.getVodKey()) && ownsHistory(history)) showMissingEpisode(history, R.string.error_episode_missing);
+            return;
+        }
+        applyPlaybackResult(playback.result(), request);
     }
 
     /** The screen may still show the previous title while a new detail request is in flight. */
@@ -198,7 +203,14 @@ public class VodPlaybackController {
     private void resolveEpisodes(Result result, VodPlayRequest request) {
         updateResolvedVod(result);
         Flag flag = state.findFlag(host.getVodKey(), request);
-        Episode selected = updateResolvedEpisodes(flag, request.getId(), result.getResolvedEpisodes());
+        Episode parent = state.findEpisode(host.getVodKey(), flag, request);
+        if (parent == null) {
+            History history = state.getHistory();
+            if (state.getPendingRequest() == request && request.getKey().equals(host.getVodKey()) && ownsHistory(history))
+                showMissingEpisode(history, R.string.error_episode_missing);
+            return;
+        }
+        Episode selected = updateResolvedEpisodes(flag, parent, result.getResolvedEpisodes());
         selectResolvedEpisode(flag, selected);
         requestResolvedPlayback(flag, selected, result, request);
     }
@@ -209,16 +221,16 @@ public class VodPlaybackController {
         result.setList(List.of());
     }
 
-    private Episode updateResolvedEpisodes(Flag flag, String id, List<Episode> items) {
+    private Episode updateResolvedEpisodes(Flag flag, Episode parent, List<Episode> items) {
         List<Episode> episodes = new ArrayList<>(items);
         Episode selected = episodes.stream().filter(Episode::isSelected).findFirst().orElseThrow();
         if (state.getHistory().isRevSort()) Collections.reverse(episodes);
-        replaceResolvedEpisodes(flag, SourceUrl.original(id), episodes);
+        VodEpisodeExpansion.replace(flag, parent, episodes);
         return selected;
     }
 
     private void requestResolvedPlayback(Flag flag, Episode episode, Result result, VodPlayRequest request) {
-        VodPlayRequest next = request.withEpisode(episode);
+        VodPlayRequest next = request.withEpisode(flag, episode);
         state.setPendingRequest(next);
         host.renderEpisodes(flag.getEpisodes());
         host.renderEpisodeSelection(episode);
@@ -235,18 +247,6 @@ public class VodPlaybackController {
         historyPolicy.updateEpisode(history, flag, episode);
         history.setPosition(position);
         history.setDuration(duration);
-    }
-
-    private void replaceResolvedEpisodes(Flag flag, String id, List<Episode> episodes) {
-        List<Episode> current = flag.getEpisodes();
-        int position = -1;
-        for (int i = current.size() - 1; i >= 0; i--) {
-            if (!SourceUrl.original(current.get(i).getUrl()).equals(id)) continue;
-            position = i;
-            current.remove(i);
-        }
-        if (position < 0) throw new IllegalStateException("Source episode is no longer selected");
-        current.addAll(position, episodes);
     }
 
     private void renderPlaybackResult(Result result, Episode episode) {
@@ -700,34 +700,13 @@ public class VodPlaybackController {
     private void restoreExpandedEpisodes(Flag flag) {
         Flag previous = findFlag(flag);
         if (previous == null || previous == flag) return;
-        for (int i = flag.getEpisodes().size() - 1; i >= 0; i--) restoreExpandedEpisode(flag, previous, i);
-    }
-
-    private void restoreExpandedEpisode(Flag flag, Flag previous, int position) {
-        String id = flag.getEpisodes().get(position).getUrl();
-        if (SourceUrl.isResolved(id)) return;
-        List<Episode> episodes = previous.getEpisodes().stream().filter(episode -> SourceUrl.isResolved(episode.getUrl()) && SourceUrl.original(episode.getUrl()).equals(id)).collect(Collectors.toCollection(ArrayList::new));
-        if (episodes.isEmpty()) return;
-        if (state.getHistory() != null && state.getHistory().isRevSort()) Collections.reverse(episodes);
-        flag.getEpisodes().remove(position);
-        flag.getEpisodes().addAll(position, episodes);
+        VodEpisodeExpansion.restore(flag, previous, state.getHistory() != null && state.getHistory().isRevSort());
     }
 
     private void restoreSavedEpisode(History history) {
         if (!host.getVodPlayId().isEmpty() || !host.getVodMark().isEmpty()) return;
-        String saved = history.getEpisodeUrl();
         Flag flag = state.getFlags().stream().filter(item -> item.getFlag().equals(history.getVodFlag())).findFirst().orElse(null);
-        if (flag == null) return;
-        for (int i = 0; i < flag.getEpisodes().size(); i++) if (restoreResolvedSelection(flag, history, saved, i)) return;
-    }
-
-    private boolean restoreResolvedSelection(Flag flag, History history, String saved, int position) {
-        Episode episode = flag.getEpisodes().get(position);
-        String selected = SourceUrl.restore(saved, episode.getUrl());
-        if (selected == null) return false;
-        history.setEpisodeUrl(selected);
-        flag.getEpisodes().set(position, Episode.create(history.getVodRemarks(), episode.getDesc(), selected));
-        return true;
+        if (flag != null) VodEpisodeExpansion.restoreSaved(flag, history);
     }
 
     private void restoreDetail(VodPlayRequest activeRequest, History history) {
@@ -873,6 +852,6 @@ public class VodPlaybackController {
         VodPlayRequest pending = state.getPendingRequest();
         VodPlayRequest request = playback.request();
         if (host.isHostFinishing() || pending == null || request == null) return true;
-        return pending != request || findEpisode(request) == null || !request.accepts(playback.result());
+        return pending != request || !request.accepts(playback.result());
     }
 }

@@ -147,9 +147,7 @@ public class VodPlaybackState {
 
     @Nullable
     Episode findEpisode(String key, Flag flag, VodPlayRequest request) {
-        if (flag == null || request == null) return null;
-        for (Episode episode : flag.getEpisodes()) if (request.matches(key, flag, episode)) return episode;
-        return null;
+        return request == null ? null : request.findEpisode(key, flag);
     }
 
     @Nullable
