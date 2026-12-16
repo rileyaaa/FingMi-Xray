@@ -23,7 +23,6 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.Sniffer;
 import com.fongmi.android.tv.utils.UrlUtil;
-import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.UriUtil;
 
 import java.util.HashMap;
@@ -44,6 +43,7 @@ public final class ExternalPlayback {
     }
 
     public static void open(FragmentActivity activity, Intent source, Consumer<String> onLive) {
+        if (!ownsRequest(activity, source)) return;
         Uri uri = getSourceUri(source);
         if (uri == null) {
             openSharedText(activity, source);
@@ -67,15 +67,14 @@ public final class ExternalPlayback {
         }
     }
 
-    // A singleTop TV Home can receive another action before permission or file resolution returns.
+    // Home can receive a newer share before permission or file resolution returns.
     public static boolean ownsRequest(Activity activity, Intent source) {
-        return !Util.isLeanback() || (!activity.isFinishing() && !activity.isDestroyed() && activity.getIntent() == source);
+        return source != null && !activity.isFinishing() && !activity.isDestroyed() && activity.getIntent() == source;
     }
 
     private static void openFile(FragmentActivity activity, Uri uri, Intent source, Consumer<String> onLive) {
         if (ContentResolver.SCHEME_FILE.equalsIgnoreCase(uri.getScheme())) {
-            PermissionUtil.requestFile(activity, granted -> {
-                if (!ownsRequest(activity, source)) return;
+            PermissionUtil.requestFile(activity, () -> ownsRequest(activity, source), granted -> {
                 if (granted) startFile(activity, uri, source, onLive);
                 else finishForwarded(activity, source);
             });
@@ -85,8 +84,10 @@ public final class ExternalPlayback {
     }
 
     private static void startFile(FragmentActivity activity, Uri uri, Intent source, Consumer<String> onLive) {
+        if (!ownsRequest(activity, source)) return;
         if (FileChooser.isLiveSource(new Intent(source).setDataAndType(uri, source.getType()))) {
-            FileChooser.getFileUri(uri, file -> onLive.accept(UrlUtil.toLocalUrl(file)), () -> finishForwarded(activity, source));
+            FileChooser.getFileUri(uri, () -> ownsRequest(activity, source),
+                    file -> onLive.accept(UrlUtil.toLocalUrl(file)), () -> finishForwarded(activity, source));
         } else if (FileChooser.persistReadPermission(source, uri)) {
             start(activity, SiteApi.LOCAL, uri.toString(), FileUtil.getDisplayName(uri), source);
         } else {

@@ -30,6 +30,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public final class FileChooser {
@@ -112,16 +113,23 @@ public final class FileChooser {
     }
 
     public static void getFileUri(@Nullable Uri uri, Consumer<Uri> callback, Runnable onFailure) {
-        if (!isFileSource(uri)) return;
-        Task.execute(() -> resolveFileUri(uri, callback, onFailure));
+        getFileUri(uri, () -> true, callback, onFailure);
     }
 
-    private static void resolveFileUri(Uri uri, Consumer<Uri> callback, Runnable onFailure) {
+    public static void getFileUri(@Nullable Uri uri, BooleanSupplier current, Consumer<Uri> callback, Runnable onFailure) {
+        if (!isFileSource(uri) || !current.getAsBoolean()) return;
+        Task.execute(() -> resolveFileUri(uri, current, callback, onFailure));
+    }
+
+    private static void resolveFileUri(Uri uri, BooleanSupplier current, Consumer<Uri> callback, Runnable onFailure) {
         try {
             Uri file = resolveFileUri(uri);
-            App.post(() -> callback.accept(file));
+            App.post(() -> {
+                if (current.getAsBoolean()) callback.accept(file);
+            });
         } catch (IOException | SecurityException | IllegalArgumentException e) {
             App.post(() -> {
+                if (!current.getAsBoolean()) return;
                 Notify.show(Notify.getError(R.string.error_file_open, e));
                 onFailure.run();
             });

@@ -14,6 +14,7 @@ import com.fongmi.android.tv.impl.PermissionCallback;
 import com.permissionx.guolindev.PermissionMediator;
 import com.permissionx.guolindev.PermissionX;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public class PermissionUtil {
@@ -35,9 +36,19 @@ public class PermissionUtil {
     }
 
     public static void requestFile(FragmentActivity activity, Consumer<Boolean> callback) {
+        requestFile(activity, () -> true, callback);
+    }
+
+    public static void requestFile(FragmentActivity activity, BooleanSupplier current, Consumer<Boolean> callback) {
+        if (!current.getAsBoolean()) return;
         boolean requestAllFiles = canRequestAllFiles(activity);
         if (hasFilePermission(activity, requestAllFiles)) callback.accept(true);
-        else post(activity, () -> requestFile(PermissionX.init(activity), requestAllFiles, callback));
+        else post(activity, () -> {
+            if (!current.getAsBoolean()) return;
+            requestFile(PermissionX.init(activity), requestAllFiles, granted -> {
+                if (current.getAsBoolean()) callback.accept(granted);
+            });
+        });
     }
 
     public static void requestFile(Fragment fragment, Consumer<Boolean> callback) {
