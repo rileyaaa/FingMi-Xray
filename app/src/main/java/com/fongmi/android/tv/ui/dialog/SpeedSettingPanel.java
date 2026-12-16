@@ -3,6 +3,9 @@ package com.fongmi.android.tv.ui.dialog;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogSpeedSettingBinding;
 import com.fongmi.android.tv.databinding.ViewSettingSliderBinding;
@@ -12,17 +15,35 @@ import com.fongmi.android.tv.utils.SliderUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.slider.Slider;
 
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+
 final class SpeedSettingPanel {
 
     private final DialogSpeedSettingBinding binding;
     private final PlayerManager player;
+    private final Player nativePlayer;
+    private final String playbackId;
+    private final String mediaId;
+    private final long playbackAttempt;
+    private final BooleanSupplier ownsView;
+    private final Runnable refresh;
+    private final Runnable refreshTask = this::refreshPanel;
     private final float[] presets;
     private final TextView[] presetViews;
     private float speed;
+    private boolean released;
+    private boolean refreshPending;
 
-    SpeedSettingPanel(DialogSpeedSettingBinding binding, PlayerManager player) {
+    SpeedSettingPanel(DialogSpeedSettingBinding binding, PlayerManager player, BooleanSupplier ownsView, Runnable refresh) {
         this.binding = binding;
         this.player = player;
+        this.nativePlayer = player.getPlayer();
+        this.playbackId = player.getPlaybackId();
+        this.mediaId = mediaId(nativePlayer);
+        this.playbackAttempt = player.getPlaybackAttempt();
+        this.ownsView = ownsView;
+        this.refresh = refresh;
         this.presets = SpeedSetting.getPresets();
         this.presetViews = new TextView[]{binding.preset01, binding.preset02, binding.preset03, binding.preset04, binding.preset05, binding.preset06, binding.preset07, binding.preset08};
     }
@@ -37,6 +58,41 @@ final class SpeedSettingPanel {
         PlaybackDialogFocus.request(binding.getRoot(), binding.speed.slider);
     }
 
+    void release() {
+        released = true;
+        binding.getRoot().removeCallbacks(refreshTask);
+        refreshPending = false;
+        binding.speed.slider.clearOnChangeListeners();
+        binding.longPressSpeed.slider.clearOnChangeListeners();
+        binding.skipSilenceSwitch.setOnCheckedChangeListener(null);
+        binding.reset.setOnClickListener(null);
+        for (TextView view : presetViews) view.setOnClickListener(null);
+    }
+
+    private boolean canChangePlayback() {
+        if (released || refreshPending || player.isReleased() || !ownsView.getAsBoolean()) return false;
+        if (!Util.isLeanback()) return true;
+        if (player.getPlayer() != nativePlayer || !Objects.equals(playbackId, player.getPlaybackId())
+                || playbackAttempt != player.getPlaybackAttempt() || !Objects.equals(mediaId, mediaId(nativePlayer))) {
+            // Do not detach and rebind Material slider listeners while they are dispatching this event.
+            // The newly bound panel must not replay the old input.
+            refreshPending = binding.getRoot().post(refreshTask);
+            return false;
+        }
+        return playbackId != null;
+    }
+
+    private void refreshPanel() {
+        refreshPending = false;
+        if (!released && !player.isReleased() && ownsView.getAsBoolean()) refresh.run();
+    }
+
+    private static String mediaId(Player player) {
+        if (player == null || !player.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) return null;
+        MediaItem current = player.getCurrentMediaItem();
+        return current == null ? null : current.mediaId;
+    }
+
     private void bindSpeed() {
         ViewSettingSliderBinding item = binding.speed;
         Slider slider = item.slider;
@@ -46,7 +102,7 @@ final class SpeedSettingPanel {
         SpeedSetting.setup(slider);
         slider.addOnChangeListener((source, value, fromUser) -> {
             if (!fromUser) return;
-            setSpeed(value);
+            setSpeedAndSync(value);
         });
     }
 
@@ -68,6 +124,7 @@ final class SpeedSettingPanel {
     }
 
     private void resetAll() {
+        if (!canChangePlayback()) return;
         setLongPressSpeed(SpeedSetting.LONG_PRESS);
         syncLongPressSpeedSlider();
         setSkipSilenceEnabled(false);
@@ -85,7 +142,7 @@ final class SpeedSettingPanel {
     }
 
     private boolean setSpeed(float speed) {
-        if (player.isReleased()) return false;
+        if (!canChangePlayback()) return false;
         speed = SpeedSetting.clamp(speed);
         this.speed = player.setSpeed(speed);
         updateSpeedValue();
@@ -116,6 +173,7 @@ final class SpeedSettingPanel {
     }
 
     private void setLongPressSpeed(float speed) {
+        if (!canChangePlayback()) return;
         speed = SpeedSetting.clampLongPress(speed);
         if (Float.compare(speed, SpeedSetting.getLongPress()) != 0) SpeedSetting.putLongPress(speed);
         binding.longPressSpeed.value.setText(SpeedSetting.format(speed));
@@ -144,7 +202,7 @@ final class SpeedSettingPanel {
     }
 
     private void setSkipSilenceEnabled(boolean enabled) {
-        if (player.isReleased()) return;
+        if (!canChangePlayback()) return;
         player.setSkipSilenceEnabled(enabled);
         updateSkipSilenceSwitch();
     }

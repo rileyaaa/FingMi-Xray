@@ -12,6 +12,8 @@ import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogSpeedSettingBinding;
+import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
@@ -29,9 +31,16 @@ public final class SpeedSettingDialog {
         dialog.show(manager, null);
     }
 
+    private static SpeedSettingPanel createPanel(Fragment fragment, DialogSpeedSettingBinding binding, PlayerManager player, Runnable refresh) {
+        return new SpeedSettingPanel(binding, player, () -> fragment.getView() == binding.getRoot()
+                && PlaybackDialog.isCurrentPlayer(fragment, player)
+                && (!Util.isLeanback() || ((PlaybackActivity) fragment.requireActivity()).ownsNativeTrackSelection(player)), refresh);
+    }
+
     public static final class BottomSheet extends BaseBottomSheetDialog {
 
         private DialogSpeedSettingBinding binding;
+        private SpeedSettingPanel panel;
 
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
@@ -45,13 +54,21 @@ public final class SpeedSettingDialog {
 
         @Override
         protected void initView() {
-            PlaybackDialog.observe(this, player -> {
-                if (player != null) new SpeedSettingPanel(binding, player).bind();
-            });
+            PlaybackDialog.observe(this, this::bindPlayer);
+        }
+
+        private void bindPlayer(PlayerManager player) {
+            if (panel != null) panel.release();
+            panel = null;
+            if (player == null || binding == null) return;
+            panel = createPanel(this, binding, player, () -> bindPlayer(player));
+            panel.bind();
         }
 
         @Override
         public void onDestroyView() {
+            if (panel != null) panel.release();
+            panel = null;
             binding = null;
             super.onDestroyView();
         }
@@ -60,6 +77,7 @@ public final class SpeedSettingDialog {
     public static final class SideSheet extends BaseSideSheetDialog {
 
         private DialogSpeedSettingBinding binding;
+        private SpeedSettingPanel panel;
 
         @Override
         protected int getWidth() {
@@ -73,13 +91,21 @@ public final class SpeedSettingDialog {
 
         @Override
         protected void initView() {
-            PlaybackDialog.observe(this, player -> {
-                if (player != null) new SpeedSettingPanel(binding, player).bind();
-            });
+            PlaybackDialog.observe(this, this::bindPlayer);
+        }
+
+        private void bindPlayer(PlayerManager player) {
+            if (panel != null) panel.release();
+            panel = null;
+            if (player == null || binding == null) return;
+            panel = createPanel(this, binding, player, () -> bindPlayer(player));
+            panel.bind();
         }
 
         @Override
         public void onDestroyView() {
+            if (panel != null) panel.release();
+            panel = null;
             binding = null;
             super.onDestroyView();
         }
