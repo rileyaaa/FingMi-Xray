@@ -103,7 +103,19 @@ public class Catchup {
     private String append(String url, String result) {
         String[] splits = getReplace().split(",", 2);
         if (splits.length == 2) url = url.replaceAll(splits[0], splits[1]);
-        if (!TextUtils.isEmpty(URI.create(url).getQuery())) result = result.replace("?", "&");
+        URI base = URI.create(url);
+        if (!base.isOpaque() && ("http".equalsIgnoreCase(base.getScheme()) || "https".equalsIgnoreCase(base.getScheme()))
+                && result.startsWith("?")) {
+            int hash = url.indexOf('#');
+            String target = hash < 0 ? url : url.substring(0, hash);
+            String query = base.getRawQuery();
+            // Only merge the leading delimiter. Nested question marks and percent-encoded data are provider input.
+            String delimiter = query == null ? "?" : query.isEmpty() || target.endsWith("&") ? "" : "&";
+            // Fragments are local to the player: put the replay parameters on the HTTP request.
+            String fragment = hash < 0 || result.indexOf('#') >= 0 ? "" : url.substring(hash);
+            return target + delimiter + result.substring(1) + fragment;
+        }
+        if (!TextUtils.isEmpty(base.getQuery())) result = result.replace("?", "&");
         return url + result;
     }
 

@@ -939,6 +939,45 @@ class FavoriteLines {
         check(pass==total && reachable==total,"an auto-assigned number shadowed another station");
     }
 
+    static void catchupQueryPlacement() throws Exception {
+        String[][] cases = {
+            {"no-query", "/live", "?at={utc:}", "append", "/live?at=1000"},
+            {"existing-query", "/live?station=1", "?at={utc:}", "append", "/live?station=1&at=1000"},
+            {"empty-query", "/live?", "?at={utc:}", "append", "/live?at=1000"},
+            {"trailing-separator", "/live?station=1&", "?at={utc:}", "append", "/live?station=1&at=1000"},
+            {"question-in-value", "/live?station=1", "?next=live?slot=2&at={utc:}", "append", "/live?station=1&next=live?slot=2&at=1000"},
+            {"nested-value-without-query", "/live", "?next=live?slot=2&at={utc:}", "append", "/live?next=live?slot=2&at=1000"},
+            {"raw-encoding", "/live%2fitem?old=x%2By", "?tag=a%2fb%3F&at={utc:}", "append", "/live%2fitem?old=x%2By&tag=a%2fb%3F&at=1000"},
+            {"original-fragment", "/live#player", "?at={utc:}", "append", "/live?at=1000#player"},
+            {"query-and-fragment", "/live?station=1#player", "?at={utc:}", "append", "/live?station=1&at=1000#player"},
+            {"question-in-fragment", "/live#player?section=2", "?at={utc:}", "append", "/live?at=1000#player?section=2"},
+            {"explicit-replay-fragment", "/live?station=1#player", "?at={utc:}#replay", "append", "/live?station=1&at=1000#replay"},
+            {"explicit-empty-fragment", "/live#player", "?at={utc:}#", "append", "/live?at=1000#"},
+            {"legacy-ampersand", "/live?station=1", "&at={utc:}", "append", "/live?station=1&at=1000"},
+            {"legacy-path", "/live", "/{utc:}", "append", "/live/1000"},
+            {"provider-replace", "/PLTV/media?station=1", "?at={utc:}", "append", "/TVOD/media?station=1&at=1000"},
+            {"default", "/live?station=1#player", "https://tv.invalid/archive?at={utc:}", "default", "/archive?at=1000"},
+        };
+        int passed = 0;
+        for (String[] item : cases) {
+            var channel = channel("Synthetic", "https://tv.invalid" + item[1]);
+            channel.setTvgId("case");
+            channel.setUa("fixture");
+            Catchup catchup = Catchup.create();
+            catchup.setType(item[3]);
+            catchup.setSource(item[2]);
+            if (item[0].equals("provider-replace")) catchup.setReplace("/PLTV/,/TVOD/");
+            channel.setCatchup(catchup);
+            onResolve = () -> {};
+            Result result = getUrl(channel, new EpgData(1_000_000, 1_100_000));
+            if (("https://tv.invalid" + item[4]).equals(result.getRealUrl())
+                    && "case".equals(result.finish) && result.getHeader().equals(Map.of("User-Agent", "fixture"))) passed++;
+            else System.out.println("FAIL replay-query " + item[0]);
+        }
+        System.out.println("TV_CATCHUP_QUERY " + passed + "/" + cases.length + " JVM_ONLY");
+        check(passed == cases.length, "replay query changed meaning or missed the request");
+    }
+
     static void interleavedSwitch() throws Exception {
         int passed=0,total=0;
         for(boolean reverse:List.of(false,true))for(boolean delayed:List.of(false,true))
@@ -1609,6 +1648,7 @@ class FavoriteLines {
             new FavoriteLines().mergedLineOwner();
             new FavoriteLines().lateFavoriteGuides();
             interleavedSwitch();
+            catchupQueryPlacement();
             new FavoriteLines().numericCatalog();
             new FavoriteLines().m3uBackups();
             new FavoriteLines().m3uIdentity();
