@@ -214,11 +214,23 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
         return type != null && type.getFilter();
     }
 
+    private boolean selectCategoryForAction(Class item, int position) {
+        if (!hasCategory(item, position)) return false;
+        if (position != mBinding.pager.getCurrentItem()) {
+            // A remote confirmation can arrive before the delayed focus selection.
+            mBinding.recycler.removeCallbacks(mSelectPage);
+            mBinding.pager.setCurrentItem(position, false);
+        }
+        return position == mBinding.pager.getCurrentItem() && hasCategory(item, position);
+    }
+
     private void updateFilter(Class item) {
         int position = mAdapter.indexOf(item);
-        if (!hasCategory(item, position)) return;
+        if (!hasCategory(item, position) || position != mBinding.pager.getCurrentItem()) return;
+        FolderFragment fragment = getFragment();
+        if (!item.getFilter() && !fragment.hasFilters()) return;
         item.setFilter(!item.getFilter());
-        getFragment().toggleFilter(item.getFilter());
+        fragment.toggleFilter(item.getFilter());
         mAdapter.notifyItemRangeChanged(position, 1);
     }
 
@@ -251,17 +263,21 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
 
     @Override
     public void onItemClick(Class item) {
-        updateFilter(item);
+        if (selectCategoryForAction(item, mAdapter.indexOf(item))) updateFilter(item);
     }
 
     @Override
     public void onRefresh(Class item) {
-        if (hasCategory(item, mAdapter.indexOf(item))) getFragment().onRefresh();
+        if (selectCategoryForAction(item, mAdapter.indexOf(item))) getFragment().onRefresh();
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (KeyUtil.isMenuKey(event) && hasCategories()) updateFilter(getType());
+        if (KeyUtil.isMenuKey(event) && !event.isCanceled() && hasCategories()) {
+            int position = mBinding.recycler.getSelectedPosition();
+            if (mBinding.recycler.hasFocus() && position >= 0 && position < mAdapter.getItemCount()) onItemClick(mAdapter.get(position));
+            else updateFilter(getType());
+        }
         return super.dispatchKeyEvent(event);
     }
 

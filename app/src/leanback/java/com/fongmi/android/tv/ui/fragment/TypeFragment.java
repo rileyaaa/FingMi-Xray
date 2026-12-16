@@ -54,6 +54,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     private List<Filter> mFilters;
     private boolean headerVisible;
     private boolean filterVisible;
+    private int filterRevision;
 
     public static TypeFragment newInstance(String key, String typeId, Style style, HashMap<String, String> extend, boolean folder) {
         Bundle args = new Bundle();
@@ -71,7 +72,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         return getArguments().getString("key");
     }
 
-    private String getTypeId() {
+    String getTypeId() {
         return getArguments().getString("typeId");
     }
 
@@ -112,7 +113,9 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         setRecyclerView();
         setViewModel();
         setFilters();
+        filterVisible = false;
         getVideo();
+        toggleFilter(getParent().isFilterVisible());
     }
 
     @Override
@@ -224,7 +227,12 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     private void showFilter() {
         List<ListRow> rows = new ArrayList<>();
         for (Filter filter : mFilters) rows.add(getRow(filter));
-        mBinding.recycler.postDelayed(() -> mBinding.recycler.scrollToPosition(0), 48);
+        FragmentTypeBinding binding = mBinding;
+        int revision = filterRevision;
+        binding.recycler.postDelayed(() -> {
+            if (revision != filterRevision || !filterVisible || getView() != binding.getRoot()) return;
+            if (!isHidden() && getUserVisibleHint()) binding.recycler.scrollToPosition(0);
+        }, 48);
         mAdapter.addAll(0, rows);
     }
 
@@ -232,9 +240,14 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         mAdapter.removeItems(0, mFilters.size());
     }
 
+    private boolean hasCategoryView() {
+        return getView() != null && mBinding.recycler.getAdapter() != null;
+    }
+
     public void toggleFilter(boolean visible) {
-        if (mFilters.isEmpty()) return;
+        if (!hasCategoryView() || mFilters.isEmpty() || filterVisible == visible) return;
         this.filterVisible = visible;
+        filterRevision++;
         if (visible) showFilter();
         else hideFilter();
     }
@@ -248,7 +261,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     public void onRefresh() {
-        getVideo();
+        if (hasCategoryView()) getVideo();
     }
 
     public boolean moveToTop() {
@@ -284,9 +297,11 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     @Override
     public void onHiddenChanged(boolean hidden) {
         super.onHiddenChanged(hidden);
+        if (getView() == null) return;
         if (hidden) {
             mBinding.recycler.showHeader();
         } else {
+            toggleFilter(getParent().isFilterVisible());
             if (headerVisible) mBinding.recycler.showHeader();
             else mBinding.recycler.hideHeader();
             mBinding.recycler.requestFocus();

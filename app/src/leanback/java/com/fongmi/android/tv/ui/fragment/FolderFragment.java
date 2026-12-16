@@ -23,6 +23,7 @@ import java.util.Optional;
 public class FolderFragment extends BaseFragment {
 
     private Class mType;
+    private boolean filterVisible;
 
     public static FolderFragment newInstance(String key, Class type) {
         Bundle args = new Bundle();
@@ -42,7 +43,7 @@ public class FolderFragment extends BaseFragment {
     }
 
     private TypeFragment getChild() {
-        return (TypeFragment) getChildFragmentManager().findFragmentById(R.id.container);
+        return isAdded() ? (TypeFragment) getChildFragmentManager().findFragmentById(R.id.container) : null;
     }
 
     private VodActivity getParent() {
@@ -92,7 +93,19 @@ public class FolderFragment extends BaseFragment {
         ft.commit();
     }
 
+    public boolean hasFilters() {
+        TypeFragment child = getChild();
+        String typeId = child == null ? getType().getTypeId() : child.getTypeId();
+        return !getCategoryFilters(typeId).isEmpty();
+    }
+
+    boolean isFilterVisible() {
+        return filterVisible;
+    }
+
     public void toggleFilter(boolean visible) {
+        // The newly selected tab may not have created its child view yet.
+        filterVisible = visible;
         Optional.ofNullable(getChild()).ifPresent(f -> f.toggleFilter(visible));
     }
 
@@ -105,7 +118,7 @@ public class FolderFragment extends BaseFragment {
     }
 
     public boolean canBack() {
-        return getChildFragmentManager().getBackStackEntryCount() > 0;
+        return isAdded() && getChildFragmentManager().getBackStackEntryCount() > 0;
     }
 
     public void goBack() {
