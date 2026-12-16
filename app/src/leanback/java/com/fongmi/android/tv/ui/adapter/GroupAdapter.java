@@ -17,6 +17,7 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
 
     private final OnClickListener mListener;
     private final List<Group> mItems;
+    private long generation;
 
     public GroupAdapter(OnClickListener listener) {
         mListener = listener;
@@ -24,6 +25,7 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     }
 
     public void addAll(List<Group> items) {
+        generation++;
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
@@ -35,6 +37,7 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     }
 
     public void clear() {
+        generation++;
         mItems.clear();
         notifyDataSetChanged();
     }
@@ -68,8 +71,22 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Group item = mItems.get(position);
+        long displayedGeneration = generation;
+        holder.bind(item, displayedGeneration);
         holder.binding.name.setText(item.getName());
-        holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
+        holder.itemView.setOnClickListener(view -> {
+            int row = holder.getBindingAdapterPosition();
+            if (generation == displayedGeneration && holder.generation == displayedGeneration && holder.item == item
+                    && holder.itemView.isAttachedToWindow() && holder.itemView.isShown()
+                    && row >= 0 && row < mItems.size()
+                    && mItems.get(row) == item) mListener.onItemClick(item);
+        });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null, 0);
+        super.onViewRecycled(holder);
     }
 
     public interface OnClickListener {
@@ -79,6 +96,17 @@ public class GroupAdapter extends RecyclerView.Adapter<GroupAdapter.ViewHolder> 
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterGroupBinding binding;
+        private Group item;
+        private long generation;
+
+        private void bind(Group next, long nextGeneration) {
+            if (item == next && generation == nextGeneration) return;
+            // A held or queued OK belongs to the row shown before the rebind.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            item = next;
+            generation = nextGeneration;
+        }
 
         ViewHolder(@NonNull AdapterGroupBinding binding) {
             super(binding.getRoot());
