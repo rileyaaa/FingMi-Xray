@@ -191,8 +191,24 @@ public final class WholeProof extends Instrumentation {
         }
         return answer;
     }
+    private enum TrackSurface {AUDIO, TEXT, UNKNOWN}
+
+    private static TrackSurface trackSurface(AccessibilityNodeInfo root) {
+        AccessibilityNodeInfo title=id(root,"title"), list=id(root,"recycler");
+        if (!own(title) || !own(list) || title.getText()==null ||
+                title.getWindowId()!=root.getWindowId() || list.getWindowId()!=root.getWindowId())
+            return TrackSurface.UNKNOWN;
+        // Identical language labels occur in the audio and subtitle lists.
+        return switch(title.getText().toString()) {
+            case "Select audio track","選擇音軌","选择音轨" -> TrackSurface.AUDIO;
+            case "Select subtitle track","選擇字幕","选择字幕" -> TrackSurface.TEXT;
+            default -> TrackSurface.UNKNOWN;
+        };
+    }
+
     private boolean selectProof(AccessibilityNodeInfo r) {
         boolean audio=mode.startsWith("A");
+        if (trackSurface(r)!=(audio?TrackSurface.AUDIO:TrackSurface.TEXT)) return false;
         AccessibilityNodeInfo expected=row(r,audio?FRENCH:ENGLISH);
         if(expected==null||!expected.refresh()||!own(expected)||!expected.isEnabled())return false;
         if(audio) {
@@ -220,9 +236,11 @@ public final class WholeProof extends Instrumentation {
             ui.setServiceInfo(svc);
             if("CLOSE".equals(mode)){
                 var a=foreground(ui);
+                TrackSurface surface=trackSurface(a.root());
                 var list=id(a.root(),"recycler");
                 var b=foreground(ui);
-                must(own(list)&&a.id()==b.id()&&list.equals(id(b.root(),"recycler"))&&
+                must(surface!=TrackSurface.UNKNOWN&&surface==trackSurface(b.root())&&
+                     own(list)&&a.id()==b.id()&&list.equals(id(b.root(),"recycler"))&&
                      (row(b.root(),ENGLISH)!=null||row(b.root(),FRENCH)!=null));
                 long t=SystemClock.uptimeMillis();
                 var down=new KeyEvent(t,t,KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK,0,0,-1,0,0,InputDevice.SOURCE_DPAD);
