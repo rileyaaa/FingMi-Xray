@@ -99,7 +99,9 @@ public class CustomVerticalGridView extends VerticalGridView {
         if (views == null || views.isEmpty() || getAdapter() == null || getAdapter().getItemCount() == 0) return false;
         int position = getSelectedPosition();
         View header = categoryHeader();
-        if (position == 0 && (!fromBack || header == null || header.getVisibility() == View.VISIBLE)) return false;
+        // Before Leanback selects a content row, an already-visible header is at the top too.
+        boolean atStart = position == 0 || (fromBack && position == RecyclerView.NO_POSITION);
+        if (atStart && (!fromBack || header == null || header.getVisibility() == View.VISIBLE)) return false;
         if (fromBack) {
             // A pending selection from the previous direction key no longer owns the header.
             pressUp = false;
