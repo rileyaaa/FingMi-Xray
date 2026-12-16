@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.DialogInterface;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -78,7 +79,7 @@ public class TimerDialog extends BaseBottomSheetDialog implements Timer.Callback
 
     @Override
     public void onTick(long tick) {
-        binding.tick.setText(Util.format(builder, formatter, tick));
+        if (binding != null) binding.tick.setText(Util.format(builder, formatter, tick));
     }
 
     @Override
@@ -88,7 +89,21 @@ public class TimerDialog extends BaseBottomSheetDialog implements Timer.Callback
 
     @Override
     public void dismiss() {
-        Timer.get().setCallback(null);
+        Timer.get().clearCallback(this);
         super.dismiss();
+    }
+
+    @Override
+    public void onDismiss(@NonNull DialogInterface dialog) {
+        if (dialog != getDialog()) return;
+        Timer.get().clearCallback(this);
+        super.onDismiss(dialog);
+    }
+
+    @Override
+    public void onDestroyView() {
+        Timer.get().clearCallback(this);
+        binding = null;
+        super.onDestroyView();
     }
 }
