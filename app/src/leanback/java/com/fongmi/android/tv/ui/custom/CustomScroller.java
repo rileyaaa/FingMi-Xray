@@ -53,11 +53,17 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
         }
     }
 
-    public void beginFirstPage() {
-        awaitingFirstPage = true;
-        loading = true;
+    public void reset() {
+        awaitingFirstPage = false;
+        loading = false;
         enable = true;
         page = 1;
+    }
+
+    public void beginFirstPage() {
+        reset();
+        awaitingFirstPage = true;
+        loading = true;
     }
 
     public boolean first() {

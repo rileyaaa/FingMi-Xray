@@ -265,6 +265,21 @@ public final class PagingCheck {
         test("fresh result arriving before START still rendered", between.mAdapter.equals(java.util.Collections.nCopies(6,"current-before-start")));
     }
 
+    private static void subtitleResetControl() {
+        List<String> calls = new ArrayList<>();
+        CustomScroller scroller = new CustomScroller(page -> calls.add(page));
+        scroller.checkMore();
+        scroller.reset();
+        test("shared subtitle scroller reset clears pagination", scroller.first() && !scroller.isDisable() && !scroller.isLoading());
+        scroller.endLoading(false);
+        scroller.checkMore();
+        test("subtitle file list restore still disables pagination", calls.equals(List.of("2")));
+        scroller.reset();
+        scroller.endLoading(true);
+        scroller.checkMore();
+        test("subtitle search restore continues from first page", calls.equals(List.of("2", "2")) && scroller.isLoading());
+    }
+
     private static void collectControl() {
         List<String> calls=new ArrayList<>();
         CustomScroller scroller=new CustomScroller(page->{calls.add(page); return calls.size()>1;});
@@ -289,6 +304,7 @@ public final class PagingCheck {
         immediateBottomResult();
         recreatedView();
         collectControl();
+        subtitleResetControl();
         System.out.println("TV_CATEGORY_PAGING " + passed + "/" + checks + " real AndroidX LiveData; Android/runtime transport NOT_RUN");
         if (passed != checks) System.exit(1);
     }
