@@ -51,6 +51,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private ActivitySettingBinding mBinding;
     private String[] size;
+    private long cacheSizeRevision;
 
     private Runnable cancelXrayMeasurement;
 
@@ -97,10 +98,12 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void setCacheText() {
+        long revision = ++cacheSizeRevision;
         FileUtil.getCacheSize(new Callback() {
             @Override
             public void success(String result) {
-                mBinding.cacheText.setText(result);
+                // A size read started before clearing the cache can complete last.
+                if (revision == cacheSizeRevision && !isFinishing() && !isDestroyed()) mBinding.cacheText.setText(result);
             }
         });
     }
