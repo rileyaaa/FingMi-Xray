@@ -109,11 +109,12 @@ public class BrowseSelection {
     section(channel, "    public String getCurrent()", "    public boolean isOnly()") + r"""
         Channel getData(int zone){return this;}
         List<?> getList(){throw new AssertionError("guide fetch inside selection");}
-        String name="same";
-        String getNumber(){return "1";}
+        String name="same", number="1";
+        String getNumber(){return number;}
         String getName(){return name;}
         String getShow(){return getName();}
         String getLogo(){return "";}
+""" + channel[channel.index("    @Override\n    public boolean equals("):channel.rindex("}")] + r"""
     }
     static class LiveApi {
         static Result getUrl(Channel c){during.run();return new Result(c);}
@@ -297,6 +298,52 @@ public class BrowseSelection {
         result[result.length-1]=!guide.current() && BrowsePlayback.from(resolved)==null;
         return result;
     }
+    static Channel row(String title,String number,String stream) {
+        Channel c=new Channel();
+        c.name=title;
+        c.number=number;
+        c.urls=new ArrayList<>(List.of(stream));
+        return c;
+    }
+    static List<String> searchIds(String query) {
+        return LiveBrowse.search(query).stream().map(item->item.mediaId).toList();
+    }
+    static boolean[] liveSearch() throws Exception {
+        catalog=new LiveConfig();
+        during=()->{};
+        Group a=new Group(), b=new Group(), c=new Group(), locked=new Group(), keep=new Group();
+        a.name=b.name="News";
+        c.name="Other";
+        locked.name="Locked";
+        keep.name="Favorites";
+        locked.hidden=true;
+        keep.keep=true;
+        Channel first=row("target","01","first$live");
+        Channel alternate=row("target","01","alternate$live");
+        Channel third=row("target","08","other$live");
+        Channel fourth=row("target","20","later$live");
+        a.channels=new ArrayList<>(List.of(first,alternate,row("weather","15","weather$live")));
+        b.channels=new ArrayList<>(List.of(third));
+        c.channels=new ArrayList<>(List.of(fourth));
+        locked.channels=new ArrayList<>(List.of(row("target","09","locked$live")));
+        keep.channels=new ArrayList<>(List.of(row("target","00","keep$live")));
+        catalog.home.groups=new ArrayList<>(List.of(keep,a,b,c,locked));
+        var exact=List.of("LC:News|0","LC:News|1","LC:News|#2|0","LC:Other|0");
+        var found=LiveBrowse.search("target");
+        var resolved=new ArrayList<Channel>();
+        for (var item:found) resolved.add(BrowseTree.getBrowseResult(LiveBrowse.resolve(item.mediaId)).station());
+        var faves=LiveBrowse.getFavorites();
+        return new boolean[]{
+            searchIds("target").equals(exact),
+            resolved.size()==4 && resolved.get(0)==first && resolved.get(1)==alternate
+                && resolved.get(2)==third && resolved.get(3)==fourth,
+            searchIds("01").equals(List.of("LC:News|0","LC:News|1")),
+            searchIds("08").equals(List.of("LC:News|#2|0")),
+            searchIds("09").isEmpty() && searchIds("00").isEmpty(),
+            searchIds("weather").equals(List.of("LC:News|2")) && searchIds("missing").isEmpty(),
+            faves.size()==1 && faves.get(0).mediaId.equals("LC:News|0"),
+        };
+    }
     public static void main(String[] args) throws Exception {
         int pass=0,total=0;
         for(int mode=0;mode<10;mode++)for(int which=0;which<(mode<2?9:1);which++){
@@ -315,6 +362,13 @@ public class BrowseSelection {
         }
         System.out.println("TV_BROWSE_DUPLICATE_GROUPS "+pass+"/"+total+" JVM_ONLY");
         if(pass!=total)throw new AssertionError("wrong provider group");
+        var search=liveSearch();
+        pass=0;
+        for(int i=0;i<search.length;i++){
+            if(search[i])pass++;else System.out.println("FAIL live search case="+i);
+        }
+        System.out.println("TV_BROWSE_LIVE_SEARCH "+pass+"/"+search.length+" JVM_ONLY");
+        if(pass!=search.length)throw new AssertionError("live search lost an addressable channel");
     }
 }
 """

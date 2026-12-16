@@ -45,7 +45,6 @@ class LiveBrowse {
     }
 
     static List<MediaItem> search(String keyword) {
-        Set<Channel> seen = new HashSet<>();
         ImmutableList.Builder<MediaItem> items = ImmutableList.builder();
         Live live = liveHome();
         for (Map.Entry<String, Group> row : providers(live).entrySet()) {
@@ -53,7 +52,9 @@ class LiveBrowse {
             for (int i = 0; i < channels.size(); i++) {
                 Channel channel = channels.get(i);
                 if (!BrowseSearch.key(channel.getName()).contains(keyword) && !BrowseSearch.key(channel.getShow()).contains(keyword) && !BrowseSearch.key(channel.getNumber()).contains(keyword)) continue;
-                if (seen.add(channel)) items.add(channelItem(live, row.getKey(), channel, i));
+                // Browse IDs retain the provider and row. Equal display names
+                // can represent different streams; don't drop either result.
+                items.add(channelItem(live, row.getKey(), channel, i));
             }
         }
         return items.build();
