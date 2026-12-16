@@ -11,7 +11,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.databinding.AdapterSiteBinding;
-import com.fongmi.android.tv.setting.Setting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +20,7 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     private final OnClickListener listener;
     private final List<Site> mItems;
     private int type;
+    private boolean grid;
 
     public SiteAdapter(OnClickListener listener) {
         this.listener = listener;
@@ -36,6 +36,10 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     public void setType(int type) {
         this.type = type;
         notifyDataSetChanged();
+    }
+
+    public void setGrid(boolean grid) {
+        this.grid = grid;
     }
 
     public void selectAll() {
@@ -74,7 +78,7 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
         holder.binding.check.setVisibility(type == 0 ? View.GONE : View.VISIBLE);
         holder.binding.getRoot().setOnLongClickListener(v -> setLongListener(item));
         holder.binding.getRoot().setOnClickListener(v -> setListener(item, position));
-        holder.binding.text.setGravity(Setting.getSiteMode() == 0 ? Gravity.CENTER : Gravity.START);
+        holder.binding.text.setGravity(grid ? Gravity.START : Gravity.CENTER);
     }
 
     private boolean getChecked(Site item) {

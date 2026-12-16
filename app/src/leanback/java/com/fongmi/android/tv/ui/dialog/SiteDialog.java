@@ -26,6 +26,7 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     private SiteListener listener;
     private SiteAdapter adapter;
     private boolean action;
+    private boolean grid;
     private int type;
 
     public static SiteDialog create() {
@@ -47,12 +48,12 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
         if (activity instanceof SiteListener) listener = (SiteListener) activity;
     }
 
-    private boolean list() {
-        return Setting.getSiteMode() == 0 || adapter.getItemCount() < GRID_COUNT;
+    private boolean canUseGrid() {
+        return adapter.getItemCount() >= GRID_COUNT;
     }
 
     private int getCount() {
-        return list() ? 1 : Math.clamp((int) Math.ceil((double) adapter.getItemCount() / GRID_COUNT), 2, 3);
+        return grid ? Math.clamp((int) Math.ceil((double) adapter.getItemCount() / GRID_COUNT), 2, 3) : 1;
     }
 
     @Override
@@ -68,6 +69,8 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     @Override
     protected void initView() {
         adapter = new SiteAdapter(this);
+        // Small catalogs use list layout without resetting the saved preference.
+        grid = canUseGrid() && Setting.getSiteMode() != 0;
         if (action) binding.action.setVisibility(View.VISIBLE);
         setType(type);
         setRecyclerView();
@@ -84,6 +87,7 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     }
 
     private void setRecyclerView() {
+        adapter.setGrid(grid);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setHasFixedSize(true);
         binding.recycler.setItemAnimator(null);
@@ -102,10 +106,9 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     }
 
     private void setMode() {
-        if (adapter.getItemCount() < GRID_COUNT) Setting.putSiteMode(0);
-        binding.mode.setEnabled(adapter.getItemCount() >= GRID_COUNT);
-        binding.mode.setImageResource(list() ? R.drawable.ic_site_grid : R.drawable.ic_site_list);
-        binding.mode.setContentDescription(getString(list() ? R.string.dialog_action_grid : R.string.dialog_action_list));
+        binding.mode.setEnabled(canUseGrid());
+        binding.mode.setImageResource(grid ? R.drawable.ic_site_list : R.drawable.ic_site_grid);
+        binding.mode.setContentDescription(getString(grid ? R.string.dialog_action_list : R.string.dialog_action_grid));
     }
 
     private void setWidth() {
@@ -113,7 +116,9 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     }
 
     private void onMode(View view) {
-        Setting.putSiteMode(Math.abs(Setting.getSiteMode() - 1));
+        if (!canUseGrid()) return;
+        grid = !grid;
+        Setting.putSiteMode(grid ? 1 : 0);
         setRecyclerView();
         setMode();
         setWidth();
