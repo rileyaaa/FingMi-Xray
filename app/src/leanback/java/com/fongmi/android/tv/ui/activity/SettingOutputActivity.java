@@ -81,13 +81,13 @@ public class SettingOutputActivity extends BaseActivity {
 
     private void setTunnel(View view) {
         if (PlayerSetting.isMpv()) return;
-        OutputSetting.putTunnel(!OutputSetting.isTunnel());
+        OutputSetting.putTunnel(!OutputSetting.isTunnelingEnabled());
         updateRenderAndTunnel();
     }
 
     private void updateRenderAndTunnel() {
         mBinding.renderText.setText(renderModes[OutputSetting.getRender()]);
-        mBinding.tunnelText.setText(Setting.getSwitch(OutputSetting.isTunnel()));
+        mBinding.tunnelText.setText(Setting.getSwitch(OutputSetting.isTunnelingEnabled()));
     }
 
     private void setDolbyVisionOutput(View view) {
