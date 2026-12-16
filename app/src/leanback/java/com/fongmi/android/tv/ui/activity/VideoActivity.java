@@ -1959,6 +1959,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         else if (PlayerSetting.isBackgroundOff()) parkBackgroundPipe();
     }
 
+    @Override
+    protected void onBackgroundPlaybackDisabled() {
+        mClock.stop();
+        parkBackgroundPipe();
+    }
+
     private void parkBackgroundPipe() {
         if (isChangingConfigurations() || isInPictureInPictureMode()) return;
         fingmiPipe.park(old -> parkScopedPlayback(old, fingmiPipe::discardIfInstalledFactory, null));

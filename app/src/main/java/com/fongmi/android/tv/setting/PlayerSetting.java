@@ -13,6 +13,7 @@ import com.github.catvod.utils.RuntimeModule;
 
 public class PlayerSetting {
 
+    public static final String KEY_BACKGROUND = "background";
     public static final int ENGINE_EXO = 0;
     public static final int ENGINE_MPV = 1;
     public static final int MIN_SCALE = 0;
@@ -102,11 +103,11 @@ public class PlayerSetting {
     }
 
     public static int getBackground() {
-        return Math.clamp(Prefers.getInt("background", 2), MIN_BACKGROUND, MAX_BACKGROUND);
+        return Math.clamp(Prefers.getInt(KEY_BACKGROUND, 2), MIN_BACKGROUND, MAX_BACKGROUND);
     }
 
     public static void putBackground(int background) {
-        Prefers.put("background", Math.clamp(background, MIN_BACKGROUND, MAX_BACKGROUND));
+        Prefers.put(KEY_BACKGROUND, Math.clamp(background, MIN_BACKGROUND, MAX_BACKGROUND));
     }
 
     public static boolean isBackgroundOff() {

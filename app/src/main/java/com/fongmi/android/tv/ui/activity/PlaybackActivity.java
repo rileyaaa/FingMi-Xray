@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -80,6 +81,7 @@ import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Prefers;
 import com.github.catvod.utils.Task;
 import com.github.catvod.utils.UriUtil;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -109,6 +111,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private final MutableLiveData<PlayerManager> playbackPlayerState = new MutableLiveData<>(null);
     private final List<Runnable> foreverObserverRemovers = new ArrayList<>();
     private final SparseBooleanArray discMenuHeldKeys = new SparseBooleanArray();
+    @Nullable private SharedPreferences backgroundPrefs;
+    private final Runnable applyBackgroundSetting = this::applyBackgroundPlaybackOff;
+    private final SharedPreferences.OnSharedPreferenceChangeListener backgroundSetting = this::onBackgroundPreferenceChanged;
     private boolean playbackEndHandled;
     private ListenableFuture<MediaController> mControllerFuture;
     private MediaController mController;
@@ -134,6 +139,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        watchBackgroundPlayback();
         if (savedInstanceState == null) return;
         String name = savedInstanceState.getString(STATE_SUBTITLE_EXPORT);
         String id = savedInstanceState.getString(STATE_SUBTITLE_EXPORT_ID);
@@ -1254,6 +1260,43 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         mService.resetSessionActivity();
     }
 
+    private void watchBackgroundPlayback() {
+        if (!Util.isLeanback()) return;
+        backgroundPrefs = Prefers.getPrefers();
+        backgroundPrefs.registerOnSharedPreferenceChangeListener(backgroundSetting);
+    }
+
+    private void unwatchBackgroundPlayback() {
+        SharedPreferences prefs = backgroundPrefs;
+        backgroundPrefs = null;
+        if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(backgroundSetting);
+        App.removeCallbacks(applyBackgroundSetting);
+    }
+
+    private void onBackgroundPreferenceChanged(SharedPreferences prefs, String key) {
+        if (prefs != backgroundPrefs || !PlayerSetting.KEY_BACKGROUND.equals(key)) return;
+        App.removeCallbacks(applyBackgroundSetting);
+        App.post(applyBackgroundSetting);
+    }
+
+    private boolean shouldApplyBackgroundPlaybackOff() {
+        return backgroundPrefs != null && PlayerSetting.isBackgroundOff() && !isFinishing()
+                && !isDestroyed() && !isChangingConfigurations() && !isInPictureInPictureMode()
+                && !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
+                && isBindingOwner();
+    }
+
+    private void applyBackgroundPlaybackOff() {
+        // A screen that already stopped will not get another onStop when Settings changes.
+        if (!shouldApplyBackgroundPlaybackOff()) return;
+        if (isWebPlaybackActive() || isOwner()) pausePlayback();
+        // A request owned by this Activity may not have installed its new player key yet.
+        if (shouldApplyBackgroundPlaybackOff()) onBackgroundPlaybackDisabled();
+    }
+
+    protected void onBackgroundPlaybackDisabled() {
+    }
+
     private boolean shouldPausePlayback() {
         return !isBindingOwner() || isFinishing() || isRedirect() || (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) && !isInPictureInPictureMode() && PlayerSetting.isBackgroundOff());
     }
@@ -1543,6 +1586,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     @Override
     protected void onDestroy() {
+        unwatchBackgroundPlayback();
         if (isFinishing() && pendingSubtitleExport != null) SubtitleTranslation.releaseExport(pendingSubtitleExport.id());
         discMenuHeldKeys.clear();
         getPlayerView().setDiscMenuController(null);

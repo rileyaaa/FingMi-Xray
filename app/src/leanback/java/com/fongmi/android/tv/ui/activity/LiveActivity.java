@@ -1662,6 +1662,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         else if (PlayerSetting.isBackgroundOff()) parkBackgroundPipe();
     }
 
+    @Override
+    protected void onBackgroundPlaybackDisabled() {
+        mClock.stop();
+        parkBackgroundPipe();
+    }
+
     private void parkBackgroundPipe() {
         if (isChangingConfigurations() || isInPictureInPictureMode()) return;
         if (mGuideCalls != null && fingmiPipe.canResume(mGuideCalls)) {
