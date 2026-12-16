@@ -3,11 +3,11 @@ package com.fongmi.android.tv.ui.custom;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
-import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.widget.VerticalGridView;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.utils.KeyUtil;
 
@@ -31,24 +31,27 @@ public class CustomLiveListView extends VerticalGridView {
         this.listener = listener;
     }
 
-    private boolean onKeyDown() {
-        if (getSelectedPosition() != getAdapter().getItemCount() - 1) return false;
-        setSelectedPosition(0);
-        return true;
-    }
-
-    private boolean onKeyUp() {
-        if (getSelectedPosition() != 0) return false;
-        setSelectedPosition(getAdapter().getItemCount() - 1);
+    private boolean moveSelection(KeyEvent event) {
+        int step = KeyUtil.isDownKey(event) ? 1 : KeyUtil.isUpKey(event) ? -1 : 0;
+        RecyclerView.Adapter<?> adapter = getAdapter();
+        if (step == 0 || adapter == null) return false;
+        int count = adapter.getItemCount();
+        int position = getSelectedPosition();
+        if (position < 0 || position >= count) return false;
+        int next = position + step;
+        if (next < 0) next = count - 1;
+        else if (next >= count) next = 0;
+        // Android handles a normal D-pad step, but does not map channel/page/media keys to focus moves.
+        else if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP || event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) return false;
+        setSelectedPosition(next);
         return true;
     }
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
-        if (getVisibility() == View.GONE || event.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event);
-        if (getVisibility() == View.VISIBLE && listener != null) listener.setUITimer();
-        if (KeyUtil.isDownKey(event)) return onKeyDown();
-        if (KeyUtil.isUpKey(event)) return onKeyUp();
+        if (!isShown() || !KeyUtil.isActionDown(event)) return super.dispatchKeyEvent(event);
+        if (listener != null) listener.setUITimer();
+        if (hasFocus() && event.hasNoModifiers() && !event.isCanceled() && moveSelection(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
