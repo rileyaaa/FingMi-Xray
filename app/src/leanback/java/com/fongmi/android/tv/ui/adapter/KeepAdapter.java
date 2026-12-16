@@ -13,11 +13,14 @@ import com.fongmi.android.tv.databinding.AdapterVodBinding;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 
+import java.util.Objects;
+
 public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
 
     private final OnClickListener listener;
     private int width, height;
     private boolean delete;
+    private long modeRevision;
 
     public KeepAdapter(OnClickListener listener) {
         this.listener = listener;
@@ -45,16 +48,33 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     }
 
     public void setDelete(boolean delete) {
+        if (this.delete != delete) modeRevision++;
         this.delete = delete;
         notifyItemRangeChanged(0, getItemCount());
     }
 
-    private void setClickListener(View root, Keep item) {
-        root.setOnLongClickListener(view -> listener.onLongClick());
-        root.setOnClickListener(view -> {
-            if (isDelete()) listener.onItemDelete(item);
-            else listener.onItemClick(item);
+    private void setClickListener(ViewHolder holder, Keep item, boolean displayedDelete) {
+        // A mode change posts a rebind; an already visible card must not take on
+        // a different (potentially destructive) action in the meantime.
+        long revision = modeRevision;
+        Object owner = new Object();
+        holder.bindingOwner = owner;
+        holder.itemView.setOnLongClickListener(view -> !ownsAction(holder, item, owner, revision) || listener.onLongClick());
+        holder.itemView.setOnClickListener(view -> {
+            if (!ownsAction(holder, item, owner, revision)) return;
+            if (displayedDelete) {
+                holder.bindingOwner = null;
+                listener.onItemDelete(item);
+            } else listener.onItemClick(item);
         });
+    }
+
+    private boolean ownsAction(ViewHolder holder, Keep item, Object owner, long revision) {
+        int row = holder.getBindingAdapterPosition();
+        if (holder.bindingOwner != owner || revision != modeRevision || row < 0 || row >= getItemCount()) return false;
+        Keep current = getItem(row);
+        return current.getCid() == item.getCid() && current.getCreateTime() == item.getCreateTime()
+                && Objects.equals(current.getKey(), item.getKey());
     }
 
     @NonNull
@@ -69,18 +89,26 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Keep item = getItem(position);
-        setClickListener(holder.itemView, item);
+        boolean displayedDelete = isDelete();
+        setClickListener(holder, item, displayedDelete);
         holder.binding.name.setText(item.getVodName());
         holder.binding.remark.setVisibility(View.GONE);
         holder.binding.site.setVisibility(View.VISIBLE);
         holder.binding.site.setText(item.getSiteName());
-        holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);
+        holder.binding.delete.setVisibility(displayedDelete ? View.VISIBLE : View.GONE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bindingOwner = null;
+        super.onViewRecycled(holder);
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterVodBinding binding;
+        private Object bindingOwner;
 
         public ViewHolder(@NonNull AdapterVodBinding binding) {
             super(binding.getRoot());

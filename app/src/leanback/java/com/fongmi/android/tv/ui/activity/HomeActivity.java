@@ -538,7 +538,13 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public boolean isCurrentHistory(HistoryPresenter source, History item) {
-        return source == mPresenter && item.getCid() == VodConfig.getCid() && mHistoryAdapter.indexOf(item) >= 0;
+        if (source != mPresenter || item.getCid() != VodConfig.getCid()) return false;
+        int index = mHistoryAdapter.indexOf(item);
+        if (index < 0) return false;
+        // History.equals matches keys only, even when the original displayed
+        // record has since been replaced by a more recent history entry.
+        History current = (History) mHistoryAdapter.get(index);
+        return current.getCid() == item.getCid() && current.getCreateTime() == item.getCreateTime();
     }
 
     @Override

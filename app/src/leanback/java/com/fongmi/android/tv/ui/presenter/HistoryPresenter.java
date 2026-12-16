@@ -19,6 +19,7 @@ public class HistoryPresenter extends Presenter {
     private final OnClickListener listener;
     private int width, height;
     private boolean delete;
+    private long modeRevision;
 
     public HistoryPresenter(OnClickListener listener) {
         this.listener = listener;
@@ -48,16 +49,32 @@ public class HistoryPresenter extends Presenter {
     }
 
     public void setDelete(boolean delete) {
+        if (this.delete != delete) modeRevision++;
         this.delete = delete;
     }
 
-    private void setClickListener(View root, History item) {
-        root.setOnLongClickListener(view -> !listener.isCurrentHistory(this, item) || listener.onLongClick(item));
-        root.setOnClickListener(view -> {
-            if (!listener.isCurrentHistory(this, item)) return;
-            if (isDelete()) listener.onItemDelete(item);
-            else listener.onItemClick(item);
+    private void setClickListener(ViewHolder holder, History item, boolean displayedDelete) {
+        long revision = modeRevision;
+        Object owner = new Object();
+        holder.bindingOwner = owner;
+        holder.view.setOnLongClickListener(view -> {
+            if (!ownsAction(holder, item, owner, revision)) return true;
+            // After the delete indicator is rendered, a long press clears the
+            // current catalog. Do not let a queued gesture hit that path twice.
+            if (displayedDelete) holder.bindingOwner = null;
+            return listener.onLongClick(item);
         });
+        holder.view.setOnClickListener(view -> {
+            if (!ownsAction(holder, item, owner, revision)) return;
+            if (displayedDelete) {
+                holder.bindingOwner = null;
+                listener.onItemDelete(item);
+            } else listener.onItemClick(item);
+        });
+    }
+
+    private boolean ownsAction(ViewHolder holder, History item, Object owner, long revision) {
+        return holder.bindingOwner == owner && revision == modeRevision && listener.isCurrentHistory(this, item);
     }
 
     @NonNull
@@ -74,25 +91,28 @@ public class HistoryPresenter extends Presenter {
         History item = (History) object;
         boolean same = item.getVodName().equals(item.getVodRemarks());
         ViewHolder holder = (ViewHolder) viewHolder;
-        setClickListener(holder.view, item);
+        boolean displayedDelete = isDelete();
+        setClickListener(holder, item, displayedDelete);
         holder.binding.name.setText(item.getVodName());
         holder.binding.site.setText(item.getSiteName());
         holder.binding.remark.setText(item.getVodRemarks());
         holder.binding.site.setVisibility(item.getSiteVisible());
-        holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);
-        holder.binding.remark.setVisibility(delete || same ? View.GONE : View.VISIBLE);
+        holder.binding.delete.setVisibility(displayedDelete ? View.VISIBLE : View.GONE);
+        holder.binding.remark.setVisibility(displayedDelete || same ? View.GONE : View.VISIBLE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
     }
 
     @Override
     public void onUnbindViewHolder(@NonNull Presenter.ViewHolder viewHolder) {
         ViewHolder holder = (ViewHolder) viewHolder;
+        holder.bindingOwner = null;
         Glide.with(holder.binding.image).clear(holder.binding.image);
     }
 
     public static class ViewHolder extends Presenter.ViewHolder {
 
         private final AdapterVodBinding binding;
+        private Object bindingOwner;
 
         public ViewHolder(@NonNull AdapterVodBinding binding) {
             super(binding.getRoot());
