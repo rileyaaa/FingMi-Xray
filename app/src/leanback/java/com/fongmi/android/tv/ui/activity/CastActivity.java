@@ -593,6 +593,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public void onKeyCenter() {
+        if (!ownsCastPlayback() || controller() == null || player().isEmpty()) return;
         if (player().isPlaying()) onPaused();
         else onPlay();
         hideControl();
