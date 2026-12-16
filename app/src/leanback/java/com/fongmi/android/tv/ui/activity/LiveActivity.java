@@ -752,9 +752,14 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void hideEpg() {
+        hideEpg(true);
+    }
+
+    private void hideEpg(boolean requestFocus) {
         mBinding.channel.setVisibility(View.VISIBLE);
         mBinding.group.setVisibility(View.VISIBLE);
         mBinding.epgData.setVisibility(View.GONE);
+        if (!requestFocus) return;
         if (mChannelAdapter.getItemCount() > 0) mBinding.channel.requestFocus();
         else if (mGroupAdapter.getItemCount() > 0) mBinding.group.requestFocus();
     }
@@ -982,7 +987,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 && position >= 0 && position < mEpgDataAdapter.getItemCount() ? mEpgDataAdapter.get(position) : null;
         mEpgDataAdapter.addAll(active.getList());
         mLive.restoreCatchupSelection(mChannel);
-        if (focused != null) {
+        if (active.getList().isEmpty() && isVisible(mBinding.recycler) && isVisible(mBinding.epgData)) {
+            // Restore the channel picker without requesting focus under another window.
+            hideEpg(hasWindowFocus() && !isFinishing() && !isDestroyed());
+        } else if (focused != null) {
             // A later overnight row can move the focused programme without changing the replay.
             for (int i = 0; i < active.getList().size(); i++) {
                 if (!focused.sameAiring(active.getList().get(i))) continue;
