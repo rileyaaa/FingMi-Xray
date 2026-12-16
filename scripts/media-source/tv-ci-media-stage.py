@@ -114,7 +114,7 @@ def stage(tmp, sdk, java, who, *, hls_only=False):
     CI["require"](head == who["source"], "CI_SOURCE_MISMATCH")
     report = CI["Receipt"](tmp / "tv-synth-receipt", who)
     state = report.load()
-    CI["require"](state["v"] == (CI["HLS_VERSION"] if hls_only else CI["MEDIA_VERSION"]) and state["phase"] == "RUNNER_READY" and state["final"] is None,
+    CI["require"](state["v"] == CI["version_for_mode"]("synthetic-hls" if hls_only else "synthetic-media") and state["phase"] == "RUNNER_READY" and state["final"] is None,
                   "MEDIA_STAGE_PREFLIGHT_REQUIRED")
     CI["require"]((java / "bin/java").is_file() and (sdk / "build-tools/37.0.0/aapt2").is_file(),
                   "MEDIA_STAGE_SDK_OR_JDK")

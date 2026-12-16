@@ -14,6 +14,8 @@ ABIS = ("arm64-v8a", "armeabi-v7a")
 CASES = ("A02", "A03-A07", "B01-B08", "C01-C02", "D08", "D07", "D09")
 MEDIA_VERSION = 4
 HLS_VERSION = 5
+MKV_TRANSPORT_VERSION = 6
+MEDIA_SCHEMA_VERSIONS = (MEDIA_VERSION, HLS_VERSION, MKV_TRANSPORT_VERSION)
 HLS_SUITE = "TV593_ANDROID11_SYNTHETIC_HLS"
 MEDIA_SUITE = "TV593_ANDROID11_SYNTHETIC_MEDIA"
 MEDIA_ABIS = ("arm64-v8a",)
@@ -30,9 +32,11 @@ MEDIA_PHASES = {
     "SKIP": {"NOT_RUN_INPUTS","NOT_RUN_TIME"},
 }
 MEDIA_CONTROLS = ("AUDIO","TEXT","SUBTITLE_CUE")
+MKV_TRANSPORT = ("PAUSE","RESUME")
 MEDIA_OBSERVATIONS = {
     **{f"{case}_{phase}":(case,vals) for case in MEDIA_CASES for phase,vals in MEDIA_PHASES.items()},
-    **{f"MEDIA_MKV_{key}":("MEDIA_MKV",{"VERIFIED","NOT_RUN","ASSERTION_NOT_MET"}) for key in MEDIA_CONTROLS},
+    **{f"MEDIA_MKV_{key}":("MEDIA_MKV",{"VERIFIED","NOT_RUN","ASSERTION_NOT_MET"})
+       for key in MEDIA_CONTROLS + MKV_TRANSPORT},
 }
 HLS_PUBLICATION_OUTCOMES = {
     "POSITION_RATE_UNUSABLE","POSITION_PUBLICATION_UNAVAILABLE","POSITION_PUBLICATION_STALE",
@@ -43,6 +47,8 @@ HLS_PUBLICATION_OUTCOMES = {
 
 def media_observation(version, name):
     case, choices = MEDIA_OBSERVATIONS[name]
+    if version != MKV_TRANSPORT_VERSION and name in {"MEDIA_MKV_"+k for k in MKV_TRANSPORT}:
+        choices = set()
     if version == HLS_VERSION and name == "MEDIA_HLS_POSITION":
         choices = choices | HLS_PUBLICATION_OUTCOMES
     return case, choices
@@ -65,15 +71,15 @@ MEDIA_STAGE_FIXTURE_APT_PLAN_REFUSED MEDIA_STAGE_FIXTURE_APT_DIRECTORIES MEDIA_S
 FINAL = ("INCOMPLETE", "NOT_RUN")
 
 def version_for_mode(mode):
-    return {"full": 1, "synthetic-media": MEDIA_VERSION, "synthetic-hls": HLS_VERSION}[mode]
+    return {"full": 1, "synthetic-media": MKV_TRANSPORT_VERSION, "synthetic-hls": HLS_VERSION}[mode]
 
 
 def case_order(version):
-    return ("MEDIA_HOME", "MEDIA_HLS") if version == HLS_VERSION else MEDIA_CASES_ORDER if version == MEDIA_VERSION else CASES
+    return ("MEDIA_HOME", "MEDIA_HLS") if version == HLS_VERSION else MEDIA_CASES_ORDER if version in (MEDIA_VERSION, MKV_TRANSPORT_VERSION) else CASES
 
 
 def completed_label(body):
-    return {1: "VERIFIED_BATCH", MEDIA_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS"}[body["v"]]
+    return {1: "VERIFIED_BATCH", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -104,7 +110,7 @@ def exact_identity(out):
             "CI_IDENTITY")
 
 def complete(body):
-    media = body.get("v") in (MEDIA_VERSION, HLS_VERSION)
+    media = body.get("v") in MEDIA_SCHEMA_VERSIONS
     abis, order = (MEDIA_ABIS if media else ABIS), case_order(body["v"])
     return body["phase"] == "ANDROID_READY" and set(body["tests"]) == set(abis) and all(
         row["install"] == "VERIFIED" and row["cases"] == dict.fromkeys(order, "VERIFIED")
@@ -112,8 +118,8 @@ def complete(body):
 
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
-    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, MEDIA_VERSION, HLS_VERSION), "SCHEMA")
-    media = body["v"] in (MEDIA_VERSION, HLS_VERSION)
+    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, *MEDIA_SCHEMA_VERSIONS), "SCHEMA")
+    media = body["v"] in MEDIA_SCHEMA_VERSIONS
     require(set(body) == (keys | {"environment"} if media else keys) and
             body["suite"] == (HLS_SUITE if body["v"] == HLS_VERSION else MEDIA_SUITE if media else SUITE) and
             (not media or body["environment"] == MEDIA_ENVIRONMENT), "SCHEMA")
@@ -137,6 +143,7 @@ def check(body):
                     all(isinstance(v, str) and v in media_observation(body["v"], k)[1]
                         and media_observation(body["v"], k)[0] in rec["cases"] for k, v in obs.items()),
                     "MEDIA_OBSERVATION_BOUNDARY")
+            controls = MEDIA_CONTROLS + (MKV_TRANSPORT if body["v"] == MKV_TRANSPORT_VERSION else ())
             for case in MEDIA_CASES:
                 played = obs.get(case+"_PLAYBACK") == "VERIFIED"
                 if played:
@@ -145,10 +152,12 @@ def check(body):
                             and case+"_SKIP" not in obs, "MEDIA_PLAYBACK_EVIDENCE")
                 if rec["cases"].get(case) == "VERIFIED":
                     require(played and (case != "MEDIA_MKV" or all(
-                        obs.get(case+"_"+key) == "VERIFIED" for key in MEDIA_CONTROLS)),
+                        obs.get(case+"_"+key) == "VERIFIED" for key in controls)),
                         "MEDIA_CASE_NOT_WITNESSED")
-            if any(obs.get("MEDIA_MKV_"+key) == "VERIFIED" for key in MEDIA_CONTROLS):
+            if any(obs.get("MEDIA_MKV_"+key) == "VERIFIED" for key in controls):
                 require(obs.get("MEDIA_MKV_PLAYBACK") == "VERIFIED", "MEDIA_CONTROL_BEFORE_PLAYBACK")
+            if obs.get("MEDIA_MKV_RESUME") == "VERIFIED":
+                require(obs.get("MEDIA_MKV_PAUSE") == "VERIFIED", "MEDIA_RESUME_BEFORE_PAUSE")
             if obs.get("MEDIA_MKV_SUBTITLE_CUE") == "VERIFIED":
                 require(obs.get("MEDIA_MKV_TEXT") == "VERIFIED", "MEDIA_CUE_BEFORE_TRACK")
             require(not (set(rec["cases"]) & set(MEDIA_CASES)) or
@@ -217,7 +226,7 @@ class Receipt:
     def start(self, *, media=False, hls_only=False):
         require(not hls_only or media, "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        body = dict(v=HLS_VERSION if hls_only else MEDIA_VERSION if media else 1,
+        body = dict(v=HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else 1,
                     suite=HLS_SUITE if hls_only else MEDIA_SUITE if media else SUITE,
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in (MEDIA_ABIS if media else ABIS)})
@@ -264,7 +273,7 @@ class Receipt:
 
     def observe(self, abi, name, outcome):
         def update(body):
-            require(body["v"] in (MEDIA_VERSION, HLS_VERSION) and name in MEDIA_OBSERVATIONS, "MEDIA_OBSERVATION_NAME")
+            require(body["v"] in MEDIA_SCHEMA_VERSIONS and name in MEDIA_OBSERVATIONS, "MEDIA_OBSERVATION_NAME")
             row = body["tests"][abi]
             case, choices = media_observation(body["v"], name)
             require(row["cases"].get(case) == "STARTED" and outcome in choices and

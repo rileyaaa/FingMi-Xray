@@ -163,6 +163,9 @@ class Scenario:
         self.switch_away=False
         self.port="tcp:4123"
         self.home=False
+        self.transport=None
+        self.transport_samples=0
+        self.last_mkv=None
         self.helper_pin=hashlib.sha256(b"PK\x03\x04test-only fake helper").hexdigest()
         self.proc=Mock()
         self.proc.poll.return_value=None
@@ -216,7 +219,27 @@ class Scenario:
         if a==("dumpsys","activity","activities"):
             return ("topResumedActivity: ActivityRecord{1 "+T["HOME"]+"}") if self.home else ""
         if a==("pidof",package):
-            return "3045" if self.home else ""
+            if self.name=="MKV_PAUSE_OWNER_LOST" and self.transport=="paused":
+                return "9090"
+            return "3045" if self.home or self.active else ""
+        if a[:2]==("input","keyevent"):
+            assert self.active and self.active[0]=="MKV" and self.last_mkv is not None
+            if a[2]=="KEYCODE_MEDIA_PAUSE":
+                assert self.transport is None
+                if self.name=="MKV_PAUSE_TIMEOUT":
+                    raise T["Stop"]("ADB_INPUT_TIMEOUT")
+                if self.name=="MKV_PAUSE_ACK_ERROR":
+                    return SimpleNamespace(returncode=0,stdout="Error: command refused")
+                if self.name!="MKV_PAUSE_IGNORED":
+                    self.transport="paused"
+                    self.transport_samples=0
+            else:
+                assert a[2]=="KEYCODE_MEDIA_PLAY" and self.transport=="paused"
+                self.transport="resumed"
+                self.transport_samples=0
+                if self.name=="MKV_RESUME_TIMEOUT":
+                    raise T["Stop"]("ADB_INPUT_TIMEOUT")
+            return SimpleNamespace(returncode=0,stdout="")
         if a==("dumpsys","media_session"):
             if self.active is None:
                 return ""
@@ -224,14 +247,34 @@ class Scenario:
             self.now+=1
             if self.switch_away and family=="MKV":
                 title="AnotherSyntheticFixture"
+            def emit(pos, *, updated, rate="1.0", phase="PLAYING(3)"):
+                if family=="MKV":
+                    self.last_mkv=pos,updated
+                return status(title,pos,state=phase,rate=rate,updated=updated)
+            if family=="MKV" and self.transport:
+                pos,stamp=self.last_mkv
+                self.transport_samples+=1
+                if self.transport=="paused":
+                    if self.name=="MKV_PAUSE_WRONG_TITLE":
+                        title="AnotherSyntheticFixture"
+                    first=self.transport_samples==1
+                    step=750 if first and self.name!="MKV_PAUSE_STALE" else 0
+                    drift=0
+                    if not first:
+                        drift,step={"MKV_PAUSE_DRIFT":(700,950),"MKV_PAUSE_SAME_STAMP_MOVED":(20,0),
+                                    "MKV_PAUSE_TIME_BACKWARD":(0,-1)}.get(self.name,(0,0))
+                    return emit(pos+drift,updated=stamp+step,rate="0.0",phase="PAUSED(2)")
+                repeated=self.name=="MKV_RESUME_STALE" and self.transport_samples>1
+                advanced=13000 if self.name=="MKV_RESUME_JUMP" and self.transport_samples==2 else 850
+                return emit(pos+(0 if repeated else advanced),updated=stamp+(0 if repeated else 850))
             if self.name=="HLS_STALE_SECOND_TITLE" and family=="HLS" and self.now>1:
                 title="WholeOtherFixture"
             if self.name in (family+"_PUBLISHED_AFTER_3S",family+"_STALE_PUBLICATION","PERIODIC_ALL"):
                 if self.now<=3 or self.name==family+"_STALE_PUBLICATION":
-                    return status(title,300,updated=777)
+                    return emit(300,updated=777)
                 if self.now<=5:
-                    return status(title,3300,updated=3777)
-                return status(title,6300+(self.now-6)*300,updated=6777+(self.now-6)*1350)
+                    return emit(3300,updated=3777)
+                return emit(6300+(self.now-6)*300,updated=6777+(self.now-6)*1350)
             if family=="HLS" and self.name=="HLS_ONLY_ONE_PUBLICATION" and self.now>1:
                 return status(title,6300,updated=6777)
             if family=="HLS" and self.name=="HLS_IMPLAUSIBLE_PUBLICATION_CLOCK" and self.now>2:
@@ -247,13 +290,13 @@ class Scenario:
                 return status(title,300*self.now,rate="0.0",updated=777+1350*(self.now-1))
             if family=="MKV" and self.name in ("MKV_LAST_POLL_ANCHOR","MKV_LAST_POLL_ONE_UPDATE"):
                 if self.now<=6:
-                    return status(title,300,updated=777)
+                    return emit(300,updated=777)
                 if self.now<=9 or self.name=="MKV_LAST_POLL_ONE_UPDATE":
-                    return status(title,3300,updated=3777)
-                return status(title,6300+(self.now-10)*300,updated=6777+(self.now-10)*1350)
+                    return emit(3300,updated=3777)
+                return emit(6300+(self.now-10)*300,updated=6777+(self.now-10)*1350)
             if self.name=="DASH_NOT_PLAYING" and family=="DASH":
                 return status(title,0).replace("PLAYING(3)","BUFFERING(6)")
-            return status(title,300*self.now,updated=777+1350*(self.now-1))
+            return emit(300*self.now,updated=777+1350*(self.now-1))
         if a==("am","start","-W","-a","android.intent.action.MAIN","-c",
                "android.intent.category.LAUNCHER","-f","0x10200000","-n",T["HOME"]):
             self.home=True
@@ -263,6 +306,9 @@ class Scenario:
             title,path,kind=G["FORMATS"][family]
             assert a==view(family)
             self.active=family,title
+            self.transport=None
+            self.transport_samples=0
+            self.last_mkv=None
             files=[path]
             if family=="HLS":
                 files += ["/s00.ts","/s01.ts"]
@@ -380,6 +426,9 @@ def expected_trace(*, hls_only=False, extra_publications=1):
         out += [stop,media,A("reverse","--no-rebind",port,port),S(*view(family)),focus,media,media,focus]
         out += [media,focus]*extra_publications
         if family=="MKV":
+            pid=S("pidof",p)
+            out += [media,focus,pid,S("input","keyevent","KEYCODE_MEDIA_PAUSE"),media,media,
+                    focus,pid,S("input","keyevent","KEYCODE_MEDIA_PLAY"),media,media,focus,pid]
             out += [media,ins("FULL"),media,ins("AUDIO"),ins("ASELECT"),ins("AUDIO"),ins("ACHECK"),media,ins("CLOSE"),
                     media,ins("TEXT"),ins("TSELECT"),ins("TEXT"),ins("TCHECK"),media,ins("CLOSE"),media,ins("SUBCUE")]
         out += [A("reverse","--remove",port),stop]
@@ -470,7 +519,9 @@ def run(name, *, hls_only=False):
             print("FAKE_HLS",name,body["final"],body["cause"] or "NONE",len(f.trace),
                   "ADB_COMMANDS",len(views),"VIEWS",span,"BYTES")
             return body
+        assert body["v"]==C["MKV_TRANSPORT_VERSION"]
         if name in ("EXPECTED","HLS_RANGED_SUCCESS","PERIODIC_ALL"):
+            assert s["MEDIA_MKV_PAUSE"]==s["MEDIA_MKV_RESUME"]=="VERIFIED"
             assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="VERIFIED") and body["final"]=="VERIFIED_MEDIA"
             assert s["MEDIA_MKV_AUDIO"]==s["MEDIA_MKV_TEXT"]==s["MEDIA_MKV_SUBTITLE_CUE"]=="VERIFIED"
             exact=expected_trace(extra_publications=4 if name=="PERIODIC_ALL" else 1)
@@ -532,6 +583,28 @@ def run(name, *, hls_only=False):
             }
             expected,trace=cases[name]
             assert summary==expected and f.controls==trace, (name,summary,f.controls)
+        negatives={
+            "MKV_PAUSE_IGNORED": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],True),
+            "MKV_PAUSE_ACK_ERROR": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],True),
+            "MKV_PAUSE_TIMEOUT": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],True),
+            "MKV_PAUSE_STALE": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],False),
+            "MKV_PAUSE_DRIFT": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE","PLAY"],True),
+            "MKV_PAUSE_SAME_STAMP_MOVED": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],False),
+            "MKV_PAUSE_TIME_BACKWARD": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],False),
+            "MKV_PAUSE_OWNER_LOST": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],False),
+            "MKV_PAUSE_WRONG_TITLE": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],False),
+            "MKV_RESUME_STALE": ("VERIFIED","ASSERTION_NOT_MET",["PAUSE","PLAY"],True),
+            "MKV_RESUME_TIMEOUT": ("VERIFIED","ASSERTION_NOT_MET",["PAUSE","PLAY"],True),
+            "MKV_RESUME_JUMP": ("VERIFIED","ASSERTION_NOT_MET",["PAUSE","PLAY"],True),
+        }
+        if name in negatives:
+            pause,resume,keys,other_controls=negatives[name]
+            actual=[call[-1].removeprefix("KEYCODE_MEDIA_") for call in f.trace if call[:3]==("shell","input","keyevent")]
+            assert actual==keys and body["final"]=="INCOMPLETE", (name,actual,body)
+            assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="ASSERTION_NOT_MET"),media
+            assert s["MEDIA_MKV_PLAYBACK"]=="VERIFIED" and s["MEDIA_MKV_PAUSE"]==pause and s["MEDIA_MKV_RESUME"]==resume,s
+            assert (s["MEDIA_MKV_AUDIO"]==s["MEDIA_MKV_TEXT"]==s["MEDIA_MKV_SUBTITLE_CUE"]=="VERIFIED") == other_controls,s
+            print("MKV_TRANSPORT_REFUSAL",name,pause,resume,"OBSERVED_KEYS",",".join(actual))
         if name=="WRONG_FOREGROUND":
             assert all(v=="ASSERTION_NOT_MET" for v in media.values()) and not s
         if name=="NO_TIME":
@@ -596,6 +669,10 @@ if args.hls_only:
     raise SystemExit(0)
 
 body=run("EXPECTED")
+for name in ("MKV_PAUSE_IGNORED","MKV_PAUSE_ACK_ERROR","MKV_PAUSE_TIMEOUT","MKV_PAUSE_STALE",
+             "MKV_PAUSE_DRIFT","MKV_PAUSE_SAME_STAMP_MOVED","MKV_PAUSE_TIME_BACKWARD","MKV_PAUSE_OWNER_LOST",
+             "MKV_PAUSE_WRONG_TITLE","MKV_RESUME_STALE","MKV_RESUME_TIMEOUT","MKV_RESUME_JUMP"):
+    run(name)
 for name in ("AUDIO_MODAL_FAILED", "AUDIO_MODAL_CLOSE_REFUSED", "AUDIO_TITLE_CHANGED", "NO_FULLSCREEN"):
     run(name)
 for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
@@ -618,6 +695,23 @@ rejects(lambda:C["encode"](changed),"MEDIA_PLAYBACK_EVIDENCE")
 changed=copy.deepcopy(body)
 changed["tests"][ABI]["observations"]["MEDIA_MKV_TEXT"]="ASSERTION_NOT_MET"
 rejects(lambda:C["encode"](changed),"MEDIA_CASE_NOT_WITNESSED")
+for key in ("PAUSE","RESUME"):
+    missing=copy.deepcopy(body)
+    del missing["tests"][ABI]["observations"]["MEDIA_MKV_"+key]
+    rejects(lambda:C["encode"](missing),"MEDIA_CASE_NOT_WITNESSED")
+past=copy.deepcopy(body)
+past["v"]=C["MEDIA_VERSION"]
+for key in ("PAUSE","RESUME"):
+    del past["tests"][ABI]["observations"]["MEDIA_MKV_"+key]
+assert C["decode"](C["encode"](past),WHY)==past
+past["tests"][ABI]["observations"]["MEDIA_MKV_PAUSE"]="VERIFIED"
+rejects(lambda:C["encode"](past),"MEDIA_OBSERVATION_BOUNDARY")
+missing=copy.deepcopy(body)
+missing["final"]="INCOMPLETE"
+missing["tests"][ABI]["cases"]["MEDIA_MKV"]="ASSERTION_NOT_MET"
+del missing["tests"][ABI]["observations"]["MEDIA_MKV_PAUSE"]
+rejects(lambda:C["encode"](missing),"MEDIA_RESUME_BEFORE_PAUSE")
+print("MKV_TRANSPORT_RECEIPT_V6 REQUIRES_PAUSE_AND_RESUME; HISTORIC_V4_READABLE; HLS_V5_UNCHANGED")
 rejects(lambda:A["load_assets"](FOLDER,{**WHY,"attempt":"2"}),"MEDIA_IDENTITY")
 with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
     copydir=Path(td).resolve()
@@ -722,7 +816,7 @@ with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
         blocked.assert_not_called()
         assert out.read_text()=="checked=true\n"
     early=C["Receipt"](root/"tv-synth-export", WHY).load()
-    assert early["v"]==4 and early["phase"]=="RUNNER_READY" and early["final"]=="NOT_RUN" and early["cause"]=="MEDIA_APK_NOT_STAGED"
+    assert early["v"]==C["MKV_TRANSPORT_VERSION"] and early["phase"]=="RUNNER_READY" and early["final"]=="NOT_RUN" and early["cause"]=="MEDIA_APK_NOT_STAGED"
     print("OUTER_FRESH_JOB",early["final"],early["cause"],"SYSTEMD_CALLS=0", "BYTES",
           (root/"tv-synth-export/receipt.json").stat().st_size)
 

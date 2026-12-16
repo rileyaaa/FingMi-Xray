@@ -125,3 +125,31 @@ def publication_pair(a, b, observed_elapsed, *, anchored=False):
 
 def same_control_target(proof):
     return proof.title == "TITLE_MATCH" and proof.status == "PLAYING" and proof.speed is not None
+
+
+def pause_edge(before, paused, elapsed):
+    return (same_control_target(before) and paused.title == "TITLE_MATCH" and paused.status == "PAUSED"
+            and before.position is not None and before.position >= 500 and paused.position is not None
+            and before.updated is not None and paused.updated is not None
+            and 0.2 <= elapsed <= 8 and 0 < paused.updated - before.updated <= math.ceil(elapsed * 1000) + 2500
+            and 0 <= paused.position - before.position <= math.ceil(elapsed * 1000 * before.speed) + PROGRESS_JITTER_MS)
+
+
+def paused_consistent(a, b):
+    return (all(x.title == "TITLE_MATCH" and x.status == "PAUSED" and x.position is not None
+                and x.updated is not None for x in (a, b)) and b.updated >= a.updated
+            and (b.updated != a.updated or b.position == a.position))
+
+
+def paused_hold(a, b, elapsed):
+    # A paused MediaSession need not publish periodically, but two reads of
+    # the same publication cannot disagree on its stored position.
+    return 0.8 <= elapsed <= 3 and paused_consistent(a, b) and abs(b.position - a.position) <= 60
+
+
+def resume_edge(paused, playing, elapsed):
+    return (paused.title == "TITLE_MATCH" and paused.status == "PAUSED" and same_control_target(playing)
+            and paused.position is not None and playing.position is not None
+            and paused.updated is not None and playing.updated is not None
+            and 0.2 <= elapsed <= 9 and 0 < playing.updated - paused.updated <= math.ceil(elapsed * 1000) + 2500
+            and 0 <= playing.position - paused.position <= math.ceil(elapsed * 1000 * playing.speed) + PROGRESS_JITTER_MS)

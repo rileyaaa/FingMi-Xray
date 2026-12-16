@@ -1155,11 +1155,11 @@ def run_media_case(abi, pair, assets, family, deadline):
                    for line in scoped_shell("dumpsys", "window").splitlines())
     env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell)
     def report(kind, field, value):
-        if field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"]:
-            # Keep the v4 receipt vocabulary. The precise finite reason is
-            # still printed; v5 HLS also stores it in its validated receipt.
+        if field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]:
+            # Keep the broad-media receipt vocabulary. The precise finite
+            # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
-                             and REPORT.load()["v"] == CI["MEDIA_VERSION"]
+                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], CI["MKV_TRANSPORT_VERSION"])
                              and value in CI["HLS_PUBLICATION_OUTCOMES"] else value)
             REPORT.observe(abi,prefix+"_"+field,receipt_value)
         print(abi,"MEDIA",kind,field,value)

@@ -98,6 +98,80 @@ def requested(family,hits):
             any(f"/m{j}-{i:02}.m4s" in hits for i in range(1,9)) for j in range(2))
     return True
 
+def mkv_transport(tv, snapshot, sleep, clock):
+    # Explicit media keys, not a toggle. Stop or recover only the same foreground
+    # fixture process and title; stale samples cannot authorize a resume.
+    sh, pkg = tv["shell"], tv["PKG"]
+    before = snapshot()
+    if (not MEDIA["same_control_target"](before) or before.position is None
+            or before.position < 500 or before.updated is None):
+        return "NOT_RUN", "NOT_RUN"
+    if not tv["foreground"]():
+        return "NOT_RUN", "NOT_RUN"
+    pid = sh("pidof", pkg)
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", pid):
+        return "NOT_RUN", "NOT_RUN"
+
+    def owns():
+        return tv["foreground"]() and sh("pidof", pkg) == pid
+
+    def key(action):
+        result = sh("input", "keyevent", "KEYCODE_MEDIA_" + action, timeout=6, check=False)
+        return result.returncode == 0 and not re.search(r"(?im)^\s*(?:error|exception)\b", result.stdout)
+
+    started = clock()
+    if not key("PAUSE"):
+        return "ASSERTION_NOT_MET", "NOT_RUN"
+    observed = anchor = None
+    pause = "ASSERTION_NOT_MET"
+    for _ in range(6):
+        sleep(.75)
+        observed = snapshot()
+        if observed.title != "TITLE_MATCH":
+            break
+        if MEDIA["pause_edge"](before, observed, clock() - started):
+            anchor = observed
+            stamp = clock()
+            sleep(.95)
+            observed = snapshot()
+            if MEDIA["paused_hold"](anchor, observed, clock() - stamp):
+                pause = "VERIFIED"
+            break
+    if (anchor is None or not MEDIA["paused_consistent"](anchor, observed)
+            or not MEDIA["pause_edge"](before, observed, clock() - started) or not owns()):
+        return "ASSERTION_NOT_MET", "NOT_RUN"
+    # If a hold could not be proved, PLAY is cleanup for this still-owned
+    # paused fixture, not a passing resume result. Track checks remain separate.
+    started = clock()
+    try:
+        played = key("PLAY")
+        if pause != "VERIFIED":
+            return pause, "NOT_RUN"
+        if not played:
+            return pause, "ASSERTION_NOT_MET"
+        resumed = None
+        stamp = None
+        for _ in range(10):
+            sleep(.85)
+            now = snapshot()
+            seen = clock()
+            if now.title != "TITLE_MATCH":
+                break
+            if resumed is None:
+                if MEDIA["resume_edge"](observed, now, seen - started):
+                    resumed, stamp = now, seen
+                continue
+            proof = MEDIA["publication_pair"](resumed, now, seen - stamp, anchored=True)
+            if proof == "POSITION_ADVANCED" and owns():
+                return pause, "VERIFIED"
+            if proof != "POSITION_PUBLICATION_STALE":
+                break
+    except (tv["Stop"], OSError, ValueError):
+        # A failed play command/read cannot erase an already witnessed hold.
+        pass
+    return pause, "ASSERTION_NOT_MET" if pause == "VERIFIED" else "NOT_RUN"
+
+
 def one(tv,family,files,open_server,controls,report,sleep,clock):
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
@@ -160,6 +234,13 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
             report(family,"PLAYBACK","VERIFIED")
             if family!="MKV":
                 return True
+            try:
+                pause, resume = mkv_transport(tv, snapshot, sleep, clock)
+            except (tv["Stop"], OSError, ValueError):
+                pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
+            report(family,"PAUSE",pause)
+            report(family,"RESUME",resume)
+
             def current():
                 return MEDIA["same_control_target"](snapshot())
 
@@ -191,7 +272,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
                 report(family,"SUBTITLE_CUE","VERIFIED" if cue else "ASSERTION_NOT_MET")
             else:
                 report(family,"SUBTITLE_CUE","NOT_RUN")
-            return all(outcomes.values()) and cue
+            return all(outcomes.values()) and cue and pause == resume == "VERIFIED"
     finally:
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
