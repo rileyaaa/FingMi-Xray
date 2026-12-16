@@ -1062,12 +1062,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private Object fingmiIdentity(Channel channel,String group) {
-        if (channel == null) return null;
-        String name = channel.getName();
-        if (!name.isEmpty()) return java.util.List.of(group, name);
-        // Channel identity falls back to its number, not a shared empty label.
-        String number = channel.getNumber();
-        return java.util.List.of(group, name, number.isEmpty() ? channel : number);
+        return channel == null ? null : java.util.List.of(group, channel.manualPlaybackScope());
     }
 
     private Object fingmiLiveIdentity() { return fingmiIdentity(mChannel,fingmiGroup(mChannel)); }

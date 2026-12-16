@@ -57,17 +57,19 @@ class LiveCommit {
     record Group(String getName) {}
     static class Channel {
         final Group group;
-        final int index;
+        int index;
         final String name,number,show;
         List<String> urls=new ArrayList<>(List.of("https://fixture.invalid/one$A","https://fixture.invalid/alt"));
         List<Channel> favoriteOwners;
+        private transient Object manualPlaybackScope;
         Object getDrm(){return null;}
         Channel(Group group,int index){this(group,index,"TVBS","001");}
         Channel(Group group,int index,String name,String number){
             this.group=group;this.index=index;this.name=name;this.number=number;show="line 2";
         }
 """ + extract(main / "bean/Channel.java","getGroup","getIndex","getName","getNumber","getShow","equals","hashCode",
-              "getUrls",r"getCurrent(?=\(\))",r"getCurrent(?=\(int )") + """
+              "getUrls",r"getCurrent(?=\(\))",r"getCurrent(?=\(int )",
+              *(("manualPlaybackScope",) if "manualPlaybackScope(" in (main / "bean/Channel.java").read_text() else ())) + """
     }
     record EpgData() {}
     record MediaMetadata() {}
@@ -497,7 +499,8 @@ class LiveCommit {
             if(captureLiveSource(mLive.state.getPendingRequest()).protectsRemotePointer()==automatic)return false;
             Channel next=switch(mode) {
                 case "same" -> mChannel;
-                case "line" -> new Channel(mChannel.getGroup(),0,"","001");
+                case "line" -> { mChannel.index=0; yield mChannel; }
+                case "duplicateNumber", "duplicateName" -> new Channel(mChannel.getGroup(),0,mChannel.getName(),mChannel.getNumber());
                 case "number" -> new Channel(mChannel.getGroup(),1,"","002");
                 case "named" -> new Channel(mChannel.getGroup(),1,"001","001");
                 case "group" -> new Channel(new Group("other"),1,"","001");
@@ -747,9 +750,9 @@ class LiveCommit {
             }
         System.out.println("TV_LIVE_MANUAL_TOGGLE "+passed+"/"+total+" JVM; real user action, local rule inputs only");
         passed=total=0;
-        for(boolean automatic:List.of(true,false))for(String mode:List.of("same","line","number","named","group","blank")){
+        for(boolean automatic:List.of(true,false))for(String mode:List.of("same","line","number","named","group","blank","duplicateNumber","duplicateName")){
             total++;
-            var first=new Channel(new Group("news"),1,"",mode.equals("blank")?"":"001");
+            var first=new Channel(new Group("news"),1,mode.equals("duplicateName")?"same-title":"",mode.equals("blank")?"":"001");
             if(new Menu(first).numbered(automatic,mode))passed++;
             else failures.merge("unnamed "+mode,1,Integer::sum);
         }

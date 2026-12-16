@@ -78,6 +78,8 @@ public class Channel {
     private transient Auth.Context auth;
     // Only the generated Favorites row can combine several providers into one station.
     private transient List<Channel> favoriteOwners;
+    private transient Object manualPlaybackScope;
+    private transient Object favoritePlaybackScope;
 
     public Channel() {
     }
@@ -102,6 +104,20 @@ public class Channel {
         return new Channel().copy(channel);
     }
 
+    public static Channel favoriteCopy(Channel source) {
+        Channel copy = create(source);
+        // A rebuilt Favorites row represents the same original provider, not a new choice.
+        copy.manualPlaybackScope = source.favoritePlaybackScope();
+        // Do not append the other providers' lines to the original channel.
+        copy.setUrls(new ArrayList<>(source.getUrls()));
+        return copy;
+    }
+
+    private synchronized Object favoritePlaybackScope() {
+        if (favoritePlaybackScope == null) favoritePlaybackScope = new Object();
+        return favoritePlaybackScope;
+    }
+
     public List<String> getUrls() {
         return urls = urls == null ? new ArrayList<>() : urls;
     }
@@ -115,9 +131,11 @@ public class Channel {
         if (source.getUrls().isEmpty()) return;
         List<String> lines = getUrls();
         if (favoriteOwners == null) {
-            favoriteOwners = new ArrayList<>(Collections.nCopies(lines.size(), Channel.create(this)));
+            Channel owner = Channel.create(this);
+            owner.manualPlaybackScope = manualPlaybackScope();
+            favoriteOwners = new ArrayList<>(Collections.nCopies(lines.size(), owner));
         }
-        Channel owner = Channel.create(source);
+        Channel owner = Channel.favoriteCopy(source);
         favoriteOwners.addAll(Collections.nCopies(source.getUrls().size(), owner));
         if (lines.isEmpty()) copyMetadata(owner);
         lines.addAll(source.getUrls());
@@ -457,6 +475,15 @@ public class Channel {
         if (!getOrigin().isEmpty()) headers.put(HttpHeaders.ORIGIN, getOrigin());
         if (!getReferer().isEmpty()) headers.put(HttpHeaders.REFERER, getReferer());
         return headers;
+    }
+
+    // Manual playback mode belongs to this provider row, not its name, number or current URL.
+    public synchronized Object manualPlaybackScope() {
+        if (favoriteOwners != null && index >= 0 && index < favoriteOwners.size()) {
+            return favoriteOwners.get(index).manualPlaybackScope();
+        }
+        if (manualPlaybackScope == null) manualPlaybackScope = new Object();
+        return manualPlaybackScope;
     }
 
     // A lookup can finish after the viewer changes lines. Never read two providers

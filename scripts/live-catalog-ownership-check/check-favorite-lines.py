@@ -29,6 +29,7 @@ def methods(path, *names):
 def projection():
     catchup = (common / "bean/Catchup.java").read_text(encoding="utf-8")
     channel = common / "bean/Channel.java"
+    pipe = root / "leanback/java/com/fingmi593/tv/TvPlaybackPipe.java"
     group = common / "bean/Group.java"
     live = common / "bean/Live.java"
     controller = common / "playback/live/LivePlaybackController.java"
@@ -125,6 +126,8 @@ class FavoriteLines {
         "setUrls", "getIndex", "setIndex", "getGroup", "setGroup", "group", "equals", "hashCode", "getCurrent", "getLine",
         *(["findSavedLine"] if "findSavedLine(" in channel.read_text(encoding="utf-8") else []),
         "setSelected", "isSelected", "switchLine", "getDataList", "setDataList", "getHeaders",
+        *(["manualPlaybackScope"] if "manualPlaybackScope(" in channel.read_text(encoding="utf-8") else []),
+        *(["favoriteCopy", "favoritePlaybackScope"] if "favoriteCopy(" in channel.read_text(encoding="utf-8") else []),
         *[prefix + field for field in ("Catchup", "Referer", "TvgName", "Header", "Origin", "Format", "Parse",
             "Click", "TvgId", "Logo", "Show", "Drm", "Epg", "Ua") for prefix in ("get", "set")]) + """
     }
@@ -133,6 +136,18 @@ class FavoriteLines {
         static String favorite="Favorites";
         static String getString(int id,int n){return id==R.string.live_line?"Line "+n:"Unknown";}
         static String getString(int id){return id==R.string.keep?favorite:"Source";}
+    }
+    static class RouteChoice {
+        private Object overrideOwner;
+        private Boolean overrideEnabled;
+        private void stop(){}
+""" + methods(pipe, "clearManualSelection", "prefers", "toggle") + "\n" + methods(ui, "fingmiIdentity") + """
+        boolean decide(Channel channel,boolean automatic){
+            return prefers(fingmiIdentity(channel,channel.getGroup().getName()),automatic);
+        }
+        void press(Channel channel,boolean automatic){
+            toggle(fingmiIdentity(channel,channel.getGroup().getName()),automatic);
+        }
     }
     static class Group {
         { checkpoint("row"); }
@@ -1452,6 +1467,47 @@ class FavoriteLines {
             check(PassDialog.opened==(mode==5?0:1),"favorite press count");
         }
     }
+    boolean manualFavoriteScope(boolean automatic,String caseName) {
+        Group keep=Group.create(R.string.keep);
+        Channel a=channel("News","first","second");
+        Channel b=channel("News","third","fourth");
+        keep.add(a);
+        keep.add(b);
+        Channel station=keep.getChannel().get(0).group(keep);
+        station.setIndex(0);
+        RouteChoice choice=new RouteChoice();
+        choice.press(station,automatic);
+        switch(caseName) {
+            case "same" -> {return choice.decide(station,automatic)!=automatic;}
+            case "line-in-provider" -> {station.setIndex(1);return choice.decide(station,automatic)!=automatic;}
+            case "different-provider" -> {station.setIndex(2);return choice.decide(station,automatic)==automatic;}
+            case "return-after-provider-change" -> {
+                station.setIndex(2);choice.decide(station,automatic);
+                station.setIndex(0);return choice.decide(station,automatic)==automatic;
+            }
+            case "favorite-rebuild" -> {
+                keep.getChannel().clear();
+                keep.add(a);
+                keep.add(b);
+                Channel rebuilt=keep.getChannel().get(0).group(keep);
+                rebuilt.setIndex(1);
+                return rebuilt!=station&&choice.decide(rebuilt,automatic)!=automatic;
+            }
+            case "new-catalog-provider" -> {
+                keep.getChannel().clear();
+                keep.add(Channel.create(a));
+                keep.add(Channel.create(b));
+                Channel rebuilt=keep.getChannel().get(0).group(keep);
+                return choice.decide(rebuilt,automatic)==automatic;
+            }
+            case "ordinary-group-same-caption" -> {
+                Group ordinary=new Group(keep.getName());
+                return choice.decide(a.group(ordinary),automatic)==automatic;
+            }
+            default -> throw new AssertionError(caseName);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         int pass=0;
         for (int mask=0;mask<16;mask++) {
@@ -1536,6 +1592,15 @@ class FavoriteLines {
         }
         System.out.println("TV_LIVE_GROUP_CLICKS "+passed+"/7 JVM_ONLY");
         if (passed!=7) throw new AssertionError("group click regression");
+        int routePassed=0, routeTotal=0;
+        for(boolean automatic:List.of(true,false)) for(String mode:List.of("same","line-in-provider","different-provider","return-after-provider-change",
+                "favorite-rebuild","new-catalog-provider","ordinary-group-same-caption")) {
+            routeTotal++;
+            if(new FavoriteLines().manualFavoriteScope(automatic,mode))routePassed++;
+            else System.out.println("FAIL manual favorite "+mode+" automatic="+automatic);
+        }
+        System.out.println("TV_MANUAL_FAVORITE_PROVIDER "+routePassed+"/"+routeTotal+" JVM_ONLY");
+        if(routePassed!=routeTotal)throw new AssertionError("manual route followed a different provider");
     }
 }
 """

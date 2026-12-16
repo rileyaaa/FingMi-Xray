@@ -153,12 +153,7 @@ public class Group {
         Channel exist = getChannel().stream().filter(item -> item.equals(channel)).findFirst().orElse(null);
         if (exist != null && isKeep()) exist.appendFavorite(channel);
         else if (exist != null) exist.getUrls().addAll(channel.getUrls());
-        else {
-            Channel copy = Channel.create(channel);
-            // Merging a namesake must not append its lines to the original channel.
-            if (isKeep()) copy.setUrls(new ArrayList<>(channel.getUrls()));
-            getChannel().add(copy);
-        }
+        else getChannel().add(isKeep() ? Channel.favoriteCopy(channel) : Channel.create(channel));
     }
 
     public Channel find(Channel channel) {

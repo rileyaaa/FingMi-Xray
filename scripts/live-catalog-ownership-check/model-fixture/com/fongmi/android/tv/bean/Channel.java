@@ -3,6 +3,8 @@ package com.fongmi.android.tv.bean;
 public final class Channel {
     private final String name,show;
     private Group group;
+    private final Object manualPlaybackScope = new Object();
+    public Object manualPlaybackScope(){return manualPlaybackScope;}
     public Channel(String name,String show,Group group){this.name=name;this.show=show;this.group=group;}
     public String getName(){return name;}
     public String getNumber(){return "";}
