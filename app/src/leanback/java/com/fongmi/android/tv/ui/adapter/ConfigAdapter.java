@@ -60,7 +60,11 @@ public class ConfigAdapter extends RecyclerView.Adapter<ConfigAdapter.ViewHolder
     public int remove(Config item) {
         int position = mItems.indexOf(item);
         if (position == -1) return -1;
-        item.delete();
+        Config active = getCurrentConfig(item.getType());
+        // The active source may have changed since the history list was opened.
+        String url = item.getUrl();
+        boolean activeUrl = active != null && url != null && url.equals(active.getUrl());
+        if (!item.equals(active) && !activeUrl) item.delete();
         mItems.remove(position);
         notifyItemRemoved(position);
         return getItemCount();
