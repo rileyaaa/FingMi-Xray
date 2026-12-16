@@ -283,15 +283,15 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void onSpeedAdd() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
+        if (ownsCastPlayback()) PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
     }
 
     private void onSpeedSub() {
-        PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
+        if (ownsCastPlayback()) PlaybackAction.adjustSpeed(player(), mBinding.widget.message, false);
     }
 
     private boolean onSpeedLong() {
-        PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
+        if (ownsCastPlayback()) PlaybackAction.toggleSpeed(player(), mBinding.widget.message);
         return true;
     }
 
