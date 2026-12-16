@@ -833,6 +833,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         App.removeCallbacks(mR4);
         renderArtwork(item.getPic());
         checkKeepImg();
+        mBinding.content.setTag(item.getContent());
         setText(item);
         updateKeep();
     }
@@ -841,6 +842,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void renderVodUpdate(Vod item) {
         if (!item.getId().isEmpty()) updateNavigationKey();
         renderVodMetadata(item.getName(), item.getPic());
+        String content = item.getContent();
+        if (!content.isEmpty()) mBinding.content.setTag(content);
         setText(item);
     }
 
@@ -1031,7 +1034,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setText(Vod item) {
-        mBinding.content.setTag(item.getContent());
         setText(mBinding.year, R.string.detail_year, item.getYear());
         setText(mBinding.area, R.string.detail_area, item.getArea());
         setText(mBinding.type, R.string.detail_type, item.getTypeName());
