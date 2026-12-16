@@ -24,12 +24,14 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private final List<String> twList = Arrays.asList("ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ", "ㄍ", "ㄎ", "ㄏ", "ㄐ", "ㄑ", "ㄒ", "ㄓ", "ㄔ", "ㄕ", "ㄖ", "ㄗ", "ㄘ", "ㄙ", "ㄧ", "ㄨ", "ㄩ", "ㄚ", "ㄛ", "ㄜ", "ㄝ", "ㄞ", "ㄟ", "ㄠ", "ㄡ", "ㄢ", "ㄣ", "ㄤ", "ㄥ", "ㄦ", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9");
     private final OnClickListener listener;
     private final List<Object> mItems;
+    private boolean zhuyin;
 
     public KeyboardAdapter(OnClickListener listener) {
         this.mItems = new ArrayList<>();
         this.listener = listener;
+        zhuyin = Setting.isZhuyin();
         this.mItems.addAll(icons);
-        this.mItems.addAll(Setting.isZhuyin() ? twList : enList);
+        this.mItems.addAll(zhuyin ? twList : enList);
     }
 
     public interface OnClickListener {
@@ -42,11 +44,16 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     public void toggle() {
-        Setting.putZhuyin(!Setting.isZhuyin());
-        mItems.removeAll(Setting.isZhuyin() ? enList : twList);
-        mItems.addAll(icons.size(), Setting.isZhuyin() ? twList : enList);
-        notifyItemRangeRemoved(icons.size(), Setting.isZhuyin() ? enList.size() : twList.size());
-        notifyItemRangeInserted(icons.size(), Setting.isZhuyin() ? twList.size() : enList.size());
+        // Another search screen may have changed the preference since this layout was bound.
+        zhuyin = !zhuyin;
+        Setting.putZhuyin(zhuyin);
+        int start = icons.size();
+        int removed = mItems.size() - start;
+        mItems.subList(start, mItems.size()).clear();
+        notifyItemRangeRemoved(start, removed);
+        List<String> keys = zhuyin ? twList : enList;
+        mItems.addAll(keys);
+        notifyItemRangeInserted(start, keys.size());
     }
 
     @Override
