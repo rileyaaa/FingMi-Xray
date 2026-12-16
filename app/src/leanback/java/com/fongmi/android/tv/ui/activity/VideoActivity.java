@@ -120,6 +120,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private CustomTarget<Drawable> mArtworkTarget;
     private VideoViewModel mViewModel;
     private java.util.function.BiConsumer<Result, okhttp3.Call.Factory> pendingComments;
+    private boolean trafficRequiresBinding;
     private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
     private VodPlaybackController mVod;
     private FlagAdapter mFlagAdapter;
@@ -326,6 +327,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
+        trafficRequiresBinding = true;
+        App.removeCallbacks(mR3);
         fingmiPipe.stop();
         super.onServiceDisconnected(name);
         cancelInputForPlaybackChange();
@@ -333,7 +336,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onPlaybackBindingReplaced() {
-        App.removeCallbacks(mWebControlFocus);
+        trafficRequiresBinding = true;
+        App.removeCallbacks(mWebControlFocus, mR3);
         cancelInputForPlaybackChange();
         fingmiPipe.stop();
         super.onPlaybackBindingReplaced();
@@ -1437,6 +1441,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void hideInfo() {
+        mBinding.progress.getRoot().setAlpha(1f);
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
     }
@@ -1462,6 +1467,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setTraffic() {
+        // An initial load can run before the service connects; a retired screen must re-claim it.
+        if (trafficRequiresBinding && !isBindingOwner()) return;
         if (!canUpdateTraffic(mBinding.progress.getRoot())) return;
         Traffic.setSpeed(mBinding.progress.traffic);
         App.post(mR3, 1000);
@@ -1986,7 +1993,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onSeeking(long time) {
-        hideProgress();
+        // Cover the loading indicator without changing the underlying buffering state.
+        mBinding.progress.getRoot().setAlpha(0f);
         mBinding.widget.center.setVisibility(View.VISIBLE);
         setSeekPreviewTime(mBinding.widget.duration, mBinding.widget.position, time);
         mBinding.widget.statusIcon.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
@@ -2112,6 +2120,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onResume() {
         super.onResume();
+        if (trafficRequiresBinding && isBindingOwner() && canUpdateTraffic(mBinding.progress.getRoot())) App.post(mR3, 0);
         TvNetworkRecovery.resumed(this, WarmResume.Surface.VIDEO, () -> mVod != null && isBindingOwner(),
                 () -> {
                     ImgUtil.resetNetworkFailures();

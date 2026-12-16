@@ -360,6 +360,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void hideInfo() {
+        mBinding.progress.getRoot().setAlpha(1f);
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
     }
@@ -542,7 +543,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     @Override
     public void onSeeking(long time) {
         if (player().isEmpty()) return;
-        hideProgress();
+        // Cover the loading indicator without changing the underlying buffering state.
+        mBinding.progress.getRoot().setAlpha(0f);
         mBinding.widget.center.setVisibility(View.VISIBLE);
         mBinding.widget.duration.setText(player().getDurationTime());
         mBinding.widget.position.setText(player().getPositionTime(time));

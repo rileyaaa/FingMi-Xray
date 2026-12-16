@@ -90,6 +90,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private ActivityLiveBinding mBinding;
     private LiveViewModel mViewModel;
+    private boolean trafficRequiresBinding;
     private final com.fingmi593.tv.TvPlaybackPipe fingmiPipe = new com.fingmi593.tv.TvPlaybackPipe(this);
     private final LiveSourceAdmission.Owner liveSources = new LiveSourceAdmission.Owner();
     private LivePlaybackController mLive;
@@ -179,6 +180,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
+        trafficRequiresBinding = true;
+        App.removeCallbacks(mR2);
         cancelLiveInput();
         retireLiveSource();
         fingmiPipe.stop();
@@ -836,6 +839,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void hideCenter() {
+        mBinding.progress.getRoot().setAlpha(1f);
         mBinding.widget.statusIcon.setImageResource(R.drawable.ic_widget_play);
         mBinding.widget.center.setVisibility(View.GONE);
     }
@@ -852,6 +856,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setTraffic() {
+        // An initial load can run before the service connects; a retired screen must re-claim it.
+        if (trafficRequiresBinding && !isBindingOwner()) return;
         if (!canUpdateTraffic(mBinding.progress.getRoot())) return;
         Traffic.setSpeed(mBinding.progress.traffic);
         App.post(mR2, 1000);
@@ -1634,7 +1640,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void onSeeking(long time) {
         if (!canSeek()) return;
-        hideProgress();
+        // Cover the loading indicator without changing the underlying buffering state.
+        mBinding.progress.getRoot().setAlpha(0f);
         mBinding.widget.center.setVisibility(View.VISIBLE);
         setSeekPreviewTime(mBinding.widget.duration, mBinding.widget.position, time);
         mBinding.widget.statusIcon.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
@@ -1707,6 +1714,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     protected void onResume() {
         super.onResume();
+        if (trafficRequiresBinding && isBindingOwner() && canUpdateTraffic(mBinding.progress.getRoot())) App.post(mR2, 0);
         TvNetworkRecovery.resumed(this, WarmResume.Surface.LIVE, this::canRecoverLive,
                 () -> {
                     ImgUtil.resetNetworkFailures();
@@ -1803,7 +1811,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onPlaybackBindingReplaced() {
-        App.removeCallbacks(mControlFocus);
+        trafficRequiresBinding = true;
+        App.removeCallbacks(mControlFocus, mR2);
         cancelLiveInput();
         retireLiveSource();
         fingmiPipe.stop();
