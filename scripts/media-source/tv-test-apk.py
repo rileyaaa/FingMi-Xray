@@ -297,9 +297,12 @@ def assemble(root, sdk, *, media=False, hls_only=False):
     gate = verifier["Sdk"](sdk / "build-tools/37.0.0", java / "bin/java")
     pin, = re.findall(r"^OPEN_TV_UNSIGNED_INPUT_SHA256 ([0-9a-f]{64})$", read(root / "attribution").decode(), re.M)
     scratch = tmp
-    if hls_only:
-        require(media and os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "HLS requires the first attempt")
-        scratch = tmp / "tv-hls-work"
+    require(not hls_only or media, "HLS requires the media signing lane")
+    if media:
+        require(os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "Media requires the first attempt")
+        # An interrupted signer can leave its nested TemporaryDirectory behind.
+        # Both paths are owned and scrubbed by the matching media runner job.
+        scratch = tmp / ("tv-hls-work" if hls_only else "tv-media-work")
         scratch.mkdir(mode=0o700)
     with TemporaryDirectory(dir=scratch) as folder:
         work = Path(folder)

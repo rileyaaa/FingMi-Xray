@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           mode=$(python3 -I -B -u scripts/media-source/tv-ci-lane.py .)
           case "$mode" in full|synthetic-media|synthetic-hls|dependency-only) ;; *) exit 2 ;; esac
-          if [ "$mode" = synthetic-hls ]; then
+          if [ "$mode" = synthetic-hls ] || [ "$mode" = synthetic-media ]; then
             test "$GITHUB_RUN_ATTEMPT" = 1
           fi
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
@@ -152,10 +152,10 @@ jobs:
           esac
           python3 -I -B -u scripts/media-source/tv-emulator-test.py run "$RUNNER_TEMP/phone-avd" "$RUNNER_TEMP/$pair" --mode "$TV_TEST_MODE"
 
-      - name: Remove this HLS run's private test files
-        if: ${{ always() && steps.lane.outputs.mode == 'synthetic-hls' }}
+      - name: Remove only the owned media test APKs, temporary keys and fixture files
+        if: ${{ always() && (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls') }}
         timeout-minutes: 1
-        run: python3 -I -B -u scripts/media-source/tv-ci-media-stage.py cleanup-hls
+        run: python3 -I -B -u scripts/media-source/tv-ci-media-stage.py cleanup-media
 
       - name: Verify and export the bounded synthetic receipt
         if: ${{ always() && steps.lane.outcome == 'success' && (steps.lane.outputs.mode == 'full' || (steps.lane.outputs.mode == 'synthetic-media' || steps.lane.outputs.mode == 'synthetic-hls')) }}

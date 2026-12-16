@@ -17,6 +17,9 @@ FIXTURE = runpy.run_path(str(HERE / "tv-ci-fixture-tools.py"))
 # The 95-minute job also needs its existing SDK downloads, Android isolation and receipt export.
 BUILD_SECONDS = 2880
 PRODUCERS = ("tv-compiler-inputs", "test-inputs", "open-media", "fingmi593-owned")
+# Remove signing/installation data before the deliberately larger build trees.
+PRIVATE_DIRS = ("tv-hls-work", "tv-media-work", "media-pair", *PRODUCERS, "phone-avd", "tv-synth-media")
+PRIVATE_LEASE = "tv-media-stage-owned"
 
 
 def steps(tmp, sdk, *, hls_only=False):
@@ -53,12 +56,11 @@ def run_stage(cmd, env, timeout, stdout=None):
             raise subprocess.CalledProcessError(rc, cmd)
 
 
-def clean_producers(tmp, *, hls=False):
+def clean_folders(tmp, names, *, optional=False):
     # Refuse any mounted producer (including same-device Linux bind mounts)
     # without scanning the filesystem. fd-based rmtree does not follow links.
     CI["require"](shutil.rmtree.avoids_symlink_attacks, "MEDIA_STAGE_UNSAFE_CLEANUP")
-    names = ("media-pair", "tv-hls-work", "phone-avd", "tv-synth-media") if hls else PRODUCERS
-    folders = tuple(tmp / name for name in names if not hls or os.path.lexists(tmp / name))
+    folders = tuple(tmp / name for name in names if not optional or os.path.lexists(tmp / name))
     for folder in folders:
         CI["exact_dir"](folder)
     with Path("/proc/self/mountinfo").open("r", encoding="utf-8", errors="surrogateescape") as mounts:
@@ -70,11 +72,43 @@ def clean_producers(tmp, *, hls=False):
         shutil.rmtree(folder)
 
 
+def clean_producers(tmp):
+    clean_folders(tmp, PRODUCERS)
+
+
+def claim_private_outputs(tmp, who):
+    # Claim only absent outputs in this job's isolated RUNNER_TEMP. A refused
+    # stage must never let the always-cleanup step remove pre-existing data.
+    for name in (*PRIVATE_DIRS, PRIVATE_LEASE):
+        CI["require"](not os.path.lexists(tmp / name), "MEDIA_STAGE_REUSED_INPUT")
+    path = tmp / PRIVATE_LEASE
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as out:
+            os.fchmod(out.fileno(), 0o600)
+            out.write(CI["canonical"](who))
+            out.flush()
+            os.fsync(out.fileno())
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def clean_private_outputs(tmp, who):
+    lease = tmp / PRIVATE_LEASE
+    if not os.path.lexists(lease):
+        CI["require"](not any(os.path.lexists(tmp / name) for name in PRIVATE_DIRS),
+                      "MEDIA_STAGE_CLEANUP_UNOWNED")
+        return
+    CI["require"](CI["read_fixed"](lease, 256) == CI["canonical"](who), "MEDIA_STAGE_CLEANUP_UNOWNED")
+    # Include producer directories if termination happened during signing.
+    # The attested text receipt/report is separate and may still be exported.
+    clean_folders(tmp, PRIVATE_DIRS, optional=True)
+    lease.unlink()
+
+
 def stage(tmp, sdk, java, who, *, hls_only=False):
     # Existing locks and HTTPS-only download rules remain inside the producers.
-    # Never accept an archive/old signature, or resume an incomplete earlier build.
-    for name in (*PRODUCERS, "media-pair", "tv-hls-work"):
-        CI["require"](not os.path.lexists(tmp / name), "MEDIA_STAGE_REUSED_INPUT")
     head = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], text=True,
                                    timeout=20).strip()
     CI["require"](head == who["source"], "CI_SOURCE_MISMATCH")
@@ -85,6 +119,7 @@ def stage(tmp, sdk, java, who, *, hls_only=False):
     CI["require"]((java / "bin/java").is_file() and (sdk / "build-tools/37.0.0/aapt2").is_file(),
                   "MEDIA_STAGE_SDK_OR_JDK")
     deadline = time.monotonic() + BUILD_SECONDS
+    claim_private_outputs(tmp, who)
     try:
         FIXTURE["ensure"](tmp, deadline, run_stage)
     except FIXTURE["ToolError"] as error:
@@ -116,7 +151,7 @@ def stage(tmp, sdk, java, who, *, hls_only=False):
 
 
 def main():
-    CI["require"](sys.argv[1:] in ([], ["cleanup-hls"]) and os.getuid() != 0 and os.environ.get("GITHUB_ACTIONS") == "true"
+    CI["require"](sys.argv[1:] in ([], ["cleanup-media"]) and os.getuid() != 0 and os.environ.get("GITHUB_ACTIONS") == "true"
                   and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                   and os.environ.get("RUNNER_OS") == "Linux", "MEDIA_STAGE_HOSTED_ONLY")
     tmp = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
@@ -124,12 +159,10 @@ def main():
     who = CI["identity"](os.environ)
     mode = LANES["select_mode"](ROOT)
     hls = mode == "synthetic-hls"
-    CI["require"](mode in LANES["MEDIA_MODES"] and (not hls or who["attempt"] == "1"),
-                  "MEDIA_STAGE_AUTHORIZATION")
+    CI["require"](mode in LANES["MEDIA_MODES"] and who["attempt"] == "1", "MEDIA_STAGE_AUTHORIZATION")
     if len(sys.argv) == 2:
-        CI["require"](hls, "MEDIA_STAGE_AUTHORIZATION")
-        clean_producers(tmp, hls=True)
-        print("TV_HLS_PRIVATE_TEST_FILES_REMOVED", flush=True)
+        clean_private_outputs(tmp, who)
+        print("TV_HLS_PRIVATE_TEST_FILES_REMOVED" if hls else "TV_MEDIA_PRIVATE_TEST_FILES_REMOVED", flush=True)
         return
     sdk, java = (Path(os.environ[key]).resolve(strict=True) for key in ("ANDROID_HOME", "JAVA_HOME_21_X64"))
     stage(tmp, sdk, java, who, hls_only=hls)

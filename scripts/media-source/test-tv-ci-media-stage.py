@@ -1,4 +1,5 @@
 """Offline exact plan and fail-closed source staging rehearsal; no real build commands here."""
+from contextlib import nullcontext
 import hashlib
 import io
 import json
@@ -260,29 +261,120 @@ with tempfile.TemporaryDirectory() as td:
     elsewhere.mkdir()
     keep=elsewhere/"owner-data"
     keep.write_text("unchanged")
-    names=("media-pair","tv-hls-work","phone-avd","tv-synth-media")
+    names=("tv-hls-work","tv-media-work","media-pair","tv-compiler-inputs","test-inputs",
+           "open-media","fingmi593-owned","phone-avd","tv-synth-media")
+    assert S["PRIVATE_DIRS"]==names
+    proof=root/"tv-synth-receipt"
+    proof.mkdir()
+    sentinel=proof/"receipt.json"
+    sentinel.write_text("safe receipt preserved")
+    S["clean_private_outputs"](root,WHO)  # No claimed data; step is still safe before staging.
+    foreign=root/"test-inputs"
+    foreign.mkdir(mode=0o700)
+    (foreign/"unowned").write_text("leave untouched")
+    refused(lambda:S["claim_private_outputs"](root,WHO),"MEDIA_STAGE_REUSED_INPUT")
+    refused(lambda:S["clean_private_outputs"](root,WHO),"MEDIA_STAGE_CLEANUP_UNOWNED")
+    assert (foreign/"unowned").read_text()=="leave untouched"
+    (foreign/"unowned").unlink()
+    foreign.rmdir()
+    S["claim_private_outputs"](root,WHO)
+    lease=root/S["PRIVATE_LEASE"]
+    assert (lease.stat().st_mode & 0o777)==0o600
+    refused(lambda:S["claim_private_outputs"](root,WHO),"MEDIA_STAGE_REUSED_INPUT")
     for name in names:
         (root/name).mkdir(mode=0o700)
         (root/name/"fixture").write_text("synthetic only")
-    proof=root/"tv-synth-receipt"
-    proof.mkdir()
+    keys=root/"test-inputs/interrupted-signer"
+    keys.mkdir()
+    (keys/"key.pem").write_text("synthetic placeholder, not a key")
+    (root/"media-pair/arm64-v8a.apk").write_bytes(b"fixture only, not an APK")
     (root/"tv-hls-work/never-follow").symlink_to(elsewhere,target_is_directory=True)
-    S["clean_producers"](root,hls=True)
-    assert not any((root/name).exists() for name in names)
-    assert keep.read_text()=="unchanged" and proof.is_dir()
-    (root/"media-pair").symlink_to(elsewhere,target_is_directory=True)
-    refused(lambda:S["clean_producers"](root,hls=True),"RECEIPT_FOLDER")
-    assert keep.read_text()=="unchanged"
-print("HLS_EXACT_SIGN_PLAN; CLEANUP_ONLY_OWNED_PATHS; OUTSIDE_TARGETS_AND_RECEIPT_UNCHANGED")
+    for wrong in ({**WHO,"attempt":"2"},{**WHO,"run":"123"},{**WHO,"source":"a"*40}):
+        refused(lambda:S["clean_private_outputs"](root,wrong),"MEDIA_STAGE_CLEANUP_UNOWNED")
+    old_open=Path.open
+    def fake_mount(p,*a,**kw):
+        if p == Path("/proc/self/mountinfo"):
+            return io.StringIO(f"779 4 0:1 / {keys} rw - tmpfs tmpfs rw\n")
+        return old_open(p,*a,**kw)
+    with patch.object(Path,"open",fake_mount):
+        refused(lambda:S["clean_private_outputs"](root,WHO),"MEDIA_STAGE_CLEANUP_MOUNT")
+    assert lease.exists() and all((root/name).is_dir() for name in names)
+    pair=root/"media-pair"
+    pair.rename(root/"pair-original")
+    pair.symlink_to(elsewhere,target_is_directory=True)
+    refused(lambda:S["clean_private_outputs"](root,WHO),"RECEIPT_FOLDER")
+    assert keep.read_text()=="unchanged" and (keys/"key.pem").is_file()
+    pair.unlink()
+    (root/"pair-original").rename(pair)
+    S["clean_private_outputs"](root,WHO)
+    assert not any((root/name).exists() for name in names) and not lease.exists()
+    assert keep.read_text()=="unchanged" and sentinel.read_text()=="safe receipt preserved"
+print("HLS_EXACT_SIGN_PLAN; BOTH_MEDIA_LANES_CLEAN_ONLY_OWNED_PATHS; PARTIAL_SIGN_KEYS_REMOVED")
+print("NO_LEASE_UNOWNED_REFUSED; WRONG_RUN_ATTEMPT_SHA_REFUSED; MOUNT_AND_SYMLINK_TARGET_UNCHANGED")
 
 scope=S["main"].__globals__
-touched=Mock()
-marker=Mock(return_value="synthetic-hls")
-with tempfile.TemporaryDirectory() as td, patch.object(sys,"argv",["stage.py"]), \
-     patch.dict(scope,LANES={**S["LANES"],"select_mode":marker},stage=touched), \
-     patch.object(os,"getuid",return_value=501),patch.dict(os.environ,{
-       "GITHUB_ACTIONS":"true","RUNNER_ENVIRONMENT":"github-hosted","RUNNER_OS":"Linux","RUNNER_TEMP":td,
-       "GITHUB_JOB":"android-test","GITHUB_SHA":WHO["source"],"GITHUB_RUN_ID":WHO["run"],"GITHUB_RUN_ATTEMPT":"2"}):
-    refused(S["main"],"MEDIA_STAGE_AUTHORIZATION")
-    touched.assert_not_called()
-print("HLS_ATTEMPT_2_REFUSED before any SDK access or signing")
+for mode in S["LANES"]["MEDIA_MODES"]:
+    for opt in ([],["cleanup-media"]):
+        touched, scrub=Mock(),Mock()
+        marker=Mock(return_value=mode)
+        with tempfile.TemporaryDirectory() as td, patch.object(sys,"argv",["stage.py",*opt]), \
+             patch.dict(scope,LANES={**S["LANES"],"select_mode":marker},stage=touched,clean_private_outputs=scrub), \
+             patch.object(os,"getuid",return_value=501),patch.dict(os.environ,{
+               "GITHUB_ACTIONS":"true","RUNNER_ENVIRONMENT":"github-hosted","RUNNER_OS":"Linux","RUNNER_TEMP":td,
+               "GITHUB_JOB":"android-test","GITHUB_SHA":WHO["source"],"GITHUB_RUN_ID":WHO["run"],
+               "GITHUB_RUN_ATTEMPT":"2"},clear=True):
+            refused(S["main"],"MEDIA_STAGE_AUTHORIZATION")
+            touched.assert_not_called()
+            scrub.assert_not_called()
+            if opt:
+                with patch.dict(os.environ,GITHUB_RUN_ATTEMPT="1"):
+                    S["main"]()
+                    scrub.assert_called_once_with(Path(td).resolve(),WHO)
+                    touched.assert_not_called()
+print("BOTH_MEDIA_ATTEMPT_2_REFUSED_BEFORE_SDK_OR_SIGNING; CLEANUP_DOES_NOT_START_BUILD")
+
+# Enter the real assemble() and sign_pair() with inert tool and build boundaries.
+# Leave their actual tempfile placements behind as a killed process would.
+AP = runpy.run_path(str(HERE / "tv-test-apk.py"))
+G = AP["assemble"].__globals__
+for media,hls,scratch in ((True,False,"tv-media-work"),(True,True,"tv-hls-work"),(False,False,None)):
+    with tempfile.TemporaryDirectory() as td:
+        tmp=Path(td).resolve()
+        if media:
+            S["claim_private_outputs"](tmp,WHO)
+        root=tmp/"test-inputs"
+        root.mkdir(mode=0o700)
+        (root/"attribution").write_text("OPEN_TV_UNSIGNED_INPUT_SHA256 "+"a"*64+"\n")
+        sdk=tmp/"sdk"
+        gate=Mock()
+        gate.tools=sdk/"build-tools/37.0.0"
+        paths=[]
+        def leave_work(*,dir):
+            return nullcontext(tempfile.mkdtemp(dir=dir))
+        def pause_assemble(_media,_aar,project,*args):
+            paths.append(project.parent)
+            raise ValueError("FIXTURE_INTERRUPTED_ASSEMBLE")
+        def note_signer(*args,cwd,**kw):
+            (cwd/"key.pem").write_text("no actual key material")
+            paths.append(cwd)
+            raise ValueError("FIXTURE_INTERRUPTED_SIGNER")
+        with patch.dict(G,TemporaryDirectory=leave_work,M={**G["M"],"toolchain":lambda *_:{"fixture":True}},
+                        O={**G["O"],"materialize":pause_assemble},A={**G["A"],"apks":lambda *_:{}},
+                        module=lambda _:{"build":lambda *_:None}), \
+                patch.object(runpy,"run_path",return_value={"Sdk":lambda *_:gate}), \
+                patch.dict(os.environ,GITHUB_RUN_ATTEMPT="1"):
+            refused(lambda:AP["assemble"](root,sdk,media=media,hls_only=hls),"FIXTURE_INTERRUPTED_ASSEMBLE")
+            work,=paths
+            assert work.parent==(tmp/scratch if scratch else tmp)
+            with patch.object(subprocess,"run",side_effect=note_signer) as invoked:
+                refused(lambda:AP["sign_pair"](work/"proof",work,gate,{},tmp/"media-pair",
+                                                media=media,hls_only=hls),"FIXTURE_INTERRUPTED_SIGNER")
+                assert invoked.call_count==1
+        assert paths[1].parent==work and (paths[1]/"key.pem").is_file()
+        if media:
+            S["clean_private_outputs"](tmp,WHO)
+            assert not work.exists() and not root.exists() and not (tmp/scratch).exists()
+        else:
+            # The legacy lane's workspace remains outside media cleanup.
+            assert work.exists() and (paths[1]/"key.pem").is_file()
+print("REAL_ASSEMBLE_AND_SIGN_DIRECTORY_TRACE: HLS_AND_MEDIA_INTERRUPTED_KEYS_REMOVED; FULL_UNCHANGED")
