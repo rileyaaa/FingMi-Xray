@@ -111,18 +111,21 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         playbackReady = true;
         castPending = true;
         applyPendingCast();
+        startTrafficUpdates();
     }
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
         cancelCastControls();
         playbackReady = false;
+        App.removeCallbacks(mR2);
         super.onServiceDisconnected(name);
     }
 
     @Override
     protected void onPlaybackBindingReplaced() {
         cancelCastControls();
+        App.removeCallbacks(mR2);
         super.onPlaybackBindingReplaced();
     }
 
@@ -140,6 +143,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     protected void onResume() {
         super.onResume();
         applyPendingCast();
+        startTrafficUpdates();
     }
 
     @Override
@@ -325,7 +329,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private void showProgress() {
         hideCenter();
         mBinding.progress.getRoot().setVisibility(View.VISIBLE);
-        App.post(mR2, 0);
+        startTrafficUpdates();
         hideError();
     }
 
@@ -378,7 +382,16 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         hideInfo();
     }
 
+    private boolean canPollCastTraffic() {
+        return ownsCastPlayback() && canUpdateTraffic(mBinding.progress.getRoot());
+    }
+
+    private void startTrafficUpdates() {
+        if (canPollCastTraffic()) App.post(mR2, 0);
+    }
+
     private void setTraffic() {
+        if (!canPollCastTraffic()) return;
         Traffic.setSpeed(mBinding.progress.traffic);
         App.post(mR2, 1000);
     }
@@ -593,6 +606,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
+        // Lifecycle ON_START may be reported after this method returns.
+        if (isVisible(mBinding.progress.getRoot())) App.post(mR2, 0);
     }
 
     @Override
@@ -605,6 +620,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     protected void onStop() {
         cancelCastControls();
         super.onStop();
+        App.removeCallbacks(mR2);
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }
 
