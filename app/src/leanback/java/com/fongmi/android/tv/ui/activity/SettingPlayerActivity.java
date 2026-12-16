@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
+import androidx.annotation.NonNull;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -22,8 +23,11 @@ import com.fongmi.android.tv.utils.ResUtil;
 
 public class SettingPlayerActivity extends BaseActivity implements UaListener, BufferListener {
 
+    private static final String STATE_BACKGROUND_COLUMN = "playerOptionsBackgroundColumn";
+
     private ActivitySettingPlayerBinding mBinding;
     private String[] engine;
+    private boolean returnToBackground;
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, SettingPlayerActivity.class));
@@ -36,6 +40,7 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        returnToBackground = savedInstanceState != null && savedInstanceState.getBoolean(STATE_BACKGROUND_COLUMN);
         setVisible();
         updateEngine();
         mBinding.engine.requestFocus();
@@ -51,6 +56,8 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         mBinding.adblock.setOnClickListener(this::setAdblock);
         mBinding.mpvConf.setOnClickListener(this::onMpvConf);
         mBinding.background.setOnClickListener(this::onBackground);
+        mBinding.adblock.setOnFocusChangeListener(this::rememberOptionColumn);
+        mBinding.background.setOnFocusChangeListener(this::rememberOptionColumn);
         mBinding.buffer.setOnClickListener(this::onBuffer);
         mBinding.preload.setOnClickListener(this::onPreloadSetting);
         mBinding.danmaku.setOnClickListener(this::onDanmaku);
@@ -68,7 +75,20 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
         int nextFocusDownId = exo ? R.id.buffer : R.id.ua;
         mBinding.adblock.setNextFocusDownId(nextFocusDownId);
         mBinding.background.setNextFocusDownId(nextFocusDownId);
-        mBinding.ua.setNextFocusUpId(exo ? R.id.buffer : R.id.adblock);
+        updateOptionColumn(exo);
+    }
+
+    private void rememberOptionColumn(View option, boolean hasFocus) {
+        if (!hasFocus) return;
+        returnToBackground = option == mBinding.background;
+        updateOptionColumn(PlayerSetting.isExo());
+    }
+
+    private void updateOptionColumn(boolean exo) {
+        // The full-width row below these two options should return to the column we came from.
+        int previousId = returnToBackground ? R.id.background : R.id.adblock;
+        mBinding.buffer.setNextFocusUpId(previousId);
+        mBinding.ua.setNextFocusUpId(exo ? R.id.buffer : previousId);
     }
 
     private void setEngine(View view) {
@@ -135,6 +155,12 @@ public class SettingPlayerActivity extends BaseActivity implements UaListener, B
     @Override
     public void setUa(String ua) {
         Setting.putUa(ua);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_BACKGROUND_COLUMN, returnToBackground);
     }
 
     @Override
