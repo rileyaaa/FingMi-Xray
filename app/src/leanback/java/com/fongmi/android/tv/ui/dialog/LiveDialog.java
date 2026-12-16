@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.os.Bundle;
+
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
@@ -16,18 +18,22 @@ import java.util.function.BooleanSupplier;
 
 public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickListener {
 
+    private static final String ARG_ACTIONS = "live_source_actions";
+
     private DialogLiveBinding binding;
     private LiveAdapter adapter;
     private List<Live> lives;
     private BooleanSupplier currentLoad;
-    private boolean action;
 
     public static LiveDialog create() {
         return new LiveDialog();
     }
 
     public LiveDialog action() {
-        action = true;
+        Bundle args = getArguments();
+        if (args == null) args = new Bundle();
+        args.putBoolean(ARG_ACTIONS, true);
+        setArguments(args);
         return this;
     }
 
@@ -51,7 +57,8 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
         currentLoad = source.currentLoad(source.getConfig());
         lives = source.getLives();
         LiveAdapter displayed = adapter = new LiveAdapter(this, lives);
-        adapter.setAction(action);
+        Bundle args = getArguments();
+        adapter.setAction(args != null && args.getBoolean(ARG_ACTIONS));
         binding.recycler.setAdapter(adapter);
         binding.recycler.setHasFixedSize(true);
         binding.recycler.setItemAnimator(null);
