@@ -43,9 +43,17 @@ import okhttp3.Response;
 
 public class SearchActivity extends BaseActivity implements WordAdapter.OnClickListener, RecordAdapter.OnClickListener, CustomKeyboard.Callback {
 
+    // Hot results share one app-wide cache even when two search screens coexist.
+    private static long sHotRequest;
+    private static long sHotSaved;
+
     private ActivitySearchBinding mBinding;
     private RecordAdapter mRecordAdapter;
     private WordAdapter mWordAdapter;
+    private Call mWordCall;
+    private long mWordRevision;
+    private long mWordRender;
+    private boolean mWordSelectionReady;
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, SearchActivity.class));
@@ -105,7 +113,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.wordRecycler.setItemAnimator(null);
         mBinding.wordRecycler.setHasFixedSize(false);
         mBinding.wordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
-        mBinding.wordRecycler.setAdapter(mWordAdapter = new WordAdapter(this));
+        mBinding.wordRecycler.setAdapter(mWordAdapter = new WordAdapter(this::onWordClick));
         mBinding.recordRecycler.setHasFixedSize(false);
         mBinding.recordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
@@ -122,36 +130,81 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private void getWord(String text) {
-        if (text.isEmpty()) getHot();
-        else getSuggest(text);
+        String query = text.trim();
+        long revision = ++mWordRevision;
+        mWordSelectionReady = false;
+        cancelWordCall();
+        if (query.isEmpty()) getHot(revision);
+        else getSuggest(query, revision);
     }
 
-    private void getHot() {
+    private void cancelWordCall() {
+        Call call = mWordCall;
+        mWordCall = null;
+        if (call != null) call.cancel();
+    }
+
+    private void getHot(long revision) {
         mBinding.word.setText(R.string.search_hot);
-        mWordAdapter.setItems(Word.objectFrom(Setting.getHot()).getData());
-        OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getCallback(true));
+        showWords(Setting.getHot(), "", revision);
+        requestWords(OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")), "", revision, ++sHotRequest);
     }
 
-    private void getSuggest(String text) {
+    private void getSuggest(String query, long revision) {
         mBinding.word.setText(R.string.search_suggest);
-        OkHttp.newCall("https://suggest.video.iqiyi.com/?if=mobile&key=" + Uri.encode(ZhuToPin.get(text))).enqueue(getCallback(false));
+        mWordAdapter.clear();
+        requestWords(OkHttp.newCall("https://suggest.video.iqiyi.com/?if=mobile&key=" + Uri.encode(ZhuToPin.get(query))), query, revision, 0);
     }
 
-    private Callback getCallback(boolean hot) {
+    private void requestWords(Call call, String query, long revision, long hotRequest) {
+        mWordCall = call;
+        call.enqueue(getCallback(query, revision, hotRequest));
+    }
+
+    private Callback getCallback(String query, long revision, long hotRequest) {
         return new Callback() {
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                String result = response.body().string();
-                if (TextUtils.isEmpty(result)) return;
-                App.post(() -> setAdapter(result, hot));
+                try (response) {
+                    if (!response.isSuccessful() || response.body() == null) return;
+                    String result = response.body().string();
+                    if (TextUtils.isEmpty(result)) return;
+                    App.post(() -> setAdapter(call, result, query, revision, hotRequest));
+                }
             }
         };
     }
 
-    private void setAdapter(String result, boolean save) {
-        if (!save && empty()) return;
-        if (save) Setting.putHot(result);
-        mWordAdapter.setItems(Word.objectFrom(result).getData());
+    private boolean ownsWords(String query, long revision) {
+        // Repeating the same text still represents a different request.
+        return revision == mWordRevision && !isFinishing() && !isDestroyed()
+                && query.equals(mBinding.keyword.getText().toString().trim());
+    }
+
+    private void setAdapter(Call call, String result, String query, long revision, long hotRequest) {
+        if (mWordCall != call || !ownsWords(query, revision)) return;
+        mWordCall = null;
+        if (query.isEmpty()) {
+            if (hotRequest > sHotSaved) {
+                sHotSaved = hotRequest;
+                Setting.putHot(result);
+            } else {
+                result = Setting.getHot();
+            }
+        }
+        showWords(result, query, revision);
+    }
+
+    private void showWords(String result, String query, long revision) {
+        long render = ++mWordRender;
+        mWordSelectionReady = false;
+        mWordAdapter.setItems(Word.objectFrom(result).getData(), () -> {
+            if (render == mWordRender && ownsWords(query, revision)) mWordSelectionReady = true;
+        });
+    }
+
+    private void onWordClick(String text) {
+        if (mWordSelectionReady && !isFinishing() && !isDestroyed()) onItemClick(text);
     }
 
     @Override
@@ -314,6 +367,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     @Override
     protected void onDestroy() {
+        mWordRevision++;
+        mWordSelectionReady = false;
+        cancelWordCall();
         super.onDestroy();
         mBinding.mic.destroy();
     }

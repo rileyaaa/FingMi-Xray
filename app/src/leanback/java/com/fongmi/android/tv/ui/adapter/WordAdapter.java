@@ -32,7 +32,12 @@ public class WordAdapter extends BaseDiffAdapter<Word.Data, WordAdapter.ViewHold
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Word.Data item = getItem(position);
         holder.binding.text.setText(item.getTitle());
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item.getTitle()));
+        holder.binding.text.setOnClickListener(v -> {
+            int row = holder.getBindingAdapterPosition();
+            if (row >= 0 && row < getItemCount() && item.getTitle().equals(getItem(row).getTitle())) {
+                listener.onItemClick(item.getTitle());
+            }
+        });
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
