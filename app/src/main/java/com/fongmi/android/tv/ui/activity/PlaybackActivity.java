@@ -1102,7 +1102,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             stopNativePlaybackForWeb();
             playbackReplaced = false;
         }
-        if (resumeWebPlaybackOnResume) webView.resumeVideo();
+        if (resumeWebPlaybackOnResume) webView.resumeVideoAfterPause();
         resumeWebPlaybackOnResume = false;
     }
 
@@ -1316,7 +1316,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void pauseWebPlaybackForResume() {
         resumeWebPlaybackOnResume = !isFinishing() && (resumeWebPlaybackOnResume || !webView.isPlaybackPaused());
-        webView.pauseVideo();
+        if (resumeWebPlaybackOnResume) webView.pauseVideoForResume();
+        else webView.pauseVideo();
     }
 
     private void pausePlayback() {

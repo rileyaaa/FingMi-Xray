@@ -276,10 +276,19 @@ public final class BrowserWebView extends WebView {
     }
 
     public void pauseVideo() {
+        pauseVideo(BrowserScripts.PAUSE);
+    }
+
+    /** Foreground restoration may resume only the video paused by this lifecycle. */
+    public void pauseVideoForResume() {
+        pauseVideo(BrowserScripts.PARK);
+    }
+
+    private void pauseVideo(String script) {
         if (released || !playbackActive) return;
         playbackPaused = true;
         cancelPlaybackTasks();
-        evaluateJavascript(BrowserScripts.PAUSE, null);
+        evaluateJavascript(script, null);
         reportPlaying(false);
     }
 
@@ -298,11 +307,19 @@ public final class BrowserWebView extends WebView {
     }
 
     public void resumeVideo() {
+        resumeVideo(BrowserScripts.PLAY);
+    }
+
+    public void resumeVideoAfterPause() {
+        resumeVideo(BrowserScripts.RESUME_PARKED);
+    }
+
+    private void resumeVideo(String script) {
         if (released || !playbackActive || failureReported) return;
         relativeSeekGeneration++;
         playbackPaused = false;
         cancelPlaybackTasks();
-        evaluateJavascript(BrowserScripts.PLAY, null);
+        evaluateJavascript(script, null);
         requestTargetScan();
     }
 

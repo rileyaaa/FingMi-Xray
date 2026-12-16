@@ -221,6 +221,33 @@ final class BrowserScripts {
               }
           };
           const videoFrames = new WeakMap();
+          let parkedVideo = null;
+          const clearParkedVideo = () => { parkedVideo = null; };
+          const hasParkedVideo = () => parkedVideo !== null;
+          const activeVideo = () => {
+              const target = window.__fongmiPlaybackTarget;
+              return target && target.kind === 'video' && target.element.isConnected ? target.element : null;
+          };
+          const sameParkedVideo = element => parkedVideo && parkedVideo.element === element &&
+              parkedVideo.currentSrc === element.currentSrc && parkedVideo.source === element.getAttribute('src') &&
+              parkedVideo.sourceObject === element.srcObject;
+          const parkVideo = () => {
+              const element = activeVideo();
+              if (!element || element.error || element.ended) clearParkedVideo();
+              else if (!element.paused) {
+                  videoFrameState(element);
+                  parkedVideo = {element, currentSrc: element.currentSrc, source: element.getAttribute('src'), sourceObject: element.srcObject};
+              } else if (!sameParkedVideo(element)) clearParkedVideo();
+              if (element && !element.paused) element.pause();
+          };
+          const resumeParkedVideo = () => {
+              const element = activeVideo();
+              const canResume = element && sameParkedVideo(element) && element.paused && !element.error && !element.ended;
+              clearParkedVideo();
+              if (!canResume) return;
+              const promise = element.play();
+              if (promise && promise.catch) promise.catch(() => {});
+          };
           const presentVideo = (element, fullscreen) => {
               const target = window.__fongmiPlaybackTarget;
               if (target && target.element === element) presentTarget(target, fullscreen);
@@ -230,7 +257,17 @@ final class BrowserScripts {
               if (previous) return previous;
               const state = {rendered: false, observer: null};
               videoFrames.set(element, state);
+              const retireParkedVideo = () => {
+                  if (parkedVideo && parkedVideo.element === element) clearParkedVideo();
+              };
+              // The page may start and pause a new run of the same resource
+              // while the app is away. A queued pre-park event does not count.
+              element.addEventListener('play', () => {
+                  if (!element.paused) retireParkedVideo();
+              });
+              element.addEventListener('emptied', retireParkedVideo);
               element.addEventListener('loadstart', () => {
+                  retireParkedVideo();
                   state.rendered = false;
                   state.observer = null;
                   presentVideo(element, false);
@@ -279,11 +316,14 @@ final class BrowserScripts {
               if (mediaError && started) presentTarget(target, false);
               return [1, playing, buffering, ended, width, height, position, duration, started, mediaError];
           };
-          return {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf};
+          return {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf,
+                  parkVideo, resumeParkedVideo, clearParkedVideo, hasParkedVideo};
           })());
       """;
-    static final String ACTIVATE = "(() => {" + PLAYBACK_RUNTIME + """
-              const {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf} = runtime;
+    private static final String SELECT_TARGET = "(restoreParked => {" + PLAYBACK_RUNTIME + """
+              const {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf,
+                  clearParkedVideo, hasParkedVideo, resumeParkedVideo} = runtime;
+              if (restoreParked && !hasParkedVideo()) return null;
               const observe = root => {
                   if (!window.__fongmiPlaybackObserver || !root) return;
                   window.__fongmiPlaybackObserver.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'hidden', 'class']});
@@ -326,8 +366,10 @@ final class BrowserScripts {
               const previousState = stateOf(previous);
               const lastScan = window.__fongmiPlaybackScanAt || 0;
               const stablePlayback = previous && previous.kind === 'video' && previousState && previousState[8] && !previousState[3] && (previousState[1] || previousState[2]);
-              if (!window.__fongmiPlaybackDirty && stablePlayback) return previousState;
-              if (!window.__fongmiPlaybackDirty && previousState && now - lastScan < 10000) return previousState;
+              // An app pause may outlast a page's DOM replacement. Re-select
+              // before consuming the parked video, in the same JS evaluation.
+              if (!restoreParked && !window.__fongmiPlaybackDirty && stablePlayback) return previousState;
+              if (!restoreParked && !window.__fongmiPlaybackDirty && previousState && now - lastScan < 10000) return previousState;
               window.__fongmiPlaybackDirty = false;
               window.__fongmiPlaybackScanAt = now;
               let bestVideo = null;
@@ -385,25 +427,37 @@ final class BrowserScripts {
               inspectDocument(document, []);
               const target = bestVideo || bestFrame || hiddenVideo;
               const changed = !previous || !target || previous.kind !== target.kind || previous.element !== target.element;
+              if (changed) clearParkedVideo();
               window.__fongmiPlaybackTarget = target;
               if (!target) return stateOf(null);
               if (target.kind === 'video' && changed) {
                   const promise = target.element.play();
                   if (promise && promise.catch) promise.catch(() => {});
               }
+              if (restoreParked) resumeParkedVideo();
               const state = stateOf(target);
               presentTarget(target, state[8] && state[9] === 0);
               return stateOf(target);
-          })()
+          })
           """;
+    static final String ACTIVATE = SELECT_TARGET + "(false)";
+    static final String RESUME_PARKED = SELECT_TARGET + "(true)";
     static final String STATE = """
       (() => {
           const runtime = window.__fongmiPlaybackRuntime;
           return runtime ? runtime.stateOf(window.__fongmiPlaybackTarget || null) : null;
       })()
       """;
+    static final String PARK = """
+      (() => {
+          const runtime = window.__fongmiPlaybackRuntime;
+          if (runtime) runtime.parkVideo();
+      })()
+      """;
     static final String PAUSE = """
       (() => {
+          const runtime = window.__fongmiPlaybackRuntime;
+          if (runtime) runtime.clearParkedVideo();
           const target = window.__fongmiPlaybackTarget;
           if (!target || target.kind !== 'video' || !target.element.isConnected) return false;
           target.element.pause();
@@ -412,6 +466,8 @@ final class BrowserScripts {
       """;
     static final String PLAY = """
       (() => {
+          const runtime = window.__fongmiPlaybackRuntime;
+          if (runtime) runtime.clearParkedVideo();
           const target = window.__fongmiPlaybackTarget;
           if (!target || target.kind !== 'video' || !target.element.isConnected) return false;
           const promise = target.element.play();
