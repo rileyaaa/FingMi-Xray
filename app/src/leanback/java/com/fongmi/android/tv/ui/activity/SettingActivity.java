@@ -2,7 +2,9 @@ package com.fongmi.android.tv.ui.activity;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.View;
 
 import androidx.viewbinding.ViewBinding;
@@ -285,7 +287,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void onBackup(View view) {
-        PermissionUtil.requestFile(this, allGranted -> BackupManager.backup(new Callback() {
+        withBackupStorage(() -> BackupManager.backup(new Callback() {
             @Override
             public void success() {
                 Notify.show(R.string.backup_success);
@@ -299,7 +301,16 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void onRestore(View view) {
-        PermissionUtil.requestFile(this, allGranted -> RestoreDialog.create().show(this));
+        withBackupStorage(() -> RestoreDialog.create().show(this));
+    }
+
+    private void withBackupStorage(Runnable action) {
+        PermissionUtil.requestFile(this, () -> !isFinishing() && !isDestroyed(), granted -> {
+            // On Android 11+, the settings screen can finish without granting all-files access.
+            boolean allowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? Environment.isExternalStorageManager() : granted;
+            if (allowed) action.run();
+            else Notify.show(R.string.backup_restore_storage_required);
+        });
     }
 
     @Override
