@@ -1362,7 +1362,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onChapter() {
-        ChapterDialog.create().show(this);
+        ChapterDialog.create().retainOnRejectedSelection().show(this);
         hideControl();
     }
 
