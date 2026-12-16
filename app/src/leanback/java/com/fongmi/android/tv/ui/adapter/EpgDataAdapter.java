@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.bean.EpgData;
@@ -63,19 +64,35 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         EpgData item = mItems.get(position);
+        holder.bind(item);
         holder.binding.time.setText(item.getTime());
         holder.binding.title.setText(item.getTitle());
         holder.binding.getRoot().setSelected(item.isSelected());
-        holder.binding.getRoot().setLeftListener(mListener::hideEpg);
+        holder.binding.getRoot().setLeftListener(() -> {
+            holder.cancelRowInput();
+            mListener.hideEpg();
+        });
         holder.binding.getRoot().setOnClickListener(v -> {
-            if (!item.isFuture()) mListener.onItemClick(item);
+            int row = holder.getBindingAdapterPosition();
+            if (v.isShown() && holder.item == item && row >= 0 && row < mItems.size()
+                    && mItems.get(row) == item && !item.isFuture()) mListener.onItemClick(item);
         });
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty() && payloads.stream().allMatch(Boolean.TRUE::equals)) holder.binding.getRoot().setSelected(mItems.get(position).isSelected());
-        else onBindViewHolder(holder, position);
+        EpgData item = mItems.get(position);
+        if (holder.item == item && !payloads.isEmpty() && payloads.stream().allMatch(Boolean.TRUE::equals)) {
+            holder.binding.getRoot().setSelected(item.isSelected());
+        } else {
+            onBindViewHolder(holder, position);
+        }
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null);
+        super.onViewRecycled(holder);
     }
 
     public interface OnClickListener {
@@ -88,10 +105,23 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterEpgDataBinding binding;
+        @Nullable private EpgData item;
 
         ViewHolder(@NonNull AdapterEpgDataBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
+        }
+
+        private void bind(@Nullable EpgData next) {
+            if (item == next) return;
+            cancelRowInput();
+            item = next;
+        }
+
+        private void cancelRowInput() {
+            // An OK press belongs to the row that was displayed when it began.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
         }
     }
 }
