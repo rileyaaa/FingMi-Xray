@@ -52,12 +52,16 @@ public class Backup {
     }
 
     public void restore() {
-        AppDatabase.get().clearAllTables();
-        AppDatabase.get().getSiteDao().insertOrUpdate(getSite());
-        AppDatabase.get().getLiveDao().insertOrUpdate(getLive());
-        AppDatabase.get().getKeepDao().insertOrUpdate(getKeep());
-        AppDatabase.get().getConfigDao().insertOrUpdate(getConfig());
-        AppDatabase.get().getHistoryDao().insertOrUpdate(getHistory());
+        AppDatabase database = AppDatabase.get();
+        database.runInTransaction(() -> {
+            database.clearAllTables();
+            database.getSiteDao().insertOrUpdate(getSite());
+            database.getLiveDao().insertOrUpdate(getLive());
+            database.getKeepDao().insertOrUpdate(getKeep());
+            database.getConfigDao().insertOrUpdate(getConfig());
+            database.getHistoryDao().insertOrUpdate(getHistory());
+        });
+        // Preferences are separate from Room; do not touch them if the restore rolled back.
         getPrefers().forEach(Backup::restorePreference);
     }
 

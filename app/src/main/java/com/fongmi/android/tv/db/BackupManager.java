@@ -39,7 +39,17 @@ public final class BackupManager {
     }
 
     public static void restore(File file, Callback callback) {
-        Task.executeSerial(() -> post(callback, restore(file)));
+        Task.executeSerial(() -> {
+            boolean restored;
+            try {
+                restored = restore(file);
+            } catch (RuntimeException error) {
+                // Backup contents may be present in the exception message.
+                Log.w(TAG, "Backup restore failed (" + error.getClass().getSimpleName() + ")");
+                restored = false;
+            }
+            post(callback, restored);
+        });
     }
 
     public static List<File> getFiles() {
