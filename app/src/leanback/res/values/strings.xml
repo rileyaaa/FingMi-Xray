@@ -25,4 +25,5 @@
     <string name="dialog_source_edit_changed">The source changed. Reopen the editor to save.</string>
     <string name="backup_restore_storage_required">Allow storage access before backing up or restoring.</string>
 
+    <string name="backup_delete_failed">Could not delete the backup</string>
 </resources>

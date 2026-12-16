@@ -25,4 +25,5 @@
     <string name="dialog_source_edit_changed">來源已切換，請重新開啟編輯畫面。</string>
     <string name="backup_restore_storage_required">允許存取儲存空間後，才能備份或還原。</string>
 
+    <string name="backup_delete_failed">無法刪除備份</string>
 </resources>

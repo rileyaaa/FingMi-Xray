@@ -3,12 +3,15 @@ package com.fongmi.android.tv.ui.dialog;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogRestoreBinding;
 import com.fongmi.android.tv.ui.adapter.RestoreAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
+import com.fongmi.android.tv.utils.Notify;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
+import java.io.IOException;
 
 public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnClickListener {
 
@@ -62,7 +65,12 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
 
     @Override
     public void onDeleteClick(File item) {
-        if (activeHost() != null && adapter.remove(item) == 0) dismiss();
+        if (activeHost() == null) return;
+        try {
+            if (adapter.remove(item) == 0) dismiss();
+        } catch (IOException | SecurityException e) {
+            Notify.show(R.string.backup_delete_failed);
+        }
     }
 
     @Override

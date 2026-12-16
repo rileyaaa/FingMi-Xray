@@ -11,6 +11,7 @@ import com.fongmi.android.tv.db.BackupManager;
 import com.github.catvod.utils.Path;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,10 +40,12 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
         notifyDataSetChanged();
     }
 
-    public int remove(File item) {
+    public int remove(File item) throws IOException {
         int position = mItems.indexOf(item);
         if (position == -1) return -1;
-        Path.clear(item);
+        // Keep the visible backup until storage confirms it was removed or is already absent.
+        if (item.isDirectory()) throw new IOException("Expected a backup file");
+        Path.deleteIfExists(item);
         mItems.remove(position);
         notifyItemRemoved(position);
         return getItemCount();
