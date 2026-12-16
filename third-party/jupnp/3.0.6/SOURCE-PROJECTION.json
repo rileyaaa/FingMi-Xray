@@ -121,6 +121,55 @@
       "sha256": "b4c3c55326f78a5d945b20414527cca711def0b22d052eee193933d712e68c31"
     },
     {
+      "bytes": 4235,
+      "file": "bundles/org.jupnp.android/src/main/java/org/jupnp/android/AndroidNetworkAddressFactory.java",
+      "git_blob": "1f53f5a5dcca4cd1475f819c959f29bde6b61f3f",
+      "git_mode": "100644",
+      "sha256": "dd71fa44893d329fa74043037e93fc82de81c59e9cd1aa49738edbcfa22013a7"
+    },
+    {
+      "bytes": 11663,
+      "file": "bundles/org.jupnp.android/src/main/java/org/jupnp/android/AndroidRouter.java",
+      "git_blob": "bf9dc669678b763f7e0d58e84bad5923729a6766",
+      "git_mode": "100644",
+      "sha256": "a8f82a19a72d37d0c8b978576ae2c96b86b899ee0509eb0a09b89c09543f50a2"
+    },
+    {
+      "bytes": 2723,
+      "file": "bundles/org.jupnp.android/src/main/java/org/jupnp/android/AndroidUpnpService.java",
+      "git_blob": "b2a4182f31b39b0615c3952937a06bccb50abed4",
+      "git_mode": "100644",
+      "sha256": "f340c15369eba9586960c38d1eed25f82dbaf0e52ff447195d2861959ef6f2e8"
+    },
+    {
+      "bytes": 5172,
+      "file": "bundles/org.jupnp.android/src/main/java/org/jupnp/android/AndroidUpnpServiceConfiguration.java",
+      "git_blob": "12a20a9d2b4f3693ada9262a53ad75f791798d6b",
+      "git_mode": "100644",
+      "sha256": "19d9c4bd0bde485812f05e92e1a9a4d787c7d2961513080cf10de06cd277ee90"
+    },
+    {
+      "bytes": 4055,
+      "file": "bundles/org.jupnp.android/src/main/java/org/jupnp/android/AndroidUpnpServiceImpl.java",
+      "git_blob": "292257b45ece616c1368fcfcba567973431d32b4",
+      "git_mode": "100644",
+      "sha256": "d2f84e429510354a9035127a790a68b8fc4ab99b47cb62443529b235e42385d9"
+    },
+    {
+      "bytes": 3264,
+      "file": "bundles/org.jupnp.android/src/main/java/org/jupnp/android/NetworkUtils.java",
+      "git_blob": "c05d9161cb63794d519728c11c2dd8a7b3c6925f",
+      "git_mode": "100644",
+      "sha256": "7102298a8f8af264e1a863bd89b57aaf1386dddd89099b2dcde42d8bf3243375"
+    },
+    {
+      "bytes": 1008,
+      "file": "bundles/org.jupnp.android/src/main/resources/META-INF/proguard/proguard-rules.pro",
+      "git_blob": "f0e259d8abe36ebe25bcabf8812e8f8c0f2cedaa",
+      "git_mode": "100644",
+      "sha256": "84ebe51b7a7e4c577c53b2e61b884ee91bb903a31105c7e50b9f0cdb6c1c6ed4"
+    },
+    {
       "bytes": 1010,
       "file": "bundles/org.jupnp.osgi/pom.xml",
       "git_blob": "9fcfb3f82580427978ba04cb2eac38844f1ce6f3",
@@ -2972,7 +3021,8 @@
   ],
   "known_official_repository_blobs": 859,
   "official_root_tree": "e4414428ba0aa4c451d6eca37e9c6ef64c3ef4ed",
-  "projected": 424,
-  "scope": "upstream core production source plus root files, tool files, Maven wrapper, every module POM and bnd build file",
+  "projected": 431,
+  "scope": "upstream core and Android production source plus root files, tool files, Maven wrapper, every module POM and bnd build file",
+  "verified_android_module_blobs": 8,
   "verified_official_repository_blobs": 434
 }

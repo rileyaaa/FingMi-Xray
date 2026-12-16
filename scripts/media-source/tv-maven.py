@@ -157,9 +157,9 @@ def layout(seed, output, inventory, fetch=False):
         target = Path(tmp) / "verified"
         for path, (pin, size, repo) in inventory.items():
             local = seed / path
-            if path == JUPNP["COORD"]:
-                require(repo == "central", "JUPNP_LOCK_ORIGIN_MISMATCH")
-                body = JUPNP["read_checkout"](ROOT, pin, size)
+            coord = JUPNP["maven_coordinate"](path, repo)
+            if coord is not None:
+                body = JUPNP["read_checkout"](ROOT, pin, size, coordinate=coord)
             elif local.exists() or local.is_symlink() or not fetch:
                 body = read(local, pin)
             elif (ROOT / "m2" / path).is_file():

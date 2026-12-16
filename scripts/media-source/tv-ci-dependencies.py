@@ -66,8 +66,16 @@ def load_plan():
     assemble = m["A"]
     maven = m["parse"](m["read"](HERE / "assemble-maven.lock", m["LOCK"]))
     modules = assemble["read"](HERE / "app-media-modules.lock", assemble["MODS"]).decode("ascii")
+    compiler_lock = pre["plan"]()
+    try:
+        for _, name, url, _ in compiler_lock:
+            JUPNP["compiler_coordinate"](name, url)
+        for coord, (_, _, origin) in maven.items():
+            JUPNP["maven_coordinate"](coord, origin)
+    except JUPNP["Refused"] as error:
+        raise Refused(str(error)) from None
     plan = {
-        "COMPILER": [Entry(url, pin, cap << 20) for pin, _, url, cap in pre["plan"]()],
+        "COMPILER": [Entry(url, pin, cap << 20) for pin, _, url, cap in compiler_lock],
         "MAVEN": [Entry(m["ORIGINS"][origin] + coord, pin, size, size, coord)
                   for coord, (pin, size, origin) in maven.items()],
         "MEDIA_METADATA": [Entry(url, pin, 2 << 20) for pin, _, url in
@@ -82,15 +90,16 @@ def load_plan():
     for row in plan["MAVEN"]:
         known = observed_sizes.setdefault(row.sha256, row.exact)
         need(row.exact == known, "SHARED_DIGEST_SIZE_CONFLICT")
-    core_compiler = [row for row in plan["COMPILER"] if row.address == JUPNP["URL"]]
-    core_maven = [row for row in plan["MAVEN"] if row.checkout == JUPNP["COORD"]]
-    need(len(core_compiler) == len(core_maven) == 1 and core_maven[0].address == JUPNP["URL"],
-         "JUPNP_LOCK_COORDINATE_MISMATCH")
-    try:
-        JUPNP["check_pin"](core_compiler[0].sha256)
-        JUPNP["check_pin"](core_maven[0].sha256, core_maven[0].exact)
-    except JUPNP["Refused"] as error:
-        raise Refused(str(error)) from None
+    for url, coord in JUPNP["COORD_FOR_URL"].items():
+        compiler_rows = [row for row in plan["COMPILER"] if row.address == url]
+        maven_rows = [row for row in plan["MAVEN"] if row.checkout == coord]
+        need(len(compiler_rows) == len(maven_rows) == 1 and maven_rows[0].address == url,
+             "JUPNP_LOCK_COORDINATE_MISMATCH")
+        try:
+            JUPNP["check_pin"](compiler_rows[0].sha256, coordinate=coord)
+            JUPNP["check_pin"](maven_rows[0].sha256, maven_rows[0].exact, coordinate=coord)
+        except JUPNP["Refused"] as error:
+            raise Refused(str(error)) from None
     compiler = {row.sha256 for row in plan["COMPILER"]}
     overlap = sum(row.sha256 in compiler for row in plan["MAVEN"])
     need(overlap == 114, "COMPILER_MAVEN_INTERSECTION_CHANGED")
@@ -197,16 +206,18 @@ def verify(plan, root, open_https, report, *, clock=time.monotonic, seconds=SECO
             try:
                 remaining(clock, deadline)
                 method = "publisher"
-                vendor = (phase == "COMPILER" and entry.address == JUPNP["URL"] or
-                          phase == "MAVEN" and entry.checkout == JUPNP["COORD"])
-                if vendor:
-                    JUPNP["check_pin"](entry.sha256, entry.exact or None)
+                coord = (JUPNP["COORD_FOR_URL"].get(entry.address) if phase == "COMPILER"
+                         else JUPNP["maven_coordinate"](entry.checkout or "", "central") if phase == "MAVEN"
+                         else None)
+                if coord is not None:
+                    need(entry.address == JUPNP["CENTRAL"] + coord, "JUPNP_LOCK_COORDINATE_MISMATCH")
+                    JUPNP["check_pin"](entry.sha256, entry.exact or None, coordinate=coord)
                 if phase == "MAVEN" and entry.sha256 in verified:
                     size = verified[entry.sha256]
                     need(size == entry.exact, "SAME_JOB_SEED_SIZE_MISMATCH")
                     method = "seed"
-                elif vendor:
-                    size = len(JUPNP["read_checkout"](root, entry.sha256, entry.exact or None))
+                elif coord is not None:
+                    size = len(JUPNP["read_checkout"](root, entry.sha256, entry.exact or None, coordinate=coord))
                     remaining(clock, deadline)
                     method = "checkout"
                 else:

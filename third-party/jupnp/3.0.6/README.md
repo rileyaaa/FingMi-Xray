@@ -9,24 +9,30 @@ The checkout copy avoids an unnecessary download of those same locked
 bytes in CI; it does not change the dependency version, publisher, or
 digest.
 
+The separate, unmodified **org.jupnp:org.jupnp.android:3.0.6** companion is at
+[m2/org/jupnp/org.jupnp.android/3.0.6](../../../m2/org/jupnp/org.jupnp.android/3.0.6).
+It is 17,506 bytes with SHA-256
+cb83fa538cfe07908db5f53b45742dc8f61aed8c7432fb749ee994201d2bd9db.
+It is the exact publisher-locked Android artifact, not a rebuild or an APK.
+
 ## Corresponding source
 
-The corresponding upstream core source and build files are supplied
+The corresponding upstream core and Android source and build files are supplied
 under [source/](source/), with exact paths and hashes listed in
 [SOURCE-PROJECTION.json](SOURCE-PROJECTION.json). They were taken without
 modification from [the upstream 3.0.6 release commit](https://github.com/jupnp/jupnp/tree/c7e1a0cb71adc1712d3ebff2c9b665fb5995f9e5).
-The projection includes the entire core module's src/main, the root
+The projection includes both modules' complete src/main and POMs, the root
 files, Maven wrapper/configuration and module POMs, build tooling, and
 bnd configuration. The linked upstream commit provides the full
 repository, including other modules, tests, and site sources.
-The core source uses the exact same module POM as the publisher's JAR.
-Every class in that JAR maps to a Java source file in the supplied tree.
-This is a source correspondence check, not a claim of a reproducible
-binary build.
+Each module has the exact same POM as its publisher's JAR. Every class
+maps to a supplied Java source file; the Android JAR also contains the
+unmodified upstream ProGuard resource supplied here. These are source
+correspondence checks, not claims of reproducible binary builds.
 
 ## Licenses and original notices
 
-This separately supplied upstream component remains under
+These separately supplied upstream components remain under
 [CDDL 1.0](LICENSE-CDDL-1.0.txt); it is not relicensed under the main
 project license. The upstream [license file](source/LICENSE.txt) and all
 file notices are unchanged. The Apache-licensed material in the

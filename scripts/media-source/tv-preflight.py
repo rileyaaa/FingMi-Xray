@@ -88,10 +88,10 @@ def stage(dest):
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         work = Path(temp)
         for pin, name, url, limit in items:
-            if url == JUPNP["URL"]:
-                require(name == JUPNP["NAME"], "JUPNP_LOCK_NAME_MISMATCH")
+            coord = JUPNP["compiler_coordinate"](name, url)
+            if coord is not None:
                 try:
-                    body = JUPNP["read_checkout"](TV["REPO"], pin)
+                    body = JUPNP["read_checkout"](TV["REPO"], pin, coordinate=coord)
                 except JUPNP["Refused"] as error:
                     raise ValueError(str(error)) from None
                 (work / name).write_bytes(body)
