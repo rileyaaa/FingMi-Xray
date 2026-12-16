@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntSupplier;
 
 @Entity
 public class History implements Diffable<History> {
@@ -100,8 +101,12 @@ public class History implements Diffable<History> {
     }
 
     public static List<History> findByName(String name) {
+        return findByName(VodConfig::getCid, name);
+    }
+
+    private static List<History> findByName(IntSupplier cid, String name) {
         try {
-            return AppDatabase.get().getHistoryDao().findByName(VodConfig.getCid(), name);
+            return AppDatabase.get().getHistoryDao().findByName(cid.getAsInt(), name);
         } catch (Exception e) {
             return Collections.emptyList();
         }
@@ -349,7 +354,8 @@ public class History implements Diffable<History> {
     }
 
     private History merge(boolean force) {
-        return mergeFrom(findByName(getVodName()), force);
+        // A queued save still belongs to its original catalog after a config switch.
+        return mergeFrom(findByName(this::getCid, getVodName()), force);
     }
 
     private History mergeFrom(List<History> items, boolean force) {
@@ -386,7 +392,7 @@ public class History implements Diffable<History> {
         if (flags.isEmpty()) return;
         setVodFlag(flags.get(0).getFlag());
         if (!flags.get(0).getEpisodes().isEmpty()) setVodRemarks(flags.get(0).getEpisodes().get(0).getName());
-        for (History item : findByName(getVodName())) {
+        for (History item : findByName(this::getCid, getVodName())) {
             if (getPosition() >= 0) break;
             findEpisode(item, flags);
         }
