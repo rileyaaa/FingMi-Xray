@@ -87,6 +87,13 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
+    private Object getClickedKey(RecyclerView.ViewHolder holder) {
+        // The last layout may still display text keys removed by a language switch.
+        if (holder.getBindingAdapter() != this) return null;
+        int position = holder.getBindingAdapterPosition();
+        return position >= 0 && position < mItems.size() ? mItems.get(position) : null;
+    }
+
     class TextHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
         private final AdapterKeyboardTextBinding binding;
@@ -99,7 +106,7 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         @Override
         public void onClick(View view) {
-            listener.onTextClick(mItems.get(getLayoutPosition()).toString());
+            if (getClickedKey(this) instanceof String text) listener.onTextClick(text);
         }
     }
 
@@ -116,12 +123,12 @@ public class KeyboardAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         @Override
         public void onClick(View view) {
-            listener.onIconClick((int) mItems.get(getLayoutPosition()));
+            if (getClickedKey(this) instanceof Integer resId) listener.onIconClick(resId);
         }
 
         @Override
         public boolean onLongClick(View view) {
-            return listener.onLongClick((int) mItems.get(getLayoutPosition()));
+            return !(getClickedKey(this) instanceof Integer resId) || listener.onLongClick(resId);
         }
     }
 }
