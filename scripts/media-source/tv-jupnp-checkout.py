@@ -1,4 +1,4 @@
-"""Read exactly the reviewed upstream jUPnP binaries; no download fallback."""
+"""Read exactly the reviewed publisher inputs; no download fallback."""
 import hashlib
 import os
 from pathlib import Path
@@ -12,14 +12,26 @@ SIZE = 709750
 PIN = "0067d10854ddb0027b6cfa61ce960229093e5ea6f7f1699e1bf853f0d1b442ab"
 ANDROID_COORD = "org/jupnp/org.jupnp.android/3.0.6/org.jupnp.android-3.0.6.jar"
 SUPPORT_COORD = "org/jupnp/org.jupnp.support/3.0.6/org.jupnp.support-3.0.6.jar"
+SLF4J_COORD = "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.jar"
+MAVEN_ONLY = {
+    "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
+        ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
+    "org/slf4j/slf4j-parent/2.0.18/slf4j-parent-2.0.18.pom":
+        ("slf4j-parent-2.0.18.pom", 13366, "0b3896bedad2c9ed9697edcbea1da0c54cd238a723583a81358a83bfb782e9fa"),
+    "org/slf4j/slf4j-bom/2.0.18/slf4j-bom-2.0.18.pom":
+        ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
+}
 CHECKOUT = {
+    SLF4J_COORD: ("slf4j-api-2.0.18.jar", 69982,
+                  "44508fd1576500688c790b190acdd16fec4f8c79a3e0b900afd70503cf055f55"),
+    **MAVEN_ONLY,
     SUPPORT_COORD: ("org.jupnp.support-3.0.6.jar", 438254,
                     "d35bb3b15aff49b083a9630d5a6f72362dec661ea3307759f877e531ebcc8888"),
     COORD: (NAME, SIZE, PIN),
     ANDROID_COORD: ("org.jupnp.android-3.0.6.jar", 17506,
                     "cb83fa538cfe07908db5f53b45742dc8f61aed8c7432fb749ee994201d2bd9db"),
 }
-COORD_FOR_URL = {CENTRAL + coord: coord for coord in CHECKOUT}
+COORD_FOR_URL = {CENTRAL + coord: coord for coord in CHECKOUT if coord not in MAVEN_ONLY}
 COORD_FOR_NAME = {name: coord for coord, (name, _, _) in CHECKOUT.items()}
 
 

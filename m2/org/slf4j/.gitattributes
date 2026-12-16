@@ -1,0 +1,4 @@
+# The Maven lock covers the publisher's exact bytes, including POM line endings.
+*.jar binary
+*.pom -text whitespace=cr-at-eol,-blank-at-eof,-blank-at-eol
+*LICENSE.txt -text whitespace=cr-at-eol,-blank-at-eof,-blank-at-eol

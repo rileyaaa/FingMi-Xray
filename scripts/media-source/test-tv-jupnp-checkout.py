@@ -31,7 +31,10 @@ def verify(coord, where, variant, work):
     row = MAVEN[coord]
     compiler = [(p, n, u, c) for p, n, u, c in COMPILER if u == url]
     assert row == (pin, size, "central")
-    assert len(compiler) == 1 and compiler[0][:2] == (pin, name)
+    compiler_required = coord not in V["MAVEN_ONLY"]
+    assert len(compiler) == int(compiler_required)
+    if compiler_required:
+        assert compiler[0][:2] == (pin, name)
     source = BASE / "m2" / coord
     root = work / "checkout"
     local = root / "m2" / coord
@@ -59,7 +62,7 @@ def verify(coord, where, variant, work):
         ("link", "PATH_REFUSED"))}
     outcomes["lock"] = "JUPNP_LOCK_FINGERPRINT_MISMATCH"
     slot = row if variant != "lock" else ("0" * 64, row[1], row[2])
-    pins = compiler if variant != "lock" else [("0" * 64, *compiler[0][1:])]
+    pins = compiler if variant != "lock" or not compiler else [("0" * 64, *compiler[0][1:])]
     if where == "compiler":
         f = P["stage"]
         g = f.__globals__
@@ -87,15 +90,20 @@ def verify(coord, where, variant, work):
         def run():
             a, b = [[x for x in PLAN[role] if x.address == url] for role in ("COMPILER", "MAVEN")]
             if variant == "lock":
-                a = [D["Entry"](url, "0" * 64, 1 << 22)]
+                if compiler_required:
+                    a = [D["Entry"](url, "0" * 64, 1 << 22)]
+                else:
+                    b = [D["Entry"](url, "0" * 64, size, size, coord)]
             plan = dict(COMPILER=a, MAVEN=b, MEDIA_METADATA=[])
             report = D["fresh_report"]()
-            report["counts"]["COMPILER"]["expected"] = report["counts"]["MAVEN"]["expected"] = 1
+            report["counts"]["COMPILER"]["expected"] = int(compiler_required)
+            report["counts"]["MAVEN"]["expected"] = 1
             report["counts"]["MEDIA_METADATA"]["expected"] = 0
             if not f(plan, root, denied, report):
                 raise ValueError(report["reason"])
-            assert report["counts"]["COMPILER"]["checkout"] == 1
-            assert report["counts"]["MAVEN"]["seed"] == 1
+            assert report["counts"]["COMPILER"]["checkout"] == int(compiler_required)
+            assert report["counts"]["MAVEN"]["seed"] == int(compiler_required)
+            assert report["counts"]["MAVEN"]["checkout"] == int(not compiler_required)
             assert sum(x["publisher"] for x in report["counts"].values()) == 0
             assert report["apk"] == report["android"] == "NOT_RUN"
 
@@ -125,7 +133,8 @@ with patch.object(socket, "socket", denied), patch.object(socket, "create_connec
     for coord, (name, size, pin) in V["CHECKOUT"].items():
         source = BASE / "m2" / coord
         assert source.stat().st_size == size and hashlib.sha256(source.read_bytes()).hexdigest() == pin
-        for where in ("compiler", "dependency-only", "assemble"):
+        for where in (("dependency-only", "assemble") if coord in V["MAVEN_ONLY"]
+                      else ("compiler", "dependency-only", "assemble")):
             for variant in ("good", "missing", "size", "sha", "link", "lock"):
                 with tempfile.TemporaryDirectory(prefix="tv-checked-dependency-") as temp:
                     verify(coord, where, variant, Path(temp))
@@ -152,7 +161,7 @@ def wrong_compiler_identity(coord, work):
     url = V["CENTRAL"] + coord
     bad = (("not-the-upstream-name.jar", url, "JUPNP_LOCK_NAME_MISMATCH"),
            (name, V["CENTRAL"] + "unused/" + name, "JUPNP_LOCK_ORIGIN_MISMATCH"))
-    for n,u,reason in bad:
+    for n,u,reason in (() if coord in V["MAVEN_ONLY"] else bad):
         plan = lambda: [(pin, n, u, 1)]
         stage = P["stage"]
         kwargs = {"plan": plan, "build_opener": lambda *_: SimpleNamespace(open=denied)}
@@ -180,5 +189,6 @@ with patch.object(socket,"socket",denied), patch.object(subprocess,"Popen",denie
         with tempfile.TemporaryDirectory(prefix="tv-dependency-identity-") as temp:
             wrong_compiler_identity(coord,Path(temp))
 count = len(V["CHECKOUT"])
-print(f"{count} ARTIFACTS × 3 PATHS × 6 FIXTURES; {count * (count-1)} CROSS-COORDINATE + "
-      f"{6 * count} LOCK ALIAS REFUSALS; ZERO NETWORK OR JAR EXECUTION")
+meta = len(V["MAVEN_ONLY"])
+print(f"{(3*count-meta)*6} CHECKOUT LOADER CASES; {count*(count-1)} CROSS-COORDINATE + "
+      f"{6*(count-meta)+2*meta} LOCK ALIAS REFUSALS; ZERO NETWORK OR JAR EXECUTION")

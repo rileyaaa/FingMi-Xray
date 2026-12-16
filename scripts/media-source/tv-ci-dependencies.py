@@ -90,13 +90,15 @@ def load_plan():
     for row in plan["MAVEN"]:
         known = observed_sizes.setdefault(row.sha256, row.exact)
         need(row.exact == known, "SHARED_DIGEST_SIZE_CONFLICT")
-    for url, coord in JUPNP["COORD_FOR_URL"].items():
+    for coord in JUPNP["CHECKOUT"]:
+        url = JUPNP["CENTRAL"] + coord
         compiler_rows = [row for row in plan["COMPILER"] if row.address == url]
         maven_rows = [row for row in plan["MAVEN"] if row.checkout == coord]
-        need(len(compiler_rows) == len(maven_rows) == 1 and maven_rows[0].address == url,
-             "JUPNP_LOCK_COORDINATE_MISMATCH")
+        need(len(compiler_rows) == int(coord not in JUPNP["MAVEN_ONLY"]) and
+             len(maven_rows) == 1 and maven_rows[0].address == url, "JUPNP_LOCK_COORDINATE_MISMATCH")
         try:
-            JUPNP["check_pin"](compiler_rows[0].sha256, coordinate=coord)
+            if compiler_rows:
+                JUPNP["check_pin"](compiler_rows[0].sha256, coordinate=coord)
             JUPNP["check_pin"](maven_rows[0].sha256, maven_rows[0].exact, coordinate=coord)
         except JUPNP["Refused"] as error:
             raise Refused(str(error)) from None
