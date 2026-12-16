@@ -8,6 +8,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
+import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 
 public class SiteViewModel extends ViewModel {
 
@@ -110,7 +112,35 @@ public class SiteViewModel extends ViewModel {
     }
 
     public void categoryContent(String key, String tid, String page, boolean filter, HashMap<String, String> extend) {
-        execute(TaskType.RESULT, result, () -> SiteApi.categoryContent(key, tid, page, filter, extend));
+        // Android events and a provider may both modify their maps. Each accepted page owns its input.
+        HashMap<String, String> filters = extend == null ? new HashMap<>() : new HashMap<>(extend);
+        if (!Util.isLeanback()) {
+            execute(TaskType.RESULT, result, () -> SiteApi.categoryContent(key, tid, page, filter, filters));
+            return;
+        }
+        VodConfig catalog = VodConfig.get();
+        CategoryOwner owner = new CategoryOwner(catalog.getSelectedConfig(), catalog.getSite(key));
+        if (owner.site().isEmpty()) {
+            tasks.cancel(TaskType.RESULT);
+            result.setValue(Result.empty());
+            return;
+        }
+        tasks.execute(TaskType.RESULT, Constant.TIMEOUT_VOD, () -> {
+            if (!owner.current()) throw new CancellationException();
+            // A reused site key is not permission to send this page or filter to a new provider.
+            return SiteApi.categoryContent(owner.site(), tid, page, filter, filters);
+        }, value -> {
+            if (owner.current()) result.setValue(value);
+        }, error -> {
+            if (owner.current()) handleError(TaskType.RESULT, result, error);
+        });
+    }
+
+    private record CategoryOwner(Config profile, Site site) {
+        boolean current() {
+            VodConfig catalog = VodConfig.get();
+            return catalog.getSite(site.getKey()) == site && catalog.getSelectedConfig() == profile;
+        }
     }
 
     public void action(String key, String act) {

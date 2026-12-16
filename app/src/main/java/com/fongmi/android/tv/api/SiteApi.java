@@ -154,8 +154,12 @@ public class SiteApi {
 
     @NonNull
     public static Result categoryContent(@NonNull String key, @NonNull String tid, @NonNull String page, boolean filter, @NonNull HashMap<String, String> extend) throws Exception {
-        SpiderDebug.log("category", "key=%s,tid=%s,page=%s,filter=%s,extend=%s", key, tid, page, filter, extend);
-        Site site = VodConfig.get().getSite(key);
+        return categoryContent(VodConfig.get().getSite(key), tid, page, filter, extend);
+    }
+
+    @NonNull
+    public static Result categoryContent(@NonNull Site site, @NonNull String tid, @NonNull String page, boolean filter, @NonNull HashMap<String, String> extend) throws Exception {
+        SpiderDebug.log("category", "key=%s,tid=%s,page=%s,filter=%s,extend=%s", site.getKey(), tid, page, filter, extend);
         if (isSpider(site)) return readSpiderResult("category", site.recent().spider().categoryContent(tid, page, filter, extend));
         ArrayMap<String, String> params = new ArrayMap<>();
         if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
