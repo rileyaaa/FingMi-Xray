@@ -33,6 +33,7 @@ public class SiteViewModel extends ViewModel {
     private final boolean collectVideoSources;
     private boolean loadingHome;
     private Site publishedHome;
+    private Config publishedHomeProfile;
 
     public SiteViewModel() {
         this(false);
@@ -68,6 +69,7 @@ public class SiteViewModel extends ViewModel {
 
     public void homeContent() {
         publishedHome = null;
+        publishedHomeProfile = null;
         loadingHome = true;
         loadHomeContent(VodConfig.get().getHome(), false);
     }
@@ -77,8 +79,9 @@ public class SiteViewModel extends ViewModel {
     }
 
     private void loadHomeContent(Site site, boolean notifyCategories) {
+        Config profile = VodConfig.get().getSelectedConfig();
         tasks.execute(TaskType.RESULT, Constant.TIMEOUT_VOD, () -> SiteApi.homeContent(site),
-                value -> onHomeContent(site, value, notifyCategories), error -> handleHomeError(site, error));
+                value -> onHomeContent(profile, site, value, notifyCategories), error -> handleHomeError(profile, site, error));
     }
 
     private boolean currentHome(Site site) {
@@ -90,23 +93,33 @@ public class SiteViewModel extends ViewModel {
     }
 
     public boolean hasCurrentHomeResult() {
-        return publishedHome != null && currentHome(publishedHome);
+        return publishedHome != null && ownsHome(publishedHomeProfile, publishedHome);
     }
 
-    private void onHomeContent(Site site, Result value, boolean notifyCategories) {
-        if (!currentHome(site)) return;
+    private void onHomeContent(Config profile, Site site, Result value, boolean notifyCategories) {
+        if (!ownsHome(profile, site)) return;
         boolean success = value.getCode() == 0;
         if (!loadingHome && !success) return;
         loadingHome = false;
-        if (Util.isLeanback()) publishedHome = site;
+        if (Util.isLeanback()) {
+            publishedHome = site;
+            publishedHomeProfile = profile;
+        }
         result.setValue(value);
-        if (notifyCategories && success && currentHome(site)) RefreshEvent.homeContentLoaded(site.getKey(), value);
+        if (notifyCategories && success && ownsHome(profile, site)) RefreshEvent.homeContentLoaded(profile, site, value);
     }
 
-    private void handleHomeError(Site site, Throwable error) {
-        if (!currentHome(site)) return;
+    private boolean ownsHome(Config profile, Site site) {
+        return currentHome(site) && (!Util.isLeanback() || profile == VodConfig.get().getSelectedConfig());
+    }
+
+    private void handleHomeError(Config profile, Site site, Throwable error) {
+        if (!ownsHome(profile, site)) return;
         MutableLiveData<Result> output = loadingHome ? result : null;
-        if (loadingHome && Util.isLeanback()) publishedHome = site;
+        if (loadingHome && Util.isLeanback()) {
+            publishedHome = site;
+            publishedHomeProfile = profile;
+        }
         loadingHome = false;
         handleError(TaskType.RESULT, output, error);
     }

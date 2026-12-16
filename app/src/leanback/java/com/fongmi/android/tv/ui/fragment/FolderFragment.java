@@ -10,7 +10,6 @@ import androidx.fragment.app.FragmentTransaction;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Filter;
 import com.fongmi.android.tv.databinding.FragmentFolderBinding;
@@ -18,6 +17,7 @@ import com.fongmi.android.tv.ui.activity.VodActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Optional;
 
 public class FolderFragment extends BaseFragment {
@@ -63,8 +63,18 @@ public class FolderFragment extends BaseFragment {
 
     private HashMap<String, String> getExtend() {
         HashMap<String, String> extend = new HashMap<>();
-        for (Filter filter : Cache.get(mType)) if (filter.getInit() != null) extend.put(filter.getKey(), filter.getInit());
+        for (Filter filter : getCategoryFilters(mType.getTypeId())) if (filter.getInit() != null) extend.put(filter.getKey(), filter.getInit());
         return extend;
+    }
+
+    boolean hasCurrentCategoryProfile() {
+        VodActivity parent = getParent();
+        return parent != null && parent.hasCurrentCategoryProfile();
+    }
+
+    List<Filter> getCategoryFilters(String typeId) {
+        VodActivity parent = getParent();
+        return parent == null ? getType().getFilters() : parent.getCategoryFilters(typeId, getType().getTypeId());
     }
 
     public void openFolder(String typeId, HashMap<String, String> extend) {

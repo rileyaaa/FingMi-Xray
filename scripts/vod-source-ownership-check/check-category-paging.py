@@ -63,6 +63,7 @@ import java.util.Collections;
 import java.util.List;
 public record Result(String label, int count, int getPageCount) {
     public List<String> getList(){return Collections.nCopies(count,label);}
+    public static Result empty(){return new Result("empty",0,0);}
 }
 """,
     "PagingCheck.java": """
@@ -143,6 +144,9 @@ public final class PagingCheck {
         final CustomScroller mScroller = new CustomScroller(this);
         SiteViewModel mViewModel;
         Object mLast;
+        record Owner(boolean hasCurrentCategoryProfile){}
+        boolean currentProfile=true;
+        Owner getParent(){return new Owner(currentProfile);}
         boolean scrollDuringFilter;
         Screen(SiteViewModel store) { this.store = store; }
         String getKey(){return "chosen";}
@@ -221,6 +225,20 @@ public final class PagingCheck {
         empty.bottom();
         test("synchronous missing first site does not leave spinner or start page two",
                 !empty.mScroller.isLoading() && empty.mScroller.first() && b.pages().equals(List.of("1")));
+    }
+
+    private static void retiredProfile() {
+        SiteViewModel loader=new SiteViewModel();
+        Screen screen=new Screen(loader);
+        screen.open(true);
+        loader.respond("owned", 6, 3);
+        screen.currentProfile=false;
+        screen.bottom();
+        test("retired category does not request a later page from the new profile",
+                loader.pages().equals(List.of("1")) && !screen.mScroller.isLoading());
+        screen.getVideo();
+        test("retired category refresh does not submit its saved filters",
+                loader.pages().equals(List.of("1")) && !screen.mScroller.isLoading());
     }
 
     private static void immediateBottomResult() {
@@ -302,6 +320,7 @@ public final class PagingCheck {
         filterRefresh();
         emptyAndSync();
         immediateBottomResult();
+        retiredProfile();
         recreatedView();
         collectControl();
         subtitleResetControl();

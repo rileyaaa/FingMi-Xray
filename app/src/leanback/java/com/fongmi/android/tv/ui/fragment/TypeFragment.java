@@ -19,7 +19,6 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
-import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Filter;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
@@ -89,9 +88,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     private List<Filter> getFilter() {
-        String typeId = getTypeId();
-        if (!Cache.contains(typeId)) typeId = getParent().getType().getTypeId();
-        return Cache.copy(typeId);
+        return getParent().getCategoryFilters(getTypeId()).stream().map(Filter::copy).toList();
     }
 
     private Site getSite() {
@@ -163,7 +160,8 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     private void getVideo(String typeId, String page) {
-        mViewModel.categoryContent(getKey(), typeId, page, true, mExtends);
+        if (getParent().hasCurrentCategoryProfile()) mViewModel.categoryContent(getKey(), typeId, page, true, mExtends);
+        else setAdapter(Result.empty());
     }
 
     private void setAdapter(Result result) {

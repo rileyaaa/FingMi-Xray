@@ -110,6 +110,20 @@ public class Class implements Parcelable, Diffable<Class> {
         return ratio == null ? 0 : ratio;
     }
 
+    public Class copyForCategory(List<Filter> definitions) {
+        Class copy = new Class();
+        copy.typeId = typeId;
+        copy.typeName = typeName;
+        copy.typeFlag = typeFlag;
+        copy.land = land;
+        copy.circle = circle;
+        copy.ratio = ratio;
+        copy.filter = filter;
+        copy.selected = selected;
+        copy.filters = definitions;
+        return copy;
+    }
+
     public boolean getFilter() {
         return filter;
     }

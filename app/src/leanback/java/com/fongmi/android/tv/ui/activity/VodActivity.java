@@ -18,8 +18,9 @@ import androidx.viewbinding.ViewBinding;
 import androidx.viewpager.widget.ViewPager;
 
 import com.fongmi.android.tv.api.config.VodConfig;
-import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Class;
+import com.fongmi.android.tv.bean.Config;
+import com.fongmi.android.tv.bean.Filter;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.databinding.ActivityVodBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -34,7 +35,13 @@ import com.fongmi.android.tv.utils.ResUtil;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class VodActivity extends BaseActivity implements TypeAdapter.OnClickListener {
+
+    private static final String CATEGORY_FILTERS = "category_filters";
+    private static final String CATEGORY_PROFILE = "category_profile";
 
     private ActivityVodBinding mBinding;
     private TypeAdapter mAdapter;
@@ -53,9 +60,46 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
         if (result == null || result.getTypes().isEmpty()) return;
         Intent intent = new Intent(activity, VodActivity.class);
         intent.putExtra("key", key);
-        intent.putExtra("result", result);
+        setContent(intent, result);
         intent.putExtra("home", home);
+        Config profile = VodConfig.get().getSelectedConfig();
+        if (profile != null) intent.putExtra(CATEGORY_PROFILE, profile.getId());
         activity.startActivity(intent);
+    }
+
+    private static void setContent(Intent intent, Result result) {
+        Bundle definitions = new Bundle();
+        for (Class type : result.getTypes()) definitions.putParcelableArrayList(type.getTypeId(), copyFilters(type.getFilters()));
+        intent.putExtra("result", result);
+        intent.putExtra(CATEGORY_FILTERS, definitions);
+    }
+
+    private static ArrayList<Filter> copyFilters(List<Filter> definitions) {
+        ArrayList<Filter> filters = new ArrayList<>();
+        for (Filter filter : definitions) if (filter != null) filters.add(filter.copy());
+        return filters;
+    }
+
+    public List<Filter> getCategoryFilters(String typeId, String parentId) {
+        Bundle definitions = getIntent().getBundleExtra(CATEGORY_FILTERS);
+        if (definitions != null) {
+            definitions.setClassLoader(Filter.class.getClassLoader());
+            List<Filter> filters = definitions.getParcelableArrayList(typeId);
+            if (filters == null && !typeId.equals(parentId)) filters = definitions.getParcelableArrayList(parentId);
+            return filters == null ? List.of() : filters;
+        }
+        // An existing screen opened before this extra was added can still
+        // use its own definitions; never borrow another screen's filters.
+        List<Class> types = getResult().getTypes();
+        for (Class type : types) if (type.getTypeId().equals(typeId)) return copyFilters(type.getFilters());
+        for (Class type : types) if (type.getTypeId().equals(parentId)) return copyFilters(type.getFilters());
+        return List.of();
+    }
+
+    public boolean hasCurrentCategoryProfile() {
+        Config profile = VodConfig.get().getSelectedConfig();
+        return profile != null && getIntent().hasExtra(CATEGORY_PROFILE)
+                && getIntent().getIntExtra(CATEGORY_PROFILE, 0) == profile.getId();
     }
 
     private String getKey() {
@@ -115,7 +159,12 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     }
 
     private void setTypes() {
-        mAdapter.addAll(getResult().getTypes());
+        List<Class> types = new ArrayList<>();
+        for (Class type : getResult().getTypes()) {
+            String id = type.getTypeId();
+            types.add(type.copyForCategory(getCategoryFilters(id, id)));
+        }
+        mAdapter.addAll(types);
     }
 
     private void setPager() {
@@ -130,8 +179,7 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     private void applyHomeContent(Result result) {
         clearCategorySelection();
         ((PageAdapter) mBinding.pager.getAdapter()).clearPages(mBinding.pager);
-        getIntent().putExtra("result", result);
-        Cache.clear().put(result);
+        setContent(getIntent(), result);
         setTypes();
         setPager();
         if (hasCategories()) selectCategory(0);
@@ -189,7 +237,10 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onHomeContentLoaded(RefreshEvent.HomeContentLoaded event) {
-        if (getIntent().getBooleanExtra("home", false) && event.siteKey().equals(getKey())) applyHomeContent(event.result());
+        VodConfig catalog = VodConfig.get();
+        if (!isFinishing() && !isDestroyed() && getIntent().getBooleanExtra("home", false) && hasCurrentCategoryProfile()
+                && event.profile() == catalog.getSelectedConfig() && event.site() == catalog.getHome()
+                && event.site().getKey().equals(getKey())) applyHomeContent(event.result());
     }
 
     @Override

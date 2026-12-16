@@ -81,7 +81,7 @@ public class Filter implements Parcelable {
         copy.name = this.name;
         copy.init = this.init;
         copy.value = new ArrayList<>();
-        getValue().forEach(item -> copy.value.add(item.copy()));
+        for (Value item : getValue()) if (item != null) copy.value.add(item.copy());
         return copy;
     }
 

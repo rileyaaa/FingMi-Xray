@@ -602,6 +602,8 @@ class Catalog {
             static VodConfig get(){return INSTANCE;}
             Site home;
             Site getHome(){return home==null?new Site(""):home;}
+            Config profile=new Config();
+            Config getSelectedConfig(){return profile;}
         }
         static class Constant {static long TIMEOUT_VOD=1;}
         static class Result {
@@ -622,7 +624,7 @@ class Catalog {
         }
         static class RefreshEvent {
             static int category;
-            static void homeContentLoaded(String siteKey,Result value){category++;}
+            static void homeContentLoaded(Config profile,Site site,Result value){category++;}
         }
         static class Cache {
             static int writes;
@@ -652,7 +654,7 @@ class Catalog {
             VodConfig.get().home=mode.equals("empty")?null:original;
             SiteViewModel vm=new SiteViewModel();HomeScreen screen=new HomeScreen();
             screen.mViewModel=vm;
-            SiteApi.outcome=outcome;Notify.warnings=Cache.writes=RefreshEvent.category=0;
+            SiteApi.outcome=outcome;Notify.warnings=RefreshEvent.category=0;
             vm.result.observe=r->{
                 if(tv)screen.onResult(r);
                 if(mode.equals("during"))VodConfig.get().home=new Site("same");
@@ -660,14 +662,15 @@ class Catalog {
             if(refresh)vm.refreshHomeContent(original);
             else vm.homeContent();
             if(!mode.equals("worker"))workers.remove().run();
-            boolean stale=List.of("worker","ui","other","cleared").contains(mode);
-            if(stale)VodConfig.get().home=mode.equals("cleared")?null:
+            boolean stale=List.of("worker","ui","other","cleared","profile").contains(mode);
+            if(mode.equals("profile")) VodConfig.get().profile=new Config();
+            else if(stale)VodConfig.get().home=mode.equals("cleared")?null:
                     new Site(mode.equals("other")?"different":"same");
             if(mode.equals("worker"))workers.remove().run();
             drain();
             boolean admitted=!tv || !stale,ok=outcome.equals("ok");
             int values=admitted && (!refresh || ok)?1:0;
-            return vm.result.posted.size()==values && screen.drawn==(tv?values:0) && Cache.writes==screen.drawn
+            return vm.result.posted.size()==values && screen.drawn==(tv?values:0)
                 && Notify.warnings==(admitted && outcome.equals("error")?1:0)
                 && RefreshEvent.category==(refresh && admitted && ok && (!tv || !mode.equals("during"))?1:0);
         }
@@ -675,29 +678,30 @@ class Catalog {
             Util.tv=true;Site original=new Site("same");
             VodConfig.get().home=original;
             SiteViewModel vm=new SiteViewModel();HomeScreen screen=new HomeScreen();
-            screen.mViewModel=vm;Cache.writes=0;SiteApi.outcome=outcome;
+            screen.mViewModel=vm;SiteApi.outcome=outcome;
             vm.homeContent();workers.remove().run();drain();
             Result retained=vm.result.posted.get(0);
-            if(!selection.equals("same"))VodConfig.get().home=new Site(selection.equals("other")?"new":"same");
+            if(selection.equals("profile")) VodConfig.get().profile=new Config();
+            else if(!selection.equals("same"))VodConfig.get().home=new Site(selection.equals("other")?"new":"same");
             if(selection.equals("pending"))vm.homeContent();
             screen.onResult(retained);
-            boolean valid=screen.drawn==(selection.equals("same")?1:0) && Cache.writes==screen.drawn;
+            boolean valid=screen.drawn==(selection.equals("same")?1:0);
             vm.result.observe=screen::onResult;
             if(!selection.equals("pending"))vm.homeContent();
             SiteApi.outcome="ok";workers.remove().run();drain();
-            return valid && screen.mResult==vm.result.posted.get(1) && Cache.writes==screen.drawn;
+            return valid && screen.mResult==vm.result.posted.get(1);
         }
         static boolean exercise(){
             int n=0,passed=0;
             for(String outcome:List.of("ok","rejected","error")){
-                for(String mode:List.of("same","ui","worker","other","cleared","during","empty"))
+                for(String mode:List.of("same","ui","worker","other","cleared","during","empty","profile"))
                 for(boolean refresh:List.of(false,true))for(boolean tv:List.of(false,true)){
                     if(refresh && mode.equals("empty"))continue;
                     n++;
                     if(afterSwitch(mode,outcome,refresh,tv))passed++;
                     else System.err.println("HOME_FAIL "+mode+" "+outcome+" refresh="+refresh+" tv="+tv);
                 }
-                for(String selection:List.of("same","same-key","other","pending")){
+                for(String selection:List.of("same","same-key","other","pending","profile")){
                     n++;
                     if(replay(selection,outcome))passed++;
                     else System.err.println("HOME_REPLAY_FAIL "+selection+" "+outcome);

@@ -35,6 +35,8 @@ def project():
     load += base[base.index("    public void load(Callback"):base.index("    protected JsonArray fetchArray")]
     if "BooleanSupplier currentLoad(" in base and "BooleanSupplier currentLoad(" not in load:
         load += method(base, "currentLoad(Config selected)")
+    if "BooleanSupplier loadOwner(" in base and "BooleanSupplier loadOwner(" not in load:
+        load += method(base, "loadOwner()")
     owned = "".join(x + "\n" for x in home.splitlines() if any(
         name in x for name in ("private boolean backgroundedByBack", "private BooleanSupplier retryHomeConfig", "private BooleanSupplier returnedHomeLoad",
                                "private static boolean homeReleased")))
@@ -170,11 +172,7 @@ class HomeActivity extends BaseActivity {
     record Result(int getCode,List<String> getList) {
         static Result empty(){return new Result(0,List.of());}
     }
-    static class Cache {
-        static Cache clear(){return new Cache();}
-        void put(Result result){published++;}
-    }
-    static int liveOpens,searches,pushes,casts,notices,published;
+    static int liveOpens,searches,pushes,casts,notices;
     static class LiveActivity {
         static boolean expected;
         static void start(HomeActivity a){
@@ -201,7 +199,7 @@ class HomeActivity extends BaseActivity {
         record HomeContent(String key){boolean matchesSite(String selected){return key.equals(selected);}}
         static void home(){subscribed.onRefreshEvent(new RefreshEvent(Type.HOME));}
         static void history(){subscribed.onRefreshEvent(new RefreshEvent(Type.HISTORY));}
-        static void homeContentLoaded(String key,Result result){}
+        static void homeContentLoaded(Config profile,Site site,Result result){}
     }
     static int initial,firstPool=-1;
     Result mResult=Result.empty();
@@ -450,6 +448,7 @@ class HomeActivity extends BaseActivity {
     Clock mClock = new Clock();
     class SiteViewModel {
         Site publishedHome,pending;
+        Config publishedHomeProfile;
         boolean loadingHome;
         class Output {void setValue(Result r){HomeActivity.this.onResult(r);}}
         final Output result=new Output();
@@ -460,7 +459,8 @@ class HomeActivity extends BaseActivity {
         }
 """ + "\n".join(method(site_vm, sig) for sig in (
         "homeContent()", "refreshHomeContent(Site site)", "currentHome(Site site)",
-        "hasCurrentHomeResult()", "onHomeContent(Site site, Result value, boolean notifyCategories)")) + """
+        "hasCurrentHomeResult()", "ownsHome(Config profile, Site site)",
+        "onHomeContent(Config profile, Site site, Result value, boolean notifyCategories)")) + """
     }
     SiteViewModel mViewModel = new SiteViewModel();
 """ + owned + """
@@ -524,7 +524,7 @@ class HomeActivity extends BaseActivity {
         Site first=a.mViewModel.pending;
         if(!name.equals("busy")&&!vod.fail){
             Result result=new Result(name.equals("error")?1:0,name.equals("empty")?List.of():List.of("visible"));
-            a.mViewModel.onHomeContent(first,result,false);
+            a.mViewModel.onHomeContent(vod.getSelectedConfig(),first,result,false);
             require(a.mResult==result,"current result lost");
         }
         switch(name){
@@ -615,10 +615,12 @@ class HomeActivity extends BaseActivity {
         a.onHomeContent(new RefreshEvent.HomeContent("other"));
         a.onHomeContent(new RefreshEvent.HomeContent("same"));
         a.mViewModel.publishedHome=vod.home;
-        a.onResult(new Result(0,List.of("visible")));
+        a.mViewModel.publishedHomeProfile=vod.config;
+        Result refreshed=new Result(0,List.of("visible"));
+        a.onResult(refreshed);
         require(liveOpens==(name.equals("playing-back")?0:allowed)&&searches==allowed&&pushes==allowed&&casts==allowed,
                 "late activity starts="+(liveOpens+searches+pushes+casts));
-        require(initial==2*allowed&&refresh==allowed&&published==allowed,"late refresh or global cache write");
+        require(initial==2*allowed&&refresh==allowed&&(a.mResult==refreshed)==(allowed==1),"retired homepage rendered a late refresh");
         a.onCastEvent(new CastEvent(target,"history"));
         require(Task.work.size()==allowed,"new configuration started on exit");
     }
