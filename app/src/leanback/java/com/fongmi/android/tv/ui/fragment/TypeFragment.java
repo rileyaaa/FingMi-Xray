@@ -181,8 +181,11 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
 
     private void addVideo(Result result) {
         Style style = result.getStyle(getStyle());
-        if (style.isList()) mAdapter.addAll(mAdapter.size(), result.getList());
-        else addGrid(result.getList(), style);
+        if (style.isList()) {
+            // A list page breaks the run of grid rows: later pages must append after it.
+            mLast = null;
+            mAdapter.addAll(mAdapter.size(), result.getList());
+        } else addGrid(result.getList(), style);
         checkMore();
     }
 
