@@ -64,7 +64,10 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
             multiTouch = false;
             doubleTap = false;
         }
-        if (action == MotionEvent.ACTION_POINTER_DOWN) multiTouch = true;
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            multiTouch = true;
+            finishSpeedPress();
+        }
         boolean handled = super.onTouchEvent(e);
         handled = scaleDetector.onTouchEvent(e) || handled;
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finishGesture(action == MotionEvent.ACTION_UP);
@@ -81,7 +84,10 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
 
     public void setLock(boolean locked) {
         this.locked = locked;
-        if (locked) cancelSeekTaps();
+        if (locked) {
+            cancelSeekTaps();
+            finishSpeedPress();
+        }
     }
 
     public boolean isScaled() {
