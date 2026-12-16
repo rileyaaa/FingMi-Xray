@@ -32,6 +32,9 @@ final class SubtitleOffsetPanel {
     private final BooleanSupplier showMutableOffsets;
     private final boolean exactTvLabels;
     private AlertDialog resetDialog;
+    private Player observedSource;
+    private Runnable stopObservingOffsets;
+    private boolean released;
 
     SubtitleOffsetPanel(ViewSubtitleOffsetBinding binding, PlayerManager player, BooleanSupplier canMutateOffsets, BooleanSupplier showMutableOffsets, boolean exactTvLabels) {
         this.binding = binding;
@@ -42,6 +45,11 @@ final class SubtitleOffsetPanel {
     }
 
     void bind() {
+        if (released) return;
+        if (observedSource == null) {
+            observedSource = player.getPlayer();
+            if (observedSource != null) stopObservingOffsets = observeSubtitleOffsets();
+        }
         boolean secondary = showMutableOffsets.getAsBoolean() && hasSecondary();
         boolean restoreFocus = !secondary && (binding.secondaryOffset.getRoot().hasFocus() || binding.linkOffsetsRow.hasFocus());
         binding.secondaryOffset.getRoot().setVisibility(secondary ? View.VISIBLE : View.GONE);
@@ -82,6 +90,14 @@ final class SubtitleOffsetPanel {
         if (!canMutateOffsets.getAsBoolean()) return;
         if (next != null) player.setSubtitleOffsets(next);
         else Notify.show(R.string.subtitle_offset_limit);
+    }
+
+    private Runnable observeSubtitleOffsets() {
+        return null;
+    }
+
+    private void onSubtitleOffsetsSettled() {
+        if (!released && observedSource == player.getPlayer() && showMutableOffsets.getAsBoolean()) updateValues();
     }
 
     private void updateValues() {
@@ -153,6 +169,9 @@ final class SubtitleOffsetPanel {
     }
 
     void release() {
+        released = true;
+        if (stopObservingOffsets != null) stopObservingOffsets.run();
+        stopObservingOffsets = null;
         AlertDialog retiring = resetDialog;
         resetDialog = null;
         if (retiring != null) retiring.dismiss();

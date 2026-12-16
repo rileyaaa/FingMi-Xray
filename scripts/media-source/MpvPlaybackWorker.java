@@ -556,6 +556,13 @@ final class MpvPlaybackWorker implements AutoCloseable {
         }
     }
 
+    private static boolean applySubtitleOffsetChange(MpvOpenSession session, MpvOwnedBridge.RenderTicket ticket, SubtitleOffsets value) {
+        if (session.setSubtitleOffsets(ticket, value)) return true;
+        // Timing is optional. Keep playing only if this same render ticket still has readable timing.
+        var owner = session.player();
+        return owner.current(ticket) && session.getSubtitleOffsets(ticket) != null && owner.current(ticket);
+    }
+
     private Phase play(MpvOpenSession session, boolean started) {
         var player = session.player();
         MpvOwnedBridge.RenderTicket ticket = null;
@@ -625,7 +632,7 @@ final class MpvPlaybackWorker implements AutoCloseable {
             if (!current()) break;
             if (change.seekMs != C.TIME_UNSET || change.choice != null || change.pause != null || change.rate != null)
                 session.resetAudio(capture);
-            if (change.offsets != null && !session.setSubtitleOffsets(ticket, change.offsets)) return Phase.FAILED;
+            if (change.offsets != null && !applySubtitleOffsetChange(session, ticket, change.offsets)) return Phase.FAILED;
             if (Boolean.TRUE.equals(change.pause) && !player.pause(ticket, true)) return Phase.FAILED;
             if (change.rate != null && !player.rate(ticket, change.rate.speed, change.rate.pitch)) return Phase.FAILED;
             if (change.loop != null) {

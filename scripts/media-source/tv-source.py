@@ -529,6 +529,15 @@ def module_health(src):
                "module.isRestartRequired()")
 
 
+def subtitle_offset_panel(src):
+    return one(src, """    private Runnable observeSubtitleOffsets() {
+        return null;
+    }""", """    private Runnable observeSubtitleOffsets() {
+        return observedSource instanceof androidx.media3.mpvplayer.MpvPlayer mpv
+                ? mpv.observeSubtitleOffsets(this::onSubtitleOffsetsSettled) : null;
+    }""")
+
+
 def stage(dest):
     dest = dest.resolve()
     if dest.is_relative_to(REPO) or dest.exists():
@@ -545,6 +554,7 @@ def stage(dest):
                app / "setting/PlayerSetting.java": mpv_selector,
                app / "ui/dialog/PlayerEngineDialog.java": mpv_selector,
                app / "ui/dialog/AudioSettingPanel.java": panel,
+               app / "ui/dialog/SubtitleOffsetPanel.java": subtitle_offset_panel,
                EXO.parent / "mpv/MpvScripts.java": local_scripts,
                EXO.parent / "mpv/MpvScriptSession.java": script_session,
                EXO.parent / "mpv/MpvUtil.java": mpv_util,

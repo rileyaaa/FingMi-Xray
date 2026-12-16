@@ -52,6 +52,7 @@ final class Handoff {
     static class Item {
         final Handoff worker = new Handoff();
         boolean closing;
+        long firstSubtitleOffsetSequence;
         void verifyApplicationThread() {}
         void release() { closing = true; worker.current = false; }
         long getAudioOffsetMs() { return 37; }
@@ -63,11 +64,36 @@ final class Handoff {
         boolean initialized = true, opening;
         Object captions = new Object();
         long position = 1200, audioOffsetMs;
+        SubtitleOffsets offsets=SubtitleOffsets.ZERO;
         void retire() {}
         boolean draining() { return false; }
         void schedule() { throw new AssertionError(); }
         // Detach.
     }
+    static void timingHandoff() {
+        int pass=0,total=0;
+        for (String mode : new String[]{"confirmed","nextPending","restoring","rejected","retired"}) {
+            var screen=new Screen();
+            var item=screen.item;
+            var worker=item.worker;
+            var previous=new SubtitleOffsets(50,-70);
+            var applied=new SubtitleOffsets(131,-55);
+            screen.offsets=previous;
+            item.firstSubtitleOffsetSequence=3;
+            worker.requested=mode.equals("nextPending")?4:3;
+            long confirmed=mode.equals("restoring")?2:3;
+            SubtitleOffsets real=mode.equals("restoring")?SubtitleOffsets.ZERO:mode.equals("rejected")?previous:applied;
+            worker.state=new Snapshot(Phase.READY,new MpvOwnedBridge.Clock(200,4000,false,true,1,1),real,null,confirmed);
+            worker.current=!mode.equals("retired");
+            screen.detach(true);
+            total++;
+            SubtitleOffsets expected=mode.equals("confirmed")||mode.equals("nextPending")?applied:previous;
+            if(screen.offsets.equals(expected)) pass++; else System.out.println("FAIL subtitle surface " + mode);
+        }
+        System.out.println("TV_SUBTITLE_SURFACE_RECEIPT " + pass + "/" + total + " projected host");
+        if(pass!=total)throw new AssertionError("subtitle surface receipt");
+    }
+
     public static void main(String[] args) {
         int total = 0, failed = 0;
         for (long last : new long[]{3500, 3999, 4000}) for (String mode : new String[]{
@@ -102,13 +128,19 @@ final class Handoff {
         }
         System.out.println("TV_REPLAY_HANDOFF " + (total - failed) + "/" + total + " projected host");
         if (failed != 0) throw new AssertionError("wrong loop handoff: " + failed);
+        timingHandoff();
     }
 }
 """
 src = src.replace("// Types.", types).replace("// Loop event.", event)
 src = src.replace("// Worker.", "\n".join(method(worker, n) for n in
         ("snapshot", "window", "playerTarget", "controllable", "seek", "resumePositionMs")))
-src = src.replace("// Item.", method(item, "resumePositionMs")).replace("// Detach.", method(player, "detach"))
+owns_offset_receipt = "confirmedSubtitleOffsets()" in item
+src = src.replace("// Item.", method(item, "resumePositionMs")
+                  + (method(item, "confirmedSubtitleOffsets") if owns_offset_receipt else ""))
+src = src.replace("// Detach.", method(player, "detach")
+                  + (method(player, "rememberConfirmedSubtitleOffsets").replace("MpvItemPlayer current", "Item current")
+                     if owns_offset_receipt else ""))
 with TemporaryDirectory() as temp:
     path = Path(temp, "Handoff.java")
     path.write_text(src)

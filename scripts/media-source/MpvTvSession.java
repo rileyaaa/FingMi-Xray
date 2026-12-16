@@ -75,6 +75,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private long audioOffsetMs;
     private record OffsetObserver(Runnable changed) { }
     private OffsetObserver offsetObserver;
+    private OffsetObserver subtitleOffsetObserver;
     private float volume = 1f, unmuteVolume = 1f;
     private int repeatMode = REPEAT_MODE_OFF;
 
@@ -133,7 +134,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (style != null) item.setSubtitleOptions(style);
                 if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
                 if (audioOffsetMs != 0) applyAudioOffset(item, audioOffsetMs);
-                if (!offsets.equals(SubtitleOffsets.ZERO)) item.setSubtitleOffsets(offsets);
+                if (!offsets.equals(SubtitleOffsets.ZERO)) applySubtitleOffsets(item, offsets);
                 if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
             }
             if (snapshot.playbackState == STATE_ENDED || snapshot.playerError != null) prepared = false;
@@ -147,7 +148,10 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
 
     private void detach(boolean savePosition) {
         var previous = item;
-        if (initialized) audioOffsetMs = previous.getAudioOffsetMs();
+        if (initialized) {
+            audioOffsetMs = previous.getAudioOffsetMs();
+            rememberConfirmedSubtitleOffsets(previous);
+        }
         item = null;
         captions = null;
         opening = initialized = false;
@@ -254,6 +258,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     @Override protected ListenableFuture<?> handleRelease() {
         released = true;
         offsetObserver = null;
+        subtitleOffsetObserver = null;
         prepared = false;
         ui.removeCallbacks(pulse);
         detach(false);
@@ -446,8 +451,34 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
         verifyApplicationThread();
         // Validate before changing the fallback used while a Surface or worker is replaced.
         if (released || !MpvPlaybackWorker.validOffsets(value)) return;
-        offsets = value;
-        if (initialized) item.setSubtitleOffsets(value);
+        if (initialized) applySubtitleOffsets(item, value);
+        else offsets = value;
+    }
+
+    public final Runnable observeSubtitleOffsets(Runnable changed) {
+        verifyApplicationThread();
+        if (released) return () -> { };
+        var observer = new OffsetObserver(Objects.requireNonNull(changed));
+        subtitleOffsetObserver = observer;
+        return () -> {
+            verifyApplicationThread();
+            if (subtitleOffsetObserver == observer) subtitleOffsetObserver = null;
+        };
+    }
+
+    private void rememberConfirmedSubtitleOffsets(MpvItemPlayer current) {
+        SubtitleOffsets accepted = current.confirmedSubtitleOffsets();
+        // The render worker may have published its receipt just before this surface was replaced.
+        if (accepted != null) offsets = accepted;
+    }
+
+    private void applySubtitleOffsets(MpvItemPlayer current, SubtitleOffsets value) {
+        current.setSubtitleOffsets(value, () -> {
+            if (released || !initialized || item != current) return;
+            rememberConfirmedSubtitleOffsets(current);
+            var observer = subtitleOffsetObserver;
+            if (observer != null) observer.changed().run();
+        });
     }
 
     protected final void configureSubtitleExclusion(Predicate<MediaItem.SubtitleConfiguration> test) {

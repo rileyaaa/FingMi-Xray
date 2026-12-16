@@ -63,6 +63,12 @@ class Offsets {
         boolean initialized, released;
         SubtitleOffsets offsets=SubtitleOffsets.ZERO;
         void verifyApplicationThread(){}
+        // This older projection models an immediately accepted worker. The async suite uses the real receipt.
+        void applySubtitleOffsets(MpvPlaybackWorker current,SubtitleOffsets value){
+            current.setSubtitleOffsets(value);
+            current.state=new MpvPlaybackWorker.Snapshot(current.state.phase(),value,current.pending.sequence);
+            offsets=current.getSubtitleOffsets();
+        }
         // Session methods.
     }
     static int errors, tests;

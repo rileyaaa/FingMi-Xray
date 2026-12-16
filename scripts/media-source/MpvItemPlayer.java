@@ -48,6 +48,7 @@ import java.io.IOException;
 final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provider {
     private record Pending(long sequence, ListenableFutureTask<Void> operation) { }
     private record AudioOffsetCompletion(long sequence, Runnable changed) { }
+    private record OffsetCompletion(long sequence, Runnable changed) { }
     private static final AtomicLong NEXT_ITEM = new AtomicLong();
     private final long trackNamespace = NEXT_ITEM.incrementAndGet();
     private final MediaItem media;
@@ -62,6 +63,8 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
             "MPV item playback failed", null, PlaybackException.ERROR_CODE_UNSPECIFIED);
     private boolean closing;
     private AudioOffsetCompletion audioOffsetCompletion;
+    private OffsetCompletion subtitleOffsetCompletion;
+    private long firstSubtitleOffsetSequence;
     private MpvOwnedBridge.Clock lastClock;
     private Catalog displayed;
     private MpvTvCaptions captionOwner;
@@ -283,6 +286,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
             else next.operation.cancel(false);
         }
         settleAudioOffset(sample.confirmed(), terminal);
+        settleSubtitleOffsets(sample.confirmed(), terminal);
         // Future completion can re-enter through a Player listener.
         if (!closing) invalidateState();
         if (!closing && !terminal) {
@@ -581,13 +585,38 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     ListenableFuture<?> setSubtitleOffsets(SubtitleOffsets offsets) {
+        return setSubtitleOffsets(offsets, null);
+    }
+
+    ListenableFuture<?> setSubtitleOffsets(SubtitleOffsets offsets, Runnable changed) {
         verifyApplicationThread();
-        return queued(worker.setSubtitleOffsets(offsets));
+        if (closing) return queued(0);
+        long sequence = worker.setSubtitleOffsets(offsets);
+        if (sequence > 0) {
+            if (firstSubtitleOffsetSequence == 0) firstSubtitleOffsetSequence = sequence;
+            subtitleOffsetCompletion = changed == null ? null : new OffsetCompletion(sequence, changed);
+        }
+        return queued(sequence);
+    }
+
+    private void settleSubtitleOffsets(long confirmed, boolean terminal) {
+        var completion = subtitleOffsetCompletion;
+        if (completion == null || !terminal && completion.sequence() > confirmed) return;
+        subtitleOffsetCompletion = null;
+        if (!closing) completion.changed().run();
     }
 
     SubtitleOffsets getSubtitleOffsets() {
         verifyApplicationThread();
         return worker.subtitleOffsets();
+    }
+
+    SubtitleOffsets confirmedSubtitleOffsets() {
+        verifyApplicationThread();
+        var current = worker.snapshot();
+        // A new output's default 0/0 is not a receipt for a pair still waiting to be restored.
+        return firstSubtitleOffsetSequence > 0 && current.confirmed() >= firstSubtitleOffsetSequence
+                ? current.offsets() : null;
     }
 
     @Override protected ListenableFuture<?> handleStop() {
@@ -597,6 +626,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
 
     @Override protected ListenableFuture<?> handleRelease() {
         audioOffsetCompletion = null;
+        subtitleOffsetCompletion = null;
         closing = true;
         if (captionOwner != null) captionOwner.close();
         worker.close();
