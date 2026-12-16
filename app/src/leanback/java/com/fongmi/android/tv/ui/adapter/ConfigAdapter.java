@@ -52,6 +52,11 @@ public class ConfigAdapter extends RecyclerView.Adapter<ConfigAdapter.ViewHolder
         };
     }
 
+    public boolean containsItem(Config item) {
+        for (Config row : mItems) if (row == item) return true;
+        return false;
+    }
+
     public int remove(Config item) {
         int position = mItems.indexOf(item);
         if (position == -1) return -1;

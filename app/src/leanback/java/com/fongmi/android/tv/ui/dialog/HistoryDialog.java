@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.app.Dialog;
+import android.os.Bundle;
+
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
@@ -12,32 +15,42 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnClickListener {
 
+    private static final String ARG_TYPE = "history_type";
+    private static final String ARG_READ_ONLY = "history_read_only";
+
     private DialogHistoryBinding binding;
     private ConfigAdapter adapter;
-    private boolean readOnly;
-    private int type;
+    private boolean readOnly = true;
+    private int type = -1;
 
     public static HistoryDialog create() {
-        return new HistoryDialog();
+        HistoryDialog dialog = new HistoryDialog();
+        Bundle args = new Bundle();
+        args.putInt(ARG_TYPE, 0);
+        args.putBoolean(ARG_READ_ONLY, false);
+        dialog.setArguments(args);
+        return dialog;
     }
 
     public HistoryDialog vod() {
-        type = 0;
-        return this;
+        return withType(0);
     }
 
     public HistoryDialog live() {
-        type = 1;
-        return this;
+        return withType(1);
     }
 
     public HistoryDialog wall() {
-        type = 2;
+        return withType(2);
+    }
+
+    private HistoryDialog withType(int type) {
+        requireArguments().putInt(ARG_TYPE, type);
         return this;
     }
 
     public HistoryDialog readOnly() {
-        readOnly = true;
+        requireArguments().putBoolean(ARG_READ_ONLY, true);
         return this;
     }
 
@@ -57,6 +70,13 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
 
     @Override
     protected void initView() {
+        adapter = null;
+        Bundle args = getArguments();
+        // An older saved dialog has no tab or edit mode. Do not turn it into editable VOD history.
+        if (args == null) return;
+        type = args.getInt(ARG_TYPE, -1);
+        readOnly = args.getBoolean(ARG_READ_ONLY, true);
+        if (type < 0 || type > 2) return;
         adapter = new ConfigAdapter(this);
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
@@ -64,21 +84,34 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
         binding.recycler.setAdapter(adapter.readOnly(readOnly).addAll(type));
     }
 
+    private FragmentActivity activeHost() {
+        Dialog dialog = getDialog();
+        FragmentActivity activity = getActivity();
+        if (dialog == null || !dialog.isShowing() || activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+        return activity;
+    }
+
+    private boolean ownsItem(Config item) {
+        return adapter != null && item != null && item.getType() == type && adapter.containsItem(item);
+    }
+
     @Override
     public void onTextClick(Config item) {
-        ((ConfigListener) requireActivity()).setConfig(item);
+        if (!ownsItem(item) || !(activeHost() instanceof ConfigListener listener)) return;
+        listener.setConfig(item);
         dismiss();
     }
 
     @Override
     public void onDeleteClick(Config item) {
+        if (readOnly || !ownsItem(item) || activeHost() == null) return;
         if (adapter.remove(item) == 0) dismiss();
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        if (adapter.getItemCount() == 0) dismiss();
+        if (adapter == null || adapter.getItemCount() == 0) dismiss();
         else setWidth(0.4f);
     }
 }
