@@ -5,6 +5,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.Player;
@@ -78,19 +79,81 @@ final class SettingPanelViews {
         for (int i = 0; i < tabs.length; i++) if (checkedId == tabs[i].getId()) onSelected.accept(i);
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    static void bindCompare(View view, Consumer<Boolean> preview) {
-        view.setOnTouchListener((target, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) preview.accept(true);
-            else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) preview.accept(false);
-            return false;
-        });
-        view.setOnKeyListener((target, keyCode, event) -> {
-            boolean supported = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER;
-            if (supported && event.getAction() == KeyEvent.ACTION_DOWN) preview.accept(true);
-            else if (supported && event.getAction() == KeyEvent.ACTION_UP) preview.accept(false);
-            return false;
-        });
+    static Runnable bindCompare(View view, Consumer<Boolean> preview) {
+        CompareBinding binding = new CompareBinding(view, preview);
+        binding.bind();
+        return binding::release;
+    }
+
+    private static final class CompareBinding implements View.OnAttachStateChangeListener {
+        private final View view;
+        private final Consumer<Boolean> preview;
+        private final View.OnFocusChangeListener focusListener = (target, focused) -> onFocusChanged(focused);
+        private final ViewTreeObserver.OnWindowFocusChangeListener windowFocusListener = this::onFocusChanged;
+        private ViewTreeObserver observer;
+        private boolean released;
+
+        CompareBinding(View view, Consumer<Boolean> preview) {
+            this.view = view;
+            this.preview = preview;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        void bind() {
+            view.setOnFocusChangeListener(focusListener);
+            view.setOnTouchListener((target, event) -> {
+                if (event.getAction() == MotionEvent.ACTION_DOWN) setPreview(true);
+                else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) setPreview(false);
+                return false;
+            });
+            view.setOnKeyListener((target, keyCode, event) -> {
+                boolean supported = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER;
+                if (supported && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) setPreview(true);
+                else if (supported && event.getAction() == KeyEvent.ACTION_UP) setPreview(false);
+                return false;
+            });
+            view.addOnAttachStateChangeListener(this);
+            if (view.isAttachedToWindow()) onViewAttachedToWindow(view);
+        }
+
+        private void onFocusChanged(boolean focused) {
+            if (!focused) setPreview(false);
+        }
+
+        private void setPreview(boolean original) {
+            if (!released && view.getOnFocusChangeListener() == focusListener && (!original || view.hasWindowFocus())) preview.accept(original);
+        }
+
+        @Override
+        public void onViewAttachedToWindow(View view) {
+            if (released || observer != null) return;
+            ViewTreeObserver current = view.getViewTreeObserver();
+            if (!current.isAlive()) return;
+            observer = current;
+            observer.addOnWindowFocusChangeListener(windowFocusListener);
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(View view) {
+            stopObservingWindow();
+            setPreview(false);
+        }
+
+        private void stopObservingWindow() {
+            if (observer != null && observer.isAlive()) observer.removeOnWindowFocusChangeListener(windowFocusListener);
+            observer = null;
+        }
+
+        void release() {
+            released = true;
+            stopObservingWindow();
+            view.removeOnAttachStateChangeListener(this);
+            if (view.getOnFocusChangeListener() == focusListener) {
+                view.setOnFocusChangeListener(null);
+                view.setOnTouchListener(null);
+                view.setOnKeyListener(null);
+            }
+        }
     }
 
     private SettingPanelViews() {

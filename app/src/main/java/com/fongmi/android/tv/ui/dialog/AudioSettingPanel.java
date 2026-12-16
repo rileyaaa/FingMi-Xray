@@ -84,6 +84,7 @@ final class AudioSettingPanel implements Player.Listener {
     private AudioEffectBands bands;
     private int currentTab;
     private int unsupportedReason;
+    @Nullable private Runnable stopComparing;
     private boolean previewOriginal;
     private boolean released;
 
@@ -102,7 +103,7 @@ final class AudioSettingPanel implements Player.Listener {
         bindChannelMode();
         bindLoudness();
         bindAudioPassThrough();
-        SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
+        stopComparing = SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
         bindReset();
         SettingPanelViews.bindPlaybackTabs(binding.tabGroup, getTabs(), this::showTab);
         updateControls();
@@ -113,6 +114,8 @@ final class AudioSettingPanel implements Player.Listener {
 
     void release() {
         released = true;
+        if (stopComparing != null) stopComparing.run();
+        stopComparing = null;
         if (stopObservingAudioOffset != null) stopObservingAudioOffset.run();
         if (eventSource != null) eventSource.removeListener(this);
         if (stopObservingAudioOutput != null) stopObservingAudioOutput.run();

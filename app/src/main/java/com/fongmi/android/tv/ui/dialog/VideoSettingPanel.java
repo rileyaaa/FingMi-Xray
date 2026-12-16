@@ -63,6 +63,7 @@ final class VideoSettingPanel implements Player.Listener {
     private final MotionSettingPanel motionPanel;
     private final Runnable mpvMotionListener = this::updateMpvControls;
     private int currentTab;
+    @Nullable private Runnable stopComparing;
     private boolean previewOriginal;
     private boolean effectsSupported;
     private int effectsError;
@@ -80,7 +81,7 @@ final class VideoSettingPanel implements Player.Listener {
         updatePresetCheck();
         bindSliders();
         bindAdvanced();
-        SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
+        stopComparing = SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
         bindReset();
         SettingPanelViews.bindPlaybackTabs(binding.tabGroup, getTabs(), this::showTab);
         updateControls();
@@ -89,6 +90,8 @@ final class VideoSettingPanel implements Player.Listener {
 
     void release() {
         released = true;
+        if (stopComparing != null) stopComparing.run();
+        stopComparing = null;
         if (eventSource != null) eventSource.removeListener(this);
         if (eventSource instanceof MpvPlayer mpv) mpv.removeMotionInterpolationListener(mpvMotionListener);
         motionPanel.release();
