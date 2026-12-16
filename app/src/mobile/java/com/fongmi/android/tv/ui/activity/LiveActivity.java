@@ -243,7 +243,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mLive = mViewModel.createPlaybackController(this);
         observeWhenServiceReady(mViewModel.playback(), this::onPlaybackObserved);
         observeWhenServiceReady(mViewModel.error(), this::onLoadErrorObserved);
-        observeForever(mViewModel.epg(), this::onEpgLoaded);
+        observeForever(mViewModel.mobileEpg(), this::onEpgLoaded);
         mViewModel.live().observe(this, this::onLiveParsed);
         mViewModel.xml().observe(this, this::onXmlParsed);
     }
@@ -470,7 +470,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void showEpg() {
-        Epg epg = mChannel.getData(mViewModel.getZoneId());
+        Epg epg = guideFor(mChannel);
         mEpgDataAdapter.addAll(epg.getList());
         scrollToPosition(mBinding.epgData, Math.max(0, epg.getSelected()));
         mBinding.epgData.setVisibility(View.VISIBLE);
@@ -614,7 +614,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     public void onItemClick(Channel item) {
         int position = currentChannelRow(item);
         if (position < 0) return;
-        if (item.isSelected() && isPlayingChannelRow(item) && !mChannel.getData(mViewModel.getZoneId()).getList().isEmpty()) showEpg();
+        if (item.isSelected() && isPlayingChannelRow(item) && !guideFor(mChannel).getList().isEmpty()) showEpg();
         else {
             mGroup.setPosition(position);
             mLive.selectChannel(item.group(mGroup));
@@ -641,7 +641,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         Channel channel = mChannel;
         if (channel == null || item == null || isFinishing() || isDestroyed()) return;
         if (isWebPlaybackActive() ? !isBindingOwner() : !isPlaybackCurrent()) return;
-        for (EpgData row : channel.getData(mViewModel.getZoneId()).getList()) {
+        for (EpgData row : guideFor(channel).getList()) {
             if (row != item) continue;
             mLive.selectGuideItem(channel, item, getPlayerPosition());
             return;
@@ -655,8 +655,16 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         keep.save();
     }
 
+    private Epg guideFor(Channel channel) {
+        // Use the same monitor as the guide workers when reading their day cache.
+        synchronized (channel) {
+            return channel.getData(mViewModel.getZoneId());
+        }
+    }
+
     private void setInfo() {
-        mViewModel.getEpg(mChannel);
+        mEpgDataAdapter.addAll(guideFor(mChannel).getList());
+        mViewModel.getMobileEpg(mChannel);
         mBinding.widget.play.setText("");
         mBinding.widget.name.setMaxEms(48);
         mChannel.loadLogo(mBinding.widget.logo);
@@ -670,8 +678,10 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.control.action.line.setVisibility(mBinding.widget.line.getVisibility());
     }
 
-    private void onEpgLoaded(Epg epg) {
-        if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
+    private void onEpgLoaded(LiveViewModel.MobileGuide update) {
+        if (update == null || isFinishing() || isDestroyed() || !update.matches(mChannel, mViewModel.getZoneId())) return;
+        Epg epg = update.guide();
+        if (!mChannel.getTvgId().equals(epg.getKey())) return;
         EpgData data = epg.getEpgData();
         mEpgDataAdapter.addAll(epg.getList());
         mLive.onEpgChanged(data);
@@ -679,7 +689,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void onXmlParsed(boolean success) {
-        if (mChannel != null && success) mViewModel.getEpg(mChannel);
+        if (mChannel != null && success) mViewModel.getMobileEpg(mChannel);
     }
 
     private void stopPlayer() {

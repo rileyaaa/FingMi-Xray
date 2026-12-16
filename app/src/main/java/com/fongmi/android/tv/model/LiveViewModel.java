@@ -34,6 +34,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     private final MutableLiveData<Boolean> xml;
     private final MutableLiveData<Live> live;
     private final MutableLiveData<Epg> epg;
+    private final MutableLiveData<MobileGuide> mobileEpg = new MutableLiveData<>();
 
     private final ViewModelTaskRunner<TaskType> tasks;
     private final LivePlaybackState playbackState;
@@ -67,6 +68,10 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     public LiveData<Epg> epg() {
         return epg;
+    }
+
+    public LiveData<MobileGuide> mobileEpg() {
+        return mobileEpg;
     }
 
     public LiveData<Live> live() {
@@ -153,8 +158,20 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
         execute(TaskType.XML, () -> LiveApi.parseXml(item), xml::postValue, error -> xml.postValue(false));
     }
 
-    public void getEpg(Channel item) {
-        execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId), epg::postValue, error -> epg.postValue(new Epg()));
+    public void getMobileEpg(Channel item) {
+        ZoneId zone = zoneId;
+        Object source = item.manualPlaybackScope();
+        // Check latest-request ownership when the result is delivered, not before posting it.
+        tasks.execute(TaskType.EPG, TaskType.EPG.timeout, () -> LiveApi.getEpg(item, zone),
+                guide -> {
+                    if (guide != null) mobileEpg.setValue(new MobileGuide(item, source, zone, guide));
+                }, ignored -> {}, App::post);
+    }
+
+    public record MobileGuide(Channel channel, Object source, ZoneId zone, Epg guide) {
+        public boolean matches(Channel current, ZoneId currentZone) {
+            return current != null && channel == current && source == current.manualPlaybackScope() && zone.equals(currentZone);
+        }
     }
 
     // TV-only jobs. Keep task cancellation separate from playback calls even
