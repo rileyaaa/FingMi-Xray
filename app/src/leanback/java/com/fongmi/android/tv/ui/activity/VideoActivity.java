@@ -108,8 +108,11 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
 
@@ -128,6 +131,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private ViewGroup.LayoutParams mFrameParams;
     private VodInput mInput;
     private SpeedPressOwner mSpeedPressOwner;
+    private final Map<MediaSeekKey, MediaSeekPress> mMediaSeekPresses = new HashMap<>();
     private Clock mClock;
     private View mFocus1;
     private View mFocus2;
@@ -144,6 +148,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private boolean useParse;
 
     private record SpeedPressOwner(PlayerManager manager, Player engine, String id, long attempt) {}
+
+    private record MediaSeekKey(int device, int code) {}
+
+    private record MediaSeekPress(long downTime, BooleanSupplier webScope, PlayerManager manager, Player engine,
+                                  Player controller, String id, long attempt) {}
 
     public static void push(FragmentActivity activity, String text) {
         if (TextUtils.isEmpty(text)) return;
@@ -319,13 +328,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void onServiceDisconnected(ComponentName name) {
         fingmiPipe.stop();
         super.onServiceDisconnected(name);
-        if (mInput != null) mInput.cancelControls();
+        cancelInputForPlaybackChange();
     }
 
     @Override
     protected void onPlaybackBindingReplaced() {
         App.removeCallbacks(mWebControlFocus);
-        if (mInput != null) mInput.cancelControls();
+        cancelInputForPlaybackChange();
         fingmiPipe.stop();
         super.onPlaybackBindingReplaced();
     }
@@ -605,14 +614,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onPlaybackRequested() {
-        mInput.cancelControls();
+        cancelInputForPlaybackChange();
         showProgress();
     }
 
     // Capture history first and retire before changing the Intent: the old
     // history key identifies our player while the next detail is unresolved.
     private void retireVodSource() {
-        mInput.cancelControls();
+        cancelInputForPlaybackChange();
         mClock.setCallback(null);
         if (!stopWebPlayback() && isPlaybackCurrent()) {
             player().reset();
@@ -678,7 +687,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void stopVideoPlayback(boolean episodeTransition) {
-        mInput.cancelControls();
+        cancelInputForPlaybackChange();
         if (!isBindingOwner()) return;
         stopPlaybackForRefresh(episodeTransition);
         fingmiPipe.stop();
@@ -1647,7 +1656,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
-        mInput.cancelControls();
+        cancelInputForPlaybackChange();
         if (tag instanceof VodPlayRequest request) mVod.onPreloadTransition(request, oldPositionMs, oldDurationMs);
     }
 
@@ -1731,7 +1740,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onWebPlaybackChanged(boolean active) {
         App.removeCallbacks(mWebControlFocus);
-        if (mInput != null) mInput.cancelControls();
+        cancelInputForPlaybackChange();
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.reset, mBinding.control.action.replay, mBinding.control.action.repeat, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, mBinding.control.action.danmaku, mBinding.control.action.edition, mBinding.control.action.chapter, mBinding.control.action.opening, mBinding.control.action.ending);
         if (active) {
             if (isVisible(mBinding.control.getRoot())) {
@@ -1816,15 +1825,58 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return player().isPlaying() || ((isDiscMenuActive() || (isEnded() && isIsoPlaybackOngoing())) && controller().getPlayWhenReady());
     }
 
-    private boolean onSeekBack() {
-        return onMediaSeek(false);
+    private void cancelInputForPlaybackChange() {
+        mMediaSeekPresses.clear();
+        if (mInput != null) mInput.cancelControls();
     }
 
-    private boolean onSeekForward() {
-        return onMediaSeek(true);
+    private boolean handleMediaSeekKey(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (code != KeyEvent.KEYCODE_MEDIA_FAST_FORWARD && code != KeyEvent.KEYCODE_MEDIA_REWIND) return false;
+        MediaSeekKey key = new MediaSeekKey(event.getDeviceId(), code);
+        if (KeyUtil.isActionDown(event)) {
+            if (event.getRepeatCount() == 0) {
+                mMediaSeekPresses.remove(key);
+                if (!event.isCanceled() && canUseMediaSeekKey()) {
+                    if (isWebPlaybackActive()) {
+                        mMediaSeekPresses.put(key, new MediaSeekPress(event.getDownTime(), captureWebMediaSeekScope(), null, null, null, null, 0));
+                    } else if (hasNativeController()) {
+                        PlayerManager manager = player();
+                        String id = manager.getPlaybackId();
+                        Player engine = manager.getPlayer();
+                        if (id != null && engine != null) {
+                            mMediaSeekPresses.put(key, new MediaSeekPress(event.getDownTime(), null, manager,
+                                    engine, controller(), id, manager.getPlaybackAttempt()));
+                        }
+                    }
+                }
+            }
+            // Preserve existing dispatch on DOWN; the seek itself is release-only.
+            return false;
+        }
+        if (!KeyUtil.isActionUp(event)) return false;
+        MediaSeekPress press = mMediaSeekPresses.get(key);
+        if (press != null && press.downTime() == event.getDownTime()) {
+            mMediaSeekPresses.remove(key);
+            if (!event.isCanceled() && ownsMediaSeekPress(press)) onMediaSeek(code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD);
+        }
+        // An unmatched release must not seek or cancel another pending seek.
+        return true;
     }
 
-    private boolean onMediaSeek(boolean forward) {
+    private boolean canUseMediaSeekKey() {
+        return hasWindowFocus() && !isFinishing() && !isDestroyed() && isBindingOwner();
+    }
+
+    private boolean ownsMediaSeekPress(MediaSeekPress press) {
+        if (!canUseMediaSeekKey()) return false;
+        if (press.webScope() != null) return press.webScope().getAsBoolean();
+        return hasNativeController() && press.manager() == player() && press.engine() == player().getPlayer()
+                && press.controller() == controller() && press.id().equals(player().getPlaybackId())
+                && press.attempt() == player().getPlaybackAttempt();
+    }
+
+    private void onMediaSeek(boolean forward) {
         mInput.cancelSeek();
         if (isWebPlaybackActive()) {
             // Match the TV's relative step, but keep the page playing or paused
@@ -1836,7 +1888,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             if (forward) controller().seekForward();
             else controller().seekBack();
         }
-        return true;
     }
 
     private boolean isFullscreen() {
@@ -1909,8 +1960,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             rememberControlFocus();
         }
         if (isFullscreen() && isGone(mBinding.control.getRoot()) && isBindingOwner() && mInput.onKeyEvent(event)) return true;
-        if (KeyUtil.isMediaFastForward(event)) return event.isCanceled() || onSeekForward();
-        if (KeyUtil.isMediaRewind(event)) return event.isCanceled() || onSeekBack();
+        if (handleMediaSeekKey(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -2061,6 +2111,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) {
+            mMediaSeekPresses.clear();
             App.removeCallbacks(mWebControlFocus);
             if (mInput != null) mInput.cancelSpeedPress();
         } else if (mBinding != null && isWebPlaybackActive() && mBinding.control.getRoot().isShown() && !rememberControlFocus()) {
@@ -2071,7 +2122,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onPause() {
         App.removeCallbacks(mWebControlFocus);
-        if (mInput != null) mInput.cancelControls();
+        cancelInputForPlaybackChange();
         if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
         TvNetworkRecovery.paused(this);
         super.onPause();

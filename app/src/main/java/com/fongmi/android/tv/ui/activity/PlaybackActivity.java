@@ -650,6 +650,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return positionMs < 0 ? 0 : Math.clamp(positionMs + deltaMs, 0, durationMs);
     }
 
+    protected final BooleanSupplier captureWebMediaSeekScope() {
+        BrowserWebView view = webView;
+        if (view == null || !isBindingOwner()) return () -> false;
+        BooleanSupplier page = view.captureRelativeSeekScope();
+        return () -> webView == view && isBindingOwner() && page.getAsBoolean();
+    }
+
     protected void seekWebPlaybackBy(long deltaMs) {
         if (isWebPlaybackActive()) webView.seekVideoBy(deltaMs);
     }

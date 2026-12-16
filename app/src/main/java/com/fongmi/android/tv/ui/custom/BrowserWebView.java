@@ -41,6 +41,7 @@ import org.json.JSONObject;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
 
 @SuppressLint("ViewConstructor")
@@ -346,6 +347,13 @@ public final class BrowserWebView extends WebView {
         ++relativeSeekGeneration;
         long targetMs = Math.max(0, Math.min(positionMs, state.durationMs()));
         evaluateJavascript(BrowserScripts.SEEK.replace("%s", Double.toString(targetMs / 1000.0)), null);
+    }
+
+    /** A TV media key can be held while the current page navigates in this WebView. */
+    public BooleanSupplier captureRelativeSeekScope() {
+        int load = loadGeneration;
+        int page = pageGeneration;
+        return () -> !failureReported && canSeekTarget(load, page);
     }
 
     public void seekVideoBy(long deltaMs) {
