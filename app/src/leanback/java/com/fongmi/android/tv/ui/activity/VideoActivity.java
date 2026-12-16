@@ -66,6 +66,7 @@ import com.fongmi.android.tv.playback.vod.VodPlayRequest;
 import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
 import com.fongmi.android.tv.playback.vod.VodPlaybackMedia;
+import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.service.PlaybackService;
@@ -126,6 +127,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private QuickAdapter mQuickAdapter;
     private ViewGroup.LayoutParams mFrameParams;
     private VodInput mInput;
+    private SpeedPressOwner mSpeedPressOwner;
     private Clock mClock;
     private View mFocus1;
     private View mFocus2;
@@ -140,6 +142,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private boolean externalPlaybackCompleted;
     private String externalDocumentId;
     private boolean useParse;
+
+    private record SpeedPressOwner(PlayerManager manager, Player engine, String id, long attempt) {}
 
     public static void push(FragmentActivity activity, String text) {
         if (TextUtils.isEmpty(text)) return;
@@ -1678,7 +1682,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-        if (!playWhenReady && isOwner()) mInput.cancelSeek();
+        if (!playWhenReady && mInput != null && isOwner()) {
+            mInput.cancelSeek();
+            mInput.cancelSpeedPress();
+        }
     }
 
     @Override
@@ -1934,14 +1941,30 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public boolean onSpeedPressStart() {
-        if (!isNativePlaybackCurrent() || !player().isPlaying()) return false;
-        return PlaybackAction.startSpeedPress(player(), mBinding.widget.message);
+        if (!hasWindowFocus() || !isNativePlaybackCurrent()) return false;
+        PlayerManager owner = player();
+        if (!owner.isPlaying()) return false;
+        Player engine = owner.getPlayer();
+        String id = owner.getPlaybackId();
+        if (engine == null || id == null) return false;
+        SpeedPressOwner press = new SpeedPressOwner(owner, engine, id, owner.getPlaybackAttempt());
+        if (!PlaybackAction.startSpeedPress(owner, mBinding.widget.message)) return false;
+        mSpeedPressOwner = press;
+        return true;
     }
 
     @Override
     public void onSpeedPressEnd() {
-        if (isNativePlaybackCurrent()) PlaybackAction.endSpeedPress(player(), mBinding.widget.message);
-        else PlaybackAction.hideSpeedHint(mBinding.widget.message);
+        SpeedPressOwner press = mSpeedPressOwner;
+        mSpeedPressOwner = null;
+        // A replaced episode can reuse the same service, history key and engine.
+        if (press != null && isNativePlaybackCurrent() && player() == press.manager()
+                && player().getPlayer() == press.engine() && press.id().equals(player().getPlaybackId())
+                && press.attempt() == player().getPlaybackAttempt()) {
+            PlaybackAction.endSpeedPress(press.manager(), mBinding.widget.message);
+        } else {
+            PlaybackAction.hideSpeedHint(mBinding.widget.message);
+        }
     }
 
     @Override
@@ -2039,6 +2062,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) {
             App.removeCallbacks(mWebControlFocus);
+            if (mInput != null) mInput.cancelSpeedPress();
         } else if (mBinding != null && isWebPlaybackActive() && mBinding.control.getRoot().isShown() && !rememberControlFocus()) {
             App.post(mWebControlFocus, 0);
         }

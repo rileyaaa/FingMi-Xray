@@ -12,8 +12,9 @@ import java.util.Map;
 public final class VodInput extends SeekInput<VodInput.Listener> {
 
     private record RemoteKey(int device, int code) {}
+    private record Press(long downTime, boolean up) {}
 
-    private final Map<RemoteKey, Long> presses = new HashMap<>();
+    private final Map<RemoteKey, Press> presses = new HashMap<>();
     private RemoteKey speedKey;
     private boolean fullscreen;
 
@@ -43,6 +44,13 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
         finishSpeedPress();
     }
 
+    public void cancelSpeedPress() {
+        // A held UP can start a new speed gesture on its first repeat, even on another remote.
+        presses.values().removeIf(Press::up);
+        speedKey = null;
+        finishSpeedPress();
+    }
+
     private boolean isSupportedKey(KeyEvent event) {
         return KeyUtil.isEnterKey(event) || KeyUtil.isUpKey(event) || KeyUtil.isDownKey(event) || KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event);
     }
@@ -56,7 +64,7 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
     private void handleKeyEvent(KeyEvent event) {
         if (onSeekKey(event)) return;
         RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode());
-        long time = event.getDownTime();
+        Press press = new Press(event.getDownTime(), KeyUtil.isUpKey(event));
         if (KeyUtil.isActionDown(event)) {
             if (event.getRepeatCount() == 0) {
                 // A new DOWN can replace a press whose UP was consumed by another view.
@@ -64,15 +72,15 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
                     speedKey = null;
                     finishSpeedPress();
                 }
-                presses.put(key, time);
+                presses.put(key, press);
             }
             // A first long-press repeat may arrive after the title or binding changed.
-            if (event.isLongPress() && KeyUtil.isUpKey(event) && !isSpeedPressActive()
-                    && Long.valueOf(time).equals(presses.get(key))) {
+            if (event.isLongPress() && press.up() && !isSpeedPressActive()
+                    && press.equals(presses.get(key))) {
                 beginSpeedPress();
                 if (isSpeedPressActive()) speedKey = key;
             }
-        } else if (KeyUtil.isActionUp(event) && presses.remove(key, time)) {
+        } else if (KeyUtil.isActionUp(event) && presses.remove(key, press)) {
             if (key.equals(speedKey)) {
                 speedKey = null;
                 finishSpeedPress(); // Canceled releases still restore the old speed.
