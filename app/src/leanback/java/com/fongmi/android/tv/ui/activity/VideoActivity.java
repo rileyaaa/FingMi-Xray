@@ -637,6 +637,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.player.setDefaultArtwork(null);
         if (previous != null && !isDestroyed()) Glide.with(this).clear(previous);
         mBinding.content.setTag(null);
+        mBinding.control.action.opening.setText(openingText(History.AUTO_SKIP));
+        mBinding.control.action.ending.setText(endingText(History.AUTO_SKIP));
         mBinding.widget.title.setText("");
         mBinding.widget.subtitle.setText("");
         mBinding.widget.subtitle.setVisibility(View.GONE);
@@ -1268,6 +1270,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return position > 0 && position < duration;
     }
 
+    private boolean canEditSkipBounds() {
+        return mVod != null && !isFinishing() && !isDestroyed() && isBindingOwner()
+                && !isWebPlaybackActive() && mVod.ownsHistory(mHistory);
+    }
+
     private void onOpening() {
         if (!isNativePlaybackCurrent()) return;
         var current = player();
@@ -1277,11 +1284,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onOpeningAdd() {
-        setOpening(Math.max(0, Math.max(0, mHistory.getOpening()) + 1000));
+        if (canEditSkipBounds()) setOpening(Math.max(0, Math.max(0, mHistory.getOpening()) + 1000));
     }
 
     private void onOpeningSub() {
-        setOpening(Math.max(0, Math.max(0, mHistory.getOpening()) - 1000));
+        if (canEditSkipBounds()) setOpening(Math.max(0, Math.max(0, mHistory.getOpening()) - 1000));
     }
 
     private boolean onOpeningReset() {
@@ -1290,6 +1297,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setOpening(long opening) {
+        if (!canEditSkipBounds()) return;
         mVod.setOpening(opening);
         mBinding.control.action.opening.setText(openingText(opening));
     }
@@ -1307,11 +1315,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onEndingAdd() {
-        setEnding(Math.max(0, Math.max(0, mHistory.getEnding()) + 1000));
+        if (canEditSkipBounds()) setEnding(Math.max(0, Math.max(0, mHistory.getEnding()) + 1000));
     }
 
     private void onEndingSub() {
-        setEnding(Math.max(0, Math.max(0, mHistory.getEnding()) - 1000));
+        if (canEditSkipBounds()) setEnding(Math.max(0, Math.max(0, mHistory.getEnding()) - 1000));
     }
 
     private boolean onEndingReset() {
@@ -1320,6 +1328,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setEnding(long ending) {
+        if (!canEditSkipBounds()) return;
         mVod.setEnding(ending);
         mBinding.control.action.ending.setText(endingText(ending));
     }
