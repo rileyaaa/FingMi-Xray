@@ -53,7 +53,9 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     }
 
     private void checkPermission() {
-        PermissionUtil.requestFile(this, allGranted -> update(Path.root()));
+        PermissionUtil.requestFile(this, allGranted -> {
+            if (dir == null && !isFinishing() && !isDestroyed()) update(Path.root());
+        });
     }
 
     private void update(File dir) {
@@ -64,8 +66,11 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     }
 
     @Override
-    public void onItemClick(File file) {
-        if (file.isDirectory()) {
+    public void onItemClick(File file, boolean directory) {
+        if (dir == null || isFinishing() || isDestroyed() || !dir.equals(file.getParentFile())) return;
+        if (!file.canRead() || !(directory ? file.isDirectory() : file.isFile())) {
+            update(dir);
+        } else if (directory) {
             update(file);
         } else {
             setResult(RESULT_OK, new Intent().setData(Uri.fromFile(file)));
@@ -75,16 +80,15 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == android.R.id.home) onBackInvoked();
-        return super.onOptionsItemSelected(item);
+        if (item.getItemId() != android.R.id.home) return super.onOptionsItemSelected(item);
+        onBackInvoked();
+        return true;
     }
 
     @Override
     protected void onBackInvoked() {
-        if (isRoot()) {
-            super.onBackInvoked();
-        } else {
-            update(dir.getParentFile());
-        }
+        File parent = dir == null ? null : dir.getParentFile();
+        if (parent == null || isRoot()) super.onBackInvoked();
+        else update(parent);
     }
 }

@@ -43,14 +43,18 @@ public class FileAdapter extends RecyclerView.Adapter<FileAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         File file = mItems.get(position);
+        boolean directory = file.isDirectory();
         holder.binding.name.setText(file.getName());
-        holder.binding.image.setImageResource(file.isDirectory() ? R.drawable.ic_folder : R.drawable.ic_file);
-        holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(file));
+        holder.binding.image.setImageResource(directory ? R.drawable.ic_folder : R.drawable.ic_file);
+        holder.binding.getRoot().setOnClickListener(v -> {
+            int row = holder.getBindingAdapterPosition();
+            if (row >= 0 && row < mItems.size() && mItems.get(row) == file) mListener.onItemClick(file, directory);
+        });
     }
 
     public interface OnClickListener {
 
-        void onItemClick(File file);
+        void onItemClick(File file, boolean directory);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
