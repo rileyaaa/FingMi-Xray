@@ -47,6 +47,7 @@ import java.io.IOException;
  */
 final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provider {
     private record Pending(long sequence, ListenableFutureTask<Void> operation) { }
+    private record AudioOffsetCompletion(long sequence, Runnable changed) { }
     private static final AtomicLong NEXT_ITEM = new AtomicLong();
     private final long trackNamespace = NEXT_ITEM.incrementAndGet();
     private final MediaItem media;
@@ -60,6 +61,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     private final PlaybackException failure = new PlaybackException(
             "MPV item playback failed", null, PlaybackException.ERROR_CODE_UNSPECIFIED);
     private boolean closing;
+    private AudioOffsetCompletion audioOffsetCompletion;
     private MpvOwnedBridge.Clock lastClock;
     private Catalog displayed;
     private MpvTvCaptions captionOwner;
@@ -280,6 +282,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
             if (next.sequence <= sample.confirmed()) next.operation.run();
             else next.operation.cancel(false);
         }
+        settleAudioOffset(sample.confirmed(), terminal);
         // Future completion can re-enter through a Player listener.
         if (!closing) invalidateState();
         if (!closing && !terminal) {
@@ -554,8 +557,22 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     void setAudioOffsetMs(long value) {
+        setAudioOffsetMs(value, null);
+    }
+
+    void setAudioOffsetMs(long value, Runnable changed) {
         verifyApplicationThread();
-        if (!closing) worker.setAudioOffsetMs(value);
+        if (closing) return;
+        long sequence = worker.setAudioOffsetMs(value);
+        // Relative controls can keep reading the requested value; notify separately when the latest update settles.
+        if (sequence > 0) audioOffsetCompletion = changed == null ? null : new AudioOffsetCompletion(sequence, changed);
+    }
+
+    private void settleAudioOffset(long confirmed, boolean terminal) {
+        AudioOffsetCompletion completion = audioOffsetCompletion;
+        if (completion == null || !terminal && completion.sequence() > confirmed) return;
+        audioOffsetCompletion = null;
+        if (!closing) completion.changed().run();
     }
 
     long getAudioOffsetMs() {
@@ -579,6 +596,7 @@ final class MpvItemPlayer extends SimpleBasePlayer implements MediaChapter.Provi
     }
 
     @Override protected ListenableFuture<?> handleRelease() {
+        audioOffsetCompletion = null;
         closing = true;
         if (captionOwner != null) captionOwner.close();
         worker.close();

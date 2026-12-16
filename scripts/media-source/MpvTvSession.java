@@ -73,6 +73,8 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     private MpvVideoEqualizer equalizer = MpvVideoEqualizer.DEFAULT;
     private SubtitleOffsets offsets = SubtitleOffsets.ZERO;
     private long audioOffsetMs;
+    private record OffsetObserver(Runnable changed) { }
+    private OffsetObserver offsetObserver;
     private float volume = 1f, unmuteVolume = 1f;
     private int repeatMode = REPEAT_MODE_OFF;
 
@@ -130,7 +132,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
                 if (!rate.equals(PlaybackParameters.DEFAULT)) item.handleSetPlaybackParameters(rate);
                 if (style != null) item.setSubtitleOptions(style);
                 if (!equalizer.equals(MpvVideoEqualizer.DEFAULT)) item.setVideoEqualizer(equalizer);
-                if (audioOffsetMs != 0) item.setAudioOffsetMs(audioOffsetMs);
+                if (audioOffsetMs != 0) applyAudioOffset(item, audioOffsetMs);
                 if (!offsets.equals(SubtitleOffsets.ZERO)) item.setSubtitleOffsets(offsets);
                 if (snapshot.playWhenReady != play) item.handleSetPlayWhenReady(play);
             }
@@ -251,6 +253,7 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
 
     @Override protected ListenableFuture<?> handleRelease() {
         released = true;
+        offsetObserver = null;
         prepared = false;
         ui.removeCallbacks(pulse);
         detach(false);
@@ -410,8 +413,27 @@ public class MpvTvSession extends SimpleBasePlayer implements MediaChapter.Provi
     public final void setAudioOffsetMs(long value) {
         verifyApplicationThread();
         if (released || value < -10000 || value > 10000) return;
-        if (initialized) item.setAudioOffsetMs(value);
+        if (initialized) applyAudioOffset(item, value);
         else audioOffsetMs = value;
+    }
+
+    public final Runnable observeAudioOffset(Runnable changed) {
+        verifyApplicationThread();
+        if (released) return () -> { };
+        var observer = new OffsetObserver(Objects.requireNonNull(changed));
+        offsetObserver = observer;
+        return () -> {
+            verifyApplicationThread();
+            if (offsetObserver == observer) offsetObserver = null;
+        };
+    }
+
+    private void applyAudioOffset(MpvItemPlayer current, long value) {
+        current.setAudioOffsetMs(value, () -> {
+            var observer = offsetObserver;
+            // A newly opened panel can observe the current item, but not a receipt from an outgoing item.
+            if (!released && initialized && item == current && observer != null) observer.changed().run();
+        });
     }
 
     public final SubtitleOffsets getSubtitleOffsets() {

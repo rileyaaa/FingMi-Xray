@@ -277,9 +277,15 @@ def manager(src):
 def panel(src):
     src = one(src, "if (exo.getAudioProcessingSupport() != ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE) return true;",
               "if (player.exoOutputReady()) return true;")
-    return one(src, """return eventSource.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET)
+    src = one(src, """return eventSource.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET)
                 && eventSource.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET);""",
-               "return player.supportsAudioOffset();")
+              "return player.supportsAudioOffset();")
+    return one(src, """    private Runnable observeAudioOffset() {
+        return null;
+    }""", """    private Runnable observeAudioOffset() {
+        return eventSource instanceof androidx.media3.mpvplayer.MpvPlayer mpv
+                ? mpv.observeAudioOffset(this::syncOffsetSlider) : null;
+    }""")
 
 
 def effects(src):

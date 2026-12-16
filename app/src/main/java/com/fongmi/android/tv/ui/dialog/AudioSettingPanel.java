@@ -79,6 +79,7 @@ final class AudioSettingPanel implements Player.Listener {
     private final PlayerManager player;
     @Nullable private final Player eventSource;
     @Nullable private Runnable stopObservingAudioOutput;
+    @Nullable private Runnable stopObservingAudioOffset;
     private final List<ViewSettingSliderBinding> bandViews;
     private AudioEffectBands bands;
     private int currentTab;
@@ -107,10 +108,12 @@ final class AudioSettingPanel implements Player.Listener {
         updateControls();
         if (eventSource != null) eventSource.addListener(this);
         stopObservingAudioOutput = player.observeAudioOutput(this::updateAudioOutput);
+        stopObservingAudioOffset = observeAudioOffset();
     }
 
     void release() {
         released = true;
+        if (stopObservingAudioOffset != null) stopObservingAudioOffset.run();
         if (eventSource != null) eventSource.removeListener(this);
         if (stopObservingAudioOutput != null) stopObservingAudioOutput.run();
         binding.tabGroup.clearOnButtonCheckedListeners();
@@ -344,6 +347,11 @@ final class AudioSettingPanel implements Player.Listener {
             }
             syncOffsetSlider();
         });
+    }
+
+    @Nullable
+    private Runnable observeAudioOffset() {
+        return null;
     }
 
     private void syncOffsetSlider() {
