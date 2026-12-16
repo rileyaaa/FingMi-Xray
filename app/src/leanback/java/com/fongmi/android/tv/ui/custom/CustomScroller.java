@@ -87,6 +87,14 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
     }
 
     public void endLoading(Result result) {
+        endLoading(result, false);
+    }
+
+    public void endCategoryPage(Result result) {
+        endLoading(result, true);
+    }
+
+    private void endLoading(Result result, boolean category) {
         if (!isLoading()) return;
         if (awaitingFirstPage) {
             awaitingFirstPage = false;
@@ -96,6 +104,8 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
             }
         }
         int pageCount = result.getPageCount();
+        // A negative category page count is not a finite last page.
+        if (category && pageCount < 0) pageCount = 0;
         if (result.getList().isEmpty()) {
             // A provider can declare this the last page even when it returns no rows.
             // An unclassified empty response can also be a transport failure, so keep it retryable.

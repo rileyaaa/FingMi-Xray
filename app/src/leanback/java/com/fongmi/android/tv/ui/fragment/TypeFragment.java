@@ -175,7 +175,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         int size = result.getList().size();
         mBinding.progressLayout.showContent(first & flag, size);
         mBinding.swipeLayout.setRefreshing(false);
-        mScroller.endLoading(result);
+        mScroller.endCategoryPage(result);
         if (size > 0) addVideo(result);
     }
 
