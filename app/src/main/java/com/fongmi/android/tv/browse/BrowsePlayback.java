@@ -47,9 +47,17 @@ public final class BrowsePlayback {
 
     public static MediaItem withBookmark(MediaItem item, @Nullable History bookmark) {
         BrowsePlayback playback = from(item);
-        if (playback == null || playback.history == null || bookmark == null || !playback.history.getKey().equals(bookmark.getKey())) return item;
+        if (playback == null || playback.history == null || bookmark == null || playback.history.getCid() != bookmark.getCid()
+                || !playback.history.getKey().equals(bookmark.getKey())) return item;
         History history = playback.history.copy();
-        boolean same = history.getVodFlag().equals(bookmark.getVodFlag()) && history.getEpisodeUrl().equals(bookmark.getEpisodeUrl());
+        String flag = history.getVodFlag();
+        String id = history.getEpisodeUrl();
+        boolean sameSource = flag != null && flag.equals(bookmark.getVodFlag()) && !id.isBlank() && id.equals(bookmark.getEpisodeUrl());
+        String name = history.getVodRemarks();
+        String savedName = bookmark.getVodRemarks();
+        // A legacy bookmark may be resolved by a unique ID, but cannot prove a live handoff.
+        if (sameSource && name.isBlank() && savedName.isBlank()) return item;
+        boolean same = sameSource && name.equals(savedName);
         history.setPosition(same ? bookmark.getPosition() : C.TIME_UNSET);
         history.setDuration(same ? bookmark.getDuration() : C.TIME_UNSET);
         return item.buildUpon().setTag(new BrowsePlayback(playback.mediaId, playback.result, history, null)).build();

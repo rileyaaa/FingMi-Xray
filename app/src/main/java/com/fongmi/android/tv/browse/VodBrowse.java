@@ -75,15 +75,16 @@ class VodBrowse {
         synchronized (VodBrowse.class) {
             if (buildEpIndex(key, flag, history, generation) == C.INDEX_UNSET) return ImmutableList.of();
             ImmutableList.Builder<MediaItem> items = ImmutableList.builder();
-            items.add(BrowseTree.playable(VOD_PLAY + key, ResUtil.getString(R.string.auto_resume), history.getVodRemarks(), BrowseTree.icon(R.drawable.ic_browse_resume)));
-            for (int i = 0; i < flag.getEpisodes().size(); i++) items.add(episodeItem(key, flag, i, history, vod));
+            int bookmarkIndex = findBookmarkIndex(flag, history);
+            int resumeIndex = bookmarkIndex == C.INDEX_UNSET ? 0 : bookmarkIndex;
+            items.add(BrowseTree.playable(VOD_PLAY + key, ResUtil.getString(R.string.auto_resume), flag.getEpisodes().get(resumeIndex).getName(), BrowseTree.icon(R.drawable.ic_browse_resume)));
+            for (int i = 0; i < flag.getEpisodes().size(); i++) items.add(episodeItem(key, flag, i, history, vod, i == bookmarkIndex));
             return items.build();
         }
     }
 
-    private static MediaItem episodeItem(String key, Flag flag, int index, History history, Vod vod) {
+    private static MediaItem episodeItem(String key, Flag flag, int index, History history, Vod vod, boolean current) {
         Episode episode = flag.getEpisodes().get(index);
-        boolean current = flag.getFlag().equals(history.getVodFlag()) && episode.getUrl().equals(history.getEpisodeUrl());
         return BrowseTree.playable(VOD_EP + epNavKey(key, flag.getFlag(), index), episode.getName(), current ? ResUtil.getString(R.string.auto_current_episode) : vod.getName(history.getVodName()), history.getVodPic());
     }
 
@@ -242,11 +243,28 @@ class VodBrowse {
     }
 
     private static int findCurrentIndex(@NonNull Flag flag, @NonNull History history) {
-        String currentUrl = history.getEpisode() != null ? history.getEpisode().getUrl() : null;
-        if (TextUtils.isEmpty(currentUrl)) return 0;
+        int index = findBookmarkIndex(flag, history);
+        return index == C.INDEX_UNSET ? 0 : index;
+    }
+
+    private static int findBookmarkIndex(Flag flag, History history) {
+        String id = history.getEpisodeUrl();
+        String name = history.getVodRemarks();
+        if (id.isBlank() || !flag.getFlag().equals(history.getVodFlag())) return C.INDEX_UNSET;
+        // Some providers give several labeled episodes the same request ID.
         List<Episode> episodes = flag.getEpisodes();
-        for (int i = 0; i < episodes.size(); i++) if (episodes.get(i).getUrl().equals(currentUrl)) return i;
-        return 0;
+        int legacyMatch = C.INDEX_UNSET;
+        for (int i = 0; i < episodes.size(); i++) {
+            Episode episode = episodes.get(i);
+            if (!id.equals(episode.getUrl())) continue;
+            if (!name.isBlank()) {
+                if (name.equals(episode.getName())) return i;
+                continue; // Do not substitute a remaining sibling for the saved label.
+            }
+            if (legacyMatch != C.INDEX_UNSET) return C.INDEX_UNSET;
+            legacyMatch = i;
+        }
+        return legacyMatch;
     }
 
     @Nullable
@@ -272,7 +290,7 @@ class VodBrowse {
         Episode episode = flag.getEpisodes().get(entry.index);
         History saved = History.find(entry.historyKey);
         History history = (saved == null ? entry.history : saved).copy();
-        if (!entry.flagName.equals(history.getVodFlag()) || !episode.getUrl().equals(history.getEpisodeUrl())) {
+        if (!entry.flagName.equals(history.getVodFlag()) || findBookmarkIndex(flag, history) != entry.index) {
             history.setPosition(C.TIME_UNSET);
             history.setDuration(C.TIME_UNSET);
         }
