@@ -60,11 +60,16 @@ public final class DanmakuApi {
     }
 
     public void search(String name, String episode, Call.Factory scope, Consumer<List<Danmaku>> success, Consumer<Exception> error) {
+        searchAt(DanmakuSetting.getEffectiveApiUrl(), name, episode, scope, success, error);
+    }
+
+    public void searchAt(String endpoint, String name, String episode, Call.Factory scope,
+                         Consumer<List<Danmaku>> success, Consumer<Exception> error) {
         cancel();
         int id = requestId.get();
         Call call;
         try {
-            call = newCall(name, episode, scope);
+            call = newCall(endpoint, name, episode, scope);
         } catch (IllegalArgumentException e) {
             ApiCallback.post(id, requestId, () -> error.accept(new IOException(ResUtil.getString(R.string.error_play_url), e)));
             return;
@@ -77,10 +82,9 @@ public final class DanmakuApi {
         }));
     }
 
-    private Call newCall(String name, String episode, Call.Factory scope) {
+    private Call newCall(String url, String name, String episode, Call.Factory scope) {
         name = Trans.t2s(name);
         episode = Trans.t2s(episode);
-        String url = DanmakuSetting.getEffectiveApiUrl();
         return url.contains("{name}") || url.contains("{episode}") ? getCall(url, name, episode, scope) : postCall(url, name, episode, scope);
     }
 

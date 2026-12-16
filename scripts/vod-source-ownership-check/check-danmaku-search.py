@@ -17,8 +17,11 @@ api = (main / "api/DanmakuApi.java").read_text()
 callback = (main / "impl/ApiCallback.java").read_text()
 
 
-def method(text, name):
-    return re.search(rf"(?ms)^    (?:public|private|protected) [^\n]*?\b{name}\([^;{{}}]*\) \{{.*?^    \}}", text)[0]
+def method(text, name, *, optional=False):
+    match = re.search(rf"(?ms)^    (?:public|private|protected) [^\n]*?\b{name}\([^;{{}}]*\) \{{.*?^    \}}", text)
+    if not match and optional:
+        return ""
+    return match[0]
 
 
 source = """
@@ -43,11 +46,12 @@ class Search {
     static class Trans {static String t2s(String s){return "converted-"+s;}}
     static class R {static class string {static final int error_empty=1,error_play_url=2;}}
     static class ResUtil {static String getString(int n){return String.valueOf(n);}}
-    static class Notify {static void show(Object s){}}
+    static class Notify {static final List<Object> notices=new ArrayList<>();static void show(Object s){notices.add(s);}}
     static class Util {static void hideKeyboard(Object v){}}
     static class DanmakuSetting {
-        static String endpoint;
-        static String getEffectiveApiUrl(){return endpoint;}
+        static String endpoint,fallback="";
+        static String getEffectiveApiUrl(){return TextUtils.isEmpty(endpoint)?fallback:endpoint;}
+        static void putApiUrl(String url){endpoint=url;}
         static boolean isLoad(){return true;}
         static boolean isAuto(){return true;}
         static boolean isSpiderFirst(){return true;}
@@ -137,14 +141,17 @@ class Search {
     private PlayerManager player;
     private String playbackId;
     private boolean inputsInitialized;
-    int ready,errors;
-    void onSetting(){throw new AssertionError();}
-    void showProgress(){}
-    void showResults(boolean empty){if(!empty)ready++;else errors++;}
+    int ready,errors,settings;
+    boolean loading,visible;
+    void onSetting(){settings++;}
+    void showProgress(){loading=true;visible=false;}
+    void showResults(boolean empty){loading=false;visible=!empty;if(!empty)ready++;else errors++;}
     void dismiss(){}
-""" + "\n".join(l.replace("okhttp3.Call.", "Call.") for l in dialog.splitlines() if " playbackCalls;" in l) + "\n" + \
+""" + "\n".join(l.replace("okhttp3.Call.", "Call.") for l in dialog.splitlines()
+                 if " playbackCalls;" in l or "private String searchEndpoint;" in l) + "\n" + \
     "\n".join(method(dialog,n) for n in ["bindPlayer","bindSearchInputs","checkSearchPlayback","isCurrentPlayback",
-    "clearResults","getKeyword","search","onSuccess","onError","onItemClick"]) + """
+    "clearResults","getKeyword","search","onSuccess","onError","onItemClick","setDanmakuApi"]) + \
+    method(dialog, "checkSearchEndpoint", optional=True) + """
     static boolean exercise(boolean scoped,boolean get,String action){
         sent.clear();
         var x=new Search();
@@ -186,6 +193,65 @@ class Search {
         }
         if(action.equals("abandon")||action.equals("unbind"))valid &= first.cancelled;
         return valid;
+    }
+    static boolean endpoint(boolean scoped,boolean get,String event) {
+        sent.clear();Notify.notices.clear();
+        String sourceA="https://one.fixture.invalid/lookup"+(get?"/{name}/{episode}":"");
+        String sourceB="https://two.fixture.invalid/lookup"+(get?"/{name}/{episode}":"");
+        DanmakuSetting.endpoint=sourceA;DanmakuSetting.fallback="";
+        var x=new Search();var p=new PlayerManager();
+        if(scoped)p.scope=new Client();
+        x.bindPlayer(p);x.search();
+        Call first=sent.getFirst();
+        boolean success=!event.equals("clearError") && !event.equals("externError");
+        if(event.equals("clickOld")||event.equals("queryEmpty")) {first.finish(true);App.drain();}
+        Danmaku old=x.adapter.isEmpty()?null:x.adapter.getFirst();
+        switch(event) {
+            case "clear","clearError" -> {
+                first.finish(success);
+                x.setDanmakuApi("");
+            }
+            case "extern","externError" -> {
+                DanmakuSetting.endpoint="";
+                first.finish(success);
+            }
+            case "clickOld" -> {
+                DanmakuSetting.endpoint=sourceB;
+                x.onItemClick(old);
+            }
+            case "queryEmpty" -> {
+                x.searchBar.keyword.setText("");
+                x.setDanmakuApi(sourceB);
+            }
+            case "fallback","reselect" -> {
+                if(event.equals("fallback"))DanmakuSetting.fallback=sourceB;
+                first.finish(true);
+                x.setDanmakuApi(event.equals("fallback")?"":sourceA);
+            }
+            default -> throw new AssertionError();
+        }
+        App.drain();
+        int expected=event.equals("clickOld")||event.equals("queryEmpty")?1:0;
+        if(!Notify.notices.isEmpty()||p.chosen!=0||x.ready!=expected||!x.adapter.isEmpty()||x.visible)return false;
+        if(event.equals("fallback")||event.equals("reselect")){
+            if(sent.size()!=2||!first.cancelled||!x.loading)return false;
+            Call chosen=sent.getLast();
+            String prefix=event.equals("fallback")?"https://two.fixture.invalid":"https://one.fixture.invalid";
+            if(!chosen.request.address().startsWith(prefix)||chosen.owner!=first.owner)return false;
+            chosen.finish(true);App.drain();
+            return x.ready==1&&x.adapter.size()==1&&x.visible&&!x.loading;
+        }
+        return sent.size()==1&&!x.loading
+            && (!event.equals("clear")&&!event.equals("clearError")||first.cancelled);
+    }
+    static boolean capturedEndpoint() {
+        sent.clear();
+        DanmakuSetting.endpoint="https://two.fixture.invalid/lookup";
+        var factory=new Client();
+        var manual=new DanmakuApi();
+        """ + ('manual.searchAt("https://one.fixture.invalid/lookup","A","3",factory,items->{},failure->{});'
+              if "void searchAt(" in api else 'manual.search("A","3",factory,items->{},failure->{});') + """
+        return sent.size()==1&&sent.getFirst().request.address().equals("https://one.fixture.invalid/lookup");
     }
     static class VodConfig {
         static final VodConfig instance=new VodConfig();
@@ -277,6 +343,15 @@ class Search {
                 total++;if(exercise(scoped,get,event))ok++;
             }
         System.out.printf("TV_COMMENT_SEARCH %d/%d JVM manual GET/POST; synthetic queues only%n",ok,total);
+        int endpoints=1,correct=capturedEndpoint()?1:0;
+        for(boolean scoped:List.of(false,true))for(boolean get:List.of(false,true))
+            for(String event:List.of("clear","clearError","extern","externError","clickOld","queryEmpty","fallback","reselect")){
+                endpoints++;
+                if(endpoint(scoped,get,event))correct++;
+                else System.err.printf("COMMENT_ENDPOINT %s scoped=%s get=%s%n",event,scoped,get);
+            }
+        System.out.printf("TV_COMMENT_ENDPOINT %d/%d JVM; source removal, replacement and late receipts%n",correct,endpoints);
+        DanmakuSetting.fallback="";
         int good=0,count=0;
         for(boolean scoped:List.of(false,true))for(boolean get:List.of(false,true))
             for(String event:List.of("normal","error","disabled","append","stale","lost","handoff","cancel",
@@ -285,7 +360,7 @@ class Search {
                 count++;if(automatic(scoped,get,event))good++;
             }
         System.out.printf("TV_COMMENT_AUTO %d/%d JVM activation, failure, delayed ownership%n",good,count);
-        if(ok!=total||good!=count)System.exit(1);
+        if(ok!=total||good!=count||correct!=endpoints)System.exit(1);
     }
 }
 """
@@ -306,7 +381,8 @@ if len(sys.argv) == 2:
     api[api.index("public final class DanmakuApi"):] + """
     public static void main(String[] args) throws Exception {
         int passed=0;
-        for(boolean auto:List.of(false,true))for(boolean get:List.of(false,true)) {
+        for(String mode:List.of("automatic","manual","captured"))for(boolean get:List.of(false,true)) {
+            boolean auto=mode.equals("automatic");
             var seen=new ArrayList<Request>();
             var sent=new AtomicInteger();
             var cancelled=new AtomicInteger();
@@ -320,10 +396,13 @@ if len(sys.argv) == 2:
                     });
             };
             String base="https://fixture.invalid/comments";
-            DanmakuSetting.endpoint=base+(get?"/{name}/{episode}":"");
+            String selected=base+(get?"/{name}/{episode}":"");
+            DanmakuSetting.endpoint=mode.equals("captured")?"https://decoy.fixture.invalid":selected;
             var manual=new DanmakuApi();
             String title=get?"A":"A &B+";
             if(auto)DanmakuApi.searchInPlayback(title,"3",recorder,x->{});
+            else if(mode.equals("captured")) """ + ('manual.searchAt(selected,title,"3",recorder,x->{},e->{});'
+                                                  if "void searchAt(" in api else 'manual.search(title,"3",recorder,x->{},e->{});') + """
             else manual.search(title,"3",recorder,x->{},e->{});
             if(sent.get()!=1||seen.size()!=1||cancelled.get()!=0)throw new AssertionError("wrong call count");
             var req=seen.get(0);
@@ -344,7 +423,7 @@ if len(sys.argv) == 2:
             if(cancelled.get()!=1)throw new AssertionError("cancel");
             passed++;
         }
-        System.out.printf("TV_COMMENT_REQUEST %d/4 real OkHttp construction; fake transport, URI and conversion%n",passed);
+        System.out.printf("TV_COMMENT_REQUEST %d/6 real OkHttp construction; fake transport, URI and conversion%n",passed);
     }
 }
 """

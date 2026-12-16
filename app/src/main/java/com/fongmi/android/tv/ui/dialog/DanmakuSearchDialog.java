@@ -46,6 +46,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
     private DialogDanmakuSearchBinding binding;
     private PlayerManager player;
     private String playbackId;
+    private String searchEndpoint;
     private okhttp3.Call.Factory playbackCalls;
     private boolean inputsInitialized;
 
@@ -151,7 +152,7 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
 
     @Override
     public void onItemClick(Danmaku item) {
-        if (!checkSearchPlayback()) return;
+        if (!checkSearchEndpoint()) return;
         DanmakuApi.cancelAutomaticSearch();
         player.setDanmaku(item);
         dismiss();
@@ -181,34 +182,47 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
         if (!checkSearchPlayback()) return;
         String keyword = getKeyword();
         if (keyword.isEmpty()) return;
-        if (TextUtils.isEmpty(DanmakuSetting.getEffectiveApiUrl())) {
+        String endpoint = DanmakuSetting.getEffectiveApiUrl();
+        if (TextUtils.isEmpty(endpoint)) {
+            if (searchEndpoint != null) clearResults();
             onSetting();
             return;
         }
         String episode = binding.searchBar.episode.getText().toString().trim();
         Util.hideKeyboard(binding.searchBar.keyword);
+        searchEndpoint = endpoint;
         adapter.clear();
         showProgress();
-        api.search(keyword, episode, playbackCalls, this::onSuccess, this::onError);
+        api.searchAt(endpoint, keyword, episode, playbackCalls, this::onSuccess, this::onError);
     }
 
     @Override
     public void setDanmakuApi(String url) {
         DanmakuSetting.putApiUrl(url);
-        if (!TextUtils.isEmpty(DanmakuSetting.getEffectiveApiUrl())) search();
+        String endpoint = DanmakuSetting.getEffectiveApiUrl();
+        if (searchEndpoint != null && !searchEndpoint.equals(endpoint)) clearResults();
+        if (binding != null && !TextUtils.isEmpty(endpoint)) search();
     }
 
     private void onSuccess(List<Danmaku> items) {
-        if (!checkSearchPlayback()) return;
+        if (!checkSearchEndpoint()) return;
         adapter.addAll(items);
         showResults(items.isEmpty());
         if (items.isEmpty()) Notify.show(R.string.error_empty);
     }
 
     private void onError(Exception e) {
-        if (!checkSearchPlayback()) return;
+        if (!checkSearchEndpoint()) return;
         showResults(true);
         Notify.show(TextUtils.isEmpty(e.getMessage()) ? ResUtil.getString(R.string.error_empty) : e.getMessage());
+    }
+
+    private boolean checkSearchEndpoint() {
+        if (!checkSearchPlayback() || searchEndpoint == null) return false;
+        if (searchEndpoint.equals(DanmakuSetting.getEffectiveApiUrl())) return true;
+        // A reply or row from the old provider cannot act on the current playback.
+        clearResults();
+        return false;
     }
 
     private boolean checkSearchPlayback() {
@@ -224,13 +238,15 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
     }
 
     private void clearResults() {
+        searchEndpoint = null;
         api.cancel();
         adapter.clear();
-        showResults(true);
+        if (binding != null) showResults(true);
     }
 
     @Override
     public void onDestroyView() {
+        searchEndpoint = null;
         api.cancel();
         binding.recycler.setAdapter(null);
         adapter.clear();
