@@ -89,6 +89,14 @@ public interface VodPlaybackHost {
         return false;
     }
 
+    default boolean isRepeatingEpisode() {
+        return false;
+    }
+
+    default boolean seekWithinRepeatingEpisode(long position) {
+        return false;
+    }
+
     void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata);
 
     boolean preloadPlayback(Result result, long startPositionMs, MediaMetadata metadata, VodPlayRequest request);

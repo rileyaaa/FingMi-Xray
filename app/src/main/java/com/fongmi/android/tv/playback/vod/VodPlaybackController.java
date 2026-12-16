@@ -543,8 +543,10 @@ public class VodPlaybackController {
         VodPlayRequest request = state.getPlayingRequest();
         if (request == null) return;
         preloader.onTimeChanged();
+        if (state.getPlayingRequest() != request) return;
         History history = currentHistory();
         host.setPlaybackEnding(history == null ? 0 : history.getEnding());
+        if (state.getPlayingRequest() != request) return;
         historyPolicy.updateProgress(history, time, position, duration);
         if (history != null && duration > 0 && history.getEnding() > 0 && history.getEnding() + position >= duration) {
             skipEnding(history, duration, request);
@@ -556,7 +558,7 @@ public class VodPlaybackController {
 
     private void skipEnding(History history, long duration, VodPlayRequest request) {
         if (!host.isPlaybackEndingManaged() && !manualEndingTriggered) {
-            boolean triggered = skipToEnd(history, duration);
+            boolean triggered = skipToEnd(history, duration, duration - history.getEnding());
             if (state.getPlayingRequest() == request) manualEndingTriggered = triggered;
         }
     }
@@ -573,11 +575,17 @@ public class VodPlaybackController {
             host.seekPlayback(segment.getEnd());
             return;
         }
-        if (skipToEnd(history, duration) && state.getPlayingRequest() == request) activeSkip = segment;
+        if (skipToEnd(history, duration, segment.getStart()) && state.getPlayingRequest() == request) activeSkip = segment;
     }
 
-    private boolean skipToEnd(History history, long duration) {
+    private boolean skipToEnd(History history, long duration, long endingStart) {
         if (!state.hasEpisode()) return false;
+        if (host.isRepeatingEpisode()) {
+            long opening = openingPositionMs();
+            // Let native repeat finish this episode if restarting would land inside its ending.
+            if (opening >= endingStart || (duration > 0 && opening >= duration)) return false;
+            return host.seekWithinRepeatingEpisode(opening);
+        }
         boolean reversed = history != null && history.isRevPlay();
         if (!state.getRelativeEpisode(reversed ? -1 : 1).isSelected()) {
             nextEpisode(false);

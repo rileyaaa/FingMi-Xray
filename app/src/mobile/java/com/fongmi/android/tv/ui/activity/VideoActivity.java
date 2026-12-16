@@ -682,6 +682,22 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     @Override
+    public boolean isRepeatingEpisode() {
+        return isNativePlaybackCurrent() && player().isRepeatOne();
+    }
+
+    @Override
+    public boolean seekWithinRepeatingEpisode(long position) {
+        var controller = controller();
+        if (!isRepeatingEpisode() || controller == null || !controller.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return false;
+        mInput.cancelSeekTaps();
+        mSeekFeedback.clear();
+        // This automatic seek must not undo a pause received just before the time callback.
+        controller.seekTo(position);
+        return true;
+    }
+
+    @Override
     public void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata) {
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
