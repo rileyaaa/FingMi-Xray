@@ -5,6 +5,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaEdition;
 import androidx.recyclerview.widget.RecyclerView;
@@ -56,8 +57,15 @@ public class EditionAdapter extends RecyclerView.Adapter<EditionAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         MediaEdition item = mItems.get(position);
+        holder.bind(item);
         holder.binding.text.setSelected(item.selected);
         holder.binding.text.setText(getText(item));
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null);
+        super.onViewRecycled(holder);
     }
 
     private String getText(MediaEdition item) {
@@ -68,6 +76,7 @@ public class EditionAdapter extends RecyclerView.Adapter<EditionAdapter.ViewHold
     public class ViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
         private final AdapterEditionBinding binding;
+        @Nullable private MediaEdition item;
 
         public ViewHolder(@NonNull AdapterEditionBinding binding) {
             super(binding.getRoot());
@@ -75,9 +84,17 @@ public class EditionAdapter extends RecyclerView.Adapter<EditionAdapter.ViewHold
             itemView.setOnClickListener(this);
         }
 
+        private void bind(@Nullable MediaEdition next) {
+            if (item == next) return;
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            item = next;
+        }
+
         @Override
         public void onClick(View view) {
-            listener.onItemClick(mItems.get(getLayoutPosition()));
+            int position = getBindingAdapterPosition();
+            if (item != null && position >= 0 && position < mItems.size() && mItems.get(position) == item) listener.onItemClick(item);
         }
     }
 }

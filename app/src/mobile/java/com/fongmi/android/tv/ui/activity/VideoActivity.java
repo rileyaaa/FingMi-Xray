@@ -1101,7 +1101,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onEdition() {
-        EditionDialog.create().player(player()).show(this);
+        EditionDialog.create().show(this);
         hideControl();
     }
 

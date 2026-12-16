@@ -1328,7 +1328,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onEdition() {
-        EditionDialog.create().player(player()).show(this);
+        EditionDialog.create().show(this);
         hideControl();
     }
 
