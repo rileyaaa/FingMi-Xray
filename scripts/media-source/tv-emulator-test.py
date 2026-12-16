@@ -1216,6 +1216,10 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
         require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
 
 
+def attest_media_checkout(assets):
+    runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["attest_staged"](assets)
+
+
 def isolated(root, sdk, pair, *, mode="full"):
     require(mode in MODES, "TV_TEST_MODE_REQUIRED")
     media = mode in MEDIA_MODES
@@ -1229,6 +1233,8 @@ def isolated(root, sdk, pair, *, mode="full"):
         try:
             options = {"hls_only": True} if mode == "synthetic-hls" else {}
             assets = MEDIA_ASSETS["load_assets"](root.parent / "tv-synth-media", REPORT.who, **options)
+            if mode == "synthetic-media":
+                attest_media_checkout(assets)
         except (OSError, ValueError, ET.ParseError):
             raise Stop("MEDIA_FIXTURES_NOT_STAGED") from None
     else:

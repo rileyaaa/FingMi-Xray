@@ -100,8 +100,16 @@ def build(folder, who, *, hls_only=False):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--hls-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--hls-only", action="store_true")
+    mode.add_argument("--checkout-fixtures", action="store_true")
     args=parser.parse_args()
     tmp=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(args.output==tmp/"tv-synth-media","MEDIA_BUILD_PATH")
-    build(args.output,CI["identity"](os.environ),hls_only=args.hls_only)
+    who = CI["identity"](os.environ)
+    if args.checkout_fixtures:
+        require(runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-lane.py")))["select_mode"](
+                Path(__file__).resolve().parents[2]) == "synthetic-media", "TV_TEST_MODE_REQUIRED")
+        runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["stage_assets"](args.output, who)
+    else:
+        build(args.output, who, hls_only=args.hls_only)

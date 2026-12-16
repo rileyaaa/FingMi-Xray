@@ -66,6 +66,7 @@ ADB_PRECONDITION INSTALL_REFUSED CLEANUP_FAILED RUNTIME_FAILURE INCOMPLETE_BATCH
 MEDIA_APK_NOT_STAGED MEDIA_FIXTURES_NOT_STAGED RECEIPT_LANE_MISMATCH
 MEDIA_STAGE_FIXTURE_FFMPEG_MISSING MEDIA_STAGE_FIXTURE_FFPROBE_MISSING MEDIA_STAGE_FIXTURE_BOTH_MISSING
 MEDIA_STAGE_FIXTURE_TOOL_UNVERIFIED MEDIA_STAGE_FIXTURE_PACKAGE_DIGEST MEDIA_STAGE_FIXTURE_BUDGET
+MEDIA_STAGE_FIXTURE_PIN_UNVERIFIED
 MEDIA_STAGE_FIXTURE_APT_PLAN_REFUSED MEDIA_STAGE_FIXTURE_APT_DIRECTORIES MEDIA_STAGE_FIXTURE_APT_CLOSURE_REFUSED
 """.split())
 FINAL = ("INCOMPLETE", "NOT_RUN")
@@ -130,6 +131,9 @@ def check(body):
     phase, cause, final, tests = (body[k] for k in ("phase","cause","final","tests"))
     require(phase in PHASES and (cause is None or (isinstance(cause,str) and cause in CAUSES)) and
             (final is None or final in FINAL or final == completed_label(body)) and type(tests) is dict and set(tests) == set(abis), "RUN_STATE")
+    if cause == "MEDIA_STAGE_FIXTURE_PIN_UNVERIFIED":
+        require(body["v"] == MKV_TRANSPORT_VERSION and phase == "RUNNER_READY" and final == "NOT_RUN",
+                "PINNED_MEDIA_CAUSE_SCOPE")
     for rec in tests.values():
         require(type(rec) is dict and set(rec) == row_keys and
                 rec["install"] in ("NOT_RUN","UNADVERTISED","STARTED","VERIFIED") and

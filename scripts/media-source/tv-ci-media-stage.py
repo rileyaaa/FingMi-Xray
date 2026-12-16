@@ -107,7 +107,11 @@ def clean_private_outputs(tmp, who):
     lease.unlink()
 
 
-def stage(tmp, sdk, java, who, *, hls_only=False):
+def checkout_fixture_pins():
+    return runpy.run_path(str(HERE / "tv-ci-pinned-media.py"))
+
+
+def stage(tmp, sdk, java, who, *, hls_only=False, checkout_fixtures=False):
     # Existing locks and HTTPS-only download rules remain inside the producers.
     head = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], text=True,
                                    timeout=20).strip()
@@ -120,11 +124,21 @@ def stage(tmp, sdk, java, who, *, hls_only=False):
                   "MEDIA_STAGE_SDK_OR_JDK")
     deadline = time.monotonic() + BUILD_SECONDS
     claim_private_outputs(tmp, who)
-    try:
-        FIXTURE["ensure"](tmp, deadline, run_stage)
-    except FIXTURE["ToolError"] as error:
-        report.finish(str(error))
-        raise
+    if checkout_fixtures:
+        CI["require"](not hls_only, "TV_TEST_MODE_REQUIRED")
+        pinned = checkout_fixture_pins()
+        try:
+            pinned["check_assets"]()
+        except ValueError:
+            report.finish(pinned["REJECTED"])
+            raise
+        print("TV_PINNED_CHECKOUT_FIXTURE_PREFLIGHT NO_APT", flush=True)
+    else:
+        try:
+            FIXTURE["ensure"](tmp, deadline, run_stage)
+        except FIXTURE["ToolError"] as error:
+            report.finish(str(error))
+            raise
     env = dict(os.environ, JAVA_HOME=str(java), ANDROID_HOME=str(sdk), PATH=str(java / "bin") + ":" + os.environ["PATH"],
                FINGMI_AAR=str(tmp / "fingmi593-owned/bridge.aar"), JOBS_PER_TARGET="2")
     for name, cmd, limit in steps(tmp, sdk, hls_only=hls_only):
@@ -165,7 +179,7 @@ def main():
         print("TV_HLS_PRIVATE_TEST_FILES_REMOVED" if hls else "TV_MEDIA_PRIVATE_TEST_FILES_REMOVED", flush=True)
         return
     sdk, java = (Path(os.environ[key]).resolve(strict=True) for key in ("ANDROID_HOME", "JAVA_HOME_21_X64"))
-    stage(tmp, sdk, java, who, hls_only=hls)
+    stage(tmp, sdk, java, who, hls_only=hls, checkout_fixtures=mode == "synthetic-media")
 
 
 if __name__ == "__main__":

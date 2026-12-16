@@ -17,7 +17,9 @@ from unittest.mock import Mock, patch
 HERE=Path(__file__).resolve().parent
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("folder",type=Path)
-parser.add_argument("--hls-only",action="store_true")
+fixture_mode = parser.add_mutually_exclusive_group()
+fixture_mode.add_argument("--hls-only",action="store_true")
+fixture_mode.add_argument("--checkout-fixtures",action="store_true")
 args=parser.parse_args()
 T=runpy.run_path(str(HERE/"tv-emulator-test.py"))
 G=T["MEDIA"]
@@ -29,8 +31,13 @@ ABI="arm64-v8a"
 FOLDER=args.folder.resolve()
 SOL=A["load_assets"](FOLDER,WHY,hls_only=args.hls_only)
 os.umask(0o077)
-# Check the real pinned media bytes (separate from fake ADB) via a local, no-INET probe.
-if args.hls_only:
+# The checkout fixture is immutable: require the exact bytes locally probed
+# when its lock was produced, rather than installing a host ffprobe on CI.
+if args.checkout_fixtures:
+    runpy.run_path(str(HERE / "tv-ci-pinned-media.py"))["attest_staged"](SOL)
+    print("HOST_EXACT_CHECKOUT_PROBE_BYTES",len(SOL["MKV"]),len(SOL["HLS"]),len(SOL["DASH"]),
+          "LOCAL_CODEC_WITNESS; NOT ANDROID")
+elif args.hls_only:
     assert set(SOL) == {"HLS"}
     for path, data in SOL["HLS"].items():
         if not path.endswith(".ts"):
@@ -463,11 +470,18 @@ def run(name, *, hls_only=False):
         scope=T["isolated"].__globals__
         deny=Mock(side_effect=AssertionError("FULL_NATIVE_OR_OLD_UI_IS_FORBIDDEN"))
         sdk=Mock()
-        with patch.dict(scope,REPORT=report,shell=f.shell,adb=f.adb,wait=f.wait,
+        assets=SOL
+        if name=="RESEALED_CHECKOUT_STAGE":
+            assert args.checkout_fixtures and not hls_only
+            assets={k:dict(v) for k,v in SOL.items()}
+            assets["MKV"]["/tracks.mkv"]=bytes(len(assets["MKV"]["/tracks.mkv"]))
+        attest=(T["attest_media_checkout"] if args.checkout_fixtures else
+                deny if hls_only else Mock())  # standard generator fixture tests don't model checkout provenance
+        with patch.dict(scope,REPORT=report,shell=f.shell,adb=f.adb,wait=f.wait,attest_media_checkout=attest,
              probe=Mock(),sdk_tools=sdk,call=Mock(),time=SimpleNamespace(monotonic=f.clock,sleep=f.sleep),
              **dict.fromkeys(("batch","manifest","resume_suite","qr_suite","media_suite","draft_suite",
                              "xray_setup","xray_switch","one_worker","core_state","make_clip","failure_codes"),deny)), \
-             patch.dict(G,loopback=f.server),patch.dict(T["MEDIA_ASSETS"],load_assets=Mock(return_value=SOL)), \
+             patch.dict(G,loopback=f.server),patch.dict(T["MEDIA_ASSETS"],load_assets=Mock(return_value=assets)), \
              patch.object(T["sp"],"Popen",return_value=f.proc) as spawn,contextlib.redirect_stdout(io.StringIO()) as log:
             cause=None
             try:
@@ -475,10 +489,15 @@ def run(name, *, hls_only=False):
             except T["Stop"] as e:
                 cause=C["failure"](str(e))
             deny.assert_not_called()
-            if name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","UNEXPECTED_HELPER"):
+            if name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","UNEXPECTED_HELPER","RESEALED_CHECKOUT_STAGE"):
                 spawn.assert_not_called()
                 assert not f.trace
         report.finish(cause)
+        if name=="RESEALED_CHECKOUT_STAGE":
+            row=report.load()
+            assert row["cause"]=="MEDIA_FIXTURES_NOT_STAGED" and row["final"]=="NOT_RUN"
+            print("RESEALED_AFTER_STAGING_REFUSED_BEFORE_ADB_OR_AVD")
+            return row
         body=report.load()
         row=body["tests"][ABI]
         s=row["observations"]
@@ -886,3 +905,6 @@ assert [x.args for x in net.call_args_list]==[("reverse","--no-rebind","tcp:4123
                                               ("reverse","--remove","tcp:4123")]
 fake_server.shutdown.assert_called_once()
 print("REAL_LOOPBACK_BIND_AND_OWNED_REVERSE_CLEANUP_FIXED_TUPLE")
+
+if args.checkout_fixtures:
+    run("RESEALED_CHECKOUT_STAGE")
