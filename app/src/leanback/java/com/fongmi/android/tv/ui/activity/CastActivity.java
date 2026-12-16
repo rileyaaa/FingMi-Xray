@@ -506,7 +506,11 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void checkEnded() {
+        // The controller can deliver the old item's end after the replacement begins buffering.
         if (!ownsCastPlayback()) return;
+        var current = player();
+        if (current.isReleased() || current.getPlaybackState() != Player.STATE_ENDED) return;
+        if (isVisible(mBinding.progress.getRoot())) hideProgress();
         CastAction next = mRenderer != null ? mRenderer.consumeNext() : null;
         if (next == null) return;
         mCastState.replace(next);
