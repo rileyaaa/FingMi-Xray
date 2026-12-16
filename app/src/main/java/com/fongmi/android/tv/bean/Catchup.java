@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import com.google.gson.annotations.SerializedName;
 
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -120,10 +121,14 @@ public class Catchup {
     }
 
     public String format(String url, EpgData data) {
-        String result = getSource();
-        Matcher matcher = TOKEN_PATTERN.matcher(result);
-        while (matcher.find()) result = result.replace(matcher.group(1), format(matcher.group(1), data.getStartTime(), data.getEndTime()));
-        return isDefault() ? result : append(url, result);
+        Matcher matcher = TOKEN_PATTERN.matcher(getSource());
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String token = format(matcher.group(1), data.getStartTime(), data.getEndTime());
+            matcher.appendReplacement(result, Matcher.quoteReplacement(token));
+        }
+        String expanded = matcher.appendTail(result).toString();
+        return isDefault() ? expanded : append(url, expanded);
     }
 
     private String formatTime(long millis, String fmt) {
@@ -141,8 +146,22 @@ public class Catchup {
         int paren = tag.indexOf(')');
         if (tag.startsWith("(b") && paren >= 0) return formatTime(start, tag.substring(paren + 1));
         if (tag.startsWith("(e") && paren >= 0) return formatTime(end, tag.substring(paren + 1));
-        if (tag.startsWith("utcend:")) return String.valueOf(end / 1000);
-        if (tag.startsWith("utc:")) return String.valueOf(start / 1000);
+        if (tag.equals("utcend") || tag.startsWith("utcend:") || group.equals("${end}")) return String.valueOf(end / 1000);
+        if (tag.equals("utc") || tag.startsWith("utc:") || group.equals("${start}")) return String.valueOf(start / 1000);
+        if (tag.equals("duration") || tag.startsWith("duration:")) return formatDuration(tag, start, end);
         return "";
+    }
+
+    private String formatDuration(String tag, long start, long end) {
+        if (end < start) return "";
+        long divisor;
+        try {
+            divisor = tag.equals("duration") ? 1 : Long.parseLong(tag.substring("duration:".length()));
+        } catch (NumberFormatException ignored) {
+            return "";
+        }
+        if (divisor <= 0) return "";
+        long seconds = Duration.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end)).getSeconds();
+        return String.valueOf(seconds / divisor);
     }
 }
