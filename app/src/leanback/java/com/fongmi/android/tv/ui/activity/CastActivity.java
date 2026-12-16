@@ -10,6 +10,8 @@ import android.os.IBinder;
 import android.view.KeyEvent;
 import android.view.View;
 
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
@@ -45,7 +47,18 @@ import org.jupnp.support.contentdirectory.DIDLParser;
 
 public class CastActivity extends PlaybackActivity implements VodInput.Listener {
 
+    public static final class CastState extends ViewModel {
+        private CastAction action;
+        private boolean startPending;
+
+        private void replace(CastAction action) {
+            this.action = action;
+            startPending = true;
+        }
+    }
+
     private final Object mDlnaOwner = new Object();
+    private CastState mCastState;
     private ActivityCastBinding mBinding;
     private DLNARendererService mRenderer;
     private VodInput mInput;
@@ -55,7 +68,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private Runnable mR2;
     private Clock mClock;
     private boolean bound;
-    private boolean restoring;
+    private boolean castBindingsStarted;
     private boolean playbackReady;
     private boolean castPending;
     private int scale;
@@ -112,10 +125,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent.getParcelableExtra(CastAction.KEY_EXTRA) == null) return;
-        restoring = false;
+        CastAction action = intent.getParcelableExtra(CastAction.KEY_EXTRA);
+        if (action == null || isFinishing() || isDestroyed()) return;
         setIntent(intent);
+        mCastState.replace(action);
         castPending = true;
+        bindCastPlayback(null);
         applyPendingCast();
     }
 
@@ -124,20 +139,36 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         if (!castPending || !playbackReady || service() == null || !isBindingOwner()
                 || isFinishing() || isDestroyed()) return;
         castPending = false;
-        setAction(getIntent());
+        applyCastAction();
     }
 
     @Override
     protected void initView(Bundle savedInstanceState) {
-        super.initView(savedInstanceState);
-        restoring = savedInstanceState != null;
-        bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
+        mCastState = new ViewModelProvider(this).get(CastState.class);
+        if (savedInstanceState == null && mCastState.action == null) {
+            CastAction action = getIntent().getParcelableExtra(CastAction.KEY_EXTRA);
+            if (action != null) mCastState.replace(action);
+        }
+        if (mCastState.action != null) bindCastPlayback(savedInstanceState);
         mClock = Clock.create(mBinding.widget.clock);
         mInput = VodInput.create(this, this);
         mInput.setFullscreen(true);
         mR1 = this::hideControl;
         mR2 = this::setTraffic;
         setVideoView();
+        if (!castBindingsStarted) {
+            // A saved Activity may have lost its in-memory queue. Do not replay its original
+            // Intent or claim another screen's player; wait for a fresh cast.
+            hideControl();
+            showError(getString(R.string.content_empty));
+        }
+    }
+
+    private void bindCastPlayback(Bundle savedInstanceState) {
+        if (castBindingsStarted) return;
+        castBindingsStarted = true;
+        super.initView(savedInstanceState);
+        bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
     }
 
     @Override
@@ -154,7 +185,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         mBinding.control.action.player.setOnClickListener(view -> onPlayer());
         mBinding.control.action.decoder.setOnClickListener(view -> onDecoder());
         mBinding.control.action.speed.setOnLongClickListener(view -> onSpeedLong());
-        mBinding.video.setOnTouchListener((view, event) -> mInput.onTouchEvent(event));
+        mBinding.video.setOnTouchListener((view, event) -> castBindingsStarted && mInput.onTouchEvent(event));
     }
 
     private void setVideoView() {
@@ -172,18 +203,15 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         }
     }
 
-    private void setAction(Intent intent) {
-        mAction = intent.getParcelableExtra(CastAction.KEY_EXTRA);
+    private void applyCastAction() {
+        mAction = mCastState.action;
         if (mAction == null) return;
         mBinding.widget.title.setText(getName());
         mBinding.widget.title.setSelected(true);
-        if (canRestorePlayback()) restorePlayback();
+        boolean restart = mCastState.startPending;
+        mCastState.startPending = false;
+        if (!restart && mAction.getCurrentURI().equals(player().getKey()) && !player().isEmpty()) restorePlayback();
         else startMedia();
-        restoring = false;
-    }
-
-    private boolean canRestorePlayback() {
-        return restoring && mAction.getCurrentURI().equals(player().getKey()) && !player().isEmpty();
     }
 
     private void restorePlayback() {
@@ -444,10 +472,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         if (!ownsCastPlayback()) return;
         CastAction next = mRenderer != null ? mRenderer.consumeNext() : null;
         if (next == null) return;
-        mAction = next;
-        mBinding.widget.title.setText(getName());
-        mBinding.widget.title.setSelected(true);
-        startMedia();
+        mCastState.replace(next);
+        applyCastAction();
     }
 
     @Override
@@ -463,6 +489,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (!castBindingsStarted) return super.dispatchKeyEvent(event);
         if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
         if (KeyUtil.isMenuKey(event)) onToggle();
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
