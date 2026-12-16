@@ -128,6 +128,7 @@ class FavoriteLines {
         "setSelected", "isSelected", "switchLine", "getDataList", "setDataList", "getHeaders",
         *(["manualPlaybackScope"] if "manualPlaybackScope(" in channel.read_text(encoding="utf-8") else []),
         *(["favoriteCopy", "favoritePlaybackScope"] if "favoriteCopy(" in channel.read_text(encoding="utf-8") else []),
+        *(["findPlaybackScopeLine", "linePlaybackScope"] if "findPlaybackScopeLine(" in channel.read_text(encoding="utf-8") else []),
         *[prefix + field for field in ("Catchup", "Referer", "TvgName", "Header", "Origin", "Format", "Parse",
             "Click", "TvgId", "Logo", "Show", "Drm", "Epg", "Ua") for prefix in ("get", "set")]) + """
     }
@@ -261,7 +262,8 @@ class FavoriteLines {
     static class App {static void removeCallbacks(Runnable r){}}
 """ + methods(controller,"selectGroup","prevChannel","nextChannel","moveChannel","moveGroup","wrap") + methods(ui,r"onItemClick(?=\(Group )",
               "getGroupCount","getGroupPosition","getGroup","setSelected",
-              "renderGroupSelection","renderGroupChannels","resetPass","onFind","setPosition") + """
+              "renderGroupSelection","renderGroupChannels","resetPass","onFind","setPosition",
+              *[n for n in ("isPlayingChannelRow",) if n+"(" in ui.read_text()]) + """
     Epg schedule(Channel item){return new Epg();}
     void showEpg(Channel item){epg=item;}
 """ + methods(ui,r"onItemClick(?=\(Channel )","onLongClick","isKept","onKeep",
@@ -332,8 +334,9 @@ class FavoriteLines {
     }
     void controls() {
         var group=Group.create(R.string.keep);
-        var old=channel("A","line1","line2","line2");
-        var row=channel("A","line1","line2","line2");
+        var providerRow=channel("A","line1","line2","line2");
+        var old=Channel.favoriteCopy(providerRow);
+        var row=Channel.favoriteCopy(providerRow);
         group.getChannel().add(row);
         group.setPosition(0);
         mChannel=old.group(group);
@@ -1303,14 +1306,43 @@ class FavoriteLines {
             group.getChannel().set(1,old);
             onItemClick(old);
             check("unchanged".equals(disk) && picked==null,"model replaced before view update");
-        }else if(mode==5 || mode==6){
+        }else if(mode==5){
             var other=new Group("A");
             other.getChannel().addAll(List.of(channel("A","oldA"),old,channel("C","oldC")));
-            mChannel=old.group(mode==5?other:group);
+            mChannel=old.group(other);
             active.setSelected(true);
             onItemClick(active);
-            if(mode==5) check(picked==active && epg==null,"same section label opened the other guide");
-            else check(picked==null && epg==active,"refreshed favorite should keep its guide");
+            check(picked==active && epg==null,"same section label opened the other guide");
+        }else if(mode==6){
+            var keep=Group.create(R.string.keep);
+            var provider=channel("B","first","backup");
+            keep.add(provider);
+            mChannel=keep.getChannel().get(0).group(keep);
+            mChannel.setIndex(1);
+            keep.getChannel().clear();
+            keep.add(provider);
+            var rebuilt=keep.getChannel().get(0).group(keep);
+            rebuilt.setIndex(1);
+            mGroup=keep;
+            mChannelAdapter.addAll(keep.getChannel());
+            setSelected();
+            check(rebuilt!=mChannel && rebuilt.isSelected(),"same-provider rebuilt favorite lost selection");
+            onItemClick(rebuilt);
+            check(picked==null && epg==rebuilt,"refreshed favorite should keep its guide");
+        }else if(mode==7 || mode==8){
+            // JSON rows may share the same visible name/number and still be distinct channels.
+            old.setNumber("51");active.setNumber("51");
+            group.getChannel().set(0,old);
+            mChannel=old.group(group);
+            mChannelAdapter.addAll(group.getChannel());
+            setSelected();
+            if(mode==7){
+                active.setSelected(true); // A Row holder may still display the previous marker.
+                onItemClick(active);
+                check(picked==active && epg==null && group.getPosition()==1,"same-title row opened the previous guide instead of tuning");
+            }else{
+                check(old.isSelected() && !active.isSelected(),"a second same-title row was highlighted as current");
+            }
         }
     }
     boolean leaveBrowse(boolean forward,boolean across,boolean stale,int mode) {
@@ -1390,13 +1422,18 @@ class FavoriteLines {
                 && (!across || mBinding.channel.cursor==end && mChannelAdapter.get(end)==picked);
     }
     boolean highlight(boolean delayed,boolean same,boolean previouslySelected,boolean rebuilt){
-        var source=new Group("Local");
-        var target=same?source:new Group("Local");
+        // The TV rebuilds Favorites from existing providers; a normal catalog reload clears playback.
+        var source=rebuilt?Group.create(R.string.keep):new Group("Local");
+        var target=same?source:new Group(source.getName());
         var row=channel("Station","first");
-        source.getChannel().add(row);
+        if(rebuilt)source.add(row);
+        else source.getChannel().add(row);
         source.setPosition(0);
         mChannel=source.current();
-        if(rebuilt)source.getChannel().set(0,channel("Station","first"));
+        if(rebuilt){
+            source.getChannel().clear();
+            source.add(row);
+        }
         if(!same)target.getChannel().add(channel("Station","second"));
         var visible=target.getChannel().get(0);
         visible.setSelected(previouslySelected);
@@ -1430,6 +1467,51 @@ class FavoriteLines {
         check(row!=browsingHidden && Keep.changes==(browsingHidden?0:1)
                 && Objects.equals(Keep.saved,browsingHidden?null:"Focused"),"row favorite follows focused group");
         check(visible && toggled!=playingHidden && changed,"media command followed focused group");
+    }
+    boolean refreshedFavoriteMarker(boolean retained) {
+        var keep=Group.create(R.string.keep);
+        var provider=new Group("Source");
+        var old=channel("Station","old","backup");
+        var namesake=channel("Station","other");
+        provider.getChannel().add(retained?old:namesake);
+        keep.add(old);
+        keep.setPosition(0);
+        mChannel=keep.current();
+        mChannel.setIndex(1);
+        mGroup=keep;
+        mGroupAdapter.addAll(List.of(keep,provider));
+        mChannelAdapter.addAll(keep.getChannel());
+        Keep.entries=List.of(new Keep("Station"));
+        refreshKeeps();
+        Channel displayed=mChannelAdapter.get(0);
+        return displayed!=mChannel && displayed.getCurrent().equals(retained?"backup":"other") &&
+                displayed.isSelected()==retained && mChannel.getCurrent().equals("backup");
+    }
+    boolean favoriteLineIdentity(String mode) {
+        Group keep=Group.create(R.string.keep);
+        Group source=new Group("Source");
+        Channel first=channel("Station","shared");
+        Channel second=channel("Station","shared");
+        source.getChannel().addAll(mode.equals("reorder")?List.of(second,first):List.of(first));
+        keep.add(first);
+        keep.add(second);
+        keep.setPosition(0);
+        mChannel=keep.current();
+        mChannel.setIndex(mode.equals("switch-removed")?0:1);
+        mGroup=keep;
+        mGroupAdapter.addAll(List.of(keep,source));
+        mChannelAdapter.addAll(keep.getChannel());
+        Keep.entries=List.of(new Keep("Station"));
+        refreshKeeps();
+        Channel rebuilt=mChannelAdapter.get(0);
+        if(mode.equals("reorder")) return rebuilt.getIndex()==0 && rebuilt.isSelected() &&
+                rebuilt.manualPlaybackScope()==mChannel.manualPlaybackScope();
+        if(mode.equals("switch-removed")){
+            if(!rebuilt.isSelected())return false;
+            mChannel.setIndex(1);
+            renderLineSelection(mChannel,false);
+        }
+        return !rebuilt.isSelected() && rebuilt.manualPlaybackScope()!=mChannel.manualPlaybackScope();
     }
     void groupClick(int mode) {
         var prior=new Group("Sports");
@@ -1550,11 +1632,11 @@ class FavoriteLines {
         System.out.println("TV_FAVORITES_ORIGIN "+ownership+"/32 JVM_ONLY");
         if(ownership!=32)throw new AssertionError("provider group mistaken for local favorites");
         int scenarios=0;
-        for (int cursor : new int[]{-1,0,1,2,9}) for(int mode=0;mode<7;mode++) {
+        for (int cursor : new int[]{-1,0,1,2,9}) for(int mode=0;mode<9;mode++) {
             try {new FavoriteLines().clicks(cursor,mode);scenarios++;}
             catch(AssertionError e){System.out.println("FAIL cursor="+cursor+" case="+mode+" "+e.getMessage());}
         }
-        System.out.println("TV_LIVE_CHANNEL_CLICKS "+scenarios+"/35 JVM_ONLY");
+        System.out.println("TV_LIVE_CHANNEL_CLICKS "+scenarios+"/45 JVM_ONLY");
         int actions=0;
         for(boolean a:List.of(false,true))for(boolean b:List.of(false,true))for(boolean kept:List.of(false,true)){
             try{new FavoriteLines().browseFavorite(a,b,kept);actions++;}
@@ -1584,7 +1666,7 @@ class FavoriteLines {
                 if(new FavoriteLines().highlight(a,b,c,d))marked++;
             }
         System.out.println("TV_LIVE_GROUP_TRANSITION "+crossing+"/32 markers="+marked+"/16 JVM_ONLY");
-        if(scenarios!=35||actions!=8||crossing!=32||marked!=16) throw new AssertionError("channel click regression");
+
         int passed=0;
         for (int mode=0;mode<7;mode++) {
             try {new FavoriteLines().groupClick(mode);passed++;}
@@ -1601,6 +1683,17 @@ class FavoriteLines {
         }
         System.out.println("TV_MANUAL_FAVORITE_PROVIDER "+routePassed+"/"+routeTotal+" JVM_ONLY");
         if(routePassed!=routeTotal)throw new AssertionError("manual route followed a different provider");
+        int refreshed=0;
+        for(boolean retained:List.of(true,false)) if(new FavoriteLines().refreshedFavoriteMarker(retained))refreshed++;
+        System.out.println("TV_REBUILT_FAVORITE_MARKER "+refreshed+"/2 JVM_ONLY");
+        int lines=0;
+        for(String mode:List.of("reorder","removed","switch-removed")) {
+            if(new FavoriteLines().favoriteLineIdentity(mode))lines++;
+            else System.out.println("FAIL shared raw favorite line "+mode);
+        }
+        System.out.println("TV_REBUILT_FAVORITE_LINE_OWNER "+lines+"/3 JVM_ONLY");
+        if(refreshed!=2||lines!=3||scenarios!=45||actions!=8||crossing!=32||marked!=16)
+            throw new AssertionError("channel selection regression");
     }
 }
 """

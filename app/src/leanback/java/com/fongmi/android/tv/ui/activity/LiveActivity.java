@@ -476,8 +476,24 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         resetPass();
     }
 
+    private boolean isPlayingChannelRow(Channel row, Group group) {
+        if (row == null || mChannel == null || group == null || mChannel.getGroup() != group) return false;
+        // Normal rows are distinct even if they display the same name or number.
+        return row == mChannel || (group.isKeep() && row.manualPlaybackScope() == mChannel.manualPlaybackScope());
+    }
+
     private void setSelected() {
-        mChannelAdapter.setSelected(mChannel != null && mChannel.getGroup() == mGroup ? mChannel : null);
+        Channel selected = isPlayingChannelRow(mChannel, mGroup) ? mChannel : null;
+        if (selected != null && mGroup.isKeep()) {
+            for (int i = 0; i < mChannelAdapter.getItemCount(); i++) {
+                Channel row = mChannelAdapter.get(i);
+                if (isPlayingChannelRow(row, mGroup)) {
+                    selected = row;
+                    break;
+                }
+            }
+        }
+        mChannelAdapter.setSelected(selected);
     }
 
     private void checkPlay() {
@@ -716,7 +732,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void showEpg(Channel item) {
-        if (mChannel == null || mGroup == null || mChannel.getGroup() != mGroup || !mChannel.equals(item)) return;
+        if (currentChannelRow(item) < 0 || !isPlayingChannelRow(item, mGroup)) return;
         Epg epg = schedule(mChannel);
         if (epg.getList().isEmpty()) return;
         // A cached channel can be opened before its asynchronous refresh arrives.
@@ -886,7 +902,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     public void onItemClick(Channel item) {
         int position = currentChannelRow(item);
         if (position < 0) return;
-        if (!schedule(item).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup() == mGroup) {
+        if (item.isSelected() && isPlayingChannelRow(item, mGroup) && !schedule(mChannel).getList().isEmpty()) {
             showEpg(item);
         } else {
             mGroup.setPosition(position);
@@ -1278,6 +1294,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     public void renderLineSelection(Channel channel, boolean show) {
         if (channel == null || channel != mChannel || isFinishing() || isDestroyed()) return;
         syncKeepLine(channel);
+        if (mGroup == channel.getGroup() && mGroup != null && mGroup.isKeep()) setSelected();
         // A merged favorite can switch providers without changing the Channel object.
         if (!channel.getLogo().equals(mArtworkLogo)) setArtwork();
         if (show) showInfo();
@@ -1395,10 +1412,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         int index = playing.getIndex();
         if (index < 0 || index >= playing.getUrls().size()) return;
         String line = playing.getUrls().get(index);
-        if (line == null || line.isEmpty()) return;
-        List<String> lines = row.getUrls();
-        if (index >= lines.size() || !line.equals(lines.get(index))) index = lines.indexOf(line);
-        if (index >= 0) row.setIndex(index);
+        int target = row.findPlaybackScopeLine(index, line, playing.manualPlaybackScope());
+        if (target >= 0) row.setIndex(target);
     }
 
     private void refreshKeeps() {
@@ -1416,14 +1431,20 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         rows.clear();
         LiveConfig.get().applyKeepsToGroups(mGroupAdapter.unmodifiableList());
         int selected = playing ? rows.indexOf(mChannel) : -1;
-        if (selected >= 0) rows.get(selected).setSelected(true);
-        else selected = rows.indexOf(current);
+        if (selected < 0) selected = rows.indexOf(current);
         int fallback = playing ? Math.max(saved, 0) : saved;
         keep.setPosition(selected >= 0 ? selected : Math.min(fallback, rows.size() - 1));
-        if (playing) syncKeepLine(mChannel);
+        if (playing) {
+            syncKeepLine(mChannel);
+            if (selected >= 0) {
+                Channel row = rows.get(selected);
+                row.setSelected(isPlayingChannelRow(row, keep));
+            }
+        }
         if (mGroup != keep) return;
         mChannelAdapter.addAll(rows);
         if (mGroup != keep) return;
+        setSelected();
         if (rows.isEmpty()) {
             if (focused) mBinding.group.requestFocus();
             return;

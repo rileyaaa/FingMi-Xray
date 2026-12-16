@@ -416,6 +416,7 @@ class LiveTimer {
         Group group;
         Channel(int index){id=index;}
         Group getGroup(){return group;}
+        Object manualPlaybackScope(){return this;}
         int index(){return id;}
         boolean isSelected(){return selected;}
         void setSelected(boolean v){selected=v;}
@@ -424,7 +425,7 @@ class LiveTimer {
         final List<Channel> mItems = new ArrayList<>();
         void notifyDataSetChanged(){}
         void notifyItemChanged(int i, boolean changed){}
-""" + methods(channels,"addAll","clear","getItemCount","setSelected","updateSelection") + """
+""" + methods(channels,"addAll","clear","get","getItemCount","setSelected","updateSelection") + """
     }
     static class Group {
         List<Channel> rows=List.of(new Channel(0),new Channel(1));
@@ -433,6 +434,7 @@ class LiveTimer {
         void setPosition(int i){index=i;}
         List<Channel> getChannel(){return rows;}
         boolean isEmpty(){return rows.isEmpty();}
+        boolean isKeep(){return false;}
         Channel current(){Channel c=rows.get(index);c.group=this;return c;}
     }
     @interface Nullable {}
@@ -516,7 +518,7 @@ class LiveTimer {
 """ + methods(live,"onPause","canHandleKeyEvent","onKeyCenter","onMenu","showControl","showUI") + """
 """ + methods(live,"onAction","checkPlay","onPlay","onPaused",
               "onKeyUp","onKeyDown","prevChannel","nextChannel","renderChannelSelection","resetAdapter","preparePlaybackForRefresh",
-              "renderGroupChannels","setChannelPosition","setSelected","onLiveParsed","initialCatalogDelivered","setLive","isPlaybackServiceReady","onReclaim",
+              "renderGroupChannels","setChannelPosition","setSelected","isPlayingChannelRow","onLiveParsed","initialCatalogDelivered","setLive","isPlaybackServiceReady","onReclaim",
               "onWebPlaybackChanged","setPlaybackMode","setTrackVisible") + """
 """ + methods(live,"onKeyLeft","onKeyRight","canSeek","onSeekEnd","onSeekCancel","onShow",
              "onFind","onPlaybackBindingReplaced","onStop","onDestroy",*optional) + """

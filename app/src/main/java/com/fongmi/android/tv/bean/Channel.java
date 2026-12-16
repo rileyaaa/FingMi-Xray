@@ -486,6 +486,23 @@ public class Channel {
         return manualPlaybackScope;
     }
 
+    public synchronized int findPlaybackScopeLine(int preferred, String line, Object scope) {
+        if (line == null || line.isEmpty() || scope == null) return -1;
+        List<String> urls = getUrls();
+        if (preferred >= 0 && preferred < urls.size() && line.equals(urls.get(preferred)) && scope == linePlaybackScope(preferred)) {
+            return preferred;
+        }
+        for (int i = 0; i < urls.size(); i++) {
+            if (line.equals(urls.get(i)) && scope == linePlaybackScope(i)) return i;
+        }
+        return -1;
+    }
+
+    private Object linePlaybackScope(int index) {
+        if (favoriteOwners == null) return manualPlaybackScope();
+        return index < favoriteOwners.size() ? favoriteOwners.get(index).manualPlaybackScope() : null;
+    }
+
     // A lookup can finish after the viewer changes lines. Never read two providers
     // across the asynchronous lookup, and never hold a lock during the lookup.
     public synchronized Channel playbackSource() {

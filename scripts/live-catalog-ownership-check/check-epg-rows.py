@@ -57,8 +57,10 @@ class TvEpgRows {
               "getList", "setList", "getEpgData", "getSelected", "getInRange", "selected",
               "setTime", "applyTime", "parseEpgTime") + """
     }
-    record Group() {String getName(){return "G";}}
+    record Group() {String getName(){return "G";} boolean isKeep(){return false;}}
     static class Channel {
+        private final Object scope=new Object();
+        Object manualPlaybackScope(){return scope;}
         boolean hasCatchup(){return true;}
         boolean isRtsp(){return false;}
         int getIndex(){return 0;}
@@ -135,6 +137,12 @@ class TvEpgRows {
     EpgData getNextEpgData(Channel c){return ((Catchup)mLive).getNextEpgData(c);}
     EpgData getCurrentEpgData(Channel c){return ((Catchup)mLive).getCurrentEpgData(c);}
     Group mGroup=new Group(); Channel mChannel;
+    List<Channel> drawerRows;
+    int currentChannelRow(Channel channel){
+        if(drawerRows==null)return 0;
+        for(int i=0;i<drawerRows.size();i++)if(drawerRows.get(i)==channel)return i;
+        return -1;
+    }
     boolean ownsGuide(){return true;}
     VM mViewModel=new VM(); Live mLive=new Live();
     Binding mBinding=new Binding(); Adapter mEpgDataAdapter=new Adapter(); Runnable mR0;
@@ -147,7 +155,8 @@ class TvEpgRows {
 """ + methods(base / "ui/activity/PlaybackActivity.java", "player", "isPlaybackCurrent", "isBindingOwner",
               "isOwner", "getActivePlaybackPosition") + "\n" + methods(
         activity, "isPlayerLive", "renderChannelSelection", "renderEpgSelection", "getPlayerPosition", "hasPlaybackSession", "getPlaybackKey", "showEpg",
-        "onEpgLoaded", r"onItemClick(?=\(EpgData )", *extra) + """
+        "onEpgLoaded", r"onItemClick(?=\(EpgData )", *extra,
+        *(("isPlayingChannelRow",) if "boolean isPlayingChannelRow(" in activity.read_text() else ())) + """
 
     Channel channel(String id) {
         Channel c=new Channel(); c.name=id; c.tvgId="same.id"; c.group=mGroup; return c;
@@ -507,6 +516,16 @@ class TvEpgRows {
         showEpg(channel("A"));
         check(mBinding.epgData.visible==View.GONE,"equal sections must not open another row's guide");
         mGroup=a.getGroup();
+        mBinding.epgData.visible=View.GONE;
+        Channel sameLabel=channel("A");
+        check(a!=sameLabel && a.equals(sameLabel),"fixture requires a namesake in the same group");
+        drawerRows=List.of(a,sameLabel);
+        showEpg(sameLabel);
+        check(mBinding.epgData.visible==View.GONE,"right on a namesake must not open the active channel guide");
+        drawerRows=List.of(sameLabel);
+        showEpg(a);
+        check(mBinding.epgData.visible==View.GONE,"right callback from a retired drawer row must not reopen the guide");
+        drawerRows=null;
         mLive.state.setChannel(b);renderChannelSelection(b);
         showEpg(b); // B is cached; its worker has not delivered yet.
         check(mEpgDataAdapter.getItemCount()==3 && mEpgDataAdapter.get(0)==current &&

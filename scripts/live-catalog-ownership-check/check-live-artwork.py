@@ -31,6 +31,7 @@ class LiveArtwork {
         String logo;
         Channel(String logo){this.logo=logo;}
         String getLogo(){return logo;}
+        Group getGroup(){return null;} // The logo fixture has no open Favorites drawer.
         String getLine(){return "line";}
         String getNumber(){return "1";}
         String getShow(){return "Station";}
@@ -70,7 +71,8 @@ class LiveArtwork {
     View mBinding=new View(),mGroupAdapter=new View(),mChannelAdapter=new View(),
         mEpgDataAdapter=new View(),mHides=new View();
     Channel mChannel;
-    Object mGroup;
+    record Group() { boolean isKeep(){return false;} }
+    Group mGroup;
     Runnable mR0;
     boolean destroyed, finishing;
     boolean isDestroyed() {return destroyed;}
@@ -83,6 +85,7 @@ class LiveArtwork {
     void refreshGuide(){epgLoads++;}
     void setR3Callback(){}
     void syncKeepLine(Channel c){}
+    void setSelected(){throw new AssertionError("unrelated artwork must not repaint Favorites");}
     void cancelLiveInput(){}
 """ + "\n".join(fields + [method(name) for name in names]) + """
     static int total, good;
