@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.dialog;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -30,33 +31,43 @@ import org.greenrobot.eventbus.ThreadMode;
 
 public class ConfigDialog extends BaseAlertDialog {
 
+    private static final String ARG_TYPE = "type";
+    private static final String ARG_EDIT = "edit";
+    private static final int NO_TYPE = -1;
+
     private DialogConfigBinding binding;
     private boolean append = true;
     private boolean edit;
     private String url;
-    private int type;
+    private int type = NO_TYPE;
 
     public static ConfigDialog create() {
-        return new ConfigDialog();
+        ConfigDialog dialog = new ConfigDialog();
+        Bundle args = new Bundle();
+        args.putInt(ARG_TYPE, 0);
+        dialog.setArguments(args);
+        return dialog;
     }
 
     public ConfigDialog vod() {
-        type = 0;
-        return this;
+        return type(0);
     }
 
     public ConfigDialog live() {
-        type = 1;
-        return this;
+        return type(1);
     }
 
     public ConfigDialog wall() {
-        type = 2;
+        return type(2);
+    }
+
+    private ConfigDialog type(int type) {
+        requireArguments().putInt(ARG_TYPE, type);
         return this;
     }
 
     public ConfigDialog edit() {
-        edit = true;
+        requireArguments().putBoolean(ARG_EDIT, true);
         return this;
     }
 
@@ -76,14 +87,40 @@ public class ConfigDialog extends BaseAlertDialog {
 
     @Override
     protected void initView() {
+        readMode();
         binding.text.setText(url = getUrl());
         binding.text.setSelection(TextUtils.isEmpty(url) ? 0 : url.length());
         binding.positive.setText(edit ? R.string.dialog_edit : R.string.dialog_positive);
+        binding.positive.setEnabled(hasSourceType());
+        binding.choose.setEnabled(hasSourceType());
+        binding.phone.setEnabled(hasSourceType());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void readMode() {
+        // The framework can recreate this dialog without calling the fluent setup methods.
+        Bundle args = getArguments();
+        Object selected = args == null ? null : args.get(ARG_TYPE);
+        Object editing = args == null ? null : args.get(ARG_EDIT);
+        type = selected instanceof Integer value && (editing == null || editing instanceof Boolean) ? value : NO_TYPE;
+        edit = Boolean.TRUE.equals(editing);
+    }
+
+    private boolean hasSourceType() {
+        return type >= 0 && type <= 2;
+    }
+
+    private boolean canApply() {
+        FragmentActivity activity = getActivity();
+        return hasSourceType() && isAdded() && !isStateSaved() && activity instanceof ConfigListener
+                && !activity.isFinishing() && !activity.isDestroyed() && getDialog() != null && getDialog().isShowing();
     }
 
     @Override
     protected void initEvent() {
-        binding.phone.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
+        binding.phone.setOnClickListener(view -> {
+            if (canApply()) LocalConnectDialog.show(requireActivity(), "settings");
+        });
         binding.choose.setOnClickListener(this::onChoose);
         binding.positive.setOnClickListener(this::onPositive);
         binding.negative.setOnClickListener(this::onNegative);
@@ -109,7 +146,7 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void onChoose(View view) {
-        FileChooser.from(launcher).show();
+        if (canApply()) FileChooser.from(launcher).show();
     }
 
     private void detect(String s) {
@@ -130,6 +167,7 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void onPositive(View view) {
+        if (!canApply()) return;
         String name = binding.name.getText().toString().trim();
         String text = binding.text.getText().toString().trim();
         if (edit) Config.find(url, type).url(text).update();
@@ -145,7 +183,7 @@ public class ConfigDialog extends BaseAlertDialog {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onServerEvent(ServerEvent event) {
-        if (event.type() != ServerEvent.Type.SETTING) return;
+        if (event.type() != ServerEvent.Type.SETTING || !canApply()) return;
         binding.name.setText(event.name());
         binding.text.setText(event.text());
         binding.text.setSelection(binding.text.getText().length());
@@ -164,10 +202,12 @@ public class ConfigDialog extends BaseAlertDialog {
         EventBus.getDefault().unregister(this);
     }
 
-    private final ActivityResultLauncher<Intent> launcher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> FileChooser.getFileUri(result, this::setConfig));
+    private final ActivityResultLauncher<Intent> launcher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+        if (canApply()) FileChooser.getFileUri(result, this::setConfig);
+    });
 
     private void setConfig(Uri uri) {
-        if (!isAdded()) return;
+        if (!canApply()) return;
         ((ConfigListener) requireActivity()).setConfig(Config.find(UrlUtil.toLocalUrl(uri), type));
         dismiss();
     }
