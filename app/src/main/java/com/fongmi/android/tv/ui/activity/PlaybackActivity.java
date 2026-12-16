@@ -1502,6 +1502,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     public void onEvents(@NonNull Player player, @NonNull Player.Events events) {
         if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && pendingResume != null && (mService == null || !pendingResume.matches(player().getPlayer()))) pendingResume = null;
         if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_AVAILABLE_COMMANDS_CHANGED)) updateKeyIncrement();
+        if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED) && isNativePlaybackCurrent()) {
+            updateKeepScreenOn(player().getPlayer().isPlaying());
+        }
         if (isNativePlaybackCurrent() && events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_DISC_MENU_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
             Player current = player().getPlayer();
             boolean ended = current.getPlaybackState() == Player.STATE_ENDED && !current.getDiscMenuState().navigationPlaybackOngoing;
@@ -1526,7 +1529,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         boolean screenOn = (getWindow().getAttributes().flags & flag) != 0;
         boolean keepScreenOn = isPlaying || isDiscMenuActive();
         if (keepScreenOn && !screenOn) getWindow().addFlags(flag);
-        else if (!keepScreenOn && !isBuffering() && screenOn) getWindow().clearFlags(flag);
+        else if (!keepScreenOn && screenOn) {
+            // Preserve an already-lit screen only while buffering is still meant to play.
+            if (!isBuffering() || !player().getPlayer().getPlayWhenReady()) getWindow().clearFlags(flag);
+        }
     }
 
     @Override
