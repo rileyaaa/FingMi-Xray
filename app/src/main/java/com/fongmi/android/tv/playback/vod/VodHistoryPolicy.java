@@ -113,8 +113,23 @@ public class VodHistoryPolicy {
         String current = episode.getUrl();
         boolean previousResolved = SourceUrl.isResolved(previous);
         boolean currentResolved = SourceUrl.isResolved(current);
-        if (!previousResolved && !currentResolved) return episode.matchesName(history.getEpisode());
-        return previousResolved && currentResolved && flag.getFlag().equals(history.getVodFlag()) && SourceUrl.same(previous, current);
+        boolean sameLine = flag.getFlag().equals(history.getVodFlag());
+        if (previousResolved || currentResolved) return previousResolved && currentResolved && sameLine && SourceUrl.same(previous, current);
+        Episode saved = history.getEpisode();
+        if (!sameLine || previous.isEmpty()) return episode.matchesName(saved);
+        if (previous.equals(current)) {
+            // Some providers reuse the same ID for different display rows. Do not merge their labels.
+            return episode.getName().equals(saved.getName()) ||
+                    flag.getEpisodes().stream().filter(row -> previous.equals(row.getUrl())).limit(2).count() == 1;
+        }
+        // Keep the old label fallback only when the provider replaced the ID and the label is unique.
+        if (!episode.matchesName(saved)) return false;
+        int matches = 0;
+        for (Episode row : flag.getEpisodes()) {
+            if (previous.equals(row.getUrl())) return false;
+            if (row.matchesName(saved) && ++matches > 1) return false;
+        }
+        return true;
     }
 
     public void updateProgress(History history, long time, long position, long duration) {

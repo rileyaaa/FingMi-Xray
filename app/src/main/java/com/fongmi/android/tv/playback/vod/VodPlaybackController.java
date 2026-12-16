@@ -818,14 +818,31 @@ public class VodPlaybackController {
         Episode episode = findHistoryEpisode(flag, history);
         host.renderQualityVisible(episode != null && episode.isSelected() && state.getQuality().getUrl().isMulti());
         if (episode == null || episode.isSelected()) return;
-        history.setVodRemarks(episode.getName());
+        String savedId = history.getEpisodeUrl();
+        // Preserve the old label as evidence when choosing a replacement ID on the same line.
+        if (!host.getVodMark().isEmpty() || !flag.getFlag().equals(history.getVodFlag()) || savedId.isEmpty() || SourceUrl.isResolved(savedId)) {
+            history.setVodRemarks(episode.getName());
+        }
         selectEpisode(episode);
     }
 
     private Episode findHistoryEpisode(Flag flag, History history) {
         if (history == null) return null;
         boolean strict = host.getVodMark().isEmpty();
-        if (strict && flag.getFlag().equals(history.getVodFlag()) && SourceUrl.isResolved(history.getEpisodeUrl())) return flag.getEpisodes().stream().filter(episode -> episode.getUrl().equals(history.getEpisodeUrl())).findFirst().orElse(null);
+        String savedId = history.getEpisodeUrl();
+        if (strict && flag.getFlag().equals(history.getVodFlag()) && !savedId.isEmpty()) {
+            // Opaque IDs distinguish same-title rows, unless a provider reuses the ID under several names.
+            if (SourceUrl.isResolved(savedId)) return flag.getEpisodes().stream().filter(episode -> episode.getUrl().equals(savedId)).findFirst().orElse(null);
+            Episode exact = null;
+            int matches = 0;
+            for (Episode row : flag.getEpisodes()) {
+                if (!savedId.equals(row.getUrl())) continue;
+                if (row.getName().equals(history.getVodRemarks())) return row;
+                exact = row;
+                matches++;
+            }
+            if (matches == 1) return exact;
+        }
         return flag.find(history.getVodRemarks(), strict);
     }
 
