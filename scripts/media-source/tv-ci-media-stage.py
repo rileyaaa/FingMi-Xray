@@ -111,14 +111,16 @@ def checkout_fixture_pins():
     return runpy.run_path(str(HERE / "tv-ci-pinned-media.py"))
 
 
-def stage(tmp, sdk, java, who, *, hls_only=False, checkout_fixtures=False):
+def stage(tmp, sdk, java, who, *, hls_only=False, checkout_fixtures=False, mkv_only=False):
     # Existing locks and HTTPS-only download rules remain inside the producers.
     head = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", "--verify", "HEAD"], text=True,
                                    timeout=20).strip()
     CI["require"](head == who["source"], "CI_SOURCE_MISMATCH")
     report = CI["Receipt"](tmp / "tv-synth-receipt", who)
     state = report.load()
-    CI["require"](state["v"] == CI["version_for_mode"]("synthetic-hls" if hls_only else "synthetic-media") and state["phase"] == "RUNNER_READY" and state["final"] is None,
+    CI["require"](not mkv_only or (checkout_fixtures and not hls_only), "TV_TEST_MODE_REQUIRED")
+    mode = "synthetic-mkv" if mkv_only else "synthetic-hls" if hls_only else "synthetic-media"
+    CI["require"](state["v"] == CI["version_for_mode"](mode) and state["phase"] == "RUNNER_READY" and state["final"] is None,
                   "MEDIA_STAGE_PREFLIGHT_REQUIRED")
     CI["require"]((java / "bin/java").is_file() and (sdk / "build-tools/37.0.0/aapt2").is_file(),
                   "MEDIA_STAGE_SDK_OR_JDK")
@@ -179,7 +181,8 @@ def main():
         print("TV_HLS_PRIVATE_TEST_FILES_REMOVED" if hls else "TV_MEDIA_PRIVATE_TEST_FILES_REMOVED", flush=True)
         return
     sdk, java = (Path(os.environ[key]).resolve(strict=True) for key in ("ANDROID_HOME", "JAVA_HOME_21_X64"))
-    stage(tmp, sdk, java, who, hls_only=hls, checkout_fixtures=mode == "synthetic-media")
+    stage(tmp, sdk, java, who, hls_only=hls, checkout_fixtures=mode in LANES["CHECKOUT_MEDIA_MODES"],
+          mkv_only=mode == LANES["MKV_MODE"])
 
 
 if __name__ == "__main__":

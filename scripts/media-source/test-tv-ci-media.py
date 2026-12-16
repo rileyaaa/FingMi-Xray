@@ -369,7 +369,8 @@ class Scenario:
             if self.name=="NO_FULLSCREEN" and selector=="FULL":
                 ok=False
             return SimpleNamespace(returncode=0,stdout="INSTRUMENTATION_RESULT: signal="+
-                                   ("WITNESSED" if ok else "NOT_WITNESSED")+"\nINSTRUMENTATION_CODE: -1\n")
+                                   ("WITNESSED\nINSTRUMENTATION_CODE: -1" if ok else
+                                    "NO_MATCH\nINSTRUMENTATION_CODE: 0")+"\n")
         raise AssertionError(a)
 
     def adb(self,*a,**opts):
@@ -602,6 +603,10 @@ def run(name, *, hls_only=False):
             }
             expected,trace=cases[name]
             assert summary==expected and f.controls==trace, (name,summary,f.controls)
+            if name=="AUDIO_MODAL_FAILED":
+                assert "arm64-v8a MEDIA MKV AUDIO_GATE SELECT:NO_MATCH" in log.getvalue()
+                assert "arm64-v8a MEDIA MKV TEXT_GATE COMPLETE:VERIFIED" in log.getvalue()
+                assert set(s) <= C["MEDIA_OBSERVATIONS"].keys()
         negatives={
             "MKV_PAUSE_IGNORED": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],True),
             "MKV_PAUSE_ACK_ERROR": ("ASSERTION_NOT_MET","NOT_RUN",["PAUSE"],True),
@@ -687,6 +692,7 @@ if args.hls_only:
     print("EXACT_HLS_ONLY_TRACE ARM64_INSTALL=1 HLS_VIEW=1 DASH=0 MKV=0 HELPER=0 LEGACY=0; SCHEMA_V5")
     raise SystemExit(0)
 
+runpy.run_path(str(HERE / "test-tv-ci-track-gate.py"))
 body=run("EXPECTED")
 for name in ("MKV_PAUSE_IGNORED","MKV_PAUSE_ACK_ERROR","MKV_PAUSE_TIMEOUT","MKV_PAUSE_STALE",
              "MKV_PAUSE_DRIFT","MKV_PAUSE_SAME_STAMP_MOVED","MKV_PAUSE_TIME_BACKWARD","MKV_PAUSE_OWNER_LOST",

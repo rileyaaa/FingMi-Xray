@@ -7,7 +7,9 @@ import re
 import stat
 import sys
 
-MEDIA_MODES = ("synthetic-media", "synthetic-hls")
+MKV_MODE = "synthetic-mkv"
+CHECKOUT_MEDIA_MODES = ("synthetic-media", MKV_MODE)
+MEDIA_MODES = ("synthetic-media", "synthetic-hls", MKV_MODE)
 ANDROID_MODES = ("full", *MEDIA_MODES)
 DEPENDENCY_MODE = "dependency-only"
 
@@ -29,7 +31,7 @@ def select_mode(folder, *, record=False):
         if raw == ("mode=" + mode + "\n").encode("ascii"):
             return mode
     match = re.fullmatch(
-        rb"mode=(synthetic-media|synthetic-hls|dependency-only)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+        rb"mode=(synthetic-media|synthetic-hls|synthetic-mkv|dependency-only)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if not match:
         raise ValueError("TV_TEST_MODE_REQUIRED")
     mode, stamp, ordinal = (part.decode("ascii") for part in match.groups())
@@ -39,7 +41,7 @@ def select_mode(folder, *, record=False):
         raise ValueError("TV_TEST_MODE_REQUIRED") from None
     if record:
         label = {"synthetic-media":"TV_TEST_MEDIA_BATCH","synthetic-hls":"TV_TEST_HLS_BATCH",
-                 DEPENDENCY_MODE:"TV_TEST_DEPENDENCY_BATCH"}[mode]
+                 MKV_MODE:"TV_TEST_MKV_BATCH", DEPENDENCY_MODE:"TV_TEST_DEPENDENCY_BATCH"}[mode]
         print(label, stamp + "-" + ordinal, file=sys.stderr)
     # The date is only for the safe stderr receipt, never a shell input.
     return mode

@@ -15,9 +15,11 @@ CASES = ("A02", "A03-A07", "B01-B08", "C01-C02", "D08", "D07", "D09")
 MEDIA_VERSION = 4
 HLS_VERSION = 5
 MKV_TRANSPORT_VERSION = 6
-MEDIA_SCHEMA_VERSIONS = (MEDIA_VERSION, HLS_VERSION, MKV_TRANSPORT_VERSION)
+MKV_TRACK_VERSION = 7
+MEDIA_SCHEMA_VERSIONS = (MEDIA_VERSION, HLS_VERSION, MKV_TRANSPORT_VERSION, MKV_TRACK_VERSION)
 HLS_SUITE = "TV593_ANDROID11_SYNTHETIC_HLS"
 MEDIA_SUITE = "TV593_ANDROID11_SYNTHETIC_MEDIA"
+MKV_TRACK_SUITE = "TV593_ANDROID11_SYNTHETIC_MKV"
 MEDIA_ABIS = ("arm64-v8a",)
 MEDIA_ENVIRONMENT = "ANDROID11_X86_64_ARM_TRANSLATION"
 MEDIA_CASES_ORDER = ("MEDIA_HOME", "MEDIA_HLS", "MEDIA_DASH", "MEDIA_MKV")
@@ -33,10 +35,11 @@ MEDIA_PHASES = {
 }
 MEDIA_CONTROLS = ("AUDIO","TEXT","SUBTITLE_CUE")
 MKV_TRANSPORT = ("PAUSE","RESUME")
+MKV_TRACK_STEPS = ("AUDIO_SELECT","AUDIO_READBACK","TEXT_SELECT","TEXT_READBACK")
 MEDIA_OBSERVATIONS = {
     **{f"{case}_{phase}":(case,vals) for case in MEDIA_CASES for phase,vals in MEDIA_PHASES.items()},
     **{f"MEDIA_MKV_{key}":("MEDIA_MKV",{"VERIFIED","NOT_RUN","ASSERTION_NOT_MET"})
-       for key in MEDIA_CONTROLS + MKV_TRANSPORT},
+       for key in MEDIA_CONTROLS + MKV_TRANSPORT + MKV_TRACK_STEPS},
 }
 HLS_PUBLICATION_OUTCOMES = {
     "POSITION_RATE_UNUSABLE","POSITION_PUBLICATION_UNAVAILABLE","POSITION_PUBLICATION_STALE",
@@ -48,6 +51,8 @@ HLS_PUBLICATION_OUTCOMES = {
 def media_observation(version, name):
     case, choices = MEDIA_OBSERVATIONS[name]
     if version != MKV_TRANSPORT_VERSION and name in {"MEDIA_MKV_"+k for k in MKV_TRANSPORT}:
+        choices = set()
+    if version != MKV_TRACK_VERSION and name.removeprefix("MEDIA_MKV_") in MKV_TRACK_STEPS:
         choices = set()
     if version == HLS_VERSION and name == "MEDIA_HLS_POSITION":
         choices = choices | HLS_PUBLICATION_OUTCOMES
@@ -72,15 +77,17 @@ MEDIA_STAGE_FIXTURE_APT_PLAN_REFUSED MEDIA_STAGE_FIXTURE_APT_DIRECTORIES MEDIA_S
 FINAL = ("INCOMPLETE", "NOT_RUN")
 
 def version_for_mode(mode):
-    return {"full": 1, "synthetic-media": MKV_TRANSPORT_VERSION, "synthetic-hls": HLS_VERSION}[mode]
+    return {"full": 1, "synthetic-media": MKV_TRANSPORT_VERSION, "synthetic-hls": HLS_VERSION, "synthetic-mkv": MKV_TRACK_VERSION}[mode]
 
 
 def case_order(version):
+    if version == MKV_TRACK_VERSION:
+        return ("MEDIA_HOME", "MEDIA_MKV")
     return ("MEDIA_HOME", "MEDIA_HLS") if version == HLS_VERSION else MEDIA_CASES_ORDER if version in (MEDIA_VERSION, MKV_TRANSPORT_VERSION) else CASES
 
 
 def completed_label(body):
-    return {1: "VERIFIED_BATCH", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS"}[body["v"]]
+    return {1: "VERIFIED_BATCH", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -117,12 +124,15 @@ def complete(body):
         row["install"] == "VERIFIED" and row["cases"] == dict.fromkeys(order, "VERIFIED")
         for row in body["tests"].values())
 
+def suite_for(version):
+    return {1: SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE}.get(version, MEDIA_SUITE)
+
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
     require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, *MEDIA_SCHEMA_VERSIONS), "SCHEMA")
     media = body["v"] in MEDIA_SCHEMA_VERSIONS
     require(set(body) == (keys | {"environment"} if media else keys) and
-            body["suite"] == (HLS_SUITE if body["v"] == HLS_VERSION else MEDIA_SUITE if media else SUITE) and
+            body["suite"] == suite_for(body["v"]) and
             (not media or body["environment"] == MEDIA_ENVIRONMENT), "SCHEMA")
     abis, order = (MEDIA_ABIS if media else ABIS), case_order(body["v"])
     row_keys = {"install","cases","observations"} if media else {"install","cases"}
@@ -132,7 +142,7 @@ def check(body):
     require(phase in PHASES and (cause is None or (isinstance(cause,str) and cause in CAUSES)) and
             (final is None or final in FINAL or final == completed_label(body)) and type(tests) is dict and set(tests) == set(abis), "RUN_STATE")
     if cause == "MEDIA_STAGE_FIXTURE_PIN_UNVERIFIED":
-        require(body["v"] == MKV_TRANSPORT_VERSION and phase == "RUNNER_READY" and final == "NOT_RUN",
+        require(body["v"] in (MKV_TRANSPORT_VERSION, MKV_TRACK_VERSION) and phase == "RUNNER_READY" and final == "NOT_RUN",
                 "PINNED_MEDIA_CAUSE_SCOPE")
     for rec in tests.values():
         require(type(rec) is dict and set(rec) == row_keys and
@@ -147,7 +157,19 @@ def check(body):
                     all(isinstance(v, str) and v in media_observation(body["v"], k)[1]
                         and media_observation(body["v"], k)[0] in rec["cases"] for k, v in obs.items()),
                     "MEDIA_OBSERVATION_BOUNDARY")
-            controls = MEDIA_CONTROLS + (MKV_TRANSPORT if body["v"] == MKV_TRANSPORT_VERSION else ())
+            tracks_only = body["v"] == MKV_TRACK_VERSION
+            controls = (("AUDIO","TEXT") + MKV_TRACK_STEPS if tracks_only else
+                        MEDIA_CONTROLS + (MKV_TRANSPORT if body["v"] == MKV_TRANSPORT_VERSION else ()))
+            if tracks_only:
+                require(obs.get("MEDIA_MKV_SUBTITLE_CUE", "NOT_RUN") == "NOT_RUN", "MKV_CUE_OUT_OF_SCOPE")
+                for kind in ("AUDIO", "TEXT"):
+                    selected = obs.get(f"MEDIA_MKV_{kind}_SELECT") == "VERIFIED"
+                    readback = obs.get(f"MEDIA_MKV_{kind}_READBACK") == "VERIFIED"
+                    require(not readback or selected, "MKV_READBACK_BEFORE_SELECTION")
+                    require(obs.get(f"MEDIA_MKV_{kind}") != "VERIFIED" or (selected and readback),
+                            "MKV_TRACK_NOT_WITNESSED")
+                require(rec["cases"].get("MEDIA_MKV") != "VERIFIED" or
+                        obs.get("MEDIA_MKV_SUBTITLE_CUE") == "NOT_RUN", "MKV_CUE_NOT_DECLARED")
             for case in MEDIA_CASES:
                 played = obs.get(case+"_PLAYBACK") == "VERIFIED"
                 if played:
@@ -227,11 +249,11 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False, hls_only=False):
-        require(not hls_only or media, "RECEIPT_LANE_MISMATCH")
+    def start(self, *, media=False, hls_only=False, mkv_only=False):
+        require(not (hls_only and mkv_only) and (media or not (hls_only or mkv_only)), "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        body = dict(v=HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else 1,
-                    suite=HLS_SUITE if hls_only else MEDIA_SUITE if media else SUITE,
+        version = MKV_TRACK_VERSION if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else 1
+        body = dict(v=version,suite=suite_for(version),
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in (MEDIA_ABIS if media else ABIS)})
         if media:

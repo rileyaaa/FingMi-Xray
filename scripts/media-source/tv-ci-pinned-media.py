@@ -80,15 +80,18 @@ def check_assets(folder=FIXTURES):
         raise ValueError(REJECTED) from None
 
 
-def attest_staged(groups):
+def attest_staged(groups, *, mkv_only=False):
     raw = check_assets()
-    require(set(groups) == set(A["SOURCES"]) and all(
+    sources = {"MKV": A["MKV"]} if mkv_only else A["SOURCES"]
+    require(set(groups) == set(sources) and all(
         groups[k] == {"/" + n: raw[n] for n in names}
-        for k, names in A["SOURCES"].items()), REJECTED)
+        for k, names in sources.items()), REJECTED)
 
 
-def stage_assets(folder, who):
+def stage_assets(folder, who, *, mkv_only=False):
     files = check_assets()  # no writes for an invalid checkout input
+    if mkv_only:
+        files = {name: files[name] for name in A["MKV"]}
     CI["exact_identity"](who)
     require(folder.resolve() == folder and folder.parent.resolve(strict=True) == folder.parent,
             "MEDIA_BUILD_PATH")
@@ -99,7 +102,7 @@ def stage_assets(folder, who):
             fd = os.open(folder / n, os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC, 0o600)
             with os.fdopen(fd, "wb") as out:
                 out.write(body)
-        A["load_assets"](folder, who)
+        A["load_assets"](folder, who, mkv_only=mkv_only)
     except BaseException:
         require(shutil.rmtree.avoids_symlink_attacks, "MEDIA_STAGE_UNSAFE_CLEANUP")
         shutil.rmtree(folder)

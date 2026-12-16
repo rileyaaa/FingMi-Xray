@@ -22,7 +22,11 @@ TOTAL = 8 * 1024 * 1024
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
-def references(files, *, hls_only=False):
+def references(files, *, hls_only=False, mkv_only=False):
+    require(not (hls_only and mkv_only), "MEDIA_FILE_SET")
+    if mkv_only:
+        require(set(files) == MKV and files["tracks.mkv"].startswith(bytes.fromhex("1a45dfa3")), "MEDIA_MKV_SCOPE")
+        return
     hls=files["index.m3u8"].decode("ascii")
     require([x for x in hls.splitlines() if x and not x.startswith("#")] ==
             [f"s{i:02}.ts" for i in range(8)] and
@@ -43,8 +47,9 @@ def references(files, *, hls_only=False):
         x.get("media")=="m$RepresentationID$-$Number%02d$.m4s" for x in templates),"DASH_LOCAL_TEMPLATES")
 
 
-def load_assets(folder, who, *, hls_only=False):
-    expected = HLS if hls_only else FILES
+def load_assets(folder, who, *, hls_only=False, mkv_only=False):
+    require(not (hls_only and mkv_only), "MEDIA_FILE_SET")
+    expected = MKV if mkv_only else HLS if hls_only else FILES
     CI["exact_dir"](folder)
     require({x.name for x in folder.iterdir()}==expected|{META},"MEDIA_FILE_SET")
     raw=CI["read_fixed"](folder/META,8192)
@@ -61,8 +66,8 @@ def load_assets(folder, who, *, hls_only=False):
         require(len(body)==pin[0] and digest(body)==pin[1],"MEDIA_PIN_MISMATCH")
         files[n]=body;total+=len(body)
     require(total<=TOTAL,"MEDIA_TOTAL")
-    references(files, hls_only=hls_only)
-    return {kind:{"/"+n:files[n] for n in names} for kind,names in SOURCES.items() if not hls_only or kind == "HLS"}
+    references(files, hls_only=hls_only, mkv_only=mkv_only)
+    return {kind:{"/"+n:files[n] for n in names} for kind,names in SOURCES.items() if names <= expected}
 
 def build(folder, who, *, hls_only=False):
     expected = HLS if hls_only else FILES
@@ -103,13 +108,16 @@ if __name__=="__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--hls-only", action="store_true")
     mode.add_argument("--checkout-fixtures", action="store_true")
+    mode.add_argument("--checkout-mkv-only", action="store_true")
     args=parser.parse_args()
     tmp=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     require(args.output==tmp/"tv-synth-media","MEDIA_BUILD_PATH")
     who = CI["identity"](os.environ)
-    if args.checkout_fixtures:
+    if args.checkout_fixtures or args.checkout_mkv_only:
+        expected = "synthetic-mkv" if args.checkout_mkv_only else "synthetic-media"
         require(runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-lane.py")))["select_mode"](
-                Path(__file__).resolve().parents[2]) == "synthetic-media", "TV_TEST_MODE_REQUIRED")
-        runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["stage_assets"](args.output, who)
+                Path(__file__).resolve().parents[2]) == expected, "TV_TEST_MODE_REQUIRED")
+        runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["stage_assets"](
+            args.output, who, mkv_only=args.checkout_mkv_only)
     else:
         build(args.output, who, hls_only=args.hls_only)

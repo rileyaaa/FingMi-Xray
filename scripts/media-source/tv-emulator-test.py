@@ -1134,7 +1134,7 @@ def batch(abi, apk, root, expected=None):
     return failed
 
 
-def run_media_case(abi, pair, assets, family, deadline):
+def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
     env=dict(globals())
     prefix="MEDIA_"+family
     if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
@@ -1155,11 +1155,12 @@ def run_media_case(abi, pair, assets, family, deadline):
                    for line in scoped_shell("dumpsys", "window").splitlines())
     env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell)
     def report(kind, field, value):
-        if field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]:
+        if (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
+                or (tracks_only and field in CI["MKV_TRACK_STEPS"])):
             # Keep the broad-media receipt vocabulary. The precise finite
             # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
-                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], CI["MKV_TRANSPORT_VERSION"])
+                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], CI["MKV_TRANSPORT_VERSION"], CI["MKV_TRACK_VERSION"])
                              and value in CI["HLS_PUBLICATION_OUTCOMES"] else value)
             REPORT.observe(abi,prefix+"_"+field,receipt_value)
         print(abi,"MEDIA",kind,field,value)
@@ -1172,7 +1173,7 @@ def run_media_case(abi, pair, assets, family, deadline):
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
             answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
-                                time.sleep,time.monotonic)
+                                time.sleep,time.monotonic,tracks_only=tracks_only)
         except ValueError:
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if answer is None:  # Playback still has its own positive evidence.
@@ -1203,7 +1204,7 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
             family = case.removeprefix("MEDIA_")
             REPORT.case(abi, case, "STARTED")
             try:
-                ok = run_media_case(abi, apk.parent, assets, family, deadline)
+                ok = run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=mode==LANES["MKV_MODE"])
                 result = "VERIFIED" if ok else "NOT_RUN"
             except (Stop, OSError, ValueError):
                 print(abi, case, "ASSERTION_NOT_MET")
@@ -1216,8 +1217,8 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
         require("Success" in adb("uninstall", PKG), "TEST_UNINSTALL_FAILED")
 
 
-def attest_media_checkout(assets):
-    runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["attest_staged"](assets)
+def attest_media_checkout(assets, *, mkv_only=False):
+    runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["attest_staged"](assets,mkv_only=mkv_only)
 
 
 def isolated(root, sdk, pair, *, mode="full"):
@@ -1231,9 +1232,12 @@ def isolated(root, sdk, pair, *, mode="full"):
                 "AVD_NOT_PREPARED")
         media_file, media_pin = media_apk(pair, REPORT.who, hls_only=mode == "synthetic-hls")
         try:
-            options = {"hls_only": True} if mode == "synthetic-hls" else {}
+            options = ({"mkv_only": True} if mode==LANES["MKV_MODE"] else
+                       {"hls_only": True} if mode=="synthetic-hls" else {})
             assets = MEDIA_ASSETS["load_assets"](root.parent / "tv-synth-media", REPORT.who, **options)
-            if mode == "synthetic-media":
+            if mode==LANES["MKV_MODE"]:
+                attest_media_checkout(assets,mkv_only=True)
+            elif mode=="synthetic-media":
                 attest_media_checkout(assets)
         except (OSError, ValueError, ET.ParseError):
             raise Stop("MEDIA_FIXTURES_NOT_STAGED") from None
@@ -1341,7 +1345,7 @@ def main():
         require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
         report = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
         if opt.action == "preflight":
-            report.start(media=media, hls_only=opt.mode == "synthetic-hls")
+            report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

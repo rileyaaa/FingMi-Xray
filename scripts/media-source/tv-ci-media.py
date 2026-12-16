@@ -5,6 +5,7 @@ import re
 import runpy
 import sys
 import threading
+from typing import NamedTuple
 
 MEDIA = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media-proof.py")))
 FORMATS = {
@@ -172,7 +173,8 @@ def mkv_transport(tv, snapshot, sleep, clock):
     return pause, "ASSERTION_NOT_MET" if pause == "VERIFIED" else "NOT_RUN"
 
 
-def one(tv,family,files,open_server,controls,report,sleep,clock):
+def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False):
+    require(not tracks_only or family=="MKV","MEDIA_MKV_SCOPE")
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
     wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
@@ -234,38 +236,50 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
             report(family,"PLAYBACK","VERIFIED")
             if family!="MKV":
                 return True
-            try:
-                pause, resume = mkv_transport(tv, snapshot, sleep, clock)
-            except (tv["Stop"], OSError, ValueError):
-                pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
-            report(family,"PAUSE",pause)
-            report(family,"RESUME",resume)
+            if not tracks_only:
+                try:
+                    pause, resume = mkv_transport(tv, snapshot, sleep, clock)
+                except (tv["Stop"], OSError, ValueError):
+                    pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
+                report(family,"PAUSE",pause)
+                report(family,"RESUME",resume)
 
             def current():
                 return MEDIA["same_control_target"](snapshot())
 
+            # The available cue helper reads accessibility nodes; it cannot
+            # verify Canvas-rendered subtitles. This lane deliberately runs no
+            # display check and never promotes selection to a visual verdict.
+            if tracks_only:
+                report(family,"SUBTITLE_CUE","NOT_RUN")
             if controls is None or not current() or not controls("FULL"):
-                for key in ("AUDIO","TEXT","SUBTITLE_CUE"):
+                for key in (("AUDIO","TEXT","AUDIO_SELECT","AUDIO_READBACK","TEXT_SELECT","TEXT_READBACK")
+                            if tracks_only else ("AUDIO","TEXT","SUBTITLE_CUE")):
                     report(family,key,"NOT_RUN")
                 return None if controls is None else False
 
             outcomes={}
-            for label,open_,select,readback in (("AUDIO","AUDIO","ASELECT","ACHECK"),
-                                               ("TEXT","TEXT","TSELECT","TCHECK")):
+            for label in ("AUDIO","TEXT"):
                 if not current():
                     report(family,label,"NOT_RUN")
+                    if tracks_only:
+                        report(family,label+"_SELECT","NOT_RUN")
+                        report(family,label+"_READBACK","NOT_RUN")
                     outcomes[label]=False
                     continue
-                opened=controls(open_)
-                confirmed=opened and controls(select) and controls(open_) and controls(readback)
-                # A refused row selection may leave the modal open. Even then
-                # retire it through the existing helper's double-checked CLOSE
-                # gate, but never send it after the fixture title changed.
-                closed=opened and current() and controls("CLOSE")
-                ok=confirmed and closed
+                observed={} if tracks_only else None
+                ok,(stage,reason)=track_flow(controls,current,label,observed=observed)
+                if tracks_only:
+                    for action in ("SELECT","READBACK"):
+                        report(family,label+"_"+action,observed.get(action,"NOT_RUN"))
+                # Print only the first bounded stage/reason, never UiAutomation
+                # stdout, node text, or device data. The v6 artifact is unchanged.
+                report(family,label+"_GATE",stage+":"+reason)
                 report(family,label,"VERIFIED" if ok else "ASSERTION_NOT_MET")
                 outcomes[label]=ok
 
+            if tracks_only:
+                return all(outcomes.values())
             cue=False
             if outcomes["TEXT"] and current():
                 cue=controls("SUBCUE")
@@ -278,6 +292,74 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
 
 PACKAGE = "org.fingmi593.wholeproof"
 MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","SUBCUE","CLOSE")
+
+# These are the helper's literal marks, plus its bounded ChipStrip states. Do
+# not forward arbitrary status values even though the helper APK is attested.
+TRACK_REFUSALS = frozenset({
+    "TRACK_FOREGROUND_CHANGED", "TRACK_CHIP_CHANGED", "TRACK_CHIP_CLICK_REFUSED",
+    "TRACK_NOT_FULLSCREEN", "TRACK_MENU_KEY_REFUSED", "TRACK_STRIP_CHANGED",
+    "TRACK_STRIP_SCROLL_REFUSED", "TRACK_SCROLL_UNCONFIRMED", "TRACK_NO_TARGET", "TRACK_WRONG_SURFACE",
+    "TRACK_PRESS_UNSAFE", "TRACK_FINISHED",
+    *("TRACK_DEADLINE_" + phase for phase in ("WAIT", "SHOW_PANEL", "RIGHT", "LEFT")),
+})
+
+class ControlEvidence(NamedTuple):
+    verified: bool
+    reason: str
+
+    def __bool__(self):
+        return self.verified
+
+
+def parse_control_output(mode, result):
+    if result.returncode != 0:
+        return ControlEvidence(False,"COMMAND_FAILED")
+    raw=result.stdout
+    if not isinstance(raw,str) or len(raw)>16*1024:
+        return ControlEvidence(False,"PROTOCOL")
+    fields=lambda key: re.findall(r"(?m)^"+key+r"([^\r\n]*)\r?$",raw)
+    verdict=fields("INSTRUMENTATION_RESULT: signal=")
+    code=fields("INSTRUMENTATION_CODE: ")
+    probe=fields("INSTRUMENTATION_STATUS: probe=")
+    if len(verdict)!=1 or len(code)!=1 or len(probe)>1 or (probe and mode not in ("AUDIO","TEXT")):
+        return ControlEvidence(False,"PROTOCOL")
+    if verdict==["WITNESSED"] and code==["-1"]:
+        return (ControlEvidence(True,"VERIFIED") if not probe or probe==["TRACK_CHIP_CLICKED"]
+                else ControlEvidence(False,"PROTOCOL"))
+    if verdict==["NO_MATCH"] and code==["0"]:
+        if not probe:
+            return ControlEvidence(False,"NO_MATCH")
+        if probe[0] in TRACK_REFUSALS:
+            return ControlEvidence(False,probe[0])
+    return ControlEvidence(False,"PROTOCOL")
+
+
+def track_flow(controls,current,label,*,observed=None):
+    select,readback={"AUDIO":("ASELECT","ACHECK"),"TEXT":("TSELECT","TCHECK")}[label]
+    first_failure=None
+    def visit(stage,command):
+        nonlocal first_failure
+        if observed is not None and stage != "CLOSE" and not current():
+            if first_failure is None:
+                first_failure=(stage,"TARGET_CHANGED")
+            return False
+        outcome=controls(command)
+        if observed is not None and stage in ("SELECT","READBACK"):
+            observed[stage]="VERIFIED" if outcome else "ASSERTION_NOT_MET"
+        if not outcome and first_failure is None:
+            first_failure=(stage,outcome.reason)
+        return bool(outcome)
+    opened=visit("OPEN",label)
+    confirmed=opened and visit("SELECT",select) and visit("REOPEN",label) and visit("READBACK",readback)
+    # Preserve existing cleanup after a refused selection, but never send it
+    # when the exact synthetic title no longer owns playback.
+    closed=False
+    if opened:
+        if current():
+            closed=visit("CLOSE","CLOSE")
+        elif first_failure is None:
+            first_failure=("CLOSE","TARGET_CHANGED")
+    return confirmed and closed, first_failure or ("COMPLETE","VERIFIED")
 
 @contextmanager
 def helper(tv,pair,who):
@@ -307,8 +389,7 @@ def helper(tv,pair,who):
         def instrument(mode):
             require(mode in MODES,"MEDIA_HELPER_MODE")
             res=sh("am","instrument","-w","-r","-e","mode",mode,PACKAGE+"/.WholeProof",check=False,timeout=13)
-            return (res.returncode==0 and re.findall(r"(?m)^INSTRUMENTATION_CODE: (-?\d+)\r?$",res.stdout)==["-1"] and
-                    re.findall(r"(?m)^INSTRUMENTATION_RESULT: signal=([A-Z_]+)\r?$",res.stdout)==["WITNESSED"])
+            return parse_control_output(mode,res)
         yield instrument
     finally:
         tv["require"]("Success" in adb("uninstall",PACKAGE,timeout=30),"MEDIA_HELPER_UNINSTALL")

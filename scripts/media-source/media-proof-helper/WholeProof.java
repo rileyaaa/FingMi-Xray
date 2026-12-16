@@ -101,28 +101,40 @@ public final class WholeProof extends Instrumentation {
         ChipStrip.Plan plan=new ChipStrip.Plan();
         String last="WAIT";
         String target=mode.equals("AUDIO")?"audio":"text";
+        int trackWindow=-1;
+        AccessibilityNodeInfo scrollingStrip=null;
         for(int round=0;round<18;round++) {
             Thread.sleep(125);
             var initial=foreground(ui);
             var root=initial.root();
-            if(!own(root)&&round<7)continue;
+            if(!own(root)&&trackWindow<0&&round<7)continue;
+            if(trackWindow>=0&&(!own(root)||trackWindow!=initial.id())){
+                mark("TRACK_FOREGROUND_CHANGED");return false;
+            }
+            if(own(root))trackWindow=initial.id();
             var panel=id(root,"control");
             var strip=id(panel,"action");
+            if(plan.awaitingScroll()&&(!own(strip)||!strip.equals(scrollingStrip))){
+                mark("TRACK_STRIP_CHANGED");return false;
+            }
             var chip=id(strip,target);
             boolean valid=own(chip)&&chip.isClickable()&&chip.isEnabled()&&chip.getWindowId()==initial.id();
             int scrollRight=AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.getId();
             int scrollLeft=AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.getId();
             boolean r=actionAvailable(strip,scrollRight)||actionAvailable(strip,AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             boolean l=actionAvailable(strip,scrollLeft)||actionAvailable(strip,AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
+            String viewport=withinStrip(strip);
             var decision=plan.next(new ChipStrip.Seen(own(root),fullscreenShape(root),own(panel),own(strip),
-                    own(chip),valid,r,l,withinStrip(strip)));
+                    own(chip),valid,r,l,viewport),SystemClock.uptimeMillis());
             last=decision.name();
             var fresh=foreground(ui);
             if(fresh.id()!=initial.id()||!own(fresh.root())) {mark("TRACK_FOREGROUND_CHANGED");return false;}
             switch(decision) {
                case READY:
-                 var current=id(id(id(fresh.root(),"control"),"action"),target);
-                 if(!own(current)||!current.equals(chip)||!current.isEnabled()||!current.isClickable()) {
+                 var currentStrip=id(id(fresh.root(),"control"),"action");
+                 var current=id(currentStrip,target);
+                 if(!own(currentStrip)||!currentStrip.equals(strip)||!own(current)||!current.equals(chip)
+                         ||!current.isEnabled()||!current.isClickable()) {
                      mark("TRACK_CHIP_CHANGED");return false;
                  }
                  if(current.performAction(AccessibilityNodeInfo.ACTION_CLICK)){
@@ -141,12 +153,15 @@ public final class WholeProof extends Instrumentation {
                case RIGHT: case LEFT:
                  var same=id(id(fresh.root(),"control"),"action");
                  if(!own(same)||!same.equals(strip)){mark("TRACK_STRIP_CHANGED");return false;}
+                 if(!viewport.equals(withinStrip(same)))break;
                  int action=decision==ChipStrip.Result.RIGHT?
                     (actionAvailable(same,scrollRight)?scrollRight:AccessibilityNodeInfo.ACTION_SCROLL_FORWARD):
                     (actionAvailable(same,scrollLeft)?scrollLeft:AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
                  if(!actionAvailable(same,action)||!same.performAction(action)){
                      mark("TRACK_STRIP_SCROLL_REFUSED");return false;
                  }
+                 plan.acceptedScroll(decision,viewport,SystemClock.uptimeMillis());
+                 scrollingStrip=same;
                  break;
                case WAIT:break;
                default:mark("TRACK_"+last);return false;
