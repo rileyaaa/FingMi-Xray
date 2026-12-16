@@ -2,20 +2,23 @@ package com.fongmi.android.tv.ui.custom;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.google.android.material.textview.MaterialTextView;
 
 public class CustomTypeView extends MaterialTextView {
 
+    private static final long FOCUS_SETTLE_MS = 500;
+    private static final long REFRESH_COOLDOWN_MS = 3000;
+
     private Listener listener;
-    private boolean coolDown;
+    private long nextRefreshAt;
 
     public CustomTypeView(@NonNull Context context) {
         super(context);
@@ -30,7 +33,9 @@ public class CustomTypeView extends MaterialTextView {
     }
 
     private boolean hasEvent(KeyEvent event) {
-        return !coolDown && KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event);
+        return isFocused() && KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event)
+                && event.getRepeatCount() == 0 && !event.isCanceled()
+                && SystemClock.uptimeMillis() >= nextRefreshAt;
     }
 
     @Override
@@ -40,17 +45,16 @@ public class CustomTypeView extends MaterialTextView {
     }
 
     private boolean onKeyDown() {
-        App.post(() -> coolDown = false, 3000);
+        nextRefreshAt = SystemClock.uptimeMillis() + REFRESH_COOLDOWN_MS;
         listener.onRefresh();
-        coolDown = true;
         return true;
     }
 
     @Override
     protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
         super.onFocusChanged(focused, direction, previouslyFocusedRect);
-        App.post(() -> coolDown = false, 500);
-        if (focused) coolDown = true;
+        // A previous focus change must not shorten this settle time or a refresh cooldown.
+        if (focused) nextRefreshAt = Math.max(nextRefreshAt, SystemClock.uptimeMillis() + FOCUS_SETTLE_MS);
     }
 
     public interface Listener {
