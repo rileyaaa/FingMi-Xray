@@ -2080,10 +2080,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onBackInvoked() {
-        if (handleWebViewNavigation()) {
-            return;
-        } else if (isVisible(mBinding.control.getRoot())) {
+        // The TV controls and seek preview are layered over the web fullscreen view.
+        if (isVisible(mBinding.control.getRoot())) {
             hideControl();
+        } else if (isWebPlaybackActive() && mInput.hasPendingSeek()) {
+            mInput.cancelSeek();
+        } else if (handleWebViewNavigation()) {
+            return;
         } else if (handleDiscMenuBack()) {
             mInput.cancelSeek();
         } else if (isVisible(mBinding.widget.center)) {
