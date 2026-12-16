@@ -1553,7 +1553,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void onShow(String number) {
         mBinding.widget.digital.setText(number);
-        mBinding.widget.digital.setVisibility(View.VISIBLE);
+        mBinding.widget.digital.setVisibility(number.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     @Override

@@ -12,8 +12,9 @@ import java.util.Map;
 public final class LiveInput extends SeekInput<LiveInput.Listener> {
 
     private static final int CHANNEL_NUMBER_TIMEOUT_MS = 2000;
+    private static final int MAX_CHANNEL_DIGITS = 4;
 
-    private record RemoteKey(int device, int code) {}
+    private record RemoteKey(int device, int code, boolean digit) {}
 
     private final Map<RemoteKey, Long> presses = new HashMap<>();
     private final StringBuilder channelNumber;
@@ -55,12 +56,17 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     // Releases are valid only for presses admitted by this screen. Overlapping
     // digits must still work and a stale release must not erase a newer press.
     private void handleReleaseKey(KeyEvent event) {
-        RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode());
+        RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode(), KeyUtil.isDigitKey(event));
         if (KeyUtil.isActionDown(event)) {
-            if (event.getRepeatCount() == 0) presses.put(key, event.getDownTime());
+            if (event.getRepeatCount() == 0) {
+                presses.put(key, event.getDownTime());
+                if (key.digit() && channelNumber.length() > 0 && channelNumber.length() < MAX_CHANNEL_DIGITS) {
+                    App.post(findChannel, CHANNEL_NUMBER_TIMEOUT_MS);
+                }
+            }
             if (event.isLongPress() && KeyUtil.isEnterKey(event) && presses.remove(key, event.getDownTime())) listener.onMenu();
         } else if (KeyUtil.isActionUp(event) && presses.remove(key, event.getDownTime()) && !event.isCanceled()) {
-            if (KeyUtil.isDigitKey(event)) appendChannelDigit(event.getKeyCode());
+            if (key.digit()) appendChannelDigit(event);
             else listener.onKeyCenter();
         }
     }
@@ -78,16 +84,26 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
         channelNumber.setLength(0);
     }
 
-    private void appendChannelDigit(int keyCode) {
-        if (channelNumber.length() >= 4) return;
-        channelNumber.append(getNumber(keyCode));
+    private void appendChannelDigit(KeyEvent event) {
+        if (channelNumber.length() >= MAX_CHANNEL_DIGITS) return;
+        if (channelNumber.length() == 0) {
+            // A lost UP from an earlier input session cannot block a new number.
+            presses.entrySet().removeIf(press -> press.getKey().digit()
+                    && event.getEventTime() - press.getValue() >= CHANNEL_NUMBER_TIMEOUT_MS);
+        }
+        channelNumber.append(getNumber(event.getKeyCode()));
         listener.onShow(channelNumber.toString());
         App.post(findChannel, CHANNEL_NUMBER_TIMEOUT_MS);
     }
 
     private void findChannel() {
-        listener.onFind(channelNumber.toString());
+        if (channelNumber.length() == 0) return;
+        String number = channelNumber.toString();
         channelNumber.setLength(0);
+        boolean incomplete = presses.keySet().removeIf(RemoteKey::digit);
+        // A lost or still-held digit must not tune the prefix by itself.
+        if (incomplete && number.length() < MAX_CHANNEL_DIGITS) listener.onShow("");
+        else listener.onFind(number);
     }
 
     private int getNumber(int keyCode) {
