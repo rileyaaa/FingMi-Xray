@@ -19,6 +19,7 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.textview.MaterialTextView;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class CustomTitleView extends MaterialTextView {
 
@@ -64,8 +65,8 @@ public class CustomTitleView extends MaterialTextView {
 
     private void onKeyDown(KeyEvent event) {
         if (KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event)) onKeyUp();
-        else if (KeyUtil.isActionDown(event) && KeyUtil.isLeftKey(event)) listener.setSite(getSite(false));
-        else if (KeyUtil.isActionDown(event) && KeyUtil.isRightKey(event)) listener.setSite(getSite(true));
+        else if (KeyUtil.isActionDown(event) && KeyUtil.isLeftKey(event)) changeSite(-1);
+        else if (KeyUtil.isActionDown(event) && KeyUtil.isRightKey(event)) changeSite(1);
     }
 
     private void onKeyUp() {
@@ -74,18 +75,24 @@ public class CustomTitleView extends MaterialTextView {
         coolDown = true;
     }
 
-    private Site getSite(boolean next) {
-        List<Site> items = getSites();
-        if (items.isEmpty()) return new Site();
-        int position = items.indexOf(getHome());
-        if (position < 0) position = 0;
-        if (next) position = (position + 1) % items.size();
-        else position = (position - 1 + items.size()) % items.size();
-        return items.get(position);
-    }
-
-    private List<Site> getSites() {
-        return VodConfig.get().getSites().stream().filter(site -> !site.isHide()).toList();
+    private void changeSite(int direction) {
+        VodConfig source = VodConfig.get();
+        BooleanSupplier load = source.currentLoad(source.getSelectedConfig());
+        if (!source.hasCompletedAsyncLoad()) return;
+        Site home = source.getHome();
+        if (home.isEmpty()) return;
+        List<Site> sites = source.getSites();
+        int position = sites.indexOf(home);
+        if (position < 0 && direction < 0) position = 0;
+        // Keep the current position even if the configured home is hidden.
+        for (int remaining = sites.size(); remaining > 0; remaining--) {
+            position = Math.floorMod(position + direction, sites.size());
+            Site next = sites.get(position);
+            if (next.isHide() || next.isEmpty() || next.equals(home)) continue;
+            if (load.getAsBoolean() && source.hasCompletedAsyncLoad()
+                    && source.getSites() == sites && source.getHome() == home) listener.setSite(next);
+            return;
+        }
     }
 
     public interface Listener extends SiteListener {
