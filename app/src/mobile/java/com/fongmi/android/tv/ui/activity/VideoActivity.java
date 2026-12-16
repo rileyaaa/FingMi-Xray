@@ -1925,9 +1925,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         super.onUserLeaveHint();
         if (isRedirect()) return;
         if (isLock()) App.post(this::onLock, 500);
-        if (service() == null) return;
-        if (hasWebMediaTarget()) mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
-        else if (!isWebPlaybackActive() && player().haveTrack(C.TRACK_TYPE_VIDEO)) mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
+        if (!isBindingOwner()) return;
+        if (hasWebMediaTarget()) {
+            mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
+        } else if (getPlaybackKey() != null && isNativePlaybackCurrent() && player().hasPlaySpec() && player().haveTrack(C.TRACK_TYPE_VIDEO)) {
+            mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
+        }
     }
 
     @Override
