@@ -11,7 +11,10 @@ NAME = "org.jupnp-3.0.6.jar"
 SIZE = 709750
 PIN = "0067d10854ddb0027b6cfa61ce960229093e5ea6f7f1699e1bf853f0d1b442ab"
 ANDROID_COORD = "org/jupnp/org.jupnp.android/3.0.6/org.jupnp.android-3.0.6.jar"
+SUPPORT_COORD = "org/jupnp/org.jupnp.support/3.0.6/org.jupnp.support-3.0.6.jar"
 CHECKOUT = {
+    SUPPORT_COORD: ("org.jupnp.support-3.0.6.jar", 438254,
+                    "d35bb3b15aff49b083a9630d5a6f72362dec661ea3307759f877e531ebcc8888"),
     COORD: (NAME, SIZE, PIN),
     ANDROID_COORD: ("org.jupnp.android-3.0.6.jar", 17506,
                     "cb83fa538cfe07908db5f53b45742dc8f61aed8c7432fb749ee994201d2bd9db"),

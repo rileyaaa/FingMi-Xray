@@ -1,4 +1,4 @@
-"""Exercise the two original jUPnP inputs through the real loaders; no JAR execution."""
+"""Exercise the original jUPnP inputs through the real loaders; no JAR execution."""
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -129,13 +129,15 @@ with patch.object(socket, "socket", denied), patch.object(socket, "create_connec
             for variant in ("good", "missing", "size", "sha", "link", "lock"):
                 with tempfile.TemporaryDirectory(prefix="tv-checked-dependency-") as temp:
                     verify(coord, where, variant, Path(temp))
-        other = next(x for x in V["CHECKOUT"] if x != coord)
-        try:
-            V["check_pin"](pin, size, coordinate=other)
-        except V["Refused"] as error:
-            assert str(error) == "JUPNP_LOCK_FINGERPRINT_MISMATCH"
-        else:
-            raise AssertionError("Cross-coordinate lock substitution accepted")
+        for other in V["CHECKOUT"]:
+            if other == coord:
+                continue
+            try:
+                V["check_pin"](pin, size, coordinate=other)
+            except V["Refused"] as error:
+                assert str(error) == "JUPNP_LOCK_FINGERPRINT_MISMATCH"
+            else:
+                raise AssertionError("Cross-coordinate lock substitution accepted")
 def refused(call, reason):
     try:
         call()
@@ -177,4 +179,6 @@ with patch.object(socket,"socket",denied), patch.object(subprocess,"Popen",denie
     for coord in V["CHECKOUT"]:
         with tempfile.TemporaryDirectory(prefix="tv-dependency-identity-") as temp:
             wrong_compiler_identity(coord,Path(temp))
-print("2 ARTIFACTS × 3 PATHS × 6 FIXTURES; CROSS-COORDINATE + 12 LOCK ALIAS REFUSALS; ZERO NETWORK OR JAR EXECUTION")
+count = len(V["CHECKOUT"])
+print(f"{count} ARTIFACTS × 3 PATHS × 6 FIXTURES; {count * (count-1)} CROSS-COORDINATE + "
+      f"{6 * count} LOCK ALIAS REFUSALS; ZERO NETWORK OR JAR EXECUTION")
