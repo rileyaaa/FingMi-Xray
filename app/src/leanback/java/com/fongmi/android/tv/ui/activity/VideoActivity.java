@@ -1088,6 +1088,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public boolean canReloadSelectedQuality() {
+        // Preserve manual retry unless the current native rendition is actually playing.
+        return !hasNativeController() || !player().isPlaying();
+    }
+
+    @Override
     public void onItemClick(Result result) {
         mVod.selectQuality(result);
     }
