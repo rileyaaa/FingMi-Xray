@@ -307,8 +307,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private boolean handleKeywordKey(KeyEvent event) {
-        if (!KeyUtil.isRightKey(event)) return false;
-        if (mBinding.keyword.getSelectionEnd() < mBinding.keyword.getText().length()) return false;
+        if (!KeyUtil.isRightKey(event) || !event.hasNoModifiers()) return false;
+        int length = mBinding.keyword.getText().length();
+        if (mBinding.keyword.getSelectionStart() != length || mBinding.keyword.getSelectionEnd() != length) return false;
         boolean hasRecord = mBinding.recordLayout.getVisibility() == View.VISIBLE;
         return focusFirst(hasRecord ? mBinding.recordRecycler : mBinding.wordRecycler);
     }
