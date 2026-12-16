@@ -4,12 +4,15 @@ Material widgets are event stand-ins; this is not an Android rendering test.
 from pathlib import Path
 import os
 import re
+import runpy
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 main = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/android/tv"
 panel = (main / "ui/dialog/AudioSettingPanel.java").read_text()
+# Use the same public Media3 projection as the TV build, including its Exo/MPV offset adapter.
+panel = runpy.run_path(str(main.parents[7] / "scripts/media-source/tv-source.py"))["panel"](panel)
 slider = main / "utils/SliderUtil.java"
 widget = """
 package com.google.android.material.slider;
@@ -19,6 +22,8 @@ public class Slider {
     public Listener listener;
     public Format formatter;
     public float value, from, to, step;
+    public boolean enabled=true;
+    public void setEnabled(boolean value){enabled=value;}
     public void setValue(float v){value=v; if(listener!=null)listener.changed(this,v,false);}
     public void setValueFrom(float v){from=v;} public void setValueTo(float v){to=v;}
     public void setStepSize(float v){step=v;} public float getStepSize(){return step;}
@@ -41,14 +46,44 @@ class AudioDelay {
     final AudioDelay binding=this, offset=this;
     final Label title=new Label(), value=new Label();
     final Slider slider=new Slider();
-    final TvAudioOutput player=new TvAudioOutput();
-    boolean isPlayerAvailable(){return true;}
-    void previewOriginal(boolean ignored){}
+    static class Player {
+        static final int EVENT_TRACKS_CHANGED=1,EVENT_PLAYBACK_STATE_CHANGED=2,EVENT_AVAILABLE_COMMANDS_CHANGED=3;
+        record Events(int event) {
+            boolean contains(int expected){return event==expected;}
+            boolean containsAny(int... expected){for(int item:expected)if(contains(item))return true;return false;}
+        }
+    }
+    static class Manager {
+        final TvAudioOutput real=new TvAudioOutput();
+        Player current=new Player();
+        boolean supported=true,reject,available=true;
+        Long limit;
+        int writes;
+        Player getPlayer(){return current;}
+        boolean supportsAudioOffset(){return supported;}
+        long getAudioOffsetMs(){return real.getAudioOffsetMs();}
+        void setAudioOffsetMs(long ms){
+            writes++;
+            if(!reject) real.setAudioOffsetMs(limit==null?ms:limit);
+        }
+    }
+    final Manager player=new Manager();
+    final Player eventSource;
+    AudioDelay(){this(true);}
+    AudioDelay(boolean ready) {
+        if(!ready)player.current=null;
+        eventSource=player.getPlayer();
+    }
+    boolean released;
+    boolean isPlayerAvailable(){return player.available;}
+    int previewCalls;
+    void previewOriginal(boolean ignored){previewCalls++;}
+    void updateAudioOutput(){}
     // Insert panel methods.
     boolean verify(int ms) {
         int thumb=Math.round((ms + 10000) / 100f) * 100 - 10000;
         if (player.getAudioOffsetMs()!=ms || slider.getValue()!=thumb)
-            throw new AssertionError("opening changed audio or grid");
+            return false;
         String wanted=Util.tv && thumb!=ms ? String.format("%+.3fs", ms/1000d) : String.format("%+.1fs",thumb/1000d);
         return wanted.equals(value.text) && wanted.equals(slider.formatter.format(slider.value));
     }
@@ -74,13 +109,60 @@ class AudioDelay {
         if (bad!=0) throw new AssertionError(bad+"/"+count+" label/tooltip mismatches");
         System.out.println("TV_AUDIO_OFFSET_PANEL "+count+"/"+count+" labels, tooltips, keys, reset; host");
     }
-    public static void main(String[] args){new AudioDelay().run();}
+    static boolean check(String what, boolean ok){
+        if(!ok)System.out.println("FAIL "+what);
+        return ok;
+    }
+    static void receipt(){
+        Locale.setDefault(Locale.US);Util.tv=true;
+        int good=0,total=9;
+        var working=new AudioDelay();working.setupOffsetSlider();working.slider.user(200);
+        if(check("one accepted change",working.player.writes==1 && working.verify(200)))good++;
+        var refused=new AudioDelay();refused.player.real.setAudioOffsetMs(137);refused.player.reject=true;
+        refused.setupOffsetSlider();refused.slider.user(400);
+        if(check("refused delay restores exact actual value",refused.player.writes==1 && refused.verify(137)))good++;
+        refused.resetOffset();
+        if(check("refused reset keeps actual delay and exact label",refused.player.writes==2 && refused.verify(137)))good++;
+        var clipped=new AudioDelay();clipped.player.limit=-57L;
+        clipped.setupOffsetSlider();clipped.slider.user(-400);
+        if(check("backend adjustment shows accepted exact value",clipped.player.writes==1 && clipped.verify(-57)))good++;
+        var unavailable=new AudioDelay();unavailable.player.supported=false;
+        unavailable.player.real.setAudioOffsetMs(37);
+        unavailable.setupOffsetSlider();
+        unavailable.slider.user(300);unavailable.resetOffset();
+        if(check("no capability disables offset and never writes",!unavailable.slider.enabled &&
+             unavailable.player.writes==0 && unavailable.previewCalls==0 && unavailable.verify(37)))good++;
+        unavailable.player.supported=true;
+        unavailable.onEvents(unavailable.eventSource,new Player.Events(Player.EVENT_AVAILABLE_COMMANDS_CHANGED));
+        unavailable.slider.user(300);
+        if(check("recovered capability enables current output",unavailable.slider.enabled &&
+             unavailable.player.writes==1 && unavailable.verify(300)))good++;
+        var replaced=new AudioDelay();replaced.setupOffsetSlider();replaced.player.current=new Player();
+        replaced.player.real.setAudioOffsetMs(115);
+        replaced.slider.user(700);replaced.resetOffset();
+        if(check("old core callback cannot mutate replacement",replaced.player.writes==0 &&
+             replaced.player.getAudioOffsetMs()==115 && replaced.previewCalls==0))good++;
+        var closed=new AudioDelay();closed.setupOffsetSlider();closed.released=true;
+        closed.slider.user(400);closed.resetOffset();
+        if(check("destroyed output panel cannot write",closed.player.writes==0 && closed.previewCalls==0))good++;
+        var notReady=new AudioDelay(false);notReady.setupOffsetSlider();
+        notReady.slider.user(400);notReady.resetOffset();
+        if(check("missing engine remains disabled",!notReady.slider.enabled && notReady.player.writes==0 && notReady.previewCalls==0))good++;
+        System.out.println("TV_AUDIO_OFFSET_RECEIPT "+good+"/"+total+" exact panel, Exo output and controlled backend; host");
+        if(good!=total)throw new AssertionError("audio offset receipt");
+    }
+    public static void main(String[] args){new AudioDelay().run();receipt();}
 }
 """
 parts = re.findall(r"(?m)^    private static final int (?:MIN_AUDIO_OFFSET_MS|MAX_AUDIO_OFFSET_MS|AUDIO_OFFSET_STEP_MS) = .*?;$", panel)
-for name in ("setupOffsetSlider", "getAudioOffsetMs", "setAudioOffsetMs", "formatOffset", "resetOffset"):
-    body, = re.findall(r"(?ms)^    private \w+ " + name + r"\(.*?^    \}", panel)
-    parts.append(body)
+for name in ("setupOffsetSlider", "getAudioOffsetMs", "setAudioOffsetMs", "formatOffset", "resetOffset",
+             "syncOffsetSlider", "canEditAudioOffset", "ownsAudioOffsetView", "supportsAudioOffset"):
+    bodies = re.findall(r"(?ms)^    private \w+ " + name + r"\(.*?^    \}", panel)
+    if bodies:
+        body, = bodies
+        parts.append(body)
+events, = re.findall(r"(?ms)^    public void onEvents\(Player source, Player.Events events\) \{.*?^    \}", panel)
+parts.append(events)
 with TemporaryDirectory() as temp:
     root = Path(temp)
     (root / "Slider.java").write_text(widget)

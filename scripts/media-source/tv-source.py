@@ -275,8 +275,11 @@ def manager(src):
 
 
 def panel(src):
-    return one(src, "if (exo.getAudioProcessingSupport() != ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE) return true;",
-               "if (player.exoOutputReady()) return true;")
+    src = one(src, "if (exo.getAudioProcessingSupport() != ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE) return true;",
+              "if (player.exoOutputReady()) return true;")
+    return one(src, """return eventSource.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET)
+                && eventSource.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET);""",
+               "return player.supportsAudioOffset();")
 
 
 def effects(src):

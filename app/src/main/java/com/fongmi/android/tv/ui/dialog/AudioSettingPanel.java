@@ -120,12 +120,14 @@ final class AudioSettingPanel implements Player.Listener {
 
     @Override
     public void onEvents(Player source, Player.Events events) {
-        if (!events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) return;
-        updateAudioOutput();
+        if (source != eventSource || !ownsAudioOffsetView()) return;
+        if (events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) updateAudioOutput();
+        else if (events.contains(Player.EVENT_AVAILABLE_COMMANDS_CHANGED)) syncOffsetSlider();
     }
 
     private void updateAudioOutput() {
-        if (eventSource != player.getPlayer()) return;
+        if (released || eventSource != player.getPlayer()) return;
+        syncOffsetSlider();
         if (isAudioPassThroughChanging() || (!canSetAudioSetting() && !isAudioOutputReady())) return;
         AudioEffectBands updatedBands = getAudioBands();
         if (bands != updatedBands) {
@@ -291,7 +293,7 @@ final class AudioSettingPanel implements Player.Listener {
 
     private void resetOffset() {
         setAudioOffsetMs(0);
-        setupOffsetSlider();
+        syncOffsetSlider();
     }
 
     private void resetAll() {
@@ -332,6 +334,22 @@ final class AudioSettingPanel implements Player.Listener {
         slider.setValueTo(MAX_AUDIO_OFFSET_MS);
         slider.setStepSize(AUDIO_OFFSET_STEP_MS);
         slider.setLabelFormatter(this::formatOffset);
+        slider.setEnabled(false);
+        syncOffsetSlider();
+        slider.addOnChangeListener((source, value, fromUser) -> {
+            if (!fromUser || !ownsAudioOffsetView()) return;
+            if (canEditAudioOffset()) {
+                previewOriginal(false);
+                setAudioOffsetMs(Math.round(SliderUtil.snap(source, value)));
+            }
+            syncOffsetSlider();
+        });
+    }
+
+    private void syncOffsetSlider() {
+        if (!ownsAudioOffsetView()) return;
+        Slider slider = binding.offset.slider;
+        slider.setEnabled(canEditAudioOffset());
         int actual = getAudioOffsetMs();
         SliderUtil.setValue(slider, actual);
         // Commands can set an exact millisecond value between the 100 ms key steps.
@@ -341,16 +359,8 @@ final class AudioSettingPanel implements Player.Listener {
         boolean exact = tv && thumb != actual;
         String label = exact ? String.format(Locale.getDefault(), "%+.3fs", actual / 1000f) : formatOffset(thumb);
         binding.offset.value.setText(label);
-        if (exact) slider.setLabelFormatter(v -> v == thumb ? label : formatOffset(v));
+        slider.setLabelFormatter(exact ? v -> v == thumb ? label : formatOffset(v) : this::formatOffset);
         if (tv) slider.postInvalidate();
-        slider.addOnChangeListener((source, value, fromUser) -> {
-            if (!fromUser) return;
-            if (exact) source.setLabelFormatter(this::formatOffset);
-            previewOriginal(false);
-            float snapped = SliderUtil.snap(source, value);
-            binding.offset.value.setText(formatOffset(snapped));
-            setAudioOffsetMs(Math.round(snapped));
-        });
     }
 
     private void addBandSlider(LayoutInflater inflater, int index, short[] levels) {
@@ -483,7 +493,20 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     private void setAudioOffsetMs(int offsetMs) {
-        if (isPlayerAvailable()) player.setAudioOffsetMs(offsetMs);
+        if (canEditAudioOffset()) player.setAudioOffsetMs(offsetMs);
+    }
+
+    private boolean ownsAudioOffsetView() {
+        return !released && eventSource != null && isPlayerAvailable() && eventSource == player.getPlayer();
+    }
+
+    private boolean canEditAudioOffset() {
+        return ownsAudioOffsetView() && supportsAudioOffset();
+    }
+
+    private boolean supportsAudioOffset() {
+        return eventSource.isCommandAvailable(Player.COMMAND_GET_AUDIO_OFFSET)
+                && eventSource.isCommandAvailable(Player.COMMAND_SET_AUDIO_OFFSET);
     }
 
     private int getUnsupportedText() {
