@@ -6,6 +6,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.databinding.AdapterQualityBinding;
 
@@ -56,7 +57,11 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Result displayed = result;
-        holder.binding.text.setText(displayed.getUrl().n(position));
+        String name = displayed.getUrl().n(position);
+        // Some sources provide several playable URLs without a quality name.
+        // Number those choices without guessing a resolution or showing the URL.
+        holder.binding.text.setText(name.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c))
+                ? holder.binding.text.getContext().getString(R.string.play_quality_option, position + 1) : name);
         holder.binding.text.setOnClickListener(v -> {
             int row = holder.getBindingAdapterPosition();
             if (displayed == result && row == position && row >= 0 && row < getItemCount()

@@ -26,4 +26,5 @@
     <string name="backup_restore_storage_required">Allow storage access before backing up or restoring.</string>
 
     <string name="backup_delete_failed">Could not delete the backup</string>
+    <string name="play_quality_option">Quality option %1$d</string>
 </resources>

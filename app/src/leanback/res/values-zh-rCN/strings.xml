@@ -26,4 +26,5 @@
     <string name="backup_restore_storage_required">请允许访问存储空间，再执行备份或还原。</string>
 
     <string name="backup_delete_failed">无法删除备份</string>
+    <string name="play_quality_option">画质选项 %1$d</string>
 </resources>
