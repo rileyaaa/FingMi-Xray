@@ -16,6 +16,7 @@ import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.setting.LiveSetting;
+import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
@@ -25,11 +26,14 @@ import com.github.catvod.utils.Json;
 import com.github.catvod.utils.UriUtil;
 import com.google.gson.JsonObject;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -41,6 +45,13 @@ public class LiveConfig extends BaseConfig {
     private List<Live> lives;
     private List<Rule> rules;
     private List<String> ads;
+    private final AtomicLong readOrder = new AtomicLong();
+    // Together with the catalog, these fields are committed under BaseConfig's load lock.
+    private TextPublication textPublication;
+
+    private record Read(long order, Config requested, BooleanSupplier current) { }
+
+    private record TextPublication(Read request, Live live) { }
 
     public static LiveConfig get() {
         return Loader.INSTANCE;
@@ -83,18 +94,24 @@ public class LiveConfig extends BaseConfig {
     }
 
     public LiveConfig config(Config config) {
-        this.config = config;
-        if (config.isEmpty()) return this;
-        this.sync = config.getUrl().equals(VodConfig.getUrl());
+        boolean hasSource = !config.isEmpty();
+        boolean syncSource = hasSource && config.getUrl().equals(VodConfig.getUrl());
+        changeLoadSelection(() -> {
+            this.config = config;
+            if (hasSource) this.sync = syncSource;
+        });
         return this;
     }
 
     public LiveConfig clear() {
-        ads = null;
-        home = null;
-        lives = null;
-        rules = null;
-        RuleConfig.get().invalidate();
+        changeLoadSelection(() -> {
+            ads = null;
+            home = null;
+            lives = null;
+            rules = null;
+            textPublication = null;
+            RuleConfig.get().invalidate();
+        });
         return this;
     }
 
@@ -116,10 +133,61 @@ public class LiveConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
+        loadSynchronously(config, currentLoad(config));
+    }
+
+    @Override
+    protected void loadSynchronously(Config config, BooleanSupplier current) throws Throwable {
+        Read request = new Read(readOrder.incrementAndGet(), config, current);
+        maybeBootText(read(config, request), current);
+    }
+
+    @Override
+    protected NoticeLoad noticeLoad() {
+        // Stamp submission order, not the time its worker happens to start.
+        long order = readOrder.incrementAndGet();
+        return (config, current) -> {
+            Read request = new Read(order, config, current);
+            final Live loadedText;
+            try {
+                loadedText = read(config, request);
+            } catch (IOException failure) {
+                // The same selection may already be loaded by a newer synchronous browse.
+                // Finish its UI request with actual catalog data, never with an empty fallback.
+                if (isCanceled(failure) || !adoptNewerText(request)) throw failure;
+                return null;
+            }
+            if (loadedText == null) return null;
+            return () -> {
+                Notify.show(config.getNotice());
+                maybeBootText(loadedText, current);
+            };
+        };
+    }
+
+    private void maybeBootText(Live live, BooleanSupplier current) {
+        if (live != null && current.getAsBoolean() && live == home && (live.isBoot() || LiveSetting.isBoot()))
+            ConfigEvent.boot();
+    }
+
+    private Live read(Config config, Read request) throws Throwable {
+        if (publishLoad(request.current(), () -> newerTextPublished(request))) return null;
         Decoder.Content content = Decoder.load(UrlUtil.convert(config.getUrl()), TAG, Auth.Context.NONE);
+        if (publishLoad(request.current(), () -> newerTextPublished(request))) return null;
         String json = content.text();
-        if (Json.isObj(json)) checkJson(config, Json.parse(json).getAsJsonObject());
-        else parseText(config, content);
+        if (Json.isObj(json)) return checkJson(config, Json.parse(json).getAsJsonObject(), request);
+        return parseText(config, content, request);
+    }
+
+    private boolean newerTextPublished(Read request) {
+        return textPublication != null && textPublication.request().order() > request.order();
+    }
+
+    private boolean adoptNewerText(Read request) {
+        return publishLoad(request.current(), () -> newerTextPublished(request)
+                && textPublication.request().requested() == request.requested()
+                && textPublication.request().current().getAsBoolean()
+                && this.config == request.requested() && home == textPublication.live());
     }
 
     @Override
@@ -144,27 +212,41 @@ public class LiveConfig extends BaseConfig {
         load(new Callback());
     }
 
-    private void parseText(Config config, Decoder.Content content) {
+    private Live parseText(Config config, Decoder.Content content, Read request) {
         Live live = new Live(UriUtil.getName(config.getUrl()), config.getUrl()).sync();
         live.setAuth(content.successful() ? Auth.capture(config.getUrl(), Map.of(), content.url(), content.authorization()) : null);
-        lives = new ArrayList<>(List.of(live));
         LiveParser.text(live, content.text());
-        setHome(config, live, false);
+        return publishLoad(request.current(), () -> {
+            if (newerTextPublished(request)) return null;
+            lives = new ArrayList<>(List.of(live));
+            applyHome(config, live, false);
+            textPublication = new TextPublication(request, live);
+            return live;
+        });
     }
 
-    private void checkJson(Config config, JsonObject object) throws Throwable {
+    private Live checkJson(Config config, JsonObject object, Read request) throws Throwable {
         if (object.has("msg")) throw new Exception(object.get("msg").getAsString());
-        else if (object.has("urls")) parseDepot(config, object);
-        else parseConfig(config, object);
+        if (object.has("urls")) return parseDepot(config, object, request);
+        parseConfig(config, object);
+        return null;
     }
 
-    private void parseDepot(Config config, JsonObject object) throws Throwable {
+    private Live parseDepot(Config config, JsonObject object, Read request) throws Throwable {
         List<Depot> items = Depot.arrayFrom(object.getAsJsonArray("urls").toString());
         List<Config> configs = new ArrayList<>();
         for (Depot item : items) configs.add(Config.find(item, LIVE));
         if (configs.isEmpty()) throw new Exception("Depot urls is empty");
-        load(this.config = configs.get(0));
-        Config.delete(config.getUrl());
+        Config next = configs.get(0);
+        // Selecting the Depot's child continues this request, never a newer request's identity.
+        if (!publishLoad(request.current(), () -> {
+            if (newerTextPublished(request)) return false;
+            this.config = next;
+            return true;
+        })) return null;
+        Live loadedText = read(next, request);
+        if (publishLoad(request.current(), () -> !newerTextPublished(request))) Config.delete(config.getUrl());
+        return loadedText;
     }
 
     private void parseConfig(Config config, JsonObject object) {
@@ -296,12 +378,16 @@ public class LiveConfig extends BaseConfig {
     }
 
     private void setHome(Config config, Live live, boolean save) {
+        applyHome(config, live, save);
+        if (!save && (home.isBoot() || LiveSetting.isBoot())) ConfigEvent.boot();
+    }
+
+    private void applyHome(Config config, Live live, boolean save) {
         home = live;
         home.setSelected(true);
         config.setHome(home.getName());
         if (save) config.save();
         getLives().forEach(item -> item.setSelected(home));
-        if (!save && (home.isBoot() || LiveSetting.isBoot())) ConfigEvent.boot();
     }
 
     private static class Loader {

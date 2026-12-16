@@ -26,6 +26,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 abstract class BaseConfig {
 
@@ -49,6 +50,10 @@ abstract class BaseConfig {
 
     protected abstract void load(Config config) throws Throwable;
 
+    protected void loadSynchronously(Config config, BooleanSupplier current) throws Throwable {
+        load(config);
+    }
+
     protected abstract boolean isLoaded();
 
     @FunctionalInterface
@@ -69,13 +74,21 @@ abstract class BaseConfig {
     public synchronized void ensureLoaded() {
         try {
             if (isLoaded()) return;
-            if (config == null) config = defaultConfig();
+            Config fallback = config == null ? defaultConfig() : null;
             Server.get().start();
-            int id = taskId.get();
-            Object selection = loadSelection;
-            Future<?> active = future;
+            Config input;
+            int id;
+            Object selection;
+            Future<?> active;
+            synchronized (loadLock) {
+                if (config == null) config = fallback;
+                input = config;
+                id = taskId.get();
+                selection = loadSelection;
+                active = future;
+            }
             boolean idle = active == null || active.isDone();
-            load(config);
+            loadSynchronously(input, () -> taskId.get() == id && loadSelection == selection);
             if (idle && future == active) markLoadCompleted(id, selection);
         } catch (Throwable e) {
             System.err.println("Source load failed: " + e.getClass().getSimpleName());
@@ -109,8 +122,16 @@ abstract class BaseConfig {
 
     /** Capture the owner of a delivered callback, including cancellation or a reload of the same source. */
     public final BooleanSupplier currentLoad(Config selected) {
-        int id = taskId.get();
-        return () -> config == selected && taskId.get() == id;
+        BooleanSupplier current = loadOwner();
+        return () -> config == selected && current.getAsBoolean();
+    }
+
+    protected final BooleanSupplier loadOwner() {
+        synchronized (loadLock) {
+            int id = taskId.get();
+            Object selection = loadSelection;
+            return () -> taskId.get() == id && loadSelection == selection;
+        }
     }
 
     public void load(Callback callback) {
@@ -139,7 +160,8 @@ abstract class BaseConfig {
                 cancelLoad();
                 future.cancel(true);
             }
-            future = Task.submit(() -> loadConfig(id, selection, selected == null ? config : selected, callback, attempt, disconnected));
+            Config input = selected == null ? config : selected;
+            future = Task.submit(() -> loadConfig(id, selection, input, callback, attempt, disconnected));
         }
         callback.start();
         return () -> taskId.get() == id && loadSelection == selection;
@@ -155,43 +177,45 @@ abstract class BaseConfig {
     }
 
     private void loadConfig(int id, Object selection, Config config, Callback callback, NoticeLoad attempt, Runnable disconnected) {
+        BooleanSupplier current = () -> taskId.get() == id && loadSelection == selection;
         try {
             Server server = Server.get();
             synchronized (server) {
                 // A cancelled worker may already be waiting on the listener during exit.
-                if (taskId.get() != id) return;
+                if (!current.getAsBoolean()) return;
                 server.start();
             }
             synchronized (loadLock) {
-                if (taskId.get() != id) return;
+                if (!current.getAsBoolean()) return;
                 OkHttp.cancel(getTag());
             }
-            Runnable showNotice = attempt.load(config, () -> taskId.get() == id);
-            if (taskId.get() != id) return;
-            completeLoad(id, selection, config, callback, showNotice);
+            Runnable showNotice = attempt.load(config, current);
+            if (!current.getAsBoolean()) return;
+            completeLoad(id, selection, config, callback, showNotice, current);
         } catch (Throwable e) {
             if (isCanceled(e)) return;
             System.err.println("Source load failed: " + e.getClass().getSimpleName());
-            if (taskId.get() != id) return;
+            if (!current.getAsBoolean()) return;
             App.post(() -> {
-                if (taskId.get() != id) return;
+                if (!current.getAsBoolean()) return;
                 if (disconnected != null && (e instanceof java.net.UnknownHostException
                         || e instanceof SocketTimeoutException || e instanceof java.net.SocketException)) {
                     disconnected.run();
                 }
-                if (taskId.get() == id) callback.error(TextUtils.isEmpty(config.getUrl()) ? "" : Notify.getError(R.string.error_config_get, e));
+                if (current.getAsBoolean()) callback.error(TextUtils.isEmpty(config.getUrl()) ? "" : Notify.getError(R.string.error_config_get, e));
             });
         }
-        if (taskId.get() == id) postEvent();
+        if (current.getAsBoolean()) postEvent();
     }
 
-    private void completeLoad(int id, Object selection, Config config, Callback callback, Runnable showNotice) {
+    private void completeLoad(int id, Object selection, Config config, Callback callback, Runnable showNotice, BooleanSupplier current) {
         if (config.equals(this.config)) config.update();
         String notice = showNotice == null ? config.getNotice() : null;
         App.post(() -> {
-            if (taskId.get() != id) return;
+            if (!current.getAsBoolean()) return;
             if (showNotice == null) Notify.show(notice);
             else showNotice.run();
+            if (!current.getAsBoolean()) return;
             markLoadCompleted(id, selection);
             callback.success();
         });
@@ -239,7 +263,24 @@ abstract class BaseConfig {
         }
     }
 
-    /** Retire readiness when a VOD selection is reset or replaced outside the task queue. */
+    /** A synchronous selection change also retires work for the same config object. */
+    protected final void changeLoadSelection(Runnable change) {
+        synchronized (loadLock) {
+            invalidateLoadSelection();
+            change.run();
+        }
+    }
+
+    /** Publish only already prepared source state, serialized with cancellation/submission. */
+    protected final <T> T publishLoad(BooleanSupplier current, Supplier<T> publish) {
+        synchronized (loadLock) {
+            if (Thread.currentThread().isInterrupted() || !current.getAsBoolean())
+                throw new CancellationException("Source load retired");
+            return publish.get();
+        }
+    }
+
+    /** Retire readiness when a source selection is reset or replaced outside the task queue. */
     protected final void invalidateLoadSelection() {
         loadSelection = new Object();
     }

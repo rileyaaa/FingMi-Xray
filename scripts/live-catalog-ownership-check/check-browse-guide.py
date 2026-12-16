@@ -36,6 +36,8 @@ public class BrowseGuide {
     static class Config {}
     static class LiveConfig {
         final AtomicInteger taskId=new AtomicInteger();
+        final Object loadLock=new Object();
+        volatile Object loadSelection=new Object();
         Config config=new Config();
         Live home=new Live();
         int load;
@@ -155,6 +157,7 @@ public class BrowseGuide {
             case 5 -> catalog.taskId.incrementAndGet();
             case 6 -> catalog.config=new Config();
             case 7 -> catalog.home.groups.clear();
+            case 8 -> catalog.loadSelection=new Object();
             default -> throw new AssertionError();
         }
     }
@@ -228,7 +231,7 @@ public class BrowseGuide {
     }
     public static void main(String[] args) throws Exception {
         int pass=0,total=0;
-        for(int m=0;m<4;m++)for(int c=0;c<8;c++){
+        for(int m=0;m<4;m++)for(int c=0;c<9;c++){
             total++;
             if(stale(m,c))pass++;else System.out.println("FAIL turn="+m+" change="+c+" updates="+applied.size()
                     +" otherStation="+applied.stream().anyMatch(ch->ch!=original)+" events="+events.size()
