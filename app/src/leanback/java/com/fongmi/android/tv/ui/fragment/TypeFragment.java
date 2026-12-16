@@ -221,24 +221,31 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         return new ListRow(mLast);
     }
 
-    private ListRow getRow(Filter filter) {
+    private ListRow getRow(Filter filter, FragmentTypeBinding binding, int revision) {
         FilterPresenter presenter = new FilterPresenter(filter.getKey());
         ArrayObjectAdapter adapter = new ArrayObjectAdapter(presenter);
-        presenter.setOnClickListener((key, item) -> setClick(adapter, key, item));
+        presenter.setOnClickListener((key, item) -> {
+            // Leanback may still dispatch a click from a removed filter row.
+            if (isCurrentFilterView(binding, revision)) setClick(adapter, key, item);
+        });
         adapter.setItems(filter.getValue(), null);
         return new ListRow(adapter);
     }
 
     private void showFilter() {
-        List<ListRow> rows = new ArrayList<>();
-        for (Filter filter : mFilters) rows.add(getRow(filter));
         FragmentTypeBinding binding = mBinding;
         int revision = filterRevision;
+        List<ListRow> rows = new ArrayList<>();
+        for (Filter filter : mFilters) rows.add(getRow(filter, binding, revision));
         binding.recycler.postDelayed(() -> {
-            if (revision != filterRevision || !filterVisible || getView() != binding.getRoot()) return;
-            if (!isHidden() && getUserVisibleHint()) binding.recycler.scrollToPosition(0);
+            if (isCurrentFilterView(binding, revision)) binding.recycler.scrollToPosition(0);
         }, 48);
         mAdapter.addAll(0, rows);
+    }
+
+    private boolean isCurrentFilterView(FragmentTypeBinding binding, int revision) {
+        return revision == filterRevision && filterVisible && getView() == binding.getRoot()
+                && !isHidden() && getUserVisibleHint();
     }
 
     private void hideFilter() {
