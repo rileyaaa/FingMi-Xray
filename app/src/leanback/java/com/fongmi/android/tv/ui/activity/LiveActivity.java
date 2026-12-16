@@ -796,6 +796,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void hideControl() {
         rememberControlFocus();
+        cancelControlScrub();
         mBinding.control.getRoot().setVisibility(View.GONE);
         mBinding.widget.top.setVisibility(View.GONE);
         App.removeCallbacks(mR1, mControlFocus);

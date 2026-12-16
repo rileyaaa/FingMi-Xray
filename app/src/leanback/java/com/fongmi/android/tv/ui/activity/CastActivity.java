@@ -368,6 +368,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void hideControl() {
+        cancelControlScrub();
         mBinding.control.getRoot().setVisibility(View.GONE);
         App.removeCallbacks(mR1);
     }

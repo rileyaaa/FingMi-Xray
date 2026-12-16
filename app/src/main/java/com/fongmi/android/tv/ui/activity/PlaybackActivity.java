@@ -1016,6 +1016,14 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         setScrubbing(false);
     }
 
+    /** Explicit dismissal of the Leanback controls must not commit a pending seek. */
+    protected final void cancelControlScrub() {
+        if (!isScrubbing()) return;
+        // Clear the web target before disabling the bar can synchronously drop focus.
+        clearScrub();
+        getSeekView().cancelScrub();
+    }
+
     private void syncSeekPlayer() {
         getSeekView().setPlayer(!isWebPlaybackActive() && isPlaybackCurrent() ? mController : null);
     }

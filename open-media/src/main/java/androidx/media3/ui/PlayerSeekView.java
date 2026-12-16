@@ -63,6 +63,17 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
 
     public TimeBar getTimeBar() { return bar; }
 
+    /** Drop the TV control overlay's unconfirmed seek before it loses focus. */
+    public void cancelScrub() {
+        boolean enabled = bar.isEnabled();
+        window.interrupt();
+        scrubAttempt = null;
+        // Disabling can synchronously drop focus; discard the seek before notifying listeners.
+        bar.setEnabled(false);
+        if (player != null) refresh();
+        else if (enabled) bar.setEnabled(true);
+    }
+
     public void setDurationSupplier(LongSupplier durationSupplier) {
         supplied = durationSupplier;
         refresh();

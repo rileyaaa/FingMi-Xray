@@ -1429,6 +1429,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void hideControl() {
         rememberControlFocus();
+        cancelControlScrub();
         mBinding.control.getRoot().setVisibility(View.GONE);
         App.removeCallbacks(mR1, mWebControlFocus);
     }
