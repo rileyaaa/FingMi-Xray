@@ -7,8 +7,10 @@ public final class SubtitleSearchPage {
     private final List<SubtitleSearchItem> items;
     private final int nextOffset;
     private final List<Integer> rawIds;
+    private final String windowKey;
 
-    private SubtitleSearchPage(List<SubtitleSearchItem> items, int nextOffset, List<Integer> rawIds) {
+    private SubtitleSearchPage(List<SubtitleSearchItem> items, int nextOffset, List<Integer> rawIds, String windowKey) {
+        this.windowKey = windowKey;
         this.rawIds = List.copyOf(rawIds);
         this.items = items;
         this.nextOffset = nextOffset;
@@ -19,7 +21,15 @@ public final class SubtitleSearchPage {
     }
 
     public static SubtitleSearchPage from(List<SubtitleSearchItem> items, int nextOffset, List<Integer> rawIds) {
-        return new SubtitleSearchPage(items, nextOffset, rawIds);
+        return new SubtitleSearchPage(items, nextOffset, rawIds, "");
+    }
+
+    public static SubtitleSearchPage fromWindow(List<SubtitleSearchItem> items, int nextOffset, String windowKey) {
+        return new SubtitleSearchPage(items, nextOffset, List.of(), windowKey);
+    }
+
+    public String getWindowKey() {
+        return windowKey;
     }
 
     public List<Integer> getRawIds() {

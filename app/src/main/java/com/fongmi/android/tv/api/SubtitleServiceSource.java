@@ -6,6 +6,8 @@ import com.fongmi.android.tv.bean.SubtitleSearchPage;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting.Option;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting.Service;
 import com.fongmi.android.tv.utils.SubtitleArchive;
+import com.fongmi.android.tv.utils.Util;
+import com.github.catvod.utils.Crypto;
 import com.github.catvod.utils.Json;
 import com.github.catvod.utils.Trans;
 import com.google.common.primitives.Ints;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.StringJoiner;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -154,7 +157,26 @@ final class SubtitleServiceSource {
         JsonArray rows = items.getAsJsonArray();
         Integer total = Ints.tryParse(Json.safeString(subtitles, "total"));
         int nextOffset = !rows.isEmpty() && total != null && rows.size() < total - (long) offset ? offset + rows.size() : 0;
+        if (nextOffset > 0 && Util.isLeanback()) return subtitleDbWindow(query, rows, nextOffset);
         return SubtitleSearchPage.from(mapItems(rows, row -> subtitleDbItem(query, row)), nextOffset);
+    }
+
+    private static SubtitleSearchPage subtitleDbWindow(SubtitleQuery query, JsonArray rows, int nextOffset) {
+        var identities = new TreeSet<String>();
+        List<SubtitleSearchItem> items = new ArrayList<>();
+        for (JsonElement row : rows) {
+            SubtitleSearchItem item = row.isJsonObject() ? subtitleDbItem(query, row.getAsJsonObject()) : null;
+            // Use the same accepted URL as the adapter; keep distinct invalid rows so an empty page can advance.
+            if (item == null) identities.add("row:" + row);
+            else {
+                items.add(item);
+                identities.add("url:" + item.getUrl());
+            }
+        }
+        // Keep only an opaque key. Length framing preserves boundaries between arbitrary row values.
+        StringBuilder joined = new StringBuilder();
+        for (String value : identities) joined.append(value.length()).append(':').append(value);
+        return SubtitleSearchPage.fromWindow(items, nextOffset, Crypto.sha256(joined.toString()));
     }
 
     private static SubtitleSearchItem subtitleDbItem(SubtitleQuery query, JsonObject row) {

@@ -46,6 +46,7 @@ public final class SubtitleApi {
     private final AtomicInteger requestId = new AtomicInteger();
     private final OkHttpClient playback;
     private final Set<List<Integer>> seenAssrtPages = new HashSet<>();
+    private final Set<String> seenSubtitleDbWindows = new HashSet<>();
     private Download download;
 
     public SubtitleApi() {
@@ -83,9 +84,14 @@ public final class SubtitleApi {
     private void searchSource(int id, Option option, SubtitleQuery query, int pos, SearchBatch batch) {
         Service service = option.service();
         boolean remember = service == Service.ASSRT && Util.isLeanback();
+        boolean rememberSubtitleDb = service == Service.SUBTITLEDB && Util.isLeanback();
         if (remember && pos == 0) seenAssrtPages.clear();
+        if (rememberSubtitleDb && pos == 0) seenSubtitleDbWindows.clear();
         Consumer<SubtitleSearchPage> success = page -> {
-            if (remember && !page.getRawIds().isEmpty() && !seenAssrtPages.add(page.getRawIds())) {
+            boolean repeatAssrt = remember && !page.getRawIds().isEmpty() && !seenAssrtPages.add(page.getRawIds());
+            boolean repeatSubtitleDb = rememberSubtitleDb && !page.getWindowKey().isEmpty()
+                    && !seenSubtitleDbWindows.add(page.getWindowKey());
+            if (repeatAssrt || repeatSubtitleDb) {
                 batch.onPage(service, SubtitleSearchPage.from(page.getItems(), 0));
             } else {
                 batch.onPage(service, page);

@@ -7,6 +7,7 @@ import tempfile
 
 base = Path(__file__).resolve().parents[2] / "app/src/main/java/com/fongmi/android/tv"
 api = (base / "api/SubtitleApi.java").read_text()
+subdb = (base / "api/SubtitleServiceSource.java").read_text()
 provider = (base / "api/AssrtSource.java").read_text()
 dialog = (base / "ui/dialog/SubtitleSearchDialog.java").read_text()
 page = (base / "bean/SubtitleSearchPage.java").read_text()
@@ -42,6 +43,53 @@ class Pages {
         }
         record FileRow(String name){String getName(){return name;}}
     }
+    record Response(int code) {}
+    static class JsonElement {
+        final String value;
+        JsonElement(String value){this.value=value;}
+        boolean isJsonArray(){return this instanceof JsonArray;}
+        boolean isJsonObject(){return this instanceof JsonObject;}
+        JsonArray getAsJsonArray(){return (JsonArray)this;}
+        JsonObject getAsJsonObject(){return (JsonObject)this;}
+        @Override public String toString(){return value;}
+    }
+    static class JsonObject extends JsonElement {
+        final Map<String,JsonElement> values=new HashMap<>();
+        JsonObject(String value){super(value);}
+        JsonElement get(String key){return values.get(key);}
+    }
+    static class JsonArray extends JsonElement implements Iterable<JsonElement> {
+        final List<JsonElement> values=new ArrayList<>();
+        JsonArray(){super("");}
+        boolean isEmpty(){return values.isEmpty();}
+        int size(){return values.size();}
+        public Iterator<JsonElement> iterator(){return values.iterator();}
+    }
+    static class Json {
+        static String safeString(JsonObject object,String key){return object.values.getOrDefault(key,new JsonElement("")).value;}
+    }
+    static class Ints {
+        static Integer tryParse(String text){try{return Integer.valueOf(text);}catch(NumberFormatException ignored){return null;}}
+    }
+    static class Crypto {
+        static String sha256(String value) {
+            try{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+            catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+        }
+    }
+    static class SubtitleServiceSource {
+        static JsonObject fixture;
+        static JsonObject readObject(Response response,Service service){return fixture;}
+        static JsonObject object(JsonObject object,String key){return object.get(key).getAsJsonObject();}
+        static SubtitleSearchItem subtitleDbItem(SubtitleQuery query,JsonObject row){
+            String url=Json.safeString(row,"download_url");
+            if(url.isEmpty() || "bad".equals(Json.safeString(row,"format")))return null;
+            if(url.startsWith("/get/"))url="https://fixture.invalid"+url;
+            return Pages.row(Service.SUBTITLEDB,0,url);
+        }
+""" + "\n".join(method(subdb,name) for name in ("readSubtitleDb","mapItems",*(("subtitleDbWindow",) if "SubtitleSearchPage subtitleDbWindow(" in subdb else ()))) + """
+    }
     static AssrtResponse fixture;
     static class AssrtSource {
         static AssrtResponse parse(String text){return fixture;}
@@ -50,7 +98,7 @@ source += "\n".join(method(provider, name) for name in ("parseSearch", "searchIt
 source += "static " + page[page.index("public final class SubtitleSearchPage"):]
 source += "static " + item[item.index("public final class SubtitleSearchItem"):item.index("    public boolean isZip()")] + "}\n"
 source += api[api.index("    public record SearchResult"):api.index("    private static final class Strict")]
-source += "\n".join(line for line in api.splitlines() if "private final Set<List<Integer>> seenAssrtPages" in line)
+source += "\n".join(line for line in api.splitlines() if "private final Set<List<Integer>> seenAssrtPages" in line or "private final Set<String> seenSubtitleDbWindows" in line)
 source += method(api, "searchSource").split("        switch (service) {")[0] + "        success.accept(response);\n    }\n"
 source += method(dialog, "onSearch")
 source += dialog[dialog.index("    private void appendSearchPage"):dialog.index("    private void showSearchResults")]
@@ -88,10 +136,95 @@ source += """
             batch.onPage(Service.SUBTITLEDB,SubtitleSearchPage.from(List.of(row(Service.SUBTITLEDB,1,"x"),row(Service.SUBTITLEDB,2,"y")),30));
         }
     }
+    void subtitleDbStep(int pos,String... rawKeys)throws IOException {
+        subtitleDbStep(false,-1,pos,rawKeys);
+    }
+
+    void subtitleDbStep(boolean mixed,int preferred,int pos,String... rawKeys)throws IOException {
+        var root=new JsonObject("root");
+        var subtitles=new JsonObject("subtitles");
+        var rows=new JsonArray();
+        for(String key:rawKeys){
+            var raw=new JsonObject(key);
+            int meta=key.indexOf('|');
+            if(!key.startsWith("invalid:"))raw.values.put("download_url",new JsonElement(meta<0?key:key.substring(0,meta)));
+            if(meta>=0)raw.values.put("format",new JsonElement(key.substring(meta+1)));
+            rows.values.add(raw);
+        }
+        subtitles.values.put("items",rows);
+        subtitles.values.put("total",new JsonElement("10000"));
+        root.values.put("subtitles",subtitles);
+        SubtitleServiceSource.fixture=root;
+        response=SubtitleServiceSource.readSubtitleDb(new Response(200),new SubtitleQuery(),pos);
+        var db=new Option(Service.SUBTITLEDB);
+        var assrt=new Option(Service.ASSRT);
+        var batch=new SearchBatch(mixed?List.of(db,assrt):List.of(db),preferred>=0,this::onSearch);
+        searchSource(1,db,new SubtitleQuery(),pos,batch);
+        if(mixed)batch.onPage(Service.ASSRT,SubtitleSearchPage.from(List.of(),15));
+        if(preferred>=0)batch.onPreferredPage(SubtitleSearchPage.from(List.of(row(Service.SUBTITLEDB,0,"a")),0));
+    }
+
+    static void testSubtitleDb() throws IOException {
+        int was=passed, count=total;
+        var repeated=new Pages();
+        repeated.subtitleDbStep(0,"a","b");
+        repeated.subtitleDbStep(2,"b","a");
+        check(repeated.rows.size()==2 && repeated.offsets.isEmpty() && repeated.advance==0,"subtitledb reordered repeat stops");
+        var recaptioned=new Pages();
+        recaptioned.subtitleDbStep(0,"a|old","b|old");
+        recaptioned.subtitleDbStep(2,"a|new","b|new");
+        check(recaptioned.rows.size()==2 && recaptioned.offsets.isEmpty(),"metadata changes do not turn URLs into new results");
+        var canonical=new Pages();
+        canonical.subtitleDbStep(0,"/get/a");
+        canonical.subtitleDbStep(1,"https://fixture.invalid/get/a","https://fixture.invalid/get/a");
+        check(canonical.rows.size()==1 && canonical.offsets.isEmpty(),"same resolved URL and duplicate count");
+        var query=new Pages();
+        query.subtitleDbStep(0,"/get/a?lang=a");
+        query.subtitleDbStep(1,"/get/a?lang=b");
+        check(query.rows.size()==2 && query.offsets.equals(Map.of(Service.SUBTITLEDB,2)),"distinct download query stays available");
+        var usable=new Pages();
+        usable.subtitleDbStep(0,"/get/a|bad");
+        usable.subtitleDbStep(1,"https://fixture.invalid/get/a|srt");
+        check(usable.rows.size()==1 && usable.offsets.equals(Map.of(Service.SUBTITLEDB,2)),"same link becoming usable is not retired");
+        var hidden=new Pages();
+        hidden.subtitleDbStep(0,"invalid:a","invalid:b");
+        hidden.subtitleDbStep(2,"invalid:b","invalid:a");
+        check(hidden.rows.isEmpty() && hidden.offsets.isEmpty() && hidden.advance==1,"subtitledb invalid repeat stops spinner");
+        var varied=new Pages();
+        varied.subtitleDbStep(0,"invalid:a","invalid:b");
+        varied.subtitleDbStep(2,"invalid:c","invalid:d");
+        varied.subtitleDbStep(4,"a","b");
+        check(varied.rows.size()==2 && varied.offsets.equals(Map.of(Service.SUBTITLEDB,6)) && varied.advance==2,"different filtered pages then valid");
+        var cycle=new Pages();
+        cycle.subtitleDbStep(0,"invalid:a");
+        cycle.subtitleDbStep(1,"invalid:b");
+        cycle.subtitleDbStep(2,"invalid:a");
+        check(cycle.advance==2 && cycle.offsets.isEmpty(),"subtitledb A B A cycle");
+        var overlap=new Pages();
+        overlap.subtitleDbStep(0,"a","b");
+        overlap.subtitleDbStep(2,"b","c");
+        check(overlap.rows.size()==3 && overlap.offsets.equals(Map.of(Service.SUBTITLEDB,4)),"partial overlap finds new result");
+        var mixed=new Pages();
+        mixed.subtitleDbStep(true,0,0,"a","b");
+        check(mixed.rows.size()==2 && mixed.offsets.equals(Map.of(Service.SUBTITLEDB,2,Service.ASSRT,15)),"preferred language not mistaken for repeat");
+        mixed.subtitleDbStep(true,-1,2,"a","b");
+        check(mixed.rows.size()==2 && mixed.offsets.equals(Map.of(Service.ASSRT,15)) && mixed.advance==1,"stop only repeating provider");
+        mixed.offsets=Map.of(); mixed.rows.clear();
+        mixed.subtitleDbStep(0,"a","b");
+        check(mixed.rows.size()==2 && mixed.offsets.equals(Map.of(Service.SUBTITLEDB,2)),"new query resets history");
+        Util.tv=false;
+        var mobile=new Pages();
+        mobile.subtitleDbStep(0,"a","b");
+        mobile.subtitleDbStep(2,"a","b");
+        check(mobile.rows.size()==2 && mobile.offsets.equals(Map.of(Service.SUBTITLEDB,4)) && mobile.advance==1,"unchanged mobile");
+        Util.tv=true;
+        System.out.printf("TV_SUBTITLEDB_PAGES %d/%d parsed fixtures%n",passed-was,total-count);
+    }
     static SubtitleSearchItem row(Service s,int id,String url){return SubtitleSearchItem.result(s,id,"T",url,"");}
     static int passed,total;
     static void check(boolean yes,String tag){total++;if(yes)passed++;else System.err.println("FAIL "+tag);}
     public static void main(String[] args)throws Exception{
+        testSubtitleDb();
         for(int count:new int[]{15,-15}){
             var p=new Pages();
             p.step(1,15,false,false);
