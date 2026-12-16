@@ -120,17 +120,17 @@ public class History implements Diffable<History> {
         Task.executeSerial(() -> delete(cid));
     }
 
-    public static void sync(List<History> targets) {
-        targets.forEach(History::sync);
+    public static void sync(int targetCid, List<History> targets) {
+        targets.forEach(item -> item.sync(targetCid));
     }
 
-    private void sync() {
-        List<History> items = findByName(getVodName());
+    private void sync(int targetCid) {
+        List<History> items = findByName(() -> targetCid, getVodName());
         if (items.isEmpty()) {
-            cid(VodConfig.getCid()).save();
+            cid(targetCid).save();
         } else {
             long latestTime = items.stream().mapToLong(History::getCreateTime).max().orElse(0L);
-            if (getCreateTime() > latestTime) cid(VodConfig.getCid()).mergeFrom(items, true).save();
+            if (getCreateTime() > latestTime) cid(targetCid).mergeFrom(items, true).save();
         }
     }
 

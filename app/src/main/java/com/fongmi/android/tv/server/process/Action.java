@@ -196,8 +196,9 @@ public class Action implements Process {
         List<History> targets = History.arrayFrom(params.get("targets"));
         if (config.getUrl() == null) return;
         if (config.getUrl().equals(VodConfig.getUrl())) {
-            if (force) History.delete(config.getId());
-            History.sync(targets);
+            int cid = config.getId();
+            if (force) History.delete(cid);
+            History.sync(cid, targets);
             RefreshEvent.history();
         } else {
             VodConfig.load(config, getCallback(targets, force, config.getId()));
@@ -209,7 +210,7 @@ public class Action implements Process {
             @Override
             public void success() {
                 if (force) History.delete(cid);
-                History.sync(targets);
+                History.sync(cid, targets);
                 RefreshEvent.history();
             }
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Run History and VodHistoryPolicy with a controllable serial queue (JVM, not Android)."""
+"""Replay ordinary history saves and catalog sync with a controlled JVM queue and DAO."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -20,14 +20,19 @@ STUBS = {
     "com/google/gson/annotations/SerializedName": "public @interface SerializedName { String value(); }",
     "com/google/gson/reflect/TypeToken": """
         public class TypeToken {
-            public static TypeToken getParameterized(Class<?> raw, Class<?> type) { throw new AssertionError(); }
-            public java.lang.reflect.Type getType() { throw new AssertionError(); }
+            public static TypeToken getParameterized(Class<?> raw, Class<?> type) { return new TypeToken(); }
+            public java.lang.reflect.Type getType() { return java.util.List.class; }
         }
     """,
     "com/fongmi/android/tv/App": """
         public class App {
-            public static App gson() { throw new AssertionError(); }
-            public <T> T fromJson(String value, java.lang.reflect.Type type) { throw new AssertionError(); }
+            public static java.util.List<com.fongmi.android.tv.bean.History> incoming = java.util.List.of();
+            public static App gson() { return new App(); }
+            @SuppressWarnings("unchecked")
+            public <T> T fromJson(String value, java.lang.reflect.Type type) {
+                if (!"synthetic-batch".equals(value) || type != java.util.List.class) throw new AssertionError();
+                return (T) incoming;
+            }
             public String toJson(Object value) { throw new AssertionError(); }
         }
     """,
@@ -40,6 +45,19 @@ STUBS = {
     "com/fongmi/android/tv/api/config/VodConfig": """
         public class VodConfig {
             public static int selected;
+            public static com.fongmi.android.tv.impl.Callback loading;
+            public static Runnable afterUrlRead;
+            public static String getUrl() {
+                String owned = "catalog-" + selected;
+                var callback=afterUrlRead;
+                afterUrlRead=null;
+                if (callback!=null) callback.run();
+                return owned;
+            }
+            public static void load(com.fongmi.android.tv.bean.Config config, com.fongmi.android.tv.impl.Callback callback) {
+                selected=config.getId();
+                loading=callback;
+            }
             public static int getCid() {
                 if (selected < 0) throw new IllegalStateException("No selected catalog yet");
                 return selected;
@@ -48,6 +66,20 @@ STUBS = {
             public VodConfig getSite(String key) { throw new AssertionError(); }
             public String getName() { throw new AssertionError(); }
         }
+    """,
+    "com/fongmi/android/tv/bean/Config": """
+        public record Config(int id) {
+            public static Config objectFrom(String value) { return new Config(Integer.parseInt(value)); }
+            public static Config find(Config value) { return value; }
+            public String getUrl() { return id==0?null:"catalog-"+id; }
+            public int getId() { return id; }
+        }
+    """,
+    "com/fongmi/android/tv/impl/Callback": """
+        public class Callback { public void success() {} public void error(String msg) {} }
+    """,
+    "com/fongmi/android/tv/utils/Notify": """
+        public class Notify { public static void show(String msg) { throw new AssertionError(); } }
     """,
     "com/fongmi/android/tv/impl/Diffable": """
         public interface Diffable<T> { boolean isSameItem(T other); boolean isSameContent(T other); }
@@ -109,6 +141,7 @@ STUBS = {
             public final Map<Key,History> rows=new HashMap<>();
             public final List<String> removedTracks=new ArrayList<>();
             public final List<Integer> lookups=new ArrayList<>();
+            public Runnable afterLookup;
             public static AppDatabase get() { return db; }
             public AppDatabase getHistoryDao() { return this; }
             public AppDatabase getTrackDao() { return this; }
@@ -119,13 +152,17 @@ STUBS = {
             public List<History> find(int cid,long since) { throw new AssertionError(); }
             public List<History> findByName(int cid,String name) {
                 lookups.add(cid);
-                return rows.values().stream().filter(r -> r.getCid()==cid && name.equals(r.getVodName()))
+                var results=rows.values().stream().filter(r -> r.getCid()==cid && name.equals(r.getVodName()))
                     .sorted(Comparator.comparingLong(History::getCreateTime).reversed())
                     .map(History::copy).toList();
+                var callback=afterLookup;
+                afterLookup=null;
+                if (callback!=null) callback.run();
+                return results;
             }
             public void insertOrUpdate(History row) { rows.put(new Key(row.getCid(),row.getKey()),row.copy()); }
             public void delete(int cid,String key) { rows.remove(new Key(cid,key)); }
-            public void delete(int cid) { throw new AssertionError(); }
+            public void delete(int cid) { rows.keySet().removeIf(key -> key.cid()==cid); }
             public void delete(String key) { removedTracks.add(key); }
         }
     """,
@@ -133,17 +170,29 @@ STUBS = {
 
 PROBE = """
 import androidx.media3.common.C;
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.*;
+import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.playback.vod.VodHistoryPolicy;
 import com.github.catvod.utils.Task;
 import java.util.List;
+import java.util.Map;
 
 public class HistoryCatalog {
     static final AppDatabase db = AppDatabase.get();
     static final VodHistoryPolicy policy = new VodHistoryPolicy();
+    final static class SyncEntry {
+        // INSERT_PRODUCTION_SYNC_ENTRY
+    }
+    static void sync(int target, boolean force, History... remote) {
+        // Invoke the production receiving method directly. No HTTP server or real device.
+        App.incoming=List.of(remote);
+        new SyncEntry().syncHistory(Map.of("config",Integer.toString(target),"targets","synthetic-batch"),force);
+    }
     static final int A=41,B=72,CATALOG_C=85;
     static int total, bad;
     static History row(int cid, String id, long opening, long ending, long position) {
@@ -165,8 +214,9 @@ public class HistoryCatalog {
     static void require(boolean ok,String problem) { if (!ok) throw new AssertionError(problem); }
     static void check(String name,Runnable run) {
         ++total;
-        db.rows.clear(); db.removedTracks.clear(); db.lookups.clear();
+        db.rows.clear(); db.removedTracks.clear(); db.lookups.clear(); db.afterLookup=null;
         Task.queue.clear(); RefreshEvent.count=0; VodConfig.selected=A;
+        VodConfig.loading=null; VodConfig.afterUrlRead=null; App.incoming=List.of();
         try { run.run(); System.out.println("PASS "+name); }
         catch (AssertionError failure) { ++bad; System.out.println("FAIL "+name+" "+failure.getMessage()); }
     }
@@ -264,7 +314,54 @@ public class HistoryCatalog {
             require(Task.queue.isEmpty() && saved(current)==null && RefreshEvent.count==0 &&
                 db.lookups.isEmpty(),"invalid progress would schedule a save");
         });
-        System.out.printf("TV_HISTORY_CATALOG %d/%d host (production History/VodHistoryPolicy; fake queue/DAO)%n",total-bad,total);
+        check("sync_switch_after_route_decision_never_writes_another_catalog", () -> {
+            var inScope=row(A,"existing-a",2_000,5_000,17_000).save();
+            var untouched=row(B,"existing-b",8_000,9_000,39_000).save();
+            var imports=row(CATALOG_C,"remote",C.TIME_UNSET,C.TIME_UNSET,48_000);
+            imports.setCreateTime(10_000);
+            VodConfig.afterUrlRead=() -> VodConfig.selected=B;
+            sync(A,false,imports);
+            require(saved(untouched)!=null && !db.removedTracks.contains(untouched.getKey()) &&
+                db.find(B,"site@@@remote@@@"+B)==null,"sync overwrote the other catalog");
+            var landed=db.find(A,"site@@@remote@@@"+A);
+            require(landed!=null && landed.getOpening()==2_000 && saved(inScope)==null &&
+                db.lookups.equals(List.of(A)) && RefreshEvent.count==1,"wrong merge destination");
+        });
+        check("sync_switch_during_first_lookup_keeps_whole_incoming_batch", () -> {
+            var inScope=row(A,"existing-a",2_000,5_000,17_000).save();
+            var untouched=row(B,"existing-b",8_000,9_000,39_000).save();
+            var first=row(CATALOG_C,"remote",C.TIME_UNSET,C.TIME_UNSET,48_000);
+            first.setCreateTime(10_000);
+            var second=row(CATALOG_C,"next",4_000,6_000,52_000);
+            second.setVodName("Other title");
+            db.afterLookup=() -> VodConfig.selected=B;
+            sync(A,false,first,second);
+            require(saved(untouched)!=null && db.find(B,"site@@@remote@@@"+B)==null &&
+                db.find(B,"site@@@next@@@"+B)==null,"sync split across two catalogs");
+            var landed=db.find(A,"site@@@remote@@@"+A);
+            require(landed!=null && landed.getOpening()==2_000 && db.find(A,"site@@@next@@@"+A)!=null &&
+                saved(inScope)==null && db.lookups.equals(List.of(A,A)),"lost some rows from destination");
+        });
+        check("successful_deferred_force_sync_only_replaces_target", () -> {
+            var a=row(A,"keep-a",2_000,5_000,17_000).save();
+            var b=row(B,"replace-b",8_000,9_000,39_000).save();
+            var imports=row(CATALOG_C,"remote",3_000,4_000,48_000);
+            sync(B,true,imports);
+            require(VodConfig.loading!=null && saved(b)!=null && saved(a)!=null && RefreshEvent.count==0,
+                "load must complete before force replacement");
+            VodConfig.loading.success();
+            require(saved(a)!=null && saved(b)==null && db.find(B,"site@@@remote@@@"+B)!=null &&
+                db.lookups.equals(List.of(B)) && RefreshEvent.count==1,"successful sync used another catalog");
+        });
+        check("older_sync_still_does_not_replace_newer_local_row", () -> {
+            var a=row(A,"keep-a",2_000,5_000,17_000).save();
+            var imports=row(CATALOG_C,"remote",3_000,4_000,48_000);
+            imports.setCreateTime(1_000);
+            sync(A,false,imports);
+            require(saved(a)!=null && db.find(A,"site@@@remote@@@"+A)==null &&
+                db.removedTracks.isEmpty() && RefreshEvent.count==1,"older item replaced newer local progress");
+        });
+        System.out.printf("TV_HISTORY_CATALOG %d/%d host (production History/VodHistoryPolicy/Action entry; fake queue/DAO)%n",total-bad,total);
         if (bad!=0) System.exit(1);
     }
 }
@@ -281,7 +378,14 @@ with TemporaryDirectory(prefix="tv-history-catalog-") as temporary:
         p.write_text("package " + name.rsplit("/", 1)[0].replace("/", ".") + ";\n" + body, encoding="utf-8")
         generated.append(p)
     fixture = temp / "HistoryCatalog.java"
-    fixture.write_text(PROBE, encoding="utf-8")
+    action = (base / "server/process/Action.java").read_text(encoding="utf-8")
+    def action_method(name):
+        start = action.index(name)
+        end = action.index("\n    }", start) + len("\n    }")
+        return action[start:end]
+    entry = "\n".join(action_method(name) for name in
+                      ("    public void syncHistory(", "    private Callback getCallback("))
+    fixture.write_text(PROBE.replace("// INSERT_PRODUCTION_SYNC_ENTRY", entry), encoding="utf-8")
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-proc:none", "-encoding", "UTF-8",
                     "-d", out, fixture, base / "bean/History.java", base / "playback/vod/VodHistoryPolicy.java",
                     *generated], check=True, timeout=45)
