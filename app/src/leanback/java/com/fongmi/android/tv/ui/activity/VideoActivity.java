@@ -1144,7 +1144,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private boolean shouldEnterFullscreen(Episode item) {
-        boolean enter = !isFullscreen() && item.isSelected();
+        // On a failed episode the same row is an explicit retry, not a full-screen shortcut.
+        boolean retry = isBindingOwner() && isVisible(mBinding.widget.error);
+        boolean enter = !isFullscreen() && item.isSelected() && !retry;
         if (enter) enterFullscreen();
         return enter;
     }
