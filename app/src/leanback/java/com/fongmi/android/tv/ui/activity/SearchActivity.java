@@ -329,20 +329,19 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         if (KeyUtil.isUpKey(event) && isFirstRow(mBinding.wordRecycler, item)) {
             if (mBinding.recordLayout.getVisibility() == View.VISIBLE) {
                 View child = findNearestInLastRow(mBinding.recordRecycler, item.getLeft());
-                if (child != null) {
+                if (child != null && child.requestFocus()) {
                     mBinding.scroll.smoothScrollTo(0, 0);
-                    child.requestFocus();
                     return true;
                 }
             }
-            return true;
+            return mBinding.keyword.requestFocus();
         }
         return false;
     }
 
     private boolean handleRecordKey(KeyEvent event, View item) {
         if (KeyUtil.isRightKey(event)) return isLastInRow(mBinding.recordRecycler, item);
-        if (KeyUtil.isUpKey(event)) return isFirstRow(mBinding.recordRecycler, item);
+        if (KeyUtil.isUpKey(event)) return isFirstRow(mBinding.recordRecycler, item) && mBinding.keyword.requestFocus();
         if (KeyUtil.isDownKey(event) && isLastRow(mBinding.recordRecycler, item)) return focusFirst(mBinding.wordRecycler);
         return false;
     }
