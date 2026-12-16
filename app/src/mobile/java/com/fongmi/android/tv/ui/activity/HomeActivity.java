@@ -123,7 +123,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     private void checkAction(Intent intent) {
         if (Intent.ACTION_SEND.equals(intent.getAction()) || Intent.ACTION_VIEW.equals(intent.getAction())) {
-            ExternalPlayback.open(this, intent, url -> loadLive(intent, url));
+            ExternalPlayback.open(this, intent, this::loadLive);
         } else if (Intent.ACTION_SEARCH.equals(intent.getAction())) {
             String keyword = intent.getStringExtra(SearchManager.QUERY);
             if (!TextUtils.isEmpty(keyword)) SearchActivity.start(this, keyword);
@@ -204,21 +204,19 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         };
     }
 
-    private void loadLive(Intent source, String url) {
-        if (!ExternalPlayback.ownsRequest(this, source)) return;
+    private void loadLive(String url) {
+        if (isFinishing() || isDestroyed()) return;
         LiveConfig.load(Config.find(url, 1), new Callback() {
             @Override
             public void success() {
-                if (!ExternalPlayback.ownsRequest(HomeActivity.this, source)) return;
-                if (source.getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false)) startActivityForResult(new Intent(HomeActivity.this, LiveActivity.class).putExtra("empty", LiveConfig.isEmpty()), ExternalPlayback.REQUEST_CODE);
+                if (getIntent().getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false)) startActivityForResult(new Intent(HomeActivity.this, LiveActivity.class).putExtra("empty", LiveConfig.isEmpty()), ExternalPlayback.REQUEST_CODE);
                 else openLive();
             }
 
             @Override
             public void error(String msg) {
-                if (!ExternalPlayback.ownsRequest(HomeActivity.this, source)) return;
                 Notify.show(msg);
-                if (source.getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false)) finish();
+                if (getIntent().getBooleanExtra(ExternalPlayback.FORWARD_RESULT, false)) finish();
             }
         });
     }

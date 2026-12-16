@@ -15,6 +15,7 @@ import com.fongmi.android.tv.player.SubtitleResetScope;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SliderUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Locale;
@@ -121,30 +122,38 @@ final class SubtitleOffsetPanel {
     }
 
     void reset() {
-        if (released || !canMutateOffsets.getAsBoolean() || !supportsTrackOffsets()) return;
+        boolean tv = Util.isLeanback();
+        if ((tv && released) || !canMutateOffsets.getAsBoolean() || !supportsTrackOffsets()) return;
         if (!hasSecondary()) {
             resetTrackOffsets(true, false);
             return;
         }
         if (resetDialog != null) return;
         Player source = player.getPlayer();
-        String playbackId = player.getPlaybackId();
-        if (source == null || playbackId == null || player.isEmpty() || source.getPlaybackState() == Player.STATE_IDLE
-                || !source.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) return;
-        MediaItem media = source.getCurrentMediaItem();
-        if (media == null) return;
+        MediaItem media;
+        SubtitleResetScope resetScope;
+        if (tv) {
+            String playbackId = player.getPlaybackId();
+            if (source == null || playbackId == null || player.isEmpty() || source.getPlaybackState() == Player.STATE_IDLE
+                    || !source.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) return;
+            media = source.getCurrentMediaItem();
+            if (media == null) return;
+            resetScope = new SubtitleResetScope(source, media, playbackId,
+                    player.getPlaybackAttempt(), player.getSubtitleSelectionRevision());
+        } else {
+            media = player.getCurrentMediaItem();
+            resetScope = null;
+        }
         var selection = player.getSubtitleSelectionState();
-        SubtitleResetScope resetScope = new SubtitleResetScope(source, media, playbackId,
-                player.getPlaybackAttempt(), player.getSubtitleSelectionRevision());
         String[] choices = {
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_primary),
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_secondary),
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_both)
         };
         resetDialog = new MaterialAlertDialogBuilder(binding.getRoot().getContext()).setTitle(R.string.subtitle_offset_reset).setItems(choices, (dialog, which) -> {
-            if (!canMutateOffsets.getAsBoolean() || resetDialog != dialog) return;
-            if (player.isEmpty() || !resetScope.take(player.getPlayer(), player.getPlaybackId(),
-                    player.getPlaybackAttempt(), player.getSubtitleSelectionRevision())) {
+            if (!canMutateOffsets.getAsBoolean() || (resetScope != null && resetDialog != dialog)) return;
+            if (resetScope != null && (player.isEmpty() || !resetScope.take(player.getPlayer(), player.getPlaybackId(),
+                    player.getPlaybackAttempt(), player.getSubtitleSelectionRevision()))) {
                 bind();
                 return;
             }
@@ -152,7 +161,7 @@ final class SubtitleOffsetPanel {
             else bind();
         }).setNegativeButton(R.string.dialog_negative, null).create();
         resetDialog.setOnDismissListener(dialog -> {
-            resetScope.close();
+            if (resetScope != null) resetScope.close();
             if (resetDialog == dialog) resetDialog = null;
         });
         resetDialog.show();

@@ -2,7 +2,6 @@ package com.fongmi.android.tv.utils;
 
 import android.content.Intent;
 import android.os.CountDownTimer;
-import android.os.SystemClock;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.event.ActionEvent;
@@ -14,7 +13,7 @@ public class Timer {
 
     private CountDownTimer timer;
     private Callback callback;
-    private long deadline;
+    private long tick;
 
     private static class Loader {
         static volatile Timer INSTANCE = new Timer();
@@ -32,32 +31,33 @@ public class Timer {
         this.callback = callback;
     }
 
-    public void clearCallback(Callback callback) {
-        if (this.callback == callback) this.callback = null;
-    }
-
     public long getTick() {
-        return isRunning() ? Math.max(0, deadline - SystemClock.elapsedRealtime()) : 0;
+        return tick;
     }
 
     public void set(long t) {
-        reset();
-        deadline = SystemClock.elapsedRealtime() + t;
         timer = new CountDownTimer(t, 1000) {
             @Override
             public void onTick(long tick) {
-                if (timer == this && callback != null) callback.onTick(tick);
+                Timer.this.onTick(tick);
             }
 
             @Override
             public void onFinish() {
-                if (timer != this) return;
-                reset();
-                if (PlaybackService.isRunning()) sendPause();
-                if (callback != null) callback.onFinish();
+                Timer.this.onFinish();
             }
-        };
-        timer.start();
+        }.start();
+    }
+
+    private void onTick(long tick) {
+        this.tick = tick;
+        if (callback != null) callback.onTick(tick);
+    }
+
+    private void onFinish() {
+        if (callback != null) callback.onFinish();
+        if (PlaybackService.isRunning()) sendPause();
+        reset();
     }
 
     private void sendPause() {
@@ -67,13 +67,18 @@ public class Timer {
     }
 
     public void delay() {
-        if (isRunning()) set(getTick() + TimeUnit.MINUTES.toMillis(5));
+        cancel();
+        set(TimeUnit.MINUTES.toMillis(5) + tick);
     }
 
     public void reset() {
+        tick = 0;
+        cancel();
+    }
+
+    public void cancel() {
         if (timer != null) timer.cancel();
         timer = null;
-        deadline = 0;
     }
 
     public interface Callback {

@@ -23,6 +23,7 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.Sniffer;
 import com.fongmi.android.tv.utils.UrlUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.UriUtil;
 
 import java.util.HashMap;
@@ -69,7 +70,7 @@ public final class ExternalPlayback {
 
     // Home can receive a newer share before permission or file resolution returns.
     public static boolean ownsRequest(Activity activity, Intent source) {
-        return source != null && !activity.isFinishing() && !activity.isDestroyed() && activity.getIntent() == source;
+        return !Util.isLeanback() || (source != null && !activity.isFinishing() && !activity.isDestroyed() && activity.getIntent() == source);
     }
 
     private static void openFile(FragmentActivity activity, Uri uri, Intent source, Consumer<String> onLive) {

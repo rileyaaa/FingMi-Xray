@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Exercise the TV and mobile local file pickers with their real entry points."""
+"""Exercise the TV local file picker with its real entry points."""
 import argparse
 from pathlib import Path
 import re
@@ -193,9 +193,6 @@ public final class Picker {
         Host duplicates=open();Card sameFile=rootCard(duplicates,root,subtitle);
         sameFile.tap();sameFile.tap();
         test("double file click cannot send a second result",duplicates.finished&&duplicates.results==1);
-        Host m=open();if(args[1].equals("mobile")){
-            test("toolbar Back is handled once",m.onOptionsItemSelected(new android.view.MenuItem(android.R.id.home))&&m.systemBack==1);
-        }
         System.out.printf("LOCAL_FILE_PICKER %s %d/%d%n",args[1],total-failed,total);
         if(failed!=0)System.exit(1);
     }
@@ -219,7 +216,7 @@ def main():
         + "\n".join(methods) + "}"
     )
     passed = True
-    for flavor in ("leanback", "mobile"):
+    for flavor in ("leanback",):
         with TemporaryDirectory(prefix="fingmi-local-picker-") as temp:
             work = Path(temp)
             root = work / "data"

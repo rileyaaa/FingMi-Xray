@@ -20,13 +20,16 @@ import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.ui.adapter.EditionAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
+import com.fongmi.android.tv.utils.Util;
 
 import java.util.List;
 import java.util.Objects;
 
 public final class EditionDialog extends BaseBottomSheetDialog {
 
+    private final EditionAdapter mobileAdapter = new EditionAdapter(this::selectMobileEdition);
     private DialogEditionBinding binding;
+    private PlayerManager mobilePlayer;
     private Choices choices;
     private DiscMenuController disc;
     private final DiscMenuController.Listener discListener = new DiscMenuController.Listener() {
@@ -43,9 +46,14 @@ public final class EditionDialog extends BaseBottomSheetDialog {
         return new EditionDialog();
     }
 
+    public EditionDialog player(PlayerManager player) {
+        mobilePlayer = player;
+        return this;
+    }
+
     public void show(FragmentActivity activity) {
         FragmentManager manager = activity.getSupportFragmentManager();
-        if (manager.isStateSaved()) return;
+        if (Util.isLeanback() && manager.isStateSaved()) return;
         for (Fragment fragment : manager.getFragments()) if (fragment instanceof EditionDialog) return;
         show(manager, null);
     }
@@ -59,9 +67,20 @@ public final class EditionDialog extends BaseBottomSheetDialog {
     protected void initView() {
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(true);
+        if (!Util.isLeanback()) binding.recycler.setAdapter(mobileAdapter.addAll(mobilePlayer.getCurrentMediaEditions()));
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         binding.title.setText(R.string.dialog_select_edition);
-        PlaybackDialog.observe(this, this::bindPlayer);
+        if (Util.isLeanback()) {
+            PlaybackDialog.observe(this, this::bindPlayer);
+        } else {
+            binding.recycler.post(() -> binding.recycler.scrollToPosition(mobileAdapter.getSelected()));
+            binding.recycler.setVisibility(mobileAdapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void selectMobileEdition(MediaEdition edition) {
+        mobilePlayer.selectEdition(edition);
+        dismiss();
     }
 
     private void bindPlayer(@Nullable PlayerManager manager) {
@@ -110,10 +129,12 @@ public final class EditionDialog extends BaseBottomSheetDialog {
 
     @Override
     public void onDestroyView() {
-        choices = null;
-        observeDisc(null);
-        if (binding != null) binding.recycler.setAdapter(null);
-        binding = null;
+        if (Util.isLeanback()) {
+            choices = null;
+            observeDisc(null);
+            if (binding != null) binding.recycler.setAdapter(null);
+            binding = null;
+        }
         super.onDestroyView();
     }
 }

@@ -48,11 +48,8 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         notifyItemRemoved(position);
     }
 
-    public Channel get(int position) {
-        return mItems.get(position);
-    }
-
     public void setSelected(int position) {
+        if (position == -1) return;
         for (int i = 0; i < mItems.size(); i++) updateSelection(i, i == position);
     }
 
@@ -61,6 +58,12 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         if (item.isSelected() == shouldSelect) return;
         item.setSelected(shouldSelect);
         notifyItemChanged(position, Boolean.TRUE);
+    }
+
+    public int setSelected(Channel channel) {
+        int position = mItems.indexOf(channel);
+        setSelected(position);
+        return position;
     }
 
     @Override

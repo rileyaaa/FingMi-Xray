@@ -57,14 +57,14 @@ public class EditionAdapter extends RecyclerView.Adapter<EditionAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         MediaEdition item = mItems.get(position);
-        holder.bind(item);
+        if (Util.isLeanback()) holder.bind(item);
         holder.binding.text.setSelected(item.selected);
         holder.binding.text.setText(getText(item));
     }
 
     @Override
     public void onViewRecycled(@NonNull ViewHolder holder) {
-        holder.bind(null);
+        if (Util.isLeanback()) holder.bind(null);
         super.onViewRecycled(holder);
     }
 
@@ -93,6 +93,10 @@ public class EditionAdapter extends RecyclerView.Adapter<EditionAdapter.ViewHold
 
         @Override
         public void onClick(View view) {
+            if (!Util.isLeanback()) {
+                listener.onItemClick(mItems.get(getLayoutPosition()));
+                return;
+            }
             int position = getBindingAdapterPosition();
             if (item != null && position >= 0 && position < mItems.size() && mItems.get(position) == item) listener.onItemClick(item);
         }

@@ -682,22 +682,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     @Override
-    public boolean isRepeatingEpisode() {
-        return isNativePlaybackCurrent() && player().isRepeatOne();
-    }
-
-    @Override
-    public boolean seekWithinRepeatingEpisode(long position) {
-        var controller = controller();
-        if (!isRepeatingEpisode() || controller == null || !controller.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return false;
-        mInput.cancelSeekTaps();
-        mSeekFeedback.clear();
-        // This automatic seek must not undo a pause received just before the time callback.
-        controller.seekTo(position);
-        return true;
-    }
-
-    @Override
     public void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata) {
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
@@ -1080,7 +1064,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onLock() {
-        if (!isFullscreen() && !isLock()) return;
         setLock(!isLock());
         setRequestedOrientation(getLockOrient());
         mInput.setLock(isLock());
@@ -1089,7 +1072,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onRotate() {
-        if (isLock()) return;
         setR1Callback();
         setRotate(!isRotate());
         setRequestedOrientation(PlaybackOrientation.getRotateOrientation(this));
@@ -1101,7 +1083,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onEdition() {
-        EditionDialog.create().show(this);
+        EditionDialog.create().player(player()).show(this);
         hideControl();
     }
 
@@ -1252,7 +1234,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void enterFullscreen() {
-        if (isFullscreen() || isLock()) return;
+        if (isFullscreen()) return;
         setFullscreen(true);
         if (isLand() && !player().isPortrait()) setTransition();
         setVideoView(true);
@@ -1265,7 +1247,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void exitFullscreen() {
-        if (!isFullscreen() || isLock()) return;
+        if (!isFullscreen()) return;
         setFullscreen(false);
         mInput.cancelSeekTaps();
         mSeekFeedback.clear();
@@ -1373,7 +1355,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void setOrient() {
-        if (isLock()) return;
         if (isPort() && isAutoRotate()) setRequestedOrientation(PlaybackOrientation.getPortAutoRotateOrientation());
         if (isLand() && isAutoRotate()) setRequestedOrientation(PlaybackOrientation.getLandAutoRotateOrientation());
     }
@@ -1674,7 +1655,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void checkOrientation(VideoSize size) {
-        if (isLock()) return;
         if (isFullscreen() && !isRotate() && size.height > size.width) {
             setRequestedOrientation(PlaybackOrientation.getPortraitVideoSizeOrientation());
             setRotate(true);
@@ -1929,12 +1909,9 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         super.onUserLeaveHint();
         if (isRedirect()) return;
         if (isLock()) App.post(this::onLock, 500);
-        if (!isBindingOwner()) return;
-        if (hasWebMediaTarget()) {
-            mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
-        } else if (getPlaybackKey() != null && isNativePlaybackCurrent() && player().hasPlaySpec() && player().haveTrack(C.TRACK_TYPE_VIDEO)) {
-            mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
-        }
+        if (service() == null) return;
+        if (hasWebMediaTarget()) mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
+        else if (!isWebPlaybackActive() && player().haveTrack(C.TRACK_TYPE_VIDEO)) mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
     }
 
     @Override

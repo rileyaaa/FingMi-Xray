@@ -243,7 +243,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mLive = mViewModel.createPlaybackController(this);
         observeWhenServiceReady(mViewModel.playback(), this::onPlaybackObserved);
         observeWhenServiceReady(mViewModel.error(), this::onLoadErrorObserved);
-        observeForever(mViewModel.mobileEpg(), this::onEpgLoaded);
+        observeForever(mViewModel.epg(), this::onEpgLoaded);
         mViewModel.live().observe(this, this::onLiveParsed);
         mViewModel.xml().observe(this, this::onXmlParsed);
     }
@@ -342,10 +342,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void setPosition() {
         if (mChannel == null) return;
-        Group group = mChannel.getGroup();
-        int position = currentGroupRow(group);
-        if (position < 0) return;
-        if (mGroup != group || mGroupAdapter.getPosition() != position) mLive.selectGroup(group);
+        mGroup = mChannel.getGroup();
+        int position = mGroupAdapter.indexOf(mGroup);
+        boolean change = mGroupAdapter.getPosition() != position;
+        if (change) mGroupAdapter.setSelected(position);
+        if (change) mChannelAdapter.addAll(mGroup.getChannel());
+        if (change) mChannelAdapter.setSelected(mGroup.getPosition());
         scrollToPosition(mBinding.channel, mGroup.getPosition());
         scrollToPosition(mBinding.group, position);
     }
@@ -371,7 +373,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void onRotate() {
-        if (isLock()) return;
         setR1Callback();
         setRotate(!isRotate());
         setRequestedOrientation(PlaybackOrientation.getRotateOrientation(this));
@@ -470,10 +471,9 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         hideEpg();
     }
 
-    private void showEpg() {
-        Epg epg = guideFor(mChannel);
-        mEpgDataAdapter.addAll(epg.getList());
-        scrollToPosition(mBinding.epgData, Math.max(0, epg.getSelected()));
+    private void showEpg(Channel item) {
+        if (mChannel == null || mChannel.getData(mViewModel.getZoneId()).getList().isEmpty() || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
+        scrollToPosition(mBinding.epgData, item.getData(mViewModel.getZoneId()).getSelected());
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
@@ -583,7 +583,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void onItemClick(Group item) {
-        if (currentGroupRow(item) < 0) return;
         mLive.selectGroup(item);
         scrollToPosition(mBinding.channel, Math.max(item.getPosition(), 0));
         if (!item.isKeep() || ++count < 5 || mHides.isEmpty()) return;
@@ -592,46 +591,18 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         resetPass();
     }
 
-    private int currentGroupRow(Group item) {
-        if (item == null || isFinishing() || isDestroyed()) return -1;
-        for (int i = 0; i < mGroupAdapter.getItemCount(); i++) if (mGroupAdapter.get(i) == item) return i;
-        return -1;
-    }
-
-    private int currentChannelRow(Channel item) {
-        if (item == null || currentGroupRow(mGroup) < 0) return -1;
-        List<Channel> rows = mGroup.getChannel();
-        int count = Math.min(rows.size(), mChannelAdapter.getItemCount());
-        for (int i = 0; i < count; i++) if (rows.get(i) == item && mChannelAdapter.get(i) == item) return i;
-        return -1;
-    }
-
-    private boolean isPlayingChannelRow(Channel item) {
-        return mChannel != null && mGroup != null && mChannel.getGroup() == mGroup && (item == mChannel
-                || (mGroup.isKeep() && item.manualPlaybackScope() == mChannel.manualPlaybackScope()));
-    }
-
     @Override
     public void onItemClick(Channel item) {
-        int position = currentChannelRow(item);
-        if (position < 0) return;
-        if (item.isSelected() && isPlayingChannelRow(item) && !guideFor(mChannel).getList().isEmpty()) showEpg();
-        else {
-            mGroup.setPosition(position);
-            mLive.selectChannel(item.group(mGroup));
-        }
+        if (!item.getData(mViewModel.getZoneId()).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) showEpg(item);
+        else if (mGroup != null) mLive.selectChannel(item.group(mGroup));
     }
 
     @Override
     public boolean onLongClick(Channel item) {
-        return currentChannelRow(item) >= 0 && toggleKeep(item, mGroup);
-    }
-
-    private boolean toggleKeep(Channel item, Group owner) {
-        if (item == null || owner == null || owner.isHidden() || isFinishing() || isDestroyed()) return false;
+        if (mGroup.isHidden()) return false;
         boolean exist = Keep.exist(item.getName());
         Notify.show(exist ? R.string.keep_del : R.string.keep_add);
-        if (exist) Keep.delete(item.getName());
+        if (exist) delKeep(item);
         else addKeep(item);
         RefreshEvent.keep();
         return true;
@@ -639,33 +610,25 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void onItemClick(EpgData item) {
-        Channel channel = mChannel;
-        if (channel == null || item == null || isFinishing() || isDestroyed()) return;
-        if (isWebPlaybackActive() ? !isBindingOwner() : !isPlaybackCurrent()) return;
-        for (EpgData row : guideFor(channel).getList()) {
-            if (row != item) continue;
-            mLive.selectGuideItem(channel, item, getPlayerPosition());
-            return;
-        }
+        mLive.selectEpg(item, player().getPosition());
     }
 
     private void addKeep(Channel item) {
+        getKeep().add(item);
         Keep keep = new Keep();
         keep.setKey(item.getName());
         keep.setType(1);
         keep.save();
     }
 
-    private Epg guideFor(Channel channel) {
-        // Use the same monitor as the guide workers when reading their day cache.
-        synchronized (channel) {
-            return channel.getData(mViewModel.getZoneId());
-        }
+    private void delKeep(Channel item) {
+        if (mGroup.isKeep()) mChannelAdapter.remove(item);
+        getKeep().getChannel().remove(item);
+        Keep.delete(item.getName());
     }
 
     private void setInfo() {
-        mEpgDataAdapter.addAll(guideFor(mChannel).getList());
-        mViewModel.getMobileEpg(mChannel);
+        mViewModel.getEpg(mChannel);
         mBinding.widget.play.setText("");
         mBinding.widget.name.setMaxEms(48);
         mChannel.loadLogo(mBinding.widget.logo);
@@ -679,10 +642,8 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.control.action.line.setVisibility(mBinding.widget.line.getVisibility());
     }
 
-    private void onEpgLoaded(LiveViewModel.MobileGuide update) {
-        if (update == null || isFinishing() || isDestroyed() || !update.matches(mChannel, mViewModel.getZoneId())) return;
-        Epg epg = update.guide();
-        if (!mChannel.getTvgId().equals(epg.getKey())) return;
+    private void onEpgLoaded(Epg epg) {
+        if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
         EpgData data = epg.getEpgData();
         mEpgDataAdapter.addAll(epg.getList());
         mLive.onEpgChanged(data);
@@ -690,7 +651,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void onXmlParsed(boolean success) {
-        if (mChannel != null && success) mViewModel.getMobileEpg(mChannel);
+        if (mChannel != null && success) mViewModel.getEpg(mChannel);
     }
 
     private void stopPlayer() {
@@ -716,12 +677,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public boolean isPlayerLive() {
-        return mLive.isResolvedCatchup() || player().isLive();
+        return player().isLive();
     }
 
     @Override
     public boolean hasPlaybackSession() {
-        return mPlaybackKey != null && mLive.canResumePosition() && hasActivePlaybackSession();
+        return mPlaybackKey != null && hasActivePlaybackSession();
     }
 
     @Override
@@ -782,25 +743,19 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void renderGroupSelection(Group group) {
-        int position = currentGroupRow(group);
-        if (position < 0) return;
-        mGroup = group;
-        mGroupAdapter.setSelected(position);
+        mGroupAdapter.setSelected(mGroup = group);
     }
 
     @Override
     public void renderGroupChannels(Group group) {
-        if (group != mGroup || currentGroupRow(group) < 0) return;
         mChannelAdapter.addAll(group.getChannel());
         mChannelAdapter.setSelected(group.getPosition());
     }
 
     @Override
     public void renderChannelSelection(Channel channel) {
+        if (mGroup != null) mGroup.setPosition(mChannelAdapter.setSelected(channel.group(mGroup)));
         mChannel = channel;
-        int position = channel.getGroup() == mGroup ? currentChannelRow(channel) : -1;
-        if (position >= 0) mGroup.setPosition(position);
-        mChannelAdapter.setSelected(position);
         setArtwork();
         showInfo();
         hideUI();
@@ -858,13 +813,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
         @Override
         public Boolean isKept() {
-            Group owner = mChannel == null ? null : mChannel.getGroup();
-            return owner == null || owner.isHidden() ? null : Keep.exist(mChannel.getName());
+            return mChannel == null || mGroup == null || mGroup.isHidden() ? null : Keep.exist(mChannel.getName());
         }
 
         @Override
         public boolean onKeep() {
-            return mChannel != null && toggleKeep(mChannel, mChannel.getGroup());
+            return isKept() != null && onLongClick(mChannel);
         }
 
         @Override
@@ -1222,12 +1176,9 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         super.onUserLeaveHint();
         if (isRedirect()) return;
         if (isLock()) App.post(this::onLock, 500);
-        if (!isBindingOwner()) return;
-        if (hasWebMediaTarget()) {
-            mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
-        } else if (getPlaybackKey() != null && isNativePlaybackCurrent() && player().hasPlaySpec() && player().haveTrack(C.TRACK_TYPE_VIDEO)) {
-            mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
-        }
+        if (service() == null) return;
+        if (hasWebMediaTarget()) mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
+        else if (!isWebPlaybackActive() && player().haveTrack(C.TRACK_TYPE_VIDEO)) mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
     }
 
     @Override
