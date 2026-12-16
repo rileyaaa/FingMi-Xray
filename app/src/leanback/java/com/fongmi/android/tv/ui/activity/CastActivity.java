@@ -62,6 +62,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private ActivityCastBinding mBinding;
     private DLNARendererService mRenderer;
     private VodInput mInput;
+    private SpeedPressOwner mSpeedPressOwner;
     private String mPlaybackKey;
     private CastAction mAction;
     private Runnable mR1;
@@ -72,6 +73,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private boolean playbackReady;
     private boolean castPending;
     private int scale;
+
+    private record SpeedPressOwner(PlaybackService service, String key) {}
 
     @Override
     protected boolean customWall() {
@@ -112,8 +115,25 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
+        cancelCastControls();
         playbackReady = false;
         super.onServiceDisconnected(name);
+    }
+
+    @Override
+    protected void onPlaybackBindingReplaced() {
+        cancelCastControls();
+        super.onPlaybackBindingReplaced();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus) cancelCastControls();
+        super.onWindowFocusChanged(hasFocus);
+    }
+
+    private void cancelCastControls() {
+        if (mInput != null) mInput.cancelControls();
     }
 
     @Override
@@ -127,6 +147,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         super.onNewIntent(intent);
         CastAction action = intent.getParcelableExtra(CastAction.KEY_EXTRA);
         if (action == null || isFinishing() || isDestroyed()) return;
+        cancelCastControls();
         setIntent(intent);
         mCastState.replace(action);
         castPending = true;
@@ -204,6 +225,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void applyCastAction() {
+        cancelCastControls();
         mAction = mCastState.action;
         if (mAction == null) return;
         mBinding.widget.title.setText(getName());
@@ -231,7 +253,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void start(long startPositionMs) {
-        mInput.cancelSeek();
+        cancelCastControls();
         mPlaybackKey = mAction.getCurrentURI();
         if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey);
         startPlayer(mPlaybackKey, mAction.result(), false, Constant.TIMEOUT_PLAY, startPositionMs, buildMetadata());
@@ -339,7 +361,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void showControl() {
-        mInput.cancelSeek();
+        cancelCastControls();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         mBinding.control.action.reset.requestFocus();
         setR1Callback();
@@ -484,7 +506,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-        if (!playWhenReady && isOwner()) mInput.cancelSeek();
+        if (!playWhenReady && isOwner()) cancelCastControls();
     }
 
     @Override
@@ -520,13 +542,23 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public boolean onSpeedPressStart() {
-        if (!player().isPlaying()) return false;
-        return PlaybackAction.startSpeedPress(player(), mBinding.widget.message);
+        if (!ownsCastPlayback() || !player().isPlaying()) return false;
+        SpeedPressOwner owner = new SpeedPressOwner(service(), mPlaybackKey);
+        if (!PlaybackAction.startSpeedPress(player(), mBinding.widget.message)) return false;
+        mSpeedPressOwner = owner;
+        return true;
     }
 
     @Override
     public void onSpeedPressEnd() {
-        PlaybackAction.endSpeedPress(player(), mBinding.widget.message);
+        SpeedPressOwner owner = mSpeedPressOwner;
+        mSpeedPressOwner = null;
+        // The old gesture must not restore a speed on another screen's playback.
+        if (owner != null && owner.service() == service() && owner.key().equals(mPlaybackKey) && isNativePlaybackCurrent()) {
+            PlaybackAction.endSpeedPress(player(), mBinding.widget.message);
+        } else {
+            PlaybackAction.hideSpeedHint(mBinding.widget.message);
+        }
     }
 
     @Override
@@ -563,8 +595,14 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     @Override
+    protected void onPause() {
+        cancelCastControls();
+        super.onPause();
+    }
+
+    @Override
     protected void onStop() {
-        mInput.cancelSeek();
+        cancelCastControls();
         super.onStop();
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }
@@ -590,7 +628,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onDestroy() {
-        mInput.cancelSeek();
+        cancelCastControls();
         mClock.release();
         releaseRenderer();
         App.removeCallbacks(mR1, mR2);
