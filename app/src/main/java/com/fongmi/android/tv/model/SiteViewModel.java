@@ -111,6 +111,12 @@ public class SiteViewModel extends ViewModel {
         handleError(TaskType.RESULT, output, error);
     }
 
+    public void clearCategoryContent() {
+        // A newly created category view starts at page one, not the retained last page.
+        tasks.cancel(TaskType.RESULT);
+        result.setValue(null);
+    }
+
     public void categoryContent(String key, String tid, String page, boolean filter, HashMap<String, String> extend) {
         // Android events and a provider may both modify their maps. Each accepted page owns its input.
         HashMap<String, String> filters = extend == null ? new HashMap<>() : new HashMap<>(extend);

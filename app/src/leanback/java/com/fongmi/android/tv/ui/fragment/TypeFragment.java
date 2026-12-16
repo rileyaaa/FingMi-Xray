@@ -137,7 +137,10 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
-        mViewModel.getResult().observe(getViewLifecycleOwner(), this::setAdapter);
+        mViewModel.clearCategoryContent();
+        mViewModel.getResult().observe(getViewLifecycleOwner(), result -> {
+            if (result != null) setAdapter(result);
+        });
     }
 
     private void setFilters() {
@@ -153,9 +156,9 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     private void getVideo() {
+        mScroller.beginFirstPage();
         mLast = null;
         checkFilter();
-        mScroller.reset();
         getVideo(getTypeId(), "1");
     }
 

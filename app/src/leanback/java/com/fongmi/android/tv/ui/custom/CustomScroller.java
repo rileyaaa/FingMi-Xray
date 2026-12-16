@@ -11,6 +11,7 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
 
     private final Callback callback;
     private boolean loading;
+    private boolean awaitingFirstPage;
     private boolean enable;
     private int page;
 
@@ -42,14 +43,19 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
 
     private void loadMore() {
         if (isDisable() || isLoading() || callback == null) return;
-        if (callback.onLoadMore(String.valueOf(page + 1))) {
-            page++;
-            setLoading(true);
+        // A category whose provider disappeared can complete inside the callback.
+        int previousPage = page;
+        page++;
+        setLoading(true);
+        if (!callback.onLoadMore(String.valueOf(page))) {
+            page = previousPage;
+            setLoading(false);
         }
     }
 
-    public void reset() {
-        loading = false;
+    public void beginFirstPage() {
+        awaitingFirstPage = true;
+        loading = true;
         enable = true;
         page = 1;
     }
@@ -75,6 +81,13 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
     }
 
     public void endLoading(Result result) {
+        if (awaitingFirstPage) {
+            awaitingFirstPage = false;
+            if (result.getList().isEmpty()) {
+                endLoading(false);
+                return;
+            }
+        }
         if (result.getList().isEmpty()) page--;
         setEnable(result.getPageCount());
         setLoading(false);
