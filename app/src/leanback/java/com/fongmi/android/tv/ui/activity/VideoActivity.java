@@ -1256,11 +1256,17 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return true;
     }
 
+    private static boolean isOpEdPosition(long position, long duration) {
+        // The final episode can still own playback after the timeline has ended.
+        return position > 0 && position < duration;
+    }
+
     private void onOpening() {
         if (!isNativePlaybackCurrent()) return;
-        long position = player().getPosition();
-        long duration = player().getDuration();
-        if (player().canSetOpening(position, duration)) setOpening(position);
+        var current = player();
+        long position = current.getPosition();
+        long duration = current.getDuration();
+        if (isOpEdPosition(position, duration) && current.canSetOpening(position, duration)) setOpening(position);
     }
 
     private void onOpeningAdd() {
@@ -1287,9 +1293,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void onEnding() {
         if (!isNativePlaybackCurrent()) return;
-        long position = player().getPosition();
-        long duration = player().getDuration();
-        if (player().canSetEnding(position, duration)) setEnding(duration - position);
+        var current = player();
+        long position = current.getPosition();
+        long duration = current.getDuration();
+        if (isOpEdPosition(position, duration) && current.canSetEnding(position, duration)) setEnding(duration - position);
     }
 
     private void onEndingAdd() {
@@ -1918,10 +1925,16 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void onKeyUp() {
         View focus = getFocus2();
         if (isNativePlaybackCurrent()) {
-            long position = player().getPosition();
-            long duration = player().getDuration();
-            if (player().canSetOpening(position, duration)) focus = mBinding.control.action.opening;
-            else if (player().canSetEnding(position, duration)) focus = mBinding.control.action.ending;
+            var current = player();
+            long position = current.getPosition();
+            long duration = current.getDuration();
+            if (isOpEdPosition(position, duration)) {
+                boolean opening = current.canSetOpening(position, duration);
+                boolean ending = current.canSetEnding(position, duration);
+                // Short videos can be in both ranges. Prefer the closer boundary.
+                if (opening && (!ending || position <= duration - position)) focus = mBinding.control.action.opening;
+                else if (ending) focus = mBinding.control.action.ending;
+            }
         }
         showControl(focus);
     }
