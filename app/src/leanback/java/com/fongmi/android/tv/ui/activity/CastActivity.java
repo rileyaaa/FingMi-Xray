@@ -56,7 +56,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private Clock mClock;
     private boolean bound;
     private boolean restoring;
-    private long position;
+    private boolean playbackReady;
+    private boolean castPending;
     private int scale;
 
     @Override
@@ -91,16 +92,39 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onServiceConnected() {
-        setAction(getIntent());
+        playbackReady = true;
+        castPending = true;
+        applyPendingCast();
+    }
+
+    @Override
+    public void onServiceDisconnected(ComponentName name) {
+        playbackReady = false;
+        super.onServiceDisconnected(name);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyPendingCast();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (!intent.hasExtra(CastAction.KEY_EXTRA)) return;
+        if (intent.getParcelableExtra(CastAction.KEY_EXTRA) == null) return;
         restoring = false;
         setIntent(intent);
-        setAction(intent);
+        castPending = true;
+        applyPendingCast();
+    }
+
+    private void applyPendingCast() {
+        // A second cast can arrive before the first service bind or while another screen owns playback.
+        if (!castPending || !playbackReady || service() == null || !isBindingOwner()
+                || isFinishing() || isDestroyed()) return;
+        castPending = false;
+        setAction(getIntent());
     }
 
     @Override
@@ -175,14 +199,14 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         hideControl();
         player().setSpeed(1.0f);
         player().setRepeatOne(false);
-        start();
+        start(C.TIME_UNSET);
     }
 
-    private void start() {
+    private void start(long startPositionMs) {
         mInput.cancelSeek();
         mPlaybackKey = mAction.getCurrentURI();
         if (mRenderer != null) mRenderer.activateDlna(mDlnaOwner, mPlaybackKey);
-        startPlayer(mPlaybackKey, mAction.result(), false, Constant.TIMEOUT_PLAY, buildMetadata());
+        startPlayer(mPlaybackKey, mAction.result(), false, Constant.TIMEOUT_PLAY, startPositionMs, buildMetadata());
     }
 
     private void setPlaybackMode() {
@@ -217,10 +241,15 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         return true;
     }
 
+    private boolean ownsCastPlayback() {
+        return playbackReady && mAction != null && mPlaybackKey != null && !castPending
+                && !isFinishing() && !isDestroyed() && isNativePlaybackCurrent();
+    }
+
     private void onReset() {
-        if (player().isEmpty()) return;
-        position = player().getPosition();
-        start();
+        if (!ownsCastPlayback() || player().isEmpty()) return;
+        long position = player().getPosition();
+        start(position > 0 ? position : C.TIME_UNSET);
     }
 
     private void onPlayer() {
@@ -309,6 +338,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
+        if (!ownsCastPlayback()) return;
         if (event.getType() == RefreshEvent.Type.PLAYER) onReset();
         else if (event.getType() == RefreshEvent.Type.SUBTITLE) player().setSub(Sub.from(event.getPath()));
     }
@@ -365,7 +395,6 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onPrepare() {
-        setPosition();
         setPlaybackMode();
         notifyPrepared();
     }
@@ -411,13 +440,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         }
     }
 
-    private void setPosition() {
-        if (position <= 0) return;
-        player().seekTo(position);
-        position = 0;
-    }
-
     private void checkEnded() {
+        if (!ownsCastPlayback()) return;
         CastAction next = mRenderer != null ? mRenderer.consumeNext() : null;
         if (next == null) return;
         mAction = next;
