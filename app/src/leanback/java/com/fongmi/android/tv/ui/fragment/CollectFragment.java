@@ -2,7 +2,9 @@ package com.fongmi.android.tv.ui.fragment;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -11,6 +13,7 @@ import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.ListRow;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.Product;
@@ -27,6 +30,7 @@ import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.custom.CustomRowPresenter;
 import com.fongmi.android.tv.ui.custom.CustomScroller;
 import com.fongmi.android.tv.ui.custom.CustomSelector;
+import com.fongmi.android.tv.ui.custom.CustomVerticalGridView;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.common.collect.Lists;
@@ -36,6 +40,8 @@ import java.util.List;
 
 public class CollectFragment extends BaseFragment implements CustomScroller.Callback, VodPresenter.OnClickListener {
 
+    private static final String FIRST_PAGE_COUNT = "first_page_count";
+
     private FragmentTypeBinding mBinding;
     private ArrayObjectAdapter mAdapter;
     private ArrayObjectAdapter mLast;
@@ -43,10 +49,12 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
     private SiteViewModel mViewModel;
     private Collect mCollect;
     private String mKeyword;
+    private int mKnownPageCount;
 
-    public static CollectFragment newInstance(String keyword, Collect collect) {
+    public static CollectFragment newInstance(String keyword, Collect collect, int firstPageCount) {
         Bundle args = new Bundle();
         args.putString("keyword", keyword);
+        args.putInt(FIRST_PAGE_COUNT, firstPageCount);
         CollectFragment fragment = new CollectFragment().setCollect(collect);
         fragment.setArguments(args);
         return fragment;
@@ -81,13 +89,44 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
         mBinding.recycler.addOnScrollListener(mScroller = new CustomScroller(this));
         mBinding.recycler.setHeader(getActivity(), R.id.result, R.id.recycler);
         mBinding.recycler.setVerticalSpacing(ResUtil.dp2px(16));
+        Bundle args = getArguments();
+        mKnownPageCount = args == null ? 0 : args.getInt(FIRST_PAGE_COUNT);
+        mScroller.setEnable(mKnownPageCount);
+        CustomVerticalGridView recycler = mBinding.recycler;
+        recycler.setOnKeyInterceptListener(event -> {
+            checkNextPage(recycler, event);
+            return false; // Leave focus navigation to Leanback.
+        });
+    }
+
+    private void checkNextPage(CustomVerticalGridView recycler, KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_DPAD_DOWN || event.getAction() != KeyEvent.ACTION_DOWN
+                || event.getRepeatCount() != 0 || event.isCanceled() || !event.hasNoModifiers()) return;
+        Activity activity = getActivity();
+        if (recycler != mBinding.recycler || getView() == null || !getUserVisibleHint()
+                || activity == null || activity.isFinishing() || activity.isDestroyed()
+                || !recycler.isShown() || !recycler.hasWindowFocus()) return;
+        View focused = recycler.findFocus();
+        RecyclerView.ViewHolder row = focused == null ? null : recycler.findContainingViewHolder(focused);
+        if (row == null) return;
+        int position = row.getBindingAdapterPosition();
+        // A short last row may never scroll, so the usual idle callback cannot request the next page.
+        if (position >= 0 && position == mAdapter.size() - 1
+                && recycler.findViewHolderForAdapterPosition(position) == row) mScroller.checkMore();
     }
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         mViewModel.getAction().observe(getViewLifecycleOwner(), result -> WebActivity.handleAction(requireActivity(), result));
         mViewModel.getResult().observe(this, result -> {
+            boolean loadingPage = mScroller.isLoading();
             mScroller.endLoading(result);
+            if (loadingPage && !result.hasMsg() && !result.getList().isEmpty()) {
+                int declared = result.getPageCount();
+                if (declared > 0) mKnownPageCount = declared;
+                // Providers may only include the count on the first page.
+                else mScroller.setEnable(mKnownPageCount);
+            }
             addVideo(result.getList());
         });
     }

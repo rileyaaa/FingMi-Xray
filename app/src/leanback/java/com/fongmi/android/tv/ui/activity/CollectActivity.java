@@ -36,7 +36,9 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.google.gson.reflect.TypeToken;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class CollectActivity extends BaseActivity {
 
@@ -114,9 +116,10 @@ public class CollectActivity extends BaseActivity {
     private void publishGroups(List<Result> groups) {
         if (mPages == null || mAdapter.getItemCount() == 0 || mDeliveredGroups >= groups.size()) return;
         while (mDeliveredGroups < groups.size()) {
-            List<Vod> items = groups.get(mDeliveredGroups++).getList();
+            Result group = groups.get(mDeliveredGroups++);
+            List<Vod> items = group.getList();
             mPages.appendAll(items);
-            mAdapter.add(Collect.create(items));
+            mPages.addSite(Collect.create(items), group.getPageCount());
         }
         mPages.notifyDataSetChanged();
     }
@@ -179,6 +182,7 @@ public class CollectActivity extends BaseActivity {
     class PageAdapter extends FragmentStatePagerAdapter {
 
         private CollectFragment all;
+        private final Map<Collect, Integer> firstPageCounts = new IdentityHashMap<>();
 
         public PageAdapter(@NonNull FragmentManager fm) {
             super(fm);
@@ -187,9 +191,15 @@ public class CollectActivity extends BaseActivity {
         @NonNull
         @Override
         public Fragment getItem(int position) {
-            CollectFragment fragment = CollectFragment.newInstance(getKeyword(), mAdapter.get(position));
+            Collect item = mAdapter.get(position);
+            CollectFragment fragment = CollectFragment.newInstance(getKeyword(), item, firstPageCounts.getOrDefault(item, 0));
             if (position == 0) all = fragment;
             return fragment;
+        }
+
+        void addSite(Collect item, int pageCount) {
+            firstPageCounts.put(item, Math.max(0, pageCount));
+            mAdapter.add(item);
         }
 
         void appendAll(List<Vod> items) {
