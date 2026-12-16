@@ -640,7 +640,8 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     protected void onBackInvoked() {
         if (isVisible(mBinding.control.getRoot())) {
             hideControl();
-        } else if (isVisible(mBinding.widget.center)) {
+        } else if (mInput.hasPendingSeek() || isVisible(mBinding.widget.center)) {
+            // A buffering event can hide the preview before the seek commits.
             mInput.cancelSeek();
             hideCenter();
         } else {

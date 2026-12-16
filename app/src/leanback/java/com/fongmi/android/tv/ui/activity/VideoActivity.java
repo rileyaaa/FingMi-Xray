@@ -2197,7 +2197,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             return;
         } else if (handleDiscMenuBack()) {
             mInput.cancelSeek();
-        } else if (isVisible(mBinding.widget.center)) {
+        } else if (mInput.hasPendingSeek() || isVisible(mBinding.widget.center)) {
+            // A buffering event can hide the preview before the seek commits.
             mInput.cancelSeek();
             hideCenter();
         } else if (isFullscreen()) {
