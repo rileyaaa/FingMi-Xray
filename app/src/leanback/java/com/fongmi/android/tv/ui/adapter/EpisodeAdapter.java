@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.bean.Episode;
@@ -18,6 +19,8 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     private final OnClickListener mListener;
     private final List<Episode> mItems;
     private final int maxWidth;
+    private List<Episode> source;
+    private long generation;
     private int nextFocusDown;
     private int nextFocusUp;
 
@@ -28,12 +31,18 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     }
 
     public void addAll(List<Episode> items) {
+        if (source != items) {
+            source = items;
+            generation++;
+        }
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
     }
 
     public void clear() {
+        source = null;
+        generation++;
         mItems.clear();
         notifyDataSetChanged();
     }
@@ -84,6 +93,8 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Episode item = mItems.get(position);
+        long owner = generation;
+        holder.bind(item, owner);
         holder.binding.text.setMaxWidth(maxWidth);
         holder.binding.text.setNextFocusUpId(nextFocusUp);
         holder.binding.text.setNextFocusDownId(nextFocusDown);
@@ -91,8 +102,15 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         holder.binding.text.setText(item.getDesc().concat(item.getName()));
         holder.binding.getRoot().setOnClickListener(v -> {
             int row = holder.getBindingAdapterPosition();
-            if (row >= 0 && row < mItems.size() && mItems.get(row) == item) mListener.onItemClick(item);
+            if (v.isShown() && owner == generation && holder.generation == owner && holder.item == item
+                    && row >= 0 && row < mItems.size() && mItems.get(row) == item) mListener.onItemClick(item);
         });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null, generation);
+        super.onViewRecycled(holder);
     }
 
     public interface OnClickListener {
@@ -103,6 +121,17 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterEpisodeBinding binding;
+        @Nullable private Episode item;
+        private long generation;
+
+        private void bind(@Nullable Episode next, long owner) {
+            if (item == next && generation == owner) return;
+            // OK belongs to the episode visible when the press began.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            item = next;
+            generation = owner;
+        }
 
         ViewHolder(@NonNull AdapterEpisodeBinding binding) {
             super(binding.getRoot());

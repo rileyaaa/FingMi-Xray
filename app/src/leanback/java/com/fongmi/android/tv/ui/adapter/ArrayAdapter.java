@@ -56,11 +56,13 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         // Different episode lists can have identical localized action labels.
         int owner = generation;
+        holder.bind(owner, position);
         String text = mItems.get(position);
         holder.binding.text.setText(text);
         if (text.equals(reverse) || text.equals(backward) || text.equals(forward)) {
             holder.binding.getRoot().setOnClickListener(view -> {
-                if (owner != generation || holder.getBindingAdapterPosition() != position) return;
+                if (!view.isShown() || owner != generation || holder.generation != owner
+                        || holder.position != position || holder.getBindingAdapterPosition() != position) return;
                 if (text.equals(reverse)) {
                     mListener.onRevSort();
                     return;
@@ -74,6 +76,12 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         } else holder.binding.getRoot().setOnClickListener(null);
     }
 
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(generation, RecyclerView.NO_POSITION);
+        super.onViewRecycled(holder);
+    }
+
     public interface OnClickListener {
 
         void onRevSort();
@@ -84,6 +92,17 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterArrayBinding binding;
+        private int generation;
+        private int position = RecyclerView.NO_POSITION;
+
+        private void bind(int owner, int row) {
+            if (generation == owner && position == row) return;
+            // A rebind may replace the target of a queued click with this row.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            generation = owner;
+            position = row;
+        }
 
         ViewHolder(@NonNull AdapterArrayBinding binding) {
             super(binding.getRoot());
