@@ -22,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
 import androidx.media3.common.DiscMenuState;
@@ -1239,8 +1240,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onParse() {
+        if (!canChooseParse()) return;
         ParseDialog.create().show(this);
         hideControl();
+    }
+
+    private boolean canChooseParse() {
+        return mVod != null && !isFinishing() && !isDestroyed() && isBindingOwner()
+                && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
     }
 
     private void onReplay() {
@@ -1758,7 +1765,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onParse(Parse item) {
-        mVod.selectParse(item);
+        if (item == null || !canChooseParse()) return;
+        // A refreshed catalog can reuse a label for a different parser.
+        for (Parse current : VodConfig.get().getParses()) {
+            if (current != item) continue;
+            mVod.selectParse(item);
+            return;
+        }
     }
 
     private boolean hasNativeController() {
