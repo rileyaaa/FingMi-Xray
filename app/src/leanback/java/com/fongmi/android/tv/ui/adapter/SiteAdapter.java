@@ -8,7 +8,6 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.databinding.AdapterSiteBinding;
 
@@ -20,21 +19,26 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     private final OnClickListener listener;
     private final List<Site> mItems;
     private int type;
+    private long modeEpoch;
     private boolean grid;
 
-    public SiteAdapter(OnClickListener listener) {
+    public SiteAdapter(OnClickListener listener, List<Site> sites) {
         this.listener = listener;
         this.mItems = new ArrayList<>();
-        this.addAll();
+        for (Site site : sites) if (!site.isHide()) mItems.add(site);
     }
 
     public interface OnClickListener {
+
+        boolean canSelect(SiteAdapter displayed);
 
         void onItemClick(Site item);
     }
 
     public void setType(int type) {
+        if (this.type == type) return;
         this.type = type;
+        modeEpoch++;
         notifyDataSetChanged();
     }
 
@@ -50,8 +54,9 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
         setEnable(type == 3);
     }
 
-    private void addAll() {
-        for (Site site : VodConfig.get().getSites()) if (!site.isHide()) mItems.add(site);
+    public int indexOf(Site site) {
+        for (int i = 0; i < mItems.size(); i++) if (mItems.get(i) == site) return i;
+        return -1;
     }
 
     public List<Site> getItems() {
@@ -72,13 +77,32 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Site item = mItems.get(position);
+        long displayedMode = modeEpoch;
+        holder.bind(item, displayedMode);
         holder.binding.text.setText(item.getName());
         holder.binding.check.setChecked(getChecked(item));
         holder.binding.text.setSelected(item.isSelected());
         holder.binding.check.setVisibility(type == 0 ? View.GONE : View.VISIBLE);
-        holder.binding.getRoot().setOnLongClickListener(v -> setLongListener(item));
-        holder.binding.getRoot().setOnClickListener(v -> setListener(item, position));
+        holder.binding.getRoot().setOnLongClickListener(v ->
+                currentRow(holder, item, displayedMode) >= 0 && setLongListener(item));
+        holder.binding.getRoot().setOnClickListener(v -> {
+            int row = currentRow(holder, item, displayedMode);
+            if (row >= 0) setListener(item, row);
+        });
         holder.binding.text.setGravity(grid ? Gravity.START : Gravity.CENTER);
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(null, 0);
+        super.onViewRecycled(holder);
+    }
+
+    private int currentRow(ViewHolder holder, Site item, long displayedMode) {
+        int row = holder.getBindingAdapterPosition();
+        return modeEpoch == displayedMode && holder.item == item && holder.modeEpoch == displayedMode
+                && row >= 0 && row < mItems.size() && mItems.get(row) == item
+                && listener.canSelect(this) ? row : -1;
     }
 
     private boolean getChecked(Site item) {
@@ -101,6 +125,7 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     }
 
     private void setEnable(boolean enable) {
+        if (!listener.canSelect(this)) return;
         if (type == 1) for (Site site : mItems) site.setSearchable(enable);
         if (type == 2) for (Site site : mItems) site.setChangeable(enable);
         if (type == 1 || type == 2) Site.saveSettings(mItems);
@@ -110,6 +135,16 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     public class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterSiteBinding binding;
+        private Site item;
+        private long modeEpoch;
+
+        private void bind(Site next, long nextMode) {
+            if (item == next && modeEpoch == nextMode) return;
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            item = next;
+            modeEpoch = nextMode;
+        }
 
         ViewHolder(@NonNull AdapterSiteBinding binding) {
             super(binding.getRoot());
