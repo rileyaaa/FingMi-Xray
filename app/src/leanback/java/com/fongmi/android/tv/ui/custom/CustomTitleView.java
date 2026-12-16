@@ -46,7 +46,13 @@ public class CustomTitleView extends MaterialTextView {
     }
 
     private boolean hasEvent(KeyEvent event) {
-        return !getHome().isEmpty() && (KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event) || (KeyUtil.isUpKey(event) && !coolDown));
+        return !getHome().isEmpty() && (KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event) || isRefreshPress(event));
+    }
+
+    private boolean isRefreshPress(KeyEvent event) {
+        // A held Up can keep repeating after the cooldown, but is still one press.
+        return !coolDown && KeyUtil.isUpKey(event) && KeyUtil.isActionDown(event)
+                && event.getRepeatCount() == 0 && !event.isCanceled() && event.hasNoModifiers();
     }
 
     @Override
@@ -64,12 +70,12 @@ public class CustomTitleView extends MaterialTextView {
     }
 
     private void onKeyDown(KeyEvent event) {
-        if (KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event)) onKeyUp();
+        if (KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event)) refresh();
         else if (KeyUtil.isActionDown(event) && KeyUtil.isLeftKey(event)) changeSite(-1);
         else if (KeyUtil.isActionDown(event) && KeyUtil.isRightKey(event)) changeSite(1);
     }
 
-    private void onKeyUp() {
+    private void refresh() {
         App.post(() -> coolDown = false, 3000);
         listener.onRefresh();
         coolDown = true;
