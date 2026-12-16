@@ -53,7 +53,7 @@ public final class DecoderSettingDialog {
             if (panel != null) panel.release();
             panel = null;
             if (player == null) return;
-            panel = new DecoderSettingPanel(binding, player);
+            panel = new DecoderSettingPanel(binding, player, this::dismissAllowingStateLoss);
             panel.bind();
         }
 
@@ -90,7 +90,7 @@ public final class DecoderSettingDialog {
             if (panel != null) panel.release();
             panel = null;
             if (player == null) return;
-            panel = new DecoderSettingPanel(binding, player);
+            panel = new DecoderSettingPanel(binding, player, this::dismissAllowingStateLoss);
             panel.bind();
         }
 
