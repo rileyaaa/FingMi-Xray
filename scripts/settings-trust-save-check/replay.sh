@@ -23,9 +23,11 @@ tv="$root/app/src/leanback/java/com/fingmi593/tv"
 policy="$root/tv-extension/src/main/java/com/fingmi593/policy"
 "${run[@]}" "$jdk/bin/javac" --release 17 -encoding UTF-8 -cp "$platform" -d "$work/classes" \
   "$tv/TvXrayStore.java" "$policy/"{ChannelRules,BuiltInStations,DraftInput,SettingWrites,SettingsEpoch}.java \
-  "$work/EditorProjection.java" "$here/"{TrustWitness,FixturePreferences}.java
+  "$work/EditorProjection.java" "$here/"{TrustWitness,FixturePreferences,PinConsentWitness}.java
 for scenario in fresh existing; do
   timeout -k 3 30 "${run[@]}" "$jdk/bin/java" -Xcheck:jni -cp "$work/classes:$media/android-all.jar" \
     com.fingmi593.tv.TrustWitness "$work/host-properties.so" "$scenario"
 done
+timeout -k 3 30 "${run[@]}" "$jdk/bin/java" -Xcheck:jni -cp "$work/classes:$media/android-all.jar" \
+  com.fingmi593.tv.PinConsentWitness "$work/host-properties.so"
 "${run[@]}" "$jdk/bin/java" "$root/scripts/standby-recovery-check/SyntaxGate.java" "$tv/TvXraySettings.java"

@@ -6,9 +6,33 @@ host_import = 'import com.fingmi593.tv.EditorOwnerContract.*;\n' if sys.argv[3:]
 p="app/src/leanback/java/com/fingmi593/tv/TvXraySettings.java"
 text=(pathlib.Path(repo)/p).read_text()
 def method(n):
-    return re.search(rf"(?ms)^    private static (?:void|boolean|String) {n}\(.*?^    \}}",text)[0]
+    return re.search(rf"(?ms)^    private static (?:void|boolean|String|TvXrayStore\.Value) {n}\(.*?^    \}}",text)[0]
 if "retireOnDetach(editor, scroll);" not in text:
     raise ValueError("editor detached-window hook is missing")
+consent = "void requestPinSave(" in text
+if consent:
+    prompt, = re.findall(r"(?ms)^    private interface PinPrompt \{.*?^    \}", text)
+    pin_methods = prompt + "\n" + "\n".join(method(n) for n in (
+        "matchesDraft", "readDraft", "finishPinReview", "requestPinSave", "pinReviewMessage", "showPinReview"))
+    pin_methods = pin_methods.replace("android.view.WindowManager.BadTokenException", "BadTokenException")
+    assert text.count("checkDraft(true,") == 1
+    click, = re.findall(r"(?s)onEditorClick\(dlg.getButton\(AlertDialog.BUTTON_POSITIVE\), ready, v -> (.*?)onEditorClick\(latency,", text)
+    assert "requestPinSave(" in click and "checkDraft(true," in click
+    generation = "pinReviewGeneration.incrementAndGet();" in text
+    guard = "pinVisit==pinReviewGeneration && " if generation else ""
+    save_button = """long pinVisit=pinReviewGeneration;
+        requestPinSave(editor,dialog,store,status,controls,
+          () -> """ + guard + """foreground && editorVisible(activity,dialog),
+          () -> """ + guard + """foreground && editorVisible(activity,dialog) && link.hasWindowFocus(),
+          () -> readDraft(link,pin,groups,channels,builtin,udp,fragment),
+          () -> draft(true,store),
+          (fingerprint,go,stop) -> {
+              shownFingerprint=fingerprint; approve=go; decline=stop;
+              showPinReview(activity,review,fingerprint,go,stop);
+          });"""
+else:
+    pin_methods = "private static String pinReviewMessage(String pin){return \"\";}"
+    save_button = "draft(true,store);"
 measurement, = re.findall(r"(?ms)^    public interface Measurement \{.*?^    \}", text)
 pipe=(pathlib.Path(repo)/p).with_name("TvPlaybackPipe.java").read_text()
 wire, = re.findall(r"input\.putString\(TvXrayService\.LINK,(.*)\);",pipe)
@@ -64,9 +88,18 @@ import java.util.*;
         measureDraft(foreground,test,editor,dialog,activity,store,status,controls,link,pin,udp,fragment);
     }
     boolean foreground=true;
-    void pause(){foreground=false;EPOCH.cancelMeasurement(editor);}
+    long pinReviewGeneration;
+    void pause(){foreground=false;pinReviewGeneration++;if(review[0]!=null)review[0].dismiss();EPOCH.cancelMeasurement(editor);}
     void resume(){foreground=true;}
     void draft(boolean save,TvXrayStore store){checkDraft(save,editor,dialog,activity,store,status,controls,link,pin,groups,channels,builtin,udp,fragment);}
+    Runnable approve,decline;
+    final AlertDialog[] review={null};
+    String shownFingerprint;
+    String shownMessage(){return shownFingerprint==null?"":pinReviewMessage(shownFingerprint);}
+    void pressSave(TvXrayStore store){
+        if (!foreground || !editorVisible(activity,dialog) || !link.hasWindowFocus()) return;
+        """+save_button+"""
+    }
     void confirmPinReset(TvXrayStore store){clear(editor,dialog,activity,store,status,controls,false,link,pin,groups,channels,builtin,udp,fragment);}
     void confirmClear(TvXrayStore store){clear(editor,dialog,activity,store,status,controls,true,link,pin,groups,channels,builtin,udp,fragment);}
     static Runnable work(){return STORE.queue.removeFirst();}
@@ -74,8 +107,13 @@ import java.util.*;
     static void ui(){while(!MAIN.queue.isEmpty()) MAIN.queue.removeFirst().run();}
     static void setEnabled(boolean enabled,AlertDialog d,View[] controls){d.enabled=enabled;}
     static class View {
-        boolean focused=true;
+        interface OnClickListener {void onClick(View view);}
+        OnClickListener click;
+        boolean focused=true,requestedFocus;
         boolean hasWindowFocus(){return focused;}
+        boolean requestFocus(){requestedFocus=true;return true;}
+        void setOnClickListener(OnClickListener listener){click=listener;}
+        void press(){if(click!=null)click.onClick(this);}
         interface OnAttachStateChangeListener {
             void onViewAttachedToWindow(View view);
             void onViewDetachedFromWindow(View view);
@@ -87,14 +125,36 @@ import java.util.*;
         }
         void detach(){if(listener!=null)listener.onViewDetachedFromWindow(this);}
     }
+    static final class BadTokenException extends RuntimeException {}
     static final class Activity {
+        boolean badWindowToken;
         ClipData clip;
         Object getSystemService(String name){return new ClipboardManager(clip);}
         boolean finishing,destroyed;
         boolean isFinishing(){return finishing;}
         boolean isDestroyed(){return destroyed;}
     }
-    static final class AlertDialog {boolean showing=true,enabled=true; boolean isShowing(){return showing;} }
+    static final class AlertDialog {
+        static final int BUTTON_NEGATIVE=-2,BUTTON_POSITIVE=-1;
+        final View positive=new View(), negative=new View();
+        java.util.function.Consumer<AlertDialog> onShow,onDismiss;
+        boolean showing=true,enabled=true,badWindowToken;
+        boolean isShowing(){return showing;}
+        View getButton(int which){return which==BUTTON_POSITIVE?positive:negative;}
+        void setOnShowListener(java.util.function.Consumer<AlertDialog> l){onShow=l;}
+        void setOnDismissListener(java.util.function.Consumer<AlertDialog> l){onDismiss=l;}
+        void show(){if(badWindowToken)throw new BadTokenException();showing=true;if(onShow!=null)onShow.accept(this);}
+        void dismiss(){if(!showing)return;showing=false;if(onDismiss!=null)onDismiss.accept(this);}
+        static final class Builder {
+            private final AlertDialog dialog=new AlertDialog();
+            Builder(Activity activity){dialog.showing=false;dialog.badWindowToken=activity.badWindowToken;}
+            Builder setTitle(String title){return this;}
+            Builder setMessage(String message){return this;}
+            Builder setNegativeButton(String name,Object handler){dialog.negative.setOnClickListener(v->dialog.dismiss());return this;}
+            Builder setPositiveButton(String name,Object handler){return this;}
+            AlertDialog create(){return dialog;}
+        }
+    }
     static class TextView extends View { String text=""; String getText(){return text;} void setText(String text){this.text=text;} }
     static final class EditText extends TextView {
         TextWatcher watcher;
@@ -138,4 +198,4 @@ import java.util.*;
         }
     }
 """+measurement+"\n"+method("measureDraft")+"\n"+method("clipboardShare")+"\n"+method("retireOnDetach")+"\n"+method("editorVisible")+"\n"+method("checkDraft")+"\n"+method("clear")+"\n"+
-    method("keepPreviousUntilTrusted")+"\n"+"}\n")
+    method("keepPreviousUntilTrusted")+"\n"+pin_methods+"\n"+"}\n")

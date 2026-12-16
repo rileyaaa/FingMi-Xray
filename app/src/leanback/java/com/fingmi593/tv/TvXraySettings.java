@@ -115,12 +115,18 @@ public final class TvXraySettings {
             @Override public void onViewAttachedToWindow(View view) {}
             @Override public void onViewDetachedFromWindow(View view) { phone.cancel(); }
         });
-        dlg.setOnDismissListener(dialog -> { phone.cancel(); EPOCH.close(editor); });
+        AlertDialog[] pinReview = {null};
+        var pinReviewGeneration = new java.util.concurrent.atomic.AtomicLong();
+        Runnable dismissPinReview = () -> {
+            if (pinReview[0] != null) pinReview[0].dismiss();
+        };
+        dlg.setOnDismissListener(dialog -> { EPOCH.close(editor); dismissPinReview.run(); phone.cancel(); });
         dlg.setOnShowListener(e -> {
             // A click queued before the QR (or permission) window took over belongs to
             // the previous state. In particular, never save the old draft behind the QR.
-            java.util.function.BooleanSupplier ready = () -> !phone.isOpen() && foreground.getAsBoolean()
-                    && editorVisible(host, dlg) && link.hasWindowFocus();
+            java.util.function.BooleanSupplier active = () -> !phone.isOpen() && foreground.getAsBoolean()
+                    && editorVisible(host, dlg);
+            java.util.function.BooleanSupplier ready = () -> active.getAsBoolean() && link.hasWindowFocus();
             onEditorClick(phoneLink, ready, v -> receivePhone(PhoneDraft.Kind.SHARE,phone,foreground,
                     editor,host,dlg,status,link,pin,groups,channels));
             onEditorClick(phoneRules, ready, v -> receivePhone(PhoneDraft.Kind.RULES,phone,foreground,
@@ -135,8 +141,15 @@ public final class TvXraySettings {
             });
             onEditorClick(inspect, ready, v -> checkDraft(false,editor,dlg,host,store,status,controls,
                     link,pin,groups,channels,builtin,udp,fragment));
-            onEditorClick(dlg.getButton(AlertDialog.BUTTON_POSITIVE), ready, v -> checkDraft(true,editor,dlg,host,store,status,controls,
-                    link,pin,groups,channels,builtin,udp,fragment));
+            onEditorClick(dlg.getButton(AlertDialog.BUTTON_POSITIVE), ready, v -> {
+                long pinVisit = pinReviewGeneration.get();
+                requestPinSave(editor,dlg,store,status,controls,
+                        () -> pinVisit == pinReviewGeneration.get() && active.getAsBoolean(),
+                        () -> pinVisit == pinReviewGeneration.get() && ready.getAsBoolean(),
+                        () -> readDraft(link,pin,groups,channels,builtin,udp,fragment),
+                        () -> checkDraft(true,editor,dlg,host,store,status,controls,link,pin,groups,channels,builtin,udp,fragment),
+                        (fingerprint,accept,decline) -> showPinReview(host,pinReview,fingerprint,accept,decline));
+            });
             onEditorClick(latency, ready, v -> measureDraft(foreground.getAsBoolean(),checks.get(),editor,dlg,host,store,status,controls,
                     link,pin,udp,fragment));
             onEditorClick(resetPin, ready, v -> {
@@ -155,7 +168,13 @@ public final class TvXraySettings {
             });
         });
         dlg.show();
-        return () -> { phone.cancel(); EPOCH.cancelMeasurement(editor); };
+        return () -> {
+            // Reject a pending store read even after the settings Activity resumes.
+            pinReviewGeneration.incrementAndGet();
+            dismissPinReview.run();
+            phone.cancel();
+            EPOCH.cancelMeasurement(editor);
+        };
     }
 
     private static void onEditorClick(View button, java.util.function.BooleanSupplier ready, View.OnClickListener action) {
@@ -207,14 +226,113 @@ public final class TvXraySettings {
         return DraftInput.singleShare(item.getText()); // never coerce a content URI or use a provider.
     }
 
+    @FunctionalInterface
+    private interface PinPrompt {
+        void show(String fingerprint, Runnable accept, Runnable decline);
+    }
+
+    private static TvXrayStore.Value readDraft(EditText link,EditText pin,EditText groups,EditText channels,
+                                               CheckBox builtin,CheckBox udp,CheckBox fragment) {
+        return new TvXrayStore.Value(DraftInput.singleShare(link.getText()),DraftInput.fingerprint(pin.getText().toString()),
+                groups.getText().toString(),channels.getText().toString(),builtin.isChecked(),udp.isChecked(),fragment.isChecked());
+    }
+
+    private static void requestPinSave(SettingsEpoch.Editor editor,AlertDialog dialog,TvXrayStore store,TextView status,View[] controls,
+                                       java.util.function.BooleanSupplier active,java.util.function.BooleanSupplier ready,
+                                       java.util.function.Supplier<TvXrayStore.Value> readDraft,Runnable save,PinPrompt prompt) {
+        TvXrayStore.Value draft;
+        try { draft = readDraft.get(); }
+        catch (IllegalArgumentException invalid) { save.run(); return; } // existing validation and message
+        if (draft.pin().isEmpty()) { save.run(); return; }
+        var operation = EPOCH.begin(editor);
+        if (operation == null) return;
+        setEnabled(false,dialog,controls);
+        STORE.execute(() -> {
+            if (!EPOCH.current(operation)) return;
+            var prior = store.read();
+            boolean sameShare = prior.state() == TvXrayStore.State.READY
+                    && DraftInput.sameShare(prior.value().link(), draft.link());
+            boolean reviewed = sameShare && draft.pin().equalsIgnoreCase(prior.value().pin());
+            boolean resetRequired = sameShare && DraftInput.needsPinReset(
+                    prior.value().link(), prior.value().pin(), draft.link(), draft.pin());
+            MAIN.post(() -> {
+                if (!EPOCH.current(operation)) return;
+                if (!ready.getAsBoolean() || !matchesDraft(draft,readDraft)) {
+                    finishPinReview(operation,dialog,status,controls,"草稿或畫面已變更，尚未儲存。");
+                } else if (prior.clearPending()) {
+                    finishPinReview(operation,dialog,status,controls,"上次清除未完成。請先選「全部清除」再儲存。");
+                } else if (resetRequired) {
+                    finishPinReview(operation,dialog,status,controls,"已儲存的指紋不會直接被替換；請先確認清除舊指紋。");
+                } else if (reviewed) {
+                    save.run();
+                } else {
+                    var decided = new java.util.concurrent.atomic.AtomicBoolean();
+                    prompt.show(draft.pin(), () -> {
+                        if (!decided.compareAndSet(false,true) || !EPOCH.current(operation)) return;
+                        if (active.getAsBoolean() && matchesDraft(draft,readDraft)) save.run();
+                        else finishPinReview(operation,dialog,status,controls,"草稿或畫面已變更，尚未儲存。");
+                    }, () -> {
+                        if (decided.compareAndSet(false,true))
+                            finishPinReview(operation,dialog,status,controls,"未確認指紋；原設定未變更。");
+                    });
+                }
+            });
+        });
+    }
+
+    private static boolean matchesDraft(TvXrayStore.Value draft,java.util.function.Supplier<TvXrayStore.Value> read) {
+        try { return draft.equals(read.get()); }
+        catch (IllegalArgumentException invalid) { return false; }
+    }
+
+    private static void finishPinReview(SettingsEpoch.Operation operation,AlertDialog dialog,TextView status,View[] controls,String message) {
+        if (!EPOCH.current(operation) || !dialog.isShowing()) return;
+        status.setText(message);
+        setEnabled(true,dialog,controls);
+    }
+
+    private static void showPinReview(Activity host,AlertDialog[] showing,String pin,Runnable accept,Runnable decline) {
+        var chosen = new java.util.concurrent.atomic.AtomicBoolean();
+        AlertDialog review = new AlertDialog.Builder(host)
+                .setTitle("核對憑證 SHA-256")
+                .setMessage(pinReviewMessage(pin))
+                .setNegativeButton("取消",null)
+                .setPositiveButton("已核對，繼續儲存",null)
+                .create();
+        showing[0] = review;
+        review.setOnShowListener(d -> {
+            review.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+            review.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                if (!review.isShowing() || !v.hasWindowFocus()) return;
+                chosen.set(true);
+                review.dismiss();
+                accept.run();
+            });
+        });
+        review.setOnDismissListener(d -> {
+            if (showing[0] == review) showing[0] = null;
+            if (!chosen.get()) decline.run();
+        });
+        try { review.show(); }
+        catch (android.view.WindowManager.BadTokenException detached) {
+            if (showing[0] == review) showing[0] = null;
+            decline.run();
+        }
+    }
+
+    private static String pinReviewMessage(String pin) {
+        return "請用管理者提供的 SHA-256 核對。此畫面未連線，也未驗證伺服器。\n\n"
+                + pin.substring(0,16) + "\n" + pin.substring(16,32) + "\n"
+                + pin.substring(32,48) + "\n" + pin.substring(48);
+    }
+
     private static void checkDraft(boolean save,SettingsEpoch.Editor editor,AlertDialog dialog,Activity host,TvXrayStore store,
                                    TextView status,View[] controls,EditText link,EditText pin,EditText groups,EditText channels,
                                    CheckBox builtin,CheckBox udp,CheckBox fragment) {
         if (!editorVisible(host, dialog)) return;
         TvXrayStore.Value snapshot;
         try {
-            snapshot=new TvXrayStore.Value(DraftInput.singleShare(link.getText()),DraftInput.fingerprint(pin.getText().toString()),
-                    groups.getText().toString(),channels.getText().toString(),builtin.isChecked(),udp.isChecked(),fragment.isChecked());
+            snapshot=readDraft(link,pin,groups,channels,builtin,udp,fragment);
         } catch(IllegalArgumentException rejected) {
             status.setText("請確認單條分享連結與 SHA-256 格式；舊設定未變更。");
             return;
