@@ -296,7 +296,8 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
         try {
             query = SubtitleQuery.from(keyword, supportsEpisode ? episode : "");
         } catch (IllegalArgumentException e) {
-            if (!sources.equals(ready)) clearSearch();
+            // An invalid replacement must not let the previous search or file apply later.
+            clearSearch();
             binding.searchBar.episode.requestFocus();
             binding.searchBar.episode.setError(getString(R.string.subtitle_search_episode_invalid));
             return;
