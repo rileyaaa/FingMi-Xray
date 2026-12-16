@@ -132,6 +132,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private Runnable mR2;
     private Runnable mR3;
     private Runnable mR4;
+    private final Runnable mWebControlFocus = this::restoreWebControlFocus;
     private History mHistory;
     private boolean fullscreen;
     private boolean webFullscreen;
@@ -318,6 +319,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onPlaybackBindingReplaced() {
+        App.removeCallbacks(mWebControlFocus);
         if (mInput != null) mInput.cancelControls();
         fingmiPipe.stop();
         super.onPlaybackBindingReplaced();
@@ -1398,13 +1400,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mInput.cancelControls();
         updateDiscMenuVisibility();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
-        view.requestFocus();
+        focusControl(view);
         setR1Callback();
     }
 
     private void hideControl() {
+        rememberControlFocus();
         mBinding.control.getRoot().setVisibility(View.GONE);
-        App.removeCallbacks(mR1);
+        App.removeCallbacks(mR1, mWebControlFocus);
     }
 
     private void hideCenter() {
@@ -1584,7 +1587,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         boolean focused = button.hasFocus();
         boolean available = hasDiscMenu();
         button.setVisibility(available ? View.VISIBLE : View.GONE);
-        if (!available && focused && mBinding.control.getRoot().getVisibility() == View.VISIBLE) mBinding.control.action.opening.requestFocus();
+        if (!available && focused && isVisible(mBinding.control.getRoot())) focusControl(mBinding.control.action.opening);
     }
 
     @Override
@@ -1696,15 +1699,28 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onWebPlaybackChanged(boolean active) {
+        App.removeCallbacks(mWebControlFocus);
         if (mInput != null) mInput.cancelControls();
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.reset, mBinding.control.action.replay, mBinding.control.action.repeat, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, mBinding.control.action.danmaku, mBinding.control.action.edition, mBinding.control.action.chapter, mBinding.control.action.opening, mBinding.control.action.ending);
-        if (active) return;
+        if (active) {
+            if (isVisible(mBinding.control.getRoot())) {
+                // PlaybackActivity focuses the web page after this callback returns.
+                rememberControlFocus();
+                App.post(mWebControlFocus, 0);
+            }
+            return;
+        }
         mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
         // Teardown can release a page after its native service was lost or replaced.
         if (!isBindingOwner()) return;
         setPlaybackMode();
         setTrackVisible();
         setMediaOptionVisible();
+    }
+
+    private void restoreWebControlFocus() {
+        if (isWebPlaybackActive() && hasWindowFocus() && !isFinishing() && !isDestroyed()
+                && mBinding.control.getRoot().isShown() && !rememberControlFocus()) focusControl(getFocus2());
     }
 
     @Override
@@ -1806,8 +1822,37 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return mFocus1 == null || !mFocus1.isAttachedToWindow() || !mFocus1.isShown() ? mBinding.video : mFocus1;
     }
 
+    private boolean isControlFocus(View candidate) {
+        View control = mBinding.control.getRoot();
+        if (candidate == null || candidate == control || !candidate.isAttachedToWindow() || !candidate.isEnabled() || !candidate.isFocusable()) return false;
+        for (View view = candidate; view != control; ) {
+            if (!isVisible(view) || !(view.getParent() instanceof View parent)) return false;
+            view = parent;
+        }
+        return true;
+    }
+
+    private boolean rememberControlFocus() {
+        View control = mBinding.control.getRoot();
+        View focused = control.findFocus();
+        if (!isVisible(control) || !isControlFocus(focused)) return false;
+        mFocus2 = focused;
+        return true;
+    }
+
     private View getFocus2() {
-        return mFocus2 == null || !mFocus2.isAttachedToWindow() || mFocus2.getVisibility() != View.VISIBLE || mFocus2 == mBinding.control.action.opening || mFocus2 == mBinding.control.action.ending ? mBinding.control.action.next : mFocus2;
+        if (mFocus2 != mBinding.control.action.opening && mFocus2 != mBinding.control.action.ending && isControlFocus(mFocus2)) return mFocus2;
+        return mBinding.control.action.next;
+    }
+
+    private void focusControl(View preferred) {
+        if (isControlFocus(preferred) && preferred.requestFocus()) return;
+        View remembered = getFocus2();
+        if (remembered != preferred && isControlFocus(remembered) && remembered.requestFocus()) return;
+        View next = mBinding.control.action.next;
+        if (next != preferred && next != remembered && isControlFocus(next) && next.requestFocus()) return;
+        View prev = mBinding.control.action.prev;
+        if (prev != preferred && prev != remembered && isControlFocus(prev)) prev.requestFocus();
     }
 
     @Override
@@ -1821,9 +1866,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             hideControl();
             return true;
         }
-        if (isFullscreen() && KeyUtil.isMenuKey(event)) onToggle();
-        if (isVisible(mBinding.control.getRoot())) setR1Callback();
-        if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
+        if (isFullscreen() && KeyUtil.isMenuKey(event) && !event.isCanceled()) onToggle();
+        if (isVisible(mBinding.control.getRoot())) {
+            setR1Callback();
+            rememberControlFocus();
+        }
         if (isFullscreen() && isGone(mBinding.control.getRoot()) && isBindingOwner() && mInput.onKeyEvent(event)) return true;
         if (KeyUtil.isMediaFastForward(event)) return event.isCanceled() || onSeekForward();
         if (KeyUtil.isMediaRewind(event)) return event.isCanceled() || onSeekBack();
@@ -1869,11 +1916,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onKeyUp() {
-        long position = player().getPosition();
-        long duration = player().getDuration();
-        if (player().canSetOpening(position, duration)) showControl(mBinding.control.action.opening);
-        else if (player().canSetEnding(position, duration)) showControl(mBinding.control.action.ending);
-        else showControl(getFocus2());
+        View focus = getFocus2();
+        if (isNativePlaybackCurrent()) {
+            long position = player().getPosition();
+            long duration = player().getDuration();
+            if (player().canSetOpening(position, duration)) focus = mBinding.control.action.opening;
+            else if (player().canSetEnding(position, duration)) focus = mBinding.control.action.ending;
+        }
+        showControl(focus);
     }
 
     @Override
@@ -1949,7 +1999,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) {
+            App.removeCallbacks(mWebControlFocus);
+        } else if (mBinding != null && isWebPlaybackActive() && mBinding.control.getRoot().isShown() && !rememberControlFocus()) {
+            App.post(mWebControlFocus, 0);
+        }
+    }
+
+    @Override
     protected void onPause() {
+        App.removeCallbacks(mWebControlFocus);
         if (mInput != null) mInput.cancelControls();
         if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
         TvNetworkRecovery.paused(this);
@@ -2019,7 +2080,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         saveHistory(true);
         if (isBindingOwner()) DanmakuApi.cancelAutomaticSearch();
         RefreshEvent.keep();
-        App.removeCallbacks(mR1, mR2, mR3, mR4);
+        App.removeCallbacks(mR1, mR2, mR3, mR4, mWebControlFocus);
         super.onDestroy();
     }
 }
