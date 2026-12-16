@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.util.AttributeSet;
@@ -27,12 +28,17 @@ import java.util.List;
 
 public class CustomMic extends AppCompatImageView {
 
+    private static final long VOICE_TIMEOUT_MS = 30_000;
+    private final Runnable mVoiceTimeout = this::expireRecognition;
+
     private ActivityResultLauncher<Intent> mLauncher;
     private CustomTextListener mListener;
     private SpeechRecognizer mRecognizer;
     private FragmentActivity mActivity;
     private boolean mAvailable;
     private boolean mListen;
+    private boolean mRequestingAudio;
+    private boolean mSpeechInFlight;
 
     public CustomMic(@NonNull Context context) {
         super(context);
@@ -59,14 +65,14 @@ public class CustomMic extends AppCompatImageView {
     public void setListener(FragmentActivity activity, CustomTextListener listener) {
         mActivity = activity;
         mListener = listener;
-        mListener.setDone(() -> updateUI(false));
+        mListener.setDone(this::releaseRecognizer);
         mAvailable = SpeechRecognizer.isRecognitionAvailable(activity);
         initSpeech();
     }
 
     private void initSpeech() {
-        if (isAvailable()) initRecognizer();
-        else if (hasResolveActivity()) initLauncher();
+        if (isAvailable()) return;
+        if (hasResolveActivity()) initLauncher();
         else setVisibility(GONE);
     }
 
@@ -75,8 +81,19 @@ public class CustomMic extends AppCompatImageView {
     }
 
     private void initRecognizer() {
-        if (mRecognizer == null) mRecognizer = SpeechRecognizer.createSpeechRecognizer(mActivity);
-        mRecognizer.setRecognitionListener(mListener);
+        SpeechRecognizer recognizer = SpeechRecognizer.createSpeechRecognizer(mActivity);
+        recognizer.setRecognitionListener(new CustomTextListener() {
+            @Override
+            public void onError(int error) {
+                if (recognizer == mRecognizer && mSpeechInFlight) mListener.onError(error);
+            }
+
+            @Override
+            public void onResults(Bundle results) {
+                if (recognizer == mRecognizer && mSpeechInFlight) mListener.onResults(results);
+            }
+        });
+        mRecognizer = recognizer;
     }
 
     private void initLauncher() {
@@ -94,18 +111,47 @@ public class CustomMic extends AppCompatImageView {
     }
 
     private void startRecognizer() {
-        if (mRecognizer == null) return;
-        PermissionUtil.requestAudio(mActivity, allGranted -> {
-            if (allGranted) startListening();
+        if (mRequestingAudio || mSpeechInFlight) return;
+        FragmentActivity owner = mActivity;
+        mRequestingAudio = true;
+        PermissionUtil.requestAudio(owner, allGranted -> {
+            if (mActivity != owner) return;
+            mRequestingAudio = false;
+            if (allGranted && !owner.isFinishing() && !owner.isDestroyed()) startListening();
         });
     }
 
     private void startListening() {
+        // Focus and OK can both start voice input. The recognizer is busy until a result or error.
+        mSpeechInFlight = true;
         try {
+            initRecognizer();
             mRecognizer.startListening(getIntent());
-            requestFocus();
-            updateUI(true);
-        } catch (Exception ignored) {
+        } catch (RuntimeException ignored) {
+            releaseRecognizer();
+            return;
+        }
+        postDelayed(mVoiceTimeout, VOICE_TIMEOUT_MS);
+        updateUI(true);
+        requestFocus();
+    }
+
+    private void expireRecognition() {
+        // Android can drop the connection without reporting a result or error.
+        if (mSpeechInFlight) releaseRecognizer();
+    }
+
+    private void releaseRecognizer() {
+        SpeechRecognizer recognizer = mRecognizer;
+        mRecognizer = null;
+        mSpeechInFlight = false;
+        removeCallbacks(mVoiceTimeout);
+        updateUI(false);
+        if (recognizer == null) return;
+        try {
+            recognizer.destroy();
+        } catch (IllegalArgumentException ignored) {
+            // A failed bind can leave Android with a connection it never registered.
         }
     }
 
@@ -118,16 +164,15 @@ public class CustomMic extends AppCompatImageView {
     }
 
     public void stop() {
-        if (mRecognizer == null) return;
+        if (mRecognizer == null || !isListen()) return;
         mRecognizer.stopListening();
         updateUI(false);
     }
 
     public void destroy() {
-        if (mRecognizer != null) {
-            mRecognizer.destroy();
-            mRecognizer = null;
-        }
+        mActivity = null;
+        mRequestingAudio = false;
+        releaseRecognizer();
         if (mLauncher != null) {
             mLauncher.unregister();
             mLauncher = null;
