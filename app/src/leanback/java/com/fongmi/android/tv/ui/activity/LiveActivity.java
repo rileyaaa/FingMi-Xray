@@ -1289,7 +1289,11 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void renderChannelSelection(Channel channel) {
-        if (channel != mChannel) cancelLiveInput();
+        if (mInput != null) {
+            boolean changed = channel != mChannel;
+            mInput.onChannelSelection(changed);
+            if (changed) mBinding.widget.digital.setVisibility(View.GONE);
+        }
         App.post(mR0, 100);
         mChannel = channel;
         setArtwork();

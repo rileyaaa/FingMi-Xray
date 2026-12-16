@@ -15,9 +15,12 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     private static final int MAX_CHANNEL_DIGITS = 4;
 
     private record RemoteKey(int device, int code, boolean digit) {}
+    private record DirectionKey(int device, int code) {}
 
     private final Map<RemoteKey, Long> presses = new HashMap<>();
+    private final Map<DirectionKey, Long> directionPresses = new HashMap<>();
     private final StringBuilder channelNumber;
+    private boolean switchingByKey;
 
     private final Runnable findChannel = this::findChannel;
 
@@ -41,15 +44,36 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     }
 
     private void handleKeyEvent(KeyEvent event) {
+        if (KeyUtil.isUpKey(event) || KeyUtil.isDownKey(event)) {
+            handleDirection(event);
+            return;
+        }
         if (onSeekKey(event)) return;
-        if (KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event)) {
-            listener.onKeyUp();
-        } else if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event)) {
-            listener.onKeyDown();
-        } else if (KeyUtil.isDigitKey(event) || KeyUtil.isEnterKey(event)) {
+        if (KeyUtil.isDigitKey(event) || KeyUtil.isEnterKey(event)) {
             handleReleaseKey(event);
         } else if (KeyUtil.isMenuKey(event) && !event.isCanceled()) {
             listener.onMenu();
+        }
+    }
+
+    private void handleDirection(KeyEvent event) {
+        DirectionKey key = new DirectionKey(event.getDeviceId(), event.getKeyCode());
+        long downTime = event.getDownTime();
+        if (KeyUtil.isActionUp(event) || event.isCanceled()) {
+            directionPresses.remove(key, downTime);
+            return;
+        }
+        if (!KeyUtil.isActionDown(event)) return;
+        if (event.getRepeatCount() == 0) directionPresses.put(key, downTime);
+        if (!Long.valueOf(downTime).equals(directionPresses.get(key))) return;
+        cancelSeek();
+        boolean previous = switchingByKey;
+        switchingByKey = true;
+        try {
+            if (KeyUtil.isUpKey(event)) listener.onKeyUp();
+            else listener.onKeyDown();
+        } finally {
+            switchingByKey = previous;
         }
     }
 
@@ -78,6 +102,17 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     }
 
     public void cancelPendingInput() {
+        directionPresses.clear();
+        clearTransientInput();
+    }
+
+    public void onChannelSelection(boolean changed) {
+        // A held direction may keep surfing across channels selected by that gesture.
+        if (!switchingByKey) directionPresses.clear();
+        if (changed) clearTransientInput();
+    }
+
+    private void clearTransientInput() {
         presses.clear();
         cancelSeek();
         App.removeCallbacks(findChannel);
