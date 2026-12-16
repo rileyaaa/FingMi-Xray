@@ -472,6 +472,30 @@ class TvEpgRows {
         mLive.state.setChannel(owner);mLive.state.clearPlayback();onEpgLoaded(revised.selected());
         check(live.isSelected() && !repeat.isSelected(),"unowned live default");
     }
+    // Reopening a cached guide without a new worker result must use the current clock.
+    void cachedGuide(String mode, boolean replay) {
+        Channel owner=channel("cached");
+        Epg guide=day(3,0,0);
+        long now=System.currentTimeMillis();
+        var past=guide.list.get(0);
+        var current=guide.list.get(1);
+        var future=guide.list.get(2);
+        past.startTime=now-240000; past.endTime=now-120000;
+        current.startTime=now-110000; current.endTime=now+(mode.equals("gap")?-60000:60000);
+        future.startTime=now+120000; future.endTime=now+240000;
+        if(mode.equals("none"))past.selected=false;
+        if(mode.equals("future")){past.selected=false;future.selected=true;}
+        owner.setData(guide);
+        mLive.state.setChannel(owner);renderChannelSelection(owner);
+        mLive.state.setPlayingRequest(replay?LivePlayRequest.catchup(owner,past,100)
+                :LivePlayRequest.live(owner,C.TIME_UNSET),"owned");
+        showEpg(owner); // No XMLTV/JSON worker has answered since the previous programme.
+        int expected=replay||mode.equals("gap")?0:1;
+        check(mBinding.epgData.getSelectedPosition()==expected &&
+                mBinding.epgData.getVisibility()==View.VISIBLE,"open cached guide: focus "+mode+" replay="+replay);
+        check(past.isSelected()==replay && current.isSelected()==(!replay&&!mode.equals("gap")) &&
+                !future.isSelected(),"open cached guide: current highlight "+mode+" replay="+replay);
+    }
     void progressiveFocus(boolean visible, boolean replace){
         ZoneId zone=getZoneId();
         long midnight=LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli();
@@ -585,6 +609,8 @@ class TvEpgRows {
                 new TvEpgRows().progressiveFocus(visible,replace);
             new TvEpgRows().overnightClock();
             new TvEpgRows().durationBoundaries();
+            for(String mode:List.of("past","none","future","gap"))
+                for(boolean replay:List.of(false,true))new TvEpgRows().cachedGuide(mode,replay);
             for(String end:List.of("11:00","11:00:00"))new TvEpgRows().emptyReplaySlot(end);
             for(boolean seconds:List.of(false,true))for(boolean replaced:List.of(false,true))
                 new TvEpgRows().mixedClock(seconds,replaced);

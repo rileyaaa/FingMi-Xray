@@ -733,9 +733,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     @Override
     public void showEpg(Channel item) {
         if (currentChannelRow(item) < 0 || !isPlayingChannelRow(item, mGroup)) return;
-        Epg epg = schedule(mChannel);
+        Epg epg;
+        synchronized (mChannel) {
+            // The cached highlight may be from a programme that already ended.
+            epg = mChannel.getData(mViewModel.getZoneId()).selected();
+        }
         if (epg.getList().isEmpty()) return;
-        // A cached channel can be opened before its asynchronous refresh arrives.
         mEpgDataAdapter.addAll(epg.getList());
         mLive.restoreCatchupSelection(mChannel);
         setWidth(epg);
