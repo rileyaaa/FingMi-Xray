@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.app.Dialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -9,6 +10,8 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
@@ -22,6 +25,7 @@ import com.fongmi.android.tv.event.ServerEvent;
 import com.fongmi.android.tv.impl.ConfigListener;
 import com.fongmi.android.tv.ui.custom.CustomTextListener;
 import com.fongmi.android.tv.utils.FileChooser;
+import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -29,15 +33,22 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+
 public class ConfigDialog extends BaseAlertDialog {
 
     private static final String ARG_TYPE = "type";
     private static final String ARG_EDIT = "edit";
+    private static final String STATE_EDIT_SOURCE = "config_edit_source";
     private static final int NO_TYPE = -1;
 
     private DialogConfigBinding binding;
     private boolean append = true;
     private boolean edit;
+    private boolean restored;
+    private byte[] editSource;
     private String url;
     private int type = NO_TYPE;
 
@@ -75,6 +86,20 @@ public class ConfigDialog extends BaseAlertDialog {
         show(activity.getSupportFragmentManager(), null);
     }
 
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        restored = savedInstanceState != null;
+        editSource = restored ? savedInstanceState.getByteArray(STATE_EDIT_SOURCE) : null;
+        return super.onCreateDialog(savedInstanceState);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (editSource != null) outState.putByteArray(STATE_EDIT_SOURCE, editSource);
+    }
+
     @Override
     protected ViewBinding getBinding() {
         return binding = DialogConfigBinding.inflate(getLayoutInflater());
@@ -89,6 +114,7 @@ public class ConfigDialog extends BaseAlertDialog {
     protected void initView() {
         readMode();
         binding.text.setText(url = getUrl());
+        if (edit && hasSourceType() && !restored) editSource = sourceFingerprint(url);
         binding.text.setSelection(TextUtils.isEmpty(url) ? 0 : url.length());
         binding.positive.setText(edit ? R.string.dialog_edit : R.string.dialog_positive);
         binding.positive.setEnabled(hasSourceType());
@@ -110,16 +136,36 @@ public class ConfigDialog extends BaseAlertDialog {
         return type >= 0 && type <= 2;
     }
 
+    private byte[] sourceFingerprint(String source) {
+        try {
+            // Save ownership across recreation without storing another copy of the source URL.
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update((byte) type);
+            return digest.digest((source == null ? "" : source).getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException ignored) {
+            return null;
+        }
+    }
+
     private boolean canApply() {
+        return canApply(getUrl(), false);
+    }
+
+    private boolean canApply(String currentUrl, boolean explain) {
         FragmentActivity activity = getActivity();
-        return hasSourceType() && isAdded() && !isStateSaved() && activity instanceof ConfigListener
-                && !activity.isFinishing() && !activity.isDestroyed() && getDialog() != null && getDialog().isShowing();
+        if (!hasSourceType() || !isAdded() || isStateSaved() || !(activity instanceof ConfigListener)
+                || activity.isFinishing() || activity.isDestroyed() || getDialog() == null || !getDialog().isShowing()) return false;
+        if (!edit) return true;
+        byte[] currentSource = sourceFingerprint(currentUrl);
+        if (editSource != null && currentSource != null && MessageDigest.isEqual(editSource, currentSource)) return true;
+        if (explain) Notify.show(R.string.dialog_source_edit_changed);
+        return false;
     }
 
     @Override
     protected void initEvent() {
         binding.phone.setOnClickListener(view -> {
-            if (canApply()) LocalConnectDialog.show(requireActivity(), "settings");
+            if (canApply(getUrl(), true)) LocalConnectDialog.show(requireActivity(), "settings");
         });
         binding.choose.setOnClickListener(this::onChoose);
         binding.positive.setOnClickListener(this::onPositive);
@@ -146,7 +192,7 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void onChoose(View view) {
-        if (canApply()) FileChooser.from(launcher).show();
+        if (canApply(getUrl(), true)) FileChooser.from(launcher).show();
     }
 
     private void detect(String s) {
@@ -167,11 +213,12 @@ public class ConfigDialog extends BaseAlertDialog {
     }
 
     private void onPositive(View view) {
-        if (!canApply()) return;
+        String currentUrl = getUrl();
+        if (!canApply(currentUrl, true)) return;
         String name = binding.name.getText().toString().trim();
         String text = binding.text.getText().toString().trim();
-        if (edit) Config.find(url, type).url(text).update();
-        if (text.isEmpty()) Config.delete(url, type);
+        if (edit) Config.find(currentUrl, type).url(text).update();
+        if (text.isEmpty()) Config.delete(edit ? currentUrl : url, type);
         if (name.isEmpty()) ((ConfigListener) requireActivity()).setConfig(Config.find(text, type));
         else ((ConfigListener) requireActivity()).setConfig(Config.find(text, name, type));
         dismiss();

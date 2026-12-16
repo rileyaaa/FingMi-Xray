@@ -22,4 +22,6 @@
     <string name="dialog_action_grid">切换为网格</string>
     <string name="dialog_action_list">切换为列表</string>
 
+    <string name="dialog_source_edit_changed">来源已切换，请重新打开编辑页面。</string>
+
 </resources>
