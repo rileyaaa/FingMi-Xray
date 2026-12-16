@@ -93,6 +93,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.LongConsumer;
 
 public abstract class PlaybackActivity extends BaseActivity implements MediaController.Listener, Player.Listener, ServiceConnection {
 
@@ -125,6 +126,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private boolean initialized;
     private boolean audioOnly;
     private boolean scrubbing;
+    @Nullable private LongConsumer scrubCommit;
     private boolean redirect;
     private boolean stop;
     private boolean lock;
@@ -943,12 +945,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         timeBar.addListener(new TimeBar.OnScrubListener() {
             @Override
             public void onScrubStart(@NonNull TimeBar timeBar, long position) {
-                PlaybackActivity.this.setScrubbing(true);
+                PlaybackActivity.this.beginScrub();
             }
 
             @Override
             public void onScrubMove(@NonNull TimeBar timeBar, long position) {
-                PlaybackActivity.this.setScrubbing(true);
+                // Do not rebind the gesture when the selected media changes.
             }
 
             @Override
@@ -962,11 +964,36 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return scrubbing;
     }
 
-    protected void onScrubStop(long position, boolean canceled) {
-        if (!canceled) {
-            if (isWebPlaybackActive()) webView.seekVideo(position);
-            else if (mController != null && mController.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) mController.setPlayWhenReady(true);
+    private void beginScrub() {
+        scrubCommit = null;
+        if (isWebPlaybackActive()) {
+            BrowserWebView view = webView;
+            LongConsumer seek = view.captureSeekTarget();
+            if (seek != null && !playbackReplaced && isBindingOwner()) scrubCommit = position -> {
+                if (webView == view && !playbackReplaced && isBindingOwner()) seek.accept(position);
+            };
+        } else if (mController != null && isNativePlaybackCurrent()) {
+            MediaController controller = mController;
+            scrubCommit = position -> {
+                if (controller == mController && isNativePlaybackCurrent()
+                        && controller.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) controller.setPlayWhenReady(true);
+            };
         }
+        setScrubbing(true);
+    }
+
+    protected void onScrubStop(long position, boolean canceled) {
+        LongConsumer commit = scrubCommit;
+        scrubCommit = null;
+        try {
+            if (!canceled && commit != null) commit.accept(position);
+        } finally {
+            setScrubbing(false);
+        }
+    }
+
+    private void clearScrub() {
+        scrubCommit = null;
         setScrubbing(false);
     }
 
@@ -1074,6 +1101,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected void onPlaybackBindingReplaced() {}
 
     private void onPlaybackReplaced() {
+        clearScrub();
         onPlaybackBindingReplaced();
         playbackReplaced = true;
         playbackPlayerState.setValue(null);
@@ -1465,6 +1493,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     @Override
     public void onServiceDisconnected(ComponentName name) {
+        clearScrub();
         clearDanmakuSource();
         releaseController();
         playbackPlayerState.setValue(null);

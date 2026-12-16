@@ -41,6 +41,7 @@ import org.json.JSONObject;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.LongConsumer;
 
 @SuppressLint("ViewConstructor")
 public final class BrowserWebView extends WebView {
@@ -303,6 +304,23 @@ public final class BrowserWebView extends WebView {
         cancelPlaybackTasks();
         evaluateJavascript(BrowserScripts.PLAY, null);
         requestTargetScan();
+    }
+
+    /** A drag may finish after this same WebView has loaded another page. */
+    @Nullable
+    public LongConsumer captureSeekTarget() {
+        int load = loadGeneration;
+        int page = pageGeneration;
+        if (!canSeekTarget(load, page)) return null;
+        return position -> {
+            if (canSeekTarget(load, page)) seekVideo(position);
+        };
+    }
+
+    private boolean canSeekTarget(int load, int page) {
+        PlaybackState state = playbackState;
+        return isCurrentPageLoad(load, page) && playbackActive && !awaitingPlaybackStart
+                && state != null && state.isSeekable();
     }
 
     public void seekVideo(long positionMs) {
