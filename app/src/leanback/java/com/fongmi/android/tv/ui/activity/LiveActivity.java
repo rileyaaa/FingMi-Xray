@@ -1684,6 +1684,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (mBinding == null) return;
         if (!hasFocus) {
             App.removeCallbacks(mControlFocus);
+            cancelLiveInput();
         } else if (isVisible(mBinding.control.getRoot()) && !rememberControlFocus()) {
             App.post(mControlFocus, 25);
         }
@@ -1740,6 +1741,11 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onBackInvoked() {
+        boolean editing = isVisible(mBinding.widget.digital) || (mInput != null && mInput.hasPendingSeek());
+        // A visible entry or seek preview is dismissed before ordinary Back navigation.
+        // Even unseen held keys must not complete after this Back.
+        cancelLiveInput();
+        if (editing) return;
         if (isVisible(mBinding.control.getRoot())) {
             hideControl();
         } else if (isVisible(mBinding.widget.bottom)) {

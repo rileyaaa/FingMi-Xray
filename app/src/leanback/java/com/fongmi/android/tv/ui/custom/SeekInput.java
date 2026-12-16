@@ -22,6 +22,10 @@ public abstract class SeekInput<T extends SeekInput.Listener> extends BaseInput<
         super(context, listener);
     }
 
+    public final boolean hasPendingSeek() {
+        return seekPending;
+    }
+
     public final void cancelSeek() {
         seekKeyCode = KeyEvent.KEYCODE_UNKNOWN;
         cancelPendingSeek();
