@@ -311,6 +311,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void loadInitialConfig(LiveConfig source) {
+        showProgress();
         Config selected = source.getConfig();
         String address = selected.getUrl();
         boolean remote = address != null && (address.regionMatches(true, 0, "https://", 0, 8)
@@ -363,6 +364,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
             @Override
             public void error(String msg) {
                 if (isFinishing() || isDestroyed()) return;
+                // Retire the failed load before recovery can start another one.
+                boolean ownsTraffic = isBindingOwner() && hasWindowFocus() && canUpdateTraffic(mBinding.progress.getRoot());
+                showError(getString(R.string.error_config_get), ownsTraffic);
                 initialConfigDelivered();
                 Notify.show(msg);
             }
@@ -789,16 +793,24 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void hideProgress() {
+        hideProgress(true);
+    }
+
+    private void hideProgress(boolean resetTraffic) {
         mBinding.progress.getRoot().setVisibility(View.GONE);
         App.removeCallbacks(mR2);
-        Traffic.reset();
+        if (resetTraffic) Traffic.reset();
     }
 
     private void showError(String text) {
+        showError(text, true);
+    }
+
+    private void showError(String text, boolean resetTraffic) {
         PlaybackAction.hideSpeedHint(mBinding.widget.message);
         mBinding.widget.error.setVisibility(View.VISIBLE);
         mBinding.widget.text.setText(text);
-        hideProgress();
+        hideProgress(resetTraffic);
     }
 
     private void hideError() {
