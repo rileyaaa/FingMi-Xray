@@ -22,7 +22,6 @@ import java.util.Optional;
 
 public class FolderFragment extends BaseFragment {
 
-    private FragmentFolderBinding mBinding;
     private Class mType;
 
     public static FolderFragment newInstance(String key, Class type) {
@@ -52,12 +51,18 @@ public class FolderFragment extends BaseFragment {
 
     @Override
     protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
-        return mBinding = FragmentFolderBinding.inflate(inflater, container, false);
+        return FragmentFolderBinding.inflate(inflater, container, false);
     }
 
     @Override
     protected void initView() {
         mType = getType();
+        TypeFragment child = getChild();
+        if (child != null) {
+            // The child manager already restored the folder and its back stack.
+            setChildVisible(child, getUserVisibleHint());
+            return;
+        }
         getChildFragmentManager().beginTransaction().replace(R.id.container, TypeFragment.newInstance(getKey(), mType.getTypeId(), mType.getStyle(), getExtend(), mType.isFolder())).commit();
     }
 
@@ -110,6 +115,11 @@ public class FolderFragment extends BaseFragment {
     @Override
     public void setUserVisibleHint(boolean isVisibleToUser) {
         super.setUserVisibleHint(isVisibleToUser);
-        if (mBinding != null && !isVisibleToUser) Optional.ofNullable(getChild()).ifPresent(f -> f.setUserVisibleHint(false));
+        if (getView() != null) setChildVisible(getChild(), isVisibleToUser);
+    }
+
+    private void setChildVisible(TypeFragment child, boolean visible) {
+        // A retained child can still have the previous tab's false visibility hint.
+        if (child != null && !child.isHidden() && child.getUserVisibleHint() != visible) child.setUserVisibleHint(visible);
     }
 }

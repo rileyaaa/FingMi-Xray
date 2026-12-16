@@ -64,6 +64,8 @@ public class FolderFragment extends BaseFragment {
     @Override
     protected void initView() {
         mType = getType();
+        // Keep the existing folder and its back stack when the view is recreated.
+        if (getChild() != null) return;
         getChildFragmentManager().beginTransaction().replace(R.id.container, TypeFragment.newInstance(getKey(), mType.getTypeId(), mType.getStyle(), getExtend(), mType.isFolder(), getY())).commit();
     }
 
