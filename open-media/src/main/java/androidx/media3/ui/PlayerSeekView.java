@@ -9,7 +9,10 @@ import android.widget.TextView;
 import androidx.media3.common.C;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.Util;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /** Seek-only TV control for Live, VOD and Cast. The Web view drives the time bar when unbound. */
 public final class PlayerSeekView extends LinearLayout implements Player.Listener, TimeBar.OnScrubListener {
@@ -20,6 +23,9 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
     private final Runnable update = this::refresh;
     private Player player;
     private LongSupplier supplied;
+    private Supplier<BooleanSupplier> scrubGuardSupplier;
+    private Consumer<Player> afterScrubSeek;
+    private BooleanSupplier scrubAttempt;
 
     public PlayerSeekView(Context context) {
         this(context, null);
@@ -62,6 +68,14 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
         refresh();
     }
 
+    /** A native seek and any follow-up play belong to the attempt captured at gesture start. */
+    public void setNativeScrubPolicy(Supplier<BooleanSupplier> supplier, Consumer<Player> afterSeek) {
+        window.interrupt();
+        scrubAttempt = null;
+        scrubGuardSupplier = supplier;
+        afterScrubSeek = afterSeek;
+    }
+
     public void setPlayer(Player next) {
         if (next == player) {
             refresh();
@@ -70,6 +84,7 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
         if (player != null && isAttachedToWindow()) player.removeListener(this);
         removeCallbacks(update);
         window.bind(next);
+        scrubAttempt = null;
         player = next;
         bar.setEnabled(false); // Cancel the previous gesture, also notifying PlaybackActivity.
         if (next == null) {
@@ -89,6 +104,7 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(update);
         window.interrupt();
+        scrubAttempt = null;
         if (player != null) player.removeListener(this);
         super.onDetachedFromWindow();
     }
@@ -97,6 +113,7 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
         if (source != player) return;
         if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
             window.interrupt();
+            scrubAttempt = null;
             bar.setEnabled(false);
         }
         refresh();
@@ -127,7 +144,9 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
     }
 
     @Override public void onScrubStart(TimeBar timeBar, long ms) {
-        window.begin();
+        scrubAttempt = scrubGuardSupplier != null && player != null ? scrubGuardSupplier.get() : null;
+        if (scrubAttempt == null) window.begin();
+        else window.begin(scrubAttempt);
         onScrubMove(timeBar, ms);
     }
 
@@ -136,10 +155,21 @@ public final class PlayerSeekView extends LinearLayout implements Player.Listene
     }
 
     @Override public void onScrubStop(TimeBar timeBar, long ms, boolean cancelled) {
-        if (player == null || !isAttachedToWindow()) return;
+        BooleanSupplier attempt = scrubAttempt;
+        scrubAttempt = null;
+        Player targetPlayer = player;
+        if (targetPlayer == null || !isAttachedToWindow()) {
+            window.interrupt();
+            return;
+        }
         syncWindow();
         long target = window.end(ms, cancelled);
-        if (target >= 0) player.seekTo(target);
+        if (target >= 0) {
+            targetPlayer.seekTo(target);
+            if (afterScrubSeek != null && player == targetPlayer && attempt != null && attempt.getAsBoolean()) {
+                afterScrubSeek.accept(targetPlayer);
+            }
+        }
         refresh();
     }
 }

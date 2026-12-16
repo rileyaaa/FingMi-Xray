@@ -94,6 +94,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 
@@ -970,6 +971,24 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return scrubbing;
     }
 
+    private BooleanSupplier captureNativeScrub() {
+        MediaController controller = mController;
+        if (controller == null || !isNativePlaybackCurrent()) return () -> false;
+        PlayerManager owner = player();
+        Player engine = owner.getPlayer();
+        String id = owner.getPlaybackId();
+        long attempt = owner.getPlaybackAttempt();
+        return () -> id != null && engine != null && mController == controller && isNativePlaybackCurrent()
+                && player() == owner && owner.getPlayer() == engine && id.equals(owner.getPlaybackId())
+                && owner.getPlaybackAttempt() == attempt;
+    }
+
+    private void resumeNativeScrub(Player controller) {
+        if (controller == mController && controller.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) {
+            controller.setPlayWhenReady(true);
+        }
+    }
+
     private void beginScrub() {
         scrubCommit = null;
         if (isWebPlaybackActive()) {
@@ -977,12 +996,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             LongConsumer seek = view.captureSeekTarget();
             if (seek != null && !playbackReplaced && isBindingOwner()) scrubCommit = position -> {
                 if (webView == view && !playbackReplaced && isBindingOwner()) seek.accept(position);
-            };
-        } else if (mController != null && isNativePlaybackCurrent()) {
-            MediaController controller = mController;
-            scrubCommit = position -> {
-                if (controller == mController && isNativePlaybackCurrent()
-                        && controller.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) controller.setPlayWhenReady(true);
             };
         }
         setScrubbing(true);
@@ -1479,6 +1492,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         super.initView(savedInstanceState);
         configurePlayerView();
         getSeekView().setDurationSupplier(this::getActivePlaybackDuration);
+        getSeekView().setNativeScrubPolicy(this::captureNativeScrub, this::resumeNativeScrub);
         bindPlaybackService();
         addSeekListener();
     }

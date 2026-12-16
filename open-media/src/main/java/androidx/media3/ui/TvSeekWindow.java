@@ -1,9 +1,11 @@
 package androidx.media3.ui;
 
+import java.util.function.BooleanSupplier;
+
 /** One gesture belongs to one playback binding. Web progress has a different owner. */
 final class TvSeekWindow {
     private Object owner;
-    private Object start;
+    private BooleanSupplier start;
     private long duration;
     private boolean canSeek;
 
@@ -34,7 +36,11 @@ final class TvSeekWindow {
     }
 
     void begin() {
-        start = canSeek ? owner : null;
+        begin(() -> true);
+    }
+
+    void begin(BooleanSupplier currentAttempt) {
+        start = canSeek ? currentAttempt : null;
     }
 
     void interrupt() {
@@ -42,8 +48,8 @@ final class TvSeekWindow {
     }
 
     long end(long ms, boolean cancelled) {
-        boolean valid = !cancelled && start != null && start == owner && canSeek;
-        start = null;
-        return valid ? progress(ms) : -1;
+        BooleanSupplier currentAttempt = start;
+        interrupt();
+        return !cancelled && canSeek && currentAttempt != null && currentAttempt.getAsBoolean() ? progress(ms) : -1;
     }
 }

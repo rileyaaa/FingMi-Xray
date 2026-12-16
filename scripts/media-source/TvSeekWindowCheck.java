@@ -42,6 +42,18 @@ public final class TvSeekWindowCheck {
         w.update(2500, true);
         w.begin();
         expect(!w.enabled() && w.end(500, false) == -1);
+        w.bind(first);
+        w.update(20_000, true);
+        boolean[] current = {true};
+        w.begin(() -> current[0]);
+        current[0] = false;
+        expect(w.end(5_000, false) == -1 && !w.scrubbing());
+        expect(w.end(5_000, false) == -1);
+        current[0] = true;
+        w.begin(() -> current[0]);
+        expect(w.end(30_000, false) == 20_000);
+        w.begin(() -> { throw new AssertionError("a canceled gesture must not read its owner"); });
+        expect(w.end(5_000, true) == -1);
         System.out.println("OPEN_TV_SEEK " + cases + " checks: Web, gesture ownership, supersession, position and bounds");
     }
 }
