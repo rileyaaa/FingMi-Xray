@@ -130,7 +130,9 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
             # On API 30 the shell dump does not extrapolate playback position.
             # Keep bounded repeated reads only for an unchanged publication.
             anchored = False
-            for _ in range(6):  # At most 8.1 s of waiting; no automatic seek.
+            polls = 6  # Observe an anchor within 8.1 s; no automatic seek.
+            while polls:
+                polls -= 1
                 sleep(1.35)
                 b=snapshot()
                 seen=clock()
@@ -144,6 +146,12 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
                     # We did not witness how old the initial publication
                     # was. The first observed update is only an anchor.
                     a,stamp,anchored=b,seen,True
+                    if family == "MKV":
+                        # A late first publication should not consume the
+                        # observation window for the second. Four reads still
+                        # fit the unchanged case timeout and proof bounds.
+                        report(family,"POSITION_ANCHOR","LATE" if polls < 4 else "EARLY")
+                        polls=max(polls,4)
                     proof="POSITION_SECOND_PUBLICATION_PENDING"
                     continue
                 break

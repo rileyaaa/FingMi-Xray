@@ -241,6 +241,12 @@ class Scenario:
                 return status(title,8500,updated=777+1350*(self.now-1))
             if self.name=="HLS_ZERO_SPEED" and family=="HLS" and self.now>1:
                 return status(title,300*self.now,rate="0.0",updated=777+1350*(self.now-1))
+            if family=="MKV" and self.name in ("MKV_LAST_POLL_ANCHOR","MKV_LAST_POLL_ONE_UPDATE"):
+                if self.now<=6:
+                    return status(title,300,updated=777)
+                if self.now<=9 or self.name=="MKV_LAST_POLL_ONE_UPDATE":
+                    return status(title,3300,updated=3777)
+                return status(title,6300+(self.now-10)*300,updated=6777+(self.now-10)*1350)
             if self.name=="DASH_NOT_PLAYING" and family=="DASH":
                 return status(title,0).replace("PLAYING(3)","BUFFERING(6)")
             return status(title,300*self.now,updated=777+1350*(self.now-1))
@@ -386,7 +392,7 @@ def run(name, *, hls_only=False):
              **dict.fromkeys(("batch","manifest","resume_suite","qr_suite","media_suite","draft_suite",
                              "xray_setup","xray_switch","one_worker","core_state","make_clip","failure_codes"),deny)), \
              patch.dict(G,loopback=f.server),patch.dict(T["MEDIA_ASSETS"],load_assets=Mock(return_value=SOL)), \
-             patch.object(T["sp"],"Popen",return_value=f.proc) as spawn,contextlib.redirect_stdout(io.StringIO()):
+             patch.object(T["sp"],"Popen",return_value=f.proc) as spawn,contextlib.redirect_stdout(io.StringIO()) as log:
             cause=None
             try:
                 T["isolated"](root/"phone-avd",root,pair,mode=mode)
@@ -445,8 +451,16 @@ def run(name, *, hls_only=False):
             print("EXACT_FAKE_ADB_TRACE_MATCH",len(f.trace),
                   "ARM64 installs=1 VIEW=3 media-instrument="+str(len(f.controls)),
                   "legacy/native fixture calls=0; v7 APK installs=0")
+        elif name=="MKV_LAST_POLL_ANCHOR":
+            assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="VERIFIED"),media
+            assert body["final"]=="VERIFIED_MEDIA" and "MEDIA MKV POSITION_ANCHOR LATE" in log.getvalue()
+            assert s["MEDIA_MKV_POSITION"]=="POSITION_ADVANCED" and s["MEDIA_MKV_SUBTITLE_CUE"]=="VERIFIED"
         else:
             assert body["final"] not in ("VERIFIED_BATCH","VERIFIED_MEDIA"),name
+        if name=="MKV_LAST_POLL_ONE_UPDATE":
+            assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="ASSERTION_NOT_MET"),media
+            assert "MEDIA MKV POSITION_ANCHOR LATE" in log.getvalue()
+            assert s["MEDIA_MKV_POSITION"]=="POSITION_NOT_CONFIRMED" and not f.controls
         if name in ("NO_APK","OLD_APK","NO_STAGED_PAIR","BOOT_WAIT"):
             assert body["final"]=="NOT_RUN" and row["install"]=="NOT_RUN" and not media
         if name in ("WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI"):
@@ -477,7 +491,7 @@ def run(name, *, hls_only=False):
         if name=="NO_TIME":
             assert set(media.values())=={"NOT_RUN"} and not f.controls
         export=root/"export"
-        report.export(export,"success" if name in ("EXPECTED","HLS_RANGED_SUCCESS","PERIODIC_ALL") else "failure")
+        report.export(export,"success" if name in ("EXPECTED","HLS_RANGED_SUCCESS","PERIODIC_ALL","MKV_LAST_POLL_ANCHOR") else "failure")
         assert [p.name for p in export.iterdir()]==["receipt.json"]
         span=(export/"receipt.json").stat().st_size
         assert span<=C["BOUND"] and C["Receipt"](export,WHY).load()==body
@@ -538,6 +552,7 @@ if args.hls_only:
 body=run("EXPECTED")
 for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
              "PERIODIC_ALL","HLS_STALE_PUBLICATION","DASH_STALE_PUBLICATION","MKV_STALE_PUBLICATION",
+             "MKV_LAST_POLL_ANCHOR","MKV_LAST_POLL_ONE_UPDATE",
              "DASH_NOT_PLAYING","DASH_AUDIO_MISSING","PRESEEDED_HLS","NO_HELPER",
              "WRONG_HELPER_PIN","NO_TRACK_TRANSITION","WRONG_SUBTITLE_CUE","WRONG_FOREGROUND","NO_TIME",
              "WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","BOOT_WAIT","OLD_APK","NO_APK","NO_STAGED_PAIR"):
@@ -624,7 +639,7 @@ with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
     report.start()
     rejects(lambda:T["check_mode"](report,"synthetic-media"),"RECEIPT_LANE_MISMATCH")
 print("SCHEMA_V4_EXCLUSIVE_ARM64_AND_MEDIA_CASES; MARKER_UNKNOWN_MISSING_AMBIGUOUS_REFUSED; OLD_V1_READBACK")
-print("MEDIA_LANE_REHEARSAL_26_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
+print("MEDIA_LANE_REHEARSAL_28_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
 
 # Outer production entry on a fake hosted Linux runner: exact mode propagation
 # across the preflight check, prepare's nested ADB probe, isolated child, and
