@@ -1134,7 +1134,7 @@ def batch(abi, apk, root, expected=None):
     return failed
 
 
-def run_media_case(abi, pair, assets, family, deadline, *, hls_publication=False):
+def run_media_case(abi, pair, assets, family, deadline):
     env=dict(globals())
     prefix="MEDIA_"+family
     if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
@@ -1156,7 +1156,12 @@ def run_media_case(abi, pair, assets, family, deadline, *, hls_publication=False
     env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell)
     def report(kind, field, value):
         if field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"]:
-            REPORT.observe(abi,prefix+"_"+field,value)
+            # Keep the v4 receipt vocabulary. The precise finite reason is
+            # still printed; v5 HLS also stores it in its validated receipt.
+            receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
+                             and REPORT.load()["v"] == CI["MEDIA_VERSION"]
+                             and value in CI["HLS_PUBLICATION_OUTCOMES"] else value)
+            REPORT.observe(abi,prefix+"_"+field,receipt_value)
         print(abi,"MEDIA",kind,field,value)
     with contextlib.ExitStack() as stack:
         controls=None
@@ -1167,7 +1172,7 @@ def run_media_case(abi, pair, assets, family, deadline, *, hls_publication=False
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
             answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
-                                time.sleep,time.monotonic,hls_publication=hls_publication)
+                                time.sleep,time.monotonic)
         except ValueError:
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if answer is None:  # Playback still has its own positive evidence.
@@ -1198,8 +1203,7 @@ def media_batch(abi, apk, pin, assets, deadline, *, mode="synthetic-media"):
             family = case.removeprefix("MEDIA_")
             REPORT.case(abi, case, "STARTED")
             try:
-                ok = run_media_case(abi, apk.parent, assets, family, deadline,
-                                    hls_publication=mode == "synthetic-hls")
+                ok = run_media_case(abi, apk.parent, assets, family, deadline)
                 result = "VERIFIED" if ok else "NOT_RUN"
             except (Stop, OSError, ValueError):
                 print(abi, case, "ASSERTION_NOT_MET")

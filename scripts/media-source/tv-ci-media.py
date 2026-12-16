@@ -98,7 +98,7 @@ def requested(family,hits):
             any(f"/m{j}-{i:02}.m4s" in hits for i in range(1,9)) for j in range(2))
     return True
 
-def one(tv,family,files,open_server,controls,report,sleep,clock,*,hls_publication=False):
+def one(tv,family,files,open_server,controls,report,sleep,clock):
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
     wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
@@ -129,30 +129,24 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,hls_publicatio
             a,stamp=wait(first,"EXACT_TITLE_PLAYING_NOT_WITNESSED",20)
             # On API 30 the shell dump does not extrapolate playback position.
             # Keep bounded repeated reads only for an unchanged publication.
-            if hls_publication and family == "HLS":
-                anchored = False
-                for _ in range(6):  # At most 8.1 s of waiting; no automatic seek.
-                    sleep(1.35)
-                    b=snapshot()
-                    seen=clock()
-                    require(tv["foreground"](),"MEDIA_VIDEO_FOREGROUND_UNPROVEN")
-                    proof=MEDIA["publication_pair"](a,b,seen-stamp,anchored=anchored)
-                    if proof == "POSITION_PUBLICATION_STALE":
-                        if anchored:
-                            proof = "POSITION_SECOND_PUBLICATION_PENDING"
-                        continue
-                    if proof == "POSITION_ADVANCED" and not anchored:
-                        # We did not witness how old the initial publication
-                        # was. The first observed update is only an anchor.
-                        a,stamp,anchored=b,seen,True
-                        proof="POSITION_SECOND_PUBLICATION_PENDING"
-                        continue
-                    break
-            else:
+            anchored = False
+            for _ in range(6):  # At most 8.1 s of waiting; no automatic seek.
                 sleep(1.35)
                 b=snapshot()
+                seen=clock()
                 require(tv["foreground"](),"MEDIA_VIDEO_FOREGROUND_UNPROVEN")
-                proof=MEDIA["progress_pair"](a,b,clock()-stamp)
+                proof=MEDIA["publication_pair"](a,b,seen-stamp,anchored=anchored)
+                if proof == "POSITION_PUBLICATION_STALE":
+                    if anchored:
+                        proof = "POSITION_SECOND_PUBLICATION_PENDING"
+                    continue
+                if proof == "POSITION_ADVANCED" and not anchored:
+                    # We did not witness how old the initial publication
+                    # was. The first observed update is only an anchor.
+                    a,stamp,anchored=b,seen,True
+                    proof="POSITION_SECOND_PUBLICATION_PENDING"
+                    continue
+                break
             report(family,"POSITION",proof)
             require(proof=="POSITION_ADVANCED","EXACT_PLAY_ADVANCE_NOT_WITNESSED")
             report(family,"PLAYBACK","VERIFIED")

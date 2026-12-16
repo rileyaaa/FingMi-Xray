@@ -222,12 +222,12 @@ class Scenario:
             self.now+=1
             if self.name=="HLS_STALE_SECOND_TITLE" and family=="HLS" and self.now>1:
                 title="WholeOtherFixture"
-            if family=="HLS" and self.name in ("HLS_PUBLISHED_AFTER_3S","HLS_STALE_PUBLICATION"):
-                if self.now<=3 or self.name=="HLS_STALE_PUBLICATION":
+            if self.name in (family+"_PUBLISHED_AFTER_3S",family+"_STALE_PUBLICATION","PERIODIC_ALL"):
+                if self.now<=3 or self.name==family+"_STALE_PUBLICATION":
                     return status(title,300,updated=777)
                 if self.now<=5:
                     return status(title,3300,updated=3777)
-                return status(title,6300,updated=6777)
+                return status(title,6300+(self.now-6)*300,updated=6777+(self.now-6)*1350)
             if family=="HLS" and self.name=="HLS_ONLY_ONE_PUBLICATION" and self.now>1:
                 return status(title,6300,updated=6777)
             if family=="HLS" and self.name=="HLS_IMPLAUSIBLE_PUBLICATION_CLOCK" and self.now>2:
@@ -321,7 +321,7 @@ def view(family):
     return ("am","start","-W","-a","android.intent.action.VIEW","-d","http://127.0.0.1:4123"+path,
             "-t",kind,"--es","title",title,"-n",T["PKG"]+"/.ui.activity.ExternalActivity")
 
-def expected_trace(*, hls_only=False):
+def expected_trace(*, hls_only=False, extra_publications=1):
     p,h=T["PKG"],G["PACKAGE"]
     A=lambda *a:("adb",*a)
     S=lambda *a:("shell",*a)
@@ -345,6 +345,7 @@ def expected_trace(*, hls_only=False):
             out += [S("pm","list","packages",h), A("install","-t","--streaming","--no-incremental","media-helper.apk"),
                     S("pm","path",h), S("sha256sum","/data/app/fixture-helper/base.apk")]
         out += [stop,media,A("reverse","--no-rebind",port,port),S(*view(family)),focus,media,media,focus]
+        out += [media,focus]*extra_publications
         if family=="MKV":
             out += [media,ins("FULL"),media,ins("AUDIO"),ins("ASELECT"),ins("AUDIO"),ins("ACHECK"),media,ins("CLOSE"),
                     media,ins("TEXT"),ins("TSELECT"),ins("TEXT"),ins("TCHECK"),media,ins("CLOSE"),media,ins("SUBCUE")]
@@ -409,10 +410,7 @@ def run(name, *, hls_only=False):
                        "media-helper.apk" not in t and "armeabi-v7a.apk" not in t for t in f.trace)
             if name in ("EXPECTED","HLS_RANGED_SUCCESS","HLS_PUBLISHED_AFTER_3S"):
                 assert media=={"HLS":"VERIFIED"} and body["final"]=="VERIFIED_HLS"
-                expected=expected_trace(hls_only=True)
-                offset=expected.index(("adb","reverse","--remove","tcp:4123"))
-                expected[offset:offset]=[("shell","dumpsys","media_session"),("shell","dumpsys","window")]*(
-                    4 if name=="HLS_PUBLISHED_AFTER_3S" else 1)
+                expected=expected_trace(hls_only=True,extra_publications=4 if name=="HLS_PUBLISHED_AFTER_3S" else 1)
                 assert f.trace==expected,f.trace
             elif name in ("OLD_APK","NO_APK","NO_STAGED_PAIR","BOOT_WAIT","UNEXPECTED_HELPER"):
                 assert body["final"]=="NOT_RUN" and row["install"]=="NOT_RUN" and not media
@@ -439,10 +437,11 @@ def run(name, *, hls_only=False):
             print("FAKE_HLS",name,body["final"],body["cause"] or "NONE",len(f.trace),
                   "ADB_COMMANDS",len(views),"VIEWS",span,"BYTES")
             return body
-        if name in ("EXPECTED","HLS_RANGED_SUCCESS"):
+        if name in ("EXPECTED","HLS_RANGED_SUCCESS","PERIODIC_ALL"):
             assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="VERIFIED") and body["final"]=="VERIFIED_MEDIA"
             assert s["MEDIA_MKV_AUDIO"]==s["MEDIA_MKV_TEXT"]==s["MEDIA_MKV_SUBTITLE_CUE"]=="VERIFIED"
-            assert f.trace==expected_trace(), (f.trace, expected_trace())
+            exact=expected_trace(extra_publications=4 if name=="PERIODIC_ALL" else 1)
+            assert f.trace==exact, (f.trace, exact)
             print("EXACT_FAKE_ADB_TRACE_MATCH",len(f.trace),
                   "ARM64 installs=1 VIEW=3 media-instrument="+str(len(f.controls)),
                   "legacy/native fixture calls=0; v7 APK installs=0")
@@ -455,6 +454,11 @@ def run(name, *, hls_only=False):
         if name=="HLS_STALE_SECOND_TITLE":
             assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
             assert s["MEDIA_HLS_POSITION"]=="TITLE_PAIR_UNCONFIRMED" and "MEDIA_HLS_PLAYBACK" not in s
+        if name.endswith("_STALE_PUBLICATION"):
+            family=name.split("_",1)[0]
+            assert media[family]=="ASSERTION_NOT_MET" and s[f"MEDIA_{family}_REQUESTS"]=="VERIFIED"
+            assert s[f"MEDIA_{family}_POSITION"]=="POSITION_NOT_CONFIRMED" and f"MEDIA_{family}_PLAYBACK" not in s
+            assert all(v=="VERIFIED" for k,v in media.items() if k!=family)
         if name in ("HLS_POSITION_JUMP","HLS_ZERO_SPEED"):
             assert media==dict(HLS="ASSERTION_NOT_MET",DASH="VERIFIED",MKV="VERIFIED")
             assert s["MEDIA_HLS_REQUESTS"]=="VERIFIED" and s["MEDIA_HLS_POSITION"]=="POSITION_NOT_CONFIRMED"
@@ -473,7 +477,7 @@ def run(name, *, hls_only=False):
         if name=="NO_TIME":
             assert set(media.values())=={"NOT_RUN"} and not f.controls
         export=root/"export"
-        report.export(export,"success" if name in ("EXPECTED","HLS_RANGED_SUCCESS") else "failure")
+        report.export(export,"success" if name in ("EXPECTED","HLS_RANGED_SUCCESS","PERIODIC_ALL") else "failure")
         assert [p.name for p in export.iterdir()]==["receipt.json"]
         span=(export/"receipt.json").stat().st_size
         assert span<=C["BOUND"] and C["Receipt"](export,WHY).load()==body
@@ -533,6 +537,7 @@ if args.hls_only:
 
 body=run("EXPECTED")
 for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
+             "PERIODIC_ALL","HLS_STALE_PUBLICATION","DASH_STALE_PUBLICATION","MKV_STALE_PUBLICATION",
              "DASH_NOT_PLAYING","DASH_AUDIO_MISSING","PRESEEDED_HLS","NO_HELPER",
              "WRONG_HELPER_PIN","NO_TRACK_TRANSITION","WRONG_SUBTITLE_CUE","WRONG_FOREGROUND","NO_TIME",
              "WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","BOOT_WAIT","OLD_APK","NO_APK","NO_STAGED_PAIR"):
@@ -619,7 +624,7 @@ with tempfile.TemporaryDirectory(dir=FOLDER.parent) as td:
     report.start()
     rejects(lambda:T["check_mode"](report,"synthetic-media"),"RECEIPT_LANE_MISMATCH")
 print("SCHEMA_V4_EXCLUSIVE_ARM64_AND_MEDIA_CASES; MARKER_UNKNOWN_MISSING_AMBIGUOUS_REFUSED; OLD_V1_READBACK")
-print("MEDIA_LANE_REHEARSAL_22_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
+print("MEDIA_LANE_REHEARSAL_26_CASES_NO_ANDROID_NO_WORKFLOW_TRIGGER")
 
 # Outer production entry on a fake hosted Linux runner: exact mode propagation
 # across the preflight check, prepare's nested ADB probe, isolated child, and
