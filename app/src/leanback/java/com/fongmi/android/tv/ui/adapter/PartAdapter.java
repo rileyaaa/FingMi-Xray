@@ -27,6 +27,7 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
     }
 
     public void addAll(List<String> items) {
+        if (mItems.equals(items)) return;
         generation++;
         mItems.clear();
         mItems.addAll(items);
@@ -38,8 +39,10 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
     }
 
     public void setNextFocusUp(int nextFocusUp) {
+        if (this.nextFocusUp == nextFocusUp) return;
         this.nextFocusUp = nextFocusUp;
-        notifyDataSetChanged();
+        // A focus-only update must keep the attached rows' adapter positions valid.
+        if (!mItems.isEmpty()) notifyItemRangeChanged(0, mItems.size(), Boolean.TRUE);
     }
 
     @Override
@@ -57,12 +60,20 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         int owner = generation;
         String text = mItems.get(position);
+        holder.bind(owner, position);
         holder.binding.text.setText(text);
         holder.binding.text.setMaxWidth(maxWidth);
         holder.binding.text.setNextFocusUpId(nextFocusUp);
         holder.binding.getRoot().setOnClickListener(v -> {
-            if (owner == generation) mListener.onItemClick(text);
+            if (owner == generation && holder.owner == owner && holder.position == position
+                    && holder.getBindingAdapterPosition() == position && v.isShown()) mListener.onItemClick(text);
         });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.bind(generation, RecyclerView.NO_POSITION);
+        super.onViewRecycled(holder);
     }
 
     public interface OnClickListener {
@@ -73,6 +84,17 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterPartBinding binding;
+        private int owner;
+        private int position = RecyclerView.NO_POSITION;
+
+        private void bind(int owner, int position) {
+            if (this.owner == owner && this.position == position) return;
+            // A held TV confirm belongs to the term displayed before this rebind.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            this.owner = owner;
+            this.position = position;
+        }
 
         ViewHolder(@NonNull AdapterPartBinding binding) {
             super(binding.getRoot());
