@@ -87,6 +87,7 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
     }
 
     public void endLoading(Result result) {
+        if (!isLoading()) return;
         if (awaitingFirstPage) {
             awaitingFirstPage = false;
             if (result.getList().isEmpty()) {
@@ -94,8 +95,23 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
                 return;
             }
         }
-        if (result.getList().isEmpty()) page--;
-        setEnable(result.getPageCount());
+        int pageCount = result.getPageCount();
+        if (result.getList().isEmpty()) {
+            // A provider can declare this the last page even when it returns no rows.
+            // An unclassified empty response can also be a transport failure, so keep it retryable.
+            boolean failed = result.hasMsg();
+            if (!failed && pageCount > 0 && page >= pageCount) {
+                endLoading(false);
+                return;
+            }
+            page--;
+            if (failed) {
+                // A failed response cannot shorten the advertised catalog.
+                endLoading(true);
+                return;
+            }
+        }
+        setEnable(pageCount);
         setLoading(false);
     }
 
