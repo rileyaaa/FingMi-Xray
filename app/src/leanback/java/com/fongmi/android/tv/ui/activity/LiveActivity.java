@@ -499,8 +499,16 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void checkPlay() {
         if (!isBindingOwner()) return;
-        if (isWebPlaybackActive() ? isWebPlaybackPlaying() : player().isPlaying()) onPaused();
+        if (isWebPlaybackActive() ? isWebPlaybackPlaying() : wantsNativePlayback()) onPaused();
         else onPlay();
+    }
+
+    private boolean wantsNativePlayback() {
+        var active = controller();
+        if (active == null || !isNativePlaybackCurrent()) return false;
+        int state = active.getPlaybackState();
+        // During buffering, isPlaying is false even if the stream is about to start.
+        return (state == Player.STATE_BUFFERING || state == Player.STATE_READY) && active.getPlayWhenReady();
     }
 
     private void onTrack(View view) {
@@ -704,6 +712,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
                 updatePlayControl(false);
                 break;
         }
+        updateNativePlayControl();
     }
 
     @Override
@@ -713,12 +722,18 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onPlayingChanged(boolean isPlaying) {
-        if (isPlaying || isPaused() || isWebPlaybackActive()) updatePlayControl(isPlaying);
+        if (isWebPlaybackActive()) updatePlayControl(isPlaying);
+        else updateNativePlayControl();
     }
 
     @Override
     public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
         if (!playWhenReady && isOwner()) mInput.cancelSeek();
+        updateNativePlayControl();
+    }
+
+    private void updateNativePlayControl() {
+        if (controller() != null && isNativePlaybackCurrent()) updatePlayControl(wantsNativePlayback());
     }
 
     private void updatePlayControl(boolean isPlaying) {
