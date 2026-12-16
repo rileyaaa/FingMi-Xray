@@ -16,10 +16,12 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
 
     private record RemoteKey(int device, int code, boolean digit) {}
     private record DirectionKey(int device, int code) {}
+    private record Press(long downTime, Object channelEntry) {}
 
-    private final Map<RemoteKey, Long> presses = new HashMap<>();
+    private final Map<RemoteKey, Press> presses = new HashMap<>();
     private final Map<DirectionKey, Long> directionPresses = new HashMap<>();
     private final StringBuilder channelNumber;
+    private Object channelEntry;
     private boolean switchingByKey;
 
     private final Runnable findChannel = this::findChannel;
@@ -83,16 +85,33 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
         RemoteKey key = new RemoteKey(event.getDeviceId(), event.getKeyCode(), KeyUtil.isDigitKey(event));
         if (KeyUtil.isActionDown(event)) {
             if (event.getRepeatCount() == 0) {
-                presses.put(key, event.getDownTime());
+                presses.put(key, new Press(event.getDownTime(), key.digit() ? null : channelEntry));
                 if (key.digit() && channelNumber.length() > 0 && channelNumber.length() < MAX_CHANNEL_DIGITS) {
                     App.post(findChannel, CHANNEL_NUMBER_TIMEOUT_MS);
                 }
             }
-            if (event.isLongPress() && KeyUtil.isEnterKey(event) && presses.remove(key, event.getDownTime())) listener.onMenu();
-        } else if (KeyUtil.isActionUp(event) && presses.remove(key, event.getDownTime()) && !event.isCanceled()) {
-            if (key.digit()) appendChannelDigit(event);
-            else listener.onKeyCenter();
         }
+        Press press = presses.get(key);
+        if (press == null || press.downTime() != event.getDownTime()) return;
+        if (KeyUtil.isActionDown(event) && event.isLongPress() && !key.digit()) {
+            presses.remove(key);
+            if (press.channelEntry() == null || press.channelEntry() == channelEntry) listener.onMenu();
+        } else if (KeyUtil.isActionUp(event)) {
+            presses.remove(key);
+            if (event.isCanceled()) return;
+            if (key.digit()) appendChannelDigit(event);
+            else if (press.channelEntry() == null) listener.onKeyCenter();
+            else confirmChannelEntry(press.channelEntry());
+        }
+    }
+
+    private void confirmChannelEntry(Object entry) {
+        // A timeout or another digit can change the visible number before
+        // OK is released. Only confirm the number shown at the original press.
+        if (entry != channelEntry) return;
+        if (channelNumber.length() < MAX_CHANNEL_DIGITS && presses.keySet().stream().anyMatch(RemoteKey::digit)) return;
+        App.removeCallbacks(findChannel);
+        findChannel();
     }
 
     @Override
@@ -116,6 +135,7 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
         presses.clear();
         cancelSeek();
         App.removeCallbacks(findChannel);
+        channelEntry = null;
         channelNumber.setLength(0);
     }
 
@@ -124,9 +144,10 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
         if (channelNumber.length() == 0) {
             // A lost UP from an earlier input session cannot block a new number.
             presses.entrySet().removeIf(press -> press.getKey().digit()
-                    && event.getEventTime() - press.getValue() >= CHANNEL_NUMBER_TIMEOUT_MS);
+                    && event.getEventTime() - press.getValue().downTime() >= CHANNEL_NUMBER_TIMEOUT_MS);
         }
         channelNumber.append(getNumber(event.getKeyCode()));
+        channelEntry = new Object();
         listener.onShow(channelNumber.toString());
         App.post(findChannel, CHANNEL_NUMBER_TIMEOUT_MS);
     }
@@ -134,6 +155,7 @@ public final class LiveInput extends SeekInput<LiveInput.Listener> {
     private void findChannel() {
         if (channelNumber.length() == 0) return;
         String number = channelNumber.toString();
+        channelEntry = null;
         channelNumber.setLength(0);
         boolean incomplete = presses.keySet().removeIf(RemoteKey::digit);
         // A lost or still-held digit must not tune the prefix by itself.
