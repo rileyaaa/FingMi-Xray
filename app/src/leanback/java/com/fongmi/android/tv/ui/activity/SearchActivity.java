@@ -83,8 +83,20 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     protected void initView(Bundle savedInstanceState) {
         CustomKeyboard.init(this, mBinding);
         setRecyclerView();
-        checkKeyword();
-        onSearch();
+        String keyword = getKeyword();
+        setKeyword(keyword);
+        // An Intent prefill auto-searches only on entry, not when Android restores this screen.
+        if (savedInstanceState == null) {
+            getWord(keyword);
+            onSearch();
+        }
+    }
+
+    @Override
+    protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // Restoring the editor normally triggers its watcher. Cover an unchanged or absent editor state.
+        if (mWordRevision == 0) getWord(mBinding.keyword.getText().toString());
     }
 
     @Override
@@ -117,11 +129,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.recordRecycler.setHasFixedSize(false);
         mBinding.recordRecycler.setLayoutManager(new FlexboxLayoutManager(this, FlexDirection.ROW));
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
-    }
-
-    private void checkKeyword() {
-        setKeyword(getKeyword());
-        getWord(getKeyword());
     }
 
     private void setKeyword(String text) {
