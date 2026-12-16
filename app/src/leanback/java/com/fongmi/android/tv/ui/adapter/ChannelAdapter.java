@@ -19,6 +19,8 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     private final OnClickListener mListener;
     private final List<Channel> mItems;
     private final java.util.Set<ViewHolder> boundLogos = new java.util.HashSet<>();
+    private List<Channel> source;
+    private long generation;
     private boolean logosAllowed;
 
     public void allowLogos(boolean allowed) {
@@ -27,7 +29,8 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         // Retire already-bound and cached holders now, not at the next layout.
         for (ViewHolder holder : boundLogos) {
             int position = holder.getBindingAdapterPosition();
-            if (allowed && position >= 0 && position < mItems.size() && mItems.get(position) == holder.item) {
+            if (allowed && holder.generation == generation && position >= 0 && position < mItems.size()
+                    && mItems.get(position) == holder.item) {
                 holder.item.loadLogo(holder.binding.logo);
             } else clearLogo(holder);
         }
@@ -44,6 +47,10 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     }
 
     public void addAll(List<Channel> items) {
+        if (source != items) {
+            source = items;
+            generation++;
+        }
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
@@ -57,6 +64,8 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     }
 
     public void clear() {
+        source = null;
+        generation++;
         mItems.clear();
         notifyDataSetChanged();
     }
@@ -91,29 +100,45 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Channel item = mItems.get(position);
-        holder.item = item;
+        long owner = generation;
+        holder.bind(item, owner);
         boundLogos.add(holder);
         if (logosAllowed) item.loadLogo(holder.binding.logo);
         else clearLogo(holder);
         holder.binding.name.setText(item.getShow());
         holder.binding.number.setText(item.getNumber());
         holder.binding.getRoot().setSelected(item.isSelected());
-        holder.binding.getRoot().setRightListener(() -> mListener.showEpg(item));
-        holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
-        holder.binding.getRoot().setOnLongClickListener(v -> mListener.onLongClick(item));
+        holder.binding.getRoot().setRightListener(() -> {
+            if (isCurrent(holder, item, owner)) mListener.showEpg(item);
+        });
+        holder.binding.getRoot().setOnClickListener(v -> {
+            if (isCurrent(holder, item, owner)) mListener.onItemClick(item);
+        });
+        holder.binding.getRoot().setOnLongClickListener(v -> isCurrent(holder, item, owner) && mListener.onLongClick(item));
+    }
+
+    private boolean isCurrent(ViewHolder holder, Channel item, long owner) {
+        int row = holder.getBindingAdapterPosition();
+        return owner == generation && holder.generation == owner && holder.item == item && holder.itemView.isShown()
+                && row >= 0 && row < mItems.size() && mItems.get(row) == item;
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty() && payloads.stream().allMatch(Boolean.TRUE::equals)) holder.binding.getRoot().setSelected(mItems.get(position).isSelected());
-        else onBindViewHolder(holder, position);
+        Channel item = mItems.get(position);
+        if (holder.item == item && holder.generation == generation && !payloads.isEmpty() && payloads.stream().allMatch(Boolean.TRUE::equals)) {
+            holder.binding.getRoot().setSelected(item.isSelected());
+        } else {
+            onBindViewHolder(holder, position);
+        }
     }
 
     @Override
     public void onViewRecycled(@NonNull ViewHolder holder) {
         boundLogos.remove(holder);
-        holder.item = null;
+        holder.bind(null, generation);
         clearLogo(holder);
+        super.onViewRecycled(holder);
     }
 
     public interface OnClickListener {
@@ -128,7 +153,17 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
     public static class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterChannelBinding binding;
-        private Channel item;
+        @Nullable private Channel item;
+        private long generation;
+
+        private void bind(@Nullable Channel next, long owner) {
+            if (item == next && generation == owner) return;
+            // A held OK (or a click already posted by Android) belongs to the old row.
+            itemView.cancelPendingInputEvents();
+            itemView.setPressed(false);
+            item = next;
+            generation = owner;
+        }
 
         ViewHolder(@NonNull AdapterChannelBinding binding) {
             super(binding.getRoot());
