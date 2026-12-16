@@ -105,6 +105,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private Clock mClock;
     private View mOldView;
     private View mFocus2;
+    private final Runnable mControlFocus = this::restoreControlFocus;
     private Runnable mR0;
     private Runnable mR1;
     private Runnable mR2;
@@ -784,19 +785,20 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.widget.text.setText("");
     }
 
-    private void showControl(View view) {
+    private void showControl() {
         cancelLiveInput();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         mBinding.widget.top.setVisibility(View.VISIBLE);
-        App.post(view::requestFocus, 25);
+        App.post(mControlFocus, 25);
         setR1Callback();
         hideInfo();
     }
 
     private void hideControl() {
+        rememberControlFocus();
         mBinding.control.getRoot().setVisibility(View.GONE);
         mBinding.widget.top.setVisibility(View.GONE);
-        App.removeCallbacks(mR1);
+        App.removeCallbacks(mR1, mControlFocus);
     }
 
     private void hideCenter() {
@@ -1516,15 +1518,41 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         if (isNativePlaybackCurrent() && controller() != null) controller().play();
     }
 
-    private View getFocus2() {
-        return mFocus2 == null || mFocus2.getVisibility() != View.VISIBLE ? mBinding.control.action.config : mFocus2;
+    private boolean isControlFocus(View candidate) {
+        View control = mBinding.control.getRoot();
+        if (candidate == null || candidate == control || !candidate.isFocusable() || !candidate.isEnabled() || !candidate.isAttachedToWindow()) return false;
+        for (View view = candidate; view != control; ) {
+            if (!isVisible(view) || !(view.getParent() instanceof View parent)) return false;
+            view = parent;
+        }
+        return true;
+    }
+
+    private boolean rememberControlFocus() {
+        View control = mBinding.control.getRoot();
+        View focused = control.findFocus();
+        // The foreground video or channel grid can still have focus before the tray receives it.
+        if (!isVisible(control) || !isControlFocus(focused)) return false;
+        mFocus2 = focused;
+        return true;
+    }
+
+    private void restoreControlFocus() {
+        if (!hasWindowFocus() || !mBinding.control.getRoot().isShown() || isFinishing() || isDestroyed()) return;
+        // Default D-pad navigation may have moved focus after dispatchKeyEvent returned.
+        if (rememberControlFocus()) return;
+        View fallback = mBinding.control.action.config;
+        View target = isControlFocus(mFocus2) ? mFocus2 : fallback;
+        if (isControlFocus(target) && !target.requestFocus() && target != fallback && isControlFocus(fallback)) fallback.requestFocus();
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
-        if (isVisible(mBinding.control.getRoot())) setR1Callback();
-        if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
+        if (isVisible(mBinding.control.getRoot())) {
+            setR1Callback();
+            if (rememberControlFocus()) App.removeCallbacks(mControlFocus);
+        }
         if (isBindingOwner() && mInput.onKeyEvent(event)) return true;
         return super.dispatchKeyEvent(event);
     }
@@ -1612,7 +1640,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onMenu() {
-        showControl(getFocus2());
+        showControl();
     }
 
     @Override
@@ -1651,7 +1679,20 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (mBinding == null) return;
+        if (!hasFocus) {
+            App.removeCallbacks(mControlFocus);
+        } else if (isVisible(mBinding.control.getRoot()) && !rememberControlFocus()) {
+            App.post(mControlFocus, 25);
+        }
+    }
+
+    @Override
     protected void onPause() {
+        rememberControlFocus();
+        App.removeCallbacks(mControlFocus);
         cancelLiveInput();
         if (isFinishing()) TvNetworkRecovery.ordinaryBack(this);
         TvNetworkRecovery.paused(this);
@@ -1715,6 +1756,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onPlaybackBindingReplaced() {
+        App.removeCallbacks(mControlFocus);
         cancelLiveInput();
         retireLiveSource();
         fingmiPipe.stop();
@@ -1727,7 +1769,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         cancelLiveInput();
         mClock.release();
         if (isBindingOwner() && isOwner()) Source.get().exit();
-        App.removeCallbacks(mR0, mR1, mR2, mR3, mR4);
+        App.removeCallbacks(mR0, mR1, mR2, mR3, mR4, mControlFocus);
         super.onDestroy();
     }
 }
