@@ -216,7 +216,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     public void onDataChanged(int size) {
         mBinding.recordLayout.setVisibility(size == 0 ? View.GONE : View.VISIBLE);
-        if (size == 0) focusFirst(mBinding.wordRecycler);
+        if (size == 0 && !focusFirst(mBinding.wordRecycler)) mBinding.keyword.requestFocus();
     }
 
     @Override
@@ -247,6 +247,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     private boolean findFocus(KeyEvent event) {
         View current = getCurrentFocus();
+        if (current == null) return false;
         if (current == mBinding.keyword) return handleKeywordKey(event);
         View inKeyboard = mBinding.keyboard.findContainingItemView(current);
         View inWord = mBinding.wordRecycler.findContainingItemView(current);
@@ -347,9 +348,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     private boolean focusFirst(RecyclerView rv) {
         View child = rv.getChildAt(0);
-        if (child == null) return false;
-        child.requestFocus();
-        return true;
+        return child != null && child.requestFocus();
     }
 
     @Override
