@@ -59,11 +59,11 @@ public class VodPresenter extends Presenter {
 
     @Override
     public void onBindViewHolder(@NonNull Presenter.ViewHolder viewHolder, Object object) {
-        ((BaseVodHolder) viewHolder).initView((Vod) object);
+        ((BaseVodHolder) viewHolder).bindItem((Vod) object);
     }
 
     @Override
     public void onUnbindViewHolder(@NonNull Presenter.ViewHolder viewHolder) {
-        ((BaseVodHolder) viewHolder).unbind();
+        ((BaseVodHolder) viewHolder).recycleItem();
     }
 }
