@@ -107,7 +107,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private BooleanSupplier retryHomeConfig;
     private BooleanSupplier returnedHomeLoad;
     private Result mResult;
+    private RecommendationSource mRecommendationSource;
     private Clock mClock;
+
+    private record RecommendationSource(Config profile, Site site) {}
 
     private Site getHome() {
         return VodConfig.get().getHome();
@@ -208,6 +211,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private void onResult(Result result) {
         if (isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()) return;
         clearRecommendations();
+        VodConfig source = VodConfig.get();
+        mRecommendationSource = new RecommendationSource(source.getSelectedConfig(), source.getHome());
         addVideo(mResult = result);
     }
 
@@ -338,6 +343,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void getVideo() {
+        mRecommendationSource = null;
         mResult = Result.empty();
         if (mAdapter.indexOf("progress") == -1) {
             clearRecommendations();
@@ -521,15 +527,28 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         else if (item.getResId() == R.string.home_setting) SettingActivity.start(this);
     }
 
+    private Site recommendationSite(Vod item) {
+        RecommendationSource displayed = mRecommendationSource;
+        VodConfig current = VodConfig.get();
+        if (displayed == null || item == null || isFinishing() || isDestroyed() || !mViewModel.hasCurrentHomeResult()
+                || displayed.profile() != current.getSelectedConfig() || displayed.site() != current.getHome()) return null;
+        // A removed card can still deliver an input event; a replacement can have the same ID.
+        for (Vod candidate : mResult.getList()) if (candidate == item) return displayed.site();
+        return null;
+    }
+
     @Override
     public void onItemClick(Vod item) {
-        if (item.isAction()) mViewModel.action(getHome().getKey(), item.getAction());
-        else if (getHome().isIndex()) CollectActivity.start(this, item.getName());
-        else VideoActivity.start(this, getHome().getKey(), item, null);
+        Site site = recommendationSite(item);
+        if (site == null) return;
+        if (item.isAction()) mViewModel.action(site.getKey(), item.getAction());
+        else if (site.isIndex()) CollectActivity.start(this, item.getName());
+        else VideoActivity.start(this, site.getKey(), item, null);
     }
 
     @Override
     public boolean onLongClick(Vod item) {
+        if (recommendationSite(item) == null) return true;
         if (item.isAction()) return false;
         CollectActivity.start(this, item.getName());
         return true;
