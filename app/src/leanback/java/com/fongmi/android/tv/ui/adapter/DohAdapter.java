@@ -28,8 +28,8 @@ public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
         void onItemClick(Doh item);
     }
 
-    public void setSelect(int select) {
-        this.select = select;
+    public void setSelect(Doh selected) {
+        select = mItems.indexOf(selected);
     }
 
     public int getSelect() {

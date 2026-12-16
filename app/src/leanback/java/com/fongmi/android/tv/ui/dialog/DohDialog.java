@@ -4,6 +4,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogDohBinding;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.adapter.DohAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.github.catvod.bean.Doh;
@@ -12,20 +13,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public class DohDialog extends BaseAlertDialog implements DohAdapter.OnClickListener {
 
     private DialogDohBinding binding;
-    private DohAdapter adapter;
-    private int index;
-
-    public static DohDialog create() {
-        return new DohDialog();
-    }
-
-    public DohDialog index(int index) {
-        this.index = index;
-        return this;
-    }
-
-    public void show(FragmentActivity activity) {
-        show(activity.getSupportFragmentManager(), null);
+    public static void show(FragmentActivity activity) {
+        new DohDialog().show(activity.getSupportFragmentManager(), null);
     }
 
     @Override
@@ -40,12 +29,16 @@ public class DohDialog extends BaseAlertDialog implements DohAdapter.OnClickList
 
     @Override
     protected void initView() {
-        adapter = new DohAdapter(this);
-        adapter.setSelect(index);
-        binding.recycler.setAdapter(adapter);
-        binding.recycler.setHasFixedSize(true);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(adapter.getSelect()));
+        DohAdapter adapter = new DohAdapter(this);
+        adapter.setSelect(Doh.objectFrom(Setting.getDoh()));
+        var recycler = binding.recycler;
+        recycler.setAdapter(adapter);
+        recycler.setHasFixedSize(true);
+        recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        int selected = adapter.getSelect();
+        if (selected >= 0) recycler.post(() -> {
+            if (binding.recycler == recycler && recycler.getAdapter() == adapter) recycler.scrollToPosition(selected);
+        });
     }
 
     @Override

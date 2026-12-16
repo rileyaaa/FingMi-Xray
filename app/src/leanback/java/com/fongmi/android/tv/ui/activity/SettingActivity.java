@@ -45,7 +45,6 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 
 public class SettingActivity extends BaseActivity implements ConfigListener, SiteListener, LiveListener, DohDialog.Listener, RestoreDialog.Listener {
@@ -65,14 +64,14 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         activity.startActivity(new Intent(activity, SettingActivity.class));
     }
 
-    private int getDohIndex() {
-        return Math.max(0, VodConfig.get().getDoh().indexOf(Doh.objectFrom(Setting.getDoh())));
-    }
-
-    private String[] getDohList() {
-        List<String> list = new ArrayList<>();
-        for (Doh item : VodConfig.get().getDoh()) list.add(item.getName());
-        return list.toArray(new String[0]);
+    private String getDohName() {
+        Doh saved = Doh.objectFrom(Setting.getDoh());
+        List<Doh> choices = VodConfig.get().getDoh();
+        int index = choices.indexOf(saved);
+        if (index >= 0) return choices.get(index).getName();
+        // An old catalog's resolver can still be saved even though it is no longer offered.
+        if (!saved.getName().isEmpty()) return saved.getName();
+        return getString(saved.getUrl().isEmpty() ? R.string.none : R.string.yes);
     }
 
     @Override
@@ -92,7 +91,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void setOtherText() {
-        mBinding.dohText.setText(getDohList()[getDohIndex()]);
+        mBinding.dohText.setText(getDohName());
         mBinding.incognitoText.setText(Setting.getSwitch(Setting.isIncognito()));
         mBinding.sizeText.setText((size = ResUtil.getStringArray(R.array.select_size))[PlayerSetting.getSize()]);
     }
@@ -263,7 +262,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void setDoh(View view) {
-        DohDialog.create().index(getDohIndex()).show(this);
+        DohDialog.show(this);
     }
 
     @Override
