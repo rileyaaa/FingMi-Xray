@@ -4,8 +4,6 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogRestoreBinding;
-import com.fongmi.android.tv.db.BackupManager;
-import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.ui.adapter.RestoreAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -16,15 +14,10 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
 
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;
-    private Callback callback;
+    private boolean restoring;
 
     public static RestoreDialog create() {
         return new RestoreDialog();
-    }
-
-    public RestoreDialog callback(Callback callback) {
-        this.callback = callback;
-        return this;
     }
 
     public void show(FragmentActivity activity) {
@@ -50,15 +43,36 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
     }
 
+    private Listener activeHost() {
+        FragmentActivity activity = getActivity();
+        if (restoring || !(activity instanceof Listener listener) || activity.isFinishing()
+                || activity.isDestroyed() || isStateSaved() || getDialog() == null
+                || !getDialog().isShowing()) return null;
+        return listener;
+    }
+
     @Override
     public void onItemClick(File item) {
-        BackupManager.restore(item, callback);
+        Listener listener = activeHost();
+        if (listener == null) return;
+        restoring = true;
         dismiss();
+        listener.restoreBackup(item);
     }
 
     @Override
     public void onDeleteClick(File item) {
-        if (adapter.remove(item) == 0) dismiss();
+        if (activeHost() != null && adapter.remove(item) == 0) dismiss();
+    }
+
+    @Override
+    public boolean canSelect(RestoreAdapter displayed) {
+        return displayed == adapter;
+    }
+
+    public interface Listener {
+
+        void restoreBackup(File item);
     }
 
     @Override

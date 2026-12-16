@@ -27,6 +27,8 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
 
     public interface OnClickListener {
 
+        boolean canSelect(RestoreAdapter displayed);
+
         void onItemClick(File item);
 
         void onDeleteClick(File item);
@@ -60,14 +62,41 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         File item = mItems.get(position);
+        if (holder.item != item) holder.clearInput();
+        holder.item = item;
         holder.binding.text.setText(item.getName());
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
-        holder.binding.delete.setOnClickListener(v -> listener.onDeleteClick(item));
+        holder.binding.text.setOnClickListener(v -> {
+            if (isCurrent(holder, item)) listener.onItemClick(item);
+        });
+        holder.binding.delete.setOnClickListener(v -> {
+            if (isCurrent(holder, item)) listener.onDeleteClick(item);
+        });
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.clearInput();
+        holder.item = null;
+        super.onViewRecycled(holder);
+    }
+
+    private boolean isCurrent(ViewHolder holder, File item) {
+        int row = holder.getBindingAdapterPosition();
+        return holder.item == item && row >= 0 && row < mItems.size()
+                && mItems.get(row) == item && listener.canSelect(this);
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
         private final AdapterRestoreBinding binding;
+        private File item;
+
+        private void clearInput() {
+            binding.text.cancelPendingInputEvents();
+            binding.text.setPressed(false);
+            binding.delete.cancelPendingInputEvents();
+            binding.delete.setPressed(false);
+        }
 
         public ViewHolder(@NonNull AdapterRestoreBinding binding) {
             super(binding.getRoot());

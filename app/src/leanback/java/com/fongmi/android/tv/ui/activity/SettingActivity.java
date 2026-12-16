@@ -40,13 +40,15 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.net.OkHttp;
 
+import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SettingActivity extends BaseActivity implements ConfigListener, SiteListener, LiveListener, DohDialog.Listener {
+public class SettingActivity extends BaseActivity implements ConfigListener, SiteListener, LiveListener, DohDialog.Listener, RestoreDialog.Listener {
 
     private ActivitySettingBinding mBinding;
     private String[] size;
@@ -295,25 +297,51 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void onRestore(View view) {
-        PermissionUtil.requestFile(this, allGranted -> RestoreDialog.create().callback(new Callback() {
-            @Override
-            public void success() {
-                Notify.show(R.string.restore_success);
-                setOtherText();
-                initConfig();
-            }
-
-            @Override
-            public void error() {
-                Notify.show(R.string.restore_fail);
-            }
-        }).show(this));
+        PermissionUtil.requestFile(this, allGranted -> RestoreDialog.create().show(this));
     }
 
-    private void initConfig() {
-        VodConfig.get().init().load(getCallback());
-        LiveConfig.get().init().load();
-        WallConfig.get().init().load();
+    @Override
+    public void restoreBackup(File item) {
+        BackupManager.restore(item, new RestoreCallback());
+    }
+
+    public enum RestoreRefresh {
+        SETTINGS, CACHE
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onRestoreRefresh(RestoreRefresh event) {
+        if (isFinishing() || isDestroyed()) return;
+        if (event == RestoreRefresh.SETTINGS) setOtherText();
+        else setCacheText();
+    }
+
+    private static final class RestoreCallback extends Callback {
+
+        @Override
+        public void success() {
+            Notify.show(R.string.restore_success);
+            EventBus.getDefault().post(RestoreRefresh.SETTINGS);
+            // This can finish after Settings is recreated or closed. Reload without an Activity dialog.
+            VodConfig.get().init().load(new Callback() {
+                @Override
+                public void success() {
+                    EventBus.getDefault().post(RestoreRefresh.CACHE);
+                }
+
+                @Override
+                public void error(String msg) {
+                    Notify.show(msg);
+                }
+            });
+            LiveConfig.get().init().load();
+            WallConfig.get().init().load();
+        }
+
+        @Override
+        public void error() {
+            Notify.show(R.string.restore_fail);
+        }
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
