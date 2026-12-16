@@ -13,6 +13,7 @@ base = src / "main" / java
 lean = src / "leanback" / java
 model = (base / "model/VideoViewModel.java").read_text()
 runner = (base / "model/ViewModelTaskRunner.java").read_text()
+site_api = (base / "api/SiteApi.java").read_text()
 detail = (base / "playback/vod/VodDetailResult.java").read_text()
 control = (base / "playback/vod/VodPlaybackController.java").read_text()
 state = (base / "playback/vod/VodPlaybackState.java").read_text()
@@ -27,7 +28,7 @@ def methods(source, *names):
     result = []
     for name in names:
         found = re.findall(r"(?ms)^    (?:public |private |protected |static )*[\w<>]+ "
-                           + re.escape(name) + r"\([^\n]*?\) \{.*?^    \}", source)
+                           + re.escape(name) + r"\([^\n]*?\)(?: throws Exception)? \{.*?^    \}", source)
         if not found:
             raise ValueError(name)
         result.extend(found)
@@ -49,6 +50,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.regex.*;
 
 class DetailHandoff {
@@ -116,10 +119,12 @@ class DetailHandoff {
         String getPic(){return "";}
         String getName(){return name;}
         String getPlayId(){return "";}
+        void setId(String id){}
+        Vod setFlags(){return this;}
     }
     static class R {
         static class string {
-            static final int error_episode_not_found=1,keep_del=2,keep_add=3;
+            static final int error_episode_not_found=1,keep_del=2,keep_add=3,spider_test_title=90,push=91,local=92;
             static final int play_reverse=10,play_forward=11,play_backward=12,play_forward_hint=13,play_backward_hint=14;
             static final int detail_year=4,detail_area=5,detail_type=6,detail_site=7,detail_director=8,detail_actor=9;
         }
@@ -133,20 +138,49 @@ class DetailHandoff {
         List<Vod> getList(){return item==null?List.of():List.of(item);}
         boolean hasMsg(){return !message.isEmpty();}
         String getMsg(){return message;}
-        Vod getVod(){return item;}
+        Vod getVod(){return item==null?new Vod():item;}
     }
     static class Notify {static void show(int id){} static String getError(Throwable t){return t.getMessage();}}
+    static class ArrayMap<K,V> extends HashMap<K,V>{}
+    static class SpiderTestSession {static boolean isPreview(String id){return false;} static void previewResult(String id){}}
+    static class SpiderDebug {static void log(String a,String format,Object... args){}}
+    static class ResUtil {static String getString(int resource){return "synthetic";}}
+    record Config(int id){}
+    record Site(String name) {
+        boolean isEmpty(){return name.isEmpty();}
+        int getType(){return 1;}
+        Site recent(){return this;}
+        Site spider(){return this;}
+        String detailContent(List<String> ids){throw new AssertionError("not a spider fixture");}
+    }
     static class SiteApi {
-        static final String PUSH="push";
+        static final String PUSH="push", LOCAL="local_file";
+        static final List<String> siteCalls=new ArrayList<>();
         static Result next;
-        static Result detailContent(String key,String id,boolean builtin){
+        static Runnable inFlight;
+        static Result payload() {
             if(next==null)throw new IllegalStateException("synthetic failure"){
                 @Override public void printStackTrace(){}
             };
             return next;
         }
+        static Result callResult(Site site, Map<String,String> params, String flow) {
+            siteCalls.add(site.name());
+            if(inFlight!=null)inFlight.run();
+            return payload();
+        }
+        static Result directDetail(String id,String raw,String title,int label){siteCalls.add("direct");return payload();}
+        static String ac(int ignored){return "detail";}
+        static boolean isSpider(Site s){return false;}
+        static Result readSpiderResult(String label,String raw){throw new AssertionError();}
+""" + methods(site_api,"detailContent").replace("@NonNull ","") + """
     }
-    static class Source {static boolean isBuiltin(String id){return false;}}
+    static class Source {
+        static boolean isBuiltin(String id){return false;}
+        static boolean isPush(String id){return id.startsWith("push://");}
+        static Source get(){return new Source();}
+        void parse(Vod vod){}
+    }
     static class Intent{
         Map<String,String> values=new HashMap<>();
         Intent(String id,String title,String extra){
@@ -168,7 +202,8 @@ class DetailHandoff {
         enum TaskType {DETAIL,PLAYBACK,PRELOAD}
         final ViewModelTaskRunner<TaskType> requestTasks=new ViewModelTaskRunner<>(TaskType.class);
         void stopSearch(){}
-""" + methods(model, "detailContent", "cancelContent", "handleError") + """
+""" + methods(model, "detailContent", "cancelContent", "handleError") + "\n".join(re.findall(
+    r"(?ms)^    private record DetailOwner\(.*?^    \}", model)) + """
     }
     static class History {
         final String key,name,pic;
@@ -180,7 +215,16 @@ class DetailHandoff {
 """ + methods(history,"isRevSort","setRevSort","isRevPlay","setRevPlay","getRevPlayText","getRevPlayHint") + """
     }
     static class AppDatabase {static final String SYMBOL="::";}
-    static class VodConfig {static int cid=7;static int getCid(){return cid;}}
+    static class VodConfig {
+        static final VodConfig instance=new VodConfig();
+        static int cid=7;
+        static Config selected=new Config(1);
+        static Site site=new Site("A");
+        static int getCid(){return cid;}
+        static VodConfig get(){return instance;}
+        Config getSelectedConfig(){return selected;}
+        Site getSite(String key){return site==null?new Site(""):site;}
+    }
     static class Keep {
         static final Map<String,Keep> saved=new HashMap<>();
         static Keep find(String key){return saved.get(key);}
@@ -409,7 +453,12 @@ class DetailHandoff {
         final Screen mInput=this,mBinding=this,mClock=this,scroll=this;
         final Runnable mR4=this::showEmpty;
         final EmptyPanel progressLayout=new EmptyPanel();
-        class EmptyPanel {void showContent(){} void showEmpty(){rendered.add("timeout");}}
+        class EmptyPanel {
+            boolean loading;
+            boolean isProgress(){return loading;}
+            void showContent(){loading=false;}
+            void showEmpty(){loading=false; rendered.add("timeout");}
+        }
         class PlayerService {
             boolean bound=true;
             int resets,stops,clears;
@@ -443,7 +492,7 @@ class DetailHandoff {
         void putPic(Intent i,String pic){}
         boolean isFromCollect(){return false;}
         void finishVod(){rendered.add("failed");}
-        void renderEmptyDetail(){rendered.add("empty");}
+        void renderEmptyDetail(){progressLayout.loading=false; rendered.add("empty");}
         final List<String> rendered=new ArrayList<>();
         boolean externalPlaybackCompleted,ready;
         Intent intent=new Intent("A","first","");
@@ -820,7 +869,79 @@ class DetailHandoff {
             return false;
         }
     }
+    static void newCatalog(String mode){
+        if(!mode.equals("site"))VodConfig.selected=new Config(2);
+        if(!mode.equals("profile"))VodConfig.site=new Site("B");
+    }
+    static boolean catalogDetail(String timing,String mode,boolean succeeds,boolean pending) {
+        Util.tv=true; VodConfig.site=new Site("A"); VodConfig.selected=new Config(1);
+        SiteApi.siteCalls.clear();
+        try{
+            var tv=new Screen();
+            tv.bind();
+            if(!timing.equals("deferred"))tv.resume();
+            tv.progressLayout.loading=pending;
+            tv.checkId();
+            SiteApi.next=succeeds?new Result(new Vod(),""):null;
+            if(timing.equals("before"))newCatalog(mode);
+            if(timing.equals("inflight"))SiteApi.inFlight=()->newCatalog(mode);
+            workers.remove().run();
+            if(timing.equals("queued"))newCatalog(mode);
+            App.drain();
+            if(timing.equals("deferred")){
+                newCatalog(mode);
+                tv.resume();
+            }
+            tv.checkId(); // retired id does not implicitly become a lookup in the new catalog
+            return SiteApi.siteCalls.equals(timing.equals("before")?List.of():List.of("A"))
+                    && tv.rendered.equals(pending?List.of("empty"):List.of())
+                    && !tv.progressLayout.isProgress() && workers.isEmpty() && App.delayed.isEmpty();
+        }finally{ SiteApi.inFlight=null; workers.clear();App.drain(); }
+    }
+    static boolean detailProviderControl(String flavor) {
+        Util.tv=!flavor.equals("mobile");
+        VodConfig.site=flavor.equals("missing")?null:new Site("A");
+        VodConfig.selected=new Config(1);
+        SiteApi.siteCalls.clear();
+        var model=new VideoViewModel();
+        String key=switch(flavor){case "local"->SiteApi.LOCAL;case "push"->SiteApi.PUSH;default->"site";};
+        model.detailContent(key,"current",flavor.equals("push"));
+        SiteApi.next=new Result(new Vod(),"");
+        if(!flavor.equals("present")&&!flavor.equals("missing"))newCatalog("both");
+        workers.remove().run();
+        App.drain();
+        var value=model.detail.value;
+        return switch(flavor) {
+            case "missing" -> SiteApi.siteCalls.isEmpty() && value!=null && value.result().getList().isEmpty();
+            case "local", "push" -> SiteApi.siteCalls.equals(List.of("direct")) && value!=null && value.matches(key,"current");
+            case "mobile" -> SiteApi.siteCalls.equals(List.of("B")) && value!=null && value.matches(key,"current");
+            default -> SiteApi.siteCalls.equals(List.of("A")) && value!=null && value.matches(key,"current");
+        };
+    }
+    static boolean retiredOldRequestDoesNotStopNewProgress() {
+        var tv=new Screen();
+        tv.progressLayout.loading=true;
+        var stale=""" + ("VodDetailResult.retired(\"other\",\"old\")" if "static VodDetailResult retired(" in detail
+                          else 'new VodDetailResult("other","old",Result.empty())') + """;
+        tv.onDetailObserved(stale);
+        return tv.rendered.isEmpty() && tv.progressLayout.isProgress();
+    }
     public static void main(String[] args) {
+        int scope=1, scoped=retiredOldRequestDoesNotStopNewProgress()?1:0;
+        for(String timing:List.of("before","inflight","queued","deferred"))
+            for(String mode:List.of("site","profile","both"))
+                for(boolean succeeds:List.of(false,true))for(boolean pending:List.of(false,true)){
+                    scope++;
+                    if(catalogDetail(timing,mode,succeeds,pending))scoped++;
+                    else System.err.println("STALE_DETAIL_CATALOG "+timing+" "+mode+" "+succeeds+" "+pending);
+                }
+        for(String flavor:List.of("missing","present","local","push","mobile")){
+            scope++;
+            if(detailProviderControl(flavor))scoped++;
+            else System.err.println("DETAIL_PROVIDER_CONTROL "+flavor);
+        }
+        System.out.println("TV_VOD_DETAIL_CATALOG "+scoped+"/"+scope+" JVM; exact site dispatch and deferred render");
+        VodConfig.site=new Site("A"); VodConfig.selected=new Config(1); Util.tv=true;
         int total=0,ok=0;
         for(String result:List.of("success","empty","error"))
             for(String timing:List.of("worker","queued","deferred","reattach"))
@@ -909,7 +1030,7 @@ class DetailHandoff {
         if(split("  ",List.of()))titles++;
         if(split(null,List.of()))titles++;
         System.out.println("TV_VOD_SEARCH_TITLE "+titles+"/11 JVM; empty, split and malformed titles");
-        if(ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16||arrows!=16||late!=totalLate)System.exit(1);
+        if(scoped!=scope||ok!=total||passed!=deadlines||kept!=bookmarks||retired!=handoffs||fresh!=cards||handover!=16||titles!=11||active!=orders||focused!=16||arrows!=16||late!=totalLate)System.exit(1);
     }
 }
 """

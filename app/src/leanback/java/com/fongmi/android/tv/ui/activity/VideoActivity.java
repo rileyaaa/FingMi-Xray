@@ -470,7 +470,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onDetailObserved(VodDetailResult result) {
-        if (result == null || !result.matches(getVodKey(), getVodId())) return;
+        if (result == null) return;
+        if (result.isRetired(getVodKey(), getVodId())) {
+            // End this loading screen without searching a different catalog for the old id.
+            if (mBinding.progressLayout.isProgress()) renderEmptyDetail();
+            return;
+        }
+        if (!result.matches(getVodKey(), getVodId())) return;
         ExternalPlayback.applyTitle(result.result(), getIntent());
         mVod.onDetailResult(result);
     }

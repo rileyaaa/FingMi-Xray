@@ -42,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -177,6 +178,11 @@ public class SiteApi {
 
     @NonNull
     public static Result detailContent(@NonNull String key, @NonNull String id, boolean builtin) throws Exception {
+        return detailContent(key, id, builtin, () -> VodConfig.get().getSite(key));
+    }
+
+    @NonNull
+    public static Result detailContent(@NonNull String key, @NonNull String id, boolean builtin, @NonNull Supplier<Site> source) throws Exception {
         if (PUSH.equals(key) && SpiderTestSession.isPreview(id)) {
             SpiderTestSession.previewResult(id);
             return directDetail(id, id, ResUtil.getString(R.string.spider_test_title), R.string.push);
@@ -187,7 +193,7 @@ public class SiteApi {
         boolean push = PUSH.equals(key) && Source.isPush(id);
         if (push) id = id.substring(7);
         if (PUSH.equals(key) && builtin && !push) return directDetail(originalId, id, id, R.string.push);
-        Site site = VodConfig.get().getSite(key);
+        Site site = source.get();
         if (site.isEmpty() && PUSH.equals(key)) return directDetail(originalId, id, id, R.string.push);
         Result result;
         if (isSpider(site)) {
