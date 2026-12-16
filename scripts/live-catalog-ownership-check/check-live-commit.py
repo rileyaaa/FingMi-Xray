@@ -351,9 +351,14 @@ class LiveCommit {
             if(!a.hasPlaybackSession()) throw new AssertionError("no old player");
         }
         var prior=original.getChannel();
-        var next=mode.equals("mutated")?prior:new Channel(new Group("local"),0);
-        boolean changed=mode.equals("other")||mode.equals("mutated");
-        if(changed) next.urls.set(0,"https://fixture.invalid/other$A");
+        var next=mode.equals("distinct") || mode.equals("other") || mode.equals("rebuilt")
+            ? new Channel(prior.getGroup(),0) : prior;
+        if(mode.equals("rebuilt")) next.manualPlaybackScope=prior.manualPlaybackScope();
+        boolean changed=List.of("other","mutated","distinct","replaced-owner").contains(mode);
+        if(mode.equals("other") || mode.equals("mutated")) next.urls.set(0,"https://fixture.invalid/other$A");
+        if(mode.equals("replaced-owner")) {
+            prior.favoriteOwners = List.of(new Channel(prior.getGroup(),0));
+        }
         if(mode.equals("relabel")) next.urls.set(0,"https://fixture.invalid/one$B");
         var simulated=replay ? LivePlayRequest.catchup(next,original.getCatchupData(),0) : LivePlayRequest.live(next,0);
         boolean matches=original.matches(simulated);
@@ -369,6 +374,25 @@ class LiveCommit {
         if(scoped)a.fingmiPipe.next.ready().accept(new Factory(){});
         return !matches && a.model.state.getPlayingRequest()==fresh && a.model.state.getPendingRequest()==null
             && key.equals(a.mPlaybackKey) && a.rejected==0;
+    }
+    static boolean ownerWithoutBinding(boolean replay,boolean alreadyResolved) {
+        var screen=new Activity();
+        screen.fingmiPipe.selected=false; // isolate direct playback and the real service admission
+        var old=screen.begin(replay);
+        if(alreadyResolved) screen.deliver(old,"https://fixture.invalid/old-player");
+        int delivered=screen.direct;
+        screen.bound=false;
+        var duplicate=new Channel(old.getChannel().getGroup(),0);
+        screen.model.selectChannel(duplicate);
+        if(screen.vm.submitted!=1 || screen.model.state.getChannel()!=duplicate)return false;
+        screen.deliver(old,"https://fixture.invalid/late");
+        if(screen.direct!=delivered)return false;
+        screen.bound=true;
+        screen.model.onPlaybackServiceReady();
+        var fresh=screen.model.state.getPendingRequest();
+        if(fresh==null || fresh==old || fresh.getChannel()!=duplicate || fresh.isCatchup() || screen.vm.submitted!=2)return false;
+        screen.deliver(fresh,"https://fixture.invalid/new");
+        return screen.model.state.getPlayingRequest()==fresh && screen.direct==delivered+1;
     }
     static boolean retry(String event, boolean selected, boolean catchup, boolean earlyWorker, boolean bindFirst) {
         var a=new Activity();
@@ -388,7 +412,8 @@ class LiveCommit {
         b.fingmiPipe.selected=selected;
         boolean changed=event.equals("change");
         if(event.equals("reset"))b.model.reset();
-        if(changed)b.model.selectChannel(new Channel(new Group("changed"),1));
+        Channel replacement=changed?new Channel(new Group("changed"),1):null;
+        if(changed)b.model.selectChannel(replacement);
         if(same) b.model.onPlaybackServiceReady();
         if(!earlyWorker)worker.run();
         for(var item:vm.pendingUi)b.model.onPlaybackResult(item);
@@ -403,7 +428,8 @@ class LiveCommit {
             return vm.submitted==1 && vm.playbackState.getPendingRequest()==null;
         }
         // A retained catalog can be replayed before binding, or after it.
-        var restored=changed?new Channel(new Group("changed"),1):new Channel(new Group("local"),0);
+        // Screen recreation reuses the rows of the retained catalog, not a newly parsed provider.
+        var restored=changed?replacement:channel;
         if(!bindFirst){b.bound=false;b.model.selectChannel(restored);b.bound=true;}
         b.model.onPlaybackServiceReady();
         if(bindFirst)b.model.selectChannel(restored);
@@ -688,12 +714,19 @@ class LiveCommit {
         System.out.println("TV_LIVE_SOURCE_COMMIT "+passed+"/"+total+" JVM; first, replacement, replay, stale and decline");
         passed=total=0;
         for(boolean replay:List.of(false,true))for(boolean scoped:List.of(false,true))
-            for(boolean installed:List.of(false,true))for(String mode:List.of("same","other","mutated","relabel")){
+            for(boolean installed:List.of(false,true))for(String mode:List.of("same","other","mutated","relabel","distinct","rebuilt","replaced-owner")){
                 total++;
                 if(sameLabel(replay,scoped,installed,mode))passed++;
                 else failures.merge("same label "+mode,1,Integer::sum);
             }
         System.out.println("TV_LIVE_ROW_SOURCE "+passed+"/"+total+" JVM; same labels, changed source, retained screen and stale completion");
+        passed=total=0;
+        for(boolean replay:List.of(false,true))for(boolean resolved:List.of(false,true)){
+            total++;
+            if(ownerWithoutBinding(replay,resolved))passed++;
+            else failures.merge("same-caption owner while unbound",1,Integer::sum);
+        }
+        System.out.println("TV_LIVE_ROW_BINDING "+passed+"/"+total+" JVM; same address, deferred service and stale completion");
         passed=total=0;
         for(String event:List.of("same","recreate","twice","reset","change"))
             for(boolean selected:List.of(false,true))for(boolean catchup:List.of(false,true))

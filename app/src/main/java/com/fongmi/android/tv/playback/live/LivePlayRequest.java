@@ -16,16 +16,20 @@ public final class LivePlayRequest {
     private final long position;
     private final int line;
     private final String source;
+    private final Object provider;
 
     private LivePlayRequest(@NonNull Channel channel, @Nullable EpgData data, long position) {
         this.channel = channel;
         this.data = data;
-        this.group = channel.getGroup() == null ? "" : channel.getGroup().getName();
-        this.position = position;
-        this.line = channel.getIndex();
-        // A feed may repeat both the section and the station label. Snapshot the
-        // selected source before a row rebuild or in-place catalog change.
-        this.source = channel.getCurrent();
+        synchronized (channel) {
+            this.group = channel.getGroup() == null ? "" : channel.getGroup().getName();
+            this.position = position;
+            this.line = channel.getIndex();
+            this.source = channel.getCurrent();
+            // Different stations can share labels and a URL but use different playback metadata.
+            // Rebuilt favorite rows keep the original contributing provider's scope.
+            this.provider = channel.manualPlaybackScope();
+        }
     }
 
     public static LivePlayRequest live(@NonNull Channel channel, long position) {
@@ -62,13 +66,17 @@ public final class LivePlayRequest {
     }
 
     public boolean matches(@Nullable Channel current) {
-        String currentGroup = current == null || current.getGroup() == null ? "" : current.getGroup().getName();
-        return channel.equals(current) && group.equals(currentGroup) && line == current.getIndex()
-                && Objects.equals(source, current.getCurrent());
+        if (current == null) return false;
+        synchronized (current) {
+            String currentGroup = current.getGroup() == null ? "" : current.getGroup().getName();
+            return provider == current.manualPlaybackScope() && channel.equals(current)
+                    && group.equals(currentGroup) && line == current.getIndex()
+                    && Objects.equals(source, current.getCurrent());
+        }
     }
 
     public boolean matches(@Nullable LivePlayRequest request) {
-        return request != null && channel.equals(request.channel) && group.equals(request.group)
+        return request != null && provider == request.provider && channel.equals(request.channel) && group.equals(request.group)
                 && line == request.line && Objects.equals(source, request.source)
                 && position == request.position && Objects.equals(data, request.data);
     }

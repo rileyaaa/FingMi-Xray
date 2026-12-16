@@ -104,6 +104,7 @@ public class BrowseSelection {
         Group getGroup(){return null;}
         List<Channel> favoriteOwners;
         Object getDrm(){return null;}
+        Object manualPlaybackScope(){return this;}
 """ + section(channel, "    public List<String> getUrls()", "    public void setUrls(") + \
     section(channel, "    public int getIndex()", "    public void setIndex(") + \
     section(channel, "    public String getCurrent()", "    public boolean isOnly()") + r"""
