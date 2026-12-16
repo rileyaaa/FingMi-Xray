@@ -132,6 +132,8 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         selector.addPresenter(ListRow.class, new CustomRowPresenter(8, FocusHighlight.ZOOM_FACTOR_NONE, HorizontalGridView.FOCUS_SCROLL_ALIGNED), FilterPresenter.class);
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter = new ArrayObjectAdapter(selector)));
         mBinding.recycler.setHeader(getActivity(), R.id.recycler);
+        // The activity closes filters before an explicit Back returns to the category header.
+        mBinding.recycler.setMoveTop(false);
         mBinding.recycler.setVerticalSpacing(ResUtil.dp2px(16));
     }
 
@@ -265,7 +267,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     public boolean moveToTop() {
-        return mBinding != null && mBinding.recycler.moveToTop();
+        return mBinding != null && mBinding.recycler.moveToTopForBack();
     }
 
     @Override
@@ -311,6 +313,6 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     @Override
     public void setUserVisibleHint(boolean isVisibleToUser) {
         super.setUserVisibleHint(isVisibleToUser);
-        moveToTop();
+        if (mBinding != null) mBinding.recycler.moveToTop();
     }
 }

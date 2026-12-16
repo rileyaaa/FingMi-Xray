@@ -68,24 +68,49 @@ public class CustomVerticalGridView extends VerticalGridView {
     }
 
     public boolean isHeaderVisible() {
-        if (views != null) for (View view : views) if (view.getId() == R.id.recycler && view.getVisibility() == View.VISIBLE) return true;
-        return false;
+        View header = categoryHeader();
+        return header != null && header.getVisibility() == View.VISIBLE;
+    }
+
+    @Nullable
+    private View categoryHeader() {
+        if (views != null) for (View view : views) if (view.getId() == R.id.recycler) return view;
+        return null;
     }
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
         if (!KeyUtil.isActionDown(event)) return super.dispatchKeyEvent(event);
-        if (KeyUtil.isBackKey(event)) return moveTop && moveToTop();
+        if (KeyUtil.isBackKey(event)) return moveTop && moveToTopForBack();
         pressUp = KeyUtil.isUpKey(event);
         pressDown = KeyUtil.isDownKey(event);
         return super.dispatchKeyEvent(event);
     }
 
     public boolean moveToTop() {
-        if (views == null || getSelectedPosition() == 0 || getAdapter() == null || getAdapter().getItemCount() == 0) return false;
-        for (View view : views) if (view.getId() == R.id.recycler) view.requestFocus();
-        scrollToPosition(0);
+        return moveToTop(false);
+    }
+
+    public boolean moveToTopForBack() {
+        return moveToTop(true);
+    }
+
+    private boolean moveToTop(boolean fromBack) {
+        if (views == null || views.isEmpty() || getAdapter() == null || getAdapter().getItemCount() == 0) return false;
+        int position = getSelectedPosition();
+        View header = categoryHeader();
+        if (position == 0 && (!fromBack || header == null || header.getVisibility() == View.VISIBLE)) return false;
+        if (fromBack) {
+            // A pending selection from the previous direction key no longer owns the header.
+            pressUp = false;
+            pressDown = false;
+        } else if (header != null) {
+            // Keep the pager's existing reset behavior; it isn't a user's Back action.
+            header.requestFocus();
+        }
+        if (position != 0) scrollToPosition(0);
         showHeader();
+        if (fromBack && header != null) header.requestFocus();
         return true;
     }
 }
