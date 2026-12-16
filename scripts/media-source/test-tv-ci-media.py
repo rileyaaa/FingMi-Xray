@@ -159,6 +159,8 @@ class Scenario:
         self.tick=3.0
         self.trace=[]
         self.controls=[]
+        self.modal=None
+        self.switch_away=False
         self.port="tcp:4123"
         self.home=False
         self.helper_pin=hashlib.sha256(b"PK\x03\x04test-only fake helper").hexdigest()
@@ -220,6 +222,8 @@ class Scenario:
                 return ""
             family,title=self.active
             self.now+=1
+            if self.switch_away and family=="MKV":
+                title="AnotherSyntheticFixture"
             if self.name=="HLS_STALE_SECOND_TITLE" and family=="HLS" and self.now>1:
                 title="WholeOtherFixture"
             if self.name in (family+"_PUBLISHED_AFTER_3S",family+"_STALE_PUBLICATION","PERIODIC_ALL"):
@@ -288,6 +292,29 @@ class Scenario:
             self.controls.append(selector)
             ok=not (self.name=="WRONG_SUBTITLE_CUE" and selector=="SUBCUE" or
                     self.name=="NO_TRACK_TRANSITION" and selector=="ASELECT")
+            if self.name in ("AUDIO_MODAL_FAILED", "AUDIO_MODAL_CLOSE_REFUSED", "AUDIO_TITLE_CHANGED"):
+                if selector in ("AUDIO","TEXT"):
+                    ok=self.modal is None
+                    if ok:
+                        self.modal=selector
+                if selector=="ASELECT":
+                    assert self.modal=="AUDIO"
+                    ok=False  # Selection not applied; dialog remains open.
+                    if self.name=="AUDIO_TITLE_CHANGED":
+                        self.switch_away=True
+                if selector=="TSELECT":
+                    assert self.modal=="TEXT"
+                    self.modal=None  # successful choice dismisses the product dialog
+                if selector=="TCHECK":
+                    assert self.modal=="TEXT"
+                if selector=="CLOSE":
+                    ok=self.modal is not None and self.name!="AUDIO_MODAL_CLOSE_REFUSED"
+                    if ok:
+                        self.modal=None
+                if selector=="SUBCUE":
+                    assert self.modal is None
+            if self.name=="NO_FULLSCREEN" and selector=="FULL":
+                ok=False
             return SimpleNamespace(returncode=0,stdout="INSTRUMENTATION_RESULT: signal="+
                                    ("WITNESSED" if ok else "NOT_WITNESSED")+"\nINSTRUMENTATION_CODE: -1\n")
         raise AssertionError(a)
@@ -486,6 +513,25 @@ def run(name, *, hls_only=False):
             assert media["MKV"]=="NOT_RUN" and s["MEDIA_MKV_PLAYBACK"]=="VERIFIED" and not f.controls
         if name in ("NO_TRACK_TRANSITION","WRONG_SUBTITLE_CUE"):
             assert media["MKV"]=="ASSERTION_NOT_MET" and s["MEDIA_MKV_PLAYBACK"]=="VERIFIED"
+        if name in ("AUDIO_MODAL_FAILED","AUDIO_MODAL_CLOSE_REFUSED","AUDIO_TITLE_CHANGED","NO_FULLSCREEN"):
+            assert body["final"]=="INCOMPLETE" and media==dict(
+                HLS="VERIFIED",DASH="VERIFIED",MKV="ASSERTION_NOT_MET"),media
+            assert s["MEDIA_MKV_PLAYBACK"]=="VERIFIED",s
+            summary=tuple(s.get("MEDIA_MKV_"+k) for k in ("AUDIO","TEXT","SUBTITLE_CUE"))
+            cases={
+                "AUDIO_MODAL_FAILED": (
+                    ("ASSERTION_NOT_MET","VERIFIED","VERIFIED"),
+                    ["FULL","AUDIO","ASELECT","CLOSE","TEXT","TSELECT","TEXT","TCHECK","CLOSE","SUBCUE"]),
+                "AUDIO_MODAL_CLOSE_REFUSED": (
+                    ("ASSERTION_NOT_MET","ASSERTION_NOT_MET","NOT_RUN"),
+                    ["FULL","AUDIO","ASELECT","CLOSE","TEXT"]),
+                "AUDIO_TITLE_CHANGED": (
+                    ("ASSERTION_NOT_MET","NOT_RUN","NOT_RUN"),
+                    ["FULL","AUDIO","ASELECT"]),
+                "NO_FULLSCREEN": (("NOT_RUN","NOT_RUN","NOT_RUN"),["FULL"]),
+            }
+            expected,trace=cases[name]
+            assert summary==expected and f.controls==trace, (name,summary,f.controls)
         if name=="WRONG_FOREGROUND":
             assert all(v=="ASSERTION_NOT_MET" for v in media.values()) and not s
         if name=="NO_TIME":
@@ -550,6 +596,8 @@ if args.hls_only:
     raise SystemExit(0)
 
 body=run("EXPECTED")
+for name in ("AUDIO_MODAL_FAILED", "AUDIO_MODAL_CLOSE_REFUSED", "AUDIO_TITLE_CHANGED", "NO_FULLSCREEN"):
+    run(name)
 for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
              "PERIODIC_ALL","HLS_STALE_PUBLICATION","DASH_STALE_PUBLICATION","MKV_STALE_PUBLICATION",
              "MKV_LAST_POLL_ANCHOR","MKV_LAST_POLL_ONE_UPDATE",

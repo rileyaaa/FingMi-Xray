@@ -160,25 +160,37 @@ def one(tv,family,files,open_server,controls,report,sleep,clock):
             report(family,"PLAYBACK","VERIFIED")
             if family!="MKV":
                 return True
-            if controls is None:
+            def current():
+                return MEDIA["same_control_target"](snapshot())
+
+            if controls is None or not current() or not controls("FULL"):
                 for key in ("AUDIO","TEXT","SUBTITLE_CUE"):
                     report(family,key,"NOT_RUN")
-                return None
-            if not MEDIA["same_control_target"](snapshot()) or not controls("FULL"):
-                for key in ("AUDIO","TEXT","SUBTITLE_CUE"):
-                    report(family,key,"ASSERTION_NOT_MET")
-                return False
+                return None if controls is None else False
+
             outcomes={}
             for label,open_,select,readback in (("AUDIO","AUDIO","ASELECT","ACHECK"),
                                                ("TEXT","TEXT","TSELECT","TCHECK")):
-                ok=(MEDIA["same_control_target"](snapshot()) and controls(open_) and controls(select)
-                    and controls(open_) and controls(readback) and MEDIA["same_control_target"](snapshot())
-                    and controls("CLOSE"))
+                if not current():
+                    report(family,label,"NOT_RUN")
+                    outcomes[label]=False
+                    continue
+                opened=controls(open_)
+                confirmed=opened and controls(select) and controls(open_) and controls(readback)
+                # A refused row selection may leave the modal open. Even then
+                # retire it through the existing helper's double-checked CLOSE
+                # gate, but never send it after the fixture title changed.
+                closed=opened and current() and controls("CLOSE")
+                ok=confirmed and closed
                 report(family,label,"VERIFIED" if ok else "ASSERTION_NOT_MET")
                 outcomes[label]=ok
-            cue=(outcomes["TEXT"] and MEDIA["same_control_target"](snapshot()) and controls("SUBCUE"))
-            report(family,"SUBTITLE_CUE",("VERIFIED" if cue else "ASSERTION_NOT_MET")
-                   if outcomes["TEXT"] else "NOT_RUN")
+
+            cue=False
+            if outcomes["TEXT"] and current():
+                cue=controls("SUBCUE")
+                report(family,"SUBTITLE_CUE","VERIFIED" if cue else "ASSERTION_NOT_MET")
+            else:
+                report(family,"SUBTITLE_CUE","NOT_RUN")
             return all(outcomes.values()) and cue
     finally:
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
