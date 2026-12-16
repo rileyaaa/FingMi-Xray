@@ -506,7 +506,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     private boolean wantsNativePlayback() {
         var active = controller();
         if (active == null || !isNativePlaybackCurrent()) return false;
-        int state = active.getPlaybackState();
+        // Current engine state can precede the controller's queued state update.
+        int state = player().getPlaybackState();
         // During buffering, isPlaying is false even if the stream is about to start.
         return (state == Player.STATE_BUFFERING || state == Player.STATE_READY) && active.getPlayWhenReady();
     }

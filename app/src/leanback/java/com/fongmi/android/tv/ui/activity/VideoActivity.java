@@ -1830,8 +1830,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private boolean isPlayingForControls() {
         if (isWebPlaybackActive()) return isWebPlaybackPlaying();
-        if (controller() == null) return false;
-        return player().isPlaying() || ((isDiscMenuActive() || (isEnded() && isIsoPlaybackOngoing())) && controller().getPlayWhenReady());
+        var active = controller();
+        if (active == null || !isNativePlaybackCurrent() || !active.getPlayWhenReady()) return false;
+        // Current engine state can precede the controller's queued state update.
+        int state = player().getPlaybackState();
+        // A play request remains active while the episode is buffering or temporarily suppressed.
+        return state == Player.STATE_BUFFERING || state == Player.STATE_READY
+                || isDiscMenuActive() || (isEnded() && isIsoPlaybackOngoing());
     }
 
     private void cancelInputForPlaybackChange() {

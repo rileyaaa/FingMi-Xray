@@ -593,8 +593,11 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public void onKeyCenter() {
-        if (!ownsCastPlayback() || controller() == null || player().isEmpty()) return;
-        if (player().isPlaying()) onPaused();
+        var active = controller();
+        if (!ownsCastPlayback() || active == null || player().isEmpty()) return;
+        // Current engine state can precede the controller's queued state update.
+        int state = player().getPlaybackState();
+        if (active.getPlayWhenReady() && (state == Player.STATE_BUFFERING || state == Player.STATE_READY)) onPaused();
         else onPlay();
         hideControl();
     }
