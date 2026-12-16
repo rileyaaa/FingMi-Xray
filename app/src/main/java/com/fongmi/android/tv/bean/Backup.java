@@ -58,7 +58,22 @@ public class Backup {
         AppDatabase.get().getKeepDao().insertOrUpdate(getKeep());
         AppDatabase.get().getConfigDao().insertOrUpdate(getConfig());
         AppDatabase.get().getHistoryDao().insertOrUpdate(getHistory());
-        for (Map.Entry<String, ?> entry : getPrefers().entrySet()) Prefers.put(entry.getKey(), entry.getValue());
+        getPrefers().forEach(Backup::restorePreference);
+    }
+
+    private static void restorePreference(String key, Object value) {
+        // JSON numbers do not preserve their SharedPreferences type. These
+        // settings are read as long even when their values fit in an int.
+        if (!"danmaku_duration".equals(key) && !"danmaku_fixed_duration".equals(key) && !key.startsWith("module_update_")) {
+            Prefers.put(key, value);
+            return;
+        }
+        if (!(value instanceof Number number)) return;
+        try {
+            Prefers.put(key, Long.parseLong(number.toString()));
+        } catch (NumberFormatException ignored) {
+            // Leave the current setting intact if the archive has no valid long for it.
+        }
     }
 
     public List<Site> getSite() {
