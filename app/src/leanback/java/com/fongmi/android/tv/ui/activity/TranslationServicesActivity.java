@@ -27,15 +27,24 @@ import com.google.android.material.appbar.MaterialToolbar;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 public final class TranslationServicesActivity extends BaseActivity {
 
     private static final String AUDIO = "audio";
+    private static final int MAX_CONFIRM_HISTORY = 32;
+
+    private record SortPress(int device, int key, long downTime) {
+    }
 
     private ViewTranslationServicesBinding binding;
     private TranslationServiceAutoSort autoSort;
     private TranslationServiceTabs tabs;
     @Nullable private TranslationServiceAdapter<?> moving;
-    private int confirmKey;
+    private final Set<SortPress> interceptedConfirms = new LinkedHashSet<>();
+    @Nullable private SortPress confirmation;
 
     public static void start(Activity activity) {
         start(activity, false);
@@ -92,6 +101,7 @@ public final class TranslationServicesActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (moving != null) finishSorting(false);
         tabs.refresh();
         autoSort.refreshAvailability();
     }
@@ -103,6 +113,18 @@ public final class TranslationServicesActivity extends BaseActivity {
         if (moving != null) finishSorting(false);
         tabs.refresh();
         autoSort.refreshAvailability();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) retireConfirmation();
+    }
+
+    @Override
+    protected void onPause() {
+        retireConfirmation();
+        super.onPause();
     }
 
     @Override
@@ -141,33 +163,61 @@ public final class TranslationServicesActivity extends BaseActivity {
     }
 
     private void finishSorting(boolean save) {
-        moving.finishMove(save);
+        TranslationServiceAdapter<?> adapter = moving;
         moving = null;
+        retireConfirmation();
+        adapter.finishMove(save);
         autoSort.setEnabled(true);
+    }
+
+    private void retireConfirmation() {
+        confirmation = null;
+    }
+
+    @Nullable
+    private SortPress sortPress(KeyEvent event) {
+        return switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A ->
+                    new SortPress(event.getDeviceId(), event.getKeyCode(), event.getDownTime());
+            default -> null;
+        };
+    }
+
+    private void trackConfirmation(SortPress press) {
+        confirmation = press;
+        interceptedConfirms.add(press);
+        // Keep retired presses separate from the active one: their late releases cannot click a focused row.
+        if (interceptedConfirms.size() > MAX_CONFIRM_HISTORY) {
+            Iterator<SortPress> oldest = interceptedConfirms.iterator();
+            oldest.next();
+            oldest.remove();
+        }
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
-        if (confirmKey != 0 && confirmKey == key) {
-            if (event.getAction() == KeyEvent.ACTION_UP) confirmKey = 0;
+        SortPress press = sortPress(event);
+        if (press != null && interceptedConfirms.contains(press)) {
+            if (event.getAction() == KeyEvent.ACTION_UP && press.equals(confirmation)) {
+                retireConfirmation();
+                if (moving != null && !event.isCanceled()) finishSorting(true);
+            }
             return true;
         }
         if (moving == null) return dispatchBrowseKeyEvent(event);
+        if (press != null) {
+            // A release whose DOWN began the long press belongs to the original focused row.
+            if (event.getAction() == KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event);
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) trackConfirmation(press);
+            return true;
+        }
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) moveWithRemote(key);
                 return true;
             }
             case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                return true;
-            }
-            case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
-                if (event.getAction() == KeyEvent.ACTION_UP) return super.dispatchKeyEvent(event);
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                    confirmKey = key;
-                    finishSorting(true);
-                }
                 return true;
             }
             default -> {
@@ -203,7 +253,11 @@ public final class TranslationServicesActivity extends BaseActivity {
 
     private void moveWithRemote(int key) {
         int position = moving.moveSelection(key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
-        if (position != RecyclerView.NO_POSITION) tabs.currentList().scrollToPosition(position);
+        if (position != RecyclerView.NO_POSITION) {
+            // The user moved to a different order before finishing the confirmation.
+            retireConfirmation();
+            tabs.currentList().scrollToPosition(position);
+        }
     }
 
     @Override
