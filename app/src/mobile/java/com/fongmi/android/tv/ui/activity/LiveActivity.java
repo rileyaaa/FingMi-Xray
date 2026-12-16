@@ -715,12 +715,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public boolean isPlayerLive() {
-        return player().isLive();
+        return mLive.isResolvedCatchup() || player().isLive();
     }
 
     @Override
     public boolean hasPlaybackSession() {
-        return mPlaybackKey != null && hasActivePlaybackSession();
+        return mPlaybackKey != null && mLive.canResumePosition() && hasActivePlaybackSession();
     }
 
     @Override
