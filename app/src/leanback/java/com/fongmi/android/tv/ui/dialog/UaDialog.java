@@ -1,9 +1,13 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.app.Dialog;
+import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
@@ -21,11 +25,32 @@ import org.greenrobot.eventbus.ThreadMode;
 
 public class UaDialog extends BaseAlertDialog {
 
+    private static final String STATE_ALLOW_SHORTCUT = "ua_allow_shortcut";
+    private static final String STATE_EDITED = "ua_edited";
+
     private DialogSingleInputBinding binding;
-    private boolean append = true;
+    private boolean allowShortcut = true;
+    private boolean edited;
+    private boolean trackingEdits;
 
     public static void show(FragmentActivity activity) {
         new UaDialog().show(activity.getSupportFragmentManager(), null);
+    }
+
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        trackingEdits = false;
+        allowShortcut = savedInstanceState == null || savedInstanceState.getBoolean(STATE_ALLOW_SHORTCUT, true);
+        edited = savedInstanceState != null && savedInstanceState.getBoolean(STATE_EDITED);
+        return super.onCreateDialog(savedInstanceState);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_ALLOW_SHORTCUT, allowShortcut);
+        outState.putBoolean(STATE_EDITED, edited);
     }
 
     @Override
@@ -53,7 +78,11 @@ public class UaDialog extends BaseAlertDialog {
         binding.text.addTextChangedListener(new CustomTextListener() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                detect(s.toString());
+                // Restoring the EditText from its view state is not a new edit.
+                if (!trackingEdits) return;
+                edited = true;
+                if (s.length() == 0) allowShortcut = true;
+                else if (s.length() > 1 || count == 0) allowShortcut = false;
             }
         });
         binding.text.setOnEditorActionListener((textView, actionId, event) -> {
@@ -62,22 +91,15 @@ public class UaDialog extends BaseAlertDialog {
         });
     }
 
-    private void detect(String s) {
-        if (append && "c".equalsIgnoreCase(s)) {
-            append = false;
-            binding.text.setText(Util.CHROME);
-        } else if (append && "o".equalsIgnoreCase(s)) {
-            append = false;
-            binding.text.setText(Util.OKHTTP);
-        } else if (s.length() > 1) {
-            append = false;
-        } else if (s.isEmpty()) {
-            append = true;
-        }
-    }
-
     private void onPositive(View view) {
-        ((UaListener) requireActivity()).setUa(binding.text.getText().toString().trim());
+        String text = binding.text.getText().toString();
+        String ua = text.trim();
+        // A shortcut is not a template until the user finishes the edit.
+        if (edited && allowShortcut && text.length() == 1) {
+            if ("c".equalsIgnoreCase(text)) ua = Util.CHROME;
+            else if ("o".equalsIgnoreCase(text)) ua = Util.OKHTTP;
+        }
+        ((UaListener) requireActivity()).setUa(ua);
         dismiss();
     }
 
@@ -95,12 +117,14 @@ public class UaDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        trackingEdits = true;
         setWidth(0.55f);
         EventBus.getDefault().register(this);
     }
 
     @Override
     public void onStop() {
+        trackingEdits = false;
         super.onStop();
         EventBus.getDefault().unregister(this);
     }
