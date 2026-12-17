@@ -39,7 +39,7 @@ def xray_probe_marker(raw):
 
 
 def tv_regression_marker(raw):
-    match = re.fullmatch(rb"mode=full\nscope=tv-regression(?:-vod)?\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    match = re.fullmatch(rb"mode=full\nscope=(?:tv-regression(?:-vod)?|tv-vod)\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
     if match is None:
         return False
     try:
@@ -64,6 +64,14 @@ def tv_catalog(folder):
         return False
 
 
+def tv_catalog_focus(folder):
+    try:
+        raw=marker_bytes(folder)
+        return tv_regression_marker(raw) and raw.startswith(b"mode=full\nscope=tv-vod\n")
+    except ValueError:
+        return False
+
+
 def xray_probe(folder):
     try:return xray_probe_marker(marker_bytes(folder))
     except ValueError:return False  # select_mode still refuses an invalid active marker
@@ -73,7 +81,8 @@ def select_mode(folder, *, record=False):
     raw=marker_bytes(folder)
     if tv_regression_marker(raw):
         if record:
-            print("TV_TEST_DUAL_ABI_REGRESSION_WITHOUT_XRAY", file=sys.stderr)
+            name="TV_TEST_DUAL_ABI_CATALOG_ONLY" if raw.startswith(b"mode=full\nscope=tv-vod\n") else "TV_TEST_DUAL_ABI_REGRESSION_WITHOUT_XRAY"
+            print(name, file=sys.stderr)
         return "full"
     if xray_probe_marker(raw):
         if record:print("TV_TEST_XRAY_CALL_PROBE",file=sys.stderr)

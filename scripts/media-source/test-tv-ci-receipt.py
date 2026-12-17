@@ -95,6 +95,30 @@ class Diagnostics(ut.TestCase):
         receipt.finish()
         self.assertEqual(receipt.load()["final"],"VERIFIED_TV_CATALOG")
 
+    def test_catalog_only_receipt_cannot_upgrade_to_the_full_sweep(self):
+        receipt=C["Receipt"](self.root/"tv-vod-only",WHO)
+        receipt.start(regression=True,catalog_focus=True)
+        self.assertEqual(receipt.load()["v"],C["CATALOG_FOCUS_VERSION"])
+        for phase in C["PHASES"][1:]:
+            receipt.advance(phase)
+        for abi in ABIS:
+            receipt.install(abi,"STARTED")
+            receipt.install(abi,"VERIFIED")
+            for case in ("A02","VOD_DETAIL"):
+                receipt.case(abi,case,"STARTED")
+                self.assertFalse(C["complete"](receipt.load()))
+                receipt.case(abi,case,"VERIFIED")
+        with self.assertRaisesRegex(ValueError,"ABI_STATE"):
+            receipt.case(ABIS[0],"MEDIA_HLS","STARTED")
+        receipt.finish()
+        body=receipt.load()
+        self.assertEqual(body["final"],"VERIFIED_TV_CATALOG_ONLY")
+        for key in ("VERIFIED_TV_CATALOG","VERIFIED_TV_REGRESSION","VERIFIED_BATCH"):
+            with self.assertRaisesRegex(ValueError,"RUN_STATE"):
+                C["check"]({**body,"final":key})
+        with self.assertRaisesRegex(ValueError,"CASE_ORDER"):
+            C["check"]({**body,"suite":C["CATALOG_SUITE"],"v":C["CATALOG_VERSION"],"final":"VERIFIED_TV_CATALOG"})
+
     def test_pre_android_never_pass(self):
         for phase in ("INITIAL","RUNNER_READY","AVD_READY"):
             body=self.report.load()

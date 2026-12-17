@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_catalog_focus"](project):
+        return CI["CATALOG_FOCUS_VERSION"]
     return CI["CATALOG_VERSION"] if LANES["tv_catalog"](project) else CI["REGRESSION_VERSION"]
 
 
@@ -1160,7 +1162,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     ("MEDIA_DASH", lambda: playback("DASH")),
                     ("MKV_TRANSPORT", lambda: playback("MKV", transport_only=True)),
                     ("MKV_VISUAL", lambda: playback("MKV", visual=True)))
-            if profile==CI["CATALOG_VERSION"]:
+            if profile in (CI["CATALOG_VERSION"],CI["CATALOG_FOCUS_VERSION"]):
                 def vod_detail():
                     if deadline-time.monotonic()<105:
                         print(abi,"VOD_DETAIL NOT_RUN_TIME")
@@ -1176,7 +1178,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                                 "VOD_MEDIA_ALREADY_REQUESTED"}
                         raise Stop(str(error) if str(error) in finite else "VOD_DETAIL_PROOF_NOT_MET") from None
                     return True
-                plan=(*plan,("VOD_DETAIL",vod_detail))
+                # The distinct catalog receipt cannot imply other playback trials took place.
+                plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
             require(tuple(label for label, _ in plan) == CI["case_order"](profile), "RECEIPT_LANE_MISMATCH")
             print(abi, "TV_REGRESSION_ONLY Xray save/check/runtime NOT_RUN")
         else:
@@ -1533,7 +1536,8 @@ def main():
             profile=regression_version(opt.mode)
             require(profile is None or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
             report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
-                         mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None, catalog=profile==CI["CATALOG_VERSION"])
+                         mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
+                         catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

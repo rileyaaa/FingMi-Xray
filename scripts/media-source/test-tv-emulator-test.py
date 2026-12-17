@@ -292,11 +292,13 @@ class Test(ut.TestCase):
         marker = names/"fingmi593-tv-test"
         exact = b"mode=full\nscope=tv-regression\nrun=20261217t175200z-01\n"
         catalog=exact.replace(b"scope=tv-regression",b"scope=tv-regression-vod")
-        for raw, valid in ((exact,True),(catalog,True),(exact.replace(b"20261217",b"20261232"),False),
+        focused=exact.replace(b"scope=tv-regression",b"scope=tv-vod")
+        for raw, valid in ((exact,True),(catalog,True),(focused,True),(focused+b"\n",False),(exact.replace(b"20261217",b"20261232"),False),
                            (exact+b"extra",False),(exact.replace(b"-01",b"-00"),False)):
             marker.write_bytes(raw)
             self.assertEqual(lanes["tv_regression"](self.tmp),valid)
             self.assertEqual(lanes["tv_catalog"](self.tmp),raw==catalog)
+            self.assertEqual(lanes["tv_catalog_focus"](self.tmp),raw==focused)
             self.assertFalse(lanes["xray_probe"](self.tmp))
             if valid:
                 self.assertEqual(lanes["select_mode"](self.tmp),"full")
@@ -325,6 +327,27 @@ class Test(ut.TestCase):
         self.assertEqual([args[2] for args,_ in setup["run_media_case"].call_args_list],[assets]*4)
         self.assertTrue(setup["run_media_case"].call_args_list[2].kwargs["transport_only"])
         self.assertTrue(setup["run_media_case"].call_args_list[3].kwargs["visual"])
+        self.assertEqual(setup["adb"].call_args.args,("uninstall",PKG))
+
+    def test_catalog_only_dispatches_one_catalog_trial_no_other_playback_or_native(self):
+        with open(self.tmp/"sample.mp4","wb") as stream:stream.write(b"synthetic MP4")
+        setup=dict(package_info=Mock(),manifest=Mock(),adb=Mock(return_value="Success"),
+                   shell=Mock(return_value=""),resume_suite=Mock(),clean_activity=Mock(),
+                   draft_suite=Mock(),qr_suite=Mock(),media_suite=Mock(),direct_live_suite=Mock(),run_media_case=Mock())
+        report=Mock()
+        report.load.return_value={"v":T["CI"]["CATALOG_FOCUS_VERSION"]}
+        fake=Mock()
+        assets={"MKV":{"/tracks.mkv":b"synthetic MKV"}}
+        with patch.dict(G,REPORT=report,**setup),patch.object(T["runpy"],"run_path",return_value={"run":fake}) as loader, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(T["batch"]("b",self.tmp,self.tmp,"f"*64,regression=(assets,T["time"].monotonic()+150)),[])
+        self.assertEqual([args[1:] for args,_ in report.case.call_args_list],
+                         [("A02","STARTED"),("A02","VERIFIED"),("VOD_DETAIL","STARTED"),("VOD_DETAIL","VERIFIED")])
+        self.assertTrue(loader.call_args.args[0].endswith("/tv-ci-vod.py"))
+        self.assertEqual(fake.call_args.args[2:4],(b"synthetic MP4",b"synthetic MKV"))
+        for unused in ("resume_suite","draft_suite","qr_suite","media_suite","direct_live_suite","run_media_case"):
+            setup[unused].assert_not_called()
+        setup["clean_activity"].assert_called_once_with()
         self.assertEqual(setup["adb"].call_args.args,("uninstall",PKG))
 
     def test_safe_crash_evidence(self):

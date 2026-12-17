@@ -322,8 +322,10 @@ HOME_LABELS={
     "setting":frozenset(("Setting","設定","设置")),
 }
 MENU_ROW="androidx.leanback.widget.HorizontalGridView"
-HOME_WINDOW=re.compile(r"^[ 	]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
-                       +re.escape(PKG)+r"/(?:"+re.escape(PKG)+r")?\.ui\.activity\.HomeActivity\}[ 	]*$",re.M)
+CATALOG_WINDOWS={name:re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
+                               +re.escape(PKG)+r"/(?:(?:"+re.escape(PKG)+r")?\.ui\.activity\.)"
+                               +name+r"\}[ \t]*$")
+                 for name in ("HomeActivity","VodActivity","VideoActivity")}
 EMPTY_CATEGORY=frozenset(("Nothing here 👀","這裡什麼都沒有 👀","这里什麽都没有 👀"))
 
 
@@ -433,19 +435,18 @@ def home_state(nodes):
     return HomeState((bounds(title),bounds(grid),bounds(row)),roles,tuple(p.shape for _,p in items),role)
 
 
-def current_home_window(tv):
+def current_window(tv,activity):
     lines=[line for line in tv["shell"]("dumpsys","window").splitlines()
            if line.lstrip().startswith("mCurrentFocus=")]
-    hit=HOME_WINDOW.fullmatch(lines[0]) if len(lines)==1 else None
+    hit=CATALOG_WINDOWS[activity].fullmatch(lines[0]) if len(lines)==1 else None
     return hit[1] if hit is not None else None
 
 
-def home_key(tv,key):
+def dpad_key(tv,key,reason="VOD_HOME_KEY_ACK_UNAVAILABLE"):
     # One completed shell dispatch (not acceptance by the app). Anything
     # ambiguous ends the trial; no alternate gesture or second activation.
     status=tv["shell"]("input","dpad","keyevent","KEYCODE_"+key,timeout=6,check=False)
-    tv["require"](status.returncode==0 and isinstance(status.stdout,str) and not status.stdout.strip(),
-                  "VOD_HOME_KEY_ACK_UNAVAILABLE")
+    tv["require"](status.returncode==0 and isinstance(status.stdout,str) and not status.stdout.strip(),reason)
 
 
 def acquire_home_vod(tv, inspect, verify, report):
@@ -468,7 +469,7 @@ def acquire_home_vod(tv, inspect, verify, report):
             req(i>0,"VOD_HOME_FOCUS_UNWITNESSED")
             key,want="DPAD_LEFT",prior.roles[i-1]
         verify()
-        home_key(tv,key)
+        dpad_key(tv,key)
         after=inspect()
         req(after is not None and after.surface==anchor.surface and after.roles==anchor.roles and
             (after.focus in after.roles if want is None else after.focus==want),
@@ -477,6 +478,13 @@ def acquire_home_vod(tv, inspect, verify, report):
         req(confirm is not None and confirm==after,"VOD_HOME_MENU_CHANGED")
         prior=after
     raise tv["Stop"]("VOD_HOME_NAVIGATION_BOUND")
+
+
+@dataclass(frozen=True)
+class CategoryState:
+    layout: tuple
+    card: CatalogPick
+    focus: str|None
 
 
 def category_card(nodes):
@@ -497,7 +505,13 @@ def category_card(nodes):
     if grid is None or not in_rect(bounds(pager),bounds(grid)) or empty is not None:
         return "LAYOUT",None
     card=scoped_pick(grid,"name",{SHOW},(bounds(header),bounds(tab),bounds(pager)))
-    return ("READY" if card is not None else "CARD"),card
+    if card is None or card.owner.get("focusable")!="true":
+        return "CARD",None
+    # Exact single active view: a selected category or another visible card
+    # is not the focused exact card. Never infer focus from a touch position.
+    here=one(n for n in nodes if n.get("focused")=="true")
+    focus=("card" if here is card.owner else "tab" if here is tab and tab.get("focusable")=="true" else None)
+    return "READY",CategoryState((bounds(header),bounds(tab),bounds(pager),bounds(grid)),card,focus)
 
 
 def catalog_navigation(tv, journal, report):
@@ -505,22 +519,20 @@ def catalog_navigation(tv, journal, report):
     pid=tv["shell"]("pidof",PKG)
     req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"VOD_CATALOG_PID")
     def owns(activity):
-        return tv["focus"](activity) and tv["shell"]("pidof",PKG)==pid
-    def snapshot(activity, reader):
-        req(owns(activity),"VOD_CATALOG_OWNER_CHANGED")
-        result=reader(tv["ui"]())
-        req(owns(activity),"VOD_CATALOG_OWNER_CHANGED")
-        return result
+        return current_window(tv,activity) and tv["shell"]("pidof",PKG)==pid
+    def owned_window(activity, token):
+        req(current_window(tv,activity)==token and tv["shell"]("pidof",PKG)==pid,
+            "VOD_CATALOG_OWNER_CHANGED")
     def gate(kind,reason):
         try:
             return journal.gate(kind)
         except ValueError:
             raise tv["Stop"](reason) from None
 
-    window=current_home_window(tv)
+    window=current_window(tv,"HomeActivity")
     req(window is not None,"VOD_HOME_WINDOW_UNWITNESSED")
     def verify_home():
-        req(tv["shell"]("pidof",PKG)==pid and current_home_window(tv)==window,"VOD_CATALOG_OWNER_CHANGED")
+        owned_window("HomeActivity",window)
     def inspect_home():
         verify_home()
         actual=home_state(tv["ui"]())
@@ -530,17 +542,24 @@ def catalog_navigation(tv, journal, report):
     acquire_home_vod(tv,inspect_home,verify_home,report)
     verify_home()
     category_gate=gate("category","VOD_CATEGORY_PREEXISTING")
-    home_key(tv,"DPAD_CENTER")
+    dpad_key(tv,"DPAD_CENTER")
     tv["wait"](lambda:owns("VodActivity"),"VOD_CATALOG_NOT_OPEN",12)
     report("CATALOG_OPEN")
     tv["wait"](lambda:owns("VodActivity") and journal.follows("category",category_gate),
                "VOD_CATEGORY_RESPONSE_UNWITNESSED",12)
     report("CATEGORY_RESPONSE")
 
+    category_window=current_window(tv,"VodActivity")
+    req(category_window is not None,"VOD_CATALOG_OWNER_CHANGED")
+    def verify_card():
+        owned_window("VodActivity",category_window)
+
     last="LAYOUT"
     def card():
         nonlocal last
-        last,result=snapshot("VodActivity",category_card)
+        verify_card()
+        last,result=category_card(tv["ui"]())
+        verify_card()
         return result
     try:
         first=tv["wait"](card,"VOD_CATEGORY_CARD_WAIT",12)
@@ -555,11 +574,23 @@ def catalog_navigation(tv, journal, report):
     confirmed=card()
     req(confirmed is not None and confirmed==first,"VOD_CATEGORY_CARD_CHANGED")
     report("CATEGORY_EXACT_CARD")
-    req(owns("VodActivity"),"VOD_CATALOG_OWNER_CHANGED")
+    req(confirmed.focus in ("tab","card"),"VOD_CATEGORY_CARD_FOCUS_UNWITNESSED")
+    if confirmed.focus=="tab":
+        verify_card()
+        dpad_key(tv,"DPAD_DOWN","VOD_CARD_KEY_ACK_UNAVAILABLE")
+        focused=card()
+        req(focused is not None and focused.layout==confirmed.layout and focused.focus=="card",
+            "VOD_CATEGORY_CARD_FOCUS_MOVE_UNWITNESSED")
+        req(card()==focused,"VOD_CATEGORY_CARD_CHANGED")
+    report("CATEGORY_CARD_FOCUS")
+    verify_card()
     detail_gate=gate("detail","VOD_DETAIL_PREEXISTING")
-    tv["tap"](confirmed.label)
+    dpad_key(tv,"DPAD_CENTER","VOD_CARD_KEY_ACK_UNAVAILABLE")
+    tv["wait"](lambda:owns("VideoActivity"),"VOD_DETAIL_SCREEN_UNWITNESSED",15)
+    report("DETAIL_OPEN")
     tv["wait"](lambda:owns("VideoActivity") and journal.follows("detail",detail_gate),
-               "VOD_DETAIL_NOT_OPEN",15)
+               "VOD_DETAIL_RESPONSE_UNWITNESSED",12)
+    report("DETAIL_RESPONSE")
 
 
 def show_catalog(tv, origin, journal, report):

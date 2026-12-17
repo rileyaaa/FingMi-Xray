@@ -172,7 +172,8 @@ class Scene:
     def __init__(self,kind,lang="Vod"):
         self.kind=kind;self.lang=lang;self.now=1;self.activity="SettingActivity"
         self.journal=Journal(clock=lambda:self.now)
-        self.actions=[];self.report=[];self.home_reads=0;self.category_reads=0;self.dpad=[]
+        self.actions=[];self.report=[];self.home_reads=0;self.category_reads=0;self.dpad=[];self.card_keys=[]
+        self.card_focus={"CARD_ALREADY_FOCUSED":"card","CARD_FOCUS_UNKNOWN":"unknown"}.get(kind,"tab")
         self.role={"FROM_SETTING":"setting","FROM_FULL_MENU":"setting","FROM_TITLE":"title","TITLE_DOWN_IGNORED":"title",
             "MOVE_WRONG_NEIGHBOUR":"setting","MOVE_IGNORED":"setting","MOVE_ACK_UNKNOWN":"setting",
             "FOCUS_UNKNOWN":"missing","UNNAMED_SIBLING":"setting","FOCUS_IN_FOREIGN_ROW":"other"}.get(kind,"vod")
@@ -200,7 +201,12 @@ class Scene:
         if args==("pidof",PKG):
             return "88" if self.kind=="OWNER_CHANGED" and self.home_reads>=2 else "42"
         if args==("dumpsys","window"):
-            token="249a" if self.kind=="WINDOW_CHANGED" and self.home_reads>=2 else "48ab"
+            if self.activity=="HomeActivity":
+                token="249a" if self.kind=="WINDOW_CHANGED" and self.home_reads>=2 else "48ab"
+            elif self.activity=="VodActivity":
+                token="33a1" if self.kind=="CATEGORY_WINDOW_CHANGED" and self.category_reads>=2 else "33a0"
+            else:
+                token="12ea"
             app=PKG+"/.ui.activity."+self.activity
             if self.kind=="WRONG_WINDOW":
                 app=PKG+"/.ui.activity.HomeActivityLookalike"
@@ -210,6 +216,22 @@ class Scene:
             return rows
         assert kw=={"timeout":6,"check":False} and args[:3]==("input","dpad","keyevent"),args
         key=args[3].removeprefix("KEYCODE_")
+        if self.activity=="VodActivity":
+            self.card_keys.append(key)
+            self.now+=1
+            if key=="DPAD_DOWN":
+                assert self.card_focus=="tab" and self.card_keys.count(key)==1
+                if self.kind=="CARD_DOWN_ACK_UNKNOWN":return SimpleNamespace(returncode=0,stdout="unrecognized ack")
+                if self.kind!="CARD_DOWN_STAYS_TAB":self.card_focus="card"
+            else:
+                assert key=="DPAD_CENTER" and self.card_focus=="card" and self.card_keys.count(key)==1
+                self.actions.append(SHOW)
+                if self.kind=="CARD_CENTER_ACK_UNKNOWN":return SimpleNamespace(returncode=0,stdout="unrecognized ack")
+                if self.kind!="DETAIL_UNCONFIRMED":self.activity="VideoActivity"
+                if self.kind not in ("DETAIL_UNCONFIRMED","DETAIL_NOT_FETCHED"):
+                    if self.kind=="DETAIL_STALE_AFTER_CENTER":self.journal.start_catalog("detail",self.now-2)
+                    self.journal.complete("detail",self.now)
+            return SimpleNamespace(returncode=0,stdout="")
         self.dpad.append(key)
         assert self.activity=="HomeActivity"
         if key=="DPAD_DOWN":
@@ -272,7 +294,8 @@ class Scene:
         elif self.activity=="VodActivity":
             self.category_reads+=1
             tabs=catalog_node(root,"recycler",(0,0,1920,70))
-            catalog_node(tabs,"text",(65,18,230,60),text=CATEGORY if self.kind!="WRONG_CATEGORY" else "Different category")
+            catalog_node(tabs,"text",(65,18,230,60),text=CATEGORY if self.kind!="WRONG_CATEGORY" else "Different category",
+                         focusable=True,focused=self.card_focus=="tab")
             pager=catalog_node(root,"pager",(0,70,1920,1080))
             body=catalog_node(pager,"progressLayout",(0,70,1920,1080))
             if self.kind=="EMPTY_CATEGORY":
@@ -280,7 +303,8 @@ class Scene:
             else:
                 grid=catalog_node(body,"recycler",(0,95,1920,1080))
                 card=catalog_node(grid if self.kind!="CARD_OUTSIDE_PAGER" else root,
-                                  "",(35,120,320,510),click=True)
+                                  "",(35,120,320,510),click=True,focusable=self.kind!="CARD_NOT_FOCUSABLE",
+                                  focused=self.card_focus=="card" or self.kind=="CARD_FOCUS_AMBIGUOUS")
                 shift=9 if self.kind=="CARD_MOVED" and self.category_reads>=2 else 0
                 if self.kind not in ("POSTER_NO_CARD","CARD_MISSING"):
                     catalog_node(card,"name",(55+shift,430,290+shift,488),text=SHOW,
@@ -292,14 +316,7 @@ class Scene:
             raise AssertionError("snapshot attempted in unknown activity")
         return list(root.iter("node"))
     def tap(self,node):
-        title=node.get("text")
-        assert node.get("package")==PKG and title==SHOW and self.activity=="VodActivity","Home re-tap or unknown card"
-        self.actions.append(title)
-        self.now+=1
-        if self.kind=="DETAIL_UNCONFIRMED":
-            return
-        self.activity="VideoActivity"
-        self.journal.complete("detail",self.now)
+        raise AssertionError("No coordinate tap on this synthetic TV path")
     def wait(self,predicate,label,_seconds):
         for _ in range(3):
             self.now+=1
@@ -315,7 +332,8 @@ class Scene:
             return str(err)
         return "VERIFIED"
 
-success=["HOME_SOURCE_MENU","HOME_VOD_FOCUS","CATALOG_OPEN","CATEGORY_RESPONSE","CATEGORY_EXACT_CARD"]
+success=["HOME_SOURCE_MENU","HOME_VOD_FOCUS","CATALOG_OPEN","CATEGORY_RESPONSE","CATEGORY_EXACT_CARD",
+         "CATEGORY_CARD_FOCUS","DETAIL_OPEN","DETAIL_RESPONSE"]
 cases=(
     ("NORMAL","VERIFIED",2),("CONFIG_ZH_TW","VERIFIED",2),("CONFIG_ZH_CN","VERIFIED",2),
     ("FROM_SETTING","VERIFIED",2),("FROM_FULL_MENU","VERIFIED",2),("FROM_TITLE","VERIFIED",2),
@@ -347,7 +365,17 @@ cases=(
     ("FOREIGN_CARD","VOD_CATEGORY_CARD_UNWITNESSED",1),
     ("CARD_MOVED","VOD_CATEGORY_CARD_CHANGED",1),
     ("DETAIL_PREEXISTING","VOD_DETAIL_PREEXISTING",1),("DETAIL_INFLIGHT","VOD_DETAIL_PREEXISTING",1),
-    ("DETAIL_UNCONFIRMED","VOD_DETAIL_NOT_OPEN",2),
+    ("CARD_ALREADY_FOCUSED","VERIFIED",2),
+    ("CARD_NOT_FOCUSABLE","VOD_CATEGORY_CARD_UNWITNESSED",1),
+    ("CARD_FOCUS_UNKNOWN","VOD_CATEGORY_CARD_FOCUS_UNWITNESSED",1),
+    ("CARD_FOCUS_AMBIGUOUS","VOD_CATEGORY_CARD_FOCUS_UNWITNESSED",1),
+    ("CARD_DOWN_STAYS_TAB","VOD_CATEGORY_CARD_FOCUS_MOVE_UNWITNESSED",1),
+    ("CARD_DOWN_ACK_UNKNOWN","VOD_CARD_KEY_ACK_UNAVAILABLE",1),
+    ("CATEGORY_WINDOW_CHANGED","VOD_CATALOG_OWNER_CHANGED",1),
+    ("CARD_CENTER_ACK_UNKNOWN","VOD_CARD_KEY_ACK_UNAVAILABLE",2),
+    ("DETAIL_UNCONFIRMED","VOD_DETAIL_SCREEN_UNWITNESSED",2),
+    ("DETAIL_NOT_FETCHED","VOD_DETAIL_RESPONSE_UNWITNESSED",2),
+    ("DETAIL_STALE_AFTER_CENTER","VOD_DETAIL_RESPONSE_UNWITNESSED",2),
 )
 for kind,expected,count in cases:
     lang={"CONFIG_ZH_TW":"點播","CONFIG_ZH_CN":"点播"}.get(kind,"Vod")
@@ -362,6 +390,11 @@ for kind,expected,count in cases:
     assert scene.report==success[:len(scene.report)] and (expected!="VERIFIED" or scene.report==success)
     if expected=="VERIFIED":
         assert scene.journal.has("detail") and scene.activity=="VideoActivity"
+    expected_card=[]
+    if count==2 or kind in {"CARD_DOWN_STAYS_TAB","CARD_DOWN_ACK_UNKNOWN","DETAIL_PREEXISTING","DETAIL_INFLIGHT"}:
+        if kind!="CARD_ALREADY_FOCUSED":expected_card.append("DPAD_DOWN")
+    if count==2:expected_card.append("DPAD_CENTER")
+    assert scene.card_keys==expected_card,(kind,scene.card_keys)
     print("VOD_HOME_DPAD",kind,expected,"CENTER",scene.dpad.count("DPAD_CENTER"),"MOVES",
-          len(scene.dpad)-scene.dpad.count("DPAD_CENTER"),"CARD_TAPS",int(count==2))
+          len(scene.dpad)-scene.dpad.count("DPAD_CENTER"),"CARD_KEYS",len(scene.card_keys))
 print(f"VOD_CATALOG_ENTRY_FIXTURES {len(cases)}/{len(cases)}; actual clocked harness, fake TV only")
