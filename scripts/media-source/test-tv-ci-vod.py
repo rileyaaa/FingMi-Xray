@@ -399,8 +399,8 @@ cases=(
     ("CATEGORY_WINDOW_CHANGED","VOD_CATALOG_OWNER_CHANGED",1),
     ("CARD_CENTER_ACK_UNKNOWN","VOD_CARD_KEY_ACK_UNAVAILABLE",2),
     ("DETAIL_UNCONFIRMED","VOD_DETAIL_SCREEN_UNWITNESSED",2),
-    ("DETAIL_PID_REPLACED","VOD_DETAIL_OWNER_CHANGED",2),
-    ("DETAIL_WINDOW_REPLACED","VOD_DETAIL_OWNER_CHANGED",2),
+    ("DETAIL_PID_REPLACED","VOD_DETAIL_OWNER_CHANGED_PID",2),
+    ("DETAIL_WINDOW_REPLACED","VOD_DETAIL_OWNER_CHANGED_WINDOW",2),
     ("DETAIL_NOT_FETCHED","VOD_DETAIL_RESPONSE_UNWITNESSED",2),
     ("DETAIL_STALE_AFTER_CENTER","VOD_DETAIL_RESPONSE_UNWITNESSED",2),
 )
@@ -427,7 +427,8 @@ for kind,expected,count in cases:
 print(f"VOD_CATALOG_ENTRY_FIXTURES {len(cases)}/{len(cases)}; actual clocked harness, fake TV only")
 
 # The real active detail path consumes a finite read-only result; not an
-# XML fallback. Both independent window identities must remain unchanged.
+# XML fallback. App PID/Window stay fixed, while independently verified
+# accessibility registrations can legitimately be renewed.
 class Snapshot:
     def __init__(self, detail=None, reason="VOD_DETAIL_NOT_READY"):
         self.detail,self.reason=detail,reason
@@ -437,7 +438,7 @@ def finite(window):
     return Snapshot(SimpleNamespace(window=window,order=EPISODES,direction="→",focus=ep.focus,shape=ep.shape))
 
 def detail_adapter(snapshots):
-    look=iter(snapshots);state={"app":"12ea","pid":"42","keys":[]}
+    look=iter(snapshots);state={"app":"12ea","pid":"42","keys":[],"notes":[]}
     def shell(*args,**kw):
         if args==("pidof",PKG):return state["pid"]
         if args==("dumpsys","window"):
@@ -449,28 +450,33 @@ def detail_adapter(snapshots):
         item=next(look)
         return item(state) if callable(item) else item
     tv={"require":require,"Stop":Stop,"shell":shell,"ui":lambda: (_ for _ in ()).throw(AssertionError("forbidden detail XML fallback"))}
-    return (*L["direct_detail"](tv,L["DetailOwner"]("42","12ea"),helper),state)
+    return (*L["direct_detail"](tv,L["DetailOwner"]("42","12ea"),helper,state["notes"].append),state)
 
 inspect,send,state=detail_adapter((Snapshot(),finite(91),finite(91)))
 assert inspect() is None and inspect()==inspect()==ep and not state["keys"]
 send("DPAD_DOWN");assert state["keys"]==["KEYCODE_DPAD_DOWN"]
-inspect,send,state=detail_adapter((finite(91),finite(92)))
-assert inspect()==ep
+inspect,send,state=detail_adapter((finite(91),finite(92),finite(93)))
+assert inspect()==inspect()==inspect()==ep and state["notes"]==["ACCESSIBILITY_REGISTRATION_CHANGED"]
+assert not state["keys"]
+def different_app_window(state):
+    state["app"]="12ed"
+    return finite(91)
+inspect,send,state=detail_adapter((different_app_window,))
 try:inspect()
-except Stop as error:assert str(error)=="VOD_DETAIL_OWNER_CHANGED" and not state["keys"]
-else:raise AssertionError("Different UI window accepted")
+except Stop as error:assert str(error)=="VOD_DETAIL_OWNER_CHANGED_WINDOW" and not state["keys"] and not state["notes"]
+else:raise AssertionError("Replacement of the real app window accepted")
 def replaced(state):
     state["pid"]="99"
     return finite(91)
 inspect,send,state=detail_adapter((replaced,))
 try:inspect()
-except Stop as error:assert str(error)=="VOD_DETAIL_OWNER_CHANGED" and not state["keys"]
+except Stop as error:assert str(error)=="VOD_DETAIL_OWNER_CHANGED_PID" and not state["keys"]
 else:raise AssertionError("Different process accepted after readback")
 inspect,send,state=detail_adapter((Snapshot(reason="do not echo arbitrary helper output"),))
 try:inspect()
 except Stop as error:assert str(error)=="VOD_DETAIL_HELPER_REFUSED" and not state["keys"]
 else:raise AssertionError("Non-finite failure accepted")
-print("VOD_DIRECT_READBACK_BOUNDARIES 4/4 no raw XML fallback, foreign helper window or changed PID")
+print("VOD_DIRECT_READBACK_BOUNDARIES 5/5 no raw XML fallback or replacement of the real app Window/PID")
 
 # Execute the actual production-independent VOD harness with finite reads in
 # one continuous trial, not just isolated transition methods. The catalog

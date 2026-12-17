@@ -520,7 +520,10 @@ class DetailOwner:
     window: str
 
     def verify(self,tv,phase):
-        tv["require"](current_window(tv,"VideoActivity")==self.window and tv["shell"]("pidof",PKG)==self.pid,phase)
+        # Keep the shell's real Window token and process from the original
+        # category entry. Never reacquire either at a later read or key.
+        tv["require"](tv["shell"]("pidof",PKG)==self.pid,phase+"_PID")
+        tv["require"](current_window(tv,"VideoActivity")==self.window,phase+"_WINDOW")
 
 
 def catalog_navigation(tv, journal, report):
@@ -716,15 +719,16 @@ def advance_episode(tv, proof, label, owner, request):
     tv["wait"](two,"VOD_EPISODE_NOT_ADVANCING",20)
 
 
-def direct_detail(tv, owner, controls):
+def direct_detail(tv, owner, controls, note=lambda _:None):
     # The detail screen already has an exact app Activity/window token and
     # process from the catalog action. The scoped helper is read-only and
     # adds same-window UiAutomation structure, never an idle tree dump.
-    snapshot_window=None
+    registration=None
+    reported_registration=False
     def verify():
         owner.verify(tv,"VOD_DETAIL_OWNER_CHANGED")
     def inspect():
-        nonlocal snapshot_window
+        nonlocal registration,reported_registration
         verify()
         answer=controls("VOD_DETAIL",timeout=8)
         verify()
@@ -737,8 +741,14 @@ def direct_detail(tv, owner, controls):
         view=answer.detail
         tv["require"](view is not None and type(view.window) is int and view.window>0,
                       "VOD_DETAIL_HELPER_REFUSED")
-        if snapshot_window is None:snapshot_window=view.window
-        tv["require"](view.window==snapshot_window,"VOD_DETAIL_OWNER_CHANGED")
+        # One `am instrument` connection at a time. Android 11 may remove
+        # and re-register the same Activity's accessibility connection, so
+        # its accessibility ID is meaningful in the helper's two samples,
+        # not as a persistent WindowManager token across helper sessions.
+        if registration is not None and registration!=view.window and not reported_registration:
+            note("ACCESSIBILITY_REGISTRATION_CHANGED")
+            reported_registration=True
+        registration=view.window
         return Detail(view.order,view.direction,view.focus,view.shape)
     def key(name):
         verify()
@@ -761,11 +771,11 @@ def prime_detail(tv, first, inspect, key, report):
     report("DETAIL_FLAG_FOCUS")
 
 
-def run(tv, proof, mp4, mkv, report, *, controls):
+def run(tv, proof, mp4, mkv, report, *, controls, note=lambda _:None):
     # tv-ci-media-proof.parse must explicitly allow this one synthetic title.
     with catalog_server(tv,mp4,mkv) as (origin,journal):
         owner=show_catalog(tv,origin,journal,report)
-        inspect,key=direct_detail(tv,owner,controls)
+        inspect,key=direct_detail(tv,owner,controls,note)
         navigation={**tv,"key":key}
         start=tv["wait"](inspect,"VOD_INITIAL_ORDER_UNAVAILABLE",12)
         trial=Rehearsal(start)
