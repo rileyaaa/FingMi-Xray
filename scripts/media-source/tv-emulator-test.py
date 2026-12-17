@@ -33,6 +33,7 @@ LANES = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-lane.py")))
 MODES = LANES["ANDROID_MODES"]
 MEDIA_MODES = LANES["MEDIA_MODES"]
 MEDIA = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media.py")))
+CUE = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-cue.py")))
 MEDIA_ASSETS = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-media-assets.py")))
 
 
@@ -1137,6 +1138,7 @@ def batch(abi, apk, root, expected=None):
 def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
     env=dict(globals())
     prefix="MEDIA_"+family
+    visual=tracks_only and REPORT.load()["v"]==CI["MKV_VISUAL_VERSION"]
     if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
         REPORT.observe(abi,prefix+"_SKIP","NOT_RUN_INPUTS" if assets is None else "NOT_RUN_TIME")
         return False
@@ -1156,11 +1158,12 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
     env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell, remaining=remaining)
     def report(kind, field, value):
         if (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
-                or (tracks_only and field in CI["MKV_TRACK_STEPS"])):
+                or (tracks_only and field in CI["MKV_TRACK_STEPS"]) or
+                (visual and field in CI["MKV_CUE_STEPS"])):
             # Keep the broad-media receipt vocabulary. The precise finite
             # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
-                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], CI["MKV_TRANSPORT_VERSION"], CI["MKV_TRACK_VERSION"])
+                             and REPORT.load()["v"] in (CI["MEDIA_VERSION"], CI["MKV_TRANSPORT_VERSION"], *CI["MKV_VERSIONS"])
                              and value in CI["HLS_PUBLICATION_OUTCOMES"] else value)
             REPORT.observe(abi,prefix+"_"+field,receipt_value)
         print(abi,"MEDIA",kind,field,value)
@@ -1173,9 +1176,15 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
             answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
-                                time.sleep,time.monotonic,tracks_only=tracks_only)
+                                time.sleep,time.monotonic,tracks_only=tracks_only,visual=visual)
         except ValueError:
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
+        if visual:
+            cue = (CUE["run"](env,MEDIA["loopback"],controls,lambda field,value:report(family,field,value),
+                              time.sleep,time.monotonic) if answer and controls is not None else None)
+            report(family,"SUBTITLE_CUE","VERIFIED" if cue else "NOT_RUN" if cue is None else "ASSERTION_NOT_MET")
+            if answer and not cue:
+                require(False,"MEDIA_CUE_NOT_WITNESSED")
         if answer is None:  # Playback still has its own positive evidence.
             return False
         require(answer,"MEDIA_CONTROL_NOT_WITNESSED")
@@ -1389,7 +1398,8 @@ def main():
         require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
         report = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
         if opt.action == "preflight":
-            report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"])
+            report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
+                         mkv_visual=opt.mode==LANES["MKV_MODE"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

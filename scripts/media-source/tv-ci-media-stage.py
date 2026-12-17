@@ -131,6 +131,7 @@ def stage(tmp, sdk, java, who, *, hls_only=False, checkout_fixtures=False, mkv_o
         pinned = checkout_fixture_pins()
         try:
             pinned["check_assets"]()
+            if mkv_only:runpy.run_path(str(HERE / "tv-ci-cue.py"))["locked_fixture"]()
         except ValueError:
             report.finish(pinned["REJECTED"])
             raise

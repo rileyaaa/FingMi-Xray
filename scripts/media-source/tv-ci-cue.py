@@ -1,0 +1,126 @@
+"""Seek-free pixel evidence for one locked synthetic subtitle timeline; no screenshot leaves the guest."""
+from pathlib import Path
+import re
+import runpy
+
+HERE = Path(__file__).resolve().parent
+PINS = runpy.run_path(str(HERE / "tv-ci-pinned-media.py"))
+PROOF = runpy.run_path(str(HERE / "tv-ci-media-proof.py"))
+TITLE = "AtlasMKVProof"  # Retain the same supported TV fullscreen helper path.
+PATH = "/cue-visual.mkv"
+PIN = [45465, "26ca93cb240381d58cebb9efe312a379d8e208c1ebd3ec0495e0f0d2209c3909"]
+# The sole cue is active from 27.000 to 48.000 s. Guard bands allow for the
+# Android 11 MediaSession publication lag and bounded guest screenshot latency.
+PHASES = (("CUE_LEAD", 8000, 21000, "CUEEMPTY"),
+          ("CUE_ACTIVE", 31000, 41000, "CUEOVERLAY"),
+          ("CUE_TAIL", 53000, 60500, "CUEEMPTY"))
+
+
+def locked_fixture():
+    try:
+        path = HERE / "fixtures/synthetic-cue-v1.mkv"
+        data = PINS["checked_file"](path, 65536)
+        PINS["pin"](data, 65536, PIN)
+        if data[:4] != bytes.fromhex("1a45dfa3"):
+            raise ValueError
+        return data
+    except (OSError, RuntimeError, ValueError):
+        raise ValueError("CUE_FIXTURE_UNVERIFIED") from None
+
+
+def time_phases(snapshot, controls, report, sleep, clock, deadline):
+    """Require chronological owner-checked clock bands around each actual pixel observation."""
+    previous = None
+    for field, low, high, mode in PHASES:
+        while clock()<deadline:
+            sample = snapshot()
+            if sample is None or sample.position>high:
+                report(field, "ASSERTION_NOT_MET")
+                return False
+            if sample.position>=low and (previous is None or sample.updated>previous.updated):
+                break
+            sleep(.7)
+        else:
+            report(field, "ASSERTION_NOT_MET")
+            return False
+        # Always recheck playback after the guest witness. A timeout, ownership
+        # break, stale next phase or a late sample cannot be credited as pixels.
+        evidence = controls(mode, timeout=6)
+        after = snapshot() if clock()<deadline else None
+        if not evidence or after is None or not sample.position<=after.position<=high or after.updated<sample.updated:
+            report(field, "ASSERTION_NOT_MET")
+            return False
+        report(field, "VERIFIED")
+        previous=after
+    return True
+
+
+def run(tv, open_server, controls, report, sleep, clock):
+    shell, pkg = tv["shell"], tv["PKG"]
+    try:
+        # Never raise the case's time budget or retry a failed pixel/timing assertion.
+        if tv["remaining"]()<88:
+            return None
+        files = {PATH: locked_fixture()}
+    except (tv["Stop"], OSError, ValueError):
+        return None
+    shell("am", "force-stop", pkg)
+    try:
+        def raw():
+            return PROOF["parse"](shell("dumpsys", "media_session", timeout=5), TITLE)
+        tv["wait"](lambda:raw().status=="SESSION_MISSING", "CUE_PREVIOUS_SESSION", 8)
+        with open_server(tv, files) as (server, url):
+            if (not re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",url) or
+                    server.files!=files or server.hits):
+                return False
+            launch = shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url+PATH,
+                           "-t", "video/x-matroska", "--es", "title", TITLE,
+                           "-n", pkg+"/.ui.activity.ExternalActivity", timeout=18, check=False)
+            if launch.returncode!=0 or re.findall(r"(?m)^Status: (\w+)\r?$",launch.stdout)!=["ok"] or \
+                    re.search(r"(?im)^\s*(?:error|exception)\s*[: ]",launch.stdout):
+                return False
+            tv["wait"](tv["foreground"],"CUE_FULLSCREEN_ENTRY",12)
+            tv["wait"](lambda:PATH in server.media_delivery.eligible("MKV"),"CUE_DELIVERY",12)
+            def playing():
+                sample=raw()
+                return sample if (PROOF["same_control_target"](sample) and sample.speed==1.0 and sample.active is True
+                                  and sample.owner and sample.record_tag and sample.position is not None and
+                                  sample.updated is not None) else None
+            first=tv["wait"](playing,"CUE_OWNED_PLAYBACK",15)
+            if first.owner[2]!=0 or shell("pidof",pkg,timeout=5)!=str(first.owner[0]):
+                return False
+            retired=False
+            last=first
+            def snapshot(*, visual=False):
+                nonlocal retired,last
+                if retired:return None
+                sample=playing()
+                if (sample is None or sample.owner!=first.owner or sample.record_tag!=first.record_tag or
+                    sample.updated<last.updated or sample.position<last.position or
+                    (sample.updated==last.updated and sample.position!=last.position) or
+                    (visual and not tv["foreground"]())):
+                    retired=True
+                    return None
+                last=sample
+                return sample
+            def step(mode):
+                return snapshot() is not None and controls(mode,timeout=8)
+            if not (step("FULL") and step("TEXT")):
+                report("CUE_TRACK","ASSERTION_NOT_MET")
+                return False
+            # A default-selected English row is a readback, not a new choice.
+            # The original track test has already witnessed real select/readback.
+            if not step("TCHECK"):
+                if not (step("TOFF") and step("TARM") and step("TEXT") and step("TCHECK")):
+                    report("CUE_TRACK","ASSERTION_NOT_MET")
+                    return False
+            if not step("TCLOSE"):
+                report("CUE_TRACK","ASSERTION_NOT_MET")
+                return False
+            report("CUE_TRACK","VERIFIED")
+            return time_phases(lambda:snapshot(visual=True),controls,report,sleep,clock,
+                               clock()+min(tv["remaining"]()-1,66))
+    except (tv["Stop"], OSError, ValueError):
+        return False
+    finally:
+        tv.get("cleanup_shell",shell)("am","force-stop",pkg,timeout=10)

@@ -4,6 +4,8 @@ import android.app.Instrumentation;
 import android.app.UiAutomation;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.os.Bundle;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -17,7 +19,7 @@ public final class WholeProof extends Instrumentation {
     static final String PREFIX=TARGET+":id/";
     String mode;
     boolean fullClicked, subtitleTerminal;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE");
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -246,6 +248,45 @@ public final class WholeProof extends Instrumentation {
         mark("TRACK_CLOSE_NOT_READY");return false;
     }
 
+    private CuePixels.Result cueState(UiAutomation ui) {
+        var first=foreground(ui);
+        var root=first.root();
+        var video=id(root,"video");
+        if(!fullscreenShape(root)||!own(video)||own(id(root,"control")))return CuePixels.Result.UNVERIFIED;
+        Rect bounds=new Rect();video.getBoundsInScreen(bounds);
+        Bitmap screen=ui.takeScreenshot();
+        if(screen==null)return CuePixels.Result.UNVERIFIED;
+        try{
+            var fresh=foreground(ui);
+            var still=id(fresh.root(),"video");
+            if(fresh.id()!=first.id()||!own(still)||!still.equals(video)||
+                    !fullscreenShape(fresh.root())||own(id(fresh.root(),"control")))return CuePixels.Result.UNVERIFIED;
+            Rect latest=new Rect();still.getBoundsInScreen(latest);
+            if(!bounds.equals(latest)||bounds.left<0||bounds.top<0||bounds.right>screen.getWidth()||
+                    bounds.bottom>screen.getHeight())return CuePixels.Result.UNVERIFIED;
+            int w=Math.min(bounds.width(),bounds.height()*16/9),h=w*9/16;
+            int left=bounds.left+(bounds.width()-w)/2,top=bounds.top+(bounds.height()-h)/2;
+            if(screen.getWidth()>4096||screen.getHeight()>4096)return CuePixels.Result.UNVERIFIED;
+            Bitmap pixels=screen.getConfig()==Bitmap.Config.HARDWARE?screen.copy(Bitmap.Config.ARGB_8888,false):screen;
+            if(pixels==null)return CuePixels.Result.UNVERIFIED;
+            try{return CuePixels.judge((x,y)->pixels.getPixel(left+x,top+y),w,h);}
+            finally{if(pixels!=screen)pixels.recycle();}
+        }finally{screen.recycle();}
+    }
+
+    private boolean cuePixels(UiAutomation ui) throws InterruptedException {
+        boolean overlay="CUEOVERLAY".equals(mode);
+        var want=overlay?CuePixels.Result.OVERLAY:CuePixels.Result.EMPTY;
+        int streak=0;
+        for(int attempt=0;attempt<10;attempt++){
+            Thread.sleep(175);
+            if(cueState(ui)==want){
+                if(++streak==2){mark(overlay?"TRACK_CUE_OVERLAY":"TRACK_CUE_EMPTY");return true;}
+            }else streak=0;
+        }
+        mark("TRACK_CUE_NOT_WITNESSED");return false;
+    }
+
     private boolean selectProof(AccessibilityNodeInfo r) {
         boolean audio=mode.startsWith("A");
         if (trackSurface(r)!=(audio?TrackSurface.AUDIO:TrackSurface.TEXT)) return false;
@@ -282,6 +323,7 @@ public final class WholeProof extends Instrumentation {
     public void onStart() {
         boolean done=false;
         boolean closing="ACLOSE".equals(mode)||"TCLOSE".equals(mode);
+        boolean cue="CUEEMPTY".equals(mode)||"CUEOVERLAY".equals(mode);
         try{
             must(Build.VERSION.SDK_INT==30&&mode!=null&&MODES.contains(mode));
             UiAutomation ui=getUiAutomation();
@@ -290,6 +332,7 @@ public final class WholeProof extends Instrumentation {
                     AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             ui.setServiceInfo(svc);
             if(closing)done=closeTrack(ui);
+            else if(cue)done=cuePixels(ui);
             else{
                 if("AUDIO".equals(mode)||"TEXT".equals(mode)){
                     done=openTrack(ui);
@@ -304,6 +347,7 @@ public final class WholeProof extends Instrumentation {
         }catch(Throwable withheld){
             done=false;
             if(closing)mark("TRACK_CLOSE_UNAVAILABLE");
+            if(cue)mark("TRACK_CUE_UNAVAILABLE");
         }
         Bundle out=new Bundle();
         out.putString("signal",done?"WITNESSED":"NO_MATCH");

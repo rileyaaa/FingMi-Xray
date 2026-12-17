@@ -200,7 +200,7 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner):
     return pause, "ASSERTION_NOT_MET" if pause == "VERIFIED" else "NOT_RUN"
 
 
-def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False):
+def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False,visual=False):
     require(not tracks_only or family=="MKV","MEDIA_MKV_SCOPE")
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
@@ -341,9 +341,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                     return True
                 return lambda mode: controls(mode,timeout=6), reset_current
 
-            # Selecting a track is not proof that the renderer drew its cue.
-            # Neither Android test lane currently has a visual witness.
-            report(family,"SUBTITLE_CUE","NOT_RUN")
+            # A separate pinned visual trial may run after this track probe.
+            if not visual:report(family,"SUBTITLE_CUE","NOT_RUN")
             if controls is None or not current() or not controls("FULL"):
                 for key in (("AUDIO","TEXT","AUDIO_SELECT","AUDIO_READBACK","TEXT_SELECT","TEXT_READBACK")
                             if tracks_only else ("AUDIO","TEXT")):
@@ -382,7 +381,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
 PACKAGE = "org.fingmi593.wholeproof"
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE")
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","ACLOSE","TCLOSE","CUEEMPTY","CUEOVERLAY")
 SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
 CLOSE_WITNESS = "TRACK_CLOSE_WITNESSED"
 CLOSE_REFUSALS = frozenset({"TRACK_CLOSE_WRONG_SURFACE", "TRACK_CLOSE_CHANGED", "TRACK_CLOSE_KEY_REFUSED",
@@ -423,17 +422,18 @@ def parse_control_output(mode, result):
     fields=[line.removeprefix("INSTRUMENTATION_") for line in lines if line.startswith("INSTRUMENTATION_")]
     track=mode in ("AUDIO","TEXT")
     close=mode in ("ACLOSE","TCLOSE")
+    cue={"CUEEMPTY":"TRACK_CUE_EMPTY","CUEOVERLAY":"TRACK_CUE_OVERLAY"}.get(mode)
     probe=None
-    if (track or close or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
+    if (track or close or cue or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
         probe=fields[0].removeprefix("STATUS: probe=")
         fields=fields[2:]
     if fields==["RESULT: signal=WITNESSED","CODE: -1"]:
-        if (track and probe=="TRACK_CHIP_CLICKED") or (close and probe==CLOSE_WITNESS) or (not track and not close and probe is None):
+        if (track and probe=="TRACK_CHIP_CLICKED") or (close and probe==CLOSE_WITNESS) or (cue and probe==cue) or (not track and not close and not cue and probe is None):
             return ControlEvidence(True,"VERIFIED")
     elif fields==["RESULT: signal=NO_MATCH","CODE: 0"]:
         if probe is None:
             return ControlEvidence(False,"NO_MATCH")
-        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
+        if (track and probe in TRACK_REFUSALS) or (close and probe in CLOSE_REFUSALS) or (cue and probe in ("TRACK_CUE_NOT_WITNESSED","TRACK_CUE_UNAVAILABLE")) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
             return ControlEvidence(False,probe)
     return ControlEvidence(False,"PROTOCOL")
 

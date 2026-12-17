@@ -16,13 +16,14 @@ from types import SimpleNamespace, ModuleType
 from unittest.mock import Mock, patch
 
 MODE = "synthetic-mkv"
-SUITE = "TV593_ANDROID11_SYNTHETIC_MKV"
-FINAL = "VERIFIED_MKV_TRACKS"
+SUITE = "TV593_ANDROID11_SYNTHETIC_MKV_VISUAL"
+FINAL = "VERIFIED_MKV_VISUAL"
 ABI = "arm64-v8a"
 PKG = "com.fongmi.android.tv"
 WHO = dict(run="501", attempt="1", source="a"*40, job="android-test")
 PREFIX = "MEDIA_MKV_"
 CUE = PREFIX+"SUBTITLE_CUE"
+CUE_CHAIN=("CUE_TRACK","CUE_LEAD","CUE_ACTIVE","CUE_TAIL")
 PAUSE = PREFIX+"PAUSE"
 RESUME = PREFIX+"RESUME"
 OPS = ["FULL","AUDIO","ASELECT","AUDIO","ACHECK","ACLOSE",
@@ -103,19 +104,18 @@ def exact_mutation_trace(view, home, product, helper):
     ]
 
 def verified_fields(body):
-    assert body["v"]==7 and body["suite"]==SUITE and set(body["tests"])=={ABI},body
+    assert body["v"]==8 and body["suite"]==SUITE and set(body["tests"])=={ABI},body
     assert body["environment"]=="ANDROID11_X86_64_ARM_TRANSLATION",body
     row=body["tests"][ABI]
     assert set(row["cases"])<= {"MEDIA_HOME","MEDIA_MKV"},row
     obs=row["observations"]
     assert all(k.startswith(PREFIX) for k in obs) and PAUSE not in obs and RESUME not in obs,obs
-    assert obs.get(CUE,"NOT_RUN")=="NOT_RUN",obs
     if body["final"]==FINAL:
         assert row["install"]=="VERIFIED" and row["cases"]==dict(MEDIA_HOME="VERIFIED",MEDIA_MKV="VERIFIED")
         for k,v in (("FOREGROUND","VERIFIED"),("REQUESTS","VERIFIED"),("POSITION","POSITION_ADVANCED"),
                     ("PLAYBACK","VERIFIED"),("AUDIO","VERIFIED"),("TEXT","VERIFIED"),
                     ("AUDIO_SELECT","VERIFIED"),("AUDIO_READBACK","VERIFIED"),
-                    ("TEXT_SELECT","VERIFIED"),("TEXT_READBACK","VERIFIED"),("SUBTITLE_CUE","NOT_RUN")):
+                    ("TEXT_SELECT","VERIFIED"),("TEXT_READBACK","VERIFIED"),("SUBTITLE_CUE","VERIFIED")):
             assert obs[PREFIX+k]==v,(k,obs)
     return row,obs
 
@@ -136,7 +136,7 @@ def model_only():
         ("shell","getprop","persist.user.profile"),
     ]:
         reject(lambda:scope(full+[bad],PKG,helper))
-    print("V7_TEST_CHECKER_SELF_CONTROL 7/7; NO_ANDROID / NO_PRODUCTION_CLAIM")
+    print("V8_TEST_CHECKER_SELF_CONTROL 7/7; NO_ANDROID / NO_PRODUCTION_CLAIM")
 
 def load(project):
     s=project/"scripts/media-source"
@@ -165,12 +165,12 @@ def marker_checks(T, baseline=False):
                 MARKER.replace(b"-01",b"-00"),MARKER.replace(b"\n",b"\r\n")):
             p.write_bytes(value)
             reject(lambda:selector(root), (ValueError,))
-    print("V7_EXPLICIT_MARKER", "NOT_IMPLEMENTED" if baseline else "VERIFIED", "six invalid refused")
+    print("V8_EXPLICIT_MARKER", "NOT_IMPLEMENTED" if baseline else "VERIFIED", "six invalid refused")
 
 def start_receipt(C, p):
     store=C["Receipt"](p,WHO)
-    store.start(media=True,mkv_only=True)
-    assert store.load()["v"]==7 and store.load()["suite"]==SUITE
+    store.start(media=True,mkv_only=True,mkv_visual=True)
+    assert store.load()["v"]==8 and store.load()["suite"]==SUITE
     for phase in ("RUNNER_READY","AVD_READY"):
         store.advance(phase)
     return store
@@ -242,7 +242,7 @@ def hosted_cases(s,T,G,C,F,staged):
                 finish="INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"+finish
             return SimpleNamespace(returncode=0,stdout=opening+finish)
     successful=None
-    modes=("EXPECTED","WRONG_API","WRONG_BRIDGE","WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI",
+    modes=("EXPECTED","PIXELS_NOT_WITNESSED","WRONG_API","WRONG_BRIDGE","WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI",
            "OLD_APK","MKV_LAST_POLL_ONE_UPDATE","AUDIO_ACK_NO_READBACK","TEXT_ACK_NO_READBACK",
            "AUDIO_CLOSE_REFUSED","TEXT_CLOSE_REFUSED","AUDIO_CLICK_REFUSED","TITLE_LOST_AFTER_AUDIO_SELECT",
            "AUDIO_RESULT_WITHOUT_OPEN","TEXT_RESULT_BEFORE_OPEN","TEXT_RESULT_WRONG_STATUS","TEXT_RESULT_WITH_CRASH",
@@ -259,12 +259,21 @@ def hosted_cases(s,T,G,C,F,staged):
             (pair/"media-helper.apk").write_bytes(helper_stub)
             (pair/"media-helper.json").write_text(json.dumps(dict(identity=WHO,size=len(helper_stub),sha256=n.helper_pin)))
             receipt=start_receipt(C,p/"receipt"); forbid=Mock(side_effect=AssertionError("NON_MKV_JOB_FORBIDDEN"))
+            def visual_double(_env,_server,_controls,observe,_sleep,_clock):
+                assert label in ("EXPECTED","PIXELS_NOT_WITNESSED")
+                for step in CUE_CHAIN:
+                    if step=="CUE_ACTIVE" and label=="PIXELS_NOT_WITNESSED":
+                        observe(step,"ASSERTION_NOT_MET")
+                        return False
+                    observe(step,"VERIFIED")
+                return True
+            visual=Mock(side_effect=visual_double)
             gl=T["isolated"].__globals__
             with patch.dict(gl,REPORT=receipt,adb=n.adb,shell=n.shell,wait=n.wait,
                 probe=Mock(),sdk_tools=Mock(),call=Mock(),time=SimpleNamespace(monotonic=n.clock,sleep=n.sleep),
                 **dict.fromkeys(("batch","manifest","resume_suite","qr_suite","media_suite","draft_suite",
                                  "xray_setup","xray_switch","one_worker","core_state","make_clip"),forbid)), \
-                patch.dict(G,loopback=n.server), \
+                patch.dict(G,loopback=n.server), patch.dict(T["CUE"],run=visual), \
                 patch.dict(T["MEDIA_ASSETS"],load_assets=Mock(return_value=mkv)), \
                 patch.object(T["sp"],"Popen",return_value=n.proc) as spawn,contextlib.redirect_stdout(io.StringIO()) as transcript:
                 failure=None
@@ -279,14 +288,20 @@ def hosted_cases(s,T,G,C,F,staged):
             acts=scope(n.trace,PKG,helper)
             views=[t for t in acts if view_trace(t)]
             controls=[t[7] for t in acts if instrument_trace(t)]
+            assert visual.call_count==int(label in ("EXPECTED","PIXELS_NOT_WITNESSED"))
             if label=="EXPECTED":
+                assert obs.get(CUE)=="VERIFIED" and all(obs.get(PREFIX+k)=="VERIFIED" for k in CUE_CHAIN)
                 assert body["final"]==FINAL and controls==OPS
                 assert acts==exact_mutation_trace(F.view,T["HOME"],PKG,helper),(acts,exact_mutation_trace(F.view,T["HOME"],PKG,helper))
                 assert views==[("shell",*F.view("MKV"))]
                 successful=body
             else:
                 assert body["final"]!=FINAL,(label,body)
-                if label in ("WRONG_API","WRONG_BRIDGE","WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","OLD_APK"):
+                if label=="PIXELS_NOT_WITNESSED":
+                    assert body["final"]=="INCOMPLETE" and controls==OPS
+                    assert obs.get(PREFIX+"CUE_LEAD")=="VERIFIED" and obs.get(PREFIX+"CUE_ACTIVE")=="ASSERTION_NOT_MET"
+                    assert PREFIX+"CUE_TAIL" not in obs and obs.get(CUE)=="ASSERTION_NOT_MET"
+                elif label in ("WRONG_API","WRONG_BRIDGE","WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI","OLD_APK"):
                     assert len(views)==0 and not controls and not row["cases"] and row["install"]!="VERIFIED"
                     assert len([x for x in acts if install_trace(x)])==int(label.startswith("WRONG_INSTALLED_"))
                 elif label=="MKV_LAST_POLL_ONE_UPDATE":
@@ -336,13 +351,15 @@ def hosted_cases(s,T,G,C,F,staged):
             fp=p/"export/receipt.json";assert [x.name for x in fp.parent.iterdir()]==[fp.name]
             assert 0<fp.stat().st_size<=8192
             assert C["Receipt"](fp.parent,WHO).load()==body
-            print("V7_ACTUAL_RUNNER_DOUBLE",label,body["final"],len(views),"VIEW",','.join(controls) or "NO_CONTROLS",fp.stat().st_size)
+            print("V8_ACTUAL_RUNNER_DOUBLE",label,body["final"],len(views),"VIEW",','.join(controls) or "NO_CONTROLS",fp.stat().st_size)
     assert successful
     return successful
 
 def corrupted_receipts(C, success):
     mutations = [
-        lambda b,r,o:o.__setitem__(CUE,"VERIFIED"),
+        lambda b,r,o:o.pop(PREFIX+"CUE_ACTIVE"),
+        lambda b,r,o:o.__setitem__(PREFIX+"CUE_LEAD","ASSERTION_NOT_MET"),
+        lambda b,r,o:o.__setitem__(CUE,"NOT_RUN"),
         lambda b,r,o:o.__setitem__(PAUSE,"VERIFIED"),
         lambda b,r,o:o.__setitem__(RESUME,"VERIFIED"),
         lambda b,r,o:r["cases"].__setitem__("MEDIA_DASH","VERIFIED"),
@@ -359,7 +376,7 @@ def corrupted_receipts(C, success):
         body=deepcopy(success);row=body["tests"][ABI]
         mutate(body,row,row["observations"])
         reject(lambda:C["check"](body),(ValueError,))
-    print("V7_RECEIPT_TAMPER_CONTROLS",len(mutations),"NO_ACK_AS_READBACK_OR_LEGACY_PASS")
+    print("V8_RECEIPT_TAMPER_CONTROLS",len(mutations),"NO_ACK_AS_READBACK_OR_LEGACY_PASS")
 
 if __name__=="__main__":
     a=argparse.ArgumentParser(description=__doc__)
@@ -381,8 +398,8 @@ if __name__=="__main__":
             with patch.dict(T["isolated"].__globals__,probe=forbid):
                 reject(lambda:T["isolated"](Path("."),Path("."),Path("."),mode=MODE),(T["Stop"],))
             forbid.assert_not_called()
-            print("V6_RUNNER_REJECTS_UNIMPLEMENTED_V7_BEFORE_PROBE")
+            print("V6_RUNNER_REJECTS_UNIMPLEMENTED_V8_BEFORE_PROBE")
         else:
-            assert C["version_for_mode"](MODE)==7
+            assert C["version_for_mode"](MODE)==8
             assert c.staged_fixtures is not None, "supply the previously staged MKV-only folder"
             corrupted_receipts(C,hosted_cases(s,T,G,C,F,c.staged_fixtures.resolve(strict=True)))

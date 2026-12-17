@@ -42,12 +42,20 @@ STUBS = {
           public AccessibilityNodeInfo getRootInActiveWindow(){if(flags!=7)throw new AssertionError();
             frame=frames[Math.min(reads++,frames.length-1)];return frame.root();}
           public List<AccessibilityWindowInfo> getWindows(){return frame.windows();}
+          public android.graphics.Bitmap takeScreenshot(){throw new AssertionError("unscoped screenshot in close");}
           public boolean injectInputEvent(KeyEvent key,boolean sync){if(!sync)throw new AssertionError();keys.add(key);return !(decline&&keys.size()==1);}
         }
     """,
+    "android/graphics/Bitmap.java": """
+        package android.graphics; public class Bitmap{
+          public enum Config{HARDWARE,ARGB_8888;}
+          public Config getConfig(){return Config.ARGB_8888;} public Bitmap copy(Config c,boolean mutable){return null;}
+          public int getWidth(){return 1920;} public int getHeight(){return 1080;}
+          public int getPixel(int x,int y){return 0;} public void recycle(){}}
+    """,
     "android/graphics/Rect.java": """
         package android.graphics;
-        public class Rect {public int w,h; public boolean isEmpty(){return w<=0||h<=0;}
+        public class Rect {public int w,h; public int left,top,right,bottom; public boolean isEmpty(){return w<=0||h<=0;}
           public int width(){return w;} public int height(){return h;} public int centerX(){return w/2;}}
     """,
     "android/os/Build.java": """
@@ -169,6 +177,6 @@ with tempfile.TemporaryDirectory(prefix="tv-track-close-") as tmp:
         p.write_text(source, encoding="utf-8")
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-encoding", "UTF-8", "-d", tmp,
                     *map(str, dst.rglob("*.java")),
-                    *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java")))],
+                    *map(str, (SOURCE / n for n in ("WholeProof.java", "ChipStrip.java", "ForegroundWindow.java", "CuePixels.java")))],
                    check=True, timeout=30)
     subprocess.run(["java", "-cp", tmp, "org.fingmi593.wholeproof.CloseCases"], check=True, timeout=35)
