@@ -16,8 +16,8 @@ public final class WholeProof extends Instrumentation {
     static final String TARGET="com.fongmi.android.tv";
     static final String PREFIX=TARGET+":id/";
     String mode;
-    boolean fullClicked;
-    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","SUBCUE","CLOSE");
+    boolean fullClicked, subtitleTerminal;
+    static final Set<String> MODES=Set.of("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","CLOSE");
     public void onCreate(Bundle b){super.onCreate(b);mode=b.getString("mode");start();}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static boolean own(AccessibilityNodeInfo n){return n!=null&&TARGET.contentEquals(n.getPackageName())&&n.isVisibleToUser();}
@@ -30,12 +30,6 @@ public final class WholeProof extends Instrumentation {
     static AccessibilityNodeInfo id(AccessibilityNodeInfo root,String id){
         List<AccessibilityNodeInfo> found=ids(root,id);
         return found.size()==1?found.get(0):null;
-    }
-    static List<AccessibilityNodeInfo> match(AccessibilityNodeInfo root,String...expected){
-        List<AccessibilityNodeInfo> out=new ArrayList<>();
-        if(own(root)) for(String s:expected) for(AccessibilityNodeInfo n:root.findAccessibilityNodeInfosByText(s))
-            if(own(n)&&n.getText()!=null&&s.contentEquals(n.getText())&&!out.contains(n))out.add(n);
-        return out;
     }
     static boolean click(AccessibilityNodeInfo n){
         for(int i=0;i<4&&own(n);i++,n=n.getParent())if(n.isClickable()){
@@ -56,8 +50,7 @@ public final class WholeProof extends Instrumentation {
                 if(!fullClicked)fullClicked=click(n);
                 return false;
             }
-            case "ASELECT":case "ACHECK":case "TSELECT":case "TCHECK":return selectProof(r);
-            case "SUBCUE":return own(id(r,"video")) && !match(r,"Atlas593").isEmpty() && id(r,"array")==null && id(r,"recycler")==null;
+            case "ASELECT":case "ACHECK":case "TSELECT":case "TCHECK":case "TARM":case "TRESET":case "TOFF":return selectProof(r);
             default:return false;
         }
     }
@@ -217,8 +210,22 @@ public final class WholeProof extends Instrumentation {
             if(mode.endsWith("CHECK"))return expected.isSelected()&&!opposite.isSelected();
             if(!opposite.isSelected()||expected.isSelected())return false;
         }else{
-            if(mode.endsWith("CHECK"))return expected.isSelected();
-            if(expected.isSelected())return false;
+            if ("TCHECK".equals(mode)) return expected.isSelected();
+            if ("TSELECT".equals(mode)) {
+                if (expected.isSelected()) return false;
+                return expected.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            }
+            if (expected.getWindowId()!=r.getWindowId()) return false;
+            if ("TOFF".equals(mode)) return !expected.isSelected();
+            if ("TRESET".equals(mode)) {
+                // Reset only the uniquely identified, currently enabled test track.
+                if (!expected.isSelected()) return false;
+            } else if (expected.isSelected()) {
+                subtitleTerminal=true;  // No click; this is not selection evidence.
+                mark("TRACK_SUBTITLE_PRESELECTED");
+                return false;
+            }
+            subtitleTerminal=true;  // A declined click may not be repeated by the poller.
         }
         return expected.performAction(AccessibilityNodeInfo.ACTION_CLICK);
     }
@@ -253,7 +260,7 @@ public final class WholeProof extends Instrumentation {
                 done=openTrack(ui);
                 if(!done)throw new IllegalStateException();
             }
-            for(int tick=0;tick<15&&!done;tick++){
+            for(int tick=0;tick<15&&!done&&!subtitleTerminal;tick++){
                 Thread.sleep(180);
                 AccessibilityNodeInfo root=foreground(ui).root();
                 if(own(root))done=check(root);

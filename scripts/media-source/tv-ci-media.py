@@ -99,27 +99,47 @@ def requested(family,hits):
             any(f"/m{j}-{i:02}.m4s" in hits for i in range(1,9)) for j in range(2))
     return True
 
-def mkv_transport(tv, snapshot, sleep, clock):
+def mkv_transport(tv, snapshot, sleep, clock, retire_owner):
     # Explicit media keys, not a toggle. Stop or recover only the same foreground
     # fixture process and title; stale samples cannot authorize a resume.
     sh, pkg = tv["shell"], tv["PKG"]
     before = snapshot()
-    if (not MEDIA["same_control_target"](before) or before.position is None
+    record_tag = before.record_tag
+    if (record_tag is None or not before.button_route or not MEDIA["same_control_target"](before) or before.position is None
             or before.position < 500 or before.updated is None):
         return "NOT_RUN", "NOT_RUN"
     if not tv["foreground"]():
         return "NOT_RUN", "NOT_RUN"
     pid = sh("pidof", pkg)
     if not re.fullmatch(r"[1-9][0-9]{0,9}", pid):
+        retire_owner("PID_UNAVAILABLE")
+        return "NOT_RUN", "NOT_RUN"
+    if before.owner is None or int(pid) != before.owner[0]:
+        retire_owner("PID_MISMATCH")
         return "NOT_RUN", "NOT_RUN"
 
     def owns():
-        return tv["foreground"]() and sh("pidof", pkg) == pid
+        if not tv["foreground"]():
+            return False
+        return sh("pidof", pkg) == pid or retire_owner("PID_MISMATCH")
 
     def key(action):
         result = sh("input", "keyevent", "KEYCODE_MEDIA_" + action, timeout=6, check=False)
         return result.returncode == 0 and not re.search(r"(?im)^\s*(?:error|exception)\b", result.stdout)
 
+    def route_snapshot():
+        try:
+            return snapshot(timeout=5)
+        except (tv["Stop"], OSError, ValueError):
+            return None
+
+    # PID/foreground can succeed while Android's default receiver is
+    # elsewhere. Reconfirm the stock route immediately before dispatch.
+    before = route_snapshot()
+    if (before is None or before.record_tag != record_tag or not before.button_route
+            or not MEDIA["same_control_target"](before) or before.position is None
+            or before.position < 500 or before.updated is None or before.owner is None or int(pid) != before.owner[0]):
+        return "NOT_RUN", "NOT_RUN"
     started = clock()
     if not key("PAUSE"):
         return "ASSERTION_NOT_MET", "NOT_RUN"
@@ -128,21 +148,28 @@ def mkv_transport(tv, snapshot, sleep, clock):
     for _ in range(6):
         sleep(.75)
         observed = snapshot()
-        if observed.title != "TITLE_MATCH":
+        if observed.title != "TITLE_MATCH" or observed.record_tag != record_tag:
             break
         if MEDIA["pause_edge"](before, observed, clock() - started):
             anchor = observed
             stamp = clock()
             sleep(.95)
             observed = snapshot()
-            if MEDIA["paused_hold"](anchor, observed, clock() - stamp):
+            if observed.record_tag == record_tag and MEDIA["paused_hold"](anchor, observed, clock() - stamp):
                 pause = "VERIFIED"
             break
-    if (anchor is None or not MEDIA["paused_consistent"](anchor, observed)
+    if (anchor is None or observed.record_tag != record_tag or not MEDIA["paused_consistent"](anchor, observed)
             or not MEDIA["pause_edge"](before, observed, clock() - started) or not owns()):
         return "ASSERTION_NOT_MET", "NOT_RUN"
     # If a hold could not be proved, PLAY is cleanup for this still-owned
     # paused fixture, not a passing resume result. Track checks remain separate.
+    latest = route_snapshot()
+    if (latest is None or latest.record_tag != record_tag or not latest.button_route
+            or not MEDIA["paused_consistent"](observed, latest)
+            or latest.owner is None or int(pid) != latest.owner[0]
+            or (pause == "VERIFIED" and abs(latest.position - observed.position) > 60)):
+        return pause, "NOT_RUN"
+    observed = latest
     started = clock()
     try:
         played = key("PLAY")
@@ -156,7 +183,7 @@ def mkv_transport(tv, snapshot, sleep, clock):
             sleep(.85)
             now = snapshot()
             seen = clock()
-            if now.title != "TITLE_MATCH":
+            if now.title != "TITLE_MATCH" or now.record_tag != record_tag:
                 break
             if resumed is None:
                 if MEDIA["resume_edge"](observed, now, seen - started):
@@ -178,8 +205,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
     wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
-    def snapshot():
-        return MEDIA["parse"](sh("dumpsys","media_session"),title)
+    def snapshot(*, timeout=20):
+        return MEDIA["parse"](sh("dumpsys","media_session",timeout=timeout),title)
     sh("am","force-stop",pkg)
     try:
         wait(wait_no_previous,"PREVIOUS_SESSION_STILL_PRESENT",8)
@@ -203,6 +230,53 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                 got=snapshot()
                 return (got,began) if MEDIA["same_control_target"](got) else None
             a,stamp=wait(first,"EXACT_TITLE_PLAYING_NOT_WITNESSED",20)
+            owner,record_tag=a.owner,a.record_tag
+            retired=False
+
+            def retire_target(reason, *, field="SESSION_OWNER"):
+                nonlocal retired
+                if not retired:
+                    report(family,field,reason)
+                    retired=True
+                return False
+
+            def verify_record(sample):
+                if retired:
+                    return False
+                if sample.owner is None or owner is None:
+                    return retire_target("UNAVAILABLE")
+                if sample.owner != owner:
+                    return retire_target("CHANGED")
+                if sample.active is not True:
+                    return retire_target("INACTIVE" if sample.active is False else "ACTIVE_UNAVAILABLE")
+                # A new MediaSession can be published by the same UID and PID.
+                # The tag is held in memory; only a fixed reason is reported.
+                if record_tag is None or sample.record_tag is None:
+                    return retire_target("RECORD_UNAVAILABLE",field="SESSION_CONTINUITY")
+                if sample.record_tag != record_tag:
+                    return retire_target("RECORD_CHANGED",field="SESSION_CONTINUITY")
+                return True
+
+            if not verify_record(a):
+                report(family,"POSITION","POSITION_NOT_CONFIRMED")
+                return False
+
+            def owned_snapshot(*, timeout=20):
+                if not retired:
+                    sample=snapshot(timeout=timeout)
+                    if verify_record(sample):
+                        # The same process can move to a different video. After a
+                        # witnessed discontinuity, later matching dumps cannot
+                        # revive this trial or authorize another UI command.
+                        if sample.title != "TITLE_MATCH":
+                            retire_target("TITLE_CHANGED" if sample.title == "TITLE_OTHER" else "TITLE_UNAVAILABLE",
+                                         field="SESSION_CONTINUITY")
+                        elif sample.status in ("NONE","STOPPED","ERROR"):
+                            retire_target("TERMINAL",field="SESSION_CONTINUITY")
+                        else:
+                            return sample
+                return MEDIA["Read"]("TITLE_UNVERIFIED","SESSION_OWNER_UNVERIFIED",None)
+
             # On API 30 the shell dump does not extrapolate playback position.
             # Keep bounded repeated reads only for an unchanged publication.
             anchored = False
@@ -213,6 +287,9 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                 b=snapshot()
                 seen=clock()
                 require(tv["foreground"](),"MEDIA_VIDEO_FOREGROUND_UNPROVEN")
+                if not verify_record(b):
+                    proof="POSITION_NOT_CONFIRMED"
+                    break
                 proof=MEDIA["publication_pair"](a,b,seen-stamp,anchored=anchored)
                 if proof == "POSITION_PUBLICATION_STALE":
                     if anchored:
@@ -238,23 +315,38 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                 return True
             if not tracks_only:
                 try:
-                    pause, resume = mkv_transport(tv, snapshot, sleep, clock)
+                    pause, resume = mkv_transport(tv, owned_snapshot, sleep, clock, retire_target)
                 except (tv["Stop"], OSError, ValueError):
                     pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
                 report(family,"PAUSE",pause)
                 report(family,"RESUME",resume)
 
             def current():
-                return MEDIA["same_control_target"](snapshot())
+                return MEDIA["same_control_target"](owned_snapshot())
 
-            # The available cue helper reads accessibility nodes; it cannot
-            # verify Canvas-rendered subtitles. This lane deliberately runs no
-            # display check and never promotes selection to a visual verdict.
-            if tracks_only:
-                report(family,"SUBTITLE_CUE","NOT_RUN")
+            def prepare_subtitle_reset():
+                # The additional normal UI actions are only for the narrow lane.
+                # Do not extend the MKV case or use an untagged playback record.
+                if tv.get("remaining", lambda: 0)() < SUBTITLE_RESET_RESERVE:
+                    return None
+                reset_retired=False
+                def reset_current():
+                    nonlocal reset_retired
+                    if reset_retired:
+                        return False
+                    sample=owned_snapshot(timeout=5)
+                    if not MEDIA["same_control_target"](sample):
+                        reset_retired=True
+                        return False
+                    return True
+                return lambda mode: controls(mode,timeout=6), reset_current
+
+            # Selecting a track is not proof that the renderer drew its cue.
+            # Neither Android test lane currently has a visual witness.
+            report(family,"SUBTITLE_CUE","NOT_RUN")
             if controls is None or not current() or not controls("FULL"):
                 for key in (("AUDIO","TEXT","AUDIO_SELECT","AUDIO_READBACK","TEXT_SELECT","TEXT_READBACK")
-                            if tracks_only else ("AUDIO","TEXT","SUBTITLE_CUE")):
+                            if tracks_only else ("AUDIO","TEXT")):
                     report(family,key,"NOT_RUN")
                 return None if controls is None else False
 
@@ -268,7 +360,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                     outcomes[label]=False
                     continue
                 observed={} if tracks_only else None
-                ok,(stage,reason)=track_flow(controls,current,label,observed=observed)
+                ok,(stage,reason)=track_flow(controls,current,label,observed=observed,
+                                             prepare_reset=prepare_subtitle_reset if tracks_only else None)
                 if tracks_only:
                     for action in ("SELECT","READBACK"):
                         report(family,label+"_"+action,observed.get(action,"NOT_RUN"))
@@ -280,18 +373,18 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
 
             if tracks_only:
                 return all(outcomes.values())
-            cue=False
-            if outcomes["TEXT"] and current():
-                cue=controls("SUBCUE")
-                report(family,"SUBTITLE_CUE","VERIFIED" if cue else "ASSERTION_NOT_MET")
-            else:
-                report(family,"SUBTITLE_CUE","NOT_RUN")
-            return all(outcomes.values()) and cue and pause == resume == "VERIFIED"
+            if not all(outcomes.values()) or pause != "VERIFIED" or resume != "VERIFIED":
+                return False
+            # Preserve proven playback and controls, but the broader case is
+            # not complete without a real subtitle-display check.
+            return None
     finally:
         tv.get("cleanup_shell",sh)("am","force-stop",pkg,timeout=10)
 
 PACKAGE = "org.fingmi593.wholeproof"
-MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","SUBCUE","CLOSE")
+MODES = ("FULL","AUDIO","TEXT","ASELECT","ACHECK","TSELECT","TCHECK","TARM","TRESET","TOFF","CLOSE")
+SUBTITLE_PRESELECTED = "TRACK_SUBTITLE_PRESELECTED"
+SUBTITLE_RESET_RESERVE = 80  # Seven remaining commands, each with a <=5s read + <=6s helper.
 
 # These are the helper's literal marks, plus its bounded ChipStrip states. Do
 # not forward arbitrary status values even though the helper APK is attested.
@@ -312,45 +405,67 @@ class ControlEvidence(NamedTuple):
 
 
 def parse_control_output(mode, result):
+    if mode not in MODES:
+        return ControlEvidence(False,"PROTOCOL")
     if result.returncode != 0:
         return ControlEvidence(False,"COMMAND_FAILED")
     raw=result.stdout
-    if not isinstance(raw,str) or len(raw)>16*1024:
+    if mode not in MODES or not isinstance(raw,str) or len(raw)>16*1024:
         return ControlEvidence(False,"PROTOCOL")
-    fields=lambda key: re.findall(r"(?m)^"+key+r"([^\r\n]*)\r?$",raw)
-    verdict=fields("INSTRUMENTATION_RESULT: signal=")
-    code=fields("INSTRUMENTATION_CODE: ")
-    probe=fields("INSTRUMENTATION_STATUS: probe=")
-    if len(verdict)!=1 or len(code)!=1 or len(probe)>1 or (probe and mode not in ("AUDIO","TEXT")):
+    # Android 11's am instrument -r ends each sendStatus bundle with its
+    # status code, then emits the separate finish result and final code.
+    lines=[line.removesuffix("\r") for line in raw.split("\n")]
+    if any(line.startswith("onError: commandError=") for line in lines):
         return ControlEvidence(False,"PROTOCOL")
-    if verdict==["WITNESSED"] and code==["-1"]:
-        return (ControlEvidence(True,"VERIFIED") if not probe or probe==["TRACK_CHIP_CLICKED"]
-                else ControlEvidence(False,"PROTOCOL"))
-    if verdict==["NO_MATCH"] and code==["0"]:
-        if not probe:
+    fields=[line.removeprefix("INSTRUMENTATION_") for line in lines if line.startswith("INSTRUMENTATION_")]
+    track=mode in ("AUDIO","TEXT")
+    probe=None
+    if (track or mode=="TARM") and len(fields)==4 and fields[0].startswith("STATUS: probe=") and fields[1]=="STATUS_CODE: 1":
+        probe=fields[0].removeprefix("STATUS: probe=")
+        fields=fields[2:]
+    if fields==["RESULT: signal=WITNESSED","CODE: -1"]:
+        if (track and probe=="TRACK_CHIP_CLICKED") or (not track and probe is None):
+            return ControlEvidence(True,"VERIFIED")
+    elif fields==["RESULT: signal=NO_MATCH","CODE: 0"]:
+        if probe is None:
             return ControlEvidence(False,"NO_MATCH")
-        if probe[0] in TRACK_REFUSALS:
-            return ControlEvidence(False,probe[0])
+        if (track and probe in TRACK_REFUSALS) or (mode=="TARM" and probe==SUBTITLE_PRESELECTED):
+            return ControlEvidence(False,probe)
     return ControlEvidence(False,"PROTOCOL")
 
-
-def track_flow(controls,current,label,*,observed=None):
+def track_flow(controls,current,label,*,observed=None,prepare_reset=None):
     select,readback={"AUDIO":("ASELECT","ACHECK"),"TEXT":("TSELECT","TCHECK")}[label]
+    if label=="TEXT" and prepare_reset is not None:
+        select="TARM"
     first_failure=None
-    def visit(stage,command):
+    def visit(stage,command,*,preflight=False):
         nonlocal first_failure
-        if observed is not None and stage != "CLOSE" and not current():
+        # Confirm the playing fixture again after each preceding UI command.
+        if stage != "CLOSE" and not current():
             if first_failure is None:
                 first_failure=(stage,"TARGET_CHANGED")
-            return False
+            return ControlEvidence(False,"TARGET_CHANGED")
         outcome=controls(command)
+        if outcome.reason==SUBTITLE_PRESELECTED:
+            if command=="TARM" and preflight:
+                # The helper saw the subtitle on but did not change it.
+                return outcome
+            outcome=ControlEvidence(False,"NO_MATCH")
         if observed is not None and stage in ("SELECT","READBACK"):
             observed[stage]="VERIFIED" if outcome else "ASSERTION_NOT_MET"
         if not outcome and first_failure is None:
             first_failure=(stage,outcome.reason)
-        return bool(outcome)
+        return outcome
     opened=visit("OPEN",label)
-    confirmed=opened and visit("SELECT",select) and visit("REOPEN",label) and visit("READBACK",readback)
+    selected=opened and visit("SELECT",select,preflight=label=="TEXT" and prepare_reset is not None)
+    if opened and selected.reason==SUBTITLE_PRESELECTED:
+        scoped=prepare_reset()
+        if scoped is None:
+            return False, ("RESET","PRECONDITION")
+        controls,current=scoped
+        selected=(visit("RESET","TRESET") and visit("RESET_REOPEN","TEXT") and
+                  visit("RESET_READBACK","TOFF") and visit("SELECT",select))
+    confirmed=selected and visit("REOPEN",label) and visit("READBACK",readback)
     # Preserve existing cleanup after a refused selection, but never send it
     # when the exact synthetic title no longer owns playback.
     closed=False
@@ -359,7 +474,7 @@ def track_flow(controls,current,label,*,observed=None):
             closed=visit("CLOSE","CLOSE")
         elif first_failure is None:
             first_failure=("CLOSE","TARGET_CHANGED")
-    return confirmed and closed, first_failure or ("COMPLETE","VERIFIED")
+    return bool(confirmed and closed), first_failure or ("COMPLETE","VERIFIED")
 
 @contextmanager
 def helper(tv,pair,who):
@@ -386,9 +501,9 @@ def helper(tv,pair,who):
         require(installed is not None,"MEDIA_HELPER_PATH")
         checksum=re.fullmatch(r"([a-f0-9]{64})[ \t]+\*?"+re.escape(installed[1]),sh("sha256sum",installed[1]))
         require(checksum is not None and checksum[1]==pin["sha256"],"MEDIA_HELPER_INSTALLED_HASH")
-        def instrument(mode):
+        def instrument(mode, *, timeout=13):
             require(mode in MODES,"MEDIA_HELPER_MODE")
-            res=sh("am","instrument","-w","-r","-e","mode",mode,PACKAGE+"/.WholeProof",check=False,timeout=13)
+            res=sh("am","instrument","-w","-r","-e","mode",mode,PACKAGE+"/.WholeProof",check=False,timeout=timeout)
             return parse_control_output(mode,res)
         yield instrument
     finally:

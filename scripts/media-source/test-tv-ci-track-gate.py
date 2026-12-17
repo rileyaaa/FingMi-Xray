@@ -1,4 +1,5 @@
 """Observe real runner first-boundary selection and only publish finite probe codes."""
+from itertools import permutations
 from pathlib import Path
 import runpy
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ parse=M['parse_control_output']
 track=M['track_flow']
 
 def signal(ok=False, marks=(), rc=0, tail=''):
-    return SimpleNamespace(returncode=rc, stdout=''.join('INSTRUMENTATION_STATUS: probe='+m+'\r\n' for m in marks)
+    return SimpleNamespace(returncode=rc, stdout=''.join('INSTRUMENTATION_STATUS: probe='+m+'\r\nINSTRUMENTATION_STATUS_CODE: 1\r\n' for m in marks)
         +f'INSTRUMENTATION_RESULT: signal={"WITNESSED" if ok else "NO_MATCH"}\r\n'
         +f'INSTRUMENTATION_CODE: {-1 if ok else 0}\r\n'+tail)
 
@@ -32,27 +33,70 @@ for mode,raw,okay,reason in checks:
     got=parse(mode,raw); assert (bool(got),got.reason)==(okay,reason), (mode,reason,got)
 print(f'TRACK_GATE_PROTOCOL {len(checks)}/{len(checks)}; unknown/multiple/unsafe and inconsistent status refused')
 
-for label in ('AUDIO','TEXT'):
-    sel, check = ('ASELECT','ACHECK') if label=='AUDIO' else ('TSELECT','TCHECK')
-    full=[label,sel,label,check,'CLOSE']
-    for fail_idx, expected_calls, expected in [
-            (-1,full,('COMPLETE','VERIFIED')),
-            (0,[label],('OPEN','TRACK_NO_TARGET')),
-            (1,[label,sel,'CLOSE'],('SELECT','NO_MATCH')),
-            (2,[label,sel,label,'CLOSE'],('REOPEN','TRACK_NO_TARGET')),
-            (3,full,('READBACK','NO_MATCH')),
-            (4,full,('CLOSE','NO_MATCH')),
-            (5,full[:-1],('CLOSE','TARGET_CHANGED')),
-            (6,[label,sel],('SELECT','NO_MATCH'))]:
-        calls=[]; curr=[]
-        def controls(mode):
-            i=len(calls);calls.append(mode)
-            fail=i==fail_idx or (i==1 and fail_idx==6)
-            probes=('TRACK_NO_TARGET',) if fail and mode==label else ()
-            return parse(mode,signal(not fail,probes))
-        def current():
-            curr.append(True);return fail_idx not in (5,6)
-        ok, boundary=track(controls,current,label)
-        assert ok==(fail_idx==-1) and boundary==expected and calls==expected_calls, (label,fail_idx,ok,boundary,calls)
-        assert len(curr)==(0 if fail_idx==0 else 1), (label,fail_idx,curr)
-print('TRACK_GATE_FLOW 16/16; preserves action order, first failure, title and existing close gate; no real ADB')
+# Android 11 raw Mode emits an ordered probe status pair before finish.
+P="INSTRUMENTATION_STATUS: probe=TRACK_CHIP_CLICKED\n"
+S="INSTRUMENTATION_STATUS_CODE: 1\n"
+R="INSTRUMENTATION_RESULT: signal=WITNESSED\n"
+C="INSTRUMENTATION_CODE: -1\n"
+wire_checks=0
+for mode in ("AUDIO","TEXT"):
+    for order in permutations((P,S,R,C)):
+        expected=order==(P,S,R,C)
+        got=parse(mode,SimpleNamespace(returncode=0,stdout="".join(order)))
+        assert (bool(got),got.reason)==(expected,"VERIFIED" if expected else "PROTOCOL"), (mode,order,got)
+        wire_checks+=1
+    for wire in (R+C,P+R+C,S+R+C,P+S.replace("1","0")+R+C,P+S+S+R+C,
+                 P+S+P+S+R+C,P.replace("probe=","unknown=")+S+R+C,
+                 P+S+R+C+"INSTRUMENTATION_STATUS: unrelated=true\n",
+                 P+S+"INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"+R+C,
+                 P+S+R+"INSTRUMENTATION_RESULT: stream=Something else\n"+C,
+                 P+S+"INSTRUMENTATION_RESULT: shortMsg=Reported\r crash\n"+R+C,
+                 P+S+R+C+"INSTRUMENTATION_FAILED: Unexpected termination\n",
+                 P+S+R+C+"onError: commandError=false message=Instrumentation failed\n",
+                 P+S+R.replace("WITNESSED","NO_MATCH")+C.replace("-1","0")):
+        got=parse(mode,SimpleNamespace(returncode=0,stdout=wire))
+        assert not got and got.reason=="PROTOCOL",(mode,wire,got)
+        wire_checks+=1
+for mode in ("FULL","ASELECT","ACHECK","TSELECT","TCHECK","CLOSE"):
+    for wire,expected in ((R+C,True),("adb: harmless setup banner\n"+R+C,True),
+                          (P+S+R+C,False),(R+"INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"+C,False),
+                          (R+C+"onError: commandError=true message=Instrumentation failed\n",False)):
+        got=parse(mode,SimpleNamespace(returncode=0,stdout=wire))
+        assert (bool(got),got.reason)==(expected,"VERIFIED" if expected else "PROTOCOL"),(mode,got)
+        wire_checks+=1
+print(f'TRACK_WIRE_BOUNDARY {wire_checks}/{wire_checks}; only ordered Android status + finish counts for track opening')
+
+flow_checks=0
+for detailed in (False,True):
+    for label in ('AUDIO','TEXT'):
+        sel, check = ('ASELECT','ACHECK') if label=='AUDIO' else ('TSELECT','TCHECK')
+        full=[label,sel,label,check,'CLOSE']
+        for fail_idx, expected_calls, reads, expected in [
+                (-1,full,5,('COMPLETE','VERIFIED')),
+                (0,[label],1,('OPEN','TRACK_NO_TARGET')),
+                (1,[label,sel,'CLOSE'],3,('SELECT','NO_MATCH')),
+                (2,[label,sel,label,'CLOSE'],4,('REOPEN','TRACK_NO_TARGET')),
+                (3,full,5,('READBACK','NO_MATCH')),
+                (4,full,5,('CLOSE','NO_MATCH')),
+                (5,full[:-1],5,('CLOSE','TARGET_CHANGED')),
+                (6,[label,sel],3,('SELECT','NO_MATCH')),
+                (7,[],1,('OPEN','TARGET_CHANGED')),
+                (8,[label,sel,label],5,('READBACK','TARGET_CHANGED'))]:
+            calls=[]; curr=[]
+            def controls(mode):
+                i=len(calls);calls.append(mode)
+                fail=i==fail_idx or (i==1 and fail_idx==6)
+                probes=(('TRACK_NO_TARGET' if fail else 'TRACK_CHIP_CLICKED'),) if mode==label else ()
+                return parse(mode,signal(not fail,probes))
+            def current():
+                curr.append(True)
+                return not (fail_idx==7 or (fail_idx==5 and len(calls)==4)
+                            or (fail_idx==6 and len(calls)==2) or (fail_idx==8 and len(calls)==3))
+            steps={} if detailed else None
+            ok, boundary=track(controls,current,label,observed=steps)
+            assert ok==(fail_idx==-1) and boundary==expected and calls==expected_calls, (label,fail_idx,ok,boundary,calls)
+            assert len(curr)==reads, (label,fail_idx,curr)
+            if fail_idx==8 and detailed:
+                assert steps=={"SELECT":"VERIFIED"},steps
+            flow_checks+=1
+print(f'TRACK_GATE_FLOW {flow_checks}/{flow_checks}; both receipt scopes need fresh target, preserve first refusal and safe close')

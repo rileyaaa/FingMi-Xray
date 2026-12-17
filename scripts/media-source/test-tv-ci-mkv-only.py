@@ -26,7 +26,7 @@ CUE = PREFIX+"SUBTITLE_CUE"
 PAUSE = PREFIX+"PAUSE"
 RESUME = PREFIX+"RESUME"
 OPS = ["FULL","AUDIO","ASELECT","AUDIO","ACHECK","CLOSE",
-       "TEXT","TSELECT","TEXT","TCHECK","CLOSE"]
+       "TEXT","TARM","TEXT","TCHECK","CLOSE"]
 MARKER = b"mode=synthetic-mkv\nrun=20261216t093457z-01\n"
 
 def install_trace(t):
@@ -203,7 +203,7 @@ def hosted_cases(s,T,G,C,F,staged):
             if op in ("AUDIO","TEXT"):
                 ok=self.modal is None
                 if ok:self.modal=op
-            elif op in ("ASELECT","TSELECT"):
+            elif op in ("ASELECT","TARM"):
                 target="AUDIO" if op.startswith("A") else "TEXT"
                 assert self.modal==target,(self.modal,op)
                 if self.name==target+"_CLICK_REFUSED":
@@ -221,12 +221,30 @@ def hosted_cases(s,T,G,C,F,staged):
                 assert self.modal in ("AUDIO","TEXT")
                 ok=self.name!=self.modal+"_CLOSE_REFUSED"
                 if ok:self.modal=None
-            return SimpleNamespace(returncode=0,stdout=("INSTRUMENTATION_RESULT: signal="+
-                ("WITNESSED" if ok else "NO_MATCH")+"\nINSTRUMENTATION_CODE: -1\n"))
+            finish = ("INSTRUMENTATION_RESULT: signal=WITNESSED\nINSTRUMENTATION_CODE: -1\n"
+                      if ok else "INSTRUMENTATION_RESULT: signal=NO_MATCH\nINSTRUMENTATION_CODE: 0\n")
+            opening = ""
+            if ok and op in ("AUDIO","TEXT"):
+                opening = "INSTRUMENTATION_STATUS: probe=TRACK_CHIP_CLICKED\nINSTRUMENTATION_STATUS_CODE: 1\n"
+            if self.name == "AUDIO_RESULT_WITHOUT_OPEN" and op == "AUDIO":
+                opening=""
+            if self.name == "TEXT_RESULT_BEFORE_OPEN" and op == "TEXT":
+                return SimpleNamespace(returncode=0,stdout=finish+opening)
+            if self.name == "TEXT_RESULT_WRONG_STATUS" and op == "TEXT":
+                opening=opening.replace("STATUS_CODE: 1","STATUS_CODE: 0")
+            if self.name == "TEXT_RESULT_WITH_CRASH" and op == "TEXT":
+                finish="INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"+finish
+            if self.name == "MKV_CRASH_AND_OWNER_CHANGE" and op == "AUDIO":
+                assert self.modal=="AUDIO"
+                self.modal=None  # The fixture's earlier window no longer exists.
+                finish="INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n"+finish
+            return SimpleNamespace(returncode=0,stdout=opening+finish)
     successful=None
     modes=("EXPECTED","WRONG_API","WRONG_BRIDGE","WRONG_INSTALLED_APK","WRONG_INSTALLED_ABI",
            "OLD_APK","MKV_LAST_POLL_ONE_UPDATE","AUDIO_ACK_NO_READBACK","TEXT_ACK_NO_READBACK",
-           "AUDIO_CLOSE_REFUSED","TEXT_CLOSE_REFUSED","AUDIO_CLICK_REFUSED","TITLE_LOST_AFTER_AUDIO_SELECT")
+           "AUDIO_CLOSE_REFUSED","TEXT_CLOSE_REFUSED","AUDIO_CLICK_REFUSED","TITLE_LOST_AFTER_AUDIO_SELECT",
+           "AUDIO_RESULT_WITHOUT_OPEN","TEXT_RESULT_BEFORE_OPEN","TEXT_RESULT_WRONG_STATUS","TEXT_RESULT_WITH_CRASH",
+           "MKV_OWNER_CHANGED_BEFORE_CONTROLS","MKV_TRANSIENT_DURING_NARROW","MKV_CRASH_AND_OWNER_CHANGE")
     for label in modes:
         with tempfile.TemporaryDirectory() as d:
             p=Path(d).resolve();pair=p/"media-pair";pair.mkdir(mode=0o700)
@@ -246,7 +264,7 @@ def hosted_cases(s,T,G,C,F,staged):
                                  "xray_setup","xray_switch","one_worker","core_state","make_clip"),forbid)), \
                 patch.dict(G,loopback=n.server), \
                 patch.dict(T["MEDIA_ASSETS"],load_assets=Mock(return_value=mkv)), \
-                patch.object(T["sp"],"Popen",return_value=n.proc) as spawn,contextlib.redirect_stdout(io.StringIO()):
+                patch.object(T["sp"],"Popen",return_value=n.proc) as spawn,contextlib.redirect_stdout(io.StringIO()) as transcript:
                 failure=None
                 try:T["isolated"](p/"phone-avd",p,pair,mode=MODE)
                 except T["Stop"] as err:failure=C["failure"](str(err))
@@ -279,7 +297,32 @@ def hosted_cases(s,T,G,C,F,staged):
                     kind=label.split("_",1)[0]
                     assert obs.get(PREFIX+kind+"_SELECT")==obs.get(PREFIX+kind+"_READBACK")=="VERIFIED"
                     assert obs.get(PREFIX+kind)=="ASSERTION_NOT_MET",obs
-                    if kind=="AUDIO":assert "TSELECT" not in controls,controls
+                    if kind=="AUDIO":assert "TARM" not in controls,controls
+                elif label in ("AUDIO_RESULT_WITHOUT_OPEN","TEXT_RESULT_BEFORE_OPEN","TEXT_RESULT_WRONG_STATUS","TEXT_RESULT_WITH_CRASH"):
+                    kind=label.split("_",1)[0]
+                    expected = ["FULL","AUDIO","TEXT"] if kind=="AUDIO" else OPS[:7]
+                    assert controls==expected,controls
+                    assert body["final"]=="INCOMPLETE"
+                    assert obs.get(PREFIX+"PLAYBACK")=="VERIFIED" and obs.get(CUE)=="NOT_RUN",obs
+                    assert obs.get(PREFIX+kind)=="ASSERTION_NOT_MET",obs
+                    assert obs.get(PREFIX+kind+"_SELECT")==obs.get(PREFIX+kind+"_READBACK")=="NOT_RUN",obs
+                elif label in ("MKV_OWNER_CHANGED_BEFORE_CONTROLS","MKV_TRANSIENT_DURING_NARROW"):
+                    expected=[] if label=="MKV_OWNER_CHANGED_BEFORE_CONTROLS" else ["FULL","AUDIO"]
+                    assert body["final"]=="INCOMPLETE" and controls==expected,controls
+                    assert obs.get(PREFIX+"PLAYBACK")=="VERIFIED" and obs.get(CUE)=="NOT_RUN",obs
+                    for case in ("TEXT","AUDIO_SELECT","AUDIO_READBACK","TEXT_SELECT","TEXT_READBACK"):
+                        assert obs.get(PREFIX+case)=="NOT_RUN",obs
+                    assert obs.get(PREFIX+"AUDIO")==("ASSERTION_NOT_MET" if expected else "NOT_RUN"),obs
+                    assert "34501" not in json.dumps(body) and "19876" not in json.dumps(body)
+                elif label=="MKV_CRASH_AND_OWNER_CHANGE":
+                    assert body["final"]=="INCOMPLETE" and controls==["FULL","AUDIO"],controls
+                    assert obs.get(PREFIX+"PLAYBACK")=="VERIFIED" and obs.get(CUE)=="NOT_RUN",obs
+                    assert obs.get(PREFIX+"AUDIO")=="ASSERTION_NOT_MET",obs
+                    for key in ("TEXT","AUDIO_SELECT","AUDIO_READBACK","TEXT_SELECT","TEXT_READBACK"):
+                        assert obs.get(PREFIX+key)=="NOT_RUN",obs
+                    log=transcript.getvalue()
+                    assert "MEDIA MKV AUDIO_GATE OPEN:PROTOCOL" in log
+                    assert log.count("MEDIA MKV SESSION_OWNER CHANGED")==1
                 elif label=="TITLE_LOST_AFTER_AUDIO_SELECT":
                     assert controls==["FULL","AUDIO","ASELECT"],controls
                     assert obs.get(PREFIX+"AUDIO_SELECT")=="VERIFIED" and obs.get(PREFIX+"AUDIO_READBACK")=="NOT_RUN"

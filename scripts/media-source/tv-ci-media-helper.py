@@ -19,6 +19,12 @@ def verify(tree, members):
           len(members)==len(set(members)) and "classes.dex" in members and
           not any(k.endswith(".so") for k in members),"MEDIA_HELPER_MANIFEST")
 
+def verify_code(code, generated):
+    check(code == generated and all(x in code for x in (b"AtlasMKVProof", b"TRACK_CHIP_CLICKED")) and
+          all(x not in code for x in (b"vless://", b"trojan://", b"https://", b"ACTION_SET_TEXT")),
+          "MEDIA_HELPER_CODE")
+
+
 def build(gate, sdk, work):
     scratch=work/"helper"
     scratch.mkdir(mode=0o700)
@@ -43,6 +49,5 @@ def build(gate, sdk, work):
     with zipfile.ZipFile(aligned) as z:
         verify(tree,z.namelist())
         code=z.read("classes.dex")
-        check(code==(dex/"classes.dex").read_bytes() and b"Atlas593" in code and
-              all(x not in code for x in (b"vless://",b"trojan://",b"https://",b"ACTION_SET_TEXT")),"MEDIA_HELPER_CODE")
+        verify_code(code, (dex/"classes.dex").read_bytes())
     return aligned

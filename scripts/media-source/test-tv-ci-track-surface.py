@@ -35,6 +35,9 @@ host = """
 import java.util.*;
 public final class TrackSurfaceHostProof {
     String mode;
+    boolean subtitleTerminal;
+    String mark;
+    void mark(String label){must(mark==null);mark=label;}
     static void must(boolean b){if(!b)throw new AssertionError();}
     static final class AccessibilityNodeInfo {
         static final int ACTION_CLICK=16;
@@ -43,6 +46,7 @@ public final class TrackSurfaceHostProof {
         String pkg=TARGET, text;
         boolean visible=true, clickable, selected, enabled=true, refreshed=true;
         int clicks;
+        boolean refuseClick;
         AccessibilityNodeInfo parent;
         final List<AccessibilityNodeInfo> children=new ArrayList<>();
         AccessibilityNodeInfo(int w,String key,String value){window=w;id=key;text=value;}
@@ -62,7 +66,7 @@ public final class TrackSurfaceHostProof {
         boolean isSelected(){return selected;}
         boolean isEnabled(){return enabled;}
         boolean refresh(){return refreshed;}
-        boolean performAction(int a){must(a==ACTION_CLICK);clicks++;return true;}
+        boolean performAction(int a){must(a==ACTION_CLICK);clicks++;return !refuseClick;}
     }
     record Window(AccessibilityNodeInfo root, int id){}
     static final class UiAutomation {
@@ -109,6 +113,12 @@ public final class TrackSurfaceHostProof {
         boolean verdict=p.selectProof(d.root());
         record(id,accept,verdict,d.en().clicks+(d.fr()==null?0:d.fr().clicks),clicks);
     }
+    static void subtitles(String id,String action,Dialog d,boolean accept,int clicks,String mark,boolean terminal){
+        var p=new TrackSurfaceHostProof();p.mode=action;
+        boolean verdict=p.selectProof(d.root());
+        record(id,accept,verdict,d.en().clicks+(d.fr()==null?0:d.fr().clicks),clicks);
+        record(id+"_MARK_OR_STOP",true,Objects.equals(mark,p.mark)&&p.subtitleTerminal==terminal,0,0);
+    }
     static void closing(String id,Dialog first,Dialog second,boolean expected){
         record(id,expected,close(new UiAutomation(first.root(),second.root())),0,0);
     }
@@ -146,6 +156,19 @@ public final class TrackSurfaceHostProof {
         var detached=dialog(sub,false,null);
         detached.en().refreshed=false;
         selection("ROW_DETACHED","TSELECT",detached,false,0);
+        var blocked=dialog(sub,true,null);blocked.en().refuseClick=true;
+        subtitles("PRESELECTED_IS_READ_ONLY","TARM",dialog(sub,true,null),false,0,"TRACK_SUBTITLE_PRESELECTED",true);
+        subtitles("UNSELECTED_TARM","TARM",dialog(sub,false,null),true,1,null,true);
+        subtitles("TOFF_READBACK","TOFF",dialog(sub,false,null),true,0,null,false);
+        subtitles("TOFF_REFUSES_STILL_ON","TOFF",dialog(sub,true,null),false,0,null,false);
+        subtitles("RESET_SELECTED","TRESET",dialog(sub,true,null),true,1,null,true);
+        subtitles("RESET_REFUSES_OFF","TRESET",dialog(sub,false,null),false,0,null,false);
+        subtitles("RESET_REFUSAL_TERMINATES_POLL","TRESET",blocked,false,1,null,true);
+        subtitles("RESET_WRONG_SURFACE","TRESET",dialog(audio,true,false),false,0,null,false);
+        subtitles("TARM_LEAVES_BROAD_BEHAVIOR","TSELECT",dialog(sub,true,null),false,0,null,false);
+        var repeated=dialog(sub,true,null);
+        track(repeated.list(),"English",true);
+        subtitles("RESET_AMBIGUOUS","TRESET",repeated,false,0,null,false);
         var visible=dialog(audio,false,true);
         closing("CLOSE_AUDIO",visible,visible,true);
         visible=dialog(sub,true,null);

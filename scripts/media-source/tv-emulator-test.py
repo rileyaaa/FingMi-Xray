@@ -1153,7 +1153,7 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
         return any("mCurrentFocus=" in line and PKG + "/" in line and
                    re.search(r"/[^ ]*\.activity\.VideoActivity(?:[ }]|$)", line)
                    for line in scoped_shell("dumpsys", "window").splitlines())
-    env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell)
+    env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell, remaining=remaining)
     def report(kind, field, value):
         if (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
                 or (tracks_only and field in CI["MKV_TRACK_STEPS"])):
@@ -1221,6 +1221,41 @@ def attest_media_checkout(assets, *, mkv_only=False):
     runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))["attest_staged"](assets,mkv_only=mkv_only)
 
 
+def stop_media_runner(proc):
+    """Clean only this private ADB server and the child spawned by this run."""
+    emulator_stopped = True
+    adb_stopped = False
+    try:
+        if proc is not None and proc.poll() is None:
+            try:
+                adb("emu", "kill", timeout=10, check=False)
+            except (Stop, OSError):
+                pass  # A lost ADB connection cannot prevent owned-child teardown.
+            try:
+                proc.wait(timeout=18)
+            except sp.TimeoutExpired:
+                try:
+                    proc.terminate()
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.wait(timeout=10)
+                except sp.TimeoutExpired:
+                    try:
+                        proc.kill()
+                    except ProcessLookupError:
+                        pass
+                    proc.wait(timeout=4)
+    except (OSError, sp.TimeoutExpired):
+        emulator_stopped = False
+    finally:
+        try:
+            adb_stopped = adb("kill-server", timeout=6, check=False).returncode == 0
+        except (Stop, OSError):
+            pass
+    return emulator_stopped and adb_stopped
+
+
 def isolated(root, sdk, pair, *, mode="full"):
     require(mode in MODES, "TV_TEST_MODE_REQUIRED")
     media = mode in MEDIA_MODES
@@ -1253,10 +1288,13 @@ def isolated(root, sdk, pair, *, mode="full"):
     call("KVM_ACCEL", emulator, "-accel-check")
     if not media:
         make_clip(root)
-    adb("start-server")
+        adb("start-server")
     proc = None
     failures = []
     try:
+        if media:
+            # Starting can time out after actually spawning the daemon.
+            adb("start-server")
         proc = sp.Popen([emulator, "-avd", AVD, "-port", "5554", "-no-window", "-no-audio",
                          "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader", "-accel", "on",
                          "-memory", "2048", "-cores", "2"],
@@ -1288,14 +1326,20 @@ def isolated(root, sdk, pair, *, mode="full"):
                 apk = pair / (abi + ".apk")
                 failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
     finally:
-        if proc and proc.poll() is None:
-            adb("emu", "kill", timeout=10, check=False)
-            try:
-                proc.wait(timeout=18)
-            except sp.TimeoutExpired:
-                proc.terminate()
-                proc.wait(timeout=10)
-        adb("kill-server", check=False)
+        if media:
+            primary_failed = sys.exc_info()[0] is not None
+            if not stop_media_runner(proc):
+                print("MEDIA_RUNNER_CLEANUP_UNVERIFIED")
+                require(primary_failed, "CLEANUP_FAILED")
+        else:
+            if proc and proc.poll() is None:
+                adb("emu", "kill", timeout=10, check=False)
+                try:
+                    proc.wait(timeout=18)
+                except sp.TimeoutExpired:
+                    proc.terminate()
+                    proc.wait(timeout=10)
+            adb("kill-server", check=False)
     require(not failures, "INCOMPLETE_BATCH")
 
 

@@ -160,18 +160,37 @@ def check(body):
             tracks_only = body["v"] == MKV_TRACK_VERSION
             controls = (("AUDIO","TEXT") + MKV_TRACK_STEPS if tracks_only else
                         MEDIA_CONTROLS + (MKV_TRANSPORT if body["v"] == MKV_TRANSPORT_VERSION else ()))
+            attempted_controls = {"VERIFIED"} if body["v"] == MEDIA_VERSION else {"VERIFIED", "ASSERTION_NOT_MET"}
             if tracks_only:
+                if rec["cases"].get("MEDIA_MKV") == "NOT_RUN":
+                    require(not any(obs.get("MEDIA_MKV_"+key) in attempted_controls for key in controls),
+                            "MKV_UNRUN_CASE_HAS_TRACK_ATTEMPT")
                 require(obs.get("MEDIA_MKV_SUBTITLE_CUE", "NOT_RUN") == "NOT_RUN", "MKV_CUE_OUT_OF_SCOPE")
+                attempted = {"VERIFIED", "ASSERTION_NOT_MET"}
                 for kind in ("AUDIO", "TEXT"):
-                    selected = obs.get(f"MEDIA_MKV_{kind}_SELECT") == "VERIFIED"
-                    readback = obs.get(f"MEDIA_MKV_{kind}_READBACK") == "VERIFIED"
-                    require(not readback or selected, "MKV_READBACK_BEFORE_SELECTION")
-                    require(obs.get(f"MEDIA_MKV_{kind}") != "VERIFIED" or (selected and readback),
+                    selection_status = obs.get(f"MEDIA_MKV_{kind}_SELECT")
+                    readback_status = obs.get(f"MEDIA_MKV_{kind}_READBACK")
+                    selected = selection_status == "VERIFIED"
+                    require(readback_status not in attempted or selected, "MKV_READBACK_BEFORE_SELECTION")
+                    track_status = obs.get(f"MEDIA_MKV_{kind}")
+                    require(track_status != "NOT_RUN" or not (selection_status in attempted or readback_status in attempted),
+                            "MKV_UNRUN_TRACK_HAS_ATTEMPT")
+                    require(track_status != "VERIFIED" or (selected and readback_status == "VERIFIED"),
                             "MKV_TRACK_NOT_WITNESSED")
                 require(rec["cases"].get("MEDIA_MKV") != "VERIFIED" or
                         obs.get("MEDIA_MKV_SUBTITLE_CUE") == "NOT_RUN", "MKV_CUE_NOT_DECLARED")
             for case in MEDIA_CASES:
+                if body["v"] != MEDIA_VERSION:  # Keep the historical v4 decoder compatible.
+                    if case+"_SKIP" in obs:
+                        require(rec["cases"].get(case) in ("STARTED", "NOT_RUN") and
+                                sum(key.startswith(case+"_") for key in obs) == 1, "MEDIA_SKIP_CONTRADICTORY")
+                    require(case+"_REQUESTS" not in obs or obs.get(case+"_FOREGROUND") == "VERIFIED",
+                            "MEDIA_REQUESTS_BEFORE_FOREGROUND")
+                    require(case+"_POSITION" not in obs or obs.get(case+"_REQUESTS") == "VERIFIED",
+                            "MEDIA_POSITION_BEFORE_REQUESTS")
                 played = obs.get(case+"_PLAYBACK") == "VERIFIED"
+                if body["v"] != MEDIA_VERSION and case != "MEDIA_MKV":
+                    require(not played or rec["cases"].get(case) != "NOT_RUN", "MEDIA_UNRUN_CASE_HAS_PLAYBACK")
                 if played:
                     require(obs.get(case+"_REQUESTS") == "VERIFIED" and obs.get(case+"_FOREGROUND") == "VERIFIED"
                             and obs.get(case+"_POSITION") == "POSITION_ADVANCED"
@@ -180,9 +199,9 @@ def check(body):
                     require(played and (case != "MEDIA_MKV" or all(
                         obs.get(case+"_"+key) == "VERIFIED" for key in controls)),
                         "MEDIA_CASE_NOT_WITNESSED")
-            if any(obs.get("MEDIA_MKV_"+key) == "VERIFIED" for key in controls):
+            if any(obs.get("MEDIA_MKV_"+key) in attempted_controls for key in controls):
                 require(obs.get("MEDIA_MKV_PLAYBACK") == "VERIFIED", "MEDIA_CONTROL_BEFORE_PLAYBACK")
-            if obs.get("MEDIA_MKV_RESUME") == "VERIFIED":
+            if obs.get("MEDIA_MKV_RESUME") in attempted_controls:
                 require(obs.get("MEDIA_MKV_PAUSE") == "VERIFIED", "MEDIA_RESUME_BEFORE_PAUSE")
             if obs.get("MEDIA_MKV_SUBTITLE_CUE") == "VERIFIED":
                 require(obs.get("MEDIA_MKV_TEXT") == "VERIFIED", "MEDIA_CUE_BEFORE_TRACK")
