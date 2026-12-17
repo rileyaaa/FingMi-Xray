@@ -288,7 +288,7 @@ def hosted_cases(s,T,G,C,F,staged):
             (pair/"media-helper.apk").write_bytes(helper_stub)
             (pair/"media-helper.json").write_text(json.dumps(dict(identity=WHO,size=len(helper_stub),sha256=n.helper_pin)))
             receipt=start_receipt(C,p/"receipt"); forbid=Mock(side_effect=AssertionError("NON_MKV_JOB_FORBIDDEN"))
-            def visual_double(_env,_server,_controls,observe,_sleep,_clock):
+            def visual_double(_env,_server,_controls,observe,_sleep,_clock,*,explain):
                 assert label in ("EXPECTED","PIXELS_NOT_WITNESSED",*recoveries)
                 for step in CUE_CHAIN:
                     if step=="CUE_ACTIVE" and label=="PIXELS_NOT_WITNESSED":

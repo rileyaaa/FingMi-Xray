@@ -99,16 +99,25 @@ def requested(family,hits):
             any(f"/m{j}-{i:02}.m4s" in hits for i in range(1,9)) for j in range(2))
     return True
 
-def mkv_transport(tv, snapshot, sleep, clock, retire_owner):
+def mkv_transport(tv, snapshot, sleep, clock, retire_owner, *, gate=lambda _: None):
     # Explicit media keys, not a toggle. Stop or recover only the same foreground
     # fixture process and title; stale samples cannot authorize a resume.
     sh, pkg = tv["shell"], tv["PKG"]
     before = snapshot()
     record_tag = before.record_tag
-    if (record_tag is None or not before.button_route or not MEDIA["same_control_target"](before) or before.position is None
-            or before.position < 500 or before.updated is None):
+    def feasible(sample):
+        return (sample is not None and record_tag is not None and sample.record_tag == record_tag
+                and before.owner is not None and sample.owner == before.owner
+                and sample.active is True and MEDIA["same_control_target"](sample)
+                and sample.position is not None and sample.position >= 500 and sample.updated is not None
+                and sample.position >= before.position and sample.updated >= before.updated
+                and (sample.updated != before.updated or sample.position == before.position))
+
+    if (before.position is None or before.updated is None or not feasible(before)):
+        gate("PAUSE_SESSION_NOT_READY")
         return "NOT_RUN", "NOT_RUN"
     if not tv["foreground"]():
+        gate("PAUSE_FOREGROUND_NOT_READY")
         return "NOT_RUN", "NOT_RUN"
     pid = sh("pidof", pkg)
     if not re.fullmatch(r"[1-9][0-9]{0,9}", pid):
@@ -135,11 +144,38 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner):
 
     # PID/foreground can succeed while Android's default receiver is
     # elsewhere. Reconfirm the stock route immediately before dispatch.
-    before = route_snapshot()
-    if (before is None or before.record_tag != record_tag or not before.button_route
-            or not MEDIA["same_control_target"](before) or before.position is None
-            or before.position < 500 or before.updated is None or before.owner is None or int(pid) != before.owner[0]):
+    selected = route_snapshot()
+    if not feasible(selected):
+        gate("PAUSE_SESSION_CHANGED")
         return "NOT_RUN", "NOT_RUN"
+    if not selected.button_route:
+        # The app can be playing before Android's global media-key dispatch is
+        # assigned. Wait only for readback of the same session/PID/foreground.
+        # Never send a key when the dispatch target is still unverified.
+        due = clock() + 2.8
+        prior = selected
+        for _ in range(4):
+            if clock() >= due:
+                break
+            sleep(.5)
+            if clock() >= due:
+                break
+            selected = route_snapshot()
+            if (not feasible(selected) or selected.position < prior.position or selected.updated < prior.updated
+                    or (selected.updated == prior.updated and selected.position != prior.position)
+                    or not owns()):
+                gate("PAUSE_ROUTE_TARGET_CHANGED")
+                return "NOT_RUN", "NOT_RUN"
+            if selected.button_route and clock() < due:
+                gate("PAUSE_ROUTE_RECOVERED")
+                break
+            prior = selected
+        else:
+            selected = None
+        if selected is None or not selected.button_route or clock() >= due:
+            gate("PAUSE_ROUTE_NOT_WITNESSED")
+            return "NOT_RUN", "NOT_RUN"
+    before = selected
     started = clock()
     if not key("PAUSE"):
         return "ASSERTION_NOT_MET", "NOT_RUN"
@@ -301,11 +337,11 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                     # was. The first observed update is only an anchor.
                     a,stamp,anchored=b,seen,True
                     if family == "MKV":
-                        # A late first publication should not consume the
-                        # observation window for the second. Four reads still
-                        # fit the unchanged case timeout and proof bounds.
+                        # Give the second publication its own bounded budget.
+                        # Six reads allow up to 8.1s sampling; publisher delta,
+                        # speed, owner, timestamp and lag thresholds are unchanged.
                         report(family,"POSITION_ANCHOR","LATE" if polls < 4 else "EARLY")
-                        polls=max(polls,4)
+                        polls=6
                     proof="POSITION_SECOND_PUBLICATION_PENDING"
                     continue
                 break
@@ -316,7 +352,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                 return True
             if not tracks_only:
                 try:
-                    pause, resume = mkv_transport(tv, owned_snapshot, sleep, clock, retire_target)
+                    pause, resume = mkv_transport(tv, owned_snapshot, sleep, clock, retire_target,
+                                                  gate=lambda value: report(family,"TRANSPORT_GATE",value))
                 except (tv["Stop"], OSError, ValueError):
                     pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
                 report(family,"PAUSE",pause)

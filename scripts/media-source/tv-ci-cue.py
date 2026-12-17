@@ -28,29 +28,33 @@ def locked_fixture():
         raise ValueError("CUE_FIXTURE_UNVERIFIED") from None
 
 
-def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pid=lambda: True):
+def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pid=lambda: True, explain=lambda _: None):
     """Require chronological owner-checked clock bands around each actual pixel observation."""
     previous = None
     for field, low, high, mode in PHASES:
         while clock()<deadline:
             sample = snapshot()
             if sample is None or sample.position>high:
+                explain(field+("_PRE_SAMPLE_UNAVAILABLE" if sample is None else "_WINDOW_ALREADY_PASSED"))
                 report(field, "ASSERTION_NOT_MET")
                 return False
             if sample.position>=low and (previous is None or sample.updated>previous.updated):
                 break
             sleep(.7)
         else:
+            explain(field+"_CLOCK_DEADLINE")
             report(field, "ASSERTION_NOT_MET")
             return False
         # Always recheck playback after the guest witness. A timeout, ownership
         # break, stale next phase or a late sample cannot be credited as pixels.
         if clock()>=deadline or not scoped_pid() or clock()>=deadline:
+            explain(field+"_PRE_PIXEL_OWNER_OR_DEADLINE")
             report(field, "ASSERTION_NOT_MET")
             return False
         evidence = controls(mode, timeout=6)
         after = snapshot() if evidence and clock()<deadline and scoped_pid() and clock()<deadline else None
         if after is None or clock()>=deadline or not sample.position<=after.position<=high or after.updated<sample.updated:
+            explain(field+("_PIXELS_NOT_WITNESSED" if not evidence else "_POST_PIXEL_CONTINUITY"))
             report(field, "ASSERTION_NOT_MET")
             return False
         report(field, "VERIFIED")
@@ -58,7 +62,7 @@ def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pi
     return True
 
 
-def run(tv, open_server, controls, report, sleep, clock):
+def run(tv, open_server, controls, report, sleep, clock, *, explain=lambda _: None):
     shell, pkg = tv["shell"], tv["PKG"]
     try:
         # Never raise the case's time budget or retry a failed pixel/timing assertion.
@@ -96,18 +100,38 @@ def run(tv, open_server, controls, report, sleep, clock):
                 return False
             retired=False
             last=first
-            def snapshot(*, visual=False):
+            def snapshot(*, visual=False, settle=None):
                 nonlocal retired,last
-                if retired:return None
-                sample=playing()
-                if (sample is None or sample.owner!=first.owner or sample.record_tag!=first.record_tag or
-                    sample.updated<last.updated or sample.position<last.position or
-                    (sample.updated==last.updated and sample.position!=last.position) or
-                    (visual and not tv["foreground"]())):
-                    retired=True
+                if retired:
                     return None
-                last=sample
-                return sample
+                pending = False
+                def reject(reason):
+                    nonlocal retired
+                    retired=True
+                    explain(reason)
+                    return None
+                while True:
+                    sample=raw()
+                    if (sample.title!="TITLE_MATCH" or sample.active is not True or sample.owner!=first.owner
+                            or sample.record_tag!=first.record_tag):
+                        return reject("CUE_SESSION_CHANGED")
+                    if (sample.updated is None or sample.position is None or sample.updated<last.updated
+                            or sample.position<last.position or
+                            (sample.updated==last.updated and sample.position!=last.position)):
+                        return reject("CUE_CLOCK_DISCONTINUITY")
+                    if visual and not tv["foreground"]():
+                        return reject("CUE_FOREGROUND_CHANGED")
+                    if settle is not None and (not scoped_pid() or clock()>=settle):
+                        return reject("CUE_CLOSE_SETTLE_TIMEOUT_OR_PID")
+                    last=sample
+                    if PROOF["same_control_target"](sample) and sample.speed==1.0:
+                        if pending:
+                            explain("CUE_CLOSE_PLAYING_RECOVERED")
+                        return sample
+                    if settle is None or sample.status not in ("BUFFERING","CONNECTING"):
+                        return reject("CUE_PLAY_STATE_NOT_READY")
+                    pending=True
+                    sleep(min(.45,max(0,settle-clock())))
             def step(mode):
                 return snapshot() is not None and controls(mode,timeout=8)
             if not (step("FULL") and step("TEXT")):
@@ -123,8 +147,18 @@ def run(tv, open_server, controls, report, sleep, clock):
                 report("CUE_TRACK","ASSERTION_NOT_MET")
                 return False
             report("CUE_TRACK","VERIFIED")
-            return time_phases(lambda:snapshot(visual=True),controls,report,sleep,clock,
-                               clock()+min(tv["remaining"]()-1,66),scoped_pid=scoped_pid)
+            # A bounded read-only settle window immediately after the proven
+            # close may survive a transient decoder state, not a different
+            # session, rewound clock, lost foreground or a late subtitle band.
+            deadline=clock()+min(tv["remaining"]()-1,66)
+            first_visual=True
+            def visual_sample():
+                nonlocal first_visual
+                settle=min(deadline,clock()+2.8) if first_visual else None
+                first_visual=False
+                return snapshot(visual=True,settle=settle)
+            return time_phases(visual_sample,controls,report,sleep,clock,deadline,
+                               scoped_pid=scoped_pid,explain=explain)
     except (tv["Stop"], OSError, ValueError):
         return False
     finally:

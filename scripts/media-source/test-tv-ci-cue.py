@@ -71,7 +71,7 @@ class Guest:
     """Execute cue.run with its real PID/owner/timestamp guard and loopback contract."""
     def __init__(self, variant):
         self.variant=variant;self.t=0;self.launched=False;self.stopped=0
-        self.outputs=[];self.ops=[];self.opened=0;self.visual=0
+        self.outputs=[];self.ops=[];self.opened=0;self.visual=0;self.explanations=[];self.closed_at=None
     def shell(self,*a,**kw):
         if a==("am","force-stop","com.fongmi.android.tv"):
             self.launched=False;self.stopped+=1;return ""
@@ -87,9 +87,18 @@ class Guest:
         if not self.launched:return ""
         pid="34502" if self.variant=="SWAP_AFTER_PIXEL" and self.visual else "34501"
         pts=1000+int(self.t*1000)
+        state,rate=3,1.0
+        if self.closed_at is not None:
+            after=self.t-self.closed_at
+            if self.variant=="CLOSE_FOREIGN_OWNER":
+                pid="34502"
+            if self.variant=="CLOSE_PAUSED":
+                state,rate=2,0.0
+            if (self.variant=="CLOSE_BUFFERING_RECOVERY" and after<.8) or self.variant=="CLOSE_BUFFERING_PERSISTS":
+                state,rate=6,0.0
         return (f"    TestFixture com.fongmi.android.tv/TestFixture (userId=0)\n"
                 f"      ownerPid={pid}, ownerUid=19876, userId=0\n      package=com.fongmi.android.tv\n"
-                f"      active=true\n      state=PlaybackState {{state=3, position={pts}, speed=1.0, updated={pts+500}}}\n"
+                f"      active=true\n      state=PlaybackState {{state={state}, position={pts}, speed={rate}, updated={pts+500}}}\n"
                 "      metadata: size=2, description=AtlasMKVProof, null\n")
     def wait(self,check,reason,secs):
         value=check()
@@ -98,6 +107,10 @@ class Guest:
     def control(self,op,*,timeout):
         assert timeout in (6,8)
         self.ops.append(op)
+        if op=="TCLOSE":
+            self.closed_at=self.t
+            if self.variant=="CLOSE_ALREADY_LATE":
+                self.t+=22
         if op=="TCHECK" and self.variant=="INITIAL_OFF" and "TARM" not in self.ops:return False
         if op.startswith("CUE"):
             self.visual+=1
@@ -112,7 +125,8 @@ class Guest:
         def remaining():return (87 if self.variant=="LOW_BUDGET" else 100)-self.t
         tv=dict(shell=self.shell,PKG="com.fongmi.android.tv",wait=self.wait,foreground=lambda:self.launched,
                 remaining=remaining,Stop=Stop)
-        return CUE["run"](tv,self.server,self.control,lambda *v:self.outputs.append(v),self.sleep,lambda:self.t)
+        return CUE["run"](tv,self.server,self.control,lambda *v:self.outputs.append(v),self.sleep,lambda:self.t,
+                          explain=self.explanations.append)
 
 prefix=["FULL","TEXT","TCHECK","TCLOSE"]
 for name, expected, ops, stages in (
@@ -130,6 +144,17 @@ for name, expected, ops, stages in (
     assert not j.launched and j.stopped==2*int(expected is not None) and j.opened==int(expected is not None)
     print("PASS CUE_ENTRY",name,"SCOPED_UI",len(ops),"STAGES",stages)
 print("CUE_RUNNER_ENTRY 8/8; synthetic process, loopback, helper and receipt transitions")
+for variant, expected, reason in (
+    ("CLOSE_BUFFERING_RECOVERY",True,"CUE_CLOSE_PLAYING_RECOVERED"),
+    ("CLOSE_BUFFERING_PERSISTS",False,"CUE_CLOSE_SETTLE_TIMEOUT_OR_PID"),
+    ("CLOSE_FOREIGN_OWNER",False,"CUE_SESSION_CHANGED"),
+    ("CLOSE_PAUSED",False,"CUE_PLAY_STATE_NOT_READY"),
+    ("CLOSE_ALREADY_LATE",False,"CUE_LEAD_WINDOW_ALREADY_PASSED"),
+):
+    j=Guest(variant)
+    assert j.drive() is expected and reason in j.explanations,(variant,j.explanations,j.ops)
+    assert j.ops==prefix+(["CUEEMPTY","CUEOVERLAY","CUEEMPTY"] if expected else []),j.ops
+    print("CUE_CLOSE_GUARD",variant,reason,"CUE_CAPTURE_COUNT",j.visual)
 
 JAVA='''
 package org.fingmi593.wholeproof;

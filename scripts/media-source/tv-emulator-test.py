@@ -1255,7 +1255,8 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if visual:
             cue = (CUE["run"](env,MEDIA["loopback"],controls,lambda field,value:report(family,field,value),
-                              time.sleep,time.monotonic) if answer and controls is not None else None)
+                              time.sleep,time.monotonic,explain=lambda reason:report(family,"CUE_GATE",reason))
+                   if answer and controls is not None else None)
             report(family,"SUBTITLE_CUE","VERIFIED" if cue else "NOT_RUN" if cue is None else "ASSERTION_NOT_MET")
             if answer and not cue:
                 require(False,"MEDIA_CUE_NOT_WITNESSED")

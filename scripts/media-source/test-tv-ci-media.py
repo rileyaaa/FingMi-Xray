@@ -317,7 +317,8 @@ class Scenario:
                 if self.name==family+"_OWNER_MISSING":
                     raw=_other+raw
                 if family=="MKV" and (self.name=="MKV_KEY_ROUTE_FOREIGN" or
-                                       (self.name=="MKV_KEY_ROUTE_LOST_BEFORE_PLAY" and self.transport=="paused"
+                                       (self.name=="MKV_KEY_ROUTE_RECOVERS" and self.transport is None and self.now<=5)
+                                       or (self.name=="MKV_KEY_ROUTE_LOST_BEFORE_PLAY" and self.transport=="paused"
                                         and self.transport_samples>=3)):
                     raw=raw.replace("Media button session is "+T["PKG"]+"/", "Media button session is fixture.other-app/")
                 if (family=="MKV" and self.name=="MKV_NEW_SESSION_TAG_BEFORE_PLAY"
@@ -369,6 +370,12 @@ class Scenario:
                 if self.now<=9 or self.name=="MKV_LAST_POLL_ONE_UPDATE":
                     return emit(3300,updated=3777)
                 return emit(6300+(self.now-10)*300,updated=6777+(self.now-10)*1350)
+            if family=="MKV" and self.name=="MKV_EARLY_ANCHOR_SAMPLED_LATE":
+                if self.now<=2:
+                    return emit(300,updated=777)
+                if self.now<=7:
+                    return emit(3300,updated=3777)
+                return emit(8900+(self.now-8)*300,updated=9377+(self.now-8)*1350)
             if self.name=="DASH_NOT_PLAYING" and family=="DASH":
                 return status(title,0).replace("PLAYING(3)","BUFFERING(6)")
             return emit(300*self.now,updated=777+1350*(self.now-1))
@@ -644,6 +651,13 @@ def run(name, *, hls_only=False):
             print("EXACT_FAKE_ADB_TRACE_MATCH",len(f.trace),
                   "ARM64 installs=1 VIEW=3 media-instrument="+str(len(f.controls)),
                   "legacy/native fixture calls=0; v7 APK installs=0")
+        elif name in ("MKV_KEY_ROUTE_RECOVERS","MKV_EARLY_ANCHOR_SAMPLED_LATE"):
+            assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="NOT_RUN"),media
+            assert s["MEDIA_MKV_PAUSE"]==s["MEDIA_MKV_RESUME"]=="VERIFIED",s
+            wanted="TRANSPORT_GATE PAUSE_ROUTE_RECOVERED" if name=="MKV_KEY_ROUTE_RECOVERS" else "POSITION_ANCHOR EARLY"
+            assert wanted in log.getvalue(),log.getvalue()
+            actual=[call[-1] for call in f.trace if call[:3]==("shell","input","keyevent")]
+            assert actual==["KEYCODE_MEDIA_PAUSE","KEYCODE_MEDIA_PLAY"],actual
         elif name=="MKV_LAST_POLL_ANCHOR":
             assert media==dict(HLS="VERIFIED",DASH="VERIFIED",MKV="NOT_RUN"),media
             assert body["final"]=="INCOMPLETE" and "MEDIA MKV POSITION_ANCHOR LATE" in log.getvalue()
@@ -837,7 +851,7 @@ for name in ("AUDIO_MODAL_FAILED", "AUDIO_MODAL_CLOSE_REFUSED", "AUDIO_TITLE_CHA
     run(name)
 for name in ("HLS_STALE_SECOND_TITLE","HLS_POSITION_JUMP","HLS_ZERO_SPEED","HLS_INTERRUPTED_GET","HLS_TINY_RANGE_ONLY","HLS_RANGED_SUCCESS",
              "PERIODIC_ALL","HLS_STALE_PUBLICATION","DASH_STALE_PUBLICATION","MKV_STALE_PUBLICATION",
-             "MKV_LAST_POLL_ANCHOR","MKV_LAST_POLL_ONE_UPDATE",
+             "MKV_LAST_POLL_ANCHOR","MKV_LAST_POLL_ONE_UPDATE","MKV_EARLY_ANCHOR_SAMPLED_LATE","MKV_KEY_ROUTE_RECOVERS",
              "DASH_RESTART_EARLY","DASH_UID_CHANGED","DASH_ACTIVE_MISSING","MKV_OWNER_CHANGED_BEFORE_CONTROLS","MKV_OWNER_CHANGED_AFTER_PAUSE",
              "MKV_TRANSIENT_BEFORE_CONTROLS","MKV_TRANSPORT_PID_DISAGREES","MKV_PID_LOST_AFTER_PAUSE_OLD_RECORD_RETURNS",
              "DASH_NOT_PLAYING","DASH_AUDIO_MISSING","PRESEEDED_HLS","NO_HELPER",
