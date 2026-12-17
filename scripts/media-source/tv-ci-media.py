@@ -200,8 +200,9 @@ def mkv_transport(tv, snapshot, sleep, clock, retire_owner):
     return pause, "ASSERTION_NOT_MET" if pause == "VERIFIED" else "NOT_RUN"
 
 
-def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False,visual=False):
-    require(not tracks_only or family=="MKV","MEDIA_MKV_SCOPE")
+def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=False,visual=False,transport_only=False):
+    require((not (tracks_only or transport_only) or family=="MKV") and
+            (not transport_only or not (tracks_only or visual)), "MEDIA_MKV_SCOPE")
     title,path,kind=FORMATS[family]
     sh=tv["shell"]; wait=tv["wait"]; pkg=tv["PKG"]
     wait_no_previous=lambda: MEDIA["parse"](sh("dumpsys","media_session"),title).status=="SESSION_MISSING"
@@ -320,6 +321,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                     pause, resume = "ASSERTION_NOT_MET", "NOT_RUN"
                 report(family,"PAUSE",pause)
                 report(family,"RESUME",resume)
+                if transport_only:
+                    return pause == resume == "VERIFIED"
 
             def current():
                 return MEDIA["same_control_target"](owned_snapshot())

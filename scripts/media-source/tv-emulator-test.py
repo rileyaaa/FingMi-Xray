@@ -70,9 +70,15 @@ def select_mode(folder, *, record=False):
     return mode
 
 
+def tv_regression_mode(mode):
+    project = Path(__file__).resolve().parents[2]
+    return mode == "full" and LANES["tv_regression"](project)
+
+
 def check_mode(report, mode):
     result = report.load()
-    require(result["v"] == CI["version_for_mode"](mode),
+    version = CI["REGRESSION_VERSION"] if tv_regression_mode(mode) else CI["version_for_mode"](mode)
+    require(result["v"] == version,
             "RECEIPT_LANE_MISMATCH")
     return result
 
@@ -1106,7 +1112,17 @@ def failure_codes(crash, anr):
     return labels
 
 
-def batch(abi, apk, root, expected=None):
+def regression_assets():
+    pinned = runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-pinned-media.py")))
+    raw = pinned["check_assets"]()
+    return {family:{"/"+name:raw[name] for name in names}
+            for family,names in MEDIA_ASSETS["SOURCES"].items()}
+
+
+def batch(abi, apk, root, expected=None, *, regression=None):
+    if regression is not None:
+        require(REPORT is not None and REPORT.load()["v"] == CI["REGRESSION_VERSION"],
+                "RECEIPT_LANE_MISMATCH")
     def install_app():
         if expected is None:
             package_info(abi, apk)
@@ -1122,13 +1138,27 @@ def batch(abi, apk, root, expected=None):
     failed = []
     try:
         adb("logcat", "-b", "crash", "-c")
-        for label, task in (("A02", lambda: manifest(abi, apk)),
-                            ("A03-A07", lambda: resume_suite(abi)),
-                            ("B01-B08", lambda: draft_suite(abi)),
-                            ("C01-C02", lambda: qr_suite(abi)),
-                            ("D08", lambda: media_suite(abi, root, False)),
-                            ("D07", lambda: direct_live_suite(abi, root, apk.parent)),
-                            ("D09", lambda: media_suite(abi, root, True, route=True))):
+        base = (("A02", lambda: manifest(abi, apk)), ("A03-A07", lambda: resume_suite(abi)))
+        if regression is not None:
+            assets, deadline = regression
+            def playback(family, *, visual=False, transport_only=False):
+                return run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=visual,
+                                      visual=visual, transport_only=transport_only, record=False)
+            plan = (*base, ("D07", lambda: direct_live_suite(abi, root, apk.parent)),
+                    ("D08", lambda: media_suite(abi, root, False)),
+                    ("MEDIA_HLS", lambda: playback("HLS")),
+                    ("MEDIA_DASH", lambda: playback("DASH")),
+                    ("MKV_TRANSPORT", lambda: playback("MKV", transport_only=True)),
+                    ("MKV_VISUAL", lambda: playback("MKV", visual=True)))
+            require(tuple(label for label, _ in plan) == CI["REGRESSION_CASES"], "RECEIPT_LANE_MISMATCH")
+            print(abi, "TV_REGRESSION_ONLY Xray save/check/runtime NOT_RUN")
+        else:
+            plan = (*base, ("B01-B08", lambda: draft_suite(abi)),
+                    ("C01-C02", lambda: qr_suite(abi)),
+                    ("D08", lambda: media_suite(abi, root, False)),
+                    ("D07", lambda: direct_live_suite(abi, root, apk.parent)),
+                    ("D09", lambda: media_suite(abi, root, True, route=True)))
+        for label, task in plan:
             result = "VERIFIED"
             if REPORT is not None:
                 REPORT.case(abi, label, "STARTED")
@@ -1145,7 +1175,11 @@ def batch(abi, apk, root, expected=None):
                     start()
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
-                task()
+                outcome = task()
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL") and outcome is not True:
+                    failed.append(label)
+                    result = "NOT_RUN"
+                    print(abi, label, "NOT_RUN no completed playback control evidence")
             except (Stop, ET.ParseError, OSError) as failure:
                 print(abi, label, "INCOMPLETE", failure if isinstance(failure, Stop) else type(failure).__name__)
                 failed.append(label)
@@ -1159,6 +1193,8 @@ def batch(abi, apk, root, expected=None):
                 result = "APP_CRASH_OR_ANR"
             if REPORT is not None:
                 REPORT.case(abi, label, result)
+            if regression is not None:
+                print(abi, "TV_REGRESSION_CASE", label, result)
         print(abi, "NOT_RUN real sources, real Xray routes, LAN phone submission, "
               "long playback, physical TV/network standby, real sound, B01 full DPAD traversal, "
               "full channel/time-shift and manual route toggle")
@@ -1169,12 +1205,16 @@ def batch(abi, apk, root, expected=None):
     return failed
 
 
-def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
+def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True):
     env=dict(globals())
     prefix="MEDIA_"+family
-    visual=tracks_only and REPORT.load()["v"]==CI["MKV_VISUAL_VERSION"]
+    if visual is None:
+        visual=tracks_only and REPORT.load()["v"]==CI["MKV_VISUAL_VERSION"]
     if assets is None or deadline-time.monotonic()<(210 if family=="MKV" else 90):
-        REPORT.observe(abi,prefix+"_SKIP","NOT_RUN_INPUTS" if assets is None else "NOT_RUN_TIME")
+        skipped = "NOT_RUN_INPUTS" if assets is None else "NOT_RUN_TIME"
+        if record:
+            REPORT.observe(abi, prefix+"_SKIP", skipped)
+        print(abi, prefix, skipped)
         return False
     limit=min(deadline,time.monotonic()+(200 if family=="MKV" else 85))
     def remaining():
@@ -1191,9 +1231,9 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
                    for line in scoped_shell("dumpsys", "window").splitlines())
     env.update(shell=scoped_shell, wait=scoped_wait, foreground=foreground, cleanup_shell=shell, remaining=remaining)
     def report(kind, field, value):
-        if (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
-                or (tracks_only and field in CI["MKV_TRACK_STEPS"]) or
-                (visual and field in CI["MKV_CUE_STEPS"])):
+        if record and (field in CI["MEDIA_PHASES"] or field in CI["MEDIA_CONTROLS"] or field in CI["MKV_TRANSPORT"]
+                       or (tracks_only and field in CI["MKV_TRACK_STEPS"]) or
+                       (visual and field in CI["MKV_CUE_STEPS"])):
             # Keep the broad-media receipt vocabulary. The precise finite
             # position reason is still printed; the HLS-only lane stores it.
             receipt_value = ("POSITION_NOT_CONFIRMED" if field == "POSITION"
@@ -1203,14 +1243,14 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False):
         print(abi,"MEDIA",kind,field,value)
     with contextlib.ExitStack() as stack:
         controls=None
-        if family=="MKV":
+        if family=="MKV" and not transport_only:
             try:
                 controls=stack.enter_context(MEDIA["helper"](env,pair,REPORT.who))
             except (Stop,OSError,ValueError):
                 print(abi,"MEDIA MKV HELPER NOT_RUN")
         try:
             answer=MEDIA["one"](env,family,assets[family],MEDIA["loopback"],controls,report,
-                                time.sleep,time.monotonic,tracks_only=tracks_only,visual=visual)
+                                time.sleep,time.monotonic,tracks_only=tracks_only,visual=visual,transport_only=transport_only)
         except ValueError:
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if visual:
@@ -1312,6 +1352,10 @@ def isolated(root, sdk, pair, *, mode="full"):
     # hosted full-builder attempt may enter the alternate diagnostic batch.
     project=Path(__file__).resolve().parents[2]
     native=native_probe_mode(mode,REPORT,project)
+    regression=tv_regression_mode(mode)
+    if regression:
+        require(not native and REPORT is not None and REPORT.who["attempt"]=="1" and
+                check_mode(REPORT, mode)["phase"] == "AVD_READY", "AVD_NOT_PREPARED")
     if native:
         require(REPORT.who["attempt"]=="1","XRAY_CALL_PROBE_SCOPE")
         xray=runpy.run_path(str(XRAY_TEST / "call-probe/probe-runner.py"))
@@ -1336,6 +1380,8 @@ def isolated(root, sdk, pair, *, mode="full"):
         try:
             pins = CI["signed_pair"](pair, REPORT.who) if REPORT is not None else None
             if native:helper,helper_pin=xray["artifact"](CI,pair,REPORT.who)
+            if regression:
+                assets = regression_assets()
         except (OSError, ValueError):
             raise Stop("APK_INPUT_REFUSED") from None
         for abi in ABIS:
@@ -1383,7 +1429,10 @@ def isolated(root, sdk, pair, *, mode="full"):
                 xray["run"](dict(globals()),abi,pair/(abi+".apk"),pins[abi],helper,helper_pin,REPORT)
             else:
                 apk = pair / (abi + ".apk")
-                failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
+                if regression:
+                    failures.extend(batch(abi, apk, root, pins[abi], regression=(assets, deadline)))
+                else:
+                    failures.extend(batch(abi, apk, root, pins[abi]) if pins else batch(abi, apk, root))
     finally:
         if media or native:
             primary_failed = sys.exc_info()[0] is not None
@@ -1448,8 +1497,10 @@ def main():
         require(root == tmp / "phone-avd" and not opt.folder.is_symlink(), "AVD_TEMP_PATH")
         report = CI["Receipt"](tmp / "tv-synth-receipt", CI["identity"](os.environ))
         if opt.action == "preflight":
+            regression=tv_regression_mode(opt.mode)
+            require(not regression or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
             report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
-                         mkv_visual=opt.mode==LANES["MKV_MODE"])
+                         mkv_visual=opt.mode==LANES["MKV_MODE"], regression=regression)
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return
@@ -1497,11 +1548,12 @@ def main():
             try:
                 private("isolated", root, sdk, pair_folder, mode=opt.mode)
             finally:
-                if native:
+                if native or tv_regression_mode(opt.mode):
                     # Disposable test pair only; receipts are stored separately.
-                    require(shutil.rmtree.avoids_symlink_attacks,"XRAY_CALL_PROBE_CLEANUP")
+                    require(shutil.rmtree.avoids_symlink_attacks,"TEST_PAIR_CLEANUP")
                     CI["exact_dir"](pair_folder)
                     shutil.rmtree(pair_folder)
+                    print("TV_TEST_PAIR_REMOVED")
             if native:
                 print("XRAY_CALL_DIAGNOSTIC_ONLY; full_app_cases=NOT_RUN")
                 REPORT.finish()

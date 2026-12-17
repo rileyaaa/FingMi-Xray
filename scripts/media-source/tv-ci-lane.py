@@ -38,6 +38,24 @@ def xray_probe_marker(raw):
     return True
 
 
+def tv_regression_marker(raw):
+    match = re.fullmatch(rb"mode=full\nscope=tv-regression\nrun=([0-9]{8}t[0-9]{6}z)-(0[1-9]|[1-9][0-9])\n", raw)
+    if match is None:
+        return False
+    try:
+        datetime.strptime(match[1].decode("ascii"), "%Y%m%dt%H%M%Sz")
+    except ValueError:
+        return False
+    return True
+
+
+def tv_regression(folder):
+    try:
+        return tv_regression_marker(marker_bytes(folder))
+    except ValueError:
+        return False
+
+
 def xray_probe(folder):
     try:return xray_probe_marker(marker_bytes(folder))
     except ValueError:return False  # select_mode still refuses an invalid active marker
@@ -45,6 +63,10 @@ def xray_probe(folder):
 
 def select_mode(folder, *, record=False):
     raw=marker_bytes(folder)
+    if tv_regression_marker(raw):
+        if record:
+            print("TV_TEST_DUAL_ABI_REGRESSION_WITHOUT_XRAY", file=sys.stderr)
+        return "full"
     if xray_probe_marker(raw):
         if record:print("TV_TEST_XRAY_CALL_PROBE",file=sys.stderr)
         return "full"  # Same builder; only the scoped device batch changes.

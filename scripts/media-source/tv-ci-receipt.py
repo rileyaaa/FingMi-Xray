@@ -12,6 +12,10 @@ JOB = "android-test"
 SUITE = "TV593_ANDROID11_SYNTHETIC"
 ABIS = ("arm64-v8a", "armeabi-v7a")
 CASES = ("A02", "A03-A07", "B01-B08", "C01-C02", "D08", "D07", "D09")
+REGRESSION_VERSION = 9
+REGRESSION_SUITE = "TV593_ANDROID11_SYNTHETIC_DUAL_ABI_REGRESSION"
+REGRESSION_CASES = ("A02", "A03-A07", "D07", "D08", "MEDIA_HLS", "MEDIA_DASH",
+                    "MKV_TRANSPORT", "MKV_VISUAL")
 MEDIA_VERSION = 4
 HLS_VERSION = 5
 MKV_TRANSPORT_VERSION = 6
@@ -87,13 +91,15 @@ def version_for_mode(mode):
 
 
 def case_order(version):
+    if version == REGRESSION_VERSION:
+        return REGRESSION_CASES
     if version in MKV_VERSIONS:
         return ("MEDIA_HOME", "MEDIA_MKV")
     return ("MEDIA_HOME", "MEDIA_HLS") if version == HLS_VERSION else MEDIA_CASES_ORDER if version in (MEDIA_VERSION, MKV_TRANSPORT_VERSION) else CASES
 
 
 def completed_label(body):
-    return {1: "VERIFIED_BATCH", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
+    return {1: "VERIFIED_BATCH", REGRESSION_VERSION: "VERIFIED_TV_REGRESSION", MEDIA_VERSION: "VERIFIED_MEDIA", MKV_TRANSPORT_VERSION: "VERIFIED_MEDIA", HLS_VERSION: "VERIFIED_HLS", MKV_TRACK_VERSION: "VERIFIED_MKV_TRACKS", MKV_VISUAL_VERSION: "VERIFIED_MKV_VISUAL"}[body["v"]]
 CASE_EVIDENCE = {"STARTED", "VERIFIED", "ASSERTION_NOT_MET", "APP_CRASH_OR_ANR"}
 
 def require(ok, label):
@@ -131,18 +137,18 @@ def complete(body):
         for row in body["tests"].values())
 
 def suite_for(version):
-    return {1: SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
+    return {1: SUITE, REGRESSION_VERSION: REGRESSION_SUITE, HLS_VERSION: HLS_SUITE, MKV_TRACK_VERSION: MKV_TRACK_SUITE, MKV_VISUAL_VERSION: MKV_VISUAL_SUITE}.get(version, MEDIA_SUITE)
 
 def check(body):
     keys = {"v","suite","identity","phase","cause","final","tests"}
-    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, *MEDIA_SCHEMA_VERSIONS), "SCHEMA")
+    require(type(body) is dict and type(body.get("v")) is int and body["v"] in (1, REGRESSION_VERSION, *MEDIA_SCHEMA_VERSIONS), "SCHEMA")
     media = body["v"] in MEDIA_SCHEMA_VERSIONS
     require(set(body) == (keys | {"environment"} if media else keys) and
             body["suite"] == suite_for(body["v"]) and
             (not media or body["environment"] == MEDIA_ENVIRONMENT), "SCHEMA")
     abis, order = (MEDIA_ABIS if media else ABIS), case_order(body["v"])
     row_keys = {"install","cases","observations"} if media else {"install","cases"}
-    evidence = CASE_EVIDENCE | {"NOT_RUN"} if media else CASE_EVIDENCE
+    evidence = CASE_EVIDENCE | {"NOT_RUN"} if media or body["v"] == REGRESSION_VERSION else CASE_EVIDENCE
     exact_identity(body["identity"])
     phase, cause, final, tests = (body[k] for k in ("phase","cause","final","tests"))
     require(phase in PHASES and (cause is None or (isinstance(cause,str) and cause in CAUSES)) and
@@ -284,11 +290,11 @@ class Receipt:
         self.folder, self.who = Path(folder), who
         exact_identity(who)
 
-    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False):
+    def start(self, *, media=False, hls_only=False, mkv_only=False, mkv_visual=False, regression=False):
         require(not (hls_only and mkv_only) and (media or not (hls_only or mkv_only)) and
-                (mkv_only or not mkv_visual), "RECEIPT_LANE_MISMATCH")
+                (mkv_only or not mkv_visual) and not (regression and media), "RECEIPT_LANE_MISMATCH")
         self.folder.mkdir(mode=0o700)
-        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else 1
+        version = (MKV_VISUAL_VERSION if mkv_visual else MKV_TRACK_VERSION) if mkv_only else HLS_VERSION if hls_only else MKV_TRANSPORT_VERSION if media else REGRESSION_VERSION if regression else 1
         body = dict(v=version,suite=suite_for(version),
                     identity=self.who, phase="INITIAL", cause=None, final=None,
                     tests={a:dict(install="NOT_RUN",cases={}) for a in (MEDIA_ABIS if media else ABIS)})

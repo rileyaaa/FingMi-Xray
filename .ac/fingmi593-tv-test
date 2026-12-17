@@ -1,2 +1,3 @@
-mode=synthetic-mkv
-run=20261217t173000z-01
+mode=full
+scope=tv-regression
+run=20261217t175248z-01

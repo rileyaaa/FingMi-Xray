@@ -285,6 +285,46 @@ class Test(ut.TestCase):
             self.assertEqual(mocked["start"].call_count, 1)
             self.assertEqual(mocked["adb"].call_args.args, ("uninstall", PKG))
 
+    def test_regression_marker_disjoint_from_native_and_other_modes(self):
+        lanes = T["LANES"]
+        names = self.tmp/".ac"
+        names.mkdir()
+        marker = names/"fingmi593-tv-test"
+        exact = b"mode=full\nscope=tv-regression\nrun=20261217t175200z-01\n"
+        for raw, valid in ((exact,True),(exact.replace(b"20261217",b"20261232"),False),
+                           (exact+b"extra",False),(exact.replace(b"-01",b"-00"),False)):
+            marker.write_bytes(raw)
+            self.assertEqual(lanes["tv_regression"](self.tmp),valid)
+            self.assertFalse(lanes["xray_probe"](self.tmp))
+            if valid:
+                self.assertEqual(lanes["select_mode"](self.tmp),"full")
+            else:
+                with self.assertRaisesRegex(ValueError,"TV_TEST_MODE_REQUIRED"):
+                    lanes["select_mode"](self.tmp)
+
+    def test_tv_regression_never_calls_native_or_full_feature_probes(self):
+        setup=dict(package_info=Mock(),manifest=Mock(),adb=Mock(return_value="Success"),
+                   shell=Mock(return_value=""),resume_suite=Mock(),clean_activity=Mock(),
+                   start=Mock(),draft_suite=Mock(),qr_suite=Mock(),media_suite=Mock(),
+                   direct_live_suite=Mock(side_effect=Stop("LIVE_SAFE_FAIL")),
+                   run_media_case=Mock(side_effect=(True,True,True,False)))
+        report=Mock()
+        report.load.return_value={"v":T["CI"]["REGRESSION_VERSION"]}
+        assets,deadline={},1000
+        with patch.dict(G,REPORT=report,**setup),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(T["batch"]("b",self.tmp,self.tmp,"f"*64,regression=(assets,deadline)),
+                             ["D07","MKV_VISUAL"])
+        report.case.assert_any_call("b","D07","ASSERTION_NOT_MET")
+        report.case.assert_any_call("b","MKV_VISUAL","NOT_RUN")
+        for banned in ("start","draft_suite","qr_suite"):
+            setup[banned].assert_not_called()
+        setup["package_info"].assert_called_once()
+        setup["media_suite"].assert_called_once_with("b",self.tmp,False)
+        self.assertEqual([args[2] for args,_ in setup["run_media_case"].call_args_list],[assets]*4)
+        self.assertTrue(setup["run_media_case"].call_args_list[2].kwargs["transport_only"])
+        self.assertTrue(setup["run_media_case"].call_args_list[3].kwargs["visual"])
+        self.assertEqual(setup["adb"].call_args.args,("uninstall",PKG))
+
     def test_safe_crash_evidence(self):
         marker = PKG + " FATAL EXCEPTION java.lang.NoSuchMethodError TvXraySettings. " + "sentinel-private-text"
         self.assertEqual(T["failure_codes"](marker, ""), ["PACKAGE_CRASH_BUFFER","JAVA_FATAL","SETTINGS_MARKER","MISSING_METHOD"])

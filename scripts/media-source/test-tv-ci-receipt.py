@@ -28,7 +28,7 @@ class Diagnostics(ut.TestCase):
         self.root=Path(self.tmp.name).resolve()
         self.report=C["Receipt"](self.root/"tv-synth-receipt",WHO)
         self.report.start()
-        lane_patch=patch.dict(TV["LANES"],xray_probe=Mock(return_value=False))
+        lane_patch=patch.dict(TV["LANES"],xray_probe=Mock(return_value=False),tv_regression=Mock(return_value=False))
         lane_patch.start();self.addCleanup(lane_patch.stop)
 
     def android(self):
@@ -44,6 +44,31 @@ class Diagnostics(ut.TestCase):
     def expect_denied(self,body,reason):
         with self.assertRaisesRegex(ValueError,reason):
             C["encode"](body)
+
+    def test_dual_abi_tv_regression_cannot_claim_full_validation(self):
+        plan = C["REGRESSION_CASES"]
+        report = C["Receipt"](self.root/"tv-regression", WHO)
+        report.start(regression=True)
+        for phase in C["PHASES"][1:]:
+            report.advance(phase)
+        for i, abi in enumerate(ABIS):
+            report.install(abi,"STARTED")
+            report.install(abi,"VERIFIED")
+            for case in plan:
+                report.case(abi,case,"STARTED")
+                report.case(abi,case,"NOT_RUN" if i==1 and case=="MKV_VISUAL" else "VERIFIED")
+            self.assertFalse(C["complete"](report.load()))
+        copied = report.load()
+        copied["tests"][ABIS[1]]["cases"]["MKV_VISUAL"]="VERIFIED"
+        self.assertTrue(C["complete"](copied))
+        self.assertEqual(C["completed_label"](copied),"VERIFIED_TV_REGRESSION")
+        copied["final"]="VERIFIED_BATCH"
+        with self.assertRaisesRegex(ValueError,"RUN_STATE"):
+            C["check"](copied)
+        with self.assertRaisesRegex(ValueError,"ABI_STATE"):
+            report.case(ABIS[1],"D09","STARTED")
+        report.finish()
+        self.assertEqual(report.load()["final"],"INCOMPLETE")
 
     def test_pre_android_never_pass(self):
         for phase in ("INITIAL","RUNNER_READY","AVD_READY"):
