@@ -79,6 +79,8 @@ def regression_version(mode):
     if not tv_regression_mode(mode):
         return None
     project = Path(__file__).resolve().parents[2]
+    if LANES["tv_lifecycle"](project):
+        return CI["LIFECYCLE_VERSION"]
     if LANES["tv_catalog_focus"](project):
         return CI["CATALOG_FOCUS_VERSION"]
     return CI["CATALOG_VERSION"] if LANES["tv_catalog"](project) else CI["REGRESSION_VERSION"]
@@ -1184,6 +1186,41 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                     return True
                 # The distinct catalog receipt cannot imply other playback trials took place.
                 plan=(*(base[:1] if profile==CI["CATALOG_FOCUS_VERSION"] else plan),("VOD_DETAIL",vod_detail))
+            if profile==CI["LIFECYCLE_VERSION"]:
+                def lifecycle_case(label):
+                    if deadline-time.monotonic()<125:
+                        print(abi,label,"NOT_RUN_TIME")
+                        return False
+                    env={**globals(),"proof":MEDIA["MEDIA"]}
+                    report=lambda stage:print(abi,label,stage,"VERIFIED")
+                    if label in ("N01_PLAYER","X14_OFF","X14_ON"):
+                        # This is the run-owned, attested installation, never
+                        # user state. Independent synthetic scenarios must not
+                        # inherit a prior URL or playback setting.
+                        require(shell("pm","clear",PKG,timeout=22)=="Success","LIFECYCLE_PROFILE_RESET_FAILED")
+                        start()
+                    if label in ("P13","N01_HOME","N01_PLAYER"):
+                        item=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-recovery.py")))
+                        env["vod_fixture"]=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-vod.py")))
+                        try:
+                            if label=="P13":item["cancel_buffer"](env,(root/"sample.mp4").read_bytes(),report)
+                            elif label=="N01_HOME":item["wifi_home"](env,report)
+                            else:item["wifi_player"](env,assets["HLS"],report)
+                        except Stop as error:
+                            if str(error) not in ("RECOVERY_RADIO_PREFLIGHT_UNAVAILABLE","RECOVERY_WIFI_BASELINE_UNAVAILABLE",
+                                                  "RECOVERY_ALTERNATE_NETWORK_NOT_DISABLED"):
+                                raise
+                            print(abi,label,"NOT_RUN_AVD_NETWORK_PREFLIGHT",str(error))
+                            return False
+                    else:
+                        require(label in ("X14_OFF","X14_ON"), "RECEIPT_LANE_MISMATCH")
+                        item=runpy.run_path(str(Path(__file__).resolve().with_name("tv-ci-background.py")))
+                        with MEDIA["helper"](env,apk.parent,REPORT.who) as controls:
+                            require(controls is not None,"LIFECYCLE_HELPER_NOT_STAGED")
+                            item["run"](env,MEDIA["MEDIA"],(root/"sample.mp4").read_bytes(),
+                                        assets["MKV"]["/tracks.mkv"],report,controls=controls,enabled=label=="X14_ON")
+                    return True
+                plan=(*base[:1],*((label,lambda label=label:lifecycle_case(label)) for label in CI["LIFECYCLE_CASES"][1:]))
             require(tuple(label for label, _ in plan) == CI["case_order"](profile), "RECEIPT_LANE_MISMATCH")
             print(abi, "TV_REGRESSION_ONLY Xray save/check/runtime NOT_RUN")
         else:
@@ -1210,7 +1247,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
                 elif label not in ("A02", "A03-A07"):
                     clean_activity()
                 outcome = task()
-                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL") and outcome is not True:
+                if regression is not None and label in ("MEDIA_HLS", "MEDIA_DASH", "MKV_TRANSPORT", "MKV_VISUAL", "VOD_DETAIL", *CI["LIFECYCLE_CASES"][1:]) and outcome is not True:
                     failed.append(label)
                     result = "NOT_RUN"
                     print(abi, label, "NOT_RUN no completed playback control evidence")
@@ -1541,7 +1578,8 @@ def main():
             require(profile is None or report.who["attempt"]=="1","TV_REGRESSION_FIRST_ATTEMPT")
             report.start(media=media, hls_only=opt.mode=="synthetic-hls", mkv_only=opt.mode==LANES["MKV_MODE"],
                          mkv_visual=opt.mode==LANES["MKV_MODE"], regression=profile is not None,
-                         catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"])
+                         catalog=profile==CI["CATALOG_VERSION"], catalog_focus=profile==CI["CATALOG_FOCUS_VERSION"],
+                         lifecycle=profile==CI["LIFECYCLE_VERSION"])
         elif opt.action == "export-receipt" and not report.folder.exists():
             print("TV_CI_RECEIPT_NONE")
             return

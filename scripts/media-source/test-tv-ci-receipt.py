@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import copy
 import runpy
 import subprocess as sp
 import sys
@@ -118,6 +119,40 @@ class Diagnostics(ut.TestCase):
                 C["check"]({**body,"final":key})
         with self.assertRaisesRegex(ValueError,"CASE_ORDER"):
             C["check"]({**body,"suite":C["CATALOG_SUITE"],"v":C["CATALOG_VERSION"],"final":"VERIFIED_TV_CATALOG"})
+
+    def test_lifecycle_receipt_separates_incomplete_or_untested_from_verified_groups(self):
+        receipt=C["Receipt"](self.root/"lifecycle",WHO)
+        with self.assertRaisesRegex(ValueError,"RECEIPT_LANE_MISMATCH"):
+            receipt.start(regression=True,catalog_focus=True,lifecycle=True)
+        receipt.start(regression=True,lifecycle=True)
+        self.assertEqual(receipt.load()["v"],C["LIFECYCLE_VERSION"])
+        for phase in C["PHASES"][1:]:receipt.advance(phase)
+        cases=("A02","P13","N01_HOME","N01_PLAYER","X14_OFF","X14_ON")
+        for abi in ABIS:
+            receipt.install(abi,"STARTED")
+            receipt.install(abi,"VERIFIED")
+            for case in cases:
+                receipt.case(abi,case,"STARTED")
+                outcome="NOT_RUN" if abi==ABIS[1] and case=="N01_PLAYER" else "VERIFIED"
+                receipt.case(abi,case,outcome)
+        self.assertFalse(C["complete"](receipt.load()))
+        with self.assertRaisesRegex(ValueError,"ABI_STATE"):
+            receipt.case(ABIS[1],"D09","STARTED")
+        receipt.finish()
+        body=receipt.load()
+        self.assertEqual(body["final"],"INCOMPLETE")
+        self.assertEqual(body["tests"][ABIS[1]]["cases"]["N01_PLAYER"],"NOT_RUN")
+        with self.assertRaisesRegex(ValueError,"FALSE_COMPLETE"):
+            C["check"]({**body,"final":"VERIFIED_TV_LIFECYCLE_ONLY"})
+        # Only both ordered, all true lifecycle results may receive its scoped label.
+        fixed=copy.deepcopy(body)
+        fixed["tests"][ABIS[1]]["cases"]["N01_PLAYER"]="VERIFIED"
+        fixed["cause"]=None
+        fixed["final"]="VERIFIED_TV_LIFECYCLE_ONLY"
+        self.assertTrue(C["complete"](fixed))
+        C["check"](fixed)
+        with self.assertRaisesRegex(ValueError,"RUN_STATE"):
+            C["check"]({**fixed,"final":"VERIFIED_BATCH"})
 
     def test_pre_android_never_pass(self):
         for phase in ("INITIAL","RUNNER_READY","AVD_READY"):

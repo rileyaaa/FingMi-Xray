@@ -293,12 +293,15 @@ class Test(ut.TestCase):
         exact = b"mode=full\nscope=tv-regression\nrun=20261217t175200z-01\n"
         catalog=exact.replace(b"scope=tv-regression",b"scope=tv-regression-vod")
         focused=exact.replace(b"scope=tv-regression",b"scope=tv-vod")
-        for raw, valid in ((exact,True),(catalog,True),(focused,True),(focused+b"\n",False),(exact.replace(b"20261217",b"20261232"),False),
+        lifecycle=exact.replace(b"scope=tv-regression",b"scope=tv-lifecycle")
+        for raw, valid in ((exact,True),(catalog,True),(focused,True),(lifecycle,True),(lifecycle+b"\n",False),
+                           (focused+b"\n",False),(exact.replace(b"20261217",b"20261232"),False),
                            (exact+b"extra",False),(exact.replace(b"-01",b"-00"),False)):
             marker.write_bytes(raw)
             self.assertEqual(lanes["tv_regression"](self.tmp),valid)
             self.assertEqual(lanes["tv_catalog"](self.tmp),raw==catalog)
             self.assertEqual(lanes["tv_catalog_focus"](self.tmp),raw==focused)
+            self.assertEqual(lanes["tv_lifecycle"](self.tmp),raw==lifecycle)
             self.assertFalse(lanes["xray_probe"](self.tmp))
             if valid:
                 self.assertEqual(lanes["select_mode"](self.tmp),"full")
@@ -352,6 +355,42 @@ class Test(ut.TestCase):
         for unused in ("resume_suite","draft_suite","qr_suite","media_suite","direct_live_suite","run_media_case"):
             setup[unused].assert_not_called()
         setup["clean_activity"].assert_called_once_with()
+        self.assertEqual(setup["adb"].call_args.args,("uninstall",PKG))
+
+    def test_lifecycle_dispatch_is_scoped_and_fresh_per_independent_synthetic_trial(self):
+        (self.tmp/"sample.mp4").write_bytes(b"fixture mp4")
+        def guest(*args,**_):
+            if args==("pm","clear",PKG):return "Success"
+            return ""
+        setup=dict(package_info=Mock(),manifest=Mock(),adb=Mock(return_value="Success"),
+                   shell=Mock(side_effect=guest),resume_suite=Mock(),clean_activity=Mock(),start=Mock(),
+                   draft_suite=Mock(),qr_suite=Mock(),media_suite=Mock(),direct_live_suite=Mock(),run_media_case=Mock())
+        report=Mock()
+        report.load.return_value={"v":T["CI"]["LIFECYCLE_VERSION"]}
+        controls=Mock()
+        helper=Mock(side_effect=lambda *_:contextlib.nullcontext(controls))
+        cases={"cancel_buffer":Mock(),"wifi_home":Mock(side_effect=Stop("RECOVERY_WIFI_BASELINE_UNAVAILABLE")),"wifi_player":Mock()}
+        bg=Mock()
+        def load(name):
+            if name.endswith("/tv-ci-vod.py"):return {}
+            if name.endswith("/tv-ci-recovery.py"):return cases
+            if name.endswith("/tv-ci-background.py"):return {"run":bg}
+            self.fail("unexpected lane script: "+name)
+        assets={"HLS":{ "fixed":"fixture hls"},"MKV":{"/tracks.mkv":b"fixture mkv"}}
+        with patch.dict(G,REPORT=report,MEDIA={**T["MEDIA"],"helper":helper},**setup), \
+                patch.object(T["runpy"],"run_path",side_effect=load),contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(T["batch"]("b",self.tmp,self.tmp,"f"*64,
+                                       regression=(assets,T["time"].monotonic()+200)),["N01_HOME"])
+        result=[args[1:] for args,_ in report.case.call_args_list if args[-1]!="STARTED"]
+        self.assertEqual(result,[("A02","VERIFIED"),("P13","VERIFIED"),("N01_HOME","NOT_RUN"),
+                                 ("N01_PLAYER","VERIFIED"),("X14_OFF","VERIFIED"),("X14_ON","VERIFIED")])
+        self.assertEqual([call.kwargs for call in bg.call_args_list],
+                         [{"controls":controls,"enabled":False},{"controls":controls,"enabled":True}])
+        self.assertEqual([x.args for x in setup["shell"].call_args_list if x.args[:2]==("pm","clear")],
+                         [("pm","clear",PKG)]*3)
+        self.assertEqual(setup["start"].call_count,3)
+        for unused in ("resume_suite","draft_suite","qr_suite","media_suite","direct_live_suite","run_media_case"):
+            setup[unused].assert_not_called()
         self.assertEqual(setup["adb"].call_args.args,("uninstall",PKG))
 
     def test_safe_crash_evidence(self):

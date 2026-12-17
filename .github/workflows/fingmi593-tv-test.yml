@@ -71,6 +71,10 @@ jobs:
           python3 -I -B -u scripts/media-source/test-tv-ci-track-gate.py
           python3 -I -B -u scripts/media-source/test-tv-ci-dpad-transport.py
           python3 -I -B -u scripts/media-source/test-tv-ci-vod.py
+          if grep -Fxq 'scope=tv-lifecycle' .ac/fingmi593-tv-test; then
+            python3 -I -B -u scripts/media-source/test-tv-ci-recovery.py
+            python3 -I -B -u scripts/media-source/test-tv-ci-background.py
+          fi
       - name: Verify paired open session and decoder AARs (no Gradle / APK / signing)
         if: ${{ steps.lane.outputs.mode == 'full' }}
         env:

@@ -1,0 +1,435 @@
+"""TV-only playback interruption and virtual Wi-Fi recovery proofs for the isolated AVD."""
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+import http.server
+import json
+import re
+import threading
+import time
+
+PKG = "com.fongmi.android.tv"
+MEDIA_TITLE = "AtlasStandby"
+WIFI_TITLE = "AtlasNetwork"
+HELD = "/held/AtlasStandby.mp4"
+REOPENED = "/reopened/AtlasStandby.mp4"
+CONFIG = "/wifi-source.json"
+API = "/wifi-api.json"
+PLAYLIST = "/wifi-media.m3u8"
+SEGMENTS = tuple(f"/s{i:02}.ts" for i in range(8))
+FIRST = set(SEGMENTS[:3])
+REST = set(SEGMENTS[3:])
+SOURCE = "Atlas Recovery Source"
+INITIAL = "Atlas Network Baseline"
+RECOVERED = "Atlas Network Recovered"
+WINDOW = re.compile(r"^[ \t]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 " + re.escape(PKG) +
+                    r"/(?:(?:" + re.escape(PKG) + r")?\.ui\.activity\.)(HomeActivity|VideoActivity)\}[ \t]*$", re.M)
+PID = re.compile(r"[1-9][0-9]{0,9}\Z")
+
+
+@dataclass
+class Journal:
+    clock: object = time.monotonic
+    lock: object = field(default_factory=threading.Lock)
+    entered: set = field(default_factory=set)
+    complete: set = field(default_factory=set)
+    fence: float | None = None
+    fresh: set = field(default_factory=set)
+    gate: object = field(default_factory=threading.Event)
+    phase: str = "INITIAL"
+
+    def begin(self, path):
+        with self.lock:
+            self.entered.add(path)
+            return self.clock(), self.phase
+
+    def delivered(self, path, start):
+        with self.lock:
+            self.complete.add(path)
+            if self.fence is not None and start >= self.fence:
+                self.fresh.add(path)
+
+    def view(self, field):
+        with self.lock:
+            return frozenset(getattr(self, field))
+
+    def restore(self):
+        with self.lock:
+            if self.fence is not None:
+                raise ValueError("RECOVERY_FENCE_USED")
+            self.fence = self.clock()
+            self.phase = "RESTORED"
+            self.gate.set()
+
+
+def json_bytes(document):
+    return json.dumps(document, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+
+
+@contextmanager
+def server(tv, *, mode, clip=None, hls=None):
+    req = tv["require"]
+    req(mode in ("cancel", "wifi_home", "wifi_player"), "RECOVERY_FIXTURE_SCOPE")
+    if mode == "cancel":
+        req(type(clip) is bytes and 8 <= len(clip) <= 6 * 1024**2 and clip[4:8] == b"ftyp", "RECOVERY_MP4_INVALID")
+    elif mode == "wifi_player":
+        req(type(hls) is dict and set(hls) == {"/index.m3u8", *SEGMENTS} and
+            all(type(blob) is bytes and 0 < len(blob) <= 3 * 1024**2 for blob in hls.values()), "RECOVERY_HLS_INVALID")
+    fixture = Journal()
+
+    class Route(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def log_error(self, *_):
+            pass
+
+        def do_GET(self):
+            self.respond(True)
+
+        def do_HEAD(self):
+            self.respond(False)
+
+        def respond(self, send_body):
+            path = self.path
+            if path not in allowed:
+                self.send_error(404)
+                return
+            # Only a real byte-bearing request can authorize a checkpoint.
+            stamp, phase = fixture.begin(path) if send_body else (0.0, "INITIAL")
+            payload = allowed[path]
+            if path == API:
+                name = RECOVERED if phase == "RESTORED" else INITIAL
+                payload = json_bytes({"class": [{"type_id": "1", "type_name": "Atlas Wi-Fi"}],
+                                      "list": [{"vod_id": "atlas-wifi", "vod_name": name,
+                                                "vod_pic": origin + "/atlas.png"}]})
+            if send_body and path in blocked and not fixture.gate.wait(20):
+                # No fallback to external content. Open old connections are
+                # always distinct from the publication fence of restored ones.
+                self.send_error(503)
+                return
+            low, high = 0, len(payload) - 1
+            requested = self.headers.get_all("Range", [])
+            if requested:
+                m = re.fullmatch(r"bytes=([0-9]{1,9})-([0-9]{0,9})", requested[0]) if len(requested) == 1 else None
+                if not m or path in (CONFIG, API, PLAYLIST, "/atlas.png"):
+                    self.send_error(416)
+                    return
+                low, high = int(m[1]), min(high, int(m[2] or high))
+                if low > high:
+                    self.send_error(416)
+                    return
+            content = ("application/json" if path in (CONFIG, API) else "image/png" if path == "/atlas.png" else
+                       "application/x-mpegURL" if path == PLAYLIST else "video/mp2t" if path in SEGMENTS else "video/mp4")
+            try:
+                self.send_response(206 if requested else 200)
+                self.send_header("Content-Type", content)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(high - low + 1))
+                if requested:
+                    self.send_header("Content-Range", f"bytes {low}-{high}/{len(payload)}")
+                self.end_headers()
+                if send_body:
+                    self.wfile.write(payload[low:high+1])
+                    self.wfile.flush()
+                    # HLS and JSON count only after full body coverage. For
+                    # the MP4 prove a completed response and independently
+                    # require timed playback; players may use HTTP ranges.
+                    if path in (HELD, REOPENED) or (low == 0 and high == len(payload) - 1):
+                        fixture.delivered(path, stamp)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Route) as host:
+        local_port = f"tcp:{host.server_port}"
+        reverse = mode == "cancel"
+        origin = f"http://{'127.0.0.1' if reverse else '10.0.2.2'}:{host.server_port}"
+        if reverse:
+            tv["adb"]("reverse", "--no-rebind", local_port, local_port, timeout=10)
+            allowed, blocked = {HELD: clip, REOPENED: clip}, {HELD}
+        else:
+            # 10.0.2.2 is the official emulator alias for this isolated
+            # host loopback, not ADB reverse or an Internet source.
+            req(not tv["adb"]("reverse", "--list").strip(), "RECOVERY_UNEXPECTED_REVERSE")
+            if mode == "wifi_home":
+                VOD = tv["vod_fixture"]
+                allowed = {CONFIG: json_bytes({"sites": [{"key": "atlaswifi", "name": SOURCE, "type": 1,
+                                                          "api": origin + API, "searchable": 0}]}),
+                           API: b"", "/atlas.png": VOD["synthetic_poster"]()}
+                blocked = set()
+            else:
+                allowed = {PLAYLIST: hls["/index.m3u8"], **{p: hls[p] for p in SEGMENTS}}
+                blocked = REST
+        th = threading.Thread(target=host.serve_forever, daemon=True)
+        th.start()
+        try:
+            yield origin, fixture
+        finally:
+            fixture.gate.set()
+            try:
+                host.shutdown()
+                th.join(timeout=4)
+                req(not th.is_alive(), "RECOVERY_FIXTURE_NOT_CLOSED")
+            finally:
+                if reverse:
+                    tv["adb"]("reverse", "--remove", local_port, timeout=10)
+
+
+@dataclass(frozen=True)
+class Owner:
+    pid: int
+    token: str
+    kind: str
+
+
+def window(tv, kind):
+    raw = tv["shell"]("dumpsys", "window", timeout=5)
+    observed = [x for x in raw.splitlines() if x.lstrip().startswith("mCurrentFocus=")]
+    match = WINDOW.fullmatch(observed[0]) if len(observed) == 1 else None
+    if match is None or match[2] != kind:
+        return None
+    pid = tv["shell"]("pidof", PKG, timeout=4)
+    return Owner(int(pid), match[1], kind) if PID.fullmatch(pid) else None
+
+
+def key(tv, name):
+    tv["require"](name == "BACK", "RECOVERY_KEY_UNSCOPED")
+    got = tv["shell"]("input", "dpad", "keyevent", "KEYCODE_BACK", check=False, timeout=6)
+    tv["require"](got.returncode == 0 and isinstance(got.stdout, str) and not got.stdout.strip(),
+                  "RECOVERY_BACK_NOT_DISPATCHED")
+
+
+def open_media(tv, origin, path, title):
+    got = tv["shell"]("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", origin + path, "-t",
+                      "application/x-mpegURL" if path == PLAYLIST else "video/mp4", "--es", "title", title, "-n",
+                      PKG + "/.ui.activity.ExternalActivity", timeout=26, check=False)
+    tv["require"](got.returncode == 0 and re.findall(r"(?m)^Status: (\w+)\r?$", got.stdout) == ["ok"],
+                  "RECOVERY_VIEW_NOT_ACKNOWLEDGED")
+    return tv["wait"](lambda: window(tv, "VideoActivity"), "RECOVERY_VIDEO_NOT_FOREGROUND", 20)
+
+
+def media_read(tv, title):
+    return tv["proof"]["parse"](tv["shell"]("dumpsys", "media_session", timeout=5), title)
+
+
+def prove_progress(tv, owner, title, received, *, min_pos=0):
+    proof = tv["proof"]
+    anchor = None
+
+    def sampling():
+        nonlocal anchor
+        tv["require"](window(tv, owner.kind) == owner, "RECOVERY_VIDEO_OWNER_CHANGED")
+        if not received():
+            return None
+        p = media_read(tv, title)
+        now = time.monotonic()
+        tv["require"](window(tv, owner.kind) == owner, "RECOVERY_VIDEO_OWNER_CHANGED")
+        if (not proof["same_control_target"](p) or p.active is not True or p.position is None or
+                p.position < min_pos or p.owner is None or p.owner[0] != owner.pid or not p.record_tag):
+            return None
+        if anchor is None:
+            anchor = (p, now)
+            return None
+        old, stamped = anchor
+        tv["require"]((p.owner, p.record_tag) == (old.owner, old.record_tag), "RECOVERY_RECORD_CHANGED")
+        decision = proof["publication_pair"](old, p, now - stamped)
+        return p if decision == "POSITION_ADVANCED" else None
+
+    return tv["wait"](sampling, "RECOVERY_PLAY_CLOCK_UNWITNESSED", 20)
+
+
+def inactive(sample):
+    if sample.status == "SESSION_MISSING":
+        return True
+    if sample.status == "PAUSED":
+        return sample.position is not None and sample.owner is not None
+    return sample.active is False and sample.status in ("NONE", "STOPPED", "ERROR")
+
+
+def cancel_buffer(tv, clip, report):
+    req, wait = tv["require"], tv["wait"]
+    req(window(tv, "HomeActivity") is not None, "RECOVERY_HOME_UNAVAILABLE")
+    with server(tv, mode="cancel", clip=clip) as (origin, journal):
+        player = open_media(tv, origin, HELD, MEDIA_TITLE)
+        wait(lambda: HELD in journal.view("entered"), "RECOVERY_HELD_REQUEST_MISSING", 10)
+        req(HELD not in journal.view("complete") and window(tv, player.kind) == player, "RECOVERY_HOLD_NOT_ISOLATED")
+        p = media_read(tv, MEDIA_TITLE)
+        req(p.status not in ("PLAYING", "SESSION_AMBIGUOUS"), "RECOVERY_PLAYED_WITHOUT_BODY")
+        report("HELD_REQUEST")
+        key(tv, "BACK")
+        home = wait(lambda: window(tv, "HomeActivity"), "RECOVERY_BACK_NOT_HOME", 12)
+        req(home.pid == player.pid and HELD not in journal.view("complete"), "RECOVERY_BACK_REPLACED_OR_LATE")
+        report("CANCEL_RETURNED_HOME")
+        journal.restore()
+        first = time.monotonic()
+
+        def quiet():
+            req(window(tv, home.kind) == home, "RECOVERY_LATE_HOME_OWNER_CHANGED")
+            q=media_read(tv,MEDIA_TITLE)
+            req(q.status != "PLAYING", "RECOVERY_LATE_OLD_PLAYBACK")
+            return inactive(q) and time.monotonic() - first >= 1.5
+
+        wait(quiet, "RECOVERY_LATE_SAMPLE_MISSING", 5)
+        req(REOPENED not in journal.view("entered"), "RECOVERY_REOPEN_PREEXISTING")
+        report("STALE_REPLY_NO_PLAYBACK")
+        new = open_media(tv, origin, REOPENED, MEDIA_TITLE)
+        req(new.pid == home.pid and new.token != player.token, "RECOVERY_REOPEN_OWNER_INVALID")
+        prove_progress(tv, new, MEDIA_TITLE, lambda: REOPENED in journal.view("fresh"))
+        report("REOPEN_PLAYBACK_ADVANCED")
+        key(tv, "BACK")
+        done = wait(lambda: window(tv, "HomeActivity"), "RECOVERY_FINAL_HOME_MISSING", 12)
+        req(done.pid == home.pid, "RECOVERY_FINAL_HOME_RESTARTED")
+        wait(lambda: inactive(media_read(tv,MEDIA_TITLE)), "RECOVERY_FINAL_STILL_PLAYING", 8)
+        report("FINAL_STOP")
+
+
+def default_network(raw):
+    # API30 ConnectivityService emits a single numeric netId or literal
+    # "none", then an independent exact NetworkAgentInfo for that netId.
+    if not isinstance(raw, str) or len(raw) > 256 * 1024:
+        return None
+    statuses = re.findall(r"(?m)^[ \t]*Active default network: (none|[1-9][0-9]{0,9})[ \t]*$", raw)
+    if len(statuses) != 1:
+        return None
+    current = statuses[0]
+    if current == "none":
+        return "OFFLINE"
+    agent = [line.strip() for line in raw.splitlines() if line.lstrip().startswith("NetworkAgentInfo{")
+             and f" network{{{current}}}" in line]
+    if len(agent) != 1:
+        return None
+    info = agent[0]
+    wifi = (re.search(r"\bTransports:\s+WIFI\s+Capabilities:", info) is not None and
+            re.search(r"\bInterfaceName:\s+wlan[0-9]+\b", info) is not None and
+            "state: CONNECTED/CONNECTED" in info)
+    return "WIFI" if wifi else "OTHER"
+
+
+class Wifi:
+    def __init__(self,tv):
+        self.tv=tv
+
+    def check(self):
+        return default_network(self.tv["shell"]("dumpsys", "connectivity", timeout=6))
+
+    def observed(self, state, label, seconds=14):
+        return self.tv["wait"](lambda: self.check()==state, label, seconds)
+
+    def action(self, radio, enabled):
+        sh=self.tv["shell"]
+        got=sh("svc", radio, "enable" if enabled else "disable", check=False, timeout=6)
+        self.tv["require"](got.returncode==0 and isinstance(got.stdout,str) and not got.stdout.strip(),
+                          "RECOVERY_WIFI_CONTROL_UNAVAILABLE")
+
+    def drop(self):
+        self.tv["require"](self.check()=="WIFI", "RECOVERY_WIFI_CHANGED_BEFORE_DROP")
+        self.action("wifi",False)
+        self.observed("OFFLINE","RECOVERY_NO_DEFAULT_LOSS")
+        time.sleep(1.0)  # Product default-network loss debounce is 850 ms.
+        self.tv["require"](self.check()=="OFFLINE","RECOVERY_LOSS_NOT_STABLE")
+
+    def connect(self, fence):
+        self.tv["require"](self.check()=="OFFLINE","RECOVERY_RECONNECT_BASELINE_UNVERIFIED")
+        fence()
+        self.action("wifi",True)
+        self.observed("WIFI","RECOVERY_NO_WIFI_RETURN",19)
+
+
+@contextmanager
+def only_wifi(tv):
+    # No caller may pass this from an interactive or user device. The batch
+    # is reachable only after API30 boot, scoped marker, isolated namespace,
+    # disposable signing/install and verified expected source/run identity.
+    req=tv["require"]
+    radio=Wifi(tv)
+    sh=tv["shell"]
+    initial=sh("settings","get","global","wifi_on")
+    data=sh("settings","get","global","mobile_data")
+    req(initial=="1" and data in ("0","1"),"RECOVERY_RADIO_PREFLIGHT_UNAVAILABLE")
+    try:
+        if data=="1":radio.action("data",False)
+        tv["wait"](lambda:sh("settings","get","global","mobile_data")=="0",
+                   "RECOVERY_ALTERNATE_NETWORK_NOT_DISABLED",8)
+        radio.observed("WIFI","RECOVERY_WIFI_BASELINE_UNAVAILABLE",17)
+        yield radio
+    finally:
+        if sh("settings","get","global","wifi_on")!="1":radio.action("wifi",True)
+        if sh("settings","get","global","mobile_data")!=data:radio.action("data",data=="1")
+        tv["wait"](lambda:sh("settings","get","global","wifi_on")=="1" and
+                   sh("settings","get","global","mobile_data")==data,"RECOVERY_RADIO_RESTORE_FAILED",10)
+
+
+def show_source(tv,origin,journal):
+    req,wait=tv["require"],tv["wait"]
+    tv["settings"]()
+    tv["open_option"]("vod")
+    field=tv["playlist_entry"]("WIFI_SOURCE_BEFORE")
+    address=origin+CONFIG
+    # Only this fixed test provider may be entered, on the disposable TV
+    # app's expected configuration editor. No other source is overwritten.
+    empty={"","Please enter the config…","請輸入配置…","请输入配置…"}
+    req(field.get("text", "") in empty|{address},"RECOVERY_FIXTURE_CONFIG_NOT_FRESH")
+    if field.get("text","") != address:
+        tv["tap"](field)
+        tv["shell"]("input","text","h")
+        tv["shell"]("input","text",address[7:])
+    req(tv["playlist_entry"]("WIFI_SOURCE_AFTER").get("text")==address,"RECOVERY_FIXTURE_CONFIG_UNVERIFIED")
+    tv["open_option"]("positive")
+    wait(lambda: CONFIG in journal.view("complete"),"RECOVERY_WIFI_CONFIG_UNRECEIVED",14)
+    tv["key"]("BACK")
+    home=wait(lambda:window(tv,"HomeActivity"),"RECOVERY_WIFI_HOME_MISSING",18)
+    wait(lambda:API in journal.view("complete"),"RECOVERY_INITIAL_HOME_UNRECEIVED",12)
+    return home
+
+
+def home_title(tv,owner,title):
+    req=tv["require"]
+    req(window(tv,"HomeActivity")==owner,"RECOVERY_WIFI_HOME_OWNER_CHANGED")
+    nodes=tv["ui"]()
+    req(window(tv,"HomeActivity")==owner,"RECOVERY_WIFI_HOME_OWNER_CHANGED")
+    titles=[n for n in nodes if n.get("resource-id")==PKG+":id/title" and n.get("text")==SOURCE]
+    cards=[n for n in nodes if n.get("resource-id")==PKG+":id/name" and n.get("text")==title]
+    return len(titles)==1 and len(cards)==1
+
+
+def wifi_home(tv,report):
+    with only_wifi(tv) as radio,server(tv,mode="wifi_home") as (origin,journal):
+        home=show_source(tv,origin,journal)
+        tv["wait"](lambda:home_title(tv,home,INITIAL),"RECOVERY_INITIAL_HOME_CARD_MISSING",10)
+        report("BASELINE_HOME_FRESH")
+        radio.drop()
+        tv["require"](window(tv,"HomeActivity")==home,"RECOVERY_WIFI_HOME_OWNER_CHANGED")
+        report("ANDROID_NO_DEFAULT")
+        radio.connect(journal.restore)
+        report("ANDROID_WIFI_RETURNED")
+        tv["wait"](lambda:API in journal.view("fresh"),"RECOVERY_HOME_NOT_REFETCHED",18)
+        tv["wait"](lambda:home_title(tv,home,RECOVERED),"RECOVERY_HOME_NOT_REPUBLISHED",13)
+        report("SAME_HOME_NEW_NETWORK_CARD")
+
+
+def wifi_player(tv,hls,report):
+    req,wait=tv["require"],tv["wait"]
+    with only_wifi(tv) as radio,server(tv,mode="wifi_player",hls=hls) as (origin,journal):
+        player=open_media(tv,origin,PLAYLIST,WIFI_TITLE)
+        before=prove_progress(tv,player,WIFI_TITLE,lambda:PLAYLIST in journal.view("complete") and
+                              len(journal.view("complete")&FIRST)>=2)
+        req(not (journal.view("complete")&REST),"RECOVERY_FUTURE_SEGMENTS_ALREADY_CACHED")
+        report("BASELINE_PLAYER_ADVANCING")
+        wait(lambda:journal.view("entered")&REST,"RECOVERY_PLAYER_NO_PENDING_NETWORK_DATA",8)
+        radio.drop()
+
+        def stalled():
+            req(window(tv,"VideoActivity")==player,"RECOVERY_WIFI_VIDEO_OWNER_CHANGED")
+            p=media_read(tv,WIFI_TITLE)
+            return p.title=="TITLE_MATCH" and p.owner is not None and p.owner[0]==player.pid and p.status in ("BUFFERING","CONNECTING","ERROR")
+
+        wait(stalled,"RECOVERY_PLAYER_DID_NOT_REPORT_NETWORK_STALL",13)
+        report("ANDROID_NO_DEFAULT_AND_PLAYER_STALLED")
+        radio.connect(journal.restore)
+        report("ANDROID_WIFI_RETURNED")
+        prove_progress(tv,player,WIFI_TITLE,lambda:bool(journal.view("fresh")&REST),min_pos=max(0,before.position-800))
+        report("SAME_PLAYER_POST_RECONNECT_MEDIA")
+        key(tv,"BACK")
+        home=wait(lambda:window(tv,"HomeActivity"),"RECOVERY_WIFI_PLAYER_EXIT_MISSING",10)
+        req(home.pid==player.pid,"RECOVERY_WIFI_PLAYER_EXIT_RESTARTED")
+        wait(lambda:inactive(media_read(tv,WIFI_TITLE)),"RECOVERY_WIFI_PLAYER_STILL_PLAYING",8)
+        report("FINAL_STOP")
