@@ -9,6 +9,16 @@ Read=M["MEDIA"]["Read"]
 PKG=M["MEDIA"]["PKG"]
 KEY=("input","dpad","keyevent","KEYCODE_DPAD_CENTER")
 
+clock_reason=M["MEDIA"]["invalid_publication_class"]
+base=Read("TITLE_MATCH","PLAYING",10000,1.0,12000,(253,11001,0),True,False,"fixture")
+def periodic(pos,stamp):
+    return Read("TITLE_MATCH","PLAYING",pos,1.0,stamp,base.owner,True,False,"fixture")
+assert clock_reason(base,periodic(10150,12000),1.0,anchored=True)=="SAME_STAMP_DIFFERENT_SAMPLE"
+assert clock_reason(base,periodic(17000,19000),7.0,anchored=True)=="PUBLISHER_INTERVAL_OUTSIDE_BOUND"
+assert clock_reason(base,periodic(13000,15000),5.0,anchored=True)=="OBSERVATION_CLOCK_DRIFT"
+assert M["MEDIA"]["publication_pair"](base,periodic(13000,15000),5.0,anchored=True)=="POSITION_PUBLICATION_INVALID"
+print("MKV_CLOCK_DIAGNOSTIC 4/4; existing validity thresholds and verdict unchanged")
+
 class Stop(Exception):
     pass
 

@@ -12,10 +12,12 @@ from urllib.parse import parse_qsl, urlsplit
 
 SHOW = "Atlas Series 593"
 SOURCE = "Atlas TV Source"
+CATEGORY = "Atlas Movies"
 EPISODES = ("Atlas Episode One", "Atlas Episode Two", "Atlas Episode Three")
 CONFIG = "/atlas-source.json"
 API = "/atlas-api.json"
 POSTER = "/atlas-poster.png"
+CATEGORY_POSTER = "/atlas-category-poster.png"
 MEDIA = ("/atlas-ep01.mp4", "/atlas-ep02.mkv", "/atlas-ep03.mp4")
 HOST = re.compile(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}\Z")
 MAX_MEDIA = 6 * 1024 ** 2
@@ -39,9 +41,15 @@ class Journal:
     clock: object = time.monotonic
     first: dict = field(default_factory=dict)
     lock: object = field(default_factory=threading.Lock)
+    catalog_started: dict = field(default_factory=dict)
+
+    def start_catalog(self, kind, begin):
+        if kind in ("category","detail"):
+            with self.lock:
+                self.catalog_started[kind]=min(begin,self.catalog_started.get(kind,begin))
 
     def complete(self, kind, begin):
-        if kind not in ("config", "home", "category", "detail", "search", *MEDIA):
+        if kind not in ("config", "home", "category", "detail", "search", "category_poster", *MEDIA):
             return
         with self.lock:
             self.first.setdefault(kind, begin)
@@ -52,13 +60,13 @@ class Journal:
 
     def gate(self, kind):
         with self.lock:
-            if kind in self.first:
+            if kind in self.first or kind in self.catalog_started:
                 raise ValueError("VOD_MEDIA_ALREADY_REQUESTED")
             return self.clock()
 
     def follows(self, kind, gate):
         with self.lock:
-            return kind in self.first and gate <= self.first[kind]
+            return kind in self.first and gate <= self.first[kind] and gate<=self.catalog_started.get(kind,gate)
 
 
 class Fixture:
@@ -74,12 +82,15 @@ class Fixture:
         self.config = wire({"sites":[{"key":"atlas593","name":SOURCE,"type":1,
                                      "api":origin+API,"searchable":1,"quickSearch":1}]})
         self.entry = {"vod_id":"atlas-series","vod_name":SHOW,"vod_pic":origin+POSTER,
-                      "vod_remarks":"Synthetic 593 TV","type_id":"1","type_name":"Atlas Movies"}
+                      "vod_remarks":"Synthetic 593 TV","type_id":"1","type_name":CATEGORY}
         self.detail = {**self.entry,"vod_content":"Local synthetic television episode test only.",
                        "vod_play_from":"AtlasFixture",
                        "vod_play_url":"#".join(label+"$"+origin+path for label,path in zip(EPISODES,MEDIA))}
-        self.rows = {"class":[{"type_id":"1","type_name":"Atlas Movies"}],
+        self.rows = {"class":[{"type_id":"1","type_name":CATEGORY}],
                      "page":1,"pagecount":1,"limit":12,"total":1,"list":[self.entry]}
+        # This URL is never in the Home result. Its body receipt can
+        # distinguish a category image request from Home's image cache.
+        self.category = {**self.rows,"list":[{**self.entry,"vod_pic":origin+CATEGORY_POSTER}]}
 
     def route(self, request):
         if not isinstance(request,str) or len(request)>512 or not request.startswith("/") or request.startswith("//"):
@@ -98,7 +109,7 @@ class Fixture:
             elif q == {"ac":"detail","ids":"atlas-series"}:
                 kind, data="detail",{**self.rows,"list":[self.detail]}
             elif q == {"ac":"detail","t":"1","pg":"1"}:
-                kind, data="category",self.rows
+                kind, data="category",self.category
             elif q in ({"wd":SHOW},{"wd":SHOW,"pg":"1"},{"ac":"detail","wd":SHOW,"pg":"1"},
                        {"ac":"detail","wd":SHOW}):
                 kind, data="search",self.rows
@@ -111,6 +122,8 @@ class Fixture:
             return "config","application/json",self.config,False
         if url.path == POSTER:
             return "poster","image/png",self.poster,False
+        if url.path == CATEGORY_POSTER:
+            return "category_poster","image/png",self.poster,False
         if url.path in self.media:
             return url.path,("video/x-matroska" if url.path.endswith(".mkv") else "video/mp4"),self.media[url.path],True
         return None
@@ -141,6 +154,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             low,high=int(match[1]),min(high,int(match[2]) if match[2] else high)
             if low>high:
                 self.send_error(416);return
+        if body:
+            self.server.journal.start_catalog(kind,begin)
         self.send_response(206 if limits else 200)
         self.send_header("Cache-Control","no-store")
         self.send_header("Content-Type",mime)
@@ -300,7 +315,139 @@ def catalog_server(tv, mp4, mkv):
                 tv["adb"]("reverse","--remove",port,check=False)
 
 
-def show_catalog(tv, origin, journal):
+MENU=frozenset(("Vod","點播","点播"))
+EMPTY_CATEGORY=frozenset(("Nothing here 👀","這裡什麼都沒有 👀","这里什麽都没有 👀"))
+
+
+def visible(node):
+    return bounds(node) is not None and node.get("visible-to-user")!="false"
+
+
+def in_rect(outer, inner):
+    return (outer is not None and inner is not None and outer[0]<=inner[0]<inner[2]<=outer[2]
+            and outer[1]<=inner[1]<inner[3]<=outer[3])
+
+
+def resource(nodes, name):
+    return one(n for n in nodes if belongs(n,name) and visible(n))
+
+
+def exact_text(nodes, name, labels):
+    n=one(n for n in nodes if belongs(n,name) and n.get("text") in labels and visible(n))
+    return n if n is not None and n.get("enabled")=="true" else None
+
+
+@dataclass(frozen=True)
+class CatalogPick:
+    shape: tuple
+    label: object=field(compare=False,repr=False)
+
+
+def scoped_pick(scope, name, labels, extra):
+    # The exact visible label is the tap target; the clickable parent
+    # is corroboration, not an alternative unnamed target.
+    label=exact_text(scope.iter("node"),name,labels)
+    if label is None or not in_rect(bounds(scope),bounds(label)):
+        return None
+    parents={child:n for n in scope.iter("node") for child in n if child.tag=="node"}
+    n=label
+    for _ in range(5):
+        if (n is scope or n is None or n.get("package")!=PKG or not visible(n)
+                or n.get("enabled")!="true"):
+            return None
+        if n.get("clickable")=="true":
+            if not in_rect(bounds(scope),bounds(n)) or not in_rect(bounds(n),bounds(label)):
+                return None
+            return CatalogPick((*extra,label.get("text"),bounds(scope),bounds(n),bounds(label)),label)
+        n=parents.get(n)
+    return None
+
+
+def home_menu(nodes):
+    title=exact_text(nodes,"title",{SOURCE})
+    grid=resource(nodes,"recycler")
+    if title is None or grid is None or bounds(title)[3]>bounds(grid)[1]:
+        return None
+    return scoped_pick(grid,"text",MENU,(bounds(title),))
+
+
+def category_card(nodes):
+    pager=resource(nodes,"pager")
+    if pager is None:
+        return "LAYOUT",None
+    underneath=set(pager.iter("node"))
+    header=resource((n for n in nodes if n not in underneath),"recycler")
+    if header is None:
+        return "LAYOUT",None
+    tab=exact_text(header.iter("node"),"text",{CATEGORY})
+    if tab is None or not in_rect(bounds(header),bounds(tab)):
+        return "TAB",None
+    grid=resource(underneath,"recycler")
+    empty=exact_text(underneath,"text",EMPTY_CATEGORY)
+    if grid is None and empty is not None and in_rect(bounds(pager),bounds(empty)):
+        return "EMPTY",None
+    if grid is None or not in_rect(bounds(pager),bounds(grid)) or empty is not None:
+        return "LAYOUT",None
+    card=scoped_pick(grid,"name",{SHOW},(bounds(header),bounds(tab),bounds(pager)))
+    return ("READY" if card is not None else "CARD"),card
+
+
+def catalog_navigation(tv, journal, report):
+    req=tv["require"]
+    pid=tv["shell"]("pidof",PKG)
+    req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"VOD_CATALOG_PID")
+    def owns(activity):
+        return tv["focus"](activity) and tv["shell"]("pidof",PKG)==pid
+    def snapshot(activity, reader):
+        req(owns(activity),"VOD_CATALOG_OWNER_CHANGED")
+        result=reader(tv["ui"]())
+        req(owns(activity),"VOD_CATALOG_OWNER_CHANGED")
+        return result
+    def gate(kind,reason):
+        try:
+            return journal.gate(kind)
+        except ValueError:
+            raise tv["Stop"](reason) from None
+
+    menu=tv["wait"](lambda:snapshot("HomeActivity",home_menu),"VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",12)
+    confirmed=snapshot("HomeActivity",home_menu)
+    req(confirmed is not None and confirmed==menu,"VOD_HOME_MENU_CHANGED")
+    report("HOME_SOURCE_MENU")
+    req(owns("HomeActivity"),"VOD_CATALOG_OWNER_CHANGED")
+    category_gate=gate("category","VOD_CATEGORY_PREEXISTING")
+    tv["tap"](confirmed.label)
+    tv["wait"](lambda:owns("VodActivity"),"VOD_CATALOG_NOT_OPEN",12)
+    report("CATALOG_OPEN")
+    tv["wait"](lambda:owns("VodActivity") and journal.follows("category",category_gate),
+               "VOD_CATEGORY_RESPONSE_UNWITNESSED",12)
+    report("CATEGORY_RESPONSE")
+
+    last="LAYOUT"
+    def card():
+        nonlocal last
+        last,result=snapshot("VodActivity",category_card)
+        return result
+    try:
+        first=tv["wait"](card,"VOD_CATEGORY_CARD_WAIT",12)
+    except tv["Stop"] as error:
+        if str(error)!="VOD_CATEGORY_CARD_WAIT":
+            raise
+        reason={"LAYOUT":"VOD_CATEGORY_LAYOUT_UNWITNESSED","TAB":"VOD_CATEGORY_TAB_UNWITNESSED",
+                "EMPTY":"VOD_CATEGORY_APP_EMPTY","CARD":"VOD_CATEGORY_CARD_UNWITNESSED"}[last]
+        if last=="CARD" and journal.follows("category_poster",category_gate):
+            reason="VOD_CATEGORY_POSTER_REQUESTED_CARD_UNWITNESSED"
+        raise tv["Stop"](reason) from None
+    confirmed=card()
+    req(confirmed is not None and confirmed==first,"VOD_CATEGORY_CARD_CHANGED")
+    report("CATEGORY_EXACT_CARD")
+    req(owns("VodActivity"),"VOD_CATALOG_OWNER_CHANGED")
+    detail_gate=gate("detail","VOD_DETAIL_PREEXISTING")
+    tv["tap"](confirmed.label)
+    tv["wait"](lambda:owns("VideoActivity") and journal.follows("detail",detail_gate),
+               "VOD_DETAIL_NOT_OPEN",15)
+
+
+def show_catalog(tv, origin, journal, report):
     req=tv["require"]
     tv["settings"]()
     tv["open_option"]("vod")
@@ -319,9 +466,7 @@ def show_catalog(tv, origin, journal):
     tv["wait"](lambda:journal.has("config"),"VOD_NO_CONFIG_RESPONSE",15)
     tv["key"]("BACK")
     tv["wait"](lambda:tv["focus"]("HomeActivity") and journal.has("home"),"VOD_NOT_ON_OWNED_HOME",20)
-    card=tv["wait"](lambda:app_label(tv["ui"](),"name",{SHOW}),"VOD_CARD_NOT_VISIBLE",12)
-    tv["tap"](card)
-    tv["wait"](lambda:tv["focus"]("VideoActivity") and journal.has("detail"),"VOD_DETAIL_NOT_OPEN",15)
+    catalog_navigation(tv,journal,report)
 
 
 def choose_dpad(tv, inspect, target_row, names):
@@ -403,7 +548,7 @@ def run(tv, proof, mp4, mkv, report):
     # tv-ci-media-proof.parse must explicitly allow this one synthetic title.
     req=tv["require"]
     with catalog_server(tv,mp4,mkv) as (origin,journal):
-        show_catalog(tv,origin,journal)
+        show_catalog(tv,origin,journal,report)
         pid=tv["shell"]("pidof",PKG)
         req(re.fullmatch(r"[1-9][0-9]{0,9}",pid),"VOD_DETAIL_PID")
         def inspect():

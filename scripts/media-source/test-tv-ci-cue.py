@@ -11,6 +11,8 @@ HERE = Path(__file__).resolve().parent
 CUE = runpy.run_path(str(HERE / "tv-ci-cue.py"))
 MEDIA = runpy.run_path(str(HERE / "tv-ci-media.py"))
 assert len(CUE["locked_fixture"]()) == CUE["PIN"][0]
+assert len(CUE["locked_fixture"](catalog=True)) == CUE["CATALOG_PIN"][0]
+assert CUE["CATALOG_PIN"] != CUE["PIN"] and CUE["CATALOG_TITLE"] != CUE["TITLE"]
 G = MEDIA["parse_control_output"]
 
 def wire(mark, success=True):
@@ -72,12 +74,15 @@ class Guest:
     def __init__(self, variant):
         self.variant=variant;self.t=0;self.launched=False;self.stopped=0
         self.outputs=[];self.ops=[];self.opened=0;self.visual=0;self.explanations=[];self.closed_at=None
+        self.catalog=variant=="CATALOG_LEAD_LATE"
+        self.fixture_path=CUE["CATALOG_PATH" if self.catalog else "PATH"]
+        self.fixture_title=CUE["CATALOG_TITLE" if self.catalog else "TITLE"]
     def shell(self,*a,**kw):
         if a==("am","force-stop","com.fongmi.android.tv"):
             self.launched=False;self.stopped+=1;return ""
         if a[:5]==("am","start","-W","-a","android.intent.action.VIEW"):
-            assert a[5:]==("-d","http://127.0.0.1:4123/cue-visual.mkv","-t","video/x-matroska",
-                          "--es","title","AtlasMKVProof","-n","com.fongmi.android.tv/.ui.activity.ExternalActivity")
+            assert a[5:]==("-d","http://127.0.0.1:4123"+self.fixture_path,"-t","video/x-matroska",
+                          "--es","title",self.fixture_title,"-n","com.fongmi.android.tv/.ui.activity.ExternalActivity")
             self.launched=True;return SimpleNamespace(returncode=0,stdout="Status: ok\n")
         if a==("pidof","com.fongmi.android.tv"):
             switched=(self.variant=="WRONG_PID" or self.variant=="STALE_RECORD_PID_AFTER_PIXEL" and self.visual!=0
@@ -99,7 +104,7 @@ class Guest:
         return (f"    TestFixture com.fongmi.android.tv/TestFixture (userId=0)\n"
                 f"      ownerPid={pid}, ownerUid=19876, userId=0\n      package=com.fongmi.android.tv\n"
                 f"      active=true\n      state=PlaybackState {{state={state}, position={pts}, speed={rate}, updated={pts+500}}}\n"
-                "      metadata: size=2, description=AtlasMKVProof, null\n")
+                f"      metadata: size=2, description={self.fixture_title}, null\n")
     def wait(self,check,reason,secs):
         value=check()
         if not value:raise Stop(reason)
@@ -109,7 +114,7 @@ class Guest:
         self.ops.append(op)
         if op=="TCLOSE":
             self.closed_at=self.t
-            if self.variant=="CLOSE_ALREADY_LATE":
+            if self.variant in ("CLOSE_ALREADY_LATE","CATALOG_LEAD_LATE"):
                 self.t+=22
         if op=="TCHECK" and self.variant=="INITIAL_OFF" and "TARM" not in self.ops:return False
         if op.startswith("CUE"):
@@ -119,14 +124,14 @@ class Guest:
     def sleep(self,sec):self.t+=sec
     @contextmanager
     def server(self,_tv,files):
-        assert files=={CUE["PATH"]:CUE["locked_fixture"]()};self.opened+=1
+        assert files=={self.fixture_path:CUE["locked_fixture"](catalog=self.catalog)};self.opened+=1
         yield SimpleNamespace(files=files,hits=set(),media_delivery=SimpleNamespace(eligible=lambda family:set(files))),"http://127.0.0.1:4123"
     def drive(self):
-        def remaining():return (87 if self.variant=="LOW_BUDGET" else 100)-self.t
+        def remaining():return (130 if self.catalog else 87 if self.variant=="LOW_BUDGET" else 100)-self.t
         tv=dict(shell=self.shell,PKG="com.fongmi.android.tv",wait=self.wait,foreground=lambda:self.launched,
                 remaining=remaining,Stop=Stop)
         return CUE["run"](tv,self.server,self.control,lambda *v:self.outputs.append(v),self.sleep,lambda:self.t,
-                          explain=self.explanations.append)
+                          explain=self.explanations.append,catalog=self.catalog)
 
 prefix=["FULL","TEXT","TCHECK","TCLOSE"]
 for name, expected, ops, stages in (
@@ -155,6 +160,10 @@ for variant, expected, reason in (
     assert j.drive() is expected and reason in j.explanations,(variant,j.explanations,j.ops)
     assert j.ops==prefix+(["CUEEMPTY","CUEOVERLAY","CUEEMPTY"] if expected else []),j.ops
     print("CUE_CLOSE_GUARD",variant,reason,"CUE_CAPTURE_COUNT",j.visual)
+j=Guest("CATALOG_LEAD_LATE")
+assert j.drive() is True and j.ops==prefix+["CUEEMPTY","CUEOVERLAY","CUEEMPTY"] and j.visual==3
+assert j.outputs==[(field,"VERIFIED") for field in ("CUE_TRACK","CUE_LEAD","CUE_ACTIVE","CUE_TAIL")]
+print("CUE_CATALOG_V2_TIMELINE 1/1; same missed legacy read is inside specifically pinned longer lead, three real witnesses still required")
 
 JAVA='''
 package org.fingmi593.wholeproof;

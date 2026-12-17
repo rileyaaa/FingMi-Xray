@@ -36,6 +36,9 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
             time.sleep(.005)
         return j.has(kind)
     try:
+        category_query=API+"?ac=detail&t=1&pg=1"
+        assert request(category_query,"HEAD")[0]==200 and not j.has("category")
+        assert j.gate("category")==clock[0]  # HEAD is not a GET/prefetch.
         for path,kind in ((CONFIG,"config"),(API,"home"),(API+"?ac=detail&t=1&pg=1","category"),
                           (API+"?ac=detail&ids=atlas-series","detail"),
                           (API+"?"+urlencode({"wd":SHOW,"pg":1}),"search")):
@@ -45,6 +48,12 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
                 urls=json.loads(body)["list"][0]["vod_play_url"].split("#")
                 assert [p.split("$",1)[0] for p in urls]==list(EPISODES)
                 assert [p.split("$",1)[1].rsplit("/",1)[1] for p in urls]==[x[1:] for x in MEDIA]
+        home=json.loads(request(API)[2])
+        cat=json.loads(request(API+"?ac=detail&t=1&pg=1")[2])
+        assert home["list"][0]["vod_pic"].endswith(L["POSTER"]) and cat["list"][0]["vod_pic"].endswith(L["CATEGORY_POSTER"])
+        assert request(L["POSTER"])[0]==200 and not j.has("category_poster")
+        assert request(L["CATEGORY_POSTER"],"HEAD")[0]==200 and not j.has("category_poster")
+        assert request(L["CATEGORY_POSTER"])[0]==200 and recorded("category_poster")
         for path in (API+"?ids=wrong",API+"?ids=atlas-series&ids=other",API+"?ac=detail&ids=../test",
                      "/%2e%2e/atlas-ep02.mkv","//127.0.0.1/atlas-api.json","/atlas-ep02.mkv?unexpected=1"):
             assert request(path)[0]==404,path
@@ -60,6 +69,13 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
         else: raise AssertionError("preloaded media not rejected")
         j.complete(MEDIA[0],.9)
         assert not j.follows(MEDIA[0],gate)
+        late=Journal(clock=lambda:5)
+        ready=late.gate("category")
+        late.start_catalog("category",6)
+        late.complete("category",6)
+        assert late.follows("category",ready)
+        late.start_catalog("category",4)
+        assert not late.follows("category",ready) # old in-flight GET cannot be credited
         print("VOD_LOOPBACK_FIXTURE_CHECKED business routes, exact catalog/episodes, range, no HEAD/preloaded credit")
     finally:
         server.shutdown()
@@ -140,3 +156,150 @@ except Stop as err:assert str(err)=="VOD_NAVIGATION_UNCONFIRMED"
 else:raise AssertionError("Stale focus leads to blind movement")
 assert keys==["DPAD_LEFT"]
 print("VOD_TRIAL_BOUNDARIES_CHECKED same package episode metadata and explicit, bounded, non-replayed D-pad")
+
+# Execute show_catalog itself using the same synthetic tree structure as
+# HomeActivity/VodActivity and the real timestamp journal. No Android/UI dump.
+SOURCE,CATEGORY,MENU=(L[k] for k in ("SOURCE","CATEGORY","MENU"))
+ORIGIN="http://127.0.0.1:4123"
+
+def catalog_node(root, ident, rect, *, text="", pkg=PKG, click=False, enabled=True):
+    a,b,c,d=rect
+    return SubElement(root,"node",{"package":pkg,"resource-id":PKG+":id/"+ident if ident else "",
+        "bounds":f"[{a},{b}][{c},{d}]","text":text,"clickable":str(click).lower(),
+        "enabled":str(enabled).lower()})
+
+class Scene:
+    def __init__(self,kind,lang="Vod"):
+        self.kind=kind;self.lang=lang;self.now=1;self.activity="SettingActivity"
+        self.journal=Journal(clock=lambda:self.now)
+        self.actions=[];self.report=[];self.home_reads=0;self.category_reads=0
+    def settings(self):
+        self.activity="SettingActivity"
+    def open_option(self,name):
+        assert self.activity=="SettingActivity"
+        if name=="vod":return
+        assert name=="positive"
+        self.journal.complete("config",self.now)
+    def entry(self,stage):
+        assert stage in ("VOD_BEFORE_INPUT","VOD_AFTER_INPUT")
+        return {"text":ORIGIN+CONFIG}
+    def key(self,key):
+        assert key=="BACK" and not self.actions
+        self.activity="HomeActivity"
+        self.journal.complete("home",self.now)
+        if self.kind=="CATEGORY_PREEXISTING":self.journal.complete("category",self.now)
+        if self.kind=="CATEGORY_INFLIGHT":self.journal.start_catalog("category",self.now)
+    def focus(self,activity):
+        return activity==self.activity
+    def shell(self,*args):
+        assert args==("pidof",PKG)  # source was already the exact disposable URL.
+        return "88" if self.kind=="OWNER_CHANGED" and self.home_reads>=2 else "42"
+    def read(self):
+        root=Element("hierarchy")
+        if self.activity=="HomeActivity":
+            self.home_reads+=1
+            title="unexpected source" if self.kind=="WRONG_SOURCE" else SOURCE
+            catalog_node(root,"title",(30,12,440,65),text=title)
+            grid=catalog_node(root,"recycler",(0,70,1920,1080))
+            card=catalog_node(grid,"",(50,88,190,200),click=self.kind!="MENU_NOT_CLICKABLE")
+            shift=4 if self.kind=="MENU_MOVED" and self.home_reads>=2 else 0
+            catalog_node(card,"text",(80+shift,156,150+shift,188),text=self.lang,
+                         pkg="fake.owner" if self.kind=="FOREIGN_MENU" else PKG)
+            if self.kind=="DUPLICATE_MENU":
+                catalog_node(catalog_node(grid,"",(205,88,340,200),click=True),"text",(230,156,300,188),text=self.lang)
+            # The expected feature entry is visible, but the Home
+            # recommendation deliberately is not in the viewport/model.
+        elif self.activity=="VodActivity":
+            self.category_reads+=1
+            tabs=catalog_node(root,"recycler",(0,0,1920,70))
+            catalog_node(tabs,"text",(65,18,230,60),text=CATEGORY if self.kind!="WRONG_CATEGORY" else "Different category")
+            pager=catalog_node(root,"pager",(0,70,1920,1080))
+            body=catalog_node(pager,"progressLayout",(0,70,1920,1080))
+            if self.kind=="EMPTY_CATEGORY":
+                catalog_node(body,"text",(500,340,940,670),text="Nothing here 👀")
+            else:
+                grid=catalog_node(body,"recycler",(0,95,1920,1080))
+                card=catalog_node(grid if self.kind!="CARD_OUTSIDE_PAGER" else root,
+                                  "",(35,120,320,510),click=True)
+                shift=9 if self.kind=="CARD_MOVED" and self.category_reads>=2 else 0
+                if self.kind not in ("POSTER_NO_CARD","CARD_MISSING"):
+                    catalog_node(card,"name",(55+shift,430,290+shift,488),text=SHOW,
+                                 pkg="fake.owner" if self.kind=="FOREIGN_CARD" else PKG)
+                if self.kind=="DUPLICATE_CARD":
+                    second=catalog_node(grid,"",(350,120,600,510),click=True)
+                    catalog_node(second,"name",(360,430,595,488),text=SHOW)
+        else:
+            raise AssertionError("snapshot attempted in unknown activity")
+        return list(root.iter("node"))
+    def tap(self,node):
+        title=node.get("text")
+        assert node.get("package")==PKG and title in (MENU|{SHOW}),"untargeted or foreign click"
+        self.actions.append(title)
+        self.now+=1
+        if title in MENU:
+            assert self.activity=="HomeActivity"
+            if self.kind=="ACK_UNKNOWN":raise Stop("VOD_SYNTHETIC_ACK_UNKNOWN")
+            if self.kind=="CATALOG_NOT_OPEN":return
+            self.activity="VodActivity"
+            if self.kind!="CATEGORY_NOT_FETCHED":
+                self.journal.complete("category",self.now)
+            if self.kind=="DETAIL_PREEXISTING":
+                self.journal.complete("detail",self.now)
+            if self.kind=="DETAIL_INFLIGHT":
+                self.journal.start_catalog("detail",self.now)
+            if self.kind=="POSTER_NO_CARD":
+                self.journal.complete("category_poster",self.now)
+        else:
+            assert self.activity=="VodActivity"
+            if self.kind=="DETAIL_UNCONFIRMED":
+                return
+            self.activity="VideoActivity"
+            self.journal.complete("detail",self.now)
+    def wait(self,predicate,label,_seconds):
+        for _ in range(3):
+            self.now+=1
+            got=predicate()
+            if got:return got
+        raise Stop(label)
+    def drive(self):
+        tv=dict(require=require,Stop=Stop,settings=self.settings,open_option=self.open_option,
+                playlist_entry=self.entry,key=self.key,focus=self.focus,shell=self.shell,ui=self.read,tap=self.tap,wait=self.wait)
+        try:
+            L["show_catalog"](tv,ORIGIN,self.journal,self.report.append)
+        except Stop as err:
+            return str(err)
+        return "VERIFIED"
+
+success=["HOME_SOURCE_MENU","CATALOG_OPEN","CATEGORY_RESPONSE","CATEGORY_EXACT_CARD"]
+cases=(
+    ("NORMAL","VERIFIED",2),("CONFIG_ZH_TW","VERIFIED",2),("CONFIG_ZH_CN","VERIFIED",2),
+    ("WRONG_SOURCE","VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",0),
+    ("DUPLICATE_MENU","VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",0),
+    ("MENU_NOT_CLICKABLE","VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",0),
+    ("FOREIGN_MENU","VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",0),
+    ("MENU_MOVED","VOD_HOME_MENU_CHANGED",0),("OWNER_CHANGED","VOD_CATALOG_OWNER_CHANGED",0),
+    ("CATEGORY_PREEXISTING","VOD_CATEGORY_PREEXISTING",0),("CATEGORY_INFLIGHT","VOD_CATEGORY_PREEXISTING",0),
+    ("ACK_UNKNOWN","VOD_SYNTHETIC_ACK_UNKNOWN",1),
+    ("CATALOG_NOT_OPEN","VOD_CATALOG_NOT_OPEN",1),
+    ("CATEGORY_NOT_FETCHED","VOD_CATEGORY_RESPONSE_UNWITNESSED",1),
+    ("WRONG_CATEGORY","VOD_CATEGORY_TAB_UNWITNESSED",1),
+    ("EMPTY_CATEGORY","VOD_CATEGORY_APP_EMPTY",1),
+    ("POSTER_NO_CARD","VOD_CATEGORY_POSTER_REQUESTED_CARD_UNWITNESSED",1),
+    ("CARD_MISSING","VOD_CATEGORY_CARD_UNWITNESSED",1),
+    ("CARD_OUTSIDE_PAGER","VOD_CATEGORY_CARD_UNWITNESSED",1),
+    ("DUPLICATE_CARD","VOD_CATEGORY_CARD_UNWITNESSED",1),
+    ("FOREIGN_CARD","VOD_CATEGORY_CARD_UNWITNESSED",1),
+    ("CARD_MOVED","VOD_CATEGORY_CARD_CHANGED",1),
+    ("DETAIL_PREEXISTING","VOD_DETAIL_PREEXISTING",1),("DETAIL_INFLIGHT","VOD_DETAIL_PREEXISTING",1),
+    ("DETAIL_UNCONFIRMED","VOD_DETAIL_NOT_OPEN",2),
+)
+for kind,expected,count in cases:
+    lang={"CONFIG_ZH_TW":"點播","CONFIG_ZH_CN":"点播"}.get(kind,"Vod")
+    scene=Scene(kind,lang)
+    assert scene.drive()==expected,(kind,scene.actions,scene.report)
+    assert scene.actions==[lang,SHOW][:count],(kind,scene.actions)
+    assert scene.report==success[:len(scene.report)] and (expected!="VERIFIED" or scene.report==success)
+    if expected=="VERIFIED":
+        assert scene.journal.has("detail") and scene.activity=="VideoActivity"
+    print("VOD_CATALOG_NAV",kind,expected,"NAMED_TAPS",count)
+print(f"VOD_CATALOG_ENTRY_FIXTURES {len(cases)}/{len(cases)}; actual clocked harness, fake TV only")

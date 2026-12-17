@@ -4,7 +4,7 @@ import math
 import re
 
 PKG = "com.fongmi.android.tv"
-LABELS = {"AtlasMKVProof", "AtlasAdaptiveH", "AtlasAdaptiveD", "AtlasStandby", "AtlasNetwork", "Atlas593", "Atlas Series 593"}
+LABELS = {"AtlasMKVProof", "AtlasAdaptiveH", "AtlasAdaptiveD", "AtlasStandby", "AtlasNetwork", "Atlas593", "Atlas Series 593", "AtlasCueWindowProof"}
 STATES = {0: "NONE", 1: "STOPPED", 2: "PAUSED", 3: "PLAYING", 4: "FORWARDING", 5: "REWINDING",
           6: "BUFFERING", 7: "ERROR", 8: "CONNECTING", 9: "NEXT", 10: "PREV", 11: "QUEUE"}
 MAX_RATE = 5.0  # The current app's SpeedSetting maximum.
@@ -191,6 +191,20 @@ def publication_pair(a, b, observed_elapsed, *, anchored=False):
     if progress_pair(a, b, publication_ms / 1000) != "POSITION_ADVANCED":
         return "POSITION_JUMP_IMPLAUSIBLE"
     return "POSITION_ADVANCED"
+
+
+def invalid_publication_class(a,b,observed_elapsed,*,anchored):
+    # Only finite subreasons; never expose the timestamps, positions or owner.
+    delta=b.updated-a.updated if a.updated is not None and b.updated is not None else None
+    if delta is None:
+        return "STAMP_UNAVAILABLE"
+    if delta==0:
+        return "SAME_STAMP_DIFFERENT_SAMPLE"
+    if not 200<=delta<=6000:
+        return "PUBLISHER_INTERVAL_OUTSIDE_BOUND"
+    if anchored and abs(delta-round(observed_elapsed*1000))>1800:
+        return "OBSERVATION_CLOCK_DRIFT"
+    return "UNCLASSIFIED"
 
 
 def same_control_target(proof):

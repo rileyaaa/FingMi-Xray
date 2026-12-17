@@ -1152,7 +1152,8 @@ def batch(abi, apk, root, expected=None, *, regression=None):
             assets, deadline = regression
             def playback(family, *, visual=False, transport_only=False):
                 return run_media_case(abi, apk.parent, assets, family, deadline, tracks_only=visual,
-                                      visual=visual, transport_only=transport_only, record=False)
+                                      visual=visual, transport_only=transport_only, record=False,
+                                      cue_catalog=visual and profile==CI["CATALOG_VERSION"])
             plan = (*base, ("D07", lambda: direct_live_suite(abi, root, apk.parent)),
                     ("D08", lambda: media_suite(abi, root, False)),
                     ("MEDIA_HLS", lambda: playback("HLS")),
@@ -1231,7 +1232,7 @@ def batch(abi, apk, root, expected=None, *, regression=None):
     return failed
 
 
-def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True):
+def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, visual=None, transport_only=False, record=True, cue_catalog=False):
     env=dict(globals())
     prefix="MEDIA_"+family
     if visual is None:
@@ -1285,7 +1286,8 @@ def run_media_case(abi, pair, assets, family, deadline, *, tracks_only=False, vi
             raise Stop("MEDIA_ASSERTION_NOT_MET") from None
         if visual:
             cue = (CUE["run"](env,MEDIA["loopback"],controls,lambda field,value:report(family,field,value),
-                              time.sleep,time.monotonic,explain=lambda reason:report(family,"CUE_GATE",reason))
+                              time.sleep,time.monotonic,explain=lambda reason:report(family,"CUE_GATE",reason),
+                              catalog=cue_catalog)
                    if answer and controls is not None else None)
             report(family,"SUBTITLE_CUE","VERIFIED" if cue else "NOT_RUN" if cue is None else "ASSERTION_NOT_MET")
             if answer and not cue:

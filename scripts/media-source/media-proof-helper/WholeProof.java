@@ -48,7 +48,8 @@ public final class WholeProof extends Instrumentation {
                 r.getBoundsInScreen(screen);n.getBoundsInScreen(rect);
                 if(screen.isEmpty()||rect.isEmpty())return false;
                 if(rect.width()*100>=screen.width()*96&&rect.height()*100>=screen.height()*96)return true;
-                if(!own(t)||t.getText()==null||!"AtlasMKVProof".contentEquals(t.getText()))return false;
+                if(!own(t)||t.getText()==null||(!"AtlasMKVProof".contentEquals(t.getText())&&
+                        !"AtlasCueWindowProof".contentEquals(t.getText())))return false;
                 if(!fullClicked)fullClicked=click(n);
                 return false;
             }

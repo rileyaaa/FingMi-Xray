@@ -14,13 +14,22 @@ PIN = [45465, "26ca93cb240381d58cebb9efe312a379d8e208c1ebd3ec0495e0f0d2209c3909"
 PHASES = (("CUE_LEAD", 8000, 21000, "CUEEMPTY"),
           ("CUE_ACTIVE", 31000, 41000, "CUEOVERLAY"),
           ("CUE_TAIL", 53000, 60500, "CUEEMPTY"))
+# Identical locally generated color/signature frames; a longer empty lead
+# before a sole fixed 43–65s cue gives the broader suite enough time for the
+# real track menu. The old fixture and its timing assertions remain intact.
+CATALOG_PHASES = (("CUE_LEAD", 8000, 35000, "CUEEMPTY"),
+                  ("CUE_ACTIVE", 51000, 61000, "CUEOVERLAY"),
+                  ("CUE_TAIL", 73000, 80500, "CUEEMPTY"))
+CATALOG_TITLE = "AtlasCueWindowProof"
+CATALOG_PATH = "/cue-visual-v2.mkv"
+CATALOG_PIN = [59624, "96b85c0d0acf0f223669160909f2c9019807f03acc5d4eca87100c28a0f37871"]
 
 
-def locked_fixture():
+def locked_fixture(*, catalog=False):
     try:
-        path = HERE / "fixtures/synthetic-cue-v1.mkv"
+        path = HERE / ("fixtures/synthetic-cue-v2.mkv" if catalog else "fixtures/synthetic-cue-v1.mkv")
         data = PINS["checked_file"](path, 65536)
-        PINS["pin"](data, 65536, PIN)
+        PINS["pin"](data, 65536, CATALOG_PIN if catalog else PIN)
         if data[:4] != bytes.fromhex("1a45dfa3"):
             raise ValueError
         return data
@@ -28,10 +37,10 @@ def locked_fixture():
         raise ValueError("CUE_FIXTURE_UNVERIFIED") from None
 
 
-def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pid=lambda: True, explain=lambda _: None):
+def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pid=lambda: True, explain=lambda _: None, phases=PHASES):
     """Require chronological owner-checked clock bands around each actual pixel observation."""
     previous = None
-    for field, low, high, mode in PHASES:
+    for field, low, high, mode in phases:
         while clock()<deadline:
             sample = snapshot()
             if sample is None or sample.position>high:
@@ -62,32 +71,34 @@ def time_phases(snapshot, controls, report, sleep, clock, deadline, *, scoped_pi
     return True
 
 
-def run(tv, open_server, controls, report, sleep, clock, *, explain=lambda _: None):
+def run(tv, open_server, controls, report, sleep, clock, *, explain=lambda _: None, catalog=False):
     shell, pkg = tv["shell"], tv["PKG"]
+    path,title,phases,limit,budget=(CATALOG_PATH,CATALOG_TITLE,CATALOG_PHASES,82,106) if catalog else (PATH,TITLE,PHASES,66,88)
     try:
-        # Never raise the case's time budget or retry a failed pixel/timing assertion.
-        if tv["remaining"]()<88:
+        # The new synthetic file has a longer timeline, not looser pixel nor
+        # clock-continuity evidence. Retain the same outer case deadline.
+        if tv["remaining"]()<budget:
             return None
-        files = {PATH: locked_fixture()}
+        files = {path: locked_fixture(catalog=catalog)}
     except (tv["Stop"], OSError, ValueError):
         return None
     shell("am", "force-stop", pkg)
     try:
         def raw():
-            return PROOF["parse"](shell("dumpsys", "media_session", timeout=5), TITLE)
+            return PROOF["parse"](shell("dumpsys", "media_session", timeout=5), title)
         tv["wait"](lambda:raw().status=="SESSION_MISSING", "CUE_PREVIOUS_SESSION", 8)
         with open_server(tv, files) as (server, url):
             if (not re.fullmatch(r"http://127[.]0[.]0[.]1:[1-9][0-9]{3,4}",url) or
                     server.files!=files or server.hits):
                 return False
-            launch = shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url+PATH,
-                           "-t", "video/x-matroska", "--es", "title", TITLE,
+            launch = shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url+path,
+                           "-t", "video/x-matroska", "--es", "title", title,
                            "-n", pkg+"/.ui.activity.ExternalActivity", timeout=18, check=False)
             if launch.returncode!=0 or re.findall(r"(?m)^Status: (\w+)\r?$",launch.stdout)!=["ok"] or \
                     re.search(r"(?im)^\s*(?:error|exception)\s*[: ]",launch.stdout):
                 return False
             tv["wait"](tv["foreground"],"CUE_FULLSCREEN_ENTRY",12)
-            tv["wait"](lambda:PATH in server.media_delivery.eligible("MKV"),"CUE_DELIVERY",12)
+            tv["wait"](lambda:path in server.media_delivery.eligible("MKV"),"CUE_DELIVERY",12)
             def playing():
                 sample=raw()
                 return sample if (PROOF["same_control_target"](sample) and sample.speed==1.0 and sample.active is True
@@ -150,7 +161,7 @@ def run(tv, open_server, controls, report, sleep, clock, *, explain=lambda _: No
             # A bounded read-only settle window immediately after the proven
             # close may survive a transient decoder state, not a different
             # session, rewound clock, lost foreground or a late subtitle band.
-            deadline=clock()+min(tv["remaining"]()-1,66)
+            deadline=clock()+min(tv["remaining"]()-1,limit)
             first_visual=True
             def visual_sample():
                 nonlocal first_visual
@@ -158,7 +169,7 @@ def run(tv, open_server, controls, report, sleep, clock, *, explain=lambda _: No
                 first_visual=False
                 return snapshot(visual=True,settle=settle)
             return time_phases(visual_sample,controls,report,sleep,clock,deadline,
-                               scoped_pid=scoped_pid,explain=explain)
+                               scoped_pid=scoped_pid,explain=explain,phases=phases)
     except (tv["Stop"], OSError, ValueError):
         return False
     finally:
