@@ -13,6 +13,7 @@ PIN = "0067d10854ddb0027b6cfa61ce960229093e5ea6f7f1699e1bf853f0d1b442ab"
 ANDROID_COORD = "org/jupnp/org.jupnp.android/3.0.6/org.jupnp.android-3.0.6.jar"
 SUPPORT_COORD = "org/jupnp/org.jupnp.support/3.0.6/org.jupnp.support-3.0.6.jar"
 SLF4J_COORD = "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.jar"
+GSON_COORD = "com/google/code/gson/gson/2.15.0/gson-2.15.0.jar"
 MAVEN_ONLY = {
     "org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.pom":
         ("slf4j-api-2.0.18.pom", 2826, "6c2c7f2c02774cc2b7b619fbd2df7873cdad29718926e44754b87f70d1eb43cb"),
@@ -22,6 +23,8 @@ MAVEN_ONLY = {
         ("slf4j-bom-2.0.18.pom", 7874, "9219aab601575126c4e66e1331eb2b0c6c17a330ac4d5a07e3cd11d580a0c12d"),
 }
 CHECKOUT = {
+    GSON_COORD: ("gson-2.15.0.jar", 316396,
+                 "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"),
     SLF4J_COORD: ("slf4j-api-2.0.18.jar", 69982,
                   "44508fd1576500688c790b190acdd16fec4f8c79a3e0b900afd70503cf055f55"),
     **MAVEN_ONLY,

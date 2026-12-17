@@ -1,4 +1,4 @@
-"""Exercise the original jUPnP inputs through the real loaders; no JAR execution."""
+"""Exercise the reviewed publisher inputs through the real loaders; no JAR execution."""
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -19,6 +19,10 @@ V = runpy.run_path(str(S / "tv-jupnp-checkout.py"))
 PLAN, _, _ = D["load_plan"]()
 MAVEN = M["parse"](M["read"](S / "assemble-maven.lock", M["LOCK"]))
 COMPILER = P["plan"]()
+# Gson is uploaded by the owner and must use the same locked checkout route
+# for compiler, dependency-only and Maven assembly, never a network fallback.
+assert V["GSON_COORD"] in V["CHECKOUT"]
+assert V["GSON_COORD"] not in V["MAVEN_ONLY"]
 
 
 def denied(*_a, **_kw):
