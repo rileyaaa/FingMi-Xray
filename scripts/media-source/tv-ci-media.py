@@ -324,6 +324,51 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
             def current():
                 return MEDIA["same_control_target"](owned_snapshot())
 
+            def audio_reopen_ready():
+                # A successful track click can legitimately restart the audio
+                # renderer before the same session republishes PLAYING. Wait
+                # only here, using bounded reads, never a second UI mutation.
+                deadline=clock()+3
+                pending=False
+                try:
+                    for attempt in range(5):
+                        left=deadline-clock()
+                        if left<.1:
+                            break
+                        sample=owned_snapshot(timeout=min(1.25,left))
+                        if retired:
+                            return ControlEvidence(False,"TARGET_CHANGED")
+                        if clock()>=deadline:
+                            break
+                        if MEDIA["same_control_target"](sample):
+                            # Still require the exact prior media owner and
+                            # a fresh foreground check before reopening.
+                            if sh("pidof",pkg,timeout=2)!=str(owner[0]):
+                                retire_target("PID_MISMATCH")
+                                return ControlEvidence(False,"TARGET_CHANGED")
+                            if not tv["foreground"]():
+                                retire_target("FOREGROUND_CHANGED",field="SESSION_CONTINUITY")
+                                return ControlEvidence(False,"TARGET_CHANGED")
+                            if clock()>=deadline:
+                                break
+                            if pending:
+                                report(family,"AUDIO_REOPEN","PLAYING_RECOVERED")
+                            return ControlEvidence(True,"VERIFIED")
+                        interim={"BUFFERING":"BUFFERING","CONNECTING":"CONNECTING","PLAYING":"RATE_UNAVAILABLE"}.get(sample.status)
+                        if interim is None:
+                            report(family,"AUDIO_REOPEN","NON_TRANSIENT_STATE")
+                            return ControlEvidence(False,"PLAYBACK_NOT_READY")
+                        if not pending:
+                            report(family,"AUDIO_REOPEN",interim)
+                            pending=True
+                        if attempt==4:
+                            break
+                        sleep(min(.45,max(0,deadline-clock())))
+                except (tv["Stop"],OSError,ValueError):
+                    return ControlEvidence(False,"PLAYBACK_PROBE_UNAVAILABLE")
+                report(family,"AUDIO_REOPEN","RECOVERY_NOT_WITNESSED")
+                return ControlEvidence(False,"PLAYBACK_NOT_READY")
+
             def prepare_subtitle_reset():
                 # The additional normal UI actions are only for the narrow lane.
                 # Do not extend the MKV case or use an untagged playback record.
@@ -360,7 +405,8 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                     continue
                 observed={} if tracks_only else None
                 ok,(stage,reason)=track_flow(controls,current,label,observed=observed,
-                                             prepare_reset=prepare_subtitle_reset if tracks_only else None)
+                                             prepare_reset=prepare_subtitle_reset if tracks_only else None,
+                                             reopen_ready=audio_reopen_ready if tracks_only and label=="AUDIO" else None)
                 if tracks_only:
                     for action in ("SELECT","READBACK"):
                         report(family,label+"_"+action,observed.get(action,"NOT_RUN"))
@@ -437,7 +483,7 @@ def parse_control_output(mode, result):
             return ControlEvidence(False,probe)
     return ControlEvidence(False,"PROTOCOL")
 
-def track_flow(controls,current,label,*,observed=None,prepare_reset=None):
+def track_flow(controls,current,label,*,observed=None,prepare_reset=None,reopen_ready=None):
     select,readback={"AUDIO":("ASELECT","ACHECK"),"TEXT":("TSELECT","TCHECK")}[label]
     if label=="TEXT" and prepare_reset is not None:
         select="TARM"
@@ -445,10 +491,13 @@ def track_flow(controls,current,label,*,observed=None,prepare_reset=None):
     def visit(stage,command,*,preflight=False):
         nonlocal first_failure
         # Confirm the playing fixture again after each preceding UI command.
-        if stage != "CLOSE" and not current():
-            if first_failure is None:
-                first_failure=(stage,"TARGET_CHANGED")
-            return ControlEvidence(False,"TARGET_CHANGED")
+        if stage != "CLOSE":
+            readiness=(reopen_ready() if stage=="REOPEN" and label=="AUDIO" and reopen_ready is not None
+                       else ControlEvidence(current(),"TARGET_CHANGED"))
+            if not readiness:
+                if first_failure is None:
+                    first_failure=(stage,readiness.reason)
+                return readiness
         outcome=controls(command)
         if outcome.reason==SUBTITLE_PRESELECTED:
             if command=="TARM" and preflight:

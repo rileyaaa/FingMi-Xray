@@ -180,12 +180,38 @@ def hosted_cases(s,T,G,C,F,staged):
     assert set(mkv)=={"MKV"} and set(mkv["MKV"])=={"/tracks.mkv"}
     runpy.run_path(str(s/"tv-ci-pinned-media.py"))["attest_staged"](mkv,mkv_only=True)
     helper=G["PACKAGE"]
+    recoveries=("AUDIO_REBUFFER_RECOVERS","AUDIO_ZERO_RATE_RECOVERS")
+    waits=("AUDIO_REBUFFER_PERSISTS","AUDIO_REBUFFER_REPLACES_OWNER","AUDIO_REBUFFER_REPLACES_RECORD","AUDIO_PAUSED_AFTER_SELECT",
+           "AUDIO_STALE_OWNER_PID","AUDIO_FOREIGN_FOREGROUND")
     class Narrow(F.Scenario):
         modal=None
         audio=False
         text=False
         active=None
+        audio_transition=None
+        audio_snapshots=0
         def shell(self,*a,**kw):
+            if self.audio_snapshots==3 and ((a==("pidof",PKG) and self.name=="AUDIO_STALE_OWNER_PID") or
+                (a==("dumpsys","window") and self.name=="AUDIO_FOREIGN_FOREGROUND")):
+                self.trace.append(("shell",*a))
+                return "9090" if a[0]=="pidof" else "mCurrentFocus=Window{1 u0 android/.PermissionActivity}"
+            if a==("dumpsys","media_session") and self.audio_transition:
+                self.trace.append(("shell",*a))
+                self.audio_snapshots+=1
+                n=self.audio_snapshots
+                scenario=self.audio_transition
+                if scenario=="AUDIO_PAUSED_AFTER_SELECT":
+                    return F.status("AtlasMKVProof",7000,"PAUSED(2)","0.0")
+                if n==2 and scenario=="AUDIO_REBUFFER_REPLACES_OWNER":
+                    return F.status("AtlasMKVProof",7100,"BUFFERING(6)","0.0",owner=(34502,19876,0))
+                if n==2 and scenario=="AUDIO_REBUFFER_REPLACES_RECORD":
+                    return F.status("AtlasMKVProof",7100,"BUFFERING(6)","0.0").replace(
+                            "androidx.media3.session.id.synthetic","androidx.media3.session.id.replacement")
+                if scenario=="AUDIO_REBUFFER_PERSISTS" or n<=2:
+                    state="PLAYING(3)" if scenario=="AUDIO_ZERO_RATE_RECOVERS" else "BUFFERING(6)"
+                    return F.status("AtlasMKVProof",7000,state,"0.0")
+                self.audio_transition=None
+                return F.status("AtlasMKVProof",7600)
             if a==("getprop","ro.build.version.sdk") and self.name=="WRONG_API":
                 self.trace.append(("shell",*a))
                 return "28"
@@ -213,6 +239,8 @@ def hosted_cases(s,T,G,C,F,staged):
                     self.modal=None
                     if self.name=="TITLE_LOST_AFTER_AUDIO_SELECT" and op=="ASELECT":
                         self.switch_away=True
+                    if op=="ASELECT" and self.name in (*recoveries,*waits):
+                        self.audio_transition=self.name
             elif op in ("ACHECK","TCHECK"):
                 target="AUDIO" if op.startswith("A") else "TEXT"
                 assert self.modal==target
@@ -246,7 +274,8 @@ def hosted_cases(s,T,G,C,F,staged):
            "OLD_APK","MKV_LAST_POLL_ONE_UPDATE","AUDIO_ACK_NO_READBACK","TEXT_ACK_NO_READBACK",
            "AUDIO_CLOSE_REFUSED","TEXT_CLOSE_REFUSED","AUDIO_CLICK_REFUSED","TITLE_LOST_AFTER_AUDIO_SELECT",
            "AUDIO_RESULT_WITHOUT_OPEN","TEXT_RESULT_BEFORE_OPEN","TEXT_RESULT_WRONG_STATUS","TEXT_RESULT_WITH_CRASH",
-           "MKV_OWNER_CHANGED_BEFORE_CONTROLS","MKV_TRANSIENT_DURING_NARROW","MKV_CRASH_AND_OWNER_CHANGE")
+           "MKV_OWNER_CHANGED_BEFORE_CONTROLS","MKV_TRANSIENT_DURING_NARROW","MKV_CRASH_AND_OWNER_CHANGE",
+           *recoveries,*waits)
     for label in modes:
         with tempfile.TemporaryDirectory() as d:
             p=Path(d).resolve();pair=p/"media-pair";pair.mkdir(mode=0o700)
@@ -260,7 +289,7 @@ def hosted_cases(s,T,G,C,F,staged):
             (pair/"media-helper.json").write_text(json.dumps(dict(identity=WHO,size=len(helper_stub),sha256=n.helper_pin)))
             receipt=start_receipt(C,p/"receipt"); forbid=Mock(side_effect=AssertionError("NON_MKV_JOB_FORBIDDEN"))
             def visual_double(_env,_server,_controls,observe,_sleep,_clock):
-                assert label in ("EXPECTED","PIXELS_NOT_WITNESSED")
+                assert label in ("EXPECTED","PIXELS_NOT_WITNESSED",*recoveries)
                 for step in CUE_CHAIN:
                     if step=="CUE_ACTIVE" and label=="PIXELS_NOT_WITNESSED":
                         observe(step,"ASSERTION_NOT_MET")
@@ -288,13 +317,18 @@ def hosted_cases(s,T,G,C,F,staged):
             acts=scope(n.trace,PKG,helper)
             views=[t for t in acts if view_trace(t)]
             controls=[t[7] for t in acts if instrument_trace(t)]
-            assert visual.call_count==int(label in ("EXPECTED","PIXELS_NOT_WITNESSED"))
-            if label=="EXPECTED":
+            assert visual.call_count==int(label in ("EXPECTED","PIXELS_NOT_WITNESSED",*recoveries))
+            if label in ("EXPECTED",*recoveries):
                 assert obs.get(CUE)=="VERIFIED" and all(obs.get(PREFIX+k)=="VERIFIED" for k in CUE_CHAIN)
                 assert body["final"]==FINAL and controls==OPS
                 assert acts==exact_mutation_trace(F.view,T["HOME"],PKG,helper),(acts,exact_mutation_trace(F.view,T["HOME"],PKG,helper))
                 assert views==[("shell",*F.view("MKV"))]
-                successful=body
+                if label=="EXPECTED":
+                    successful=body
+                else:
+                    log=transcript.getvalue()
+                    assert n.audio_snapshots==3 and log.count("MEDIA MKV AUDIO_REOPEN PLAYING_RECOVERED")==1
+                    assert "MEDIA MKV AUDIO_REOPEN "+("BUFFERING" if label==recoveries[0] else "RATE_UNAVAILABLE") in log
             else:
                 assert body["final"]!=FINAL,(label,body)
                 if label=="PIXELS_NOT_WITNESSED":
@@ -340,6 +374,18 @@ def hosted_cases(s,T,G,C,F,staged):
                     log=transcript.getvalue()
                     assert "MEDIA MKV AUDIO_GATE OPEN:PROTOCOL" in log
                     assert log.count("MEDIA MKV SESSION_OWNER CHANGED")==1
+                elif label in waits:
+                    log=transcript.getvalue()
+                    assert controls==["FULL","AUDIO","ASELECT"],controls
+                    assert obs.get(PREFIX+"AUDIO_SELECT")=="VERIFIED" and obs.get(PREFIX+"AUDIO_READBACK")=="NOT_RUN"
+                    assert obs.get(PREFIX+"TEXT")=="NOT_RUN" and obs.get(CUE)=="NOT_RUN",obs
+                    expected={waits[0]:("AUDIO_REOPEN RECOVERY_NOT_WITNESSED",7),
+                              waits[1]:("SESSION_OWNER CHANGED",2),
+                              waits[2]:("SESSION_CONTINUITY RECORD_CHANGED",2),
+                              waits[3]:("AUDIO_REOPEN NON_TRANSIENT_STATE",3),
+                              waits[4]:("SESSION_OWNER PID_MISMATCH",3),
+                              waits[5]:("SESSION_CONTINUITY FOREGROUND_CHANGED",3)}[label]
+                    assert "MEDIA MKV "+expected[0] in log and n.audio_snapshots==expected[1],(log,n.audio_snapshots,expected)
                 elif label=="TITLE_LOST_AFTER_AUDIO_SELECT":
                     assert controls==["FULL","AUDIO","ASELECT"],controls
                     assert obs.get(PREFIX+"AUDIO_SELECT")=="VERIFIED" and obs.get(PREFIX+"AUDIO_READBACK")=="NOT_RUN"
@@ -347,7 +393,7 @@ def hosted_cases(s,T,G,C,F,staged):
                 else:
                     assert label=="AUDIO_CLICK_REFUSED"
                     assert obs.get(PREFIX+"AUDIO_SELECT")=="ASSERTION_NOT_MET" and "ACHECK" not in controls
-            receipt.export(p/"export","success" if label=="EXPECTED" else "failure")
+            receipt.export(p/"export","success" if label in ("EXPECTED",*recoveries) else "failure")
             fp=p/"export/receipt.json";assert [x.name for x in fp.parent.iterdir()]==[fp.name]
             assert 0<fp.stat().st_size<=8192
             assert C["Receipt"](fp.parent,WHO).load()==body
