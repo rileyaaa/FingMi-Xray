@@ -365,7 +365,7 @@ def one(tv,family,files,open_server,controls,report,sleep,clock,*,tracks_only=Fa
                     proof="POSITION_NOT_CONFIRMED"
                     break
                 proof=MEDIA["publication_pair"](a,b,seen-stamp,anchored=anchored)
-                if family=="MKV" and proof=="POSITION_PUBLICATION_INVALID":
+                if proof=="POSITION_PUBLICATION_INVALID":
                     report(family,"POSITION_GUARD",MEDIA["invalid_publication_class"](a,b,seen-stamp,anchored=anchored))
                 if proof == "POSITION_PUBLICATION_STALE":
                     if anchored:

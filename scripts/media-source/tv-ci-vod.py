@@ -316,6 +316,14 @@ def catalog_server(tv, mp4, mkv):
 
 
 MENU=frozenset(("Vod","點播","点播"))
+HOME_LABELS={
+    "vod":MENU,"live":frozenset(("Live","直播")),"search":frozenset(("Search","搜尋","搜索")),
+    "keep":frozenset(("Keep","收藏")),"connect":frozenset(("Connect","連線","连接")),
+    "setting":frozenset(("Setting","設定","设置")),
+}
+MENU_ROW="androidx.leanback.widget.HorizontalGridView"
+HOME_WINDOW=re.compile(r"^[ 	]*mCurrentFocus=Window\{([0-9a-fA-F]{1,16}) u0 "
+                       +re.escape(PKG)+r"/(?:"+re.escape(PKG)+r")?\.ui\.activity\.HomeActivity\}[ 	]*$",re.M)
 EMPTY_CATEGORY=frozenset(("Nothing here 👀","這裡什麼都沒有 👀","这里什麽都没有 👀"))
 
 
@@ -341,6 +349,7 @@ def exact_text(nodes, name, labels):
 class CatalogPick:
     shape: tuple
     label: object=field(compare=False,repr=False)
+    owner: object=field(compare=False,repr=False)
 
 
 def scoped_pick(scope, name, labels, extra):
@@ -358,17 +367,116 @@ def scoped_pick(scope, name, labels, extra):
         if n.get("clickable")=="true":
             if not in_rect(bounds(scope),bounds(n)) or not in_rect(bounds(n),bounds(label)):
                 return None
-            return CatalogPick((*extra,label.get("text"),bounds(scope),bounds(n),bounds(label)),label)
+            return CatalogPick((*extra,label.get("text"),bounds(scope),bounds(n),bounds(label)),label,n)
         n=parents.get(n)
     return None
 
 
-def home_menu(nodes):
-    title=exact_text(nodes,"title",{SOURCE})
+@dataclass(frozen=True)
+class HomeState:
+    surface: tuple
+    roles: tuple
+    shapes: tuple
+    focus: str|None
+
+
+def home_state(nodes):
+    title=resource(nodes,"title")
     grid=resource(nodes,"recycler")
-    if title is None or grid is None or bounds(title)[3]>bounds(grid)[1]:
+    if (title is None or title.get("text")!=SOURCE or title.get("enabled")!="true" or grid is None
+            or bounds(title)[3]>bounds(grid)[1]):
         return None
-    return scoped_pick(grid,"text",MENU,(bounds(title),))
+    pick=scoped_pick(grid,"text",MENU,(bounds(title),))
+    if pick is None:
+        return None
+    all_menu=set(grid.iter("node"))
+    # Some accessibility providers expose the underlying RecyclerView
+    # class instead of HorizontalGridView. Its exact Leanback row id
+    # is still safe when every direct branch below is a named function.
+    rows=[n for n in all_menu if n.get("package")==PKG and visible(n)
+          and (n.get("class")==MENU_ROW or belongs(n,"row_content"))
+          and pick.owner in set(n.iter("node"))]
+    row=one(rows)
+    if row is None or not in_rect(bounds(grid),bounds(row)):
+        return None
+    # Every visible direct branch of the same known HorizontalGridView
+    # must identify exactly one standard function. An unnamed sibling,
+    # nested competing menu or off-row focus cannot authorize a move.
+    items=[]
+    for branch in row:
+        if branch.tag!="node" or not visible(branch):
+            continue
+        if branch.get("package")!=PKG or not in_rect(bounds(row),bounds(branch)):
+            return None
+        in_branch=set(branch.iter("node"))
+        found=[(role,candidate) for role,labels in HOME_LABELS.items()
+               if (candidate:=scoped_pick(row,"text",labels,())) is not None
+               and candidate.owner in in_branch]
+        if len(found)!=1 or found[0][1].owner.get("focusable")!="true":
+            return None
+        role,candidate=found[0]
+        items.append((role,candidate))
+    items.sort(key=lambda item:bounds(item[1].owner)[0])
+    roles=tuple(role for role,_ in items)
+    if not roles or roles[0]!="vod" or roles!=tuple(role for role in HOME_LABELS if role in roles):
+        return None
+    boxes=[bounds(i.owner) for _,i in items]
+    if any(a[2]>b[0] or min(a[3],b[3])-max(a[1],b[1])<1 for a,b in zip(boxes,boxes[1:])):
+        return None
+    focuses=[n for n in nodes if n.get("focused")=="true"]
+    focus=one(focuses)
+    role=None
+    if focus is title and title.get("focusable")=="true":
+        role="title"
+    else:
+        role=next((role for role,candidate in items if focus is candidate.owner),None)
+    return HomeState((bounds(title),bounds(grid),bounds(row)),roles,tuple(p.shape for _,p in items),role)
+
+
+def current_home_window(tv):
+    lines=[line for line in tv["shell"]("dumpsys","window").splitlines()
+           if line.lstrip().startswith("mCurrentFocus=")]
+    hit=HOME_WINDOW.fullmatch(lines[0]) if len(lines)==1 else None
+    return hit[1] if hit is not None else None
+
+
+def home_key(tv,key):
+    # One completed shell dispatch (not acceptance by the app). Anything
+    # ambiguous ends the trial; no alternate gesture or second activation.
+    status=tv["shell"]("input","dpad","keyevent","KEYCODE_"+key,timeout=6,check=False)
+    tv["require"](status.returncode==0 and isinstance(status.stdout,str) and not status.stdout.strip(),
+                  "VOD_HOME_KEY_ACK_UNAVAILABLE")
+
+
+def acquire_home_vod(tv, inspect, verify, report):
+    req=tv["require"]
+    prior=tv["wait"](inspect,"VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",12)
+    confirm=inspect()
+    req(confirm is not None and confirm==prior,"VOD_HOME_MENU_CHANGED")
+    report("HOME_SOURCE_MENU")
+    anchor=prior
+    # Five normal neighbours and at most one title-to-row move.
+    for _ in range(7):
+        req(prior.focus is not None,"VOD_HOME_FOCUS_UNWITNESSED")
+        if prior.focus=="vod":
+            report("HOME_VOD_FOCUS")
+            return
+        if prior.focus=="title":
+            key,want="DPAD_DOWN",None
+        else:
+            i=prior.roles.index(prior.focus)
+            req(i>0,"VOD_HOME_FOCUS_UNWITNESSED")
+            key,want="DPAD_LEFT",prior.roles[i-1]
+        verify()
+        home_key(tv,key)
+        after=inspect()
+        req(after is not None and after.surface==anchor.surface and after.roles==anchor.roles and
+            (after.focus in after.roles if want is None else after.focus==want),
+            "VOD_HOME_FOCUS_MOVE_UNWITNESSED")
+        confirm=inspect()
+        req(confirm is not None and confirm==after,"VOD_HOME_MENU_CHANGED")
+        prior=after
+    raise tv["Stop"]("VOD_HOME_NAVIGATION_BOUND")
 
 
 def category_card(nodes):
@@ -409,13 +517,20 @@ def catalog_navigation(tv, journal, report):
         except ValueError:
             raise tv["Stop"](reason) from None
 
-    menu=tv["wait"](lambda:snapshot("HomeActivity",home_menu),"VOD_HOME_SOURCE_OR_MENU_UNWITNESSED",12)
-    confirmed=snapshot("HomeActivity",home_menu)
-    req(confirmed is not None and confirmed==menu,"VOD_HOME_MENU_CHANGED")
-    report("HOME_SOURCE_MENU")
-    req(owns("HomeActivity"),"VOD_CATALOG_OWNER_CHANGED")
+    window=current_home_window(tv)
+    req(window is not None,"VOD_HOME_WINDOW_UNWITNESSED")
+    def verify_home():
+        req(tv["shell"]("pidof",PKG)==pid and current_home_window(tv)==window,"VOD_CATALOG_OWNER_CHANGED")
+    def inspect_home():
+        verify_home()
+        actual=home_state(tv["ui"]())
+        verify_home()
+        return actual
+
+    acquire_home_vod(tv,inspect_home,verify_home,report)
+    verify_home()
     category_gate=gate("category","VOD_CATEGORY_PREEXISTING")
-    tv["tap"](confirmed.label)
+    home_key(tv,"DPAD_CENTER")
     tv["wait"](lambda:owns("VodActivity"),"VOD_CATALOG_NOT_OPEN",12)
     report("CATALOG_OPEN")
     tv["wait"](lambda:owns("VodActivity") and journal.follows("category",category_gate),
